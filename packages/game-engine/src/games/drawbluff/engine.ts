@@ -10,7 +10,13 @@ import {
 } from '../../platform/engine';
 import { buildGameCompletionPayloadV2 } from '../../platform/engine/completionEffect';
 import { resolveActingSeat } from '../../platform/room/actingSeat';
+import {
+  buildSettleDueEffect,
+  guardPhaseExpiry,
+  rejectIfPastDeadline,
+} from '../../platform/room/phaseDeadline';
 import { getHumanSeatMap, isRoomFull } from '../../platform/room/seating';
+import { decideSettleCountdownArm } from '../../platform/room/settleCountdown';
 import type { DrawbluffCommand } from './commands/types';
 import {
   commitDrawbluff,
@@ -28,8 +34,10 @@ import {
   dealDrawbluffPrompts,
   type DrawbluffMatch,
   type DrawbluffMatchResult,
+  isDrawbluffStageComplete,
   reactToDrawbluffArtwork,
   reserveDrawbluffArtwork,
+  settleDrawbluffStage,
   submitDrawbluffAnswer,
   voteDrawbluffAnswer,
 } from './domain/match';
@@ -185,6 +193,45 @@ function updateMatch(result: DrawbluffMatchResult): DrawbluffDecision {
     : commitDrawbluff([{ type: 'drawbluff.game.updated', match: result.match }]);
 }
 
+function submit(
+  result: DrawbluffMatchResult,
+  gameSequence: number,
+  nowMs: number,
+  replacedKey?: string,
+): DrawbluffDecision {
+  if (result.kind === 'rejected') return reject(result.reason);
+  const { match } = result;
+  const phase = match.stage;
+  if (phase !== 'drawing' && phase !== 'writing' && phase !== 'voting')
+    throw new Error('Unexpected Drawbluff submission stage');
+  const arm = decideSettleCountdownArm({
+    complete: isDrawbluffStageComplete(match),
+    armedDeadlineAt: match.deadlineAt,
+    nowMs,
+  });
+  const effects: DrawbluffEffect[] = [];
+  if (replacedKey !== undefined)
+    effects.push({ type: 'drawbluff.drawing.discard', payload: { objectKey: replacedKey } });
+  if (arm.type === 'set')
+    effects.push(
+      buildSettleDueEffect(DRAWBLUFF_GAME_TYPE, {
+        gameSequence,
+        phase,
+        round: match.round,
+        deadlineAt: arm.deadlineAt,
+      }),
+    );
+  return commitDrawbluff(
+    [
+      {
+        type: 'drawbluff.game.updated',
+        match: arm.type === 'set' ? { ...match, deadlineAt: arm.deadlineAt } : match,
+      },
+    ],
+    effects,
+  );
+}
+
 function currentMatch(
   state: DrawbluffState,
   gameSequence: number,
@@ -209,6 +256,16 @@ function decideCommand(
   context: CommandContext,
 ): DrawbluffDecision {
   switch (command.type) {
+    case 'drawbluff.phase.settleExpired': {
+      const match = state.match;
+      if (match === null || state.phase.kind !== 'playing') return reject(DRAWBLUFF_REASONS.phase);
+      return guardPhaseExpiry<DrawbluffEvent, DrawbluffEffect>(context, {
+        actorChannel: 'system',
+        deadlineAt: match.deadlineAt,
+        notExpiredReason: DRAWBLUFF_REASONS.deadline,
+        dispatch: () => updateMatch(settleDrawbluffStage(match, context.randomSeed)),
+      });
+    }
     case 'room.seat.take':
     case 'room.seat.leave':
     case 'room.seat.kick':
@@ -270,22 +327,41 @@ function decideCommand(
     case 'drawbluff.drawing.committed': {
       if (context.actor.kind !== 'system') return reject(DRAWBLUFF_REASONS.phase);
       const match = currentMatch(state, command.gameSequence, command.round);
-      return match === null
-        ? reject(DRAWBLUFF_REASONS.stale)
-        : updateMatch(commitDrawbluffArtwork(match, command.seat, command.media));
+      if (match === null) return reject(DRAWBLUFF_REASONS.stale);
+      const previous = match.artworks.find((item) => item.artistSeat === command.seat)?.media;
+      return (
+        rejectIfPastDeadline<DrawbluffEvent, DrawbluffEffect>(
+          match.deadlineAt,
+          context.nowMs,
+          DRAWBLUFF_REASONS.deadline,
+        ) ??
+        submit(
+          commitDrawbluffArtwork(match, command.seat, command.media),
+          state.gameSequence,
+          context.nowMs,
+          previous?.objectKey,
+        )
+      );
     }
     case 'drawbluff.drawing.reserve': {
       const match = currentMatch(state, command.gameSequence, command.round);
       if (match === null) return reject(DRAWBLUFF_REASONS.stale);
       const actor = resolveActingSeat(state, state.config.numberOfPlayers, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
-      return updateMatch(
-        reserveDrawbluffArtwork(
-          match,
-          actor.value,
-          `drawbluff-submission:${context.randomSeed}`,
-          `drawbluff-entry:${context.randomSeed}`,
-        ),
+      return (
+        rejectIfPastDeadline<DrawbluffEvent, DrawbluffEffect>(
+          match.deadlineAt,
+          context.nowMs,
+          DRAWBLUFF_REASONS.deadline,
+        ) ??
+        updateMatch(
+          reserveDrawbluffArtwork(
+            match,
+            actor.value,
+            `drawbluff-submission:${context.randomSeed}`,
+            `drawbluff-entry:${context.randomSeed}`,
+          ),
+        )
       );
     }
     case 'drawbluff.answer.submit':
@@ -295,14 +371,22 @@ function decideCommand(
       if (match === null) return reject(DRAWBLUFF_REASONS.stale);
       const actor = resolveActingSeat(state, state.config.numberOfPlayers, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
-      if (command.type === 'drawbluff.answer.submit')
-        return updateMatch(
-          submitDrawbluffAnswer(match, actor.value, command.text, context.randomSeed),
-        );
-      if (command.type === 'drawbluff.vote.submit') {
-        return updateMatch(voteDrawbluffAnswer(match, actor.value, command.optionId));
-      }
-      return updateMatch(reactToDrawbluffArtwork(match, actor.value, command.reaction));
+      if (command.type === 'drawbluff.reaction.submit')
+        return updateMatch(reactToDrawbluffArtwork(match, actor.value, command.reaction));
+      return (
+        rejectIfPastDeadline<DrawbluffEvent, DrawbluffEffect>(
+          match.deadlineAt,
+          context.nowMs,
+          DRAWBLUFF_REASONS.deadline,
+        ) ??
+        submit(
+          command.type === 'drawbluff.answer.submit'
+            ? submitDrawbluffAnswer(match, actor.value, command.text)
+            : voteDrawbluffAnswer(match, actor.value, command.optionId),
+          state.gameSequence,
+          context.nowMs,
+        )
+      );
     }
     case 'drawbluff.picture.advance': {
       const hostRejection = requireHost<DrawbluffEvent, DrawbluffEffect>(context, state.hostUserId);
@@ -355,7 +439,7 @@ export const drawbluffEngine = {
     botsAndTakeover: true,
     identityViewing: false,
     revealAnimation: false,
-    stageDeadline: false,
+    stageDeadline: true,
     audioOrchestration: false,
     wordLibrary: true,
     gallery: false,

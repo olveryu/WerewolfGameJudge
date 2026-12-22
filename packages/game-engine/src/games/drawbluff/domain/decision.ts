@@ -14,6 +14,7 @@ import type { DrawbluffMatch } from './match';
 export const DRAWBLUFF_REASONS = {
   config: 'drawbluff_config_invalid',
   phase: 'drawbluff_phase_invalid',
+  deadline: 'drawbluff_deadline',
   notHostStart: 'drawbluff_not_host_start',
   notHostRestart: 'drawbluff_not_host_restart',
   full: 'drawbluff_room_not_full',
@@ -46,14 +47,20 @@ export type DrawbluffEvent =
   | { readonly type: 'drawbluff.game.ended'; readonly match: DrawbluffMatch }
   | { readonly type: 'drawbluff.game.returnedToLobby' };
 
-/**
- * Effect 词汇：终局结算只是第一个成员。给游戏加定时/异步流程时，
- * 把本类型改成判别联合并追加成员（如舞台型的 `settle.due` 写
- * `| { readonly type: '...'; readonly payload: {...} }`）。消费方
- * （引擎测试、Worker schemas）一律按 `type` 窄化后读 payload，
- * 不许直取某个成员的字段——加第二个成员时它们不需要改。
- */
 export type DrawbluffEffect =
+  | {
+      readonly type: 'drawbluff.settle.due';
+      readonly payload: {
+        readonly gameSequence: number;
+        readonly phase: 'drawing' | 'writing' | 'voting';
+        readonly round: number;
+        readonly deadlineAt: number;
+      };
+    }
+  | {
+      readonly type: 'drawbluff.drawing.discard';
+      readonly payload: { readonly objectKey: string };
+    }
   | {
       readonly type: 'drawbluff.words.deal';
       readonly payload: { readonly gameSequence: number; readonly round: number };

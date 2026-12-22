@@ -29,10 +29,6 @@ export type StoryRelayPublicCommand =
   | RoomProfileUpdateCommand<RoomProfileUpdate>
   | { readonly type: 'storyrelay.config.update'; readonly config: StoryRelayConfig }
   | { readonly type: 'storyrelay.game.begin' }
-  | (StoryRelayTaskIdentity & {
-      readonly type: 'storyrelay.task.ready.set';
-      readonly isReady: boolean;
-    })
   | (StoryRelayTaskIdentity & { readonly type: 'storyrelay.text.submit'; readonly text: string })
   | (StoryRelayTaskIdentity & { readonly type: 'storyrelay.task.empty.submit' })
   | RevisionCommand;

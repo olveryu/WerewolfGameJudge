@@ -4,7 +4,7 @@
  * Runs the shared acting-seat propositions against the real
  * storyrelay engine, whose task commands resolve through the shared
  * relay task machine. The probe command is storyrelay.text.submit
- * in the settling phase; its commit event's entry names the author
+ * in the answering phase; its commit event's entry names the author
  * seat. Layout: host at seat 0, a human guest at seat 1, bots at
  * seats 2-3.
  */
@@ -32,7 +32,7 @@ function user(userId: string, controlledSeat: number | null = null): CommandCont
   };
 }
 
-function settlingState(): StoryRelayState {
+function answeringState(): StoryRelayState {
   let state = storyRelayEngine.createInitialState(
     { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4, transitionDurationSeconds: 0 },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
@@ -45,21 +45,6 @@ function settlingState(): StoryRelayState {
   dispatch({ type: 'room.seat.take', seat: 1, profile: { displayName: 'Guest' } }, user('guest'));
   dispatch({ type: 'room.seat.fillBots' }, user('host'));
   dispatch({ type: 'storyrelay.game.begin' }, user('host'));
-  for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
-    const task = getStoryRelayTaskForSeat(state, seat);
-    if (task === null) throw new Error('Missing task');
-    dispatch(
-      {
-        type: 'storyrelay.task.ready.set',
-        roundId: task.roundId,
-        stepIndex: task.stepIndex,
-        chainId: task.chainId,
-        isReady: true,
-      },
-      seat === 1 ? user('guest') : user('host', seat === 0 ? null : seat),
-    );
-  }
-  if (state.phase !== 'settling') throw new Error('Expected settling phase');
   return state;
 }
 
@@ -73,7 +58,7 @@ describeBotTakeoverResolution({
   systemActorReason: REASON_USER_ACTOR_REQUIRED,
   unseatedReason: REASON_NOT_SEATED,
   makeSession() {
-    const state = settlingState();
+    const state = answeringState();
     return {
       probe(actor: ActingSeatProbeActor): ActingSeatProbe {
         const expectedSeat =

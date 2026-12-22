@@ -1,10 +1,8 @@
 /** Pictionary drawing task: draw the previous prompt on the shared canvas with the toolbar. */
 
-import { createPictionaryCommand } from '@game-judge/game-engine/games/pictionary/public';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { useKeyGroupContext } from '@/components/keyGroup';
-import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
   DRAWING_PALETTE,
@@ -19,7 +17,7 @@ import {
 import { useSeatDrawingDraft } from '@/features/drawing/model/useSeatDrawingDraft';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
+import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import {
@@ -34,19 +32,21 @@ import { roomScreenLog } from '@/utils/logger';
 import IconBrushOutline from '~icons/ion/brush-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
+import { submitPictionaryDrawing } from '../submitPictionaryDrawing';
 import {
   PictionaryDrawingCanvas,
   PictionaryTaskMedia,
   type PictionaryTaskViewProps,
 } from './PictionaryTaskLayout';
 
-/** Draws the previous text (or a free drawing after a missed step), with a ready toggle. */
+/** Draws the previous text (or a free drawing after a missed step), with explicit submission. */
 export function PictionaryDrawingTask({
   inputs,
   state,
   task,
   effectiveSeat,
-  submit,
+  session,
+  submitSequence,
   controlledSeat,
   isExpired,
 }: PictionaryTaskViewProps) {
@@ -77,32 +77,30 @@ export function PictionaryDrawingTask({
     }
   };
 
-  const isReady = state.readySeats.includes(effectiveSeat);
-  const readyKey = commandSubmitKey(
+  const [revising, setRevising] = useState(false);
+  const editing = revising || !state.readySeats.includes(effectiveSeat);
+  const busy = commands.holds('any');
+  const submitKey = commandSubmitKey(
     PICTIONARY_ACTION_KEYS.taskReady,
-    isReady ? '继续编辑' : '完成编辑',
+    '完成编辑',
     async (actionKey) => {
-      if (!isReady && !hasPictionaryInk(snapshot().elements)) {
+      if (!canEdit) return;
+      const drawing = snapshot();
+      if (!hasPictionaryInk(drawing.elements)) {
         showDismissAlert('画布还是空白', '请先画出内容再提交。');
         return;
       }
-      await submit(
-        isReady ? '继续编辑' : '完成编辑',
-        createPictionaryCommand(
-          state,
-          { type: 'pictionary.task.ready.set', isReady: !isReady },
-          effectiveSeat,
-        ),
-        { controlledSeat, durable: true, actionKey },
+      const ok = await submitSequence('完成编辑', { actionKey }, (step) =>
+        submitPictionaryDrawing(step, session, state, effectiveSeat, controlledSeat, drawing),
       );
+      if (ok) setRevising(false);
     },
   );
-
   const previousEntry = task.previousEntry;
   if (previousEntry === null || previousEntry.kind === 'drawing') {
     throw new Error('[FAIL-FAST] Pictionary drawing task requires a text or missed context');
   }
-  const canEdit = !isReady && !commands.holds('any') && !isExpired;
+  const canEdit = editing && !busy && !isExpired;
   const canComplete = draft.elements.length > 0 && !isExpired;
   const pendingClear = useRef<number | null>(null);
   // The global alert can outlive the keyed task, including a temporary loss of editability.
@@ -150,13 +148,6 @@ export function PictionaryDrawingTask({
       body="canvas"
       footer={
         <>
-          {isReady && (
-            <RoomWaitingCard
-              variant="inline"
-              title="已提交，等待其他玩家"
-              testId={TESTIDS.pictionaryReadyStatus}
-            />
-          )}
           <DrawingToolbar
             tool={tool}
             color={color}
@@ -178,14 +169,16 @@ export function PictionaryDrawingTask({
             onRedo={() => updateDraft({ type: 'element.redo' })}
             onClear={clearDrawing}
           />
-          <ReadyToggleButton
-            isReady={isReady}
-            submit={readyKey}
-            disabled={isReady ? isExpired : !canComplete}
-            data-testid={TESTIDS.pictionaryDrawingSubmitButton}
-          >
-            {isReady ? '继续编辑' : '完成编辑'}
-          </ReadyToggleButton>
+          <SubmissionControls
+            deadlineAt={state.deadlineAt}
+            editing={editing}
+            busy={busy}
+            disabled={isExpired || (editing && !canComplete)}
+            submitKey={submitKey}
+            onEdit={() => setRevising(true)}
+            submitTestId={TESTIDS.pictionaryDrawingSubmitButton}
+            editTestId={TESTIDS.pictionaryDrawingSubmitButton}
+          />
         </>
       }
     >

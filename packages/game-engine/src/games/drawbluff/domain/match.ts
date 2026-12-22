@@ -56,6 +56,7 @@ export interface DrawbluffPictureResult {
 }
 
 export interface DrawbluffMatch {
+  readonly deadlineAt: number | null;
   readonly stage:
     | 'waitingWords'
     | 'wordError'
@@ -119,6 +120,7 @@ export function createDrawbluffMatch(seats: readonly number[], rounds: number): 
   const orderedSeats = [...seats].sort((a, b) => a - b);
   const zeroes = Object.fromEntries(orderedSeats.map((seat) => [seat, 0]));
   return {
+    deadlineAt: null,
     stage: 'waitingWords',
     round: 1,
     rounds,
@@ -199,7 +201,6 @@ export function reserveDrawbluffArtwork(
   if (match.stage !== 'drawing') return rejected('drawbluff_phase_invalid');
   const artwork = match.artworks.find((entry) => entry.artistSeat === seat);
   if (artwork === undefined) return rejected('drawbluff_not_participant');
-  if (artwork.media !== null) return rejected('drawbluff_already_submitted');
   if (submissionId.length === 0 || entryId.length === 0)
     throw new Error('Invalid Drawbluff drawing reservation');
   return accepted({
@@ -218,7 +219,7 @@ export function commitDrawbluffArtwork(
   if (match.stage !== 'drawing') return rejected('drawbluff_phase_invalid');
   const artwork = match.artworks.find((entry) => entry.artistSeat === seat);
   if (artwork === undefined) return rejected('drawbluff_not_participant');
-  if (artwork.media !== null) return rejected('drawbluff_already_submitted');
+  if (artwork.media?.entryId === media.entryId) return rejected('drawbluff_already_submitted');
   if (artwork.reservation === null || artwork.reservation.entryId !== media.entryId)
     return rejected('drawbluff_reservation_invalid');
   if (
@@ -233,48 +234,44 @@ export function commitDrawbluffArtwork(
   const artworks = match.artworks.map((entry) =>
     entry.artistSeat === seat ? { ...entry, media } : entry,
   );
-  return accepted({
-    ...match,
-    artworks,
-    stage: artworks.every((entry) => entry.media !== null) ? 'writing' : 'drawing',
-  });
+  return accepted({ ...match, artworks });
 }
 
 export function submitDrawbluffAnswer(
   match: DrawbluffMatch,
   seat: number,
   text: string,
-  randomSeed: string,
 ): DrawbluffMatchResult {
   if (match.stage !== 'writing') return rejected('drawbluff_phase_invalid');
   if (!isGuesser(match, seat)) return rejected('drawbluff_not_guesser');
-  if (match.answers.some((answer) => answer.seat === seat))
-    return rejected('drawbluff_already_submitted');
   if (text.length > DRAWBLUFF_ANSWER_MAX_LENGTH) return rejected('drawbluff_answer_too_long');
   const answer = text.trim();
   if (answer.length === 0) return rejected('drawbluff_answer_empty');
   const artwork = currentArtwork(match);
+  const others = match.answers.filter((entry) => entry.seat !== seat);
   if (
     isDuplicateDrawbluffAnswer(
       answer,
       artwork.prompt,
-      match.answers.map((answer) => answer.text),
+      others.map((entry) => entry.text),
     )
   )
     return rejected('drawbluff_answer_duplicate');
-  const answers = [...match.answers, { seat, text: answer }];
-  if (answers.length !== match.seats.length - 1) return accepted({ ...match, answers });
+  return accepted({ ...match, answers: [...others, { seat, text: answer }] });
+}
+
+function openVoting(match: DrawbluffMatch, randomSeed: string): DrawbluffMatchResult {
+  const artwork = currentArtwork(match);
   const shuffled = shuffleArray(
     [
       { text: artwork.prompt, authorSeat: null },
-      ...answers.map((answer) => ({ text: answer.text, authorSeat: answer.seat })),
+      ...match.answers.map((answer) => ({ text: answer.text, authorSeat: answer.seat })),
     ],
     createSeededRng(`${randomSeed}:drawbluff-choices`),
   );
   return accepted({
     ...match,
     stage: 'voting',
-    answers,
     choices: shuffled.map((choice, index) => ({ ...choice, id: `choice-${index}` })),
   });
 }
@@ -286,13 +283,48 @@ export function voteDrawbluffAnswer(
 ): DrawbluffMatchResult {
   if (match.stage !== 'voting') return rejected('drawbluff_phase_invalid');
   if (!isGuesser(match, seat)) return rejected('drawbluff_not_guesser');
-  if (match.votes.some((vote) => vote.seat === seat))
-    return rejected('drawbluff_already_submitted');
   const choice = match.choices.find((option) => option.id === optionId);
   if (choice === undefined) return rejected('drawbluff_option_invalid');
   if (choice.authorSeat === seat) return rejected('drawbluff_own_answer');
-  const votes = [...match.votes, { seat, optionId }];
-  if (votes.length !== match.seats.length - 1) return accepted({ ...match, votes });
+  const votes = [...match.votes.filter((entry) => entry.seat !== seat), { seat, optionId }];
+  return accepted({ ...match, votes });
+}
+
+export function isDrawbluffStageComplete(match: DrawbluffMatch): boolean {
+  switch (match.stage) {
+    case 'drawing':
+      return (
+        match.artworks.length === match.seats.length &&
+        match.artworks.every((entry) => entry.media !== null)
+      );
+    case 'writing':
+      return match.answers.length === match.seats.length - 1;
+    case 'voting':
+      return match.votes.length === match.seats.length - 1;
+    default:
+      return false;
+  }
+}
+
+export function settleDrawbluffStage(
+  current: DrawbluffMatch,
+  randomSeed: string,
+): DrawbluffMatchResult {
+  if (!isDrawbluffStageComplete(current)) return rejected('drawbluff_phase_invalid');
+  const match = { ...current, deadlineAt: null };
+  if (match.stage === 'drawing') {
+    return accepted({
+      ...match,
+      stage: 'writing',
+      artworks: match.artworks.map((entry) =>
+        entry.reservation?.entryId === entry.media?.entryId
+          ? entry
+          : { ...entry, reservation: null },
+      ),
+    });
+  }
+  if (match.stage === 'writing') return openVoting(match, randomSeed);
+  const { votes } = match;
   const result = scoreDrawbluffDrawing({
     seats: match.seats,
     artistSeat: currentArtwork(match).artistSeat,

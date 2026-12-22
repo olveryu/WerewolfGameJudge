@@ -54,13 +54,6 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
     expectReject: (command: StoryRelayCommand, reason: string) =>
       session.expectReject(command, reason, 'host'),
     taskIdentity,
-    finish() {
-      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
-        send(
-          { type: 'storyrelay.task.ready.set', ...taskIdentity(seat), isReady: true },
-          seat === 0 ? null : seat,
-        );
-    },
     expire() {
       if (session.state.deadlineAt === null) throw new Error('Missing deadline');
       session.setNow(session.state.deadlineAt);
@@ -83,9 +76,9 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
     },
     playRound() {
       for (let step = 0; step < NUMBER_OF_PLAYERS; step += 1) {
-        this.finish();
         for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
           this.submit(seat, `step-${step}-seat-${seat}`);
+        this.expire();
         this.expire();
       }
     },
@@ -95,7 +88,6 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
 describe('Story Relay relay-chain contract', () => {
   it('restarts atomically, retaining the room but discarding the active story', () => {
     const gameSession = game();
-    gameSession.finish();
     gameSession.submit(0, '第一段');
     const before = gameSession.state;
     const command = {
@@ -180,9 +172,9 @@ describe('Story Relay relay-chain contract', () => {
           expect(Object.keys(task.previousEntry!).sort()).toEqual(['kind', 'text']);
         }
       }
-      session.finish();
       for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
         session.submit(seat, `step-${step}-seat-${seat}`);
+      session.expire();
       session.expire();
     }
     expect(session.state.phase).toBe('gallery');
@@ -237,16 +229,13 @@ describe('Story Relay relay-chain contract', () => {
     const session = game();
     const revision = () => session.state.phaseRevision;
     const afterStart = revision();
-    session.send(
-      { type: 'storyrelay.task.ready.set', ...session.taskIdentity(0), isReady: true },
-      null,
-    );
-    expect(revision()).toBe(afterStart);
-    session.finish();
-    expect(revision()).toBe(afterStart + 1);
     session.submit(0, 'first');
-    expect(revision()).toBe(afterStart + 1);
+    expect(revision()).toBe(afterStart);
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1) session.submit(seat, `seat-${seat}`);
+    expect(revision()).toBe(afterStart + 1);
+    session.submit(0, 'replacement');
+    expect(revision()).toBe(afterStart + 1);
+    session.expire();
     expect(revision()).toBe(afterStart + 2);
     const before = session.state;
     // The settle command carries no revision (D3), so the stale-revision

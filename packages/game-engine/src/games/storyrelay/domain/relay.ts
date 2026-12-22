@@ -86,7 +86,6 @@ export function createStoryRelayRelayKit(
     commit: (events, effects = []) => commitStoryRelay(events, effects),
     phaseChanged: (phase, deadlineAt, stepIndex, gallery) =>
       storyRelayPhase(state, phase, deadlineAt, stepIndex, gallery),
-    taskReady: (seat, isReady) => ({ type: 'storyrelay.task.ready', seat, isReady }),
     entryAppended: (chainId, entry) => ({ type: 'storyrelay.entries.appended', chainId, entry }),
     roundCompleted: (completedAt) => ({ type: 'storyrelay.round.completed', completedAt }),
     completionEffect: (payload) => ({ type: 'storyrelay.game.completed', payload }),
@@ -125,13 +124,7 @@ export function getStoryRelayTaskForSeat(
   );
 }
 
-const STORY_RELAY_TASK_HOOKS: RelayTaskHooks<
-  StoryRelayEntry,
-  StoryRelayPreviousEntry,
-  StoryRelayEvent,
-  StoryRelayEffect,
-  StoryRelayCompletionPayload
-> = {
+const STORY_RELAY_TASK_HOOKS: RelayTaskHooks<StoryRelayEntry, StoryRelayPreviousEntry> = {
   stripPreviousEntry: stripStoryRelayPreviousEntry,
   validateText: (text) => text.trim().length > 0 && text.length <= STORY_RELAY_TEXT_MAX_LENGTH,
   buildEntry: (submission, seat, context) =>
@@ -149,10 +142,6 @@ const STORY_RELAY_TASK_HOOKS: RelayTaskHooks<
           authorSeat: seat,
           submittedAt: context.nowMs,
         },
-  onRoundCompleted: (kit, _state, _appended, nowMs) => ({
-    events: [kit.roundCompleted(nowMs)],
-    effects: [],
-  }),
 };
 
 function buildStoryRelayCompletionPayload(
@@ -190,12 +179,11 @@ function buildStoryRelayCompletionPayload(
 type TaskCommand = Extract<
   StoryRelayCommand,
   {
-    readonly type:
-      'storyrelay.task.ready.set' | 'storyrelay.text.submit' | 'storyrelay.task.empty.submit';
+    readonly type: 'storyrelay.text.submit' | 'storyrelay.task.empty.submit';
   }
 >;
 
-/** Decides authenticated readiness or final text, rejecting stale task identity and duplicate submissions. */
+/** Decides authenticated text and skip submissions. */
 export function decideStoryRelayTask(
   state: StoryRelayState,
   command: TaskCommand,
@@ -207,11 +195,9 @@ export function decideStoryRelayTask(
     chainId: command.chainId,
   };
   const relayCommand: RelayTaskCommand =
-    command.type === 'storyrelay.task.ready.set'
-      ? { ...identity, kind: 'ready', isReady: command.isReady }
-      : command.type === 'storyrelay.text.submit'
-        ? { ...identity, kind: 'text', text: command.text }
-        : { ...identity, kind: 'empty' };
+    command.type === 'storyrelay.text.submit'
+      ? { ...identity, kind: 'text', text: command.text }
+      : { ...identity, kind: 'empty' };
   return decideRelayTask(
     createStoryRelayRelayKit(state),
     state,
@@ -279,13 +265,6 @@ export const STORY_RELAY_EXPIRE_HOOKS: RelayExpireHooks<
         effects,
       );
     }
-    const deadlineAt = relayDeadline(nowMs, state.config.writingDurationSeconds);
-    const settleEffect = relaySettleDueEffect(kit, state, state.stepIndex + 1, deadlineAt);
-    const effects: StoryRelayEffect[] = [];
-    if (settleEffect !== null) effects.push(settleEffect);
-    return kit.commit(
-      [kit.phaseChanged('answering', deadlineAt, state.stepIndex + 1, null)],
-      effects,
-    );
+    return kit.commit([kit.phaseChanged('answering', null, state.stepIndex + 1, null)]);
   },
 };

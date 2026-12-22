@@ -27,6 +27,7 @@ const choice = z.strictObject({
   authorSeat: seat.nullable(),
 });
 const viewSchema: z.ZodType<DrawbluffMatchView> = z.strictObject({
+  deadlineAt: z.int().nonnegative().nullable(),
   stage: z.enum([
     'waitingWords',
     'wordError',

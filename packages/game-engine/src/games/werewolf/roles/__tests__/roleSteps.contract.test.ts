@@ -218,6 +218,13 @@ describe('werewolf role definitions', () => {
     };
 
     submit(1, 'wolfKill', [3]);
+    submit(1, 'wolfKillAbstain');
+    expect(presentStep(runtime, state, 1)?.actions).toContainEqual(
+      expect.objectContaining({ key: 'wolfKillWithdraw', label: '撤回袭击投票' }),
+    );
+    submit(1, 'wolfKillWithdraw');
+    expect(slice.records.wolfKill?.bySeat[1]?.submissions).toEqual([]);
+    submit(1, 'wolfKill', [3]);
     submit(2, 'wolfKill', [3]);
     expect(presentStep(runtime, state, 1)?.progress).toEqual({ done: 2, total: 2 });
     const countdown = evaluateStepProgress(runtime, state, 100)[0];
@@ -228,13 +235,11 @@ describe('werewolf role definitions', () => {
     expect(slice.records.wolfKill?.bySeat[1]?.submissions).toEqual([
       { actionKey: 'wolfKillAbstain', seats: [], cardIndex: null },
     ]);
-    expect(presentStep(runtime, state, 1)?.actions).toContainEqual(
-      expect.objectContaining({ key: 'wolfKillWithdraw', label: '撤回袭击投票' }),
+    expect(presentStep(runtime, state, 1)?.actions).not.toContainEqual(
+      expect.objectContaining({ key: 'wolfKillWithdraw' }),
     );
-    submit(1, 'wolfKillWithdraw');
-    expect(slice.records.wolfKill?.bySeat[1]?.submissions).toEqual([]);
-    expect(presentStep(runtime, state, 1)?.progress).toEqual({ done: 1, total: 2 });
-    expect(evaluateStepProgress(runtime, state, 200)).toEqual([{ type: 'deadlineCleared' }]);
+    expect(presentStep(runtime, state, 1)?.progress).toEqual({ done: 2, total: 2 });
+    expect(evaluateStepProgress(runtime, state, 200)).toEqual([]);
   });
 
   it.each([

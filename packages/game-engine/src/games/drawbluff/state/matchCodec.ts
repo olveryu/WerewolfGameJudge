@@ -40,6 +40,7 @@ const picture = z.strictObject({
   gains: counts,
 });
 const matchSchema: z.ZodType<DrawbluffMatch> = z.strictObject({
+  deadlineAt: z.int().nonnegative().nullable(),
   stage: z.enum([
     'waitingWords',
     'wordError',
@@ -131,8 +132,10 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
     throw new Error('Unexpected Drawbluff word choices');
   }
   if (
-    match.artworks.some(
-      (entry) => entry.media !== null && entry.media.entryId !== entry.reservation?.entryId,
+    match.artworks.some((entry) =>
+      match.stage === 'drawing'
+        ? entry.media !== null && entry.reservation === null
+        : entry.reservation !== null && entry.media?.entryId !== entry.reservation.entryId,
     )
   ) {
     throw new Error('Drawbluff artwork lacks its reservation');
@@ -149,6 +152,8 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
   const artist = match.artworks[match.pictureIndex]?.artistSeat;
   const isGuesser = (value: number) => uniqueSeats.has(value) && value !== artist;
   if (
+    new Set(match.answers.map((answer) => answer.text)).size !== match.answers.length ||
+    match.answers.some((answer) => answer.text === match.artworks[match.pictureIndex]?.prompt) ||
     new Set(match.answers.map((answer) => answer.seat)).size !== match.answers.length ||
     match.answers.some((answer) => !isGuesser(answer.seat)) ||
     new Set(match.votes.map((entry) => entry.seat)).size !== match.votes.length ||

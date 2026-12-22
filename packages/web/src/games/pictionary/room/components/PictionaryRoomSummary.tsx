@@ -21,14 +21,6 @@ export function createPictionaryRoomSummarySettings(config: PictionaryConfig) {
   return [
     { label: '总棒数', value: `${config.numberOfPlayers} 棒` },
     {
-      label: '绘画时限',
-      value: formatDurationOption(config.drawingDurationSeconds),
-    },
-    {
-      label: '文字时限',
-      value: formatDurationOption(config.guessDurationSeconds),
-    },
-    {
       label: '每棒间隔',
       value: formatDurationOption(config.transitionDurationSeconds),
     },

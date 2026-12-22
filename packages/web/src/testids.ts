@@ -293,13 +293,11 @@ export const TESTIDS = {
   // Avalon vote / quest modals
   avalonVoteModal: 'avalon-vote-modal',
   avalonVoteTeam: (seat: number) => `avalon-vote-team-${seat}`,
-  avalonVoteCountdown: 'avalon-vote-countdown',
   avalonVotePendingSeats: 'avalon-vote-pending-seats',
   avalonVoteApprove: 'avalon-vote-approve',
   avalonVoteReject: 'avalon-vote-reject',
   avalonVoteClose: 'avalon-vote-close',
   avalonQuestModal: 'avalon-quest-modal',
-  avalonQuestCountdown: 'avalon-quest-countdown',
   avalonQuestPendingSeats: 'avalon-quest-pending-seats',
   avalonQuestSuccess: 'avalon-quest-success',
   avalonQuestFail: 'avalon-quest-fail',
@@ -483,7 +481,6 @@ export const TESTIDS = {
 
   // Pictionary
   pictionaryStageFrame: 'pictionary-stage-frame',
-  pictionaryReadyStatus: 'pictionary-ready-status',
   pictionaryWaitingCard: 'pictionary-waiting-card',
   pictionaryDrawingImage: 'pictionary-drawing-image',
   pictionaryDrawingFullscreenCloseButton: 'pictionary-drawing-fullscreen-close-button',
@@ -504,7 +501,6 @@ export const TESTIDS = {
   storyRelayTask: 'storyrelay-task',
   storyRelayEditor: 'storyrelay-editor',
   storyRelayReady: 'storyrelay-ready',
-  storyRelayReadyStatus: 'storyrelay-ready-status',
   storyRelayWaitingCard: 'storyrelay-waiting-card',
   storyRelayPreviousEntry: 'storyrelay-previous-entry',
   storyRelayGallery: 'storyrelay-gallery',
@@ -541,6 +537,7 @@ export const TESTIDS = {
   drawbluffAnswerTask: 'drawbluff-answer-task',
   drawbluffAnswerInput: 'drawbluff-answer-input',
   drawbluffAnswerSubmit: 'drawbluff-answer-submit',
+  drawbluffAnswerEdit: 'drawbluff-answer-edit',
   drawbluffAnswerError: 'drawbluff-answer-error',
   drawbluffAnswerSubmitted: 'drawbluff-answer-submitted',
   drawbluffVoteTask: 'drawbluff-vote-task',

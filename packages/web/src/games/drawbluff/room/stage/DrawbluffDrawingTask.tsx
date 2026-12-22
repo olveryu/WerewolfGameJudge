@@ -1,6 +1,5 @@
-import { Button } from '@/components/Button';
 import { useGroupHold } from '@/components/keyGroup';
-import type { KeySpec } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
@@ -16,6 +15,7 @@ import {
 import type { DrawingPainter } from '@/features/drawing/services/createDrawingRenderer';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { TESTIDS } from '@/testids';
 import IconBrushOutline from '~icons/ion/brush-outline';
 
@@ -26,7 +26,8 @@ export interface DrawbluffDrawingTaskProps {
   readonly color: DrawingColor;
   readonly width: DrawingWidth;
   readonly painter: DrawingPainter;
-  readonly submitPress: KeySpec;
+  readonly submitKey: SubmitKey;
+  readonly deadlineAt: number | null;
   readonly onToolChange: (tool: DrawingTool) => void;
   readonly onColorChange: (color: string) => void;
   readonly onWidthChange: (width: number) => void;
@@ -73,7 +74,13 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
       footer={
         <>
           {toolbar}
-          <Button {...props.submitPress}>完成作画</Button>
+          <SubmissionControls
+            deadlineAt={props.deadlineAt}
+            editing
+            busy={drawingInFlight}
+            disabled={props.elements.length === 0}
+            submitKey={props.submitKey}
+          />
         </>
       }
     >

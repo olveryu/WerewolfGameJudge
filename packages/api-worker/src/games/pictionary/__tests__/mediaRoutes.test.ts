@@ -45,8 +45,6 @@ async function createPictionaryRoom(token: string): Promise<RoomIdentity> {
       config: {
         ...DEFAULT_PICTIONARY_CONFIG,
         numberOfPlayers: 4,
-        drawingDurationSeconds: null,
-        guessDurationSeconds: null,
         transitionDurationSeconds: 0,
         galleryItemDurationSeconds: null,
       },
@@ -90,19 +88,17 @@ async function dispatchCommand(
   return result.snapshot.state;
 }
 
-/**
- * Advances the live transition through its parked settle row (alarm
- * path): this fixture sets `transitionDurationSeconds: 0`, so the
- * transition row is already due the moment it is parked and the room
- * alarm drains it. If the runtime already fired the alarm between the
- * submits and this call, the drain is a no-op and the fresh read
- * below still returns the advanced phase — either way the phase has
- * moved on. No state or row is rewritten here.
- */
+// Move past the submission deadline and drain the zero-duration transition.
 async function advancePhaseViaAlarm(room: RoomIdentity): Promise<PictionaryState> {
   const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(room.roomId));
   await runInDurableObject(stub, async (instance: GameRoomRuntime) => {
-    await instance.alarm();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5001);
+    try {
+      await instance.alarm();
+      await instance.alarm();
+    } finally {
+      now.mockRestore();
+    }
   });
   const snapshot = await stub.getSnapshot({ ...room, creationId: 'pictionary-media-bot-control' });
   if (snapshot === null) throw new Error('Pictionary test room is missing');
@@ -167,24 +163,6 @@ async function commitSeatDrawing(
   return result.snapshot.state;
 }
 
-async function markEverySeatReady(
-  room: RoomIdentity,
-  token: string,
-  state: PictionaryState,
-): Promise<PictionaryState> {
-  let nextState = state;
-  for (let seat = 0; seat < nextState.config.numberOfPlayers; seat += 1) {
-    nextState = await dispatchCommand(
-      room,
-      token,
-      { type: 'pictionary.task.ready.set', isReady: true },
-      seat === 0 ? null : seat,
-    );
-  }
-  expect(nextState.phase).toBe('settling');
-  return nextState;
-}
-
 beforeEach(async () => {
   commandSequence = 0;
   await env.DB.exec(
@@ -217,7 +195,6 @@ describe('Pictionary current persisted relay state', () => {
       { type: 'pictionary.game.begin' },
       null,
     );
-    state = await markEverySeatReady(room, host.access_token, state);
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = await dispatchCommand(
         room,
@@ -230,7 +207,6 @@ describe('Pictionary current persisted relay state', () => {
       );
     }
     state = await advancePhaseViaAlarm(room);
-    state = await markEverySeatReady(room, host.access_token, state);
     state = await dispatchCommand(
       room,
       host.access_token,
@@ -327,7 +303,6 @@ describe('Pictionary spectator media', () => {
       null,
     );
     for (let step = 0; step < 2; step += 1) {
-      state = await markEverySeatReady(room, host.access_token, state);
       for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
         state =
           step === 0
@@ -367,7 +342,6 @@ describe('Pictionary spectator media', () => {
       { type: 'pictionary.game.begin' },
       null,
     );
-    state = await markEverySeatReady(room, host.access_token, state);
     for (let seat = 0; seat < 4; seat += 1) {
       state = await dispatchCommand(
         room,
@@ -377,7 +351,6 @@ describe('Pictionary spectator media', () => {
       );
     }
     state = await advancePhaseViaAlarm(room);
-    state = await markEverySeatReady(room, host.access_token, state);
     state = await dispatchCommand(
       room,
       host.access_token,
@@ -533,7 +506,6 @@ describe('Pictionary spectator media', () => {
       state = await commitSeatDrawing(room, host.access_token, seat, seat);
     }
     state = await advancePhaseViaAlarm(room);
-    state = await markEverySeatReady(room, host.access_token, state);
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = await dispatchCommand(
         room,
@@ -543,7 +515,6 @@ describe('Pictionary spectator media', () => {
       );
     }
     state = await advancePhaseViaAlarm(room);
-    state = await markEverySeatReady(room, host.access_token, state);
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = await commitSeatDrawing(room, host.access_token, seat, seat === 0 ? null : seat);
     }
@@ -564,7 +535,7 @@ describe('Pictionary spectator media', () => {
       null,
     );
     await dispatchCommand(room, host.access_token, { type: 'room.seat.fillBots' }, null);
-    let state = await dispatchCommand(
+    const state = await dispatchCommand(
       room,
       host.access_token,
       { type: 'pictionary.game.begin' },
@@ -585,7 +556,6 @@ describe('Pictionary spectator media', () => {
       host.access_token,
     );
     expect(removedCommand.status).toBe(400);
-    state = await markEverySeatReady(room, host.access_token, state);
     const oldProtocol = await postJson(
       '/room/command',
       {
@@ -647,7 +617,6 @@ describe('Pictionary controlled bot media', () => {
     );
     state = await dispatchCommand(room, host.access_token, { type: 'room.seat.fillBots' }, null);
     state = await dispatchCommand(room, host.access_token, { type: 'pictionary.game.begin' }, null);
-    state = await markEverySeatReady(room, host.access_token, state);
     for (let seat = 0; seat < 4; seat += 1) {
       state = await dispatchCommand(
         room,
@@ -656,10 +625,9 @@ describe('Pictionary controlled bot media', () => {
         seat === 0 ? null : seat,
       );
     }
-    expect(state.phase).toBe('transition');
+    expect(state.deadlineAt).not.toBeNull();
     state = await advancePhaseViaAlarm(room);
     expect(state).toMatchObject({ phase: 'answering', stepIndex: 1 });
-    state = await markEverySeatReady(room, host.access_token, state);
 
     state = await dispatchCommand(
       room,
@@ -697,7 +665,7 @@ describe('Pictionary controlled bot media', () => {
     state = await commitSeatDrawing(room, host.access_token, 0, null);
     state = await commitSeatDrawing(room, host.access_token, 2, 2);
     state = await commitSeatDrawing(room, host.access_token, 3, 3);
-    expect(state.phase).toBe('transition');
+    expect(state.deadlineAt).not.toBeNull();
     state = await advancePhaseViaAlarm(room);
     expect(state).toMatchObject({ phase: 'answering', stepIndex: 2 });
 

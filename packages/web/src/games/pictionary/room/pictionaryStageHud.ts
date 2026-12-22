@@ -4,8 +4,6 @@
  */
 
 import {
-  getPictionaryAnswerDurationSeconds,
-  getPictionaryExpectedKind,
   getPictionaryRelayStepCount,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
@@ -29,7 +27,7 @@ export interface PictionaryStageHudInput {
 
 const PENDING_LABEL = '作答中';
 
-/** Every seat answers at once, so the roster has no acting seat; bots hand in on their own. */
+/** Every seat answers at once, so the roster has no acting seat; the host controls bot seats. */
 function createSubmissionRoster(seats: RoomSeatDataSource): RoomStageRosterModel {
   const { done, total } = countRoomStageRoster(
     groupRoomStageRoster(seats, { actingSeat: null, pendingLabel: PENDING_LABEL }),
@@ -47,20 +45,6 @@ function createSubmissionRoster(seats: RoomSeatDataSource): RoomStageRosterModel
   };
 }
 
-function getAnsweringTimerLabel(stepIndex: number): string {
-  if (getPictionaryExpectedKind(stepIndex) === 'drawing') return '作画';
-  return stepIndex === 0 ? '出题' : '猜词';
-}
-
-function createAnsweringTimer(input: PictionaryStageHudInput): RoomStageTimerModel {
-  const { state, remainingSeconds } = input;
-  const totalSeconds = getPictionaryAnswerDurationSeconds(state, state.stepIndex);
-  if ((totalSeconds === null) !== (remainingSeconds === null)) {
-    throw new Error('Pictionary answering deadline disagrees with the configured duration');
-  }
-  return { label: getAnsweringTimerLabel(state.stepIndex), remainingSeconds, totalSeconds };
-}
-
 /** A zero-second handoff has nothing to count down. */
 function createTransitionTimer(input: PictionaryStageHudInput): RoomStageTimerModel | null {
   const totalSeconds = input.state.config.transitionDurationSeconds;
@@ -72,12 +56,12 @@ function createTransitionTimer(input: PictionaryStageHudInput): RoomStageTimerMo
 }
 
 /**
- * Builds the information bar for answering, transition and settling; null for the lobby, the
+ * Builds the information bar for answering and transition; null for the lobby, the
  * gallery and a finished round, which are not stage content.
  */
 export function createPictionaryStageHud(input: PictionaryStageHudInput): RoomStageHudModel | null {
   const { state } = input;
-  if (state.phase !== 'answering' && state.phase !== 'transition' && state.phase !== 'settling') {
+  if (state.phase !== 'answering' && state.phase !== 'transition') {
     return null;
   }
   const stepChips: readonly RoomStageChip[] = [
@@ -93,7 +77,7 @@ export function createPictionaryStageHud(input: PictionaryStageHudInput): RoomSt
       return {
         chips: stepChips,
         roster: createSubmissionRoster(input.seats),
-        timer: createAnsweringTimer(input),
+        timer: null,
         secondaryChips: [],
       };
     case 'transition':
@@ -101,14 +85,6 @@ export function createPictionaryStageHud(input: PictionaryStageHudInput): RoomSt
         chips: stepChips,
         roster: null,
         timer: createTransitionTimer(input),
-        secondaryChips: [],
-      };
-    case 'settling':
-      // Collection waits for explicit submissions: settling has no deadline.
-      return {
-        chips: stepChips,
-        roster: createSubmissionRoster(input.seats),
-        timer: null,
         secondaryChips: [],
       };
   }

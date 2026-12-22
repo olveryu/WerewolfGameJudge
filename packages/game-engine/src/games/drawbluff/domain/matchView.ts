@@ -1,6 +1,7 @@
 import type { DrawbluffMatch, DrawbluffMatchVote, DrawbluffReaction } from './match';
 
 export interface DrawbluffMatchView {
+  readonly deadlineAt: number | null;
   readonly stage: DrawbluffMatch['stage'];
   readonly round: number;
   readonly rounds: number;
@@ -75,6 +76,7 @@ export function projectDrawbluffMatch(
     throw new Error('Current Drawbluff picture has no committed media');
   const revealed = match.stage === 'reveal';
   return {
+    deadlineAt: match.deadlineAt,
     stage: match.stage,
     round: match.round,
     rounds: match.rounds,

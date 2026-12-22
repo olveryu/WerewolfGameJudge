@@ -2,7 +2,6 @@
 
 import {
   getPictionaryOccupiedSeatCount,
-  getPictionaryTaskForSeat,
   isPictionaryRoomFull,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
@@ -57,26 +56,12 @@ interface PictionarySeatSourceInput {
 
 const PICTIONARY_SUBMISSION_LABELS = { done: '已提交', pending: '作答中' } as const;
 
-/**
- * While answering, a seat that marked its task done has handed it in; while settling, a seat
- * has handed in once its entry landed, and a reserved drawing is still uploading.
- */
 function getPictionarySeatStatus(
   state: PictionaryState,
   seat: number,
 ): RoomSeatViewModel['statusBadge'] {
-  if (state.phase !== 'answering' && state.phase !== 'settling') return null;
-  const task = getPictionaryTaskForSeat(state, seat);
-  if (task === null) return null;
-  if (state.phase === 'answering') {
-    return submissionStatusBadge(PICTIONARY_SUBMISSION_LABELS, state.readySeats.includes(seat));
-  }
-  if (task.chain.entries.length > state.stepIndex)
-    return submissionStatusBadge(PICTIONARY_SUBMISSION_LABELS, true);
-  if (state.reservations.some((reservation) => reservation.authorSeat === seat)) {
-    return { label: '上传中', tone: 'info' };
-  }
-  return submissionStatusBadge(PICTIONARY_SUBMISSION_LABELS, false);
+  if (state.phase !== 'answering') return null;
+  return submissionStatusBadge(PICTIONARY_SUBMISSION_LABELS, state.readySeats.includes(seat));
 }
 
 export function createPictionarySeatDataSource(

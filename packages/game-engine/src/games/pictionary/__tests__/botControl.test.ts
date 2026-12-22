@@ -60,10 +60,7 @@ function applyDecision(
   if (decision.kind !== 'commit') {
     throw new Error(`Expected committed Pictionary decision, received ${decision.reason}`);
   }
-  return decision.events.reduce(
-    (nextState, event) => pictionaryEngine.normalize(pictionaryEngine.evolve(nextState, event)),
-    state,
-  );
+  return pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state));
 }
 
 function dispatch(
@@ -96,20 +93,8 @@ function createBotRound(): PictionaryState {
   return dispatch(state, { type: 'pictionary.game.begin' }, userContext('host'));
 }
 
-function markEverySeatReady(state: PictionaryState): PictionaryState {
-  let nextState = state;
-  for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
-    nextState = dispatch(
-      nextState,
-      { type: 'pictionary.task.ready.set', isReady: true },
-      userContext('host', seat === 0 && getPictionaryUserSeat(state, 'host') === 0 ? null : seat),
-    );
-  }
-  return nextState;
-}
-
 function advanceToDrawingCollection(state: PictionaryState): PictionaryState {
-  let nextState = markEverySeatReady(state);
+  let nextState = state;
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     nextState = dispatch(
       nextState,
@@ -123,8 +108,8 @@ function advanceToDrawingCollection(state: PictionaryState): PictionaryState {
     { type: 'pictionary.phase.settleExpired' },
     systemContext(nextState.deadlineAt),
   );
-  nextState = markEverySeatReady(nextState);
-  expect(nextState.phase).toBe('settling');
+  nextState = expireCurrentPhase(nextState);
+  expect(nextState.phase).toBe('answering');
   expect(getPictionaryExpectedKind(nextState.stepIndex)).toBe('drawing');
   return nextState;
 }
@@ -238,11 +223,10 @@ describe('Pictionary bot control', () => {
     state = dispatch(state, { type: 'room.seat.fillBots' }, userContext('host'));
     state = dispatch(state, { type: 'pictionary.game.begin' }, userContext('host'));
 
-    state = expireCurrentPhase(state);
-    expect(state.phase).toBe('settling');
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(state, { type: 'pictionary.task.empty.submit' }, userContext('host', seat));
     }
+    state = expireCurrentPhase(state);
     expect(state.phase).toBe('transition');
     state = expireCurrentPhase(state);
 

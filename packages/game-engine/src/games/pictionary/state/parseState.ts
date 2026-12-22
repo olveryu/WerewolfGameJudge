@@ -32,14 +32,7 @@ import {
   type PictionaryState,
 } from './types';
 
-const PICTIONARY_PHASES = [
-  'lobby',
-  'answering',
-  'settling',
-  'transition',
-  'gallery',
-  'ended',
-] as const;
+const PICTIONARY_PHASES = ['lobby', 'answering', 'transition', 'gallery', 'ended'] as const;
 
 function parseGameType(value: unknown, path: string): PictionaryGameType {
   if (value !== PICTIONARY_GAME_TYPE) return failDecode(path, PICTIONARY_GAME_TYPE);

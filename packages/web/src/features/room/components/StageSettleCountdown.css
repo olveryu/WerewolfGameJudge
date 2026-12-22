@@ -1,0 +1,15 @@
+.stage-settle-countdown {
+  grid-column: 1 / -1;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.submission-controls {
+  display: grid;
+  gap: var(--space-tight);
+  min-width: 0;
+}

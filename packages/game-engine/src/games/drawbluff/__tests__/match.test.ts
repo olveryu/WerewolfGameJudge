@@ -8,6 +8,7 @@ import {
   type DrawbluffMatchResult,
   reactToDrawbluffArtwork,
   reserveDrawbluffArtwork,
+  settleDrawbluffStage,
   submitDrawbluffAnswer,
   voteDrawbluffAnswer,
 } from '../domain/match';
@@ -78,10 +79,10 @@ describe('Drawbluff match', () => {
       reason: 'drawbluff_reservation_invalid',
     });
     match = accepted(commitDrawbluffArtwork(match, 0, { ...media, entryId: 'retry-entry' }));
-    expect(reserveDrawbluffArtwork(match, 0, 'again', 'again-entry')).toEqual({
-      kind: 'rejected',
-      reason: 'drawbluff_already_submitted',
-    });
+    match = accepted(reserveDrawbluffArtwork(match, 0, 'again', 'again-entry'));
+    expect(match.artworks[0]?.media?.entryId).toBe('retry-entry');
+    match = accepted(commitDrawbluffArtwork(match, 0, { ...media, entryId: 'again-entry' }));
+    expect(match.artworks[0]?.media?.entryId).toBe('again-entry');
   });
 
   it('waits for all drawings, answers and votes, then lets the host advance', () => {
@@ -94,32 +95,40 @@ describe('Drawbluff match', () => {
     }
     match = accepted(reserveDrawbluffArtwork(match, 3, 'submission-3', 'entry-3'));
     match = accepted(commitDrawbluffArtwork(match, 3, { ...media, entryId: 'entry-3' }));
+    match = accepted(settleDrawbluffStage(match, 'seed'));
     expect(match.stage).toBe('writing');
-    expect(submitDrawbluffAnswer(match, 1, ' 猫 ', 'seed')).toEqual({
+    expect(submitDrawbluffAnswer(match, 1, ' 猫 ')).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_duplicate',
     });
-    expect(submitDrawbluffAnswer(match, 1, '   ', 'seed')).toEqual({
+    expect(submitDrawbluffAnswer(match, 1, '   ')).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_empty',
     });
-    expect(submitDrawbluffAnswer(match, 1, '字'.repeat(33), 'seed')).toEqual({
+    expect(submitDrawbluffAnswer(match, 1, '字'.repeat(33))).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_too_long',
     });
-    match = accepted(submitDrawbluffAnswer(match, 1, ' 兔 ', 'seed'));
+    match = accepted(submitDrawbluffAnswer(match, 1, ' 兔 '));
     expect(match.answers[0]?.text).toBe('兔');
-    expect(submitDrawbluffAnswer(match, 2, ' 兔 ', 'seed')).toEqual({
+    expect(submitDrawbluffAnswer(match, 2, ' 兔 ')).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_duplicate',
     });
-    match = accepted(submitDrawbluffAnswer(match, 2, '猪', 'seed'));
+    match = accepted(submitDrawbluffAnswer(match, 2, '猪'));
     expect(match.stage).toBe('writing');
-    match = accepted(submitDrawbluffAnswer(match, 3, '马', 'seed'));
+    match = accepted(submitDrawbluffAnswer(match, 3, '马'));
+    expect(submitDrawbluffAnswer(match, 1, ' 马 ')).toMatchObject({
+      reason: 'drawbluff_answer_duplicate',
+    });
+    match = accepted(submitDrawbluffAnswer(match, 1, '熊'));
+    expect(match.choices).toEqual([]);
+    match = accepted(settleDrawbluffStage(match, 'seed'));
     expect(match.stage).toBe('voting');
     const truth = match.choices.find((choice) => choice.authorSeat === null);
     const own = match.choices.find((choice) => choice.authorSeat === 1);
     if (truth === undefined || own === undefined) throw new Error('Missing choices');
+    expect(own.text).toBe('熊');
     expect(voteDrawbluffAnswer(match, 1, own.id)).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_own_answer',
@@ -130,8 +139,11 @@ describe('Drawbluff match', () => {
       reason: 'drawbluff_already_reacted',
     });
     for (const seat of [1, 2, 3]) {
-      match = accepted(voteDrawbluffAnswer(match, seat, truth.id));
+      match = accepted(voteDrawbluffAnswer(match, seat, seat === 3 ? own.id : truth.id));
     }
+    match = accepted(voteDrawbluffAnswer(match, 3, truth.id));
+    expect(match.stage).toBe('voting');
+    match = accepted(settleDrawbluffStage(match, 'seed'));
     expect(match.stage).toBe('reveal');
     expect(match.scores).toEqual({ 0: 3000, 1: 1000, 2: 1000, 3: 1000 });
     match = accepted(advanceDrawbluffMatch(match));
@@ -147,7 +159,8 @@ describe('Drawbluff match', () => {
       match = accepted(reserveDrawbluffArtwork(match, seat, `submission-${seat}`, `entry-${seat}`));
       match = accepted(commitDrawbluffArtwork(match, seat, { ...media, entryId: `entry-${seat}` }));
     }
-    expect(submitDrawbluffAnswer(match, 0, 'answer', 'seed')).toEqual({
+    match = accepted(settleDrawbluffStage(match, 'seed'));
+    expect(submitDrawbluffAnswer(match, 0, 'answer')).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_not_guesser',
     });
@@ -173,17 +186,18 @@ describe('Drawbluff match', () => {
           commitDrawbluffArtwork(match, seat, { ...media, entryId: `${round}-${seat}` }),
         );
       }
+      match = accepted(settleDrawbluffStage(match, 'seed'));
       for (const artist of match.seats) {
         for (const seat of match.seats.filter((player) => player !== artist)) {
-          match = accepted(
-            submitDrawbluffAnswer(match, seat, `假答案${seat}`, `${round}-${artist}`),
-          );
+          match = accepted(submitDrawbluffAnswer(match, seat, `假答案${seat}`));
         }
+        match = accepted(settleDrawbluffStage(match, `${round}-${artist}`));
         const truth = match.choices.find((choice) => choice.authorSeat === null);
         if (truth === undefined) throw new Error('Missing truth');
         for (const seat of match.seats.filter((player) => player !== artist)) {
           match = accepted(voteDrawbluffAnswer(match, seat, truth.id));
         }
+        match = accepted(settleDrawbluffStage(match, 'seed'));
         match = accepted(advanceDrawbluffMatch(match));
       }
     }

@@ -12,12 +12,7 @@
 
 import { commit, type Decision, type GameCompletionPayload } from '../../../engine';
 import { createRelayAssignment } from '../assignment';
-import {
-  applyRelayPhaseChanged,
-  applyRelayRoundStarted,
-  applyRelayTaskReady,
-  clearRelayRound,
-} from '../evolve';
+import { applyRelayPhaseChanged, applyRelayRoundStarted, clearRelayRound } from '../evolve';
 import { controlRelayGallery, moveRelayGallery, relayTextRevealDuration } from '../gallery';
 import { getRelayTaskForSeat } from '../tasks';
 import type {
@@ -42,7 +37,6 @@ type TestEvent =
       readonly deadlineAt: number | null;
       readonly gallery: RelayGalleryState | null;
     }
-  | { readonly type: 'task.ready'; readonly seat: number; readonly isReady: boolean }
   | { readonly type: 'entries.appended'; readonly chainId: string; readonly entry: TestEntry }
   | { readonly type: 'round.completed'; readonly completedAt: number };
 
@@ -54,7 +48,6 @@ interface TestEffect {
 const REASONS = {
   phase: 'test_phase_invalid',
   task: 'test_task_changed',
-  submitted: 'test_already_submitted',
   text: 'test_text_invalid',
   deadline: 'test_deadline_not_reached',
   manual: 'test_manual_paging',
@@ -73,7 +66,6 @@ function testKit(shape: RelayShape): RelayEventKit<TestEntry, TestEvent, TestEff
       deadlineAt,
       gallery,
     }),
-    taskReady: (seat, isReady) => ({ type: 'task.ready', seat, isReady }),
     entryAppended: (chainId, entry) => ({ type: 'entries.appended', chainId, entry }),
     roundCompleted: (completedAt) => ({ type: 'round.completed', completedAt }),
     completionEffect: (payload) => ({ type: 'game.completed', payload }),
@@ -118,7 +110,7 @@ describe('relay task projection contract', () => {
     text: `secret-${index}`,
   }));
   const state: RelayRoundSlice<TestEntry> = {
-    phase: 'settling',
+    phase: 'answering',
     phaseRevision: 0,
     roundId: 'round-1',
     roundNumber: 1,
@@ -462,10 +454,10 @@ describe('relay gallery contract', () => {
 
 describe('relay revision contract', () => {
   it('advances the revision exactly on phase, start and clear landings', () => {
-    const slice = { phaseRevision: 7, roundNumber: 2 };
+    const slice = { phaseRevision: 7, roundNumber: 2, readySeats: [] };
     expect(
       applyRelayPhaseChanged(slice, {
-        phase: 'settling',
+        phase: 'answering',
         stepIndex: 0,
         deadlineAt: null,
         gallery: null,
@@ -482,15 +474,5 @@ describe('relay revision contract', () => {
     });
     expect(started.phaseRevision).toBe(8);
     expect(started.roundNumber).toBe(3);
-    expect(applyRelayTaskReady([0], 1, true)).toEqual({ readySeats: [0, 1] });
-  });
-});
-
-describe('relay readySeats canonical order', () => {
-  it('inserts a ready seat at its ascending position, not in arrival order', () => {
-    expect(applyRelayTaskReady([2], 0, true)).toEqual({ readySeats: [0, 2] });
-    expect(applyRelayTaskReady([0, 2], 1, true)).toEqual({ readySeats: [0, 1, 2] });
-    expect(applyRelayTaskReady([0, 2], 3, true)).toEqual({ readySeats: [0, 2, 3] });
-    expect(applyRelayTaskReady([0, 1, 2], 1, false)).toEqual({ readySeats: [0, 2] });
   });
 });

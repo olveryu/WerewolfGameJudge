@@ -124,7 +124,6 @@ function AvalonRoomContent(
   const isVotePending = phase.kind === 'vote' && historyPendingSeats !== null;
   const isVoting = isVotePending && historyPendingSeats.length > 0;
   const isQuest = phase.kind === 'quest' && historyPendingSeats !== null;
-  const isQuestPending = isQuest && historyPendingSeats.length > 0;
   const historyStatus =
     historySummary === null || currentStatus === null || viewModel === null
       ? null
@@ -147,15 +146,13 @@ function AvalonRoomContent(
                   : statusContext === null
                     ? currentStatus
                     : `${statusContext} · ${currentStatus}`,
-            // 状态句唯一来源是 avalonRoomAdapter（投票/出牌进行中给不能提交者的说明、全员提交后
-            // 的结算倒计时句）；与阶段句重复时不再显示。
             message:
               screen.shellModel.playerActions.message === currentStatus
                 ? null
                 : screen.shellModel.playerActions.message,
-            progress: isVoting
+            progress: isVotePending
               ? `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`
-              : isQuestPending && phase.kind === 'quest'
+              : isQuest
                 ? `已出牌 ${phase.teamSeats.length - historyPendingSeats.length}/${phase.teamSeats.length}`
                 : null,
             isVoting,
@@ -342,6 +339,12 @@ function AvalonRoomContent(
           : ROOM_ROUND_DEALT
       }
       zoneInteraction={screen.nightZone.interaction ?? seatPickInteraction}
+      zoneCountdown={
+        (phase.kind === 'vote' && !screen.voteModalOpen) ||
+        (phase.kind === 'quest' && !screen.questModalOpen)
+          ? { deadlineAt: phase.deadlineAt, verb: '揭晓' }
+          : null
+      }
       stepHeading={screen.nightZone.heading}
       seatHint={screen.nightZone.seatHint ?? screen.seatPicking.seatHint}
       directory={{
@@ -413,6 +416,7 @@ function AvalonRoomContent(
               <AvalonVoteModal
                 key={`vote:${actionScope}`}
                 viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
+                deadlineAt={phase.kind === 'vote' ? phase.deadlineAt : null}
                 remainingSeconds={screen.phaseRemainingSeconds}
                 isOverdue={screen.isOverdue}
                 isHost={screen.isHost}
@@ -442,6 +446,7 @@ function AvalonRoomContent(
               <AvalonQuestModal
                 key={`quest:${actionScope}`}
                 viewModel={screen.questModalOpen && viewModel.phase === 'quest' ? viewModel : null}
+                deadlineAt={phase.kind === 'quest' ? phase.deadlineAt : null}
                 remainingSeconds={screen.phaseRemainingSeconds}
                 isOverdue={screen.isOverdue}
                 isHost={screen.isHost}

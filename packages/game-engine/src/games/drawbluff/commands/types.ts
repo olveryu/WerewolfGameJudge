@@ -47,6 +47,7 @@ export type DrawbluffPublicCommand =
   | ({ readonly type: 'drawbluff.picture.advance' } & DrawbluffPictureCommand);
 
 export type DrawbluffInternalCommand =
+  | { readonly type: 'drawbluff.phase.settleExpired' }
   | {
       readonly type: 'drawbluff.words.failed';
       readonly gameSequence: number;

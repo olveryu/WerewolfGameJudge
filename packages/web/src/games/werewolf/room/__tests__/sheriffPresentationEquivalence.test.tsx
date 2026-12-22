@@ -204,7 +204,7 @@ describe('sheriff presentation equivalence', () => {
     if (view === null) throw new Error('expected a view model');
     const model: SheriffElectionPanelModel = {
       view,
-      remainingSeconds: null,
+      deadlineAt: null,
       register: vi.fn(async () => undefined),
       cancelRegistration: vi.fn(async () => undefined),
       withdraw: vi.fn(async () => undefined),

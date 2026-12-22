@@ -1,6 +1,7 @@
 /** Fail-fast Pictionary state invariant enforcement. */
 
 import { PICTIONARY_GAME_TYPE } from '../../../platform/protocol/gameTypes';
+import { assertRelaySubmissions } from '../../../platform/room/relay/evolve';
 import { isBotOccupant } from '../../../platform/room/seating';
 import {
   getPictionaryExpectedKind,
@@ -103,22 +104,6 @@ function assertSeats(state: PictionaryState): void {
   }
 }
 
-function assertReadySeats(state: PictionaryState): void {
-  let previousSeat = -1;
-  for (const seat of state.readySeats) {
-    if (!Number.isSafeInteger(seat) || seat < 0 || seat >= state.config.numberOfPlayers) {
-      throw new Error(`Pictionary ready seat ${seat} is outside the configured room`);
-    }
-    if (seat <= previousSeat) {
-      throw new Error('Pictionary readySeats must be unique and strictly ascending');
-    }
-    previousSeat = seat;
-  }
-  if (state.phase !== 'answering' && state.readySeats.length > 0) {
-    throw new Error('Pictionary readySeats are only valid during answering');
-  }
-}
-
 function assertRound(state: PictionaryState): void {
   if (state.roundId === null) throw new Error('Pictionary active phase requires a roundId');
   if (!isPictionaryRoomFull(state)) throw new Error('Pictionary active phase requires a full room');
@@ -165,6 +150,12 @@ function assertRound(state: PictionaryState): void {
     if (chain.originSeat !== state.seatOrder[chainIndex]) {
       throw new Error('Pictionary chain order must match seatOrder');
     }
+    if (
+      chain.entries.length < state.stepIndex ||
+      chain.entries.length > state.stepIndex + 1 ||
+      (state.phase === 'transition' && chain.entries.length !== state.stepIndex + 1)
+    )
+      throw new Error('Pictionary entry progress is invalid');
     if (chain.entries.length > relayStepCount) {
       throw new Error('Pictionary chain exceeds the relay length');
     }
@@ -187,11 +178,9 @@ export function normalizePictionaryState(state: PictionaryState): PictionaryStat
   }
   assertSafeTimestamp(state.deadlineAt, 'Pictionary deadlineAt');
   assertSeats(state);
-  assertReadySeats(state);
   if (
     state.revealSettlementPending &&
     state.phase !== 'answering' &&
-    state.phase !== 'settling' &&
     state.phase !== 'transition'
   ) {
     throw new Error('Pictionary settlement can only be pending before the gallery');
@@ -245,11 +234,22 @@ export function normalizePictionaryState(state: PictionaryState): PictionaryStat
   } else if (state.gallery !== null) {
     throw new Error('Pictionary gallery state is only valid during reveal');
   }
-  if (state.phase === 'settling' && state.deadlineAt !== null) {
-    throw new Error('Pictionary collection must wait for explicit submissions');
+  const reservedSeats = new Set<number>();
+  for (const reservation of state.reservations) {
+    const chainIndex = state.chains.findIndex((chain) => chain.id === reservation.chainId);
+    if (
+      state.phase !== 'answering' ||
+      getPictionaryExpectedKind(state.stepIndex) !== 'drawing' ||
+      chainIndex < 0 ||
+      state.seatOrder[
+        (chainIndex + state.stepOffsets[state.stepIndex]!) % state.config.numberOfPlayers
+      ] !== reservation.authorSeat ||
+      reservedSeats.has(reservation.authorSeat)
+    ) {
+      throw new Error('Pictionary reservation must match a unique current drawing task');
+    }
+    reservedSeats.add(reservation.authorSeat);
   }
-  if (state.phase !== 'settling' && state.reservations.length > 0) {
-    throw new Error('Pictionary reservations are only valid while collecting final drawings');
-  }
+  assertRelaySubmissions(state);
   return state;
 }

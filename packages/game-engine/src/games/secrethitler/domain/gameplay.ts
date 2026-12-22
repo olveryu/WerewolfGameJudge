@@ -408,8 +408,7 @@ function decideVote(
     armedDeadlineAt: state.phase.deadlineAt,
     nowMs: context.nowMs,
   });
-  if (arm.type !== 'set' || state.phase.deadlineAt !== null)
-    return patch({ phase: { ...state.phase, votes } });
+  if (arm.type !== 'set') return patch({ phase: { ...state.phase, votes } });
   return patch({ phase: { ...state.phase, votes, deadlineAt: arm.deadlineAt } }, [
     buildSettleDueEffect('secrethitler', {
       gameSequence: state.gameSequence,

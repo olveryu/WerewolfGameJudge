@@ -25,7 +25,6 @@ export type StepEvent<TStepId extends string, TFacts, TResult> =
       readonly actionKey: string | null;
     }
   | { readonly type: 'deadlineArmed'; readonly deadlineMs: number }
-  | { readonly type: 'deadlineCleared' }
   | {
       readonly type: 'advanced';
       readonly next: StepPosition<TStepId> | null;
@@ -45,8 +44,6 @@ export function evolveStepSlice<TStepId extends string, TResult, TFacts>(
       return evolveAcknowledgement(slice, event);
     case 'deadlineArmed':
       return { ...slice, deadlineMs: event.deadlineMs };
-    case 'deadlineCleared':
-      return { ...slice, deadlineMs: null };
     case 'advanced':
       return {
         ...slice,

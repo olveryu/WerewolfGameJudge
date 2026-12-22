@@ -32,7 +32,7 @@ import { bindPictionaryCommand, type PictionaryInput } from './commandBinding';
 
 function makeSession(hostUserId = 'user-0'): PhaseDeadlineSession {
   let state: PictionaryState = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, drawingDurationSeconds: 90 },
+    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
     { roomCode: '2468', hostUserId, nowMs: 1000, commandId: 'create' },
   );
   let commandNumber = 0;
@@ -85,6 +85,8 @@ function makeSession(hostUserId = 'user-0'): PhaseDeadlineSession {
     );
   }
   send({ type: 'pictionary.game.begin' }, hostUserId);
+  for (let seat = 0; seat < 4; seat++)
+    attempt({ type: 'pictionary.task.empty.submit' }, userContext(`user-${seat}`, null, 1000));
   const armedPhase = state.phase;
 
   const expireSettle = (context: CommandContext) => {
@@ -173,7 +175,7 @@ describe('pictionary.phase.retrySettle (host self-rescue)', () => {
 
   beforeEach(() => {
     state = pictionaryEngine.createInitialState(
-      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, drawingDurationSeconds: 90 },
+      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
       { roomCode: '2468', hostUserId: 'user-0', nowMs: 1000, commandId: 'create' },
     );
     commandNumber = 0;
@@ -186,6 +188,8 @@ describe('pictionary.phase.retrySettle (host self-rescue)', () => {
     }
     const begun = attempt({ type: 'pictionary.game.begin' }, userContext('user-0', null, 1000));
     if (begun.kind === 'reject') throw new Error(`rejected: ${begun.reason}`);
+    for (let seat = 0; seat < 4; seat++)
+      attempt({ type: 'pictionary.task.empty.submit' }, userContext(`user-${seat}`, null, 1000));
   });
 
   it('rejects the host before the deadline', () => {

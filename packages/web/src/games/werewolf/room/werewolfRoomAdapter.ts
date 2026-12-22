@@ -397,7 +397,7 @@ interface WerewolfPlayerActionsInput {
   readonly actions: WerewolfPlayerActionList;
   /** The actioner's bottom message (prompt + status lines); null for non-actioners. */
   readonly actionMessage: string | null;
-  /** The wolf settle countdown line, shown while audio playback locks the bottom message; null otherwise. */
+  /** Actor progress while audio playback locks the action message. */
   readonly nightStatusLine: string | null;
   readonly isStepActor: boolean;
   readonly guideMessage: string | null;

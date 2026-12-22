@@ -40,11 +40,6 @@ const publicCommandOptions = definePublicCommandOptions<PictionaryPublicCommand>
   ...ROOM_PUBLIC_COMMAND_SCHEMAS,
   z.strictObject({ type: z.literal('pictionary.config.update'), config: pictionaryConfigSchema }),
   z.strictObject({ type: z.literal('pictionary.game.begin') }),
-  z.strictObject({
-    type: z.literal('pictionary.task.ready.set'),
-    ...taskIdentityShape,
-    isReady: z.boolean(),
-  }),
   z.strictObject({ type: z.literal('pictionary.task.empty.submit'), ...taskIdentityShape }),
   z.strictObject({
     type: z.literal('pictionary.text.submit'),

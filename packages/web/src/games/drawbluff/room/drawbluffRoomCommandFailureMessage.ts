@@ -21,6 +21,7 @@ export const getDrawbluffRoomCommandFailureMessage = createRoomCommandFailureMes
   {
     [DRAWBLUFF_REASONS.config]: '配置无效，请检查人数设置',
     [DRAWBLUFF_REASONS.phase]: ROOM_COMMAND_FAILURE_WRONG_PHASE,
+    [DRAWBLUFF_REASONS.deadline]: '本阶段已截止，无法修改',
     [DRAWBLUFF_REASONS.notHostStart]: '只有房主可以开始游戏',
     [DRAWBLUFF_REASONS.notHostRestart]: '只有房主可以重新开始',
     [DRAWBLUFF_REASONS.full]: ROOM_COMMAND_FAILURE_SEATS_NOT_FULL,

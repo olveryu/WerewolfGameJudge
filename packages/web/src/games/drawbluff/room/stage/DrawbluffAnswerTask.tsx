@@ -1,12 +1,13 @@
 import { DRAWBLUFF_ANSWER_MAX_LENGTH } from '@game-judge/game-engine/games/drawbluff/public';
 import { type ReactNode, useId } from 'react';
 
-import { Button } from '@/components/Button';
 import { useGroupHold } from '@/components/keyGroup';
-import type { KeySpec } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
 import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
+import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
 import IconCreateOutline from '~icons/ion/create-outline';
@@ -38,17 +39,24 @@ export interface DrawbluffAnswerComposerProps {
   readonly value: string;
   readonly error: string | null;
   readonly onChange: (value: string) => void;
-  readonly submitPress: KeySpec;
+  readonly submitKey: SubmitKey;
 }
 
-export type DrawbluffAnswerTaskProps = { readonly artwork: DrawbluffArtwork } & (
+export type DrawbluffAnswerTaskProps = {
+  readonly artwork: DrawbluffArtwork;
+  readonly deadlineAt: number | null;
+} & (
   | {
       readonly viewer: 'guesser';
       /** The compact reaction chips in the caption. */
       readonly reactionChips: ReactNode;
       readonly answer:
         | { readonly kind: 'composing'; readonly composer: DrawbluffAnswerComposerProps }
-        | { readonly kind: 'submitted'; readonly line: DrawbluffSubmittedLine };
+        | {
+            readonly kind: 'submitted';
+            readonly line: DrawbluffSubmittedLine;
+            readonly onEdit: () => void;
+          };
     }
   | { readonly viewer: 'artist'; readonly prompt: string }
   | { readonly viewer: 'spectator' }
@@ -74,15 +82,26 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
       <RoomTaskHeading icon={<IconEyeOutline />} title="大家在编答案" />
     );
   const footer =
-    props.viewer !== 'guesser' ? null : props.answer.kind === 'submitted' ? (
-      <DrawbluffSubmittedFooter
-        title={`答案已交：${props.answer.line.text}`}
-        testId={TESTIDS.drawbluffAnswerSubmitted}
-        focus={props.answer.line.focus}
-        onFocused={props.answer.line.onFocused}
-      />
+    props.viewer !== 'guesser' ? (
+      <StageSettleCountdown deadlineAt={props.deadlineAt} />
+    ) : props.answer.kind === 'submitted' ? (
+      <>
+        <DrawbluffSubmittedFooter
+          title={`答案已交：${props.answer.line.text}`}
+          testId={TESTIDS.drawbluffAnswerSubmitted}
+          focus={props.answer.line.focus}
+          onFocused={props.answer.line.onFocused}
+        />
+        <SubmissionControls
+          deadlineAt={props.deadlineAt}
+          editing={false}
+          busy={false}
+          editTestId={TESTIDS.drawbluffAnswerEdit}
+          onEdit={props.answer.onEdit}
+        />
+      </>
     ) : (
-      <AnswerComposer {...props.answer.composer} />
+      <AnswerComposer {...props.answer.composer} deadlineAt={props.deadlineAt} />
     );
   return (
     <RoomTaskFrame
@@ -128,7 +147,13 @@ function AnswerHeading() {
  * row (the count is outside the label and hidden from assistive technology: `maxLength` already
  * states the limit), then the field and 提交.
  */
-function AnswerComposer({ value, error, onChange, submitPress }: DrawbluffAnswerComposerProps) {
+function AnswerComposer({
+  value,
+  error,
+  onChange,
+  submitKey,
+  deadlineAt,
+}: DrawbluffAnswerComposerProps & { readonly deadlineAt: number | null }) {
   const submitting = useGroupHold('画里有话答案', 'any');
   const fieldId = useId();
   const errorId = useId();
@@ -162,14 +187,15 @@ function AnswerComposer({ value, error, onChange, submitPress }: DrawbluffAnswer
           aria-describedby={error === null ? undefined : errorId}
           onChange={(event) => onChange(event.target.value)}
         />
-        <Button
-          data-testid={TESTIDS.drawbluffAnswerSubmit}
-          disabled={value.trim().length === 0}
-          {...submitPress}
-        >
-          提交
-        </Button>
       </div>
+      <SubmissionControls
+        deadlineAt={deadlineAt}
+        editing
+        busy={submitting}
+        submitTestId={TESTIDS.drawbluffAnswerSubmit}
+        disabled={value.trim().length === 0}
+        submitKey={submitKey}
+      />
     </div>
   );
 }

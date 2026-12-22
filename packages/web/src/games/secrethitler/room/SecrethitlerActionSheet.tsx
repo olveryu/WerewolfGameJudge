@@ -11,11 +11,10 @@ import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
 import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
+import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
 import { confirmAction } from '@/features/room/confirm';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
-import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -46,9 +45,6 @@ export function SecrethitlerActionSheet({
     'viewModel' | 'state' | 'submit' | 'controlledSeat' | 'closeAction'
   >;
 }) {
-  const { remainingSeconds } = useStageDeadline({
-    deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
-  });
   const view = screen.viewModel;
   const actionId = secrethitlerActionId(screen.state);
   const { openingKey, isCurrentPicker } = usePickerLifetime(
@@ -164,33 +160,34 @@ export function SecrethitlerActionSheet({
       const yes = voteKey('ja');
       const no = voteKey('nein');
       content = (
-        <>
-          <p>
-            当前选择：{view.myVote === null ? '尚未投票' : view.myVote === 'ja' ? '赞成' : '反对'}
-            。揭晓前可修改。
-          </p>
-          {remainingSeconds !== null && <p>{formatSettleCountdown(remainingSeconds, '投票')}</p>}
-        </>
+        <p>
+          当前选择：{view.myVote === null ? '尚未投票' : view.myVote === 'ja' ? '赞成' : '反对'}
+          。揭晓前可修改。
+        </p>
       );
       answer = (
-        <div className="choice-row">
-          <ChoiceCard
-            label="赞成"
-            imageSrc={secrethitlerVoteYesImage}
-            isSelected={view.myVote === 'ja'}
-            submit={yes}
-            disabled={remainingSeconds === 0}
-            testId={TESTIDS.secrethitlerVoteYes}
-          />
-          <ChoiceCard
-            label="反对"
-            imageSrc={secrethitlerVoteNoImage}
-            isSelected={view.myVote === 'nein'}
-            submit={no}
-            disabled={remainingSeconds === 0}
-            testId={TESTIDS.secrethitlerVoteNo}
-          />
-        </div>
+        <StageSettleCountdown deadlineAt={screen.state.phase.deadlineAt} verb="揭晓">
+          {(expired) => (
+            <div className="choice-row">
+              <ChoiceCard
+                label="赞成"
+                imageSrc={secrethitlerVoteYesImage}
+                isSelected={view.myVote === 'ja'}
+                submit={yes}
+                disabled={expired}
+                testId={TESTIDS.secrethitlerVoteYes}
+              />
+              <ChoiceCard
+                label="反对"
+                imageSrc={secrethitlerVoteNoImage}
+                isSelected={view.myVote === 'nein'}
+                submit={no}
+                disabled={expired}
+                testId={TESTIDS.secrethitlerVoteNo}
+              />
+            </div>
+          )}
+        </StageSettleCountdown>
       );
       break;
     }

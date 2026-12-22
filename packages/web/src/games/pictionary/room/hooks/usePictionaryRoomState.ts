@@ -9,7 +9,7 @@ import {
   type PictionaryPublicCommand,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
-import { type ReactNode, useEffect, useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
@@ -33,7 +33,6 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { type RoomReviewController, useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
-import { reconcileFinalDrawings } from '@/games/pictionary/services/finalDrawings';
 
 import {
   createPictionaryHostManagement,
@@ -57,12 +56,12 @@ interface UsePictionaryRoomScreenStateParams {
 
 /**
  * 画画接龙房间 Screen 的显式契约：Screen 需要的状态推导（含阶段截止 tick 与信息条）全部在本 hook 内组装。
- * 阶段组件 PictionaryStage 的内部交互状态（任务输入、自动提交）属组件自身。
+ * 阶段组件 PictionaryStage 的内部交互状态（任务输入、提交）属组件自身。
  */
 export interface PictionaryRoomScreenState {
   readonly shellModel: RoomShellModel;
   readonly state: PictionaryState;
-  /** 作答 / 换棒 / 收尾阶段的信息条；大厅、画廊与终局不是舞台内容，为 null。 */
+  /** 作答 / 换棒阶段的信息条；大厅、画廊与终局不是舞台内容，为 null。 */
   readonly stageHud: RoomStageHudModel | null;
   /** 当前阶段剩余秒数；无截止阶段为 null。到期推进由服务端定时结算完成，任何手机都不发 expire。 */
   readonly remainingSeconds: number | null;
@@ -76,6 +75,10 @@ export interface PictionaryRoomScreenState {
   readonly isHost: boolean;
   readonly session: PictionaryRoomSession;
   /** 平台单飞漏斗：阶段组件的玩家 / 房主命令都经此发出。 */
+  readonly submitSequence: ReadyRoomSession<
+    PictionaryState,
+    PictionaryPublicCommand
+  >['submitSequence'];
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
   /** 本局复盘的对话框 / 导出舞台，挂在房间的 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
@@ -92,21 +95,8 @@ export function usePictionaryRoomState({
   session,
   review: reviewContribution,
 }: UsePictionaryRoomScreenStateParams): PictionaryRoomScreenState {
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getPictionaryRoomCommandFailureMessage,
-  );
-  // A reload or another tab's commit can be the only acknowledgement this page sees.
-  const entryCount = state.chains.reduce((total, chain) => total + chain.entries.length, 0);
-  useEffect(() => {
-    const current = session.getSnapshot();
-    if (current.phase !== 'ready') return;
-    void reconcileFinalDrawings(
-      current.identity.room.roomId,
-      current.identity.userId,
-      current.room,
-    );
-  }, [session, state.roundId, entryCount]);
+  const { user, state, revision, submit, submitSequence, commands, submitOperation } =
+    useReadyRoomSession(session, getPictionaryRoomCommandFailureMessage);
   const isHost = state.hostUserId === user.id;
   const mySeat = getPictionaryUserSeat(state, user.id);
   const viewer = useMemo(
@@ -244,6 +234,7 @@ export function usePictionaryRoomState({
     isHost,
     session,
     submit,
+    submitSequence,
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

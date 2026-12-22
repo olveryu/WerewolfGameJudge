@@ -27,13 +27,9 @@ export const PICTIONARY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米�
 export interface PictionaryTestRound {
   /** Per relay step, the seats that hand nothing in; steps past the list miss nobody. */
   readonly missedSeats?: readonly (readonly number[])[];
-  /**
-   * Returns the state as this step's phase opens (settling: nothing handed in yet; gallery: the
-   * last step, before the host finishes it).
-   */
   readonly stopAt?: {
     readonly stepIndex: number;
-    readonly phase: 'answering' | 'settling' | 'transition' | 'gallery';
+    readonly phase: 'answering' | 'countdown' | 'transition' | 'gallery';
   };
 }
 
@@ -60,8 +56,7 @@ export function pictionaryTestText(stepIndex: number, seat: number): string {
 }
 
 /**
- * Plays a four-seat round through the real engine: every step settles at
- * its deadline through the system channel, then each seat hands in its
+ * Plays a four-seat round through the real engine: each seat hands in its
  * text (`pictionaryTestText`), its uploaded drawing, or nothing as the
  * script says. The round ends with the host finishing the gallery or
  * stops where `stopAt` says.
@@ -154,9 +149,9 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
   };
   for (let stepIndex = 0; stepIndex < stepCount; stepIndex += 1) {
     if (isStopAt(stepIndex, 'answering')) return read();
-    settle();
-    if (isStopAt(stepIndex, 'settling')) return read();
     for (let seat = 0; seat < numberOfPlayers; seat += 1) handIn(stepIndex, seat);
+    if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'countdown') return read();
+    settle();
     if (isStopAt(stepIndex, 'transition')) return read();
     settle();
   }
