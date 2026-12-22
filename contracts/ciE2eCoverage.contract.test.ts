@@ -345,9 +345,11 @@ describe('CI production deployment gates', () => {
     'links',
     'actions-lock',
     'test-root',
+    'test-web',
     'catalogues',
     'test-api-worker',
     'build-web',
+    'fork-preview-build',
     'e2e-visual',
     'e2e',
     'merge-reports',
@@ -584,6 +586,7 @@ describe('CI production deployment gates', () => {
       'links',
       'actions-lock',
       'test-root',
+      'test-web',
       'test-api-worker',
       'catalogues',
       'e2e',
@@ -591,8 +594,17 @@ describe('CI production deployment gates', () => {
     ]);
   });
 
-  it('runs api-worker tests in parallel with the root unit tests instead of behind them', () => {
-    expect(ciJob('test-api-worker').needs).toEqual(['quality', 'lint']);
+  it('starts independent checks immediately and waits for all unit evidence before reporting', () => {
+    for (const job of ['test-root', 'test-web', 'test-api-worker', 'build-web', 'e2e-visual']) {
+      expect(jobNeeds(ciJob(job)), job).toEqual([]);
+    }
+    expect(jobNeeds(ciJob('e2e'))).toEqual(['build-web']);
+    expect(jobNeeds(ciJob('failure-digest'))).toEqual([
+      'e2e',
+      'test-root',
+      'test-web',
+      'test-api-worker',
+    ]);
   });
 
   it('cancels superseded pull-request runs while every main push keeps a group of its own', () => {
@@ -915,7 +927,7 @@ describe('CI Playwright environment', () => {
       'ci.yml test-api-worker',
       'ci.yml test-root',
       'ci.yml test-root',
-      'ci.yml test-root',
+      'ci.yml test-web',
       'e2e-run.yml run',
       'e2e-run.yml run',
     ]);
@@ -1017,6 +1029,7 @@ describe('CI Playwright environment', () => {
 
     const unitSuites = [
       ...ciSteps('test-root').filter((step) => step.id?.startsWith('test-')),
+      ...ciSteps('test-web').filter((step) => step.id === 'test-web'),
       ...ciSteps('test-api-worker').filter((step) => step.id === 'test-api'),
     ];
     expect(unitSuites.map((step) => step.id)).toEqual([
@@ -1026,7 +1039,11 @@ describe('CI Playwright environment', () => {
       'test-api',
     ]);
     // Each suite that ran uploads its own results, so a suite that wrote none fails its upload.
-    const unitUploads = [...ciSteps('test-root'), ...ciSteps('test-api-worker')].filter(
+    const unitUploads = [
+      ...ciSteps('test-root'),
+      ...ciSteps('test-web'),
+      ...ciSteps('test-api-worker'),
+    ].filter(
       (step) =>
         step.uses?.startsWith('actions/upload-artifact@') &&
         String(step.with?.name).startsWith('test-results-'),
@@ -1047,7 +1064,7 @@ describe('CI Playwright environment', () => {
       );
     });
     // A failing suite does not skip the others: each runs once the engine is built.
-    for (const step of unitSuites.slice(0, 3)) {
+    for (const step of unitSuites.slice(0, 2)) {
       expect(`${step.id}: ${step.if}`).toBe(
         `${step.id}: \${{ !cancelled() && steps.build-engine.outcome == 'success' }}`,
       );
