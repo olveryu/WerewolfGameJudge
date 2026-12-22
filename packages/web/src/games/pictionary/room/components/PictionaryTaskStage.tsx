@@ -74,7 +74,7 @@ export function PictionaryTaskStage({
   controlledSeat,
   userId,
   submit,
-  isExpired,
+  remainingSeconds,
   submitSequence,
   session,
 }: Omit<PictionaryTaskViewProps, 'task' | 'effectiveSeat'> & {
@@ -115,7 +115,7 @@ export function PictionaryTaskStage({
       session={session}
       submitSequence={submitSequence}
       controlledSeat={controlledSeat}
-      isExpired={isExpired}
+      remainingSeconds={remainingSeconds}
     />
   );
 }

@@ -1,33 +1,29 @@
 import './StageSettleCountdown.css';
 
-import type { ReactNode } from 'react';
-
 import { useStageDeadline } from '../hooks/useStageDeadline';
 
 interface StageSettleCountdownProps {
   readonly deadlineAt: number | null;
   readonly verb?: string;
-  readonly editing?: boolean;
-  readonly children?: (expired: boolean) => ReactNode;
 }
 
-export function StageSettleCountdown({
-  deadlineAt,
-  verb = '结算',
-  editing = false,
-  children,
-}: StageSettleCountdownProps) {
+export function StageSettleCountdown({ deadlineAt, verb = '结算' }: StageSettleCountdownProps) {
   const { remainingSeconds } = useStageDeadline({ deadlineAt, refreshIntervalMs: 100 });
-  const expired = remainingSeconds === 0;
+  return remainingSeconds === null ? null : (
+    <SettlementTime seconds={remainingSeconds} verb={verb} />
+  );
+}
+
+export function SettlementTime({
+  seconds,
+  verb = '结算',
+}: {
+  readonly seconds: number;
+  readonly verb?: string;
+}) {
   return (
-    <>
-      {remainingSeconds !== null && (
-        <div className="stage-settle-countdown" role="timer">
-          {expired ? `等待${verb}` : `${remainingSeconds} 秒后${verb}`}
-          {editing && !expired && '，未提交的修改不会生效'}
-        </div>
-      )}
-      {children?.(expired)}
-    </>
+    <span className="stage-settle-countdown" role="timer">
+      {seconds === 0 ? `${verb}中…` : `${seconds} 秒后${verb}`}
+    </span>
   );
 }

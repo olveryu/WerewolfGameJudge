@@ -25,7 +25,6 @@ import {
   useSeatDrawingDraft,
 } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
-import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
@@ -196,13 +195,7 @@ function DrawbluffLiveStage({
   }
 
   if (match.stage === 'drawing') {
-    if (seat === null)
-      return (
-        <DrawbluffWaiting
-          state={{ kind: 'spectatingDrawing' }}
-          footer={<StageSettleCountdown deadlineAt={match.deadlineAt} />}
-        />
-      );
+    if (seat === null) return <DrawbluffWaiting state={{ kind: 'spectatingDrawing' }} />;
     // Only the projection marks the drawing handed in; in flight the drawing task stays.
     if (match.submittedDrawingSeats.includes(seat) && !editing)
       return (
@@ -210,7 +203,7 @@ function DrawbluffLiveStage({
           state={{ kind: 'drawn' }}
           footer={
             <SubmissionControls
-              deadlineAt={match.deadlineAt}
+              remainingSeconds={screen.remainingSeconds}
               editing={false}
               busy={false}
               onEdit={() => setEditing(true)}
@@ -277,7 +270,7 @@ function DrawbluffLiveStage({
         color={color}
         width={width}
         painter={drawbluffRenderer.painter}
-        deadlineAt={match.deadlineAt}
+        remainingSeconds={screen.remainingSeconds}
         submitKey={commandSubmitKey('drawbluff-submit', '提交画作', submitDrawing)}
         onToolChange={setTool}
         onColorChange={(value) => {
@@ -397,7 +390,7 @@ function DrawbluffLiveStage({
     if (viewer.kind === 'artist')
       return (
         <DrawbluffAnswerTask
-          deadlineAt={match.deadlineAt}
+          remainingSeconds={screen.remainingSeconds}
           artwork={artwork}
           viewer="artist"
           prompt={viewer.prompt}
@@ -405,7 +398,11 @@ function DrawbluffLiveStage({
       );
     if (viewer.kind === 'spectator')
       return (
-        <DrawbluffAnswerTask deadlineAt={match.deadlineAt} artwork={artwork} viewer="spectator" />
+        <DrawbluffAnswerTask
+          remainingSeconds={screen.remainingSeconds}
+          artwork={artwork}
+          viewer="spectator"
+        />
       );
     const submitAnswer = async (actionKey: string) => {
       const accepted = await screen.submit(
@@ -435,7 +432,7 @@ function DrawbluffLiveStage({
     };
     return (
       <DrawbluffAnswerTask
-        deadlineAt={match.deadlineAt}
+        remainingSeconds={screen.remainingSeconds}
         artwork={artwork}
         viewer="guesser"
         reactionChips={reactionChipsFor(viewer.seat, 'compact')}
@@ -477,7 +474,7 @@ function DrawbluffLiveStage({
     if (viewer.kind === 'artist')
       return (
         <DrawbluffVoteTask
-          deadlineAt={match.deadlineAt}
+          remainingSeconds={screen.remainingSeconds}
           artwork={artwork}
           choices={choices}
           viewer="artist"
@@ -487,7 +484,7 @@ function DrawbluffLiveStage({
     if (viewer.kind === 'spectator')
       return (
         <DrawbluffVoteTask
-          deadlineAt={match.deadlineAt}
+          remainingSeconds={screen.remainingSeconds}
           artwork={artwork}
           choices={choices}
           viewer="spectator"
@@ -512,7 +509,7 @@ function DrawbluffLiveStage({
     };
     return (
       <DrawbluffVoteTask
-        deadlineAt={match.deadlineAt}
+        remainingSeconds={screen.remainingSeconds}
         artwork={artwork}
         choices={choices}
         viewer="guesser"

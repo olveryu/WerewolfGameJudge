@@ -360,9 +360,9 @@ export class SheriffElectionPage {
     await expect(this.page.getByTestId(TESTIDS.sheriffHudPendingSeats)).not.toBeVisible();
   }
 
-  /** The voter sees the countdown next to the key that reopens the ballot. */
+  /** Closing the ballot hands the countdown back to the voter's HUD. */
   async expectSettleCountdown(countText: RegExp): Promise<void> {
-    await expect(new RoomPage(this.page).actionZone).toContainText(countText, {
+    await expect(this.hud).toContainText(countText, {
       timeout: BROADCAST_SETTLE_MS,
     });
   }

@@ -9,6 +9,7 @@
 import './RoomStageHud.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import { SheetTitle } from '@/components/BottomSheet';
@@ -30,7 +31,6 @@ import {
   type RoomStageHudModel,
   type RoomStageRosterEntry,
   type RoomStageRosterModel,
-  type RoomStageTimerModel,
   sectionRoomStageRoster,
 } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
@@ -40,6 +40,7 @@ import IconClose from '~icons/ion/close';
 import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
+import { SettlementTime } from './StageSettleCountdown';
 import { StageTimerChip } from './StageTimerChip';
 
 const hudLog = log.extend('RoomStageHud');
@@ -139,7 +140,7 @@ function StageEntryChip({
   icon,
   variant = 'text',
 }: {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly isOpen: boolean;
   readonly onOpen: () => void;
   readonly urgent?: boolean;
@@ -227,17 +228,19 @@ function StageChip({ chip }: { readonly chip: RoomStageChip }) {
   );
 }
 
-/** Elapsed share of the phase as a bar; nothing when the phase is unlimited or its length unknown. */
-function TimerBar({ timer }: { readonly timer: RoomStageTimerModel | null }) {
-  if (timer === null || timer.remainingSeconds === null || timer.totalSeconds === null) {
+function TimerBar({ hud }: { readonly hud: RoomStageHudModel }) {
+  const settlement = hud.roster?.settlementSeconds;
+  const remainingSeconds = settlement ?? hud.timer?.remainingSeconds;
+  const totalSeconds = settlement == null ? hud.timer?.totalSeconds : SETTLE_COUNTDOWN_MS / 1000;
+  if (remainingSeconds == null || totalSeconds == null) {
     return null;
   }
-  const remainingRatio = Math.min(1, timer.remainingSeconds / timer.totalSeconds);
+  const remainingRatio = Math.min(1, remainingSeconds / totalSeconds);
   return (
     <div className="room-stage-timer-bar" aria-hidden>
       <span
         className="room-stage-timer-bar-fill"
-        data-urgent={timer.remainingSeconds <= ROOM_STAGE_URGENT_SECONDS || undefined}
+        data-urgent={remainingSeconds <= ROOM_STAGE_URGENT_SECONDS || undefined}
         style={{ '--fill-ratio': remainingRatio }}
       />
     </div>
@@ -424,6 +427,7 @@ export function RoomStageHud({
 }) {
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const roster = hud.roster;
+  const settlement = roster?.settlementSeconds;
   const rosterSheet = useOverlayContent(isRosterOpen ? roster : null);
   const rosterOnPrimaryRow = hud.rosterPlacement === 'primary';
   const { rowRef, contextRef } = useHudFit(rosterOnPrimaryRow, gameType);
@@ -450,16 +454,23 @@ export function RoomStageHud({
     roster === null ? null : (
       <StageEntryChip
         label={
-          rosterOnPrimaryRow
-            ? String(
-                countRoomStageRoster(
-                  groupRoomStageRoster(seats, {
-                    actingSeat: null,
-                    pendingLabel: roster.pendingLabel,
-                  }),
-                ).total,
-              )
-            : roster.chipLabel
+          settlement != null ? (
+            <>
+              <SettlementTime seconds={settlement} />
+              <span className="visually-hidden">，查看{roster.title}</span>
+            </>
+          ) : rosterOnPrimaryRow ? (
+            String(
+              countRoomStageRoster(
+                groupRoomStageRoster(seats, {
+                  actingSeat: null,
+                  pendingLabel: roster.pendingLabel,
+                }),
+              ).total,
+            )
+          ) : (
+            roster.chipLabel
+          )
         }
         variant={rosterOnPrimaryRow ? 'icon' : 'text'}
         icon={rosterOnPrimaryRow ? 'people-outline' : undefined}
@@ -531,7 +542,7 @@ export function RoomStageHud({
               </>
             )}
           </div>
-          <TimerBar timer={hud.timer} />
+          <TimerBar hud={hud} />
           {hasSecondaryRow && (
             <div className="room-stage-hud-details">
               {!rosterOnPrimaryRow && rosterButton}

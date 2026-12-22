@@ -4,8 +4,8 @@
  *
  * The overdue decision lives once in `useStageDeadline` (`isOverdue`:
  * deadline passed + its grace); this component only renders it. It shows
- * nothing while the countdown runs or without a deadline. At zero it always
- * shows the game's waiting sentence — before the grace elapses that is all
+ * nothing while the countdown runs or without a deadline. At zero it
+ * shows the optional waiting sentence — before the grace elapses that is all
  * (the server alarm can arrive seconds late); once overdue the host also
  * gets a retry button that re-drives the settle through the game's
  * `<game>.phase.retrySettle`, while non-hosts see a waiting-for-host hint.
@@ -31,8 +31,8 @@ interface StageSettleRescueProps {
    * `commandSubmitKey`: busy while its own command runs, held while another one does.
    */
   readonly retryKey: SubmitKey;
-  /** Per-game sentence shown once the countdown reaches zero. */
-  readonly waitingLabel: string;
+  /** Null when the HUD already displays the settlement status. */
+  readonly waitingLabel: string | null;
 }
 
 /** Renders the waiting sentence at zero and the host retry once the settle is overdue. */
@@ -44,9 +44,10 @@ export function StageSettleRescue({
   waitingLabel,
 }: StageSettleRescueProps) {
   if (remainingSeconds === null || remainingSeconds > 0) return null;
+  if (waitingLabel === null && !isOverdue) return null;
   return (
     <div className="stage-settle-rescue" data-testid={TESTIDS.stageSettleRescue}>
-      <p className="stage-settle-rescue-waiting">{waitingLabel}</p>
+      {waitingLabel !== null && <p className="stage-settle-rescue-waiting">{waitingLabel}</p>}
       {isOverdue &&
         (isHost ? (
           <Button

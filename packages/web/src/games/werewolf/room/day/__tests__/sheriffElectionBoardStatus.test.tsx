@@ -84,7 +84,27 @@ describe('sheriff election board status pending row', () => {
     expect(screen.getByText('已投 2/4')).toBeInTheDocument();
   });
 
-  it('hides the pending row once every vote is in', () => {
+  it('shows the voter the countdown only when the ballot is closed', () => {
+    const model = createModel(
+      {
+        canVote: true,
+        voteProgress: { submittedCount: 4, eligibleCount: 4, pendingSeats: [] },
+      },
+      Date.now() + 5000,
+    );
+    const { rerender } = render(
+      <BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false)} />,
+    );
+    expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+    expect(screen.queryByText('已投 4/4')).toBeNull();
+    rerender(
+      <BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false, '白天', true)} />,
+    );
+    expect(screen.queryByRole('timer')).toBeNull();
+    expect(screen.queryByText('已投 4/4')).toBeNull();
+  });
+
+  it('keeps the public tally without a countdown for a non-voter', () => {
     const model = createModel(
       {
         voteProgress: { submittedCount: 4, eligibleCount: 4, pendingSeats: [] },

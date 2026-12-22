@@ -37,7 +37,10 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
+import {
+  boardRevealProgress,
+  type RoomBoardStatusModel,
+} from '@/features/room/model/RoomBoardStatus';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
@@ -117,17 +120,13 @@ function SecrethitlerRoomContent(
           state: screen.state,
           view: screen.viewModel,
           actionMessage: screen.shellModel.playerActions.message,
+          voteDialogOpen: screen.actionModalOpen,
         })
       : null;
   return (
     <RoomShell
       model={screen.shellModel}
       zoneInteraction={screen.zone.interaction}
-      zoneCountdown={
-        screen.state.phase.kind === 'voting' && !screen.actionModalOpen
-          ? { deadlineAt: screen.state.phase.deadlineAt, verb: '揭晓' }
-          : null
-      }
       stepHeading={screen.zone.heading}
       seatHint={screen.zone.seatHint}
       phaseLabel={
@@ -481,10 +480,12 @@ export function buildSecrethitlerBoardStatus({
   state,
   view,
   actionMessage,
+  voteDialogOpen = false,
 }: {
   readonly state: SecrethitlerState;
   readonly view: SecrethitlerViewModel;
   readonly actionMessage: string | null;
+  readonly voteDialogOpen?: boolean;
 }): RoomBoardStatusModel {
   const phase = state.phase;
   const pending = view.pendingVoteSeats;
@@ -497,7 +498,11 @@ export function buildSecrethitlerBoardStatus({
     message: phase.kind === 'voting' ? null : actionMessage,
     progress:
       phase.kind === 'voting' && pending !== null
-        ? `已投 ${view.livingSeats.length - pending.length}/${view.livingSeats.length}`
+        ? boardRevealProgress(
+            `已投 ${view.livingSeats.length - pending.length}/${view.livingSeats.length}`,
+            phase.deadlineAt,
+            voteDialogOpen,
+          )
         : null,
     pendingSeats: isVoting && pending !== null ? { seats: pending, label: '未投票' } : null,
     icon: isVoting ? 'checkbox-outline' : 'time-outline',

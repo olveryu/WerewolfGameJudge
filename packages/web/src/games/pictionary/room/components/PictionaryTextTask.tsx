@@ -140,7 +140,7 @@ export function PictionaryTextTask({
   effectiveSeat,
   submit,
   controlledSeat,
-  isExpired,
+  remainingSeconds,
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('画画接龙写字');
@@ -169,12 +169,13 @@ export function PictionaryTextTask({
   };
 
   const isChoosing = task.promptChoices.length > 0;
+  const canEdit = editing && !busy && remainingSeconds !== 0;
   const canComplete = isChoosing ? task.promptChoices.includes(text) : isValidPictionaryText(text);
   const submitKey = commandSubmitKey(
     PICTIONARY_ACTION_KEYS.taskReady,
     '完成编辑',
     async (actionKey) => {
-      if (!editing || busy || !canComplete || isExpired) return;
+      if (!canEdit || !canComplete) return;
       const ok = await submit(
         '完成编辑',
         createPictionaryCommand(state, { type: 'pictionary.text.submit', text }, effectiveSeat),
@@ -188,7 +189,7 @@ export function PictionaryTextTask({
     <RelayPromptChoices
       choices={task.promptChoices}
       value={text}
-      disabled={!editing || busy || isExpired}
+      disabled={!canEdit}
       onChange={updateText}
     />
   ) : (
@@ -197,7 +198,7 @@ export function PictionaryTextTask({
       onChange={(event) => updateText(event.target.value)}
       // readOnly, not a disabled fieldset: the field keeps focus and the phone keyboard while
       // the room's work runs (DESIGN.md 按键, registered).
-      readOnly={!editing || busy || isExpired}
+      readOnly={!canEdit}
       maxLength={PICTIONARY_TEXT_MAX_LENGTH}
       placeholder={copy.placeholder}
       aria-label={copy.fieldName}
@@ -221,10 +222,10 @@ export function PictionaryTextTask({
       footer={
         <SubmissionControls
           inlineField={isOpeningPrompt ? null : field}
-          deadlineAt={state.deadlineAt}
+          remainingSeconds={remainingSeconds}
           editing={editing}
           busy={busy}
-          disabled={isExpired || (editing && !canComplete)}
+          disabled={!canComplete}
           submitKey={submitKey}
           onEdit={() => setRevising(true)}
           submitTestId={TESTIDS.pictionaryTextSubmitButton}

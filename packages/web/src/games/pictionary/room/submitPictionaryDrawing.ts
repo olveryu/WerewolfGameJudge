@@ -6,11 +6,18 @@ import {
 
 import type { DrawingDraft } from '@/features/drawing/model/drawing';
 import type { ReadyRoomStep } from '@/features/room/controllers/useReadyRoomSession';
+import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
+import {
+  getRoomCommandFailureReason,
+  isSuccessfulRoomCommand,
+} from '@/features/room/link/roomCommandResult';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { uploadPictionaryReplay } from '@/games/pictionary/services/pictionaryReplayTransport';
 import { renderPictionaryDrawing } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { roomScreenLog } from '@/utils/logger';
+
+import { getPictionaryRoomCommandFailureMessage } from './pictionaryRoomCommandFailureMessage';
 
 /** A reservation alone never counts as a submission. The PNG receipt confirms the entry. */
 export async function submitPictionaryDrawing(
@@ -56,8 +63,20 @@ export async function submitPictionaryDrawing(
     controlledSeat,
     signal,
   );
-  if (result.kind !== 'committed' || result.outcome.kind !== 'success')
-    throw new Error('Server rejected the Pictionary drawing');
+  if (!isSuccessfulRoomCommand(result)) {
+    roomScreenLog.warn('Pictionary drawing upload rejected', {
+      entryId,
+      seat,
+      commandId: result.commandId,
+      reason: getRoomCommandFailureReason(result),
+    });
+    presentRoomCommandFailure(
+      '提交画作失败',
+      result,
+      getPictionaryRoomCommandFailureMessage(result),
+    );
+    return false;
+  }
   const committed = result.snapshot.state;
   const entry = committed.chains.find((chain) => chain.id === chainId)?.entries[state.stepIndex];
   if (

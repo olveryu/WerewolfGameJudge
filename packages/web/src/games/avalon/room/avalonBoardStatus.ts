@@ -21,7 +21,7 @@ export function buildAvalonBoardStatus({
   readonly compact: {
     readonly context: string | null;
     readonly message: string | null;
-    readonly progress: string | null;
+    readonly progress: RoomBoardStatusModel['progress'];
     readonly isVoting: boolean;
   };
 }): RoomBoardStatusModel {

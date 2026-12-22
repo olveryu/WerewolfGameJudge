@@ -34,8 +34,6 @@ import {
 import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import { TESTIDS } from '@/testids';
 
-import { StageSettleCountdown } from './StageSettleCountdown';
-
 /** A confirm key ignores presses this long after it appears, so a double tap cannot submit. */
 export const ZONE_CONFIRM_ARM_DELAY_MS = 400;
 
@@ -591,7 +589,6 @@ function ZoneInteraction({ interaction }: { readonly interaction: RoomZoneIntera
 /** Renders the projected zone; nothing at all while the game asks nothing of the viewer. */
 export function RoomActionZone({
   zone,
-  countdown,
   onKeyPress,
   placement,
 }: {
@@ -602,7 +599,6 @@ export function RoomActionZone({
    * room's side column. The keys and their standing are the same in both.
    */
   readonly placement: 'dock' | 'side';
-  readonly countdown?: { readonly deadlineAt: number | null; readonly verb?: string } | null;
 }) {
   if (zone.kind === 'absent') return null;
   return (
@@ -618,7 +614,6 @@ export function RoomActionZone({
       data-zone-state={zone.kind === 'choices' ? 'choices' : zone.interaction.kind}
       data-testid={TESTIDS.roomActionZone}
     >
-      {countdown != null && <StageSettleCountdown {...countdown} />}
       {zone.kind === 'choices' ? (
         <ZoneChoices zone={zone} onPress={onKeyPress} />
       ) : (

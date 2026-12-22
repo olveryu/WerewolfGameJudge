@@ -132,7 +132,7 @@ function StoryRelayStageContent({
         isOverdue={isOverdue}
         isHost={isHost}
         retryKey={retryKey}
-        waitingLabel="等待推进…"
+        waitingLabel={state.phase === 'answering' ? null : '等待推进…'}
       />
       {isGallery ? (
         <StoryRelayGallery
@@ -152,7 +152,7 @@ function StoryRelayStageContent({
           inputs={inputs}
           controlledSeat={controlledSeat}
           submit={submit}
-          isExpired={remainingSeconds === 0}
+          remainingSeconds={remainingSeconds}
         />
       ) : (
         <RoomTaskFrame

@@ -13,9 +13,10 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
-import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
+import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
+import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
@@ -34,8 +35,6 @@ const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
 export function AvalonQuestModal({
   viewModel,
   deadlineAt,
-  remainingSeconds,
-  isOverdue,
   isHost,
   playKey,
   retryKey,
@@ -44,8 +43,6 @@ export function AvalonQuestModal({
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
   readonly viewModel: AvalonViewModel | null;
   readonly deadlineAt: number | null;
-  readonly remainingSeconds: number | null;
-  readonly isOverdue: boolean;
   readonly isHost: boolean;
   /** The key that plays `play`; its press runs once the confirmation is accepted. */
   readonly playKey: (play: AvalonPlay) => SubmitKey;
@@ -54,6 +51,11 @@ export function AvalonQuestModal({
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(viewModel);
+  const { remainingSeconds, isOverdue } = useStageDeadline({
+    deadlineAt: shown.content === null ? null : deadlineAt,
+    refreshIntervalMs: 100,
+  });
+  const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
   const view = shown.content;
   const instruction = resolveQuestInstruction(view);
@@ -91,6 +93,7 @@ export function AvalonQuestModal({
       <ChoiceDialogBody
         context={
           <>
+            {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
             <div className="avalon-stage-team">
               <span className="avalon-stage-team-title">本轮队员</span>
               {teamSeats.map((seat) => (
@@ -111,40 +114,36 @@ export function AvalonQuestModal({
               isOverdue={isOverdue}
               isHost={isHost}
               retryKey={retryKey}
-              waitingLabel="等待推进…"
+              waitingLabel={null}
             />
           </>
         }
         answer={
           <>
-            <StageSettleCountdown deadlineAt={deadlineAt} verb="揭晓">
-              {(expired) =>
-                instruction.isTeamMember && (
-                  <div className="choice-row">
-                    {instruction.availableCards.includes('success') && (
-                      <ChoiceCard
-                        label="成功"
-                        imageSrc={avalonVoteSuccessImage}
-                        isSelected={instruction.myPlay === 'success'}
-                        submit={card('success')}
-                        disabled={expired}
-                        testId={TESTIDS.avalonQuestSuccess}
-                      />
-                    )}
-                    {instruction.availableCards.includes('fail') && (
-                      <ChoiceCard
-                        label="失败"
-                        imageSrc={avalonVoteFailImage}
-                        isSelected={instruction.myPlay === 'fail'}
-                        submit={card('fail')}
-                        disabled={expired}
-                        testId={TESTIDS.avalonQuestFail}
-                      />
-                    )}
-                  </div>
-                )
-              }
-            </StageSettleCountdown>
+            {instruction.isTeamMember && (
+              <div className="choice-row">
+                {instruction.availableCards.includes('success') && (
+                  <ChoiceCard
+                    label="成功"
+                    imageSrc={avalonVoteSuccessImage}
+                    isSelected={instruction.myPlay === 'success'}
+                    submit={card('success')}
+                    disabled={expired}
+                    testId={TESTIDS.avalonQuestSuccess}
+                  />
+                )}
+                {instruction.availableCards.includes('fail') && (
+                  <ChoiceCard
+                    label="失败"
+                    imageSrc={avalonVoteFailImage}
+                    isSelected={instruction.myPlay === 'fail'}
+                    submit={card('fail')}
+                    disabled={expired}
+                    testId={TESTIDS.avalonQuestFail}
+                  />
+                )}
+              </div>
+            )}
             <p className="avalon-stage-hint">
               {instruction.isTeamMember && instruction.myPlay !== null
                 ? `已出牌（${PLAY_COPY[instruction.myPlay]}），揭晓前可改牌；出了什么牌不公开。`

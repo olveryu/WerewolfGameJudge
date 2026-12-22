@@ -55,6 +55,8 @@ export interface RoomStageTimerModel {
 
 /** The roster chip and the sheet it opens (with the host's bot takeover). */
 export interface RoomStageRosterModel {
+  /** While settling, replace the progress label without losing access to the roster. */
+  readonly settlementSeconds?: number | null;
   /** The chip text, a game-computed summary such as 「已完成 2/5」. */
   readonly chipLabel: string;
   /** The sheet heading. */

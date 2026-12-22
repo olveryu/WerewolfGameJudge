@@ -1,12 +1,12 @@
+import './SubmissionControls.css';
+
 import type { ReactElement } from 'react';
 
 import { Button } from '@/components/Button';
 import type { SubmitKey } from '@/components/keyPress';
 
-import { StageSettleCountdown } from './StageSettleCountdown';
-
 type SubmissionControlsProps = {
-  readonly deadlineAt: number | null;
+  readonly remainingSeconds: number | null;
   readonly busy: boolean;
   readonly inlineField?: ReactElement | null;
   readonly disabled?: boolean;
@@ -18,7 +18,7 @@ type SubmissionControlsProps = {
 );
 
 export function SubmissionControls({
-  deadlineAt,
+  remainingSeconds,
   editing,
   busy,
   inlineField,
@@ -28,33 +28,22 @@ export function SubmissionControls({
   submitTestId,
   editTestId,
 }: SubmissionControlsProps) {
+  const locked = remainingSeconds === 0 || busy;
   return (
     <div className="submission-controls" data-inline={inlineField ? true : undefined}>
-      <StageSettleCountdown deadlineAt={deadlineAt} editing={editing}>
-        {(expired) => (
-          <>
-            {inlineField}
-            {editing ? (
-              <Button
-                disabled={expired || busy || disabled}
-                data-testid={submitTestId}
-                submit={submitKey}
-              >
-                完成编辑
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                disabled={expired || busy}
-                data-testid={editTestId}
-                onClick={onEdit}
-              >
-                继续编辑
-              </Button>
-            )}
-          </>
-        )}
-      </StageSettleCountdown>
+      {editing && remainingSeconds !== null && remainingSeconds > 0 && (
+        <span className="submission-warning">未提交的修改不会生效</span>
+      )}
+      {inlineField}
+      {editing ? (
+        <Button disabled={locked || disabled} data-testid={submitTestId} submit={submitKey}>
+          完成编辑
+        </Button>
+      ) : (
+        <Button variant="secondary" disabled={locked} data-testid={editTestId} onClick={onEdit}>
+          继续编辑
+        </Button>
+      )}
     </div>
   );
 }

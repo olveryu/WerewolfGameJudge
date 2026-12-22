@@ -74,6 +74,7 @@ describe('createStoryRelayStageHud', () => {
       chips: [{ key: 'step', label: `第 2/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
       roster: {
         chipLabel: '已交 0/4',
+        settlementSeconds: null,
         title: '提交情况',
         sections: {
           kind: 'progress',

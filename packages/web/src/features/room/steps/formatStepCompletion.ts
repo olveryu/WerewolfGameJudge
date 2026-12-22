@@ -7,10 +7,11 @@ const COPY = defineCopy({
 
 /**
  * The status line that tells an actor how far a shared step has come: how many have viewed,
- * or how many have voted. The countdown belongs to the action zone.
+ * or how many have voted. An armed vote replaces the tally with the step timer.
  */
 export function formatStepCompletion(input: {
   readonly isActor: boolean;
+  readonly voteDeadlineAt: number | null;
   readonly progressKind: 'vote' | 'confirmation' | null;
   readonly progress: { readonly done: number; readonly total: number } | null;
 }): string | null {
@@ -19,5 +20,5 @@ export function formatStepCompletion(input: {
   if (input.progressKind === 'confirmation') {
     return progress.total <= 1 ? null : renderCopy(COPY.viewed, progress);
   }
-  return renderCopy(COPY.votes, progress);
+  return input.voteDeadlineAt === null ? renderCopy(COPY.votes, progress) : null;
 }

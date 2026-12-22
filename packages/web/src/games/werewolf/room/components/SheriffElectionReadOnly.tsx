@@ -14,6 +14,7 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { SeatDot } from '@/components/SeatDot';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
+import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import type { SheriffElectionPresentationRow } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { TESTIDS } from '@/testids';
 import IconShieldCheckmark from '~icons/ion/shield-checkmark';
@@ -118,22 +119,28 @@ export function SheriffElectionRecords({
 
 /**
  * Vote submission progress as read-only text: how many eligible voters have submitted and which
- * seats have not, never who voted for whom. The settle countdown lives only in the HUD.
+ * seats have not, never who voted for whom. The ballot replaces the tally at reveal time.
  */
 export function SheriffElectionVoteProgressRow({
   title,
   row,
+  remainingSeconds = null,
 }: {
   readonly title: string;
   readonly row: SheriffRow<'voteProgress'>;
+  readonly remainingSeconds?: number | null;
 }) {
   return (
     <>
       <div className="sheriff-vote-status">
         <PlacedHeading className="sheriff-section-title">{title}</PlacedHeading>
-        <span className="sheriff-vote-progress" data-testid={TESTIDS.sheriffVoteProgress}>
-          {row.text}
-        </span>
+        {remainingSeconds === null ? (
+          <span className="sheriff-vote-progress" data-testid={TESTIDS.sheriffVoteProgress}>
+            {row.text}
+          </span>
+        ) : (
+          <SettlementTime seconds={remainingSeconds} verb="揭晓" />
+        )}
       </div>
       {row.pendingSeats.length > 0 && (
         <div className="sheriff-vote-pending">
