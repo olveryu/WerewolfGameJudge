@@ -241,24 +241,30 @@ quality + lint
 
 E2E uses local Wrangler/D1 and a local web build. It validates the commit independently of production deployment and does not wait for deploy jobs. All production deployment jobs wait for `ci-gate`, so remote migrations and releases cannot start while required tests are still running or have failed. The one production-side step ahead of the gate is `publish-frontend-assets`: it publishes an immutable, commit-versioned asset package that nothing references until `deploy-frontend` publishes the HTML. E2E reports are published separately after the matrix finishes.
 
+### Actions sidebar
+
+Keep **CI**, **Approved fork preview**, **E2E Single Spec**, **E2E Visual**
+and **Release** pinned via **Workflow options → Pin workflow**. Pins and
+disabled states are repository settings, not part of workflow YAML. Reuse
+the single-spec and visual workflows for experiments where possible. When
+retiring a temporary workflow, disable it in Actions to retain its history
+without leaving it among the active workflows.
+
 ### Approved fork previews
 
 Cloudflare Pages Git integration previews branches in the connected repository.
-For an external fork, the repository owner or an explicitly listed maintainer
-can approve a **public frontend**
-preview after reviewing the exact revision (including its build scripts and
-client behavior) and waiting for PR CI to pass. Do not use real accounts or
-sensitive data: the standard web build targets the live API. To delegate approval,
-set the Actions repository variable `PREVIEW_MAINTAINERS` to comma-separated
-GitHub logins (exact case, no spaces). Dispatch also requires repository write access.
+For external forks, configure the `fork-preview` GitHub environment with the
+repository owner as the sole required reviewer, admin bypass disabled and only
+the `main` branch allowed. Never use real accounts or sensitive data: the
+**public frontend** targets the live API.
 
-1. Inspect the open PR targeting `main` and copy its reviewed `headRefOid` from
-   `gh pr view <number> --json headRefOid --jq .headRefOid`.
-2. In **Actions → Approved fork preview → Run workflow**, select `main` and
-   enter the PR number and full reviewed SHA. Equivalently:
-   `gh workflow run fork-preview.yml --ref main -f pr=<number> -f sha=<reviewed-sha>`.
+1. Successful fork PR CI automatically starts **Approved fork preview** on `main`.
+   Open the pending run from the review notification or Actions. Review the PR
+   and exact SHA shown in the publish job, including build scripts and client behavior.
+2. Select **Review deployments → fork-preview → Approve and deploy**. No PR
+   number or SHA input is needed. Reject the deployment if it is not approved.
 3. Find the immutable Pages URL in the run summary and PR comment. A new commit
-   needs a new review and dispatch. Old URLs identify older revisions and do
+   needs a new approval. Old URLs identify older revisions and do
    not expire when a PR closes; remove unwanted deployments in Cloudflare Pages.
 
 The `fork-preview-build` job runs only in fork PR CI with read-only permissions.
@@ -266,7 +272,7 @@ It builds the head SHA, not the merge commit. Its artifact expires after seven
 days. For PRs predating this workflow, sync with `main` and push a new revision.
 If a partial rerun has no preview artifact for its attempt, rerun all CI jobs.
 
-The manual workflow never checks out the fork. It downloads only the named
+The deployment workflow never checks out the fork. It downloads only the verified
 artifact from the latest successful matching PR CI run (a newer failed or pending
 run blocks approval). It rejects Workers and non-static files, replaces Pages
 policies with those from `main`, rechecks the PR head, run and attempt, and
