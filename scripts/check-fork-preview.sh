@@ -35,6 +35,13 @@ if [[ "$number" != "${PR_NUMBER-$number}" || "$artifact_id" != "${ARTIFACT_ID-$a
 fi
 PR_NUMBER=$number
 pr=$(gh api "$repo/pulls/$PR_NUMBER")
+if jq -e 'any(.labels[]?; .name == "full-stack-preview")' <<< "$pr" >/dev/null; then
+  echo "Full-stack preview requested for PR #$PR_NUMBER; skipping production-backed frontend" >&2
+  if [[ -n "${ARTIFACT_ID:-}" ]]; then
+    exit 1
+  fi
+  exit 0
+fi
 if ! jq -e --arg sha "$APPROVED_SHA" '
   .state == "open" and .base.ref == "main" and .head.sha == $sha
   and .head.repo.id != null and .head.repo.id != .base.repo.id

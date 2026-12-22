@@ -192,12 +192,11 @@ pnpm run dev          # 自动迁移和安全 seed 本地 D1，然后启动 Work
 pnpm --filter @game-judge/web run dev:admin-mock  # 仅启动管理后台 UI 模拟，不需要 Worker 或 D1
 
 # 可选：仅初始化本地 D1，不启动服务器
-pnpm -F @game-judge/api-worker db:migrate:local
-pnpm -F @game-judge/api-worker db:seed:local
+node scripts/setup-local-dev.mjs
 ```
 
-首次启动创建 `dev@test.local` / `dev123`（全奖励解锁）及四款词库游戏的示例词条，包含 24 个解码战本地测试词。
-后续启动只补齐缺失数据，不重置账号、进度或词条；初始化失败时不启动服务器。
+首次启动创建 `dev@test.local` / `dev123`（全奖励解锁）并导入共享示例词库。
+每次启动按最新奖励目录给该开发账号补齐缺失奖励，补入新增示例词，不覆盖进度、手改词或禁用状态；初始化失败时不启动服务器。
 本地数据库位于当前工作树的 `packages/api-worker/.wrangler/state`，不会操作远程数据库。
 端口被占用时自动选择可用端口，并将 Vite 连接到本次启动的 Worker；访问启动日志中的 Web 地址。
 Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口。

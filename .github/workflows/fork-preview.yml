@@ -42,6 +42,7 @@ jobs:
   publish:
     name: 'Approve PR #${{ needs.identify.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
     needs: identify
+    if: needs.identify.outputs.pr != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
