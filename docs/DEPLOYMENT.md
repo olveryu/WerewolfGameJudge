@@ -268,13 +268,29 @@ without leaving it among the active workflows.
 Ordinary previews remain frontend-only. Add `full-stack-preview` to an open PR into
 `main` to build its exact head. After CI passes, only the repository owner's own
 same-repository PRs with both CI and build initiated by the owner deploy automatically.
-All other revisions require owner approval, including every fork regardless of
-frontend trust. A fresh D1 receives the PR migrations and shared
+Other PRs require owner approval. For a listed author's own fork, the first
+valid approval starts a session for that PR, fork, author, branch and label
+event. Only subsequent fast-forward pushes by that author or the upstream
+owner can advance it. CI and build must still pass. Unlisted forks require
+approval for every revision. Existing live previews do not imply approval.
+
+The base-controlled `pull_request_target` job advances the private registry's
+`preview_approvals` cursor using GitHub's sender and before/after comparison,
+independent of CI success. Another sender, a missing link, rewritten history,
+unlabel or closure invalidates it. Relabeling or reopening starts a new session.
+Missing approval evidence requires review; API errors block the operation.
+Only the cancellation job has Actions write access. It targets obsolete
+waiting full-stack runs, not running deployments or outstanding Pages reviews.
+If approval races a new push, revision checks skip stale publication with a
+notice; the next revision still needs its own authorization.
+
+A fresh D1 receives the PR migrations and shared
 word fixtures, never the local dev login, rewards or production data. The last
 published revision stays live until its replacement passes smoke checks.
 
 Configure `CLOUDFLARE_PREVIEW_API_TOKEN` separately in the owner-reviewed
-`full-stack-preview` and automatic `full-stack-owner` environments. Use preview
+`full-stack-preview` and automatic `full-stack-owner` environments. The latter
+also handles validated continuations, rechecked before provisioning and activation. Use preview
 credentials only, never the production token. Automatic retirement uses a **different**
 `CLOUDFLARE_CLEANUP_API_TOKEN` in `full-stack-cleanup`, without review. Restrict
 all three environments to the `main` branch only. Both token types need Workers Scripts,

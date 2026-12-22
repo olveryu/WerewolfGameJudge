@@ -32,7 +32,10 @@ export async function publish(registry, revision, install, check) {
   const candidate = await registry.reserve(revision);
   report('Provisioning', candidate);
   const site = await install(candidate);
-  await check();
+  if (!(await check())) {
+    report('Superseded before activation', candidate);
+    return null;
+  }
   await registry.activate(candidate, site);
   report('Published', candidate);
   return site;
