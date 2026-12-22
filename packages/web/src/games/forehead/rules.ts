@@ -20,7 +20,7 @@ export const FOREHEAD_RULES = defineGameRules({
   heading: '看别人的牌，问出自己是谁',
   intro:
     '每人抽到一张身份牌，只有自己看不见。轮流向大家提是非问题，从自己的候选牌里把它找出来，💩 最少的猜中者获胜。',
-  // 封面待定稿；首页卡片同样没有封面图。
+  // 没有封面主画。
   cover: null,
   facts: [
     { label: '人数', value: PLAYERS_TEXT },

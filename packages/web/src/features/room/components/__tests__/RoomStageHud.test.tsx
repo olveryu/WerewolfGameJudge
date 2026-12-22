@@ -419,6 +419,32 @@ describe('RoomStageHud', () => {
     vi.restoreAllMocks();
   });
 
+  it('plays the open roster’s exit when the game moves to a phase without one', async () => {
+    mockRunningExit();
+    const user = userEvent.setup();
+    const hud = (roster: typeof ROSTER | null) => (
+      <RoomStageHud
+        gameType="drawguess"
+        hud={{ chips: [], roster, timer: null, secondaryChips: [] }}
+        seats={SEATS}
+        canTakeOverBots={{ isAllowed: false, reason: null }}
+        controlledSeat={null}
+      />
+    );
+    const view = render(hud(ROSTER));
+    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+    const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
+
+    view.rerender(hud(null));
+    await waitFor(() => expect(sheet).toHaveAttribute('data-state', 'closed'));
+    // The presence reads the exit a frame after `open` clears.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(sheet).toBeInTheDocument();
+    fireEvent.animationEnd(sheet, { animationName: 'app-dialog-slide-down' });
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+    vi.restoreAllMocks();
+  });
+
   it('lets the host take over an unfinished bot from the roster and closes the sheet', async () => {
     const user = userEvent.setup();
     const execute = vi.fn();

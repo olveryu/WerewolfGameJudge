@@ -456,9 +456,10 @@ export function RoomStageHud({
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const roster = hud.roster;
   const settlement = roster?.settlementSeconds;
-  // A flag, not the roster: the sheet reads the live one while its exit plays, as it reads the live
-  // seats. A held roster could name an acting seat that has been emptied since.
-  const rosterSheet = useOverlayContent(isRosterOpen && roster !== null ? true : null);
+  const rosterSheet = useOverlayContent(isRosterOpen ? roster : null);
+  // While its exit plays the sheet reads the live roster, as it reads the live seats: a held one
+  // could name an acting seat that has been emptied since. A phase without a roster leaves the held.
+  const sheetRoster = rosterSheet.content === null ? null : (roster ?? rosterSheet.content);
   const rosterOnPrimaryRow = hud.rosterPlacement === 'primary';
   const { rowRef, contextRef } = useHudFit(rosterOnPrimaryRow, gameType);
   const primaryAction = action !== null && action.placement === 'primary' ? action : null;
@@ -596,11 +597,11 @@ export function RoomStageHud({
           )}
         </div>
       </RoomStagePanel>
-      {rosterSheet.content !== null && roster !== null && (
+      {sheetRoster !== null && (
         <RosterSheet
           open={rosterSheet.open}
           onExitComplete={rosterSheet.onExitComplete}
-          roster={roster}
+          roster={sheetRoster}
           seats={seats}
           canTakeOverBots={canTakeOverBots}
           controlledSeat={controlledSeat === null ? null : controlledSeat.seat}

@@ -86,17 +86,20 @@ function committedRevision(previous: StoredRoomRow, hasStateEvents: boolean): nu
   return hasStateEvents ? previous.revision + 1 : previous.revision;
 }
 
-/**
- * The answer to a repeated command: its recorded decision. In a per-viewer game the snapshot is the
- * room as it is now, because the recorded one would be projected by the rights its viewer held then
- * and could show them what they may no longer see.
- */
+/** The answer to a repeated command: its receipt, over the current room where the game asks for it. */
 function replayResult(
   recorded: RoomCommandResult<RoomState>,
   room: StoredRoomRow,
   module: RuntimeWorkerGameModule,
 ): RoomCommandResult<RoomState> {
-  if (recorded.kind !== 'committed' || module.snapshotDelivery.kind === 'shared') return recorded;
+  const { snapshotDelivery } = module;
+  if (
+    recorded.kind !== 'committed' ||
+    snapshotDelivery.kind === 'shared' ||
+    snapshotDelivery.replaysCurrentState !== true
+  ) {
+    return recorded;
+  }
   return createRoomCommandResult<RoomState>({
     kind: 'committed',
     commandId: recorded.commandId,

@@ -86,6 +86,12 @@ export interface RuntimeWorkerGameModule {
     | { readonly kind: 'shared' }
     | {
         readonly kind: 'perViewer';
+        /**
+         * A repeated command answers with the room as it is now instead of the recorded snapshot,
+         * for a game that takes private information back during a round: the recorded one would be
+         * projected by the rights its viewer held then.
+         */
+        readonly replaysCurrentState?: boolean;
         prepare(state: BaseGameState<GameType>): (userId: string) => BaseGameState<GameType>;
       };
   parseCommandResult(value: unknown): RoomCommandResult<BaseGameState<GameType>>;

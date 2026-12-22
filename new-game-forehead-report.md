@@ -22,7 +22,7 @@
 | 5 迁移       | `0109_forehead.sql` 只登记 `game_types` 一行并新建一张累计表；全迁移链在本地重放通过 | 未执行远端迁移                               |
 | 6 E2E        | 只留场景清单模板 `e2e/specs/forehead.spec.ts.tmpl`，不进 CI                          | 启用需要用户批准                             |
 | 7 词库       | 不适用（`wordSupply=none`）；108 张词卡静态内置                                      | 图词审校，见「未验证」                       |
-| 8 验证       | 见下方验收矩阵与检查记录                                                             | 完整 CI 未跑（未提交）                       |
+| 8 验证       | 见下方验收矩阵与检查记录                                                             | 完整 CI 以 PR 结果为准                       |
 | 9 上线       | 已注册，`isProduction: false`，生产首页不展示                                        | 上线另行批准，同时改注册表与首页过滤契约两处 |
 
 ## 生成摘要
@@ -73,22 +73,22 @@
 
 这些改动影响所有游戏，默认行为不变；没有为单局新增通用框架。
 
-| 改动                 | 位置                                                                                                     | 说明                                                                                                                                   | 测试                                                                                                            |
-| -------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 重复命令的应答       | `packages/api-worker/src/platform/commands/CommandPipeline.ts`                                           | `perViewer` 游戏的已提交命令被重放时，decision 与 outcome 不变，快照改用房间当前状态；`shared` 游戏原样返回                            | Worker `room.test.ts`「takes a removed player’s cards away on the broadcast, the reconnect and an old receipt」 |
-| 跳过回合的菜单语义   | `model/RoomAction.ts`、`model/hostManagementActions.ts`                                                  | `stageMenuRole` 增加 `skipTurn` 与 `buildSkipTurnAction`                                                                               | `hostManagementActions.test.ts`                                                                                 |
-| 有主体的确认框       | `confirm.ts`、`hooks/useScopedConfirm.ts`、`RoomMenuSheet.tsx`                                           | 确认框声明 `subject`，主体变化或消失时自动撤回；没有 `subject` 的确认不变                                                              | `confirm.test.ts`、`useScopedConfirm.test.ts`                                                                   |
-| 局中移出玩家         | `controllers/useRoomProfileController.ts` 等                                                             | 游戏可提供 `RoomSeatRemoval`（后果文案、主体、命令）；不提供时仍只有大厅能踢人                                                         | `useRoomProfileController.test.ts`、`RoomCapabilities.test.ts`                                                  |
-| 名单里的资料入口     | `RoomStageHud.tsx`、`RoomShell.tsx`                                                                      | 内容声明 `onOpenRosterProfile` 时，名单行多一个「资料」按钮                                                                            | `RoomStageHud.test.tsx`                                                                                         |
-| 接管机器人的失效时机 | `controllers/useBotTakeover.ts`                                                                          | 被接管的机器人离座或房主变更时，同一次渲染就不再按该席显示；原来要等渲染提交后才释放，页面会先报错。这是原有缺陷，涉及所有可接管的游戏 | `useBotTakeover.test.ts`、`ForeheadRoomScreen.test.tsx`「of the test seat the host controls」                   |
-| 名单弹层的收起过程   | `components/RoomStageHud.tsx`                                                                            | 名单收起的动画期间改读当前名单，不再保留旧的行动席；行动席在这 0.1 秒内被清空时页面不再报错                                            | `RoomStageHud.test.tsx`「survives the acting seat being emptied…」                                              |
-| 草稿损坏的告知       | `services/infra/discardableEntry.ts`、`services/scopedDraftStore.ts`、`hooks/useScopedDraft.ts`          | 丢弃损坏条目时返回是否真的丢了内容，调用方可选传 `onDiscarded` 提示用户；不传的游戏行为不变                                            | `useScopedDraft.test.ts`                                                                                        |
-| 设置保存的作用域     | `config/GameConfigScreenDefinition.ts`                                                                   | `buildUpdateCommand` 多收到当前房间状态，便于命令携带局号                                                                              | `foreheadConfig.test.tsx`                                                                                       |
-| 多选设置字段         | `game-engine/src/platform/config/configSchema.ts`、`config/GameConfigForm.tsx`、`gameConfigFormModel.ts` | 新字段种类 `choiceSet`：一个或几个选项，不为空、不重复、按选项顺序存放；游戏可用 `optionPictures` 提供方格图片                         | `configSchema.test.ts`、`configSchemaZod.test.ts`、`gameConfigFormModel.test.ts`、`foreheadConfig.test.tsx`     |
-| 多选方格             | `components/OptionTiles.tsx`                                                                             | 每格是一个原生勾选框的标签，整格可点                                                                                                   | `OptionTiles.test.tsx`                                                                                          |
-| 开始键可先打开选择   | `model/hostManagementActions.ts`                                                                         | `buildStartGameAction` 除直接提交外，也可打开一个选择；键名和位置不变                                                                  | `hostManagementActions.test.ts`                                                                                 |
-| 禁用时的对勾         | `components/Checkbox.css`                                                                                | 已勾选的勾选框被禁用时，对勾改用灰色，原来是白勾配浅底，看不清                                                                         | 只有样式检查，未看实际画面                                                                                      |
-| 名次行的标签         | `components/RoomRanking.tsx`、`RoomRanking.css`                                                          | 名字、标签、「你」固定在一行，只有名字会缩略；原来长名字加「已退出」会折成三行                                                         | 浏览器里看过；没有新增用例                                                                                      |
+| 改动                 | 位置                                                                                                     | 说明                                                                                                                                              | 测试                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 重复命令的应答       | `packages/api-worker/src/platform/commands/CommandPipeline.ts`                                           | 游戏可声明 `replaysCurrentState`：命令被重放时 decision 与 outcome 不变，快照改用房间当前状态。只有本游戏声明，其他游戏按主仓库约定返回原版本回执 | Worker `room.test.ts`「takes a removed player’s cards away on the broadcast, the reconnect and an old receipt」 |
+| 跳过回合的菜单语义   | `model/RoomAction.ts`、`model/hostManagementActions.ts`                                                  | `stageMenuRole` 增加 `skipTurn` 与 `buildSkipTurnAction`                                                                                          | `hostManagementActions.test.ts`                                                                                 |
+| 有主体的确认框       | `confirm.ts`、`hooks/useScopedConfirm.ts`、`RoomMenuSheet.tsx`                                           | 确认框声明 `subject`，主体变化或消失时自动撤回；没有 `subject` 的确认不变                                                                         | `confirm.test.ts`、`useScopedConfirm.test.ts`                                                                   |
+| 局中移出玩家         | `controllers/useRoomProfileController.ts` 等                                                             | 游戏可提供 `RoomSeatRemoval`（后果文案、主体、命令）；不提供时仍只有大厅能踢人                                                                    | `useRoomProfileController.test.ts`、`RoomCapabilities.test.ts`                                                  |
+| 名单里的资料入口     | `RoomStageHud.tsx`、`RoomShell.tsx`                                                                      | 内容声明 `onOpenRosterProfile` 时，名单行多一个「资料」按钮                                                                                       | `RoomStageHud.test.tsx`                                                                                         |
+| 接管机器人的失效时机 | `controllers/useBotTakeover.ts`                                                                          | 被接管的机器人离座或房主变更时，同一次渲染就不再按该席显示；原来要等渲染提交后才释放，页面会先报错。这是原有缺陷，涉及所有可接管的游戏            | `useBotTakeover.test.ts`、`ForeheadRoomScreen.test.tsx`「of the test seat the host controls」                   |
+| 名单弹层的收起过程   | `components/RoomStageHud.tsx`                                                                            | 名单收起的动画期间改读当前名单，行动席在这 0.1 秒内被清空时页面不再报错；下一阶段没有名单时沿用最后一份，照常播完收起动画                         | `RoomStageHud.test.tsx`「survives the acting seat being emptied…」「plays the open roster’s exit…」             |
+| 草稿损坏的告知       | `services/infra/discardableEntry.ts`、`services/scopedDraftStore.ts`、`hooks/useScopedDraft.ts`          | 丢弃损坏条目时返回是否真的丢了内容，调用方可选传 `onDiscarded` 提示用户；不传的游戏行为不变                                                       | `useScopedDraft.test.ts`                                                                                        |
+| 设置保存的作用域     | `config/GameConfigScreenDefinition.ts`                                                                   | `buildUpdateCommand` 多收到当前房间状态，便于命令携带局号                                                                                         | `foreheadConfig.test.tsx`                                                                                       |
+| 多选设置字段         | `game-engine/src/platform/config/configSchema.ts`、`config/GameConfigForm.tsx`、`gameConfigFormModel.ts` | 新字段种类 `choiceSet`：一个或几个选项，不为空、不重复、按选项顺序存放；游戏可用 `optionPictures` 提供方格图片                                    | `configSchema.test.ts`、`configSchemaZod.test.ts`、`gameConfigFormModel.test.ts`、`foreheadConfig.test.tsx`     |
+| 多选方格             | `components/OptionTiles.tsx`                                                                             | 每格是一个原生勾选框的标签，整格可点                                                                                                              | `OptionTiles.test.tsx`                                                                                          |
+| 开始键可先打开选择   | `model/hostManagementActions.ts`                                                                         | `buildStartGameAction` 除直接提交外，也可打开一个选择；键名和位置不变                                                                             | `hostManagementActions.test.ts`                                                                                 |
+| 禁用时的对勾         | `components/Checkbox.css`                                                                                | 已勾选的勾选框被禁用时，对勾改用灰色，原来是白勾配浅底，看不清                                                                                    | UI 图鉴截图 `gallery-check-radio.png`                                                                           |
+| 名次行的标签         | `components/RoomRanking.tsx`、`RoomRanking.css`                                                          | 名字、标签、「你」固定在一行，只有名字会缩略；原来长名字加「已退出」会折成三行                                                                    | 浏览器里看过；没有新增用例                                                                                      |
 
 契约文档已同步：`docs/room-shell-contract.md`、`docs/game-config-schema-design.md`、`docs/DESIGN.md`、`docs/room-stage-layout-design.md`、`docs/multigame-platform-design.md`。
 
@@ -96,7 +96,7 @@
 
 合并了 `upstream/main` 到 `0d423327d`，手工处理五处冲突：
 
-- `CommandPipeline.ts`、`EffectOutbox.ts`：以主仓库的事务与入座去重为准，只保留本分支「重放时按当前状态返回」。
+- `CommandPipeline.ts`、`EffectOutbox.ts`：以主仓库的事务与入座去重为准，「重放时按当前状态返回」改为由游戏声明 `replaysCurrentState`，只有本游戏使用；「画里有话」等游戏按主仓库约定返回原版本回执。
 - `confirm.ts`：用主仓库的 `onShown`，`useScopedConfirm` 改为据此撤回确认框。
 - `RoomStageHud.tsx`、`phaseDeadlineVariants.contract.test.ts`：两边都保留。
 
@@ -133,7 +133,7 @@
 
 ## 检查记录
 
-以下都在两处规则改动和第三轮审查修复之后的代码上运行，本机执行。没有提交，所以没有 CI 结果。
+以下都在两处规则改动和第三轮审查修复之后的代码上运行，本机执行，不是 CI 结果。
 
 | 检查                                                   | 结果                                                                                               |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |

@@ -25,6 +25,8 @@ export const foreheadWorkerModule = defineWorkerGameModule({
     kind: 'perViewer',
     viewCodec: FOREHEAD_VIEW_CODEC,
     projectStateForUser: projectForeheadStateForUser,
+    // A removed player loses sight of the cards, on an old receipt too.
+    replaysCurrentState: true,
   },
   createConfigSchema: foreheadCreateConfigSchema,
   publicCommandSchema: foreheadPublicCommandSchema,
