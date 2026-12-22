@@ -271,7 +271,11 @@ These permissions and free quotas are account-wide, not resource-scoped.
 Never put either token in the PR build or deployed Worker.
 
 The read-only `pull_request` build uploads only the site, one Worker module and
-SQL. The shared word fixtures come from the PR merge tree, including changes to
+SQL. The API configuration module and shared word fixtures come from the PR
+merge tree so older branches also support the preview build. In full-stack mode
+the client requires the exact HTTPS `wwgj-pr-<number>-<run>-<attempt>-web.<account>.workers.dev`
+origin format and calls its sibling Worker without `-web`. Deployment never
+rewrites hashed JavaScript or boot metadata. Shared fixtures include changes to
 `scripts/seed-words.mjs` and supporting branches predating the extraction. Add
 sample data there when adding a word game; the local setup contract checks every
 registered game for a nonempty general draw pool. No PR seed script runs in the

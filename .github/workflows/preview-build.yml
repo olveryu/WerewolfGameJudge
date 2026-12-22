@@ -24,12 +24,14 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      # The merge tree also supplies shared fixtures to branches opened before the extraction.
+      # Include the preview URL resolver and fixtures even for PRs opened before this workflow.
       - uses: actions/checkout@v6.1.0
         with:
           ref: ${{ github.sha }}
           path: .preview-fixtures
-          sparse-checkout: scripts/seed-words.mjs
+          sparse-checkout: |
+            scripts/seed-words.mjs
+            packages/web/src/config/api.ts
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: pnpm/action-setup@v5.0.0
@@ -38,10 +40,12 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - run: bash scripts/build.sh
+      - run: |
+          cp .preview-fixtures/packages/web/src/config/api.ts packages/web/src/config/api.ts
+          bash scripts/build.sh
         env:
           CF_PAGES_BRANCH: full-stack-preview
-          VITE_CF_API_URL: https://preview-api.invalid
+          VITE_CF_API_URL: full-stack-preview
       - name: Package the Worker module and SQL, never deployment configuration
         run: |
           pnpm --filter @game-judge/api-worker exec wrangler deploy --dry-run --config wrangler.toml --outdir "$RUNNER_TEMP/bundle"

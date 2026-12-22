@@ -270,7 +270,7 @@ async def generate_one(key: str, text: str, voice: str, pitch: str, rate: str, v
         if boost_db:
             parts.append(f"+{boost_db}dB boost")
         suffix = f" ({', '.join(parts)})" if parts else ""
-        print(f"[dry-run] -> {out_path}{suffix}")
+        print(f"[dry-run] -> {key}.mp3{suffix}")
         return
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -311,13 +311,13 @@ async def generate_one(key: str, text: str, voice: str, pitch: str, rate: str, v
                 parts.append(f"+{silence_seconds}s silence")
             if boost_db:
                 parts.append(f"+{boost_db}dB")
-            print(f"Generated {out_path} ({', '.join(parts)})")
+            print(f"Generated {key}.mp3 ({', '.join(parts)})")
         finally:
             tmp_path.unlink(missing_ok=True)
     else:
         communicate = edge_tts.Communicate(synthesized_text, voice, pitch=pitch, rate=rate, volume=volume, proxy=proxy)
         await communicate.save(str(out_path))
-        print(f"Generated {out_path}")
+        print(f"Generated {key}.mp3")
 
 
 async def main() -> None:
@@ -380,10 +380,7 @@ async def main() -> None:
         await t
 
     if not args.dry_run:
-        print("Done.")
-        print("Generated:")
-        print(f"  {begin_dir}")
-        print(f"  {end_dir}")
+        print(f"Done. Generated {len(tasks)} audio files.")
 
 
 if __name__ == "__main__":

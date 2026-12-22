@@ -13,7 +13,6 @@ import {
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { gzipSync } from 'node:zlib';
 
 import { approvedRevision, github, requested } from './stack-review.mjs';
 
@@ -135,37 +134,6 @@ async function collect(stacks) {
     );
 }
 
-export function bindSite(origin) {
-  const placeholder = 'https://preview-api.invalid';
-  const directory = 'dist/assets';
-  let bound = false;
-  for (const file of readdirSync(directory).filter((file) => file.endsWith('.js'))) {
-    const path = join(directory, file);
-    const source = readFileSync(path, 'utf8');
-    if (!source.includes(placeholder)) continue;
-    writeFileSync(path, source.replaceAll(placeholder, origin));
-    bound = true;
-  }
-  if (!bound) throw new Error('Preview client has no isolated API placeholder');
-  const html = readFileSync('dist/index.html', 'utf8');
-  const listing = /<script type="application\/json" id="boot-assets">([^<]*)<\/script>/.exec(html);
-  if (!listing) throw new Error('Missing preview boot assets');
-  const manifest = JSON.parse(listing[1]);
-  for (const entry of manifest.files) {
-    if (!/^\/?assets\/[\w.-]+\.js$/.test(entry.url))
-      throw new Error('Unexpected preview asset URL');
-    const bytes = readFileSync(join('dist', entry.url));
-    entry.decodedBytes = bytes.length;
-    entry.bytes = gzipSync(bytes).length;
-  }
-  writeFileSync(
-    'dist/index.html',
-    html.replace(listing[1], () => JSON.stringify(manifest)),
-  );
-  execFileSync(process.execPath, ['packages/web/scripts/check-boot-assets.mjs', 'dist']);
-  rmSync('dist/_redirects');
-}
-
 /** Only trusted configuration selects bindings. Never bundle, install or run code from the artifact here. */
 export function workerConfig(name, uuid) {
   if (!registration.test(name)) throw new Error('Not a preview Worker');
@@ -215,7 +183,8 @@ async function provision(stack, domain) {
     throw new Error('Invalid SQL or Worker artifact');
   const api = `https://${name}.${domain}.workers.dev`;
   const site = `https://${name}-web.${domain}.workers.dev`;
-  bindSite(api);
+  execFileSync(process.execPath, ['packages/web/scripts/check-boot-assets.mjs', 'dist']);
+  rmSync('dist/_redirects');
   const dir = mkdtempSync(join(process.env.RUNNER_TEMP, 'publish-'));
   try {
     const wrangler = resolve('node_modules/.bin/wrangler');
