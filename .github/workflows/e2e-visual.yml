@@ -1,4 +1,5 @@
-name: E2E Visual
+name: E2E · Visual
+run-name: E2E · ${{ inputs.update && 'Update baselines' || 'Compare screenshots' }} · ${{ github.ref_name }}
 
 # Manual runs of the screenshot gate (e2e/visual) on the dispatch ref, through
 # the same reusable workflow ci.yml's e2e-visual job calls.

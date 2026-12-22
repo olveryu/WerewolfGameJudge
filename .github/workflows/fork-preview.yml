@@ -1,4 +1,4 @@
-name: Approved fork preview
+name: Preview · Fork
 run-name: Fork preview · ${{ github.event.workflow_run.head_sha }}
 
 on:
