@@ -67,7 +67,11 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
         onFocused={vote.line.onFocused}
       />
     ) : (
-      <Button disabled={expired || vote.selected === null} {...vote.submitPress}>
+      <Button
+        data-testid={TESTIDS.drawbluffVoteSubmit}
+        disabled={expired || vote.selected === null}
+        {...vote.submitPress}
+      >
         {vote.line === null ? '确认选择' : '确认改票'}
       </Button>
     );

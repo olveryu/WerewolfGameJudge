@@ -252,6 +252,9 @@ export const PICTIONARY_ALBUM_END_HOLD_CAP_MS = PICTIONARY_ALBUM_END_HOLD_MS + 3
  */
 export const DRAWGUESS_WORD_DEAL_MS = 30_000;
 
+/** Drawbluff deals three private choices per seat from D1 after the begin receipt. */
+export const DRAWBLUFF_WORD_DEAL_MS = 30_000;
+
 /**
  * resilience-reconnect: how long a page stays offline (the hold is the test condition). Longer
  * than the first backoff step (1 s, `linkReducer.ts`) so a reconnect attempt fails while offline.

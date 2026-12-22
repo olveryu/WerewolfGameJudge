@@ -18,6 +18,10 @@ Before Playwright starts the API, `scripts/setup-e2e-api.mjs`:
 1. Applies all D1 migrations to Wrangler's local SQLite database.
 2. Writes `packages/api-worker/.dev.vars` with an E2E-only `JWT_SECRET`.
 
+The setup also seeds local word pools for Fibking, Undercover, DrawGuess and Drawbluff.
+Drawbluff needs twelve distinct prompts for four players. Restart the API through Playwright
+after changing fixtures; reusing an existing Worker skips setup.
+
 Do not place production credentials in `.dev.vars`. If Playwright reuses an existing local API process, the preflight command does not run; that process must already have a migrated local database.
 
 The web server always receives:

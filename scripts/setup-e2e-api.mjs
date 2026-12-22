@@ -50,19 +50,21 @@ execFileSync(
   ],
   { cwd: new URL('../packages/api-worker/', import.meta.url), stdio: 'inherit' },
 );
-execFileSync(
-  'pnpm',
-  [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'werewolf-db',
-    '--local',
-    '--config',
-    'wrangler.e2e.toml',
-    '--file',
-    '../../e2e/fixtures/drawguess-word-pool.sql',
-  ],
-  { cwd: new URL('../packages/api-worker/', import.meta.url), stdio: 'inherit' },
-);
+for (const game of ['drawguess', 'drawbluff']) {
+  execFileSync(
+    'pnpm',
+    [
+      'exec',
+      'wrangler',
+      'd1',
+      'execute',
+      'werewolf-db',
+      '--local',
+      '--config',
+      'wrangler.e2e.toml',
+      '--file',
+      `../../e2e/fixtures/${game}-word-pool.sql`,
+    ],
+    { cwd: new URL('../packages/api-worker/', import.meta.url), stdio: 'inherit' },
+  );
+}
