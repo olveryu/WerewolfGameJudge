@@ -1,11 +1,18 @@
 # Outbox Failure and Recovery
 
+## Concurrent delivery
+
+- A seat move or rejoin reuses the outstanding participant-join effect for that user, preserving its original timestamp and retry state. Other business-key conflicts still fail.
+- Directory I/O and command ID generation precede the runtime transaction. A scheduled settlement checks its game's pinned arming against the same row used for the decision inside that transaction. A superseded alarm creates no receipt. An unrelated room revision does not invalidate an arming.
+- A pending deletion charges only the observed directory owner and retry generation. On a missed conditional write, a completed deletion is done, a superseding deletion remains pending, and an unchanged row is a bookkeeping error. Database failures retain both causes.
+- Scheduled `reconciled` counts completed creations and deletions, including a deletion already finished by another executor. A superseded attempt contributes zero and does not charge or alert on behalf of its successor. A current deletion blocked by pending effects still records the failure and fails the maintenance pass.
+
 ## Terminal Delivery
 
 - Normal delivery is limited to seven attempts. Claims persist a watchdog alarm before execution.
 - An interrupted seventh attempt remains pending and is leased for terminalization, not executed an eighth time.
 - The game module supplies a pure internal failure command. FibKing selection enters `preparationFailed` only while the same round is still preparing. Superseded rounds require no state transition.
-- The runtime commits the internal command, receipt, and failed outbox row in one DO transaction. Broadcast follows commit. A terminalization error rolls back the domain transition and receipt; the watchdog keeps recovery scheduled.
+- The runtime derives the failure command from the latest room row inside one DO transaction. The command, receipt, failed outbox row and pending replay update share it without nesting. Broadcast follows commit. A terminalization error rolls back the domain transition and receipt; the watchdog keeps recovery scheduled.
 - Failed rows retain the original effect identity and payload. Werewolf settlement failure does not change the completed game's domain state.
 
 ## Administrative Settlement Replay
@@ -25,7 +32,7 @@ The existing `X-Admin-Token` credential protects both endpoints. Never include i
 }
 ```
 
-Only game-owned effects explicitly permitted by their module can be replayed. Currently this permits Werewolf game-ended settlement only. Platform effects and FibKing terminal failures are not replayable through this endpoint.
+For a new replay request the original row must be failed, game-scoped and owned by the room's game. The Worker validates the effect payload and applies the module's `canReplayFailedEffect` policy. The shared module builder defaults to allowing valid game effects, not just Werewolf settlement. FibKing and Undercover override this to allow only `fibking.game.completed` and `undercover.game.completed` respectively. Their preparation failures and all platform effects are excluded.
 
 The operation atomically records the request and original failed row in `effect_replays`, resets the original row to pending, and installs an alarm. It does not accept a replacement payload or allocate a new effect ID. HTTP 202 acknowledges durable acceptance, not completion.
 
@@ -45,4 +52,4 @@ Settlement continues to use its original deterministic reward seed, participant 
 
 ## Verification
 
-Real DO tests cover final-attempt interruption, failure before the game handler, terminal write rollback, durable watchdog recovery, schema-one migration, administrator authorization, and replay acceptance through audited completion. Settlement tests verify exact replay, participant mismatch rejection, concurrency, and corrupt-ledger rejection.
+Real DO tests cover final-attempt interruption, failure before the game handler, terminal write rollback, durable watchdog recovery, incompatible schema discard, administrator authorization, and replay acceptance through audited completion. Settlement tests verify exact replay, participant mismatch rejection, concurrency, and corrupt-ledger rejection.

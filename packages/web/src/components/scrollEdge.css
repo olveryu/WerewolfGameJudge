@@ -1,0 +1,71 @@
+/*
+ * The edges of a vertical scroller between fixed chrome (scrollEdge.ts `SHADOW_SCROLLER_CLASS`).
+ *
+ * A shadow lies over each edge beyond which more content lies: over the top edge once content has
+ * scrolled under it, over the bottom edge while more lies below; each is gone at its end and
+ * absent when the content fits (Modern Web Guidance「scrollability-affordance-hints」: a scroller
+ * bounded by fixed chrome, or text that must stay legible to the edge, takes a shadow, not a
+ * fade). A shadow is the scroller's own pseudo-element, sticky at its edge and taking no space; its
+ * opacity follows the scroller's scroll timeline (scroll-state queries are not in WebKit) over the
+ * shadow's own reach, so a scroller that scrolls only a little still shows it whole. With a pinned
+ * end row the row draws the bottom shadow (pinnedEndRow.css).
+ */
+.shadow-scroller {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.shadow-scroller::before,
+.shadow-scroller::after {
+  content: '';
+  display: block;
+  position: sticky;
+  z-index: var(--layer-raised);
+  flex-shrink: 0;
+  block-size: var(--size-scroll-shadow);
+  pointer-events: none;
+  opacity: 0;
+  /* Longhands: see inlineScroller.css (Lightning CSS expands the shorthand with a 0s duration). */
+  animation-duration: auto;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(nearest block);
+}
+
+.shadow-scroller::before {
+  /* At the scrollport's top, past the scroller's top padding (`--shadow-scroller-inset-start`). */
+  inset-block-start: calc(-1 * var(--shadow-scroller-inset-start, 0px));
+  /* Takes no space: the negative margin cancels its height and the gap the scroller's flow puts
+     after it (`--shadow-scroller-gap`). */
+  margin-block-end: calc(-1 * (var(--size-scroll-shadow) + var(--shadow-scroller-gap, 0px)));
+  background: radial-gradient(farthest-side at 50% 0%, var(--color-scroll-shadow), transparent);
+  animation-name: shadow-scroller-show-start;
+  animation-range: var(--range-scroll-shadow-start);
+}
+
+.shadow-scroller::after {
+  /* At the scrollport's bottom, past the scroller's bottom padding (`--shadow-scroller-inset`). */
+  inset-block-end: calc(-1 * var(--shadow-scroller-inset, 0px));
+  /* Takes no space: the negative margin cancels its height and the gap the scroller's flow puts
+     before it (`--shadow-scroller-gap`). */
+  margin-block-start: calc(-1 * (var(--size-scroll-shadow) + var(--shadow-scroller-gap, 0px)));
+  background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
+  animation-name: shadow-scroller-hide-end;
+  animation-range: var(--range-scroll-shadow-end);
+}
+
+.shadow-scroller:has(> .pinned-end-row)::after {
+  content: none;
+}
+
+@keyframes shadow-scroller-show-start {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shadow-scroller-hide-end {
+  from {
+    opacity: 1;
+  }
+}

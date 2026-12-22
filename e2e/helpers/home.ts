@@ -93,28 +93,29 @@ export async function startRoomCreation(page: Page, gameType: GameType): Promise
   await selectGameMode(page, gameType);
 }
 
-/** The picker's tier tabs, in their on-screen order (GamePickerPage TIER_TABS). */
+/** The picker's entry boxes, in their on-screen order (gamePicker GAME_PICKER_TIERS). */
 const GAME_PICKER_TIERS = ['main', 'mini'] as const;
 
 /**
- * Select a catalog-backed game mode. The picker renders only the selected tier's games, and a
- * game's tier lives in the web catalog's asset-importing home modules, which the e2e runner
- * cannot load. So each tab is selected in turn, and its panel is read once the tab reports
- * itself selected: the panel renders in the same commit, so the read is not a timing guess.
+ * Select a catalog-backed game mode from the picker's entry page. A game's tier lives in the web
+ * catalog's asset-importing home modules, which the e2e runner cannot load, so each tier's shelf
+ * is opened in turn and read once its page is shown (the shelf renders with its page, so the read
+ * is not a timing guess); a shelf without the game is left with Back.
  */
 export async function selectGameMode(page: Page, gameType: GameType): Promise<void> {
-  await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
+  await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
   const option = page.getByTestId(TESTIDS.gameModePickerOption(gameType));
   for (const tier of GAME_PICKER_TIERS) {
-    const tab = page.getByTestId(TESTIDS.gameModePickerTab(tier));
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId(TESTIDS.gamePickerEntryBox(tier)).click();
+    await expect(page.getByTestId(TESTIDS.gamePickerTierPage(tier))).toBeVisible();
     if ((await option.count()) === 1) {
       await option.click();
       return;
     }
+    await page.goBack();
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
   }
-  throw new Error(`[FAIL-FAST] Game mode "${gameType}" is in no tier tab of the picker`);
+  throw new Error(`[FAIL-FAST] Game mode "${gameType}" is on no shelf of the picker`);
 }
 
 /**

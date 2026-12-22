@@ -22,7 +22,7 @@ interface WorkerLogger {
   info(msg: string, ctx?: LogContext): void;
   warn(msg: string, ctx?: LogContext): void;
   /** Pass an exception separately to preserve its stack without serializing it into log fields. */
-  error(msg: string, ctx?: LogContext, exception?: unknown): void;
+  error(msg: string, ctx?: LogContext, exception?: unknown, tags?: Record<string, string>): void;
 }
 
 export function createLogger(module: string): WorkerLogger {
@@ -36,10 +36,10 @@ export function createLogger(module: string): WorkerLogger {
     warn(msg, ctx) {
       console.warn(JSON.stringify({ level: 'warn', module, msg, ...ctx }));
     },
-    error(msg, ctx, exception) {
+    error(msg, ctx, exception, tags) {
       console.error(JSON.stringify({ level: 'error', module, msg, ...ctx }));
       Sentry.captureException(exception ?? ctx?.error ?? new Error(msg), {
-        tags: { module },
+        tags: { ...tags, module },
         extra: ctx,
       });
     },

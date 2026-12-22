@@ -122,6 +122,7 @@ function WerewolfRoomContent(
     userId,
     isHost,
     remainingSeconds,
+    voteDeadlineAt,
     isOverdue,
     bgm,
     roleCard,
@@ -191,7 +192,12 @@ function WerewolfRoomContent(
   const sheriffBoardStatus =
     sheriffElectionPanel === null
       ? null
-      : buildSheriffElectionBoardStatus(sheriffElectionPanel, isHost, phaseLabel);
+      : buildSheriffElectionBoardStatus(
+          sheriffElectionPanel,
+          isHost,
+          phaseLabel,
+          isSheriffVoteVisible,
+        );
 
   return (
     <RoomShell
@@ -262,6 +268,7 @@ function WerewolfRoomContent(
       content={{
         kind: 'seats',
         boardStatus: sheriffBoardStatus,
+        stepDeadlineAt: voteDeadlineAt,
         statusNotices: publicAnnouncements.map((announcement) => ({
           key: announcement.key,
           text: announcement.message,
@@ -274,13 +281,19 @@ function WerewolfRoomContent(
               isOverdue={isOverdue}
               isHost={isHost}
               retryKey={retrySettleKey}
-              waitingLabel="等待推进…"
+              waitingLabel={
+                voteDeadlineAt !== null || sheriffElectionPanel?.view.canVote ? null : '等待推进…'
+              }
             />
           ),
         beforeSeatBoard: (
           <>
             {!useConfigurationDialog && (
-              <RoomGameSummary title="狼人杀" playerCount={seatCount}>
+              <RoomGameSummary
+                title="狼人杀"
+                playerCount={seatCount}
+                collapsed={status === GameStatus.Assigned || status === GameStatus.Ready}
+              >
                 <BoardInfoContent
                   sections={boardSections}
                   onRolePress={openSkillPreview}

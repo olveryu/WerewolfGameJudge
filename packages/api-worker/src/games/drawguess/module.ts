@@ -21,6 +21,13 @@ export const drawGuessWorkerModule = defineWorkerGameModule({
   gameType: 'drawguess',
   engine: drawGuessEngine,
   stateCodec: DRAWGUESS_STATE_CODEC,
+  quietSuccessCommands: [
+    'drawguess.stroke.add',
+    'drawguess.stroke.undo',
+    'drawguess.stroke.clear',
+    'drawguess.guess.submit',
+    'drawguess.reaction.send',
+  ],
   snapshotDelivery: { kind: 'shared' },
   createConfigSchema: drawGuessCreateConfigSchema,
   publicCommandSchema: drawGuessPublicCommandSchema,

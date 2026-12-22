@@ -2,6 +2,7 @@
 
 import { isBotSeat } from '../../../platform/room/seating';
 import { REASON_STEP_STALE } from '../../../platform/steps';
+import { avalonActionId } from '../commands/actionId';
 import { AVALON_REASONS } from '../domain/decision';
 import { AVALON_NIGHT_STEP_DEFINITIONS } from '../domain/nightSteps';
 import { getAvalonViewModel } from '../domain/visibility';
@@ -33,18 +34,18 @@ describe('Avalon engine', () => {
     session.passNight();
     const leader = session.state.leaderSeat;
     session.send(
-      { type: 'avalon.team.preselect', seats: [0, 1] },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: [0, 1] },
       isBotSeat(session.state.roster, leader) ? 'host' : session.seatUser(leader),
       isBotSeat(session.state.roster, leader) ? leader : null,
     );
     session.send(
-      { type: 'avalon.team.propose', seats: [0, 1] },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.propose', seats: [0, 1] },
       isBotSeat(session.state.roster, leader) ? 'host' : session.seatUser(leader),
       isBotSeat(session.state.roster, leader) ? leader : null,
     );
     for (let seat = 0; seat < 6; seat += 1) {
       session.send(
-        { type: 'avalon.team.vote', vote: 'approve' },
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
         seat < 4 ? session.seatUser(seat) : 'host',
         seat < 4 ? null : seat,
       );
@@ -54,7 +55,10 @@ describe('Avalon engine', () => {
     session.setNow(phase.deadlineAt);
     session.sendSystem({ type: 'avalon.phase.settleExpired' });
     expect(session.state.phase).toMatchObject({ kind: 'voteResult' });
-    session.expectReject({ type: 'avalon.quest.play', play: 'success' }, 'avalon_phase_invalid');
+    session.expectReject(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      'avalon_phase_invalid',
+    );
     expect(parseAvalonState(JSON.parse(JSON.stringify(session.state)))).toEqual(session.state);
     expect(
       session.decideAs({ type: 'avalon.bots.markAllBotsGroupConfirmed' }, session.seatUser(1)).kind,
@@ -501,25 +505,31 @@ describe('Avalon engine', () => {
     const nonLeader = (leader + 1) % 6;
     const team = [leader, nonLeader];
     session.expectReject(
-      { type: 'avalon.team.propose', seats: team },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.propose', seats: team },
       'avalon_not_leader',
       session.seatUser(nonLeader),
     );
     // 未预选时确认：先行规则拒绝（人数校验在预选之后）。
     session.expectReject(
-      { type: 'avalon.team.propose', seats: team },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.propose', seats: team },
       'avalon_not_preselected',
       session.seatUser(leader),
     );
-    session.send({ type: 'avalon.team.preselect', seats: team }, session.seatUser(leader));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: team },
+      session.seatUser(leader),
+    );
     // 最终队伍人数不对。
     session.expectReject(
-      { type: 'avalon.team.propose', seats: [leader] },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.propose', seats: [leader] },
       'avalon_team_size_invalid:2',
       session.seatUser(leader),
     );
     // 组队者可以把自己选进队伍：组队后直接进入投票。
-    session.send({ type: 'avalon.team.propose', seats: team }, session.seatUser(leader));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.propose', seats: team },
+      session.seatUser(leader),
+    );
     const votePhase = session.phase();
     if (votePhase.kind !== 'vote') throw new Error('expected vote phase');
     expect(votePhase.proposedSeats).toContain(leader);
@@ -535,29 +545,33 @@ describe('Avalon engine', () => {
     if (session.state.phase.kind !== 'nominate') throw new Error('expected nominate phase');
     expect('draftSeats' in session.state.phase).toBe(false);
     session.expectReject(
-      { type: 'avalon.team.preselect', seats: [0, 1] },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: [0, 1] },
       'avalon_not_leader',
       session.seatUser(nonLeader),
     );
     session.expectReject(
-      { type: 'avalon.team.preselect', seats: [0, 1, 2] },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: [0, 1, 2] },
       'avalon_team_size_invalid:2',
       leaderUser,
     );
     // 去重与已入座校验与 propose 同源（同一校验函数）。
     session.expectReject(
-      { type: 'avalon.team.preselect', seats: [1, 1] },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: [1, 1] },
       'avalon_duplicate_seats',
       leaderUser,
     );
     session.expectReject(
-      { type: 'avalon.team.preselect', seats: [6, 0] },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: [6, 0] },
       'avalon_invalid_seats',
       leaderUser,
     );
     // 预选记为锁定记录并向全房投影。
     session.send(
-      { type: 'avalon.team.preselect', seats: [nonLeader, (leader + 2) % 6] },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.team.preselect',
+        seats: [nonLeader, (leader + 2) % 6],
+      },
       leaderUser,
     );
     if (session.state.phase.kind !== 'nominate') throw new Error('expected nominate phase');
@@ -571,7 +585,14 @@ describe('Avalon engine', () => {
       (leader + 2) % 6,
     ]);
     // 提交的队伍进入 vote；预选投影随 nominate 结束关闭。
-    session.send({ type: 'avalon.team.propose', seats: [nonLeader, (leader + 2) % 6] }, leaderUser);
+    session.send(
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.team.propose',
+        seats: [nonLeader, (leader + 2) % 6],
+      },
+      leaderUser,
+    );
     const votePhase = session.phase();
     if (votePhase.kind !== 'vote') throw new Error('expected vote phase');
     expect(votePhase.proposedSeats).toEqual([nonLeader, (leader + 2) % 6]);
@@ -594,31 +615,57 @@ describe('Avalon engine', () => {
     const nonLeader = (leader + 1) % 6;
     // 未预选不能提交；预选本身也只认满员队伍与组队者。
     session.expectReject(
-      { type: 'avalon.team.propose', seats: [leader, nonLeader] },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.team.propose',
+        seats: [leader, nonLeader],
+      },
       'avalon_not_preselected',
       leaderUser,
     );
     session.expectReject(
-      { type: 'avalon.team.preselect', seats: [leader] },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: [leader] },
       'avalon_team_size_invalid:2',
       leaderUser,
     );
     session.expectReject(
-      { type: 'avalon.team.preselect', seats: [leader, nonLeader] },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.team.preselect',
+        seats: [leader, nonLeader],
+      },
       'avalon_not_leader',
       session.seatUser(nonLeader),
     );
-    session.send({ type: 'avalon.team.preselect', seats: [leader, nonLeader] }, leaderUser);
+    session.send(
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.team.preselect',
+        seats: [leader, nonLeader],
+      },
+      leaderUser,
+    );
     if (session.state.phase.kind !== 'nominate') throw new Error('expected nominate phase');
     expect(session.state.phase.preselectedSeats).toEqual([leader, nonLeader]);
     // 提交的最终队伍可与预选不同；预选记录不改动。
-    session.send({ type: 'avalon.team.propose', seats: [leader, (leader + 2) % 6] }, leaderUser);
+    session.send(
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.team.propose',
+        seats: [leader, (leader + 2) % 6],
+      },
+      leaderUser,
+    );
     const votePhase = session.phase();
     if (votePhase.kind !== 'vote') throw new Error('expected vote phase');
     expect(votePhase.proposedSeats).toEqual([leader, (leader + 2) % 6]);
     // 离开 nominate 后预选不再接受：阶段不对直接拒绝。
     session.expectReject(
-      { type: 'avalon.team.preselect', seats: [leader, nonLeader] },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.team.preselect',
+        seats: [leader, nonLeader],
+      },
       'avalon_phase_invalid',
       leaderUser,
     );
@@ -629,16 +676,28 @@ describe('Avalon engine', () => {
     session.startGame();
     session.passNight();
     session.proposeTeam([0, 1]);
-    session.send({ type: 'avalon.team.vote', vote: 'approve' }, 'host');
-    session.send({ type: 'avalon.team.vote', vote: 'reject' }, 'host');
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+      'host',
+    );
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
+      'host',
+    );
     if (session.state.phase.kind === 'vote') {
       expect(session.state.phase.ballots[0]).toBe('reject');
     }
     // 全员投完才武装倒计时：余下座位投完后到期结算，无未投缺省。
     for (const seat of [1, 2, 3, 4]) {
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(seat),
+      );
     }
-    session.send({ type: 'avalon.team.vote', vote: 'reject' }, session.seatUser(5));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
+      session.seatUser(5),
+    );
     session.settleVote();
     expect(session.state.phase.kind).toBe('quest');
     expect(session.state.rejectStreak).toBe(0);
@@ -654,7 +713,10 @@ describe('Avalon engine', () => {
     session.startGame();
     session.passNight();
     session.proposeTeam([0, 1]);
-    session.send({ type: 'avalon.team.vote', vote: 'approve' }, 'host');
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+      'host',
+    );
     // One ballot in: the view model and the record name the four seats
     // still to vote, and the record keeps the count in step.
     let view = getAvalonViewModel(session.state, null);
@@ -671,7 +733,10 @@ describe('Avalon engine', () => {
     expect(session.state.phase.kind).toBe('quest');
     // One play in: only the other team seat is still pending, in both
     // the view model and the record's quest progress.
-    session.send({ type: 'avalon.quest.play', play: 'success' }, 'host');
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      'host',
+    );
     view = getAvalonViewModel(session.state, null);
     expect(view.pendingVoteSeats).toBeNull();
     expect(view.pendingPlaySeats).toEqual([1]);
@@ -691,10 +756,16 @@ describe('Avalon engine', () => {
     session.proposeTeam([0, 1]);
     // 3 赞成 3 反对：平票否决。
     for (const seat of [0, 1, 2]) {
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(seat),
+      );
     }
     for (const seat of [3, 4, 5]) {
-      session.send({ type: 'avalon.team.vote', vote: 'reject' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
+        session.seatUser(seat),
+      );
     }
     session.settleVote();
     expect(session.state.phase.kind).toBe('nominate');
@@ -719,11 +790,17 @@ describe('Avalon engine', () => {
     expect(session.state.phase.deadlineAt).toBeNull();
     session.expectSettleReject('avalon_deadline_not_reached');
     for (const seat of [0, 1, 2, 3]) {
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(seat),
+      );
     }
     if (session.state.phase.kind !== 'vote') throw new Error('expected vote phase');
     expect(session.state.phase.deadlineAt).toBeNull();
-    session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(4));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+      session.seatUser(4),
+    );
     if (session.state.phase.kind !== 'vote') throw new Error('expected vote phase');
     expect(session.state.phase.deadlineAt).toBe(1000 + 5000);
     session.expectSettleReject('avalon_deadline_not_reached');
@@ -757,16 +834,32 @@ describe('Avalon engine', () => {
     session.passNight();
     session.proposeTeam([0, 1]);
     for (const seat of [0, 1, 2, 3]) {
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(seat),
+      );
     }
-    session.send({ type: 'avalon.team.vote', vote: 'reject' }, session.seatUser(4));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
+      session.seatUser(4),
+    );
     if (session.state.phase.kind !== 'vote') throw new Error('expected vote phase');
     expect(session.state.phase.deadlineAt).toBe(1000 + 5000);
     // Seat 0 changes their mind inside the countdown window; the deadline stands.
-    session.send({ type: 'avalon.team.vote', vote: 'reject' }, session.seatUser(0));
+    session.setNow(5999);
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
+      session.seatUser(0),
+    );
     if (session.state.phase.kind !== 'vote') throw new Error('expected vote phase');
     expect(session.state.phase.deadlineAt).toBe(1000 + 5000);
     session.setNow(1000 + 5000);
+    expect(
+      session.decideAs(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(0),
+      ).kind,
+    ).toBe('reject');
     session.sendSystem({ type: 'avalon.phase.settleExpired' });
     session.settleVoteResult();
     expect(session.state.phase.kind).toBe('quest');
@@ -784,7 +877,11 @@ describe('Avalon engine', () => {
       const assassin = session.seatOfRole('assassin');
       const bot = isBotSeat(session.state.roster, assassin);
       session.send(
-        { type: 'avalon.assassin.earlyStrike', seat: session.seatOfRole('merlin') },
+        {
+          actionId: avalonActionId(session.state),
+          type: 'avalon.assassin.earlyStrike',
+          seat: session.seatOfRole('merlin'),
+        },
         bot ? 'host' : session.seatUser(assassin),
         bot ? assassin : null,
       );
@@ -872,10 +969,16 @@ describe('Avalon engine', () => {
     if (session.state.phase.kind !== 'quest') throw new Error('expected quest phase');
     expect(session.state.phase.deadlineAt).toBeNull();
     session.expectSettleReject('avalon_deadline_not_reached');
-    session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(0));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      session.seatUser(0),
+    );
     if (session.state.phase.kind !== 'quest') throw new Error('expected quest phase');
     expect(session.state.phase.deadlineAt).toBeNull();
-    session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(1));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      session.seatUser(1),
+    );
     if (session.state.phase.kind !== 'quest') throw new Error('expected quest phase');
     // The vote result displays for five seconds before the quest begins.
     expect(session.state.phase.deadlineAt).toBe(11000 + 5000);
@@ -896,15 +999,31 @@ describe('Avalon engine', () => {
     session.proposeTeam([evil, good]);
     session.voteAll('approve');
     session.settleVote();
-    session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(evil));
-    session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(good));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      session.seatUser(evil),
+    );
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      session.seatUser(good),
+    );
     if (session.state.phase.kind !== 'quest') throw new Error('expected quest phase');
     expect(session.state.phase.deadlineAt).toBe(11000 + 5000);
     // The evil member flips to a fail inside the countdown; the deadline stands.
-    session.send({ type: 'avalon.quest.play', play: 'fail' }, session.seatUser(evil));
+    session.setNow(15999);
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'fail' },
+      session.seatUser(evil),
+    );
     if (session.state.phase.kind !== 'quest') throw new Error('expected quest phase');
     expect(session.state.phase.deadlineAt).toBe(11000 + 5000);
     session.setNow(11000 + 5000);
+    expect(
+      session.decideAs(
+        { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+        session.seatUser(evil),
+      ).kind,
+    ).toBe('reject');
     session.sendSystem({ type: 'avalon.phase.settleExpired' });
     expect(session.state.questResults[0]).toBe('fail');
   });
@@ -915,10 +1034,16 @@ describe('Avalon engine', () => {
     session.passNight();
     session.proposeTeam([0, 1]);
     for (const seat of [0, 1, 2, 3]) {
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(seat),
+      );
     }
     expect(session.effects.filter((effect) => effect.type === 'avalon.settle.due')).toEqual([]);
-    session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(4));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+      session.seatUser(4),
+    );
     const settleEffects = session.effects.filter((effect) => effect.type === 'avalon.settle.due');
     expect(settleEffects).toEqual([
       {
@@ -932,7 +1057,10 @@ describe('Avalon engine', () => {
       },
     ]);
     // Changing a ballot inside the countdown never re-arms, so no second effect.
-    session.send({ type: 'avalon.team.vote', vote: 'reject' }, session.seatUser(0));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
+      session.seatUser(0),
+    );
     expect(session.effects.filter((effect) => effect.type === 'avalon.settle.due')).toEqual(
       settleEffects,
     );
@@ -958,13 +1086,19 @@ describe('Avalon engine', () => {
     session.proposeTeam([0, 1]);
     session.voteAll('approve');
     session.settleVote();
-    session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(0));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      session.seatUser(0),
+    );
     expect(
       session.effects.filter(
         (effect) => effect.type === 'avalon.settle.due' && effect.payload.phase === 'quest',
       ),
     ).toEqual([]);
-    session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(1));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      session.seatUser(1),
+    );
     expect(
       session.effects.filter(
         (effect) => effect.type === 'avalon.settle.due' && effect.payload.phase === 'quest',
@@ -1152,19 +1286,25 @@ describe('Avalon engine', () => {
     session.voteAll('approve');
     session.settleVote();
     session.expectReject(
-      { type: 'avalon.quest.play', play: 'fail' },
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'fail' },
       'avalon_good_must_succeed',
       session.seatUser(good),
     );
     const outsider = [0, 1, 2, 3, 4, 5].find((seat) => seat !== good && seat !== evil)!;
     session.expectReject(
-      { type: 'avalon.quest.play', play: 'success' },
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
       'avalon_not_team_member',
       session.seatUser(outsider),
     );
     // 改牌：重出以后次为准。
-    session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(evil));
-    session.send({ type: 'avalon.quest.play', play: 'fail' }, session.seatUser(evil));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      session.seatUser(evil),
+    );
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'fail' },
+      session.seatUser(evil),
+    );
     if (session.state.phase.kind === 'quest') {
       expect(session.state.phase.plays[evil]).toBe('fail');
     }
@@ -1307,18 +1447,21 @@ describe('Avalon engine', () => {
     // 非持有人查验被拒绝；不能查验自己。
     const nonHolder = good.find((seat) => seat !== holder)!;
     session.expectReject(
-      { type: 'avalon.lady.check', seat: nonHolder },
+      { actionId: avalonActionId(session.state), type: 'avalon.lady.check', seat: nonHolder },
       'avalon_not_lady_holder',
       session.seatUser(nonHolder),
     );
     session.expectReject(
-      { type: 'avalon.lady.check', seat: holder },
+      { actionId: avalonActionId(session.state), type: 'avalon.lady.check', seat: holder },
       'avalon_lady_cannot_check_self',
       session.seatUser(holder),
     );
     // The holder alone can acknowledge the private result.
     const target = good.find((seat) => seat !== holder)!;
-    session.send({ type: 'avalon.lady.check', seat: target }, session.seatUser(holder));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.lady.check', seat: target },
+      session.seatUser(holder),
+    );
     // The token and public history do not move until acknowledgement.
     expect(session.state.ladyHistory).toEqual([]);
     expect(getAvalonViewModel(session.state, holder).ladyCheckResult).toEqual({
@@ -1328,11 +1471,14 @@ describe('Avalon engine', () => {
     expect(getAvalonViewModel(session.state, target).ladyCheckResult).toBeNull();
     expect(session.state.ladyHolderSeat).toBe(holder);
     session.expectReject(
-      { type: 'avalon.lady.acknowledge' },
+      { actionId: avalonActionId(session.state), type: 'avalon.lady.acknowledge' },
       'avalon_not_lady_holder',
       session.seatUser(target),
     );
-    session.send({ type: 'avalon.lady.acknowledge' }, session.seatUser(holder));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.lady.acknowledge' },
+      session.seatUser(holder),
+    );
     // token 移交后不再提供局中结果回看。
     const afterPhase = session.phase();
     expect(afterPhase.kind).toBe('nominate');
@@ -1369,15 +1515,21 @@ describe('Avalon engine', () => {
     if (session.state.phase.kind !== 'lady') throw new Error('expected lady phase');
     expect(session.state.phase.holderSeat).toBe(target);
     session.expectReject(
-      { type: 'avalon.lady.check', seat: holder },
+      { actionId: avalonActionId(session.state), type: 'avalon.lady.check', seat: holder },
       'avalon_lady_already_examined',
       session.seatUser(target),
     );
     // 第 2 次查验：持有人已是第 1 次的被查验者，新记录 afterRound=3，
     // 且第 1 条的 target 同时是第 2 条的 holder（链不断）。
     const target2 = good.find((seat) => seat !== holder && seat !== target)!;
-    session.send({ type: 'avalon.lady.check', seat: target2 }, session.seatUser(target));
-    session.send({ type: 'avalon.lady.acknowledge' }, session.seatUser(target));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.lady.check', seat: target2 },
+      session.seatUser(target),
+    );
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.lady.acknowledge' },
+      session.seatUser(target),
+    );
     expect(session.state.ladyHolderSeat).toBe(target2);
     expect(session.state.ladyExaminedSeats).toEqual([holder, target, target2]);
     expect(session.state.ladyHistory).toEqual([
@@ -1439,12 +1591,16 @@ describe('Avalon engine', () => {
     expect(assassinView.canEarlyStrike).toBe(false);
     // 非刺客指认被拒绝；不能指认自己。
     session.expectReject(
-      { type: 'avalon.assassin.accuse', seat: merlin },
+      { actionId: avalonActionId(session.state), type: 'avalon.assassin.accuse', seat: merlin },
       'avalon_not_assassin_accuse',
       session.seatUser(good[0]!),
     );
     session.expectReject(
-      { type: 'avalon.assassin.accuse', seat: session.seatOfRole('assassin') },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.assassin.accuse',
+        seat: session.seatOfRole('assassin'),
+      },
       'avalon_cannot_accuse_self',
       session.seatUser(session.seatOfRole('assassin')),
     );
@@ -1488,14 +1644,22 @@ describe('Avalon engine', () => {
     const merlin = session.seatOfRole('merlin');
     // night 阶段拒绝提前刺杀。
     session.expectReject(
-      { type: 'avalon.assassin.earlyStrike', seat: merlin },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.assassin.earlyStrike',
+        seat: merlin,
+      },
       'avalon_no_strike_at_night',
       session.seatUser(session.seatOfRole('assassin')),
     );
     // 非刺客拒绝。
     session.passNight();
     session.expectReject(
-      { type: 'avalon.assassin.earlyStrike', seat: merlin },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.assassin.earlyStrike',
+        seat: merlin,
+      },
       'avalon_not_assassin_strike',
       session.seatUser(merlin),
     );
@@ -1511,7 +1675,7 @@ describe('Avalon engine', () => {
     }
     // 终局后不可再发起。
     session.expectReject(
-      { type: 'avalon.assassin.earlyStrike', seat: 0 },
+      { actionId: avalonActionId(session.state), type: 'avalon.assassin.earlyStrike', seat: 0 },
       'avalon_phase_invalid',
       session.seatUser(session.seatOfRole('assassin')),
     );
@@ -1785,8 +1949,14 @@ describe('Avalon engine', () => {
     });
     const leader = session.state.leaderSeat;
     session.proposeTeam([leader, (leader + 1) % 6]);
-    session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(1));
-    session.send({ type: 'avalon.team.vote', vote: 'reject' }, session.seatUser(2));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+      session.seatUser(1),
+    );
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
+      session.seatUser(2),
+    );
     const voterView = getAvalonViewModel(session.state, 1);
     // Exact shape: no per-seat ballot map leaks for the unsettled proposal —
     // only the count, the pending seats, and the viewer's own ballot.
@@ -1961,10 +2131,16 @@ describe('Avalon engine', () => {
     session.proposeTeam([0, 1]);
     // 2 赞成 4 反对：否决（全员投完才结算，不存在未投弃权）。
     for (const seat of [0, 1]) {
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(seat),
+      );
     }
     for (const seat of [2, 3, 4, 5]) {
-      session.send({ type: 'avalon.team.vote', vote: 'reject' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
+        session.seatUser(seat),
+      );
     }
     session.settleVote();
     expect(session.state.phase.kind).toBe('nominate');
@@ -2366,7 +2542,11 @@ describe('Avalon engine', () => {
     expect(session.state.isAudioPlaying).toBe(true);
     // 收尾播报期间刺客不能提前刺杀（播报暂停规则），重新开始同样被拦。
     session.expectReject(
-      { type: 'avalon.assassin.earlyStrike', seat: session.seatOfRole('merlin') },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.assassin.earlyStrike',
+        seat: session.seatOfRole('merlin'),
+      },
       'avalon_audio_playing',
       session.seatUser(session.seatOfRole('assassin')),
     );

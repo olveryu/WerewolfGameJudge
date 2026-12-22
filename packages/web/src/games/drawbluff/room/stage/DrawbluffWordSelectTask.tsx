@@ -6,8 +6,6 @@ import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
 import IconBulbOutline from '~icons/ion/bulb-outline';
 
-import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
-
 export function DrawbluffWordSelectTask({
   options,
   chooseKey,
@@ -19,7 +17,6 @@ export function DrawbluffWordSelectTask({
     <RoomTaskFrame
       gameType="drawbluff"
       header={<RoomTaskHeading icon={<IconBulbOutline />} title="选一个题目来画" />}
-      maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffWordSelectTask}
       footer={null}

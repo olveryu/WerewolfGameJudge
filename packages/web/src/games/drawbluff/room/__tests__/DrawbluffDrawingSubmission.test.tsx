@@ -38,7 +38,7 @@ import {
 } from '@/test-utils/linkSnapshot';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
-import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
+import { showDismissAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 import { drawbluffReview } from '../../review/drawbluffReview';
 import { DrawbluffRoomScreen } from '../DrawbluffRoomScreen';
@@ -67,6 +67,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
   showErrorToast: vi.fn(),
+  showDismissAlert: vi.fn(),
   showNoticeToast: vi.fn(),
 }));
 vi.mock('@/features/room/components/RoomEntryBoundary', () => ({
@@ -119,14 +120,25 @@ vi.mock('@/features/drawing/components/DrawingCanvas', () => ({
     elements,
     isEnabled,
     onElementComplete,
+    onElementChange,
   }: {
     elements: readonly DrawingElement[];
     isEnabled: boolean;
     onElementComplete: (element: DrawingElement) => void;
+    onElementChange: (element: DrawingElement) => void;
   }) => (
     <button
       data-testid="test-drawing"
       aria-disabled={!isEnabled}
+      onPointerDown={() =>
+        onElementChange({
+          id: `stroke-${elements.length}`,
+          kind: 'brush',
+          color: '#171717',
+          width: 5,
+          points: [{ x: 0, y: 0 }],
+        })
+      }
       onClick={() =>
         onElementComplete({
           id: `stroke-${elements.length}`,
@@ -223,6 +235,7 @@ function reserveAccepted(): (command: DrawbluffCommand) => Promise<DispatchOutco
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(useAuthContext).mockReturnValue({ user } as ReturnType<typeof useAuthContext>);
+  vi.spyOn(drawbluffRenderer, 'hasVisibleInk').mockReturnValue(true);
   vi.spyOn(drawbluffRenderer, 'renderDrawing').mockResolvedValue(
     new Blob(['png'], { type: 'image/png' }),
   );
@@ -244,6 +257,38 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('blocks untouched, undone and visually blank drawings before reserving', async () => {
+  const userActions = userEvent.setup();
+  renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing: vi.fn() });
+  const submit = screen.getByRole('button', { name: '完成编辑' });
+  expect(submit).toBeDisabled();
+  await userActions.click(screen.getByTestId('test-drawing'));
+  expect(submit).toBeEnabled();
+  await userActions.click(screen.getByRole('button', { name: '撤销' }));
+  expect(submit).toBeDisabled();
+  await userActions.click(screen.getByTestId('test-drawing'));
+  vi.mocked(drawbluffRenderer.hasVisibleInk).mockReturnValue(false);
+  await userActions.click(submit);
+  expect(showDismissAlert).toHaveBeenCalledOnce();
+  expect(link.dispatch).not.toHaveBeenCalled();
+  expect(drawbluffRenderer.renderDrawing).not.toHaveBeenCalled();
+});
+
+it('includes a still-held second stroke in the same snapshot checked and exported', async () => {
+  const userActions = userEvent.setup();
+  link.dispatch.mockImplementation(reserveAccepted());
+  const uploadDrawing = vi.fn().mockResolvedValue(uploaded(submittedView()));
+  renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
+  const canvas = screen.getByTestId('test-drawing');
+  await userActions.click(canvas);
+  await userActions.pointer({ target: canvas, keys: '[TouchA>]' });
+  await userActions.click(screen.getByRole('button', { name: '完成编辑' }));
+  await waitFor(() => expect(uploadDrawing).toHaveBeenCalledOnce());
+  const [elements] = vi.mocked(drawbluffRenderer.renderDrawing).mock.calls[0]!;
+  expect(elements.map((element) => element.id)).toEqual(['stroke-0', 'stroke-1']);
+  expect(vi.mocked(drawbluffRenderer.hasVisibleInk).mock.calls[0]![0]).toBe(elements);
+});
+
 it('freezes the drawing until the upload settles and says 画好了 only once the projection lists the seat', async () => {
   const userActions = userEvent.setup();
   let finishUpload!: (result: RoomCommandResult<DrawbluffView>) => void;
@@ -257,14 +302,17 @@ it('freezes the drawing until the upload settles and says 画好了 only once th
   renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
 
   await userActions.click(screen.getByTestId('test-drawing'));
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
+  await userActions.click(screen.getByRole('button', { name: '完成编辑' }));
   await waitFor(() => expect(uploadDrawing).toHaveBeenCalledTimes(1));
 
   // Reserved, rendered, uploading: the room is held by the whole submission.
+  expect(drawbluffRenderer.renderDrawing).toHaveBeenCalledWith([
+    expect.objectContaining({ id: 'stroke-0' }),
+  ]);
   expect(uploadDrawing).toHaveBeenCalledWith('1234', 'submission-1', expect.any(Blob), null);
   expect(screen.getByTestId('test-drawing')).toHaveAttribute('aria-disabled', 'true');
   expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: '完成作画' })).toHaveAttribute('aria-busy', 'true');
+  expect(screen.getByRole('button', { name: '完成编辑' })).toHaveAttribute('aria-busy', 'true');
   expect(screen.queryByText('画好了')).not.toBeInTheDocument();
 
   await act(async () => {
@@ -276,6 +324,10 @@ it('freezes the drawing until the upload settles and says 画好了 only once th
 
   publish(submittedView(), 3);
   expect(screen.getByText('画好了')).toBeInTheDocument();
+  await userActions.click(screen.getByRole('button', { name: '继续编辑' }));
+  expect(screen.getByTestId('test-drawing')).toHaveTextContent('1');
+  expect(link.dispatch).toHaveBeenCalledTimes(1);
+  expect(uploadDrawing).toHaveBeenCalledTimes(1);
   expect(showErrorToast).not.toHaveBeenCalled();
 });
 
@@ -293,7 +345,7 @@ it('returns to the same drawing after a rejected upload, shown once, and can sub
 
   await userActions.click(screen.getByTestId('test-drawing'));
   await userActions.click(screen.getByTestId('test-drawing'));
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
+  await userActions.click(screen.getByRole('button', { name: '完成编辑' }));
 
   await waitFor(() => expect(showErrorToast).toHaveBeenCalledTimes(1));
   expect(showErrorToast).toHaveBeenCalledWith('提交画作失败', '提交画作失败，请重试');
@@ -303,7 +355,7 @@ it('returns to the same drawing after a rejected upload, shown once, and can sub
   expect(screen.queryByText('画好了')).not.toBeInTheDocument();
 
   uploadDrawing.mockResolvedValueOnce(uploaded(submittedView()));
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
+  await userActions.click(screen.getByRole('button', { name: '完成编辑' }));
   await waitFor(() => expect(uploadDrawing).toHaveBeenCalledTimes(2));
   expect(showErrorToast).toHaveBeenCalledTimes(1);
 });
@@ -315,7 +367,7 @@ it('neither renders nor uploads when the reservation is rejected, and presents i
   renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
 
   await userActions.click(screen.getByTestId('test-drawing'));
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
+  await userActions.click(screen.getByRole('button', { name: '完成编辑' }));
 
   await waitFor(() => expect(showNoticeToast).toHaveBeenCalledTimes(1));
   expect(showNoticeToast).toHaveBeenCalledWith('预留画作失败', '测试失败文案');

@@ -23,6 +23,8 @@ import {
 } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { gamePickerPath, gamePickerTierPath } from '@/features/navigation/model/gamePaths';
+
 /** One set of doubles across vi.resetModules: every fresh module instance gets the same ones. */
 const mocks = vi.hoisted(() => ({
   addTransitionType: vi.fn(),
@@ -48,7 +50,7 @@ vi.mock('@/features/navigation/pageFocus', () => ({
 /** The module under test, fresh for every test (its forward record is module state). */
 async function load() {
   const pageTransition = await import('@/app/pageTransition');
-  const { debugLogStore } = await import('@/utils/debugLogStore');
+  const { observeLogLines } = await import('@/test-utils/logLines');
   return {
     ...pageTransition,
     addTransitionType: mocks.addTransitionType,
@@ -57,7 +59,7 @@ async function load() {
       rememberStepTrigger: mocks.rememberStepTrigger,
       requestPageFocus: mocks.requestPageFocus,
     },
-    addLog: vi.spyOn(debugLogStore, 'addLog'),
+    logs: observeLogLines(),
   };
 }
 
@@ -72,6 +74,7 @@ const ROUTES: RouteObject[] = [
     children: [
       { id: 'home', index: true },
       { id: 'games', path: 'games' },
+      { id: 'games-tier', path: 'games/:tier' },
       { id: 'settings', path: 'settings' },
       { id: 'config', path: 'config', handle: { page: { stackParam: 'step' } } },
       {
@@ -125,9 +128,7 @@ async function go(router: DataRouter, to: To | number, options?: RouterNavigateO
 const key = (router: DataRouter): string => router.state.location.key;
 const queued = (): unknown[][] => t.addTransitionType.mock.calls;
 const errorLines = (): string[] =>
-  t.addLog.mock.calls.flatMap(([line, level]) =>
-    level === 'error' && line.includes('[PageTransition]') ? [line] : [],
-  );
+  t.logs.lines('error').filter((line) => line.includes('[PageTransition]'));
 const PAGE_UPDATE = { 'page-forward': 'page-forward', default: 'none' };
 
 /** A box at viewport top `top` (only `top` is read). */
@@ -164,6 +165,19 @@ describe('the subscription', () => {
     await go(router, '/config?step=BoardPicker');
     expect(queued()).toEqual([['page-forward']]);
     expect(t.pageUpdateFor(key(router), NavigationType.Push)).toEqual(PAGE_UPDATE);
+  });
+
+  it("pushes from the game picker's entry page to a tier's shelf, and its back does not animate", async () => {
+    const router = routerAt(gamePickerPath('create'));
+    const entryKey = key(router);
+    await go(router, gamePickerTierPath('create', 'mini'));
+    expect(queued()).toEqual([['page-forward']]);
+    expect(t.pageUpdateFor(key(router), NavigationType.Push)).toEqual(PAGE_UPDATE);
+    t.addTransitionType.mockClear();
+    await go(router, -1);
+    expect(key(router)).toBe(entryKey);
+    expect(queued()).toEqual([]);
+    expect(t.pageUpdateFor(entryKey, NavigationType.Pop)).toBe('none');
   });
 
   it.each<{

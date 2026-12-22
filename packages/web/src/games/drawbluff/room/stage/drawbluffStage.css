@@ -20,6 +20,19 @@
   min-height: 0;
 }
 
+/* The canvas box (drawingFit.css): the canvas's 4:3 at the area's width while the body has the
+   room; in a short body the box shrinks and the drawing fits its
+   height, still 4:3, on the start edge the prompt above and the toolbar below line up on. In the
+   split arrangement the canvas stands alone in its pane and is centred in it. */
+.drawbluff-canvas-media {
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: center;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  min-block-size: 0;
+}
+
 /* The picture card: who drew it on top, then the picture. Its basis is its minimum (the picture is
    absolutely placed, so only the frame's min size counts); it grows into whatever room the body
    has left and never shrinks below that, so a long vote list scrolls only once the picture is at
@@ -143,17 +156,6 @@
 .drawbluff-composer-count {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-}
-
-.drawbluff-composer-input-row {
-  display: flex;
-  gap: var(--space-small);
-  align-items: center;
-}
-
-.drawbluff-composer-input-row > :first-child {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Programmatic focus target only (tabindex=-1): no ring of its own. */

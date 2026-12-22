@@ -3,7 +3,6 @@ import { buildRoomHeaderModel } from '../buildRoomHeaderModel';
 describe('buildRoomHeaderModel', () => {
   const onBack = () => undefined;
   const onTitlePress = () => undefined;
-  const onTitleLongPress = () => undefined;
   const onUserActionPress = () => undefined;
   const user = { id: 'u1', avatarUrl: null };
 
@@ -11,14 +10,12 @@ describe('buildRoomHeaderModel', () => {
     const header = buildRoomHeaderModel({
       onBack,
       onTitlePress,
-      onTitleLongPress,
       user,
       gachaStatus: { normalPacks: 3, goldenPacks: 2 },
       onUserActionPress,
     });
     expect(header.back).toEqual({ onClick: onBack });
     expect(header.onTitlePress).toBe(onTitlePress);
-    expect(header.onTitleLongPress).toBe(onTitleLongPress);
     expect(header.userAction).toEqual({ user, packCount: 5, onPress: onUserActionPress });
   });
 
@@ -27,7 +24,6 @@ describe('buildRoomHeaderModel', () => {
     const header = buildRoomHeaderModel({
       onBack: back,
       onTitlePress,
-      onTitleLongPress,
       user,
       gachaStatus: null,
       onUserActionPress,
@@ -40,7 +36,6 @@ describe('buildRoomHeaderModel', () => {
       const header = buildRoomHeaderModel({
         onBack,
         onTitlePress,
-        onTitleLongPress,
         user: null,
         gachaStatus,
         onUserActionPress,

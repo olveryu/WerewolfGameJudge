@@ -7,6 +7,7 @@
  * SeatTapPolicy NOOP), never the seat-locked alert.
  */
 import {
+  avalonActionId,
   avalonEngine,
   type AvalonPublicCommand,
   type AvalonState,
@@ -312,7 +313,7 @@ describe('useAvalonRoomState takeover nomination modal', () => {
     expect(result.current.teamPickModal).toBeNull();
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith(
-      { type: 'avalon.team.preselect', seats: team },
+      { actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: team },
       expect.objectContaining({ controlledSeat: leaderSeat, label: '预选队伍', durable: false }),
     );
   });

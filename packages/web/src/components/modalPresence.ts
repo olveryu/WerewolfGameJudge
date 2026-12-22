@@ -7,7 +7,7 @@ import { log } from '@/utils/logger';
 
 const presenceLog = log.extend('ModalPresence');
 
-/** Each open registration's name, for the debug panel. */
+/** Each open registration's name, for debug logs. */
 const open = new Map<symbol, string>();
 const listeners = new Set<() => void>();
 

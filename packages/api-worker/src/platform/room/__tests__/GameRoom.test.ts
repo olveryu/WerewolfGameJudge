@@ -18,6 +18,7 @@ import {
   createSyncFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
+import * as Sentry from '@sentry/cloudflare';
 import {
   evictDurableObject,
   runDurableObjectAlarm,
@@ -29,6 +30,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import * as alarm from '../../commands/roomAlarm';
 import { initializeRoomStorage } from '../../commands/storageSchema';
 import { STALE_SOCKET_SWEEP_INTERVAL_MS } from '../../realtime/RoomGateway';
 import * as realtimeTraffic from '../../telemetry/realtimeTraffic';
@@ -342,6 +344,161 @@ describe('GameRoom initialization', () => {
 });
 
 describe('GameRoom command receipts', () => {
+  it('correlates committed, replayed and conflicting decisions without command data', async ({
+    onTestFinished,
+  }) => {
+    const stub = getStub();
+    await initialize(stub);
+    const info = vi.spyOn(console, 'info');
+    onTestFinished(() => info.mockRestore());
+    const commandId = crypto.randomUUID();
+    const take = (seat: number) =>
+      dispatch(stub, {
+        commandId,
+        actorUserId: 'host-1',
+        command: { type: 'room.seat.take', seat, profile: { displayName: 'private-name' } },
+      });
+    await take(0);
+    await take(0);
+    await take(1);
+    const lines = info.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.includes(commandId));
+    const context = {
+      roomId: stub.id.toString(),
+      roomCode: ROOM_CODE,
+      gameType: 'werewolf',
+      revision: 2,
+    };
+    expect(lines.map((line): unknown => JSON.parse(line))).toEqual([
+      expect.objectContaining({ ...context, decision: 'committed', isReplay: false }),
+      expect.objectContaining({ ...context, msg: 'room state delivery', delivered: 0 }),
+      expect.objectContaining({ ...context, decision: 'committed', isReplay: true }),
+      expect.objectContaining({ ...context, decision: 'rejected', outcome: 'conflict' }),
+    ]);
+    expect(lines.join('')).not.toMatch(/private-name|host-1|seat|creation-1|commandType/i);
+  });
+
+  it('serializes two seat moves started in one event before either transaction runs', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    const identity = roomIdentity(stub);
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
+      const sql = state.storage.sql;
+      const take = (commandId: string, seat: number) =>
+        instance.dispatchUserCommand({
+          ...identity,
+          actorUserId: 'host-1',
+          controlledSeat: null,
+          commandId,
+          command: { type: 'room.seat.take', seat, profile: { displayName: 'Player' } },
+        });
+      const results = await Promise.allSettled([take('first', 0), take('second', 1)]);
+      expect(results).toMatchObject(
+        [2, 3].map((revision) => ({
+          status: 'fulfilled',
+          value: {
+            kind: 'decided',
+            isReplay: false,
+            result: {
+              kind: 'committed',
+              outcome: { kind: 'success' },
+              snapshot: { revision },
+            },
+          },
+        })),
+      );
+      const snapshot = await instance.getSnapshot(identity);
+      expect(snapshot?.revision).toBe(3);
+      const roster = WEREWOLF_STATE_CODEC.parse(snapshot?.state).roster;
+      expect(Object.keys(roster)).toEqual(['1']);
+      expect(roster[1]).toMatchObject({ userId: 'host-1' });
+      expect(
+        sql
+          .exec(
+            'SELECT command_id, decision_kind, revision FROM command_receipts ORDER BY revision',
+          )
+          .toArray(),
+      ).toEqual([
+        { command_id: 'first', decision_kind: 'committed', revision: 2 },
+        { command_id: 'second', decision_kind: 'committed', revision: 3 },
+      ]);
+      expect(
+        sql
+          .exec('SELECT origin_command_id, effect_type, created_revision FROM effect_outbox')
+          .toArray(),
+      ).toEqual([
+        {
+          origin_command_id: 'first',
+          effect_type: 'platform.room.participantJoined',
+          created_revision: 2,
+        },
+      ]);
+      expect(await state.storage.getAlarm()).not.toBeNull();
+    });
+  });
+
+  it.each([
+    ['seat contention', 'player-1', 0, 'second', 2, 2],
+    ['seat move', 'host-1', 1, 'second', 3, 2],
+    ['identical retry', 'host-1', 0, 'first', 2, 1],
+    ['id conflict', 'host-1', 1, 'first', 2, 1],
+  ] as const)(
+    'serializes concurrent %s',
+    async (scenario, actorUserId, seat, commandId, revision, receipts) => {
+      const stub = getStub();
+      await initialize(stub);
+      const take = (id: string, actor: string, target: number) =>
+        dispatch(stub, {
+          commandId: id,
+          actorUserId: actor,
+          command: { type: 'room.seat.take', seat: target, profile: { displayName: 'Player' } },
+        });
+      // Park delivery so both commands reach the real outbox before the first join drains.
+      const wake = vi.spyOn(alarm, 'requestWakeNoLaterThan').mockResolvedValue(undefined);
+      const results = await Promise.all([
+        take('first', 'host-1', 0),
+        take(commandId, actorUserId, seat),
+      ]).finally(() => wake.mockRestore());
+      const snapshot = await stub.getSnapshot(roomIdentity(stub));
+      expect(snapshot?.revision).toBe(revision);
+      const roster = WEREWOLF_STATE_CODEC.parse(snapshot?.state).roster;
+      expect(Object.values(roster)).toHaveLength(1);
+      const decisions = results.map((result) => {
+        if (result.kind !== 'decided') throw new Error(result.reason);
+        return result;
+      });
+      expect(decisions.filter((d) => d.result.kind === 'committed' && !d.isReplay)).toHaveLength(
+        revision - 1,
+      );
+      if (scenario === 'identical retry') {
+        expect(decisions[0].result).toEqual(decisions[1].result);
+        expect(decisions.some((d) => d.isReplay)).toBe(true);
+      }
+      if (scenario === 'id conflict') {
+        expect(decisions.map((d) => d.result)).toContainEqual({
+          kind: 'rejected',
+          commandId,
+          reason: REASON_COMMAND_ID_CONFLICT,
+        });
+      }
+      await runInDurableObject(stub, (_instance, state) => {
+        expect(
+          state.storage.sql
+            .exec("SELECT revision FROM command_receipts WHERE command_id IN ('first', 'second')")
+            .toArray(),
+        ).toHaveLength(receipts);
+        expect(
+          state.storage.sql
+            .exec(
+              "SELECT created_revision FROM effect_outbox WHERE effect_type = 'platform.room.participantJoined'",
+            )
+            .one(),
+        ).toEqual({ created_revision: 2 });
+      });
+    },
+  );
+
   it('replays reordered commands and persisted receipts without changing state', async () => {
     const stub = getStub();
     await initialize(stub);
@@ -589,53 +746,6 @@ describe('GameRoom command receipts', () => {
       .bind(stub.id.toString())
       .first();
     expect(participant).toEqual({ user_id: 'host-1' });
-  });
-
-  it('lets a player change seats while their join is still waiting to be delivered', async () => {
-    const stub = getStub();
-    await initialize(stub);
-    await runInDurableObject(stub, async (instance: GameRoom, state) => {
-      for (const seat of [0, 1]) {
-        const moved = await instance.dispatchUserCommand({
-          ...roomIdentity(stub),
-          commandId: `seat-${seat}`,
-          actorUserId: 'host-1',
-          controlledSeat: null,
-          command: { type: 'room.seat.take', seat, profile: { displayName: 'Host' } },
-        });
-        requireCommitted(moved);
-      }
-      expect(
-        state.storage.sql
-          .exec('SELECT origin_command_id, business_key FROM effect_outbox')
-          .toArray(),
-      ).toEqual([{ origin_command_id: 'seat-0', business_key: 'user:host-1' }]);
-      await state.storage.deleteAlarm();
-    });
-  });
-
-  it('decides commands that arrive together one after another', async () => {
-    const stub = getStub();
-    await initialize(stub);
-    await runInDurableObject(stub, async (instance: GameRoom, state) => {
-      const take = (actorUserId: string, seat: number) =>
-        instance.dispatchUserCommand({
-          ...roomIdentity(stub),
-          commandId: `together-${actorUserId}`,
-          actorUserId,
-          controlledSeat: null,
-          command: { type: 'room.seat.take', seat, profile: { displayName: actorUserId } },
-        });
-      const [first, second, late] = await Promise.all([
-        take('host-1', 0),
-        take('player-1', 1),
-        take('player-2', 1),
-      ]);
-      expect(requireCommitted(first).result.snapshot.revision).toBe(2);
-      expect(requireCommitted(second).result.snapshot.revision).toBe(3);
-      expect(late).toMatchObject({ result: { kind: 'rejected' } });
-      await state.storage.deleteAlarm();
-    });
   });
 
   it('fails fast on invalid persisted state and still authorizes room deletion', async () => {
@@ -1054,9 +1164,13 @@ describe('GameRoom command receipts', () => {
     });
   });
 
-  it('closes every socket with 4000 when the room storage is deleted and disarms the alarm', async () => {
+  it('closes every socket with 4000 when the room storage is deleted and disarms the alarm', async ({
+    onTestFinished,
+  }) => {
     const stub = getStub();
     await initialize(stub);
+    const capture = vi.spyOn(Sentry, 'captureException');
+    onTestFinished(() => capture.mockRestore());
     const closed = admissionClose(await stub.fetch(admissionRequest(stub)));
     await runInDurableObject(stub, async (_instance: GameRoom, state) => {
       expect(await state.storage.getAlarm()).not.toBeNull();
@@ -1077,13 +1191,14 @@ describe('GameRoom command receipts', () => {
       code: REALTIME_CLOSE_CODE.ROOM_DELETED,
       reason: 'room_deleted',
     });
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it('closes sockets with 4000 even when outstanding effects delay the storage deletion', async () => {
     const stub = getStub();
     await initialize(stub);
     const closed = admissionClose(await stub.fetch(admissionRequest(stub)));
-    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
       state.storage.sql.exec(`
         INSERT INTO effect_outbox (
           id, origin_command_id, scope, game_type, effect_type, business_key,
@@ -1095,11 +1210,23 @@ describe('GameRoom command receipts', () => {
           1, ${Date.now() + 60_000}, 1, 0, NULL
         )
       `);
+      const queued = instance.dispatchInternalCommand({
+        ...roomIdentity(stub),
+        commandId: 'queued-system',
+        systemActorId: 'external',
+        command: { type: 'room.seat.fillBots' },
+      });
+      await expect(
+        instance.deleteRoomStorage({
+          ...roomIdentity(stub),
+          shouldDiscardFailedEffects: false,
+        }),
+      ).resolves.toEqual({ success: false, reason: 'room_effects_pending' });
+      await expect(queued).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+      expect(state.storage.sql.exec('SELECT command_id FROM command_receipts').toArray()).toEqual(
+        [],
+      );
     });
-
-    await expect(
-      stub.deleteRoomStorage({ ...roomIdentity(stub), shouldDiscardFailedEffects: false }),
-    ).resolves.toEqual({ success: false, reason: 'room_effects_pending' });
     await expect(closed).resolves.toEqual({
       code: REALTIME_CLOSE_CODE.ROOM_DELETED,
       reason: 'room_deleted',
@@ -1112,6 +1239,14 @@ describe('GameRoom command receipts', () => {
         command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
       });
     await expect(lateCommand()).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+    await expect(
+      stub.dispatchInternalCommand({
+        ...roomIdentity(stub),
+        commandId: 'late-system',
+        systemActorId: 'external',
+        command: { type: 'room.seat.fillBots' },
+      }),
+    ).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
     await evictDurableObject(stub);
     await expect(lateCommand()).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
     await expect(admissionClose(await stub.fetch(admissionRequest(stub)))).resolves.toEqual({
@@ -1121,12 +1256,51 @@ describe('GameRoom command receipts', () => {
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(1);
   });
 
-  it('closes 4003 when the directory points at an object that holds no state for the instance', async () => {
+  it('rejects a mismatched admission identity without reporting missing state', async ({
+    onTestFinished,
+  }) => {
     const stub = getStub();
+    await initialize(stub);
+    const capture = vi.spyOn(Sentry, 'captureException');
+    onTestFinished(() => capture.mockRestore());
+    const request = admissionRequest(stub);
+    const url = new URL(request.url);
+    url.searchParams.set('creationId', 'other-creation');
+    await expect(stub.fetch(new Request(url, request))).rejects.toThrow(
+      'Room identity does not match Durable Object storage',
+    );
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('closes 4003 and reports missing admission state once with only room and phase context', async ({
+    onTestFinished,
+  }) => {
+    const stub = getStub();
+    const capture = vi.spyOn(Sentry, 'captureException');
+    const errors = vi.spyOn(console, 'error');
+    onTestFinished(() => {
+      capture.mockRestore();
+      errors.mockRestore();
+    });
     // Never initialized: the same object a discarded-schema room ends up as.
     await expect(admissionClose(await stub.fetch(admissionRequest(stub)))).resolves.toEqual({
       code: REALTIME_CLOSE_CODE.STATE_UNAVAILABLE,
       reason: 'state_unavailable',
+    });
+    const message = 'Room socket admission found no authoritative state';
+    const context = { phase: 'admission', roomCode: ROOM_CODE, roomId: stub.id.toString() };
+    expect(capture).toHaveBeenCalledExactlyOnceWith(new Error(message), {
+      tags: { module: 'GameRoom' },
+      extra: context,
+    });
+    expect(errors).toHaveBeenCalledTimes(1);
+    const line: unknown = errors.mock.calls[0][0];
+    if (typeof line !== 'string') throw new Error('Expected a structured error log');
+    expect(JSON.parse(line)).toEqual({
+      level: 'error',
+      module: 'GameRoom',
+      msg: message,
+      ...context,
     });
   });
 

@@ -7,6 +7,7 @@ import {
 } from '@game-judge/game-engine/platform/realtime/keepalive';
 import { z } from 'zod';
 
+import * as roomEvents from '@/platform/diagnostics/roomEvents';
 import { COMMAND_SEND_WINDOW_MS } from '@/platform/realtime/CommandOutbox';
 import { createOutboxStorage, type OutboxStorage } from '@/platform/realtime/outboxStorage';
 import type { FakeWebSocket } from '@/test-utils/fakeWebSocket';
@@ -92,6 +93,106 @@ function answerSync(socket: FakeWebSocket, revision: number, outcome: 'current' 
       : { type: 'SYNC_RESULT', requestId: sync.requestId, outcome, snapshot: snapshotAt(revision) },
   );
 }
+
+function captureRoomEvents() {
+  return vi.spyOn(roomEvents, 'recordRoomEvent').mockImplementation(() => undefined);
+}
+
+describe('RoomLink diagnostics', () => {
+  const context = { roomCode: '1234', roomId: 'room-id-1234', gameType: 'werewolf' };
+
+  it('records visibility and completed syncs, not broadcasts or private identity fields', async () => {
+    const record = captureRoomEvents();
+    const harness = createLinkHarness();
+    await harness.goLive(3);
+    const socket = harness.sockets.latest();
+    socket.serverSend({
+      type: 'STATE_UPDATE',
+      snapshot: snapshotAt(4),
+      commandType: 'test.increment',
+    });
+    harness.env.set({ visible: false });
+    harness.env.set({ visible: true });
+    answerSync(socket, 4, 'current');
+    harness.link.close();
+
+    expect(record.mock.calls).toEqual([
+      [context, { type: 'room.link.changed', phase: 'connecting' }],
+      [context, { type: 'room.link.changed', phase: 'syncing' }],
+      [context, { type: 'room.sync.completed', revision: 3 }],
+      [context, { type: 'room.link.changed', phase: 'live' }],
+      [context, { type: 'room.visibility.changed', visible: false }],
+      [context, { type: 'room.visibility.changed', visible: true }],
+      [context, { type: 'room.link.changed', phase: 'syncing' }],
+      [context, { type: 'room.sync.completed', revision: 4 }],
+      [context, { type: 'room.link.changed', phase: 'live' }],
+      [context, { type: 'room.link.changed', phase: 'closed' }],
+    ]);
+  });
+
+  it('settles a shared intent once without logging the command or domain rejection reason', async () => {
+    const harness = createLinkHarness();
+    await harness.goLive();
+    const record = captureRoomEvents();
+    const submit = () =>
+      harness.link.dispatch(
+        { type: 'test.increment', amount: 42 },
+        { controlledSeat: 1, label: 'private', durable: false },
+      );
+    const pending = Promise.all([submit(), submit()]);
+    const socket = harness.sockets.latest();
+    const { commandId } = commandFrameSent(socket);
+    socket.serverSend({
+      type: 'COMMAND_RESULT',
+      commandId,
+      outcome: 'decided',
+      result: {
+        ...committedResult(commandId, 2),
+        outcome: { kind: 'domainRejected', reason: 'private' },
+      },
+    });
+    await pending;
+    const durationMs: unknown = expect.any(Number);
+    expect(record.mock.calls).toEqual([
+      [context, { type: 'room.command.sent', commandId }],
+      [
+        context,
+        {
+          type: 'room.command.settled',
+          commandId,
+          outcome: 'domainRejected',
+          revision: 2,
+          durationMs,
+        },
+      ],
+    ]);
+  });
+
+  it('omits stroke and reaction traffic including restored sends and cancellation', async () => {
+    const harness = createLinkHarness();
+    const record = captureRoomEvents();
+    for (const type of [
+      'drawguess.stroke.add',
+      'drawguess.reaction.send',
+      'drawbluff.reaction.submit',
+    ]) {
+      harness.outboxStorage.save({
+        roomCode: context.roomCode,
+        roomId: context.roomId,
+        userId: IDENTITY.userId,
+        commandId: type,
+        command: { type },
+        controlledSeat: null,
+        label: 'private',
+        createdAtMs: Date.now(),
+      });
+    }
+    await harness.goLive();
+    expect(commandFramesSent(harness.sockets.latest())).toHaveLength(3);
+    harness.link.close();
+    expect(record.mock.calls.some(([, event]) => 'commandId' in event)).toBe(false);
+  });
+});
 
 describe('RoomLink connect and sync', () => {
   it('opens a socket with the room locator and token, syncs, and resolves connect() when live', async () => {
@@ -330,6 +431,46 @@ describe('RoomLink reconnection', () => {
     }
   });
 
+  it.each([REALTIME_CLOSE_CODE.ROOM_DELETED, REALTIME_CLOSE_CODE.ROOM_INSTANCE_MISMATCH])(
+    'counts only successful removals after terminal %i',
+    async (code) => {
+      const backing = createMemoryTokenStorage();
+      const outboxStorage = createOutboxStorage(backing, Date.now, vi.fn());
+      const harness = createLinkHarness({ outboxStorage });
+      const warn = vi.spyOn(realtimeLog, 'warn');
+      for (const commandId of ['a', 'b', 'c', 'other-room', 'other-user']) {
+        outboxStorage.save({
+          roomCode: '1234',
+          roomId: commandId === 'other-room' ? 'other' : 'room-id-1234',
+          userId: commandId === 'other-user' ? 'other' : 'host-user',
+          commandId,
+          command: { type: 'test.increment', amount: commandId.charCodeAt(0) },
+          controlledSeat: null,
+          label: '持久',
+          createdAtMs: Date.now(),
+        });
+      }
+      await harness.goLive();
+      const remove = backing.remove.bind(backing);
+      const counts: number[] = [];
+      vi.spyOn(backing, 'remove').mockImplementation((key) => {
+        counts.push(harness.link.getSnapshot().pendingDurableCount);
+        if (key.endsWith(':b')) throw new DOMException('Storage denied', 'SecurityError');
+        remove(key);
+      });
+      harness.sockets.latest().serverClose(code, 'gone');
+      expect(counts).toEqual([0, 0, 0]);
+      expect(harness.outboxErrors).toHaveLength(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('discarded'),
+        expect.objectContaining({ discarded: 2 }),
+      );
+      expect([...backing.values.keys()]).toEqual(
+        ['b', 'other-room', 'other-user'].map((id) => `@room_command_outbox_v3:${id}`),
+      );
+    },
+  );
+
   it('releases held commands and the send timer even if terminal discard fails', async () => {
     vi.useFakeTimers();
     const fault = failingStorage('remove');
@@ -346,7 +487,8 @@ describe('RoomLink reconnection', () => {
     const closed = expect(connected).rejects.toBeInstanceOf(Error);
     harness.sockets.latest().serverClose(REALTIME_CLOSE_CODE.ROOM_DELETED, 'gone');
     await closed;
-    expect(harness.outboxErrors).toEqual([fault.failure]);
+    expect(harness.outboxErrors).toHaveLength(1);
+    expect(String(harness.outboxErrors[0])).toContain('SecurityError');
     await expect(Promise.all(pending)).resolves.toMatchObject([
       { kind: 'cancelled' },
       { kind: 'cancelled' },
@@ -358,7 +500,7 @@ describe('RoomLink reconnection', () => {
     expect(fault.report).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining('discard'),
       expect.objectContaining({ roomId: 'room-id-1234' }),
-      fault.failure,
+      harness.outboxErrors[0],
     );
   });
 
@@ -392,6 +534,7 @@ describe('RoomLink reconnection', () => {
       },
       save: () => undefined,
       remove: () => undefined,
+      retireDuplicate: () => undefined,
       discard: () => 0,
     };
     const harness = createLinkHarness({ outboxStorage });
@@ -452,6 +595,7 @@ describe('RoomLink commands', () => {
       const harness = createLinkHarness();
       await harness.goLive();
       const firstSocket = harness.sockets.latest();
+      const record = captureRoomEvents();
       const decision = harness.link.dispatch(
         { type: 'test.increment', amount: 5 },
         { controlledSeat: null, label: '持久', durable: true },
@@ -484,6 +628,20 @@ describe('RoomLink commands', () => {
       expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
       expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(0);
       expect([firstSocket, socket].flatMap(commandFramesSent)).toHaveLength(2);
+      const durationMs: unknown = expect.any(Number);
+      expect(
+        record.mock.calls.map(([, event]) => event).filter((event) => 'commandId' in event),
+      ).toEqual([
+        { type: 'room.command.sent', commandId: 'cmd-1' },
+        { type: 'room.command.replayed', commandId: 'cmd-1' },
+        {
+          type: 'room.command.settled',
+          commandId: 'cmd-1',
+          outcome: 'success',
+          revision: 2,
+          durationMs,
+        },
+      ]);
     } finally {
       vi.useRealTimers();
     }
@@ -537,15 +695,18 @@ describe('RoomLink commands', () => {
   });
 
   it('does not send or register a durable intent when its first save fails', async () => {
+    vi.useFakeTimers();
     const fault = failingStorage('set');
     const harness = createLinkHarness(fault);
     await harness.goLive();
+    const timers = vi.getTimerCount();
     expect(() =>
       harness.link.dispatch(
         { type: 'test.increment', amount: 1 },
         { controlledSeat: null, label: '持久', durable: true },
       ),
     ).toThrow(fault.failure);
+    expect(vi.getTimerCount()).toBe(timers);
     expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
     expect(commandFramesSent(harness.sockets.latest())).toHaveLength(0);
   });
@@ -598,6 +759,7 @@ describe('RoomLink commands', () => {
   it.each([false, true])(
     'replays a lost receipt after refresh without a waiter (remove fails: %s)',
     async (failRemoval) => {
+      const record = captureRoomEvents();
       const first = createLinkHarness();
       await first.goLive();
       const pending = first.link.dispatch(
@@ -622,6 +784,18 @@ describe('RoomLink commands', () => {
       await flush();
       const socket = second.sockets.latest();
       expect(commandFrameSent(socket)).toEqual(sent);
+      expect(record).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          type: 'room.command.settled',
+          commandId: sent.commandId,
+          outcome: 'cancelled',
+        }),
+      );
+      expect(record).toHaveBeenCalledWith(expect.anything(), {
+        type: 'room.command.replayed',
+        commandId: sent.commandId,
+      });
       socket.serverSend({
         type: 'COMMAND_RESULT',
         commandId: sent.commandId,
@@ -645,6 +819,234 @@ describe('RoomLink commands', () => {
       );
     },
   );
+
+  it('restores tied intents by ID while another page still holds a retired choice before SYNC', async () => {
+    vi.useFakeTimers();
+    const delayed = createLinkHarness();
+    const { outboxStorage } = delayed;
+    const entry = {
+      roomCode: IDENTITY.room.roomCode,
+      roomId: IDENTITY.room.roomId,
+      userId: IDENTITY.userId,
+      controlledSeat: null,
+      label: '选择题目',
+      createdAtMs: Date.now(),
+    };
+    const choose = (word: string) => ({
+      type: 'drawbluff.word.choose',
+      gameSequence: 1,
+      round: 1,
+      word,
+    });
+    outboxStorage.save({ ...entry, commandId: 'b', command: choose('乙') });
+    const connected = delayed.link.connect(IDENTITY, new AbortController().signal);
+    await flush();
+    const waiting = delayed.sockets.latest();
+    waiting.serverOpen();
+    expect(delayed.link.getSnapshot().pendingDurableCount).toBe(1);
+    expect(commandFramesSent(waiting)).toEqual([]);
+    outboxStorage.save({ ...entry, commandId: 'z', command: choose('甲') });
+    outboxStorage.save({ ...entry, commandId: 'a', command: choose('乙') });
+    const live = createLinkHarness({ outboxStorage });
+    await live.goLive();
+    await flush();
+    expect(commandFramesSent(live.sockets.latest())).toMatchObject([
+      { commandId: 'a', command: choose('乙') },
+      { commandId: 'z', command: choose('甲') },
+    ]);
+    expect(
+      outboxStorage.load(entry.roomId, entry.userId).map((record) => record.commandId),
+    ).toEqual(['a', 'z']);
+    answerSync(waiting, 3, 'snapshot');
+    await connected;
+    await flush();
+    expect(commandFrameSent(waiting)).toMatchObject({ commandId: 'b', command: choose('乙') });
+    const ready = { phase: 'ready', status: { kind: 'live' }, room: snapshotAt(3) };
+    expect(delayed.link.getSnapshot()).toMatchObject({ ...ready, pendingDurableCount: 1 });
+    expect(answerCommitted(waiting, 2)).toBe('b');
+    await flush();
+    expect(delayed.link.getSnapshot()).toMatchObject({ ...ready, pendingDurableCount: 0 });
+    expect(delayed.link.getSnapshot().room).toEqual(snapshotAt(3));
+    waiting.serverClose(1006);
+    await vi.advanceTimersByTimeAsync(600);
+    const resumed = delayed.sockets.latest();
+    expect(resumed).not.toBe(waiting);
+    resumed.serverOpen();
+    answerSync(resumed, 3, 'current');
+    await flush();
+    expect(commandFramesSent(waiting)).toHaveLength(1);
+    expect(commandFramesSent(resumed)).toEqual([]);
+    expect(delayed.link.getSnapshot()).toMatchObject({ ...ready, pendingDurableCount: 0 });
+  });
+
+  it.each([
+    [0, true],
+    [1000, true],
+    [1000, false],
+  ] as const)(
+    'never promotes an undeletable duplicate after reload (gap %i, decided %s)',
+    async (gap, decided) => {
+      const backing = createMemoryTokenStorage();
+      const report = vi.fn();
+      let now = Date.now();
+      const open = () =>
+        createLinkHarness({
+          outboxStorage: createOutboxStorage(backing, () => now, report),
+        });
+      const first = open();
+      for (const commandId of ['b', 'a', 'c']) {
+        first.outboxStorage.save({
+          roomCode: '1234',
+          roomId: 'room-id-1234',
+          userId: 'host-user',
+          commandId,
+          command: { type: 'test.increment', amount: commandId === 'c' ? 2 : 1 },
+          controlledSeat: null,
+          label: '持久',
+          createdAtMs: commandId === 'a' ? now - gap : now,
+        });
+      }
+      const remove = backing.remove.bind(backing);
+      const fault = vi.spyOn(backing, 'remove').mockImplementation((key) => {
+        if (key.endsWith(':b')) throw new Error('remove denied');
+        remove(key);
+      });
+      await first.goLive();
+      await flush();
+      const socket = first.sockets.latest();
+      expect(
+        commandFramesSent(socket).map((frame) => commandBodySchema.parse(frame).commandId),
+      ).toEqual(['a', 'c']);
+      expect(report).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+      expect(String(report.mock.calls[0]?.[0])).toContain('remove duplicate');
+      for (const commandId of decided ? ['a', 'c'] : ['c']) {
+        socket.serverSend({
+          type: 'COMMAND_RESULT',
+          commandId,
+          outcome: 'decided',
+          result: committedResult(commandId, commandId === 'a' ? 2 : 3),
+        });
+      }
+      await settle();
+      expect(first.link.getSnapshot().pendingDurableCount).toBe(decided ? 0 : 1);
+      expect([...backing.values.keys()]).toEqual(
+        decided
+          ? ['@room_command_outbox_v3:b']
+          : ['@room_command_outbox_v3:b', '@room_command_outbox_v3:a'],
+      );
+      closeAllLinks();
+      if (!decided) now += 86_400_000;
+      const second = open();
+      await second.goLive();
+      await flush();
+      expect(commandFramesSent(second.sockets.latest())).toEqual([]);
+      expect(second.link.getSnapshot().pendingDurableCount).toBe(0);
+      fault.mockRestore();
+      expect(second.outboxStorage.load('room-id-1234', 'host-user')).toEqual([]);
+      expect(backing.values.size).toBe(0);
+    },
+  );
+
+  it.each(['write', 'read', 'changed', 'gone'] as const)(
+    'rechecks the duplicate before retirement: %s',
+    async (mode) => {
+      const backing = createMemoryTokenStorage();
+      const report = vi.fn();
+      const outboxStorage = createOutboxStorage(backing, Date.now, report);
+      const harness = createLinkHarness({ outboxStorage });
+      const entry = {
+        roomCode: '1234',
+        roomId: 'room-id-1234',
+        userId: 'host-user',
+        command: { type: 'test.increment', amount: 1 },
+        controlledSeat: null,
+        label: 'test',
+        createdAtMs: Date.now(),
+      };
+      for (const commandId of ['a', 'b']) outboxStorage.save({ ...entry, commandId });
+      const key = '@room_command_outbox_v3:b';
+      const changed = JSON.stringify({ ...entry, commandId: 'b', userId: 'other' });
+      const original = backing.getString(key);
+      const write = vi.spyOn(backing, 'set').mockImplementation(() => {
+        throw new Error('private payload');
+      });
+      const fault = vi.spyOn(backing, 'remove').mockImplementationOnce(() => {
+        if (mode === 'gone') backing.values.delete(key);
+        if (mode === 'changed') backing.values.set(key, changed);
+        if (mode === 'read')
+          vi.spyOn(backing, 'getString').mockImplementationOnce(() => {
+            throw new Error('private payload');
+          });
+        throw new Error('private payload');
+      });
+      if (mode !== 'gone') {
+        await expect(harness.link.connect(IDENTITY, new AbortController().signal)).rejects.toThrow(
+          /duplicate/i,
+        );
+        expect(harness.link.getSnapshot()).toMatchObject({
+          status: { kind: 'idle' },
+          pendingDurableCount: 0,
+        });
+        expect(harness.sockets.sockets).toHaveLength(0);
+        expect(report).toHaveBeenCalledTimes(2);
+        expect(report.mock.calls.flat().join()).not.toContain('private payload');
+        expect(backing.getString(key)).toBe(mode === 'changed' ? changed : original);
+      }
+      if (mode !== 'write') expect(write).not.toHaveBeenCalled();
+      if (mode !== 'gone') {
+        fault.mockRestore();
+        write.mockRestore();
+      }
+      await harness.goLive();
+      await flush();
+      expect(commandFramesSent(harness.sockets.latest())).toMatchObject([{ commandId: 'a' }]);
+      expect(backing.getString(key)).toBe(mode === 'changed' ? changed : undefined);
+      if (mode === 'gone') expect(write).not.toHaveBeenCalled();
+    },
+  );
+
+  it('enters live with only the valid command despite undeletable scan debris', async () => {
+    const backing = createMemoryTokenStorage();
+    const report = vi.fn();
+    const outboxStorage = createOutboxStorage(backing, Date.now, report);
+    const harness = createLinkHarness({ outboxStorage });
+    const entry = {
+      roomCode: '1234',
+      roomId: 'room-id-1234',
+      userId: 'host-user',
+      command: { type: 'test' },
+      controlledSeat: null,
+      label: 'test',
+    };
+    outboxStorage.save({ ...entry, commandId: 'ok', createdAtMs: Date.now() });
+    outboxStorage.save({ ...entry, commandId: 'old', createdAtMs: 0 });
+    backing.set('@room_command_outbox_v3:bad', 'private payload');
+    vi.spyOn(backing, 'remove').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    await harness.goLive();
+    await flush();
+    expect(commandFramesSent(harness.sockets.latest())).toMatchObject([{ commandId: 'ok' }]);
+    expect(report).toHaveBeenCalledTimes(3);
+  });
+
+  it('fails before opening a socket for an inconsistent room code', async () => {
+    const harness = createLinkHarness();
+    harness.outboxStorage.save({
+      roomCode: '9999',
+      roomId: 'room-id-1234',
+      userId: 'host-user',
+      commandId: 'wrong',
+      command: { type: 'test' },
+      controlledSeat: null,
+      label: 'test',
+      createdAtMs: Date.now(),
+    });
+    await expect(harness.link.connect(IDENTITY, new AbortController().signal)).rejects.toThrow(
+      'roomCode',
+    );
+    expect(harness.sockets.sockets).toHaveLength(0);
+  });
 
   it('two records of one intent, left by two tabs, restore as one intent instead of locking the room', async () => {
     const harness = createLinkHarness();
@@ -695,6 +1097,7 @@ describe('RoomLink commands', () => {
   it('an unavailable result is unavailable, a throttled result is undelivered, a mismatched result throws to the caller', async () => {
     const harness = createLinkHarness();
     await harness.goLive();
+    const record = captureRoomEvents();
     const socket = harness.sockets.latest();
 
     const unavailable = harness.link.dispatch(
@@ -724,6 +1127,14 @@ describe('RoomLink commands', () => {
       commandId: 'cmd-2',
       cause: 'throttled',
     });
+    expect(record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: 'room.command.settled',
+        commandId: 'cmd-2',
+        outcome: 'undelivered',
+      }),
+    );
 
     const mismatched = harness.link.dispatch(
       { type: 'test.increment', amount: 3 },

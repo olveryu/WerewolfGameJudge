@@ -10,6 +10,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { decryptoHome } from './home';
 import {
   decryptoGameNavigation,
   parseDecryptoConfigRouteParams,
@@ -25,7 +26,7 @@ export const createDecryptoClientModule = defineClientGameModule<
   DecryptoCommand
 >({
   gameType: 'decrypto',
-  displayName: '解码战',
+  home: decryptoHome.mode,
   stateCodec: DECRYPTO_VIEW_CODEC,
   navigation: decryptoGameNavigation,
   RoomScreen: DecryptoRoomScreen,

@@ -1,6 +1,7 @@
 /** 秘密希特勒房间：全程保留共享座位表，公共身份配置可折叠。 */
 import './SecrethitlerRoomScreen.css';
 
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerOccupiedSeatCount,
   getSecrethitlerRoleCounts,
@@ -36,8 +37,10 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
-import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
+import {
+  boardRevealProgress,
+  type RoomBoardStatusModel,
+} from '@/features/room/model/RoomBoardStatus';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
@@ -66,7 +69,7 @@ import {
   type SecrethitlerRoomScreenState,
   useSecrethitlerRoomState,
 } from './hooks/useSecrethitlerRoomState';
-import { SECRETHITLER_ACTION_KEYS } from './secrethitlerActionKeys';
+import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from './secrethitlerActionKeys';
 import { SecrethitlerActionSheet } from './SecrethitlerActionSheet';
 import { SecrethitlerMatchDetails } from './SecrethitlerHistory';
 import {
@@ -111,16 +114,13 @@ function SecrethitlerRoomContent(
   const history = useOverlayContent(historyVisible || null);
   // The action surface leaves showing the room state it showed, even when the room has moved on.
   const actionState = useOverlayContent(screen.actionModalOpen ? screen.state : null);
-  const { remainingSeconds: voteRemainingSeconds } = useStageDeadline({
-    deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
-  });
   const matchStatus =
     showHistory && screen.viewModel !== null
       ? buildSecrethitlerBoardStatus({
           state: screen.state,
           view: screen.viewModel,
           actionMessage: screen.shellModel.playerActions.message,
-          remainingSeconds: voteRemainingSeconds,
+          voteDialogOpen: screen.actionModalOpen,
         })
       : null;
   return (
@@ -163,7 +163,6 @@ function SecrethitlerRoomContent(
         boardStatus: matchStatus,
         statusIcon: screen.state.phase.kind === 'night' ? 'moon-outline' : 'time-outline',
         contextHeader: null,
-        informationLayout: showHistory ? 'scroll-with-seats' : 'fixed',
         beforeSeatBoard: <>{isPreGame && <SecrethitlerBoardInfo state={screen.state} />}</>,
       }}
       leadingExtraActions={
@@ -204,6 +203,7 @@ function SecrethitlerRoomContent(
           />
           {actionState.content !== null && (
             <SecrethitlerActionSheet
+              key={secrethitlerActionScope(actionState.content, screen.effectiveSeat)}
               open={actionState.open}
               onExitComplete={actionState.onExitComplete}
               screen={
@@ -352,23 +352,27 @@ function PolicyResultImage({ policy }: { readonly policy: SecrethitlerPolicy }) 
 export function SecrethitlerInvestigationResult({
   screen,
 }: {
-  readonly screen: Pick<SecrethitlerRoomScreenState, 'viewModel' | 'submit' | 'controlledSeat'>;
+  readonly screen: Pick<
+    SecrethitlerRoomScreenState,
+    'state' | 'viewModel' | 'submit' | 'controlledSeat'
+  >;
 }) {
   // Acknowledging clears the result; the dialog leaves showing it.
   const live = screen.viewModel;
   const hasResult =
     live !== null && live.myInvestigation !== null && live.myInvestigation !== undefined;
-  const shown = useOverlayContent(hasResult ? live : null);
-  const view = shown.content;
+  const shown = useOverlayContent(hasResult ? screen : null);
+  const view = shown.content?.viewModel;
   const result = view?.myInvestigation;
-  if (view === null || result === null || result === undefined) return null;
+  if (!shown.content || !view || result === null || result === undefined) return null;
+  const actionId = secrethitlerActionId(shown.content.state);
   const acknowledge = commandSubmitKey(
     SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
     '确认调查结果',
     (actionKey) =>
       screen.submit(
         '确认调查结果',
-        { type: 'secrethitler.action.acknowledgeInvestigation' },
+        { actionId, type: 'secrethitler.action.acknowledgeInvestigation' },
         { controlledSeat: screen.controlledSeat, actionKey },
       ),
   );
@@ -451,6 +455,7 @@ export function SecrethitlerBoardInfo({
           title="秘密希特勒"
           playerCount={state.config.numberOfPlayers}
           settings={settings}
+          collapsed={state.phase.kind === 'viewing'}
         >
           {board}
         </RoomGameSummary>
@@ -475,12 +480,12 @@ export function buildSecrethitlerBoardStatus({
   state,
   view,
   actionMessage,
-  remainingSeconds,
+  voteDialogOpen = false,
 }: {
   readonly state: SecrethitlerState;
   readonly view: SecrethitlerViewModel;
   readonly actionMessage: string | null;
-  readonly remainingSeconds: number | null;
+  readonly voteDialogOpen?: boolean;
 }): RoomBoardStatusModel {
   const phase = state.phase;
   const pending = view.pendingVoteSeats;
@@ -490,15 +495,14 @@ export function buildSecrethitlerBoardStatus({
   return {
     context:
       phase.kind === 'voting' ? (isVoting ? '政府投票中' : '政府投票') : getMatchSummary(state),
-    message:
-      phase.kind === 'voting'
-        ? isVoting
-          ? null
-          : formatSettleCountdown(remainingSeconds, '投票')
-        : actionMessage,
+    message: phase.kind === 'voting' ? null : actionMessage,
     progress:
-      isVoting && pending !== null
-        ? `已投 ${view.livingSeats.length - pending.length}/${view.livingSeats.length}`
+      phase.kind === 'voting' && pending !== null
+        ? boardRevealProgress(
+            `已投 ${view.livingSeats.length - pending.length}/${view.livingSeats.length}`,
+            phase.deadlineAt,
+            voteDialogOpen,
+          )
         : null,
     pendingSeats: isVoting && pending !== null ? { seats: pending, label: '未投票' } : null,
     icon: isVoting ? 'checkbox-outline' : 'time-outline',

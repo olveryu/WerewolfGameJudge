@@ -44,6 +44,26 @@ describe('Drawbluff editorial contracts', () => {
     },
   );
 
+  it('stores full-width Chinese punctuation and treats width variants as one prompt', () => {
+    const parsed = parseDrawbluffCandidates(
+      {
+        candidates: [
+          { ...candidate, word: '我爸去蹦迪,第二天拄着拐去上班' },
+          { ...candidate, word: '我爸去蹦迪，第二天拄着拐去上班' },
+        ],
+      },
+      TEST_WORD_CATEGORY.id,
+    );
+    expect(parsed.map(({ word }) => word)).toEqual(['我爸去蹦迪，第二天拄着拐去上班']);
+    // A reviewer echoing the half-width form still matches the candidate it reviews.
+    expect(
+      parseDrawbluffReviews(
+        { reviews: [{ ...review, word: '我爸去蹦迪,第二天拄着拐去上班' }] },
+        parsed,
+      ).map(({ word }) => word),
+    ).toEqual(['我爸去蹦迪，第二天拄着拐去上班']);
+  });
+
   it('requires the playful-original check and rejects a prompt that fails it', () => {
     const candidates = parseDrawbluffCandidates({ candidates: [candidate] }, TEST_WORD_CATEGORY.id);
     expect(parseDrawbluffReviews({ reviews: [review] }, candidates)).toEqual([review]);

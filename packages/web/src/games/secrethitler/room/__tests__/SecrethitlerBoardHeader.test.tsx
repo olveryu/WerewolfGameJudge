@@ -1,5 +1,6 @@
 import {
   getSecrethitlerViewModel,
+  secrethitlerActionId,
   type SecrethitlerCommand,
   secrethitlerEngine,
   type SecrethitlerState,
@@ -24,11 +25,15 @@ import { createFakeBgm } from '@/test-utils/fakeBgm';
 import { roomKeyState } from '@/test-utils/keyGroup';
 import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import {
   buildSecrethitlerPhaseStates,
   buildSecrethitlerTestLobby,
+  completeSecrethitlerTestVote,
+  sendSecrethitlerSeatCommand,
   startSecrethitlerTestGame,
 } from '@/test-utils/secrethitlerState';
+import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import * as alertPresets from '@/utils/alertPresets';
@@ -83,13 +88,12 @@ it('shows voting progress and keeps policy rules interactive until the result is
         state: state,
         view: getSecrethitlerViewModel(state, null),
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );
   expect(screen.getByText('政府投票中')).toBeInTheDocument();
   expect(screen.getByText('已投 2/8')).toBeInTheDocument();
-  expect(screen.getByText('未投票：3号 4号 5号 6号 7号 8号')).toBeInTheDocument();
+  expect(screen.getByText(wholeText('未投票：3号 4号 5号 6号 7号 8号'))).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /自由派政策第1张.*查看规则/ }));
   expect(screen.getByRole('dialog', { name: '自由派政策 1' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '关闭自由派政策 1' }));
@@ -99,6 +103,7 @@ it('shows voting progress and keeps policy rules interactive until the result is
     phase: {
       ...state.phase,
       votes: { 0: 'ja', 1: 'nein', 2: 'ja', 3: 'ja', 4: 'ja', 5: 'ja', 6: 'ja', 7: 'ja' },
+      deadlineAt: Date.now() + 5000,
     },
   } satisfies SecrethitlerState;
   rerender(
@@ -107,11 +112,11 @@ it('shows voting progress and keeps policy rules interactive until the result is
         state: complete,
         view: getSecrethitlerViewModel(complete, null),
         actionMessage: null,
-        remainingSeconds: 4,
       })}
     />,
   );
-  expect(screen.getByText('已全部投票，4 秒后揭晓')).toBeInTheDocument();
+  expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+  expect(screen.queryByText('已投 8/8')).toBeNull();
   expect(screen.queryByText(/未投票：/)).not.toBeInTheDocument();
 });
 
@@ -298,6 +303,7 @@ it('shows a pending private investigation only to its president until explicit a
   const submit = vi.fn(async () => false);
   const seat = state.phase.presidentSeat;
   const props = {
+    state,
     viewModel: getSecrethitlerViewModel(state, seat),
     controlledSeat: seat,
     submit,
@@ -309,7 +315,7 @@ it('shows a pending private investigation only to its president until explicit a
   fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(submit).toHaveBeenCalledWith(
     '确认调查结果',
-    { type: 'secrethitler.action.acknowledgeInvestigation' },
+    { actionId: secrethitlerActionId(state), type: 'secrethitler.action.acknowledgeInvestigation' },
     { actionKey: 'secrethitler-acknowledge-investigation', controlledSeat: seat },
   );
   expect(screen.getByRole('dialog', { name: '私密调查结果' })).toBeVisible();
@@ -386,7 +392,6 @@ it('explains policy effects without dismissing the room tracks', async () => {
         state: state,
         view: getSecrethitlerViewModel(state, 0),
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );
@@ -430,7 +435,6 @@ it('keeps terminal details behind the shared record dialog and preserves results
         state: state,
         view: view,
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );
@@ -622,7 +626,10 @@ it.each([
     await waitFor(() => expect(confirm).toHaveAttribute('data-armed', 'true'));
     fireEvent.click(confirm);
     await waitFor(() =>
-      expect(session.dispatch).toHaveBeenCalledWith({ type, targetSeatId: 1 }, expect.anything()),
+      expect(session.dispatch).toHaveBeenCalledWith(
+        { type, actionId: secrethitlerActionId(state), targetSeatId: 1 },
+        expect.anything(),
+      ),
     );
     // The failed delivery is reported and the question stays for a retry with the same target.
     await waitFor(() => expect(error).toHaveBeenCalled());
@@ -635,7 +642,10 @@ it.each([
     });
     fireEvent.click(confirm);
     await waitFor(() => expect(session.dispatch).toHaveBeenCalledTimes(2));
-    expect(session.dispatch).toHaveBeenLastCalledWith({ type, targetSeatId: 1 }, expect.anything());
+    expect(session.dispatch).toHaveBeenLastCalledWith(
+      { type, actionId: secrethitlerActionId(state), targetSeatId: 1 },
+      expect.anything(),
+    );
     await waitFor(() => expect(error).toHaveBeenCalledTimes(2));
     expect(notice).not.toHaveBeenCalled();
     error.mockRestore();
@@ -678,6 +688,90 @@ function renderHostNight(state: SecrethitlerState) {
   );
   return { audio, session };
 }
+
+function rejectGovernment(state: SecrethitlerState) {
+  if (state.phase.kind !== 'election') throw new Error('Expected election');
+  const president = state.phase.presidentSeat;
+  const [chancellorSeatId] = getSecrethitlerViewModel(state, president).eligibleChancellorSeats;
+  if (chancellorSeatId === undefined) throw new Error('Expected candidate');
+  for (const type of [
+    'secrethitler.government.preselect',
+    'secrethitler.government.nominate',
+  ] as const)
+    state = sendSecrethitlerSeatCommand(state, president, {
+      type,
+      actionId: secrethitlerActionId(state),
+      chancellorSeatId,
+    });
+  for (const seat of state.livingSeats)
+    state = sendSecrethitlerSeatCommand(state, seat, {
+      type: 'secrethitler.government.castVote',
+      vote: 'nein',
+      actionId: secrethitlerActionId(state),
+    });
+  return completeSecrethitlerTestVote(state);
+}
+
+it.each([
+  { mode: 'human', controlledSeat: null },
+  { mode: 'takeover', controlledSeat: 2 },
+])(
+  'does not upgrade a stale $mode preselection sheet into a final nomination',
+  async ({ controlledSeat }) => {
+    const initial = startSecrethitlerTestGame(buildSecrethitlerTestLobby());
+    const state = controlledSeat === null ? initial : rejectGovernment(rejectGovernment(initial));
+    if (state.phase.kind !== 'election') throw new Error('Expected election');
+    const president = state.phase.presidentSeat;
+    expect(president).toBe(controlledSeat ?? 0);
+    const [first, second] = getSecrethitlerViewModel(state, president).eligibleChancellorSeats;
+    if (first === undefined || second === undefined) throw new Error('Expected candidates');
+    const { session } = renderHostNight(state);
+    session.dispatch.mockResolvedValue(successfulRoomCommand(state));
+    if (controlledSeat !== null) {
+      const bot = screen.getByTestId(TESTIDS.seatTilePressable(controlledSeat));
+      fireEvent.pointerDown(bot);
+      await screen.findByTestId(TESTIDS.controlledSeatBanner);
+      fireEvent.pointerUp(bot);
+    }
+    fireEvent.click(screen.getByTestId(TESTIDS.secrethitlerGameAction));
+    const row = (seat: number) => screen.getByTestId(TESTIDS.secrethitlerNominationRow(seat));
+    fireEvent.click(row(second));
+    const renamed = sendSecrethitlerSeatCommand(state, 0, {
+      type: 'room.profile.update',
+      profile: { displayName: 'Renamed' },
+    });
+    act(() => session.publishRoom(createRoomSnapshot(renamed, 2)));
+    expect(row(second)).toHaveAttribute('aria-checked', 'true');
+    const old = screen.getByTestId(TESTIDS.secrethitlerNominationConfirm);
+    const locked = sendSecrethitlerSeatCommand(renamed, president, {
+      type: 'secrethitler.government.preselect',
+      actionId: secrethitlerActionId(state),
+      chancellorSeatId: first,
+    });
+    act(() => session.publishRoom(createRoomSnapshot(locked, 3)));
+    fireEvent.click(old);
+    expect(session.dispatch).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.queryByTestId(TESTIDS.secrethitlerNominationModal)).toBeNull(),
+    );
+    fireEvent.click(screen.getByTestId(TESTIDS.secrethitlerGameAction));
+    expect(row(first)).toHaveAttribute('aria-checked', 'true');
+    expect(row(second)).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(row(first));
+    fireEvent.click(row(second));
+    fireEvent.click(screen.getByTestId(TESTIDS.secrethitlerNominationConfirm));
+    await waitFor(() =>
+      expect(session.dispatch).toHaveBeenCalledWith(
+        {
+          type: 'secrethitler.government.nominate',
+          actionId: secrethitlerActionId(locked),
+          chancellorSeatId: second,
+        },
+        expect.objectContaining({ controlledSeat }),
+      ),
+    );
+  },
+);
 
 it('asks the re-entering host to continue the night before music starts', async () => {
   const night = buildSecrethitlerPhaseStates().get('night');

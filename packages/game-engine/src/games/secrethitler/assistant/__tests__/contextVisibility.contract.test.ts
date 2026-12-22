@@ -24,6 +24,7 @@ import {
   nominateAndVote,
   type SecrethitlerTestGame,
 } from '../../__tests__/secrethitlerDriver';
+import { secrethitlerActionId } from '../../commands/actionId';
 import { getSecrethitlerViewModel } from '../../domain/visibility';
 import type { SecrethitlerState } from '../../state/types';
 import { SECRETHITLER_PHASES } from '../../state/types';
@@ -68,19 +69,31 @@ function governByHand(current: SecrethitlerTestGame): void {
   if (chancellor === undefined) throw new Error('No chancellor');
   const president = current.actorForSeat(phase.presidentSeat);
   current.send(
-    { type: 'secrethitler.government.preselect', chancellorSeatId: chancellor },
+    {
+      actionId: secrethitlerActionId(current.session.state),
+      type: 'secrethitler.government.preselect',
+      chancellorSeatId: chancellor,
+    },
     president.userId,
     president.controlledSeat,
   );
   current.send(
-    { type: 'secrethitler.government.nominate', chancellorSeatId: chancellor },
+    {
+      actionId: secrethitlerActionId(current.session.state),
+      type: 'secrethitler.government.nominate',
+      chancellorSeatId: chancellor,
+    },
     president.userId,
     president.controlledSeat,
   );
   for (const seat of [...current.session.state.livingSeats]) {
     const actor = current.actorForSeat(seat);
     current.send(
-      { type: 'secrethitler.government.castVote', vote: 'ja' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.castVote',
+        vote: 'ja',
+      },
       actor.userId,
       actor.controlledSeat,
     );
@@ -113,7 +126,11 @@ function playedGames(): {
   const discard = hand.hand[0];
   if (discard === undefined) throw new Error('Missing policy');
   veto.current.send(
-    { type: 'secrethitler.policy.presidentDiscard', policy: discard },
+    {
+      actionId: secrethitlerActionId(veto.current.session.state),
+      type: 'secrethitler.policy.presidentDiscard',
+      policy: discard,
+    },
     president.userId,
     president.controlledSeat,
   );
@@ -121,7 +138,11 @@ function playedGames(): {
   if (chancellorPhase.kind !== 'legislativeChancellor') throw new Error('Expected chancellor');
   const chancellor = veto.current.actorForSeat(chancellorPhase.chancellorSeat);
   veto.current.send(
-    { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+    {
+      actionId: secrethitlerActionId(veto.current.session.state),
+      type: 'secrethitler.policy.chancellorResolve',
+      action: 'veto',
+    },
     chancellor.userId,
     chancellor.controlledSeat,
   );

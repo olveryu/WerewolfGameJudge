@@ -22,9 +22,9 @@ import { HeadingsInSurface, HeadingsUnderTitle, PlacedHeading } from '@/componen
 import { LabeledSelect, type LabeledSelectProps } from '@/components/Select';
 import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
+import { useViewportWidth } from '@/theme/windowClass';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { log } from '@/utils/logger';
-import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconArrowBack from '~icons/ion/arrow-back';
 
 import {

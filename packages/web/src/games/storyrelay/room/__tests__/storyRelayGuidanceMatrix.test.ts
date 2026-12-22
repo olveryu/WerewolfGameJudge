@@ -3,7 +3,7 @@
  * storyRelayGuidanceMatrix.ts is held true against
  * createStoryRelayRoomShellModel, with states produced by the real
  * engine (all seats mark each writing step ready, every seat resolves its
- * settling task with an empty entry, timed phases expire at their
+ * answering task with an empty entry, timed phases expire at their
  * deadlines).
  */
 import {
@@ -31,14 +31,7 @@ import { STORY_RELAY_GUIDANCE_MATRIX } from '../storyRelayGuidanceMatrix';
 import { createStoryRelayRoomShellModel } from '../storyRelayRoomAdapter';
 
 type Phase = StoryRelayState['phase'];
-const PHASES: readonly Phase[] = [
-  'lobby',
-  'answering',
-  'settling',
-  'transition',
-  'gallery',
-  'ended',
-];
+const PHASES: readonly Phase[] = ['lobby', 'answering', 'transition', 'gallery', 'ended'];
 
 type CommandContext = Parameters<typeof storyRelayEngine.decide>[2];
 
@@ -100,7 +93,7 @@ function createSession(): Session {
 function startedSession(): Session {
   const session = createSession();
   session.send({ type: 'room.seat.take', seat: 0, profile: { displayName: '房主' } });
-  // Bot seats: the host resolves their settling tasks through the
+  // Bot seats: the host resolves their answering tasks through the
   // takeover seat (controlledSeat is only legal for bot seats), the
   // same driving path as the engine relay-chain contract test.
   session.send({ type: 'room.seat.fillBots' });
@@ -109,7 +102,7 @@ function startedSession(): Session {
   return session;
 }
 
-/** Resolves every seat's settling task with an empty entry, landing in transition. */
+/** Resolves every seat's answering task with an empty entry, landing in transition. */
 function settleStep(session: Session) {
   for (let seat = 0; seat < 4; seat += 1) {
     const task = getStoryRelayTaskForSeat(session.state, seat);
@@ -125,30 +118,11 @@ function settleStep(session: Session) {
       seat === 0 ? null : seat,
     );
   }
+  session.settle();
   if (session.state.phase !== 'transition') throw new Error('expected transition');
 }
 
-function finishWriting(session: Session) {
-  for (let seat = 0; seat < session.state.config.numberOfPlayers; seat += 1) {
-    const task = getStoryRelayTaskForSeat(session.state, seat);
-    if (task === null) throw new Error(`no task for seat ${seat}`);
-    session.send(
-      {
-        type: 'storyrelay.task.ready.set',
-        roundId: task.roundId,
-        stepIndex: task.stepIndex,
-        chainId: task.chainId,
-        isReady: true,
-      },
-      'host',
-      seat === 0 ? null : seat,
-    );
-  }
-  if (session.state.phase !== 'settling') throw new Error('expected settling');
-}
-
 function crossStep(session: Session) {
-  finishWriting(session);
   settleStep(session);
   session.settle();
 }
@@ -159,11 +133,7 @@ function stateFor(phase: Phase): StoryRelayState {
   switch (phase) {
     case 'answering':
       return session.state;
-    case 'settling':
-      finishWriting(session);
-      return session.state;
     case 'transition':
-      finishWriting(session);
       settleStep(session);
       return session.state;
     case 'gallery':
@@ -233,7 +203,6 @@ function bottomMessage(state: StoryRelayState, audience: RoomViewerAudience): st
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: undefined,
     onUserActionPress: vi.fn(),

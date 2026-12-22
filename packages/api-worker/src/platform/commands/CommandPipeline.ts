@@ -13,7 +13,7 @@ import {
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
   REASON_COMMAND_ID_CONFLICT,
-  REASON_NO_STATE,
+  type REASON_NO_STATE,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 
@@ -28,6 +28,7 @@ import {
   getPlatformRoomEffectBusinessKey,
 } from '../room/platformEffects';
 import type { DispatchRoomCommand, StoredRoomRow } from '../room/types';
+import { type CommandDiagnostic, publicCommandId } from './commandDiagnostics';
 import { CommandReceipts, serializeCommandRequest } from './CommandReceipts';
 import { type EffectOutbox, type NewOutboxEffect } from './EffectOutbox';
 import { requestWakeNoLaterThan } from './roomAlarm';
@@ -40,6 +41,7 @@ export type CommandDispatch =
   | { readonly kind: 'unavailable'; readonly reason: typeof REASON_NO_STATE }
   | {
       readonly kind: 'decided';
+      readonly diagnostic: CommandDiagnostic;
       readonly result: RoomCommandResult<RoomState>;
       readonly isReplay: boolean;
       /** True when the authority must broadcast `result.snapshot` to the room. */
@@ -171,18 +173,12 @@ export class CommandPipeline {
     this.#receipts = new CommandReceipts(deps.storage.sql);
   }
 
-  /**
-   * Reads, decides and commits in one transaction. Another command may arrive while a transaction is
-   * waiting to begin, so a state read before it could already be stale when the commit runs.
-   */
-  dispatch(request: DispatchRoomCommand, nowMs: number): Promise<CommandDispatch> {
-    return this.#deps.storage.transaction(() => this.#decideAndCommit(request, nowMs));
-  }
-
-  /** The caller owns the surrounding transaction. */
-  async #decideAndCommit(request: DispatchRoomCommand, nowMs: number): Promise<CommandDispatch> {
-    const room = this.#deps.roomState.read();
-    if (room === null) return { kind: 'unavailable', reason: REASON_NO_STATE };
+  /** The runtime owns the transaction that read and admitted this exact room row. */
+  async dispatchInTransaction(
+    room: StoredRoomRow,
+    request: DispatchRoomCommand,
+    nowMs: number,
+  ): Promise<CommandDispatch> {
     if (request.roomCode !== room.roomCode) {
       throw new Error(
         `Room command code ${request.roomCode} does not match authoritative room ${room.roomCode}`,
@@ -193,9 +189,17 @@ export class CommandPipeline {
     const module = this.#deps.resolveGameModule(room.gameType);
     const requestJson = serializeCommandRequest(request);
     const receipt = this.#receipts.read(request, requestJson, room, module);
+    const diagnostic: CommandDiagnostic = {
+      roomCode: room.roomCode,
+      gameType: room.gameType,
+      revision: room.revision,
+      source: request.actor.kind,
+      commandId: request.actor.kind === 'user' ? publicCommandId(request.commandId) : undefined,
+    };
     if (receipt === 'conflict') {
       return {
         kind: 'decided',
+        diagnostic,
         result: createRoomCommandResult<RoomState>({
           kind: 'rejected',
           commandId: request.commandId,
@@ -209,6 +213,7 @@ export class CommandPipeline {
     if (receipt !== null) {
       return {
         kind: 'decided',
+        diagnostic: { ...diagnostic, revision: receipt.revision },
         result: replayResult(receipt.result, room, module),
         isReplay: true,
         shouldBroadcast: false,
@@ -240,6 +245,7 @@ export class CommandPipeline {
       });
       return {
         kind: 'decided',
+        diagnostic,
         result,
         isReplay: false,
         shouldBroadcast: false,
@@ -279,6 +285,13 @@ export class CommandPipeline {
 
     return {
       kind: 'decided',
+      diagnostic: {
+        ...diagnostic,
+        revision,
+        phaseChanged: decision.phaseChanged,
+        lifecycle: decision.lifecycle,
+        quietSuccess: decision.quietSuccess,
+      },
       result,
       isReplay: false,
       shouldBroadcast: decision.broadcast === 'state',

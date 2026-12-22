@@ -111,10 +111,15 @@ export function createSettleDueHandler<
 ) => Promise<void> {
   return async (effect, context) => {
     if (!options.isCurrent(context.state, effect.payload)) return;
-    await dispatchEffectCommand(context, options.command, {
-      namespace: options.namespace,
-      supersededReasons: options.supersededReasons,
-      label: options.label,
-    });
+    await dispatchEffectCommand(
+      context,
+      options.command,
+      {
+        namespace: options.namespace,
+        supersededReasons: options.supersededReasons,
+        label: options.label,
+      },
+      (state) => options.isCurrent(state, effect.payload),
+    );
   };
 }

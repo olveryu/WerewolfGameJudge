@@ -167,7 +167,7 @@ async function mountBoard(
   await act(async () => {
     ({ container } = render(
       <RoomBoundary>
-        <RoomSeatBoard model={board(options.seats ?? SEATS)} />
+        <RoomSeatBoard model={board(options.seats ?? SEATS)} arrangement="column" />
       </RoomBoundary>,
       {
         wrapper: keyGroupWrapper(),

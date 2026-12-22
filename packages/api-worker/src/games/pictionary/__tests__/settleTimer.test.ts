@@ -9,6 +9,7 @@
  */
 
 import {
+  createPictionaryCommand,
   getPictionaryTaskForSeat,
   PICTIONARY_STATE_CODEC,
   type PictionaryPublicCommand,
@@ -16,11 +17,15 @@ import {
 } from '@game-judge/game-engine/games/pictionary/public';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import { checkSettleArming } from '../../../../test/settleArming';
+import * as roomAlarm from '../../../platform/commands/roomAlarm';
+import * as effectIds from '../../../platform/gameModules/effectCommandId';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
+import * as directory from '../../../platform/room/roomDirectory';
 import type { DispatchRoomResult, InitializeRoomResult } from '../../../platform/room/types';
 import { pictionaryEffectSchema, pictionaryInternalCommandSchema } from '../schemas';
 
@@ -28,8 +33,6 @@ const ROOM_CODE = '2468';
 const HOST = 'pict-host';
 const CONFIG = {
   numberOfPlayers: 4,
-  drawingDurationSeconds: 120,
-  guessDurationSeconds: 45,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,
 } as const;
@@ -117,6 +120,9 @@ async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<Pi
     });
   }
   await send(stub, HOST, { type: 'pictionary.game.begin' });
+  const started = await readState(stub);
+  expect(started.deadlineAt).toBeNull();
+  await submitAll(stub, started);
   const state = await readState(stub);
   if (state.phase !== 'answering' || state.deadlineAt === null || state.roundId === null) {
     throw new Error('Expected an armed answering phase');
@@ -124,18 +130,16 @@ async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<Pi
   return state;
 }
 
-/** Marks every seat's task ready, advancing answering to settling through game actions. */
-async function readyAll(stub: DurableObjectStub<GameRoom>, state: PictionaryState): Promise<void> {
+async function submitAll(stub: DurableObjectStub<GameRoom>, state: PictionaryState): Promise<void> {
   if (state.roundId === null) throw new Error('Expected an armed round');
   for (let seat = 0; seat < 4; seat += 1) {
     const task = getPictionaryTaskForSeat(state, seat);
     if (task === null) throw new Error('Expected current drawing task');
     await send(stub, seatUser(seat), {
-      type: 'pictionary.task.ready.set',
+      type: 'pictionary.task.empty.submit',
       roundId: state.roundId,
       stepIndex: state.stepIndex,
       chainId: task.chain.id,
-      isReady: true,
     });
   }
 }
@@ -178,6 +182,7 @@ async function readAlarm(stub: DurableObjectStub<GameRoom>): Promise<number | nu
 async function fastForwardArmedDeadline(
   stub: DurableObjectStub<GameRoom>,
   pastDeadlineAt: number,
+  delivery: 'scheduled' | 'manual' = 'scheduled',
 ): Promise<void> {
   await runInDurableObject(stub, async (_instance: GameRoom, state) => {
     const roomRow = state.storage.sql
@@ -204,7 +209,9 @@ async function fastForwardArmedDeadline(
       JSON.stringify(payload),
       'pictionary.settle.due',
     );
-    await state.storage.setAlarm(pastDeadlineAt);
+    // The barrier must pause the same fireAlarm call that the test awaits, not an automatic delivery.
+    if (delivery === 'manual') await state.storage.deleteAlarm();
+    else await state.storage.setAlarm(pastDeadlineAt);
   });
 }
 
@@ -215,6 +222,83 @@ async function fireAlarm(stub: DurableObjectStub<GameRoom>): Promise<void> {
 }
 
 describe('Pictionary scheduled settle (Durable Object)', () => {
+  it.each(['directory', 'command id', 'profile update'] as const)(
+    'checks the business pin across %s',
+    async (gap) => {
+      const stub = getStub();
+      // A join or start alarm already draining can claim the deadline even after deleteAlarm().
+      const wake = vi.spyOn(roomAlarm, 'requestWakeNoLaterThan').mockResolvedValue(undefined);
+      const armed = await armedAnsweringRoom(stub).finally(() => wake.mockRestore());
+      await fireAlarm(stub);
+      await fastForwardArmedDeadline(stub, Date.now() - 1000, 'manual');
+      // Keep each continuation in its own Workers I/O context.
+      let entered = false;
+      let released = false;
+      const pause = async () => {
+        entered = true;
+        while (!released) await scheduler.wait(0);
+      };
+      const check = directory.assertRoomEffectDirectory;
+      const makeId = effectIds.createEffectCommandId;
+      const barrier =
+        gap === 'directory'
+          ? vi
+              .spyOn(directory, 'assertRoomEffectDirectory')
+              .mockImplementationOnce(async (...args) => {
+                await pause();
+                return check(...args);
+              })
+          : vi.spyOn(effectIds, 'createEffectCommandId').mockImplementationOnce(async (...args) => {
+              await pause();
+              return makeId(...args);
+            });
+      const alarm = fireAlarm(stub);
+      try {
+        await vi.waitFor(() => expect(entered).toBe(true));
+        const player = env.GAME_ROOM.get(stub.id);
+        if (gap === 'profile update') {
+          await send(player, HOST, {
+            type: 'room.profile.update',
+            profile: { displayName: 'Renamed' },
+          });
+          released = true;
+          await alarm;
+          expect((await readState(player)).phase).toBe('transition');
+          return;
+        }
+        await send(
+          player,
+          HOST,
+          createPictionaryCommand(armed, { type: 'pictionary.phase.retrySettle' }, null),
+        );
+        const next = await readState(player);
+        expect(next.phase).toBe('transition');
+        if (next.deadlineAt === null) throw new Error('Expected a timed transition');
+        // The next timer also becomes due; only its own effect may decide it.
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(next.deadlineAt + 1);
+        try {
+          released = true;
+          await alarm;
+        } finally {
+          clock.mockRestore();
+        }
+        await runInDurableObject(stub, (_instance, state) => {
+          const decisions = state.storage.sql
+            .exec(
+              "SELECT actor_id FROM command_receipts WHERE command_id LIKE 'pictionary:settle:%'",
+            )
+            .toArray();
+          expect(decisions).toHaveLength(1);
+          expect(decisions[0]?.actor_id).toContain(`cmd-${commandSeq}:`);
+        });
+      } finally {
+        released = true;
+        barrier.mockRestore();
+        await alarm;
+      }
+    },
+  );
+
   it('parks the settle effect at the deadline and settles answering on alarm', async () => {
     const stub = getStub();
     const armed = await armedAnsweringRoom(stub);
@@ -225,6 +309,12 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
 
     const row = await readSettleRow(stub);
     expect(row).not.toBeNull();
+    await checkSettleArming(armed, JSON.parse(row!.payload_json), {
+      roundId: `${armed.roundId}-old`,
+      phaseRevision: armed.phaseRevision + 1,
+      stepIndex: armed.stepIndex + 1,
+      deadlineAt: deadlineAt + 1,
+    });
     expect(row?.available_at).toBe(deadlineAt);
     expect(row?.status).toBe('pending');
     expect(row?.business_key).toBe(
@@ -256,27 +346,28 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
     await fireAlarm(stub);
 
     const settled = await readState(stub);
-    expect(settled.phase).toBe('settling');
-    expect(await readSettleRow(stub)).toBeNull();
+    expect(settled.phase).toBe('transition');
+    expect((await readSettleRow(stub))?.available_at).toBe(settled.deadlineAt);
     const revisionAfter = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
     expect(revisionAfter).toBe((revisionBefore ?? 0) + 1);
 
     // A repeated alarm never settles twice.
     await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('settling');
+    expect((await readState(stub)).phase).toBe('transition');
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfter);
   });
 
   it('does not double-settle when the phase advances before its parked settle row arrives', async () => {
     const stub = getStub();
     const armed = await armedAnsweringRoom(stub);
-    // Advance through game actions instead of the deleted client
-    // expire: every seat marks its task ready, moving answering to
-    // settling. The answering settle row stays parked and stale.
-    await readyAll(stub, armed);
+    await send(
+      stub,
+      HOST,
+      createPictionaryCommand(armed, { type: 'pictionary.game.restart' }, null),
+    );
     const settled = await readState(stub);
-    expect(settled.phase).toBe('settling');
-    const revisionAfterReady = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
+    expect(settled.phase).toBe('lobby');
+    const revisionAfterRestart = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
 
     // The scheduled delivery now arrives for an arming that is
     // gone: it must consume the effect without settling anything
@@ -291,8 +382,8 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
       await state.storage.setAlarm(Date.now() - 1000);
     });
     await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('settling');
-    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfterReady);
+    expect((await readState(stub)).phase).toBe('lobby');
+    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfterRestart);
     expect(await readSettleRow(stub)).toBeNull();
   });
 

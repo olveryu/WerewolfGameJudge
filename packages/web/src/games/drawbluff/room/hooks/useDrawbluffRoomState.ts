@@ -23,6 +23,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
@@ -50,6 +51,7 @@ export interface DrawbluffRoomScreenState {
   readonly shellModel: RoomShellModel;
   /** 进行中阶段的信息条；大厅与终局不是舞台内容，为 null。 */
   readonly stageHud: RoomStageHudModel | null;
+  readonly remainingSeconds: number | null;
   /** 当前视角的视图模型（按有效席位裁剪）。 */
   readonly viewModel: DrawbluffViewModel;
   readonly roomCode: string;
@@ -83,6 +85,10 @@ export function useDrawbluffRoomState(
   const mySeat = getDrawbluffUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
   const isLobby = state.phase.kind === 'lobby';
+  const { remainingSeconds } = useStageDeadline({
+    deadlineAt: state.match?.deadlineAt ?? null,
+    refreshIntervalMs: 100,
+  });
   // 机器人接管：房主随时可接管；失去房主身份或座位不再是机器人时由共享守卫释放。
   const bots = useBotTakeover({
     viewer,
@@ -153,7 +159,6 @@ export function useDrawbluffRoomState(
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
     onTitlePress: titleActions.handleTitlePress,
-    onTitleLongPress: titleActions.handleTitleLongPress,
     user,
     gachaStatus,
     onUserActionPress: props.onOpenUserSettings,
@@ -178,7 +183,8 @@ export function useDrawbluffRoomState(
   return {
     state,
     shellModel,
-    stageHud: createStageHud(state, shellModel),
+    stageHud: createStageHud(state, shellModel, remainingSeconds),
+    remainingSeconds,
     viewModel,
     roomCode: room.roomCode,
     userId: user.id,
@@ -197,8 +203,13 @@ export function useDrawbluffRoomState(
 function createStageHud(
   state: DrawbluffView,
   shellModel: RoomShellModel,
+  remainingSeconds: number | null,
 ): RoomStageHudModel | null {
   if (state.phase.kind !== 'playing') return null;
   if (state.match === null) throw new Error('[FAIL-FAST] drawbluff(hud): stage without a match');
-  return createDrawbluffStageHud({ match: state.match, seats: shellModel.seats.source });
+  return createDrawbluffStageHud({
+    match: state.match,
+    seats: shellModel.seats.source,
+    remainingSeconds,
+  });
 }

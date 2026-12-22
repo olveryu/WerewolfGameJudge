@@ -1,0 +1,242 @@
+/*
+ * The game picker's cabinet (GameCabinet.tsx; values in theme/tokens.css «The game picker's
+ * cabinet»). The crown, the plinth and each shelf's bay and board are drawn by the cabinet's own
+ * boxes and pseudo-elements; nothing clips. A bay and a board are laid over the boxes' keys (the
+ * slot rules below), so a focused key is lifted over them to show its ring whole.
+ */
+/*
+ * The cabinet's shadow on the page follows its outline (the crown overhangs the body, the plinth is
+ * inset), so it is a drop-shadow filter, as in the sample: a box-shadow here would draw the column's
+ * rectangle. The filter makes the cabinet a layer of its own.
+ */
+.game-cabinet {
+  display: block;
+  margin: 0 var(--space-cabinet-margin);
+  filter: var(--shadow-cabinet-drop);
+}
+
+.game-cabinet-crown {
+  height: var(--size-cabinet-crown);
+  margin: 0 calc(-1 * var(--space-cabinet-crown-overhang));
+  border-radius: var(--radius-cabinet-crown);
+  background: var(--surface-cabinet-crown);
+  box-shadow: var(--shadow-cabinet-crown);
+}
+
+.game-cabinet-body {
+  /* The bays, the boxes and the boards stack here: the bays behind the boxes, the boards over
+     their shadows (.game-cabinet-slot). */
+  isolation: isolate;
+  padding: 0 var(--size-cabinet-side);
+  background: var(--surface-cabinet-body);
+}
+
+.game-cabinet-plinth {
+  height: var(--size-cabinet-plinth);
+  margin: 0 var(--space-cabinet-plinth-inset);
+  border-radius: var(--radius-cabinet-plinth);
+  background: var(--surface-cabinet-plinth);
+  box-shadow: var(--shadow-cabinet-plinth);
+}
+
+/* A shelf: its rows of boxes, between the side panels less the bay's inline padding. Its width
+   sets its column count (the queries below). */
+.game-cabinet-shelf {
+  --game-cabinet-bay-inline: var(--space-cabinet-bay-inline);
+
+  container: game-cabinet-shelf / inline-size;
+  padding: 0 var(--game-cabinet-bay-inline);
+}
+
+/* The shelf's boxes in rows of equal columns; a short last row fills from the left. The row is
+   the container a bay and a board read their width from, and an entry box its height cap. */
+.game-cabinet-row {
+  display: grid;
+  gap: 0 var(--space-cabinet-shelf-gap);
+  container-type: inline-size;
+}
+
+.game-cabinet-row[data-columns='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game-cabinet-row[data-columns='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.game-cabinet-row[data-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* A slot: one box standing at the foot of its row, over the row's board. */
+.game-cabinet-slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: var(--space-cabinet-bay-top) 0 var(--size-cabinet-board);
+}
+
+/* A focused box's key over every bay and board (they are laid over the keys), so its ring shows
+   whole; its shadow lies over its board while it has the focus. */
+.game-cabinet-slot > :focus-visible {
+  z-index: var(--layer-game-box-focused);
+}
+
+/* A row's first slot draws the row's bay and its board, both the row's width (.game-cabinet-row,
+   `cqi`): the bay (the back panel, no lacquer grain, shaded where the carcass overhangs it) first
+   in the row, so behind its boxes; the board over them and their shadows, reaching into the side
+   panels, so a box stands on it and a held box sinks behind its front edge. */
+.game-cabinet-slot::before,
+.game-cabinet-slot::after {
+  position: absolute;
+  pointer-events: none;
+}
+
+.game-cabinet-slot::before {
+  inset-block: 0;
+  left: calc(-1 * var(--game-cabinet-bay-inline));
+  inline-size: calc(100cqi + 2 * var(--game-cabinet-bay-inline));
+  background: var(--cabinet-back);
+  box-shadow: var(--shadow-cabinet-inner);
+}
+
+.game-cabinet-slot::after {
+  z-index: var(--layer-raised);
+  bottom: 0;
+  left: calc(
+    var(--space-cabinet-board-inset) - var(--game-cabinet-bay-inline) - var(--size-cabinet-side)
+  );
+  inline-size: calc(
+    100cqi + 2 *
+      (var(--game-cabinet-bay-inline) + var(--size-cabinet-side) - var(--space-cabinet-board-inset))
+  );
+  block-size: var(--size-cabinet-board);
+  border-radius: var(--radius-cabinet-board);
+  background: var(--surface-cabinet-board);
+  box-shadow: var(--shadow-cabinet-board);
+}
+
+/* Which slots start a row follows the columns the shelf's width allows (the queries below). The
+   column picks are `:where()`, so every rule here weighs the same and the later one decides. */
+.game-cabinet-row[data-columns='1'] > .game-cabinet-slot::before,
+.game-cabinet-row[data-columns='1'] > .game-cabinet-slot::after,
+.game-cabinet-row[data-columns='2'] > .game-cabinet-slot:where(:nth-child(2n + 1))::before,
+.game-cabinet-row[data-columns='2'] > .game-cabinet-slot:where(:nth-child(2n + 1))::after,
+.game-cabinet-row[data-columns='3'] > .game-cabinet-slot:where(:nth-child(3n + 1))::before,
+.game-cabinet-row[data-columns='3'] > .game-cabinet-slot:where(:nth-child(3n + 1))::after {
+  content: '';
+}
+
+/*
+ * A shelf takes a column fewer where its boxes would stand narrower than their least width
+ * (theme/tokens.css «A board-game box»), 14px apart: the mini games' small boxes go from three to
+ * two below 3 × 83px + 2 × 14px (277px), and to one below 2 × 83px + 14px (180px); the main games'
+ * half boxes from two to one below 2 × 120px + 14px (254px). The width alone decides: the names
+ * are printed in the pictures. A container query takes no custom property, so the sums are written
+ * out;
+ * gameShelfColumns.contract.test.ts derives them from the tokens, and
+ * features/navigation/model/gamePicker.ts (GAME_BOX_SIZES) writes the same steps for the pictures'
+ * `sizes`. A box alone on a shelf of two or three columns stands at 58% of it, centred: smaller
+ * than the main games' first box, which spans the shelf.
+ */
+@container game-cabinet-shelf (width < calc(3 * 83px + 2 * 14px)) {
+  .game-cabinet-row[data-columns='3'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot::before,
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot::after {
+    content: none;
+  }
+
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot:where(:nth-child(2n + 1))::before,
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot:where(:nth-child(2n + 1))::after {
+    content: '';
+  }
+}
+
+@container game-cabinet-shelf (width < calc(2 * 83px + 14px)) {
+  .game-cabinet-row[data-columns='3'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot {
+    padding-inline: var(--space-cabinet-slot-alone);
+  }
+
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot::before,
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot::after {
+    content: '';
+  }
+}
+
+@container game-cabinet-shelf (width < calc(2 * 120px + 14px)) {
+  .game-cabinet-row[data-columns='2'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-cabinet-row[data-columns='2'] > .game-cabinet-slot {
+    padding-inline: var(--space-cabinet-slot-alone);
+  }
+
+  .game-cabinet-row[data-columns='2'] > .game-cabinet-slot::before,
+  .game-cabinet-row[data-columns='2'] > .game-cabinet-slot::after {
+    content: '';
+  }
+}
+
+/* The entry page: the cabinet takes what the first screen leaves, shared by its rows; a row is
+   never shorter than an entry box's least height. Its boards are thicker, each carrying its
+   shelf's count. */
+.game-cabinet[data-fill] {
+  --size-cabinet-board: var(--size-cabinet-board-entry);
+
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.game-cabinet[data-fill] > .game-cabinet-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.game-cabinet[data-fill] .game-cabinet-shelf {
+  --game-cabinet-bay-inline: var(--space-cabinet-bay-inline-entry);
+
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.game-cabinet[data-fill] .game-cabinet-row {
+  flex: 1;
+  grid-auto-rows: minmax(
+    calc(var(--space-cabinet-bay-top) + var(--size-game-box-entry-min) + var(--size-cabinet-board)),
+    1fr
+  );
+}
+
+.game-cabinet[data-fill] .game-cabinet-slot {
+  align-items: stretch;
+}
+
+/* Text printed on a slot's board, across the board's front edge (an entry shelf's count). */
+.game-cabinet-label {
+  position: absolute;
+  z-index: var(--layer-cabinet-board-label);
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: var(--size-cabinet-board);
+  color: var(--cabinet-board-label);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-caption);
+  letter-spacing: var(--letter-cabinet-board-label);
+  text-shadow: var(--shadow-cabinet-board-label);
+  pointer-events: none;
+}

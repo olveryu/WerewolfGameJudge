@@ -18,6 +18,7 @@ import {
   successfulRoomCommand,
   testRoomState,
 } from '@/test-utils/roomCommand';
+import { dismissAlert } from '@/utils/alert';
 import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 
@@ -27,7 +28,12 @@ vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   showNoticeToast: vi.fn(),
 }));
 
-vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn(() => () => undefined) }));
+vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
+
+vi.mock('@/utils/alert', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alert')>()),
+  dismissAlert: vi.fn(),
+}));
 
 vi.mock('@/utils/errorPipeline', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/errorPipeline')>()),
@@ -325,8 +331,7 @@ describe('useRoomProfileController', () => {
     });
 
     it('takes the question back when the seat no longer holds the player asked about', () => {
-      const withdraw = vi.fn();
-      vi.mocked(confirmAction).mockReturnValueOnce(withdraw);
+      vi.mocked(confirmAction).mockImplementationOnce(({ onShown }) => onShown?.(7));
       let subject = '1:4:user-other';
       const { result, rerender } = renderController({
         seatRemoval: () => () => ({
@@ -338,10 +343,10 @@ describe('useRoomProfileController', () => {
       act(() => result.current.open(otherPlayer));
       pressKick(result.current);
       rerender();
-      expect(withdraw).not.toHaveBeenCalled();
+      expect(dismissAlert).not.toHaveBeenCalled();
       subject = '1:4:user-third';
       rerender();
-      expect(withdraw).toHaveBeenCalledTimes(1);
+      expect(dismissAlert).toHaveBeenCalledExactlyOnceWith(7);
     });
 
     it('offers no key where the game answers no removal, and none for oneself', () => {

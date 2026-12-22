@@ -1,6 +1,8 @@
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerNightParticipants,
   SECRETHITLER_NIGHT_VIEW_ACTION_KEY,
+  type SecrethitlerEffect,
   type SecrethitlerInternalCommand,
   type SecrethitlerPublicCommand,
   type SecrethitlerState,
@@ -9,11 +11,12 @@ import { createRoomCommandResult } from '@game-judge/game-engine/platform/protoc
 import { env } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
 
+import { checkSettleArming } from '../../../../test/settleArming';
 import type { WorkerEffectContext } from '../../../platform/gameModules/workerModule';
 import { handleSecrethitlerEffect, secrethitlerEffectSchema } from '../effects';
 import { secrethitlerWorkerModule } from '../module';
 
-function armedVote(): SecrethitlerState {
+function armedVote() {
   const created = secrethitlerWorkerModule.createInitialState(
     { numberOfPlayers: 5, voteMode: 'public' },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
@@ -21,18 +24,21 @@ function armedVote(): SecrethitlerState {
   if (created.kind !== 'created') throw new Error(created.reason);
   let state = created.state;
   let serial = 0;
+  const effects: SecrethitlerEffect[] = [];
   const send = (command: SecrethitlerPublicCommand, controlledSeat: number | null = null) => {
     const commandId = `setup-${serial++}`;
     const decision = secrethitlerWorkerModule.decidePublic(state, command, {
       actor: { kind: 'user', userId: 'host' },
-      controlledSeat,
+      controlledSeat: controlledSeat === 0 ? null : controlledSeat,
       commandId,
       nowMs: 1000,
       randomSeed: commandId,
     });
     if (decision.kind !== 'commit') throw new Error(`Setup rejected: ${decision.reason}`);
     state = decision.state;
+    effects.push(...decision.effects);
   };
+  send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
   send({ type: 'room.seat.fillBots' });
   send({ type: 'secrethitler.roles.assign' });
   for (const seat of state.livingSeats)
@@ -64,18 +70,35 @@ function armedVote(): SecrethitlerState {
   const target = state.livingSeats.find((seat) => seat !== election.presidentSeat);
   if (target === undefined) throw new Error('Expected candidate');
   send(
-    { type: 'secrethitler.government.preselect', chancellorSeatId: target },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.government.preselect',
+      chancellorSeatId: target,
+    },
     election.presidentSeat,
   );
   send(
-    { type: 'secrethitler.government.nominate', chancellorSeatId: target },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.government.nominate',
+      chancellorSeatId: target,
+    },
     election.presidentSeat,
   );
   for (const seat of state.livingSeats)
-    send({ type: 'secrethitler.government.castVote', vote: 'ja' }, seat);
+    send(
+      {
+        actionId: secrethitlerActionId(state),
+        type: 'secrethitler.government.castVote',
+        vote: 'ja',
+      },
+      seat,
+    );
   if (state.phase.kind !== 'voting' || state.phase.deadlineAt !== 6000)
     throw new Error('Expected armed vote');
-  return state;
+  const armed = effects.filter((effect) => effect.type === 'secrethitler.settle.due');
+  expect(armed).toHaveLength(1);
+  return { state, effect: armed[0] };
 }
 
 function settleContext(state: SecrethitlerState, nowMs: number) {
@@ -116,31 +139,19 @@ function settleContext(state: SecrethitlerState, nowMs: number) {
 
 describe('Secret Hitler scheduled vote settlement', () => {
   it('pins delivery to the active countdown and ignores stale effects', async () => {
-    const state = armedVote();
-    const effect = secrethitlerEffectSchema.parse({
-      type: 'secrethitler.settle.due',
-      payload: {
-        gameSequence: state.gameSequence,
-        phase: 'voting',
-        round: state.history.governments.length,
-        deadlineAt: 6000,
-      },
-    });
+    const { state, effect } = armedVote();
     if (effect.type !== 'secrethitler.settle.due') throw new Error('Expected settle effect');
     const businessContext = { originCommandId: 'last-vote', createdRevision: 10 };
     expect(secrethitlerWorkerModule.getEffectBusinessKey(effect, businessContext)).toBe(
       `secrethitler:settle:${state.gameSequence}:voting:1:6000`,
     );
     expect(secrethitlerWorkerModule.getEffectDeliveryAt?.(effect, businessContext)).toBe(6000);
-    for (const payload of [
-      { ...effect.payload, gameSequence: state.gameSequence + 1 },
-      { ...effect.payload, round: 2 },
-      { ...effect.payload, deadlineAt: 6001 },
-    ]) {
-      const { context, box } = settleContext(state, 6000);
-      await handleSecrethitlerEffect({ type: 'secrethitler.settle.due', payload }, context);
-      expect(box.commands).toEqual([]);
-    }
+    await checkSettleArming(state, effect, {
+      gameSequence: state.gameSequence + 1,
+      round: 2,
+      deadlineAt: 6001,
+      phase: 'resultVoting',
+    });
     const { context, box } = settleContext(state, 6000);
     await handleSecrethitlerEffect(effect, context);
     expect(box.commands).toEqual([{ type: 'secrethitler.phase.settleExpired' }]);

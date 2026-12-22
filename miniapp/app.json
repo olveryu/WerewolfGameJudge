@@ -1,5 +1,6 @@
 {
   "pages": ["pages/index/index"],
+  "resizable": true,
   "window": {
     "navigationStyle": "default",
     "navigationBarTitleText": "狼人面杀电子裁判助手",

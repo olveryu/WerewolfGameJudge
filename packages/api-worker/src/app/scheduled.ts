@@ -10,6 +10,7 @@ import {
 import { WORKER_GAME_MAINTENANCE_TASKS } from '../games/catalog';
 import { createLogger } from '../platform/observability/logger';
 import { expireStaleRooms, reconcileRooms } from '../platform/room/maintenance';
+import { RoomReconciliationError } from '../platform/room/roomSaga';
 import { measureDatabaseCapacity } from '../platform/storage/capacity';
 
 const log = createLogger('scheduled');
@@ -35,7 +36,9 @@ async function runMaintenanceTasks(
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
       failures.push(cause);
-      log.error(`${scope} task failed`, { task: task.name, error: cause.message });
+      const context = { task: task.name, error: cause.message };
+      if (cause instanceof RoomReconciliationError) log.warn(`${scope} task failed`, context);
+      else log.error(`${scope} task failed`, context, cause);
     }
   }
   if (failures.length > 0) {

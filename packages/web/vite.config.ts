@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import babel from '@rolldown/plugin-babel';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import Icons from 'unplugin-icons/vite';
 import { defineConfig } from 'vitest/config';
@@ -23,6 +24,15 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] }),
     // Ionicons from @iconify-json/ion, inlined as SVG components; only imported icons ship (D2).
     Icons({ compiler: 'jsx', jsx: 'react' }),
+    // Sentry debug IDs are stamped into the chunks inside the build, so the bytes Vite writes are
+    // the bytes that ship: the boot splash lists each start-up script's size from them, and
+    // scripts/build.sh uploads the source maps without an inject step. The plugin makes no Sentry
+    // API calls: no upload, no release management (build.sh names the release), no telemetry.
+    sentryVitePlugin({
+      sourcemaps: { upload: false },
+      release: { inject: false, create: false, finalize: false, setCommits: false, deploy: false },
+      telemetry: false,
+    }),
     bootSplash(),
   ],
   resolve: {

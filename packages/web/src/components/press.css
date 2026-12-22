@@ -193,6 +193,19 @@
   inherits: true;
 }
 
+/*
+ * How bright a pressed key leaves a face drawn as a picture (a game box: routes/games/GameBox.css),
+ * which has no fill or ink of its own to step: the picture reads it as `brightness()`, so its type
+ * darkens with its ground. Inherited like the inks; a number, so the key that owns the face lists
+ * it in its transition (instant press, `--duration-fast` release, like a fill); reduced motion
+ * keeps it, as it keeps the fill.
+ */
+@property --_press-dim {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 [data-press] {
   --_press-muted-ink: initial;
   --_press-secondary-ink: initial;
@@ -202,6 +215,7 @@
   --_press-error-ink: initial;
   --_press-text-ink: initial;
   --_press-tone-ink: initial;
+  --_press-dim: initial;
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -240,6 +254,7 @@
   --_press-error-ink: var(--color-error-text);
   --_press-text-ink: var(--color-text);
   --_press-tone-ink: var(--press-tone-ink);
+  --_press-dim: var(--press-dim-picture);
 }
 
 [data-press='opacity']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']):not(

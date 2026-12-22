@@ -29,10 +29,15 @@ import {
   markAnnouncementSeen,
 } from '@/features/home/services/announcementReceiptStore';
 import { homeHeroOfThisLoad, rememberHomeHero } from '@/features/home/services/homeHeroStore';
-import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
-import type { GamePickerPurpose } from '@/features/navigation/model/gamePicker';
+import {
+  gameConfigCreatePath,
+  gameGuidePath,
+  gamePickerPath,
+  type GamePickerPurpose,
+} from '@/features/navigation/model/gamePaths';
 import { pageTitleRef } from '@/features/navigation/pageFocus';
 import { useWarmGamePicker } from '@/features/navigation/useWarmGamePicker';
+import { enterKnownRoom } from '@/features/room/navigation/roomFlowNavigation';
 import {
   checkRecentRoom,
   getRecentRooms,
@@ -177,7 +182,7 @@ export function HomePage() {
   });
 
   const createKey = authKey('create', '创建房间', () => {
-    void navigate('/games?purpose=create');
+    void navigate(gamePickerPath('create'));
   });
   const joinKey = authKey('join', '进入房间', () => openDialog('join'));
 
@@ -185,6 +190,12 @@ export function HomePage() {
     homeLog.info('Join room', { roomCode });
     setDialog(null);
     void navigate(`/room/${roomCode}`);
+  };
+
+  const joinRecentRoom = (room: RecentRoomIdentity) => {
+    homeLog.info('Join recent room', { roomCode: room.roomCode });
+    setDialog(null);
+    enterKnownRoom(navigate, room);
   };
 
   /**
@@ -196,7 +207,7 @@ export function HomePage() {
     try {
       const status = await checkRecentRoom(roomDirectory, ownerUserId, room);
       if (status.status === 'online') {
-        joinRoom(room.roomCode);
+        joinRecentRoom(room);
         return;
       }
       homeLog.info('Recent room closed', { roomCode: room.roomCode });
@@ -230,7 +241,7 @@ export function HomePage() {
       void navigate(gameGuidePath(soleOption.gameType, null));
       return;
     }
-    void navigate('/games?purpose=guide');
+    void navigate(gamePickerPath('guide'));
   };
 
   const retryAuth = () => {
@@ -521,7 +532,7 @@ export function HomePage() {
                 ownerUserId={user.id}
                 rooms={recentRooms}
                 onClose={() => setDialog(null)}
-                onJoin={joinRoom}
+                onJoin={joinRecentRoom}
               />
             )}
           </Suspense>

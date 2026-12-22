@@ -10,7 +10,7 @@
  * contract: exactly those events advance the revision.
  */
 
-import type { RelayChain, RelayParticipant, RelayPhase } from './types';
+import type { RelayChain, RelayParticipant, RelayPhase, RelayRoundSlice } from './types';
 
 /** The round fields a round-started event carries into the slice. */
 export interface RelayRoundStartFields<TEntry> {
@@ -74,53 +74,63 @@ export function applyRelayRoundStarted<TEntry, TRound extends RelayRoundStartFie
   };
 }
 
-/**
- * Lands one seat's readiness change.
- *
- * readySeats has exactly one canonical persisted order platform-wide:
- * strictly ascending by seat. A ready seat is inserted at its sorted
- * position (the input is already ascending), never appended in
- * arrival order — games' state invariants rely on this order, and no
- * consumer reads readySeats in arrival order.
- */
-export function applyRelayTaskReady(
-  readySeats: readonly number[],
-  seat: number,
-  isReady: boolean,
-): { readonly readySeats: readonly number[] } {
-  if (!isReady) {
-    return { readySeats: readySeats.filter((ready) => ready !== seat) };
-  }
-  const index = readySeats.findIndex((ready) => ready > seat);
-  return {
-    readySeats:
-      index === -1
-        ? [...readySeats, seat]
-        : [...readySeats.slice(0, index), seat, ...readySeats.slice(index)],
-  };
-}
-
-/** Appends one entry to its chain, leaving every other chain untouched. */
-export function applyRelayEntryAppended<TEntry>(
-  chains: readonly RelayChain<TEntry>[],
+/** Keep exactly one accepted entry per chain and derive the public submission order. */
+export function applyRelayEntryAppended<TEntry extends { readonly authorSeat: number }>(
+  state: { readonly chains: readonly RelayChain<TEntry>[]; readonly stepIndex: number },
   chainId: string,
   entry: TEntry,
-): { readonly chains: readonly RelayChain<TEntry>[] } {
-  return {
-    chains: chains.map((chain) =>
-      chain.id === chainId ? { ...chain, entries: [...chain.entries, entry] } : chain,
-    ),
-  };
+) {
+  const chains = state.chains.map((chain) =>
+    chain.id === chainId
+      ? { ...chain, entries: [...chain.entries.slice(0, state.stepIndex), entry] }
+      : chain,
+  );
+  const readySeats = relaySubmittedSeats(chains, state.stepIndex);
+  return { chains, readySeats };
+}
+
+function relaySubmittedSeats<TEntry extends { readonly authorSeat: number }>(
+  chains: readonly RelayChain<TEntry>[],
+  stepIndex: number,
+) {
+  return chains
+    .flatMap((chain) => {
+      const entry = chain.entries[stepIndex];
+      return entry === undefined ? [] : [entry.authorSeat];
+    })
+    .sort((a, b) => a - b);
+}
+
+export function assertRelaySubmissions<TEntry extends { readonly authorSeat: number }>(
+  state: Pick<
+    RelayRoundSlice<TEntry>,
+    'phase' | 'readySeats' | 'chains' | 'stepIndex' | 'deadlineAt'
+  >,
+): void {
+  if (state.phase !== 'answering') {
+    if (state.readySeats.length > 0) throw new Error('Relay submissions outside answering');
+    if (state.phase === 'transition' && state.deadlineAt === null)
+      throw new Error('Relay transition deadline missing');
+    return;
+  }
+  const submitted = relaySubmittedSeats(state.chains, state.stepIndex);
+  if (
+    submitted.length !== state.readySeats.length ||
+    submitted.some((seat, index) => state.readySeats[index] !== seat) ||
+    (state.deadlineAt !== null) !== (submitted.length === state.chains.length)
+  ) {
+    throw new Error('Relay submitted seats and deadline must match current entries');
+  }
 }
 
 /**
- * Lands a phase change: new phase fields, revision advanced, readiness
- * cleared. The gallery is opaque cargo for this applier — it is carried
+ * Lands a phase change: new phase fields, revision advanced, submissions
+ * cleared when leaving answering. The gallery is opaque cargo for this applier — it is carried
  * from the event into the slice untouched, so each game passes (and
  * persists) its own gallery shape.
  */
 export function applyRelayPhaseChanged<TGallery>(
-  slice: { readonly phaseRevision: number },
+  slice: { readonly phaseRevision: number; readonly readySeats: readonly number[] },
   event: {
     readonly phase: RelayPhase;
     readonly stepIndex: number;
@@ -141,6 +151,6 @@ export function applyRelayPhaseChanged<TGallery>(
     stepIndex: event.stepIndex,
     deadlineAt: event.deadlineAt,
     gallery: event.gallery,
-    readySeats: [],
+    readySeats: event.phase === 'answering' ? slice.readySeats : [],
   };
 }

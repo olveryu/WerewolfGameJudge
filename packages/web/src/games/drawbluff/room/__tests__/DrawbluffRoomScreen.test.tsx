@@ -36,6 +36,7 @@ let state: DrawbluffState = buildDrawbluffTestLobby();
 let effectiveSeat: number | null = 0;
 let isHost = true;
 let flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
+let remainingSeconds: number | null = null;
 const dispatch = vi.fn(async () => {
   throw new Error('Public preview must not submit commands');
 });
@@ -101,7 +102,7 @@ const SEATS = seatSource([0, 1, 2, 3].map((seat) => seatViewModel(seat)));
 /** The real stage bar over the four-seat board, as the hook builds it for in-play phases. */
 function stageHudFor(view: DrawbluffView) {
   return view.phase.kind === 'playing' && view.match !== null
-    ? createDrawbluffStageHud({ match: view.match, seats: SEATS })
+    ? createDrawbluffStageHud({ match: view.match, seats: SEATS, remainingSeconds })
     : null;
 }
 
@@ -119,7 +120,7 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
       acknowledgeKey: { onClick: vi.fn() },
       open: vi.fn(),
     },
-    remainingSeconds: null,
+    remainingSeconds,
     isOverdue: false,
     isHost,
     effectiveSeat,
@@ -205,6 +206,7 @@ afterEach(() => {
   effectiveSeat = 0;
   isHost = true;
   flight = IDLE_KEY_GROUP_FLIGHT;
+  remainingSeconds = null;
 });
 
 it('preserves each seat’s drawing draft when taking over a bot', async () => {
@@ -245,23 +247,27 @@ it('keeps the artwork loaded when the same picture moves from writing to voting 
   expect(readDrawingDataUri).toHaveBeenCalledTimes(1);
 });
 
-it('freezes the answer field and voting choices while a command is in flight', () => {
-  const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
-  effectiveSeat = 2;
-  state = playDrawbluffTestGameToStage(started, 'writing');
-  flight = { inFlight: true, pendingKey: 'drawbluff-submit' };
-  const media = {
-    readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
-    uploadDrawing: vi.fn(),
-  };
-  const view = renderRoom(media);
-  expect(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toHaveAttribute(
-    'readonly',
-  );
-  state = playDrawbluffTestGameToStage(started, 'voting');
-  view.rerender(roomElement(media));
-  expect(screen.getByRole('button', { name: '第1轮题目0' })).toBeDisabled();
-});
+it.each(['in flight', 'expired'])(
+  'freezes the answer field and voting choices when %s',
+  (reason) => {
+    const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
+    effectiveSeat = 2;
+    state = playDrawbluffTestGameToStage(started, 'writing');
+    if (reason === 'expired') remainingSeconds = 0;
+    else flight = { inFlight: true, pendingKey: 'drawbluff-submit' };
+    const media = {
+      readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
+      uploadDrawing: vi.fn(),
+    };
+    const view = renderRoom(media);
+    expect(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toHaveAttribute(
+      'readonly',
+    );
+    state = playDrawbluffTestGameToStage(started, 'voting');
+    view.rerender(roomElement(media));
+    expect(screen.getByRole('button', { name: '第1轮题目0' })).toBeDisabled();
+  },
+);
 
 it('preserves unfinished answers separately for each controlled seat', async () => {
   const user = userEvent.setup();
@@ -463,7 +469,7 @@ it('gives a guesser the reaction chips on the caption and the composer in the fo
   const chips = task.getByRole('group', { name: '本轮互动' });
   expect(within(chips).getAllByRole('button')).toHaveLength(3);
   expect(task.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toBeInTheDocument();
-  expect(task.getByRole('button', { name: '提交' })).toBeDisabled();
+  expect(task.getByRole('button', { name: '完成编辑' })).toBeDisabled();
 });
 
 it('gives the guesser’s heading room to the picture while the keyboard is open', async () => {
@@ -509,6 +515,10 @@ it('echoes a handed-in answer and vote from the projection, across a remount', a
   expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmitted)).toHaveTextContent('答案已交：兔子');
   // Another device or a refresh only sees the result: it does not take focus.
   expect(document.activeElement).toBe(document.body);
+  const user = userEvent.setup();
+  await user.click(screen.getByTestId(TESTIDS.drawbluffAnswerEdit));
+  expect(screen.getByTestId(TESTIDS.drawbluffAnswerInput)).toHaveValue('兔子');
+  await user.type(screen.getByTestId(TESTIDS.drawbluffAnswerInput), '草稿');
   view.unmount();
   const remounted = renderRoom(media);
   expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmitted)).toHaveTextContent('答案已交：兔子');
@@ -524,6 +534,9 @@ it('echoes a handed-in answer and vote from the projection, across a remount', a
   });
   renderRoom(media);
   expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmitted)).toHaveTextContent('已投：假答案3');
+  await user.click(screen.getByRole('button', { name: '假答案1' }));
+  expect(screen.getByRole('button', { name: '确认改票' })).toBeEnabled();
+  expect(dispatch).not.toHaveBeenCalled();
 });
 
 it('marks a guesser’s own answer and keeps 确认选择 off until a choice is picked', async () => {

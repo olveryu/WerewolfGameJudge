@@ -33,6 +33,7 @@ import { type HeldCommand, NO_HELD_COMMANDS } from './heldCommands';
 import { SOCKET_OPEN_TIMEOUT_MS, SYNC_TIMEOUT_MS } from './linkReducer';
 import type { DurableCommandRecord, OutboxStorage } from './outboxStorage';
 import { REPLAY_LADDER_MS } from './replayLadder';
+import { isFrequentCommand, type RecordLinkEvent } from './roomDiagnostics';
 import type {
   DispatchOptions,
   DispatchOutcome,
@@ -49,6 +50,7 @@ import type {
 export const COMMAND_SEND_WINDOW_MS = SOCKET_OPEN_TIMEOUT_MS + SYNC_TIMEOUT_MS;
 
 interface PendingIntent<TState extends BaseGameState<string>> {
+  readonly diagnostics: { readonly startedAt: number; replay: boolean } | null;
   readonly prepared: PreparedCommand<object>;
   readonly label: string;
   readonly durable: boolean;
@@ -72,6 +74,7 @@ interface PendingIntent<TState extends BaseGameState<string>> {
 }
 
 export interface CommandOutboxOptions<TState extends BaseGameState<string>> {
+  readonly record: RecordLinkEvent;
   readonly identity: RoomIdentity<string>;
   readonly epoch: number;
   readonly transport: CommandTransport<TState>;
@@ -113,22 +116,20 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     this.#assertActive();
     const { identity, storage } = this.#options;
     for (const record of storage.load(identity.room.roomId, identity.userId)) {
+      if (record.roomId !== identity.room.roomId || record.userId !== identity.userId) {
+        throw new Error('[FAIL-FAST] Durable command belongs to another room or user');
+      }
       if (record.roomCode !== identity.room.roomCode) {
         throw new Error('[FAIL-FAST] Durable command roomCode changed for one room instance');
       }
       const prepared = this.#prepare(record.command, record.controlledSeat, record.commandId);
       const key = intentKey(prepared);
       if (this.#intents.has(key)) {
-        // Another tab of this device dispatched the same intent under its own commandId. The
-        // oldest record keeps the intent; a sent duplicate would only ask the server again.
-        storage.remove(record.commandId);
-        realtimeLog.info('duplicate durable command dropped on restore', {
-          label: record.label,
-          commandId: record.commandId,
-        });
+        storage.retireDuplicate(record);
+        realtimeLog.info('duplicate durable command retired on restore');
         continue;
       }
-      this.#intents.set(key, this.#newIntent(prepared, record.label, true));
+      this.#intents.set(key, this.#newIntent(prepared, record.label, true, true));
     }
     this.#publishCount();
     this.#advance();
@@ -178,10 +179,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     this.#assertActive();
     this.dispose();
     const { identity, storage } = this.#options;
-    let discarded: number;
-    try {
-      discarded = storage.discard(identity.room.roomId, identity.userId);
-    } catch (error) {
+    const report = (error: unknown): void => {
       realtimeLog.error(
         'failed to discard vanished room commands',
         {
@@ -191,6 +189,12 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
         error,
       );
       this.#options.captureOutboxError(error);
+    };
+    let discarded: number;
+    try {
+      discarded = storage.discard(identity.room.roomId, identity.userId, report);
+    } catch (error) {
+      report(error);
       return;
     }
     if (discarded > 0) {
@@ -212,6 +216,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
         kind: 'cancelled',
         commandId: intent.prepared.commandId,
       };
+      this.#recordSettlement(intent, cancelled);
       for (const waiter of intent.waiters) waiter.resolve(cancelled);
       intent.waiters.length = 0;
     }
@@ -243,8 +248,12 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     prepared: PreparedCommand<object>,
     label: string,
     durable: boolean,
+    restored = false,
   ): PendingIntent<TState> {
     return {
+      diagnostics: isFrequentCommand(prepared.command)
+        ? null
+        : { startedAt: performance.now(), replay: restored },
       prepared,
       label,
       durable,
@@ -328,7 +337,6 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   #send(key: string, intent: PendingIntent<TState>, generation: number): void {
     if (intent.heldSinceMs !== null) {
       realtimeLog.info('held command sent', {
-        label: intent.label,
         commandId: intent.prepared.commandId,
         durable: intent.durable,
         heldMs: this.#options.now() - intent.heldSinceMs,
@@ -354,6 +362,14 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
         intent.prepared,
         generation,
         this.#abort.signal,
+        () => {
+          if (intent.diagnostics === null) return;
+          this.#options.record({
+            type: intent.diagnostics.replay ? 'room.command.replayed' : 'room.command.sent',
+            commandId: intent.prepared.commandId,
+          });
+          intent.diagnostics.replay = true;
+        },
       );
       if (!isCurrent()) return;
       intent.isInFlight = false;
@@ -361,6 +377,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     } catch (error) {
       // The server broke the contract, or its answer could not be applied: not retryable.
       if (!isCurrent()) return;
+      this.#recordSettlement(intent, null);
       intent.isInFlight = false;
       if (intent.waiters.length === 0) {
         realtimeLog.error(
@@ -402,7 +419,6 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     if (intent.heldSinceMs !== null) return;
     intent.heldSinceMs = this.#options.now();
     realtimeLog.info('command held until the link is live', {
-      label: intent.label,
       commandId: intent.prepared.commandId,
       durable: intent.durable,
       attempts: intent.attempts,
@@ -413,7 +429,6 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   #resumeLadder(intent: PendingIntent<TState>): void {
     if (intent.heldSinceMs === null) return;
     realtimeLog.info('held command resumes its replay ladder', {
-      label: intent.label,
       commandId: intent.prepared.commandId,
       heldMs: this.#options.now() - intent.heldSinceMs,
     });
@@ -424,7 +439,6 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   #giveUp(key: string, intent: PendingIntent<TState>): void {
     const { commandId } = intent.prepared;
     realtimeLog.warn('command given up: the link was not live within its send window', {
-      label: intent.label,
       commandId,
       sendWindowMs: COMMAND_SEND_WINDOW_MS,
       attempts: intent.attempts,
@@ -433,8 +447,22 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   }
 
   #settle(key: string, intent: PendingIntent<TState>, outcome: DispatchOutcome<TState>): void {
+    if (!this.#disposed) this.#recordSettlement(intent, outcome);
     for (const waiter of intent.waiters) waiter.resolve(outcome);
     this.#forget(key, intent);
+  }
+
+  #recordSettlement(intent: PendingIntent<TState>, outcome: DispatchOutcome<TState> | null): void {
+    if (intent.diagnostics === null) return;
+    this.#options.record({
+      type: 'room.command.settled',
+      commandId: intent.prepared.commandId,
+      ...(outcome?.kind === 'undelivered' ? { cause: outcome.cause } : {}),
+      durationMs: Math.round(performance.now() - intent.diagnostics.startedAt),
+      ...(outcome?.kind === 'committed'
+        ? { outcome: outcome.outcome.kind, revision: outcome.snapshot.revision }
+        : { outcome: outcome?.kind ?? 'protocolError' }),
+    });
   }
 
   /** Cleanup cannot change a decided outcome or put the intent back on the replay ladder. */

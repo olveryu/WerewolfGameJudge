@@ -4,6 +4,7 @@
  * with states produced by the real engine (never hand-assembled).
  * Cell semantics: the phase's entry state, before the viewer acts.
  */
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_PHASES,
   type AvalonCommand,
@@ -153,15 +154,24 @@ function completeNight(s: Session) {
 function proposeTeam(s: Session, team: readonly number[]) {
   if (s.state.phase.kind !== 'nominate') throw new Error('expected nominate');
   const leader = s.state.leaderSeat;
-  s.send({ type: 'avalon.team.preselect', seats: [...team] }, seatUser(leader));
-  s.send({ type: 'avalon.team.propose', seats: [...team] }, seatUser(leader));
+  s.send(
+    { actionId: avalonActionId(s.state), type: 'avalon.team.preselect', seats: [...team] },
+    seatUser(leader),
+  );
+  s.send(
+    { actionId: avalonActionId(s.state), type: 'avalon.team.propose', seats: [...team] },
+    seatUser(leader),
+  );
   if (phaseKind(s) !== 'vote') throw new Error('expected vote');
 }
 
 function approveTeam(s: Session) {
   const count = s.state.config.numberOfPlayers;
   for (let seat = 0; seat < count; seat += 1) {
-    s.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(seat));
+    s.send(
+      { actionId: avalonActionId(s.state), type: 'avalon.team.vote', vote: 'approve' },
+      seatUser(seat),
+    );
   }
   s.settle();
   if (s.state.phase.kind !== 'quest') throw new Error('expected quest');
@@ -169,7 +179,10 @@ function approveTeam(s: Session) {
 
 function playQuestAndSettle(s: Session, team: readonly number[]) {
   for (const seat of team) {
-    s.send({ type: 'avalon.quest.play', play: 'success' }, seatUser(seat));
+    s.send(
+      { actionId: avalonActionId(s.state), type: 'avalon.quest.play', play: 'success' },
+      seatUser(seat),
+    );
   }
   s.settle();
 }
@@ -230,7 +243,6 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: 'host', avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),
@@ -264,7 +276,6 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
     onViewRolePress: vi.fn(),
     nightActions: [],
     nightMessage: null,
-    settleCountdownSeconds: null,
     onOpenVotePress: vi.fn(),
     onOpenQuestPress: vi.fn(),
     onPreselectTeamPress: vi.fn(),
@@ -394,7 +405,10 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
     proposeTeam(s, team);
     expectCell('vote', s.state);
     // The cast count lives in the summary bar's progress; the sentence is per viewer.
-    s.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(2));
+    s.send(
+      { actionId: avalonActionId(s.state), type: 'avalon.team.vote', vote: 'approve' },
+      seatUser(2),
+    );
     expect(bottomMessage(s.state, 'seated')).toBeNull();
     expect(bottomMessage(s.state, 'spectator')).toBe('你不在座位上，无法投票。');
   });
@@ -463,7 +477,10 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
     const merlinSeat = Number(
       Object.entries(s.state.roles).find(([, roleId]) => roleId === 'merlin')?.[0],
     );
-    s.send({ type: 'avalon.assassin.accuse', seat: merlinSeat }, seatUser(assassinSeat));
+    s.send(
+      { actionId: avalonActionId(s.state), type: 'avalon.assassin.accuse', seat: merlinSeat },
+      seatUser(assassinSeat),
+    );
     expect(s.state.phase.kind).toBe('ended');
     expectCell('ended', s.state);
   });

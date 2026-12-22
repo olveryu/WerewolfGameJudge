@@ -1,0 +1,17 @@
+{
+  "avalon": [884, 1092],
+  "decrypto": [883, 1095],
+  "drawbluff": [881, 1096],
+  "drawguess": [883, 1094],
+  "fibking": [885, 1097],
+  "forehead": [887, 1097],
+  "main": [922, 1151],
+  "mini": [916, 1149],
+  "pictionary": [883, 1091],
+  "secrethitler": [884, 1092],
+  "spotmatch": [884, 1094],
+  "storyrelay": [884, 1095],
+  "toolbox": [885, 1097],
+  "undercover": [882, 1094],
+  "werewolf": [1372, 905]
+}

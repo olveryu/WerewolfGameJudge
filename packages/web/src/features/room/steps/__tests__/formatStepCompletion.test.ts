@@ -1,6 +1,6 @@
 import { formatStepCompletion } from '../formatStepCompletion';
 
-const BASE = { isActor: true, deadlineMs: null, nowMs: 0 } as const;
+const BASE = { isActor: true, voteDeadlineAt: null } as const;
 
 describe('formatStepCompletion', () => {
   it('counts viewers of a shared view step and stays silent for a single viewer', () => {
@@ -20,13 +20,13 @@ describe('formatStepCompletion', () => {
     ).toBeNull();
   });
 
-  it('counts votes, then shows the settle countdown once every vote is in', () => {
+  it('shows the count only until the vote countdown is armed', () => {
     const vote = { ...BASE, progressKind: 'vote', progress: { done: 2, total: 3 } } as const;
 
     expect(formatStepCompletion(vote)).toBe('已投 2/3');
-    expect(formatStepCompletion({ ...vote, deadlineMs: 5000, nowMs: 100 })).toBe(
-      '已全部投票，5 秒后结算（可改票或撤回）',
-    );
+    expect(
+      formatStepCompletion({ ...vote, progress: { done: 3, total: 3 }, voteDeadlineAt: 5000 }),
+    ).toBeNull();
   });
 
   it('says nothing to a non-actor or for a step without shared progress', () => {

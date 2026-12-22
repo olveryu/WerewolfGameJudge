@@ -21,6 +21,7 @@ import { type RoleViewing, useRoleViewing } from '@/features/room/controllers/us
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
+import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
@@ -314,7 +315,6 @@ export function useFibRoomState({
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
     onTitlePress: titleActions.handleTitlePress,
-    onTitleLongPress: titleActions.handleTitleLongPress,
     user,
     gachaStatus,
     onUserActionPress: onOpenUserSettings,
@@ -351,6 +351,7 @@ export function useFibRoomState({
       gameName: 'FibKing',
     }),
   });
+  useRoomActionReadiness(shellModel, room.roomId, revision);
 
   return {
     shellModel,

@@ -23,6 +23,9 @@ Replaces `<work>/<set>/frame.png` (from `cut_set.py`) with the frame in box coor
     （坐标同上，target=(中心 x, 顶边 y)，scale＝缩放比例），可水平翻转。
  4b. round=r：在贴 sprite 之前把框条外轮廓裁成圆角方形（m3、s5 原图角上有杂物）。
  5. 最后整体可水平翻转（m4：让龙头离开右上角宠物位）。
+ 6. 让头检查：神话头像统一取景，头顶留白 AVATAR_TOP_MARGIN（sets.py，cut_avatar.py 按它取景），
+    居中的头顶落在 y = -0.5 + AVATAR_TOP_MARGIN、|x| ≤ HEAD_HALF_WIDTH 一带。框在这一带里
+    伸到 HEAD_TOP - HEAD_CLEARANCE 以下（alpha > 0.16）就直接失败，报出最低点；顶饰要缩小或改位，不给头像单独下移。
 """
 import json
 import shutil
@@ -33,19 +36,30 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from sets import RAW, SETS
+from sets import AVATAR_TOP_MARGIN, RAW, SETS
 
 HOLES = json.loads((Path(__file__).resolve().parent / 'holes.json').read_text())
 LIMIT = 0.08
 N = 1160                      # 输出边长 px（头像边长 1000px）
 A_ID, T_BAR, E = 0.455, 0.572, 0.58
+# 让头检查（文件头第 6 步）。坐标单位是头像边长。
+# HEAD_TOP：统一取景的头顶 y（cut_avatar.py 让头像最高点落在 AVATAR_TOP_MARGIN 处）。
+# HEAD_HALF_WIDTH：只量头顶正上方。prompt 要求头约占画高 20–25%、头肩居中，头宽约 0.16–0.2，
+#   ±0.08 是头顶弧线最高的一段；更宽的带会量到两侧的发梢、角和道具，它们可以和框条重叠。
+# HEAD_CLEARANCE：框与头顶之间至少留的距离，头像边长的 2.5%（座位头像 76–80 CSS px 时约 2 px），
+#   低于这个距离，框条描边在手机上就贴住头顶轮廓。
+HEAD_TOP = -0.5 + AVATAR_TOP_MARGIN
+HEAD_HALF_WIDTH = 0.08
+HEAD_CLEARANCE = 0.025
 
 # 每套的收框配置（坐标都是头像中心坐标，见文件头）
 FIT = {
- 's1': dict(sprites=[dict(box=(-0.22, -0.82, 0.22, -0.37), target=(0, -0.579), scale=0.6,
+ # s1 狼头骨月轮顶边已贴 8% 盒子上沿，只能整体缩小让头；erase 抹掉框洞内补框条留下的两道内角阴影弧（原先藏在大徽章后面）。
+ 's1': dict(sprites=[dict(box=(-0.22, -0.82, 0.22, -0.37), target=(0, -0.579), scale=0.38,
                           keep=[(-0.21, -0.82, 0.21, -0.585), (-0.115, -0.6, 0.115, -0.36)])],
             patches=[dict(box=(-0.23, -0.82, 0.0, -0.37), shift=(-0.2, 0)),
-                     dict(box=(0.0, -0.82, 0.23, -0.37), shift=(0.2, 0))]),
+                     dict(box=(0.0, -0.82, 0.23, -0.37), shift=(0.2, 0))],
+            erase=[(-0.26, -0.445, 0.26, -0.30)]),
  's2': dict(sprites=[dict(box=(0.28, -0.47, 0.56, -0.11), target=(0.45, -0.04), scale=0.72)],
             patches=[dict(box=(0.25, -0.62, 0.65, -0.22), shift=(0, 0), flipx=True),
                      dict(box=(0.25, -0.31, 0.65, -0.08), shift=(0, 0.22))]),
@@ -54,20 +68,28 @@ FIT = {
  's5': dict(round=0.12),
  's6': dict(sprites=[dict(box=(-0.33, -0.86, 0.33, -0.555), target=(0, -0.579), scale=0.34,
                           keep=[(-0.33, -0.86, 0.33, -0.56)]),
-                     dict(box=(-0.075, -0.56, 0.075, -0.37), target=(0, -0.505), scale=0.85),
+                     dict(box=(-0.075, -0.56, 0.075, -0.37), target=(0, -0.535), scale=0.85),  # 钟原大小，上收进尖顶让头
                      dict(box=(0.38, 0.46, 0.54, 0.76), target=(0.47, 0.36), scale=0.62)],
             patches=[dict(box=(-0.36, -0.64, 0.36, -0.36), shift=(0, 0), flipy=True)]),
- 's7': dict(sprites=[dict(box=(-0.14, -0.70, 0.14, -0.24), target=(0, -0.579), scale=0.78,
-                          keep=[(-0.14, -0.70, 0.14, -0.59), (-0.105, -0.6, 0.105, -0.24)])],
-            patches=[dict(box=(-0.14, -0.70, 0.14, -0.24), shift=(0.28, 0))]),
+ # s7 鸟头骨顶边已贴 8% 盒子上沿，只能缩小让头：box 顶 -0.67 是原图里徽章内容的实际上沿；
+ # erase 抹掉框洞内原喙尖残影和框条右段垂进框洞的一簇排线（原先藏在大徽章后面）。
+ 's7': dict(sprites=[dict(box=(-0.14, -0.67, 0.14, -0.24), target=(0, -0.579), scale=0.38,
+                          keep=[(-0.14, -0.67, 0.14, -0.59), (-0.105, -0.6, 0.105, -0.24)])],
+            patches=[dict(box=(-0.14, -0.70, 0.14, -0.24), shift=(0.28, 0))],
+            erase=[(-0.11, -0.445, 0.15, -0.17)]),
  's8': dict(raw=True,
             sprites=[dict(box=(-0.74, -0.84, -0.05, -0.2), target=(-0.405, -0.579), scale=0.5,
                           keep=[(-0.74, -0.84, -0.05, -0.615), (-0.74, -0.62, -0.6, -0.2)]),
                      dict(box=(-0.13, -0.82, 0.18, -0.6), target=(0.03, -0.579), scale=0.45)]),
- 'm1': dict(sprites=[dict(box=(-0.28, -0.73, 0.28, -0.38), target=(0, -0.579), scale=0.66,
+ # m1 王冠顶边已贴 8% 盒子上沿，只能整体缩小让头。第三块 patch 补中缝：左右两块在 x=0 相接处羽化都趋零，
+ # 原王冠的红宝石会从缝里透出来（原先藏在大王冠后面）；erase 抹掉框洞内补框条留下的阴影弧，
+ # 左右与下边穿过框口右上角的水彩晕染，用渐变边（soft='lrb'），不切出直边。
+ 'm1': dict(sprites=[dict(box=(-0.28, -0.73, 0.28, -0.38), target=(0, -0.579), scale=0.49,
                           keep=[(-0.28, -0.73, 0.28, -0.54), (-0.085, -0.56, 0.085, -0.38)])],
             patches=[dict(box=(-0.28, -0.73, 0.0, -0.38), shift=(-0.18, 0)),
-                     dict(box=(0.0, -0.73, 0.28, -0.38), shift=(0.18, 0))]),
+                     dict(box=(0.0, -0.73, 0.28, -0.38), shift=(0.18, 0)),
+                     dict(box=(-0.1, -0.73, 0.1, -0.38), shift=(-0.33, 0))],
+            erase=[dict(box=(-0.40, -0.445, 0.40, -0.30), soft='lrb')]),
  's9': dict(B={'T': 0.568}),
  's10': dict(B={'T': 0.624}),
  'm2': dict(),
@@ -185,6 +207,60 @@ def axis_map(c, Bneg, Bpos):
     return np.sign(c) * m
 
 
+ERASE_SIDES = set('tlrb')
+
+
+def erase_rects(st, cfg, to_px, W0, H0):
+    """读 FIT[st]['erase']，返回 source 像素矩形与渐变边 (x0, y0, x1, y1, soft)。
+
+    每项是元组 box＝硬抹（box 外侧本来是空的才用），或 dict(box=…, soft='lrb…')＝列出的边按补框条同一
+    feather 渐变（box 边穿过要保留的晕染/飞白时用，免得切出直边）。配置写错（多余键、未知边字母、
+    box 完全落在 source 外）直接失败并报出套名，不静默跳过。
+    """
+    rects = []
+    for i, e in enumerate(cfg.get('erase', [])):
+        if isinstance(e, dict):
+            if set(e) != {'box', 'soft'}:
+                raise ValueError(f"{st}: erase[{i}] dict needs exactly keys 'box' and 'soft', got {sorted(e)}")
+            box, soft = e['box'], e['soft']
+            bad = set(soft) - ERASE_SIDES
+            if not soft or bad:
+                raise ValueError(f"{st}: erase[{i}] soft={soft!r} must be a non-empty subset of 'tlrb'")
+        else:
+            box, soft = e, ''
+        if len(box) != 4:
+            raise ValueError(f'{st}: erase[{i}] box {box} must be (x0, y0, x1, y1)')
+        x0, y0, x1, y1 = rect_px(to_px, box)
+        if x1 <= max(x0, 0) or y1 <= max(y0, 0) or x0 >= W0 or y0 >= H0:
+            raise ValueError(f'{st}: erase[{i}] box {box} lies outside the {W0}x{H0} source')
+        rects.append((x0, y0, x1, y1, soft))
+    return rects
+
+
+def erase_weight(h, w, soft, feather):
+    """抹除强度 (h, w, 1)：box 内为 1，soft 列出的边在 feather 像素内从 0 渐变到 1。"""
+    def ramp(n, lo, hi):
+        r = np.ones(n, np.float32)
+        if lo:
+            r = np.minimum(r, np.clip((np.arange(n) + 1) / feather, 0, 1))
+        if hi:
+            r = np.minimum(r, np.clip((n - np.arange(n)) / feather, 0, 1))
+        return r
+    wy = ramp(h, 't' in soft, 'b' in soft)
+    wx = ramp(w, 'l' in soft, 'r' in soft)
+    return (wy[:, None] * wx[None, :])[..., None]
+
+
+def lowest_over_head(st, out, c):
+    """框在居中头顶一带（|x| ≤ HEAD_HALF_WIDTH、头像上半）最低的可见点 y（上框条总在这一带里）。"""
+    band = out[np.ix_(c < 0, np.abs(c) <= HEAD_HALF_WIDTH)][..., 3] > 0.16
+    rows = np.nonzero(band.any(axis=1))[0]
+    if rows.size == 0:
+        raise ValueError(f'{st}: no frame pixels over the head (|x| ≤ {HEAD_HALF_WIDTH}, upper half); '
+                         'the top bar is missing, check the fit config')
+    return float(c[c < 0][rows.max()])
+
+
 def fit(work, st):
     cfg = FIT[st]
     d = work / st
@@ -224,9 +300,10 @@ def fit(work, st):
         new = cur * (1 - wgt) + piece * wgt
         sx0, sy0, sx1, sy1 = max(x0, 0), max(y0, 0), min(x1, W0), min(y1, H0)
         src[sy0:sy1, sx0:sx1] = new[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0]
-    for box in cfg.get('erase', []):
-        x0, y0, x1, y1 = rect_px(to_px, box)
-        src[max(y0, 0):y1, max(x0, 0):x1] = 0
+    for x0, y0, x1, y1, soft in erase_rects(st, cfg, to_px, W0, H0):
+        keep = 1 - erase_weight(y1 - y0, x1 - x0, soft, feather)
+        sx0, sy0, sx1, sy1 = max(x0, 0), max(y0, 0), min(x1, W0), min(y1, H0)
+        src[sy0:sy1, sx0:sx1] *= keep[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0]
     B = {**bar_outer(src, to_px), **cfg.get('B', {})}
     c = grid(-E, E, N)
     X = np.broadcast_to(c[None, :], (N, N))
@@ -270,6 +347,12 @@ def fit(work, st):
         out[i0:i1, j0:j1] = piece + reg * (1 - piece[..., 3:])
     if cfg.get('flip'):
         out = out[:, ::-1]
+    lowest = lowest_over_head(st, out, c)
+    if lowest > HEAD_TOP - HEAD_CLEARANCE:
+        raise ValueError(f'{st}: frame reaches y={lowest:+.3f} over the head (|x| ≤ {HEAD_HALF_WIDTH}); '
+                         f'it must stay above {HEAD_TOP - HEAD_CLEARANCE:+.3f} (avatar top {HEAD_TOP:+.3f} '
+                         f'minus {HEAD_CLEARANCE:.3f} clearance)')
+    info['lowest_over_head'] = round(lowest, 4)
     al = np.clip(out[..., 3], 0, 1)
     rgb = np.where(al[..., None] > 1e-4, out[..., :3] / np.maximum(al[..., None], 1e-4), 0)
     img = Image.fromarray(np.dstack([np.clip(rgb, 0, 1) * 255, al * 255]).astype(np.uint8), 'RGBA')
@@ -278,7 +361,7 @@ def fit(work, st):
     meta = json.loads((d / 'meta.cut.json').read_text())
     meta['frame'] = dict(fit=True, w=700, h=700, box=LIMIT, bar_outer_src=B, cfg=cfg, **info)
     (d / 'meta.json').write_text(json.dumps(meta, indent=1, ensure_ascii=False))
-    print(st, 'B', B)
+    print(st, 'B', B, 'lowest_over_head', info['lowest_over_head'])
 
 
 def preview_source(work, st, out):

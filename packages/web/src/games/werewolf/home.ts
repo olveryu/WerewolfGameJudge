@@ -1,5 +1,6 @@
 /** Werewolf contribution to the Home surface. */
 import werewolfArt from '@/assets/game-art/werewolf.webp';
+import { gameBoxArt } from '@/features/navigation/model/gameBoxArt';
 import type { GameHomeContribution } from '@/games/model/GameHome';
 import { colors } from '@/theme/colors';
 import IconMoonOutline from '~icons/ion/moon-outline';
@@ -9,11 +10,11 @@ import { WerewolfBoardAnnouncementTab } from './components/WerewolfBoardAnnounce
 export const werewolfHome = {
   mode: {
     displayName: '狼人杀',
-    subtitle: '经典身份推理',
     Icon: IconMoonOutline,
     tier: 'main',
     coverFill: colors.primary,
     artUrl: werewolfArt,
+    boxArt: gameBoxArt('werewolf'),
   },
   announcementTabs: [
     {

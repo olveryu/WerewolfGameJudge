@@ -1,7 +1,7 @@
 /**
  * 警长投票弹窗：「选择投票 / 修改投票」打开，与阿瓦隆组队投票同一形态（DecisionDialog，关闭在下）。
  * 候选人与弃票是小方格，点即提交、揭晓前可改；提交中按的那格忙（保焦点）、其余格禁用
- * （docs/DESIGN.md「按键」）。未投票名单在弹窗里，顶部状态条与倒计时照旧在 HUD。提交失败由 `useSheriffElection` 的命令提交统一提示与记日志。
+ * （docs/DESIGN.md「按键」）。顶部显示投票进度，收齐后原位显示揭晓倒计时。
  */
 import './SheriffElection.css';
 
@@ -13,6 +13,7 @@ import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { createSheriffElectionPresentationFromView } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
@@ -23,11 +24,13 @@ import { SheriffElectionVoteProgressRow } from './SheriffElectionReadOnly';
 function BallotChoice({
   targetSeat,
   isSelected,
+  disabled,
   ballotKey,
   testId,
 }: {
   readonly targetSeat: number | null;
   readonly isSelected: boolean;
+  readonly disabled: boolean;
   readonly ballotKey: SubmitKey;
   readonly testId: string;
 }) {
@@ -41,6 +44,7 @@ function BallotChoice({
       aria-checked={isSelected}
       aria-label={targetSeat === null ? '弃票' : `投给${label}`}
       submit={ballotKey}
+      disabled={disabled}
       data-testid={testId}
     >
       <span className="sheriff-ballot-choice">
@@ -63,6 +67,11 @@ export function SheriffVoteDialog({
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(model);
+  const { remainingSeconds } = useStageDeadline({
+    deadlineAt: shown.content?.deadlineAt ?? null,
+    refreshIntervalMs: 100,
+  });
+  const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
   const { view, voteKey } = shown.content;
   const voteProgressRow = createSheriffElectionPresentationFromView(view).rows.find(
@@ -89,11 +98,16 @@ export function SheriffVoteDialog({
       }}
     >
       <div className="sheriff-candidates">
-        <SheriffElectionVoteProgressRow title="选择候选人" row={voteProgressRow} />
+        <SheriffElectionVoteProgressRow
+          title="选择候选人"
+          row={voteProgressRow}
+          remainingSeconds={remainingSeconds}
+        />
         <div className="sheriff-candidate-grid" role="radiogroup" aria-label="警长候选人">
           {view.candidateOptions.map((option) => (
             <BallotChoice
               key={option.seat}
+              disabled={expired}
               targetSeat={option.seat}
               isSelected={option.isSelected}
               ballotKey={voteKey(option.seat)}
@@ -102,6 +116,7 @@ export function SheriffVoteDialog({
           ))}
           <BallotChoice
             targetSeat={null}
+            disabled={expired}
             isSelected={view.myBallot?.kind === 'abstained'}
             ballotKey={voteKey(null)}
             testId={TESTIDS.sheriffAbstainButton}

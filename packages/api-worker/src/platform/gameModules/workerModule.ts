@@ -43,10 +43,12 @@ export interface WorkerEffectContext<TState extends BaseGameState<string>, TInte
   readonly roomIdentity: WorkerEffectRoomIdentity;
   readonly createdRevision: number;
   readonly deliveryAttemptCount: number;
+  /** Null only when the pin no longer matches at dispatch, before creating a receipt. */
   dispatchInternal(
     commandId: string,
     command: TInternalCommand,
-  ): Promise<RoomCommandResult<TState>>;
+    isCurrent?: (state: TState) => boolean,
+  ): Promise<RoomCommandResult<TState> | null>;
   publishUserEvent(userId: string, eventId: string, message: object): Promise<void>;
 }
 
@@ -63,6 +65,8 @@ export interface WorkerModuleCommittedDecision<
   readonly outcome: CommittedCommandOutcome;
   readonly previousLifecycle: CommonGameLifecycle;
   readonly lifecycle: CommonGameLifecycle;
+  readonly phaseChanged: boolean;
+  readonly quietSuccess: boolean;
 }
 
 export type WorkerModuleDecision<TState extends BaseGameState<string>, TEffect extends GameEffect> =
@@ -92,7 +96,11 @@ export interface WorkerModuleRuntimeEffectContext<TState extends BaseGameState<s
   readonly roomIdentity: WorkerEffectRoomIdentity;
   readonly createdRevision: number;
   readonly deliveryAttemptCount: number;
-  dispatchInternal(commandId: string, command: unknown): Promise<RoomCommandResult<TState>>;
+  dispatchInternal(
+    commandId: string,
+    command: unknown,
+    isCurrent?: (state: TState) => boolean,
+  ): Promise<RoomCommandResult<TState> | null>;
   publishUserEvent(userId: string, eventId: string, message: object): Promise<void>;
 }
 
@@ -145,6 +153,9 @@ export interface WorkerGameModuleDefinition<
   readonly gameType: TGameType;
   readonly engine: TEngine;
   readonly stateCodec: GameStateCodec<TState>;
+  /** Compare only progress markers. Never send phase names or step identifiers to logs. */
+  hasPhaseChanged?(previous: TState, next: TState): boolean;
+  readonly quietSuccessCommands?: readonly NoInfer<TPublicCommand['type']>[];
   readonly snapshotDelivery:
     | { readonly kind: 'shared'; readonly projectStateForUser?: never; readonly viewCodec?: never }
     | {
@@ -586,6 +597,14 @@ function buildWorkerGameModule<
       );
     }
 
+    const previousLifecycle = engine.getLifecycle(state);
+    const lifecycle = engine.getLifecycle(nextState);
+    const phaseChanged =
+      previousLifecycle !== lifecycle ||
+      (definition.hasPhaseChanged?.(state, nextState) ??
+        ('phaseRevision' in state && 'phaseRevision' in nextState
+          ? state.phaseRevision !== nextState.phaseRevision
+          : 'phase' in state && 'phase' in nextState && state.phase !== nextState.phase));
     return {
       kind: 'commit',
       commandType: command.type,
@@ -594,8 +613,13 @@ function buildWorkerGameModule<
       effects: decision.effects,
       broadcast: decision.broadcast,
       outcome: decision.outcome,
-      previousLifecycle: engine.getLifecycle(state),
-      lifecycle: engine.getLifecycle(nextState),
+      previousLifecycle,
+      lifecycle,
+      phaseChanged,
+      quietSuccess:
+        !phaseChanged &&
+        decision.outcome.kind === 'success' &&
+        definition.quietSuccessCommands?.some((type) => type === command.type) === true,
     };
   };
 
@@ -665,7 +689,8 @@ function buildWorkerGameModule<
         roomIdentity: context.roomIdentity,
         createdRevision: context.createdRevision,
         deliveryAttemptCount: context.deliveryAttemptCount,
-        dispatchInternal: (commandId, command) => context.dispatchInternal(commandId, command),
+        dispatchInternal: (commandId, command, isCurrent) =>
+          context.dispatchInternal(commandId, command, isCurrent),
         publishUserEvent: (userId, eventId, message) =>
           context.publishUserEvent(userId, eventId, message),
       }),
@@ -749,8 +774,14 @@ export function registerWorkerGameModule<
         roomIdentity: context.roomIdentity,
         createdRevision: context.createdRevision,
         deliveryAttemptCount: context.deliveryAttemptCount,
-        dispatchInternal: async (commandId, command) =>
-          module.parseCommandResult(await context.dispatchInternal(commandId, command)),
+        dispatchInternal: async (commandId, command, isCurrent) => {
+          const result = await context.dispatchInternal(
+            commandId,
+            command,
+            isCurrent && ((state) => isCurrent(module.parseState(state))),
+          );
+          return result === null ? null : module.parseCommandResult(result);
+        },
         publishUserEvent: (userId, eventId, message) =>
           context.publishUserEvent(userId, eventId, message),
       }),

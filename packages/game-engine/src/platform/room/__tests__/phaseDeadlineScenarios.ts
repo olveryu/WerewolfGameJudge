@@ -17,10 +17,11 @@
  * command any more (D3).
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Decision, GameEffect, GameEvent } from '../../engine';
 import { REASON_SYSTEM_ACTOR_REQUIRED } from '../../protocol/reasons';
+import * as deadline from '../phaseDeadline';
 
 /** What the suite expects each registered gate to answer with. */
 export interface PhaseDeadlineExpectations {
@@ -81,11 +82,21 @@ export function describePhaseDeadlineProtocol(suite: PhaseDeadlineSuite): void {
       expect(session.hasAdvanced()).toBe(false);
     });
 
-    it('dispatches the expiry at the deadline', () => {
+    it('dispatches the expiry through the shared guard at the deadline', () => {
       const session = suite.makeSession();
-      const decision = expirePrimary(session, session.deadlineAt());
-      expect(decision.kind).toBe('commit');
-      expect(session.hasAdvanced()).toBe(expectations.dispatchAdvances);
+      const guard = vi.spyOn(deadline, 'guardPhaseExpiry');
+      try {
+        const nowMs = session.deadlineAt();
+        const decision = expirePrimary(session, nowMs);
+        expect(guard).toHaveBeenCalledWith(
+          expect.objectContaining({ nowMs }),
+          expect.objectContaining({ actorChannel: 'system' }),
+        );
+        expect(decision.kind).toBe('commit');
+        expect(session.hasAdvanced()).toBe(expectations.dispatchAdvances);
+      } finally {
+        guard.mockRestore();
+      }
     });
 
     if (expectations.hasSettleCommand) {
@@ -94,13 +105,6 @@ export function describePhaseDeadlineProtocol(suite: PhaseDeadlineSuite): void {
         const decision = session.expireSettleAsUser(session.deadlineAt());
         expect(decision).toEqual({ kind: 'reject', reason: REASON_SYSTEM_ACTOR_REQUIRED });
         expect(session.hasAdvanced()).toBe(false);
-      });
-
-      it('dispatches the internal settle at the deadline', () => {
-        const session = suite.makeSession();
-        const decision = session.expireSettleAsSystem(session.deadlineAt());
-        expect(decision.kind).toBe('commit');
-        expect(session.hasAdvanced()).toBe(expectations.dispatchAdvances);
       });
     }
 

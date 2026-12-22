@@ -5,6 +5,7 @@
  * come from the real engine.
  */
 
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import { getAvalonRoleDisplayName } from '@game-judge/game-engine/games/avalon/public';
 import {
   type AvalonCommand,
@@ -111,10 +112,27 @@ function questPhaseSession() {
       send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId }, 'host');
   }
   const leader = state.leaderSeat;
-  send({ type: 'avalon.team.preselect', seats: [leader, (leader + 1) % 5] }, seatUser(leader));
-  send({ type: 'avalon.team.propose', seats: [leader, (leader + 1) % 5] }, seatUser(leader));
+  send(
+    {
+      actionId: avalonActionId(state),
+      type: 'avalon.team.preselect',
+      seats: [leader, (leader + 1) % 5],
+    },
+    seatUser(leader),
+  );
+  send(
+    {
+      actionId: avalonActionId(state),
+      type: 'avalon.team.propose',
+      seats: [leader, (leader + 1) % 5],
+    },
+    seatUser(leader),
+  );
   for (let seat = 0; seat < 5; seat += 1) {
-    send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(seat));
+    send(
+      { actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'approve' },
+      seatUser(seat),
+    );
   }
   // 全员投完后倒计时到期结算（手动结束、公开 expire 均已删）：把时钟推到 deadline，以系统身份发内部结算。
   const armedVote = state.phase;
@@ -195,7 +213,10 @@ describe('createAvalonSeatDataSource — quest played badge removed', () => {
         progressLabel: null,
       },
     });
-    session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(leader));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      session.seatUser(leader),
+    );
     const source = createAvalonSeatDataSource({
       state: session.state,
       revision: 2,
@@ -563,7 +584,14 @@ describe('createAvalonSeatDataSource — nominate picked badge', () => {
       markers: [{ key: 'leader' }],
     });
     // 预选锁定后全房看到「预选」；组队者徽标与选择独立。
-    send({ type: 'avalon.team.preselect', seats: [pickedSeat, leader] }, seatUser(leader));
+    send(
+      {
+        actionId: avalonActionId(state),
+        type: 'avalon.team.preselect',
+        seats: [pickedSeat, leader],
+      },
+      seatUser(leader),
+    );
     const preselected = createAvalonSeatDataSource({
       state,
       revision: 2,
@@ -577,7 +605,14 @@ describe('createAvalonSeatDataSource — nominate picked badge', () => {
     });
     expect(preselected.getSeat(unpickedSeat).indicators?.selection).toBeNull();
     // 最终队伍与预选不同：进入投票后只有最终队伍亮「队员」，预选不再显示。
-    send({ type: 'avalon.team.propose', seats: [unpickedSeat, leader] }, seatUser(leader));
+    send(
+      {
+        actionId: avalonActionId(state),
+        type: 'avalon.team.propose',
+        seats: [unpickedSeat, leader],
+      },
+      seatUser(leader),
+    );
     const afterPropose: AvalonState = state;
     if (afterPropose.phase.kind !== 'vote') throw new Error('expected vote phase');
     const proposed = createAvalonSeatDataSource({
@@ -713,10 +748,13 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
       if (!team.includes(seat)) team.push(seat);
     }
     session.send(
-      { type: 'avalon.team.preselect', seats: team },
+      { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: team },
       session.seatUser(state.leaderSeat),
     );
-    session.send({ type: 'avalon.team.propose', seats: team }, session.seatUser(state.leaderSeat));
+    session.send(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.propose', seats: team },
+      session.seatUser(state.leaderSeat),
+    );
     return team;
   }
 
@@ -724,11 +762,17 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
   function playSuccessfulRound(session: Session) {
     const team = proposeTeam(session);
     for (let seat = 0; seat < session.state.config.numberOfPlayers; seat += 1) {
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(seat),
+      );
     }
     session.settle();
     for (const seat of team) {
-      session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+        session.seatUser(seat),
+      );
     }
     session.settle();
   }
@@ -757,12 +801,18 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
     const team = proposeTeam(session);
     record();
     for (let seat = 0; seat < 5; seat += 1) {
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(seat),
+      );
     }
     session.settle();
     record();
     for (const seat of team) {
-      session.send({ type: 'avalon.quest.play', play: 'success' }, session.seatUser(seat));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+        session.seatUser(seat),
+      );
     }
     session.settle();
     record();
@@ -819,9 +869,15 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
       if (session.state.phase.kind !== 'lady') throw new Error('expected lady phase');
       expect(leaderBadgeLabel(session.state)).toBe('组队者');
       const target = (session.state.leaderSeat + 1) % numberOfPlayers;
-      session.send({ type: 'avalon.lady.check', seat: target }, session.seatUser(holder));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.lady.check', seat: target },
+        session.seatUser(holder),
+      );
       expect(ladySeats()).toEqual([holder]);
-      session.send({ type: 'avalon.lady.acknowledge' }, session.seatUser(holder));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.lady.acknowledge' },
+        session.seatUser(holder),
+      );
       expect(ladySeats()).toEqual([target]);
       proposeTeam(session);
       expect(source().getSeat(target).indicators).toMatchObject({
@@ -829,7 +885,10 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
         markers: [{ key: 'leader' }, { key: 'lady' }],
         progressLabel: null,
       });
-      session.send({ type: 'avalon.team.vote', vote: 'approve' }, session.seatUser(target));
+      session.send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+        session.seatUser(target),
+      );
       expect(source().getSeat(target).indicators?.progressLabel).toBeNull();
       expect(source().getSeat(target).indicators?.selection).toEqual({
         kind: 'selected',
@@ -853,7 +912,11 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
     if (assassinKey === undefined) throw new Error('expected an assassin');
     const assassinSeat = Number(assassinKey);
     session.send(
-      { type: 'avalon.assassin.accuse', seat: (assassinSeat + 1) % 5 },
+      {
+        actionId: avalonActionId(session.state),
+        type: 'avalon.assassin.accuse',
+        seat: (assassinSeat + 1) % 5,
+      },
       session.seatUser(assassinSeat),
     );
     const endedState = session.state;

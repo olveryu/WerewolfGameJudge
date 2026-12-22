@@ -15,28 +15,18 @@ export const STORY_RELAY_GAME_TYPE = 'storyrelay' as const;
 export const STORY_RELAY_MIN_PLAYERS = 4;
 export const STORY_RELAY_MAX_PLAYERS = 20;
 export const STORY_RELAY_TEXT_MAX_LENGTH = 512;
-export const STORY_RELAY_WRITING_DURATIONS = [45, 60, 90, 120, 180, null] as const;
 export const STORY_RELAY_TRANSITION_DURATIONS = [0, 3, 5, 10] as const;
 export const STORY_RELAY_GALLERY_DURATIONS = [5, 10, 15, 20, 30, null] as const;
-export const STORY_RELAY_PHASES = [
-  'lobby',
-  'answering',
-  'settling',
-  'transition',
-  'gallery',
-  'ended',
-] as const;
+export const STORY_RELAY_PHASES = ['lobby', 'answering', 'transition', 'gallery', 'ended'] as const;
 
 export interface StoryRelayConfig {
   readonly numberOfPlayers: number;
-  readonly writingDurationSeconds: (typeof STORY_RELAY_WRITING_DURATIONS)[number];
   readonly transitionDurationSeconds: (typeof STORY_RELAY_TRANSITION_DURATIONS)[number];
   readonly galleryItemDurationSeconds: (typeof STORY_RELAY_GALLERY_DURATIONS)[number];
 }
 
 export const DEFAULT_STORY_RELAY_CONFIG: StoryRelayConfig = {
   numberOfPlayers: 6,
-  writingDurationSeconds: 90,
   transitionDurationSeconds: 3,
   galleryItemDurationSeconds: 5,
 };
@@ -48,11 +38,6 @@ export const STORY_RELAY_CONFIG_SCHEMA: GameConfigSchema<StoryRelayConfig> = {
       label: '玩家人数',
       min: STORY_RELAY_MIN_PLAYERS,
       max: STORY_RELAY_MAX_PLAYERS,
-    },
-    writingDurationSeconds: {
-      kind: 'duration',
-      label: '写作时间',
-      values: STORY_RELAY_WRITING_DURATIONS,
     },
     transitionDurationSeconds: {
       kind: 'duration',

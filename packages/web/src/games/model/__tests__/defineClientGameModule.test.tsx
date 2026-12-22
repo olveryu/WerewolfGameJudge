@@ -6,6 +6,7 @@ import {
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { render, screen } from '@testing-library/react';
 
+import { avalonHome } from '@/games/avalon/home';
 import { avalonGameNavigation } from '@/games/avalon/navigation/avalonGameNavigation';
 import { avalonReview } from '@/games/avalon/review/avalonReview';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
@@ -37,7 +38,7 @@ describe('defineClientGameModule', () => {
 
     const createModule = defineClientGameModule<'avalon', AvalonState, AvalonPublicCommand>({
       gameType: 'avalon',
-      displayName: '阿瓦隆',
+      home: avalonHome.mode,
       stateCodec: AVALON_STATE_CODEC,
       navigation: avalonGameNavigation,
       RoomScreen: () => null,

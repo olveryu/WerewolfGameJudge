@@ -3,12 +3,13 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router';
 
 import { ACCOUNT_ENTRY_CLASS } from '@/components/avatar/AccountAvatar';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { addRecentRoom, getRecentRooms } from '@/features/room/services/recentRooms';
 import type { ClientGameModeOption } from '@/games/catalog';
+import { RoomPage } from '@/routes/room/RoomPage';
 import { TESTIDS } from '@/testids';
 import { homeLog } from '@/utils/logger';
 
@@ -20,10 +21,11 @@ const mocks = vi.hoisted(() => ({
       {
         gameType: 'werewolf',
         displayName: '游戏1',
-        subtitle: '副标题',
         Icon: () => null,
         tier: 'main',
         coverFill: '#4F46E5',
+        // Home draws no game box; the picker's own tests do.
+        boxArt: { id: 'werewolf', src: '', srcSet: '', width: 1, height: 1 },
       },
     ] as ClientGameModeOption[],
     GAME_CREATE_OPTIONS: [] as ClientGameModeOption[],
@@ -31,17 +33,17 @@ const mocks = vi.hoisted(() => ({
       {
         gameType: 'toolbox',
         displayName: '聚会工具',
-        subtitle: '摇骰子、看身份',
         Icon: () => null,
         tier: 'mini',
         createPlacement: 'home',
         coverFill: '#4F46E5',
+        // Home draws no game box; the picker's own tests do.
+        boxArt: { id: 'toolbox', src: '', srcSet: '', width: 1, height: 1 },
       },
     ] as ClientGameModeOption[],
     GAME_ANNOUNCEMENT_TABS: [],
     gameModePresentation: (gameType: string) => ({
       displayName: gameType === 'secrethitler' ? '秘密希特勒' : '狼人杀',
-      subtitle: '副标题',
       Icon: () => null,
       tier: 'main',
       coverFill: '#4F46E5',
@@ -75,9 +77,19 @@ vi.mock('@/features/home/services/announcementReceiptStore', () => ({
 // Entry-image warming is covered by app/__tests__/pageEntryImages.contract.test.tsx.
 vi.mock('@/features/gacha/pack/useWarmGachaPage', () => ({ useWarmGachaPage: () => {} }));
 vi.mock('@/games/catalog', () => mocks.catalog);
+vi.mock('@/routes/settings/SettingsPage', () => ({ SettingsContent: () => null }));
+vi.mock('@/routes/settings/MusicSettingsPage', () => ({ MusicSettingsContent: () => null }));
+vi.mock('@/games/clientModules', () => ({
+  useClientGameModule: () => ({
+    roomScreen: ({ room }: { room: RoomRecord }) => <p>{room.roomId}</p>,
+  }),
+}));
 vi.mock('@/config/version', () => mocks.version);
 vi.mock('@/contexts/ServiceContext', () => ({
-  useServices: () => ({ roomDirectory: { getRoom: mocks.getRoom } }),
+  useServices: () => ({
+    roomDirectory: { getRoom: mocks.getRoom },
+    releaseRoomLinksOutside: vi.fn(),
+  }),
 }));
 vi.mock('@/components/AppToaster', () => ({ toast: { info: mocks.toastInfo } }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: mocks.handleError }));
@@ -103,10 +115,11 @@ function modeOption(index: number): ClientGameModeOption {
     // Synthetic game types keep the hero keys unique; only the count matters here.
     gameType: `game-${index}` as GameType,
     displayName: `游戏${index + 1}`,
-    subtitle: '副标题',
     Icon: HeroIcon,
     tier: 'main',
     coverFill: '#4F46E5',
+    // Home draws no game box; the picker's own tests do.
+    boxArt: { id: 'werewolf', src: '', srcSet: '', width: 1, height: 1 },
   };
 }
 
@@ -120,9 +133,13 @@ function LocationProbe() {
   return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
-function renderHome(component = HomePage) {
+function renderHome(component = HomePage, destination = LocationProbe) {
   const router = createMemoryRouter([
     { path: '/', Component: component },
+    {
+      element: <Outlet context={{ roomId: null, bind: vi.fn() }} />,
+      children: [{ path: '/room/:roomCode', Component: destination }],
+    },
     { path: '*', Component: LocationProbe },
   ]);
   // The recent-rooms sheet checks each room through react-query.
@@ -373,6 +390,30 @@ describe('HomePage', () => {
       expect(mocks.getRoom).toHaveBeenCalledWith('1234');
       expect(await screen.findByTestId('location')).toHaveTextContent('/room/1234');
     });
+
+    it.each(['shortcut', 'list'])(
+      'stops at a recycled code after an online %s check',
+      async (source) => {
+        addRecentRoom(OWNER, room('2345'));
+        addRecentRoom(OWNER, room('1234'));
+        let checked = false;
+        mocks.getRoom.mockImplementation(async (code) => {
+          if (code !== '1234') return liveRoom(code);
+          if (checked) return { ...liveRoom(code), roomId: 'replacement' };
+          checked = true;
+          return liveRoom(code);
+        });
+        renderHome(HomePage, RoomPage);
+        if (source === 'list') {
+          await userEvent.click(screen.getByTestId(TESTIDS.homeRecentAllButton));
+          const button = await screen.findByTestId(TESTIDS.recentRoomJoin('1234'));
+          await waitFor(() => expect(button).toBeEnabled());
+          await userEvent.click(button);
+        } else await userEvent.click(screen.getByTestId(TESTIDS.homeReturnLastGameButton));
+        await screen.findByText('房间不存在');
+        expect(mocks.getRoom.mock.calls.filter(([code]) => code === '1234')).toHaveLength(2);
+      },
+    );
 
     it('drops a closed room and opens the remaining rooms', async () => {
       addRecentRoom(OWNER, room('2345'));

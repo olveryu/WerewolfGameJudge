@@ -14,7 +14,7 @@
  * - Actor channel: every stage-deadline game settles on the system
  *   channel only. There is no public expire command: the scheduled
  *   settle.due effect is the sole channel (D3, 2026-11-05 — the
- *   client acceleration channel was deleted in all five games).
+ *   client acceleration channel was deleted).
  *   Dual-channel and uncontrolled-user expiry are gone; do not
  *   reintroduce a client-sent expiry path. The one exception is the
  *   host self-rescue retry (`<game>.phase.retrySettle`, D3
@@ -32,9 +32,8 @@
  *   those commands; it has nothing to do with expiry.)
  * - Settle pinning: games whose correctness path is a scheduled
  *   settle.due effect pin the arming in its payload (see
- *   `buildSettleDueEffect`). Avalon, Werewolf, Pictionary,
- *   Story Relay, and DrawGuess all arm one; Fibking and Undercover
- *   have no stage-deadline domain and arm none.
+ *   `buildSettleDueEffect`). The variants registry checks each
+ *   stageDeadline declaration against its exact settle payload.
  *
  * The late-submission gate (`rejectIfPastDeadline`) is the same
  * deadline fact read from the submission side: a stage submission

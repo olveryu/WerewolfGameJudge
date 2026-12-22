@@ -3,8 +3,10 @@
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
+  REASON_COMMAND_ID_CONFLICT,
   REASON_NO_STATE,
   REASON_NOT_HOST,
+  REASON_ROOM_AUTHORITY_LOST,
   REASON_ROOM_EFFECTS_PENDING,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import type {
@@ -12,10 +14,10 @@ import type {
   RoomSnapshot,
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
-import * as Sentry from '@sentry/cloudflare';
 import { DurableObject } from 'cloudflare:workers';
 
 import type { Env } from '../../env';
+import { publicCommandId } from '../commands/commandDiagnostics';
 import { type CommandDispatch, CommandPipeline } from '../commands/CommandPipeline';
 import { EffectOutbox, OUTBOX_MAX_ATTEMPTS } from '../commands/EffectOutbox';
 import { RoomStateStore } from '../commands/RoomStateStore';
@@ -108,7 +110,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
               creationId: room.creationId,
             };
       },
-      dispatchCommand: (request) => this.#runPipeline(request),
+      dispatchCommand: (request, identity) => this.#dispatchExternal(identity, request),
     });
     void ctx.blockConcurrencyWhile(async () => {
       const initialization = await initializeRoomStorage(ctx.storage);
@@ -147,7 +149,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       throw new Error('Room initialization does not match the directory claim');
     }
     if (existing === null && claim.status === 'active') {
-      throw new Error(`Active room ${command.roomCode} has no authoritative state`);
+      return { success: false, authorityLost: true, reason: REASON_ROOM_AUTHORITY_LOST };
     }
     return this.#roomState.initialize(command, Date.now());
   }
@@ -156,13 +158,15 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     if (command.actorUserId.length === 0) {
       throw new Error('dispatchUserCommand.actorUserId must be non-empty');
     }
-    const dispatch = await this.#dispatchCommand(command, {
-      roomCode: command.roomCode,
-      commandId: command.commandId,
-      actor: { kind: 'user', userId: command.actorUserId },
-      controlledSeat: command.controlledSeat,
-      command: command.command,
-    });
+    const dispatch = toRpcResult(
+      await this.#dispatchExternal(command, {
+        roomCode: command.roomCode,
+        commandId: command.commandId,
+        actor: { kind: 'user', userId: command.actorUserId },
+        controlledSeat: command.controlledSeat,
+        command: command.command,
+      }),
+    );
     if (dispatch.kind !== 'decided' || dispatch.result.kind !== 'committed') return dispatch;
     return {
       ...dispatch,
@@ -177,13 +181,15 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     if (command.systemActorId.length === 0) {
       throw new Error('dispatchInternalCommand.systemActorId must be non-empty');
     }
-    return this.#dispatchCommand(command, {
-      roomCode: command.roomCode,
-      commandId: command.commandId,
-      actor: { kind: 'system', effectId: command.systemActorId },
-      controlledSeat: null,
-      command: command.command,
-    });
+    return toRpcResult(
+      await this.#dispatchExternal(command, {
+        roomCode: command.roomCode,
+        commandId: command.commandId,
+        actor: { kind: 'system', effectId: command.systemActorId },
+        controlledSeat: null,
+        command: command.command,
+      }),
+    );
   }
 
   /** Requeue only effects whose owning game explicitly permits audited recovery. */
@@ -276,18 +282,18 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       const claim = await this.#outbox.claimNextDue(Date.now());
       if (claim.kind === 'empty') break;
       if (claim.kind === 'exhausted') {
-        const exhausted = new Error(
-          `Outbox effect exhausted after interrupted delivery: ${claim.effect.id}`,
+        const exhausted = new Error('Outbox effect exhausted after interrupted delivery');
+        log.error(
+          'outbox effect exhausted',
+          {
+            roomId: this.ctx.id.toString(),
+            revision: claim.effect.createdRevision,
+            effectType: claim.effect.effectType,
+            attemptCount: claim.effect.attemptCount,
+          },
+          exhausted,
+          { gameType: claim.effect.gameType, effectType: claim.effect.effectType },
         );
-        log.error('outbox effect exhausted', {
-          effectId: claim.effect.id,
-          effectType: claim.effect.effectType,
-          attemptCount: claim.effect.attemptCount,
-        });
-        Sentry.captureException(exhausted, {
-          tags: { gameType: claim.effect.gameType, effectType: claim.effect.effectType },
-          extra: { effectId: claim.effect.id },
-        });
         await this.#terminalizeEffect(claim.effect, exhausted);
         continue;
       }
@@ -297,16 +303,17 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         this.#outbox.markSucceeded(effect.id, Date.now());
       } catch (error) {
         const cause = error instanceof Error ? error : new Error(String(error));
-        log.error('outbox effect failed', {
-          effectId: effect.id,
-          effectType: effect.effectType,
-          attemptCount: effect.attemptCount,
-          error: cause.message,
-        });
-        Sentry.captureException(cause, {
-          tags: { gameType: effect.gameType, effectType: effect.effectType },
-          extra: { effectId: effect.id, attemptCount: effect.attemptCount },
-        });
+        log.error(
+          'outbox effect failed',
+          {
+            roomId: this.ctx.id.toString(),
+            revision: effect.createdRevision,
+            effectType: effect.effectType,
+            attemptCount: effect.attemptCount,
+          },
+          cause,
+          { gameType: effect.gameType, effectType: effect.effectType },
+        );
         if (effect.attemptCount >= OUTBOX_MAX_ATTEMPTS) {
           await this.#terminalizeEffect(effect, cause);
         } else {
@@ -337,6 +344,8 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     // The directory still points here but this object holds no state for that instance
     // (storage discarded on an unsupported schema, or never initialized): terminal for the client.
     if (this.#readRoomInstance({ roomCode, roomId, creationId }) === null) {
+      const error = new Error('Room socket admission found no authoritative state');
+      log.error(error.message, { phase: 'admission', roomCode, roomId }, error);
       return rejectUpgrade(REALTIME_CLOSE_CODE.STATE_UNAVAILABLE, 'state_unavailable');
     }
 
@@ -362,61 +371,91 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     this.#gateway.handleClose(socket, code, reason, wasClean);
   }
 
-  async webSocketError(socket: WebSocket, error: unknown): Promise<void> {
-    log.warn('websocket error', { error: error instanceof Error ? error.message : String(error) });
+  async webSocketError(socket: WebSocket, _error: unknown): Promise<void> {
+    log.warn('websocket error', { roomId: this.ctx.id.toString(), readyState: socket.readyState });
     socket.close(1011, 'socket_error');
   }
 
   // ─── Internals ────────────────────────────────────────────────────────────
 
-  async #dispatchCommand(
+  /** Both RPC actor kinds and sockets are external; only the outbox may drain during deletion. */
+  async #dispatchExternal(
     identity: RoomInstanceIdentity,
     command: DispatchRoomCommand,
-  ): Promise<DispatchRoomResult> {
-    if (this.#isDeleting) return { kind: 'unavailable', reason: REASON_NO_STATE };
-    if (this.#readRoomInstance(identity) === null) {
-      return { kind: 'unavailable', reason: REASON_NO_STATE };
+  ): Promise<CommandDispatch> {
+    const nowMs = Date.now();
+    const dispatch = await this.ctx.storage.transaction<CommandDispatch>(async () => {
+      if (this.#isDeleting || this.#isStorageDeleted)
+        return { kind: 'unavailable', reason: REASON_NO_STATE };
+      const room = this.#readRoomInstance(identity);
+      if (!room) return { kind: 'unavailable', reason: REASON_NO_STATE };
+      return this.#pipeline.dispatchInTransaction(room, command, nowMs);
+    });
+    if (dispatch.kind === 'unavailable') {
+      log.info('room command unavailable', {
+        roomId: this.ctx.id.toString(),
+        roomCode: identity.roomCode,
+        source: command.actor.kind,
+        commandId: command.actor.kind === 'user' ? publicCommandId(command.commandId) : undefined,
+      });
+    } else {
+      this.#afterDecision(dispatch);
     }
-    return toRpcResult(await this.#runPipeline(command));
-  }
-
-  /** Every command path funnels here so broadcasting has exactly one trigger. */
-  async #runPipeline(command: DispatchRoomCommand): Promise<CommandDispatch> {
-    const dispatch = await this.#pipeline.dispatch(command, Date.now());
-    this.#broadcastIfCommitted(dispatch);
     return dispatch;
   }
 
-  #broadcastIfCommitted(dispatch: CommandDispatch): void {
-    if (
-      dispatch.kind === 'decided' &&
-      !dispatch.isReplay &&
-      dispatch.shouldBroadcast &&
-      dispatch.result.kind === 'committed'
-    ) {
-      this.#gateway.broadcastState(dispatch.result.snapshot, dispatch.commandType);
+  /** Called only after storage.transaction resolves, including effect and terminal commands. */
+  #afterDecision(dispatch: Extract<CommandDispatch, { kind: 'decided' }>): void {
+    const { result, isReplay, shouldBroadcast, diagnostic } = dispatch;
+    const { quietSuccess, ...context } = diagnostic;
+    const roomId = this.ctx.id.toString();
+    if (!quietSuccess) {
+      log.info('room command decided', {
+        ...context,
+        roomId,
+        isReplay,
+        decision: result.kind,
+        outcome:
+          result.kind === 'committed'
+            ? result.outcome.kind
+            : result.reason === REASON_COMMAND_ID_CONFLICT
+              ? 'conflict'
+              : 'rejected',
+        shouldBroadcast,
+      });
+    }
+    if (!isReplay && shouldBroadcast && result.kind === 'committed') {
+      const delivered = this.#gateway.broadcastState(
+        result.snapshot,
+        dispatch.commandType,
+        context.commandId,
+      );
+      if (!quietSuccess) {
+        log.info('room state delivery', { ...context, roomId, delivered });
+      }
     }
   }
 
   async #terminalizeEffect(effect: PendingOutboxEffect, cause: Error): Promise<void> {
     const commandId = await createEffectCommandId('outbox:terminal-failure', effect.id);
     assertEffectType(effect);
-    const room = this.#roomState.read();
-    if (room === null || room.gameType !== effect.gameType) {
-      throw new Error(`Cannot terminalize effect ${effect.id} without its room`);
-    }
-    const command =
-      effect.scope === 'game'
-        ? this.#gameModuleResolver(room.gameType).getEffectFailureCommand(
-            effect.payload,
-            room.state,
-          )
-        : null;
     // The failure command and the terminal outbox mark commit together; broadcast only after.
     const dispatched = await this.ctx.storage.transaction(async () => {
+      const room = this.#isStorageDeleted ? null : this.#roomState.read();
+      if (room === null || room.gameType !== effect.gameType) {
+        throw new Error(`Cannot terminalize effect ${effect.id} without its room`);
+      }
+      const command =
+        effect.scope === 'game'
+          ? this.#gameModuleResolver(room.gameType).getEffectFailureCommand(
+              effect.payload,
+              room.state,
+            )
+          : null;
       let terminal: CommandDispatch | null = null;
       if (command !== null) {
-        terminal = await this.#pipeline.dispatch(
+        terminal = await this.#pipeline.dispatchInTransaction(
+          room,
           {
             roomCode: room.roomCode,
             commandId,
@@ -434,10 +473,10 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
           throw new Error(`Outbox terminal command ${commandId} did not commit successfully`);
         }
       }
-      this.#outbox.markFailed(effect, cause, Date.now());
+      this.#outbox.markFailedInTransaction(effect, cause, Date.now());
       return terminal;
     });
-    if (dispatched !== null) this.#broadcastIfCommitted(dispatched);
+    if (dispatched?.kind === 'decided') this.#afterDecision(dispatched);
   }
 
   async #executeEffect(effect: PendingOutboxEffect): Promise<void> {
@@ -470,17 +509,30 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       roomIdentity: directoryIdentity,
       createdRevision: effect.createdRevision,
       deliveryAttemptCount: effect.attemptCount,
-      dispatchInternal: async (commandId, command) => {
-        const dispatched = await this.#runPipeline({
-          roomCode: room.roomCode,
-          commandId,
-          actor: { kind: 'system', effectId: effect.id },
-          controlledSeat: null,
-          command,
+      dispatchInternal: async (commandId, command, isCurrent) => {
+        const nowMs = Date.now();
+        const dispatched = await this.ctx.storage.transaction(async () => {
+          const current = this.#isStorageDeleted ? null : this.#readRoomInstance(directoryIdentity);
+          if (current === null || current.gameType !== effect.gameType)
+            throw new Error(`Internal effect command ${commandId} has no room state`);
+          if (isCurrent && !isCurrent(current.state)) return null;
+          return this.#pipeline.dispatchInTransaction(
+            current,
+            {
+              roomCode: current.roomCode,
+              commandId,
+              actor: { kind: 'system', effectId: effect.id },
+              controlledSeat: null,
+              command,
+            },
+            nowMs,
+          );
         });
+        if (dispatched === null) return null;
         if (dispatched.kind !== 'decided') {
           throw new Error(`Internal effect command ${commandId} has no room state`);
         }
+        this.#afterDecision(dispatched);
         return dispatched.result;
       },
       publishUserEvent: async (userId, eventId, message) => {

@@ -1,11 +1,10 @@
-import { decideSettleCountdownArm, SETTLE_COUNTDOWN_MS } from '../room/settleCountdown';
+import { decideSettleCountdownArm } from '../room/settleCountdown';
 import { createAdvanceEvent } from './presentation';
 import { createStepContext, type StepRuntime } from './runtime';
 import { getSeatSettled } from './settled';
 import type { StepEvent } from './state';
 import type { StepCompletion } from './step';
 import { decideStepSubmission } from './submission';
-import type { StepSlice } from './types';
 
 export { getSeatSettled } from './settled';
 
@@ -16,6 +15,9 @@ export function evaluateStepProgress<TStepId extends string, TState, TContext, T
 ): readonly StepEvent<TStepId, TFacts, TResult>[] {
   const slice = runtime.getSlice(state);
   if (slice.current === null || runtime.isAudioPlaying(state)) return [];
+  if (slice.deadlineMs !== null) {
+    return nowMs >= slice.deadlineMs ? [createAdvanceEvent(runtime, state)] : [];
+  }
   const definition = runtime.definitions[slice.current.stepId];
   const record = slice.records[slice.current.stepId] ?? { bySeat: {} };
   const context = createStepContext(runtime, state, null, record);
@@ -32,28 +34,12 @@ export function evaluateStepProgress<TStepId extends string, TState, TContext, T
       ? 'complete'
       : 'pending',
   };
-  if (completion.kind === 'pending') {
-    return slice.deadlineMs === null ? [] : [{ type: 'deadlineCleared' }];
-  }
+  if (completion.kind === 'pending') return [];
   if (completion.kind === 'complete') return [createAdvanceEvent(runtime, state)];
-  return evaluateCountdown(runtime, state, slice, nowMs);
-}
-
-function evaluateCountdown<TStepId extends string, TState, TContext, TFacts, TResult>(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
-  state: TState,
-  slice: StepSlice<TStepId, TResult>,
-  nowMs: number,
-): readonly StepEvent<TStepId, TFacts, TResult>[] {
-  if (slice.current === null) return [];
-  if (slice.deadlineMs !== null) {
-    return nowMs >= slice.deadlineMs ? [createAdvanceEvent(runtime, state)] : [];
-  }
   const arm = decideSettleCountdownArm({
     complete: true,
     armedDeadlineAt: null,
     nowMs,
-    countdownMs: SETTLE_COUNTDOWN_MS,
   });
   return arm.type === 'set' ? [{ type: 'deadlineArmed', deadlineMs: arm.deadlineAt }] : [];
 }

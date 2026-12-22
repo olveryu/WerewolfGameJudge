@@ -17,16 +17,12 @@ describe('Pictionary state parsing', () => {
     const state = pictionaryEngine.createInitialState(
       {
         ...DEFAULT_PICTIONARY_CONFIG,
-        drawingDurationSeconds: null,
-        guessDurationSeconds: null,
         galleryItemDurationSeconds: null,
       },
       CREATE_CONTEXT,
     );
 
     expect(parsePictionaryState(state).config).toMatchObject({
-      drawingDurationSeconds: null,
-      guessDurationSeconds: null,
       galleryItemDurationSeconds: null,
     });
   });

@@ -4,14 +4,6 @@
       "count": 1
     }
   },
-  "packages/web/src/boot/bootSplash.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    },
-    "color-no-hex": {
-      "count": 1
-    }
-  },
   "packages/web/src/components/GameGuide.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 4

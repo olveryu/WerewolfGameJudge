@@ -1,4 +1,5 @@
 /** Client fixtures driven through real Secret Hitler commands, including terminal settlement. */
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerNightParticipants,
   getSecrethitlerViewModel,
@@ -165,16 +166,19 @@ function endSecrethitlerTestGame(from: SecrethitlerState): SecrethitlerState {
     const chancellor = view.eligibleChancellorSeats[0];
     if (chancellor === undefined) throw new Error('Missing fixture chancellor');
     state = sendSecrethitlerSeatCommand(state, state.phase.presidentSeat, {
+      actionId: secrethitlerActionId(state),
       type: 'secrethitler.government.preselect',
       chancellorSeatId: chancellor,
     });
     if (state.phase.kind !== 'election') throw new Error('Expected election after preselection');
     state = sendSecrethitlerSeatCommand(state, state.phase.presidentSeat, {
+      actionId: secrethitlerActionId(state),
       type: 'secrethitler.government.nominate',
       chancellorSeatId: chancellor,
     });
     for (const seat of state.livingSeats)
       state = sendSecrethitlerSeatCommand(state, seat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.government.castVote',
         vote: 'nein',
       });
@@ -212,35 +216,48 @@ export function buildSecrethitlerPhaseStates(): ReadonlyMap<
       ).eligibleChancellorSeats.find((seat) => state.identities[seat] !== 'hitler');
       if (target === undefined) throw new Error('Missing non-Hitler candidate');
       send(phase.presidentSeat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.government.preselect',
         chancellorSeatId: target,
       });
       send(phase.presidentSeat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.government.nominate',
         chancellorSeatId: target,
       });
       for (const seat of state.livingSeats)
-        send(seat, { type: 'secrethitler.government.castVote', vote: 'ja' });
+        send(seat, {
+          actionId: secrethitlerActionId(state),
+          type: 'secrethitler.government.castVote',
+          vote: 'ja',
+        });
       state = settleVote(state);
       capture(state);
       state = confirmResult(state);
       capture(state);
     } else if (phase.kind === 'legislativePresident') {
       send(phase.presidentSeat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.policy.presidentDiscard',
         policy: phase.hand.includes('liberal') ? 'liberal' : 'fascist',
       });
     } else if (phase.kind === 'legislativeChancellor') {
       if (state.fascistPolicies >= 5 && !phase.vetoRejected) {
         send(phase.chancellorSeat, {
+          actionId: secrethitlerActionId(state),
           type: 'secrethitler.policy.chancellorResolve',
           action: 'veto',
         });
-        send(phase.presidentSeat, { type: 'secrethitler.policy.vetoRespond', approve: false });
+        send(phase.presidentSeat, {
+          actionId: secrethitlerActionId(state),
+          type: 'secrethitler.policy.vetoRespond',
+          approve: false,
+        });
         state = confirmResult(state);
         capture(state);
       }
       send(phase.chancellorSeat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.policy.chancellorResolve',
         action: 'enact',
         policy: phase.hand.includes('fascist') ? 'fascist' : 'liberal',
@@ -248,10 +265,16 @@ export function buildSecrethitlerPhaseStates(): ReadonlyMap<
       state = confirmResult(state);
       capture(state);
     } else if (phase.kind === 'investigationResult') {
-      send(phase.presidentSeat, { type: 'secrethitler.action.acknowledgeInvestigation' });
+      send(phase.presidentSeat, {
+        actionId: secrethitlerActionId(state),
+        type: 'secrethitler.action.acknowledgeInvestigation',
+      });
     } else if (phase.kind === 'executive') {
       if (phase.power === 'policyPeek') {
-        send(phase.presidentSeat, { type: 'secrethitler.action.acknowledgePolicyPeek' });
+        send(phase.presidentSeat, {
+          actionId: secrethitlerActionId(state),
+          type: 'secrethitler.action.acknowledgePolicyPeek',
+        });
       } else {
         const target = state.livingSeats.find(
           (seat) =>
@@ -263,10 +286,22 @@ export function buildSecrethitlerPhaseStates(): ReadonlyMap<
         send(
           phase.presidentSeat,
           phase.power === 'investigate'
-            ? { type: 'secrethitler.action.investigate', targetSeatId: target }
+            ? {
+                actionId: secrethitlerActionId(state),
+                type: 'secrethitler.action.investigate',
+                targetSeatId: target,
+              }
             : phase.power === 'execute'
-              ? { type: 'secrethitler.action.execute', targetSeatId: target }
-              : { type: 'secrethitler.action.specialElection', targetSeatId: target },
+              ? {
+                  actionId: secrethitlerActionId(state),
+                  type: 'secrethitler.action.execute',
+                  targetSeatId: target,
+                }
+              : {
+                  actionId: secrethitlerActionId(state),
+                  type: 'secrethitler.action.specialElection',
+                  targetSeatId: target,
+                },
         );
       }
     }
@@ -295,23 +330,31 @@ export function playSecrethitlerToPolicyPeek(): SecrethitlerState {
       ).eligibleChancellorSeats.find((seat) => state.identities[seat] !== 'hitler');
       if (target === undefined) throw new Error('Missing non-Hitler candidate');
       send(phase.presidentSeat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.government.preselect',
         chancellorSeatId: target,
       });
       send(phase.presidentSeat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.government.nominate',
         chancellorSeatId: target,
       });
       for (const seat of state.livingSeats)
-        send(seat, { type: 'secrethitler.government.castVote', vote: 'ja' });
+        send(seat, {
+          actionId: secrethitlerActionId(state),
+          type: 'secrethitler.government.castVote',
+          vote: 'ja',
+        });
       state = completeSecrethitlerTestVote(state);
     } else if (phase.kind === 'legislativePresident') {
       send(phase.presidentSeat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.policy.presidentDiscard',
         policy: phase.hand.includes('liberal') ? 'liberal' : 'fascist',
       });
     } else if (phase.kind === 'legislativeChancellor') {
       send(phase.chancellorSeat, {
+        actionId: secrethitlerActionId(state),
         type: 'secrethitler.policy.chancellorResolve',
         action: 'enact',
         policy: phase.hand.includes('fascist') ? 'fascist' : 'liberal',
@@ -320,7 +363,10 @@ export function playSecrethitlerToPolicyPeek(): SecrethitlerState {
     } else if (phase.kind === 'publicResult') {
       state = confirmResult(state);
     } else if (phase.kind === 'investigationResult') {
-      send(phase.presidentSeat, { type: 'secrethitler.action.acknowledgeInvestigation' });
+      send(phase.presidentSeat, {
+        actionId: secrethitlerActionId(state),
+        type: 'secrethitler.action.acknowledgeInvestigation',
+      });
     } else {
       throw new Error(`Policy-peek fixture reached an unexpected ${phase.kind} phase`);
     }

@@ -7,7 +7,7 @@
  * until it warms them (docs/DESIGN.md「Images on a first visit」).
  */
 import { REWARD_POOL } from '@game-judge/game-engine/product/rewards';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, type RouteObject, RouterProvider } from 'react-router';
 
@@ -18,13 +18,19 @@ import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import type { User } from '@/contexts/AuthContext';
 import { gachaPageEntryImages } from '@/features/gacha/pack/useWarmGachaPage';
 import { fetchMaintenance } from '@/features/maintenance/maintenance';
-import { gamePickerEntryImages, gamePickerOptions } from '@/features/navigation/model/gamePicker';
+import {
+  GAME_PICKER_TIERS,
+  gamePickerEntryImages,
+  gamePickerOptions,
+  gamePickerTierEntryImages,
+} from '@/features/navigation/model/gamePicker';
 import { appearancePageEntryImages } from '@/features/product/appearanceEntryImages';
 import { settingsPageEntryImages } from '@/features/settings/settingsEntryImages';
 import { GAME_MODE_OPTIONS } from '@/games/catalog';
 import { shardExchangePageEntryImages } from '@/routes/shardExchange/shardExchangeEntryImages';
 import { unlocksPageEntryImages } from '@/routes/unlocks/unlocksEntryImages';
 import { TESTIDS } from '@/testids';
+import type { ResponsiveImage } from '@/utils/corsImage';
 
 const harness = vi.hoisted(() => ({
   user: null as User | null,
@@ -48,9 +54,10 @@ vi.mock('@/features/maintenance/maintenance', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/maintenance/maintenance')>()),
   fetchMaintenance: vi.fn(),
 }));
+// A responsive image is recorded by its `src`, the candidate jsdom reports as an image's source.
 vi.mock('@/utils/useWarmImages', () => ({
-  useWarmImages: (urls: readonly string[], reason: string) => {
-    harness.warmed.push({ urls, reason });
+  useWarmImages: (sources: readonly (string | ResponsiveImage)[], reason: string) => {
+    harness.warmed.push({ urls: sources.map(imageUrl), reason });
   },
 }));
 // No scene canvas in jsdom: the stage-drawn decorations draw nothing under reduced motion.
@@ -82,14 +89,16 @@ const MEMBER: User = {
 const GUEST: User = { ...MEMBER, id: 'guest', isAnonymous: true, email: null, avatarUrl: null };
 const GACHA_STATUS = { normalPacks: 2, goldenPacks: 1, shards: 100, unlockedCount: 3 };
 const UNLOCKED_ITEMS = [AVATAR_ID];
-/** The game picker's mini-game tab. */
-const PICKER_MINI_TAB = '小游戏';
 /** How long a page may take to load its modules and render its content in jsdom. */
 const PAGE_READY_TIMEOUT_MS = 4000;
-/** A test that renders one page and waits for it once (plus a tab switch). */
+/** A test that renders one page and waits for it once. */
 const PAGE_TEST_TIMEOUT_MS = 3 * PAGE_READY_TIMEOUT_MS;
 /** Two gacha visits, each waiting for a warmed cover and then the shown one. */
 const GACHA_VISITS_TEST_TIMEOUT_MS = 5 * PAGE_READY_TIMEOUT_MS;
+
+function imageUrl(source: string | ResponsiveImage): string {
+  return typeof source === 'string' ? source : source.src;
+}
 
 /** A page visit: `null` is a visitor who has not signed in. */
 interface Visit {
@@ -100,7 +109,7 @@ interface Visit {
 interface PageCase extends Visit {
   /** The eager images the page may show: warmed or shown by the pages that lead there. */
   readonly entryImages: () => readonly string[];
-  /** The pages that push this one, as the same user, with the tab they show when they do. */
+  /** The pages that push this one, as the same user. */
   readonly linkedFrom: readonly LinkingPage[];
   /**
    * For a page without entry images: the test id of an element its loaded content shows. A page
@@ -111,8 +120,6 @@ interface PageCase extends Visit {
 
 interface LinkingPage {
   readonly path: string;
-  /** The tab the user opens before following the link (a tab switch is not a page push). */
-  readonly tab?: string;
 }
 
 /** Route path → the visits that cover it. */
@@ -120,9 +127,17 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
   games: (['create', 'guide'] as const).map((purpose) => ({
     path: `/games?purpose=${purpose}`,
     user: MEMBER,
-    entryImages: () => gamePickerEntryImages(purpose),
+    entryImages: () => gamePickerEntryImages(purpose).map(imageUrl),
     linkedFrom: [{ path: '/' }],
   })),
+  'games/:tier': (['create', 'guide'] as const).flatMap((purpose) =>
+    GAME_PICKER_TIERS.map((tier) => ({
+      path: `/games/${tier}?purpose=${purpose}`,
+      user: MEMBER,
+      entryImages: () => gamePickerTierEntryImages(purpose, tier).map(imageUrl),
+      linkedFrom: [{ path: `/games?purpose=${purpose}` }],
+    })),
+  ),
   // The configuration and its stacked steps (board picker, rules) show no images.
   'game/:gameType/config/:mode/:roomCode?': GAME_MODE_OPTIONS.map(({ gameType }) => ({
     path: `/game/${gameType}/config/create`,
@@ -132,14 +147,12 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
     // A new werewolf configuration opens on its board picker step.
     readyTestId: gameType === 'werewolf' ? TESTIDS.boardPickerScreenRoot : TESTIDS.configScreenRoot,
   })),
-  // The guide's cover is the game's picker cover, shown (so loaded) by the picker that opens it.
+  // The guide's cover is the game's card art, warmed by the guide picker shelf that opens it.
   'game/:gameType/guide/:roomCode?': GAME_MODE_OPTIONS.map(({ gameType, artUrl, tier }) => ({
     path: `/game/${gameType}/guide`,
     user: MEMBER,
     entryImages: () => (artUrl === undefined ? [] : [artUrl]),
-    linkedFrom: [
-      { path: '/games?purpose=guide', ...(tier === 'mini' && { tab: PICKER_MINI_TAB }) },
-    ],
+    linkedFrom: [{ path: `/games/${tier}?purpose=guide` }],
   })),
   'settings/:roomCode?': [MEMBER, GUEST].map((user) => ({
     path: '/settings',
@@ -341,7 +354,7 @@ describe('page entry images', () => {
     PAGE_TEST_TIMEOUT_MS,
   );
 
-  it('opens a guide only from a picker that shows its cover', () => {
+  it('opens a guide only from a picker that warms its cover', () => {
     for (const { gameType, artUrl } of GAME_MODE_OPTIONS) {
       if (artUrl === undefined) continue;
       const shownIn = (['main', 'mini'] as const).some((tier) =>
@@ -376,21 +389,13 @@ describe('page entry images', () => {
     Object.values(PUSHED_PAGES)
       .flat()
       .flatMap(({ path, user, entryImages, linkedFrom }) =>
-        linkedFrom.map(({ path: from, tab }) => ({ from, tab, to: path, user, entryImages })),
+        linkedFrom.map(({ path: from }) => ({ from, to: path, user, entryImages })),
       ),
   )(
-    '$from ($tab) warms the entry images of $to ($user.id)',
+    '$from warms the entry images of $to ($user.id)',
     async (link) => {
-      const { from, tab, user, entryImages } = link;
+      const { from, user, entryImages } = link;
       await renderPage({ path: from, user });
-      if (tab !== undefined) {
-        const tabButton = await screen.findByRole(
-          'tab',
-          { name: tab },
-          { timeout: PAGE_READY_TIMEOUT_MS },
-        );
-        fireEvent.click(tabButton);
-      }
       await untilPageReady(() => {
         const loaded = new Set([...harness.warmed.flatMap(({ urls }) => urls), ...imageSources()]);
         expect(entryImages().filter((url) => !loaded.has(url))).toEqual([]);

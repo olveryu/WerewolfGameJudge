@@ -1,5 +1,10 @@
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
+import * as Sentry from '@sentry/react';
 
+import { storage } from '@/platform/storage/localStorage';
+import { realtimeLog } from '@/utils/logger';
+
+import type { OutboxStorage } from '../outboxStorage';
 import type { RealtimeSocket } from '../SocketChannel';
 import type { RoomIdentity } from '../types';
 
@@ -10,7 +15,12 @@ class FakeLink {
   readonly close = vi.fn(() => {
     this.identity = null;
   });
-  constructor(options: { readonly createSocket: (url: string) => RealtimeSocket }) {
+  readonly outboxStorage: OutboxStorage;
+  constructor(options: {
+    readonly createSocket: (url: string) => RealtimeSocket;
+    readonly outboxStorage: OutboxStorage;
+  }) {
+    this.outboxStorage = options.outboxStorage;
     this.createSocket = options.createSocket;
     FakeLink.created.push(this);
   }
@@ -18,6 +28,8 @@ class FakeLink {
     return { identity: this.identity };
   }
 }
+
+vi.mock('@sentry/react', { spy: true });
 
 vi.mock('../RoomLink', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../RoomLink')>()),
@@ -43,6 +55,47 @@ function bind(link: FakeLink | undefined, roomCode: string, userId: string): Fak
 describe('createRoomLinkFactory releaseOutside', () => {
   beforeEach(() => {
     FakeLink.created = [];
+  });
+
+  it('uses v3 without reading a legacy document that cannot be removed', () => {
+    const legacy = '@room_command_outbox_v2';
+    const remove = storage.remove.bind(storage);
+    const read = vi.spyOn(storage, 'getString');
+    const log = vi.spyOn(realtimeLog, 'error');
+    const capture = vi.mocked(Sentry.captureException).mockReturnValue('event');
+    vi.spyOn(storage, 'remove').mockImplementation((key) => {
+      if (key === legacy) throw new Error('private payload');
+      remove(key);
+    });
+    try {
+      createRoomLinkFactory({ onInboxWake: vi.fn(), onHeldCommands: vi.fn() }).create({
+        gameType: 'avalon',
+      } as never);
+      const { outboxStorage } = bind(FakeLink.created[0], '1234', 'user');
+      outboxStorage.save({
+        roomCode: '1234',
+        roomId: 'room-1234',
+        userId: 'user',
+        commandId: 'v3',
+        command: { type: 'test' },
+        controlledSeat: null,
+        label: 'test',
+        createdAtMs: Date.now(),
+      });
+      expect(outboxStorage.load('room-1234', 'user')).toMatchObject([{ commandId: 'v3' }]);
+      expect(read).not.toHaveBeenCalledWith(legacy);
+      expect(capture).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+      expect(String(capture.mock.calls[0]?.[0])).toContain('legacy');
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        {},
+        capture.mock.calls[0]?.[0],
+      );
+      expect(String(capture.mock.calls[0]?.[0])).not.toContain('private payload');
+    } finally {
+      vi.restoreAllMocks();
+      remove('@room_command_outbox_v3:v3');
+    }
   });
 
   describe('browser socket close', () => {

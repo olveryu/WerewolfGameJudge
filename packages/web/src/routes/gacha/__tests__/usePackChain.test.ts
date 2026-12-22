@@ -1,10 +1,14 @@
 /** A run of packs: each pack lands on its own, the run ends in a summary or a dismissal. */
 import { act, renderHook } from '@testing-library/react';
 
+import { pickPackLook } from '@/features/gacha/pack/packLook';
 import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
 import { gachaLog } from '@/utils/logger';
 
-import { usePackChain } from '../usePackChain';
+import { packLookAt, usePackChain } from '../usePackChain';
+
+const NORMAL_LOOK = pickPackLook('normal');
+const GOLDEN_LOOK = pickPackLook('golden');
 
 function card(isNew: boolean): GachaCard {
   return {
@@ -38,7 +42,7 @@ afterEach(() => vi.restoreAllMocks());
 
 it('opens a three-pack run pack by pack and ends it in the summary', () => {
   const { result, info } = setup();
-  act(() => result.current.start('normal', 3));
+  act(() => result.current.start(NORMAL_LOOK, 3));
   expect(result.current.view).toMatchObject({ phase: 'pack', index: 0, pack: null, landed: false });
   for (const id of ['a', 'b', 'c']) {
     act(() => result.current.accept(pack(id)));
@@ -68,7 +72,7 @@ it('opens a three-pack run pack by pack and ends it in the summary', () => {
 
 it('先收下 ends a run early and still reports what was planned', () => {
   const { result, info } = setup();
-  act(() => result.current.start('golden', 3));
+  act(() => result.current.start(GOLDEN_LOOK, 3));
   act(() => result.current.accept(pack('a', 'golden')));
   act(() => result.current.land());
   act(() => result.current.take());
@@ -83,7 +87,7 @@ it('先收下 ends a run early and still reports what was planned', () => {
 
 it('a failed request ends the run with the packs already opened', () => {
   const { result, info } = setup();
-  act(() => result.current.start('normal', 3));
+  act(() => result.current.start(NORMAL_LOOK, 3));
   act(() => result.current.accept(pack('a')));
   act(() => result.current.land());
   act(() => result.current.next());
@@ -97,7 +101,7 @@ it('a failed request ends the run with the packs already opened', () => {
 
 it('a run that fails before its first pack goes back to idle without a report', () => {
   const { result, info } = setup();
-  act(() => result.current.start('normal', 1));
+  act(() => result.current.start(NORMAL_LOOK, 1));
   act(() => result.current.fail());
   expect(result.current.view.phase).toBe('idle');
   expect(info).not.toHaveBeenCalled();
@@ -106,7 +110,7 @@ it('a run that fails before its first pack goes back to idle without a report', 
 it('reads the latest view from a request callback captured before the run started', () => {
   const { result } = setup();
   const { start, accept } = result.current;
-  act(() => start('normal', 1));
+  act(() => start(NORMAL_LOOK, 1));
   act(() => accept(pack('a')));
   expect(result.current.view).toMatchObject({ phase: 'pack', pack: { packId: 'a' } });
 });
@@ -115,13 +119,25 @@ it('fails fast on transitions that do not apply', () => {
   const { result } = setup();
   expect(() => result.current.land()).toThrow('[FAIL-FAST]');
   expect(() => result.current.take()).toThrow('[FAIL-FAST]');
-  expect(() => result.current.start('normal', 0)).toThrow('[FAIL-FAST]');
-  act(() => result.current.start('normal', 2));
-  expect(() => result.current.start('normal', 1)).toThrow('[FAIL-FAST]');
+  expect(() => result.current.start(NORMAL_LOOK, 0)).toThrow('[FAIL-FAST]');
+  act(() => result.current.start(NORMAL_LOOK, 2));
+  expect(() => result.current.start(NORMAL_LOOK, 1)).toThrow('[FAIL-FAST]');
   expect(() => result.current.take()).toThrow('[FAIL-FAST]');
   expect(() => result.current.accept(pack('g', 'golden'))).toThrow('[FAIL-FAST]');
   act(() => result.current.accept(pack('a')));
   expect(() => result.current.accept(pack('b'))).toThrow('[FAIL-FAST]');
   act(() => result.current.land());
   expect(() => result.current.land()).toThrow('[FAIL-FAST]');
+});
+
+it('gives the first pack the opened pack’s look and every pack of the run a look of its pool', () => {
+  const { result } = setup();
+  act(() => result.current.start(GOLDEN_LOOK, 3));
+  const { view } = result.current;
+  if (view.phase !== 'pack') throw new Error('expected a pack on screen');
+  expect(view.chain.packType).toBe('golden');
+  expect(packLookAt(view.chain, 0)).toBe(GOLDEN_LOOK);
+  expect(view.chain.looks).toHaveLength(3);
+  for (const look of view.chain.looks) expect(look.packType).toBe('golden');
+  expect(() => packLookAt(view.chain, 3)).toThrow('[FAIL-FAST]');
 });

@@ -4,15 +4,20 @@ import {
   DRAWBLUFF_VIEW_CODEC,
   DRAWBLUFF_WORD_CHOICE_COUNT,
   type DrawbluffPublicCommand,
+  projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PNG } from 'pngjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { openRoomViewer } from '../../../../test/roomViewer';
 import { createAnonymousSession } from '../../../../test/uploadTestSupport';
 import { TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, DispatchUserRoomCommand } from '../../../platform/room/types';
+import { drawbluffEffectSchema } from '../effects';
+import { drawbluffWorkerModule } from '../module';
 
 const creationId = 'drawbluff-media-test';
 const PLAYER_COUNT = 4;
@@ -103,17 +108,13 @@ async function beginAndDealWords(room: Room, host: Session) {
 }
 
 function png(marker: number): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(25);
-  bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
-  bytes.set([73, 72, 68, 82], 12);
-  const dimensions = new DataView(bytes.buffer);
-  dimensions.setUint32(16, 1024);
-  dimensions.setUint32(20, 768);
-  bytes[24] = marker;
-  return bytes;
+  const image = new PNG({ width: 1024, height: 768 });
+  image.data.fill(255);
+  image.data[image.data.length - 4] = marker;
+  return new Uint8Array(PNG.sync.write(image, { filterType: 0 }));
 }
 
-async function startRoom() {
+async function dealRoom() {
   const host = await createAnonymousSession();
   const player = await createAnonymousSession();
   const response = await SELF.fetch('https://test.local/room/create', {
@@ -131,6 +132,11 @@ async function startRoom() {
   await send(room, player, { type: 'room.seat.take', seat: 1, profile: { displayName: '玩家' } });
   await send(room, host, { type: 'room.seat.fillBots' });
   const { gameSequence, wordChoices } = await beginAndDealWords(room, host);
+  return { room, host, player, gameSequence, wordChoices };
+}
+
+async function startRoom() {
+  const { room, host, player, gameSequence, wordChoices } = await dealRoom();
   const prompts = new Map<number, string>();
   for (const { seat, options } of wordChoices) {
     const word = options[0];
@@ -198,6 +204,31 @@ function read(room: Room, user: Session, entryId: string) {
   );
 }
 
+async function expectViewerReceipt(
+  room: Room,
+  viewer: Session,
+  submissionId: string,
+  response: Response,
+) {
+  expect(response.status).toBe(200);
+  const snapshot = await stub(room).getSnapshot({ ...room, creationId });
+  if (snapshot === null) throw new Error('Drawbluff test room is missing');
+  const receipt = await response.json();
+  expect(receipt).toEqual({
+    commandId: `drawbluff-media-commit:${submissionId}`,
+    kind: 'committed',
+    outcome: { kind: 'success' },
+    snapshot: {
+      ...snapshot,
+      state: projectDrawbluffStateForUser(
+        DRAWBLUFF_STATE_CODEC.parse(snapshot.state),
+        viewer.user.id,
+      ),
+    },
+  });
+  return receipt;
+}
+
 beforeEach(async () => {
   sequence = 0;
   await env.DB.exec(
@@ -208,25 +239,177 @@ beforeEach(async () => {
 afterEach(deleteCurrentRoomAlarms);
 
 describe('Drawbluff media privacy', () => {
+  it('applies only the first delivered durable choice across tabs, stages and games', async () => {
+    const { room, host, player, gameSequence, wordChoices } = await dealRoom();
+    const choices = wordChoices.find((entry) => entry.seat === 1);
+    if (!choices) throw new Error('Missing choices');
+    const choose = (word: string) =>
+      ({ type: 'drawbluff.word.choose', gameSequence, round: 1, word }) as const;
+    const input = (commandId: string, word: string) => ({
+      ...userCommand(room, player, choose(word), null),
+      commandId,
+    });
+    const earlier = input('z', choices.options[0]);
+    const winner = input('a', choices.options[1]);
+    const delayed = input('b', choices.options[1]);
+    await runInDurableObject(stub(room), async (instance: GameRoomRuntime, ctx) => {
+      await ctx.blockConcurrencyWhile(async () => {
+        const snapshot = () => instance.getSnapshot({ ...room, creationId });
+        const before = await snapshot();
+        const accepted = await instance.dispatchUserCommand(winner);
+        success(accepted);
+        const selected = await snapshot();
+        if (!before || !selected) throw new Error('Missing authority');
+        expect(selected.revision).toBe(before.revision + 1);
+        const state = DRAWBLUFF_STATE_CODEC.parse(selected.state);
+        expect(state.match?.wordChoices.find((entry) => entry.seat === 1)?.selected).toBe(
+          choices.options[1],
+        );
+        const reject = async (command: DispatchUserRoomCommand, reason: string) => {
+          expect(await instance.dispatchUserCommand(command)).toMatchObject({
+            kind: 'decided',
+            result: { kind: 'rejected', reason },
+          });
+        };
+        await reject(earlier, 'drawbluff_already_submitted');
+        await reject(delayed, 'drawbluff_already_submitted');
+        expect(await snapshot()).toEqual(selected);
+        for (const { seat, options } of wordChoices) {
+          if (seat !== 1)
+            success(
+              await instance.dispatchUserCommand(
+                userCommand(room, host, choose(options[0]), seat === 0 ? null : seat),
+              ),
+            );
+        }
+        const drawing = await snapshot();
+        expect(drawing?.state).toMatchObject({ match: { stage: 'drawing' } });
+        await reject({ ...delayed, commandId: 'late-stage' }, 'drawbluff_phase_invalid');
+        expect(await snapshot()).toEqual(drawing);
+        success(
+          await instance.dispatchUserCommand(
+            userCommand(
+              room,
+              host,
+              { type: 'drawbluff.game.restart', gameSequence, wasEnded: false },
+              null,
+            ),
+          ),
+        );
+        success(
+          await instance.dispatchUserCommand(
+            userCommand(room, host, { type: 'drawbluff.game.begin' }, null),
+          ),
+        );
+        const next = await snapshot();
+        expect(next?.state).toMatchObject({ gameSequence: gameSequence + 1 });
+        await reject({ ...delayed, commandId: 'late-game' }, 'drawbluff_stale');
+        expect(await instance.dispatchUserCommand(winner)).toEqual({ ...accepted, isReplay: true });
+        expect(await snapshot()).toEqual(next);
+        expect(
+          ctx.storage.sql
+            .exec(
+              `SELECT origin_command_id, effect_type FROM effect_outbox WHERE origin_command_id IN ('a','b','z','late-stage','late-game')`,
+            )
+            .toArray(),
+        ).toEqual([{ origin_command_id: 'a', effect_type: 'drawbluff.word.recordSeen' }]);
+      });
+    });
+  });
+
+  it('delivers the same private drawing by sync, update, WS decision and HTTP upload', async () => {
+    const { room, host, player, gameSequence, prompts } = await startRoom();
+    const viewer = await openRoomViewer(room, player.access_token, DRAWBLUFF_VIEW_CODEC);
+    const other = await openRoomViewer(room, host.access_token, DRAWBLUFF_VIEW_CODEC);
+    try {
+      const command = { type: 'drawbluff.drawing.reserve', gameSequence, round: 1 };
+      viewer.send('reserve', command);
+      const reserved = await viewer.update();
+      const receipt = await viewer.receipt('reserve');
+      expect(receipt).toMatchObject({ kind: 'committed', outcome: { kind: 'success' } });
+      if (receipt.kind !== 'committed') throw new Error(receipt.reason);
+      expect(receipt.snapshot).toEqual(reserved);
+      expect(await viewer.sync()).toEqual(reserved);
+      const hostView = await other.update();
+      expect(hostView.revision).toBe(reserved.revision);
+      expect(await other.sync()).toEqual(hostView);
+      expect(JSON.stringify(hostView)).toContain(promptOf(prompts, 0));
+      expect(JSON.stringify(hostView)).not.toContain(promptOf(prompts, 1));
+      expect(JSON.stringify(reserved)).toContain(promptOf(prompts, 1));
+      expect(JSON.stringify(reserved)).not.toContain(promptOf(prompts, 0));
+      const reservation = reserved.state.match?.privatePictures.find(
+        (p) => p.artistSeat === 1,
+      )?.reservation;
+      if (!reservation) throw new Error('Expected own drawing reservation');
+      const response = await upload(room, player, reservation.submissionId, 1);
+      expect(response.status).toBe(200);
+      const updated = await viewer.update();
+      expect(updated.revision).toBe(reserved.revision + 1);
+      expect(await response.json()).toEqual({
+        commandId: `drawbluff-media-commit:${reservation.submissionId}`,
+        kind: 'committed',
+        outcome: { kind: 'success' },
+        snapshot: updated,
+      });
+      expect(await viewer.sync()).toEqual(updated);
+      viewer.send('reserve', command);
+      expect(await viewer.receipt('reserve')).toEqual(receipt);
+      expect(await viewer.sync()).toEqual(updated);
+    } finally {
+      viewer.close();
+      other.close();
+    }
+  });
+
   it('projects upload receipts and keeps unfinished drawings private', async () => {
     const { room, host, player, gameSequence, prompts } = await startRoom();
     const reservation = await reserve(room, player, gameSequence);
+    const blank = await upload(room, player, reservation.submissionId, 255);
+    expect(blank.status).toBe(400);
+    expect(await blank.text()).toContain('不能提交空白画作');
     const response = await upload(room, player, reservation.submissionId, 1);
-    expect(response.status).toBe(200);
-    const receipt = await response.json();
+    const receipt = await expectViewerReceipt(room, player, reservation.submissionId, response);
     const serialized = JSON.stringify(receipt);
     expect(serialized).toContain(promptOf(prompts, 1));
     for (const seat of [0, 2, 3]) {
       expect(serialized).not.toContain(promptOf(prompts, seat));
     }
     expect(serialized).not.toContain('objectKey');
-    expect((await upload(room, player, reservation.submissionId, 1)).status).toBe(200);
+    const bot = await reserve(room, host, gameSequence, 2);
+    const controlled = await upload(room, host, bot.submissionId, 2, 2);
+    await expectViewerReceipt(room, host, bot.submissionId, controlled);
+    const replay = await upload(room, player, reservation.submissionId, 1);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual(receipt);
     expect((await upload(room, player, reservation.submissionId, 9)).status).toBe(409);
     expect((await read(room, player, reservation.entryId)).status).toBe(200);
     expect((await read(room, host, reservation.entryId)).status).toBe(404);
   });
 
-  it('rejects superseded reservations and serves only the current picture after all uploads', async () => {
+  it('fails closed on malformed or mismatched module views without losing the committed receipt', async () => {
+    const { room, player, gameSequence } = await startRoom();
+    const { submissionId } = await reserve(room, player, gameSequence);
+    const put = () => upload(room, player, submissionId, 1);
+    const delivery = drawbluffWorkerModule.snapshotDelivery;
+    if (delivery.kind !== 'perViewer') throw new Error('Expected private Drawbluff views');
+    const project = vi.spyOn(delivery, 'projectStateForUser');
+    try {
+      for (const invalid of [{ match: null }, { roomCode: 'other' }, { hostUserId: 'other' }]) {
+        project.mockImplementationOnce((state, userId) => ({
+          ...projectDrawbluffStateForUser(state, userId),
+          ...invalid,
+        }));
+        const response = await put();
+        expect(response.status).toBe(500);
+        expect(await response.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
+      }
+    } finally {
+      project.mockRestore();
+    }
+    await expectViewerReceipt(room, player, submissionId, await put());
+  });
+
+  it('keeps the confirmed artwork until replacement, then settles offline on the first deadline', async () => {
     const { room, host, player, gameSequence } = await startRoom();
     const old = await reserve(room, host, gameSequence);
     const current = await reserve(room, host, gameSequence);
@@ -239,7 +422,48 @@ describe('Drawbluff media privacy', () => {
       expect((await upload(room, host, bot.submissionId, seat, seat)).status).toBe(200);
     }
     expect((await upload(room, host, current.submissionId, 0)).status).toBe(200);
-    expect((await read(room, player, current.entryId)).status).toBe(200);
+    expect((await read(room, player, current.entryId)).status).toBe(404);
+    const replacement = await reserve(room, host, gameSequence);
+    expect((await upload(room, host, replacement.submissionId, 255)).status).toBe(400);
+    expect((await read(room, host, current.entryId)).status).toBe(200);
+    expect((await upload(room, host, replacement.submissionId, 4)).status).toBe(200);
+    expect((await read(room, host, current.entryId)).status).toBe(404);
+    await runInDurableObject(stub(room), async (instance: GameRoomRuntime, ctx) => {
+      await ctx.blockConcurrencyWhile(async () => {
+        const sql = ctx.storage.sql;
+        const { game_state } = sql
+          .exec<{ game_state: string }>('SELECT game_state FROM room_state WHERE id = 1')
+          .one();
+        const state = DRAWBLUFF_STATE_CODEC.parse(JSON.parse(game_state));
+        const { payload_json, available_at } = sql
+          .exec<{ payload_json: string; available_at: number }>(
+            `SELECT payload_json, available_at FROM effect_outbox WHERE effect_type = 'drawbluff.settle.due'`,
+          )
+          .one();
+        const due = drawbluffEffectSchema.parse(JSON.parse(payload_json));
+        if (due.type !== 'drawbluff.settle.due') throw new Error('Missing settlement effect');
+        expect(state.match).toMatchObject({ stage: 'drawing', deadlineAt: available_at });
+        expect(due.payload).toMatchObject({ phase: 'drawing', deadlineAt: available_at });
+        const deadlineAt = Date.now() - 1000;
+        sql.exec(
+          'UPDATE room_state SET game_state = ? WHERE id = 1',
+          JSON.stringify({ ...state, match: { ...state.match, deadlineAt } }),
+        );
+        sql.exec(
+          `UPDATE effect_outbox SET available_at = ?, payload_json = ? WHERE effect_type = 'drawbluff.settle.due'`,
+          deadlineAt,
+          JSON.stringify({ ...due, payload: { ...due.payload, deadlineAt } }),
+        );
+        await ctx.storage.setAlarm(deadlineAt);
+        await instance.alarm();
+      });
+    });
+    expect((await read(room, player, replacement.entryId)).status).toBe(200);
     expect((await read(room, player, second.entryId)).status).toBe(404);
+    expect(
+      await env.GAME_MEDIA.head(
+        `drawbluff/${creationId}/game-${gameSequence}/round-1/seat-0/${current.submissionId}.png`,
+      ),
+    ).toBeNull();
   });
 });

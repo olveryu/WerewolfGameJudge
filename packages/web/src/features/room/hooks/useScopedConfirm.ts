@@ -6,11 +6,18 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import { confirmAction } from '@/features/room/confirm';
+import { dismissAlert } from '@/utils/alert';
 
 interface AskedQuestion {
   readonly key: string;
   readonly subject: string;
-  readonly withdraw: () => void;
+  /** The dialog on screen; null when none was shown. */
+  readonly generation: number | null;
+}
+
+/** Does nothing once the question has been answered or replaced. */
+function withdraw(question: AskedQuestion): void {
+  if (question.generation !== null) dismissAlert(question.generation);
 }
 
 /**
@@ -23,18 +30,27 @@ export function useScopedConfirm(subjectOf: (key: string) => string | null) {
     const question = asked.current;
     if (question === null || subjectOf(question.key) === question.subject) return;
     asked.current = null;
-    question.withdraw();
+    withdraw(question);
   });
   useEffect(
     () => () => {
-      asked.current?.withdraw();
+      if (asked.current !== null) withdraw(asked.current);
       asked.current = null;
     },
     [],
   );
   return useCallback(
-    (key: string, subject: string, confirmation: Parameters<typeof confirmAction>[0]) => {
-      asked.current = { key, subject, withdraw: confirmAction(confirmation) };
+    (
+      key: string,
+      subject: string,
+      confirmation: Omit<Parameters<typeof confirmAction>[0], 'onShown'>,
+    ) => {
+      confirmAction({
+        ...confirmation,
+        onShown: (generation) => {
+          asked.current = { key, subject, generation };
+        },
+      });
     },
     [],
   );

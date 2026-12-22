@@ -1,6 +1,6 @@
 /**
  * The Drawbluff information bar for stage content (docs/room-stage-layout-design.md): where the
- * match is, who has handed in, and no countdown (the game has no stage deadline). Pure projection;
+ * match is, who has handed in and when submissions close. Pure projection;
  * the roster groups come from the shared seat data source (the seat badges).
  */
 
@@ -24,6 +24,7 @@ import {
 export interface DrawbluffStageHudInput {
   /** Non-null: the caller builds the bar only for stage content. */
   readonly match: DrawbluffMatchView;
+  readonly remainingSeconds: number | null;
   readonly seats: RoomSeatDataSource;
 }
 
@@ -72,6 +73,7 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
   );
   return {
     chipLabel: `${labels.done} ${done}/${total}`,
+    settlementSeconds: input.remainingSeconds,
     title: ROSTER_TITLE,
     sections: {
       kind: 'progress',
@@ -91,7 +93,6 @@ export function createDrawbluffStageHud(input: DrawbluffStageHudInput): RoomStag
   return {
     chips: [{ key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' }],
     roster: createRoster(input),
-    // No stage in this game has a deadline.
     timer: null,
     secondaryChips: [],
   };

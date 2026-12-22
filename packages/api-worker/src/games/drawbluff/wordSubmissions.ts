@@ -3,11 +3,11 @@ import {
   SUBMISSION_PUBLICATION_GATE,
   type WordSubmissionAdapter,
 } from '../../platform/wordSupply/submissionAdapter';
+import { getDrawbluffWordId, parseDrawbluffPrompt } from './promptText';
 import {
   DRAWBLUFF_WORD_BATCH_LIMIT,
   DRAWBLUFF_WORD_REVIEW_VERSION,
   drawbluffCandidateSchema,
-  getDrawbluffWordId,
   isDrawbluffReviewAccepted,
   parseDrawbluffCandidates,
 } from './wordEditorial';
@@ -70,7 +70,8 @@ export const drawbluffWordSubmissionAdapter: WordSubmissionAdapter = {
         )
         .bind(
           publication.identity,
-          candidate.word,
+          // Items stored before display text kept full-width punctuation publish converted too.
+          parseDrawbluffPrompt(candidate.word).text,
           candidate.category,
           publication.now,
           publication.itemId,

@@ -14,6 +14,7 @@ import { toast } from '@/components/AppToaster';
 import type { KeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import type { RoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { type ScopedDraft, useScopedDraft } from '@/features/room/hooks/useScopedDraft';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import {
@@ -111,6 +112,8 @@ export interface UseStepInteractionInput {
 }
 
 export interface StepInteraction {
+  /** Undefined outside a step; null when this viewer owes no response. */
+  readonly readiness: RoomActionReadiness | undefined;
   readonly message: string | null;
   readonly progress: NightStepProgress | null;
   readonly completionProgress: StepPresentation['progress'];
@@ -166,7 +169,8 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
   const { presentation, draftIdentity, describeConfirmation, submit, narration } = input;
   const { commands, hasPendingDurable, resolvePortrait, progress = null } = input;
   const { isReadingRoomInformation = false } = input;
-  const isSuspended = isNarrationSuspended(narration) || isReadingRoomInformation;
+  const narrationHeld = isNarrationSuspended(narration);
+  const isSuspended = narrationHeld || isReadingRoomInformation;
   // The seats are a draft of the step's answer: they freeze while the room's work runs (a
   // registered reader of the room's work outside a key, DESIGN.md 按键: seats are not fields).
   const hasPendingCommand = commands.holds('any') || hasPendingDurable;
@@ -261,6 +265,17 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     onPress: handleActionPress,
   });
   return {
+    readiness: stepReadiness({
+      presentation,
+      resultNotice,
+      narrationHeld,
+      isReadingRoomInformation,
+      hasPendingDurable,
+      hasPendingCommand,
+      interaction,
+      actions,
+      seats: seatPicking.model,
+    }),
     message: presentation?.message ?? null,
     progress,
     completionProgress: presentation?.progress ?? null,
@@ -284,6 +299,33 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
           })
         : null,
   };
+}
+
+function stepReadiness(input: {
+  readonly presentation: StepPresentation | null;
+  readonly resultNotice: RoomZoneInteraction | null;
+  readonly narrationHeld: boolean;
+  readonly isReadingRoomInformation: boolean;
+  readonly hasPendingDurable: boolean;
+  readonly hasPendingCommand: boolean;
+  readonly interaction: RoomZoneInteraction | null;
+  readonly actions: readonly RoomPlayerAction[];
+  readonly seats: StepInteraction['seatSelection'];
+}): StepInteraction['readiness'] {
+  const { presentation, interaction, actions, seats } = input;
+  if (presentation === null) return undefined;
+  if (!presentation.isActor) return null;
+  if (input.resultNotice === null && presentation.actions.length === 0) return null;
+  if (input.narrationHeld) return 'narration';
+  if (input.isReadingRoomInformation) return 'disabled';
+  if (input.hasPendingDurable) return 'pending';
+  if (interaction?.kind === 'confirm' && interaction.confirmKey.submit === undefined)
+    return 'ready';
+  if (interaction === null && actions.some((action) => action.press.kind === 'open'))
+    return 'ready';
+  if (input.hasPendingCommand) return 'busy';
+  if (interaction !== null || (seats !== null && seats.eligible.length > 0)) return 'ready';
+  return 'disabled';
 }
 
 function isAvailable(action: PresentedAction): boolean {

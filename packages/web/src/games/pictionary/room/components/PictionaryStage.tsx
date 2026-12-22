@@ -9,15 +9,12 @@ import {
 } from '@game-judge/game-engine/games/pictionary/public';
 import { useState } from 'react';
 
+import type { SeatDrawing } from '@/features/drawing/model/useSeatDrawingDraft';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 
-import {
-  type PictionaryTaskInput,
-  usePictionaryAutoSubmission,
-} from '../hooks/usePictionaryAutoSubmission';
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryEndedStage, PictionaryGalleryStage } from './PictionaryGalleryStage';
 import { PictionaryTaskStage } from './PictionaryTaskStage';
@@ -32,6 +29,10 @@ interface PictionaryStageProps {
   readonly remainingSeconds: number | null;
   /** The settle is overdue past its grace period: the host may retry it. */
   readonly isOverdue: boolean;
+  readonly submitSequence: ReadyRoomSession<
+    PictionaryState,
+    PictionaryPublicCommand
+  >['submitSequence'];
   readonly session: PictionaryRoomSession;
   /** The room's single-flight submit; seat actions pass `{ controlledSeat }`. */
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
@@ -58,15 +59,14 @@ function PictionaryStageContent({
   remainingSeconds,
   isOverdue,
   session,
+  submitSequence,
   submit,
   openReview,
 }: PictionaryStageProps) {
   if (state.phase === 'lobby') {
     throw new Error('[FAIL-FAST] Pictionary lobby must use the shared seat workspace');
   }
-  const [inputs] = useState(() => new Map<number, PictionaryTaskInput>());
-  const autoSubmission = usePictionaryAutoSubmission(state, userId, session, inputs);
-
+  const [inputs] = useState(() => new Map<number, string | SeatDrawing>());
   if (state.phase === 'gallery') {
     return (
       <div className="pictionary-stage">
@@ -101,17 +101,18 @@ function PictionaryStageContent({
         isOverdue={isOverdue}
         isHost={isHost}
         retryKey={retryKey}
-        waitingLabel="等待推进…"
+        waitingLabel={state.phase === 'answering' ? null : '等待推进…'}
       />
       <PictionaryTaskStage
         inputs={inputs}
+        submitSequence={submitSequence}
+        session={session}
         state={state}
         effectiveSeat={effectiveSeat}
         controlledSeat={controlledSeat}
         userId={userId}
         submit={submit}
-        isExpired={remainingSeconds === 0}
-        autoSubmission={autoSubmission}
+        remainingSeconds={remainingSeconds}
       />
     </div>
   );

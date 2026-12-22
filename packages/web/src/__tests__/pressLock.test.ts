@@ -234,7 +234,7 @@ const BAD_JSX: readonly (readonly [string, string])[] = [
   ],
   [
     'an opacity Pressable, key face behind ?:',
-    '<Pressable>{on ? <span className="picker-option">p</span> : null}</Pressable>',
+    '<Pressable>{on ? <span className="game-box">p</span> : null}</Pressable>',
   ],
   [
     'a face Pressable around a non-key',

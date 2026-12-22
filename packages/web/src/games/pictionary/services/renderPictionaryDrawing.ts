@@ -11,6 +11,7 @@ import { createDrawingRenderer } from '@/features/drawing/services/createDrawing
 
 export const {
   painter: pictionaryDrawingPainter,
+  hasVisibleInk: hasPictionaryInk,
   createFillElement: createPictionaryFillElement,
   renderDrawing: renderPictionaryDrawing,
 } = createDrawingRenderer({

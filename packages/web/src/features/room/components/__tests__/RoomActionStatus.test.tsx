@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
+import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 
 import { RoomActionStatus } from '../RoomActionStatus';
@@ -80,6 +81,19 @@ it('renders the shell phase status as the one compact status', () => {
 
   rerender(<RoomActionStatus {...props} isAudioPlaying />);
   expect(screen.getByTestId(TESTIDS.audioWaitingMessage)).toHaveTextContent('语音播报中…');
+});
+
+it('puts the step timer inside the prompt and hides it during narration', () => {
+  const props = {
+    model: { ...EMPTY_ACTIONS, message: '请选择目标' },
+    isAudioPlaying: false,
+    board: SHELL_BOARD,
+    stepDeadlineAt: Date.now() + 5000,
+  };
+  const { rerender } = render(<RoomActionStatus {...props} />);
+  expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('请选择目标 5 秒后结算');
+  rerender(<RoomActionStatus {...props} isAudioPlaying />);
+  expect(screen.queryByRole('timer')).toBeNull();
 });
 
 it('shows a status message and progress outside the board', () => {
@@ -162,5 +176,5 @@ it('keeps notices inside the one bar with or without a game status, through audi
   rerender(<RoomActionStatus {...props} isAudioPlaying />);
   expect(bars()).toHaveLength(1);
   expect(bars()[0]).toHaveTextContent('语音播报中…');
-  expect(screen.getAllByText('猩红之子：7号')).toHaveLength(1);
+  expect(screen.getAllByText(wholeText('猩红之子：7号'))).toHaveLength(1);
 });

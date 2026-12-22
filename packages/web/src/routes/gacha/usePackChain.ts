@@ -4,6 +4,7 @@
  */
 import { useRef, useState } from 'react';
 
+import { type PackLook, pickPackLook } from '@/features/gacha/pack/packLook';
 import type { GachaOpenResponse, PackType } from '@/features/gacha/services/gachaApi';
 import { gachaLog } from '@/utils/logger';
 
@@ -13,7 +14,22 @@ export interface PackChain {
   readonly id: number;
   readonly packType: PackType;
   readonly planned: number;
+  /**
+   * Each planned pack's look, by its place in the run, fixed when the run starts: the first is the
+   * look of the pack the player opened, the rest are drawn fresh. A look is only the bag's print,
+   * never a hint of what is inside, so the next pack's can be warmed before it is opened.
+   */
+  readonly looks: readonly PackLook[];
   readonly opened: readonly GachaOpenResponse[];
+}
+
+/** The look of the pack at `index` in `chain`. */
+export function packLookAt(chain: PackChain, index: number): PackLook {
+  const look = chain.looks[index];
+  if (look === undefined) {
+    throw new Error(`[FAIL-FAST] pack chain ${chain.id} has no pack ${index} of ${chain.planned}`);
+  }
+  return look;
 }
 
 /**
@@ -86,14 +102,16 @@ export function usePackChain() {
     commit({ phase: chain.opened.length >= 2 ? 'summary' : 'dismissed', chain });
   }
 
-  /** A new run; its first request starts with it. */
-  function start(packType: PackType, planned: number): void {
+  /** A new run whose first pack wears `firstLook`; its first request starts with it. */
+  function start(firstLook: PackLook, planned: number): void {
     const current = viewRef.current;
     if (current.phase !== 'idle' && current.phase !== 'dismissed') misuse('start', current);
     if (!Number.isInteger(planned) || planned < 1) {
       throw new Error(`[FAIL-FAST] pack chain: a run opens at least one pack, got ${planned}`);
     }
-    const chain: PackChain = { id: nextId.current++, packType, planned, opened: [] };
+    const { packType } = firstLook;
+    const looks = [firstLook, ...Array.from({ length: planned - 1 }, () => pickPackLook(packType))];
+    const chain: PackChain = { id: nextId.current++, packType, planned, looks, opened: [] };
     commit({ phase: 'pack', chain, index: 0, pack: null, landed: false });
   }
 

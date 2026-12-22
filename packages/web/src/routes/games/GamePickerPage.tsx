@@ -1,148 +1,54 @@
 import './GamePickerPage.css';
 
-import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
-import { GameCover } from '@/components/GameCover';
-import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { TabList, TabPanel, Tabs } from '@/components/Tabs';
-import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
+import { gamePickerTierPath } from '@/features/navigation/model/gamePaths';
 import {
-  GAME_PICKER_FIRST_TIER,
-  gamePickerOptions,
-  type GamePickerPurpose,
+  GAME_PICKER_TITLE,
+  gamePickerEntries,
+  parseGamePickerPurpose,
 } from '@/features/navigation/model/gamePicker';
-import type { ClientGameModeOption } from '@/games/catalog';
-import type { GameHomeTier } from '@/games/model/GameHome';
+import { useWarmGamePickerTiers } from '@/features/navigation/useWarmGamePicker';
 import { TESTIDS } from '@/testids';
 
-const TIER_TABS: readonly { readonly tier: GameHomeTier; readonly label: string }[] = [
-  { tier: 'main', label: '主游戏' },
-  { tier: 'mini', label: '小游戏' },
-];
-
-function parseTier(value: string): GameHomeTier {
-  const tab = TIER_TABS.find((item) => item.tier === value);
-  if (tab === undefined) throw new Error(`[FAIL-FAST] Unknown game tier tab: ${value}`);
-  return tab.tier;
-}
-
-const PURPOSE_TITLE: Record<GamePickerPurpose, string> = {
-  create: '创建游戏',
-  guide: '选择游戏图鉴',
-};
-
-function readPurpose(value: string | null): GamePickerPurpose {
-  if (value === 'create' || value === 'guide') return value;
-  throw new Error(`Unsupported game picker purpose "${String(value)}"`);
-}
+import { GameBox } from './GameBox';
+import { GameCabinet, GameShelf, GameShelfLabel } from './GameCabinet';
 
 /**
- * How a tier lays out its games: the main games as full-width cover cards, the mini games as a
- * two-column grid of cover tiles.
- */
-const TIER_LAYOUT: Record<GameHomeTier, 'card' | 'tile'> = {
-  main: 'card',
-  mini: 'tile',
-};
-
-/**
- * The game's cover. `priority` marks the page's largest first paint (the first main card), the
- * one image fetched at high priority; the mini tab opens after a tap, past the first paint.
- */
-function PickerCover({ option, priority }: { option: ClientGameModeOption; priority: boolean }) {
-  return (
-    <span className="picker-cover">
-      <GameCover
-        media={{ src: option.artUrl, Icon: option.Icon, fill: option.coverFill }}
-        className="picker-cover-art"
-        priority={priority}
-      />
-    </span>
-  );
-}
-
-function GameOption({
-  option,
-  layout,
-  priority,
-  onSelect,
-}: {
-  option: ClientGameModeOption;
-  layout: 'card' | 'tile';
-  priority: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <Pressable
-      pressFeedback="face"
-      fullWidth
-      data-testid={TESTIDS.gameModePickerOption(option.gameType)}
-      onClick={onSelect}
-    >
-      <span className={`picker-option picker-option-${layout}`}>
-        <PickerCover option={option} priority={priority} />
-        <span className="picker-option-copy">
-          <span className="picker-option-title">{option.displayName}</span>
-          <span className="picker-option-subtitle">{option.subtitle}</span>
-        </span>
-      </span>
-    </Pressable>
-  );
-}
-
-/**
- * Game picker opened from Home. One tab per tier shows all of that tier's games, each as its
- * cover with its name and one line of subtitle; the whole cover is the target.
+ * The game picker's entry page (`/games?purpose=`), opened from Home to create a room or to read a
+ * game's guide: a cabinet filling the first screen with two boxes, the main games and the mini
+ * games, each shelf's board printed with how many games its box holds. A box opens its tier's
+ * shelf.
  */
 export function GamePickerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const purpose = readPurpose(searchParams.get('purpose'));
-  const [tier, setTier] = useState<GameHomeTier>(GAME_PICKER_FIRST_TIER);
-
-  const select = (option: ClientGameModeOption) => {
-    void navigate(
-      purpose === 'create'
-        ? gameConfigCreatePath(option.gameType)
-        : gameGuidePath(option.gameType, null),
-    );
-  };
-
-  const tierOptions = gamePickerOptions(purpose, tier);
-  const layout = TIER_LAYOUT[tier];
+  const purpose = parseGamePickerPurpose(searchParams.get('purpose'));
+  useWarmGamePickerTiers(purpose);
 
   return (
-    <main className="picker" data-testid={TESTIDS.gameModePickerModal}>
-      <ScreenHeader title={PURPOSE_TITLE[purpose]} />
+    <main className="picker picker-fill" data-testid={TESTIDS.gamePickerEntryPage}>
+      <ScreenHeader title={GAME_PICKER_TITLE[purpose]} />
       <div className="picker-body">
-        <Tabs value={tier} onValueChange={(value) => setTier(parseTier(value))}>
-          <div className="picker-tabs">
-            <TabList
-              label="游戏分类"
-              variant="segmented"
-              items={TIER_TABS.map(({ tier: tabTier, label }) => ({
-                value: tabTier,
-                label,
-                testId: TESTIDS.gameModePickerTab(tabTier),
-              }))}
-            />
-          </div>
-          <TabPanel value={tier}>
-            <div className={`picker-options-${layout}`}>
-              {tierOptions.map((option, index) => (
-                <GameOption
-                  key={option.gameType}
-                  option={option}
-                  layout={layout}
-                  priority={tier === 'main' && index === 0}
-                  onSelect={() => select(option)}
+        <GameCabinet fill>
+          <GameShelf columns={1} items={gamePickerEntries(purpose)} itemKey={(entry) => entry.tier}>
+            {(entry, index) => (
+              <>
+                <GameBox
+                  size="entry"
+                  name={entry.label}
+                  count={entry.count}
+                  image={entry.art}
+                  priority={index === 0}
+                  testId={TESTIDS.gamePickerEntryBox(entry.tier)}
+                  onSelect={() => void navigate(gamePickerTierPath(purpose, entry.tier))}
                 />
-              ))}
-            </div>
-          </TabPanel>
-        </Tabs>
+                <GameShelfLabel>{`${entry.count} 款`}</GameShelfLabel>
+              </>
+            )}
+          </GameShelf>
+        </GameCabinet>
       </div>
     </main>
   );

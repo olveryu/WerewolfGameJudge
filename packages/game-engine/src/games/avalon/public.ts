@@ -10,6 +10,7 @@ export {
   avalonAssistantRequestSchema,
   buildAvalonAssistantContext,
 } from './assistant/context';
+export { avalonActionId } from './commands/actionId';
 export type { AvalonCommand, AvalonInternalCommand, AvalonPublicCommand } from './commands/types';
 export {
   AVALON_REASONS,

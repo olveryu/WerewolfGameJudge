@@ -61,6 +61,12 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { name: '页面不存在' })).toBeDefined();
   });
 
+  it("fails an unknown tier of the game picker to the route's error page", async () => {
+    renderAt('/games/xyz?purpose=create');
+    expect(await screen.findByRole('heading', { name: '出错了' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('页面遇到问题，已自动上报。');
+  });
+
   it('replaces player routes with the maintenance page when enabled', async () => {
     vi.mocked(fetchMaintenance).mockResolvedValue({ ...maintenance, enabled: true });
     renderAt('/room/1234');

@@ -2,6 +2,7 @@
  * 阿瓦隆房间：按权威阶段渲染大厅（座位表）、晚上、组队、投票、出牌、湖仙、刺杀与终局。
  */
 
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   type AvalonState,
   getAvalonOccupiedSeatCount,
@@ -28,6 +29,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import { boardRevealProgress } from '@/features/room/model/RoomBoardStatus';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
@@ -88,6 +90,8 @@ function AvalonRoomContent(
   props: AvalonRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
   const screen = useAvalonRoomState(props);
+  const actionId = avalonActionId(screen.state);
+  const actionScope = `${actionId}:${screen.effectiveSeat}`;
   const rolePreview = useOverlayContent(screen.rolePreviewId);
   const config = screen.state.config;
   const isLobby = screen.state.phase.kind === 'lobby';
@@ -121,7 +125,6 @@ function AvalonRoomContent(
   const isVotePending = phase.kind === 'vote' && historyPendingSeats !== null;
   const isVoting = isVotePending && historyPendingSeats.length > 0;
   const isQuest = phase.kind === 'quest' && historyPendingSeats !== null;
-  const isQuestPending = isQuest && historyPendingSeats.length > 0;
   const historyStatus =
     historySummary === null || currentStatus === null || viewModel === null
       ? null
@@ -144,16 +147,22 @@ function AvalonRoomContent(
                   : statusContext === null
                     ? currentStatus
                     : `${statusContext} · ${currentStatus}`,
-            // 状态句唯一来源是 avalonRoomAdapter（投票/出牌进行中给不能提交者的说明、全员提交后
-            // 的结算倒计时句）；与阶段句重复时不再显示。
             message:
               screen.shellModel.playerActions.message === currentStatus
                 ? null
                 : screen.shellModel.playerActions.message,
-            progress: isVoting
-              ? `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`
-              : isQuestPending && phase.kind === 'quest'
-                ? `已出牌 ${phase.teamSeats.length - historyPendingSeats.length}/${phase.teamSeats.length}`
+            progress: isVotePending
+              ? boardRevealProgress(
+                  `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`,
+                  phase.deadlineAt,
+                  screen.voteModalOpen,
+                )
+              : isQuest
+                ? boardRevealProgress(
+                    `已出牌 ${phase.teamSeats.length - historyPendingSeats.length}/${phase.teamSeats.length}`,
+                    phase.deadlineAt,
+                    screen.questModalOpen,
+                  )
                 : null,
             isVoting,
           },
@@ -178,8 +187,8 @@ function AvalonRoomContent(
           .submit(
             confirmation.mode === 'accuse' ? '指认' : '提前刺杀',
             confirmation.mode === 'accuse'
-              ? { type: 'avalon.assassin.accuse', seat: confirmation.seat }
-              : { type: 'avalon.assassin.earlyStrike', seat: confirmation.seat },
+              ? { actionId, type: 'avalon.assassin.accuse', seat: confirmation.seat }
+              : { actionId, type: 'avalon.assassin.earlyStrike', seat: confirmation.seat },
             {
               controlledSeat: screen.controlledSeat,
               actionKey,
@@ -195,7 +204,7 @@ function AvalonRoomContent(
       screen
         .submit(
           '查验',
-          { type: 'avalon.lady.check', seat },
+          { actionId, type: 'avalon.lady.check', seat },
           { controlledSeat: screen.controlledSeat, actionKey, transportFailure: 'toastAndRethrow' },
         )
         .then(
@@ -252,10 +261,7 @@ function AvalonRoomContent(
   // 开关状态住在 hook（screen.setVoteModalOpen 等），与底部动作区共用。
   const { setVoteModalOpen, setQuestModalOpen } = screen;
   const voteAutoKeyRef = useRef<string | null>(null);
-  const voteRoundKey =
-    viewModel === null
-      ? null
-      : `${viewModel.questResults.length}:${screen.state.rejectStreak}:${screen.state.leaderSeat}`;
+  const voteRoundKey = actionScope;
   useEffect(() => {
     if (viewModel === null || viewModel.phase !== 'vote') {
       setVoteModalOpen(false);
@@ -269,8 +275,7 @@ function AvalonRoomContent(
     }
   }, [viewModel, voteRoundKey, setVoteModalOpen, isReading]);
   const questAutoKeyRef = useRef<string | null>(null);
-  const questRoundKey =
-    viewModel === null ? null : `${viewModel.questResults.length}:${screen.effectiveSeat}`;
+  const questRoundKey = actionScope;
   useEffect(() => {
     if (viewModel === null || viewModel.phase !== 'quest') {
       setQuestModalOpen(false);
@@ -313,7 +318,12 @@ function AvalonRoomContent(
     />
   );
   const gameConfiguration = (
-    <RoomGameSummary title="阿瓦隆" playerCount={config.numberOfPlayers} settings={settings}>
+    <RoomGameSummary
+      title="阿瓦隆"
+      playerCount={config.numberOfPlayers}
+      settings={settings}
+      collapsed={screen.state.phase.kind === 'viewing'}
+    >
       {board}
     </RoomGameSummary>
   );
@@ -362,7 +372,6 @@ function AvalonRoomContent(
               kind: 'seats',
               boardStatus: historyStatus,
               contextHeader: null,
-              informationLayout: historySummary !== null ? 'scroll-with-seats' : 'fixed',
               beforeSeatBoard: <>{isPreGame && gameConfiguration}</>,
             }
       }
@@ -408,15 +417,15 @@ function AvalonRoomContent(
                 />
               )}
               <AvalonVoteModal
+                key={`vote:${actionScope}`}
                 viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
-                remainingSeconds={screen.phaseRemainingSeconds}
-                isOverdue={screen.isOverdue}
+                deadlineAt={phase.kind === 'vote' ? phase.deadlineAt : null}
                 isHost={screen.isHost}
                 voteKey={(vote) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.vote(vote), '投票', (actionKey) =>
                     screen.submit(
                       '投票',
-                      { type: 'avalon.team.vote', vote },
+                      { actionId, type: 'avalon.team.vote', vote },
                       { controlledSeat: screen.controlledSeat, actionKey },
                     ),
                   )
@@ -426,6 +435,7 @@ function AvalonRoomContent(
               />
               {teamPick.content !== null ? (
                 <AvalonTeamPickModal
+                  key={`team:${actionScope}:${teamPick.content}:${screen.teamPickOpening}`}
                   open={teamPick.open}
                   onExitComplete={teamPick.onExitComplete}
                   viewModel={viewModel}
@@ -435,15 +445,15 @@ function AvalonRoomContent(
                 />
               ) : null}
               <AvalonQuestModal
+                key={`quest:${actionScope}`}
                 viewModel={screen.questModalOpen && viewModel.phase === 'quest' ? viewModel : null}
-                remainingSeconds={screen.phaseRemainingSeconds}
-                isOverdue={screen.isOverdue}
+                deadlineAt={phase.kind === 'quest' ? phase.deadlineAt : null}
                 isHost={screen.isHost}
                 playKey={(play) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.questPlay(play), '出牌', (actionKey) =>
                     screen.submit(
                       '出牌',
-                      { type: 'avalon.quest.play', play },
+                      { actionId, type: 'avalon.quest.play', play },
                       { controlledSeat: screen.controlledSeat, actionKey },
                     ),
                   )
@@ -452,6 +462,7 @@ function AvalonRoomContent(
                 onClose={() => setQuestModalOpen(false)}
               />
               <AvalonLadyResultModal
+                key={`lady:${actionScope}`}
                 result={
                   showLadyResult && ladyResult !== null
                     ? {
@@ -466,7 +477,7 @@ function AvalonRoomContent(
                   (actionKey) =>
                     screen.submit(
                       '确认查验结果',
-                      { type: 'avalon.lady.acknowledge' },
+                      { actionId, type: 'avalon.lady.acknowledge' },
                       { controlledSeat: screen.controlledSeat, actionKey },
                     ),
                 )}

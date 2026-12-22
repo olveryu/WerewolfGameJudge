@@ -15,15 +15,24 @@ import { SCAFFOLD_IDENTITY_ID, SCAFFOLD_NIGHT_ROLE_ID } from './scaffoldIds.mjs'
 
 export const REPORT_STEP_COUNT = 9;
 
+/** The widths `scripts/game-box/export.py` writes a box picture at (gameBoxArt.ts reads both). */
+const GAME_BOX_ART_WIDTHS = [440, 880];
+
 /**
- * The art files the scaffold identities draw, by the scaffold ids (`scaffoldIds.mjs`, the
- * same source the templates' `__SCAFFOLD_*_ID__` tokens render from) and the paths the web templates
- * import. The generator never borrows another game's files, so the generated `revealArt.ts` /
- * `roleAvatars.ts` fail to load until every one exists. `kind` tells an 864×1536 line art mask
- * from the dealt card's 1024px portrait and a 512px role portrait.
+ * The art files a generated game must supply: its box on the game picker, and what the scaffold
+ * identities draw, by the scaffold ids (`scaffoldIds.mjs`, the same source the templates' `__SCAFFOLD_*_ID__` tokens render from) and the paths the web templates
+ * import. The generator never borrows another game's files, so the generated `home.ts` /
+ * `revealArt.ts` / `roleAvatars.ts` fail to load until every one exists. `kind` tells the game
+ * picker's box picture (both exported widths, with its cut size in
+ * `packages/web/src/assets/game-box/sizes.json`: scripts/game-box/README.md) from an 864×1536 line
+ * art mask, the dealt card's 1024px portrait and a 512px role portrait.
  */
 export function scaffoldArtFiles(gameId, capabilities) {
   return [
+    ...GAME_BOX_ART_WIDTHS.map((width) => ({
+      kind: 'boxArt',
+      file: `packages/web/src/assets/game-box/${gameId}-${width}.webp`,
+    })),
     ...(capabilities.identityViewing
       ? [
           {
@@ -93,10 +102,7 @@ export function buildIntegrationReport({
     ? ` 共享步骤、客户端交互和清单登记已接通，但 TODO 示例不是批准玩法。补齐 \`nightScenarios.ts\` 的正式命令场景及步骤/文案覆盖，缺场景或未完成文案必须失败；按 [清单审批流程](docs/catalogues/README.md) 报告差异，确认后显式运行 \`catalogue:update --reviewed ${gameId}-night\`。不自动创建基准、不用 \`-u\` 批准。`
     : '';
   const requiredArt = scaffoldArtFiles(gameId, capabilities);
-  const artNote =
-    requiredArt.length === 0
-      ? ''
-      : ` **必须先补本游戏自己的图**（生成器不借别家素材，缺任一文件时开牌/立绘模块加载即失败，tsc 拦不住）：${requiredArt.map(({ file }) => `\`${file}\``).join('、')}；身份定稿后按真实身份 id 换名并在 \`assets/revealArt.ts\`、\`assets/roleAvatars.ts\` 登记。`;
+  const artNote = ` **必须先补本游戏自己的图**（生成器不借别家素材，缺任一文件时首页/开牌/立绘模块加载即失败，tsc 拦不住）：${requiredArt.map(({ file }) => `\`${file}\``).join('、')}。桌游盒图按 \`scripts/game-box/README.md\` 出图、把原图存为 \`assets/game-box/raw/${gameId}.webp\`，再运行 \`python3 scripts/game-box/export.py\` 写出两档宽度与 \`sizes.json\` 里的裁切尺寸；身份图定稿后按真实身份 id 换名并在 \`assets/revealArt.ts\`、\`assets/roleAvatars.ts\` 登记。`;
   const wordSupplyMode = features.wordSupply;
   const requiredTestRows = resolveFeatureTestRequirements(features, {
     gameId,
@@ -121,7 +127,7 @@ export function buildIntegrationReport({
 | --- | --- |
 | 游戏 ID / 特征 | \`${gameId}\` / ${formatFeatureSummary(features)} |
 | 生产态 / 首页可见 | ${production ? '是 / 是' : '否 / 否（注册但隐藏）'} |
-| 布局 / 展示 | ${capabilities.identityViewing ? '全阶段共享座位盘' : '大厅座位盘、开局后工作区'}；${home.displayName} / ${home.subtitle} |
+| 布局 / 展示 | ${capabilities.identityViewing ? '全阶段共享座位盘' : '大厅座位盘、开局后工作区'}；${home.displayName} |
 | 奖励占位值 | ${rewardsRow} |
 | 战绩基线 | ${statsRow} |
 

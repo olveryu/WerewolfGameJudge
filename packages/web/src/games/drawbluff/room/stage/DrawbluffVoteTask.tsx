@@ -11,7 +11,6 @@ import IconSearchOutline from '~icons/ion/search-outline';
 
 import type { DrawbluffArtwork, DrawbluffSubmittedLine } from './DrawbluffAnswerTask';
 import { DrawbluffArtworkCard } from './DrawbluffArtworkCard';
-import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
 import { DrawbluffSubmittedFooter } from './DrawbluffSubmittedFooter';
 import { layoutVoteChoices } from './drawbluffVoteLayout';
 
@@ -23,20 +22,20 @@ export interface DrawbluffVoteChoice {
 }
 
 export type DrawbluffVoteTaskProps = {
+  readonly remainingSeconds: number | null;
   readonly artwork: DrawbluffArtwork;
   readonly choices: readonly DrawbluffVoteChoice[];
 } & (
   | {
       readonly viewer: 'guesser';
       readonly reactionChips: ReactNode;
-      readonly vote:
-        | {
-            readonly kind: 'choosing';
-            readonly selected: string | null;
-            readonly onSelect: (choiceId: string) => void;
-            readonly submitPress: KeySpec;
-          }
-        | { readonly kind: 'submitted'; readonly line: DrawbluffSubmittedLine };
+      readonly vote: {
+        readonly confirmed: string | null;
+        readonly line: DrawbluffSubmittedLine | null;
+        readonly selected: string | null;
+        readonly onSelect: (choiceId: string) => void;
+        readonly submitPress: KeySpec;
+      };
     }
   | { readonly viewer: 'artist'; readonly prompt: string }
   | { readonly viewer: 'spectator' }
@@ -56,24 +55,26 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
     ) : (
       <RoomTaskHeading icon={<IconSearchOutline />} title="找出真正的题目" />
     );
+  const vote = props.viewer === 'guesser' ? props.vote : null;
+  const expired = props.remainingSeconds === 0;
   const footer =
-    props.viewer !== 'guesser' ? null : props.vote.kind === 'submitted' ? (
+    vote === null ? null : vote.line !== null &&
+      (vote.selected === null || vote.selected === vote.confirmed) ? (
       <DrawbluffSubmittedFooter
-        title={`已投：${props.vote.line.text}`}
+        title={`已投：${vote.line.text}`}
         testId={TESTIDS.drawbluffVoteSubmitted}
-        focus={props.vote.line.focus}
-        onFocused={props.vote.line.onFocused}
+        focus={vote.line.focus}
+        onFocused={vote.line.onFocused}
       />
     ) : (
-      <Button disabled={props.vote.selected === null} {...props.vote.submitPress}>
-        确认选择
+      <Button disabled={expired || vote.selected === null} {...vote.submitPress}>
+        {vote.line === null ? '确认选择' : '确认改票'}
       </Button>
     );
   return (
     <RoomTaskFrame
       gameType="drawbluff"
       header={header}
-      maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffVoteTask}
       footer={footer}
@@ -94,7 +95,7 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
       />
       <div className="drawbluff-vote-choices-scroll">
         {props.viewer === 'guesser' ? (
-          <VoteGrid choices={props.choices} vote={props.vote} />
+          <VoteGrid choices={props.choices} vote={props.vote} expired={expired} />
         ) : (
           <ul className="drawbluff-choice-list">
             {props.choices.map((choice) => (
@@ -110,11 +111,12 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
 function VoteGrid({
   choices,
   vote,
+  expired,
 }: {
+  readonly expired: boolean;
   readonly choices: readonly DrawbluffVoteChoice[];
   readonly vote: Extract<DrawbluffVoteTaskProps, { viewer: 'guesser' }>['vote'];
 }) {
-  const choosing = vote.kind === 'choosing' ? vote : null;
   return (
     <DraftFieldset legend="选择真正的题目">
       <div className="drawbluff-choices">
@@ -124,9 +126,9 @@ function VoteGrid({
               variant="secondary"
               fullWidth
               data-testid={TESTIDS.drawbluffVoteChoice}
-              pressed={choosing !== null && choosing.selected === choice.id}
-              disabled={choosing === null || choice.isOwn}
-              onClick={choosing === null ? undefined : () => choosing.onSelect(choice.id)}
+              pressed={(vote.selected ?? vote.confirmed) === choice.id}
+              disabled={expired || choice.isOwn}
+              onClick={() => vote.onSelect(choice.id)}
             >
               <span className="drawbluff-choice-label">
                 <span>{choice.label}</span>

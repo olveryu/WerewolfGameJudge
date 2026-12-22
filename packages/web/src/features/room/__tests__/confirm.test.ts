@@ -40,24 +40,4 @@ describe('shared room confirmation entry points', () => {
 
     expect(alertStore.getSnapshot()?.title).toBe('确认袭击1号？');
   });
-
-  it('hands back a way to take the unanswered question away', () => {
-    const onConfirm = vi.fn();
-    const withdraw = confirmAction({ label: '跳过 3 号本回合？', onConfirm });
-    expect(alertStore.getSnapshot()).not.toBeNull();
-
-    withdraw();
-
-    expect(alertStore.getSnapshot()).toBeNull();
-    expect(onConfirm).not.toHaveBeenCalled();
-  });
-
-  it('never withdraws a newer question with an older one', () => {
-    const withdrawFirst = confirmAction({ label: '第一问？', onConfirm: vi.fn() });
-    confirmAction({ label: '第二问？', onConfirm: vi.fn() });
-
-    withdrawFirst();
-
-    expect(alertStore.getSnapshot()?.title).toBe('第二问？');
-  });
 });

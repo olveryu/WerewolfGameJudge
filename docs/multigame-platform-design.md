@@ -573,6 +573,7 @@ interface GameStateCodec<TState extends BaseGameState<string>> {
 - DO SQLite 与内部回执用权威 state codec。HTTP 用户回执、WebSocket 同步、命令回执和广播遵循同一个 `snapshotDelivery` 策略：
   - `shared`：同桌信任，允许所有连接读取完整状态。一次广播只序列化一帧。
   - `perViewer`：一次广播只解析、规范化一次权威状态，逐连接按 `userId` 投影并校验视图和房间身份。投影不得修改输入；视图结构不同须提供 `viewCodec`，否则用 state codec 校验。不得跨广播缓存。
+  - Drawbluff、DrawGuess 和 Pictionary 的画作 PUT 在返回内部命令的已提交回执时，按路由所属模块的策略处理回执原版本的快照（含重放）。查看者始终是认证用户，不是代控席或系统执行者。视图解析失败或游戏、房间号、房主与权威状态不符时，走统一错误处理，不返回权威状态。
   - 每个 Worker 游戏模块必须显式选择。脚手架的共享示例只适合可公开完整状态的游戏；新增私有信息时必须同时调整策略、客户端 codec 与多用户测试。
 - shared protocol parser 只校验 envelope、revision 和 discriminator，然后调用 codec。
 - codec 拒绝未知字段、缺失 required field、非法 enum 和错误 game type。
@@ -646,7 +647,7 @@ game-engine、Worker 和客户端依赖不同。Zod 和 Cloudflare effect 不应
 - Worker 账户层的 `matchPolicy.ts` 只依赖产品奖励参数与协议 ID，不导入游戏组合层。跨层契约逐游戏核对奖励策略及参数。无奖励游戏不参与对局结算。狼人杀按座位统计、记录结算时间并延迟两小时可见；常规完局按事实写统计，更新账户时不覆盖上次结算时间。
 - engine catalog 提供纯 engine definition。
 - Worker catalog 为每个 engine 补充 runtime schema 和 effect handler。
-- client catalog 为每个游戏补充 UI 和 navigation metadata。首页、公告、战绩选择器、试听和卡包封面仅展示投产游戏；房间号加入、按 ID 查名称及既有历史查询仍面向完整目录。静态工厂只登记一次，页面按 ID 首次请求时初始化，成功和失败都共享同一个 Promise。
+- client catalog 为每个游戏补充 UI 和 navigation metadata。首页、公告、战绩选择器、试听和卡包封面仅展示投产游戏；房间号加入、按 ID 查名称及既有历史查询仍面向完整目录。战绩按 ID 解析所有支持统计的游戏；未投产游戏房内的玩家战绩固定显示当前游戏，累计统计和历史对局均不切换到默认游戏。静态工厂只登记一次，页面按 ID 首次请求时初始化，成功和失败都共享同一个 Promise。
 - state codec 由游戏模块提供，Worker persistence、HTTP client 和 realtime client 引用同一个实例。
 
 同一个运行环境内部不再分别维护 create、dispatch、effect 和 display registry。
@@ -959,9 +960,15 @@ delete 和 WebSocket upgrade 都先解析 active directory row，再用 `idFromS
 
 这是一条可以向前恢复的 workflow，不依赖一次 catch rollback。
 
-Web 按房主、游戏和配置的规范化请求保存建房意图。同一服务实例合并在途请求；不同实例复用同一个 `creationId` 时，成功或终态拒绝只清理对应的意图与 ID。另一实例已完成清理时不改变回执，也不清除新一轮请求。ID 仍存在但属于不同意图、存储损坏或 ID 无效仍报错。共享存储不提供跨标签页原子建房锁。
+Web 只在 IndexedDB 中保存规范化请求键（房主、游戏和配置）与唯一的 `creationId`。同源同存储分区的页面通过短 `readwrite` 事务获取或创建 ID，提交后才发 HTTP，不在事务中等待网络，也不依赖 Web Locks。网络结果未知、429 或 5xx 保留原 ID。成功或终态拒绝后，另一短事务仅删除键与 ID 都匹配的记录；迟到回执不能删除新一代或其他配置。ID 属于其他意图、记录损坏或存储失败均报错，不降级。建房已成功但清理失败时提示已创建的房号，拒绝后清理失败保留两个错误。
+
+建房服务入口要求当前会话非空且与预期房主匹配。同一实例只合并同一会话、同一请求的在途操作。IndexedDB 提交后、发送 HTTP 前同步复核会话引用：换人、退出或同账号重新登录均取消原操作，不发送、不清理，原房主另行发起时仍复用未决 ID。同会话刷新令牌不影响建房。会话引用只留在内存，不进入意图键或请求。
+
+切换时不读取、迁移、双写或删除旧 localStorage 建房记录。升级后重试旧未决请求，或回滚后重试新版未决请求，可能使用不同 ID；若服务器已成功而客户端未确认，可能多建一个房间。回滚代码不会合并两份存储，不保证跨版本去重。
 
 DO 初始化时按 `creationId` 重新核对 D1 的实例、房主、游戏和配置。只有创建中的实例能写入初始状态；`active` 重试只能重放已有状态，不能用建房配置重建丢失的对局。删除抢先完成或开始时，旧请求不能重新激活房间，HTTP 返回 409，定时任务不再向删除中的记录写创建失败。
+
+仅当 DO 重新核对的目录记录为 `active`、身份与配置完全匹配且成功读取 `room_state` 确认无行时，建房返回 HTTP 409 `room_authority_lost`。即使调用方先前读到 `creating`，也只告警并上报异常，不记创建失败、不重建或更改目录。Web 结束匹配的建房意图，提示用户另行创建，不自动换 ID 重发。普通驱逐后仍可重放；读取、解码等异常不是丢失证明，仍按服务端故障处理，保留原 ID。
 
 `creating` 或 `failed(create)` 的 row 会按 5 分钟周期持续重试，直到初始化成功。创建时间超过 24 小时仍未完成的 create saga，与过期的 `active` 房间一样由每日 `expireStaleRooms` 转入 `deleting`（actor 为 `system:room-expiry`），再走删除 saga：DO 有未交付的 pending effect 时删除保持阻塞，不会丢弃；已无 pending effect 时才清空 DO 存储并释放房号。这样一次永久失败的建房不会长期占用四位房号并无限重试。
 
@@ -1167,11 +1174,16 @@ Active room host screen 使用已解析的 game module 的 codec 创建 typed li
 /room/:roomCode
 ```
 
-`RoomResolverScreen` 先要求登录（无 session 时渲染 `RoomAuthGate` / 小程序 `RoomMiniProgramAuthFailure`，因为 `POST /room/get` 需鉴权），再读取 room metadata，最后选择 client game module。游戏 room screen 永远不会在没有用户的情况下挂载。用户和 QR code 不需要知道 `/fib/room` 与 `/room` 的区别。
+`RoomPage` 通过 `RequireUser` 要求登录（`POST /room/get` 需鉴权），再读取房间目录，最后选择游戏模块。公开链接和二维码只含房号。
+
+- 手输房号或打开分享链接时，进入该码当前对应的实例。建房成功、最近房间快捷入口及列表、管理列表已经知道实例，导航时在路由状态中携带 `roomId`，即使预查在线，入房时也必须核对。
+- 目录查询按账号、房号和本次访问隔离。离开再进或切码再返回时，旧的焦点重查即使还在进行，新访问也独立查询，不读取旧缓存或等待旧响应。绑定实例和替换建房历史状态不触发额外查询。
+- 建房时 `GameRoom` 从历史状态移除 `entryReason` 防止刷新重放，保留 `roomId`。`RoomMetadataResolver` 在本次访问内持有创建目标和一次性分享提示，只向目标实例的目录房主传递。首次同步前目录重查失败或连接被拒，重试仍可触发提示；实际查看者以房主身份就绪并打开分享面板后才消费，之后目录恢复或断线重连不再自动弹出，不影响手动分享。
+- `RoomLinkScope` 在页面动画分支之外为当前账号和房号保留首次解析的实例。焦点重取、断线、终态关闭及从同码子页返回（即使没有路由状态）都不会换房。离开房间流程、切换账号或房号会清除这份内存绑定；不新增存储或目录请求。
 
 失败行为：
 
-- 房间不存在：显示“房间不存在”，不进入任何 game screen。
+- 房间不存在或同码已换实例：释放旧连接，显示“房间不存在”，可返回首页重新输码。不加载替换游戏、不向它发送命令或登记最近记录。网络失败仍可重试原查询。
 - Game type 未知：显示“暂不支持该游戏类型”，记录准确类型并停止。
 - Metadata 与 state 类型不一致：显示房间完整性错误并停止。
 

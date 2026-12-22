@@ -1,5 +1,5 @@
 /**
- * createPictionaryStageHud: the information bar for answering, transition and settling, built
+ * createPictionaryStageHud: the information bar for answering and transition, built
  * from real engine states — the relay step chip, the submission roster and the phase countdown.
  */
 
@@ -38,7 +38,7 @@ function hud(state: PictionaryState, remainingSeconds: number | null) {
 function markHostReady(state: PictionaryState): PictionaryState {
   const decision = pictionaryEngine.decide(
     state,
-    createPictionaryCommand(state, { type: 'pictionary.task.ready.set', isReady: true }, 0),
+    createPictionaryCommand(state, { type: 'pictionary.text.submit', text: '第一棒' }, 0),
     {
       actor: { kind: 'user', userId: 'host-1' },
       controlledSeat: null,
@@ -71,12 +71,12 @@ describe('createPictionaryStageHud', () => {
     expect(hud(playPictionaryTestRound(), null)).toBeNull();
   });
 
-  it('shows the step, the submission roster and the prompt countdown on the opening step', () => {
+  it('shows the step, the submission roster without a prompt countdown on the opening step', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
-    expect(hud(state, 30)).toEqual({
+    expect(hud(state, null)).toEqual({
       chips: [{ key: 'step', label: `第 1/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
-      roster: { ...SUBMISSION_ROSTER, chipLabel: '已交 0/4' },
-      timer: { label: '出题', remainingSeconds: 30, totalSeconds: 45 },
+      roster: { ...SUBMISSION_ROSTER, chipLabel: '已交 0/4', settlementSeconds: null },
+      timer: null,
       secondaryChips: [],
     });
   });
@@ -85,7 +85,7 @@ describe('createPictionaryStageHud', () => {
     const state = markHostReady(
       playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
     );
-    expect(hud(state, 30)?.roster?.chipLabel).toBe('已交 1/4');
+    expect(hud(state, null)?.roster?.chipLabel).toBe('已交 1/4');
   });
 
   it('badges a handed-in seat success and a still-working seat muted', () => {
@@ -100,36 +100,6 @@ describe('createPictionaryStageHud', () => {
     });
     expect(seats.getSeat(0).statusBadge).toEqual({ label: '已提交', tone: 'success' });
     expect(seats.getSeat(1).statusBadge).toEqual({ label: '作答中', tone: 'muted' });
-  });
-
-  it('labels the countdown by the kind of step', () => {
-    const drawing = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
-    expect(hud(drawing, 100)?.timer).toEqual({
-      label: '作画',
-      remainingSeconds: 100,
-      totalSeconds: 120,
-    });
-    const guess = playPictionaryTestRound({ stopAt: { stepIndex: 2, phase: 'answering' } });
-    expect(hud(guess, 40)?.timer).toEqual({
-      label: '猜词',
-      remainingSeconds: 40,
-      totalSeconds: 45,
-    });
-  });
-
-  it('reads 不限时 for an untimed step and fails fast when the deadline disagrees', () => {
-    const answering = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
-    const untimed: PictionaryState = {
-      ...answering,
-      config: { ...answering.config, guessDurationSeconds: null },
-    };
-    expect(hud(untimed, null)?.timer).toEqual({
-      label: '出题',
-      remainingSeconds: null,
-      totalSeconds: null,
-    });
-    expect(() => hud(untimed, 30)).toThrow(/disagrees/);
-    expect(() => hud(answering, null)).toThrow(/disagrees/);
   });
 
   it('counts down the handoff without a roster', () => {
@@ -150,15 +120,5 @@ describe('createPictionaryStageHud', () => {
       config: { ...state.config, transitionDurationSeconds: 0 },
     };
     expect(hud(instant, 0)?.timer).toBeNull();
-  });
-
-  it('keeps the submission roster while collecting, with no countdown', () => {
-    const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'settling' } });
-    expect(hud(state, null)).toEqual({
-      chips: [{ key: 'step', label: `第 1/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
-      roster: { ...SUBMISSION_ROSTER, chipLabel: '已交 0/4' },
-      timer: null,
-      secondaryChips: [],
-    });
   });
 });

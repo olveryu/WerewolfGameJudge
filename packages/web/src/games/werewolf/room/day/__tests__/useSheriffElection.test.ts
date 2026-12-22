@@ -66,7 +66,7 @@ function renderElection(gameState: GameState, submit: SubmitMock = submitMock())
       gameState,
       effectiveSeat: 0,
       isHost: true,
-      remainingSeconds: null,
+      deadlineAt: null,
       submit,
     }),
   );

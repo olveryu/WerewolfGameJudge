@@ -1,4 +1,5 @@
 /** Real D1 failure-window coverage for feedback publication and reconciliation. */
+import * as Sentry from '@sentry/cloudflare';
 import { env, SELF } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -27,7 +28,9 @@ function createProvider() {
   };
 }
 
-it('keeps the accepted issue visible after D1 failure and reconciles without a second create', async () => {
+it('keeps the accepted issue visible after D1 failure and reconciles without a second create', async ({
+  onTestFinished,
+}) => {
   const owner = await createAnonymousSession();
   const other = await createAnonymousSession();
   const db = createDb(env.DB);
@@ -53,7 +56,13 @@ it('keeps the accepted issue visible after D1 failure and reconciles without a s
   await env.DB.prepare(
     "CREATE TRIGGER reject_feedback BEFORE INSERT ON feedbacks BEGIN SELECT RAISE(FAIL, 'injected local failure'); END",
   ).run();
+  const capture = vi.spyOn(Sentry, 'captureException');
+  onTestFinished(() => capture.mockRestore());
   const uncertain = await syncFeedbackDelivery(db, github, delivery);
+  expect(capture).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+    tags: { module: 'feedback-delivery' },
+    extra: { deliveryId: delivery.id },
+  });
   expect(uncertain.status).toBe('uncertain');
   expect(await readFeedbackHistory(db, owner.user.id)).toMatchObject([
     { id: input.id, githubIssueNumber: null, syncStatus: 'uncertain' },

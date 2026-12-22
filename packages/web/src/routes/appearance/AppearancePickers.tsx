@@ -10,7 +10,7 @@ import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
 import { getRarityGlow, getRaritySelectedTint } from '@/config/rarityVisual';
-import { collectionCellLoading } from '@/features/product/collectionGrid';
+import { COLLECTION_GRID_CLASS, collectionCellLoading } from '@/features/product/collectionGrid';
 import { REWARD_TYPE_OF_COSMETIC_TAB } from '@/features/product/components/CosmeticTabs';
 import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import { RewardStill, stillRewardOf } from '@/features/product/components/RewardStill';
@@ -370,7 +370,7 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
   switch (state.activeTab) {
     case 'avatar':
       return (
-        <div className="appearance-grid" data-kind="avatar">
+        <div className={`appearance-grid ${COLLECTION_GRID_CLASS}`}>
           {!state.readOnly && state.rarityFilter === 'all' && (
             <UploadCell
               hasCustomAvatar={state.customAvatarUrl !== null}
@@ -382,7 +382,7 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
       );
     case 'frame':
       return (
-        <div className="appearance-grid">
+        <div className={`appearance-grid ${COLLECTION_GRID_CLASS}`}>
           <StillGrid
             tab="frame"
             items={state.frameGrid}
@@ -394,7 +394,7 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
       );
     case 'flair':
       return (
-        <div className="appearance-grid">
+        <div className={`appearance-grid ${COLLECTION_GRID_CLASS}`}>
           <StillGrid
             tab="flair"
             items={state.flairGrid}
@@ -406,19 +406,19 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
       );
     case 'nameStyle':
       return (
-        <div className="appearance-grid">
+        <div className={`appearance-grid ${COLLECTION_GRID_CLASS}`}>
           <NameStyleGrid state={state} />
         </div>
       );
     case 'effect':
       return (
-        <div className="appearance-grid">
+        <div className={`appearance-grid ${COLLECTION_GRID_CLASS}`}>
           <PetGrid state={state} />
         </div>
       );
     case 'seatAnimation':
       return (
-        <div className="appearance-grid">
+        <div className={`appearance-grid ${COLLECTION_GRID_CLASS}`}>
           <StillGrid
             tab="seatAnimation"
             items={state.seatAnimationGrid}

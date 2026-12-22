@@ -6,6 +6,9 @@ import { AppDialog } from '@/components/AppDialog';
 import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
 import { type GroupHold, useGroupHold } from '@/components/keyGroup';
+import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
+import { WholeTermsText } from '@/components/WholeTermsText';
+import { TESTIDS } from '@/testids';
 import IconClose from '~icons/ion/close';
 
 /**
@@ -137,6 +140,7 @@ export function DecisionDialog({
             className="decision-dialog"
             motion="pop"
             data-density={density}
+            data-pinned-end-scroller={density === 'flush' ? undefined : true}
             data-size={size}
             data-has-close-button={closeButtonLabel !== undefined && onCloseProp !== null}
             data-testid={testId}
@@ -169,11 +173,20 @@ export function DecisionDialog({
                   data-tone={subtitleTone}
                   data-testid={subtitleTestId}
                 >
-                  {subtitle}
+                  <WholeTermsText text={subtitle} />
                 </AppDialog.Description>
               )}
               {children}
-              {actions.kind === 'keys' && <DialogKeys keys={actions.keys} isDismissHeld={isHeld} />}
+              {actions.kind === 'keys' && (
+                <DialogKeys
+                  keys={actions.keys}
+                  isDismissHeld={isHeld}
+                  testId={TESTIDS.decisionDialogKeys}
+                  {...(density === 'flush'
+                    ? {}
+                    : { className: PINNED_END_ROW_CLASS, ref: trackPinnedEndRow })}
+                />
+              )}
             </Fragment>
           </AppDialog.Content>
         </AppDialog.Positioner>

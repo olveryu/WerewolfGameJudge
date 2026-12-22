@@ -1,3 +1,4 @@
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerViewModel,
   type SecrethitlerState,
@@ -88,10 +89,90 @@ it('preselects an eligible chancellor and explains why the president cannot be s
   fireEvent.click(screen.getByTestId('secrethitler-nomination-confirm'));
   expect(input.submit).toHaveBeenCalledWith(
     '预选总理',
-    { type: 'secrethitler.government.preselect', chancellorSeatId: candidate },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.government.preselect',
+      chancellorSeatId: candidate,
+    },
     { actionKey: 'secrethitler-nominate', controlledSeat: state.phase.presidentSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
+});
+
+it.each(['preselect', 'final'])('resets the %s candidate if reopened during exit', async (step) => {
+  let state = fixture('election');
+  if (state.phase.kind !== 'election') throw new Error('Expected election');
+  const president = state.phase.presidentSeat;
+  const [locked, draft, next] = getSecrethitlerViewModel(state, president).eligibleChancellorSeats;
+  if (locked === undefined || draft === undefined || next === undefined)
+    throw new Error('Expected three candidates');
+  const final = step === 'final';
+  if (final)
+    state = sendSecrethitlerSeatCommand(state, president, {
+      type: 'secrethitler.government.preselect',
+      actionId: secrethitlerActionId(state),
+      chancellorSeatId: locked,
+    });
+  const input = props(state, president);
+  const sheet = (open: boolean) => <SecrethitlerActionSheet open={open} screen={input} />;
+  const view = render(sheet(true));
+  const row = (seat: number) => screen.getByTestId(`secrethitler-nomination-row-${seat}`);
+  const selected = () =>
+    state.livingSeats.filter((seat) => row(seat).getAttribute('aria-checked') === 'true');
+  const confirm = () => screen.getByTestId('secrethitler-nomination-confirm');
+  if (final) fireEvent.click(row(locked));
+  fireEvent.click(row(draft));
+  const old = confirm();
+  view.rerender(sheet(false));
+  expect(selected()).toEqual([draft]);
+  view.rerender(sheet(true));
+  expect(selected()).toEqual(final ? [locked] : []);
+  fireEvent.click(old);
+  expect(input.submit).not.toHaveBeenCalled();
+  if (final) fireEvent.click(row(locked));
+  else expect(confirm()).toBeDisabled();
+  fireEvent.click(row(next));
+  fireEvent.click(confirm());
+  expect(input.submit).toHaveBeenCalledTimes(1);
+  expect(input.submit).toHaveBeenCalledWith(
+    final ? '提名总理' : '预选总理',
+    {
+      type: final ? 'secrethitler.government.nominate' : 'secrethitler.government.preselect',
+      actionId: secrethitlerActionId(state),
+      chancellorSeatId: next,
+    },
+    { actionKey: 'secrethitler-nominate', controlledSeat: president },
+  );
+  await waitFor(() => expect(input.closeAction).toHaveBeenCalledTimes(1));
+});
+
+it('does not let a delayed success close a reopened picker', async () => {
+  const state = fixture('election');
+  if (state.phase.kind !== 'election') throw new Error('Expected election');
+  const input = props(state, state.phase.presidentSeat);
+  const [candidate] = input.viewModel.eligibleChancellorSeats;
+  if (candidate === undefined) throw new Error('Expected candidate');
+  let finish: () => void = () => {
+    throw new Error('Expected pending submission');
+  };
+  input.submit.mockImplementationOnce(
+    () =>
+      new Promise<boolean>((resolve) => {
+        finish = () => resolve(true);
+      }),
+  );
+  const view = render(<SecrethitlerActionSheet open screen={input} />);
+  fireEvent.click(screen.getByTestId(`secrethitler-nomination-row-${candidate}`));
+  fireEvent.click(screen.getByTestId('secrethitler-nomination-confirm'));
+  expect(input.submit).toHaveBeenCalledTimes(1);
+  view.rerender(<SecrethitlerActionSheet open={false} screen={input} />);
+  view.rerender(<SecrethitlerActionSheet open screen={input} />);
+  expect(screen.getByTestId(`secrethitler-nomination-row-${candidate}`)).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await act(async () => finish());
+  expect(input.closeAction).not.toHaveBeenCalled();
 });
 
 it('starts final nomination with the preselection and preserves a failed submission for retry', async () => {
@@ -103,6 +184,7 @@ it('starts final nomination with the preselection and preserves a failed submiss
   const second = candidates[1];
   if (first === undefined || second === undefined) throw new Error('Expected two candidates');
   state = sendSecrethitlerSeatCommand(state, president, {
+    actionId: secrethitlerActionId(state),
     type: 'secrethitler.government.preselect',
     chancellorSeatId: first,
   });
@@ -120,7 +202,11 @@ it('starts final nomination with the preselection and preserves a failed submiss
   await waitFor(() => expect(input.submit).toHaveBeenCalled());
   expect(input.submit).toHaveBeenCalledWith(
     '提名总理',
-    { type: 'secrethitler.government.nominate', chancellorSeatId: second },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.government.nominate',
+      chancellorSeatId: second,
+    },
     { actionKey: 'secrethitler-nominate', controlledSeat: president },
   );
   expect(input.closeAction).not.toHaveBeenCalled();
@@ -195,7 +281,7 @@ it('shows hands only to their authorized office and submits the actual available
   await confirmLabeled(label);
   expect(input.submit).toHaveBeenCalledWith(
     label,
-    { type: 'secrethitler.policy.presidentDiscard', policy },
+    { actionId: secrethitlerActionId(state), type: 'secrethitler.policy.presidentDiscard', policy },
     { actionKey: 'secrethitler-policy-discard-0', controlledSeat: state.phase.presidentSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
@@ -223,10 +309,30 @@ it('submits a vote directly and closes after success', async () => {
   fireEvent.click(screen.getByTestId('secrethitler-vote-yes'));
   expect(input.submit).toHaveBeenCalledWith(
     '赞成',
-    { type: 'secrethitler.government.castVote', vote: 'ja' },
+    { actionId: secrethitlerActionId(state), type: 'secrethitler.government.castVote', vote: 'ja' },
     { actionKey: 'secrethitler-vote-ja', controlledSeat: 1 },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
+});
+
+it('locks both choices when the vote deadline has passed', () => {
+  const state = fixture('voting');
+  if (state.phase.kind !== 'voting') throw new Error('Expected voting');
+  const input = props(
+    {
+      ...state,
+      phase: {
+        ...state.phase,
+        votes: { 0: 'ja', 1: 'nein', 2: 'ja', 3: 'ja', 4: 'ja', 5: 'ja', 6: 'ja', 7: 'ja' },
+        deadlineAt: Date.now() - 1000,
+      },
+    },
+    1,
+  );
+  render(<SecrethitlerActionSheet open screen={input} />);
+  expect(screen.getByRole('timer')).toHaveTextContent('揭晓中…');
+  expect(screen.getByRole('button', { name: '赞成' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '反对' })).toBeDisabled();
 });
 
 it('renders vote choice cards with distinct images and no ballot selected yet', () => {
@@ -336,7 +442,12 @@ it('submits the chancellor enact command for the tapped policy card', async () =
   await confirmLabeled(label);
   expect(input.submit).toHaveBeenCalledWith(
     label,
-    { type: 'secrethitler.policy.chancellorResolve', action: 'enact', policy },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.policy.chancellorResolve',
+      action: 'enact',
+      policy,
+    },
     { actionKey: 'secrethitler-policy-enact-0', controlledSeat: state.phase.chancellorSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
@@ -355,7 +466,7 @@ it.each([
   await confirmLabeled(label);
   expect(input.submit).toHaveBeenCalledWith(
     label,
-    { type: 'secrethitler.policy.vetoRespond', approve },
+    { actionId: secrethitlerActionId(state), type: 'secrethitler.policy.vetoRespond', approve },
     {
       actionKey: `secrethitler-veto-${approve ? 'approve' : 'reject'}`,
       controlledSeat: state.phase.presidentSeat,
@@ -374,7 +485,11 @@ it('confirms a veto request before submitting and keeps the hand after a failed 
   await confirmLabeled('请求否决');
   expect(input.submit).toHaveBeenCalledWith(
     '请求否决',
-    { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.policy.chancellorResolve',
+      action: 'veto',
+    },
     { actionKey: 'secrethitler-veto-request', controlledSeat: state.phase.chancellorSeat },
   );
   expect(input.closeAction).not.toHaveBeenCalled();
@@ -383,6 +498,7 @@ it('confirms a veto request before submitting and keeps the hand after a failed 
 it('shows the cast ballot as selected and keeps the other card unselected', () => {
   let state = fixture('voting');
   state = sendSecrethitlerSeatCommand(state, 1, {
+    actionId: secrethitlerActionId(state),
     type: 'secrethitler.government.castVote',
     vote: 'ja',
   });

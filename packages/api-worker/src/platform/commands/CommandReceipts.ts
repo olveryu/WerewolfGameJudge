@@ -31,6 +31,7 @@ interface RawCommandReceipt extends Record<string, SqlStorageValue> {
 }
 
 export interface StoredCommandReceipt {
+  readonly revision: number;
   readonly result: RoomCommandResult<BaseGameState<GameType>>;
   readonly randomSeed: string;
 }
@@ -151,6 +152,7 @@ export class CommandReceipts {
     }
     return {
       result,
+      revision,
       randomSeed: parseNonEmptyString(row.random_seed, 'command_receipts.random_seed'),
     };
   }

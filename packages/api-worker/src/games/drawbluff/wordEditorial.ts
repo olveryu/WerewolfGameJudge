@@ -8,6 +8,11 @@ import { z } from 'zod';
 import { type AiContext, AiOutputValidationError } from '../../platform/ai/aiError';
 import { createLogger } from '../../platform/observability/logger';
 import { parseGeneratedCandidateBatch } from '../../platform/wordSupply/generatedCandidates';
+import {
+  DRAWBLUFF_PROMPT_MAX_LENGTH,
+  drawbluffPromptKeySchema,
+  parseDrawbluffPrompt,
+} from './promptText';
 
 const log = createLogger('drawbluff-word-editorial');
 
@@ -15,24 +20,6 @@ export const DRAWBLUFF_WORD_BATCH_LIMIT = 1;
 export const DRAWBLUFF_WORD_PROMPT_VERSION = 'drawbluff-generation-v2';
 export const DRAWBLUFF_WORD_REVIEW_VERSION = 'drawbluff-review-v2';
 
-const PROMPT_MAX_LENGTH = 32;
-
-const prompt = z
-  .string()
-  .trim()
-  .min(2)
-  .max(PROMPT_MAX_LENGTH)
-  .refine(
-    (value) =>
-      Array.from(value).every((character) => {
-        const code = character.codePointAt(0);
-        return code !== undefined && code >= 32 && code !== 127;
-      }),
-    '题目不能包含控制字符',
-  )
-  // Prompts sit among player-typed fake answers; digits are written as Chinese numerals.
-  // A regex (not a refine) so the rule reaches submitters through the spec's JSON Schema.
-  .regex(/^[^0-9]*$/, '题目不能包含阿拉伯数字');
 const explanation = z.string().trim().min(2).max(180);
 
 /**
@@ -43,7 +30,7 @@ const explanation = z.string().trim().min(2).max(180);
 const DRAWBLUFF_LENGTH_BANDS = [
   { min: 2, max: 4 },
   { min: 5, max: 9 },
-  { min: 10, max: PROMPT_MAX_LENGTH },
+  { min: 10, max: DRAWBLUFF_PROMPT_MAX_LENGTH },
 ] as const;
 export type DrawbluffLengthBand = (typeof DRAWBLUFF_LENGTH_BANDS)[number];
 
@@ -80,7 +67,7 @@ export function pickDrawbluffTargetLength(
   return band;
 }
 export const drawbluffCandidateSchema = z.strictObject({
-  word: prompt,
+  word: drawbluffPromptKeySchema,
   category: wordCategoryIdSchema,
   potentialIssues: z.array(explanation).max(4),
 });
@@ -92,7 +79,7 @@ export const drawbluffReviewsSchema = z.strictObject({
   reviews: z
     .array(
       z.strictObject({
-        word: prompt,
+        word: drawbluffPromptKeySchema,
         reason: explanation,
         qualityChecks: z.strictObject({
           isDrawable: z.boolean(),
@@ -107,19 +94,14 @@ export const drawbluffReviewsSchema = z.strictObject({
 });
 type DrawbluffReview = z.output<typeof drawbluffReviewsSchema>['reviews'][number];
 
+/** Stores the prompt's display text; identity and duplicates use its key (`promptText.ts`). */
 function normalizeCandidate(
   candidate: DrawbluffWordCandidate,
   category: WordCategoryId,
 ): DrawbluffWordCandidate {
   if (candidate.category !== category)
     throw new AiOutputValidationError('categoryMismatch', 'Drawbluff generated category mismatch');
-  return { ...candidate, word: prompt.parse(candidate.word.normalize('NFKC')) };
-}
-
-export async function getDrawbluffWordId(word: string): Promise<string> {
-  const canonical = prompt.parse(word.normalize('NFKC'));
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
-  return `drawbluff:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+  return { ...candidate, word: parseDrawbluffPrompt(candidate.word).text };
 }
 
 export function decodeGeneratedDrawbluffCandidates(
@@ -144,7 +126,7 @@ export function decodeGeneratedDrawbluffCandidates(
       }
       return candidate;
     },
-    getIdentity: ({ word }) => word,
+    getIdentity: ({ word }) => parseDrawbluffPrompt(word).key,
   });
 }
 
@@ -158,8 +140,9 @@ export function parseDrawbluffCandidates(
     .parse(value);
   return parsed.candidates.flatMap((item) => {
     const candidate = normalizeCandidate(item, category);
-    if (seen.has(candidate.word)) return [];
-    seen.add(candidate.word);
+    const { key } = parseDrawbluffPrompt(candidate.word);
+    if (seen.has(key)) return [];
+    seen.add(key);
     return [candidate];
   });
 }
@@ -177,7 +160,10 @@ export function parseDrawbluffReviews(
     throw new AiOutputValidationError('reviewCountMismatch', 'Drawbluff review count mismatch');
   return parsed.reviews.map((review, index) => {
     const candidate = candidates[index];
-    if (candidate === undefined || prompt.parse(review.word.normalize('NFKC')) !== candidate.word)
+    if (
+      candidate === undefined ||
+      parseDrawbluffPrompt(review.word).key !== parseDrawbluffPrompt(candidate.word).key
+    )
       throw new AiOutputValidationError('reviewIdentityMismatch', 'Drawbluff review word mismatch');
     return { ...review, word: candidate.word };
   });

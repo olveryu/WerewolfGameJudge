@@ -2,8 +2,10 @@
 import type { SheriffElectionResult } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
-import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
+import {
+  boardRevealProgress,
+  type RoomBoardStatusModel,
+} from '@/features/room/model/RoomBoardStatus';
 import { getSheriffWaitingMessage } from '@/games/werewolf/room/day/sheriffElectionPlayerActions';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
@@ -16,13 +18,7 @@ export function getHudSummary(model: SheriffElectionPanelModel, isHost = false):
   const { view } = model;
   if (view.finalResult !== null) return getResultSummary(view.finalResult);
   if (view.speakingInstruction !== null) return `发言顺序：${view.speakingInstruction}`;
-  if (view.voteProgress !== null) {
-    const { submittedCount, eligibleCount } = view.voteProgress;
-    if (submittedCount >= eligibleCount) {
-      return formatSettleCountdown(model.remainingSeconds, '投票');
-    }
-    return '投票中';
-  }
+  if (view.voteProgress !== null) return '投票中';
   if (view.phase === 'registration') {
     if (view.canCancelRegistration) return '你已报名，可在底部撤回报名';
     if (isHost) return '请结束报名';
@@ -40,6 +36,7 @@ export function buildSheriffElectionBoardStatus(
   model: SheriffElectionPanelModel,
   isHost: boolean,
   phaseLabel = '白天',
+  voteDialogOpen = false,
 ): RoomBoardStatusModel {
   const { view } = model;
   const progress = view.voteProgress;
@@ -53,8 +50,15 @@ export function buildSheriffElectionBoardStatus(
   return {
     context: `${phaseLabel} · 警长竞选 · ${phase}${isVoting ? '中' : ''}`,
     contextTestId: TESTIDS.sheriffElectionHudPhase,
-    message: view.finalResult !== null || isVoting ? null : getHudSummary(model, isHost),
-    progress: isVoting ? `已投 ${progress.submittedCount}/${progress.eligibleCount}` : null,
+    message: view.finalResult !== null || progress !== null ? null : getHudSummary(model, isHost),
+    progress:
+      progress === null
+        ? null
+        : boardRevealProgress(
+            `已投 ${progress.submittedCount}/${progress.eligibleCount}`,
+            view.canVote ? model.deadlineAt : null,
+            voteDialogOpen,
+          ),
     pendingSeats: isVoting
       ? { seats: progress.pendingSeats, label: '未投票', testId: TESTIDS.sheriffHudPendingSeats }
       : null,

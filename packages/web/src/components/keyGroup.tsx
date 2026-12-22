@@ -171,9 +171,9 @@ function startLogged(scope: string, submit: SubmitKey): Promise<void> {
 
 /**
  * Presses `submit` in `group`: the one entry to a submit key's work. Key components press through
- * it (`useSubmitKey`); a surface that is not a key calls it directly: the room title's long press
- * (after reading `group.running()`), the WeChat entry's automatic attempt in its mount effect
- * (`WechatLoginEntry`, once per launch by `beginAutomaticWechatLoginAttempt`), and the decrypto
+ * it (`useSubmitKey`); a surface that is not a key calls it directly: the WeChat entry's automatic
+ * attempt in its mount effect (`WechatLoginEntry`, once per launch by `beginAutomaticWechatLoginAttempt`)
+ * and the decrypto
  * encryptor select, which submits on change and sits in a `DraftFieldset` that freezes it while
  * the room group runs (`DecryptoTeamSetup`).
  */
@@ -198,11 +198,9 @@ export function pressSubmitKey(group: KeyGroup, submit: SubmitKey): void {
 /**
  * Binds a form's submission to submit key `submit` in `group`: `onSubmit` goes on the `<form>` (it
  * runs after the browser's own field validation); the form's `type="submit"` key carries `submit`,
- * reads its look from the group and swallows the click an Enter dispatches while it runs. The one
- * form binding: a page's own group (`useKeyGroup` `form`) and the room's (a room task's answer
- * row) both use it.
+ * reads its look from the group and swallows the click an Enter dispatches while it runs.
  */
-export function formSubmission(
+function formSubmission(
   group: KeyGroup,
   submit: SubmitKey,
 ): { readonly onSubmit: (event: FormEvent) => void } {

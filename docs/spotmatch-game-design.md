@@ -303,7 +303,7 @@ card有typeId、唯一instanceId、layoutSeed、8个symbolId。
 生成命令实际只执行一次：
 
 ```sh
-corepack pnpm new-game spotmatch --name 一眼成对 --subtitle '同时找相同，抢先出完手牌'
+corepack pnpm new-game spotmatch --name 一眼成对
 ```
 
 基础47文件、17共享注册编辑，报告另计。保留生成报告并逐项处理9步，不重复生成。

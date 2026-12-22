@@ -1,0 +1,47 @@
+/*
+ * A board-game box on the game picker's cabinet (GameBox.tsx): a rendered box picture, cut off its
+ * background with its contact shadow (scripts/game-box/README.md), standing at its shelf's foot.
+ * Its key is the picture's frame; held, it sinks onto its shelf and darkens (components/press.css
+ * --_press-dim), the picture alone, so its shadow on the shelf darkens with it and nothing else.
+ */
+.game-box {
+  --press-depth: var(--space-tight);
+  /* Held, the box sinks onto its shelf; under a hovering mouse it does not rise. */
+  --press-hover-lift: calc(0 * var(--press-depth));
+  --_box-art-shadow: var(--shadow-game-box-art);
+
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    --_press-dim var(--_press-duration, var(--duration-fast)) ease-out;
+}
+
+/* Under a hovering mouse the box stands out from the shelf's back (a deeper shadow); it does not
+   rise, held it sinks. */
+@media (hover: hover) {
+  :enabled:hover > .game-box {
+    --_box-art-shadow: var(--shadow-game-box-art-hover);
+  }
+}
+
+/* The picture at the box's width and its own proportions; a hairline under it on the board. */
+.game-box-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: brightness(var(--_press-dim)) var(--_box-art-shadow);
+}
+
+/* An entry box fills its shelf's height: the picture as large as the bay allows, standing on its
+   board and centred across it. */
+.game-box[data-size='entry'] > .game-box-art {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: contain;
+  object-position: var(--position-game-box-entry);
+}

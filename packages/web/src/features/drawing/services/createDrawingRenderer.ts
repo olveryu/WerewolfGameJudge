@@ -17,9 +17,8 @@ interface DrawingRenderConfig {
   readonly width: number;
   readonly height: number;
   readonly maxBytes: number;
-  readonly backgroundColor: string;
+  readonly backgroundColor: DrawingColor;
   readonly emptyDrawingMessage: string;
-  readonly allowEmptyDrawing?: boolean;
 }
 
 /**
@@ -215,7 +214,7 @@ async function renderDrawing(
   config: DrawingRenderConfig,
   elements: readonly DrawingElement[],
 ): Promise<Blob> {
-  if (elements.length === 0 && config.allowEmptyDrawing !== true) {
+  if (elements.length === 0) {
     throw new Error(config.emptyDrawingMessage);
   }
   const surface = createCanonicalSurface(config, false, '无法创建画作导出画布');
@@ -232,6 +231,28 @@ async function renderDrawing(
   return png;
 }
 
+/** White strokes and erasing the last mark leave history, but no visible artwork. */
+function hasVisibleInk(config: DrawingRenderConfig, elements: readonly DrawingElement[]): boolean {
+  if (!elements.length) return false;
+  const surface = createCanonicalSurface(config, true, '无法创建画作检查画布');
+  try {
+    paintDrawing(config, surface.context, elements);
+    const { data } = surface.context.getImageData(0, 0, config.width, config.height);
+    const background = parseOpaqueHexColor(config.backgroundColor);
+    for (let i = 0; i < data.length; i += 4) {
+      if (
+        data[i] !== background[0] ||
+        data[i + 1] !== background[1] ||
+        data[i + 2] !== background[2]
+      )
+        return true;
+    }
+    return false;
+  } finally {
+    releaseSurface(surface);
+  }
+}
+
 /**
  * Binds game-owned specifications to shared canvas painting, fills and PNG export.
  * @throws Returned operations reject malformed strokes, canvas allocation/read failures or
@@ -246,6 +267,7 @@ export function createDrawingRenderer(config: DrawingRenderConfig) {
   };
   return {
     painter,
+    hasVisibleInk: (elements: readonly DrawingElement[]) => hasVisibleInk(config, elements),
     createFillElement: (
       elements: readonly DrawingElement[],
       point: DrawingPoint,

@@ -10,7 +10,10 @@ import type {
 } from '@game-judge/game-engine/platform/engine';
 import type { RoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import type {
+  BaseGameState,
+  RoomSnapshot,
+} from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 
 import type { Env } from '../../env';
 
@@ -24,6 +27,8 @@ export interface RuntimeCommittedDecision {
   readonly outcome: CommittedCommandOutcome;
   readonly previousLifecycle: CommonGameLifecycle;
   readonly lifecycle: CommonGameLifecycle;
+  readonly phaseChanged: boolean;
+  readonly quietSuccess: boolean;
 }
 
 export type RuntimeDecision =
@@ -66,7 +71,8 @@ export interface RuntimeWorkerEffectContext {
   dispatchInternal(
     commandId: string,
     command: unknown,
-  ): Promise<RoomCommandResult<BaseGameState<GameType>>>;
+    isCurrent?: (state: BaseGameState<GameType>) => boolean,
+  ): Promise<RoomCommandResult<BaseGameState<GameType>> | null>;
   publishUserEvent(userId: string, eventId: string, message: object): Promise<void>;
 }
 
@@ -99,3 +105,13 @@ export interface RuntimeWorkerGameModule {
 }
 
 export type WorkerGameModuleResolver = (gameType: GameType) => RuntimeWorkerGameModule;
+
+export function projectSnapshotForUser(
+  delivery: RuntimeWorkerGameModule['snapshotDelivery'],
+  snapshot: RoomSnapshot<BaseGameState<GameType>>,
+  userId: string,
+) {
+  return delivery.kind === 'shared'
+    ? snapshot
+    : { ...snapshot, state: delivery.prepare(snapshot.state)(userId) };
+}

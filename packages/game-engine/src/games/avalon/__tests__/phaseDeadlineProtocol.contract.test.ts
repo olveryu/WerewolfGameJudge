@@ -18,6 +18,7 @@ import {
   describePhaseDeadlineProtocol,
   type PhaseDeadlineSession,
 } from '../../../platform/room/__tests__/phaseDeadlineScenarios';
+import { avalonActionId } from '../commands/actionId';
 import type { AvalonCommand } from '../commands/types';
 import { AVALON_REASONS, type AvalonDecision } from '../domain/decision';
 import { avalonEngine } from '../engine';
@@ -108,10 +109,19 @@ function armedHarness(): AvalonHarness {
     ackAudio();
   }
   const leader = harness.state().leaderSeat;
-  send({ type: 'avalon.team.preselect', seats: [0, 1] }, asUser(seatUser(leader)));
-  send({ type: 'avalon.team.propose', seats: [0, 1] }, asUser(seatUser(leader)));
+  send(
+    { actionId: avalonActionId(harness.state()), type: 'avalon.team.preselect', seats: [0, 1] },
+    asUser(seatUser(leader)),
+  );
+  send(
+    { actionId: avalonActionId(harness.state()), type: 'avalon.team.propose', seats: [0, 1] },
+    asUser(seatUser(leader)),
+  );
   for (let seat = 0; seat < 5; seat += 1) {
-    send({ type: 'avalon.team.vote', vote: 'approve' }, asUser(seatUser(seat)));
+    send(
+      { actionId: avalonActionId(harness.state()), type: 'avalon.team.vote', vote: 'approve' },
+      asUser(seatUser(seat)),
+    );
   }
   const armed = harness.state().phase;
   if (armed.kind !== 'vote' || armed.deadlineAt === null) {

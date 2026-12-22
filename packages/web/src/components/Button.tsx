@@ -10,6 +10,8 @@ import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
  * revoke): red ink and edge, no fill, so it never outweighs the primary key. `text`: a link-like
  * key with no box (open a record, retry, go back). `stage-secondary`: the secondary key on a dark
  * full-screen stage (the card-pack opening), a translucent veil that stays below the primary key.
+ * Button.css also has `stage-primary`, which only the boot splash's static markup (index.html)
+ * uses, so it is not a variant here.
  */
 type ButtonVariant =
   | 'primary'

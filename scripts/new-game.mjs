@@ -25,7 +25,6 @@ Options:
                              (default: registered but
                              hidden from player surfaces until the go-live step).
   --name <text>              Home display name (default: the game id).
-  --subtitle <text>          Home subtitle (default: a TODO placeholder).
   --icon <ionicon-name>      Home icon (default: game-controller-outline).
   --tier <main|mini>         Home tier (default: mini).
   --xp <n>                   Completion reward XP (default: ${DEFAULT_REWARDS.xpEarned}; rewards=flat only).
@@ -57,9 +56,6 @@ export function parseArgs(argv) {
         break;
       case '--name':
         options.displayName = next();
-        break;
-      case '--subtitle':
-        options.subtitle = next();
         break;
       case '--icon':
         options.iconName = next();

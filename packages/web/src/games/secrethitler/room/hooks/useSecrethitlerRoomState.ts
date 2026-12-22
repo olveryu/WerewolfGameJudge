@@ -2,6 +2,7 @@
  * 组装共享房间控制器；秘密希特勒只负责身份查看与阶段投影。
  */
 
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerOccupiedSeatCount,
   getSecrethitlerUserSeat,
@@ -33,6 +34,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
@@ -56,7 +58,7 @@ import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secret
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 import { useWarmImages } from '@/utils/useWarmImages';
 
-import { SECRETHITLER_ACTION_KEYS } from '../secrethitlerActionKeys';
+import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from '../secrethitlerActionKeys';
 import { SECRETHITLER_POWER_COPY, shouldShowMatchSummary } from '../secrethitlerPresentation';
 import {
   createSecrethitlerHostManagement,
@@ -263,7 +265,6 @@ export function useSecrethitlerRoomState(
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
     onTitlePress: titleActions.handleTitlePress,
-    onTitleLongPress: titleActions.handleTitleLongPress,
     user,
     gachaStatus,
     onUserActionPress: props.onOpenUserSettings,
@@ -291,6 +292,7 @@ export function useSecrethitlerRoomState(
     isSelecting: privateActions.isSelecting,
     history: { hasSettledRecord, onPress: history.open },
   });
+  useRoomActionReadiness(shellModel, room.roomId, revision, nightInteraction.readiness);
   return {
     state,
     shellModel,
@@ -342,7 +344,9 @@ function useSecrethitlerPrivateActions(
 ) {
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [dismissedVoteKey, setDismissedVoteKey] = useState<string | null>(null);
-  const currentActionKey = `${state.gameSequence}:${state.phase.kind}:${state.phase.kind === 'night' ? (state.phase.steps.current?.stepId ?? 'no-step') : state.history.governments.length}:${effectiveSeat}`;
+  const actionId = secrethitlerActionId(state);
+  const currentActionKey = secrethitlerActionScope(state, effectiveSeat);
+  if (actionKey !== null && actionKey !== currentActionKey) setActionKey(null);
   const mustResolveHand =
     (state.phase.kind === 'legislativePresident' && effectiveSeat === state.phase.presidentSeat) ||
     (state.phase.kind === 'legislativeChancellor' && effectiveSeat === state.phase.chancellorSeat);
@@ -375,10 +379,10 @@ function useSecrethitlerPrivateActions(
       const target = formatSeat(seat);
       const command: SecrethitlerCommand =
         targetAction === 'investigate'
-          ? { type: 'secrethitler.action.investigate', targetSeatId: seat }
+          ? { actionId, type: 'secrethitler.action.investigate', targetSeatId: seat }
           : targetAction === 'specialElection'
-            ? { type: 'secrethitler.action.specialElection', targetSeatId: seat }
-            : { type: 'secrethitler.action.execute', targetSeatId: seat };
+            ? { actionId, type: 'secrethitler.action.specialElection', targetSeatId: seat }
+            : { actionId, type: 'secrethitler.action.execute', targetSeatId: seat };
       confirmation.ask({
         context: SECRETHITLER_POWER_COPY[targetAction],
         title:
@@ -432,7 +436,7 @@ function useSecrethitlerPrivateActions(
     openAction: () => setActionKey(currentActionKey),
     closeAction: () => {
       if (phase.kind === 'voting') setDismissedVoteKey(currentActionKey);
-      setActionKey(null);
+      setActionKey((current) => (current === currentActionKey ? null : current));
     },
   };
 }

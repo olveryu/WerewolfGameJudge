@@ -91,7 +91,7 @@ describe('RoomTaskFrame', () => {
   it('fails fast without a visual viewport', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(window, 'visualViewport', 'get').mockReturnValue(null);
-    expect(() => renderFrame()).toThrow('[FAIL-FAST] visualViewport unavailable');
+    expect(() => renderFrame()).toThrow('[FAIL-FAST] window.visualViewport is unavailable');
   });
 
   afterEach(() => {

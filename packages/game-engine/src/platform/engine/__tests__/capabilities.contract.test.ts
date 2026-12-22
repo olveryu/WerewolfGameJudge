@@ -7,16 +7,12 @@
  *
  * Welds used, per switch:
  * - `botsAndTakeover`, `hostConfig`, `botBulkViewing`,
- *   `stageDeadline`, `audioOrchestration`, `gallery`: a marker string
+ *   `audioOrchestration`, `gallery`: a marker string
  *   that only exists in the game's non-test engine source when the
  *   platform wiring is present (the shared seating command, the
- *   per-game config/scaffold commands, the phase expiry guard call,
- *   the audio machinery, the gallery flow). The stageDeadline marker
- *   is the guard call itself, not the `deadlineAt` field name: the
- *   settle countdown skeleton (E-3) also names its arm field
- *   `deadlineAt`, and fibking / undercover — stageDeadline false —
- *   never touch either, so the field name alone would not
- *   discriminate this capability.
+ *   per-game config/scaffold commands, the audio machinery, the gallery flow).
+ * - `stageDeadline`: phaseDeadlineVariants checks the declared effect
+ *   payload and suite membership; the scenarios run the expiry path.
  * - `identityViewing`: the per-game protocol scenario suite
  *   (`identityViewingProtocol.contract.test.ts`) exists exactly for
  *   the games that declare it; those suites pin the behavior itself.
@@ -207,7 +203,7 @@ const EXPECTED_CAPABILITIES: Readonly<Record<GameType, GameEngineCapabilities>> 
     botsAndTakeover: true,
     identityViewing: false,
     revealAnimation: false,
-    stageDeadline: false,
+    stageDeadline: true,
     audioOrchestration: false,
     wordLibrary: true,
     gallery: false,
@@ -258,7 +254,6 @@ const SOURCE_WELDS: readonly {
     capability: 'botBulkViewing',
     marker: (gameType) => `${gameType}.bots.markAllBotsViewed`,
   },
-  { capability: 'stageDeadline', marker: () => 'guardPhaseExpiry' },
   { capability: 'audioOrchestration', marker: () => 'audio' },
   { capability: 'gallery', marker: () => 'gallery' },
 ];

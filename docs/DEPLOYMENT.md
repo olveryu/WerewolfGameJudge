@@ -71,6 +71,56 @@ cross-request error counts, or trace delivery. Transaction mode is a compatibili
 setting; migrate dashboards before switching to streamed spans. Sentry logs no longer
 require `enableLogs` in v11. Self-hosted Sentry must be version 26.4.2 or newer.
 
+### Investigating a stalled room
+
+In **Admin → 房间 → 房间诊断**, submit a four-digit code, a lookback interval
+(15 minutes, 1 hour, 24 hours or 7 days) and optionally a local end time. The Worker clamps
+the start to the last seven days, queries both providers concurrently on demand
+and returns only recognized checkpoints. Times are UTC. Each source reads at
+most 100 rows with an 8-second deadline. Narrow the interval or move its end
+back if results are truncated. Permission errors, missing configuration, rate
+limits and timeouts are not empty results. Old events without an instance ID
+are separate, not evidence that two events belong to the same game.
+
+Before deploying, provision both read-only Worker secrets below. Local development
+uses the same secret names in the ignored Worker `.dev.vars`. The project slug
+and organization match the web release configuration; the Worker reuses the
+existing account and script name. Never use the release token or dashboard cookies.
+The [Sentry Logs retention](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/)
+is 30 days, but the combined view uses the shorter Workers retention. The free
+allowances observed were 5 GB/month for Sentry Logs and 500 MB/day shared by
+Workers observability datasets; ingestion limits can leave gaps in either source.
+
+Use the two read-only log views with the same UTC interval. Start with the four-digit
+code, then restrict to one room instance (`roomId`) and one game in that room.
+Never join reused codes or assume that browser clocks agree.
+
+1. In **Sentry → Logs**, query `roomCode:1234 module:RoomDiagnostics`. Use `event`
+   for checkpoints and `commandId` for a particular attempt and its replays.
+   `room.sync.completed` describes an applied sync, not every broadcast. Compare
+   revisions with subsequent `room.action.ready` or `room.action.blocked`. These
+   describe committed UI models for awaited controls, not visibility to a human.
+   Narrated games distinguish playback, acknowledgement request and confirmed success.
+2. In **Cloudflare → Workers & Pages → Worker → Observability → Events**, filter
+   `roomCode = "1234"` and narrow by `commandId` for a public command. Distinguish
+   replay from a new decision, `domainRejected` from success, and delivery to a socket
+   from application by a browser. For abnormal closes use `roomCode = "1234" AND code = 1006`.
+
+All games share transport diagnostics. Action readiness covers narrated steps in
+Werewolf, Avalon and Secret Hitler, plus awaited room keys in those games, FibKing
+and Undercover. Custom drawing stages and optional controls are not an action
+readiness signal. High-frequency strokes, reactions, guesses and card claims aren't
+logged individually as ordinary successful commands. Missing evidence (offline client,
+expired data, filtering, quota or unsupported control) is **unknown**, not inactivity.
+
+After rollout compare seven complete UTC days including peak traffic against the prior
+week. Check **Cloudflare Observability → Usage** for dropped days and ingestion by
+dataset; the 5% Workers trace sample is separate from Workers Logs and Sentry's 20%
+performance sample. Check **Sentry → Stats & Usage** for Logs bytes and Errors by
+outcome separately (quota, spike protection, client discards). If trace coverage is
+insufficient, adjust only the traces sampling rate; do not sample away individual
+command results. Reverting the diagnostics needs no state or protocol migration.
+
 ### Site Maintenance Mode
 
 After deploying the API Worker and frontend, open `/admin` and sign in with the admin
@@ -113,19 +163,21 @@ treating maintenance as disabled. No database migration or new Cloudflare resour
 
 `packages/api-worker/wrangler.toml` declares the required Worker secrets:
 
-| Secret                  | Purpose                                                        |
-| ----------------------- | -------------------------------------------------------------- |
-| `ADMIN_PASSWORD`        | Admin API authentication                                       |
-| `CF_API_TOKEN`          | Cloudflare Analytics API queries from the admin API            |
-| `GEMINI_API_KEY`        | Gemini AI requests                                             |
-| `TAVILY_API_KEY`        | Free-tier FibKing source discovery and definition verification |
-| `GITHUB_REPO_OWNER`     | GitHub feedback integration configuration                      |
-| `GITHUB_TOKEN`          | Create and update feedback issues and comments                 |
-| `GITHUB_WEBHOOK_SECRET` | Verify feedback webhook signatures                             |
-| `JWT_SECRET`            | Sign access tokens and derive refresh-token successors         |
-| `RESEND_API_KEY`        | Send password-reset email through Resend                       |
-| `WECHAT_APP_ID`         | WeChat `code2Session` client identifier                        |
-| `WECHAT_APP_SECRET`     | WeChat `code2Session` credential                               |
+| Secret                        | Purpose                                                        |
+| ----------------------------- | -------------------------------------------------------------- |
+| `ADMIN_PASSWORD`              | Admin API authentication                                       |
+| `CF_API_TOKEN`                | Cloudflare Analytics API queries from the admin API            |
+| `CF_OBSERVABILITY_READ_TOKEN` | Workers Observability: Read, restricted to the Worker account  |
+| `SENTRY_LOGS_READ_TOKEN`      | Internal integration with Organization: Read (`org:read`)      |
+| `GEMINI_API_KEY`              | Gemini AI requests                                             |
+| `TAVILY_API_KEY`              | Free-tier FibKing source discovery and definition verification |
+| `GITHUB_REPO_OWNER`           | GitHub feedback integration configuration                      |
+| `GITHUB_TOKEN`                | Create and update feedback issues and comments                 |
+| `GITHUB_WEBHOOK_SECRET`       | Verify feedback webhook signatures                             |
+| `JWT_SECRET`                  | Sign access tokens and derive refresh-token successors         |
+| `RESEND_API_KEY`              | Send password-reset email through Resend                       |
+| `WECHAT_APP_ID`               | WeChat `code2Session` client identifier                        |
+| `WECHAT_APP_SECRET`           | WeChat `code2Session` credential                               |
 
 Set each value through Wrangler's interactive prompt. Never put secret values in a command, shell history, committed file, or documentation.
 

@@ -12,7 +12,7 @@ export const PICTIONARY_RULES = defineGameRules({
   gameType: 'pictionary',
   title: '画画接龙玩法',
   heading: '画得像不像不重要，传得离谱才有趣',
-  intro: `一人一道开场题，最后一起看答案。支持 ${PICTIONARY_MIN_PLAYERS} 至 ${PICTIONARY_MAX_PLAYERS} 人，游戏棒数等于玩家人数。时间到时自动收取已写文字和未完成画稿，全部收齐后继续。`,
+  intro: `一人一道开场题，最后一起看答案。支持 ${PICTIONARY_MIN_PLAYERS} 至 ${PICTIONARY_MAX_PLAYERS} 人，游戏棒数等于玩家人数。每棒不限时，点「完成编辑」提交，全员提交后倒计时 5 秒。`,
   cover: pictionaryArt,
   facts: [
     { label: '人数', value: formatRange(PICTIONARY_MIN_PLAYERS, PICTIONARY_MAX_PLAYERS, '人') },
@@ -34,13 +34,13 @@ export const PICTIONARY_RULES = defineGameRules({
         art: 'people-outline',
         rows: [
           ['要做', '看到字就画，看到画就猜'],
-          ['规则', '只看上一棒，到时自动收稿'],
+          ['规则', '只看上一棒，提交后仍可修改'],
         ],
       },
       {
         title: '房主',
         art: 'person-outline',
-        rows: [['可以', '设各段时长；揭晓时暂停、翻页']],
+        rows: [['可以', '设换棒和揭晓时长；揭晓时暂停、翻页']],
       },
     ],
   },
@@ -61,7 +61,8 @@ export const PICTIONARY_RULES = defineGameRules({
         {
           icon: 'swap-horizontal-outline',
           title: '随机接龙不重复',
-          description: 'N 人共 N 棒，文字和绘画交替，同一本画册每人只参与一次。',
+          description:
+            'N 人共 N 棒，文字和绘画交替，同一本画册每人只参与一次。点「继续编辑」不会撤回提交或重置倒计时，截止时以最后一次成功提交的内容为准。',
         },
         {
           icon: 'images-outline',

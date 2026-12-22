@@ -20,7 +20,7 @@ import {
   useNavigate,
   useSearchParams,
 } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recordPageTransitions } from '@/app/pageTransition';
 import { AppToaster, discardQueuedArrivals, toast } from '@/components/AppToaster';
@@ -32,8 +32,8 @@ import {
   type PageFocusState,
   pageFocusStore,
 } from '@/features/navigation/pageFocus';
+import { observeLogLines } from '@/test-utils/logLines';
 import { TESTIDS } from '@/testids';
-import { debugLogStore } from '@/utils/debugLogStore';
 
 // Signed out, and the login prompt is cancelled: RequireUser leaves for Home (exitRoomFlow).
 vi.mock('@/contexts/AuthContext', () => ({
@@ -115,21 +115,19 @@ function ConfigPage() {
 }
 
 let unsubscribe: (() => void) | undefined;
-let addLog: MockInstance<typeof debugLogStore.addLog>;
+let logs: ReturnType<typeof observeLogLines>;
 
 beforeEach(() => {
-  addLog = vi.spyOn(debugLogStore, 'addLog');
+  logs = observeLogLines();
 });
 
 afterEach(() => {
   unsubscribe?.();
   unsubscribe = undefined;
-  addLog.mockRestore();
+  logs.restore();
 });
 
-/** Every log line written since the test began, at `level` (the debug panel receives them all). */
-const linesAt = (level: 'debug' | 'log' | 'warn' | 'error'): string[] =>
-  addLog.mock.calls.flatMap(([line, at]) => (at === level ? [line] : []));
+const linesAt = (level: 'debug' | 'warn' | 'error'): string[] => logs.lines(level);
 
 /** The page focus debug lines (`pageFocusLog.debug`). */
 const focusDebugLines = (): string[] =>
@@ -404,7 +402,7 @@ describe('page focus over a real data router', () => {
     ['hidden', '选好了，收起入口'],
     ['removed', '选好了，移除入口'],
   ])(
-    'back to a step whose opener was %s focuses the title instead, noted for the debug panel',
+    'back to a step whose opener was %s focuses the title instead, logged at debug level',
     async (_how, pick) => {
       const router = renderAt('/config');
       const opener = await screen.findByRole('button', { name: '选择板子' });

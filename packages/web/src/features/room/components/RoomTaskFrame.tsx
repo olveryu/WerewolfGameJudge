@@ -11,6 +11,10 @@
  * frame, the frame pads its bottom by the covered height so the footer stays visible. Whether
  * the keyboard is open is decided here once and handed to the slots (`useRoomTaskKeyboard`).
  * Content that overflows the body is logged, never hidden.
+ *
+ * When a canvas task (`body="canvas"`) runs short of stacking space, the canvas takes the
+ * frame's whole height on the inline-start side and
+ * the heading, an optional aside and the footer stand in the side column, as the seats room does.
  */
 
 import './RoomTaskFrame.css';
@@ -27,39 +31,41 @@ import {
   useState,
 } from 'react';
 
+import { isTextEntry } from '@/components/textEntry';
+import { useRoomArrangement } from '@/features/room/hooks/useRoomLayout';
+import { TESTIDS } from '@/testids';
+import { getVisualViewport, readWindowSize } from '@/theme/windowClass';
 import { log } from '@/utils/logger';
 
 const frameLog = log.extend('RoomTaskFrame');
 
-/**
- * The text entries that raise the on-screen keyboard. A radio, a checkbox or a button is not one:
- * focus on those (a segmented choice's hidden radio) never opens a keyboard.
- */
-const TEXT_ENTRY_SELECTOR =
-  "textarea, [contenteditable]:not([contenteditable='false']), input:is(:not([type]), [type='text'], [type='search'], [type='email'], [type='tel'], [type='url'], [type='password'], [type='number'])";
-
-interface RoomTaskFrameProps {
+type RoomTaskFrameProps = {
   /** Tags the frame's overflow logs. */
   readonly gameType: GameType;
   /** Pinned heading supplied by the game (title, timer, countdown). */
   readonly header: ReactNode;
   /** Shrinking body: task content that yields space to the keyboard first. */
   readonly children: ReactNode;
-  /** Pinned footer supplied by the game (actions, composer). Null omits it. */
-  readonly footer: ReactNode;
-  /** Width cap (px) declared by the game. */
-  readonly maxWidth: number;
   readonly testId?: string;
   /** `wide`: a wider side inset where the task's content reads as cards or text. */
   readonly inset?: 'regular' | 'wide';
-}
+} & (
+  | { readonly body?: 'content'; readonly maxWidth?: number; readonly footer: ReactNode }
+  | { readonly body: 'canvas'; readonly footer: ReactNode }
+  | {
+      readonly body: 'canvas';
+      /** Show details beside the canvas or give the footer their compact entry, never both. */
+      readonly aside: ReactNode;
+      readonly entry: ReactNode;
+      readonly footer: (entry: ReactNode) => ReactNode;
+    }
+);
 
 /** Returns the height (px) of `element` hidden below the visual viewport, 0 when none. */
 function useKeyboardInset(element: RefObject<HTMLElement | null>): number {
   const [keyboardInset, setKeyboardInset] = useState(0);
   useEffect(() => {
-    const viewport = window.visualViewport;
-    if (viewport === null) throw new Error('[FAIL-FAST] visualViewport unavailable');
+    const viewport = getVisualViewport();
     const update = () => {
       const container = element.current;
       if (container === null) throw new Error('Room task viewport missing');
@@ -101,7 +107,7 @@ function useBodyOverflowLog(
       const key = isKeyboardOpen ? 'keyboard' : 'plain';
       if (logged.current[key]) return;
       logged.current[key] = true;
-      const fields = { gameType, overflowPx, viewportHeight: window.innerHeight };
+      const fields = { gameType, overflowPx, viewportHeight: readWindowSize().height };
       if (isKeyboardOpen) frameLog.info('body overflow with keyboard', fields);
       else frameLog.warn('body overflow', fields);
     };
@@ -141,32 +147,25 @@ export function useRoomTaskKeyboard(): boolean {
  * Renders a keyboard-safe task column: header, shrinking body, footer.
  * @pre Callers keep every keyboard input in the body or footer, never inside a scrolling container.
  */
-export function RoomTaskFrame({
-  gameType,
-  header,
-  children,
-  footer,
-  maxWidth,
-  testId,
-  inset = 'regular',
-}: RoomTaskFrameProps) {
+export function RoomTaskFrame(props: RoomTaskFrameProps) {
+  const { gameType, header, children, testId, inset = 'regular' } = props;
   const viewportRef = useRef<HTMLDivElement>(null);
+  const arrangement = useRoomArrangement(viewportRef, props.body === 'canvas');
+  const isSplit = arrangement === 'split';
+  const aside = isSplit && 'aside' in props ? props.aside : null;
+  const footer = 'aside' in props ? props.footer(isSplit ? null : props.entry) : props.footer;
   const bodyRef = useRef<HTMLDivElement>(null);
   const keyboardInset = useKeyboardInset(viewportRef);
   const [hasEditableFocus, setHasEditableFocus] = useState(false);
   const isKeyboardOpen = keyboardInset > 0 && hasEditableFocus;
   useBodyOverflowLog(bodyRef, isKeyboardOpen, gameType);
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
-    if (event.target.matches(TEXT_ENTRY_SELECTOR)) setHasEditableFocus(true);
+    if (isTextEntry(event.target)) setHasEditableFocus(true);
   };
   // Focus moving straight to another text entry in the frame keeps the state: nothing flickers.
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     const next = event.relatedTarget;
-    if (
-      !(next instanceof Element) ||
-      !event.currentTarget.contains(next) ||
-      !next.matches(TEXT_ENTRY_SELECTOR)
-    ) {
+    if (!(next instanceof Element) || !event.currentTarget.contains(next) || !isTextEntry(next)) {
       setHasEditableFocus(false);
     }
   };
@@ -175,18 +174,35 @@ export function RoomTaskFrame({
       <div className="room-task-viewport-inner" style={{ paddingBottom: keyboardInset }}>
         <div
           className="room-task-frame"
-          style={{ maxWidth }}
+          style={props.body === 'canvas' ? undefined : { maxWidth: props.maxWidth ?? 430 }}
+          data-body={props.body ?? 'content'}
           data-inset={inset}
+          data-arrangement={arrangement}
           data-testid={testId}
           onFocus={onFocus}
           onBlur={onBlur}
         >
           <RoomTaskKeyboardContext value={isKeyboardOpen}>
-            {header}
-            <div ref={bodyRef} className="room-task-frame-body">
+            <div className="room-task-frame-header" data-testid={TESTIDS.roomTaskFrameHeader}>
+              {header}
+            </div>
+            <div
+              ref={bodyRef}
+              className="room-task-frame-body"
+              data-testid={TESTIDS.roomTaskFrameBody}
+            >
               {children}
             </div>
-            {footer !== null && <div className="room-task-frame-footer">{footer}</div>}
+            {aside !== null && (
+              <div className="room-task-frame-aside" data-testid={TESTIDS.roomTaskFrameAside}>
+                {aside}
+              </div>
+            )}
+            {footer !== null && (
+              <div className="room-task-frame-footer" data-testid={TESTIDS.roomTaskFrameFooter}>
+                {footer}
+              </div>
+            )}
           </RoomTaskKeyboardContext>
         </div>
       </div>

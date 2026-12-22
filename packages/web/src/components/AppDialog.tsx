@@ -46,7 +46,7 @@ type LayerDismissEvent = Parameters<NonNullable<DialogRootProps['onRequestDismis
 
 /**
  * Every root is controlled (`open` required, no `defaultOpen`) and named for the log: `logName`
- * tells the debug panel which dialog held an arrival notice (`modalPresence.ts`).
+ * identifies which dialog held an arrival notice in debug logs (`modalPresence.ts`).
  */
 interface RegisteredRootProps {
   readonly open: boolean;

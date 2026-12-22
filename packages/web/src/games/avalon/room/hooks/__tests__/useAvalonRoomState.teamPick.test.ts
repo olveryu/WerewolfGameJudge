@@ -7,6 +7,7 @@
  * record only. States come from the real engine; the session is a
  * fake dispatch.
  */
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   avalonEngine,
   type AvalonPublicCommand,
@@ -140,7 +141,7 @@ function renderRoomState(state: AvalonState) {
         createElement(MemoryRouter, null, children),
       ),
   });
-  return { ...rendered, dispatch: fake.dispatch };
+  return { ...rendered, dispatch: fake.dispatch, session: fake.session };
 }
 
 type RoomStateResult = ReturnType<typeof renderRoomState>['result'];
@@ -180,7 +181,7 @@ function preselectState(state: AvalonState): AvalonState {
     if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
     next = decision.events.reduce(avalonEngine.evolve, next);
   };
-  send({ type: 'avalon.team.preselect', seats: team });
+  send({ actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: team });
   if (next.phase.kind !== 'nominate') throw new Error('expected nominate phase');
   return next;
 }
@@ -231,6 +232,38 @@ describe('useAvalonRoomState nomination team pick', () => {
     expect(result.current.teamPickModal).toBe('final');
   });
 
+  it('drops an old picker and never rebinds its previously displayed confirmation', async () => {
+    const state = nominateState();
+    mockAuth.currentUserId = seatUserOf(state.leaderSeat);
+    const { result, dispatch, session } = renderRoomState(state);
+    act(() => result.current.setTeamPickModal('preselect'));
+    const team = [0, 1];
+    const old = result.current.teamPickKey('preselect', team);
+    const next = { ...state, gameSequence: state.gameSequence + 1 };
+    act(() => session.publishRoom(createRoomSnapshot(next, 2)));
+    expect(result.current.teamPickModal).toBeNull();
+    await act(async () => {
+      await old.action();
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+    act(() => result.current.setTeamPickModal('preselect'));
+    const dismissed = result.current.teamPickKey('preselect', team);
+    act(() => result.current.setTeamPickModal(null));
+    act(() => result.current.setTeamPickModal('preselect'));
+    await act(async () => {
+      await dismissed.action();
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(result.current.teamPickModal).toBe('preselect');
+    await act(async () => {
+      await result.current.teamPickKey('preselect', team).action();
+    });
+    expect(dispatch).toHaveBeenLastCalledWith(
+      { type: 'avalon.team.preselect', seats: team, actionId: avalonActionId(next) },
+      expect.anything(),
+    );
+  });
+
   it('preselect confirm dispatches preselect with the team and closes the modal', async () => {
     const state = nominateState();
     mockAuth.currentUserId = seatUserOf(state.leaderSeat);
@@ -245,7 +278,7 @@ describe('useAvalonRoomState nomination team pick', () => {
     expect(result.current.teamPickModal).toBeNull();
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith(
-      { type: 'avalon.team.preselect', seats: team },
+      { actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: team },
       expect.objectContaining({ label: '预选队伍', controlledSeat: null }),
     );
   });
@@ -264,7 +297,7 @@ describe('useAvalonRoomState nomination team pick', () => {
     expect(result.current.teamPickModal).toBeNull();
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith(
-      { type: 'avalon.team.propose', seats: team },
+      { actionId: avalonActionId(state), type: 'avalon.team.propose', seats: team },
       expect.objectContaining({ label: '提交队伍' }),
     );
   });

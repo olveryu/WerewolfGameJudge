@@ -271,7 +271,7 @@ test.describe('Werewolf Night — Special Roles: Thief & Cupid', () => {
  * - Tapping a seat shows the kill-disabled hint as a dismiss alert
  *   (no "确定袭击" confirm dialog, no vote submitted).
  * - After every wolf confirms the empty vote, the 5-second settle
- *   countdown stays visible in the bottom action panel.
+ *   countdown replaces the tally in the wolf's status message.
  * - The night then completes through the poisoner and seer steps.
  *
  * Uses a 6-player template with no bottom cards so every role is seated:
@@ -316,10 +316,13 @@ test.describe('Werewolf Night — Special Roles: Poisoner Override Feedback', ()
           // settle deadline in the same revision, which reaches the first wolf by broadcast.
           await driveWolfDisabledEmptyVote(pages, wolfIndices);
 
+          const wolfPage = pages[wolfIndices[0]!]!;
           await expect(
-            pages[wolfIndices[0]!]!.getByTestId(TESTIDS.actionMessage),
+            wolfPage.getByTestId(TESTIDS.actionMessage),
             'Settle countdown should be visible after all empty votes',
           ).toContainText('秒后结算', { timeout: BROADCAST_SETTLE_MS });
+          await expect(wolfPage.getByTestId(TESTIDS.actionMessage)).not.toContainText('已投 2/2');
+          await expect(wolfPage.getByTestId(TESTIDS.roomActionZone)).not.toContainText('秒后结算');
         });
 
         // === Step 3: Poisoner & Seer skip their skills ===

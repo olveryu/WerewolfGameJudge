@@ -15,6 +15,7 @@ import {
   BROADCAST_SETTLE_MS,
   RELAY_STEP_ADVANCE_MS,
   REVIEW_CAPTURE_TIMEOUT_MS,
+  SETTLE_COUNTDOWN_MS,
 } from '../helpers/budgets';
 import { awaitCommit, type CommitReceipt } from '../helpers/command-frames';
 import {
@@ -25,7 +26,6 @@ import {
 } from '../helpers/image-sharing';
 import { definePhaseExpiryTests } from '../helpers/phase-expiry';
 import { confirmPrompt } from '../helpers/prompts';
-import { setPageHidden } from '../helpers/resilience';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
@@ -33,8 +33,40 @@ import { RoomPage } from '../pages/RoomPage';
 test.setTimeout(180_000);
 
 const PLAYER_COUNT = 4;
-/** The writing deadline the phase-expiry scenarios cross (a `writingDurationSeconds` option). */
-const EXPIRY_WRITING_DEADLINE_SECONDS = 45;
+
+definePhaseExpiryTests({
+  gameType: 'storyrelay',
+  playerCount: PLAYER_COUNT,
+  deadlineSeconds: SETTLE_COUNTDOWN_MS / 1000,
+  collectsFinalInputs: false,
+  async reachDeadlineStep(fixture) {
+    const room = await createRoom(fixture.pages[0]);
+    await seatEveryPlayer(fixture, room);
+    await startRound(room);
+    await Promise.all(
+      fixture.pages.map(async (page) => {
+        await page.getByTestId(TESTIDS.storyRelayEditor).fill('已确认的故事');
+        await submitPassage(page);
+      }),
+    );
+    await expect(fixture.pages[0].getByTestId(TESTIDS.roomStageRosterChip)).toContainText(
+      '秒后结算',
+    );
+  },
+  async beforeOffline({ pages }) {
+    await pages[0].getByTestId(TESTIDS.storyRelayReady).click();
+    await pages[0].getByTestId(TESTIDS.storyRelayEditor).fill('未确认的修改');
+  },
+  async expectAdvanced({ pages }, budgetMs) {
+    await Promise.all(
+      pages.map((page) =>
+        expect(page.getByTestId(TESTIDS.storyRelayPreviousEntry)).toHaveText('已确认的故事', {
+          timeout: budgetMs,
+        }),
+      ),
+    );
+  },
+});
 
 /** The editor stays usable only if it keeps at least this share of the
  *  viewport height (measured healthy minimum is ~14%, across phases) —
@@ -42,7 +74,7 @@ const EXPIRY_WRITING_DEADLINE_SECONDS = 45;
 const MIN_EDITOR_VIEWPORT_FRACTION = 0.1;
 
 /** Configure a four-player room with no transition and wait for the created room. */
-async function createRoom(page: Page, writingDurationSeconds = 'unlimited'): Promise<RoomPage> {
+async function createRoom(page: Page): Promise<RoomPage> {
   await new HomePage(page).clickCreateRoom('storyrelay');
   await expect(page.getByTestId(TESTIDS.gameConfigScreenRoot('storyrelay'))).toBeVisible();
   const decrementPlayers = page.getByTestId(
@@ -51,11 +83,6 @@ async function createRoom(page: Page, writingDurationSeconds = 'unlimited'): Pro
   await expect(decrementPlayers).toHaveAccessibleName('减少人数');
   await decrementPlayers.click();
   await decrementPlayers.click();
-  await page
-    .getByTestId(
-      TESTIDS.gameConfigFieldOption('storyrelay', 'writingDurationSeconds', writingDurationSeconds),
-    )
-    .click();
   await page
     .getByTestId(TESTIDS.gameConfigFieldOption('storyrelay', 'transitionDurationSeconds', '0'))
     .click();
@@ -88,9 +115,8 @@ async function startRound(room: RoomPage): Promise<CommitReceipt> {
   return begun;
 }
 
-/** Toggle the own task's readiness (`storyrelay.task.ready.set`, StoryRelayTaskEditor.tsx). */
-async function toggleReady(page: Page): Promise<CommitReceipt> {
-  return awaitCommit(page, 'storyrelay.task.ready.set', page.getByTestId(TESTIDS.storyRelayReady));
+async function submitPassage(page: Page): Promise<CommitReceipt> {
+  return awaitCommit(page, 'storyrelay.text.submit', page.getByTestId(TESTIDS.storyRelayReady));
 }
 
 async function expectFixedTask(page: Page): Promise<void> {
@@ -217,16 +243,15 @@ test('four humans write four turns without restoring unsubmitted input and revea
               .fill(` 第${stepIndex + 1}棒的故事，作者${seat}\n原始换行 ${'长正文'.repeat(100)}`);
           await Promise.all(fixture.pages.map(expectFixedTask));
           if (stepIndex === 0) {
-            const ready = await toggleReady(hostPage);
+            const ready = await submitPassage(hostPage);
             await expect(
               hostPage.getByTestId(TESTIDS.storyRelayEditor),
               ready.uiMessage('the editor locked while ready'),
             ).not.toBeEditable();
-            const unready = await toggleReady(hostPage);
-            await expect(
-              hostPage.getByTestId(TESTIDS.storyRelayEditor),
-              unready.uiMessage('the editor unlocked again'),
-            ).toBeEditable();
+            await hostPage.getByTestId(TESTIDS.storyRelayReady).click();
+            const input = hostPage.getByTestId(TESTIDS.storyRelayEditor);
+            await expect(input).toBeEditable();
+            await input.fill('第1棒的故事，重新提交的版本');
             for (const [index, viewport] of ['desktop', 'mobile', 'small'].entries())
               await test.info().attach(`storyrelay-writing-${viewport}`, {
                 body: await fixture.pages[index]!.screenshot(),
@@ -259,8 +284,14 @@ test('four humans write four turns without restoring unsubmitted input and revea
               ` 第2棒的故事，作者1\n原始换行 `,
             );
           }
-          await Promise.all(fixture.pages.map(toggleReady));
-          // The turn closes on the server once every task is in.
+          await Promise.all(fixture.pages.map(submitPassage));
+          if (stepIndex === 0) {
+            await expect(hostPage.getByTestId(TESTIDS.roomStageRosterChip)).toContainText(
+              '秒后结算',
+            );
+            await hostPage.getByTestId(TESTIDS.storyRelayReady).click();
+            await hostPage.getByTestId(TESTIDS.storyRelayEditor).fill('这段修改未提交');
+          }
           if (stepIndex < PLAYER_COUNT - 1)
             await expect(hostPage.getByTestId(TESTIDS.storyRelayPreviousEntry)).toContainText(
               `第${stepIndex + 1}棒的故事`,
@@ -347,66 +378,4 @@ test('four humans write four turns without restoring unsubmitted input and revea
   } finally {
     await closeAll(fixture);
   }
-});
-
-/** Start a four-player room with the writing deadline and wait until every editor is open. */
-async function reachExpiryWritingStep(fixture: MultiPlayerFixture): Promise<void> {
-  const room = await createRoom(fixture.pages[0], String(EXPIRY_WRITING_DEADLINE_SECONDS));
-  await seatEveryPlayer(fixture, room);
-  await startRound(room);
-  for (const page of fixture.pages)
-    await expect(page.getByTestId(TESTIDS.storyRelayEditor)).toBeEditable({
-      timeout: BROADCAST_SETTLE_MS,
-    });
-}
-
-/** Every page shows the second turn's previous passage (blank when nobody wrote). */
-async function expectExpiryPreviousEntry(
-  fixture: MultiPlayerFixture,
-  budgetMs: number,
-): Promise<void> {
-  for (const page of fixture.pages)
-    await expect(page.getByTestId(TESTIDS.storyRelayPreviousEntry)).toBeVisible({
-      timeout: budgetMs,
-    });
-}
-
-const OFFLINE_DRAFT = '断线前的故事草稿';
-
-/**
- * The writing deadline is crossed; with transition 0 the crossing spans the writing phase and
- * the zero-second transition, and neither has a legitimate client sender.
- */
-definePhaseExpiryTests({
-  gameType: 'storyrelay',
-  playerCount: PLAYER_COUNT,
-  deadlineSeconds: EXPIRY_WRITING_DEADLINE_SECONDS,
-  collectsFinalInputs: true,
-  reachDeadlineStep: reachExpiryWritingStep,
-  expectAdvanced: expectExpiryPreviousEntry,
-  beforeOffline: async (fixture) => {
-    // One author keeps an unsubmitted draft through a failed maintenance check on resume.
-    const authorPage = fixture.pages[3]!;
-    await authorPage.getByTestId(TESTIDS.storyRelayEditor).fill(OFFLINE_DRAFT);
-    let failedMaintenanceChecks = 0;
-    await authorPage.route(
-      '**/maintenance',
-      async (route) => {
-        failedMaintenanceChecks += 1;
-        await route.abort('failed');
-      },
-      { times: 1 },
-    );
-    await setPageHidden(authorPage, true);
-    await setPageHidden(authorPage, false);
-    await expect.poll(() => failedMaintenanceChecks).toBe(1);
-    await expect(authorPage.getByTestId(TESTIDS.storyRelayEditor)).toHaveValue(OFFLINE_DRAFT);
-  },
-  afterOfflineAdvance: async (fixture) => {
-    // Collection after reconnect submitted the retained draft: exactly one page inherits it.
-    const previousEntries = await Promise.all(
-      fixture.pages.map((page) => page.getByTestId(TESTIDS.storyRelayPreviousEntry).innerText()),
-    );
-    expect(previousEntries.filter((entry) => entry.includes(OFFLINE_DRAFT))).toHaveLength(1);
-  },
 });

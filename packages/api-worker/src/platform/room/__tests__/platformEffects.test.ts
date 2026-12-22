@@ -114,16 +114,18 @@ describe('platform room effects', () => {
     await handlePlatformRoomEffect('effect-1', firstEffect, identity(), bindings);
     await handlePlatformRoomEffect('effect-alias', firstEffect, identity(), bindings);
     expect(measured.counts.rowsWritten).toBe(0);
-    expect(info.mock.calls.map(([line]): unknown => JSON.parse(String(line)))).toEqual([
-      expect.objectContaining({
+    expect(info).toHaveBeenCalledTimes(2);
+    for (const [line] of info.mock.calls) {
+      const entry: unknown = JSON.parse(String(line));
+      expect(entry).toMatchObject({
         module: 'platform-room-effects',
         msg: 'room game start already recorded',
-        effectId: 'effect-1',
+        roomId,
         roomCode: ROOM_CODE,
         startedRevision: 9,
-      }),
-      expect.objectContaining({ effectId: 'effect-alias', startedRevision: 9 }),
-    ]);
+      });
+      expect(entry).not.toHaveProperty('effectId');
+    }
 
     expect(await readStarts()).toEqual([
       { started_revision: 9, started_at: '2026-02-01T00:00:00.000Z' },

@@ -56,8 +56,8 @@ export interface RoomBoardStatusModel {
   /** Null falls back to the shell's phase label. */
   readonly context: string | null;
   readonly message: string | null;
-  /** Submission progress, e.g. "已投 2/8"; carries the status test id when there is no message. */
-  readonly progress: string | null;
+  /** Submission count or its replacement once the reveal is scheduled. */
+  readonly progress: string | { readonly deadlineAt: number } | null;
   readonly pendingSeats: {
     readonly seats: readonly number[];
     readonly label: string;
@@ -81,4 +81,14 @@ export interface RoomBoardStatusModel {
 export interface RoomStatusNotice {
   readonly key: string;
   readonly text: string;
+}
+
+/** The open dialog owns the reveal timer; closing it hands the same deadline to the board. */
+export function boardRevealProgress(
+  tally: string,
+  deadlineAt: number | null,
+  dialogOpen: boolean,
+): RoomBoardStatusModel['progress'] {
+  if (deadlineAt === null) return tally;
+  return dialogOpen ? null : { deadlineAt };
 }

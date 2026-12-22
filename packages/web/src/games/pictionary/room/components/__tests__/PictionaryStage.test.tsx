@@ -1,7 +1,5 @@
 /**
- * The Pictionary stage renders the viewer's task only: the step, the roster and the countdown
- * live in the room information bar. The text task keeps a one-line answer form in its footer
- * (Enter submits); the drawing task shows the text to draw as one compact card over the canvas.
+ * The stage shows the viewer's task and submission controls. The room bar owns progress.
  */
 
 import {
@@ -10,15 +8,22 @@ import {
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
+import * as replay from '@/games/pictionary/services/pictionaryReplayTransport';
+import * as renderer from '@/games/pictionary/services/renderPictionaryDrawing';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
-import { pictionaryTestText, playPictionaryTestRound } from '@/test-utils/pictionaryState';
-import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
+import {
+  drivePictionaryTestCommand,
+  pictionaryTestText,
+  playPictionaryTestRound,
+} from '@/test-utils/pictionaryState';
+import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
 
 import { PictionaryStage } from '../PictionaryStage';
@@ -28,29 +33,32 @@ type Submit = ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit
 function renderStage(
   state: PictionaryState,
   submit: Submit,
-  {
-    effectiveSeat = 0,
-    isRejected = false,
-  }: { effectiveSeat?: number | null; isRejected?: boolean } = {},
+  { effectiveSeat = 0 }: { effectiveSeat?: number | null } = {},
 ) {
+  const userId = effectiveSeat === null ? 'spectator' : state.hostUserId;
   const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
     readyLinkSnapshot(
-      testIdentity('pictionary', { hostUserId: state.hostUserId, roomCode: state.roomCode }),
+      testIdentity('pictionary', {
+        hostUserId: state.hostUserId,
+        roomCode: state.roomCode,
+        userId,
+      }),
       createRoomSnapshot(state, 1),
     ),
-    async () => (isRejected ? rejectedRoomCommand('拒绝') : successfulRoomCommand(state)),
+    async () => successfulRoomCommand(state),
   );
   return render(
     <PictionaryStage
       state={state}
       effectiveSeat={effectiveSeat}
       controlledSeat={null}
-      userId="host-1"
-      isHost
+      userId={userId}
+      isHost={userId === state.hostUserId}
       remainingSeconds={30}
       isOverdue={false}
       session={session}
       submit={submit}
+      submitSequence={vi.fn()}
       openReview={vi.fn()}
     />,
     { wrapper: keyGroupWrapper() },
@@ -58,10 +66,85 @@ function renderStage(
 }
 
 describe('PictionaryStage', () => {
-  afterEach(() => {
+  it('keeps the drawing editable on upload failure and retries with a fresh reservation', async () => {
+    const state = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
+    const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
+      readyLinkSnapshot(
+        testIdentity('pictionary', { hostUserId: state.hostUserId, roomCode: state.roomCode }),
+        createRoomSnapshot(state, 1),
+      ),
+    );
+    const png = new Blob(['drawing'], { type: 'image/png' });
+    vi.spyOn(renderer, 'hasPictionaryInk').mockReturnValue(true);
+    vi.spyOn(renderer, 'renderPictionaryDrawing').mockResolvedValue(png);
+    vi.spyOn(replay, 'uploadPictionaryReplay').mockResolvedValue(undefined);
+    const upload = vi
+      .spyOn(pictionaryMediaTransport, 'uploadDrawing')
+      .mockRejectedValue(new Error('offline'));
+    const reservations: string[] = [];
+    const failures: unknown[] = [];
+    let current = state;
+    const submitSequence: ReadyRoomSession<
+      PictionaryState,
+      PictionaryPublicCommand
+    >['submitSequence'] = async (_label, _options, work) => {
+      try {
+        return await work(async (_label, command, options) => {
+          expect(command.type).toBe('pictionary.drawing.reserve');
+          expect(options.controlledSeat).toBeNull();
+          current = drivePictionaryTestCommand(
+            current,
+            { type: 'pictionary.drawing.reserve' },
+            0,
+            20000 + reservations.length,
+          );
+          reservations.push(current.reservations[0]!.submissionId);
+          session.publishRoom(createRoomSnapshot(current, 1 + reservations.length));
+          return true;
+        });
+      } catch (error) {
+        failures.push(error);
+        return false;
+      }
+    };
+    render(
+      <PictionaryStage
+        state={state}
+        effectiveSeat={0}
+        controlledSeat={null}
+        userId={state.hostUserId}
+        isHost
+        remainingSeconds={null}
+        isOverdue={false}
+        session={session}
+        submit={vi.fn()}
+        submitSequence={submitSequence}
+        openReview={vi.fn()}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    const canvas = screen.getByTestId(TESTIDS.pictionaryDrawingCanvas);
+    Object.defineProperty(canvas, 'setPointerCapture', { value: vi.fn() });
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300));
+    fireEvent.pointerDown(canvas, { pointerId: 1, pointerType: 'touch', clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, pointerType: 'touch', clientX: 40, clientY: 40 });
+    expect(upload).not.toHaveBeenCalled();
+    const user = userEvent.setup();
+    for (let i = 0; i < 2; i += 1) {
+      await user.click(screen.getByRole('button', { name: '完成编辑' }));
+      await waitFor(() => expect(failures).toHaveLength(i + 1));
+      expect(upload).toHaveBeenNthCalledWith(
+        i + 1,
+        state.roomCode,
+        reservations[i],
+        png,
+        null,
+        expect.any(AbortSignal),
+      );
+    }
+    expect(new Set(reservations).size).toBe(2);
     vi.restoreAllMocks();
   });
-
   it('shows the opening prompt task without a step label or countdown of its own', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
     renderStage(state, vi.fn<Submit>());
@@ -75,17 +158,19 @@ describe('PictionaryStage', () => {
     expect(screen.queryByText(/第 ?\d+ ?\/ ?\d+ ?棒/)).not.toBeInTheDocument();
   });
 
-  it('marks the task done when Enter submits a valid text', async () => {
+  it('submits text only through the completion button, not Enter', async () => {
     const user = userEvent.setup();
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
     const submit = vi.fn<Submit>().mockResolvedValue(true);
     renderStage(state, submit);
     await user.type(screen.getByRole('textbox', { name: '接龙题目' }), '月球上的猫{Enter}');
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: '完成编辑' }));
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
-      expect.objectContaining({ type: 'pictionary.task.ready.set', isReady: true }),
-      { actionKey: 'pictionary-task-ready', controlledSeat: null, durable: true },
+      expect.objectContaining({ type: 'pictionary.text.submit', text: '月球上的猫' }),
+      { actionKey: 'pictionary-task-ready', controlledSeat: null },
     );
   });
 
@@ -139,12 +224,30 @@ describe('PictionaryStage', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('shows the submitted line once the seat is done', () => {
-    const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
-    renderStage({ ...state, readySeats: [0] }, vi.fn<Submit>());
-    expect(screen.getByTestId(TESTIDS.pictionaryReadyStatus)).toHaveTextContent(
-      '已提交，等待其他玩家',
+  it('restores a submitted text for a local revision and resubmits without withdrawing', async () => {
+    const user = userEvent.setup();
+    const initial = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+    const state = drivePictionaryTestCommand(
+      initial,
+      { type: 'pictionary.text.submit', text: '原稿' },
+      0,
+      1,
     );
+    const submit = vi.fn<Submit>().mockResolvedValue(true);
+    renderStage(state, submit);
+    const field = screen.getByRole('textbox');
+    expect(field).toHaveValue('原稿');
+    await user.click(screen.getByRole('button', { name: '继续编辑' }));
+    expect(submit).not.toHaveBeenCalled();
+    await user.type(field, '修改{Enter}');
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: '完成编辑' }));
+    expect(submit).toHaveBeenCalledWith(
+      '完成编辑',
+      expect.objectContaining({ type: 'pictionary.text.submit', text: '原稿修改' }),
+      expect.objectContaining({ controlledSeat: null }),
+    );
+    expect(field).toHaveAttribute('readonly');
   });
 
   it.each([
@@ -162,40 +265,9 @@ describe('PictionaryStage', () => {
     expect(card).not.toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
   });
 
-  it('collects the seat’s entry in a waiting card that asks to stay online', async () => {
-    renderStage(
-      playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'settling' } }),
-      vi.fn<Submit>(),
-    );
-    const card = screen.getByTestId(TESTIDS.pictionaryWaitingCard);
-    expect(card).toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
-    expect(
-      await screen.findByRole('heading', { name: '你的内容已处理，正在等待其他玩家' }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId(TESTIDS.pictionaryWaitingCard)).toHaveAttribute(
-      'data-tone',
-      'success',
-    );
-  });
-
-  it('turns a failed collection into a danger card with the retry key', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    renderStage(
-      playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'settling' } }),
-      vi.fn<Submit>(),
-      { isRejected: true },
-    );
-    expect(await screen.findByRole('heading', { name: '内容发送失败' })).toBeInTheDocument();
-    expect(screen.getByTestId(TESTIDS.pictionaryWaitingCard)).toHaveAttribute(
-      'data-tone',
-      'danger',
-    );
-    expect(screen.getAllByRole('button', { name: '重试发送' })).toHaveLength(1);
-  });
-
   it('gives a spectator its own card without the keep-online reminder', () => {
     renderStage(
-      playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'settling' } }),
+      playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
       vi.fn<Submit>(),
       { effectiveSeat: null },
     );

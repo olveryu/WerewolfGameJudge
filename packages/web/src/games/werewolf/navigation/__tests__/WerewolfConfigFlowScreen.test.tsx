@@ -114,7 +114,7 @@ function renderFlow(initialEntries: string[], dialog?: GameConfigDialog) {
   }
   const router = createMemoryRouter(
     [
-      { path: '/games', element: <p>games</p> },
+      { path: '/games/:tier', element: <p>games</p> },
       { path: '/room/:roomCode', element: <RoomProbe /> },
       {
         path: '/game/:gameType/config/:mode/:roomCode?',
@@ -141,8 +141,8 @@ describe('WerewolfConfigFlowScreen', () => {
   });
 
   it('picks a board onto the role config and Back returns to the picker', async () => {
-    const router = renderFlow(['/games', '/game/werewolf/config/create']);
-    expect(requireProbe(probes.board).exitPath).toBe('/games');
+    const router = renderFlow(['/games/main?purpose=create', '/game/werewolf/config/create']);
+    expect(requireProbe(probes.board).exitPath).toBe('/games/main?purpose=create');
 
     act(() => requireProbe(probes.board).onSelect('预女猎白'));
 
@@ -155,8 +155,13 @@ describe('WerewolfConfigFlowScreen', () => {
     expect(screen.queryByText('config')).not.toBeInTheDocument();
   });
 
+  it('opened without history, leaves for the main games shelf werewolf is created from', () => {
+    renderFlow(['/game/werewolf/config/create']);
+    expect(requireProbe(probes.board).exitPath).toBe('/games/main?purpose=create');
+  });
+
   it('keeps the role config mounted under a picker it opened and pops back with the new board', async () => {
-    const router = renderFlow(['/games', '/game/werewolf/config/create']);
+    const router = renderFlow(['/games/main?purpose=create', '/game/werewolf/config/create']);
     act(() => requireProbe(probes.board).onSelect('预女猎白'));
 
     act(() => requireProbe(probes.config).onPickBoard());
@@ -173,7 +178,7 @@ describe('WerewolfConfigFlowScreen', () => {
   });
 
   it('hands rules edited on the Rules step back to the role config', async () => {
-    const router = renderFlow(['/games', '/game/werewolf/config/create']);
+    const router = renderFlow(['/games/main?purpose=create', '/game/werewolf/config/create']);
     act(() => requireProbe(probes.board).onSelect('预女猎白'));
     act(() => requireProbe(probes.config).onContinue({ roles: ['wolf', 'seer'], rules: {} }));
     expect(screen.getByText('rules')).toBeVisible();

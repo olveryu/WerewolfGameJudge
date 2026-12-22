@@ -1,3 +1,8 @@
+.admin-room-history {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
 .admin-room-status-dot {
   border-radius: var(--radius-round);
   background: var(--color-error);

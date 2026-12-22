@@ -23,6 +23,7 @@ import { UiGalleryStageHudSpotmatch } from '@/routes/bench/UiGalleryStageHudSpot
 import { GachaPage } from '@/routes/gacha/GachaPage';
 import { GameConfigRoutePage, GameGuideRoutePage } from '@/routes/game/GameRoutePage';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
+import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
 import { RoomPage, RoomPageError } from '@/routes/room/RoomPage';
 import { MusicSettingsPage } from '@/routes/settings/MusicSettingsPage';
@@ -69,6 +70,10 @@ export const routes: RouteObject[] = [
       {
         path: 'games',
         Component: GamePickerPage,
+      },
+      {
+        path: 'games/:tier',
+        Component: GameTierPage,
       },
       {
         path: 'room/:roomCode',

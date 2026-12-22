@@ -1,7 +1,8 @@
 /*
  * Design tokens for sizes, type, radii and shadows (docs/web-client-rewrite.md §5.11), ported
  * from the RN client's src/theme/tokens.ts. Colours (`--color-*`) come from theme/colors.ts via
- * applyColorTokens. Component CSS uses these custom properties, not literal values.
+ * applyColorTokens; the boot splash palette below is the exception, as the splash paints before
+ * the app runs. Component CSS uses these custom properties, not literal values.
  */
 :root {
   /*
@@ -180,8 +181,9 @@
   --size-identity-reveal-skill-height: 154px;
   --size-identity-reveal-confirm-width: 200px;
   /* The reveal's design width (390px phone). A narrower screen narrows the stage to the screen;
-     nothing is scaled: the card, the type and the keys keep their sizes (small phones are not a
-     design target, packages/web/AGENTS.md), and only the left column gives up width. */
+     nothing is scaled: the reveal keeps one fixed size on every window (the card, the type and
+     the keys), only the left column gives up width, and a window below the compact height
+     scrolls the whole reveal (IdentityRevealDialog.css). */
   --size-identity-reveal-stage-width: 390px;
   /* The left column's width: what the card row leaves (read on the row's column, whose container
      is the row: `cqi` is the row's width) less the card, the page margin either side and the gap
@@ -237,15 +239,63 @@
   --line-reveal-skill: calc(20 / 13);
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
-  --size-appearance-cell-min: 88px;
-  --size-appearance-avatar-cell-min: 88px;
+  --size-collection-cell-min: 88px;
+  /* A choice card's square art (ChoiceCard.css) is at most a quarter of the window height: in a
+     540px window the fullest ballot (Avalon's, with the team and the unvoted row above two cards)
+     shows both cards' 135px art and labels above the pinned keys; on a portrait phone the card's
+     width is smaller and decides. */
+  --size-choice-image-max: 25dvh;
+  /* A seat tile's width cap in the one-column room (RoomSeatBoard.css): a landscape window too
+     narrow for the split arrangement (a small phone held sideways) keeps its tiles from growing
+     with the width past what its height shows; in a portrait window the columns are narrower
+     than this and decide. */
+  --size-seat-tile-max: 16dvh;
+  /* The gap between seat tiles (RoomSeatBoard.css). */
+  --space-seat-grid: calc(var(--space-small) + var(--space-tight));
+  /* A seat tile's width cap in the split room's seat pane (RoomShell.css, a size container as
+     tall as the window under the header): three rows of tiles fit the pane's height. A tile is
+     its button (the column less --space-tight) over its labels (--space-tight, the name row and
+     one secondary line), so a row is the column plus the name row and the secondary line. The
+     container unit resolves where the seat grid reads this token, inside the pane. */
+  --size-seat-tile-pane-max: calc(
+    (100cqb - var(--space-tight) - 2 * var(--space-seat-grid)) / 3 - var(--font-subtitle) -
+      var(--font-caption-small) * var(--line-caption-small)
+  );
+  /* The split room's side column (status, configuration and actions beside the seats or the
+     canvas): wide enough for a step's two keys and the lookup bar's labels. */
+  --size-room-side-column: clamp(300px, 40cqw, 400px);
+  /* A 4:3 drawing up to 720px tall in a stacked task. */
+  --size-room-canvas-column: 960px;
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;
+  /* Boot splash (boot/bootSplash.css). The title's centre line: where the night art puts it
+     (theme/nightArt.css, 52% down), or on a portrait screen 72% down the art, on its plain dark
+     foot. The gap between the title and the bottom block grows with the text. The refresh key keeps
+     the width it has on the 390px phone (the screen less the bottom block's --space-xlarge
+     margins) on wider windows. */
+  --size-boot-splash-title-centre: 52cqh;
+  --size-boot-splash-title-centre-portrait: calc(
+    var(--size-boot-splash-art-top) + var(--size-boot-splash-art-height) * 0.72
+  );
+  --space-boot-splash-title-gap: 1.625rem;
+  /* The splash art covers the screen at its own aspect ratio (1376 × 2048), centred: its height
+     and its top edge, in the splash's own container units (it is a size container). */
+  --size-boot-splash-art-height: max(100cqh, 100cqw * 2048 / 1376);
+  --size-boot-splash-art-top: calc((100cqh - var(--size-boot-splash-art-height)) / 2);
+  --size-boot-splash-key-width: calc(390px - 2 * var(--space-xlarge));
   --size-tab-max-width: 192px;
-  /* A sideways scroller's edge fades (inlineScroller.css): how far each reaches, and the scroll
-     ranges over which the start fade grows and the end fade goes. */
+  /* A scroller's edge fades (inlineScroller.css, blockScroller.css): how far each reaches, and
+     the scroll ranges over which the start fade grows and the end fade goes. */
   --size-scroll-fade: 32px;
+  /* How far a scroll shadow reaches into the content under pinned chrome or between
+     fixed blocks (pinnedEndRow.css, scrollEdge.css). */
+  --size-scroll-shadow: 12px;
+  /* The scroll ranges over which a scroll shadow comes in at the start and goes at the end: as
+     long as the shadow reaches, so a scroller that can scroll only a little still shows a full
+     shadow while more lies beyond its edge. */
+  --range-scroll-shadow-start: 0 var(--size-scroll-shadow);
+  --range-scroll-shadow-end: calc(100% - var(--size-scroll-shadow)) 100%;
   --range-scroll-fade-start: 0 var(--size-scroll-fade);
   --range-scroll-fade-end: calc(100% - var(--size-scroll-fade)) 100%;
   /* A short vertical scroller (one row of chips, blockScroller.css) fades a narrower band. */
@@ -296,9 +346,44 @@
   --surface-skeleton-tone: color-mix(in oklab, var(--color-text) 12%, var(--color-background));
   --surface-skeleton-highlight: color-mix(in oklab, var(--color-text) 4%, var(--color-background));
 
+  /* The boot splash's own palette (boot/bootSplash.css): it paints while the app downloads,
+   * before applyColorTokens publishes `--color-*`. Light ink on the night art, the bar's track,
+   * the sheen over a held bar, the failure tint and the light laid over the painted moon, mist
+   * and eyes. */
+  --boot-splash-ink: #ffffff;
+  --boot-splash-ink-muted: rgb(255 255 255 / 62%);
+  --boot-splash-track: rgb(255 255 255 / 18%);
+  --boot-splash-sheen: linear-gradient(
+    90deg,
+    var(--boot-splash-ink) 40%,
+    rgb(170 200 255) 50%,
+    var(--boot-splash-ink) 60%
+  );
+  --boot-splash-alert: #ffb4a8;
+  --boot-splash-moon-core: rgb(215 230 255 / 70%);
+  --boot-splash-moon-rim: rgb(150 180 240 / 32%);
+  --boot-splash-mist-far: rgb(175 195 235 / 42%);
+  --boot-splash-mist-far-soft: rgb(175 195 235 / 34%);
+  --boot-splash-mist-near: rgb(195 210 245 / 38%);
+  --boot-splash-mist-near-soft: rgb(195 210 245 / 30%);
+  --boot-splash-eye-core: rgb(255 214 140);
+  --boot-splash-eye-glow: rgb(255 160 50 / 55%);
+  /* The refresh key (the shared Button's stage keys, named on the splash root): the app's primary
+   * blue (theme/colors.ts PRIMARY / PRIMARY_DARK) once loading has failed, a translucent veil of the
+   * ink while loading only stalls. */
+  --boot-splash-key-fill: #285f86;
+  --boot-splash-key-fill-pressed: #1a405d;
+  --boot-splash-key-edge: #1a405d;
+  --boot-splash-veil-fill: rgb(255 255 255 / 12%);
+  --boot-splash-veil-fill-hover: rgb(255 255 255 / 18%);
+  --boot-splash-veil-fill-pressed: rgb(255 255 255 / 24%);
+  --boot-splash-veil-edge: rgb(255 255 255 / 28%);
+
   /* Shadows */
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 6%);
   --shadow-md: 0 2px 8px rgb(0 0 0 / 8%);
+  /* A scroll shadow's darkest edge: subtle, it hints more content without competing with it. */
+  --color-scroll-shadow: rgb(0 0 0 / 15%);
   --shadow-lg: 0 4px 16px rgb(0 0 0 / 10%);
   --surface-panel-shadow:
     inset 0 1px var(--color-text-inverse-a65), 0 1px 0 var(--color-border-light),
@@ -338,6 +423,9 @@
   --shadow-pack-ring-bold: inset 0 0 0 4px;
   --shadow-pack-window-inner: inset 0 2px 8px;
   --surface-button-shadow-pressed: var(--surface-button-pressed-offset) var(--color-border);
+  /* How bright a held key leaves a face drawn as a picture (components/press.css --_press-dim):
+     82%, as black at 18% over it would. */
+  --press-dim-picture: 0.82;
   --surface-header-shadow: var(--surface-panel-shadow);
   --surface-drawing-shadow: var(--surface-panel-shadow);
   --surface-sheet-shadow: 0 -2px 0 var(--color-border-light), 0 -5px 12px var(--color-text-a3);
@@ -403,6 +491,11 @@
   --duration-equalizer-3: 350ms;
   /* Boot splash: how long loading may stall before the refresh key shows (a timer, not motion). */
   --boot-refresh-delay: 8s;
+  /* Boot splash art: the moon halo breathes, two mist layers drift out of step, the eyes glint. */
+  --duration-splash-moon: 7000ms;
+  --duration-splash-mist-far: 26000ms;
+  --duration-splash-mist-near: 17000ms;
+  --duration-splash-eyes: 5600ms;
 
   /* Stacking layers, named by what sits there. Inside one component: a part lifted over its
    * siblings (sticky screen header, menu, mark), then a badge or check on a lifted tile. */
@@ -429,6 +522,95 @@
    * canvas, which draws only the hero preview (grid cells show stills, RewardStill). */
   --layer-appearance-cell-lifted: 1;
   --layer-resident-scene: 2;
+  /* A focused game box over its shelf's board (--layer-raised), so its focus ring shows whole:
+     routes/games/GameCabinet.css. */
+  --layer-game-box-focused: 2;
+  /* An entry shelf's count over its board (--layer-raised): routes/games/GameCabinet.css. */
+  --layer-cabinet-board-label: 2;
+
+  /*
+   * The game picker's cabinet (routes/games/GameCabinet.css): a grey-blue lacquered shelf of
+   * board-game boxes. Colours are the `--cabinet-*` palette (theme/colors.ts); its shadows fall in
+   * the cabinet's own shade, and the one it casts on the page in the theme's text colour.
+   */
+  --cabinet-texture: url('./cabinet-lacquer.svg');
+  --size-cabinet-side: 14px;
+  --size-cabinet-board: 14px;
+  /* An entry shelf's board, thick enough to carry its count printed on its front edge. */
+  --size-cabinet-board-entry: 24px;
+  --size-cabinet-crown: 16px;
+  --size-cabinet-plinth: 18px;
+  /* How far the crown overhangs the sides, the plinth steps in, a board reaches into the sides
+     (it stops this short of their outer edge), and the cabinet stands in from the page column. */
+  --space-cabinet-crown-overhang: 6px;
+  --space-cabinet-plinth-inset: 4px;
+  --space-cabinet-board-inset: 2px;
+  --space-cabinet-margin: 2px;
+  /* A bay's padding above its boxes and beside them (wider in the entry page's two tall bays), and
+     the gap between boxes on a shelf. */
+  --space-cabinet-bay-top: 22px;
+  --space-cabinet-bay-inline: 14px;
+  --space-cabinet-bay-inline-entry: 18px;
+  --space-cabinet-shelf-gap: 14px;
+  --radius-cabinet-crown: 4px 4px 2px 2px;
+  --radius-cabinet-board: 1px;
+  --radius-cabinet-plinth: 0 0 3px 3px;
+  /* The count printed on an entry shelf's board: caption type, tracked out, pressed into the
+     board's edge (a light line under it). */
+  --letter-cabinet-board-label: 0.08em;
+  --shadow-cabinet-board-label: 0 1px 0 rgb(255 255 255 / 35%);
+  --surface-cabinet-crown:
+    var(--cabinet-texture), linear-gradient(var(--cabinet-board-edge), var(--cabinet-frame));
+  --surface-cabinet-body:
+    var(--cabinet-texture),
+    linear-gradient(
+      90deg,
+      var(--cabinet-frame-dark),
+      var(--cabinet-frame) 4%,
+      var(--cabinet-frame) 96%,
+      var(--cabinet-frame-dark)
+    );
+  /* A board: its lit front edge (3px), its top face, its dark underside (2px). */
+  --surface-cabinet-board:
+    var(--cabinet-texture),
+    linear-gradient(
+      var(--cabinet-board-edge) 0 3px,
+      var(--cabinet-board) 3px calc(100% - 2px),
+      var(--cabinet-board-under) calc(100% - 2px)
+    );
+  --surface-cabinet-plinth:
+    var(--cabinet-texture), linear-gradient(var(--cabinet-frame), var(--cabinet-frame-dark));
+  --shadow-cabinet-crown:
+    inset 0 1px 0 rgb(255 255 255 / 55%), 0 3px 4px -1px var(--cabinet-shade-a30);
+  --shadow-cabinet-inner:
+    inset 0 10px 14px -8px var(--cabinet-shade-a30),
+    inset 10px 0 12px -10px var(--cabinet-shade-a25),
+    inset -10px 0 12px -10px var(--cabinet-shade-a25);
+  --shadow-cabinet-board: 0 4px 6px -2px var(--cabinet-shade-a32);
+  --shadow-cabinet-plinth: inset 0 3px 4px -2px var(--cabinet-shade-a35);
+  --shadow-cabinet-drop: drop-shadow(0 6px 10px var(--color-text-a16));
+
+  /*
+   * A board-game box on the cabinet's shelves (routes/games/GameBox.css), a rendered picture
+   * standing at the width its shelf gives it. A shelf narrower than three small boxes (the mini
+   * games) or two half boxes (the main games) of their least width, 14px apart, takes a column
+   * fewer (GameCabinet.css); a box alone on a shelf of two or three columns stands at 58% of the
+   * shelf, centred, so the main games' first box (the shelf's full width) stays the largest.
+   */
+  --size-game-box-min-small: 83px;
+  --size-game-box-min-half: 120px;
+  --space-cabinet-slot-alone: 21%;
+  /* An entry box grows with the screen's height (its row's least height, GameCabinet.css); below
+     171px (a front of 160px and its 11px lid, the render drawing both) a shorter screen scrolls
+     rather than shrink the box's printed title further. */
+  --size-game-box-entry-min: 171px;
+  /* An entry box stands on its board, centred across its bay. */
+  --position-game-box-entry: 50% 100%;
+  /* A hairline under a box's picture, where its shadow meets the board; under a hovering mouse a
+     soft shadow besides it, the box standing out from the shelf's back. */
+  --shadow-game-box-art: drop-shadow(0 1px 0 rgb(0 0 0 / 6%));
+  --shadow-game-box-art-hover: drop-shadow(0 1px 0 rgb(0 0 0 / 6%))
+    drop-shadow(4px 8px 10px rgb(22 25 31 / 28%));
 }
 
 /*

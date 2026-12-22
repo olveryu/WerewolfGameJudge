@@ -23,6 +23,7 @@ import {
   reduceLink,
   type TimerKind,
 } from './linkReducer';
+import type { RecordLinkEvent } from './roomDiagnostics';
 import type { SocketChannel } from './SocketChannel';
 import type { LinkStatus, TimerHandle } from './types';
 
@@ -34,6 +35,7 @@ export interface LinkRuntimeOwner<TState extends BaseGameState<string>> {
 }
 
 export interface LinkRuntimeOptions<TState extends BaseGameState<string>> {
+  readonly record: RecordLinkEvent;
   readonly channel: SocketChannel<TState>;
   readonly environment: PlatformEnvironment;
   readonly owner: LinkRuntimeOwner<TState>;
@@ -180,6 +182,24 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
       newRequestId,
     });
     this.#context = context;
+    if (context.visible !== previous.visible) {
+      this.#options.record({ type: 'room.visibility.changed', visible: context.visible });
+    }
+    if (
+      context.status.kind !== previous.status.kind ||
+      (context.status.kind === 'waiting' &&
+        previous.status.kind === 'waiting' &&
+        context.status.cause !== previous.status.cause)
+    ) {
+      if (context.status.kind === 'live' && context.knownRevision !== null) {
+        this.#options.record({ type: 'room.sync.completed', revision: context.knownRevision });
+      }
+      this.#options.record({
+        type: 'room.link.changed',
+        phase: context.status.kind,
+        ...(context.status.kind === 'waiting' ? { cause: context.status.cause } : {}),
+      });
+    }
     for (const effect of effects) this.#execute(effect);
     if (context.status !== previous.status) this.#options.owner.onStatus(context.status, context);
   }

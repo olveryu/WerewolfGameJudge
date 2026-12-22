@@ -4,6 +4,7 @@
  * with states produced by the real engine (the game ends through the
  * engine's terminal seam).
  */
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerNightParticipants,
   getSecrethitlerViewModel,
@@ -88,7 +89,6 @@ function roomShellModel(
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),
@@ -263,6 +263,7 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
       standing: 'awaited',
     });
     const voted = sendSecrethitlerSeatCommand(voting, 0, {
+      actionId: secrethitlerActionId(voting),
       type: 'secrethitler.government.castVote',
       vote: 'ja',
     });

@@ -234,6 +234,35 @@ export const packStageColors = {
 } as const;
 
 /**
+ * The game picker's cabinet (routes/games/GameCabinet.css): a grey-blue lacquered board-game
+ * shelf, cool to sit on the page's cool ground. Its own material, like `revealColors`: only the
+ * cabinet reads it. The shade is the cabinet's own shadow (inside the bays, under each board); its
+ * shadow on the page takes the theme's text colour (`--color-text-a16`). Published as
+ * `--cabinet-*`.
+ */
+const CABINET_SHADE = '#182C42';
+const cabinetColors = {
+  /** The carcass and its side panels. */
+  frame: '#9DB0C2',
+  /** The side panels' outer edges and the plinth's foot. */
+  frameDark: '#879CB0',
+  /** The back panel inside each bay. */
+  back: '#C6D3DF',
+  /** A shelf board's top face. */
+  board: '#AABDCE',
+  /** A shelf board's front edge, and the crown's highlight. */
+  boardEdge: '#CFDBE6',
+  /** A shelf board's underside. */
+  boardUnder: '#738A9F',
+  /** The count printed on an entry shelf's board: the underside's grey-blue at 55%, toward black. */
+  boardLabel: '#3F4C57',
+  shadeA25: withAlpha(CABINET_SHADE, 0.25),
+  shadeA30: withAlpha(CABINET_SHADE, 0.3),
+  shadeA32: withAlpha(CABINET_SHADE, 0.32),
+  shadeA35: withAlpha(CABINET_SHADE, 0.35),
+} as const;
+
+/**
  * Translucent variants published as `--color-<token>-a<percent>` (e.g. `--color-primary-a25`).
  * CSS cannot derive them: `color-mix()` with variables needs Safari 16.2 and Chrome 111, above
  * the build target.
@@ -264,6 +293,8 @@ const ALPHA_VARIANTS: readonly (readonly [keyof typeof colors, number])[] = [
   ['info', 8],
   ['background', 85],
   ['text', 3],
+  /* The game picker cabinet's drop shadow on the page (routes/games). */
+  ['text', 16],
   ['textInverse', 20],
   ['textInverse', 65],
   ['textMuted', 30],
@@ -315,7 +346,7 @@ export const moreContrastColors = {
 
 /**
  * Every palette as its custom properties: `--color-*` with its alpha variants and surface tints,
- * `--report-*`, `--reveal-*` and `--pack-stage-*`.
+ * `--report-*`, `--reveal-*`, `--pack-stage-*` and `--cabinet-*`.
  */
 export function colorCustomProperties(): Record<string, string> {
   const properties: Record<string, string> = {};
@@ -343,6 +374,9 @@ export function colorCustomProperties(): Record<string, string> {
   }
   for (const [token, value] of Object.entries(packStageColors)) {
     properties[toCustomPropertyName('pack-stage', token)] = value;
+  }
+  for (const [token, value] of Object.entries(cabinetColors)) {
+    properties[toCustomPropertyName('cabinet', token)] = value;
   }
   return properties;
 }

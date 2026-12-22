@@ -88,11 +88,19 @@
 | 多选方格             | `components/OptionTiles.tsx`                                                                             | 每格是一个原生勾选框的标签，整格可点                                                                                                   | `OptionTiles.test.tsx`                                                                                          |
 | 开始键可先打开选择   | `model/hostManagementActions.ts`                                                                         | `buildStartGameAction` 除直接提交外，也可打开一个选择；键名和位置不变                                                                  | `hostManagementActions.test.ts`                                                                                 |
 | 禁用时的对勾         | `components/Checkbox.css`                                                                                | 已勾选的勾选框被禁用时，对勾改用灰色，原来是白勾配浅底，看不清                                                                         | 只有样式检查，未看实际画面                                                                                      |
-| 命令逐条处理         | `packages/api-worker/src/platform/commands/CommandPipeline.ts`                                           | 读状态、判定、提交放进同一个事务；原来两条命令同时到达时，后一条按旧状态判定，提交时抛错。原有缺陷，涉及所有游戏                       | `GameRoom.test.ts`「decides commands that arrive together one after another」                                   |
-| 重复的平台通知       | `packages/api-worker/src/platform/commands/EffectOutbox.ts`                                              | 同一条平台通知还没送出时再次产生，只保留一条；原来入座后立刻换座会报错。游戏自己的重复通知仍报错。原有缺陷，涉及所有游戏               | `GameRoom.test.ts`「lets a player change seats while their join is still waiting to be delivered」              |
 | 名次行的标签         | `components/RoomRanking.tsx`、`RoomRanking.css`                                                          | 名字、标签、「你」固定在一行，只有名字会缩略；原来长名字加「已退出」会折成三行                                                         | 浏览器里看过；没有新增用例                                                                                      |
 
 契约文档已同步：`docs/room-shell-contract.md`、`docs/game-config-schema-design.md`、`docs/DESIGN.md`、`docs/room-stage-layout-design.md`、`docs/multigame-platform-design.md`。
+
+## 合并主仓库（2026-12-21）
+
+合并了 `upstream/main` 到 `0d423327d`，手工处理五处冲突：
+
+- `CommandPipeline.ts`、`EffectOutbox.ts`：以主仓库的事务与入座去重为准，只保留本分支「重放时按当前状态返回」。
+- `confirm.ts`：用主仓库的 `onShown`，`useScopedConfirm` 改为据此撤回确认框。
+- `RoomStageHud.tsx`、`phaseDeadlineVariants.contract.test.ts`：两边都保留。
+
+随接口更新：去掉首页副标题与标题长按，模块改用 `home`，设置页改用 `gameConfigFrame`。主仓库的游戏选择页要求每个游戏有桌游盒图，本游戏的盒图由 `scripts/game-box/compose_forehead.py` 用卡牌插画合成，不是图像生成；本游戏尚未上架，正式上架前可以重出。
 
 ## 素材
 
@@ -154,7 +162,7 @@
 - 走过的流程：设置、建房、入座、选词库、排除与刷新保留、猜错、连点不猜、房主跳过、移出玩家、猜中、名次、复盘、再来一局、改人数、机器人补位与代控、认输、局中重开、旁观、玩法页、无人猜中提示。
 - 320×640、720×820 与横屏 844×390 各看过一遍，没有发现溢出或裁切。
 - 用脚本随机跑了 60 局（2212 条命令，其中 172 次三方同时提交），没有异常；战绩与经验对得上本地数据库。
-- 修复了四处问题：上文共享层表格的最后三行，以及四字词被排除后斜线压住末字（`ForeheadStage.css`，词名现在压在斜线上面）。Worker 用例「ends one turn for two devices pressing at once…」偶发失败，原因是其中的「命令逐条处理」。
+- 发现并修复四处问题：名次行折行（见上文共享层表格）；四字词被排除后斜线压住末字（`ForeheadStage.css`，词名现在压在斜线上面）；两条命令同时到达时后一条报错；入座后立刻换座报错。后两处主仓库在 PR 685 里已独立修复，合并时采用了主仓库的实现和用例。
 
 试玩后的检查：Worker 整包 139 个文件，1270 项通过，1 项跳过；网页的房间、全部游戏、共享组件与契约用例 447 个文件，4621 项通过；根目录契约 4644 项通过；类型检查、ESLint、样式检查、`knip`、Prettier 通过。
 

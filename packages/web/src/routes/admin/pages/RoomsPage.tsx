@@ -8,7 +8,7 @@ import { Button } from '@/components/Button';
 import type { AdminRoom } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchRoomPlayers, fetchRooms } from '@/features/admin/services/adminApi';
-import { enterRoomFromAdmin } from '@/features/room/navigation/roomFlowNavigation';
+import { enterKnownRoom } from '@/features/room/navigation/roomFlowNavigation';
 import { gameDisplayName } from '@/games/catalog';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
@@ -21,6 +21,7 @@ import {
   Panel,
   type TableColumn,
 } from '../components/Primitives';
+import { RoomDiagnostics } from './RoomDiagnostics';
 
 const STATUS = {
   active: '活跃',
@@ -106,7 +107,7 @@ export function RoomsPage() {
           variant="text"
           size="sm"
           aria-label={`进入房间 ${room.code}`}
-          onClick={() => enterRoomFromAdmin(navigate, room.code)}
+          onClick={() => enterKnownRoom(navigate, { roomCode: room.code, roomId: room.id })}
         >
           进入 ↗
         </Button>
@@ -121,6 +122,7 @@ export function RoomsPage() {
         query={query}
       />
       <div className="admin-content">
+        <RoomDiagnostics />
         {!validPage ? (
           <p role="alert" className="admin-error">
             无效页码

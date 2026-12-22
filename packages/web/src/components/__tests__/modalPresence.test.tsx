@@ -1,24 +1,24 @@
 /** The open-modal registry and the two roots that write it (`AppDialog.Root`, `AppDrawer.Root`). */
 import { render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppDialog, AppDrawer } from '@/components/AppDialog';
 import { modalPresenceStore, openModalNames, registerOpenModal } from '@/components/modalPresence';
-import { debugLogStore } from '@/utils/debugLogStore';
+import { observeLogLines } from '@/test-utils/logLines';
 
-let addLog: MockInstance<typeof debugLogStore.addLog>;
+let logs: ReturnType<typeof observeLogLines>;
 
 beforeEach(() => {
-  addLog = vi.spyOn(debugLogStore, 'addLog');
+  logs = observeLogLines();
 });
 
 afterEach(() => {
-  addLog.mockRestore();
+  logs.restore();
 });
 
 /** The registry's log lines since the test began. */
 const presenceLines = (): string[] =>
-  addLog.mock.calls.flatMap(([line]) => (line.startsWith('[ModalPresence] ') ? [line] : []));
+  logs.lines('debug').filter((line) => line.startsWith('[ModalPresence] '));
 
 describe('registerOpenModal', () => {
   it('replaces the snapshot on every change and counts each change in its version', () => {

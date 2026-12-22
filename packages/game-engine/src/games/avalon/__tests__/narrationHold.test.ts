@@ -6,6 +6,7 @@
  * command fails to compile until it is classified here, independently of the engine's policy.
  */
 
+import { avalonActionId } from '../commands/actionId';
 import type { AvalonCommand } from '../commands/types';
 import { AVALON_REASONS } from '../domain/decision';
 import { type AvalonTestGame, game } from './avalonGameDriver';
@@ -87,19 +88,31 @@ const PROBES = {
     hold: { exempt: { nightStep: 'allowed', nightEnd: 'allowed' } },
   },
   'avalon.team.preselect': {
-    build: (s) => [{ type: 'avalon.team.preselect', seats: [0, 1] }, s.seatUser(0)],
+    build: (s) => [
+      { actionId: avalonActionId(s.state), type: 'avalon.team.preselect', seats: [0, 1] },
+      s.seatUser(0),
+    ],
     hold: 'held',
   },
   'avalon.team.propose': {
-    build: (s) => [{ type: 'avalon.team.propose', seats: [0, 1] }, s.seatUser(0)],
+    build: (s) => [
+      { actionId: avalonActionId(s.state), type: 'avalon.team.propose', seats: [0, 1] },
+      s.seatUser(0),
+    ],
     hold: 'held',
   },
   'avalon.team.vote': {
-    build: (s) => [{ type: 'avalon.team.vote', vote: 'approve' }, s.seatUser(1)],
+    build: (s) => [
+      { actionId: avalonActionId(s.state), type: 'avalon.team.vote', vote: 'approve' },
+      s.seatUser(1),
+    ],
     hold: 'held',
   },
   'avalon.quest.play': {
-    build: (s) => [{ type: 'avalon.quest.play', play: 'success' }, s.seatUser(1)],
+    build: (s) => [
+      { actionId: avalonActionId(s.state), type: 'avalon.quest.play', play: 'success' },
+      s.seatUser(1),
+    ],
     hold: 'held',
   },
   // The settle clock decides by its own guards; no narrated window carries a settle deadline.
@@ -112,23 +125,37 @@ const PROBES = {
     hold: { exempt: { nightStep: NOT_EXPIRABLE, nightEnd: NOT_EXPIRABLE } },
   },
   'avalon.lady.check': {
-    build: (s) => [{ type: 'avalon.lady.check', seat: 1 }, s.seatUser(0)],
+    build: (s) => [
+      { actionId: avalonActionId(s.state), type: 'avalon.lady.check', seat: 1 },
+      s.seatUser(0),
+    ],
     hold: 'held',
   },
   'avalon.lady.acknowledge': {
-    build: (s) => [{ type: 'avalon.lady.acknowledge' }, s.seatUser(0)],
+    build: (s) => [
+      { actionId: avalonActionId(s.state), type: 'avalon.lady.acknowledge' },
+      s.seatUser(0),
+    ],
     hold: 'held',
   },
   'avalon.assassin.accuse': {
     build: (s) => [
-      { type: 'avalon.assassin.accuse', seat: s.seatOfRole('merlin') },
+      {
+        actionId: avalonActionId(s.state),
+        type: 'avalon.assassin.accuse',
+        seat: s.seatOfRole('merlin'),
+      },
       s.seatUser(s.seatOfRole('assassin')),
     ],
     hold: 'held',
   },
   'avalon.assassin.earlyStrike': {
     build: (s) => [
-      { type: 'avalon.assassin.earlyStrike', seat: s.seatOfRole('merlin') },
+      {
+        actionId: avalonActionId(s.state),
+        type: 'avalon.assassin.earlyStrike',
+        seat: s.seatOfRole('merlin'),
+      },
       s.seatUser(s.seatOfRole('assassin')),
     ],
     hold: 'held',
@@ -208,10 +235,20 @@ describe('Avalon narration hold', () => {
     const assassin = session.seatUser(session.seatOfRole('assassin'));
     const merlin = session.seatOfRole('merlin');
     expect(
-      session.decideAs({ type: 'avalon.team.preselect', seats: team }, session.leaderUser()).kind,
+      session.decideAs(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.preselect', seats: team },
+        session.leaderUser(),
+      ).kind,
     ).toBe('commit');
     expect(
-      session.decideAs({ type: 'avalon.assassin.earlyStrike', seat: merlin }, assassin).kind,
+      session.decideAs(
+        {
+          actionId: avalonActionId(session.state),
+          type: 'avalon.assassin.earlyStrike',
+          seat: merlin,
+        },
+        assassin,
+      ).kind,
     ).toBe('commit');
   });
 });

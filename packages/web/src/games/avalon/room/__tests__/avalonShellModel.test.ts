@@ -3,6 +3,7 @@
  * model is pinned field by field from real engine states — a lobby with
  * bots (takeover hint live) and a started night (view-role action live).
  */
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_NIGHT_VIEW_ACTION_KEY,
   type AvalonCommand,
@@ -156,7 +157,6 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: 'host', avatarUrl: null },
     gachaStatus: { normalPacks: 3, goldenPacks: 2 },
     onUserActionPress: vi.fn(),
@@ -182,7 +182,6 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onViewRolePress: vi.fn(),
     nightActions: [],
     nightMessage: null,
-    settleCountdownSeconds: null,
     onOpenVotePress: vi.fn(),
     onOpenQuestPress: vi.fn(),
     onPreselectTeamPress: vi.fn(),
@@ -592,16 +591,29 @@ function playQuestRound(running: RunningSession, failSeats: ReadonlySet<number> 
   for (let seat = 0; team.length < required; seat += 1) {
     if (!team.includes(seat)) team.push(seat);
   }
-  running.send({ type: 'avalon.team.preselect', seats: team }, seatUser(leader));
-  running.send({ type: 'avalon.team.propose', seats: team }, seatUser(leader));
+  running.send(
+    { actionId: avalonActionId(running.state), type: 'avalon.team.preselect', seats: team },
+    seatUser(leader),
+  );
+  running.send(
+    { actionId: avalonActionId(running.state), type: 'avalon.team.propose', seats: team },
+    seatUser(leader),
+  );
   for (let seat = 0; seat < playerCount; seat += 1) {
-    running.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(seat));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.vote', vote: 'approve' },
+      seatUser(seat),
+    );
   }
   running.settle();
   if (running.state.phase.kind !== 'quest') throw new Error('expected quest phase');
   for (const seat of team) {
     running.send(
-      { type: 'avalon.quest.play', play: failSeats.has(seat) ? 'fail' : 'success' },
+      {
+        actionId: avalonActionId(running.state),
+        type: 'avalon.quest.play',
+        play: failSeats.has(seat) ? 'fail' : 'success',
+      },
       seatUser(seat),
     );
   }
@@ -616,8 +628,14 @@ function completeLadyIfPresent(running: RunningSession) {
   const seats = Array.from({ length: running.state.config.numberOfPlayers }, (_, seat) => seat);
   const target = seats.find((seat) => seat !== holderSeat && !examinedSeats.includes(seat));
   if (target === undefined) throw new Error('no eligible lady target');
-  running.send({ type: 'avalon.lady.check', seat: target }, seatUser(holderSeat));
-  running.send({ type: 'avalon.lady.acknowledge' }, seatUser(holderSeat));
+  running.send(
+    { actionId: avalonActionId(running.state), type: 'avalon.lady.check', seat: target },
+    seatUser(holderSeat),
+  );
+  running.send(
+    { actionId: avalonActionId(running.state), type: 'avalon.lady.acknowledge' },
+    seatUser(holderSeat),
+  );
   return { holderSeat, target };
 }
 
@@ -644,7 +662,11 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     // 预选回声到后主按钮翻成「最终队伍」，预选按钮消失（这笔是造回声用的
     // 引擎前置，不是按钮门禁）。
     running.send(
-      { type: 'avalon.team.preselect', seats: [leader, (leader + 1) % 5] },
+      {
+        actionId: avalonActionId(running.state),
+        type: 'avalon.team.preselect',
+        seats: [leader, (leader + 1) % 5],
+      },
       seatUser(leader),
     );
     const preselected = shellFor(running, leader, { onPreselectTeamPress, onProposeTeamPress });
@@ -671,7 +693,11 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     expect(findStageAction(bottom, 'preselectTeam')).toBeUndefined();
     // 预选后非组队者只收到状态宣告，仍无操作按钮。
     running.send(
-      { type: 'avalon.team.preselect', seats: [leader, (leader + 1) % 5] },
+      {
+        actionId: avalonActionId(running.state),
+        type: 'avalon.team.preselect',
+        seats: [leader, (leader + 1) % 5],
+      },
       seatUser(leader),
     );
     const afterPreselect = shellFor(running, other);
@@ -714,8 +740,14 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const running = daytimeSession();
     const leader = running.state.leaderSeat;
     const team = [leader, (leader + 1) % 5];
-    running.send({ type: 'avalon.team.preselect', seats: team }, seatUser(leader));
-    running.send({ type: 'avalon.team.propose', seats: team }, seatUser(leader));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.preselect', seats: team },
+      seatUser(leader),
+    );
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.propose', seats: team },
+      seatUser(leader),
+    );
     const voter = leader;
     const onOpenVotePress = vi.fn();
     const before = shellFor(running, voter, { onOpenVotePress });
@@ -728,7 +760,10 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     });
     if (roomKeyState(open)?.kind === 'ready') pressRoomKey(open);
     expect(onOpenVotePress).toHaveBeenCalledTimes(1);
-    running.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(voter));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.vote', vote: 'approve' },
+      seatUser(voter),
+    );
     const cast = shellFor(running, voter);
     expect(findStageAction(cast, 'openVote')).toMatchObject({
       label: '修改投票',
@@ -738,17 +773,15 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     expect(cast.message).toBeNull();
     for (let seat = 0; seat < 5; seat += 1) {
       if (seat !== voter)
-        running.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(seat));
+        running.send(
+          { actionId: avalonActionId(running.state), type: 'avalon.team.vote', vote: 'approve' },
+          seatUser(seat),
+        );
     }
     if (running.state.phase.kind !== 'vote' || running.state.phase.deadlineAt === null) {
       throw new Error('expected the armed vote phase');
     }
-    const armed = shellFor(running, voter, { settleCountdownSeconds: 4 });
-    expect(armed.message).toBe('已全部投票，4 秒后揭晓');
-    // At 0 the sentence waits for the reveal.
-    expect(shellFor(running, voter, { settleCountdownSeconds: 0 }).message).toBe(
-      '已全部投票，等待揭晓',
-    );
+    expect(shellFor(running, voter).message).toBeNull();
   });
 
   it('quest: only team members get the play button, and no card content ever leaks', () => {
@@ -757,10 +790,19 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const evil = evilSeats(running).find((seat) => seat !== leader);
     if (evil === undefined) throw new Error('expected an evil seat besides the leader');
     const team = [leader, evil];
-    running.send({ type: 'avalon.team.preselect', seats: team }, seatUser(leader));
-    running.send({ type: 'avalon.team.propose', seats: team }, seatUser(leader));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.preselect', seats: team },
+      seatUser(leader),
+    );
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.propose', seats: team },
+      seatUser(leader),
+    );
     for (let seat = 0; seat < 5; seat += 1) {
-      running.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(seat));
+      running.send(
+        { actionId: avalonActionId(running.state), type: 'avalon.team.vote', vote: 'approve' },
+        seatUser(seat),
+      );
     }
     running.settle();
     const outsider = [0, 1, 2, 3, 4].find((seat) => !team.includes(seat));
@@ -774,23 +816,25 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
       standing: 'awaited',
       testID: 'avalon-quest-open',
     });
-    running.send({ type: 'avalon.quest.play', play: 'fail' }, seatUser(evil));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.quest.play', play: 'fail' },
+      seatUser(evil),
+    );
     const played = shellFor(running, evil);
     expect(findStageAction(played, 'openQuest')).toMatchObject({
       label: '修改出牌',
       standing: 'available',
     });
     expect(played.message).toBeNull();
-    running.send({ type: 'avalon.quest.play', play: 'success' }, seatUser(leader));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.quest.play', play: 'success' },
+      seatUser(leader),
+    );
     if (running.state.phase.kind !== 'quest' || running.state.phase.deadlineAt === null) {
       throw new Error('expected the armed quest phase');
     }
-    const armed = shellFor(running, evil, { settleCountdownSeconds: 3 });
-    expect(armed.message).toBe('已全部出牌，3 秒后揭晓');
-    // At 0 the sentence waits for the reveal.
-    expect(shellFor(running, evil, { settleCountdownSeconds: 0 }).message).toBe(
-      '已全部出牌，等待揭晓',
-    );
+    expect(shellFor(running, evil).message).toBeNull();
+    expect(shellFor(running, outsider).message).toBeNull();
   });
 
   it('lady: holder sees the result, target waits, and the result remains private', () => {
@@ -804,12 +848,18 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const seats = Array.from({ length: 9 }, (_, seat) => seat);
     const target = seats.find((seat) => seat !== holderSeat && !examinedSeats.includes(seat));
     if (target === undefined) throw new Error('no eligible lady target');
-    running.send({ type: 'avalon.lady.check', seat: target }, seatUser(holderSeat));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.lady.check', seat: target },
+      seatUser(holderSeat),
+    );
     const targetBottom = shellFor(running, target);
     expect(targetBottom.message).toContain('等待持有人确认结果');
     expect(findStageAction(targetBottom, 'ladyAcknowledge')).toBeUndefined();
     expect(findStageAction(shellFor(running, holderSeat), 'ladyResult')).toBeUndefined();
-    running.send({ type: 'avalon.lady.acknowledge' }, seatUser(holderSeat));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.lady.acknowledge' },
+      seatUser(holderSeat),
+    );
     const holderAfter = shellFor(running, holderSeat);
     expect(findStageAction(holderAfter, 'ladyResult')).toBeUndefined();
     const targetAfter = shellFor(running, target);
@@ -893,10 +943,19 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
     for (let seat = 0; team.length < required; seat += 1) {
       if (!team.includes(seat)) team.push(seat);
     }
-    running.send({ type: 'avalon.team.preselect', seats: team }, seatUser(leader));
-    running.send({ type: 'avalon.team.propose', seats: team }, seatUser(leader));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.preselect', seats: team },
+      seatUser(leader),
+    );
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.propose', seats: team },
+      seatUser(leader),
+    );
     if (currentPhase(running).kind !== 'vote') throw new Error('expected vote phase');
-    running.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(1));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.team.vote', vote: 'approve' },
+      seatUser(1),
+    );
     expect(shellFor(running, 1).message).toBeNull();
     expect(shellFor(running, 2).message).toBeNull();
   });
@@ -916,7 +975,10 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
     );
     const target = seats.find((seat) => seat !== holderSeat && !examinedSeats.includes(seat));
     if (target === undefined) throw new Error('expected an eligible lady target');
-    running.send({ type: 'avalon.lady.check', seat: target }, seatUser(holderSeat));
+    running.send(
+      { actionId: avalonActionId(running.state), type: 'avalon.lady.check', seat: target },
+      seatUser(holderSeat),
+    );
     const other = seats.find((seat) => seat !== holderSeat && seat !== target);
     if (other === undefined) throw new Error('expected another bystander seat');
     expect(shellFor(running, other).message).toBe(
@@ -938,16 +1000,29 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
       for (let seat = 0; team.length < required; seat += 1) {
         if (!team.includes(seat)) team.push(seat);
       }
-      running.send({ type: 'avalon.team.preselect', seats: team }, seatUser(leader));
-      running.send({ type: 'avalon.team.propose', seats: team }, seatUser(leader));
+      running.send(
+        { actionId: avalonActionId(running.state), type: 'avalon.team.preselect', seats: team },
+        seatUser(leader),
+      );
+      running.send(
+        { actionId: avalonActionId(running.state), type: 'avalon.team.propose', seats: team },
+        seatUser(leader),
+      );
       for (let seat = 0; seat < 5; seat += 1) {
-        running.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(seat));
+        running.send(
+          { actionId: avalonActionId(running.state), type: 'avalon.team.vote', vote: 'approve' },
+          seatUser(seat),
+        );
       }
       running.settle();
       if (currentPhase(running).kind !== 'quest') throw new Error('expected quest phase');
       for (const seat of team) {
         running.send(
-          { type: 'avalon.quest.play', play: seat === evilOnTeam ? 'fail' : 'success' },
+          {
+            actionId: avalonActionId(running.state),
+            type: 'avalon.quest.play',
+            play: seat === evilOnTeam ? 'fail' : 'success',
+          },
           seatUser(seat),
         );
       }
@@ -973,16 +1048,29 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
       for (let seat = 0; team.length < required; seat += 1) {
         if (!team.includes(seat)) team.push(seat);
       }
-      running.send({ type: 'avalon.team.preselect', seats: team }, seatUser(leader));
-      running.send({ type: 'avalon.team.propose', seats: team }, seatUser(leader));
+      running.send(
+        { actionId: avalonActionId(running.state), type: 'avalon.team.preselect', seats: team },
+        seatUser(leader),
+      );
+      running.send(
+        { actionId: avalonActionId(running.state), type: 'avalon.team.propose', seats: team },
+        seatUser(leader),
+      );
       for (let seat = 0; seat < 5; seat += 1) {
-        running.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(seat));
+        running.send(
+          { actionId: avalonActionId(running.state), type: 'avalon.team.vote', vote: 'approve' },
+          seatUser(seat),
+        );
       }
       running.settle();
       if (currentPhase(running).kind !== 'quest') throw new Error('expected quest phase');
       for (const seat of team) {
         running.send(
-          { type: 'avalon.quest.play', play: seat === evilOnTeam ? 'fail' : 'success' },
+          {
+            actionId: avalonActionId(running.state),
+            type: 'avalon.quest.play',
+            play: seat === evilOnTeam ? 'fail' : 'success',
+          },
           seatUser(seat),
         );
       }

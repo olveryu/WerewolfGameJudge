@@ -43,6 +43,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
 import { useGatedPanel } from '@/features/room/hooks/useGatedPanel';
+import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
@@ -145,6 +146,7 @@ export interface WerewolfRoomScreenState {
   readonly isHost: boolean;
   /** Armed night-step / sheriff-vote countdown remaining seconds; null without a deadline. */
   readonly remainingSeconds: number | null;
+  readonly voteDeadlineAt: number | null;
   /** The armed settle is overdue: deadline passed and the grace elapsed. */
   readonly isOverdue: boolean;
   readonly submit: WerewolfSubmit;
@@ -270,7 +272,7 @@ export function useWerewolfRoomState(
   // sends expiry. isOverdue is the host self-rescue's shared decision:
   // deadline passed and the grace elapsed.
   const armedDeadline = readArmedDeadline(state);
-  const { remainingSeconds, nowMs, isOverdue } = useStageDeadline({
+  const { remainingSeconds, isOverdue } = useStageDeadline({
     deadlineAt: armedDeadline?.deadlineAt ?? null,
   });
 
@@ -287,7 +289,6 @@ export function useWerewolfRoomState(
     isReadingRoomInformation,
     commands: ready.commands,
     hasPendingDurable: entryController.connection.pendingDurableCount > 0,
-    nowMs,
   });
   const night = nightState.interaction;
 
@@ -310,7 +311,7 @@ export function useWerewolfRoomState(
     gameState: state,
     effectiveSeat,
     isHost,
-    remainingSeconds,
+    deadlineAt: armedDeadline?.deadlineAt ?? null,
     submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
   });
   // 警长详情 is the election's record: it opens once a round has settled (design A8, §14.4).
@@ -450,7 +451,6 @@ export function useWerewolfRoomState(
     connection: entryController.connection,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
     onTitlePress: titleActions.handleTitlePress,
-    onTitleLongPress: titleActions.handleTitleLongPress,
     user,
     gachaStatus,
     onUserActionPress: props.onOpenUserSettings,
@@ -499,6 +499,10 @@ export function useWerewolfRoomState(
     onAnnouncement: modals.showAnnouncement,
     onSelectMvp: hostFlow.openMvpSelection,
   });
+  // A submitted vote (including abstention) remains editable but no longer awaits a response.
+  const voted =
+    effectiveSeat !== null && viewModel.stepSeatStatuses[effectiveSeat]?.kind === 'vote';
+  useRoomActionReadiness(shellModel, room.roomId, revision, voted ? null : night.readiness);
 
   return {
     state,
@@ -509,6 +513,7 @@ export function useWerewolfRoomState(
     roomId: room.roomId,
     isHost,
     remainingSeconds,
+    voteDeadlineAt: nightState.voteDeadlineAt,
     isOverdue,
     submit,
     bgm,

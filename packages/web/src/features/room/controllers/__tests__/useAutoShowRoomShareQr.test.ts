@@ -1,6 +1,9 @@
 /** Auto-share lifecycle and its integration with the real room share controller. */
 
 import { act, renderHook } from '@testing-library/react';
+import { StrictMode } from 'react';
+
+import { createRoomEntryReason } from '@/features/room/model/RoomUiModule';
 
 import { useAutoShowRoomShareQr } from '../useAutoShowRoomShareQr';
 import { useRoomPresentationController } from '../useRoomPresentationController';
@@ -10,16 +13,17 @@ vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
 }));
 
 vi.mock('../useRoomTitleActions', () => ({
-  useRoomTitleActions: () => ({ handleTitlePress: vi.fn(), handleTitleLongPress: vi.fn() }),
+  useRoomTitleActions: () => ({ handleTitlePress: vi.fn() }),
 }));
 
 describe('useAutoShowRoomShareQr', () => {
   it('opens the share sheet once for a host who created the room', () => {
     const openShare = vi.fn();
+    const entryReason = createRoomEntryReason();
     const { rerender } = renderHook(
       (props: { isHost: boolean }) =>
-        useAutoShowRoomShareQr({ isHost: props.isHost, entryReason: 'created', openShare }),
-      { initialProps: { isHost: true } },
+        useAutoShowRoomShareQr({ isHost: props.isHost, entryReason, openShare }),
+      { initialProps: { isHost: true }, wrapper: StrictMode },
     );
     expect(openShare).toHaveBeenCalledTimes(1);
     rerender({ isHost: true });
@@ -30,16 +34,18 @@ describe('useAutoShowRoomShareQr', () => {
 
   it('never opens for non-hosts or non-created entries', () => {
     const openShare = vi.fn();
-    renderHook(() => useAutoShowRoomShareQr({ isHost: false, entryReason: 'created', openShare }));
+    const entryReason = createRoomEntryReason();
+    renderHook(() => useAutoShowRoomShareQr({ isHost: false, entryReason, openShare }));
     renderHook(() => useAutoShowRoomShareQr({ isHost: true, entryReason: null, openShare }));
     expect(openShare).not.toHaveBeenCalled();
   });
 
   it('opens when the viewer becomes host after creation entry', () => {
     const openShare = vi.fn();
+    const entryReason = createRoomEntryReason();
     const { rerender } = renderHook(
       (props: { isHost: boolean }) =>
-        useAutoShowRoomShareQr({ isHost: props.isHost, entryReason: 'created', openShare }),
+        useAutoShowRoomShareQr({ isHost: props.isHost, entryReason, openShare }),
       { initialProps: { isHost: false } },
     );
     expect(openShare).not.toHaveBeenCalled();
@@ -50,13 +56,14 @@ describe('useAutoShowRoomShareQr', () => {
 
 describe('useRoomPresentationController', () => {
   it('auto-opens the real share controller only once and preserves manual dismissal', () => {
+    const entryReason = createRoomEntryReason();
     const { result, rerender } = renderHook(
       ({ isHost }: { isHost: boolean }) =>
         useRoomPresentationController({
           roomCode: '2345',
           gameDisplayName: '阿瓦隆',
           isHost,
-          entryReason: 'created',
+          entryReason,
         }),
       { initialProps: { isHost: false } },
     );

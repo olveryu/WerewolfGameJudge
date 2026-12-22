@@ -1,0 +1,77 @@
+import type { LinkRoom, LinkStatus, WaitingCause } from '@/platform/realtime/types';
+import { writeRoomDiagnostic } from '@/utils/logger';
+
+type RoomContext = Pick<LinkRoom<string>, 'roomCode' | 'roomId' | 'gameType'>;
+
+type RoomEvent =
+  | { type: 'room.link.changed'; phase: LinkStatus['kind']; cause?: WaitingCause }
+  | { type: 'room.visibility.changed'; visible: boolean }
+  | { type: 'room.sync.completed'; revision: number }
+  | { type: 'room.command.sent' | 'room.command.replayed'; commandId: string }
+  | {
+      type: 'room.command.settled';
+      commandId: string;
+      outcome:
+        | 'success'
+        | 'domainRejected'
+        | 'rejected'
+        | 'unavailable'
+        | 'undelivered'
+        | 'cancelled'
+        | 'protocolError';
+      cause?: 'network' | 'timeout' | 'server' | 'throttled';
+      revision?: number;
+      durationMs?: number;
+    }
+  | {
+      type: 'room.action.ready' | 'room.action.blocked';
+      revision: number;
+      reason?: 'busy' | 'disabled' | 'narration' | 'pending' | 'offline';
+    }
+  | {
+      type: 'room.audio.started' | 'room.audio.completed' | 'room.audio.ackRequested';
+      audioBatchId: number;
+    }
+  | { type: 'room.audio.acknowledged'; audioBatchId: number; commandId: string; revision: number };
+
+// Never spread a room, frame or dispatch result: structural typing permits additional fields.
+export function recordRoomEvent(
+  { roomCode, roomId, gameType }: RoomContext,
+  event: RoomEvent,
+): void {
+  const context = { roomCode, roomId, gameType, event: event.type };
+  switch (event.type) {
+    case 'room.link.changed':
+      return writeRoomDiagnostic({ ...context, phase: event.phase, cause: event.cause });
+    case 'room.visibility.changed':
+      return writeRoomDiagnostic({ ...context, visible: event.visible });
+    case 'room.sync.completed':
+      return writeRoomDiagnostic({ ...context, revision: event.revision });
+    case 'room.command.sent':
+    case 'room.command.replayed':
+      return writeRoomDiagnostic({ ...context, commandId: event.commandId });
+    case 'room.command.settled':
+      return writeRoomDiagnostic({
+        ...context,
+        commandId: event.commandId,
+        outcome: event.outcome,
+        cause: event.cause,
+        revision: event.revision,
+        durationMs: event.durationMs,
+      });
+    case 'room.action.ready':
+    case 'room.action.blocked':
+      return writeRoomDiagnostic({ ...context, revision: event.revision, reason: event.reason });
+    case 'room.audio.started':
+    case 'room.audio.completed':
+    case 'room.audio.ackRequested':
+      return writeRoomDiagnostic({ ...context, audioBatchId: event.audioBatchId });
+    case 'room.audio.acknowledged':
+      return writeRoomDiagnostic({
+        ...context,
+        audioBatchId: event.audioBatchId,
+        commandId: event.commandId,
+        revision: event.revision,
+      });
+  }
+}

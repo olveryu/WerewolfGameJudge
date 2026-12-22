@@ -1,3 +1,4 @@
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import { getSecrethitlerViewModel } from '@game-judge/game-engine/games/secrethitler/public';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,6 +11,7 @@ import {
   completeSecrethitlerTestVote,
   sendSecrethitlerSeatCommand,
 } from '@/test-utils/secrethitlerState';
+import { wholeText } from '@/test-utils/wholeText';
 
 import { SecrethitlerMatchDetails } from '../SecrethitlerHistory';
 import { buildSecrethitlerBoardStatus } from '../SecrethitlerRoomScreen';
@@ -50,7 +52,6 @@ it('omits the recent result from the record while retaining it on room tracks', 
         state,
         view,
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );
@@ -84,16 +85,19 @@ it('shows rejected secret votes as counts without individual ballots', () => {
   const presidentSeat = state.phase.presidentSeat;
   state = { ...state, config: { ...state.config, voteMode: 'secret' } };
   state = sendSecrethitlerSeatCommand(state, presidentSeat, {
+    actionId: secrethitlerActionId(state),
     type: 'secrethitler.government.preselect',
     chancellorSeatId: chancellor,
   });
   if (state.phase.kind !== 'election') throw new Error('Expected election after preselection');
   state = sendSecrethitlerSeatCommand(state, state.phase.presidentSeat, {
+    actionId: secrethitlerActionId(state),
     type: 'secrethitler.government.nominate',
     chancellorSeatId: chancellor,
   });
   for (const seat of state.livingSeats)
     state = sendSecrethitlerSeatCommand(state, seat, {
+      actionId: secrethitlerActionId(state),
       type: 'secrethitler.government.castVote',
       vote: 'nein',
     });
@@ -118,7 +122,7 @@ it('shows only submission progress during an active vote, never the viewer’s o
     <SecrethitlerMatchDetails state={state} view={getSecrethitlerViewModel(state, 0)} mySeat={0} />,
   );
   expect(screen.getByText('已投 2/8')).toBeInTheDocument();
-  expect(screen.getByText('未投票：3号 4号 5号 6号 7号 8号')).toBeInTheDocument();
+  expect(screen.getByText(wholeText('未投票：3号 4号 5号 6号 7号 8号'))).toBeInTheDocument();
   // Seat 1 voted ja: the ballot stays in the vote dialog, as in Avalon.
   expect(screen.queryByText(/你投了/)).not.toBeInTheDocument();
   expect(screen.queryByText(/赞成|反对/)).not.toBeInTheDocument();

@@ -42,7 +42,7 @@ export const PRESS_KEYS = [
   // routes
   'appearance-cell',
   'gacha-shard-row',
-  'picker-option',
+  'game-box',
   'home-hero',
   'home-join',
   'music-random',

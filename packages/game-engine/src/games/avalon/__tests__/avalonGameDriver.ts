@@ -8,6 +8,7 @@ import { expect } from 'vitest';
 
 import { createEngineSession } from '../../../platform/engine/__tests__/engineSession';
 import { isBotSeat } from '../../../platform/room/seating';
+import { avalonActionId } from '../commands/actionId';
 import type { AvalonCommand } from '../commands/types';
 import { avalonEngine } from '../engine';
 import { parseAvalonState } from '../state/parseState';
@@ -155,12 +156,25 @@ export function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: n
     },
     proposeTeam(team: readonly number[]) {
       // 提案两步：预选（锁定记录）→ 提交最终队伍；队伍随命令。
-      send({ type: 'avalon.team.preselect', seats: [...team] }, api.leaderUser());
-      send({ type: 'avalon.team.propose', seats: [...team] }, api.leaderUser());
+      send(
+        {
+          actionId: avalonActionId(session.state),
+          type: 'avalon.team.preselect',
+          seats: [...team],
+        },
+        api.leaderUser(),
+      );
+      send(
+        { actionId: avalonActionId(session.state), type: 'avalon.team.propose', seats: [...team] },
+        api.leaderUser(),
+      );
     },
     voteAll(ballot: AvalonBallot) {
       for (let seat = 0; seat < numberOfPlayers; seat += 1) {
-        send({ type: 'avalon.team.vote', vote: ballot }, seatUser(seat));
+        send(
+          { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: ballot },
+          seatUser(seat),
+        );
       }
     },
     settleVote() {
@@ -182,7 +196,10 @@ export function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: n
     },
     playAll(plays: Readonly<Record<number, AvalonPlay>>) {
       for (const [seat, play] of Object.entries(plays)) {
-        send({ type: 'avalon.quest.play', play }, seatUser(Number(seat)));
+        send(
+          { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play },
+          seatUser(Number(seat)),
+        );
       }
     },
     settleQuest(confirm = true) {
@@ -223,15 +240,28 @@ export function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: n
         (seat) => seat !== phase.holderSeat && !phase.examinedSeats.includes(seat),
       );
       if (pick === undefined) throw new Error('no lady target available');
-      send({ type: 'avalon.lady.check', seat: pick }, seatUser(phase.holderSeat));
-      send({ type: 'avalon.lady.acknowledge' }, seatUser(phase.holderSeat));
+      send(
+        { actionId: avalonActionId(session.state), type: 'avalon.lady.check', seat: pick },
+        seatUser(phase.holderSeat),
+      );
+      send(
+        { actionId: avalonActionId(session.state), type: 'avalon.lady.acknowledge' },
+        seatUser(phase.holderSeat),
+      );
     },
     accuse(target: number) {
-      send({ type: 'avalon.assassin.accuse', seat: target }, seatUser(api.seatOfRole('assassin')));
+      send(
+        { actionId: avalonActionId(session.state), type: 'avalon.assassin.accuse', seat: target },
+        seatUser(api.seatOfRole('assassin')),
+      );
     },
     earlyStrike(target: number) {
       send(
-        { type: 'avalon.assassin.earlyStrike', seat: target },
+        {
+          actionId: avalonActionId(session.state),
+          type: 'avalon.assassin.earlyStrike',
+          seat: target,
+        },
         seatUser(api.seatOfRole('assassin')),
       );
     },

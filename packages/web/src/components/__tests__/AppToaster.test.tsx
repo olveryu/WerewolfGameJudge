@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { Component, Profiler, type ReactNode, useState, useSyncExternalStore } from 'react';
 import { toast as sonnerToast } from 'sonner';
-import type { MockInstance } from 'vitest';
 
 import {
   AppToaster,
@@ -24,10 +23,10 @@ import {
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { registerOpenModal } from '@/components/modalPresence';
 import { pageFocusStore, pageTitleRef, requestPageFocus } from '@/features/navigation/pageFocus';
+import { observeLogLines } from '@/test-utils/logLines';
 import { TESTIDS } from '@/testids';
 import { colors } from '@/theme/colors';
 import { contrast } from '@/theme/colorUtils';
-import { debugLogStore } from '@/utils/debugLogStore';
 
 const sheet = readFileSync(join(import.meta.dirname, '..', 'AppToaster.css'), 'utf8');
 
@@ -117,7 +116,7 @@ describe('toast adapter', () => {
 describe('arrival queue', () => {
   const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
   let previousActEnvironment: boolean | undefined;
-  let addLog: MockInstance<typeof debugLogStore.addLog>;
+  let logs: ReturnType<typeof observeLogLines>;
 
   /** Registrations a test opened and has not closed (closed after it, so none leak). */
   const openModals = new Set<() => void>();
@@ -136,7 +135,7 @@ describe('arrival queue', () => {
   beforeEach(() => {
     previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;
     sonnerToast.dismiss();
-    addLog = vi.spyOn(debugLogStore, 'addLog');
+    logs = observeLogLines();
   });
 
   afterEach(() => {
@@ -149,21 +148,21 @@ describe('arrival queue', () => {
     // sonner keeps its toasts in module state and replays the active ones to the next host.
     sonnerToast.dismiss();
     actEnvironment.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
-    addLog.mockRestore();
+    logs.restore();
   });
 
   /** The queue's, the registry's and the focus request's log lines, in order. */
   const queueLines = (): string[] =>
-    addLog.mock.calls.flatMap(([line]) =>
-      [
-        '[Toast] arrival',
-        '[Toast] arrivals',
-        '[ModalPresence] ',
-        '[PageFocus] focus pending set',
-      ].some((prefix) => line.startsWith(prefix))
-        ? [line]
-        : [],
-    );
+    logs
+      .lines('debug')
+      .filter((line) =>
+        [
+          '[Toast] arrival',
+          '[Toast] arrivals',
+          '[ModalPresence] ',
+          '[PageFocus] focus pending set',
+        ].some((prefix) => line.startsWith(prefix)),
+      );
 
   /** Where the first line starting with `prefix` (and containing `part`) sits. */
   function at(prefix: string, part = ''): number {
@@ -515,18 +514,14 @@ describe('arrival queue', () => {
     // Like the settlement inbox and the daily reward landing in one task: the second arrival is
     // raised while the first surfaces (on its log line), before the host renders again.
     let raised = false;
-    const unsubscribe = debugLogStore.subscribe(() => {
-      const latest = debugLogStore.getSnapshot().logs.at(-1);
-      if (raised || latest?.message.startsWith('[Toast] arrival surfaced') !== true) return;
+    logs.restore();
+    logs = observeLogLines((line) => {
+      if (raised || !line.startsWith('[Toast] arrival surfaced')) return;
       raised = true;
       toast.arrival('info', '对局奖励到账');
     });
-    try {
-      act(close);
-      await waitFor(() => expect(toastTitles()).toHaveLength(2));
-    } finally {
-      unsubscribe();
-    }
+    act(close);
+    await waitFor(() => expect(toastTitles()).toHaveLength(2));
     expect(raised).toBe(true);
     expect(toastTitles().toSorted()).toEqual(['对局奖励到账', '每日登录奖励'].toSorted());
   });

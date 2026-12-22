@@ -9,14 +9,11 @@ import {
   getStoryRelayTaskForSeat,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
-import { readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
-import { rejectedRoomCommand } from '@/test-utils/roomCommand';
 import {
   driveStoryRelayTestSeatCommand,
   playStoryRelayTestRound,
@@ -24,20 +21,20 @@ import {
 import { TESTIDS } from '@/testids';
 
 import { StoryRelayStage } from '../StoryRelayStage';
-import { testStageSession } from './storyRelayStageFixtures';
+import { testStageSubmit } from './storyRelayStageFixtures';
 
 function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
-  const { session, submit } = testStageSession(state);
+  const userId = effectiveSeat === null ? 'observer' : state.hostUserId;
+  const submit = testStageSubmit();
   render(
     <StoryRelayStage
       state={state}
       effectiveSeat={effectiveSeat}
       controlledSeat={null}
-      userId="host-1"
-      isHost
+      userId={userId}
+      isHost={userId === state.hostUserId}
       remainingSeconds={80}
       isOverdue={false}
-      session={session}
       submit={submit}
       openReview={vi.fn()}
     />,
@@ -62,7 +59,7 @@ describe('StoryRelayStage', () => {
     expect(screen.getByRole('textbox', { name: '故事续写' })).toHaveAccessibleDescription(
       '0 / 512',
     );
-    expect(screen.getByRole('button', { name: '准备好了' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '完成编辑' })).toBeEnabled();
   });
 
   it('opens the previous passage by default and collapses it to its last lines', async () => {
@@ -78,7 +75,7 @@ describe('StoryRelayStage', () => {
     expect(screen.getAllByText(passage)).toHaveLength(2);
   });
 
-  it('readies the passage from the dock', async () => {
+  it('submits the passage from the dock', async () => {
     const user = userEvent.setup();
     const { submit } = renderStage(
       playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
@@ -87,44 +84,21 @@ describe('StoryRelayStage', () => {
     expect(screen.getByRole('textbox', { name: '故事开头' })).toHaveAccessibleDescription(
       '5 / 512',
     );
-    await user.click(screen.getByRole('button', { name: '准备好了' }));
+    await user.click(screen.getByRole('button', { name: '完成编辑' }));
     expect(submit).toHaveBeenCalledWith(
-      '更新准备状态',
-      expect.objectContaining({ type: 'storyrelay.task.ready.set', isReady: true }),
+      '完成编辑',
+      expect.objectContaining({ type: 'storyrelay.text.submit', text: '从前有座山' }),
       { actionKey: 'storyrelay-task-ready', controlledSeat: null },
     );
   });
 
-  it('collects in a waiting card instead of the editor while settling', () => {
-    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } }));
-    expect(screen.queryByRole('button', { name: /准备/ })).not.toBeInTheDocument();
-    expect(screen.queryByTestId(TESTIDS.storyRelayEditor)).not.toBeInTheDocument();
-    const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
-    expect(card).toHaveTextContent('正在自动收稿');
-    // Seat 0 has not handed in yet: no own-status pill (待收稿 is a roster tag, not a stage label).
-    expect(card).not.toHaveTextContent('已收稿');
-    expect(card).toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
-  });
-
-  it('shows the viewer’s collected entry on the settling card', () => {
-    const settling = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } });
-    renderStage(
-      driveStoryRelayTestSeatCommand(
-        settling,
-        0,
-        { type: 'storyrelay.text.submit', text: '我写完了' },
-        0,
-      ),
-    );
-    expect(screen.getByTestId(TESTIDS.storyRelayWaitingCard)).toHaveTextContent('已收稿');
-  });
-
   it('gives a spectator its own card without the keep-online reminder', () => {
-    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } }), null);
+    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }), null);
     const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
     expect(card).toHaveTextContent('旁观中');
     expect(card).toHaveTextContent('等待故事揭晓');
     expect(card).not.toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
+    expect(screen.queryByRole('button', { name: '重试收稿' })).toBeNull();
   });
 
   it.each([
@@ -144,75 +118,26 @@ describe('StoryRelayStage', () => {
     expect(screen.getByTestId(TESTIDS.storyRelayWaitingCard)).toHaveTextContent('全部收稿');
   });
 
-  it('collects the passage typed before the phase closed', async () => {
+  it('keeps a rejected replacement editable and never sends a withdrawal', async () => {
     const user = userEvent.setup();
-    const answering = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
-    const { session, submit } = testStageSession(answering);
-    const stage = (state: StoryRelayState) => (
-      <StoryRelayStage
-        state={state}
-        effectiveSeat={0}
-        controlledSeat={null}
-        userId="host-1"
-        isHost
-        remainingSeconds={80}
-        isOverdue={false}
-        session={session}
-        submit={submit}
-        openReview={vi.fn()}
-      />
-    );
-    const view = render(stage(answering), { wrapper: keyGroupWrapper() });
-    await user.type(screen.getByRole('textbox', { name: '故事开头' }), '从前有座山');
-
-    const settling = [0, 1, 2, 3].reduce(
-      (state, seat) =>
-        driveStoryRelayTestSeatCommand(
-          state,
-          seat,
-          { type: 'storyrelay.task.ready.set', isReady: true },
-          0,
-        ),
-      answering,
-    );
-    expect(settling.phase).toBe('settling');
-    session.publish(readyLinkSnapshot(testIdentity('storyrelay'), createRoomSnapshot(settling, 2)));
-    view.rerender(stage(settling));
-
-    expect(screen.queryByTestId(TESTIDS.storyRelayEditor)).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(session.dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'storyrelay.text.submit', text: '从前有座山' }),
-        expect.objectContaining({ controlledSeat: null }),
+    const initial = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+    const { submit } = renderStage(
+      driveStoryRelayTestSeatCommand(
+        initial,
+        0,
+        { type: 'storyrelay.text.submit', text: '已确认' },
+        1,
       ),
     );
-  });
-
-  it('turns a failed collection into one danger card with the only retry key', async () => {
-    const settling = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } });
-    const { session, submit } = testStageSession(settling);
-    session.dispatch.mockImplementation(async () => rejectedRoomCommand('拒绝'));
-    render(
-      <StoryRelayStage
-        state={settling}
-        effectiveSeat={0}
-        controlledSeat={null}
-        userId="host-1"
-        isHost
-        remainingSeconds={80}
-        isOverdue={false}
-        session={session}
-        submit={submit}
-        openReview={vi.fn()}
-      />,
-      { wrapper: keyGroupWrapper() },
-    );
-    const card = await screen.findByText('收稿失败');
-    expect(card.closest(`[data-testid="${TESTIDS.storyRelayWaitingCard}"]`)).toHaveAttribute(
-      'data-tone',
-      'danger',
-    );
-    expect(screen.getAllByRole('button', { name: '重试收稿' })).toHaveLength(1);
-    expect(screen.getByTestId(TESTIDS.storyRelayWaitingCard)).not.toHaveTextContent('已收稿');
+    submit.mockResolvedValue(false);
+    const editor = screen.getByRole('textbox');
+    expect(editor).toHaveValue('已确认');
+    await user.click(screen.getByRole('button', { name: '继续编辑' }));
+    expect(submit).not.toHaveBeenCalled();
+    await user.type(editor, '修改');
+    await user.click(screen.getByRole('button', { name: '完成编辑' }));
+    expect(editor).toHaveValue('已确认修改');
+    expect(editor).not.toHaveAttribute('readonly');
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 });

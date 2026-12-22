@@ -108,7 +108,7 @@ packages/api-worker/src/platform/realtime/
   RoomGateway.ts         DO 内组合对象：准入、attachment、SYNC、广播、INBOX_HINT
   gatewayRoute.ts        /ws：鉴权 + 房间目录解析 + 升级；失败 = 升级后 4xxx 关闭
 packages/api-worker/src/platform/commands/
-  CommandPipeline.ts     receipt 查重 → 决策 → 事务持久化 → 返回 CommandDecision + 提交事件
+  CommandPipeline.ts     在 Runtime 事务内查重、决策、持久化，返回决定与广播指示
   CommandReceipts.ts     command_receipts 读写
   EffectOutbox.ts        effect_outbox 读写
   RoomStateStore.ts      room_state 读写
@@ -414,16 +414,18 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 ### 4.6 `CommandOutbox`
 
 - 意图键：`canonicalJson({ controlledSeat, command })`；同键共享一个 `commandId` 与一个 in-flight promise。**推论：字节相同的命令在 pending 期间被视为同一意图，因此任何“连续两次语义不同但 payload 相同”的命令必须在 payload 里携带区分字段（见音频 ACK）。**
-- **投递规则，所有命令同一条**：只在 `status.kind === 'live'` 时发送；一个意图在同一代 socket 上只发一次。发出后还没等到应答、那条连接就没了（`undelivered: network`），换代后立即用同一个 `commandId` 重发，服务端 receipt 用第一次的决定应答。`dispatch()` 的 promise 在这期间保持 pending，调用方看到的只有最终结果。
+- **投递规则**：只在 `status.kind === 'live'` 时发送，同一意图不会并发发送。连接丢失（`undelivered: network`）不触发同代重发；仍待投递的意图在新一代进入 `live` 时用原 `commandId` 重发，已有决定由服务端 receipt 应答。只有 durable 意图遇到下述非决定结果时才会在同代阶梯重放。
 - **命令属于它发出时的那一代 socket**：`commandTransport.send(prepared, generation)` 由发件箱指定代次；只有链路不再持有那一代 socket 时，在途命令才被判为 `undelivered: network`（`retainGeneration`，代次来自 `heldSocketGeneration`）。前台恢复在原 socket 上重新同步（§4.3）不换代，在途命令继续等它的应答。
 - `durable: false` 的意图只在内存里，从 `dispatch()` 起 `COMMAND_SEND_WINDOW_MS`（开连接 8 秒 + 同步 5 秒，即一次完整的连接尝试）内可以发送；窗口内链路没有回到 `live` → `undelivered: network`。已发出的命令等到应答或 `API_TIMEOUT_MS` 超时。不是决定的应答（`timeout` / `throttled` / `unavailable`）立即作为结果返回，不重发。
-- `durable: true` 的意图在首次发送前写入 `outboxStorage`，写失败直接抛错，不登记、不发送。v3 键后缀是 `encodeURIComponent(commandId)`，`roomId`、`userId` 是记录内的过滤字段。没有发送窗口：跨换代、跨刷新保留。超时、`throttled` 或 `unavailable` 后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。
+- `durable: true` 的意图在首次发送前写入 `outboxStorage`，写失败直接抛错，不登记、不发送。v3 键后缀是 `encodeURIComponent(commandId)`，`roomId`、`userId` 是记录内的过滤字段。没有发送窗口：跨换代、跨刷新保留。超时、`throttled` 或 `unavailable` 后等待者保持 pending，同代按 `[1s, 3s, 10s, 30s]` 递进重放（末档重复），到期且 `live` 时复用原 `commandId`；换代无需等待旧代阶梯到期。
 - `committed / rejected` 按原决定结算全部等待者，契约错误按原异常拒绝；结束内存意图后只尝试一次删除。清理异常由 Realtime 日志与 Sentry 独立报告（含无等待者的恢复），不改写结果、不触发本轮重发。残留记录可能在下次进房按原 `commandId` 重放；已有决定由服务端 receipt 应答，不重复执行效果。
 - 命令的线上形状只在引擎 `protocol.ts` 定义一次（`command` 是带非空 `type` 的对象、`controlledSeat` 为 null 或非负整数、`commandId` ≤200 字符）：`dispatch()` 在持久化前校验，`createCommandFrame` 发送前校验，Worker 网关用同一份 `parseClientFrame`，`outboxStorage` 读取记录时也用它。原因：服务端对不合规命令 `close(1002)`，而 1002 是终态；若不合规记录留在本地，之后每次进房都会重放并再次被关。
-- 同一设备的两个标签页可能各自为同一意图写入一条记录（`commandId` 不同）。`restore()` 保留最早的一条、删除其余，不阻塞进房；服务端 receipt 仍按各自 `commandId` 判定。
+- 同一设备的两个标签页可能各自为同一意图写入一条记录（`commandId` 不同）。`restore()` 保留最早的一条（同毫秒按 ID 的 UTF-16 码元升序），删除其余。服务端只按 ID 查回执：若只忽略重复项 B 的删除异常，A 获决定或先过期后，新页面可能用 B 再执行一次。
+- R05 的清理只影响后续读取，不会撤销另一页已恢复到内存、等待 `live` 的 B。不同意图同毫秒也按 ID 排序，不保证点击顺序。以 Drawbluff 选词为例，首个获权威接受的选择生效；同席再选、迟到的旧阶段或旧局选择不能再次改变版本或产生记词效果。原 ID 重放返回原回执，不表示服务端回到旧版本；客户端也不以较旧回执覆盖较新快照。
+- 仅当重复项删除失败时上报并复读其原键。消失则不重建；仍为同一记录则在原 v3 结构内将 `createdAtMs` 写成 0，按已有过期规则排除，后续扫描再尝试物理删除。若复读失败、内容改变或覆盖失败，独立报告第二个错误，启动失败并释放租约，不开 socket。复读不是 CAS，不约束其他页面已发出的命令，也不能补救未成功退休前 A 已过期的情况。
 - `outboxStorage` 每条持久命令一个条目（`@room_command_outbox_v3:<commandId>`），不共用一份 JSON 文档。原因：同源的所有标签页和小程序 web-view 共享同一个 `localStorage`，它没有事务；共享文档的读—改—写在两个标签页交错时会丢掉先写入的那条持久命令（`outboxStorage.test.ts` 用交错读写复现过）。现在每个上下文只写自己命令的条目。上限 50 条是设备级（跨房间、跨用户），并发下可能超出几条。旧的单文档 key `@room_command_outbox_v2` 在创建存储时直接删除，不做迁移。
-- `outboxStorage` 的单个条目解析失败（字段非法 / 非 JSON / key 与 `commandId` 不符）时 `log.error + Sentry` 并只丢弃该条，不阻塞之后的 `connect()`：服务端 receipt 是权威，本地缓存损坏不能让设备进不了任何房间。超过 24 小时的条目读到时即删除。
-- 终态关闭先取消等待者、计时器和在途发送，清空内存计数与 held 提示。仅 4000（`roomDeleted`）与 4001（`instanceMismatch`）说明房间实例已永久消失：`CommandOutbox.abandon()` 再尝试删除该 `(roomId, userId)` 的全部持久命令，有删除时记 `warn`，失败独立上报。4002（认证被拒）、4003（权威状态不可用）等其他终态保留记录。
+- 旧键删除失败只报告，不读取旧值。`outboxStorage` 扫描时排除单条解析失败（字段非法 / 非 JSON / key 与 `commandId` 不符）和超过 24 小时的记录（恰好 24 小时仍有效），不发送、不占容量。逐条尝试删除，失败不阻塞其他记录；解析与清理分别经 Realtime 日志和 Sentry 报告，不附原文。相同残留在同一存储实例中连续扫描只报告一次，不设重试定时器。枚举、读取、首次保存和恢复身份校验失败仍显式失败。
+- 终态关闭先取消等待者、计时器和在途发送，清空内存计数与 held 提示。仅 4000（`roomDeleted`）与 4001（`instanceMismatch`）说明房间实例已永久消失：`CommandOutbox.abandon()` 再逐项尝试删除该 `(roomId, userId)` 的持久命令，单项失败独立上报并继续，`warn` 只计成功数。4002（认证被拒）、4003（权威状态不可用）等其他终态保留记录。
 - 每次发送由 `commandTransport` 在当前 socket 上写入 `COMMAND`，并按 `commandId` 等待其 `COMMAND_RESULT`。重试归 `CommandOutbox`。
 - **等待中的意图（held）**：只有下一条 `live` 的 socket 能推进的意图。`#advance` 一处判定（链路不是 `live`；或已在当前这代 socket 上发过、又没有重放阶梯可等），并在列表变化时通过 `onHeldCommands` 发布。`RoomLinkFactory` 把它交给应用服务里的 `HeldCommandsStore`，`HeldCommandNoticeHost`（`AppRoot` 里唯一一处）在等待超过 1 秒后用 toast 告诉用户“「操作名」会在连上后自动提交”，列表清空时收起。提示规则见 `docs/DESIGN.md`「浮层」。
 - 日志（`Realtime` 模块，按 `commandId` 和中文 `label` 查）：`command held until the link is live`（开始等待；`attempts` 为 0 表示还没发过，大于 0 表示发出后连接没了）、`held command sent`（`heldMs` 为等待时长）、`command given up: the link was not live within its send window`（放弃，`warn`）；`RoomScreen` 模块的 `held command notice shown` 表示用户看到了等待提示。
@@ -442,24 +444,24 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 当前清单：
 
-| 游戏                 | durable 命令                                                                                                    | 作用域                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| 狼人杀               | `role.viewed`、`lastNightInfo.confirm`、夜间 `step.submit`、`mvp.select`、`audio.ack`                           | `gameSequence`；step / audio 另带步骤与批次        |
-| 阿瓦隆、秘密希特勒   | `role.viewed`、夜间 `step.submit`、`audio.ack`                                                                  | `gameSequence`                                     |
-| 瞎掰王               | `role.viewed`                                                                                                   | `roundId`                                          |
-| 谁是卧底             | `role.viewed`                                                                                                   | `roundId`                                          |
-| 解码战               | `clues.submit`、`guess.submit`（`gameSequence + round`）、`tiebreak.submit`（`gameSequence`，一局只有一次加赛） | 见左                                               |
-| 画里有话             | `word.choose`、`answer.submit`、`vote.submit`                                                                   | `gameSequence + round (+ pictureIndex)`            |
-| 画画接龙、轮流讲故事 | 文字 / 空白提交；画画接龙另有 `pictionary.drawing.reserve`、`task.ready.set` 与画廊命令                         | `roundId`、`stepIndex`、`chainId`、`phaseRevision` |
+| 游戏               | durable 命令                                                                                                    | 作用域                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 狼人杀             | `role.viewed`、`lastNightInfo.confirm`、不可修改的夜间 `step.submit`、`mvp.select`、`audio.ack`                 | `gameSequence`；step / audio 另带步骤与批次 |
+| 阿瓦隆、秘密希特勒 | `role.viewed`、夜间 `step.submit`、`audio.ack`                                                                  | `gameSequence`                              |
+| 瞎掰王             | `role.viewed`                                                                                                   | `roundId`                                   |
+| 谁是卧底           | `role.viewed`                                                                                                   | `roundId`                                   |
+| 解码战             | `clues.submit`、`guess.submit`（`gameSequence + round`）、`tiebreak.submit`（`gameSequence`，一局只有一次加赛） | 见左                                        |
+| 画里有话           | `word.choose`                                                                                                   | `gameSequence + round`                      |
+| 画画接龙           | 阶段重试与画廊命令                                                                                              | `roundId`、`phaseRevision`                  |
 
 不用 durable 的几类，以及原因：
 
-- **可以改主意的选择**：狼人杀警长投票、阿瓦隆 `team.vote` / `quest.play`、秘密希特勒 `castVote`。服务端允许覆盖；存下来的旧选择在重放时会覆盖玩家后来改的新选择。
-- **开关**：上警 / 撤回 / 退水、轮流讲故事 `task.ready.set`、入座 / 离座 / 踢人、解码战换队、聚会工具加入 / 离开、`preselect`。按下去的意图会过期，重放可能和当前状态相反。画画接龙的 `task.ready.set` 是例外：它带任务作用域（`roundId + stepIndex + chainId`），「完成编辑」等同交稿，按键在意图结束前保持锁定，不会同时存在两个相反的意图。
+- **可以改主意的选择**：狼人杀狼刀和警长投票、阿瓦隆 `team.vote` / `quest.play`、秘密希特勒 `castVote`、画里有话的作画、假答案和投票、两款接龙的作答。服务端允许覆盖；存下来的旧选择在重放时会覆盖玩家后来改的新选择。
+- **开关**：上警 / 撤回 / 退水、入座 / 离座 / 踢人、解码战换队、聚会工具加入 / 离开、`preselect`。按下去的意图会过期，重放可能和当前状态相反。
 - **对话框里的单人决定**：阿瓦隆组队 / 湖中仙女 / 刺杀，秘密希特勒提名 / 弃牌 / 否决 / 权力。失败时对话框留着重试，玩家看得到。
 - **房主流程与配置命令**、**实时动作**（笔画、互动表情、你画我猜猜词、一眼成对抢答、骰子）、`drawguess.drawing.reserve` 与 `drawbluff.drawing.reserve`（普通命令，不跨刷新重放）。
 
-画画接龙的命令队列只保存收稿时的**预留命令**；游戏在发送预留前另用 IndexedDB 保存锁定后的最终 PNG，不保存可编辑草稿或笔画回放。刷新时先等权威快照和命令恢复，再按原任务、原预留续交；缺图不能覆盖已有预留。详见[统一最终收稿](./pictionary-game-design.md#53-统一最终收稿)。
+接龙和画里有话不依赖到期后客户端在线补交。画作预留不等于交稿，只有上传并经服务端确认后才计入进度。继续编辑不撤销旧稿；重连以权威快照为准。截止时间一到，即使定时任务尚未执行，服务端也拒绝替换。
 
 加新命令时按上面四条判断；选了 durable 就必须在引擎处理函数里加作用域比对，并补一条「上一局 / 上一轮重放被拒」的测试。
 
@@ -500,7 +502,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 ### 5.2 `RoomGateway`
 
-- 准入：`gatewayRoute` 完成鉴权与目录解析；任何失败都升级后 `close(4002 / 4001 / 4000)`；预算用尽 `close(4004)`（可重试）。
+- 准入：`gatewayRoute` 鉴权失败、实例不符或房间已删除分别升级后 `close(4002 / 4001 / 4000)`；预算用尽 `close(4004)`（可重试）。目录解析成功后，`GameRoomRuntime.fetch` 在删除中仍返回 4000；确认无权威行时由 `GameRoom` 记录一次准入异常（`phase: admission`、`roomCode`、`roomId`）并经 logger 上报 Sentry，升级后 `close(4003, 'state_unavailable')`。这与已接入连接的 `SYNC` 缺快照分开处理，内部身份校验异常不转为 4003。
 - **授权模型（capability）**：知道房间码就是观看该房间的授权——旁观是平台功能（`host | seated | spectator`，`audience: 'anyone'`），`room_participants` 只在入座时写入，所以**准入不校验参与者**（会砍掉旁观、打断"先看板再选座"的入座流程）。这个模型成立的唯一前提是房间码不可枚举：4 位码只有 9000 个，因此 `POST /room/get` 必须鉴权（客户端 `RoomResolverScreen` 无 session 时先渲染 `RoomAuthGate`，登录后才查房间）且按 `userId` 限速，WS 升级共用同一预算，`POST /auth/anonymous` 按客户端 IP 限速（免费账号不能放大预算）。三处限速都走 Cloudflare Rate Limiting binding（`[[ratelimits]]`，`platform/http/rateLimit.ts`），阈值只在 wrangler 配置里。
 - `ctx.acceptWebSocket(ws, [\`user:${userId}\`])`+`ws.serializeAttachment({ userId, connectedAtMs })`（≤ 16 KB）。
 - `webSocketMessage`：只接受文本帧；解析失败（含不合规的 `COMMAND` 形状）→ `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
@@ -514,23 +516,23 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 ### 5.3 `CommandPipeline`
 
-- 对外一个函数 `dispatch(request): Promise<CommandDispatch>`：
+- `GameRoomRuntime` 持有事务，调用 `dispatchInTransaction(room, request, nowMs)`。对外分派结果：
 
 ```ts
 type CommandDispatch =
   | {
       kind: 'decided';
-      decision: RoomCommandResult;
+      result: RoomCommandResult;
       isReplay: boolean;
-      broadcast: boolean;
+      shouldBroadcast: boolean;
       commandType: string | null;
     }
-  | { kind: 'unavailable' }; // 房间未初始化 / 已删除
+  | { kind: 'unavailable'; reason: typeof REASON_NO_STATE }; // 房间未初始化 / 删除中
 ```
 
 - receipt 语义不变：同 ID 同 canonical 请求 → 原决定；同 ID 不同身份 / body → `command_id_conflict`。
-- 引擎决策、receipt、state、effect outbox 在一个 `storage.transaction` 内完成。
-- 三类调用点（用户命令、effect 内部命令、outbox 终态命令）都经过它，广播由返回值驱动。
+- 在 `storage.transaction` 回调内读取权威行并核验实例。WS 和外部 RPC（包括系统身份）在删除中不可提交；排空中的本地 effect 可以继续，定时任务按同一行核验业务条件，失效不写回执。
+- 同一事务内查回执、决定、保存拒绝或以 revision 条件更新状态、写回执与效果并安排 alarm。终态命令复用终态事务；仅在事务成功后按返回值广播新提交。
 
 ---
 
@@ -576,17 +578,17 @@ type CommandDispatch =
 
 ## 8. 测试矩阵
 
-| 层              | 覆盖                                                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------------------------- |
-| reducer         | 每个 (状态, 事件) 组合的输出；退避区间；`MIN_UPTIME` 归零规则；前台双路径；终态码集合                           |
-| SocketChannel   | 代次失效；单 socket revision 单调；非文本帧 / 非法 JSON / 多余字段 → 1002                                       |
-| CommandOutbox   | 同意图合并；`live` 才发送；换代重发一次；非 durable 发送窗口；durable 持久化与删除；epoch 变更 → cancelled      |
-| RoomLink        | 身份校验；revision 收敛三分支；`connect` 只在终态 reject；`retryNow` 非 waiting 抛错                            |
-| ApiClient       | 401 一次 refresh；`idempotent:false` 不重试；contract 错误不是业务错误                                          |
-| Worker Gateway  | 升级后 4xxx；SYNC current / snapshot；半开清理（30 秒扫轮关 60 秒无心跳 socket）；INBOX_HINT 定向               |
-| 心跳约定        | 真实 reducer + `isKeepaliveStale`：房间持续活跃或完全安静、页面常驻前台或前后台来回切，仍在使用的连接始终不失效 |
-| Worker Pipeline | receipt 重放 / 冲突；三类调用点广播由返回值驱动；事务回滚                                                       |
-| E2E             | §7 第 10 步                                                                                                     |
+| 层              | 覆盖                                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| reducer         | 每个 (状态, 事件) 组合的输出；退避区间；`MIN_UPTIME` 归零规则；前台双路径；终态码集合                                          |
+| SocketChannel   | 代次失效；单 socket revision 单调；非文本帧 / 非法 JSON / 多余字段 → 1002                                                      |
+| CommandOutbox   | 同意图合并；`live` 才发送；断线换代重发；非 durable 发送窗口；durable 持久化与删除、非决定同代阶梯重放；epoch 变更 → cancelled |
+| RoomLink        | 身份校验；revision 收敛三分支；`connect` 只在终态 reject；`retryNow` 仅在 `waiting` 触发重试，其他状态无操作、不抛错           |
+| ApiClient       | 401 一次 refresh；`idempotent:false` 不重试；contract 错误不是业务错误                                                         |
+| Worker Gateway  | 升级后 4xxx；SYNC current / snapshot；半开清理（30 秒扫轮关 60 秒无心跳 socket）；INBOX_HINT 定向                              |
+| 心跳约定        | 真实 reducer + `isKeepaliveStale`：房间持续活跃或完全安静、页面常驻前台或前后台来回切，仍在使用的连接始终不失效                |
+| Worker Pipeline | receipt 重放 / 冲突；三类调用点广播由返回值驱动；事务回滚                                                                      |
+| E2E             | §7 第 10 步                                                                                                                    |
 
 ---
 

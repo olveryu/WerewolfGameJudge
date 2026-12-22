@@ -29,16 +29,21 @@ export interface EffectDispatchOptions {
 
 /**
  * Dispatch one effect-driven internal command and validate its receipt.
- * Returns false only for a superseded rejection; every other
- * failure throws.
+ * Returns false for a superseded rejection or a stale transaction-time pin
+ * that skipped dispatch without a receipt. Other failures throw.
  */
 export async function dispatchEffectCommand<TState extends BaseGameState<string>, TInternalCommand>(
   context: WorkerEffectContext<TState, TInternalCommand>,
   command: TInternalCommand,
   options: EffectDispatchOptions,
+  isCurrent?: (state: TState) => boolean,
 ): Promise<boolean> {
   const commandId = await createEffectCommandId(options.namespace, context.effectId);
-  const result = await context.dispatchInternal(commandId, command);
+  const result = await context.dispatchInternal(commandId, command, isCurrent);
+  if (result === null) {
+    if (isCurrent) return false;
+    throw new Error(`${options.label} command ${commandId} has no receipt`);
+  }
   if (result.commandId !== commandId) {
     throw new Error(
       `[FAIL-FAST] ${options.label} receipt ${result.commandId} does not match ${commandId}`,

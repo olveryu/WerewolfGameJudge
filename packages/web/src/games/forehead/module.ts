@@ -12,6 +12,7 @@ import type { GameConfigDefiner } from '@/features/room/config/createGameConfigS
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { FOREHEAD_THEME_PICTURES } from './components/foreheadThemePictures';
+import { foreheadHome } from './home';
 import { countForeheadThemes } from './model/themes';
 import {
   foreheadGameNavigation,
@@ -49,7 +50,7 @@ export const createForeheadClientModule = defineClientGameModule<
   ForeheadCommand
 >({
   gameType: 'forehead',
-  displayName: '猜猜我是谁',
+  home: foreheadHome.mode,
   stateCodec: FOREHEAD_VIEW_CODEC,
   navigation: foreheadGameNavigation,
   RoomScreen: ForeheadRoomScreen,

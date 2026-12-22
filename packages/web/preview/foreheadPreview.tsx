@@ -12,12 +12,15 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { foreheadHome } from '@/games/forehead/home';
 import type { ForeheadRoomSession } from '@/games/forehead/model/ForeheadRoomSession';
 import { defineForeheadConfig } from '@/games/forehead/module';
 import { foreheadReview } from '@/games/forehead/review/foreheadReview';
 import { ForeheadRoomScreen } from '@/games/forehead/room/ForeheadRoomScreen';
 import { FOREHEAD_RULES } from '@/games/forehead/rules';
+import { gameConfigFrame } from '@/games/model/defineClientGameModule';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
+import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
 import {
   buildForeheadTestLobby,
@@ -95,7 +98,9 @@ const viewerOptions = [
   { id: 'u1', label: '2号' },
   { id: 'spectator', label: '观众' },
 ] as const;
-const ConfigScreen = defineForeheadConfig(createGameConfigDefiner('forehead', '猜猜我是谁'));
+const ConfigScreen = defineForeheadConfig(
+  createGameConfigDefiner('forehead', gameConfigFrame(foreheadHome.mode)),
+);
 const room = {
   roomCode: '1234',
   roomId: 'preview-room',
@@ -120,6 +125,7 @@ function PreviewRoutes({ link }: { readonly link: ForeheadRoomSession }) {
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/games" element={<GamePickerPage />} />
+      <Route path="/games/:tier" element={<GameTierPage />} />
       <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
       <Route path="/game/forehead/guide/:roomCode?" element={<ForeheadGuidePage />} />
       <Route

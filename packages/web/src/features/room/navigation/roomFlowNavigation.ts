@@ -1,10 +1,17 @@
 /** Canonical transitions for room creation and room-owned subflows. */
 import { parseRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
+import type { RoomLocator } from '@game-judge/game-engine/platform/protocol/roomLocator';
 import type { NavigateFunction } from 'react-router';
 
-/** Navigation state marking a room entered right after its creation. */
+export interface RoomFlow {
+  readonly roomId: string | null;
+  readonly bind: (roomId: string) => void;
+}
+
+/** A specific destination, independent of the one-shot creation prompt. */
 export interface RoomLocationState {
-  readonly entryReason: 'created';
+  readonly roomId: string;
+  readonly entryReason?: 'created';
 }
 
 export function roomPath(roomCode: string): string {
@@ -17,8 +24,11 @@ export function exitRoomFlow(navigate: NavigateFunction): void {
 }
 
 /** Replaces the creation flow with the new room. */
-export function replaceWithCreatedRoom(navigate: NavigateFunction, roomCode: string): void {
-  const state: RoomLocationState = { entryReason: 'created' };
+export function replaceWithCreatedRoom(
+  navigate: NavigateFunction,
+  { roomCode, roomId }: RoomLocator,
+): void {
+  const state: RoomLocationState = { roomId, entryReason: 'created' };
   void navigate(roomPath(roomCode), { replace: true, state });
 }
 
@@ -27,9 +37,13 @@ export function returnToActiveRoom(navigate: NavigateFunction, roomCode: string)
   void navigate(roomPath(roomCode), { replace: true });
 }
 
-/** Opens a room from the admin room list; Back returns to the admin page. */
-export function enterRoomFromAdmin(navigate: NavigateFunction, roomCode: string): void {
-  void navigate(roomPath(roomCode));
+/** Back returns to the list that supplied this instance. */
+export function enterKnownRoom(
+  navigate: NavigateFunction,
+  { roomCode, roomId }: RoomLocator,
+): void {
+  const state: RoomLocationState = { roomId };
+  void navigate(roomPath(roomCode), { state });
 }
 
 /**

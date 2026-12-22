@@ -4,8 +4,9 @@ Use `modern-web-guidance` for browser-platform work. Start with [design conventi
 
 ## Choose the viewport
 
-- Design and accept player screens at **390px** in phone browsers and the mini-program web-view. Check unfolded foldables (600–900px) for breakage only.
-- Preserve centred sheets from 600px and the side panel from 840px. Do not add tablet or desktop player layouts. Desktop Chromium and 320×640 test function and overflow; do not shrink controls or type to fit them.
+- Design player screens at **390px** in phone browsers and the mini-program web-view. Verify representative screenshots and live resizing under the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate).
+- Window classes come only from `theme/windowClass.ts`: width 600 and 840 (Material 3 window classes), compact height 480. Stylelint `media-feature-name-value-allowed-list` rejects any other viewport `width`/`height` media value unless that stylesheet registers it in `stylelint.config.mjs` `WINDOW_MEDIA_THRESHOLDS`; ESLint lets only `theme/windowClass.ts` read the viewport (script uses `useViewportWidth`, `readWindowSize`, `getVisualViewport`). Script thresholds and container query values are not linted: name them beside their reason.
+- Use a scrolling column, the shared seat board or `RoomTaskFrame`. Only seats and canvas tasks split, according to their available box (`useRoomArrangement`, stylesheets read `data-arrangement`; [DESIGN.md](../../docs/DESIGN.md) Room arrangement). Games supply slots, not device or orientation checks. Inside a dialog, only `ChoiceDialogBody` sets its choice cards beside their context, in a compact-height window. Do not shrink controls or type to fit a window.
 - Admin supports mobile and desktop. Use the admin checks below, not the player width rule.
 
 ## Imports and lifecycle

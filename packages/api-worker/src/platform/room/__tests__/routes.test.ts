@@ -5,16 +5,24 @@ import { WEREWOLF_STATE_CODEC } from '@game-judge/game-engine/games/werewolf/pub
 import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import {
   REASON_COMMAND_ID_CONFLICT,
+  REASON_ROOM_AUTHORITY_LOST,
   REASON_ROOM_INITIALIZATION_CONFLICT,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import { isRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
-import { env, runInDurableObject, SELF } from 'cloudflare:test';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createCommandFrame,
+  parseServerFrame,
+} from '@game-judge/game-engine/platform/realtime/protocol';
+import { env, evictDurableObject, runInDurableObject, SELF } from 'cloudflare:test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { attemptsThatExhaust, ROOM_LOOKUP_LIMIT } from '../../../../test/rateLimitBudget';
+import * as alarm from '../../commands/roomAlarm';
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
+import * as directory from '../roomDirectory';
 import { beginRoomDeletion, findRoomByCreationId } from '../roomDirectory';
+import { resumeRoomDeletion } from '../roomSaga';
 
 interface AuthResponse {
   access_token: string;
@@ -96,6 +104,51 @@ beforeEach(async () => {
 afterEach(deleteCurrentRoomAlarms);
 
 describe('POST /room/create', () => {
+  it('ends a lost active creation only after an incompatible wake discards its state', async () => {
+    const auth = await createAnonymousUser();
+    const creationId = 'lost-on-wake';
+    const first = await createRoom(auth, creationId);
+    expect(first.status).toBe(200);
+    await first.body?.cancel();
+    const active = await findRoomByCreationId(env, creationId);
+    if (active?.status !== 'active') throw new Error('Expected an active room');
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(active.id));
+    await evictDurableObject(stub);
+    expect((await createActiveRoom(auth, creationId)).room.roomId).toBe(active.id);
+    await runInDurableObject(stub, (_room, state) => {
+      state.storage.sql.exec('ALTER TABLE room_state ADD COLUMN obsolete TEXT');
+    });
+    await evictDurableObject(stub);
+
+    const retry = await createRoom(auth, creationId);
+    expect(retry.status).toBe(409);
+    expect(await retry.json()).toEqual({ success: false, reason: REASON_ROOM_AUTHORITY_LOST });
+    expect(await findRoomByCreationId(env, creationId)).toEqual(active);
+    await expect(
+      stub.getSnapshot({ roomId: active.id, roomCode: active.code, creationId }),
+    ).resolves.toBeNull();
+  });
+
+  it('keeps a failed authority read retryable and replays the original room', async () => {
+    const auth = await createAnonymousUser();
+    const creationId = 'unreadable-active';
+    const first = await createActiveRoom(auth, creationId);
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(first.room.roomId));
+    await runInDurableObject(stub, (_room, state) => {
+      state.storage.sql.exec('ALTER TABLE room_state RENAME TO offline');
+    });
+    try {
+      const retry = await createRoom(auth, creationId);
+      expect(retry.status).toBe(500);
+      expect(await retry.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
+    } finally {
+      await runInDurableObject(stub, (_room, state) => {
+        state.storage.sql.exec('ALTER TABLE offline RENAME TO room_state');
+      });
+    }
+    expect(await createActiveRoom(auth, creationId)).toEqual(first);
+  });
+
   it('creates and replays a toolbox room with the host profile', async () => {
     const auth = await createAnonymousUser();
     const payload = {
@@ -271,6 +324,65 @@ describe('POST /room/create', () => {
 });
 
 describe('POST /room/command', () => {
+  it('shares one decision and broadcast between HTTP and a concurrent socket command', async () => {
+    const auth = await createAnonymousUser();
+    const creationId = 'cross-transport';
+    const {
+      room: { roomCode, roomId },
+    } = await createActiveRoom(auth, creationId);
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(roomId));
+    const url = new URL('https://room.test/websocket');
+    url.search = new URLSearchParams({
+      roomCode,
+      roomId,
+      creationId,
+      userId: auth.user.id,
+    }).toString();
+    const { webSocket } = await stub.fetch(url, { headers: { Upgrade: 'websocket' } });
+    if (!webSocket) throw new Error('Missing socket');
+    const commandId = 'both';
+    const command = { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } };
+    const updates: unknown[] = [];
+    const socketResult = new Promise<unknown>((resolve) => {
+      webSocket.addEventListener('message', ({ data }) => {
+        if (typeof data !== 'string') throw new Error('Expected text');
+        const frame = parseServerFrame(JSON.parse(data), WEREWOLF_STATE_CODEC);
+        if (frame.type === 'STATE_UPDATE') updates.push(frame);
+        if (frame.type === 'COMMAND_RESULT' && frame.outcome === 'decided') resolve(frame.result);
+      });
+    });
+    webSocket.accept();
+    const wake = vi.spyOn(alarm, 'requestWakeNoLaterThan').mockResolvedValue(undefined);
+    try {
+      const http = postJson(
+        '/room/command',
+        { roomCode, roomId, commandId, controlledSeat: null, command },
+        auth.access_token,
+      );
+      webSocket.send(JSON.stringify(createCommandFrame(commandId, roomCode, command, null)));
+      const [response, result] = await Promise.all([http, socketResult]);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(result);
+      expect(result).toMatchObject({ kind: 'committed', snapshot: { revision: 2 } });
+      expect(updates).toMatchObject([{ snapshot: { revision: 2 } }]);
+      await runInDurableObject(stub, (_instance, state) => {
+        expect(
+          state.storage.sql
+            .exec('SELECT revision FROM command_receipts WHERE command_id = ?', commandId)
+            .one(),
+        ).toEqual({ revision: 2 });
+        expect(
+          state.storage.sql
+            .exec('SELECT effect_type FROM effect_outbox WHERE origin_command_id = ?', commandId)
+            .one(),
+        ).toEqual({ effect_type: 'platform.room.participantJoined' });
+      });
+    } finally {
+      wake.mockRestore();
+      webSocket.close();
+    }
+  });
+
   it('requires auth and derives the seated user only from the token', async () => {
     const host = await createAnonymousUser();
     const player = await createAnonymousUser();
@@ -384,41 +496,71 @@ describe('POST /room/command', () => {
 });
 
 describe('POST /room/delete', () => {
-  it('acknowledges a pending deletion only after recording one retry for the original host', async () => {
-    const host = await createAnonymousUser();
-    const other = await createAnonymousUser();
-    const creationId = 'deleting-with-pending-effect';
-    const {
-      room: { roomCode, roomId },
-    } = await createActiveRoom(host, creationId);
-    const active = await findRoomByCreationId(env, creationId);
-    if (active === null) throw new Error('Missing active room');
-    await beginRoomDeletion(env, active, host.user.id, Date.now());
-    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(roomId));
-    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
-      state.storage.sql.exec(
-        `INSERT INTO effect_outbox (
+  it.each(['pending', 'expired', 'deleted'] as const)(
+    'accounts for a pending host deletion when %s',
+    async (race) => {
+      const host = await createAnonymousUser();
+      const other = await createAnonymousUser();
+      const creationId = 'deleting-with-pending-effect';
+      const {
+        room: { roomCode, roomId },
+      } = await createActiveRoom(host, creationId);
+      const active = await findRoomByCreationId(env, creationId);
+      if (active === null) throw new Error('Missing active room');
+      await beginRoomDeletion(env, active, host.user.id, Date.now());
+      const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(roomId));
+      await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+        state.storage.sql.exec(
+          `INSERT INTO effect_outbox (
           id, origin_command_id, scope, game_type, effect_type, business_key,
           payload_json, status, attempt_count, available_at, created_revision, created_at
         ) VALUES ('pending', 'command', 'platform', 'werewolf', 'platform.room.participantJoined',
           'user:host', '{}', 'pending', 0, ?, 1, 0)`,
-        Date.now() + 600_000,
+          Date.now() + 600_000,
+        );
+      });
+      const locator = { roomCode, roomId };
+      expect((await postJson('/room/delete', locator, other.access_token)).status).toBe(403);
+      const record = directory.recordRoomSagaFailure;
+      const barrier = vi
+        .spyOn(directory, 'recordRoomSagaFailure')
+        .mockImplementationOnce(async (bindings, row, ...args) => {
+          if (race === 'expired') {
+            const now = Date.now();
+            await directory.markExpiredRoomsDeleting(bindings, now, now, 1);
+          } else if (race === 'deleted') {
+            const instance = bindings.GAME_ROOM.get(bindings.GAME_ROOM.idFromString(roomId));
+            await runInDurableObject(instance, (_room, state) => {
+              state.storage.sql.exec("DELETE FROM effect_outbox WHERE id = 'pending'");
+            });
+            await resumeRoomDeletion(bindings, row, Date.now());
+          }
+          return record(bindings, row, ...args);
+        });
+      const pending = await postJson('/room/delete', locator, host.access_token).finally(() =>
+        barrier.mockRestore(),
       );
-    });
-    const locator = { roomCode, roomId };
-    expect((await postJson('/room/delete', locator, other.access_token)).status).toBe(403);
-    const pending = await postJson('/room/delete', locator, host.access_token);
-    expect(pending.status).toBe(202);
-    expect(await pending.json()).toEqual({ success: true, pending: true });
-    expect(await findRoomByCreationId(env, creationId)).toMatchObject({
-      status: 'deleting',
-      reconciliationAttemptCount: 1,
-      lastError: `Room ${roomCode} deletion blocked: room_effects_pending`,
-    });
-    expect(await (await postJson('/room/get', { roomCode }, host.access_token)).json()).toEqual({
-      room: null,
-    });
-  });
+      expect(pending.status).toBe(race === 'deleted' ? 200 : 202);
+      expect(await pending.json()).toEqual({ success: true, pending: race !== 'deleted' });
+      const current = await findRoomByCreationId(env, creationId);
+      if (race === 'deleted') expect(current).toBeNull();
+      else if (race === 'expired')
+        expect(current).toMatchObject({
+          deleteRequestedBy: directory.SYSTEM_ROOM_EXPIRY_ACTOR,
+          reconciliationAttemptCount: 0,
+          lastError: null,
+        });
+      else
+        expect(current).toMatchObject({
+          status: 'deleting',
+          reconciliationAttemptCount: 1,
+          lastError: `Room ${roomCode} deletion blocked: room_effects_pending`,
+        });
+      expect(await (await postJson('/room/get', { roomCode }, host.access_token)).json()).toEqual({
+        room: null,
+      });
+    },
+  );
 
   it('does not acknowledge a directory deletion failure as pending', async () => {
     const host = await createAnonymousUser();

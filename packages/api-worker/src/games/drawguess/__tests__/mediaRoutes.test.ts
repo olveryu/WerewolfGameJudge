@@ -38,6 +38,7 @@ interface RoomIdentity {
 }
 
 interface FiledDrawing {
+  readonly snapshot: unknown;
   readonly turnIndex: number;
   readonly entryId: string;
   readonly bytes: Uint8Array<ArrayBuffer>;
@@ -187,7 +188,8 @@ async function fileDrawing(
     },
   );
   expect(response.status).toBe(200);
-  return { turnIndex, entryId, bytes };
+  const receipt = await response.json<{ snapshot: unknown }>();
+  return { turnIndex, entryId, bytes, snapshot: receipt.snapshot };
 }
 
 async function readDrawing(room: RoomIdentity, token: string, entryId: string) {
@@ -342,6 +344,7 @@ describe('DrawGuess roundEnd media reads', () => {
     const drawing = await fileDrawing(game.room, game.host, controlledSeat, 0);
     const filed = await roomStub(game.room).getSnapshot({ ...game.room, creationId: CREATION_ID });
     if (filed === null) throw new Error('Expected the room snapshot');
+    expect(drawing.snapshot).toEqual(filed);
     const filedState = DRAWGUESS_STATE_CODEC.parse(filed.state);
     if (filedState.phase.kind !== 'roundEnd' || filedState.phase.pngEntry === null) {
       throw new Error('Expected a filed roundEnd drawing');

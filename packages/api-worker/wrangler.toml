@@ -11,6 +11,7 @@ enabled = true
 
 [observability.traces]
 enabled = true
+head_sampling_rate = 0.05
 
 # ── Smart Placement (自动将 Worker 调度到离后端服务更近的节点) ────────────
 [placement]
@@ -105,12 +106,15 @@ DECRYPTO_WORD_SUPPLY_ENABLED = "true"
 DRAWBLUFF_WORD_SUPPLY_ENABLED = "true"
 CLOUDFLARE_ACCOUNT_ID = "a38318fda66da2d2d931d8ab2d98e1c0"
 CLOUDFLARE_WORKER_SCRIPT_NAME = "werewolf-api"
+SENTRY_LOGS_ORG = "edwin-47"
+SENTRY_LOGS_PROJECT = "werewolfjudge"
 SENTRY_DSN = "https://ab73f1bb71521dace0123c021e0130e9@o4510871644209152.ingest.us.sentry.io/4511310645035008"
 
 [secrets]
 required = [
   "ADMIN_PASSWORD",
   "CF_API_TOKEN",
+  "CF_OBSERVABILITY_READ_TOKEN",
   "GEMINI_API_KEY",
   "TAVILY_API_KEY",
   "GITHUB_REPO_OWNER",
@@ -118,6 +122,7 @@ required = [
   "GITHUB_WEBHOOK_SECRET",
   "JWT_SECRET",
   "RESEND_API_KEY",
+  "SENTRY_LOGS_READ_TOKEN",
   "WECHAT_APP_ID",
   "WECHAT_APP_SECRET"
 ]

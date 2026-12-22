@@ -74,7 +74,6 @@ function bottomMessage(view: ToolboxView): string | null {
     capabilities,
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: view.viewerUserId, avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),

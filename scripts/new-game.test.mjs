@@ -204,14 +204,20 @@ const FIXTURE_CARD_PORTRAIT_WEBP = Buffer.from(
 );
 /** The fixture file written for each scaffold art kind. */
 const FIXTURE_ART_WEBP = {
+  boxArt: FIXTURE_PORTRAIT_WEBP,
   lineart: FIXTURE_LINEART_WEBP,
   cardPortrait: FIXTURE_CARD_PORTRAIT_WEBP,
   portrait: FIXTURE_PORTRAIT_WEBP,
 };
 
+/** The cut size a fixture box picture is entered under in the export's sizes.json (px). */
+const FIXTURE_BOX_ART_SIZE = [884, 1092];
+const GAME_BOX_SIZES_JSON = 'packages/web/src/assets/game-box/sizes.json';
+
 /**
  * Write the scaffold art a generated game must supply itself (the generator borrows no other
- * game's files) as clearly named test fixtures, only inside the private repository copy: card
+ * game's files) as clearly named test fixtures, only inside the private repository copy: box
+ * pictures as 1×1 WebPs entered in the copy's sizes.json at an upright box's cut size, card
  * portraits as a 1024×1024 WebP, line art as an 864×1536 WebP, role portraits as a 1×1 WebP.
  * `kinds` limits which kinds are written.
  */
@@ -219,7 +225,7 @@ function writeScaffoldArtFixtures(
   root,
   gameId,
   capabilities,
-  kinds = ['lineart', 'cardPortrait', 'portrait'],
+  kinds = ['boxArt', 'lineart', 'cardPortrait', 'portrait'],
 ) {
   for (const { kind, file } of scaffoldArtFiles(gameId, capabilities)) {
     if (!kinds.includes(kind)) continue;
@@ -229,6 +235,14 @@ function writeScaffoldArtFixtures(
         : path.join(root, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, FIXTURE_ART_WEBP[kind]);
+  }
+  if (kinds.includes('boxArt')) {
+    const sizesPath = path.join(root, GAME_BOX_SIZES_JSON);
+    const sizes = JSON.parse(fs.readFileSync(sizesPath, 'utf8'));
+    fs.writeFileSync(
+      sizesPath,
+      `${JSON.stringify({ ...sizes, [gameId]: FIXTURE_BOX_ART_SIZE }, null, 2)}\n`,
+    );
   }
 }
 
@@ -788,7 +802,6 @@ for (const scenario of FEATURE_SCENARIOS) {
       gameId: 'demoproto',
       features: scenario.features,
       displayName: '演示原型',
-      subtitle: '生成器自证用临时游戏',
     });
 
     // File-list completeness (the plan §4 checklist).
@@ -1428,7 +1441,6 @@ it('night narration derives audio orchestration and renders its full wiring', ()
   const extraTokens = {
     ...SCAFFOLD_ID_TOKENS,
     __GAME_DISPLAY_NAME__: '演示原型',
-    __GAME_SUBTITLE__: '生成器自证用临时游戏',
     __GAME_ICON_NAME__: 'game-controller-outline',
     __GAME_ICON_COMPONENT__: 'IconGameControllerOutline',
     __GAME_TIER__: 'mini',
@@ -1802,6 +1814,7 @@ it('production: true synchronizes the registry, Home contract and go-live report
     gameId: 'demoproto',
     features: featureProfile({ identity: 'private' }),
     production: true,
+    displayName: '演示原型',
   });
   const registry = readFixture(root, 'packages/game-engine/src/games/registry.ts');
   const entryStart = registry.indexOf('demoproto: {');
@@ -1861,6 +1874,7 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
           gameId,
           features: scenario.features,
           production: index === 0,
+          displayName: `探针${index}`,
         });
         assert.equal(summary.formatted, true, `prettier must run for ${scenario.name}`);
         return { gameId, summary, features: scenario.features };
@@ -1916,15 +1930,25 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
         stdio: 'pipe',
       });
 
-      // A generated game draws only its own art. Before it exists, the reveal module fails at
-      // load naming the missing line art, then (with line art) the missing card portrait, and with
-      // both but no role portraits the portrait import fails to resolve — never a silent borrow.
-      // Then the clearly named fixtures go in.
+      // A generated game draws only its own art. Before it exists, its home module fails at load
+      // naming its missing box picture; with it, the reveal module fails at load naming the
+      // missing line art, then (with line art) the missing card portrait, and with both but no
+      // role portraits the portrait import fails to resolve — never a silent borrow. Then the
+      // clearly named fixtures go in.
       const identityProbe = generatedGames.find(({ features }) => features.identity === 'private');
       const nightProbe = generatedGames.find(
         ({ features }) => features.night === 'narrated' && features.identity !== 'private',
       );
       assert.ok(identityProbe !== undefined && nightProbe !== undefined);
+      expectMissingArtFailures(root, [
+        {
+          testPath: 'src/games/__tests__/homeProductionFilter.contract.test.ts',
+          message: `[FAIL-FAST] Missing game box art size ${generatedGames[0].gameId} in assets/game-box/sizes.json`,
+        },
+      ]);
+      for (const { gameId, features } of generatedGames) {
+        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['boxArt']);
+      }
       expectMissingArtFailures(root, [
         {
           testPath: `src/games/${identityProbe.gameId}/assets/__tests__/revealArt.test.ts`,

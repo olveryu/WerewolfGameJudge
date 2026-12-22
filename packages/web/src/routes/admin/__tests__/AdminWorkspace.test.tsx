@@ -23,6 +23,7 @@ import {
   fetchGameWordsStats,
   fetchLibraryItems,
   fetchRequestTraffic,
+  fetchRoomDiagnostics,
   fetchRoomPlayers,
   fetchRooms,
   fetchStats,
@@ -59,6 +60,7 @@ vi.mock('@/features/admin/services/adminApi', async (importOriginal) => ({
   fetchUsers: vi.fn(),
   fetchUserCountries: vi.fn(),
   fetchRooms: vi.fn(),
+  fetchRoomDiagnostics: vi.fn(),
   fetchRoomPlayers: vi.fn(),
   fetchStats: vi.fn(),
   fetchAnalytics: vi.fn(),
@@ -1001,6 +1003,37 @@ describe('admin workspace', () => {
     view.client.clear();
   });
 
+  it('queries a historical code explicitly and separates reused instances and partial results', async () => {
+    const time = Date.now();
+    vi.mocked(fetchRoomDiagnostics).mockResolvedValue({
+      roomCode: '4722',
+      from: time - 86400000,
+      to: time,
+      client: { status: 'denied', events: [], truncated: false },
+      server: {
+        status: 'ok',
+        truncated: true,
+        events: [
+          { time, roomId: 'a'.repeat(64), event: 'room.command.decided', revision: 2 },
+          { time: time - 1, roomId: 'b'.repeat(64), event: 'room.state.delivery', delivered: 0 },
+          { time: time - 2, event: 'room.socket.closed', code: 1006 },
+        ],
+      },
+    });
+    const view = mount('/admin/rooms');
+    const input = await screen.findByLabelText('房间号（四位）');
+    await userEvent.type(input, '4722');
+    expect(fetchRoomDiagnostics).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '查询时间线' }));
+    expect(await screen.findByText(/异常断开/)).toBeInTheDocument();
+    expect(screen.getByText(/Sentry：权限不足/)).toHaveTextContent('结果可能不全');
+    expect(screen.getAllByRole('table', { name: /房间实例/ })).toHaveLength(2);
+    expect(screen.getByRole('table', { name: /实例未知/ })).toHaveTextContent('1006');
+    expect(screen.getByText('投递 0 个连接')).toBeInTheDocument();
+    view.unmount();
+    view.client.clear();
+  });
+
   it.each([
     { label: 'short name', hostName: '测试房主' },
     { label: 'long Chinese name', hostName: '这是一个很长的房主名字'.repeat(12) },
@@ -1151,6 +1184,7 @@ describe('admin workspace', () => {
 
     await userEvent.click(within(secondRow).getByRole('button', { name: '进入房间 5678' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/room/5678'));
+    expect(view.router.state.location.state).toEqual({ roomId: 'other-room' });
     expect(fetchRoomPlayers).toHaveBeenCalledTimes(2);
     view.unmount();
     view.client.clear();

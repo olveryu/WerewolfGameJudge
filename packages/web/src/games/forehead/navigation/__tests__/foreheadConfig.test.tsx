@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router';
 
 import { useAuthContext } from '@/contexts/AuthContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { gameConfigFrame } from '@/games/model/defineClientGameModule';
 import {
   buildForeheadTestLobby,
   startForeheadTestGame,
@@ -22,6 +23,7 @@ import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-util
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
 
+import { foreheadHome } from '../../home';
 import { defineForeheadConfig } from '../../module';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: vi.fn() }));
@@ -30,7 +32,10 @@ vi.mock('@/contexts/ServiceContext', () => ({
 }));
 
 const ConfigScreen = defineForeheadConfig(
-  createGameConfigDefiner<'forehead', ForeheadView, ForeheadCommand>('forehead', '猜猜我是谁'),
+  createGameConfigDefiner<'forehead', ForeheadView, ForeheadCommand>(
+    'forehead',
+    gameConfigFrame(foreheadHome.mode),
+  ),
 );
 
 function renderDialog(state: ForeheadState) {

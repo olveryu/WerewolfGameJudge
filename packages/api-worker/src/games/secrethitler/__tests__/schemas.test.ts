@@ -55,6 +55,14 @@ describe('Secrethitler create config schema', () => {
 });
 
 describe('Secrethitler public command schema', () => {
+  it('requires the original ballot identity', () => {
+    expect(
+      secrethitlerPublicCommandSchema.safeParse({
+        type: 'secrethitler.government.castVote',
+        vote: 'ja',
+      }).success,
+    ).toBe(false);
+  });
   it('accepts the room commands and the game commands with exact payloads', () => {
     const accepted: unknown[] = [
       {
@@ -84,18 +92,23 @@ describe('Secrethitler public command schema', () => {
           actionKey: 'viewNightInfo',
         },
       },
-      { type: 'secrethitler.government.preselect', chancellorSeatId: 3 },
-      { type: 'secrethitler.government.nominate', chancellorSeatId: 3 },
-      { type: 'secrethitler.government.castVote', vote: 'ja' },
-      { type: 'secrethitler.policy.presidentDiscard', policy: 'liberal' },
-      { type: 'secrethitler.policy.chancellorResolve', action: 'enact', policy: 'fascist' },
-      { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
-      { type: 'secrethitler.policy.vetoRespond', approve: false },
-      { type: 'secrethitler.action.investigate', targetSeatId: 2 },
-      { type: 'secrethitler.action.acknowledgeInvestigation' },
-      { type: 'secrethitler.action.specialElection', targetSeatId: 2 },
-      { type: 'secrethitler.action.execute', targetSeatId: 2 },
-      { type: 'secrethitler.action.acknowledgePolicyPeek' },
+      { actionId: '1:vote:0', type: 'secrethitler.government.preselect', chancellorSeatId: 3 },
+      { actionId: '1:vote:0', type: 'secrethitler.government.nominate', chancellorSeatId: 3 },
+      { actionId: '1:vote:0', type: 'secrethitler.government.castVote', vote: 'ja' },
+      { actionId: '1:vote:0', type: 'secrethitler.policy.presidentDiscard', policy: 'liberal' },
+      {
+        actionId: '1:vote:0',
+        type: 'secrethitler.policy.chancellorResolve',
+        action: 'enact',
+        policy: 'fascist',
+      },
+      { actionId: '1:vote:0', type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+      { actionId: '1:vote:0', type: 'secrethitler.policy.vetoRespond', approve: false },
+      { actionId: '1:vote:0', type: 'secrethitler.action.investigate', targetSeatId: 2 },
+      { actionId: '1:vote:0', type: 'secrethitler.action.acknowledgeInvestigation' },
+      { actionId: '1:vote:0', type: 'secrethitler.action.specialElection', targetSeatId: 2 },
+      { actionId: '1:vote:0', type: 'secrethitler.action.execute', targetSeatId: 2 },
+      { actionId: '1:vote:0', type: 'secrethitler.action.acknowledgePolicyPeek' },
     ];
     for (const command of accepted) {
       expect(secrethitlerPublicCommandSchema.safeParse(command).success).toBe(true);
@@ -110,13 +123,18 @@ describe('Secrethitler public command schema', () => {
       { type: 'secrethitler.game.restart', gameSequence: 1 },
       { type: 'secrethitler.game.restart', gameSequence: 1, wasEnded: 'false' },
       { type: 'secrethitler.game.restart', gameSequence: 1, wasEnded: false, extra: true },
-      { type: 'secrethitler.policy.chancellorResolve', action: 'enact' },
-      { type: 'secrethitler.policy.chancellorResolve', action: 'veto', policy: 'liberal' },
+      { actionId: '1:vote:0', type: 'secrethitler.policy.chancellorResolve', action: 'enact' },
+      {
+        actionId: '1:vote:0',
+        type: 'secrethitler.policy.chancellorResolve',
+        action: 'veto',
+        policy: 'liberal',
+      },
       { type: 'secrethitler.night.advance', step: 0 },
       { type: 'secrethitler.night.replay', step: 1 },
-      { type: 'secrethitler.action.execute', targetSeatId: 10 },
-      { type: 'secrethitler.action.acknowledgeInvestigation', extra: true },
-      { type: 'secrethitler.government.castVote', vote: 'yes' },
+      { actionId: '1:vote:0', type: 'secrethitler.action.execute', targetSeatId: 10 },
+      { actionId: '1:vote:0', type: 'secrethitler.action.acknowledgeInvestigation', extra: true },
+      { actionId: '1:vote:0', type: 'secrethitler.government.castVote', vote: 'yes' },
     ])
       expect(secrethitlerPublicCommandSchema.safeParse(command).success).toBe(false);
     expect(secrethitlerPublicCommandSchema.safeParse({ type: 'secrethitler.nope' }).success).toBe(

@@ -23,7 +23,10 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'pnpm/action-setup@v5.0.0'
     '.github/workflows/e2e-single-spec.yml': []
-    '.github/workflows/e2e-visual.yml': []
+    '.github/workflows/e2e-visual.yml':
+        - 'actions/checkout@v6.1.0'
+        - 'actions/download-artifact@v8.0.2'
+        - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/release.yml':
         - 'actions/checkout@v6.1.0'
         - 'softprops/action-gh-release@v2.6.2'

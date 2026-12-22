@@ -6,7 +6,6 @@ import {
   REASON_ROOM_EFFECTS_PENDING,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import * as Sentry from '@sentry/cloudflare';
 
 import type { Env } from '../../env';
 import { createLogger } from '../observability/logger';
@@ -26,13 +25,20 @@ const ROOM_RECONCILIATION_BATCH_SIZE = 100;
 
 const log = createLogger('room-saga');
 
+export class RoomAuthorityLostError extends Error {
+  constructor(roomCode: string) {
+    super(`Active room ${roomCode} has no authoritative state`);
+    this.name = 'RoomAuthorityLostError';
+  }
+}
+
 export interface InitializedDirectoryRoom {
   readonly room: RoomDirectoryRecord;
   readonly snapshot: Extract<InitializeRoomResult, { success: true }>['snapshot'];
 }
 
 type ResumedRoomDeletion =
-  { readonly kind: 'deleted' } | { readonly kind: 'pending'; readonly cause: Error };
+  { readonly kind: 'deleted' | 'superseded' } | { readonly kind: 'pending'; readonly cause: Error };
 
 function parseCanonicalConfig(room: RoomDirectoryRecord): unknown {
   const config: unknown = JSON.parse(room.configJson);
@@ -75,6 +81,8 @@ export async function resumeRoomCreation(
     creationId: room.creationId,
   });
   if (!initialized.success) {
+    // A game may reject config with an arbitrary reason. Only the DO can attest to state loss.
+    if (initialized.authorityLost) throw new RoomAuthorityLostError(room.code);
     if (initialized.reason === REASON_NO_STATE) return null;
     throw new Error(`Room ${room.code} initialization rejected: ${initialized.reason}`);
   }
@@ -114,7 +122,8 @@ export async function resumeRoomDeletion(
   }
   // Don't catch a bookkeeping failure here: retrying the write could count this attempt twice.
   const cause = new Error(`Room ${room.code} deletion blocked: ${REASON_ROOM_EFFECTS_PENDING}`);
-  await recordInterruptedRoomSaga(env, room, 'delete', cause, nowMs);
+  const result = await recordInterruptedRoomSaga(env, room, 'delete', cause, nowMs);
+  if (result !== 'recorded') return { kind: result };
   return { kind: 'pending', cause };
 }
 
@@ -128,9 +137,9 @@ export async function recordInterruptedRoomSaga(
   operation: 'create' | 'delete',
   cause: Error,
   nowMs: number,
-): Promise<void> {
+): ReturnType<typeof recordRoomSagaFailure> {
   try {
-    await recordRoomSagaFailure(env, room, operation, cause, nowMs);
+    return await recordRoomSagaFailure(env, room, operation, cause, nowMs);
   } catch (recordError) {
     throw new AggregateError(
       [cause, recordError],
@@ -140,22 +149,31 @@ export async function recordInterruptedRoomSaga(
   }
 }
 
-async function reconcileOneRoom(env: Env, room: RoomDirectoryRecord, nowMs: number): Promise<void> {
+async function reconcileOneRoom(
+  env: Env,
+  room: RoomDirectoryRecord,
+  nowMs: number,
+): Promise<'completed' | 'superseded'> {
   if (isDeleteSaga(room)) {
     const deletion = await resumeRoomDeletion(env, room, nowMs);
     // HTTP acknowledges pending work, but a scheduled pass must still alert on incomplete cleanup.
     if (deletion.kind === 'pending') throw deletion.cause;
-    return;
+    return deletion.kind === 'deleted' ? 'completed' : 'superseded';
   }
   if (room.status === 'active') throw new Error(`Active room ${room.code} cannot be reconciled`);
   try {
-    await resumeRoomCreation(env, room, nowMs);
+    const created = await resumeRoomCreation(env, room, nowMs);
+    return created === null ? 'superseded' : 'completed';
   } catch (error) {
+    if (error instanceof RoomAuthorityLostError) throw error;
     const cause = error instanceof Error ? error : new Error(String(error));
     await recordInterruptedRoomSaga(env, room, 'create', cause, nowMs);
     throw cause;
   }
 }
+
+/** Each constituent failure has already been reported with its room context. */
+export class RoomReconciliationError extends AggregateError {}
 
 /** Reconcile every due room independently, then surface all failures to the scheduled event. */
 export async function reconcileRoomDirectory(env: Env, nowMs: number): Promise<number> {
@@ -175,26 +193,29 @@ export async function reconcileRoomDirectory(env: Env, nowMs: number): Promise<n
     }
     const { room } = candidate;
     try {
-      await reconcileOneRoom(env, room, nowMs);
-      reconciled += 1;
+      if ((await reconcileOneRoom(env, room, nowMs)) === 'completed') reconciled += 1;
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
       failures.push(cause);
-      log.error('room reconciliation failed', {
-        roomCode: room.code,
-        creationId: room.creationId,
-        status: room.status,
-        error: cause.message,
-      });
-      Sentry.captureException(cause, {
-        tags: { roomStatus: room.status, gameType: room.gameType },
-        extra: { roomCode: room.code, creationId: room.creationId },
-      });
+      log.error(
+        'room reconciliation failed',
+        {
+          roomCode: room.code,
+          creationId: room.creationId,
+          status: room.status,
+          error: cause.message,
+        },
+        cause,
+        { roomStatus: room.status, gameType: room.gameType },
+      );
     }
   }
 
   if (failures.length > 0) {
-    throw new AggregateError(failures, `${failures.length} room saga reconciliation failures`);
+    throw new RoomReconciliationError(
+      failures,
+      `${failures.length} room saga reconciliation failures`,
+    );
   }
   return reconciled;
 }

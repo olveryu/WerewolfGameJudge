@@ -6,9 +6,9 @@
  */
 import './GachaPage.css';
 
-import type { PackType } from '@game-judge/game-engine/product/rewards';
+import type { GachaStatus, PackType } from '@game-judge/game-engine/product/rewards';
 import { useQueryClient } from '@tanstack/react-query';
-import { Suspense, use, useState } from 'react';
+import { Suspense, use, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
@@ -27,6 +27,8 @@ import { requestLogin } from '@/features/auth/loginRequests';
 import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import { PackStack } from '@/features/gacha/pack/PackStack';
 import { PackSummary } from '@/features/gacha/pack/PackSummary';
+import { useStackLook } from '@/features/gacha/pack/useStackLook';
+import { ENTRY_PACK_TYPE } from '@/features/gacha/pack/useWarmGachaPage';
 import { PACK_HOW_TO_GET_TEXT, PACK_SOURCES_TEXT } from '@/features/gacha/packRewardCopy';
 import {
   useOpenPackMutation,
@@ -38,6 +40,7 @@ import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { TESTIDS } from '@/testids';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
 import { gachaLog } from '@/utils/logger';
+import { useWarmImages } from '@/utils/useWarmImages';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconDiamondOutline from '~icons/ion/diamond-outline';
 import IconGridOutline from '~icons/ion/grid-outline';
@@ -46,7 +49,7 @@ import IconShirtOutline from '~icons/ion/shirt-outline';
 import { useWarmShardExchangePage } from '../shardExchange/shardExchangeEntryImages';
 import { useWarmUnlocksPage } from '../unlocks/unlocksEntryImages';
 import { RateDisclosureModal } from './components/RateDisclosureModal';
-import { type PackChainView, usePackChain } from './usePackChain';
+import { type PackChainView, packLookAt, usePackChain } from './usePackChain';
 
 const PACK_NAMES: Readonly<Record<PackType, string>> = { normal: '普通卡包', golden: '黄金卡包' };
 
@@ -54,6 +57,20 @@ const PACK_NAMES: Readonly<Record<PackType, string>> = { normal: '普通卡包',
 function parsePackTab(value: string): PackType {
   if (value === 'normal' || value === 'golden') return value;
   throw new Error(`[FAIL-FAST] Unknown pack tab: ${value}`);
+}
+
+const PACK_TYPES: readonly PackType[] = ['normal', 'golden'];
+
+/**
+ * The pools a pack can be opened from: those holding packs, and the pool of an open waiting to be
+ * recovered (恢复待确认操作 opens a pack of that pool, whichever tab is shown).
+ */
+function packPools(status: GachaStatus | undefined, pendingPool: PackType | null): PackType[] {
+  const packs: Readonly<Record<PackType, number>> = {
+    normal: status?.normalPacks ?? 0,
+    golden: status?.goldenPacks ?? 0,
+  };
+  return PACK_TYPES.filter((packType) => packs[packType] > 0 || packType === pendingPool);
 }
 
 function withRoomCode(path: string, roomCode: string | undefined): string {
@@ -102,16 +119,27 @@ function reviewedPack(chain: PackOverlay['chain']) {
   return pack;
 }
 
-/** The run's pack on screen; suspends until the product UI modules load. */
+/**
+ * The run's pack on screen; suspends until the product UI modules load. While a pack is on screen,
+ * the run's next pack's portrait is warmed, so 下一包 shows it at once.
+ */
 function PackOpening({ open, onExitComplete, view, onLanded, onNext, onTake }: PackOpeningProps) {
-  const productUi = use(loadClientProductUi());
   const { chain } = view;
   const reopened = view.phase === 'review';
+  const index = reopened ? 0 : view.index;
+  const nextIndex = index + 1;
+  const nextPortraits = useMemo(
+    () =>
+      !reopened && nextIndex < chain.planned ? [packLookAt(chain, nextIndex).portrait.url] : [],
+    [chain, nextIndex, reopened],
+  );
+  useWarmImages(nextPortraits, 'next pack');
+  const productUi = use(loadClientProductUi());
   return (
     <PackReveal
       open={open}
       onExitComplete={onExitComplete}
-      packType={chain.packType}
+      look={packLookAt(chain, index)}
       chain={reopened ? { index: 0, size: 1 } : { index: view.index, size: chain.planned }}
       pack={reopened ? reviewedPack(chain) : view.pack}
       reopened={reopened}
@@ -170,7 +198,12 @@ function GachaSession() {
   const keys = useKeyGroup('卡包');
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
   const { view, start, accept, land, next, take, fail, reopen } = usePackChain();
-  const [activeTab, setActiveTab] = useState<PackType>('normal');
+  const [activeTab, setActiveTab] = useState<PackType>(ENTRY_PACK_TYPE);
+  const pendingPool =
+    pendingOperation?.request.operation === 'open' ? pendingOperation.request.packType : null;
+  const stackLook = useStackLook(
+    useMemo(() => packPools(status, pendingPool), [status, pendingPool]),
+  );
   const [showRates, setShowRates] = useState(false);
 
   const packOverlay = useOverlayContent<PackOverlay>(
@@ -185,6 +218,12 @@ function GachaSession() {
   useWarmAppearancePage();
   useWarmUnlocksPage();
   useWarmShardExchangePage();
+  // The opening and the summary read the product UI; its modules load while the stack is shown.
+  useEffect(() => {
+    loadClientProductUi().catch((error: unknown) => {
+      gachaLog.warn('Product UI preload failed', {}, error);
+    });
+  }, []);
   // The pool stays put while a run is on screen or a page request runs.
   const poolLocked = view.phase === 'pack' || keys.holds('any');
 
@@ -193,23 +232,32 @@ function GachaSession() {
     void navigate(path);
   };
 
-  /** Requests the run's current pack; the run ends with what was opened if it fails. */
-  const requestPack = async (packType: PackType) => {
+  /**
+   * Requests the run's current pack and tells whether it was confirmed; the run ends with what was
+   * opened if it fails.
+   */
+  const requestPack = async (packType: PackType): Promise<boolean> => {
     try {
       accept(await openPack(packType));
+      return true;
     } catch (error: unknown) {
       fail();
       // Expected rejections are warn-only; the MutationCache reports unexpected failures.
       if (isExpectedError(error)) gachaLog.warn('Pack open rejected', { packType }, error);
       else gachaLog.error('Pack open failed', { packType }, error);
       toast.error(getUserFacingMessage(error, '开卡包失败，请稍后重试'));
+      return false;
     }
   };
 
-  /** Starts a run; its first pack's request is the work of the key that started it. */
-  const openPacks = (packType: PackType, planned: number) => {
-    start(packType, planned);
-    return requestPack(packType);
+  /**
+   * Starts a run with the pool's top pack, in the look the stack shows; its first pack's request is
+   * the work of the key that started it. Once that pack is confirmed it has left the stack, which
+   * shows the next pack's look; a failed open leaves the stack as it was.
+   */
+  const openPacks = async (packType: PackType, planned: number) => {
+    start(stackLook.lookOf(packType), planned);
+    if (await requestPack(packType)) stackLook.retire(packType);
   };
 
   const openNext = () => {
@@ -319,7 +367,7 @@ function GachaSession() {
               label="卡包类型"
               variant="segmented"
               disabled={poolLocked}
-              items={(['normal', 'golden'] as const).map((packType) => ({
+              items={PACK_TYPES.map((packType) => ({
                 value: packType,
                 label: PACK_NAMES[packType],
                 testId: TESTIDS.gachaPackTab(packType),
@@ -334,8 +382,7 @@ function GachaSession() {
             <TabPanel value={activeTab}>
               <div className="gacha-panel">
                 {count > 0 ? (
-                  // Keyed by pool, so switching pools picks a fresh bag print.
-                  <PackStack key={activeTab} packType={activeTab} count={count} />
+                  <PackStack look={stackLook.lookOf(activeTab)} count={count} />
                 ) : (
                   <div className="gacha-empty" data-testid={TESTIDS.gachaEmpty}>
                     <p className="gacha-empty-title">暂无{PACK_NAMES[activeTab]}</p>

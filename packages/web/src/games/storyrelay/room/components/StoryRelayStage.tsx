@@ -1,4 +1,4 @@
-/** Coordinates text tasks, collection controls and terminal stories within the shared room shell. */
+/** Coordinates text tasks, submission controls and terminal stories within the shared room shell. */
 
 import './StoryRelayStage.css';
 
@@ -10,7 +10,6 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import {
   RoomWaitingCard,
@@ -20,19 +19,11 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
-import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import { TESTIDS } from '@/testids';
-import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
 import IconBookOutline from '~icons/ion/book-outline';
 import IconEyeOutline from '~icons/ion/eye-outline';
-import IconHourglassOutline from '~icons/ion/hourglass-outline';
-import IconRefreshOutline from '~icons/ion/refresh-outline';
 import IconSwapHorizontalOutline from '~icons/ion/swap-horizontal-outline';
 
-import {
-  type StoryRelayFinalizationStatus,
-  useStoryRelayAutoSubmission,
-} from '../hooks/useStoryRelayAutoSubmission';
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import { StoryRelayGallery } from './StoryRelayGallery';
 import { StoryRelayTaskEditor } from './StoryRelayTaskEditor';
@@ -47,21 +38,15 @@ interface StoryRelayStageProps {
   readonly remainingSeconds: number | null;
   /** The settle is overdue past its grace period: the host may retry it. */
   readonly isOverdue: boolean;
-  readonly session: StoryRelayRoomSession;
   /** The room's single-flight submit; seat actions pass `{ controlledSeat }`. */
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
   /** Opens the shared review at one story's page. */
   readonly openReview: (pageKey: string) => void;
 }
 
-/**
- * The waiting card while entries are collected or the relay hands over; a spectator (no task)
- * gets its own card in every phase.
- */
 function getStoryRelayWaitingCard(
   state: StoryRelayState,
   task: StoryRelayTask | null,
-  finalization: StoryRelayFinalizationStatus,
 ): RoomWaitingCardBody {
   if (task === null) {
     return state.phase === 'transition'
@@ -80,14 +65,10 @@ function getStoryRelayWaitingCard(
           keepOnline: false,
         };
   }
-  const chain = state.chains.find((candidate) => candidate.id === task.chainId);
-  if (chain === undefined) throw new Error('[FAIL-FAST] Story Relay task chain missing');
-  const selfStatus = task.isSubmitted
-    ? chain.entries[task.stepIndex]?.kind === 'empty'
-      ? '已交空白'
-      : '已收稿'
-    : undefined;
   if (state.phase === 'transition') {
+    const chain = state.chains.find((candidate) => candidate.id === task.chainId);
+    const entry = chain?.entries[task.stepIndex];
+    if (!entry) throw new Error('[FAIL-FAST] Story Relay submitted passage missing');
     // The same last-step test as the engine's transition (storyrelay/domain/relay.ts).
     const isLast = state.completedAt !== null;
     return {
@@ -95,26 +76,11 @@ function getStoryRelayWaitingCard(
       icon: isLast ? <IconBookOutline /> : <IconSwapHorizontalOutline />,
       title: '本棒已结束',
       detail: isLast ? '所有故事写完，马上揭晓。' : '马上交换任务，请不要透露刚才看到的内容。',
-      selfStatus,
+      selfStatus: entry.kind === 'empty' ? '已交空白' : '已收稿',
       keepOnline: false,
     };
   }
-  // No 已收稿 pill on a failure: the host's own entry may be in while a bot's collection failed.
-  if (finalization === 'failed') {
-    return {
-      tone: 'danger',
-      icon: <IconAlertCircleOutline />,
-      title: '收稿失败',
-      keepOnline: 'icon-above',
-    };
-  }
-  return {
-    tone: 'neutral',
-    icon: <IconHourglassOutline />,
-    title: finalization === 'retrying' ? '正在自动重试' : '正在自动收稿',
-    ...(selfStatus === undefined ? {} : { selfStatus }),
-    keepOnline: 'icon-above',
-  };
+  throw new Error('[FAIL-FAST] Unexpected Story Relay waiting phase');
 }
 
 /** Routes authoritative phases without computing game transitions on the client. */
@@ -131,11 +97,9 @@ function StoryRelayStageContent({
   state,
   effectiveSeat,
   controlledSeat,
-  userId,
   isHost,
   remainingSeconds,
   isOverdue,
-  session,
   submit,
   openReview,
 }: StoryRelayStageProps) {
@@ -150,7 +114,6 @@ function StoryRelayStageContent({
     ),
   );
   const [inputs] = useState(() => new Map<number, string>());
-  const finalizer = useStoryRelayAutoSubmission(state, userId, session, inputs);
   const task = effectiveSeat === null ? null : getStoryRelayTaskForSeat(state, effectiveSeat);
   const isGallery = state.phase === 'gallery' || state.phase === 'ended';
   return (
@@ -160,7 +123,7 @@ function StoryRelayStageContent({
         isOverdue={isOverdue}
         isHost={isHost}
         retryKey={retryKey}
-        waitingLabel="等待推进…"
+        waitingLabel={state.phase === 'answering' ? null : '等待推进…'}
       />
       {isGallery ? (
         <StoryRelayGallery
@@ -180,7 +143,7 @@ function StoryRelayStageContent({
           inputs={inputs}
           controlledSeat={controlledSeat}
           submit={submit}
-          isExpired={remainingSeconds === 0}
+          remainingSeconds={remainingSeconds}
         />
       ) : (
         <RoomTaskFrame
@@ -193,15 +156,7 @@ function StoryRelayStageContent({
         >
           <RoomWaitingCard
             variant="card"
-            {...getStoryRelayWaitingCard(state, task, finalizer.status)}
-            action={
-              finalizer.status === 'failed' ? (
-                <Button variant="primary" fullWidth onClick={finalizer.retry}>
-                  <IconRefreshOutline aria-hidden />
-                  重试收稿
-                </Button>
-              ) : undefined
-            }
+            {...getStoryRelayWaitingCard(state, task)}
             testId={TESTIDS.storyRelayWaitingCard}
           />
         </RoomTaskFrame>

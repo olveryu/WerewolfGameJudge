@@ -5,7 +5,15 @@ description: Start or resume a staged engineering and architecture audit with ma
 
 # Engineering audit
 
-Judge engineering quality first. Finding defects is one part of the job. A sound decision to retain a design can be the entire deliverable.
+## Core principles
+
+- Do not use defensive programming to hide defects. Validate external inputs at the boundary and fail fast on broken internal invariants. Do not add speculative guards, redundant null checks, silent defaults or catch-and-continue paths. Handle expected failures in the owning layer and report actionable errors with diagnostic context through its logger and error pipeline.
+- Verify the root cause against actual behavior and current engineering practice. Fix it in the responsible layer. Extract shared logic only when the underlying contract is shared; do not trade correctness for apparent simplicity.
+- Review the full scope once, then follow the impact of each revision. Reuse valid evidence, never a previous sign-off. Apply [review scope](#review-scope) to self-review and independent review.
+- Stop when the acceptance criteria and invariants hold and no evidenced blocker remains. Resolve blockers before delivery. Track nonblocking improvements, unrelated existing issues and extra test coverage separately. An imagined failure alone is not a reason to keep changing code.
+- Judge engineering quality, not just defects. Start with what you would build from scratch to meet the requirements. Within the authorized scope, a full redesign or rewrite is as valid as retaining or improving the existing design.
+- Justify retention and replacement with the same evidence: correctness, maintainability, operating cost, migration risk and rollback. Preserve required behavior and invariants, not the existing structure. Do not favor a smaller diff or defend work already invested, even in a refactor just completed.
+- When several failures point to the same design flaw, reassess the architecture before patching another symptom. For example, if unrelated tasks repeatedly block each other, reconsider who owns each task's lifecycle before adding another timeout.
 
 ## Start or resume
 
@@ -21,7 +29,7 @@ Judge engineering quality first. Finding defects is one part of the job. A sound
 - Record each finding immediately with a stable ID, origin, evidence level, risk, proposed action and testable acceptance condition. Distinguish a verified defect from a design concern. Include cost, maintainability, failure visibility, recovery and testing even when tests pass.
 - Define intended outcomes and non-goals before coding. Name the measurable behavior or design boundary that would justify the change and what would disprove the hypothesis. Do not inflate scope to improve a rating.
 - Classify the actual change, not its size. Treat core architecture, concurrency, transactions, persistent data, migrations, rules and settlement as **high risk**. Escalate uncertainty. Record baseline → target → verification, preserved behavior, rollback feasibility and a stop condition. Reclassify if scope changes.
-- Stop refactoring when acceptance criteria and invariants hold, responsibilities are clear, and no unresolved in-scope risk or evidenced benefit justifies more change. Record the marginal cost versus benefit. Track unrelated discoveries separately; never defer a blocker to improve the score.
+- Record the marginal cost and expected benefit of further work. Never defer a blocker to improve the score.
 - Publish the **full initial assessment in a main-chat final response** before handing off implementation. Never substitute progress commentary, a side chat, a link, or a table of contents. Verify the actual assessment content and record its location; a missing assessment must be published, not backdated.
 
 ## Implement and deliver
@@ -31,11 +39,19 @@ Judge engineering quality first. Finding defects is one part of the job. A sound
 - At PR creation publish a **complete main-chat update** with original findings, actual evidence, design decisions, delivery and gaps. Preserve the repository PR template and include the full assessment and outcomes in the PR itself. If material changes follow, update both. Report no-change findings without manufacturing a PR.
 - Apply the [delivery checklist](references/delivery-checklist.md). Do not advance to the next direction until final main-chat delivery and ledger reconciliation. Report progress during long work, separately from formal reports.
 
+## Review scope
+
+Review every changed file and affected interaction on the first pass. For each subsequent revision:
+
+1. Compare the last reviewed head to the candidate, including any base movement. Trace changes through callers, dependencies and shared contracts, even in unchanged files.
+2. Verify the original counterexamples, regression risks and affected paths. Record which earlier evidence still applies and why. Repeat missing or invalidated checks and all required gates, not unrelated work.
+3. Repeat a full review only when architecture, core invariants or the affected scope change materially, or when the impact cannot be bounded reliably. Record the trigger before expanding the review.
+
 ## High-risk review
 
 After green CI and implementer self-review, the main chat arranges a distinct, authorized, non-author reviewer in a fresh read-only context. Give the exact base/head/tree, requirements, invariants and relevant project rules, not a desired verdict. Require the approved model if specified. No edits, publishing, delegation or merge by the reviewer. If unavailable, report the blocker; do not substitute self-review.
 
-Require findings with location, reachable failure, impact and evidence, plus untested boundaries even if clean. The main chat adjudicates each finding on evidence. Return fixes to the implementer. A changed revision requires fresh validation, CI, self-review and independent review. Record both reviews against the same final head; a reviewer cannot authorize merging.
+Require findings with location, reachable failure, impact and evidence, plus untested boundaries even if clean. The main chat adjudicates each finding on evidence. Return fixes to the implementer. Each new revision needs impact-based validation, green CI, self-review and fresh independent review under the scope above. Record both reviews against the same final head; a reviewer cannot authorize merging.
 
 ## Decisions and phase retrospective
 

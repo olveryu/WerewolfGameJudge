@@ -5,6 +5,7 @@ import {
   dealDrawbluffPrompts,
   type DrawbluffMatchResult,
   reserveDrawbluffArtwork,
+  settleDrawbluffStage,
   submitDrawbluffAnswer,
 } from '../domain/match';
 import { projectDrawbluffMatch } from '../domain/matchView';
@@ -49,8 +50,9 @@ describe('Drawbluff private match projection', () => {
         }),
       );
     }
-    match = accepted(submitDrawbluffAnswer(match, 1, '答案1', 'seed'));
-    match = accepted(submitDrawbluffAnswer(match, 2, '答案2', 'seed'));
+    match = accepted(settleDrawbluffStage(match, 'seed'));
+    match = accepted(submitDrawbluffAnswer(match, 1, '答案1'));
+    match = accepted(submitDrawbluffAnswer(match, 2, '答案2'));
     const writing = projectDrawbluffMatch(match, [1]);
     expect(writing.privatePictures).toEqual([
       {
@@ -66,7 +68,8 @@ describe('Drawbluff private match projection', () => {
     expect(JSON.stringify(writing)).not.toContain('真题0');
     expect(JSON.stringify(writing)).not.toContain('真题2');
 
-    match = accepted(submitDrawbluffAnswer(match, 3, '答案3', 'seed'));
+    match = accepted(submitDrawbluffAnswer(match, 3, '答案3'));
+    match = accepted(settleDrawbluffStage(match, 'seed'));
     const voting = projectDrawbluffMatch(match, [1]);
     expect(voting.choices).toHaveLength(4);
     expect(

@@ -30,7 +30,6 @@ const commands = definePublicCommandOptions<StoryRelayPublicCommand>()([
     config: storyRelayCreateConfigSchema,
   }),
   z.strictObject({ type: z.literal('storyrelay.game.begin') }),
-  z.strictObject({ type: z.literal('storyrelay.task.ready.set'), ...task, isReady: z.boolean() }),
   z.strictObject({ type: z.literal('storyrelay.task.empty.submit'), ...task }),
   z.strictObject({
     type: z.literal('storyrelay.text.submit'),
