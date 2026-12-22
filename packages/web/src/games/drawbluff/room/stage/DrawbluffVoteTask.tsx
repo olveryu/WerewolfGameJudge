@@ -5,7 +5,6 @@ import { DraftFieldset } from '@/components/DraftFieldset';
 import type { KeySpec } from '@/components/keyPress';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
 import { TESTIDS } from '@/testids';
 import IconPeopleOutline from '~icons/ion/people-outline';
 import IconSearchOutline from '~icons/ion/search-outline';
@@ -23,7 +22,7 @@ export interface DrawbluffVoteChoice {
 }
 
 export type DrawbluffVoteTaskProps = {
-  readonly deadlineAt: number | null;
+  readonly remainingSeconds: number | null;
   readonly artwork: DrawbluffArtwork;
   readonly choices: readonly DrawbluffVoteChoice[];
 } & (
@@ -57,25 +56,21 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
       <RoomTaskHeading icon={<IconSearchOutline />} title="找出真正的题目" />
     );
   const vote = props.viewer === 'guesser' ? props.vote : null;
-  const footer = (
-    <StageSettleCountdown deadlineAt={props.deadlineAt}>
-      {(expired) =>
-        vote === null ? null : vote.line !== null &&
-          (vote.selected === null || vote.selected === vote.confirmed) ? (
-          <DrawbluffSubmittedFooter
-            title={`已投：${vote.line.text}`}
-            testId={TESTIDS.drawbluffVoteSubmitted}
-            focus={vote.line.focus}
-            onFocused={vote.line.onFocused}
-          />
-        ) : (
-          <Button disabled={expired || vote.selected === null} {...vote.submitPress}>
-            {vote.line === null ? '确认选择' : '确认改票'}
-          </Button>
-        )
-      }
-    </StageSettleCountdown>
-  );
+  const expired = props.remainingSeconds === 0;
+  const footer =
+    vote === null ? null : vote.line !== null &&
+      (vote.selected === null || vote.selected === vote.confirmed) ? (
+      <DrawbluffSubmittedFooter
+        title={`已投：${vote.line.text}`}
+        testId={TESTIDS.drawbluffVoteSubmitted}
+        focus={vote.line.focus}
+        onFocused={vote.line.onFocused}
+      />
+    ) : (
+      <Button disabled={expired || vote.selected === null} {...vote.submitPress}>
+        {vote.line === null ? '确认选择' : '确认改票'}
+      </Button>
+    );
   return (
     <RoomTaskFrame
       gameType="drawbluff"
@@ -100,7 +95,7 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
       />
       <div className="drawbluff-vote-choices-scroll">
         {props.viewer === 'guesser' ? (
-          <VoteGrid choices={props.choices} vote={props.vote} />
+          <VoteGrid choices={props.choices} vote={props.vote} expired={expired} />
         ) : (
           <ul className="drawbluff-choice-list">
             {props.choices.map((choice) => (
@@ -116,7 +111,9 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
 function VoteGrid({
   choices,
   vote,
+  expired,
 }: {
+  readonly expired: boolean;
   readonly choices: readonly DrawbluffVoteChoice[];
   readonly vote: Extract<DrawbluffVoteTaskProps, { viewer: 'guesser' }>['vote'];
 }) {
@@ -130,7 +127,7 @@ function VoteGrid({
               fullWidth
               data-testid={TESTIDS.drawbluffVoteChoice}
               pressed={(vote.selected ?? vote.confirmed) === choice.id}
-              disabled={choice.isOwn}
+              disabled={expired || choice.isOwn}
               onClick={() => vote.onSelect(choice.id)}
             >
               <span className="drawbluff-choice-label">

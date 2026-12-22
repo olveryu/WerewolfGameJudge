@@ -46,10 +46,12 @@ export function RoomActionStatus({
   model,
   isAudioPlaying,
   board,
+  stepDeadlineAt = null,
 }: {
   readonly model: RoomPlayerActionModel;
   readonly isAudioPlaying: boolean;
   readonly board?: RoomBoardStatusInput;
+  readonly stepDeadlineAt?: number | null;
 }) {
   const message = isAudioPlaying ? AUDIO_WAITING_LABEL : model.message;
   if (board !== undefined) {
@@ -60,6 +62,7 @@ export function RoomActionStatus({
           <RoomCompactStatus
             context={status.context}
             message={status.message}
+            stepDeadlineAt={isAudioPlaying ? null : stepDeadlineAt}
             progress={status.progress}
             pendingSeats={status.pendingSeats?.seats ?? null}
             {...(status.pendingSeats === null ? {} : { pendingLabel: status.pendingSeats.label })}

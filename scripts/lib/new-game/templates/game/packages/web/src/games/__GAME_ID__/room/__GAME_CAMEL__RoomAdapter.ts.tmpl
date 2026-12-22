@@ -457,6 +457,7 @@ export function create__GAME_PASCAL__RoomShellModel(
               formatStepCompletion({
                 isActor: get__GAME_PASCAL__ViewModel(state, input.controlledSeat ?? input.viewer.seat).step?.isActor ?? false,
                 progressKind: 'confirmation',
+                voteDeadlineAt: null,
                 progress: input.stepInteraction.completionProgress,
               }),
             ].filter((line) => line !== null).join(' ') || null

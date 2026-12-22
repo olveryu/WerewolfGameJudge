@@ -75,7 +75,7 @@ describe('createPictionaryStageHud', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
     expect(hud(state, null)).toEqual({
       chips: [{ key: 'step', label: `第 1/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
-      roster: { ...SUBMISSION_ROSTER, chipLabel: '已交 0/4' },
+      roster: { ...SUBMISSION_ROSTER, chipLabel: '已交 0/4', settlementSeconds: null },
       timer: null,
       secondaryChips: [],
     });

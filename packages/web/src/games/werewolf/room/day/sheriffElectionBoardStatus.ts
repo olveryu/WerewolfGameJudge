@@ -2,7 +2,10 @@
 import type { SheriffElectionResult } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
+import {
+  boardRevealProgress,
+  type RoomBoardStatusModel,
+} from '@/features/room/model/RoomBoardStatus';
 import { getSheriffWaitingMessage } from '@/games/werewolf/room/day/sheriffElectionPlayerActions';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
@@ -33,6 +36,7 @@ export function buildSheriffElectionBoardStatus(
   model: SheriffElectionPanelModel,
   isHost: boolean,
   phaseLabel = '白天',
+  voteDialogOpen = false,
 ): RoomBoardStatusModel {
   const { view } = model;
   const progress = view.voteProgress;
@@ -48,7 +52,13 @@ export function buildSheriffElectionBoardStatus(
     contextTestId: TESTIDS.sheriffElectionHudPhase,
     message: view.finalResult !== null || progress !== null ? null : getHudSummary(model, isHost),
     progress:
-      progress !== null ? `已投 ${progress.submittedCount}/${progress.eligibleCount}` : null,
+      progress === null
+        ? null
+        : boardRevealProgress(
+            `已投 ${progress.submittedCount}/${progress.eligibleCount}`,
+            view.canVote ? model.deadlineAt : null,
+            voteDialogOpen,
+          ),
     pendingSeats: isVoting
       ? { seats: progress.pendingSeats, label: '未投票', testId: TESTIDS.sheriffHudPendingSeats }
       : null,

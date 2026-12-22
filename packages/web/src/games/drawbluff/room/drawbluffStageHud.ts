@@ -1,6 +1,6 @@
 /**
  * The Drawbluff information bar for stage content (docs/room-stage-layout-design.md): where the
- * match is and who has handed in. The task footer owns the settlement countdown. Pure projection;
+ * match is, who has handed in and when submissions close. Pure projection;
  * the roster groups come from the shared seat data source (the seat badges).
  */
 
@@ -24,6 +24,7 @@ import {
 export interface DrawbluffStageHudInput {
   /** Non-null: the caller builds the bar only for stage content. */
   readonly match: DrawbluffMatchView;
+  readonly remainingSeconds: number | null;
   readonly seats: RoomSeatDataSource;
 }
 
@@ -72,6 +73,7 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
   );
   return {
     chipLabel: `${labels.done} ${done}/${total}`,
+    settlementSeconds: input.remainingSeconds,
     title: ROSTER_TITLE,
     sections: {
       kind: 'progress',

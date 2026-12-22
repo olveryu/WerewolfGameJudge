@@ -97,7 +97,7 @@ describe('StoryRelayTaskEditor final step', () => {
         inputs={new Map()}
         controlledSeat={null}
         submit={vi.fn(async () => true)}
-        isExpired={false}
+        remainingSeconds={null}
       />,
       { wrapper: keyGroupWrapper() },
     );
@@ -120,7 +120,7 @@ describe('StoryRelayTaskEditor ready line', () => {
         inputs={new Map()}
         controlledSeat={null}
         submit={vi.fn(async () => true)}
-        isExpired={false}
+        remainingSeconds={null}
       />,
       { wrapper: keyGroupWrapper() },
     );
@@ -140,7 +140,7 @@ describe('StoryRelayTaskEditor ready line', () => {
           inputs={new Map()}
           controlledSeat={null}
           submit={vi.fn(async () => true)}
-          isExpired={false}
+          remainingSeconds={null}
         />,
         { wrapper: keyGroupWrapper() },
       ),
@@ -165,7 +165,7 @@ describe('StoryRelayTaskEditor ready key', () => {
           inputs={new Map()}
           controlledSeat={null}
           submit={submit}
-          isExpired={false}
+          remainingSeconds={null}
         />
       </KeyGroupProvider>
     );

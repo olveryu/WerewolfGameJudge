@@ -76,7 +76,10 @@ export function createPictionaryStageHud(input: PictionaryStageHudInput): RoomSt
     case 'answering':
       return {
         chips: stepChips,
-        roster: createSubmissionRoster(input.seats),
+        roster: {
+          ...createSubmissionRoster(input.seats),
+          settlementSeconds: input.remainingSeconds,
+        },
         timer: null,
         secondaryChips: [],
       };

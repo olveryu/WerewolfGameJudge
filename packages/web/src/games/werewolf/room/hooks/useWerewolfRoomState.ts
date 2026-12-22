@@ -146,6 +146,7 @@ export interface WerewolfRoomScreenState {
   readonly isHost: boolean;
   /** Armed night-step / sheriff-vote countdown remaining seconds; null without a deadline. */
   readonly remainingSeconds: number | null;
+  readonly voteDeadlineAt: number | null;
   /** The armed settle is overdue: deadline passed and the grace elapsed. */
   readonly isOverdue: boolean;
   readonly submit: WerewolfSubmit;
@@ -512,6 +513,7 @@ export function useWerewolfRoomState(
     roomId: room.roomId,
     isHost,
     remainingSeconds,
+    voteDeadlineAt: nightState.voteDeadlineAt,
     isOverdue,
     submit,
     bgm,

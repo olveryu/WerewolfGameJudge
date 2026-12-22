@@ -57,14 +57,14 @@ export function StoryRelayTaskEditor({
   inputs,
   controlledSeat,
   submit,
-  isExpired,
+  remainingSeconds,
 }: {
   readonly state: StoryRelayState;
   readonly task: StoryRelayTask;
   readonly inputs: Map<number, string>;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
-  readonly isExpired: boolean;
+  readonly remainingSeconds: number | null;
 }) {
   if (state.phase !== 'answering') {
     throw new Error('[FAIL-FAST] Story Relay editor renders only while answering');
@@ -79,7 +79,7 @@ export function StoryRelayTaskEditor({
   const [revising, setRevising] = useState(false);
   const editing = revising || !state.readySeats.includes(task.authorSeat);
   const busy = commands.holds('any');
-  const canEdit = editing && !busy && !isExpired;
+  const canEdit = editing && !busy && remainingSeconds !== 0;
   const isValid = text.length <= STORY_RELAY_TEXT_MAX_LENGTH;
   const editorCopy = getEditorCopy(state, task);
   const countId = useId();
@@ -114,10 +114,10 @@ export function StoryRelayTaskEditor({
       header={<RoomTaskHeading icon={editorCopy.icon} title={editorCopy.label} titleId={titleId} />}
       footer={
         <SubmissionControls
-          deadlineAt={state.deadlineAt}
+          remainingSeconds={remainingSeconds}
           editing={editing}
           busy={busy}
-          disabled={isExpired || (editing && !isValid)}
+          disabled={!isValid}
           submitKey={submitKey}
           onEdit={() => setRevising(true)}
           submitTestId={TESTIDS.storyRelayReady}

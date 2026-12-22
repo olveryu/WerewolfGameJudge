@@ -62,6 +62,8 @@ type RoomShellContent =
        * Data only: the shell renders the bar, so a game cannot add another.
        */
       readonly boardStatus?: RoomBoardStatusModel | null;
+      /** The current actor's step countdown, shown in the prompt instead of a tally. */
+      readonly stepDeadlineAt?: number | null;
       /** The shell's status icon, used when the game's status sets none. */
       readonly statusIcon?: IoniconName;
       /** Public text lines kept inside the one bar in every phase, rendered by the shell. */
@@ -165,7 +167,6 @@ export function RoomShell({
   leadingExtraActions,
   directory,
   zoneInteraction = null,
-  zoneCountdown = null,
   seatHint = null,
   stepHeading,
   phaseLabel = null,
@@ -179,7 +180,6 @@ export function RoomShell({
   readonly directory: RoomMenuDirectory;
   /** A confirmation, selection or private notice the game has in progress. */
   readonly zoneInteraction?: RoomZoneInteraction | null;
-  readonly zoneCountdown?: { readonly deadlineAt: number | null; readonly verb?: string } | null;
   /** What the seats do while they take the tap directly. */
   readonly seatHint?: string | null;
   /**
@@ -354,6 +354,7 @@ export function RoomShell({
                   <RoomActionStatus
                     model={model.playerActions}
                     isAudioPlaying={model.isAudioPlaying}
+                    stepDeadlineAt={content.stepDeadlineAt ?? null}
                     board={{
                       phaseLabel,
                       lobbyTitle,
@@ -383,7 +384,6 @@ export function RoomShell({
           )}
           <RoomActionZone
             zone={zone}
-            countdown={zoneCountdown}
             onKeyPress={pressKey}
             placement={arrangement === 'split' ? 'side' : 'dock'}
           />

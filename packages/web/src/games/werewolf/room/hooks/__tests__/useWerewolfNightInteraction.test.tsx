@@ -55,16 +55,26 @@ describe('Werewolf step progress', () => {
     expect(renderNight(STEP).result.current.actionMessage).toBe('已投 1/2');
   });
 
-  it('keeps the completed tally in the status instead of a second countdown', () => {
-    const result = renderNight(
-      { ...STEP, progress: { done: 2, total: 2 }, deadlineMs: 14_200 },
-      true,
-    );
-    expect(result.result.current.nightStatusLine).toBe('已投 2/2');
+  it('replaces the completed tally with a timer and preserves the prompt', () => {
+    const result = renderNight({
+      ...STEP,
+      message: '请选择目标',
+      progress: { done: 2, total: 2 },
+      deadlineMs: 14_200,
+    });
+    expect(result.result.current.nightStatusLine).toBeNull();
+    expect(result.result.current.actionMessage).toBe('请选择目标');
+    expect(result.result.current.voteDeadlineAt).toBe(14_200);
   });
 
   it('does not disclose vote progress to a non-actor', () => {
-    const result = renderNight({ ...STEP, isActor: false, portraitRoleId: null });
+    const result = renderNight({
+      ...STEP,
+      isActor: false,
+      portraitRoleId: null,
+      deadlineMs: 14_200,
+    });
+    expect(result.result.current.voteDeadlineAt).toBeNull();
     expect(result.result.current.actionMessage).toBeNull();
     expect(result.result.current.nightStatusLine).toBeNull();
   });

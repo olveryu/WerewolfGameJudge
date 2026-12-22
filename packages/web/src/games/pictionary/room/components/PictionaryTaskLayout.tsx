@@ -31,7 +31,7 @@ export interface PictionaryTaskViewProps {
   >['submitSequence'];
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
   readonly controlledSeat: number | null;
-  readonly isExpired: boolean;
+  readonly remainingSeconds: number | null;
 }
 
 /** Fits a 4:3 child into the remaining task area without cropping, top-aligned under the heading. */

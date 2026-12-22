@@ -49,7 +49,9 @@ definePhaseExpiryTests({
         await submitPassage(page);
       }),
     );
-    await expect(fixture.pages[0].getByTestId(TESTIDS.storyRelayTask)).toContainText('秒后结算');
+    await expect(fixture.pages[0].getByTestId(TESTIDS.roomStageRosterChip)).toContainText(
+      '秒后结算',
+    );
   },
   async beforeOffline({ pages }) {
     await pages[0].getByTestId(TESTIDS.storyRelayReady).click();
@@ -284,7 +286,9 @@ test('four humans write four turns without restoring unsubmitted input and revea
           }
           await Promise.all(fixture.pages.map(submitPassage));
           if (stepIndex === 0) {
-            await expect(hostPage.getByTestId(TESTIDS.storyRelayTask)).toContainText('秒后结算');
+            await expect(hostPage.getByTestId(TESTIDS.roomStageRosterChip)).toContainText(
+              '秒后结算',
+            );
             await hostPage.getByTestId(TESTIDS.storyRelayReady).click();
             await hostPage.getByTestId(TESTIDS.storyRelayEditor).fill('这段修改未提交');
           }

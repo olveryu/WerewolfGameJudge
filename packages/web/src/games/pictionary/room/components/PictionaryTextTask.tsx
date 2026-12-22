@@ -139,7 +139,7 @@ export function PictionaryTextTask({
   effectiveSeat,
   submit,
   controlledSeat,
-  isExpired,
+  remainingSeconds,
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('画画接龙写字');
@@ -172,7 +172,7 @@ export function PictionaryTextTask({
     PICTIONARY_ACTION_KEYS.taskReady,
     '完成编辑',
     async (actionKey) => {
-      if (!editing || busy || !canComplete || isExpired) return;
+      if (!editing || busy || !canComplete || remainingSeconds === 0) return;
       const ok = await submit(
         '完成编辑',
         createPictionaryCommand(state, { type: 'pictionary.text.submit', text }, effectiveSeat),
@@ -187,7 +187,7 @@ export function PictionaryTextTask({
       onChange={(event) => updateText(event.target.value)}
       // readOnly, not a disabled fieldset: the field keeps focus and the phone keyboard while
       // the room's work runs (DESIGN.md 按键, registered).
-      readOnly={!editing || busy || isExpired}
+      readOnly={!editing || busy || remainingSeconds === 0}
       maxLength={PICTIONARY_TEXT_MAX_LENGTH}
       placeholder={copy.placeholder}
       aria-label={copy.fieldName}
@@ -207,10 +207,10 @@ export function PictionaryTextTask({
       footer={
         <SubmissionControls
           inlineField={isOpeningPrompt ? null : field}
-          deadlineAt={state.deadlineAt}
+          remainingSeconds={remainingSeconds}
           editing={editing}
           busy={busy}
-          disabled={isExpired || (editing && !canComplete)}
+          disabled={!canComplete}
           submitKey={submitKey}
           onEdit={() => setRevising(true)}
           submitTestId={TESTIDS.pictionaryTextSubmitButton}
