@@ -1,16 +1,11 @@
 name: Preview · PR
 run-name: >-
-  Preview · ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.display_title ||
-  github.event.workflow_run && format('{0} · {1}', github.event.workflow_run.event, github.event.workflow_run.head_branch) ||
-  github.event.pull_request && format('PR #{0} · {1}', github.event.number, github.event.action) || 'Retire unused previews' }}
+  Preview · ${{ github.event.workflow_run.display_title || 'Retire unused previews' }}
 
 on:
   workflow_run:
     workflows: [CI · PR, Internal · Preview Build]
     types: [completed]
-  pull_request_target:
-    branches: [main]
-    types: [synchronize, unlabeled, closed]
   schedule:
     - cron: '37 * * * *'
 
@@ -26,44 +21,6 @@ env:
   TRUSTED_FORK_USER_IDS: ${{ vars.TRUSTED_FORK_USER_IDS || '[]' }}
 
 jobs:
-  cancel-obsolete:
-    if: >-
-      github.event_name == 'pull_request_target' && github.ref == 'refs/heads/main' &&
-      (github.event.label.name == 'full-stack-preview' ||
-       (github.event.action != 'unlabeled' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')))
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-      actions: write
-    steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
-      - run: node scripts/stack-approval.mjs
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  update-approval:
-    needs: cancel-obsolete
-    if: ${{ !cancelled() && needs.cancel-obsolete.result != 'skipped' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: full-stack-cleanup
-    concurrency:
-      group: full-stack-cloudflare
-      queue: max
-    steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
-      - run: node scripts/stack-cloud.mjs advance
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}
-
   full-stack:
     if: >-
       github.event_name == 'workflow_run' &&
@@ -79,9 +36,7 @@ jobs:
       artifact: ${{ steps.check.outputs.artifact }}
       ci: ${{ steps.check.outputs.ci }}
       build: ${{ steps.check.outputs.build }}
-      automatic: ${{ steps.check.outputs.automatic }}
-      session: ${{ steps.check.outputs.session }}
-      reusable: ${{ steps.check.outputs.reusable }}
+      label_id: ${{ steps.check.outputs.label_id }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
@@ -98,18 +53,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: full-stack-cleanup
-    outputs:
-      reuse: ${{ steps.access.outputs.reuse }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-      - id: access
-        run: node scripts/stack-cloud.mjs preflight
+      - run: node scripts/stack-cloud.mjs preflight
         env:
-          PR_NUMBER: ${{ needs.full-stack.outputs.pr }}
-          PREVIEW_SESSION: ${{ needs.full-stack.outputs.session }}
-          REUSABLE: ${{ needs.full-stack.outputs.reusable }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}
 
@@ -118,7 +67,7 @@ jobs:
     needs: [full-stack, preflight]
     if: needs.full-stack.outputs.pr != ''
     environment:
-      name: ${{ (needs.full-stack.outputs.automatic == 'true' || needs.preflight.outputs.reuse == 'true') && 'full-stack-owner' || 'full-stack-preview' }}
+      name: full-stack-owner
       url: ${{ steps.deploy.outputs.url }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -129,9 +78,7 @@ jobs:
       PR_NUMBER: ${{ needs.full-stack.outputs.pr }}
       CI_REVISION: ${{ needs.full-stack.outputs.ci }}
       BUILD_ID: ${{ needs.full-stack.outputs.build }}
-      PREVIEW_AUTOMATIC: ${{ needs.full-stack.outputs.automatic }}
-      PREVIEW_SESSION: ${{ needs.full-stack.outputs.session }}
-      REUSE_APPROVAL: ${{ needs.preflight.outputs.reuse }}
+      PREVIEW_LABEL_ID: ${{ needs.full-stack.outputs.label_id }}
       ARTIFACT_ID: ${{ needs.full-stack.outputs.artifact }}
     steps:
       - uses: actions/checkout@v6.1.0
@@ -176,9 +123,9 @@ jobs:
       always() && github.ref == 'refs/heads/main' &&
       (needs.publish-stack.result == 'success' || needs.publish-stack.result == 'failure' ||
        github.event_name == 'schedule' ||
-       (github.event_name == 'pull_request_target' &&
-        (github.event.label.name == 'full-stack-preview' ||
-         (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')))))
+       (github.event.workflow_run.path == '.github/workflows/preview-build.yml' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        startsWith(github.event.workflow_run.display_title, 'Reconcile full-stack PR #')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -295,4 +242,4 @@ jobs:
 
           仅预览前端，未部署本 PR 的 Worker 或数据库迁移。请勿使用真实账号或敏感数据。
 
-          💡 需要独立后端和数据库试玩？添加 \`full-stack-preview\` 标签即可。"
+          💡 需要独立后端和数据库试玩？请仓库所有者添加 \`full-stack-preview\` 标签。"

@@ -1,4 +1,4 @@
-import { github, requested } from './stack-review.mjs';
+import { github, ownerLabel } from './stack-review.mjs';
 
 const marker = '<!-- wwgj-full-stack:';
 
@@ -49,7 +49,7 @@ export async function reconcile(registry, remove, read = github, show = mirror) 
     let keep;
     try {
       const pull = await read(`pulls/${pr}`);
-      if (requested(pull)) keep = stacks.find((stack) => stack.state === 'live');
+      if (await ownerLabel(pr, pull, read)) keep = stacks.find((stack) => stack.state === 'live');
     } catch (error) {
       failures.push(
         new Error(`Cannot confirm PR #${pr}; retained all revisions`, { cause: error }),

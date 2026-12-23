@@ -265,35 +265,37 @@ without leaving it among the active workflows.
 
 ### Opt-in full-stack previews
 
-Ordinary previews remain frontend-only. Add `full-stack-preview` to an open PR into
-`main` to build its exact head. After CI passes, only the repository owner's own
-same-repository PRs with both CI and build initiated by the owner deploy automatically.
-Other PRs require owner approval. For a listed author's own fork, the first
-valid approval starts a session for that PR, fork, author, branch and label
-event. Only subsequent fast-forward pushes by that author or the upstream
-owner can advance it. CI and build must still pass. Unlisted forks require
-approval for every revision. Existing live previews do not imply approval.
+Only the upstream repository owner can authorize full-stack previews by adding
+`full-stack-preview` to a specific open PR targeting `main`. This includes approval
+for future revisions on that PR, not for other PRs from the same contributor.
+Remove the label to revoke. After reopening, remove and reapply the label.
+There is no second environment review. Ordinary Pages previews remain independent:
+unlisted forks still need review for each frontend deployment.
 
-The base-controlled `pull_request_target` job advances the private registry's
-`preview_approvals` cursor using GitHub's sender and before/after comparison,
-independent of CI success. Another sender, a missing link, rewritten history,
-unlabel or closure invalidates it. Relabeling or reopening starts a new session.
-Missing approval evidence requires review; API errors block the operation.
-Only the cancellation job has Actions write access. It targets obsolete
-waiting full-stack runs, not running deployments or outstanding Pages reviews.
-If approval races a new push, revision checks skip stale publication with a
-notice; the next revision still needs its own authorization.
+The trusted workflow reads GitHub's label history, checks the owner by numeric ID
+and binds publication to that label event. The matching PR CI and preview build
+must succeed for the current head, with both original and rerun actors restricted
+to the PR author or upstream owner. Other actors pause publication. This checks
+the current runs, not the entire push history: a later authorized push or rebase
+can deploy changes from intermediate commits. Review the PR before labeling it.
+The owner label is rechecked before provisioning and activation. The registry
+no longer grants deployment authority.
+
+The read-only PR workflow also signals closure or label removal without building.
+This signal only requests reconciliation: the trusted `workflow_run` job checks
+the registry and live GitHub state before deleting anything. No Actions write
+permission or `pull_request_target` policy exception is needed. The hourly sweep
+also covers missed events and forks whose workflows have not been approved.
 
 A fresh D1 receives the PR migrations and shared
 word fixtures, never the local dev login, rewards or production data. The last
 published revision stays live until its replacement passes smoke checks.
 
-Configure `CLOUDFLARE_PREVIEW_API_TOKEN` separately in the owner-reviewed
-`full-stack-preview` and automatic `full-stack-owner` environments. The latter
-also handles validated continuations, rechecked before provisioning and activation. Use preview
+Configure `CLOUDFLARE_PREVIEW_API_TOKEN` in the automatic `full-stack-owner`
+environment. The former `full-stack-preview` environment is not used. Use preview
 credentials only, never the production token. Automatic retirement uses a **different**
 `CLOUDFLARE_CLEANUP_API_TOKEN` in `full-stack-cleanup`, without review. Restrict
-all three environments to the `main` branch only. Both token types need Workers Scripts,
+both environments to the `main` branch only. Both token types need Workers Scripts,
 D1 and Workers R2 Storage Edit for the account in `CLOUDFLARE_ACCOUNT_ID`.
 These permissions and free quotas are account-wide, not resource-scoped.
 Never put either token in the PR build or deployed Worker.
@@ -334,7 +336,7 @@ Only registered resources are retired. Workers are deleted first. Nonempty
 R2 buckets use a one-day expiration rule; until Cloudflare empties them, deletion
 reports a failure and the registration still occupies a slot. Check the run log
 for the affected name before retrying. If the cleanup secret is absent, provisioning
-stops before approval. Rotate tokens before expiry and check actual account
+stops before provisioning. Rotate tokens before expiry and check actual account
 capacity on the first supervised run; local validation does not deploy remotely.
 
 ### Approved fork previews

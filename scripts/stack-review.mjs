@@ -17,7 +17,6 @@ export async function github(path, method = 'GET', body) {
     },
   );
   if (!response.ok) throw new Error(`GitHub ${method} ${path}: HTTP ${response.status}`);
-  if (response.status === 202 && method === 'POST' && path.endsWith('/cancel')) return;
   return response.json();
 }
 
@@ -30,8 +29,9 @@ export function requested(pr) {
   );
 }
 
-/** A removal/re-add or close/reopen must invalidate even an approval still waiting on GitHub. */
-export async function sessionKey(pr, pull, read = github) {
+/** Only the latest owner label after the last close/reopen authorizes this PR. */
+export async function ownerLabel(pr, pull, read = github) {
+  if (!requested(pull)) return null;
   let epoch;
   for (let page = 1; ; page++) {
     const events = await read(`issues/${pr}/events?per_page=100&page=${page}`);
@@ -46,35 +46,12 @@ export async function sessionKey(pr, pull, read = github) {
     }
     if (events.length < 100) break;
   }
-  if (!Number.isSafeInteger(epoch?.id) || !['labeled', 'reopened'].includes(epoch.event))
+  if (!Number.isSafeInteger(epoch?.id))
     throw new Error(`Cannot verify current full-stack request for PR #${pr}`);
-  return [pr, pull.head.repo.id, pull.user.id, epoch.id, pull.head.ref].join(':');
-}
-
-/** Only the listed author of a personal fork can receive a continuing grant. */
-export function trustedFork(pull) {
-  const ids = JSON.parse(process.env.TRUSTED_FORK_USER_IDS ?? '[]');
-  if (!Array.isArray(ids) || !ids.every((id) => Number.isSafeInteger(id) && id > 0))
-    throw new Error('TRUSTED_FORK_USER_IDS must be a JSON array of numeric user IDs');
-  return (
-    pull.head.repo.id !== pull.base.repo.id &&
-    pull.user.id === pull.head.repo.owner?.id &&
-    ids.includes(pull.user.id)
-  );
-}
-
-async function checkProtection() {
-  const environment = await github('environments/full-stack-preview');
-  const reviewers = environment.protection_rules.flatMap((rule) =>
-    rule.type === 'required_reviewers' ? rule.reviewers : [],
-  );
-  if (
-    reviewers.length !== 1 ||
-    reviewers[0].type !== 'User' ||
-    reviewers[0].reviewer.login !== process.env.GITHUB_REPOSITORY_OWNER
-  ) {
-    throw new Error('full-stack-preview must require the repository owner as its only reviewer');
-  }
+  if (epoch.event !== 'labeled') return null;
+  if (!Number.isSafeInteger(epoch.actor?.id) || !Number.isFinite(Date.parse(epoch.created_at)))
+    throw new Error(`Incomplete label evidence for PR #${pr}`);
+  return epoch.actor.id === pull.base.repo.owner.id ? epoch : null;
 }
 
 async function latestRun(read, workflow, event) {
@@ -101,7 +78,7 @@ function superseded(reason) {
   return null;
 }
 
-/** Only the later completion requests approval, regardless of which workflow finished first. */
+/** Only the later completion can publish, regardless of which workflow finished first. */
 export async function review(read = github, identify = false) {
   const { workflow_run: event } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   if (
@@ -111,6 +88,11 @@ export async function review(read = github, identify = false) {
     !/^[a-f0-9]{40}$/.test(event.head_sha)
   )
     throw new Error('Unexpected preview event');
+  if (
+    event.path === '.github/workflows/preview-build.yml' &&
+    !/^Build full-stack PR #[1-9]\d*$/.test(event.display_title)
+  )
+    return null;
   const [build, latest] = await Promise.all([
     latestRun(read, 'preview-build.yml', event),
     latestRun(read, 'ci-pr.yml', event),
@@ -138,6 +120,8 @@ export async function review(read = github, identify = false) {
   const pr = matches[0].name.split('-')[1];
   if (build.display_title !== `Build full-stack PR #${pr}`)
     throw new Error('Build title does not match artifact');
+  if (!latest.display_title?.startsWith(`PR #${pr} · `))
+    throw new Error(`CI does not match preview PR #${pr}`);
   const pull = await read(`pulls/${pr}`);
   if (!requested(pull) || pull.head.sha !== build.head_sha)
     return superseded(`PR #${pr} no longer requests ${build.head_sha}`);
@@ -145,15 +129,22 @@ export async function review(read = github, identify = false) {
     throw new Error(`PR #${pr} is no longer requested at ${build.head_sha}`);
   }
   const ci = `${latest.id}-${latest.run_attempt}`;
-  const owner = pull.base.repo.owner.id;
-  const automatic =
-    Number.isSafeInteger(owner) &&
-    owner === pull.user.id &&
-    pull.head.repo.id === pull.base.repo.id &&
-    latest.actor?.id === owner &&
-    build.actor?.id === owner;
-  if (!identify && process.env.PREVIEW_AUTOMATIC !== String(automatic))
-    throw new Error(`Full-stack approval route changed for PR #${pr}; rerun the preview build`);
+  const label = await ownerLabel(pr, pull, read);
+  if (!label) return superseded(`PR #${pr} needs the repository owner to apply full-stack-preview`);
+  if (!(Date.parse(build.created_at) >= Date.parse(label.created_at)))
+    return superseded(`PR #${pr} build predates the current label`);
+  const actors = [pull.base.repo.owner.id, pull.user.id];
+  for (const run of [latest, build]) {
+    if (
+      !Number.isSafeInteger(run.actor?.id) ||
+      !actors.includes(run.actor.id) ||
+      !actors.includes(run.triggering_actor?.id)
+    )
+      return superseded(`PR #${pr} run ${run.id} was not started by the author or owner`);
+  }
+  const labelId = String(label.id);
+  if (!identify && labelId !== process.env.PREVIEW_LABEL_ID)
+    return superseded(`PR #${pr} label changed`);
   if (
     !identify &&
     (process.env.PR_NUMBER !== pr ||
@@ -162,39 +153,14 @@ export async function review(read = github, identify = false) {
       process.env.CI_REVISION !== ci)
   )
     throw new Error('Approved CI attempt or preview artifact changed');
-  const session = await sessionKey(pr, pull, read);
-  if (!identify && session !== process.env.PREVIEW_SESSION)
-    return superseded(`PR #${pr} request changed`);
-  const trusted = trustedFork(pull);
-  const reusable =
-    trusted &&
-    [owner, pull.user.id].includes(latest.actor?.id) &&
-    [owner, pull.user.id].includes(build.actor?.id);
-  return {
-    pr,
-    artifact,
-    ci,
-    build: String(build.id),
-    sha: build.head_sha,
-    automatic,
-    session,
-    trusted,
-    reusable,
-  };
-}
-
-/** Check approval rules even on a rerun, before touching Cloudflare. */
-export async function approvedRevision() {
-  await checkProtection();
-  return review();
+  return { pr, artifact, ci, build: String(build.id), sha: build.head_sha, labelId };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await checkProtection();
   const result = await review(github, !process.env.PR_NUMBER);
   if (result)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `pr=${result.pr}\nartifact=${result.artifact}\nci=${result.ci}\nbuild=${result.build}\nautomatic=${result.automatic}\nsession=${result.session}\nreusable=${result.reusable}\n`,
+      `pr=${result.pr}\nartifact=${result.artifact}\nci=${result.ci}\nbuild=${result.build}\nlabel_id=${result.labelId}\n`,
     );
 }
