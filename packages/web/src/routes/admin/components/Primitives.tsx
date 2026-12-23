@@ -233,6 +233,33 @@ export interface TableColumn<T> {
   onSort?: () => void;
 }
 
+/**
+ * Spans a details row's one cell across the columns the table draws now. Columns step aside with
+ * `display: none` (`.admin-secondary-column`, a table's own container query), so a span over every
+ * declared column would put their tracks back into the grid, empty, and `table-layout: fixed`
+ * would hand them a share of the width. The header row decides: its displayed cells are the drawn
+ * columns. The observer watches the header, whose box this span never changes, so setting the span
+ * cannot re-trigger it. Callback ref; returns its cleanup (React 19 callback refs).
+ */
+function spanDrawnColumns(cell: HTMLTableCellElement | null): () => void {
+  if (cell === null) throw new Error('[FAIL-FAST] details cell ref called without its element');
+  const header = cell.closest('table')?.tHead?.rows[0];
+  if (header === undefined) {
+    throw new Error('[FAIL-FAST] details cell rendered outside a table with a header row');
+  }
+  const span = () => {
+    let drawn = 0;
+    for (const column of header.cells) {
+      if (getComputedStyle(column).display !== 'none') drawn += column.colSpan;
+    }
+    cell.colSpan = drawn;
+  };
+  span();
+  const observer = new ResizeObserver(span);
+  observer.observe(header);
+  return () => observer.disconnect();
+}
+
 /** Native table semantics, accessible sortable headings, and compact responsive rows. */
 export function DataTable<T>({
   caption,
@@ -351,7 +378,7 @@ export function DataTable<T>({
                 </tr>
                 {details != null && (
                   <tr>
-                    <td colSpan={columns.length}>{details}</td>
+                    <td ref={spanDrawnColumns}>{details}</td>
                   </tr>
                 )}
               </Fragment>

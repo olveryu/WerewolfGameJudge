@@ -1353,6 +1353,13 @@ async function openRoomDiagnosis(page: Page): Promise<Locator> {
   return panel;
 }
 
+/** Expands room 1001's participants below its row and waits for their table. */
+async function expandRoomParticipants(page: Page): Promise<void> {
+  await page.getByTestId(TESTIDS.adminRoomToggle('1001')).click();
+  await expect(page.getByTestId(TESTIDS.adminRoomDetail('1001'))).toContainText('纸飞机');
+  await page.mouse.move(0, 0);
+}
+
 async function lookUpDeletedRoom(page: Page): Promise<void> {
   await page.getByTestId(TESTIDS.adminRoomLookupCode).fill(DELETED_ROOM_CODE);
   await page.getByTestId(TESTIDS.adminRoomLookupSubmit).click();
@@ -1367,6 +1374,13 @@ test.describe('Visual — admin rooms and diagnosis', () => {
   test('admin rooms directory', async ({ page }) => {
     const unexpected = await openAdminRooms(page);
     await expectPage(page, 'admin-rooms');
+    expect(unexpected).toEqual([]);
+  });
+
+  test('admin rooms directory, a room expanded', async ({ page }) => {
+    const unexpected = await openAdminRooms(page);
+    await expandRoomParticipants(page);
+    await expectPage(page, 'admin-rooms-expanded');
     expect(unexpected).toEqual([]);
   });
 
@@ -1424,6 +1438,13 @@ for (const viewport of ADMIN_VIEWPORTS) {
       await expectPage(page, `admin-room-diagnosis__${size}`, { extent: 'viewport' });
       expect(unexpected).toEqual([]);
     });
+
+    test(`admin rooms with a room expanded at ${size}`, async ({ page }) => {
+      const unexpected = await openAdminRooms(page);
+      await expandRoomParticipants(page);
+      await expectPage(page, `admin-rooms-expanded__${size}`);
+      expect(unexpected).toEqual([]);
+    });
   });
 }
 
@@ -1433,6 +1454,13 @@ test.describe('Visual — admin rooms, WebKit iPhone', { tag: '@webkit-iphone' }
     await expectPage(page, 'admin-rooms-webkit-iphone', { extent: 'viewport' });
     await openRoomDiagnosis(page);
     await expectPage(page, 'admin-room-diagnosis-webkit-iphone', { extent: 'viewport' });
+    expect(unexpected).toEqual([]);
+  });
+
+  test('admin rooms with a room expanded, WebKit', async ({ page }) => {
+    const unexpected = await openAdminRooms(page);
+    await expandRoomParticipants(page);
+    await expectPage(page, 'admin-rooms-expanded-webkit-iphone');
     expect(unexpected).toEqual([]);
   });
 });

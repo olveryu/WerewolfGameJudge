@@ -1419,6 +1419,44 @@ describe('admin workspace', () => {
     view.client.clear();
   });
 
+  it('spans an expanded room across only the columns the table draws', async () => {
+    vi.mocked(fetchRooms).mockResolvedValue({ rooms: [room], total: 1, page: 1, limit: 50 });
+    vi.mocked(fetchRoomPlayers).mockResolvedValue({ players: [] });
+    let resize: (() => void) | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    // A narrow window's stylesheet, the secondary columns stepped aside (admin.css).
+    const narrow = document.createElement('style');
+    narrow.textContent = '.admin-secondary-column { display: none; }';
+    document.head.append(narrow);
+    onTestFinished(() => {
+      narrow.remove();
+      vi.unstubAllGlobals();
+    });
+    const view = mount('/admin/rooms');
+    fireEvent.click(await screen.findByRole('button', { name: '#1234' }));
+    const detail = (await screen.findByRole('heading', { name: '#1234 · 参与者' })).closest('td');
+    if (detail === null) throw new Error('Details cell not found');
+    const table = screen.getByRole('table', { name: '房间目录' });
+    const declared = table.querySelectorAll('thead th').length;
+    expect(detail.colSpan).toBe(declared - 3);
+    narrow.remove();
+    const notify = resize;
+    if (notify === undefined) throw new Error('The details cell observes no resize');
+    act(notify);
+    expect(detail.colSpan).toBe(declared);
+    view.unmount();
+    view.client.clear();
+  });
+
   it('switches expanded rooms on row clicks without changing the host or enter actions', async () => {
     vi.mocked(fetchRooms).mockResolvedValue({
       rooms: [room, { ...room, id: 'other-room', code: '5678', status: 'active' }],
