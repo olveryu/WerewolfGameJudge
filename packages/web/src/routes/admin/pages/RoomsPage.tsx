@@ -185,7 +185,11 @@ export function RoomsPage() {
                     onRowClick={toggleRoom}
                     expandedRow={(room) =>
                       room.code === expanded ? (
-                        <div id={`admin-room-detail-${room.code}`} className="admin-room-detail">
+                        <div
+                          id={`admin-room-detail-${room.code}`}
+                          className="admin-room-detail"
+                          data-testid={TESTIDS.adminRoomDetail(room.code)}
+                        >
                           <Panel title={`#${room.code} · 参与者`}>
                             {room.status === 'failed' && (
                               <p className="admin-error">
@@ -287,6 +291,7 @@ function RoomCodeButton({
       title={STATUS[room.status]}
       aria-expanded={expanded}
       aria-controls={expanded ? `admin-room-detail-${room.code}` : undefined}
+      data-testid={TESTIDS.adminRoomToggle(room.code)}
       onClick={() => onToggle(room)}
     >
       <span className="admin-room-status-dot" data-status={room.status} aria-hidden="true" />

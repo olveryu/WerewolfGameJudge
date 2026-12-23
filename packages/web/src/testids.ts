@@ -689,7 +689,12 @@ export const TESTIDS = {
   /** The room title (房间 + code): masked by the visual gate, the code is random. */
   roomHeaderTitle: 'room-header-title',
   adminLoginScreen: 'admin-login-screen',
-  /** The admin rooms directory: a row's diagnose key, and the look-up of a code no longer listed. */
+  /**
+   * The admin rooms directory: a row's code key (expands its participants) and that details row,
+   * a row's diagnose key, and the look-up of a code no longer listed.
+   */
+  adminRoomToggle: (code: string) => `admin-room-toggle-${code}`,
+  adminRoomDetail: (code: string) => `admin-room-detail-${code}`,
   adminRoomDiagnose: (code: string) => `admin-room-diagnose-${code}`,
   adminRoomLookupCode: 'admin-room-lookup-code',
   adminRoomLookupSubmit: 'admin-room-lookup-submit',
