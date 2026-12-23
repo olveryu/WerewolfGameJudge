@@ -1,12 +1,12 @@
 import { Buffer } from 'node:buffer';
 import { createHmac, sign, timingSafeEqual } from 'node:crypto';
-import { reviewRun } from '../stack-review.mjs';
+import { latestRun, ownerLabel, passed, reviewRun } from '../stack-review.mjs';
 
 const repository = 'olveryu/WerewolfGameJudge';
 const repositoryId = 1128220786;
 const base = `repos/${repository}`;
 
-async function api(path, token, body) {
+async function api(path, token, body, headers) {
   const response = await fetch(`https://api.github.com/${path}`, {
     method: body ? 'POST' : 'GET',
     headers: {
@@ -15,28 +15,29 @@ async function api(path, token, body) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(7000),
   });
   if (!response.ok) throw new Error(`GitHub ${path}: HTTP ${response.status}`);
-  return response.status === 204 ? null : response.json();
+  if (headers) headers.link = response.headers.get('link');
+  return response.status === 204 || response.status === 202 ? null : response.json();
 }
 
-async function installationToken(env, installation) {
-  if (!Number.isSafeInteger(installation) || !env.APP_ID || !env.APP_PRIVATE_KEY)
-    throw new Error('Missing GitHub App configuration');
+function appToken(env) {
+  if (!env.APP_ID || !env.APP_PRIVATE_KEY) throw new Error('Missing GitHub App configuration');
   const now = Math.floor(Date.now() / 1000);
   const encode = (data) => Buffer.from(JSON.stringify(data)).toString('base64url');
   const claims = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({ iss: env.APP_ID, iat: now - 60, exp: now + 480 })}`;
   const signature = sign('RSA-SHA256', Buffer.from(claims), env.APP_PRIVATE_KEY);
-  const { token } = await api(
-    `app/installations/${installation}/access_tokens`,
-    `${claims}.${signature.toString('base64url')}`,
-    {
-      repository_ids: [repositoryId],
-      permissions: { actions: env.MODE === 'live' ? 'write' : 'read', pull_requests: 'read' },
-    },
-  );
+  return `${claims}.${signature.toString('base64url')}`;
+}
+
+async function installationToken(env, installation) {
+  if (!Number.isSafeInteger(installation)) throw new Error('Missing installation');
+  const { token } = await api(`app/installations/${installation}/access_tokens`, appToken(env), {
+    repository_ids: [repositoryId],
+    permissions: { actions: env.MODE === 'live' ? 'write' : 'read', pull_requests: 'read' },
+  });
   if (!token) throw new Error('GitHub did not issue an installation token');
   return token;
 }
@@ -61,7 +62,10 @@ export function candidate(type, payload) {
     type !== 'workflow_run' ||
     payload.action !== 'completed' ||
     run?.event !== 'pull_request' ||
-    run.conclusion !== 'success' ||
+    !(
+      run.conclusion === 'success' ||
+      (run.path === '.github/workflows/ci-pr.yml' && run.conclusion === 'failure')
+    ) ||
     !run.head_repository?.id
   )
     return null;
@@ -87,6 +91,7 @@ export function candidate(type, payload) {
 export async function eligible(inputs, run, read) {
   if (inputs.operation === 'cleanup') return true;
   const pull = await read(`pulls/${inputs.pr}`);
+  if (inputs.operation === 'cache') return pull.state === 'closed';
   if (
     pull.state !== 'open' ||
     pull.base.ref !== 'main' ||
@@ -95,11 +100,28 @@ export async function eligible(inputs, run, read) {
     pull.head.ref !== run.head_branch
   )
     return false;
-  if (run.path === '.github/workflows/ci-pr.yml' && pull.head.repo.id !== repositoryId) return true;
+  if (inputs.operation === 'fork') {
+    const latest = await latestRun(read, 'ci-pr.yml', run, inputs.pr);
+    return (
+      latest?.id === run.id &&
+      latest.run_attempt === run.run_attempt &&
+      passed(read, latest, 'fork')
+    );
+  }
   return Boolean(await reviewRun(read, true, run));
 }
 
-/** Serialize redeliveries for the same signed payload, independent of mutable HTTP headers. */
+async function enqueue(env, inputs, installation, key) {
+  const id = env.DELIVERIES.idFromName(`${env.MODE}:${inputs.operation}:${inputs.pr}:${key}`);
+  const response = await env.DELIVERIES.get(id).fetch('https://delivery.internal/', {
+    method: 'POST',
+    body: JSON.stringify({ inputs, installation, mode: env.MODE }),
+  });
+  if (!response.ok)
+    throw new Error(`Cannot persist ${inputs.operation} for #${inputs.pr}: ${response.status}`);
+}
+
+/** Serialize the durable receipt, not GitHub network I/O. */
 export class Delivery {
   constructor(state, env) {
     this.state = state;
@@ -107,32 +129,169 @@ export class Delivery {
   }
 
   async fetch(request) {
-    const { inputs, run, installation } = await request.json();
+    const receipt = await request.json();
     return this.state.blockConcurrencyWhile(async () => {
       const { storage } = this.state;
-      if (await storage.get('sent')) return new Response('duplicate');
-      const token = await installationToken(this.env, installation);
-      const read = (path) => api(`${base}/${path}`, token);
-      if (!(await eligible(inputs, run, read))) return new Response('not eligible');
-      if (this.env.MODE === 'observe')
-        return new Response(`observe ${inputs.operation} PR #${inputs.pr}`);
-      if (this.env.MODE !== 'live') throw new Error('Invalid router mode');
-      await api(`${base}/actions/workflows/fork-preview.yml/dispatches`, token, {
-        ref: 'main',
-        inputs,
+      const previous = await storage.get('receipt');
+      if (previous) {
+        if (previous.failed) {
+          await storage.transaction(async (tx) => {
+            await tx.put('receipt', { ...previous, failed: false });
+            await tx.setAlarm(Date.now());
+          });
+        }
+        return new Response('duplicate');
+      }
+      await storage.transaction(async (tx) => {
+        await tx.put('receipt', receipt);
+        await tx.setAlarm(Date.now());
       });
-      await storage.setAlarm(Date.now() + 7 * 86400000);
-      await storage.put('sent', true);
-      return new Response('dispatched');
+      return new Response('accepted', { status: 202 });
     });
   }
 
-  async alarm() {
-    await this.state.storage.deleteAll();
+  async alarm({ retryCount } = {}) {
+    const { storage } = this.state;
+    const receipt = await storage.get('receipt');
+    if (!receipt || receipt.done || receipt.failed) return storage.deleteAll();
+    if (retryCount === 6) {
+      await storage.transaction(async (tx) => {
+        await tx.put('receipt', { ...receipt, failed: true });
+        await tx.setAlarm(Date.now() + 7 * 86400000);
+      });
+      throw new Error(
+        `Redeliver ${receipt.inputs.operation} PR #${receipt.inputs.pr}: retries exhausted`,
+      );
+    }
+    const { inputs, installation, mode } = receipt;
+    if (mode !== this.env.MODE) return storage.deleteAll();
+    const token = await installationToken(this.env, installation);
+    const read = (path) => api(`${base}/${path}`, token);
+    const run = inputs.sha ? await read(`actions/runs/${inputs.run_id}`) : null;
+    const current =
+      !inputs.sha ||
+      (String(run.id) === inputs.run_id &&
+        String(run.run_attempt) === inputs.attempt &&
+        run.head_sha === inputs.sha);
+    if (current && (await eligible(inputs, run, read))) {
+      if (mode === 'live') {
+        const cache = inputs.operation === 'cache';
+        const path = `actions/workflows/${cache ? 'cleanup-caches' : 'fork-preview'}.yml`;
+        // A response can be lost after GitHub has already accepted a dispatch.
+        let accepted = false;
+        if (receipt.started && run) {
+          const title = `Preview · ${inputs.operation} PR #${inputs.pr} · ${inputs.run_id}-${inputs.attempt}`;
+          const history = await read(
+            `${path}/runs?event=workflow_dispatch&branch=main&per_page=100`,
+          );
+          accepted = history.workflow_runs.some((item) => item.display_title === title);
+        }
+        if (!accepted) {
+          await storage.put('receipt', { ...receipt, started: true });
+          await api(`${base}/${path}/dispatches`, token, {
+            ref: 'main',
+            inputs: cache ? { pr: inputs.pr } : inputs,
+          });
+        }
+      } else if (mode !== 'observe') throw new Error('Invalid router mode');
+      process.stdout.write(`${mode} ${inputs.operation} PR #${inputs.pr}\n`);
+    }
+    await storage.transaction(async (tx) => {
+      await tx.put('receipt', { done: true });
+      await tx.setAlarm(Date.now() + 7 * 86400000);
+    });
   }
 }
 
+async function recoverDeliveries(env, since) {
+  const token = appToken(env);
+  const seen = new Set();
+  let path = 'app/hook/deliveries?per_page=100';
+  while (path) {
+    const headers = {};
+    const deliveries = await api(path, token, undefined, headers);
+    for (const item of deliveries) {
+      if (Date.parse(item.delivered_at) < since) return;
+      if (seen.has(item.guid)) continue;
+      seen.add(item.guid);
+      if (
+        !item.redelivery &&
+        item.status !== 'OK' &&
+        item.status !== 'Pending' &&
+        ['workflow_run', 'pull_request'].includes(item.event)
+      )
+        await api(`app/hook/deliveries/${item.id}/attempts`, token, {});
+    }
+    path = headers.link?.match(
+      /<https:\/\/api\.github\.com\/(app\/hook\/deliveries\?[^>]+)>; rel="next"/,
+    )?.[1];
+  }
+}
+
+async function needsRepair({ pr, pending, live }, read) {
+  if (!/^[1-9]\d*$/.test(pr)) throw new Error('Invalid registry PR');
+  if (pending || !(await ownerLabel(pr, await read(`pulls/${pr}`), read))) return true;
+  for (let page = 1; ; page++) {
+    const comments = await read(`issues/${pr}/comments?per_page=100&page=${page}`);
+    if (
+      comments.some(
+        (comment) =>
+          comment.user.login === 'github-actions[bot]' &&
+          comment.body.startsWith(`<!-- wwgj-full-stack:${live} -->`),
+      )
+    )
+      return false;
+    if (comments.length < 100) return true;
+  }
+}
+
+async function sweep(env, installation, read, hour) {
+  const response = await env.STATUS.fetch('https://status.internal/pending');
+  if (!response.ok) throw new Error(`Preview status: HTTP ${response.status}`);
+  const rows = await response.json();
+  const checks = await Promise.allSettled(rows.map((row) => needsRepair(row, read)));
+  const index = checks.findIndex((result) => result.status === 'fulfilled' && result.value);
+  if (index !== -1)
+    await enqueue(env, { operation: 'cleanup', pr: rows[index].pr }, installation, hour);
+  const errors = checks.filter((result) => result.status === 'rejected');
+  if (errors.length)
+    throw new AggregateError(
+      errors.map((result) => result.reason),
+      'Cannot verify active previews',
+    );
+}
+
+async function caches(env, installation, read, hour) {
+  const refs = new Set();
+  for (let page = 1; ; page++) {
+    const { actions_caches: entries } = await read(`actions/caches?per_page=100&page=${page}`);
+    for (const entry of entries) {
+      const pr = /^refs\/pull\/([1-9]\d*)\/merge$/.exec(entry.ref)?.[1];
+      if (pr) refs.add(pr);
+    }
+    if (entries.length < 100) break;
+  }
+  for (const pr of refs) await enqueue(env, { operation: 'cache', pr }, installation, hour);
+}
+
 export default {
+  async scheduled(event, env) {
+    const installation = Number(env.INSTALLATION_ID);
+    const token = await installationToken(env, installation);
+    const read = (path) => api(`${base}/${path}`, token);
+    const hour = Math.floor(event.scheduledTime / 3600000);
+    const results = await Promise.allSettled([
+      sweep(env, installation, read, hour),
+      caches(env, installation, read, hour),
+      env.MODE === 'live' && recoverDeliveries(env, event.scheduledTime - 3 * 3600000),
+    ]);
+    const errors = results.filter((result) => result.status === 'rejected');
+    if (errors.length)
+      throw new AggregateError(
+        errors.map((result) => result.reason),
+        'Hourly preview maintenance failed',
+      );
+  },
   async fetch(request, env) {
     if (request.method !== 'POST' || new URL(request.url).pathname !== '/github')
       return new Response(null, { status: 404 });
@@ -159,14 +318,15 @@ export default {
     }
     const inputs = candidate(type, payload);
     if (!inputs) return new Response(null, { status: 204 });
-    const id = env.DELIVERIES.idFromName(digest.toString('hex'));
-    return env.DELIVERIES.get(id).fetch('https://delivery.internal/', {
-      method: 'POST',
-      body: JSON.stringify({
-        inputs,
-        run: payload.workflow_run,
-        installation: payload.installation.id,
-      }),
-    });
+    const key = inputs.sha
+      ? `${inputs.run_id}:${inputs.attempt}:${inputs.sha}`
+      : digest.toString('hex');
+    const operations = inputs.operation === 'fork' ? ['fork', 'stack'] : [inputs.operation];
+    await Promise.all(
+      operations.map((operation) =>
+        enqueue(env, { ...inputs, operation }, payload.installation.id, key),
+      ),
+    );
+    return new Response('accepted', { status: 202 });
   },
 };

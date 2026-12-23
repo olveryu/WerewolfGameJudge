@@ -1,6 +1,7 @@
 import { createHmac, generateKeyPairSync } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import worker, { candidate, Delivery, eligible } from './preview-router/worker.mjs';
+import registry from './preview-router/registry.mjs';
 
 const repository = { id: 1128220786, full_name: 'olveryu/WerewolfGameJudge' };
 const run = {
@@ -24,10 +25,9 @@ const pull = {
 };
 afterEach(() => vi.unstubAllGlobals());
 
-it('ignores non-successes, main pushes, unrelated labels and ordinary closes before dispatch', async () => {
+it('ignores cancellations, main pushes, unrelated labels and ordinary closes before dispatch', async () => {
   for (const change of [
     { conclusion: 'cancelled' },
-    { conclusion: 'failure' },
     { conclusion: 'skipped' },
     { event: 'push' },
     { path: '.github/workflows/ci.yml' },
@@ -61,7 +61,7 @@ it('ignores non-successes, main pushes, unrelated labels and ordinary closes bef
   ).toBe(false);
 });
 
-it('authenticates raw bytes and dispatches a fork attempt only once to main', async () => {
+function harness() {
   const env = {
     MODE: 'observe',
     WEBHOOK_SECRET: 'fixture',
@@ -71,21 +71,49 @@ it('authenticates raw bytes and dispatches a fork attempt only once to main', as
       format: 'pem',
     }),
   };
-  const storage = new Map();
-  storage.put = storage.set;
-  storage.setAlarm = vi.fn();
-  const delivery = new Delivery({ storage, blockConcurrencyWhile: (fn) => fn() }, env);
+  const deliveries = new Map();
   env.DELIVERIES = {
     idFromName: (id) => id,
-    get: () => ({ fetch: (url, init) => delivery.fetch(new Request(url, init)) }),
+    get: (id) => {
+      if (!deliveries.has(id)) {
+        const storage = new Map();
+        storage.put = storage.set;
+        storage.deleteAll = storage.clear;
+        storage.transaction = (fn) => fn(storage);
+        storage.setAlarm = vi.fn();
+        deliveries.set(id, new Delivery({ storage, blockConcurrencyWhile: (fn) => fn() }, env));
+      }
+      return { fetch: (url, init) => deliveries.get(id).fetch(new Request(url, init)) };
+    },
   };
+  return { env, deliveries };
+}
+
+it('authenticates raw bytes, persists before I/O, and recovers a lost dispatch response', async () => {
+  const { env, deliveries } = harness();
   const dispatch = vi.fn();
   vi.stubGlobal('fetch', async (url, init) => {
     if (url.endsWith('/14/access_tokens')) return Response.json({ token: 'fixture' });
     if (url.endsWith('/pulls/713')) return Response.json(pull);
+    if (url.endsWith('/actions/runs/123')) return Response.json(run);
+    if (url.includes('ci-pr.yml/runs?'))
+      return Response.json({ total_count: 1, workflow_runs: [{ ...run, conclusion: 'failure' }] });
+    if (url.includes('/attempts/2/jobs?'))
+      return Response.json({
+        total_count: 3,
+        jobs: [
+          { name: 'ci-gate', conclusion: 'success' },
+          { name: 'fork-preview-build', conclusion: 'success' },
+          { name: 'full-stack-build / build', conclusion: 'failure' },
+        ],
+      });
+    if (url.includes('fork-preview.yml/runs?'))
+      return Response.json({
+        workflow_runs: [{ display_title: 'Preview · fork PR #713 · 123-2' }],
+      });
     if (url.endsWith('/fork-preview.yml/dispatches')) {
       dispatch(JSON.parse(init.body));
-      return new Response(null, { status: 204 });
+      throw new Error('connection interrupted');
     }
     throw new Error(url);
   });
@@ -101,13 +129,101 @@ it('authenticates raw bytes and dispatches a fork attempt only once to main', as
       env,
     );
   expect((await send(body + ' ')).status).toBe(401);
-  expect(await (await send()).text()).toContain('observe');
+  expect((await send()).status).toBe(202);
+  for (const delivery of deliveries.values()) await delivery.alarm();
   expect(dispatch).not.toHaveBeenCalled();
   env.MODE = 'live';
   await send();
   await send();
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(deliveries.size).toBe(4);
+  const fork = [...deliveries.values()][2];
+  await expect(fork.alarm()).rejects.toThrow('connection interrupted');
+  await fork.alarm();
+  await [...deliveries.values()][3].alarm();
   expect(dispatch).toHaveBeenCalledExactlyOnceWith({
     ref: 'main',
     inputs: { operation: 'fork', pr: '713', sha: run.head_sha, run_id: '123', attempt: '2' },
   });
+});
+
+it('schedules cleanup only for abandoned resources and closed PR caches, never main caches', async () => {
+  const { env, deliveries } = harness();
+  const entries = [{ ref: 'refs/heads/main' }];
+  const rows = [];
+  env.STATUS = {
+    fetch: (url) =>
+      registry.fetch(new Request(url), {
+        REGISTRY: { prepare: () => ({ all: async () => ({ results: rows }) }) },
+      }),
+  };
+  env.INSTALLATION_ID = '14';
+  env.MODE = 'live';
+  const dispatched = [];
+  vi.stubGlobal('fetch', async (url, init) => {
+    if (url.endsWith('/14/access_tokens')) return Response.json({ token: 'fixture' });
+    if (url.includes('/actions/caches?')) return Response.json({ actions_caches: entries });
+    if (url.includes('/app/hook/deliveries?'))
+      return Response.json([
+        {
+          event: 'workflow_run',
+          delivered_at: new Date().toISOString(),
+          id: 11,
+          guid: 'a',
+          status: 'OK',
+        },
+        {
+          event: 'workflow_run',
+          delivered_at: new Date().toISOString(),
+          id: 12,
+          guid: 'b',
+          status: 'Invalid HTTP Response',
+        },
+      ]);
+    if (url.endsWith('/app/hook/deliveries/12/attempts'))
+      return new Response(null, { status: 202 });
+    if (url.endsWith('/pulls/713')) return Response.json({ ...pull, state: 'closed' });
+    if (url.endsWith('/pulls/714'))
+      return Response.json({
+        ...pull,
+        base: { ref: 'main', repo: { owner: { id: 1 } } },
+        labels: [{ name: 'full-stack-preview' }],
+      });
+    if (url.includes('/issues/714/events?'))
+      return Response.json([
+        {
+          id: 12,
+          event: 'labeled',
+          label: { name: 'full-stack-preview' },
+          actor: { id: 1 },
+          created_at: '2026-12-20T12:00:00Z',
+        },
+      ]);
+    if (url.includes('/issues/714/comments?'))
+      return Response.json([
+        {
+          user: { login: 'github-actions[bot]' },
+          body: '<!-- wwgj-full-stack:wwgj-pv-714-333-1 -->',
+        },
+      ]);
+    if (url.endsWith('/dispatches')) {
+      dispatched.push(JSON.parse(init.body).inputs);
+      return new Response(null, { status: 204 });
+    }
+    throw new Error(url);
+  });
+  const event = { scheduledTime: Date.now() };
+  await worker.scheduled(event, env);
+  expect(deliveries.size).toBe(0);
+  rows.push({ pr: '714', pending: 0, live: 'wwgj-pv-714-333-1' });
+  await worker.scheduled(event, env);
+  expect(deliveries.size).toBe(0);
+  entries.push({ ref: 'refs/pull/713/merge' }, { ref: 'refs/pull/714/merge' });
+  rows.push({ pr: '713', pending: 1 });
+  await worker.scheduled(event, env);
+  for (const delivery of deliveries.values()) await delivery.alarm();
+  expect(dispatched).toEqual(
+    expect.arrayContaining([{ operation: 'cleanup', pr: '713' }, { pr: '713' }]),
+  );
+  expect(dispatched).toHaveLength(2);
 });

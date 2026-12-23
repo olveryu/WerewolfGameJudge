@@ -17,7 +17,7 @@ export async function github(path, method = 'GET', body) {
     },
   );
   if (!response.ok) throw new Error(`GitHub ${method} ${path}: HTTP ${response.status}`);
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }
 
 /** A new unapproved commit does not retire a published revision. */
@@ -54,7 +54,7 @@ export async function ownerLabel(pr, pull, read = github) {
   return epoch.actor.id === pull.base.repo.owner.id ? epoch : null;
 }
 
-async function latestRun(read, workflow, event, pr) {
+export async function latestRun(read, workflow, event, pr) {
   const { workflow_runs: runs, total_count: count } = await read(
     `actions/workflows/${workflow}/runs?event=pull_request&head_sha=${event.head_sha}&per_page=100`,
   );
@@ -73,6 +73,22 @@ async function latestRun(read, workflow, event, pr) {
           : run.display_title === `Build full-stack PR #${pr}`),
     )
     .sort((a, b) => b.run_number - a.run_number)[0];
+}
+
+/** A failed optional job does not veto a different build. Never mix attempts. */
+export async function passed(read, run, target) {
+  if (!run || !['success', 'failure'].includes(run.conclusion)) return false;
+  const { jobs, total_count: count } = await read(
+    `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`,
+  );
+  if (count !== jobs.length) throw new Error(`Incomplete job evidence for ${run.id}`);
+  const required = ['ci-gate'];
+  if (target === 'fork') required.push('fork-preview-build');
+  if (target === 'stack') required.push('full-stack-build / build');
+  return required.every((name) => {
+    const matches = jobs.filter((job) => job.name === name);
+    return matches.length === 1 && matches[0].conclusion === 'success';
+  });
 }
 
 function superseded(reason) {
@@ -102,7 +118,10 @@ export async function reviewRun(read, identify, event) {
   if (
     !['.github/workflows/ci-pr.yml', '.github/workflows/preview-build.yml'].includes(event.path) ||
     event.event !== 'pull_request' ||
-    event.conclusion !== 'success' ||
+    !(
+      event.conclusion === 'success' ||
+      (event.path === '.github/workflows/ci-pr.yml' && event.conclusion === 'failure')
+    ) ||
     !event.head_repository?.id ||
     !/^[a-f0-9]{40}$/.test(event.head_sha)
   )
@@ -130,7 +149,10 @@ export async function reviewRun(read, identify, event) {
       (standalone.created_at === latest.created_at && standalone.id > latest.id))
       ? standalone
       : latest;
-  if (build?.conclusion !== 'success' || latest?.conclusion !== 'success') {
+  if (
+    (build !== latest && build?.conclusion !== 'success') ||
+    !(await passed(read, latest, build === latest ? 'stack' : 'gate'))
+  ) {
     if (identify) return null;
     throw new Error('CI and preview build must both still be successful');
   }
@@ -143,14 +165,20 @@ export async function reviewRun(read, identify, event) {
     if (identify) return null;
     return superseded(`newer CI or build for ${event.head_sha}`);
   }
-  const { artifacts, total_count: count } = await read(
-    `actions/runs/${build.id}/artifacts?per_page=100`,
-  );
+  const artifacts = [];
+  for (let page = 1; ; page++) {
+    const result = await read(
+      `actions/runs/${build.id}/artifacts?per_page=100${page === 1 ? '' : `&page=${page}`}`,
+    );
+    artifacts.push(...result.artifacts);
+    if (artifacts.length === result.total_count) break;
+    if (result.artifacts.length !== 100 || artifacts.length > result.total_count)
+      throw new Error(`Incomplete artifacts for ${build.id}`);
+  }
   const matches = artifacts.filter(
     (a) => !a.expired && new RegExp(`^stack-[1-9][0-9]*-${build.run_attempt}$`).test(a.name),
   );
-  if (count !== artifacts.length || matches.length !== 1)
-    throw new Error('Expected exactly one current preview artifact');
+  if (matches.length !== 1) throw new Error('Expected exactly one current preview artifact');
   const artifact = String(matches[0].id);
   if (matches[0].name !== `stack-${pr}-${build.run_attempt}`)
     throw new Error('Build title does not match artifact');

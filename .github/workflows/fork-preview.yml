@@ -1,6 +1,6 @@
 name: Preview · PR
 run-name: >-
-  ${{ inputs.pr && format('Preview · {0} PR #{1}', inputs.operation, inputs.pr) || 'Maintenance · Retire unused previews' }}
+  Preview · ${{ inputs.operation }} PR #${{ inputs.pr }} · ${{ inputs.run_id }}-${{ inputs.attempt }}
 
 on:
   workflow_dispatch:
@@ -18,13 +18,16 @@ on:
         type: string
       sha:
         type: string
-  schedule:
-    - cron: '37 * * * *'
 
 permissions:
   contents: read
   pull-requests: read
   actions: read
+
+# Serialize duplicate dispatches without blocking a different revision or cleanup.
+concurrency:
+  group: preview-${{ inputs.operation }}-${{ inputs.pr }}-${{ inputs.run_id }}-${{ inputs.attempt }}
+  queue: max
 
 env:
   APPROVED_SHA: ${{ inputs.sha }}
@@ -37,7 +40,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
-      (inputs.operation == 'fork' || inputs.operation == 'stack')
+      inputs.operation == 'stack'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -131,7 +134,6 @@ jobs:
     if: >-
       always() && github.ref == 'refs/heads/main' &&
       (needs.publish-stack.result == 'success' || needs.publish-stack.result == 'failure' ||
-       github.event_name == 'schedule' ||
        inputs.operation == 'cleanup')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -170,7 +172,16 @@ jobs:
       - name: Verify the fork revision and preview artifact
         id: preview
         run: |
-          bash scripts/check-fork-preview.sh >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          evidence=$(bash scripts/check-fork-preview.sh)
+          marker="<!-- wwgj-pages:$CI_RUN_ID-$CI_ATTEMPT -->"
+          comments=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100")
+          published=$(jq -r --arg marker "$marker" 'any(.[][]; .user.login == "github-actions[bot]" and (.body | startswith($marker)))' <<< "$comments")
+          if [[ "$published" == true ]]; then
+            echo "::notice::Already published $CI_RUN_ID attempt $CI_ATTEMPT"
+          else
+            echo "$evidence" >> "$GITHUB_OUTPUT"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ inputs.pr }}
@@ -241,7 +252,8 @@ jobs:
           fi
           echo "$PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --silent \
-            -f body="**Cloudflare Pages 前端预览** · \`${APPROVED_SHA:0:7}\`
+            -f body="<!-- wwgj-pages:$CI_RUN_ID-$CI_ATTEMPT -->
+          **Cloudflare Pages 前端预览** · \`${APPROVED_SHA:0:7}\`
 
           **Preview URL:** $PREVIEW_URL
 

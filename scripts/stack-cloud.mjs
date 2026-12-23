@@ -219,7 +219,7 @@ async function deploy() {
   const revision = await review();
   if (!revision) return;
   const { pr, sha } = revision;
-  const name = `wwgj-pv-${pr}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
+  const name = `wwgj-pv-${pr}-${process.env.CI_RUN_ID}-${process.env.CI_ATTEMPT}`;
   if (!registration.test(name)) throw new Error('Invalid preview name');
   const { subdomain } = await cloud('workers/subdomain');
   if (typeof subdomain !== 'string' || !/^[a-z0-9-]+$/.test(subdomain))

@@ -109,6 +109,10 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
       updated_at: '2026-12-22T12:20:00Z',
     };
     const records = {
+      'actions/runs/456/attempts/2/jobs?per_page=100': {
+        total_count: 1,
+        jobs: [{ name: 'ci-gate', conclusion: 'success' }],
+      },
       'actions/runs/123': build,
       'actions/runs/456': { ...ci },
       'actions/runs/123/artifacts?per_page=100': {
@@ -180,7 +184,14 @@ it('uses the labeled push CI artifact without a standalone run and rejects stale
   writeFileSync(path, dispatch(ci));
   vi.stubEnv('GITHUB_EVENT_PATH', path);
   const artifact = { id: 99, name: 'stack-713-2', expired: false };
+  const jobs = [
+    { name: 'ci-gate', conclusion: 'success' },
+    { name: 'full-stack-build / build', conclusion: 'success' },
+    { name: 'fork-preview-build', conclusion: 'failure' },
+  ];
   const read = async (key) => {
+    if (key === 'actions/runs/456/attempts/2/jobs?per_page=100')
+      return { total_count: jobs.length, jobs };
     if (key === 'actions/runs/456') return ci;
     if (key === 'pulls/713') return pull;
     if (key.startsWith('issues/713/events')) return [label];
@@ -198,6 +209,11 @@ it('uses the labeled push CI artifact without a standalone run and rejects stale
     build: '456',
     artifact: '99',
   });
+  ci.conclusion = 'failure';
+  expect(await review(read, true)).toMatchObject({ artifact: '99' });
+  jobs[1].conclusion = 'failure';
+  expect(await review(read, true)).toBeNull();
+  jobs[1].conclusion = 'success';
   artifact.name = 'stack-714-2';
   await expect(review(read, true)).rejects.toThrow('does not match artifact');
   artifact.name = 'stack-713-1';
@@ -277,6 +293,14 @@ function fixture() {
     );
   return { deploy, sweep, remove, databases, api };
 }
+
+it('reuses the live revision on duplicate dispatch without replacing its data', async () => {
+  const { deploy, databases } = fixture();
+  const url = await deploy(name);
+  const uuid = databases.get(name);
+  expect(await deploy(name)).toBe(url);
+  expect(databases.get(name)).toBe(uuid);
+});
 
 it('does not activate a candidate superseded during installation', async () => {
   const { deploy, sweep, api } = fixture();

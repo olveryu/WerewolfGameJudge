@@ -29,6 +29,13 @@ function report(phase, stack) {
 
 /** Leave failed candidates registered for the separately authorized cleanup job. */
 export async function publish(registry, revision, install, check) {
+  const existing = registry.stacks.find((stack) => stack.name === revision.name);
+  if (existing) {
+    if (existing.state !== 'live' || existing.sha !== revision.sha || existing.pr !== revision.pr)
+      throw new Error(`Reconcile conflicting preview ${revision.name} before retrying`);
+    report('Already published', existing);
+    return existing.site;
+  }
   const candidate = await registry.reserve(revision);
   report('Provisioning', candidate);
   const site = await install(candidate);

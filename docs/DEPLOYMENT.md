@@ -211,16 +211,17 @@ pnpm exec wrangler secret list --config wrangler.toml
 | `SENTRY_AUTH_TOKEN`     | Frontend source-map upload  |
 | `MINIAPP_UPLOAD_KEY`    | WeChat Mini Program upload  |
 
-`GITHUB_TOKEN` is supplied by GitHub Actions. Frontend asset publication uses npm trusted publishing with OIDC and `id-token: write`; there is no `NPM_TOKEN`. The workflow upgrades to npm 11 because trusted publishing requires npm `>=11.5.1`.
+`GITHUB_TOKEN` is supplied by GitHub Actions. Frontend asset publication uses npm trusted publishing with OIDC and `id-token: write`; there is no `NPM_TOKEN`. **Before merging**, enable both publish and [Allow npm dist-tag](https://docs.npmjs.com/adding-dist-tags-to-packages/) for the `werewolf-judge-cdn` trusted publisher `ci.yml`. Tag promotion requires npm 11.21.0 or later in the 11.x series.
 
 `ci.yml` grants `contents: read` at the workflow level. A job that needs more declares its full set in its own `permissions` block, where every unlisted scope is `none`:
 
-| Job                       | Write scopes              | Used by                                                               |
-| ------------------------- | ------------------------- | --------------------------------------------------------------------- |
-| `publish-frontend-assets` | `id-token`                | npm trusted publishing (OIDC)                                         |
-| `deploy-frontend`         | `deployments`             | `cloudflare/wrangler-action` `gitHubToken` (GitHub deployment record) |
-| `deploy-e2e-report`       | `pages`, `id-token`       | `actions/deploy-pages`                                                |
-| `failure-digest`          | `pull-requests`, `issues` | PR failure-digest comment and the flake-ledger issue                  |
+| Job                       | Write scopes              | Used by                                                   |
+| ------------------------- | ------------------------- | --------------------------------------------------------- |
+| `publish-frontend-assets` | `id-token`                | npm trusted publishing (OIDC)                             |
+| `deploy-frontend`         | `deployments`, `id-token` | Pages deployment record and post-deployment npm promotion |
+| `deploy-miniapp`          | `deployments`             | WeChat development upload receipts                        |
+| `deploy-e2e-report`       | `pages`, `id-token`       | `actions/deploy-pages`                                    |
+| `failure-digest`          | `pull-requests`, `issues` | PR failure-digest comment and the flake-ledger issue      |
 
 Both CI entry points grant the `tests` call the write scopes needed by `failure-digest`.
 Inside `ci-tests.yml` only that job requests them. Other checks, including `e2e-run.yml`, run with `contents: read` only. Neither caller passes deployment secrets.
@@ -232,7 +233,7 @@ Inside `ci-tests.yml` only that job requests them. Other checks, including `e2e-
 Both call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
 
 ```text
-quality + lint + links + actions-lock + test-root + test-web + test-api-worker + catalogues + (build-web → e2e) + e2e-visual
+quality + lint + links + actions-lock + test-root + test-web + test-api-worker + catalogues + (build-web → e2e) + (build-visual → e2e-visual)
 └── ci-gate (all required jobs must succeed)
 	├── deploy-api-worker (main only)
 	│   └── deploy-frontend (main only; waits for API deployment and the published assets)
@@ -247,15 +248,17 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 ### Actions sidebar
 
 Keep **CI · Main**, **CI · PR**, **Preview · PR**, **E2E · Single Spec**, **E2E · Visual**
-and **Release** pinned via **Workflow options → Pin workflow**.
+and **GitHub Release · tag notes only** pinned via **Workflow options → Pin workflow**.
 **Internal · E2E Runner** is called by CI and both manual E2E workflows.
 Look for its jobs in the caller's run, not in its own run list.
-**Preview · PR** accepts dispatches on `main` and an hourly sweep. The private
+**Preview · PR** accepts only dispatches on `main`. The private
 GitHub App filters completions before dispatch, not inside a skipped workflow.
 GitHub can still show a skipped read-only build for an unrelated label addition:
 the isolated `pull_request` build must not run fork code in a main-branch context.
 Main uses GitHub's default push title rather than the entire commit message.
-**Maintenance · Cache Cleanup** runs when a PR closes;
+**Maintenance · Cache Cleanup** runs only for a closed PR with remaining merge-ref caches.
+It verifies the PR again and deletes by cache ID, never by shared key. CodeQL
+and dependency caches on `main` are left to GitHub's own retention policy.
 **Maintenance · Reward Thumbnails** is a manual asset build. Pins and
 disabled states are repository settings, not part of workflow YAML. Reuse
 the single-spec and visual workflows for experiments where possible. When
@@ -271,18 +274,45 @@ endpoint of `wwgj-preview-router` with a unique webhook secret. Keep the App
 private key, App ID and shared secret in that Worker only (`APP_PRIVATE_KEY`
 as multiline PEM, `APP_ID`, `WEBHOOK_SECRET`). Never give it Cloudflare tokens.
 
+Before switching, check the installation ID and the existing registry D1 ID.
+Deploy `pnpm exec wrangler deploy --config scripts/preview-router/registry.toml` first.
+This private Worker has no public route. It exposes only PR numbers, live
+revision names for comment repair and whether any resource is not live.
+The router gets a service binding, not D1 access.
 From the worktree root, run `pnpm exec wrangler deploy --config scripts/preview-router/wrangler.toml`
 for observe mode. Use `pnpm exec wrangler secret put NAME --config scripts/preview-router/wrangler.toml`
 for each binding. Verify a signed ping
 and the installation delivery (`verified observe` checks token issuance and
-repository access). Redeliver failed events in GitHub App settings. After the
+repository access). Check the scheduled trigger in observe mode before merging.
+Observe mode neither dispatches nor requests redeliveries. Immediately after the
 dispatch workflow lands on main, use `pnpm exec wrangler deploy --config scripts/preview-router/wrangler.toml --var MODE:live`.
 A normal redeploy switches back to observe. For manual recovery dispatch
 `fork-preview.yml` on main with `operation` (`fork` for fork CI, `stack` for
-label builds or internal CI, `cleanup` for reconciliation), `pr`, and for
+any full-stack build, `cleanup` for reconciliation), `pr`, and for
 publication the successful run's `run_id`, `attempt` and full `sha`.
 The workflow rechecks GitHub evidence; inputs alone never authorize deployment.
-Signed payloads are deduplicated for seven days after successful dispatch.
+Signed events receive HTTP 202 only after durable receipt. Separate alarms
+recheck the PR and latest attempt for each target. A failed optional job cannot
+veto a different preview: require the exact `ci-gate` and corresponding build
+on that attempt. Missing, cancelled, ambiguous or incomplete evidence blocks it.
+Use **Re-run all jobs** after partial reruns. The two paths may produce separate
+dispatches; a pending Pages approval does not hold the full-stack queue.
+
+Receipts are keyed by mode, operation, PR, source run, attempt and SHA for seven
+days. Alarm failures back off; on retry exhaustion inspect Worker exceptions and
+redeliver the event in App settings. An ambiguous dispatch checks recent runs;
+the executor serializes duplicates, checks the Pages bot marker and reuses the
+live stack. A crash between Pages upload and posting its comment can still leave
+an unreferenced Pages deployment. A dispatch acknowledgment is not deployment
+success: inspect Actions and rerun failed deployments separately.
+
+At minute 17 UTC each hour the Worker checks the registry and PR cache refs,
+and in live mode requests replay of failed original App deliveries from the last
+three hours. Inspect older failures manually. Empty sweeps create no Actions runs.
+To roll back, redeploy in observe mode and use manual dispatch for maintenance;
+automatic recovery is paused too. Verify both old and new resource removal before
+retiring the old cleanup code. Do not roll back to code unable to retire `wwgj-pv-`
+while native previews remain registered.
 
 ### Opt-in full-stack previews
 
@@ -344,7 +374,7 @@ are no production credentials, scheduled tasks, email or AI integrations.
 
 The first deployment creates a permanent management D1,
 `wwgj-preview-registry`, never bound to game Workers. Reserve this name,
-`wwgj-pv-<number>-<deployment run>-<attempt>` and the two sandbox parents exclusively
+`wwgj-pv-<number>-<source run>-<attempt>` and the two sandbox parents exclusively
 for previews. Account mutations queue serially. At most three registered PRs
 and ten D1 databases including production, registry and staged replacements
 are allowed. One SQL update makes the verified candidate live and marks its
@@ -397,8 +427,8 @@ days. For PRs predating this workflow, sync with `main` and push a new revision.
 If a partial rerun has no preview artifact for its attempt, rerun all CI jobs.
 
 The deployment workflow never checks out the fork. It downloads only the verified
-artifact from the latest successful matching PR CI run (a newer failed or pending
-run blocks approval). It rejects Workers and non-static files, replaces Pages
+artifact from the latest matching PR CI attempt with successful required checks
+and frontend build (a newer attempt supersedes it). It rejects Workers and non-static files, replaces Pages
 policies with those from `main`, rechecks the PR head, run and attempt, and
 publishes with `main` tooling and Pages Functions to a non-production branch.
 It does not deploy the fork's Worker, migrations or Functions. Features requiring
@@ -412,21 +442,21 @@ For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). 
 - `quality` runs `turbo run build typecheck knip` for workspace builds, generated types, TypeScript and Knip, then runs `pnpm run validate:agents`.
 - `lint`: ESLint, Stylelint and Prettier.
 - `links`: lychee checks repository-local links, images and heading anchors in every Markdown file outside `docs/archive/` (`lychee.toml`); external URLs are not checked.
-- `test-root`: root contracts, script tests and game-engine Vitest suites.
+- `test-root`: two engine shards. Complementary root test-name filters split the expensive generated-game toolchain across two runners (five night-related profiles and four combined profiles). Other root tests run once.
 - `test-web`: independent web Vitest shards, so the generator integration tests do not delay web feedback.
 - `test-api-worker`: Worker integration tests.
 - `catalogues`: generates the player-flow catalogue candidates and their differences from the reviewed baselines (`docs/catalogues/README.md`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
 - `actions-lock`: checks `.github/workflows/actions.lock` with GitHub's official verify action (`github/gh-actions-lock@verify/<version>`, which runs `gh actions-lock --verify`).
-- `e2e-visual`: the screenshot gate (`e2e/visual`). CI runs three Chromium shards and one WebKit iPhone shard, each with one worker. Manual comparisons and baseline updates still run all projects in one job.
+- `e2e-visual`: CI and manual runs share the same screenshot workflow. Three Chromium shards, WebKit iPhone and the viewport matrix download one cross-origin build per run. Manual regeneration checks for duplicate and missing baselines.
 
-Independent checks start together, subject to runner capacity. Only functional E2E waits for `build-web`; the visual suite builds its own cross-origin bundle. A lint failure no longer suppresses browser results, at the cost of more runner time on failing revisions. `ci-gate` requires explicit success from all ten required jobs across the two shared workflows. Missing results fail the gate. Production deployments depend on this aggregate gate rather than a separate subset of checks.
+Independent checks start together, subject to runner capacity. Functional E2E waits for `build-web`; the visual suite waits for `build-visual`. Both use the producer's artifact identity on partial reruns. A lint failure does not suppress browser results. `ci-gate` requires explicit success from all ten required jobs across the two shared workflows. Missing results fail the gate. Reporting results are separate but their jobs can still delay completion of the reusable workflow. Production deployments depend on this aggregate gate rather than a separate subset of checks.
 
 A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches have no workflow-level concurrency group: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
 
 ### Deployment order on main
 
-Every push to `main` runs its own pipeline, and runs reach their deploy jobs at different times: `publish-frontend-assets` waits for npm's publish-time scan, which varies by tens of minutes. An older run can therefore reach deployment after a newer one. To keep production from moving backwards, `deploy-api-worker`, `deploy-frontend` and `deploy-e2e-report` each:
+Every push to `main` runs its own pipeline, and runs reach their deploy jobs at different times: `publish-frontend-assets` waits for npm's publish-time scan, which varies by tens of minutes. An older run can therefore reach deployment after a newer one. To keep production from moving backwards, `deploy-api-worker`, `deploy-frontend`, `deploy-miniapp` and `deploy-e2e-report` each:
 
 1. Hold a job-level `concurrency` group named after the job, with `queue: max` and without `cancel-in-progress`. Deployments of one target run one at a time, a running deployment is never cancelled, and every waiting deployment stays queued instead of being cancelled and replaced (GitHub's default `queue: single` behaviour).
 2. Run `.github/actions/require-main-head` as the first step after checkout. It reads `refs/heads/main` through the GitHub API and compares it with `GITHUB_SHA`; every later step runs only when `steps.main-head.outputs.current == 'true'`.
@@ -437,9 +467,9 @@ The gate assumes that the commit at the head of `main` has a CI run of its own, 
 
 A superseded `deploy-e2e-report` run still creates a `github-pages` environment deployment, without a URL. The job-level `environment` is created before any step runs, and the `deployment` key accepts only expressions known when the job starts, so the skip decided inside the job cannot suppress it. Moving the check to an earlier job would release the concurrency group between the check and the deployment, which reopens the race the gate closes, so the empty record is accepted. That record is then the newest one listed for the environment, while the Pages site keeps serving the report of the newer commit; the `<job> skipped` notice on the run identifies it. Do not set `environment.deployment: false` to avoid it: the Pages API creates no deployment record of its own, so it would drop the record of real deployments as well, and the `actions/deploy-pages` documentation does not state that the action works without the environment deployment.
 
-`deploy-miniapp` does not take this gate. It uploads only when the commit itself changed `miniapp/` or is a `release:` commit, so skipping a superseded run would drop that upload when the newer commit does not touch `miniapp/`. Two commits that both change `miniapp/` can therefore still upload out of order; the upload is a development version, and the version submitted for release is chosen in the WeChat console. `contracts/ciE2eCoverage.contract.test.ts` classifies every CI job as a gated deployment, an ungated deployment with its reason in `UNGATED_DEPLOY_JOBS`, or not a deployment, checks the gate on every gated one, and rejects a job classified as not a deployment that mentions any secret other than `secrets.GITHUB_TOKEN`, passes secrets to a reusable workflow, or targets an environment. When such a job calls a local reusable workflow (`uses: ./.github/workflows/*.yml`, such as `e2e-run.yml`), the called workflow is held to the same rules, nested calls included: no secret other than `secrets.GITHUB_TOKEN` anywhere in the file, no job that targets an environment or passes secrets, and no write scope in any of its `permissions` blocks. A job that calls a reusable workflow outside the repository fails the contract, because the called file cannot be checked. Outside its jobs, `ci.yml` mentions no secret other than `secrets.GITHUB_TOKEN`. It also requires the workflow-level permissions to be exactly `contents: read` and every job's write scopes to equal the table above; a new job fails the contract until it is classified.
+`contracts/ciE2eCoverage.contract.test.ts` classifies CI jobs and checks head guards and permissions. Non-deployment checks cannot use deployment secrets or environments, including through nested local reusable workflows. External reusable workflows are not permitted. The entry point grants only `contents: read`; additional job permissions must match the table above.
 
-The `latest` dist-tag of `werewolf-judge-cdn` follows the order in which npm accepts publishes and can point at an older version. Nothing reads it: production HTML references the commit-versioned package address.
+The public npm `candidate` tag can move out of order. Production HTML always uses the commit-versioned package address, never a mutable tag. GitHub Releases describe source tags, not successful deployment.
 
 ### Workflow action lockfile
 
@@ -480,21 +510,22 @@ Frontend release is split into two jobs so the slow part overlaps with the test 
 2. Downloads `frontend-release-dist` instead of rebuilding, so the HTML matches the published assets.
 3. Verifies every file under `dist/assets` byte-for-byte against the CDN.
 4. Deploys `dist/` to the `werewolfgamejudge` Cloudflare Pages project.
+5. Rechecks the current main head, then promotes that exact version to npm `latest`. Failure here does not roll back Pages. Check trusted-publisher permissions and rerun the job only for the current main head.
 
 This order prevents production HTML from referencing an asset package that the CDN cannot yet serve. A commit that fails `ci-gate` leaves an unreferenced `werewolf-judge-cdn` version on npm; it is never deployed.
 
 ### WeChat Mini Program
 
-`deploy-miniapp` runs only on a push to `main` after `ci-gate` succeeds. It uploads when either condition is true:
+`deploy-miniapp` runs only on a push to `main` after `ci-gate` succeeds. Under its concurrency group it checks the latest GitHub deployment receipt for `wechat-development` / `upload-miniapp`. Missing, interrupted or failed uploads force a new upload, including the first run after migration. Otherwise it uploads when either condition is true:
 
-- The commit subject starts with `release:`.
-- Files under `miniapp/` changed in the commit.
+- Any subject since the last successful upload starts with `release:`.
+- The `miniapp/` tree differs from that successful upload.
 
 The workflow reads the version from `package.json` and removes the temporary upload-key file after `miniprogram-ci` finishes.
 
 ### Playwright E2E
 
-CI divides the E2E suite into five measured groups. Each group uses the local Cloudflare Worker and D1 database created by `scripts/setup-e2e-api.mjs`; it does not connect to production data. Blob reports are retained for one day, merged into an HTML report retained for 30 days, and published to GitHub Pages for successful `main` runs.
+CI divides functional E2E into ten groups. Each group uses the local Cloudflare Worker and D1 database created by `scripts/setup-e2e-api.mjs`; it does not connect to production data. Blob reports are retained for one day, merged into an HTML report retained for 30 days, and published to GitHub Pages for successful `main` runs.
 
 ## Frontend CDN and Caching
 

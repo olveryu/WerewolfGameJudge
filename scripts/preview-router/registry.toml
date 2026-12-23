@@ -1,0 +1,10 @@
+name = "wwgj-preview-status"
+main = "registry.mjs"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+
+[[d1_databases]]
+binding = "REGISTRY"
+database_name = "wwgj-preview-registry"
+database_id = "bc713eb2-4be7-4c87-9487-40bbd5b981ef"

@@ -1,12 +1,20 @@
 name = "wwgj-preview-router"
 main = "worker.mjs"
 compatibility_date = "2026-10-01"
-compatibility_flags = ["nodejs_compat", "fetch_redirect_error"]
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 preview_urls = false
 
 [vars]
 MODE = "observe"
+INSTALLATION_ID = "196588739"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[[services]]
+binding = "STATUS"
+service = "wwgj-preview-status"
 
 [observability]
 enabled = true
