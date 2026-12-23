@@ -3,6 +3,18 @@ import { writeRoomDiagnostic } from '@/utils/logger';
 
 type RoomContext = Pick<LinkRoom<string>, 'roomCode' | 'roomId' | 'gameType'>;
 
+/** Media facts only. The room owns the batch identity. */
+export type PlaybackSignal =
+  | { kind: 'playbackStarted' | 'interrupted' }
+  | {
+      kind: 'stalled' | 'failed';
+      stage: 'loading' | 'starting' | 'playing';
+      durationMs: number;
+      positionMs: number;
+      readyState: number;
+      paused: boolean;
+    };
+
 type RoomEvent =
   | { type: 'room.link.changed'; phase: LinkStatus['kind']; cause?: WaitingCause }
   | { type: 'room.visibility.changed'; visible: boolean }
@@ -32,7 +44,16 @@ type RoomEvent =
       type: 'room.audio.started' | 'room.audio.completed' | 'room.audio.ackRequested';
       audioBatchId: number;
     }
-  | { type: 'room.audio.acknowledged'; audioBatchId: number; commandId: string; revision: number };
+  | { type: 'room.audio.acknowledged'; audioBatchId: number; commandId: string; revision: number }
+  | {
+      type:
+        | `room.audio.${PlaybackSignal['kind']}`
+        | 'room.audio.retryRequested'
+        | 'room.audio.recovered';
+      audioBatchId: number;
+      signal?: PlaybackSignal;
+      retryCount: number;
+    };
 
 // Never spread a room, frame or dispatch result: structural typing permits additional fields.
 export function recordRoomEvent(
@@ -66,6 +87,25 @@ export function recordRoomEvent(
     case 'room.audio.completed':
     case 'room.audio.ackRequested':
       return writeRoomDiagnostic({ ...context, audioBatchId: event.audioBatchId });
+    case 'room.audio.playbackStarted':
+    case 'room.audio.interrupted':
+    case 'room.audio.stalled':
+    case 'room.audio.failed':
+    case 'room.audio.retryRequested':
+    case 'room.audio.recovered': {
+      const { signal, audioBatchId, retryCount } = event;
+      const batch = { ...context, audioBatchId, retryCount };
+      if (signal?.kind !== 'failed' && signal?.kind !== 'stalled')
+        return writeRoomDiagnostic(batch);
+      return writeRoomDiagnostic({
+        ...batch,
+        audioStage: signal.stage,
+        durationMs: signal.durationMs,
+        positionMs: signal.positionMs,
+        mediaReadyState: signal.readyState,
+        mediaPaused: signal.paused,
+      });
+    }
     case 'room.audio.acknowledged':
       return writeRoomDiagnostic({
         ...context,

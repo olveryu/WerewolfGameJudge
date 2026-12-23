@@ -53,6 +53,12 @@ const clientEvents = new Set([
   'room.action.ready',
   'room.action.blocked',
   'room.audio.started',
+  'room.audio.playbackStarted',
+  'room.audio.interrupted',
+  'room.audio.stalled',
+  'room.audio.failed',
+  'room.audio.retryRequested',
+  'room.audio.recovered',
   'room.audio.completed',
   'room.audio.ackRequested',
   'room.audio.acknowledged',
@@ -75,6 +81,10 @@ const serverEvents = new Map([
 
 const count = z.int().nonnegative();
 const numericAttribute = z.union([count, z.string().regex(/^\d+$/).transform(Number).pipe(count)]);
+const booleanAttribute = z.union([
+  z.boolean(),
+  z.enum(['true', 'false']).transform((value) => value === 'true'),
+]);
 const fields = z.object({
   roomId: z.string().regex(ROOM_ID_PATTERN).nullish(),
   commandId: z.string().nullish(),
@@ -96,9 +106,12 @@ const fields = z.object({
     .enum(['offline', 'hidden', 'backoff', 'network', 'timeout', 'server', 'throttled'])
     .nullish(),
   reason: z.enum(['busy', 'disabled', 'narration', 'pending', 'offline']).nullish(),
-  visible: z
-    .union([z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')])
-    .nullish(),
+  visible: booleanAttribute.nullish(),
+  audioStage: z.enum(['loading', 'starting', 'playing']).nullish(),
+  retryCount: numericAttribute.nullish(),
+  positionMs: numericAttribute.nullish(),
+  mediaReadyState: numericAttribute.pipe(count.max(4)).nullish(),
+  mediaPaused: booleanAttribute.nullish(),
   audioBatchId: numericAttribute.nullish(),
   durationMs: numericAttribute.nullish(),
 });

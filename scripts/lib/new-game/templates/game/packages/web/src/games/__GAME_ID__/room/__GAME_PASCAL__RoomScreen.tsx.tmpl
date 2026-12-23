@@ -278,7 +278,7 @@ function __GAME_PASCAL__RoomContent(
             onClose={() => setInformation(null)}
           />
 //#cap audioOrchestration
-          <RoomAudioResumeDialog visible={screen.audioResume.isDue} onContinue={screen.audioResume.continueGame} />
+          <RoomAudioResumeDialog visible={screen.audioResume.isDue} recovery={screen.audioResume.recovery} onContinue={screen.audioResume.continueGame} />
 //#end
 //#cap identityViewing
           <__GAME_PASCAL__IdentityReveal

@@ -3,7 +3,7 @@
  * 语义层，实际播放走平台 AudioService。
  */
 
-import type { AudioClip } from '@/features/product/model/AudioClip';
+import type { AudioClip, PlaybackObserver } from '@/features/product/model/AudioClip';
 
 import {
   getAvalonPreloadAudio,
@@ -12,7 +12,11 @@ import {
 } from './avalonAudioRegistry';
 
 export interface AvalonAudioRuntime {
-  readonly playEffect: (audioKey: string, isEndAudio?: boolean) => Promise<void>;
+  readonly playEffect: (
+    audioKey: string,
+    isEndAudio?: boolean,
+    observe?: PlaybackObserver,
+  ) => Promise<void>;
   /** Starts buffering all first-night clips. */
   readonly preload: () => void;
   readonly stopNarration: () => void;
@@ -29,7 +33,7 @@ export interface AvalonAudioRuntime {
 
 /** The platform playback primitives the Avalon player drives. */
 export interface AvalonAudioPlaybackPort {
-  playClip(clip: AudioClip): Promise<void>;
+  playClip(clip: AudioClip, observe?: PlaybackObserver): Promise<void>;
   preloadClips(clips: readonly AudioClip[]): void;
   stop(): void;
   startBgm(urls: readonly string[]): void;
@@ -47,11 +51,15 @@ export class AvalonAudioPlayer implements AvalonAudioRuntime {
     this.#audioService = audioService;
   }
 
-  readonly playEffect = (audioKey: string, isEndAudio?: boolean): Promise<void> => {
+  readonly playEffect = (
+    audioKey: string,
+    isEndAudio?: boolean,
+    observe?: PlaybackObserver,
+  ): Promise<void> => {
     const clip = isEndAudio
       ? resolveAvalonEndingAudio(audioKey)
       : resolveAvalonBeginningAudio(audioKey);
-    return this.#audioService.playClip(clip);
+    return this.#audioService.playClip(clip, observe);
   };
 
   readonly preload = (): void => this.#audioService.preloadClips(getAvalonPreloadAudio());

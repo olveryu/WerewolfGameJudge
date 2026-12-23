@@ -31,7 +31,7 @@ it('plays and preloads bundled clips through the shared audio service', async ()
   player.preload();
   await player.playEffect({ audioKey: 'test-cue' });
   expect(service.preloadClips).toHaveBeenCalledWith([clip]);
-  expect(service.playClip).toHaveBeenCalledWith(clip);
+  expect(service.playClip).toHaveBeenCalledWith(clip, undefined);
 });
 
 it('rejects unknown engine cues instead of skipping missing audio', () => {

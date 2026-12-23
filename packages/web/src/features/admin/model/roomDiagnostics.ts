@@ -12,6 +12,12 @@ const EVENTS = [
   'room.action.ready',
   'room.action.blocked',
   'room.audio.started',
+  'room.audio.playbackStarted',
+  'room.audio.interrupted',
+  'room.audio.stalled',
+  'room.audio.failed',
+  'room.audio.retryRequested',
+  'room.audio.recovered',
   'room.audio.completed',
   'room.audio.ackRequested',
   'room.audio.acknowledged',
@@ -41,6 +47,11 @@ const checkpoint = z.strictObject({
   reason: z.nullish(z.string()),
   visible: z.nullish(z.boolean()),
   audioBatchId: z.nullish(integer),
+  audioStage: z.nullish(z.enum(['loading', 'starting', 'playing'])),
+  retryCount: z.nullish(integer),
+  positionMs: z.nullish(integer),
+  mediaReadyState: z.nullish(integer.check(z.maximum(4))),
+  mediaPaused: z.nullish(z.boolean()),
   durationMs: z.nullish(integer),
   code: z.optional(integer),
   isReplay: z.optional(z.boolean()),
@@ -200,6 +211,8 @@ export function isAnomaly(row: RoomCheckpoint): boolean {
     case 'room.command.throttled':
     case 'room.command.unavailable':
     case 'room.command.replayed':
+    case 'room.audio.stalled':
+    case 'room.audio.failed':
       return true;
     case 'room.action.blocked':
       return row.reason === 'offline';
@@ -239,7 +252,21 @@ export function headline(row: RoomCheckpoint): string {
     case 'room.action.blocked':
       return `操作受阻（${row.reason == null ? '未知' : blockReasonName(row.reason)}）`;
     case 'room.audio.started':
-      return `${batch} 开始`;
+      return `${batch} 开始准备`;
+    case 'room.audio.playbackStarted':
+      return `${batch} 已开始播放`;
+    case 'room.audio.interrupted':
+      return `${batch} 切到后台，暂停播报`;
+    case 'room.audio.stalled':
+    case 'room.audio.failed': {
+      const stages = { loading: '加载', starting: '启动', playing: '播放' };
+      const stage = row.audioStage == null ? '' : stages[row.audioStage];
+      return `${batch} ${stage}${row.event === 'room.audio.stalled' ? '停滞' : '失败'}`;
+    }
+    case 'room.audio.retryRequested':
+      return `${batch} 房主重试`;
+    case 'room.audio.recovered':
+      return `${batch} 重试后已确认`;
     case 'room.audio.completed':
       return row.durationMs == null
         ? `${batch} 播完`

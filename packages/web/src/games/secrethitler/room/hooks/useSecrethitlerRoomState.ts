@@ -172,6 +172,7 @@ export function useSecrethitlerRoomState(
   });
   const orchestration = useSecrethitlerAudioOrchestration({ session, isHost, audio: props.audio });
   const audioResume = useRoomAudioResume({
+    recovery: orchestration.recovery,
     isResumeRequired: orchestration.isResumeRequired,
     resume: orchestration.resumeAfterRejoin,
     onResumed: bgm.startBgmIfEnabled,

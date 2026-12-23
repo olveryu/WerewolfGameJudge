@@ -15,7 +15,7 @@
  * - The gesture unlock listener registers synchronously at construction; it must not sit behind
  *   an `await`, otherwise the first interaction can pass before it exists (see webAudioUnlock).
  */
-import type { AudioClip } from '@/features/product/model/AudioClip';
+import type { AudioClip, PlaybackObserver } from '@/features/product/model/AudioClip';
 import { audioLog } from '@/utils/logger';
 
 import { BgmPlayer } from './audio/BgmPlayer';
@@ -50,6 +50,7 @@ export class AudioService {
 
   constructor() {
     setupWebAudioUnlock();
+    if (document.hidden) this.#strategy.pause();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         audioLog.debug('page hidden, pausing all audio');
@@ -64,8 +65,8 @@ export class AudioService {
   }
 
   /** Plays `clip`; resolves on completion and rejects on stop, loading or playback failure. */
-  playClip(clip: AudioClip): Promise<void> {
-    return this.#playClip(clip, this.#gameOwner);
+  playClip(clip: AudioClip, observe?: PlaybackObserver): Promise<void> {
+    return this.#playClip(clip, this.#gameOwner, observe);
   }
 
   /** Stops the current clip and rejects its pending playback as cancelled. */
@@ -74,14 +75,14 @@ export class AudioService {
     this.#strategy.stop();
   }
 
-  #playClip(clip: AudioClip, owner: object): Promise<void> {
+  #playClip(clip: AudioClip, owner: object, observe?: PlaybackObserver): Promise<void> {
     if (owner === this.#previewOwner && this.#isGameAudioActive()) {
       return Promise.reject(new AudioPreviewUnavailableError());
     }
     if (owner === this.#gameOwner && this.#bgmOwner === this.#previewOwner) this.stopBgm();
     const playback = { owner };
     this.#foreground = playback;
-    return this.#strategy.play(clip.url, clip.key).finally(() => {
+    return this.#strategy.play(clip.url, observe).finally(() => {
       if (this.#foreground === playback) this.#foreground = null;
     });
   }

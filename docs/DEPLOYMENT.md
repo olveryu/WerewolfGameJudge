@@ -112,7 +112,13 @@ Never join reused codes or assume that browser clocks agree.
    `room.sync.completed` describes an applied sync, not every broadcast. Compare
    revisions with subsequent `room.action.ready` or `room.action.blocked`. These
    describe committed UI models for awaited controls, not visibility to a human.
-   Narrated games distinguish playback, acknowledgement request and confirmed success.
+   Narrated games distinguish batch preparation (`room.audio.started`) from the first
+   clip starting (`room.audio.playbackStarted`), completion, acknowledgement request
+   and confirmed success. `interrupted` means a deliberate background pause, not failure.
+   `stalled` and `failed` are anomalies: inspect the stage, time without progress,
+   media position, readiness and pause state. `retryRequested` is a host gesture;
+   `recovered` requires a successful acknowledgement, not just another playback attempt.
+   A missing completion alone does not prove a stall (the host may have left).
 2. In **Cloudflare → Workers & Pages → Worker → Observability → Events**, filter
    `roomCode = "1234"` and narrow by `commandId` for a public command. Distinguish
    replay from a new decision, `domainRejected` from success, and delivery to a socket

@@ -72,7 +72,7 @@ it('plays and preloads clips by url under their keys', async () => {
     { key: 'night_end', url: '/night_end.mp3' },
   ]);
 
-  expect(strategy.play).toHaveBeenCalledWith('/night.mp3', 'night');
+  expect(strategy.play).toHaveBeenCalledWith('/night.mp3', undefined);
   expect(strategy.preloadFile.mock.calls).toEqual([
     ['night', '/night.mp3'],
     ['night_end', '/night_end.mp3'],
@@ -155,5 +155,5 @@ it('stops preview BGM when game narration begins', async () => {
   await service.playClip({ key: 'game', url: '/game.mp3' });
 
   expect(bgm.stop).toHaveBeenCalledOnce();
-  expect(latestStrategy().play).toHaveBeenCalledWith('/game.mp3', 'game');
+  expect(latestStrategy().play).toHaveBeenCalledWith('/game.mp3', undefined);
 });
