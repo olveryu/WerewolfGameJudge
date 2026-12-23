@@ -611,6 +611,7 @@ describe('CI production deployment gates', () => {
     expect(Object.keys(pr.jobs).sort()).toEqual([
       'ci-gate',
       'fork-preview-build',
+      'full-stack-build',
       'static-checks',
       'tests',
     ]);

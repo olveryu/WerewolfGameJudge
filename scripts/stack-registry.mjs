@@ -1,6 +1,6 @@
 const registryName = 'wwgj-preview-registry';
 const databaseId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
-export const registration = /^wwgj-pr-([1-9]\d*)-([1-9]\d*)-([1-9]\d*)$/;
+export const registration = /^wwgj-(?:pr|pv)-([1-9]\d*)-([1-9]\d*)-([1-9]\d*)$/;
 
 /** Count the private registry as well as the replacement database on first use. */
 export function checkCapacity({ stacks, total, initialized }, pr) {

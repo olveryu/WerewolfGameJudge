@@ -1,0 +1,20 @@
+name = "wwgj-preview-router"
+main = "worker.mjs"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat", "fetch_redirect_error"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+MODE = "observe"
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "DELIVERIES"
+class_name = "Delivery"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Delivery"]

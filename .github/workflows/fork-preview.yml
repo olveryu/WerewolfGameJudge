@@ -1,11 +1,23 @@
 name: Preview · PR
 run-name: >-
-  Preview · ${{ github.event.workflow_run.display_title || 'Retire unused previews' }}
+  ${{ inputs.pr && format('Preview · {0} PR #{1}', inputs.operation, inputs.pr) || 'Maintenance · Retire unused previews' }}
 
 on:
-  workflow_run:
-    workflows: [CI · PR, Internal · Preview Build]
-    types: [completed]
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        required: true
+        options: [fork, stack, cleanup]
+      pr:
+        type: string
+        required: true
+      run_id:
+        type: string
+      attempt:
+        type: string
+      sha:
+        type: string
   schedule:
     - cron: '37 * * * *'
 
@@ -15,20 +27,17 @@ permissions:
   actions: read
 
 env:
-  APPROVED_SHA: ${{ github.event.workflow_run.head_sha }}
-  CI_RUN_ID: ${{ github.event.workflow_run.id }}
-  CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+  APPROVED_SHA: ${{ inputs.sha }}
+  CI_RUN_ID: ${{ inputs.run_id }}
+  CI_ATTEMPT: ${{ inputs.attempt }}
   TRUSTED_FORK_USER_IDS: ${{ vars.TRUSTED_FORK_USER_IDS || '[]' }}
 
 jobs:
   full-stack:
     if: >-
-      github.event_name == 'workflow_run' &&
+      github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      (github.event.workflow_run.path == '.github/workflows/ci-pr.yml' ||
-       github.event.workflow_run.path == '.github/workflows/preview-build.yml')
+      (inputs.operation == 'fork' || inputs.operation == 'stack')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -63,7 +72,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}
 
   publish-stack:
-    name: 'Publish full-stack PR #${{ needs.full-stack.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
+    name: 'Publish full-stack PR #${{ needs.full-stack.outputs.pr }} at ${{ inputs.sha }}'
     needs: [full-stack, preflight]
     if: needs.full-stack.outputs.pr != ''
     environment:
@@ -123,9 +132,7 @@ jobs:
       always() && github.ref == 'refs/heads/main' &&
       (needs.publish-stack.result == 'success' || needs.publish-stack.result == 'failure' ||
        github.event_name == 'schedule' ||
-       (github.event.workflow_run.path == '.github/workflows/preview-build.yml' &&
-        github.event.workflow_run.event == 'pull_request' &&
-        startsWith(github.event.workflow_run.display_title, 'Reconcile full-stack PR #')))
+       inputs.operation == 'cleanup')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -147,12 +154,9 @@ jobs:
 
   identify:
     if: >-
-      github.event_name == 'workflow_run' &&
+      github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
-      github.event.workflow_run.path == '.github/workflows/ci-pr.yml' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.id != github.event.repository.id
+      inputs.operation == 'fork'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -169,9 +173,10 @@ jobs:
           bash scripts/check-fork-preview.sh >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr }}
 
   publish:
-    name: 'Publish frontend PR #${{ needs.identify.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
+    name: 'Publish frontend PR #${{ needs.identify.outputs.pr }} at ${{ inputs.sha }}'
     needs: identify
     if: needs.identify.outputs.pr != ''
     runs-on: ubuntu-latest
@@ -206,7 +211,7 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ inputs.run_id }}
           artifact-ids: ${{ needs.identify.outputs.artifact_id }}
           merge-multiple: true
           path: ${{ runner.temp }}/preview

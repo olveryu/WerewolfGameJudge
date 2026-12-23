@@ -149,10 +149,11 @@ it('keeps Pages independent of full-stack approval at identification and publica
 it('keeps the approved deployment on main and downloads only the verified CI artifact', () => {
   const workflow = parse(readFileSync('.github/workflows/fork-preview.yml', 'utf8'));
   const steps = workflow.jobs.publish.steps;
-  expect(workflow.on.workflow_run).toEqual({
-    workflows: ['CI · PR', 'Internal · Preview Build'],
-    types: ['completed'],
-  });
+  expect(workflow.on.workflow_dispatch.inputs.operation.options).toEqual([
+    'fork',
+    'stack',
+    'cleanup',
+  ]);
   expect(workflow.jobs.publish.needs).toBe('identify');
   expect(workflow.jobs.publish.environment.name).toContain(
     "needs.identify.outputs.automatic == 'true' && 'fork-preview-trusted' || 'fork-preview'",
@@ -167,7 +168,7 @@ it('keeps the approved deployment on main and downloads only the verified CI art
   expect(
     steps.find((step) => step.uses?.startsWith('actions/download-artifact@')).with,
   ).toMatchObject({
-    'run-id': '${{ github.event.workflow_run.id }}',
+    'run-id': '${{ inputs.run_id }}',
     'artifact-ids': '${{ needs.identify.outputs.artifact_id }}',
     'digest-mismatch': 'error',
   });
@@ -181,14 +182,14 @@ it('routes both previews through one run without forwarding deployment tokens or
   expect(publish.env.PREVIEW_LABEL_ID).toBe('${{ needs.full-stack.outputs.label_id }}');
   expect(publish.needs).toEqual(['full-stack', 'preflight']);
   expect(router.jobs.cleanup.needs).toBe('publish-stack');
-  expect(Object.keys(router.on).sort()).toEqual(['schedule', 'workflow_run']);
+  expect(Object.keys(router.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
   const build = load('preview-build');
-  expect(build.on.pull_request.types).toEqual(['labeled', 'synchronize', 'unlabeled', 'closed']);
+  expect(build.on.pull_request.types).toEqual(['labeled']);
+  expect(build.on).toHaveProperty('workflow_call');
   expect(build.permissions).toEqual({ contents: 'read' });
-  expect(build.jobs.reconcile.steps).toHaveLength(1);
-  expect(build.jobs.reconcile.steps[0].uses).toBeUndefined();
   expect(build.jobs.build.if).not.toMatch(/closed|unlabeled/);
-  expect(router.jobs.cleanup.if).toContain('Reconcile full-stack PR #');
+  expect(router.jobs.cleanup.if).toContain("inputs.operation == 'cleanup'");
+  expect(load('cleanup-caches').on.pull_request.types).toEqual(['closed']);
   expect(router.jobs.cleanup.if).toContain("github.event_name == 'schedule'");
   for (const job of Object.values(router.jobs)) expect(job.permissions?.actions).not.toBe('write');
   for (const step of publish.steps.slice(2)) expect(step.if).toBe("steps.current.outputs.pr != ''");
@@ -202,24 +203,23 @@ it('routes both previews through one run without forwarding deployment tokens or
     '${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}',
   );
   for (const job of [router.jobs.identify, router.jobs['full-stack']]) {
-    expect(job.if).toContain("github.event_name == 'workflow_run'");
-    expect(job.if).toContain("github.event.workflow_run.path == '.github/workflows/ci-pr.yml'");
-    expect(job.if).not.toMatch(/workflow_run\.(name|display_title)\b/);
-    expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
-    expect(job.if).toContain("github.event.workflow_run.event == 'pull_request'");
+    expect(job.if).toContain("github.event_name == 'workflow_dispatch'");
+    expect(job.if).toContain("github.ref == 'refs/heads/main'");
+    expect(job.if).toContain("inputs.operation == 'fork'");
   }
-  expect(router.jobs['full-stack'].if).toContain(
-    "github.event.workflow_run.path == '.github/workflows/preview-build.yml'",
-  );
-  expect(router.jobs.identify.if).not.toContain('preview-build.yml');
+  expect(router.jobs['full-stack'].if).toContain("inputs.operation == 'stack'");
+  expect(router.jobs.identify.if).not.toContain("'stack'");
   const pr = load('ci-pr');
+  expect(pr.jobs['full-stack-build']).toEqual({
+    if: "github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')",
+    uses: './.github/workflows/preview-build.yml',
+    permissions: { contents: 'read' },
+  });
+  expect(load('ci')['run-name']).toBeUndefined();
   expect(pr['run-name']).toContain('github.event.number');
   expect(pr.on).toEqual({ pull_request: { branches: ['main'] } });
   expect(load('ci').on).toEqual({ push: { branches: ['main'] }, workflow_dispatch: null });
-  expect(router.on.workflow_run.workflows).toEqual([pr.name, load('preview-build').name]);
-  expect(router.on.workflow_run.workflows).not.toContain(load('ci').name);
-  expect(router['run-name']).toContain('github.event.workflow_run.display_title');
-  expect(router['run-name']).not.toContain('head_sha');
+  expect(router['run-name']).toContain('inputs.pr');
 });
 
 it('rejects server code and links, and ships only trusted Pages policies', ({ onTestFinished }) => {

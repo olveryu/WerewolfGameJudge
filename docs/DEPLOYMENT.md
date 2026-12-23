@@ -250,18 +250,39 @@ Keep **CI · Main**, **CI · PR**, **Preview · PR**, **E2E · Single Spec**, **
 and **Release** pinned via **Workflow options → Pin workflow**.
 **Internal · E2E Runner** is called by CI and both manual E2E workflows.
 Look for its jobs in the caller's run, not in its own run list.
-**Preview · PR** listens only for PR CI and preview build completions, never main CI. Full-stack
-deployment jobs run inside that same entry; scheduled and PR cleanup still run
-independently. GitHub creates the entry before evaluating job conditions, so
-ineligible events can still show one skipped run. Route completions by
-`workflow_run.path`, not `name` or `display_title`: a PR run name can include
-the PR number and title. Routing never replaces artifact and SHA verification.
+**Preview · PR** accepts dispatches on `main` and an hourly sweep. The private
+GitHub App filters completions before dispatch, not inside a skipped workflow.
+GitHub can still show a skipped read-only build for an unrelated label addition:
+the isolated `pull_request` build must not run fork code in a main-branch context.
+Main uses GitHub's default push title rather than the entire commit message.
 **Maintenance · Cache Cleanup** runs when a PR closes;
 **Maintenance · Reward Thumbnails** is a manual asset build. Pins and
 disabled states are repository settings, not part of workflow YAML. Reuse
 the single-spec and visual workflows for experiments where possible. When
 retiring a temporary workflow, disable it in Actions to retain its history
 without leaving it among the active workflows.
+
+### Preview router
+
+Install the private App on `olveryu/WerewolfGameJudge` only. Grant Actions
+read/write (required for dispatch), Pull requests read and mandatory Metadata
+read. Subscribe to Workflow run and Pull request. Use the HTTPS `/github`
+endpoint of `wwgj-preview-router` with a unique webhook secret. Keep the App
+private key, App ID and shared secret in that Worker only (`APP_PRIVATE_KEY`
+as multiline PEM, `APP_ID`, `WEBHOOK_SECRET`). Never give it Cloudflare tokens.
+
+From the worktree root, run `pnpm exec wrangler deploy --config scripts/preview-router/wrangler.toml`
+for observe mode. Use `pnpm exec wrangler secret put NAME --config scripts/preview-router/wrangler.toml`
+for each binding. Verify a signed ping
+and the installation delivery (`verified observe` checks token issuance and
+repository access). Redeliver failed events in GitHub App settings. After the
+dispatch workflow lands on main, use `pnpm exec wrangler deploy --config scripts/preview-router/wrangler.toml --var MODE:live`.
+A normal redeploy switches back to observe. For manual recovery dispatch
+`fork-preview.yml` on main with `operation` (`fork` for fork CI, `stack` for
+label builds or internal CI, `cleanup` for reconciliation), `pr`, and for
+publication the successful run's `run_id`, `attempt` and full `sha`.
+The workflow rechecks GitHub evidence; inputs alone never authorize deployment.
+Signed payloads are deduplicated for seven days after successful dispatch.
 
 ### Opt-in full-stack previews
 
@@ -281,10 +302,11 @@ can deploy changes from intermediate commits. Review the PR before labeling it.
 The owner label is rechecked before provisioning and activation. The registry
 no longer grants deployment authority.
 
-The read-only PR workflow also signals closure or label removal without building.
-This signal only requests reconciliation: the trusted `workflow_run` job checks
-the registry and live GitHub state before deleting anything. No Actions write
-permission or `pull_request_target` policy exception is needed. The hourly sweep
+Removing the label or closing a labeled PR signals reconciliation directly
+through the App, independently of cache cleanup. Unlabeled pushes start no separate build.
+This signal only requests reconciliation: the trusted main job checks
+the registry and live GitHub state before deleting anything. No workflow needs
+Actions write for previews or a `pull_request_target` exception. The hourly sweep
 also covers missed events and forks whose workflows have not been approved.
 
 A fresh D1 receives the PR migrations and shared
@@ -303,22 +325,26 @@ Never put either token in the PR build or deployed Worker.
 The read-only `pull_request` build uploads only the site, one Worker module and
 SQL, all from the same PR head. Older branches must sync `main` before opting
 in; the build checks for shared fixtures and runs the API resolver tests. In full-stack mode
-the client requires the exact HTTPS `wwgj-pr-<number>-<run>-<attempt>-web.<account>.workers.dev`
+the client requires the exact HTTPS `wwgj-pv-<number>-<run>-<attempt>-wwgj-sandbox-web.<account>.workers.dev`
 origin format and calls its sibling Worker without `-web`. Deployment never
 rewrites hashed JavaScript or boot metadata. Add sample data to
 `scripts/seed-words.mjs` when adding a word game; the local setup contract checks every
 registered game for a nonempty general draw pool. No PR seed script runs in the
-deployment job. Both CI and preview build completions trigger `workflow_run` on
-`main`. Only the later successful completion starts the deployment flow (run ID breaks
-timestamp ties). Both attempts, the PR and artifact are checked again before
-publication. Rerun the preview build if the artifact has expired. The frontend and API are separate
-`workers.dev` Workers (no Pages, DNS or production routes); clients need access
+deployment job. On a labeled push the read-only build runs inside PR CI and its
+artifact belongs to that CI attempt. Adding the label separately starts only the
+preview build, without rerunning CI. For that path the later successful completion
+starts deployment (run ID breaks timestamp ties). Both attempts, the PR and
+artifact are checked again before publication. If the artifact expires, rerun
+all jobs of the workflow that produced it. The frontend and API are separate
+native Worker Previews on `wwgj-sandbox-web` and `wwgj-sandbox` with base config
+ignored, per-revision secrets and isolated Durable Objects. D1 and R2 are provisioned
+separately. No production routes are involved; clients need access
 to that domain. The public PR comment is the live link. Use guests only. There
 are no production credentials, scheduled tasks, email or AI integrations.
 
 The first deployment creates a permanent management D1,
 `wwgj-preview-registry`, never bound to game Workers. Reserve this name,
-`wwgj-pr-<number>-<deployment run>-<attempt>` and its `-web` companion exclusively
+`wwgj-pv-<number>-<deployment run>-<attempt>` and the two sandbox parents exclusively
 for previews. Account mutations queue serially. At most three registered PRs
 and ten D1 databases including production, registry and staged replacements
 are allowed. One SQL update makes the verified candidate live and marks its
