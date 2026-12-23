@@ -51,7 +51,9 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
         props.nextPress === null ? (
           <RoomViewerNotice testId={TESTIDS.drawbluffViewerNotice}>等待房主继续</RoomViewerNotice>
         ) : (
-          <Button {...props.nextPress}>继续</Button>
+          <Button data-testid={TESTIDS.drawbluffNext} {...props.nextPress}>
+            继续
+          </Button>
         )
       }
     >

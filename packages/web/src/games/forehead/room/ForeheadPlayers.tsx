@@ -41,7 +41,9 @@ function PlayerItem({
           <span className="forehead-player-name">{entry.displayName}</span>
         </span>
         {cardId !== null && (
-          <strong className="forehead-player-word">{getForeheadCard(cardId).name}</strong>
+          <strong className="forehead-player-word" data-testid={TESTIDS.foreheadIdentity}>
+            {getForeheadCard(cardId).name}
+          </strong>
         )}
         <span className="forehead-player-progress">
           <ForeheadPenalty count={entry.penalty} />

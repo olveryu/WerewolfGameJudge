@@ -21,7 +21,11 @@ export function DrawbluffWordSelectTask({
       testId={TESTIDS.drawbluffWordSelectTask}
       footer={null}
     >
-      <DrawingWordChoiceButtons choices={options} chooseKey={chooseKey} />
+      <DrawingWordChoiceButtons
+        choices={options}
+        chooseKey={chooseKey}
+        testId={TESTIDS.drawbluffWordChoice}
+      />
     </RoomTaskFrame>
   );
 }

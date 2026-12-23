@@ -1,6 +1,6 @@
 # 画里有话（drawbluff）接入报告
 
-> 由 `corepack pnpm new-game drawbluff --feature identity=none --feature night=none --feature guidedNarration=none --feature stageDeadline=none --feature wordSupply=background --feature bots=enabled --feature stats=enabled --feature rewards=flat --production` 生成。三选一及共享逻辑已接入；E2E 按用户要求暂缓，上线准备仍未完成。
+> 由 `corepack pnpm new-game drawbluff --feature identity=none --feature night=none --feature guidedNarration=none --feature stageDeadline=none --feature wordSupply=background --feature bots=enabled --feature stats=enabled --feature rewards=flat --production` 生成。三选一、共享逻辑及功能 E2E 已接入，上线准备仍未完成。
 
 | 步骤         | 实施状态                                   | 尚需证据或操作                   |
 | ------------ | ------------------------------------------ | -------------------------------- |
@@ -9,9 +9,9 @@
 | 3 复盘       | 排名、逐画记录与作者已接线                 | 已看实际画作；真实过期媒体未验证 |
 | 4 奖励与战绩 | 已按确认口径接线，定向测试及本地入账通过   | 生产部署后仍须核对               |
 | 5 迁移       | 登记与词库迁移已编写，合同测试通过         | 上线前核对实际写入成本           |
-| 6 E2E        | 用户要求暂不编写                           | 模板未启用，不计作通过           |
+| 6 E2E        | 已启用四人完整对局并注册 CI                | 远端单 spec 验证待授权           |
 | 7 词库       | 模拟模型的生成、审核、发布、抽题测试通过   | 上线前准备审核通过的库存         |
-| 8 验证       | 定向检查及本地协议联机通过                 | 未编写或运行 E2E                 |
+| 8 验证       | 定向检查及本地协议联机通过                 | 远端 CI 待验证                   |
 | 9 上线       | 目录名单已注册，未部署；生产媒体规则已配置 | 用户将补题库                     |
 
 ## 生成摘要
@@ -55,7 +55,7 @@
 ### 生成文件
 
 - `docs/drawbluff-game-design.md`
-- `e2e/specs/drawbluff.spec.ts.tmpl`
+- [四人功能 E2E](e2e/specs/drawbluff.spec.ts)
 - `packages/api-worker/migrations/0102_drawbluff.sql`
 - `packages/api-worker/src/games/drawbluff/__tests__/publicUserStats.test.ts`
 - `packages/api-worker/src/games/drawbluff/__tests__/schemas.test.ts`
@@ -142,7 +142,7 @@
 - 根、Web、Worker 类型检查、Web 构建、Knip、CSS lint、改动文件 ESLint 和 Prettier、agent 文件检查及新游戏检查通过。
 - 独立 worktree 的本地 Worker 中，四个新注册账号通过 HTTP 命令和 WebSocket 完成一轮：12 个候选私密且互不重复，上传四幅 PNG，完成编答、投票、互动和揭晓。每人战绩为 1 局，本地账本各记 15 XP 和 1 个普通卡包；每人已见记录恰有四个选中的题目。账本重放幂等由 Worker 定向测试覆盖。
 - 390px 真实页面预览验证选词及提交后等待；观众看不到候选。700px 下房主可见三个选项，页面无水平溢出。此前 mock 对照和游客浏览器联机记录见下方；这些记录早于三选一调整。
-- 暂未编写或运行 E2E；上述协议联机不是四个真实浏览器页面联机。
+- 协议联机之外，功能 E2E 使用四个独立浏览器上下文，覆盖选题、画布上传、编答案、投票、揭晓、终局和重开。
 
 ## 三选一调整前的验证记录
 
@@ -172,7 +172,7 @@
 3. **本局复盘填空**：实现 `packages/web/src/games/drawbluff/review/toDrawbluffReviewDocument.ts` 和 `review/drawbluffReview.ts`，补齐 `review/__tests__/drawbluffReview.test.ts`。只用 `packages/web/src/features/room/review/types.ts` 的封闭 block vocabulary；需要新表达时先扩展平台。按批准玩法断言终局事实、参与者/身份/成绩归属、轮次标识、阶段可用性和观战者内容，不要只保留生成器的通用名单示例。局面 fixture `DRAWBLUFF_REVIEW_ROUNDS` 已注册，玩法变化时同步维护。
 4. **奖励与战绩口径确认**：明确批准 flat / levelRoll 和奖励数值；统计确定局/轮单位、事实归属、分母/零分母、时间精度、历史缺口、迁移和可见性/缓存策略。completed-games 只是基线；不需要额外指标也必须记录批准理由。每个批准指标都要在 engine `__tests__/publicStats.test.ts` 和 Worker `__tests__/publicUserStats.test.ts` 覆盖来源、单位、边界/零分母及所有权；只验证同步清单或 DTO 形状不算语义验收。保持冻结真人名单、作者过滤顺序及严格 legacy/v2 兼容；详见 [统计接线](.agents/skills/new-game/references/skeleton-and-wiring.md#statistics-and-settlement)。
 5. **审 migration**：生成器先在 node:sqlite 里按顺序重放现有全部迁移、按得到的实际 schema 做前置检查，再生成并试跑；它的产物只是起点，不是模板。提交前对照当前 schema 与本游戏需求手工审 `packages/api-worker/migrations/0102_drawbluff.sql`：只插 `game_types` 一行（`sort_order` 追加在末尾，与 `GAME_TYPES` 一致），不插词库行（词库游戏的 `word_games`/`word_categories` 行在第 7 步随供词迁移落地），不重建任何表；改了这份迁移就同步改 `contracts/d1MigrationManifest.json` 里它的 sha256；新增累计表的约束与外键按 [注册清单](.agents/skills/new-game/references/registration-checklist.md) 审。迁移规则见 `packages/api-worker/AGENTS.md`。
-6. **e2e 启用需用户批准**：`e2e/specs/drawbluff.spec.ts.tmpl` 默认不进 CI。批准后按 `new-e2e-spec` skill 改为真实多 context 测试，并将 spec 加入 `.github/workflows/ci.yml` 分片矩阵。
+6. **E2E 已获批准**：`e2e/specs/drawbluff.spec.ts` 已加入 `.github/workflows/ci-tests.yml` 分片矩阵。
 7. **词库（background）**：按已声明的供应模式实现 workflow，并为实际准备/后台供应流程补行为测试；同时登记 `packages/api-worker/src/games/registry.ts` 的 `workerWorkflows`（`workflowName: 'drawbluff-word-supply'`、`binding: 'DRAWBLUFF_WORD_SUPPLY'`、`exportName: 'DrawbluffWordSupplyWorkflow'`）、`packages/api-worker/src/index.ts`（`export { DrawbluffWordSupplyWorkflow } from './games/drawbluff/wordSupplyWorkflow';`）、`packages/api-worker/wrangler.toml` 的 `[[workflows]]` block（`binding = "DRAWBLUFF_WORD_SUPPLY"`），并运行 Wrangler 更新 `worker-configuration.d.ts`。架构合同核对 registry、部署配置与 Env 类型。注册迁移 `0102_drawbluff.sql` 只登记 `game_types`，不插词库行。加入共享供词契约须在这一步与全部适配一起手工完成，同一个提交落地：在 `GAME_WORD_GAMES` 加 `drawbluff`，并在同一步实现供词的新迁移里（与词表一起）插入 `word_games` 行与起始分类行——由 `--word-category` 输入渲染如下，审过再用：
 
 ```sql

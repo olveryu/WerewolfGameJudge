@@ -81,6 +81,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
             busy={drawingInFlight}
             disabled={props.elements.length === 0}
             submitKey={props.submitKey}
+            submitTestId={TESTIDS.drawbluffDrawingSubmit}
           />
         </>
       }
