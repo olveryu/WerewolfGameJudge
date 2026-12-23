@@ -373,7 +373,7 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
       `play:${NIGHT_END_AUDIO_KEY}`,
     ]);
     expect(audio.preload).toHaveBeenCalledWith(queued.templateRoles);
-    expect(vi.mocked(audio.playEffect).mock.calls).toEqual(
+    expect(vi.mocked(audio.playEffect).mock.calls.map(([key, ending]) => [key, ending])).toEqual(
       queue.map((effect) => [effect.audioKey, effect.isEndAudio]),
     );
     expect(vi.mocked(audio.stopBgm)).toHaveBeenCalledTimes(1);

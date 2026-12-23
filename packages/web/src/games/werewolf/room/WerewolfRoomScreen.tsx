@@ -330,6 +330,7 @@ function WerewolfRoomContent(
           />
 
           <RoomAudioResumeDialog
+            recovery={audioResume.recovery}
             visible={audioResume.isDue}
             onContinue={audioResume.continueGame}
           />

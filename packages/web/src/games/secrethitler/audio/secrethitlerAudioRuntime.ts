@@ -1,12 +1,12 @@
 import type { AudioEffect } from '@game-judge/game-engine/games/secrethitler/public';
 
-import type { AudioClip } from '@/features/product/model/AudioClip';
+import type { AudioClip, PlaybackObserver } from '@/features/product/model/AudioClip';
 import type { RoomBgmPlaybackPort } from '@/features/room/audio/useRoomBgmControl';
 
 import { getSecrethitlerPreloadAudio, resolveSecrethitlerAudio } from './secrethitlerAudioRegistry';
 
 export interface SecrethitlerAudioRuntime extends RoomBgmPlaybackPort {
-  readonly playEffect: (effect: AudioEffect) => Promise<void>;
+  readonly playEffect: (effect: AudioEffect, observe?: PlaybackObserver) => Promise<void>;
   readonly preload: () => void;
   readonly stopNarration: () => void;
   readonly stopBgm: () => void;
@@ -14,7 +14,7 @@ export interface SecrethitlerAudioRuntime extends RoomBgmPlaybackPort {
 
 /** Platform audio operations used by the Secret Hitler player. */
 export interface SecrethitlerAudioPlaybackPort extends RoomBgmPlaybackPort {
-  playClip(clip: AudioClip): Promise<void>;
+  playClip(clip: AudioClip, observe?: PlaybackObserver): Promise<void>;
   preloadClips(clips: readonly AudioClip[]): void;
   stop(): void;
   stopBgm(): void;
@@ -28,8 +28,8 @@ export class SecrethitlerAudioPlayer implements SecrethitlerAudioRuntime {
     this.#audioService = audioService;
   }
 
-  readonly playEffect = (effect: AudioEffect): Promise<void> =>
-    this.#audioService.playClip(resolveSecrethitlerAudio(effect.audioKey));
+  readonly playEffect = (effect: AudioEffect, observe?: PlaybackObserver): Promise<void> =>
+    this.#audioService.playClip(resolveSecrethitlerAudio(effect.audioKey), observe);
 
   readonly preload = (): void => this.#audioService.preloadClips(getSecrethitlerPreloadAudio());
 

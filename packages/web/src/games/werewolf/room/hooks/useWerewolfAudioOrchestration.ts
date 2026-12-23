@@ -67,7 +67,7 @@ function createWerewolfPlayerPort(
   session: WerewolfRoomSession,
 ): RoomAudioPlayerPort<AudioEffect> & { readonly stopNarration: () => void } {
   return {
-    playEffect: (effect) => audio.playEffect(effect.audioKey, effect.isEndAudio),
+    playEffect: (effect, observe) => audio.playEffect(effect.audioKey, effect.isEndAudio, observe),
     stopBgm: audio.stopBgm,
     stopNarration: audio.stopNarration,
     prepareQueue: () => {

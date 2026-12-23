@@ -129,7 +129,13 @@ Bind `useRoomAudioResume` and the existing `RoomAudioResumeDialog` to the shared
 reactive `isResumeRequired` signal. Re-entry and playback failure require a gesture
 to replay the complete pending batch, preserving engine-resolved cue keys and order.
 Preload, missing-asset, playback and cancellation failures leave the batch
-unacknowledged, log room/batch/cue context and keep recovery available.
+unacknowledged. Report the room, batch and playback stage, never cue keys or URLs.
+The shared foreground player bounds loading to 15 seconds and checks the media clock
+once a second. Ten seconds without foreground progress during start or playback
+rejects the clip, never acknowledges it. A visibility pause suspends these checks;
+returning starts a new check interval. There is no overall narration length limit.
+The host retries playback with “重新播放” or a completed batch's confirmation
+with “重新确认”; rejoining still uses “继续游戏”.
 Only completed narration may be acknowledged; an acknowledgement retry does not
 replay completed clips. Same-page connection-status changes do not create a new
 resume prompt, including while a durable acknowledgement is pending.

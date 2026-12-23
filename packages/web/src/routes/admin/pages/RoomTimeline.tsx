@@ -521,7 +521,16 @@ function RowDetails({
         if (row.code !== undefined) facts.push(['关闭码', String(row.code)]);
         if (row.revision != null) facts.push(['版本', String(row.revision)]);
         if (row.audioBatchId != null) facts.push(['语音批次', String(row.audioBatchId)]);
-        if (row.durationMs != null) facts.push(['耗时', formatDuration(row.durationMs)]);
+        if (row.retryCount != null && row.retryCount > 0)
+          facts.push(['重试次数', String(row.retryCount)]);
+        if (row.positionMs != null) facts.push(['播放位置', formatDuration(row.positionMs)]);
+        if (row.mediaReadyState != null) facts.push(['媒体就绪状态', String(row.mediaReadyState)]);
+        if (row.mediaPaused != null) facts.push(['媒体暂停', row.mediaPaused ? '是' : '否']);
+        if (row.durationMs != null)
+          facts.push([
+            row.audioStage == null ? '耗时' : '未推进时间',
+            formatDuration(row.durationMs),
+          ]);
         if (row.visible != null) facts.push(['页面', row.visible ? '前台' : '后台']);
         if (row.isReplay) facts.push(['重放', '重放已有结果']);
         if (row.phaseChanged !== undefined)

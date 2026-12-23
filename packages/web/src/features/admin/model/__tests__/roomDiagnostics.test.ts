@@ -70,6 +70,13 @@ describe('isAnomaly', () => {
 });
 
 describe('headline', () => {
+  it('distinguishes a foreground stall from a visibility pause and a confirmed recovery', () => {
+    const stalled = row('room.audio.stalled', { audioBatchId: 7, audioStage: 'starting' });
+    expect(headline(stalled)).toBe('播报 #7 启动停滞');
+    expect(isAnomaly(stalled)).toBe(true);
+    expect(isAnomaly(row('room.audio.interrupted'))).toBe(false);
+    expect(isAnomaly(row('room.audio.recovered'))).toBe(false);
+  });
   it('names the fact that matters, in Chinese, and keeps an unknown code as recorded', () => {
     expect(headline(row('room.link.changed', { phase: 'waiting', cause: 'network' }))).toBe(
       '连接：等待重连（网络断开）',

@@ -1,275 +1,238 @@
-/**
- * WebAudioStrategy — HTML Audio playback for foreground game audio.
- *
- * Responsibilities:
- * - Reuses a single Audio element (iOS Safari requires gesture-created Audio for cross-src autoplay)
- * - Waits for `canplaythrough` before calling play(), ensuring full buffering
- * - Retries load errors within a bounded buffering deadline
- *
- * Not responsible for:
- * - Playback ordering / orchestration logic
- *
- * Boundary constraints:
- * - Every load/play/stop path settles its Promise exactly once
- * - Eliminates "streaming stall" issues (partially buffered audio never firing `ended`)
- */
-
+import type { PlaybackObserver } from '@/features/product/model/AudioClip';
 import { audioLog } from '@/utils/logger';
 
 import { getUnlockedAudioElement } from './webAudioUnlock';
 
-/** Maximum time to buffer Web narration before reporting a load failure. */
 export const WEB_AUDIO_LOAD_TIMEOUT_MS = 15000;
-
-/**
- * Delay before resetting audio.src after a load error.
- * Gives the network a moment to recover before the browser re-fetches.
- */
 const LOAD_RETRY_DELAY_MS = 2000;
+const NO_PROGRESS_MS = 10000;
+const SAMPLE_MS = 1000;
 
-/** HTMLAudioElement player with preloading, load-failure retry, and visibility pause/resume. */
+type Stage = 'loading' | 'starting' | 'playing';
+
+/** One clip owns all callbacks, including those from a superseded play() promise. */
+class Playback {
+  #stage: Stage | 'paused' | 'settled' = 'loading';
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #retry: ReturnType<typeof setTimeout> | undefined;
+  #attempt = 0;
+  #lastProgress = 0;
+  #position = 0;
+  #loaded = false;
+  #started = false;
+
+  constructor(
+    private readonly audio: HTMLAudioElement,
+    private readonly url: string,
+    private readonly done: (error?: Error) => void,
+    private readonly observe?: PlaybackObserver,
+  ) {}
+
+  /** A page hidden during loading starts a fresh bounded load when visible again. */
+  load(): void {
+    this.#stage = 'loading';
+    this.#lastProgress = performance.now();
+    const ready = () => {
+      if (this.#stage !== 'loading') return;
+      this.#clearTimers();
+      this.#loaded = true;
+      this.#start(false);
+    };
+    this.audio.oncanplaythrough = ready;
+    this.audio.onerror = () => {
+      if (this.#stage !== 'loading' || this.#retry !== undefined) return;
+      this.#retry = setTimeout(() => {
+        this.#retry = undefined;
+        if (this.#stage === 'loading') this.#fetch(ready);
+      }, LOAD_RETRY_DELAY_MS);
+    };
+    this.#timer = setTimeout(() => {
+      this.#finish(new Error(`WEB audio load timed out after ${WEB_AUDIO_LOAD_TIMEOUT_MS}ms`));
+    }, WEB_AUDIO_LOAD_TIMEOUT_MS);
+    this.#fetch(ready);
+  }
+
+  #fetch(ready: () => void): void {
+    try {
+      this.audio.src = this.url;
+      this.audio.load();
+      if (this.audio.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+        ready();
+      }
+    } catch (error) {
+      this.#finish(new Error('WEB audio load failed', { cause: error }));
+    }
+  }
+
+  #start(resuming: boolean): void {
+    const attempt = ++this.#attempt;
+    this.#stage = 'starting';
+    this.audio.oncanplaythrough = null;
+    this.audio.onended = () => {
+      if (attempt === this.#attempt && this.audio.ended) this.#finish();
+    };
+    this.audio.onerror = () => {
+      if (attempt === this.#attempt) this.#finish(new Error('WEB audio playback failed'));
+    };
+    this.#lastProgress = performance.now();
+    this.#position = this.audio.currentTime;
+    this.#timer = setTimeout(this.#sample, SAMPLE_MS);
+    const fail = (cause: unknown) => {
+      if (attempt !== this.#attempt) return;
+      this.#finish(
+        new Error(resuming ? 'WEB resume play() rejected' : 'WEB play() rejected', { cause }),
+      );
+    };
+    try {
+      this.audio.play().then(() => {
+        if (attempt === this.#attempt) this.#markPlaying();
+      }, fail);
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  #markPlaying(): void {
+    this.#stage = 'playing';
+    if (!this.#started) {
+      this.#started = true;
+      this.observe?.({ kind: 'playbackStarted' });
+    }
+  }
+
+  // canplaythrough is an estimate. Only an advancing media clock renews the deadline.
+  readonly #sample = (): void => {
+    if (this.#stage !== 'starting' && this.#stage !== 'playing') return;
+    const now = performance.now();
+    if (this.audio.currentTime > this.#position) {
+      this.#position = this.audio.currentTime;
+      this.#lastProgress = now;
+      this.#markPlaying();
+    } else if (now - this.#lastProgress >= NO_PROGRESS_MS) {
+      this.#finish(new Error(`WEB audio ${this.#stage} made no progress`), true);
+      return;
+    }
+    this.#timer = setTimeout(this.#sample, SAMPLE_MS);
+  };
+
+  #clearTimers(): void {
+    clearTimeout(this.#timer);
+    clearTimeout(this.#retry);
+    this.#retry = undefined;
+  }
+
+  #finish(error?: Error, stalled = false): void {
+    const stage = this.#stage;
+    if (stage === 'settled') return;
+    this.#stage = 'settled';
+    ++this.#attempt;
+    this.#clearTimers();
+    this.audio.onended = null;
+    this.audio.onerror = null;
+    this.audio.oncanplaythrough = null;
+    if (error && error.name !== 'AbortError' && stage !== 'paused') {
+      this.observe?.({
+        kind: stalled ? 'stalled' : 'failed',
+        stage,
+        durationMs: Math.round(performance.now() - this.#lastProgress),
+        positionMs: Math.round(this.audio.currentTime * 1000),
+        readyState: this.audio.readyState,
+        paused: this.audio.paused,
+      });
+    }
+    this.done(error);
+  }
+
+  /** Cancel without treating a partial clip as completed. */
+  cancel(): void {
+    this.#finish(new DOMException('Narration playback stopped', 'AbortError'));
+  }
+
+  /** Only an explicit visibility pause suspends progress checks. */
+  pause(): void {
+    if (this.#stage === 'paused' || this.#stage === 'settled') return;
+    ++this.#attempt;
+    this.#clearTimers();
+    this.#stage = 'paused';
+    this.audio.pause();
+    this.observe?.({ kind: 'interrupted' });
+  }
+
+  /** Ignore foreground events that do not follow a visibility pause. */
+  resume(): void {
+    if (this.#stage !== 'paused') return;
+    if (this.#loaded) this.#start(true);
+    else this.load();
+  }
+}
+
+/** Reuse the gesture-authorized element, never the previous clip's lifecycle. */
 export class WebAudioStrategy {
   #audioElement: HTMLAudioElement | null = null;
   #volume = 1;
-  #loadAbortController: AbortController | null = null;
-  #settlePlayback: ((error?: Error) => void) | null = null;
-
+  #playback: Playback | null = null;
+  #hidden = false;
   readonly #preloadedAudios = new Map<string, HTMLAudioElement>();
 
-  /** Play `url`; resolve only on completion and reject on cancellation or failure. */
-  async play(url: string, label: string): Promise<void> {
-    audioLog.debug('WEB starting playback', { label, url });
-
+  /** Only a natural end resolves. Failure and cancellation reject. */
+  play(url: string, observe?: PlaybackObserver): Promise<void> {
     this.stop();
-
-    // Reuse gesture-authorized Audio element from webAudioUnlock, or create new.
-    if (!this.#audioElement) {
-      this.#audioElement = getUnlockedAudioElement() ?? new Audio();
-      audioLog.debug('WEB audio element acquired', {
-        label,
-        fromUnlock: this.#audioElement === getUnlockedAudioElement(),
-      });
-    }
-
-    const audio = this.#audioElement;
-    audio.volume = this.#volume;
-    const loadAbortController = new AbortController();
-    this.#loadAbortController = loadAbortController;
-
-    audio.src = url;
-
-    try {
-      await this.#waitForCanPlayThrough(audio, url, label, loadAbortController.signal);
-    } catch (error) {
-      if (this.#loadAbortController === loadAbortController) {
-        this.stop();
-      }
-      throw error;
-    }
-    if (this.#loadAbortController === loadAbortController) {
-      this.#loadAbortController = null;
-    }
-    loadAbortController.signal.throwIfAborted();
-
-    // Data is local — play() will not stall and onended will fire reliably.
-    await this.#playAndWaitForEnd(audio, label);
-  }
-
-  /**
-   * Wait until the audio element has enough data buffered to play through
-   * without interruption. If a network error occurs during loading, reset
-   * src after a delay to let the browser retry (the browser's internal
-   * fetch resumes automatically when network recovers for stalls, but
-   * fires `error` when the connection fully drops).
-   *
-   * Resolves when `canplaythrough` fires or cancellation is requested.
-   * Rejects after the bounded buffering deadline so orchestration can report
-   * the failure without acknowledging the authoritative batch.
-   */
-  #waitForCanPlayThrough(
-    audio: HTMLAudioElement,
-    url: string,
-    label: string,
-    signal: AbortSignal,
-  ): Promise<void> {
-    // Already buffered enough (e.g. from preload or browser cache)
-    if (audio.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
-      audioLog.debug('WEB already buffered', { label, readyState: audio.readyState });
-      return Promise.resolve();
-    }
-
     return new Promise<void>((resolve, reject) => {
-      let retryTimer: ReturnType<typeof setTimeout> | null = null;
-      let loadTimeout: ReturnType<typeof setTimeout> | null = null;
-      let isSettled = false;
-
-      function cleanup(): void {
-        if (retryTimer !== null) clearTimeout(retryTimer);
-        if (loadTimeout !== null) clearTimeout(loadTimeout);
-        signal.removeEventListener('abort', onAbort);
-        audio.oncanplaythrough = null;
-        audio.onerror = null;
-      }
-
-      function settle(error?: Error): void {
-        if (isSettled) return;
-        isSettled = true;
-        cleanup();
-        if (error) {
-          reject(error);
-        } else {
-          resolve();
-        }
-      }
-
-      function onAbort(): void {
-        settle();
-      }
-
-      const onReady = (): void => {
-        audioLog.debug('WEB canplaythrough fired', { label });
-        settle();
-      };
-
-      const onError = (): void => {
-        if (retryTimer !== null) return;
-
-        // The browser won't retry on its own after a hard error — we must re-assign src.
-        audioLog.warn('WEB load error, will retry', {
-          label,
-          mediaErrorCode: audio.error?.code,
-          mediaErrorMessage: audio.error?.message,
-        });
-
-        retryTimer = setTimeout(() => {
-          retryTimer = null;
-          if (signal.aborted) return;
-          audioLog.debug('WEB resetting src for retry', { label });
-          audio.src = url;
-          audio.load();
-        }, LOAD_RETRY_DELAY_MS);
-      };
-
-      audio.oncanplaythrough = onReady;
-      audio.onerror = onError;
-      if (signal.aborted) {
-        settle();
-        return;
-      }
-      signal.addEventListener('abort', onAbort, { once: true });
-      loadTimeout = setTimeout(() => {
-        settle(
-          new Error(`WEB audio load timed out after ${WEB_AUDIO_LOAD_TIMEOUT_MS}ms: ${label}`),
-        );
-      }, WEB_AUDIO_LOAD_TIMEOUT_MS);
-      audio.load();
-    });
-  }
-
-  /**
-   * Call play() and wait for `ended`. At this point data is fully buffered,
-   * so play() must succeed (gesture already authorized via webAudioUnlock)
-   * and `ended` will fire reliably.
-   *
-   * A rejected play() (for example autoplay policy) must propagate to recovery.
-   */
-  #playAndWaitForEnd(audio: HTMLAudioElement, label: string): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      let isSettled = false;
-
-      const settle = (error?: Error): void => {
-        if (isSettled) return;
-        isSettled = true;
-        audio.onended = null;
-        audio.onerror = null;
-        if (this.#settlePlayback === settle) this.#settlePlayback = null;
-        if (error) {
-          reject(error);
-        } else {
-          resolve();
-        }
-      };
-
-      this.#settlePlayback = settle;
-
-      audio.onended = () => {
-        audioLog.debug('WEB onended fired', { label });
-        settle();
-      };
-
-      audio.onerror = () => {
-        // Data is local after canplaythrough, so an error here is a fatal audio-subsystem bug.
-        const mediaError = audio.error;
-        audioLog.error('WEB playback error after canplaythrough', {
-          label,
-          mediaErrorCode: mediaError?.code,
-          mediaErrorMessage: mediaError?.message,
-        });
-        // A MediaError is not an Error and has no enumerable fields, so its message is the only
-        // part of it the rejection can carry.
-        settle(
-          new Error(`WEB playback error after canplaythrough: ${mediaError?.message ?? 'unknown'}`),
-        );
-      };
-
-      audioLog.debug('WEB calling audio.play()', { label });
-
-      audio.play().then(
-        () => {
-          audioLog.debug('WEB play() promise resolved', { label });
+      const audio = (this.#audioElement ??= getUnlockedAudioElement() ?? new Audio());
+      audio.volume = this.#volume;
+      const playback = new Playback(
+        audio,
+        url,
+        (error) => {
+          this.#playback = null;
+          if (error) {
+            reject(error);
+            this.#reset();
+          } else resolve();
         },
-        (err: unknown) => {
-          settle(new Error('WEB play() rejected', { cause: err }));
-        },
+        observe,
       );
+      this.#playback = playback;
+      if (this.#hidden) playback.pause();
+      else playback.load();
     });
   }
 
-  /** Stop current playback without reporting the interrupted clip as completed. */
+  #reset(): void {
+    const audio = this.#audioElement;
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  }
+
+  /** Release pending work before replacing the source. */
   stop(): void {
-    this.#loadAbortController?.abort();
-    this.#loadAbortController = null;
-    this.#settlePlayback?.(new DOMException('Narration playback stopped', 'AbortError'));
-    this.#settlePlayback = null;
-    if (this.#audioElement) {
-      audioLog.debug('WebAudioStrategy.stop: pausing audio element (keeping for reuse)');
-      this.#audioElement.pause();
-      this.#audioElement.onended = null;
-      this.#audioElement.onerror = null;
-      this.#audioElement.oncanplaythrough = null;
-      this.#audioElement.removeAttribute('src');
-      this.#audioElement.load();
-    }
+    if (this.#playback) this.#playback.cancel();
+    else this.#reset();
   }
 
-  /** Pause current playback (for visibility change). */
+  /** Suspend foreground audio while the page is hidden. */
   pause(): void {
-    this.#audioElement?.pause();
+    this.#hidden = true;
+    this.#playback?.pause();
   }
 
-  /** Resume playback if it was active before pause; a rejected resume fails that playback. */
+  /** Resume the current clip on return. */
   resume(): void {
-    const settle = this.#settlePlayback;
-    if (settle && this.#audioElement) {
-      this.#audioElement.play().catch((error: unknown) => {
-        settle(new Error('WEB resume play() rejected', { cause: error }));
-      });
-      audioLog.debug('resumed web audio');
-    }
+    this.#hidden = false;
+    this.#playback?.resume();
   }
 
   /** Playback volume (0.0–1.0), applied to the current element and every later play. */
   setVolume(volume: number): void {
     this.#volume = Math.max(0, Math.min(1, volume));
-    if (this.#audioElement) {
-      this.#audioElement.volume = this.#volume;
-    }
+    if (this.#audioElement) this.#audioElement.volume = this.#volume;
   }
 
   /** Start buffering one audio file for a faster first play. */
   preloadFile(key: string, url: string): void {
     if (this.#preloadedAudios.has(key)) return;
-
     const audio = new Audio();
     audio.preload = 'auto';
     audio.src = url;
@@ -277,7 +240,7 @@ export class WebAudioStrategy {
     this.#preloadedAudios.set(key, audio);
   }
 
-  /** Release the preloaded elements; the browser GC handles the rest. */
+  /** Release the preloaded elements. */
   clearPreloaded(): void {
     this.#preloadedAudios.clear();
     audioLog.debug('WebAudioStrategy: preloaded audio cleared');

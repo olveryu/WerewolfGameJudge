@@ -226,6 +226,53 @@ describe('room diagnostics', () => {
     expect(JSON.stringify(body)).not.toContain('private');
   });
 
+  it('keeps zero playback progress and a false pause flag without exposing the cue', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        expect(new URL(new Request(input).url).searchParams.get('query')).toContain(
+          'room.audio.stalled',
+        );
+        return Response.json({
+          data: [
+            {
+              roomCode: '4722',
+              roomId,
+              timestamp_precise: String(Date.now() - 1000) + '000000',
+              module: 'RoomDiagnostics',
+              message: 'private',
+              audioKey: 'private',
+              event: 'room.audio.stalled',
+              audioStage: 'starting',
+              durationMs: '10000',
+              positionMs: '0',
+              mediaPaused: 'false',
+              mediaReadyState: '4',
+              retryCount: 0,
+            },
+          ],
+        });
+      }),
+    );
+    const response = await adminRoutes.request(pathFor('client'), { headers }, bindings());
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      status: 'ok',
+      events: [
+        {
+          event: 'room.audio.stalled',
+          audioStage: 'starting',
+          durationMs: 10000,
+          positionMs: 0,
+          mediaPaused: false,
+          mediaReadyState: 4,
+          retryCount: 0,
+        },
+      ],
+    });
+    expect(JSON.stringify(body)).not.toContain('private');
+  });
+
   it('ends the Sentry reading when the next link has no results', async () => {
     vi.stubGlobal(
       'fetch',

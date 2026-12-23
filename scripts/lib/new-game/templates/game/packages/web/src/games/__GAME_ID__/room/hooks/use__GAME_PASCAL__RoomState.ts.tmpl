@@ -231,6 +231,7 @@ export function use__GAME_PASCAL__RoomState(
   const orchestration = use__GAME_PASCAL__AudioOrchestration({ session, isHost, audio: props.audio });
   const audioResume = useRoomAudioResume({
     isResumeRequired: orchestration.isResumeRequired,
+    recovery: orchestration.recovery,
     resume: orchestration.resumeAfterRejoin,
     onResumed: bgm.startBgmIfEnabled,
   });
