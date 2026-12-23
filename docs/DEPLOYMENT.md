@@ -306,7 +306,11 @@ dispatches; a pending Pages approval does not hold the full-stack queue.
 
 Receipts are keyed by mode, operation, PR, source run, attempt and SHA for seven
 days. Alarm failures back off; on retry exhaustion inspect Worker exceptions and
-redeliver the event in App settings. An ambiguous dispatch checks recent runs;
+redeliver the event in App settings. Replaying a stack completion rechecks the
+current CI/build pair and wakes an exhausted pair without restarting a successful
+one. Since CI reruns can reuse the same standalone build, each pair records
+matching dispatch IDs before sending. Only a new matching run in the latest
+100 main dispatches counts as evidence after a lost response;
 the executor serializes duplicates, checks the Pages bot marker and reuses the
 live stack. A crash between Pages upload and posting its comment can still leave
 an unreferenced Pages deployment. A dispatch acknowledgment is not deployment

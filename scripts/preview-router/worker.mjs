@@ -125,6 +125,14 @@ function revisionPair(decision) {
   return `${decision.ci}:${decision.build}-${decision.buildAttempt}:${decision.labelId}`;
 }
 
+async function matchingDispatches(read, path, inputs) {
+  const title = `Preview · ${inputs.operation} PR #${inputs.pr} · ${inputs.run_id}-${inputs.attempt}`;
+  const history = await read(`${path}/runs?event=workflow_dispatch&branch=main&per_page=100`);
+  return history.workflow_runs
+    .filter((item) => item.display_title === title)
+    .map((item) => item.id);
+}
+
 /** Serialize the durable receipt, not GitHub network I/O. */
 export class Delivery {
   constructor(state, env) {
@@ -138,9 +146,14 @@ export class Delivery {
       const { storage } = this.state;
       const previous = await storage.get('receipt');
       if (previous) {
-        if (previous.failed) {
+        // A source event can finish before its independent pair alarm fails.
+        // Replay the join; only a failed child receipt can be rearmed.
+        if (
+          previous.failed ||
+          (previous.done && receipt.inputs.operation === 'stack' && !receipt.pair)
+        ) {
           await storage.transaction(async (tx) => {
-            await tx.put('receipt', { ...previous, failed: false });
+            await tx.put('receipt', previous.failed ? { ...previous, failed: false } : receipt);
             await tx.setAlarm(Date.now());
           });
         }
@@ -192,17 +205,16 @@ export class Delivery {
       if (mode === 'live') {
         const cache = inputs.operation === 'cache';
         const path = `actions/workflows/${cache ? 'cleanup-caches' : 'fork-preview'}.yml`;
-        // A response can be lost after GitHub has already accepted a dispatch.
-        let accepted = false;
-        if (receipt.started && run) {
-          const title = `Preview · ${inputs.operation} PR #${inputs.pr} · ${inputs.run_id}-${inputs.attempt}`;
-          const history = await read(
-            `${path}/runs?event=workflow_dispatch&branch=main&per_page=100`,
-          );
-          accepted = history.workflow_runs.some((item) => item.display_title === title);
-        }
+        // A CI rerun may reuse a standalone build. Its older dispatch has the
+        // same title, so record existing run IDs on this pair before sending.
+        const matching =
+          run && (receipt.pair || receipt.started)
+            ? await matchingDispatches(read, path, inputs)
+            : [];
+        const before = receipt.before ?? matching;
+        const accepted = receipt.started && matching.some((id) => !before.includes(id));
         if (!accepted) {
-          await storage.put('receipt', { ...receipt, started: true });
+          await storage.put('receipt', { ...receipt, started: true, before });
           await api(`${base}/${path}/dispatches`, token, {
             ref: 'main',
             inputs: cache ? { pr: inputs.pr } : inputs,
