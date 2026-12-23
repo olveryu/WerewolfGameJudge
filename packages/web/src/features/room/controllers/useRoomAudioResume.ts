@@ -9,9 +9,11 @@
 
 import { useCallback, useEffect } from 'react';
 
+import type { RoomAudioOrchestration } from '@/features/room/audio/useRoomAudioOrchestration';
 import { setAlertBlocked } from '@/utils/alert';
 
 export interface RoomAudioResumeOptions {
+  readonly recovery?: RoomAudioOrchestration['recovery'];
   readonly isResumeRequired: boolean;
   /**
    * Replay the interrupted narration and ack it; resolves when the chain
@@ -23,11 +25,13 @@ export interface RoomAudioResumeOptions {
 }
 
 export interface RoomAudioResume {
+  readonly recovery?: RoomAudioOrchestration['recovery'];
   readonly isDue: boolean;
   readonly continueGame: () => void;
 }
 
 export function useRoomAudioResume({
+  recovery,
   isResumeRequired,
   resume,
   onResumed,
@@ -46,5 +50,5 @@ export function useRoomAudioResume({
     void resume();
   }, [onResumed, resume]);
 
-  return { isDue, continueGame };
+  return { isDue, continueGame, recovery: recovery ?? null };
 }

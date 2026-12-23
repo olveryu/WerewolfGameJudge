@@ -7,6 +7,7 @@ import { confirmAction } from '@/features/room/confirm';
 import { useRoomCommandSubmission } from '@/features/room/controllers/useRoomCommandSubmission';
 import {
   type RoomProfileSelection,
+  type RoomSeatRemoval,
   useRoomProfileController,
 } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
@@ -17,6 +18,7 @@ import {
   successfulRoomCommand,
   testRoomState,
 } from '@/test-utils/roomCommand';
+import { dismissAlert } from '@/utils/alert';
 import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 
@@ -27,6 +29,11 @@ vi.mock('@/utils/alertPresets', async (importOriginal) => ({
 }));
 
 vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
+
+vi.mock('@/utils/alert', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alert')>()),
+  dismissAlert: vi.fn(),
+}));
 
 vi.mock('@/utils/errorPipeline', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/errorPipeline')>()),
@@ -76,6 +83,7 @@ function deferredCommand() {
 function renderController(params: {
   readonly kickSeat?: (seat: number) => Promise<Outcome>;
   readonly leaveSeat?: () => Promise<Outcome>;
+  readonly seatRemoval?: () => RoomSeatRemoval<typeof state> | null;
 }) {
   const kickSeat = params.kickSeat ?? (async () => successfulRoomCommand(state, 'kick-unused'));
   const leaveSeat = params.leaveSeat ?? (async () => successfulRoomCommand(state, 'leave-unused'));
@@ -86,6 +94,7 @@ function renderController(params: {
       myUserId: 'user-self',
       submission,
       kickSeat,
+      seatRemoval: params.seatRemoval?.() ?? null,
       leaveSeat,
     });
     return { ...controller, commands: submission.commands };
@@ -275,5 +284,85 @@ describe('useRoomProfileController', () => {
     expect(result.current.selection?.isSelf).toBe(true);
     expect(() => result.current.leaveSelf()).toThrow('Cannot leave a numbered seat');
     expect(() => result.current.kick(0)).toThrow('does not match kick seat');
+  });
+
+  describe('with the game’s own removal', () => {
+    /** The kick key's press, as the card makes it. */
+    function pressKick(current: {
+      readonly selection: RoomProfileSelection | null;
+      readonly commands: KeyGroup;
+    }) {
+      const kickKey = current.selection?.kickKey;
+      if (kickKey === null || kickKey === undefined) throw new Error('expected a removal key');
+      const press = resolveSubmitKey(current.commands, kickKey).onClick;
+      if (press === undefined) throw new Error('expected the removal key to be pressable');
+      act(() => press());
+    }
+
+    it('asks with the player, the seat and the consequence, and sends the game’s command', async () => {
+      const removal = deferredCommand();
+      const kick = deferredCommand();
+      const { result } = renderController({
+        kickSeat: kick.command,
+        seatRemoval: () => (target) => ({
+          subject: `1:${target.seat}`,
+          consequence: '移出后转为旁观',
+          execute: removal.command,
+        }),
+      });
+      act(() => result.current.open(otherPlayer));
+      pressKick(result.current);
+      const confirmation = vi.mocked(confirmAction).mock.calls[0]?.[0];
+      if (confirmation === undefined) throw new Error('expected a removal question');
+      expect(confirmation).toMatchObject({
+        label: '将5号「其他玩家」移出座位？',
+        body: '移出后转为旁观',
+        tone: 'danger',
+        confirmText: '移出座位',
+      });
+      expect(removal.command).not.toHaveBeenCalled();
+
+      act(() => confirmation.onConfirm());
+      await waitFor(() => expect(removal.command).toHaveBeenCalledTimes(1));
+      expect(isHeld(result.current)).toBe(true);
+      await act(async () => removal.settle(successfulRoomCommand(state, 'removed')));
+      expect(result.current.selection).toBeNull();
+      expect(kick.command).not.toHaveBeenCalled();
+    });
+
+    it('takes the question back when the seat no longer holds the player asked about', () => {
+      vi.mocked(confirmAction).mockImplementationOnce(({ onShown }) => onShown?.(7));
+      let subject = '1:4:user-other';
+      const { result, rerender } = renderController({
+        seatRemoval: () => () => ({
+          subject,
+          consequence: '移出后转为旁观',
+          execute: async () => successfulRoomCommand(state, 'unused'),
+        }),
+      });
+      act(() => result.current.open(otherPlayer));
+      pressKick(result.current);
+      rerender();
+      expect(dismissAlert).not.toHaveBeenCalled();
+      subject = '1:4:user-third';
+      rerender();
+      expect(dismissAlert).toHaveBeenCalledExactlyOnceWith(7);
+    });
+
+    it('offers no key where the game answers no removal, and none for oneself', () => {
+      const none = renderController({ seatRemoval: () => () => null });
+      act(() => none.result.current.open(otherPlayer));
+      expect(none.result.current.selection?.kickKey).toBeNull();
+
+      const any = renderController({
+        seatRemoval: () => () => ({
+          subject: 'any',
+          consequence: '',
+          execute: async () => successfulRoomCommand(state, 'unused'),
+        }),
+      });
+      act(() => any.result.current.open(self));
+      expect(any.result.current.selection?.kickKey).toBeNull();
+    });
   });
 });

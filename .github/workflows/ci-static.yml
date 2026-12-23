@@ -1,0 +1,64 @@
+name: Internal · Static Checks
+on:
+  workflow_call:
+    outputs:
+      required-passed:
+        description: Both static checks must run and succeed.
+        value: ${{ jobs.quality.result == 'success' && jobs.lint.result == 'success' }}
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      - uses: pnpm/action-setup@v5.0.0
+
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build, typecheck workspace and check unused code
+        run: pnpm exec turbo run build typecheck knip
+
+      - name: Check agent configuration drift
+        run: pnpm run validate:agents
+
+  # ESLint, Stylelint and the format check run as their own job so they parallelize with
+  # quality / test-root instead of serializing inside quality.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      - uses: pnpm/action-setup@v5.0.0
+
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      # ESLint applies eslint-suppressions.json itself and fails on entries no longer needed.
+      - name: Lint
+        run: pnpm run lint
+
+      # Stylelint applies stylelint-suppressions.json itself.
+      - name: Stylelint
+        run: pnpm run lint:css
+
+      # Stylelint does not fail on suppressions a fix left unused (ESLint does): rewriting the
+      # file must change nothing, so a fixed entry is removed in the same pull request.
+      - name: Stylelint suppressions are current
+        run: |
+          pnpm run lint:css:suppress
+          git diff --exit-code -- stylelint-suppressions.json
+
+      - name: Format check
+        run: pnpm run format

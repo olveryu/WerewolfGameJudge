@@ -58,7 +58,12 @@ function session() {
   let nowMs = 1000;
   let commandNumber = 0;
   let state: StoryRelayState = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4, transitionDurationSeconds: 0 },
+    {
+      ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource: 'free',
+      numberOfPlayers: 4,
+      transitionDurationSeconds: 0,
+    },
     { roomCode: '1234', hostUserId: 'host', nowMs, commandId: 'create' },
   );
   const send = (command: StoryRelayCommand, controlledSeat: number | null = null) => {
@@ -110,20 +115,6 @@ function session() {
       send({ type: 'storyrelay.game.begin' });
     },
     finishStep() {
-      for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
-        const task = getStoryRelayTaskForSeat(state, seat);
-        if (task === null) throw new Error('Missing task');
-        send(
-          {
-            type: 'storyrelay.task.ready.set',
-            roundId: task.roundId,
-            stepIndex: task.stepIndex,
-            chainId: task.chainId,
-            isReady: true,
-          },
-          seat === 0 ? null : seat,
-        );
-      }
       for (let seat = 0; seat < 4; seat += 1) {
         const task = getStoryRelayTaskForSeat(state, seat);
         if (task === null) throw new Error('Missing task');
@@ -138,6 +129,7 @@ function session() {
           seat === 0 ? null : seat,
         );
       }
+      this.settle();
     },
     settle() {
       if (state.deadlineAt === null) throw new Error('Missing deadline');

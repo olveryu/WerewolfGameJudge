@@ -807,6 +807,8 @@ Web 客户端在房间的 WebSocket 上发送 `COMMAND`，用 `commandId` 关联
 5. 按持久化 `game_type` 解析 Worker game module。
 6. 使用 module 的 runtime schema 解析 command。
 7. 检查 `commandId` 是否已经完成，并验证 receipt 绑定的 actor、controlled seat 和 request JSON。
+   已完成则返回原版本的回执。局中会收回私密信息的 `perViewer` 游戏可声明 `replaysCurrentState`：
+   decision 与 outcome 不变，快照改用房间当前的 state 与 revision，避免按当时的权限投影旧快照。
 8. 首次执行时生成并持久化 server `randomSeed`，调用 typed engine `decide`，传入 actor context。
 9. `reject` decision 不写 state/event/effect，但写入绑定请求的 terminal rejection receipt；否则相同
    `commandId` 在 state 改变后重试可能变成一条新动作。

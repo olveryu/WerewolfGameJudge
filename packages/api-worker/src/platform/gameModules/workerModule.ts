@@ -65,6 +65,8 @@ export interface WorkerModuleCommittedDecision<
   readonly outcome: CommittedCommandOutcome;
   readonly previousLifecycle: CommonGameLifecycle;
   readonly lifecycle: CommonGameLifecycle;
+  readonly phaseChanged: boolean;
+  readonly quietSuccess: boolean;
 }
 
 export type WorkerModuleDecision<TState extends BaseGameState<string>, TEffect extends GameEffect> =
@@ -151,6 +153,9 @@ export interface WorkerGameModuleDefinition<
   readonly gameType: TGameType;
   readonly engine: TEngine;
   readonly stateCodec: GameStateCodec<TState>;
+  /** Compare only progress markers. Never send phase names or step identifiers to logs. */
+  hasPhaseChanged?(previous: TState, next: TState): boolean;
+  readonly quietSuccessCommands?: readonly NoInfer<TPublicCommand['type']>[];
   readonly snapshotDelivery:
     | { readonly kind: 'shared'; readonly projectStateForUser?: never; readonly viewCodec?: never }
     | {
@@ -158,6 +163,8 @@ export interface WorkerGameModuleDefinition<
         readonly projectStateForUser: (state: TState, userId: string) => BaseGameState<TGameType>;
         /** Only needed when the wire view differs from authoritative state. */
         readonly viewCodec?: GameStateCodec<BaseGameState<TGameType>>;
+        /** See `RuntimeWorkerGameModule.snapshotDelivery`. */
+        readonly replaysCurrentState?: boolean;
       };
   readonly createConfigSchema: ZodType<TConfig>;
   readonly publicCommandSchema: ZodType<TPublicCommand>;
@@ -592,6 +599,14 @@ function buildWorkerGameModule<
       );
     }
 
+    const previousLifecycle = engine.getLifecycle(state);
+    const lifecycle = engine.getLifecycle(nextState);
+    const phaseChanged =
+      previousLifecycle !== lifecycle ||
+      (definition.hasPhaseChanged?.(state, nextState) ??
+        ('phaseRevision' in state && 'phaseRevision' in nextState
+          ? state.phaseRevision !== nextState.phaseRevision
+          : 'phase' in state && 'phase' in nextState && state.phase !== nextState.phase));
     return {
       kind: 'commit',
       commandType: command.type,
@@ -600,8 +615,13 @@ function buildWorkerGameModule<
       effects: decision.effects,
       broadcast: decision.broadcast,
       outcome: decision.outcome,
-      previousLifecycle: engine.getLifecycle(state),
-      lifecycle: engine.getLifecycle(nextState),
+      previousLifecycle,
+      lifecycle,
+      phaseChanged,
+      quietSuccess:
+        !phaseChanged &&
+        decision.outcome.kind === 'success' &&
+        definition.quietSuccessCommands?.some((type) => type === command.type) === true,
     };
   };
 
@@ -722,6 +742,7 @@ export function registerWorkerGameModule<
         ? delivery
         : {
             kind: 'perViewer',
+            replaysCurrentState: delivery.replaysCurrentState,
             prepare(value) {
               const state = module.parseState(value);
               const codec = delivery.viewCodec ?? module.stateCodec;

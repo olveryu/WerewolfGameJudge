@@ -2,7 +2,6 @@
 
 import {
   getStoryRelayOccupiedSeatCount,
-  getStoryRelayTaskForSeat,
   type StoryRelayCommand,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
@@ -34,13 +33,11 @@ import {
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
+import { createRelayWordSettings } from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import { buildLobbyHostStartMessage } from '@/features/room/model/RoomPlayerActions';
 import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
-import type {
-  RoomSeatDataSource,
-  RoomSeatStatusBadge,
-} from '@/features/room/model/RoomSeatDataSource';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { submissionStatusBadge } from '@/features/room/model/RoomStage';
@@ -55,7 +52,7 @@ export function createStoryRelayRoomSummarySettings(
 ): readonly { readonly label: string; readonly value: string }[] {
   return [
     { label: '总棒数', value: `${config.numberOfPlayers} 棒` },
-    { label: '写作时限', value: formatDurationOption(config.writingDurationSeconds) },
+    ...createRelayWordSettings(config, '自由出题'),
     { label: '过渡间隔', value: formatDurationOption(config.transitionDurationSeconds) },
     {
       label: '每段停留',
@@ -96,20 +93,12 @@ export function createStoryRelaySeatDataSource(
     isLobby: state.phase === 'lobby',
     gameName: 'StoryRelay',
     resolveStatusBadge: (seat, player) => {
-      const task = getStoryRelayTaskForSeat(state, seat);
-      const statusBadge: RoomSeatStatusBadge | null =
-        state.phase === 'answering'
-          ? submissionStatusBadge(
-              { done: '已准备', pending: '写作中' },
-              state.readySeats.includes(seat),
-            )
-          : state.phase === 'settling'
-            ? submissionStatusBadge(
-                { done: '已收稿', pending: '待收稿' },
-                task?.isSubmitted === true,
-              )
-            : null;
-      return player === null ? null : statusBadge;
+      return player !== null && state.phase === 'answering'
+        ? submissionStatusBadge(
+            { done: '已提交', pending: '写作中' },
+            state.readySeats.includes(seat),
+          )
+        : null;
     },
   });
 }

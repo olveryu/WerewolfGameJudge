@@ -75,15 +75,18 @@ describe('Story Relay Worker', () => {
       storyRelayPublicCommandSchema.safeParse({ type: task.type, text: task.text }).success,
     ).toBe(false);
     expect(
-      storyRelayPublicCommandSchema.safeParse({ ...task, text: '文'.repeat(513) }).success,
+      storyRelayPublicCommandSchema.safeParse({ ...task, text: '文'.repeat(51) }).success,
     ).toBe(false);
+    expect(
+      storyRelayPublicCommandSchema.parse({ ...task, prompt: '题', text: '题' + '文'.repeat(49) }),
+    ).toMatchObject({ prompt: '题' });
     expect(storyRelayPublicCommandSchema.safeParse({ ...task, text: '\n  ' }).success).toBe(false);
     expect(
       storyRelayPublicCommandSchema.safeParse({ ...task, userId: 'impersonation' }).success,
     ).toBe(false);
   });
 
-  it('accepts only the internal settle command on the internal schema', () => {
+  it('accepts the settle command only on the internal schema', () => {
     expect(
       storyRelayInternalCommandSchema.parse({ type: 'storyrelay.phase.settleExpired' }),
     ).toEqual({ type: 'storyrelay.phase.settleExpired' });
@@ -133,4 +136,16 @@ describe('Story Relay Worker', () => {
       }).success,
     ).toBe(false);
   });
+});
+
+it('rejects the obsolete readiness command', () => {
+  expect(
+    storyRelayPublicCommandSchema.safeParse({
+      type: 'storyrelay.task.ready.set',
+      roundId: 'r',
+      chainId: 'c',
+      stepIndex: 0,
+      isReady: true,
+    }).success,
+  ).toBe(false);
 });

@@ -32,3 +32,15 @@ describe('Pictionary public command schema', () => {
     expect(pictionaryPublicCommandSchema.parse(command)).toEqual(command);
   });
 });
+
+it('rejects the obsolete readiness command', () => {
+  expect(
+    pictionaryPublicCommandSchema.safeParse({
+      type: 'pictionary.task.ready.set',
+      roundId: 'r',
+      chainId: 'c',
+      stepIndex: 0,
+      isReady: true,
+    }).success,
+  ).toBe(false);
+});

@@ -134,7 +134,9 @@ The card-pack opening has its own scoped palette too, `packStageColors` (`--pack
 hands it on through stage-scoped properties: the shared `Button`'s `stage-secondary` key reads
 `--stage-key-*` (a translucent veil of the ivory type, so it never outweighs the stage's one primary
 key), and every focus ring on the stage reads `--stage-focus` (the ivory; the theme's primary ring
-is under 3:1 on the ink). Another dark stage that needs these keys names its own `--stage-key-*`.
+is under 3:1 on the ink). Another dark stage that needs these keys names its own `--stage-key-*`;
+a stage whose own filled key is the shared one (the boot splash's refresh once loading has failed)
+names `--stage-key-primary-*` for the `stage-primary` key.
 
 ## Typography
 
@@ -173,6 +175,17 @@ region, which keeps its scrollbar, fades only its bottom edge while more content
 fade would cover heads pinned to the top) and shows no fade when the content fits. The fade band is
 a pair of custom properties overridden together on the user's own class, from a size and range pair
 defined together in `tokens.css`. A page never writes its own scroll fade.
+
+A region bounded by fixed chrome, or whose text must stay legible to its edge, takes a scroll
+shadow instead of a fade (Modern Web Guidance `scrollability-affordance-hints`): the pinned row of
+a dialog's keys or the action zone's lookup bar (`pinnedEndRow`), and a region between fixed blocks
+(`scrollEdge`, `SHADOW_SCROLLER_CLASS`), with a shadow over its top edge once content has scrolled
+under it and over its bottom edge while more lies below. Content in such a region is marked in
+whole units (`WHOLE_UNIT_CLASS`: a key row, a line, a track, a secondary section's heading with its
+first key row); where the region is sized to the window, it ends under the last unit that fits
+(`fitWholeUnits`), so at rest no half line or empty key frame shows and no empty band is left where
+a unit lies past the edge. Units marked `LEAD_UNIT_CLASS` (the status sentence, the viewer's own
+step) take the height first.
 
 ## Elevation & Depth
 
@@ -469,9 +482,12 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   `srcset` and `sizes` (`ResponsiveImage`, `utils/corsImage.ts`), so the warmed candidate is the one
   the page picks. The game picker's entry page warms both tiers' shelves
   (`gamePickerTierEntryImages`), and a guide shelf the covers of the guides it opens
-  (`useWarmGamePickerGuides`). The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the stack that shows
-  it retires it once mounted, so the page rendered next draws and warms the following visit's
-  cover. The collection grids (appearance, unlocks, shard exchange) show their first fifteen cells
+  (`useWarmGamePickerGuides`). The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the
+  page shows it on its stack and retires it once mounted (`useStackLook`), so the page rendered next
+  draws and warms the following visit's cover. The opening is not a push: it shows the pack in the
+  stack's look, already loaded, and warms the next pack of a run while one is on screen; the
+  stack's next look is drawn once the opened pack is confirmed and warmed at once. The
+  collection grids (appearance, unlocks, shard exchange) show their first fifteen cells
   eagerly on every tab, avatars and reward stills alike (`features/product/collectionGrid.ts`:
   three columns and at most five rows at 390px); each page opens on its avatar tab, so only those
   avatars are entry images;
@@ -801,7 +817,9 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   switcher under a compact keyboard layout) is `FieldShortcut`: a label bound to the target field
   whose press never takes focus. It is not a key and not focusable; keyboard and screen-reader
   users reach the target field itself, so a row of shortcuts is `aria-hidden`.
-- **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`.
+- **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`; one or
+  several of a few pictured options are `OptionTiles`, a grid of native check boxes whose whole tile
+  is the label.
 - **Keys come in two kinds** (`components/keyPress.ts`). A _submit key_
   (`SubmitKey {key, label, action, ask?}`) starts async work: `action` returns a promise, and
   `ask(run)` is an optional question asked first (a confirmation, a prompt, a file picker) whose
@@ -850,12 +868,12 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   `pressSubmitKey(group, key)` (`resolveSubmitKey`), which starts and logs the work
   (started, settled with its duration, rejected); a rejected press frees the group for a retry and
   the press presents its own failure; a press that reaches a group already in flight bypassed the
-  key components and is a program error, logged with scope and key and thrown. A form binds its
-  submission with `formSubmission(group, key)` (`keys.form(key)` in a page): `onSubmit` goes on the
-  `<form>` and its `type="submit"` key carries the same `submit`. A gesture surface that is not a
-  key calls `pressSubmitKey` itself: the room title's long press (after reading
-  `group.running()`), the WeChat entry's automatic attempt in its mount effect
-  (`WechatLoginEntry`), and the decrypto encryptor drop-down, which submits on pick inside a
+  key components and is a program error, logged with scope and key and thrown. A page form binds
+  submission with `keys.form(key)`: `onSubmit` goes on the `<form>` and its `type="submit"` key
+  carries the same `submit`. Editable room tasks use `SubmissionControls` instead: only the
+  completion key submits, not Enter in the field. A gesture surface that is not a
+  key calls `pressSubmitKey` itself: the WeChat entry's automatic attempt in its mount effect
+  (`WechatLoginEntry`) and the decrypto encryptor drop-down, which submits on pick inside a
   `DraftFieldset` that freezes it while the room group runs (`DecryptoTeamSetup`).
 - **A draft freezes with its work.** The fields a submit key sends sit in `DraftFieldset` (a
   `<fieldset disabled>` named by its visually hidden `<legend>`), which reads the group from
@@ -1132,7 +1150,7 @@ the caller's meaning, which lint cannot tell: every new notice raised from a bac
 uses `toast.arrival`. Open modals register through `AppDialog.Root` / `AppDrawer.Root`
 (`components/modalPresence.ts`); every `DecisionDialog` and root names itself with `logName` (the
 component name, followed by `「…」` with its title or kind when one component shows different
-content, e.g. `BottomSheet「本局配置」`), which the debug panel shows for what held a notice. A
+content, e.g. `BottomSheet「本局配置」`), so debug logs identify what held a notice. A
 session change drops the waiting notices.
 
 **A command waiting for the link.** A room command sent while the room link is not live is held and
@@ -1151,14 +1169,77 @@ confirmation squeezed into an `InfoSheet`'s content is a decision: ask through `
 decision that must stay centred (the Avalon quest card, the MVP and review-access picks)
 stays class 1 even though it lists seats.
 
-**Wide windows.** From 600px (the Material 3 compact-window limit, `SHEET_DOCK_MAX_VIEWPORT` in
-`components/sheetSize.ts`, the one copy, asked through `isSheetDocked` with the one measure
+**Window classes.** A window is classed by `theme/windowClass.ts`, the one copy: compact below
+600px wide, expanded from 840px (Material 3), and compact-height below 480px. Every viewport media
+query, `matchMedia` query and script comparison of a viewport measure with a constant uses these
+constants. Two lint rules hold this. Stylelint `media-feature-name-value-allowed-list`
+(`stylelint.config.mjs`) allows a viewport `width`/`height` media feature only at a window class or
+at a content threshold registered for that one stylesheet with its reason
+(`WINDOW_MEDIA_THRESHOLDS`). ESLint (`eslint.config.mjs` `VIEWPORT_READ`) lets only
+`theme/windowClass.ts` read the viewport (`innerWidth`, `innerHeight`, `outerWidth`, `outerHeight`,
+`visualViewport`, `screen`, `documentElement.clientWidth`/`clientHeight`, a size `matchMedia`
+query); everything else reads it through `useViewportWidth`, `readWindowSize` or
+`getVisualViewport` there. Neither rule follows a measured width into a comparison: a script
+threshold is a named constant beside its reason, checked in review. A threshold of a component's
+own width is a container query, not a viewport one; no Stylelint rule checks container query
+values.
+
+**Room arrangement.** `features/room/hooks/useRoomLayout.ts` measures the space below the
+room header or stage HUD, before a temporary keyboard inset. **Split** when two 300px panes fit
+and stacking a 4:3 surface and two 44px control rows would exceed that space; **column**
+otherwise. This is a layout budget, not a device or orientation check. Stylesheets read the decision
+from `data-arrangement`, never from their own orientation query, and one DOM tree serves both, so a
+rotation never remounts the room (a folded card, an in-flight key and the seat scene keep their
+state).
+
+- **Column.** The context header, the information (status bar, configuration card, history
+  tracks) and the seats scroll together in one column, the action zone docked below it across the
+  window's width. No block is hidden by the window's height, and only the seat tiles size to it; a
+  short window scrolls the column. The seat board's column count and pagination follow its own
+  width after gutters (`useSeatColumns`); a tile is at most `--size-seat-tile-max` (16dvh)
+  wide, the spare width set between the tiles
+  so the first and last stay against the board's edges.
+- **Split (seats rooms).** The seat pane takes the window's height under the header on the
+  inline-start side; a side column `--size-room-side-column` wide stands beside it, the context
+  header and the information at its top and the action zone, a card, at its foot
+  (`RoomShell.css`, a subgrid of the room content). The seat count decides the columns (three up to
+  six seats, five as three and two; four up to twelve; five beyond), and the pane's height sizes
+  the tiles so three rows fit it (`.seat-grid[data-fit='pane']`, container units of the pane), the
+  board centred with the spare space spread evenly. Height goes by need, in whole units
+  (`useRoomWholeUnitFit`, measured on resize): the lead units of the information and then of the
+  zone (the status sentence, the viewer's own step) are placed first, then the rest (the records,
+  the host's section), each region stopping at the first unit that does not fit; a region that
+  holds none of its units takes what the other leaves. The information then scrolls under its
+  shadows and the zone under its pinned lookup row (or, with no lookup row, under a shadow), each
+  ending under its last whole unit; the height no unit takes goes to the space between the two
+  cards, the zone staying at the column's foot. In the column arrangement the docked zone does the
+  same within its height cap, the height it leaves going to the seats.
+- **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
+  the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
+  guess log) and the footer in the side column. Each canvas fits its box at 4:3
+  (`features/drawing/components/drawingFit`). The split arrangement is the only side-by-side
+  room layout: in the column arrangement a canvas task is one column at any width, the canvas over its
+  footer (DrawGuess: the latest two guesses and the log's count, opening the full log).
+  The shared canvas column grows up to 960px. Text tasks stay in a 430px reading column
+  unless a wider content cap is supplied. Games supply content, not window measurements.
+
+The configuration card is collapsed by default once roles are dealt and opens with one tap.
+Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside
+their reason in `tokens.css`, not window breakpoints.
+
+A dialog answered with choice cards (a vote, a quest card, a policy) lays its body out with
+`ChoiceDialogBody`: what the choice is about, then the cards, in the dialog's column; in a
+compact-height window (below `WINDOW_COMPACT_MAX_HEIGHT`) the two stand side by side so the cards
+stay in view whole above the pinned keys.
+
+**Wide windows.** From 600px (the compact window class's end, read in `components/sheetSize.ts`
+as `SHEET_DOCK_MAX_VIEWPORT` and asked through `isSheetDocked` with the one measure
 `useViewportWidth`, also by the drawing toolbar's colour panel) a sheet
 leaves the bottom edge and sits centred in the screen gutter as a card as tall as its content, all
 corners rounded, no grabber and no drag, entering with the card's pop instead of the slide; the
 placement follows the viewport on the same drawer, so a resize never remounts a form. A record's
 details opened from a list (the admin user, agent and word details) pass `presentation="side"` and
-dock full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`); a step the
+dock full height against the inline-end edge from 840px (the expanded window class, `SIDE_PANEL_MIN_VIEWPORT`); a step the
 room requires (the decrypto team setup, `onClose: null`), the admin agent form, and a panel whose
 body has its own drag gesture (the word category manager's drag-to-reorder rows, where a docked
 sheet's content drag would claim the same press) pass `presentation="centered"` and stay a card at

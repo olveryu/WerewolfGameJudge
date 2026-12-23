@@ -268,6 +268,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/games/drawguess/room/DrawGuessRoomScreen.tsx': "the round's final drawing",
   'packages/web/src/games/drawbluff/room/stage/DrawbluffPictureFrame.tsx':
     'the drawing being guessed',
+  'packages/web/src/games/forehead/components/ForeheadCardArt.tsx':
+    "a card's picture (a placeholder of the same size when it fails, logged) and the 💩 mark",
   'packages/web/src/games/pictionary/room/components/PictionaryDrawingImage.tsx': 'a drawing',
   'packages/web/src/games/secrethitler/room/SecrethitlerActionSheet.tsx': 'policy card art',
   'packages/web/src/games/secrethitler/room/SecrethitlerRoomScreen.tsx': 'vote and policy art',
@@ -850,6 +852,76 @@ const UNUSED_VARS_OPTIONS = {
   caughtErrors: 'all',
 };
 
+/**
+ * The viewport is read in one module, `theme/windowClass.ts` (docs/DESIGN.md「Window classes」):
+ * everything else asks it through `useViewportWidth`, `readWindowSize` or `getVisualViewport`, so
+ * every viewport-dependent decision has one source to search and one measure.
+ */
+const VIEWPORT_MODULE = 'packages/web/src/theme/windowClass.ts';
+/** The test environment's jsdom stubs: it builds the visual viewport jsdom lacks from the window. */
+const TEST_ENVIRONMENT_SETUP = 'packages/web/src/test/setup.ts';
+const VIEWPORT_READ_MESSAGE =
+  'Read the viewport through theme/windowClass.ts (useViewportWidth, readWindowSize, getVisualViewport).';
+const MATCH_MEDIA_LITERAL_MESSAGE =
+  'Pass matchMedia a string literal (preference queries only); size queries live in theme/windowClass.ts.';
+const VIEWPORT_GLOBALS = [
+  'innerWidth',
+  'innerHeight',
+  'outerWidth',
+  'outerHeight',
+  'visualViewport',
+  'screen',
+];
+const VIEWPORT_READ = {
+  globals: VIEWPORT_GLOBALS.map((name) => ({ name, message: VIEWPORT_READ_MESSAGE })),
+  properties: ['window', 'globalThis', 'self'].flatMap((object) =>
+    VIEWPORT_GLOBALS.map((property) => ({ object, property, message: VIEWPORT_READ_MESSAGE })),
+  ),
+  selectors: [
+    {
+      selector:
+        "MemberExpression[object.property.name='documentElement'][property.name=/^client(Width|Height)$/]",
+      message: VIEWPORT_READ_MESSAGE,
+    },
+    {
+      // A size media query in script; preference queries (reduced motion, display mode) stay.
+      selector:
+        'CallExpression[callee.name="matchMedia"] > :first-child:matches(Literal[value=/width|height|aspect-ratio|orientation/], TemplateLiteral)',
+      message: VIEWPORT_READ_MESSAGE,
+    },
+    {
+      selector:
+        'CallExpression[callee.property.name="matchMedia"] > :first-child:matches(Literal[value=/width|height|aspect-ratio|orientation/], TemplateLiteral)',
+      message: VIEWPORT_READ_MESSAGE,
+    },
+    {
+      // A query in a variable would hide a size query from the two checks above.
+      selector: 'CallExpression[callee.name="matchMedia"] > :first-child:not(Literal)',
+      message: MATCH_MEDIA_LITERAL_MESSAGE,
+    },
+    {
+      selector: 'CallExpression[callee.property.name="matchMedia"] > :first-child:not(Literal)',
+      message: MATCH_MEDIA_LITERAL_MESSAGE,
+    },
+  ],
+};
+
+/** The web client's production syntax checks (the viewport selectors are added per file group). */
+const WEB_SYNTAX_SELECTORS = [
+  ...RENAMED_IDENTIFIER_SELECTORS,
+  ...UI_STYLE_SELECTORS,
+  ...AVATAR_RATIO_SELECTORS,
+  ...AVATAR_DRAWING_SELECTORS,
+  ...PANEL_TAB_BAR_SELECTORS,
+  ...KEY_PRESS_SELECTORS,
+  ...DIALOG_ROLE_SELECTORS,
+  ...DIALOG_PART_SELECTORS,
+  ...LANDMARK_SELECTORS,
+  ...LITERAL_HEADING_SELECTORS,
+  ...IMAGE_LOAD_SELECTORS,
+  ROLE_BUTTON_SELECTOR,
+];
+
 const WEB_PRODUCTION = {
   files: ['packages/web/{src,preview}/**/*.{ts,tsx}'],
   ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
@@ -1182,21 +1254,7 @@ export default tseslint.config(
   {
     ...WEB_PRODUCTION,
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...RENAMED_IDENTIFIER_SELECTORS,
-        ...UI_STYLE_SELECTORS,
-        ...AVATAR_RATIO_SELECTORS,
-        ...AVATAR_DRAWING_SELECTORS,
-        ...PANEL_TAB_BAR_SELECTORS,
-        ...KEY_PRESS_SELECTORS,
-        ...DIALOG_ROLE_SELECTORS,
-        ...DIALOG_PART_SELECTORS,
-        ...LANDMARK_SELECTORS,
-        ...LITERAL_HEADING_SELECTORS,
-        ...IMAGE_LOAD_SELECTORS,
-        ROLE_BUTTON_SELECTOR,
-      ],
+      'no-restricted-syntax': ['error', ...WEB_SYNTAX_SELECTORS, ...VIEWPORT_READ.selectors],
       '@typescript-eslint/no-restricted-types': [
         'error',
         {
@@ -1225,6 +1283,11 @@ export default tseslint.config(
       ],
     },
   },
+  // The viewport module reads the viewport; every other check holds there.
+  {
+    files: [VIEWPORT_MODULE],
+    rules: { 'no-restricted-syntax': ['error', ...WEB_SYNTAX_SELECTORS] },
+  },
   // Script images are CORS loads made by createCorsImage alone (IMAGE_LOAD_SELECTORS).
   {
     files: WEB_PRODUCTION.files,
@@ -1236,6 +1299,37 @@ export default tseslint.config(
         { object: 'window', property: 'Image', message: IMAGE_LOAD_MESSAGE },
         { object: 'globalThis', property: 'Image', message: IMAGE_LOAD_MESSAGE },
         { object: 'self', property: 'Image', message: IMAGE_LOAD_MESSAGE },
+      ],
+    },
+  },
+  {
+    files: [CORS_IMAGE_MODULE],
+    rules: {
+      'no-restricted-globals': ['error', ...VIEWPORT_READ.globals],
+      'no-restricted-properties': ['error', ...VIEWPORT_READ.properties],
+    },
+  },
+  // The viewport is read in theme/windowClass.ts alone (VIEWPORT_READ).
+  {
+    files: WEB_PRODUCTION.files,
+    ignores: [
+      ...WEB_PRODUCTION.ignores,
+      VIEWPORT_MODULE,
+      CORS_IMAGE_MODULE,
+      TEST_ENVIRONMENT_SETUP,
+    ],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'Image', message: IMAGE_LOAD_MESSAGE },
+        ...VIEWPORT_READ.globals,
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'Image', message: IMAGE_LOAD_MESSAGE },
+        { object: 'globalThis', property: 'Image', message: IMAGE_LOAD_MESSAGE },
+        { object: 'self', property: 'Image', message: IMAGE_LOAD_MESSAGE },
+        ...VIEWPORT_READ.properties,
       ],
     },
   },
@@ -1281,6 +1375,7 @@ export default tseslint.config(
         ...IMAGE_LOAD_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
+        ...VIEWPORT_READ.selectors,
       ],
     },
   },
@@ -1313,6 +1408,7 @@ export default tseslint.config(
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         ...IMAGE_LOAD_SELECTORS,
+        ...VIEWPORT_READ.selectors,
       ],
     },
   },
@@ -1422,6 +1518,7 @@ export default tseslint.config(
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,
         },
+        ...VIEWPORT_READ.selectors,
       ],
     },
   },
@@ -1498,6 +1595,7 @@ export default tseslint.config(
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         ...IMAGE_LOAD_SELECTORS,
+        ...VIEWPORT_READ.selectors,
       ],
     },
   },
@@ -1515,6 +1613,7 @@ export default tseslint.config(
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         ...IMAGE_LOAD_SELECTORS,
+        ...VIEWPORT_READ.selectors,
       ],
     },
   },

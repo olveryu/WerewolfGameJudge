@@ -61,6 +61,7 @@ const DISPATCH_SITES: Record<GameType, readonly string[]> = {
   decrypto: ['games/decrypto/room/hooks/useDecryptoRoomState.ts'],
   toolbox: ['games/toolbox/room/useToolboxRoomState.ts'],
   drawbluff: ['games/drawbluff/room/hooks/useDrawbluffRoomState.ts'],
+  forehead: ['games/forehead/room/hooks/useForeheadRoomState.ts'],
 };
 
 /**
@@ -74,6 +75,8 @@ const DISPATCH_SITES: Record<GameType, readonly string[]> = {
  *   `controlledSeat` 恒 null。
  * - 聚会工具设置页：与狼人杀规则页同理，经共享 `useRoomConfigSubmission` 提交，
  *   房主命令，`controlledSeat` 恒 null。
+ * - 猜猜我是谁局中移出：座位动作的单飞与忙碌态归共享资料卡（`RoomSeatRemoval.execute`
+ *   与大厅的 `kickSeat` 同位），房主命令，`controlledSeat` 恒 null。
  */
 const DIRECT_DISPATCH_ALLOW_LIST: Readonly<Record<string, readonly string[]>> = {
   'games/drawguess/room/hooks/useDrawGuessStrokeSync.ts': [
@@ -85,18 +88,10 @@ const DIRECT_DISPATCH_ALLOW_LIST: Readonly<Record<string, readonly string[]>> = 
     'drawguess.guess.submit',
     'drawguess.drawing.reserve',
   ],
-  'games/pictionary/room/pictionaryCollection.ts': [
-    'pictionary.text.submit',
-    'pictionary.drawing.reserve',
-    'pictionary.task.empty.submit',
-  ],
-  'games/storyrelay/room/storyRelayCollection.ts': [
-    'storyrelay.task.empty.submit',
-    'storyrelay.text.submit',
-  ],
   'games/werewolf/screens/ConfigScreen/useConfigScreenState.ts': ['werewolf.board.nominate'],
   'games/werewolf/screens/GameRulesScreen/useGameRulesSubmission.ts': ['werewolf.config.update'],
   'games/toolbox/config/ToolboxConfigScreen.tsx': ['toolbox.config.update'],
+  'games/forehead/room/foreheadRoomAdapter.ts': ['forehead.player.remove'],
 };
 
 function collectProductionFiles(dir: string): string[] {

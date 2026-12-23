@@ -1,6 +1,31 @@
-/* Boot splash: static markup in index.html, driven by boot/bootSplash.ts, faded out by dismissBootSplash. */
+/*
+ * Boot splash: static markup in index.html, driven by boot/bootSplash.ts, faded out by
+ * dismissBootSplash. It paints before the app runs, so it reads its own palette
+ * (`--boot-splash-*` in theme/tokens.css), never `--color-*`. The night-art base
+ * (theme/nightArt.css) is shared with the WeChat login entry and stays as it is.
+ */
 .boot-splash {
+  --boot-sheen-duration: var(--duration-loop-slow);
+  /* The splash is a stage like the card-pack opening and the identity card: it names the shared
+     key's colours (components/Button.css `stage-*`) from its own palette. */
+  --stage-key-text: var(--boot-splash-ink);
+  --stage-key-fill: var(--boot-splash-veil-fill);
+  --stage-key-fill-hover: var(--boot-splash-veil-fill-hover);
+  --stage-key-fill-pressed: var(--boot-splash-veil-fill-pressed);
+  --stage-key-ink-pressed: var(--boot-splash-ink);
+  --stage-key-edge: var(--boot-splash-veil-edge);
+  --stage-key-primary-fill: var(--boot-splash-key-fill);
+  --stage-key-primary-fill-pressed: var(--boot-splash-key-fill-pressed);
+  --stage-key-primary-ink: var(--boot-splash-ink);
+  --stage-key-primary-edge: var(--boot-splash-key-edge);
+  --stage-focus: var(--boot-splash-ink);
+
+  container-type: size;
   transition: opacity var(--duration-slow) ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    --boot-sheen-duration: var(--duration-loop-reduced);
+  }
 }
 
 .boot-splash-leaving {
@@ -8,17 +33,265 @@
   pointer-events: none;
 }
 
+/* The art and its motion: one box at the art's aspect ratio, covering the screen. */
+.boot-splash-stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--size-boot-splash-art-height) * 1376 / 2048);
+  aspect-ratio: 1376 / 2048;
+  translate: -50% -50%;
+}
+
+/* The global focus ring reads the app's --color-primary, which is not published yet while the
+   splash shows; on the splash the ring is its ink, like on the other dark stages. */
+.boot-splash :focus-visible {
+  outline: var(--border-width-thick) solid var(--stage-focus);
+}
+
+/* The title and the bottom block share one flow (index.html .boot-splash-layout): the title's row
+   takes what the bottom block and the gap between them leave, so the title never comes closer to
+   the bottom block than that gap, at any text size and in any phase. The row is never shorter than
+   the title: on a screen too short for both, the flow overflows at its top (`align-content: end`),
+   and the title goes past the screen's top edge, not into the gap. */
+.boot-splash-layout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  row-gap: var(--space-boot-splash-title-gap);
+  align-content: end;
+}
+
+/* The title fills its row and stacks its three lines on its own grid, centred on its line
+   (--boot-title-centre, measured from the row's top, which is the splash's top), dropping below it
+   only to fit. The lines are `auto` tracks, never shorter than their text. Around them, an empty
+   track above (::before) or below (::after) moves their middle onto the line: above when the line
+   is in the row's lower half, below when it is in the upper half (a negative length resolves to
+   0); the rest of the row is shared evenly above and below them. That track shrinks to fit, so
+   when the line is too low (a portrait phone, where it falls below the row) the title rests on the
+   row's end. */
+.boot-splash-title {
+  --boot-title-centre: var(--size-boot-splash-title-centre);
+
+  position: static;
+  display: grid;
+  grid-template-rows:
+    minmax(0, calc(2 * var(--boot-title-centre) - 100%))
+    repeat(3, auto)
+    minmax(0, calc(100% - 2 * var(--boot-title-centre)));
+  align-content: center;
+  justify-items: center;
+  transform: none;
+}
+
+.boot-splash-title::before,
+.boot-splash-title::after {
+  content: '';
+}
+
+/* On a portrait screen the art's foot (from 70% of its height down) is painted plain dark and
+   fills the lower third. The title moves onto it, at 72% of the art, clear of the wolf's face and
+   right above the bar. A landscape screen crops that foot away, and the title stays where the
+   night art puts it. */
+@container (orientation: portrait) {
+  .boot-splash-title {
+    --boot-title-centre: var(--size-boot-splash-title-centre-portrait);
+  }
+}
+
+/* The bottom block is as tall as the taller of its two layouts, so the title does not move when
+   loading fails: the loading one (the bar and its line, with room under them for the refresh key
+   that shows when loading stalls) and the failure one (the hint over the refresh key). The two
+   share one grid cell; the loading one keeps its room once hidden. */
+.boot-splash-bottom {
+  position: static;
+  display: grid;
+  justify-items: center;
+}
+
+.boot-splash-bottom > :is(.boot-load, .boot-foot) {
+  grid-area: 1 / 1;
+}
+
+.boot-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: end;
+  gap: var(--space-medium);
+  width: 100%;
+}
+
+/* Once loading has failed, the art and the title step back so the hint and its key read first. */
+.boot-splash-stage,
+.boot-splash-title {
+  transition: opacity var(--duration-slow) ease-out;
+}
+
+.boot-splash[data-phase='failed'] :is(.boot-splash-stage, .boot-splash-title) {
+  opacity: 0.45;
+}
+
+.boot-splash-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.boot-splash-moon-halo,
+.boot-splash-mist,
+.boot-splash-eye {
+  position: absolute;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* The painted moon: centre (53.8%, 13.1%), diameter 30% of the art's width. */
+.boot-splash-moon-halo {
+  top: calc(13.1% - 26% * 1376 / 2048);
+  left: calc(53.8% - 26%);
+  width: 52%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-ellipse);
+  background: radial-gradient(
+    circle,
+    var(--boot-splash-moon-core) 0 28%,
+    var(--boot-splash-moon-rim) 44%,
+    transparent 70%
+  );
+  opacity: 0.5;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: boot-splash-moon var(--duration-splash-moon) ease-in-out infinite alternate;
+  }
+}
+
+/* The painted mist band around the wolf's legs and the path: 52%–68% of the art's height. */
+.boot-splash-mist {
+  top: 51%;
+  left: -25%;
+  width: 150%;
+  height: 17%;
+  filter: blur(8px);
+}
+
+.boot-splash-mist-far {
+  background:
+    radial-gradient(ellipse 30% 45% at 28% 55%, var(--boot-splash-mist-far), transparent 70%),
+    radial-gradient(ellipse 26% 40% at 72% 45%, var(--boot-splash-mist-far-soft), transparent 70%);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: boot-splash-mist var(--duration-splash-mist-far) ease-in-out infinite alternate;
+  }
+}
+
+.boot-splash-mist-near {
+  top: 57%;
+  background:
+    radial-gradient(ellipse 34% 40% at 40% 60%, var(--boot-splash-mist-near), transparent 70%),
+    radial-gradient(ellipse 22% 35% at 82% 50%, var(--boot-splash-mist-near-soft), transparent 70%);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: boot-splash-mist var(--duration-splash-mist-near) ease-in-out infinite
+      alternate-reverse;
+  }
+}
+
+/* The painted eyes: (46.7%, 48.8%) and (53.1%, 48.9%). */
+.boot-splash-eye {
+  width: 2.8%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-ellipse);
+  translate: -50% -50%;
+  background: radial-gradient(
+    circle,
+    var(--boot-splash-eye-core) 0 12%,
+    var(--boot-splash-eye-glow) 30%,
+    transparent 70%
+  );
+  opacity: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: boot-splash-eyes var(--duration-splash-eyes) ease-out infinite;
+  }
+}
+
+.boot-splash-eye-left {
+  top: 48.8%;
+  left: 46.7%;
+}
+
+.boot-splash-eye-right {
+  top: 48.9%;
+  left: 53.1%;
+}
+
+@keyframes boot-splash-moon {
+  to {
+    opacity: 1;
+    scale: 1.05;
+  }
+}
+
+@keyframes boot-splash-mist {
+  from {
+    translate: -5% 0;
+  }
+
+  to {
+    translate: 5% 0;
+  }
+}
+
+/* Dark most of the cycle, then a short glint. */
+@keyframes boot-splash-eyes {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+  }
+
+  76% {
+    opacity: 1;
+  }
+
+  84% {
+    opacity: 0.6;
+  }
+}
+
+/* One bar from 0 to 100%, with what is happening and the percentage under it. The line keeps a
+   paragraph's own 1em block margins, which set its distance from the bar and from the hint. Once
+   loading has failed the bar and its line say nothing more: the hint takes their place. */
+.boot-load {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  width: 100%;
+  /* The stalled refresh key (md, renderPhase) sits under the line, a --space-medium apart. */
+  padding-block-end: calc(var(--space-medium) + var(--size-button-md));
+}
+
+.boot-splash[data-phase='failed'] .boot-load {
+  visibility: hidden;
+}
+
+/* One fill rule per engine; a phase only sets custom properties on the bar (Modern Web Guidance
+   `progress`: each browser-targeted pseudo-element appears exactly once). */
 .boot-progress {
+  --boot-fill: var(--boot-splash-ink);
+  --boot-fill-sheen: none;
+  --boot-fill-animation: none;
+
   appearance: none;
   display: block;
-  width: 60%;
+  width: 100%;
   height: var(--space-tight);
   overflow: clip;
   border: 0 solid;
   border-radius: var(--radius-pill);
-  background: var(--color-text-inverse-a20);
-  container-type: inline-size;
-  --boot-progress-indeterminate-duration: var(--duration-loop-slow);
+  background: var(--boot-splash-track);
 }
 
 .boot-progress::-webkit-progress-bar {
@@ -27,69 +300,84 @@
 
 .boot-progress::-webkit-progress-value {
   border-radius: var(--radius-pill);
-  background: var(--color-text-inverse);
+  background-color: var(--boot-fill);
+  background-image: var(--boot-fill-sheen);
+  background-size: 300% 100%;
   transition: inline-size var(--duration-base) ease-out;
-  animation: var(--boot-progress-animation, none);
+  animation: var(--boot-fill-animation);
 }
 
 .boot-progress::-moz-progress-bar {
   border-radius: var(--radius-pill);
-  background: var(--color-text-inverse);
+  background-color: var(--boot-fill);
+  background-image: var(--boot-fill-sheen);
+  background-size: 300% 100%;
   transition: inline-size var(--duration-base) ease-out;
-  animation: var(--boot-progress-animation, none);
+  animation: var(--boot-fill-animation);
 }
 
-.boot-progress:indeterminate {
-  --boot-progress-animation: var(
-    --boot-progress-indeterminate-animation,
-    boot-progress-indeterminate var(--boot-progress-indeterminate-duration) infinite linear
-  );
+/* Entering: every byte is in and the app is starting, which has no bytes to count; the bar holds
+   at the real milestone (90 → 95 → 100) and a sheen runs over the fill, so a held bar does not
+   read as a stuck one. */
+.boot-splash[data-phase='entering'] .boot-progress {
+  --boot-fill-sheen: var(--boot-splash-sheen);
+  --boot-fill-animation: boot-sheen var(--boot-sheen-duration) linear infinite;
 }
 
-.boot-progress:dir(rtl) {
-  --boot-progress-indeterminate-animation: boot-progress-indeterminate
-    var(--boot-progress-indeterminate-duration) infinite linear reverse;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .boot-progress {
-    --boot-progress-indeterminate-duration: var(--duration-loop-reduced);
-  }
-}
-
-@keyframes boot-progress-indeterminate {
-  from,
-  to {
-    inline-size: 30%;
-    margin-right: auto;
-  }
-
+@keyframes boot-sheen {
   from {
-    translate: -100%;
+    background-position: 100% 0;
   }
 
   to {
-    translate: 100cqi;
+    background-position: 0 0;
   }
 }
 
-.boot-status {
-  margin: 0;
-  font-size: var(--font-caption);
+.boot-load-text {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-medium);
+  min-width: 0;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.boot-stage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.boot-percent {
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
-  opacity: 0.7;
+  color: var(--boot-splash-ink-muted);
 }
 
 .boot-hint {
   margin: 0;
-  font-size: var(--font-caption);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
   text-align: center;
+  /* A hint that needs two lines (large text on a narrow screen) breaks between its phrases, at the
+     `<wbr>` bootSplash.ts puts after each comma, and never inside a phrase. Under keep-all WebKit
+     offers no break after a full-width comma, so without the `<wbr>` the hint stays one line and
+     runs past the screen. The two lines come out even. */
+  word-break: keep-all;
+  text-wrap: balance;
+  color: var(--boot-splash-alert);
 }
 
-/* Escape hatch when loading stalls: shown after 8 s even without any script, or at once on a hint.
-   `visibility` keeps it out of the tab order and accessibility tree until then. */
+/* Escape hatch when loading stalls: the shared key (index.html), a quiet stage key while loading
+   only stalls and the large primary one once it has failed (bootSplash.ts renderPhase). Shown after
+   8 s even without any script, or at once on a hint; `visibility` keeps it out of the tab order and
+   accessibility tree until then. */
 .boot-refresh {
-  color: #ffffff;
+  width: 100%;
+  max-width: var(--size-boot-splash-key-width);
   font-size: var(--font-secondary);
   visibility: hidden;
   /* A zero-length animation that waits out the stall delay, then keeps its end state. */

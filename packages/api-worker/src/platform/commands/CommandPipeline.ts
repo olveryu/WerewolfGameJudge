@@ -28,6 +28,7 @@ import {
   getPlatformRoomEffectBusinessKey,
 } from '../room/platformEffects';
 import type { DispatchRoomCommand, StoredRoomRow } from '../room/types';
+import { type CommandDiagnostic, publicCommandId } from './commandDiagnostics';
 import { CommandReceipts, serializeCommandRequest } from './CommandReceipts';
 import { type EffectOutbox, type NewOutboxEffect } from './EffectOutbox';
 import { requestWakeNoLaterThan } from './roomAlarm';
@@ -40,6 +41,7 @@ export type CommandDispatch =
   | { readonly kind: 'unavailable'; readonly reason: typeof REASON_NO_STATE }
   | {
       readonly kind: 'decided';
+      readonly diagnostic: CommandDiagnostic;
       readonly result: RoomCommandResult<RoomState>;
       readonly isReplay: boolean;
       /** True when the authority must broadcast `result.snapshot` to the room. */
@@ -82,6 +84,29 @@ function createCommandContext(
 
 function committedRevision(previous: StoredRoomRow, hasStateEvents: boolean): number {
   return hasStateEvents ? previous.revision + 1 : previous.revision;
+}
+
+/** The answer to a repeated command: its receipt, over the current room where the game asks for it. */
+function replayResult(
+  recorded: RoomCommandResult<RoomState>,
+  room: StoredRoomRow,
+  module: RuntimeWorkerGameModule,
+): RoomCommandResult<RoomState> {
+  const { snapshotDelivery } = module;
+  if (
+    recorded.kind !== 'committed' ||
+    snapshotDelivery.kind === 'shared' ||
+    snapshotDelivery.replaysCurrentState !== true
+  ) {
+    return recorded;
+  }
+  return createRoomCommandResult<RoomState>({
+    kind: 'committed',
+    commandId: recorded.commandId,
+    state: room.state,
+    revision: room.revision,
+    outcome: recorded.outcome,
+  });
 }
 
 function buildOutboxEffects(
@@ -167,9 +192,18 @@ export class CommandPipeline {
     const module = this.#deps.resolveGameModule(room.gameType);
     const requestJson = serializeCommandRequest(request);
     const receipt = this.#receipts.read(request, requestJson, room, module);
+    const diagnostic: CommandDiagnostic = {
+      roomCode: room.roomCode,
+      gameType: room.gameType,
+      revision: room.revision,
+      source: request.actor.kind,
+      commandId: request.actor.kind === 'user' ? publicCommandId(request.commandId) : undefined,
+      userId: request.actor.kind === 'user' ? request.actor.userId : undefined,
+    };
     if (receipt === 'conflict') {
       return {
         kind: 'decided',
+        diagnostic,
         result: createRoomCommandResult<RoomState>({
           kind: 'rejected',
           commandId: request.commandId,
@@ -183,7 +217,8 @@ export class CommandPipeline {
     if (receipt !== null) {
       return {
         kind: 'decided',
-        result: receipt.result,
+        diagnostic: { ...diagnostic, revision: receipt.revision },
+        result: replayResult(receipt.result, room, module),
         isReplay: true,
         shouldBroadcast: false,
         commandType: null,
@@ -214,6 +249,7 @@ export class CommandPipeline {
       });
       return {
         kind: 'decided',
+        diagnostic,
         result,
         isReplay: false,
         shouldBroadcast: false,
@@ -253,6 +289,13 @@ export class CommandPipeline {
 
     return {
       kind: 'decided',
+      diagnostic: {
+        ...diagnostic,
+        revision,
+        phaseChanged: decision.phaseChanged,
+        lifecycle: decision.lifecycle,
+        quietSuccess: decision.quietSuccess,
+      },
       result,
       isReplay: false,
       shouldBroadcast: decision.broadcast === 'state',

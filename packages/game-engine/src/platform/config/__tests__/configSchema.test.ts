@@ -16,6 +16,7 @@ interface SampleConfig {
   readonly mode: 'public' | 'secret';
   readonly timerSeconds: 30 | 60 | null;
   readonly rounds: 2;
+  readonly packs: readonly ('short' | 'long' | 'odd')[];
 }
 
 const SAMPLE_SCHEMA: GameConfigSchema<SampleConfig> = {
@@ -32,6 +33,15 @@ const SAMPLE_SCHEMA: GameConfigSchema<SampleConfig> = {
     },
     timerSeconds: { kind: 'duration', label: '计时', values: [30, 60, null], nullLabel: '不限' },
     rounds: { kind: 'fixed', value: 2 },
+    packs: {
+      kind: 'choiceSet',
+      label: '词库',
+      options: [
+        { value: 'short', label: '短词' },
+        { value: 'long', label: '长词' },
+        { value: 'odd', label: '怪词' },
+      ],
+    },
   },
   defaults: {
     numberOfPlayers: 6,
@@ -39,6 +49,7 @@ const SAMPLE_SCHEMA: GameConfigSchema<SampleConfig> = {
     mode: 'public',
     timerSeconds: 60,
     rounds: 2,
+    packs: ['short'],
   },
   validate: (config) =>
     config.hasBlank && config.numberOfPlayers < 6
@@ -105,6 +116,35 @@ describe('validateConfig', () => {
     });
   });
 
+  it.each([[['short']], [['short', 'odd']], [['short', 'long', 'odd']]])(
+    'accepts one or several options in option order: %j',
+    (packs) => {
+      expect(validateConfig(SAMPLE_SCHEMA, withField('packs', packs))).toBeNull();
+    },
+  );
+
+  it('asks for at least one option when none is chosen', () => {
+    expect(validateConfig(SAMPLE_SCHEMA, withField('packs', []))).toEqual({
+      field: 'packs',
+      message: '至少选择一个词库',
+    });
+  });
+
+  it.each([
+    ['an unknown option', ['short', 'secret']],
+    ['a repeated option', ['short', 'short']],
+    ['options out of order', ['long', 'short']],
+    ['a nested value', [['short']]],
+    ['a bare option', 'short'],
+    ['a list-like object', { 0: 'short', length: 1 }],
+    ['nothing', null],
+  ])('rejects %s as a set of options', (_name, packs) => {
+    expect(validateConfig(SAMPLE_SCHEMA, withField('packs', packs))).toEqual({
+      field: 'packs',
+      message: '词库不在可选范围内',
+    });
+  });
+
   it('rejects a fixed field that drifts from its declared value', () => {
     expect(validateConfig(SAMPLE_SCHEMA, withField('rounds', 3))).toEqual({
       field: 'rounds',
@@ -166,5 +206,13 @@ describe('isSameConfig', () => {
     expect(isSameConfig(SAMPLE_SCHEMA, defaults, { ...defaults })).toBe(true);
     expect(isSameConfig(SAMPLE_SCHEMA, defaults, { ...defaults, hasBlank: true })).toBe(false);
     expect(isSameConfig(SAMPLE_SCHEMA, defaults, { ...defaults, timerSeconds: null })).toBe(false);
+  });
+
+  it('compares a set of options by its values', () => {
+    const left = withField('packs', ['short', 'long']);
+    expect(isSameConfig(SAMPLE_SCHEMA, left, withField('packs', ['short', 'long']))).toBe(true);
+    for (const packs of [['short'], ['short', 'odd'], ['short', 'long', 'odd']]) {
+      expect(isSameConfig(SAMPLE_SCHEMA, left, withField('packs', packs))).toBe(false);
+    }
   });
 });

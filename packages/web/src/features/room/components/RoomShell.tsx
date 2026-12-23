@@ -2,17 +2,19 @@
 import './RoomShell.css';
 import '@/components/HeaderSurface.css';
 
-import { type ReactElement, type ReactNode, useState } from 'react';
+import { type ReactElement, type ReactNode, useRef, useState } from 'react';
 
 import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
 import { Pressable } from '@/components/Pressable';
+import { SHADOW_SCROLLER_CLASS } from '@/components/scrollEdge';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import { useRoomArrangement } from '@/features/room/hooks/useRoomLayout';
+import { useRoomWholeUnitFit } from '@/features/room/hooks/useRoomWholeUnitFit';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import {
@@ -51,8 +53,6 @@ import { RoomShareDialog } from './RoomShareDialog';
 import { RoomStageHud, type RoomStageHudEntry, type RoomStageHudRenderer } from './RoomStageHud';
 import { ConnectionStatusBar, ControlledSeatBanner, RoomSeatConfirmModal } from './RoomStatusBars';
 
-const TITLE_LONG_PRESS_MS = 1000;
-
 type RoomShellContent =
   | {
       readonly kind: 'seats';
@@ -62,11 +62,12 @@ type RoomShellContent =
        * Data only: the shell renders the bar, so a game cannot add another.
        */
       readonly boardStatus?: RoomBoardStatusModel | null;
+      /** The current actor's step countdown, shown in the prompt instead of a tally. */
+      readonly stepDeadlineAt?: number | null;
       /** The shell's status icon, used when the game's status sets none. */
       readonly statusIcon?: IoniconName;
       /** Public text lines kept inside the one bar in every phase, rendered by the shell. */
       readonly statusNotices?: readonly RoomStatusNotice[];
-      readonly informationLayout?: 'fixed' | 'scroll-with-seats';
       readonly beforeSeatBoard: ReactElement;
     }
   | { readonly kind: 'workspace'; readonly element: ReactElement }
@@ -81,6 +82,8 @@ type RoomShellContent =
       readonly element: ReactElement | ((renderHud: RoomStageHudRenderer) => ReactElement);
       /** Optional game-owned entry beside secondary HUD information, drawn by the HUD. */
       readonly hudAction?: RoomStageHudEntry;
+      /** The game opens player profiles from the roster sheet; omitted, the rows stay plain. */
+      readonly onOpenRosterProfile?: (seat: number) => void;
     };
 
 function RoomStageContent({
@@ -99,6 +102,7 @@ function RoomStageContent({
       canTakeOverBots={model.capabilities.canTakeOverBots}
       controlledSeat={model.controlledSeat}
       action={content.hudAction}
+      onOpenProfile={content.onOpenRosterProfile}
       embedded={embedded}
       context={context}
       tone={tone}
@@ -133,27 +137,19 @@ function RoomUserButton({ action }: { readonly action: RoomHeaderUserAction }) {
 }
 
 function RoomTitle({ model }: { readonly model: RoomShellModel }) {
-  const longPress = useLongPress(model.header.onTitleLongPress, TITLE_LONG_PRESS_MS);
   return (
     <div className="room-header-center">
       <h1 className="room-header-title">
         <Pressable
           data-testid={TESTIDS.roomHeaderTitle}
           aria-describedby="room-title-hint"
-          onPointerDown={longPress.onPointerDown}
-          onPointerUp={longPress.onPointerUp}
-          onPointerLeave={longPress.onPointerLeave}
-          onPointerCancel={longPress.onPointerCancel}
-          onContextMenu={longPress.onContextMenu}
-          onClick={() => {
-            if (!longPress.consumeLongPress()) model.header.onTitlePress();
-          }}
+          onClick={model.header.onTitlePress}
         >
           <span className="room-header-title-text">房间 {model.roomCode}</span>
         </Pressable>
       </h1>
       <span id="room-title-hint" className="visually-hidden">
-        连续点击四次进入管理后台，长按打开调试日志
+        连续点击四次进入管理后台
       </span>
     </div>
   );
@@ -205,6 +201,10 @@ export function RoomShell({
   ) => ReactNode;
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // Only a seats room splits: a stage's game and a workspace lay out their own content.
+  const contentRef = useRef<HTMLDivElement>(null);
+  const arrangement = useRoomArrangement(contentRef, content.kind === 'seats');
+  useRoomWholeUnitFit(contentRef, arrangement);
   const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
   const seatCall = round.seatCall;
@@ -324,20 +324,40 @@ export function RoomShell({
         {model.controlledSeat !== null && !isStage && (
           <ControlledSeatBanner model={model.controlledSeat} />
         )}
-        <div className="room-content">
+        {/*
+         * One tree for both arrangements, so turning the window never
+         * remounts a seat board, a configuration card or a key in flight: in the column the board
+         * column scrolls above the action zone; split, the board column is a subgrid whose seats
+         * take the window's height on the inline-start side and whose context header and
+         * information stand above the action zone on the inline-end side.
+         */}
+        <div
+          ref={contentRef}
+          className="room-content"
+          data-arrangement={arrangement}
+          data-testid={TESTIDS.roomContent}
+        >
           {content.kind === 'seats' ? (
-            <div
-              className="room-board-column"
-              data-scroll-information={content.informationLayout === 'scroll-with-seats'}
-            >
+            <div className="room-board-column">
               {content.contextHeader !== null && (
                 <div className="room-context-header">{content.contextHeader}</div>
               )}
-              <div className="room-board-information">
+              {/* Split, the information takes its content's height or ends under the last whole
+                  unit the column holds, scrolling past it under its shadows (scrollEdge.css); in
+                  the column it never scrolls on its own. */}
+              <div
+                className={
+                  arrangement === 'split'
+                    ? `room-board-information ${SHADOW_SCROLLER_CLASS}`
+                    : 'room-board-information'
+                }
+                data-testid={TESTIDS.roomBoardInformation}
+              >
                 <div className="room-board-status" data-testid={TESTIDS.roomBoardStatus}>
                   <RoomActionStatus
                     model={model.playerActions}
                     isAudioPlaying={model.isAudioPlaying}
+                    stepDeadlineAt={content.stepDeadlineAt ?? null}
                     board={{
                       phaseLabel,
                       lobbyTitle,
@@ -351,8 +371,8 @@ export function RoomShell({
                 </div>
                 {content.beforeSeatBoard}
               </div>
-              <div className="room-board-scroll">
-                <RoomSeatBoard model={model.seats} />
+              <div className="room-board-seats">
+                <RoomSeatBoard model={model.seats} arrangement={arrangement} />
               </div>
             </div>
           ) : content.kind === 'stage' ? (
@@ -360,13 +380,17 @@ export function RoomShell({
           ) : (
             <div className="room-workspace">{content.element}</div>
           )}
+          {content.kind === 'workspace' && (
+            <div className="room-bottom-status">
+              <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
+            </div>
+          )}
+          <RoomActionZone
+            zone={zone}
+            onKeyPress={pressKey}
+            placement={arrangement === 'split' ? 'side' : 'dock'}
+          />
         </div>
-        {content.kind === 'workspace' && (
-          <div className="room-bottom-status">
-            <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
-          </div>
-        )}
-        <RoomActionZone zone={zone} onKeyPress={pressKey} />
         <RoomMenuSheet menu={menu} open={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
         <RoomSeatConfirmModal model={model.seatConfirmation} />
         {profile.content !== null && (

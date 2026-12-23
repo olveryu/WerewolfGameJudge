@@ -53,42 +53,22 @@
   cursor: default;
 }
 
-/* Set inline on the Indicator by zag (tabs, segment group): the selected tab's box in its list. */
-@property --left {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --top {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --width {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --height {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
 /*
- * The selected block (Ark's Indicator, measured by zag into --left/--top/--width/--height) slides
- * between tabs. It animates left/width rather than transform: a small element, only on a tab
- * switch (docs/DESIGN.md「动效」). Reduced motion moves it at once. It paints under the tabs
+ * The selected block (Ark's Indicator, measured by zag into --left/--top/--width/--height inline on
+ * the Indicator itself) slides between tabs. zag transitions the real left/top/width/height, so
+ * those four names stay unregistered: an @property registration is document-wide and would stop
+ * them inheriting everywhere (a sonner toast reads its --width from the toaster above it). Each
+ * read names `auto` as its fallback, the value an unset one computes to (zag hides the Indicator
+ * until it has measured), which also tells the custom-property lint the name comes from script.
+ * It animates left/width rather than transform: a small element, only on a tab switch
+ * (docs/DESIGN.md「动效」). Reduced motion moves it at once. It paints under the tabs
  * (`.tab` sits on --layer-raised).
  */
 .tab-indicator {
-  top: var(--top);
-  left: var(--left);
-  width: var(--width);
-  height: var(--height);
+  top: var(--top, auto);
+  left: var(--left, auto);
+  width: var(--width, auto);
+  height: var(--height, auto);
   box-sizing: border-box;
   --transition-duration: var(--duration-base);
   --transition-timing-function: ease-out;

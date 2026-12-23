@@ -15,9 +15,9 @@ import { PanelDialog } from '@/components/PanelDialog';
 import { PickerSheet } from '@/components/PickerSheet';
 import { IdentityRevealDialog } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { confirmAction } from '@/features/room/confirm';
+import { observeLogLines } from '@/test-utils/logLines';
 import { TESTIDS } from '@/testids';
 import { alertStore } from '@/utils/alert';
-import { debugLogStore } from '@/utils/debugLogStore';
 
 const PORTRAIT = { gameType: 'werewolf', roleId: 'seer', url: '/portrait/seer.webp' } as const;
 const ROLE = {
@@ -247,7 +247,7 @@ describe('AppDialog.Root', () => {
   it.each(CASES)(
     'keeps $name open after the confirmation that opened it closes',
     async (dialog) => {
-      const addLog = vi.spyOn(debugLogStore, 'addLog');
+      const logs = observeLogLines();
       const { onClose } = await openFromConfirmation(dialog, 'nested');
 
       expect(onClose).not.toHaveBeenCalled();
@@ -255,29 +255,33 @@ describe('AppDialog.Root', () => {
       // The blocked cascade is logged with the dialog kept and the layer whose removal caused it.
       const kept = JSON.stringify({ dialog: CONTENT_ID, removedLayer: TESTIDS.alertModal });
       expect(
-        addLog.mock.calls.filter(
-          ([line]) =>
-            line.includes('[Dialog]') && line.includes('Kept a dialog open') && line.includes(kept),
-        ),
+        logs
+          .lines('debug')
+          .filter(
+            (line) =>
+              line.includes('[Dialog]') &&
+              line.includes('Kept a dialog open') &&
+              line.includes(kept),
+          ),
       ).toHaveLength(1);
-      addLog.mockRestore();
+      logs.restore();
     },
   );
 
   it.each(CASES)(
     'opens $name from a queued confirmation without any cascade to keep',
     async (dialog) => {
-      const addLog = vi.spyOn(debugLogStore, 'addLog');
+      const logs = observeLogLines();
       const { onClose } = await openFromConfirmation(dialog, 'queued');
 
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByTestId(CONTENT_ID)).toBeInTheDocument();
       expect(
-        addLog.mock.calls.filter(
-          ([line]) => line.includes('[Dialog]') && line.includes('Kept a dialog open'),
-        ),
+        logs
+          .lines('debug')
+          .filter((line) => line.includes('[Dialog]') && line.includes('Kept a dialog open')),
       ).toHaveLength(0);
-      addLog.mockRestore();
+      logs.restore();
     },
   );
 

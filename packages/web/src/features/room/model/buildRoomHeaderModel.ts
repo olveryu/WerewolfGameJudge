@@ -12,7 +12,6 @@ export interface BuildRoomHeaderModelInput {
    */
   readonly onBack: (() => void) | SubmitKey;
   readonly onTitlePress: () => void;
-  readonly onTitleLongPress: () => void;
   readonly user: { readonly id: string; readonly avatarUrl?: string | null } | null;
   /** The gacha balances the header surfaces as a single unopened-pack count. */
   readonly gachaStatus: PackBalances | null | undefined;
@@ -29,7 +28,6 @@ export function buildRoomHeaderModel(input: BuildRoomHeaderModelInput): RoomHead
   return {
     back: typeof input.onBack === 'function' ? { onClick: input.onBack } : { submit: input.onBack },
     onTitlePress: input.onTitlePress,
-    onTitleLongPress: input.onTitleLongPress,
     userAction: {
       user: input.user,
       packCount: input.gachaStatus ? countUnopenedPacks(input.gachaStatus) : null,

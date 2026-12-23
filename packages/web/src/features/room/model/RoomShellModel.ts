@@ -33,7 +33,6 @@ export interface RoomHeaderModel {
   /** The leave-room key: an open key, or a room submit key when leaving submits a command. */
   readonly back: KeySpec;
   readonly onTitlePress: () => void;
-  readonly onTitleLongPress: () => void;
   readonly userAction: RoomHeaderUserAction | null;
 }
 

@@ -8,6 +8,7 @@ import {
   REASON_ROOM_INITIALIZATION_CONFLICT,
   REASON_ROOM_INSTANCE_MISMATCH,
 } from '@game-judge/game-engine/platform/protocol/reasons';
+import * as Sentry from '@sentry/cloudflare';
 import { Hono, type MiddlewareHandler } from 'hono';
 
 import type { AppEnv } from '../../env';
@@ -98,19 +99,18 @@ export function createRoomRoutes(
       );
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
-      log.error(
-        'room creation saga interrupted',
-        {
-          creationId: input.creationId,
-          roomCode: claimed.room.code,
-          roomId: claimed.room.id,
-          error: cause.message,
-        },
-        cause,
-      );
+      const context = {
+        creationId: input.creationId,
+        roomCode: claimed.room.code,
+        roomId: claimed.room.id,
+      };
       if (cause instanceof RoomAuthorityLostError) {
+        log.error('room creation saga interrupted', context, cause);
         return c.json({ success: false as const, reason: REASON_ROOM_AUTHORITY_LOST }, 409);
       }
+      // The HTTP error boundary captures rethrown exceptions with route and method tags.
+      Sentry.setContext('room', context);
+      log.warn('room creation saga interrupted', context);
       if (isCreateSaga(claimed.room)) {
         await recordInterruptedRoomSaga(c.env, claimed.room, 'create', cause, Date.now());
       }
@@ -220,11 +220,13 @@ export function createRoomRoutes(
       return c.json({ success: true as const, pending: false as const }, 200);
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
-      log.error('room deletion saga interrupted', {
+      const context = {
         creationId: deleting.creationId,
         roomCode,
-        error: cause.message,
-      });
+        roomId: deleting.id,
+      };
+      Sentry.setContext('room', context);
+      log.warn('room deletion saga interrupted', context);
       throw cause;
     }
   });

@@ -21,6 +21,10 @@ import {
   type AdminRewardInput,
   adminUserRewardsSchema,
 } from '@/features/admin/model/adminRewards';
+import {
+  roomDiagnosticsPageSchema,
+  type RoomLogSource,
+} from '@/features/admin/model/roomDiagnostics';
 import { AdminApiError, parseAdminErrorResponse } from '@/features/admin/services/adminAuth';
 import {
   expireAdminSession,
@@ -176,6 +180,44 @@ export function fetchRooms(params: { page?: number; limit?: number } = {}, signa
     {
       page: String(params.page ?? 1),
       limit: String(params.limit ?? 50),
+    },
+    signal,
+  );
+}
+
+/**
+ * What a diagnosis reads: one room instance from its creation, or a code (a room that may be gone)
+ * over the whole look-back, every instance that used it.
+ */
+export type RoomDiagnosisTarget =
+  | { readonly roomCode: string; readonly roomId: string; readonly since: string }
+  | { readonly roomCode: string; readonly roomId: null };
+
+/** One page of one log source; every page of a reading shares `until`. */
+export function fetchRoomDiagnosticsPage(
+  target: RoomDiagnosisTarget,
+  source: RoomLogSource,
+  until: string,
+  cursor: string | null,
+  signal: AbortSignal,
+) {
+  return adminFetch(
+    `/admin/rooms/${encodeURIComponent(target.roomCode)}/diagnostics`,
+    (body) => {
+      const page = roomDiagnosticsPageSchema.parse(body);
+      if (
+        page.roomCode !== target.roomCode ||
+        page.roomId !== target.roomId ||
+        page.source !== source
+      )
+        throw new Error('诊断结果与请求的房间或数据源不一致');
+      return page;
+    },
+    {
+      source,
+      until,
+      ...(target.roomId === null ? {} : { roomId: target.roomId, since: target.since }),
+      ...(cursor === null ? {} : { cursor }),
     },
     signal,
   );

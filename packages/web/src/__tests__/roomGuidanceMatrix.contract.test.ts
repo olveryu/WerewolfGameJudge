@@ -16,6 +16,7 @@ import { DECRYPTO_GUIDANCE_MATRIX } from '@/games/decrypto/room/decryptoGuidance
 import { DRAWBLUFF_GUIDANCE_MATRIX } from '@/games/drawbluff/room/drawbluffGuidanceMatrix';
 import { DRAWGUESS_GUIDANCE_MATRIX } from '@/games/drawguess/room/drawGuessGuidanceMatrix';
 import { FIBKING_GUIDANCE_MATRIX } from '@/games/fibking/room/fibGuidanceMatrix';
+import { FOREHEAD_GUIDANCE_MATRIX } from '@/games/forehead/room/foreheadGuidanceMatrix';
 import { PICTIONARY_GUIDANCE_MATRIX } from '@/games/pictionary/room/pictionaryGuidanceMatrix';
 import { SECRETHITLER_GUIDANCE_MATRIX } from '@/games/secrethitler/room/secrethitlerGuidanceMatrix';
 import { SPOTMATCH_GUIDANCE_MATRIX } from '@/games/spotmatch/room/spotmatchGuidanceMatrix';
@@ -37,6 +38,7 @@ const GUIDANCE_MATRICES: Record<GameType, RoomGuidanceMatrix<string>> = {
   decrypto: DECRYPTO_GUIDANCE_MATRIX,
   toolbox: TOOLBOX_GUIDANCE_MATRIX,
   drawbluff: DRAWBLUFF_GUIDANCE_MATRIX,
+  forehead: FOREHEAD_GUIDANCE_MATRIX,
 };
 
 const VIEWERS = ['host', 'seated', 'spectator'];

@@ -69,12 +69,12 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
    * The edit can no longer be saved (the room left the lobby, or this user is no longer its host):
    * staying on the form only fails again, so the alert's only key returns to the room.
    */
-  const rejectStaleEdit = () => {
+  const rejectStaleEdit = (message = '房间状态或权限已变化，请返回房间查看。') => {
     const { params } = input;
     if (params.mode !== 'edit') {
       throw new Error('[FAIL-FAST] Only a room edit can become stale');
     }
-    showActionAlert('无法保存设置', '房间状态或权限已变化，请返回房间查看。', {
+    showActionAlert('无法保存设置', message, {
       text: '返回房间',
       onPress: () => returnToRoom(params.roomCode),
     });

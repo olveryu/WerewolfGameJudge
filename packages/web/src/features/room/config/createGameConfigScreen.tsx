@@ -111,9 +111,11 @@ function createGameConfigScreen<
         <GameConfigForm
           gameType={gameType}
           schema={definition.schema}
+          isFieldVisible={definition.isFieldVisible}
           config={state.config}
           countDrafts={state.countDrafts}
           issue={state.issue}
+          optionPictures={definition.optionPictures}
           onFieldChange={state.setFieldValue}
           onCountDraftChange={state.setCountDraft}
           onStepCount={state.stepCount}
@@ -127,9 +129,7 @@ function createGameConfigScreen<
     );
     const submit = (
       <>
-        {dialog !== undefined && !state.isEditAvailable && (
-          <p role="status">房间状态或权限已变化，不能保存设置。</p>
-        )}
+        {state.editIssue !== null && <p role="status">{state.editIssue}</p>}
         {summaryText !== null && <GameSettingsSummary>{summaryText}</GameSettingsSummary>}
         <Button
           size="lg"
@@ -170,7 +170,7 @@ function createGameConfigScreen<
             <DraftFieldset legend="重置房间设置">
               <ConfigResetButton
                 onClick={state.reset}
-                disabled={false}
+                disabled={state.editIssue !== null}
                 data-testid={TESTIDS.gameConfigReset(gameType)}
               />
             </DraftFieldset>

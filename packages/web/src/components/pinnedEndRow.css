@@ -1,0 +1,55 @@
+/*
+ * A scroller whose last row stays in view: the row sticks to the scroller's bottom edge over the
+ * content scrolling under it (a dialog's keys, the action zone's lookup bar). The scroller (the
+ * row's parent) carries `data-pinned-end-scroller` and sets `--pinned-end-inset` to its own bottom
+ * padding; the row's negative margin and matching padding carry its surface to the scroller's
+ * edge without moving it when everything fits. Sticking and the surface always apply (sticky
+ * positioning is Baseline).
+ *
+ * While more content lies under the row, a shadow lies over the content's edge, so the row reads
+ * as raised chrome the content tucks under (Modern Web Guidance「scrollability-affordance-hints」:
+ * a scroller bounded by fixed chrome takes a shadow, not a fade, which would make the content by
+ * the edge hard to read). The shadow's opacity follows the scroller's scroll timeline (scroll-
+ * state queries are not in WebKit) over the shadow's own reach: it is gone at the end and absent
+ * when the content fits (an inactive timeline leaves the base opacity).
+ *
+ * The scroller's bottom scroll padding is the row's measured height (`trackPinnedEndRow`), so a
+ * focused control scrolls clear of the row instead of stopping under it.
+ */
+[data-pinned-end-scroller] {
+  --pinned-end-row-size: 0;
+
+  scroll-padding-block-end: var(--pinned-end-row-size);
+}
+
+.pinned-end-row {
+  position: sticky;
+  bottom: calc(-1 * var(--pinned-end-inset));
+  margin-block-end: calc(-1 * var(--pinned-end-inset));
+  padding-block-end: var(--pinned-end-inset);
+  background: var(--color-surface);
+}
+
+.pinned-end-row::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: var(--size-scroll-shadow);
+  background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
+  pointer-events: none;
+  opacity: 0;
+  /* Longhands: see inlineScroller.css (Lightning CSS expands the shorthand with a 0s duration). */
+  animation-name: pinned-end-row-hide-shadow;
+  animation-duration: auto;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(nearest block);
+  animation-range: var(--range-scroll-shadow-end);
+}
+
+@keyframes pinned-end-row-hide-shadow {
+  from {
+    opacity: 1;
+  }
+}

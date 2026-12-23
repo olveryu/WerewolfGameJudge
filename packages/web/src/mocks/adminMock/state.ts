@@ -25,6 +25,8 @@ import type {
 import { type AdminRewardGrant, adminUserRewardsSchema } from '@/features/admin/model/adminRewards';
 import type { MaintenanceConfig } from '@/features/maintenance/maintenance';
 
+import { createMockRoomPlayers, createMockRooms } from './rooms';
+
 const SYSTEM_AGENT_ID = '00000000-0000-4000-8000-000000000001';
 const COMMUNITY_AGENT_ID = '00000000-0000-4000-8000-000000000002';
 /** One local sample category: D1 owns categories in production, the mock keeps its own few. */
@@ -429,99 +431,6 @@ function makeUsers(): AdminUser[] {
   ];
 }
 
-function makeRooms(): AdminRoom[] {
-  return [
-    {
-      id: 'room-local-1001',
-      code: '1001',
-      gameType: 'werewolf',
-      status: 'active',
-      reconciliationAttemptCount: 0,
-      reconcileAfter: null,
-      lastError: null,
-      hostUserId: 'user-local-1001',
-      hostName: '林间听雨',
-      hostCountry: 'CN',
-      gamesStarted: 5,
-      lastStartedAt: timestamp(35),
-      participantCount: 7,
-      createdAt: timestamp(95),
-    },
-    {
-      id: 'room-local-1002',
-      code: '1002',
-      gameType: 'fibking',
-      status: 'creating',
-      reconciliationAttemptCount: 1,
-      reconcileAfter: timestamp(-5),
-      lastError: null,
-      hostUserId: 'user-local-1002',
-      hostName: '纸飞机',
-      hostCountry: 'TW',
-      gamesStarted: 0,
-      lastStartedAt: null,
-      participantCount: 3,
-      createdAt: timestamp(12),
-    },
-    {
-      id: 'room-local-1003',
-      code: '1003',
-      gameType: 'undercover',
-      status: 'failed',
-      reconciliationAttemptCount: 3,
-      reconcileAfter: timestamp(30),
-      lastError: 'Durable Object 初始化暂时失败（本地示例）',
-      hostUserId: 'user-local-1003',
-      hostName: '周末玩家',
-      hostCountry: 'US',
-      gamesStarted: 0,
-      lastStartedAt: null,
-      participantCount: 1,
-      createdAt: timestamp(55),
-    },
-  ];
-}
-
-function makeRoomPlayers(): Record<string, AdminRoomPlayer[]> {
-  return {
-    '1001': [
-      {
-        userId: 'user-local-1001',
-        displayName: '林间听雨',
-        lastCountry: 'CN',
-        lastColo: 'HKG',
-        createdAt: timestamp(60 * 24 * 45),
-        joinedAt: timestamp(90),
-        level: 18,
-        xp: 1260,
-        gamesPlayed: 84,
-      },
-      {
-        userId: 'user-local-1002',
-        displayName: '纸飞机',
-        lastCountry: 'TW',
-        lastColo: 'TPE',
-        createdAt: timestamp(60 * 24 * 20),
-        joinedAt: timestamp(75),
-        level: 7,
-        xp: 390,
-        gamesPlayed: 21,
-      },
-      {
-        userId: 'user-local-1004',
-        displayName: null,
-        lastCountry: null,
-        lastColo: null,
-        createdAt: timestamp(60 * 24 * 2),
-        joinedAt: timestamp(68),
-        level: 1,
-        xp: 0,
-        gamesPlayed: 0,
-      },
-    ],
-  };
-}
-
 function makeWordStats(state: AdminMockState, game: GameWordGame): GameWordsStats {
   return {
     game,
@@ -537,7 +446,7 @@ function makeWordStats(state: AdminMockState, game: GameWordGame): GameWordsStat
 /** Create realistic but disposable fixtures; no records are written to D1 or a Worker. */
 export function createAdminMockState(): AdminMockState {
   const users = makeUsers();
-  const rooms = makeRooms();
+  const rooms = createMockRooms(Date.now());
   const batches = makeBatches();
   const now = new Date();
   const rewards = adminUserRewardsSchema.parse({
@@ -554,7 +463,7 @@ export function createAdminMockState(): AdminMockState {
     },
     users,
     rooms,
-    roomPlayers: makeRoomPlayers(),
+    roomPlayers: createMockRoomPlayers(Date.now()),
     rewards: Object.fromEntries(
       users.map((user, index) => [
         user.id,

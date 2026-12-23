@@ -91,7 +91,7 @@ export function renderStepCatalogue(cases: readonly NightCase[]): string {
     '- 相同的显示只列一次：只有座位号、角色名不同而其余文字相同的，算同一种。',
     '  每一种给出一个实例和它出现在多少个夜晚里。',
     '- 不在本清单内的夜间文字只有网页端拼的两种句式，它们不随角色变化：',
-    '  多人步骤的进度句（“已投 2/3”“已查看 3/12”“已全部投票，5 秒后结算（可改票或撤回）”），',
+    '  多人步骤的进度句（“已投 2/3”“已查看 3/12”）与行动区倒计时（“5 秒后结算”），',
     '  见 packages/web/src/features/room/steps/__tests__/formatStepCompletion.test.ts；',
     '  其他人看到的“正在等待 … 行动”，名字取自本清单每一步的第一栏，',
     '  见 packages/web/src/features/room/model/__tests__/RoomBottomActions.test.ts。',

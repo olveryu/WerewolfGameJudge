@@ -97,4 +97,5 @@ export const WORKER_GAME_REGISTRY = {
     ],
     httpRoutes: ['/api/games/drawbluff/rooms'],
   },
+  forehead: { workerWorkflows: [], httpRoutes: [] },
 } as const satisfies { readonly [T in GameType]: WorkerGameRegistration<T> };

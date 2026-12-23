@@ -10,6 +10,7 @@ import {
   DEFAULT_PICTIONARY_CONFIG,
   getPictionaryExpectedKind,
   getPictionaryRelayStepCount,
+  getPictionaryTaskForSeat,
   PICTIONARY_DRAWING_HEIGHT,
   PICTIONARY_DRAWING_WIDTH,
   pictionaryEngine,
@@ -25,15 +26,12 @@ export const PICTIONARY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米�
 
 /** One scripted round of `playPictionaryTestRound`. */
 export interface PictionaryTestRound {
+  readonly wordSource?: PictionaryState['config']['wordSource'];
   /** Per relay step, the seats that hand nothing in; steps past the list miss nobody. */
   readonly missedSeats?: readonly (readonly number[])[];
-  /**
-   * Returns the state as this step's phase opens (settling: nothing handed in yet; gallery: the
-   * last step, before the host finishes it).
-   */
   readonly stopAt?: {
     readonly stepIndex: number;
-    readonly phase: 'answering' | 'settling' | 'transition' | 'gallery';
+    readonly phase: 'answering' | 'countdown' | 'transition' | 'gallery';
   };
 }
 
@@ -60,8 +58,7 @@ export function pictionaryTestText(stepIndex: number, seat: number): string {
 }
 
 /**
- * Plays a four-seat round through the real engine: every step settles at
- * its deadline through the system channel, then each seat hands in its
+ * Plays a four-seat round through the real engine: each seat hands in its
  * text (`pictionaryTestText`), its uploaded drawing, or nothing as the
  * script says. The round ends with the host finishing the gallery or
  * stops where `stopAt` says.
@@ -71,7 +68,7 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
   let nowMs = 0;
   let commandNumber = 0;
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers },
+    { ...DEFAULT_PICTIONARY_CONFIG, wordSource: round.wordSource ?? 'free', numberOfPlayers },
     { roomCode: ROOM_CODE, hostUserId: HOST_USER_ID, nowMs, commandId: 'create' },
   );
   const read = (): PictionaryState => state;
@@ -112,7 +109,12 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
     }
     if (getPictionaryExpectedKind(stepIndex) === 'text') {
       asSeat(
-        { type: 'pictionary.text.submit', text: pictionaryTestText(stepIndex, seat) },
+        {
+          type: 'pictionary.text.submit',
+          text:
+            getPictionaryTaskForSeat(state, seat)?.promptChoices[0] ??
+            pictionaryTestText(stepIndex, seat),
+        },
         seat,
         seat,
       );
@@ -142,6 +144,14 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
     asSeat({ type: 'room.seat.take', seat, profile: { displayName } }, seat, null),
   );
   asSeat({ type: 'pictionary.game.begin' }, 0, null);
+  if (state.phase === 'dealing') {
+    if (!state.roundId) throw new Error('Expected a dealing round');
+    asSystem({
+      type: 'pictionary.words.dealt',
+      roundId: state.roundId,
+      words: Array.from({ length: numberOfPlayers * 3 }, (_, i) => `题词${i}`),
+    });
+  }
   const stepCount = getPictionaryRelayStepCount(numberOfPlayers);
   const isStopAt = (stepIndex: number, phase: PictionaryState['phase']) => {
     if (round.stopAt?.stepIndex !== stepIndex || round.stopAt.phase !== phase) return false;
@@ -154,9 +164,9 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
   };
   for (let stepIndex = 0; stepIndex < stepCount; stepIndex += 1) {
     if (isStopAt(stepIndex, 'answering')) return read();
-    settle();
-    if (isStopAt(stepIndex, 'settling')) return read();
     for (let seat = 0; seat < numberOfPlayers; seat += 1) handIn(stepIndex, seat);
+    if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'countdown') return read();
+    settle();
     if (isStopAt(stepIndex, 'transition')) return read();
     settle();
   }

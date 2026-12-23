@@ -1,0 +1,406 @@
+/** Admin room diagnostics: the page contract and the one reading of it the panel renders. */
+import { ROOM_CODE_PATTERN } from '@game-judge/game-engine/platform/protocol/roomCode';
+import * as z from 'zod/mini';
+
+const EVENTS = [
+  'room.link.changed',
+  'room.visibility.changed',
+  'room.sync.completed',
+  'room.command.sent',
+  'room.command.replayed',
+  'room.command.settled',
+  'room.action.ready',
+  'room.action.blocked',
+  'room.audio.started',
+  'room.audio.playbackStarted',
+  'room.audio.interrupted',
+  'room.audio.stalled',
+  'room.audio.failed',
+  'room.audio.retryRequested',
+  'room.audio.recovered',
+  'room.audio.completed',
+  'room.audio.ackRequested',
+  'room.audio.acknowledged',
+  'room.bgm.changed',
+  'room.bgm.released',
+  'room.socket.closed',
+  'room.command.decided',
+  'room.command.unavailable',
+  'room.state.delivery',
+  'room.command.throttled',
+  'room.delivery.skipped',
+] as const;
+
+const integer = z.int().check(z.nonnegative());
+const ROOM_ID_PATTERN = /^[0-9a-f]{64}$/i;
+const checkpoint = z.strictObject({
+  time: integer,
+  event: z.enum(EVENTS),
+  roomId: z.nullish(z.string().check(z.regex(ROOM_ID_PATTERN))),
+  /** The player the checkpoint belongs to (the client's Sentry user, the server's socket user). */
+  userId: z.optional(z.string().check(z.minLength(1))),
+  commandId: z.optional(z.uuidv4()),
+  revision: z.nullish(integer),
+  outcome: z.nullish(z.string()),
+  phase: z.nullish(z.string()),
+  cause: z.nullish(z.string()),
+  reason: z.nullish(z.string()),
+  visible: z.nullish(z.boolean()),
+  audioBatchId: z.nullish(integer),
+  audioStage: z.nullish(z.enum(['loading', 'starting', 'playing'])),
+  retryCount: z.nullish(integer),
+  positionMs: z.nullish(integer),
+  mediaReadyState: z.nullish(integer.check(z.maximum(4))),
+  mediaPaused: z.nullish(z.boolean()),
+  durationMs: z.nullish(integer),
+  code: z.optional(integer),
+  isReplay: z.optional(z.boolean()),
+  phaseChanged: z.optional(z.boolean()),
+  shouldBroadcast: z.optional(z.boolean()),
+  delivered: z.optional(integer),
+});
+const sourceStatus = z.enum([
+  'ok',
+  'unconfigured',
+  'denied',
+  'timeout',
+  'limited',
+  'invalid',
+  'unavailable',
+]);
+/**
+ * One page of one log source, newest rows first; `next` continues with older rows. Every row is a
+ * checkpoint (the worker filters at the provider), so `oldest` is how far back the page read.
+ */
+export const roomDiagnosticsPageSchema = z.strictObject({
+  roomCode: z.string().check(z.regex(ROOM_CODE_PATTERN)),
+  roomId: z.nullable(z.string().check(z.regex(ROOM_ID_PATTERN))),
+  from: integer,
+  to: integer,
+  source: z.enum(['client', 'server']),
+  status: sourceStatus,
+  events: z.array(checkpoint),
+  /** The time of the page's oldest row; null for a page without rows. */
+  oldest: z.nullable(integer),
+  next: z.nullable(z.string().check(z.minLength(1))),
+});
+export type RoomDiagnosticsPage = z.output<typeof roomDiagnosticsPageSchema>;
+export type RoomCheckpoint = z.output<typeof checkpoint>;
+export type RoomSourceStatus = z.output<typeof sourceStatus>;
+export type RoomLogSource = RoomDiagnosticsPage['source'];
+
+/** The pages of one source read so far. */
+export interface RoomSourceReading {
+  /** Whether the source could be read at all: its first page's status. */
+  readonly status: RoomSourceStatus;
+  readonly events: readonly RoomCheckpoint[];
+  /** Older rows remain behind the latest page. */
+  readonly hasMore: boolean;
+  /** Rows before this time are not read yet (meaningful while `hasMore`). */
+  readonly readFrom: number;
+}
+
+/**
+ * An earlier page that the source could not serve. It is the page request's failure, not a page:
+ * the pages already read stay, and reading that page again continues from the same cursor.
+ */
+export class EarlierPageFailure extends Error {
+  override readonly name = 'EarlierPageFailure';
+  constructor(readonly status: Exclude<RoomSourceStatus, 'ok'>) {
+    super(`An earlier diagnostics page failed: ${status}`);
+  }
+}
+export interface RoomTimeline {
+  readonly client: RoomSourceReading;
+  readonly server: RoomSourceReading;
+}
+
+/**
+ * Fold one source's pages, read newest first, into what the panel shows. Only the first page may
+ * carry a failure; an earlier page that fails is an {@link EarlierPageFailure}, never a page.
+ */
+export function readSourcePages(pages: readonly RoomDiagnosticsPage[]): RoomSourceReading {
+  const [first, ...later] = pages;
+  const last = pages.at(-1);
+  if (first === undefined || last === undefined)
+    throw new Error('[FAIL-FAST] A log source has no page');
+  if (later.some((page) => page.status !== 'ok'))
+    throw new Error('[FAIL-FAST] A later diagnostics page carries a failure');
+  const oldest = pages.flatMap((page) => (page.oldest === null ? [] : [page.oldest]));
+  return {
+    status: first.status,
+    events: pages.flatMap((page) => page.events),
+    hasMore: last.status === 'ok' && last.next !== null,
+    readFrom: oldest.length === 0 ? first.to : Math.min(...oldest),
+  };
+}
+
+const PHASE = {
+  idle: '未连接',
+  connecting: '连接中',
+  syncing: '同步中',
+  live: '已连上',
+  waiting: '等待重连',
+  closed: '已关闭',
+} as const;
+const CAUSE = {
+  offline: '设备离线',
+  hidden: '切到后台',
+  backoff: '退避重试',
+  network: '网络断开',
+  timeout: '连接超时',
+  server: '服务端断开',
+  throttled: '被限流',
+} as const;
+const OUTCOME = {
+  success: '成功',
+  domainRejected: '被规则拒绝',
+  rejected: '被拒绝',
+  unavailable: '不可用',
+  undelivered: '没送达',
+  cancelled: '已取消',
+  protocolError: '协议错误',
+  conflict: '冲突',
+} as const;
+const BLOCK_REASON = {
+  busy: '处理中',
+  disabled: '不可用',
+  narration: '播报中',
+  pending: '等上一条命令',
+  offline: '离线',
+} as const;
+
+/** A known code's Chinese name; an unknown code reads as recorded. */
+function named(table: Readonly<Record<string, string>>, value: string): string {
+  return Object.hasOwn(table, value) ? (table[value] ?? value) : value;
+}
+export const phaseName = (value: string) => named(PHASE, value);
+export const causeName = (value: string) => named(CAUSE, value);
+export const outcomeName = (value: string) => named(OUTCOME, value);
+export const blockReasonName = (value: string) => named(BLOCK_REASON, value);
+
+/** Link causes that are a failure, not the player's own doing (going offline, backgrounding). */
+const ANOMALOUS_CAUSES: ReadonlySet<string> = new Set([
+  'network',
+  'timeout',
+  'server',
+  'throttled',
+]);
+/**
+ * Command results that are a failure of the room. `domainRejected` (a game rule refusing the
+ * action, such as not your turn) is ordinary play; `cancelled` is the player's own.
+ */
+const ANOMALOUS_OUTCOMES: ReadonlySet<string> = new Set([
+  'rejected',
+  'unavailable',
+  'undelivered',
+  'protocolError',
+  'conflict',
+]);
+/** The abnormal close: the connection dropped without a Close frame. */
+const ABNORMAL_CLOSURE_CODE = 1006;
+
+/**
+ * Whether a checkpoint is something that went wrong: the one rule the panel counts, filters and
+ * marks by. A source that could not be read is not a checkpoint; the panel reports it apart.
+ */
+export function isAnomaly(row: RoomCheckpoint): boolean {
+  switch (row.event) {
+    case 'room.socket.closed':
+      return row.code === ABNORMAL_CLOSURE_CODE;
+    case 'room.command.throttled':
+    case 'room.command.unavailable':
+    case 'room.command.replayed':
+    case 'room.audio.stalled':
+    case 'room.audio.failed':
+      return true;
+    case 'room.action.blocked':
+      return row.reason === 'offline';
+    default:
+      if (row.cause != null && ANOMALOUS_CAUSES.has(row.cause)) return true;
+      return row.outcome != null && ANOMALOUS_OUTCOMES.has(row.outcome);
+  }
+}
+
+export function formatDuration(ms: number): string {
+  return ms < 1000 ? `${ms} 毫秒` : `${(ms / 1000).toFixed(1)} 秒`;
+}
+
+/** The checkpoint's one line: what happened, with the one fact that matters. */
+export function headline(row: RoomCheckpoint): string {
+  const batch = `播报 #${row.audioBatchId ?? '?'}`;
+  const outcome = row.outcome == null ? '未知' : outcomeName(row.outcome);
+  switch (row.event) {
+    case 'room.link.changed': {
+      const phase = row.phase == null ? '未知' : phaseName(row.phase);
+      return row.cause == null ? `连接：${phase}` : `连接：${phase}（${causeName(row.cause)}）`;
+    }
+    case 'room.visibility.changed':
+      return row.visible ? '回到前台' : '切到后台';
+    case 'room.sync.completed':
+      return row.durationMs == null ? '已同步' : `已同步 · ${formatDuration(row.durationMs)}`;
+    case 'room.command.sent':
+      return '发出命令';
+    case 'room.command.replayed':
+      return '命令重发';
+    case 'room.command.settled':
+      return `命令结果：${outcome}`;
+    case 'room.command.decided':
+      return `服务端判定：${outcome}${row.isReplay ? '（重放）' : ''}`;
+    case 'room.action.ready':
+      return '可以操作';
+    case 'room.action.blocked':
+      return `操作受阻（${row.reason == null ? '未知' : blockReasonName(row.reason)}）`;
+    case 'room.audio.started':
+      return `${batch} 开始准备`;
+    case 'room.audio.playbackStarted':
+      return `${batch} 已开始播放`;
+    case 'room.audio.interrupted':
+      return `${batch} 切到后台，暂停播报`;
+    case 'room.audio.stalled':
+    case 'room.audio.failed': {
+      const stages = { loading: '加载', starting: '启动', playing: '播放' };
+      const stage = row.audioStage == null ? '' : stages[row.audioStage];
+      return `${batch} ${stage}${row.event === 'room.audio.stalled' ? '停滞' : '失败'}`;
+    }
+    case 'room.audio.retryRequested':
+      return `${batch} 房主重试`;
+    case 'room.audio.recovered':
+      return `${batch} 重试后已确认`;
+    case 'room.audio.completed':
+      return row.durationMs == null
+        ? `${batch} 播完`
+        : `${batch} 播完 · ${formatDuration(row.durationMs)}`;
+    case 'room.audio.ackRequested':
+      return `${batch} 请求确认`;
+    case 'room.audio.acknowledged':
+      return `${batch} 已确认`;
+    case 'room.bgm.changed':
+      return '背景音乐变化';
+    case 'room.bgm.released':
+      return '背景音乐释放';
+    case 'room.socket.closed':
+      return row.code === ABNORMAL_CLOSURE_CODE
+        ? `连接异常断开 ${ABNORMAL_CLOSURE_CODE}`
+        : `连接关闭 ${row.code ?? ''}`;
+    case 'room.command.unavailable':
+      return '命令不可用';
+    case 'room.state.delivery':
+      return row.delivered == null ? '推送状态' : `推送状态 → ${row.delivered} 个连接`;
+    case 'room.command.throttled':
+      return '命令被限流';
+    case 'room.delivery.skipped':
+      return '跳过推送（连接已离开）';
+  }
+}
+
+/** Rows this close to an entry's first row can join it. */
+const GROUP_WINDOW_MS = 2000;
+
+export interface TimelineRow extends RoomCheckpoint {
+  readonly lane: RoomLogSource;
+  readonly key: string;
+}
+export interface TimelineEntry {
+  readonly key: string;
+  readonly rows: readonly TimelineRow[];
+  readonly anomaly: boolean;
+  /** `people`: one thing for several players at once; `steps`: one player's burst of steps. */
+  readonly kind: 'single' | 'people' | 'steps';
+}
+
+/** The row an entry is read by: its first anomaly, else its last step. */
+export function leadRow(entry: TimelineEntry): TimelineRow {
+  const row = entry.rows.find(isAnomaly) ?? entry.rows.at(-1);
+  if (row === undefined) throw new Error('[FAIL-FAST] An empty timeline entry');
+  return row;
+}
+
+/**
+ * Both sources' rows in time order. Within {@link GROUP_WINDOW_MS} of an entry's first row and in
+ * the same room instance, the same headline of one source for another player joins it (`people`),
+ * and the same player's next row of the same source joins it (`steps`).
+ */
+export function buildEntries(timeline: RoomTimeline): TimelineEntry[] {
+  const rows: TimelineRow[] = [
+    ...timeline.client.events.map((row, index) => ({
+      ...row,
+      lane: 'client' as const,
+      key: `c${index}`,
+    })),
+    ...timeline.server.events.map((row, index) => ({
+      ...row,
+      lane: 'server' as const,
+      key: `s${index}`,
+    })),
+  ].sort((a, b) => a.time - b.time);
+  const entries: TimelineEntry[] = [];
+  for (const row of rows) {
+    const last = entries.at(-1);
+    const head = last?.rows[0];
+    if (last !== undefined && head !== undefined) {
+      const close = row.time - head.time <= GROUP_WINDOW_MS && head.roomId === row.roomId;
+      const samePeople =
+        last.kind !== 'steps' &&
+        head.lane === row.lane &&
+        headline(head) === headline(row) &&
+        !last.rows.some((other) => other.userId === row.userId);
+      const sameSteps =
+        last.kind !== 'people' &&
+        row.userId !== undefined &&
+        head.userId === row.userId &&
+        head.lane === row.lane;
+      if (close && (samePeople || sameSteps)) {
+        entries[entries.length - 1] = {
+          ...last,
+          rows: [...last.rows, row],
+          anomaly: last.anomaly || isAnomaly(row),
+          kind: samePeople ? 'people' : 'steps',
+        };
+        continue;
+      }
+    }
+    entries.push({ key: row.key, rows: [row], anomaly: isAnomaly(row), kind: 'single' });
+  }
+  return entries;
+}
+
+/** An entry in its place on the list: what separates it from the entry shown above it. */
+export interface PlacedEntry {
+  readonly entry: TimelineEntry;
+  /** The entry's first row: where it sits in time. */
+  readonly head: TimelineRow;
+  /** The calendar day differs from the entry above (or it is the first). */
+  readonly dayDivider: boolean;
+  /** It belongs to another room instance than the entry above (a reused code). */
+  readonly instanceChanged: boolean;
+  /** Milliseconds since the entry above ended, on the same day; 0 otherwise. */
+  readonly gap: number;
+}
+
+/** Places the shown entries in order, `dayOf` naming each time's calendar day in the shown zone. */
+export function placeEntries(
+  entries: readonly TimelineEntry[],
+  dayOf: (time: number) => string,
+): PlacedEntry[] {
+  const placed: PlacedEntry[] = [];
+  let previous: { day: string; end: number; roomId: string | null } | null = null;
+  for (const entry of entries) {
+    const head = entry.rows[0];
+    const last = entry.rows.at(-1);
+    if (head === undefined || last === undefined) {
+      throw new Error('[FAIL-FAST] An empty timeline entry');
+    }
+    const day = dayOf(head.time);
+    const dayDivider = previous === null || day !== previous.day;
+    placed.push({
+      entry,
+      head,
+      dayDivider,
+      instanceChanged: previous !== null && (head.roomId ?? null) !== previous.roomId,
+      gap: previous === null || dayDivider ? 0 : head.time - previous.end,
+    });
+    previous = { day, end: last.time, roomId: head.roomId ?? null };
+  }
+  return placed;
+}

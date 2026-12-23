@@ -152,12 +152,22 @@ export interface FixedFieldSpec<TValue> {
   readonly value: TValue;
 }
 
+/** 选一个或几个。值是非空、不重复、按 options 顺序存放的数组，同一组选择只有一种写法。 */
+export interface ChoiceSetFieldSpec<TValue extends string> {
+  readonly kind: 'choiceSet';
+  readonly label: string;
+  readonly hint?: string;
+  readonly options: readonly ChoiceOption<TValue>[];
+  readonly isRemembered?: boolean;
+}
+
 /** 按值类型决定允许的 kind；非分发条件保证 `number | null` 整体落到 duration。 */
 export type ConfigFieldSpec<TValue> =
   | ([TValue] extends [boolean] ? ToggleFieldSpec : never)
   | ([TValue] extends [number] ? CountFieldSpec : never)
   | ([TValue] extends [number | null] ? DurationFieldSpec<TValue> : never)
   | ([TValue] extends [string] ? ChoiceFieldSpec<TValue> : never)
+  | ([TValue] extends [readonly string[]] ? ChoiceSetFieldSpec<TValue[number]> : never)
   | FixedFieldSpec<TValue>;
 
 export interface ConfigValidationIssue<TConfig extends object> {
@@ -188,7 +198,7 @@ export function validateConfig<TConfig extends object>(
 export function isValidConfig<TConfig extends object>(schema, config): boolean;
 ```
 
-`count` 字段校验 `typeof number` + `Number.isSafeInteger` + 闭区间；`choice` / `duration` 校验值 ∈ options/values；`fixed` 校验全等；`toggle` 校验 `typeof === 'boolean'`。
+`count` 字段校验 `typeof number` + `Number.isSafeInteger` + 闭区间；`choice` / `duration` 校验值 ∈ options/values；`choiceSet` 校验值是非空、不重复、按 `options` 顺序排列的数组，且每项 ∈ options；`fixed` 校验全等；`toggle` 校验 `typeof === 'boolean'`。
 
 步 3 再加 `describeCountRange(spec)`（从 min/max 生成 `'支持 4 至 12 人'`），步 1 无消费者不加。
 
@@ -254,19 +264,19 @@ export function configSchemaToZod<TConfig extends object>(
 ): z.ZodType<TConfig>;
 ```
 
-映射：`count → z.int().min().max()`；`toggle → z.boolean()`；`choice → z.union(literals)`；`duration → z.union(literals | z.null())`；`fixed → z.literal(value)`；外层 `z.strictObject(...).refine((c) => schema.validate(c) === null)`。
+实现是 `z.custom((value) => isConfig(schema, value))`：字段范围、键集合和跨字段约束全部由引擎的 `isConfig` 判定，Worker 不逐字段映射，新增字段种类（如 `choiceSet`）也无需改这里。
 
 7 个手写的 `<game>CreateConfigSchema` 替换为 `configSchemaToZod(<GAME>_CONFIG_SCHEMA)`。`<game>.config.update` 命令的 `config` 字段同样引用它。worker 侧的 `schemas.test.ts` 保留，断言生成的 zod 对边界内外输入的接受/拒绝结果与迁移前一致。
 
 ## 6. Layer 2 — 客户端：`src/features/room/config/`
 
-| 文件                            | 职责                                                                                                                                                                                                                                                                 |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GameConfigScreenDefinition.ts` | 游戏提供的契约：`schema`、`parseRouteParams`、`readConfig(state) → TConfig \| null`、`buildUpdateCommand`、`getFailureMessage`、`creationLabel`；可选 `summary`、`Extra`                                                                                             |
-| `gameConfigFormModel.ts`        | 纯函数：`parseCountDraft`、`withFieldValue`、`readFieldValue`、`resolveConfigIssue`（草稿不可解析 → 字段级 issue，否则 `validateConfig`）、`toConfigRecord`、`describeDefaultSummary`                                                                                |
-| `useGameConfigScreenState.ts`   | 状态编排：create 初始 = `schema.defaults` ⊕ `SettingsService.getRememberedGameConfig`；edit 初始 = `session.getSnapshot()` → 校验 roomCode → `readConfig`，null 即 `[FAIL-FAST]`；`setFieldValue` 对 `isRemembered` 字段写回偏好；提交走 `useRoomConfigSubmission`   |
-| `GameConfigForm.tsx`            | 纯渲染：按 `fields` 声明顺序，count → `Stepper`（可输入，min/max 处禁用 +/−）、toggle → `GameSettingsSwitch`（`tone: 'warning'` 取 `colors.warning`，`confirmOnEnable` 走 `showConfirmAlert`）、choice / duration → `GameSettingsChoice`；issue 内联显示在对应字段下 |
-| `createGameConfigScreen.tsx`    | 组装 `ScreenHeader(${displayName}设置, 重置)` + `GameScreenContent(form + Extra)` + `GameScreenFooter(summary + 创建房间/保存设置)`；`GameConfigDefiner` 供 `defineClientGameModule` 注入 gameType / displayName                                                     |
+| 文件                            | 职责                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GameConfigScreenDefinition.ts` | 游戏提供的契约：`schema`、`parseRouteParams`、`readConfig(state) → TConfig \| null`、`buildUpdateCommand`、`getFailureMessage`、`creationLabel`；可选 `summary`、`optionPictures`、`Extra`                                                                                                                                                      |
+| `gameConfigFormModel.ts`        | 纯函数：`parseCountDraft`、`withFieldValue`、`readFieldValue`、`resolveConfigIssue`（草稿不可解析 → 字段级 issue，否则 `validateConfig`）、`toConfigRecord`、`describeDefaultSummary`                                                                                                                                                           |
+| `useGameConfigScreenState.ts`   | 状态编排：create 初始 = `schema.defaults` ⊕ `SettingsService.getRememberedGameConfig`；edit 初始 = `session.getSnapshot()` → 校验 roomCode → `readConfig`，null 即 `[FAIL-FAST]`；`setFieldValue` 对 `isRemembered` 字段写回偏好；提交走 `useRoomConfigSubmission`                                                                              |
+| `GameConfigForm.tsx`            | 纯渲染：按 `fields` 声明顺序，count → `Stepper`（可输入，min/max 处禁用 +/−）、toggle → `GameSettingsSwitch`（`tone: 'warning'` 取 `colors.warning`，`confirmOnEnable` 走 `showConfirmAlert`）、choice / duration → `GameSettingsChoice`、choiceSet → `OptionTiles`（多选方格，图片由游戏的 `optionPictures` 提供）；issue 内联显示在对应字段下 |
+| `createGameConfigScreen.tsx`    | 组装 `ScreenHeader(${displayName}设置, 重置)` + `GameScreenContent(form + Extra)` + `GameScreenFooter(summary + 创建房间/保存设置)`；`GameConfigDefiner` 供 `defineClientGameModule` 注入 gameType / displayName                                                                                                                                |
 
 游戏侧注册（[defineClientGameModule](../packages/web/src/games/model/defineClientGameModule.ts)）：
 

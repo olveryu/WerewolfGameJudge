@@ -15,8 +15,6 @@ import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 import IconEyeOutline from '~icons/ion/eye-outline';
 import IconHourglassOutline from '~icons/ion/hourglass-outline';
 
-import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
-
 type WaitingCard = {
   readonly tone: 'neutral' | 'success' | 'danger';
   readonly icon: ReactNode;
@@ -83,15 +81,20 @@ function card(state: DrawbluffWaitingState): WaitingCard {
   }
 }
 
-export function DrawbluffWaiting({ state }: { readonly state: DrawbluffWaitingState }) {
+export function DrawbluffWaiting({
+  state,
+  footer = null,
+}: {
+  readonly state: DrawbluffWaitingState;
+  readonly footer?: ReactNode;
+}) {
   return (
     <RoomTaskFrame
       gameType="drawbluff"
       header={null}
-      maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffWaitingFrame}
-      footer={null}
+      footer={footer}
     >
       <RoomWaitingCard
         variant="card"

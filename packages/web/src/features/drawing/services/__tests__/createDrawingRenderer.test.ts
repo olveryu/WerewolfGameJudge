@@ -29,7 +29,7 @@ const config = {
   width: 4,
   height: 3,
   maxBytes: 8,
-  backgroundColor: '#ffffff',
+  backgroundColor: '#ffffff' as const,
   emptyDrawingMessage: 'empty drawing',
 };
 const brush: DrawingElement = {
@@ -165,10 +165,15 @@ describe('createDrawingRenderer', () => {
     expect(canvases).toHaveLength(0);
   });
 
-  it('exports a blank canvas when the game explicitly permits it', async () => {
-    const blankRenderer = createDrawingRenderer({ ...config, allowEmptyDrawing: true });
-    await expect(blankRenderer.renderDrawing([])).resolves.toBe(exportedPng);
-    expect(contexts[0]?.fillRect).toHaveBeenCalledWith(0, 0, 4, 3);
+  it('checks the rendered pixels rather than counting strokes left after erasing', () => {
+    expect(renderer.hasVisibleInk([brush])).toBe(false);
+    expect(canvases[0]).toMatchObject({ width: 0, height: 0 });
+    const context = createFakeContext();
+    const data = new Uint8ClampedArray(config.width * config.height * 4).fill(255);
+    data[data.length - 2] = 0;
+    context.getImageData.mockReturnValue({ data });
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValueOnce(context as never);
+    expect(renderer.hasVisibleInk([brush])).toBe(true);
   });
 
   it('rejects oversized PNGs after releasing the backing store', async () => {

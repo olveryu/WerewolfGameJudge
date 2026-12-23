@@ -30,6 +30,11 @@ import { drawGuessHome } from '@/games/drawguess/home';
 import { FIBKING_ROLE_PORTRAIT_IMAGES } from '@/games/fibking/assets/roleAvatars';
 import { fibMatchResult, FibStatsPanel } from '@/games/fibking/components/FibStatsPanel';
 import { fibHome } from '@/games/fibking/home';
+import {
+  foreheadMatchResult,
+  ForeheadStatsPanel,
+} from '@/games/forehead/components/ForeheadStatsPanel';
+import { foreheadHome } from '@/games/forehead/home';
 import type { GameAudioPreview, GameAudioPreviewFactory } from '@/games/model/GameAudioPreview';
 import type { GameHomeContribution, GameModePresentation } from '@/games/model/GameHome';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
@@ -163,6 +168,12 @@ const CLIENT_GAMES: ClientCatalog = {
     home: drawbluffHome,
     AccountStats: DrawbluffStatsPanel,
     matchResult: drawbluffMatchResult,
+    rolePortraits: [],
+  },
+  forehead: {
+    home: foreheadHome,
+    AccountStats: ForeheadStatsPanel,
+    matchResult: foreheadMatchResult,
     rolePortraits: [],
   },
 };

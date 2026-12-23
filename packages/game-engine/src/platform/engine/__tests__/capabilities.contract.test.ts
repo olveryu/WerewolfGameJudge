@@ -17,9 +17,9 @@
  *   (`identityViewingProtocol.contract.test.ts`) exists exactly for
  *   the games that declare it; those suites pin the behavior itself.
  * - `wordLibrary`: the root architecture contract checks the Worker
- *   workflow export exactly for the games that declare it, and the
- *   game's config schema carries the shared `ADULT_WORDS_FIELD` spec
- *   object itself (no game restates the adult-words setting).
+ *   workflow export exactly for the games that declare it. Owners
+ *   and relay games that draw from existing pools must use the same
+ *   `ADULT_WORDS_FIELD` spec (no game restates the setting).
  * - `nightPhase`: the declared set is pinned by the value table
  *   below and by the dedicated test in `contracts.test.ts`.
  * - `revealAnimation`: its wiring is the client role-card layer,
@@ -203,9 +203,21 @@ const EXPECTED_CAPABILITIES: Readonly<Record<GameType, GameEngineCapabilities>> 
     botsAndTakeover: true,
     identityViewing: false,
     revealAnimation: false,
-    stageDeadline: false,
+    stageDeadline: true,
     audioOrchestration: false,
     wordLibrary: true,
+    gallery: false,
+    hostConfig: true,
+    botBulkViewing: false,
+  },
+  forehead: {
+    nightPhase: false,
+    botsAndTakeover: true,
+    identityViewing: false,
+    revealAnimation: false,
+    stageDeadline: false,
+    audioOrchestration: false,
+    wordLibrary: false,
     gallery: false,
     hostConfig: true,
     botBulkViewing: false,
@@ -294,7 +306,7 @@ describe('game capabilities wiring welds', () => {
     }
   });
 
-  it('welds wordLibrary to the shared adult-words config field', async () => {
+  it('requires the shared adult-words field for library owners and relay consumers', async () => {
     expect(ADULT_WORDS_FIELD.isRemembered).toBe(true);
     expect(DEFAULT_INCLUDES_ADULT_WORDS).toBe(false);
     for (const gameType of GAME_TYPES) {
@@ -306,7 +318,8 @@ describe('game capabilities wiring welds', () => {
         .filter(([name]) => name.endsWith('_CONFIG_SCHEMA'))
         .map(([, value]) => value as GameConfigSchema<Record<string, unknown>>);
       const fields = schemas.map((schema) => schema.fields as Record<string, unknown>);
-      if (!GAME_ENGINE_CATALOG[gameType].capabilities.wordLibrary) {
+      const usesSharedPool = gameType === 'pictionary' || gameType === 'storyrelay';
+      if (!GAME_ENGINE_CATALOG[gameType].capabilities.wordLibrary && !usesSharedPool) {
         expect(
           fields.some((schemaFields) => 'includesAdultWords' in schemaFields),
           `${gameType} has no word library but declares includesAdultWords`,

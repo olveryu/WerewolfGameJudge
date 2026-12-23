@@ -58,6 +58,23 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
   const round = 1;
   const system = (command: DrawbluffCommand) =>
     session.session.sendAs(command, session.session.systemContext(command.type));
+  const settle = (seat: number, replacement: DrawbluffCommand) => {
+    const { session: driver } = session;
+    const due = { type: 'drawbluff.phase.settleExpired' } as const;
+    const deadlineAt = driver.now() + 5000;
+    expect(session.state.match?.deadlineAt).toBe(deadlineAt);
+    const effects = driver.effects.length;
+    driver.advance(4999);
+    expect(driver.decideAs(due, driver.systemContext('early')).kind).toBe('reject');
+    sendSeat(seat, replacement);
+    expect(driver.effects).toHaveLength(effects);
+    expect(session.state.match?.deadlineAt).toBe(deadlineAt);
+    driver.advance(1);
+    driver.expectReject(replacement, DRAWBLUFF_REASONS.deadline, session.seatUser(seat));
+    expect(driver.decide(due).kind).toBe('reject');
+    system(due);
+    expect(session.state.match?.deadlineAt).toBeNull();
+  };
   const sendSeat = (seat: number, command: DrawbluffCommand) =>
     session.send(
       command,
@@ -97,6 +114,7 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
       },
     });
   }
+  settle(0, { type: 'drawbluff.drawing.reserve', gameSequence, round });
   for (let pictureIndex = 0; pictureIndex < 4; pictureIndex += 1) {
     for (let seat = 0; seat < 4; seat += 1) {
       if (seat !== pictureIndex)
@@ -108,6 +126,14 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
           text: `假答案${seat}`,
         });
     }
+    const guesser = pictureIndex === 0 ? 1 : 0;
+    settle(guesser, {
+      type: 'drawbluff.answer.submit',
+      gameSequence,
+      round,
+      pictureIndex,
+      text: '新答案',
+    });
     const truth = session.state.match?.choices.find((item) => item.authorSeat === null);
     if (truth === undefined) throw new Error('Missing true answer');
     for (let seat = 0; seat < 4; seat += 1) {
@@ -120,6 +146,13 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
           optionId: truth.id,
         });
     }
+    settle(guesser, {
+      type: 'drawbluff.vote.submit',
+      gameSequence,
+      round,
+      pictureIndex,
+      optionId: truth.id,
+    });
     session.send({ type: 'drawbluff.picture.advance', gameSequence, round, pictureIndex });
   }
 }

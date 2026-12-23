@@ -37,9 +37,8 @@ function game() {
   const session = createEngineSession(pictionaryEngine, {
     config: {
       ...DEFAULT_PICTIONARY_CONFIG,
+      wordSource: 'free',
       numberOfPlayers: NUMBER_OF_PLAYERS,
-      drawingDurationSeconds: 90,
-      guessDurationSeconds: 45,
       transitionDurationSeconds: 5,
       galleryItemDurationSeconds: 10,
     },
@@ -96,35 +95,20 @@ function expectNoSettle(effects: readonly PictionaryEffect[]): void {
 }
 
 describe('Pictionary settle arming invariant', () => {
-  it('arms the answering deadline when the round starts', () => {
+  it('leaves answering untimed at round start', () => {
     const { session, send } = game();
     const effects = effectsOf(session, () => {
       send({ type: 'pictionary.game.begin' });
     });
-    expect(effects).toHaveLength(1);
-    expectSingleSettle(session, effects);
+    expectNoSettle(effects);
+    expect(session.state.deadlineAt).toBeNull();
     expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(0);
   });
 
-  it('arms no settle when readiness completes into a null deadline', () => {
+  it('arms once on the last submission, not on replacement', () => {
     const { session, send } = game();
     send({ type: 'pictionary.game.begin' });
-    const before = session.effects.length;
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-    }
-    expect(session.state.phase).toBe('settling');
-    expect(session.state.deadlineAt).toBeNull();
-    expectNoSettle(session.effects.slice(before));
-  });
-
-  it('arms the transition deadline when the last text entry lands', () => {
-    const { session, send } = game();
-    send({ type: 'pictionary.game.begin' });
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-    }
     for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat += 1) {
       const effects = effectsOf(session, () => {
         send({ type: 'pictionary.text.submit', text: `step-0-seat-${seat}` }, `user-${seat}`);
@@ -135,17 +119,22 @@ describe('Pictionary settle arming invariant', () => {
       send({ type: 'pictionary.text.submit', text: 'step-0-seat-3' }, 'user-3');
     });
     expectSingleSettle(session, effects);
-    expect(session.state.phase).toBe('transition');
+    expect(session.state.phase).toBe('answering');
+    const deadline = session.state.deadlineAt!;
+    session.setNow(deadline - 1);
+    expectNoSettle(
+      effectsOf(session, () => {
+        send({ type: 'pictionary.text.submit', text: 'replacement' });
+      }),
+    );
+    expect(session.state.deadlineAt).toBe(deadline);
   });
 
-  it('arms the next answering deadline when a transition expires, and the gallery deadline on the last step', () => {
+  it('leaves each new step untimed and arms transition and gallery on expiry', () => {
     const { session, send } = game();
     send({ type: 'pictionary.game.begin' });
 
     const submitStep = (stepIndex: number) => {
-      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-        send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-      }
       if (getPictionaryExpectedKind(stepIndex) === 'text') {
         for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
           send(
@@ -190,17 +179,14 @@ describe('Pictionary settle arming invariant', () => {
       });
     };
 
-    // Step 0 (text) -> transition, expire -> step 1 answering, armed.
     submitStep(0);
-    expect(session.state.phase).toBe('transition');
     expectSingleSettle(session, expireCurrentPhase());
+    expect(session.state.phase).toBe('transition');
+    expectNoSettle(expireCurrentPhase());
     expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(1);
 
     // Step 1 (drawing): a mid-step drawing commit arms nothing.
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-    }
     send({ type: 'pictionary.drawing.reserve' }, 'user-0');
     const reservation = session.state.reservations.find((item) => item.authorSeat === 0);
     if (reservation === undefined) throw new Error('Missing reservation');
@@ -224,8 +210,6 @@ describe('Pictionary settle arming invariant', () => {
     });
     expectNoSettle(midEffects);
 
-    // Finish step 1 with the remaining seats -> transition, expire
-    // -> step 2 answering, armed.
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1) {
       send({ type: 'pictionary.drawing.reserve' }, `user-${seat}`);
       const remaining = session.state.reservations.find((item) => item.authorSeat === seat);
@@ -247,17 +231,16 @@ describe('Pictionary settle arming invariant', () => {
         session.systemContext('drawing-upload'),
       );
     }
-    expect(session.state.phase).toBe('transition');
     expectSingleSettle(session, expireCurrentPhase());
+    expectNoSettle(expireCurrentPhase());
     expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(2);
 
-    // Step 2 (text) -> transition, expire -> step 3 answering, armed.
     submitStep(2);
     expectSingleSettle(session, expireCurrentPhase());
+    expectNoSettle(expireCurrentPhase());
     expect(session.state.stepIndex).toBe(3);
 
-    // Step 3 (drawing, final): the last entry arms transition without settling rewards.
     const finalEffects = effectsOf(session, () => {
       submitStep(3);
     });
@@ -265,6 +248,7 @@ describe('Pictionary settle arming invariant', () => {
       finalEffects.filter((effect) => effect.type === 'pictionary.game.completed'),
     ).toHaveLength(0);
     expectSingleSettle(session, finalEffects);
+    expectSingleSettle(session, expireCurrentPhase());
     expect(session.state.phase).toBe('transition');
 
     // Expire the final transition -> gallery, armed with the gallery deadline.
@@ -282,9 +266,6 @@ describe('Pictionary settle arming invariant', () => {
     send({ type: 'pictionary.game.begin' });
 
     const submitStep = (stepIndex: number) => {
-      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-        send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-      }
       if (getPictionaryExpectedKind(stepIndex) === 'text') {
         for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
           send(
@@ -329,6 +310,7 @@ describe('Pictionary settle arming invariant', () => {
     for (let stepIndex = 0; stepIndex < NUMBER_OF_PLAYERS; stepIndex += 1) {
       submitStep(stepIndex);
       expireCurrentPhase();
+      expireCurrentPhase();
     }
     expect(session.state.phase).toBe('gallery');
     const galleryDeadline = session.state.deadlineAt;
@@ -372,6 +354,8 @@ describe('Pictionary settle arming invariant', () => {
   it('arms nothing on restart, and rejects an early internal settle', () => {
     const { session, send } = game();
     send({ type: 'pictionary.game.begin' });
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
+      send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
     const deadline = session.state.deadlineAt;
     if (deadline === null) throw new Error('Missing answering deadline');
 
@@ -396,6 +380,8 @@ describe('Pictionary settle arming invariant', () => {
   it('dispatches the internal settle at the deadline through the system channel', () => {
     const { session, send } = game();
     send({ type: 'pictionary.game.begin' });
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
+      send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
     const deadline = session.state.deadlineAt;
     if (deadline === null) throw new Error('Missing answering deadline');
     session.setNow(deadline);
@@ -408,6 +394,6 @@ describe('Pictionary settle arming invariant', () => {
       { type: 'pictionary.phase.settleExpired' } satisfies PictionaryCommand,
       session.systemContext('settle'),
     );
-    expect(session.state.phase).toBe('settling');
+    expect(session.state.phase).toBe('transition');
   });
 });

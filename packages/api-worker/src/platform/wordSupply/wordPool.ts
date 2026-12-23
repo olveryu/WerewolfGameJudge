@@ -1,12 +1,45 @@
 import { z } from 'zod';
 
-import { recordSeenWords } from './wordDraw';
+import { drawWords, recordSeenWords } from './wordDraw';
 
 type ActiveWordRow = {
   readonly ordinal: number;
   readonly word: string;
   readonly status: 'active' | 'disabled';
 };
+
+const activeWordSchema = z.strictObject({
+  ordinal: z.int().positive(),
+  word: z.string().min(1),
+  status: z.enum(['active', 'disabled']),
+});
+
+export function drawPromptWords(input: {
+  readonly db: D1Database;
+  readonly pool: 'drawguess' | 'drawbluff';
+  readonly participantUserIds: readonly string[];
+  readonly count: number;
+  readonly includesAdultWords: boolean;
+  readonly usedWords: readonly string[];
+}) {
+  const { usedWords, ...draw } = input;
+  const used = new Set(usedWords);
+  return drawWords({
+    ...draw,
+    seenPolicy: 'preferUnseen',
+    loadItems: (ordinals) =>
+      loadActiveWordRows({
+        db: input.db,
+        ordinals,
+        usedWords: used,
+        schema: activeWordSchema,
+        query: (placeholders) =>
+          input.pool === 'drawguess'
+            ? `SELECT draw_ordinal AS ordinal, word, status FROM drawguess_words WHERE draw_ordinal IN (${placeholders})`
+            : `SELECT draw_ordinal AS ordinal, word, status FROM drawbluff_words WHERE draw_ordinal IN (${placeholders})`,
+      }),
+  });
+}
 
 export async function loadActiveWordRows<T extends ActiveWordRow>(input: {
   readonly db: D1Database;

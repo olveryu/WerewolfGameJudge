@@ -1,6 +1,7 @@
 import {
   fetchLibraryItems,
   fetchRequestTraffic,
+  fetchRoomDiagnosticsPage,
   fetchUserCountries,
   fetchUserRewards,
   fetchUsers,
@@ -17,6 +18,12 @@ vi.mock('@/features/admin/services/adminCredentialStore', () => ({
 }));
 
 const mockFetch = vi.fn<(...args: [RequestInfo | URL, RequestInit?]) => Promise<Response>>();
+
+function lastRequestUrl(): URL {
+  const input = mockFetch.mock.lastCall?.[0];
+  if (input === undefined) throw new Error('no request was made');
+  return new URL(input instanceof Request ? input.url : input);
+}
 
 describe('adminApi', () => {
   beforeEach(() => {
@@ -64,6 +71,77 @@ describe('adminApi', () => {
     expect(mockFetch.mock.calls.at(-1)?.[1]?.body).toBeUndefined();
     mockFetch.mockResolvedValueOnce(Response.json({ success: 'true' }));
     await expect(wordSubmissionsApi.deleteAgent(id)).rejects.toThrow();
+  });
+
+  it('reads one room instance from its creation, a page at a time, and rejects a mismatched answer', async () => {
+    const roomId = 'a'.repeat(64);
+    const target = { roomCode: '2705', roomId, since: '2026-12-21T04:31:00.000Z' };
+    const until = '2026-12-21T06:00:00.000Z';
+    const page = {
+      roomCode: '2705',
+      roomId,
+      from: Date.parse(target.since),
+      to: Date.parse(until),
+      source: 'server',
+      status: 'ok',
+      events: [
+        {
+          time: Date.parse(until) - 1,
+          event: 'room.socket.closed',
+          roomId,
+          code: 1006,
+          userId: 'u1',
+        },
+      ],
+      oldest: Date.parse(until) - 1,
+      next: 'older',
+    };
+    mockFetch.mockResolvedValueOnce(Response.json(page));
+    await expect(
+      fetchRoomDiagnosticsPage(target, 'server', until, 'newer', new AbortController().signal),
+    ).resolves.toEqual(page);
+    const url = lastRequestUrl();
+    expect(url.pathname).toMatch(/\/admin\/rooms\/2705\/diagnostics$/);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      source: 'server',
+      until,
+      roomId,
+      since: target.since,
+      cursor: 'newer',
+    });
+
+    mockFetch.mockResolvedValueOnce(Response.json({ ...page, source: 'client' }));
+    await expect(
+      fetchRoomDiagnosticsPage(target, 'server', until, null, new AbortController().signal),
+    ).rejects.toThrow('不一致');
+  });
+
+  it('reads a code over the look-back without an instance', async () => {
+    mockFetch.mockResolvedValueOnce(
+      Response.json({
+        roomCode: '9579',
+        roomId: null,
+        from: 0,
+        to: 1,
+        source: 'client',
+        status: 'timeout',
+        events: [],
+        oldest: null,
+        next: null,
+      }),
+    );
+    await fetchRoomDiagnosticsPage(
+      { roomCode: '9579', roomId: null },
+      'client',
+      '2026-12-21T06:00:00.000Z',
+      null,
+      new AbortController().signal,
+    );
+    const url = lastRequestUrl();
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      source: 'client',
+      until: '2026-12-21T06:00:00.000Z',
+    });
   });
 
   it.each([401, 403])('treats status %s as an invalid credential', async (status) => {

@@ -137,7 +137,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
       settlePin: { gameSequence: true, phase: true, deadlineAt: true },
-      lateSubmission: 'noneByDesign',
+      lateSubmission: 'gameGuard',
     },
   },
   fibking: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
@@ -175,7 +175,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
       settlePin: { gameSequence: true, phase: true, round: true, deadlineAt: true },
-      lateSubmission: 'noneByDesign',
+      lateSubmission: 'gameGuard',
     },
   },
   spotmatch: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
@@ -190,7 +190,16 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
   },
   decrypto: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
   toolbox: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
-  drawbluff: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
+  drawbluff: {
+    adoption: 'switched',
+    variant: {
+      actorChannel: 'systemOnly',
+      revisionPolicy: 'none',
+      settlePin: { gameSequence: true, phase: true, round: true, deadlineAt: true },
+      lateSubmission: 'gameGuard',
+    },
+  },
+  forehead: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
 };
 
 describe('phase deadline variants registry', () => {

@@ -1,16 +1,22 @@
-name: E2E Visual
+name: E2E · Visual
+run-name: E2E · ${{ inputs.update && 'Update baselines' || 'Compare screenshots' }} · ${{ github.ref_name }}
 
 # Manual runs of the screenshot gate (e2e/visual) on the dispatch ref, through
-# the same reusable workflow ci.yml's e2e-visual job calls.
+# the same reusable workflow ci-tests.yml's e2e-visual job calls.
 # - update: false compares with the committed baselines (repeat it on one
 #   commit to prove the gate is deterministic).
-# - update: true rewrites the baselines inside the pinned Playwright image and
-#   uploads them as the visual-baselines artifact, to commit into
+# - update: true regenerates each shard in isolation in the pinned Playwright
+#   image, then combines the results into one visual-baselines artifact for
 #   e2e/visual/__screenshots__/ in the same pull request as the visible change.
 # Usage:
 #   gh workflow run e2e-visual.yml --ref <branch> --field update=true
 
 on:
+  workflow_call:
+    inputs:
+      update:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       update:
@@ -23,12 +29,91 @@ permissions:
   contents: read
 
 jobs:
+  # The asset base is baked into the bundle. Keep this separate from the
+  # functional build and pass the producer's attempt to rerun shards.
+  build-visual:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.dist.outputs.name }}
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build web with cross-origin assets
+        env:
+          WEB_ASSET_BASE: http://127.0.0.1:8082/
+          VITE_CF_API_URL: http://127.0.0.1:8787
+          VITE_SENTRY_DSN: ''
+        run: pnpm --filter @game-judge/web run build
+      - id: dist
+        run: echo "name=visual-web-dist-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ steps.dist.outputs.name }}
+          path: packages/web/dist/
+          if-no-files-found: error
+          retention-days: 1
+
   visual:
+    needs: build-visual
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: visual-390, index: 1, total: 3 }
+          - { project: visual-390, index: 2, total: 3 }
+          - { project: visual-390, index: 3, total: 3 }
+          - { project: visual-webkit-iphone, index: 1, total: 1 }
+          - { project: visual-viewports, index: 1, total: 1 }
     uses: ./.github/workflows/e2e-run.yml
     with:
       specs: 'visual.spec.ts'
-      shard: 'visual'
-      build-web: true
-      cross-origin-assets: true
+      shard: ${{ matrix.project }}-${{ matrix.index }}
+      visual-project: ${{ matrix.project }}
+      visual-shard: ${{ matrix.index }}/${{ matrix.total }}
+      build-web: false
+      web-artifact: ${{ needs.build-visual.outputs.artifact }}
       suite: visual
       update-snapshots: ${{ inputs.update }}
+
+  baselines:
+    if: inputs.update
+    needs: visual
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          sparse-checkout: e2e/visual/__screenshots__
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: visual-part-*
+          path: parts
+      - name: Reject duplicate and missing baselines
+        shell: bash
+        run: |
+          mkdir baselines
+          # Keep shards separate until this point. ln fails on duplicate filenames.
+          for image in parts/*/*.png; do
+            ln "$image" baselines/
+          done
+          for expected in e2e/visual/__screenshots__/*.png; do
+            if [[ ! -s "baselines/${expected##*/}" ]]; then
+              echo "::error::Missing regenerated baseline: $expected"
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: visual-baselines
+          path: baselines/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

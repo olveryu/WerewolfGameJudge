@@ -3,7 +3,7 @@
  *
  * The machine (platform/room/relay) owns the flow logic; this module
  * binds it to Story Relay: its reason strings, its text rule (trimmed
- * non-empty, at most 512 chars, stored verbatim), its entry shapes,
+ * non-empty, at most 50 graphemes, stored verbatim), its entry shapes,
  * its stripped previous-entry projection. Settlement is emitted when
  * the gallery begins, from the frozen participants who authored text.
  */
@@ -36,13 +36,14 @@ import type {
   RelaySettleIdentity,
   RelayTaskCommand,
 } from '../../../platform/room/relay/types';
+import { projectRelayWork, relayPromptChoices } from '../../../platform/room/relay/words';
 import type { StoryRelayCommand } from '../commands/types';
 import type { StoryRelayCompletionPayload } from '../publicStats';
 import {
+  isValidStoryRelayText,
   STORY_RELAY_GAME_TYPE,
   STORY_RELAY_MAX_PLAYERS,
   STORY_RELAY_MIN_PLAYERS,
-  STORY_RELAY_TEXT_MAX_LENGTH,
   type StoryRelayEntry,
   type StoryRelayState,
   type StoryRelayTask,
@@ -86,7 +87,6 @@ export function createStoryRelayRelayKit(
     commit: (events, effects = []) => commitStoryRelay(events, effects),
     phaseChanged: (phase, deadlineAt, stepIndex, gallery) =>
       storyRelayPhase(state, phase, deadlineAt, stepIndex, gallery),
-    taskReady: (seat, isReady) => ({ type: 'storyrelay.task.ready', seat, isReady }),
     entryAppended: (chainId, entry) => ({ type: 'storyrelay.entries.appended', chainId, entry }),
     roundCompleted: (completedAt) => ({ type: 'storyrelay.round.completed', completedAt }),
     completionEffect: (payload) => ({ type: 'storyrelay.game.completed', payload }),
@@ -117,23 +117,41 @@ export function getStoryRelayTaskForSeat(
   state: StoryRelayState,
   seat: number,
 ): StoryRelayTask | null {
-  return getRelayTaskForSeat(
+  const task = getRelayTaskForSeat(
     state,
     seat,
     state.config.numberOfPlayers,
     stripStoryRelayPreviousEntry,
   );
+  return task === null
+    ? null
+    : {
+        ...task,
+        promptChoices:
+          state.phase === 'transition' ? [] : relayPromptChoices(state, seat, task.stepIndex),
+      };
 }
 
-const STORY_RELAY_TASK_HOOKS: RelayTaskHooks<
-  StoryRelayEntry,
-  StoryRelayPreviousEntry,
-  StoryRelayEvent,
-  StoryRelayEffect,
-  StoryRelayCompletionPayload
+export function projectStoryRelayStateForUser(
+  state: StoryRelayState,
+  userId: string,
+): StoryRelayState {
+  return {
+    ...state,
+    ...projectRelayWork<StoryRelayEntry>(state, userId, ({ id, authorSeat, submittedAt }) => ({
+      id,
+      authorSeat,
+      submittedAt,
+      kind: 'empty',
+    })),
+  };
+}
+
+const STORY_RELAY_TASK_HOOKS: Omit<
+  RelayTaskHooks<StoryRelayEntry, StoryRelayPreviousEntry>,
+  'validateSubmission'
 > = {
   stripPreviousEntry: stripStoryRelayPreviousEntry,
-  validateText: (text) => text.trim().length > 0 && text.length <= STORY_RELAY_TEXT_MAX_LENGTH,
   buildEntry: (submission, seat, context) =>
     submission.kind === 'text'
       ? {
@@ -149,10 +167,6 @@ const STORY_RELAY_TASK_HOOKS: RelayTaskHooks<
           authorSeat: seat,
           submittedAt: context.nowMs,
         },
-  onRoundCompleted: (kit, _state, _appended, nowMs) => ({
-    events: [kit.roundCompleted(nowMs)],
-    effects: [],
-  }),
 };
 
 function buildStoryRelayCompletionPayload(
@@ -190,12 +204,22 @@ function buildStoryRelayCompletionPayload(
 type TaskCommand = Extract<
   StoryRelayCommand,
   {
-    readonly type:
-      'storyrelay.task.ready.set' | 'storyrelay.text.submit' | 'storyrelay.task.empty.submit';
+    readonly type: 'storyrelay.text.submit' | 'storyrelay.task.empty.submit';
   }
 >;
 
-/** Decides authenticated readiness or final text, rejecting stale task identity and duplicate submissions. */
+/** Prompt matching is literal, independent of the segment length and blank-text checks. */
+export function matchesStoryRelayPrompt(
+  draft: { readonly text: string; readonly prompt?: string },
+  choices: readonly string[],
+): boolean {
+  const { prompt, text } = draft;
+  return choices.length === 0
+    ? prompt === undefined
+    : prompt !== undefined && choices.includes(prompt) && text.includes(prompt);
+}
+
+/** Decides authenticated text and skip submissions. */
 export function decideStoryRelayTask(
   state: StoryRelayState,
   command: TaskCommand,
@@ -207,18 +231,18 @@ export function decideStoryRelayTask(
     chainId: command.chainId,
   };
   const relayCommand: RelayTaskCommand =
-    command.type === 'storyrelay.task.ready.set'
-      ? { ...identity, kind: 'ready', isReady: command.isReady }
-      : command.type === 'storyrelay.text.submit'
-        ? { ...identity, kind: 'text', text: command.text }
-        : { ...identity, kind: 'empty' };
-  return decideRelayTask(
-    createStoryRelayRelayKit(state),
-    state,
-    relayCommand,
-    context,
-    STORY_RELAY_TASK_HOOKS,
-  );
+    command.type === 'storyrelay.text.submit'
+      ? { ...identity, kind: 'text', text: command.text }
+      : { ...identity, kind: 'empty' };
+  return decideRelayTask(createStoryRelayRelayKit(state), state, relayCommand, context, {
+    ...STORY_RELAY_TASK_HOOKS,
+    validateSubmission: (_, seat) => {
+      const choices = relayPromptChoices(state, seat, state.stepIndex);
+      return command.type === 'storyrelay.text.submit'
+        ? isValidStoryRelayText(command.text) && matchesStoryRelayPrompt(command, choices)
+        : choices.length === 0;
+    },
+  });
 }
 
 const STORY_RELAY_GALLERY_CONTROLS: Readonly<Record<string, RelayGalleryControl>> = {
@@ -279,13 +303,6 @@ export const STORY_RELAY_EXPIRE_HOOKS: RelayExpireHooks<
         effects,
       );
     }
-    const deadlineAt = relayDeadline(nowMs, state.config.writingDurationSeconds);
-    const settleEffect = relaySettleDueEffect(kit, state, state.stepIndex + 1, deadlineAt);
-    const effects: StoryRelayEffect[] = [];
-    if (settleEffect !== null) effects.push(settleEffect);
-    return kit.commit(
-      [kit.phaseChanged('answering', deadlineAt, state.stepIndex + 1, null)],
-      effects,
-    );
+    return kit.commit([kit.phaseChanged('answering', null, state.stepIndex + 1, null)]);
   },
 };

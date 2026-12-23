@@ -75,6 +75,7 @@ describe('engine skeleton contract', () => {
       'drawbluff',
       'drawguess',
       'fibking',
+      'forehead',
       'pictionary',
       'secrethitler',
       'spotmatch',

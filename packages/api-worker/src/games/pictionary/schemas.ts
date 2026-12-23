@@ -17,6 +17,7 @@ import {
 import { z } from 'zod';
 
 import { gameCompletionPayloadSchema } from '../../features/account/settleGameRewards';
+import { relayDealPayload, relayWordCommands } from '../../platform/gameModules/relayWords';
 import { definePublicCommandOptions } from '../../platform/room/commandOptions';
 import { ROOM_PUBLIC_COMMAND_SCHEMAS } from '../../platform/room/commandSchemas';
 import { configSchemaToZod } from '../../platform/room/configSchemaZod';
@@ -40,11 +41,6 @@ const publicCommandOptions = definePublicCommandOptions<PictionaryPublicCommand>
   ...ROOM_PUBLIC_COMMAND_SCHEMAS,
   z.strictObject({ type: z.literal('pictionary.config.update'), config: pictionaryConfigSchema }),
   z.strictObject({ type: z.literal('pictionary.game.begin') }),
-  z.strictObject({
-    type: z.literal('pictionary.task.ready.set'),
-    ...taskIdentityShape,
-    isReady: z.boolean(),
-  }),
   z.strictObject({ type: z.literal('pictionary.task.empty.submit'), ...taskIdentityShape }),
   z.strictObject({
     type: z.literal('pictionary.text.submit'),
@@ -86,6 +82,7 @@ const pictionaryMediaSchema = z.strictObject({
 
 export const pictionaryInternalCommandSchema: z.ZodType<PictionaryInternalCommand> =
   z.discriminatedUnion('type', [
+    ...relayWordCommands('pictionary'),
     z.strictObject({
       type: z.literal('pictionary.drawing.commit'),
       submissionId: z.string().min(1),
@@ -110,6 +107,7 @@ const pictionarySettleDueEffectSchema = z.strictObject({
 });
 
 export const pictionaryEffectSchema: z.ZodType<PictionaryEffect> = z.union([
+  z.strictObject({ type: z.literal('pictionary.words.deal'), payload: relayDealPayload }),
   pictionaryGameCompletedEffectSchema,
   pictionarySettleDueEffectSchema,
 ]);

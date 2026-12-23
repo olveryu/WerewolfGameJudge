@@ -19,6 +19,7 @@ export const GAME_COMPLETION_REWARDS = {
   // TODO(new-game): confirm the completion reward amounts for decrypto.
   decrypto: { xpEarned: 15, dailyCompletionTarget: 1 },
   drawbluff: { xpEarned: 15, dailyCompletionTarget: 1 },
+  forehead: { xpEarned: 5, dailyCompletionTarget: 5 },
 } as const;
 
 /** Golden packs a level-up gives. */

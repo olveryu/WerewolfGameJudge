@@ -71,7 +71,7 @@ describe('SheriffVoteDialog', () => {
     );
   });
 
-  it('never shows the settle countdown in the vote-progress area, even once every vote is in', () => {
+  it('replaces progress with the reveal countdown', () => {
     const model = createModel(
       {
         phase: 'firstVote',
@@ -86,18 +86,17 @@ describe('SheriffVoteDialog', () => {
         canVote: false,
         candidateOptions: [],
       },
-      5,
+      Date.now() + 5000,
     );
     renderBallot(model);
 
-    // The countdown lives only in the HUD: the ballot keeps the plain
-    // progress text even while the model carries live seconds.
-    expect(screen.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveTextContent(/^2\/2 已提交$/);
+    expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+    expect(screen.queryByTestId(TESTIDS.sheriffVoteProgress)).toBeNull();
     expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();
     expect(screen.queryByTestId(TESTIDS.sheriffVoteProgressPendingSeats)).toBeNull();
   });
 
-  it('keeps the plain progress text in the ballot once the deadline is reached', () => {
+  it('locks the ballot without restoring the tally once the deadline is reached', () => {
     const model = createModel(
       {
         phase: 'firstVote',
@@ -116,7 +115,9 @@ describe('SheriffVoteDialog', () => {
     );
     renderBallot(model);
 
-    expect(screen.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveTextContent(/^2\/2 已提交$/);
+    expect(screen.getByRole('timer')).toHaveTextContent('揭晓中…');
+    expect(screen.getByTestId(TESTIDS.sheriffAbstainButton)).toBeDisabled();
+    expect(screen.queryByTestId(TESTIDS.sheriffVoteProgress)).toBeNull();
     expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();
   });
 

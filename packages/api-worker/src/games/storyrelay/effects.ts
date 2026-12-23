@@ -8,6 +8,7 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 
 import { publishGameRewards } from '../../features/account/settleGameRewards';
+import { handleRelayWordDeal } from '../../platform/gameModules/relayWords';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
 import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
 import { storyRelayStatsSettlement } from './publicUserStats';
@@ -55,6 +56,16 @@ export async function handleStoryRelayEffect(
   context: WorkerEffectContext<StoryRelayState, StoryRelayInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
+    case 'storyrelay.words.deal':
+      return handleRelayWordDeal(effect.payload, context, {
+        dealt: (words): StoryRelayInternalCommand => ({
+          type: 'storyrelay.words.dealt',
+          roundId: effect.payload.roundId,
+          words,
+        }),
+        failed: { type: 'storyrelay.words.failed', roundId: effect.payload.roundId },
+        supersededReason: STORY_RELAY_REASONS.phase,
+      });
     case 'storyrelay.game.completed':
       await publishGameRewards(
         { ...effect.payload, kind: 'completion', gameType: 'storyrelay' },

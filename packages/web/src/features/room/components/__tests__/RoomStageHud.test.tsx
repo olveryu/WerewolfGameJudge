@@ -1,5 +1,5 @@
 /** RoomStageHud: chips, countdown, controlled-seat chip, and the roster sheet with bot takeover. */
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
@@ -10,6 +10,7 @@ import type {
   RoomStageRosterSections,
 } from '@/features/room/model/RoomStage';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
+import { mockRunningExit } from '@/test-utils/runningExit';
 import { TESTIDS } from '@/testids';
 
 import { RoomStageHud, type RoomStageHudEntry } from '../RoomStageHud';
@@ -51,11 +52,13 @@ function renderHud({
   canTakeOverBots = { isAllowed: false, reason: null },
   controlledSeat = null,
   action,
+  onOpenProfile,
 }: {
   readonly hud?: Partial<RoomStageHudModel>;
   readonly canTakeOverBots?: RoomCapability<readonly [seat: number]>;
   readonly controlledSeat?: RoomControlledSeatModel | null;
   readonly action?: RoomStageHudEntry;
+  readonly onOpenProfile?: (seat: number) => void;
 } = {}) {
   return render(
     <RoomStageHud
@@ -65,11 +68,29 @@ function renderHud({
       canTakeOverBots={canTakeOverBots}
       controlledSeat={controlledSeat}
       action={action}
+      onOpenProfile={onOpenProfile}
     />,
   );
 }
 
 describe('RoomStageHud', () => {
+  it.each([
+    [3, '3 秒后结算'],
+    [0, '结算中…'],
+  ] as const)(
+    'replaces progress at %i seconds without losing roster access',
+    async (settlementSeconds, text) => {
+      const user = userEvent.setup();
+      renderHud({ hud: { roster: { ...ROSTER, chipLabel: '已交 3/3', settlementSeconds } } });
+      const chip = screen.getByTestId(TESTIDS.roomStageRosterChip);
+      expect(chip).toHaveTextContent(text);
+      expect(chip).toHaveAccessibleName(/查看作答进度/);
+      expect(screen.queryByText('已交 3/3')).toBeNull();
+      await user.click(chip);
+      expect(await screen.findByText(ROSTER.title)).toBeInTheDocument();
+    },
+  );
+
   it('can keep the shared roster in the primary row while secondary controls wrap independently', () => {
     renderHud({
       hud: {
@@ -168,6 +189,25 @@ describe('RoomStageHud', () => {
     expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent(
       /^1\/12 轮1:16已完成 1\/3代 2 号退出我 0 分$/,
     );
+  });
+
+  it('opens a seated player’s profile from the roster only where the game asks for it', async () => {
+    const user = userEvent.setup();
+    const onOpenProfile = vi.fn();
+    const plain = renderHud();
+    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+    expect(await screen.findByRole('dialog', { name: '作答进度' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /资料/ })).not.toBeInTheDocument();
+    plain.unmount();
+
+    renderHud({ onOpenProfile });
+    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+    const entry = await screen.findByTestId(TESTIDS.roomStageProfileButton(4));
+    expect(entry).toHaveAccessibleName(/^查看 5 号位（.+）的资料$/);
+    // The empty seat has no one to look up.
+    expect(screen.queryByTestId(TESTIDS.roomStageProfileButton(3))).not.toBeInTheDocument();
+    await user.click(entry);
+    expect(onOpenProfile).toHaveBeenCalledExactlyOnceWith(4);
   });
 
   it('draws a game-owned entry with the same chip as the roster entry and leaves the dialog to the game', async () => {
@@ -342,6 +382,67 @@ describe('RoomStageHud', () => {
     const actingRow = within(sheet).getByTestId(TESTIDS.roomStageRosterRow(4));
     expect(actingRow).toHaveTextContent(/玩家5$/);
     expect(actingRow.querySelector('.room-stage-roster-status')).toBeNull();
+  });
+
+  it('survives the acting seat being emptied while the closed roster still plays its exit', async () => {
+    mockRunningExit();
+    const user = userEvent.setup();
+    const hud = (actingSeat: number, seats: typeof SEATS) => (
+      <RoomStageHud
+        gameType="spotmatch"
+        hud={{
+          chips: [],
+          roster: { ...ROSTER, sections: { ...PROGRESS_SECTIONS, actingSeat } },
+          timer: null,
+          secondaryChips: [],
+        }}
+        seats={seats}
+        canTakeOverBots={{ isAllowed: false, reason: null }}
+        controlledSeat={null}
+      />
+    );
+    const view = render(hud(4, SEATS));
+    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+    const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(sheet).toHaveAttribute('data-state', 'closed'));
+    // The presence reads the exit a frame after `open` clears.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(sheet).toBeInTheDocument();
+
+    view.rerender(
+      hud(1, seatSource([seatViewModel(0), seatViewModel(1), seatViewModel(4, { player: null })])),
+    );
+    expect(within(sheet).getByTestId(TESTIDS.roomStageRosterRow(1))).toBeInTheDocument();
+    fireEvent.animationEnd(sheet, { animationName: 'app-dialog-slide-down' });
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+    vi.restoreAllMocks();
+  });
+
+  it('plays the open roster’s exit when the game moves to a phase without one', async () => {
+    mockRunningExit();
+    const user = userEvent.setup();
+    const hud = (roster: typeof ROSTER | null) => (
+      <RoomStageHud
+        gameType="drawguess"
+        hud={{ chips: [], roster, timer: null, secondaryChips: [] }}
+        seats={SEATS}
+        canTakeOverBots={{ isAllowed: false, reason: null }}
+        controlledSeat={null}
+      />
+    );
+    const view = render(hud(ROSTER));
+    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+    const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
+
+    view.rerender(hud(null));
+    await waitFor(() => expect(sheet).toHaveAttribute('data-state', 'closed'));
+    // The presence reads the exit a frame after `open` clears.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(sheet).toBeInTheDocument();
+    fireEvent.animationEnd(sheet, { animationName: 'app-dialog-slide-down' });
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+    vi.restoreAllMocks();
   });
 
   it('lets the host take over an unfinished bot from the roster and closes the sheet', async () => {

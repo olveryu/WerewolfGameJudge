@@ -191,9 +191,9 @@ test('rejects a 200 that names another version or cannot be read', async () => {
 test('the publish step outlives the availability deadline', async () => {
   const workflow = parse(await readFile('.github/workflows/ci.yml', 'utf8'));
   const step = workflow.jobs['publish-frontend-assets'].steps.find(
-    ({ run }) => typeof run === 'string' && run.includes('scripts/await-npm-version.mjs'),
+    ({ run }) => run === 'node scripts/frontend-assets.mjs stage',
   );
-  assert.ok(step, 'publish-frontend-assets runs await-npm-version.mjs');
+  assert.ok(step, 'publish-frontend-assets stages and waits for availability');
   // Leave room for packing and uploading the tarball before the wait starts.
   assert.ok(step['timeout-minutes'] * 60_000 >= AVAILABILITY_DEADLINE_MS + 5 * 60_000);
 });

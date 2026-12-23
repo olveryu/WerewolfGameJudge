@@ -3,6 +3,7 @@ import './RoomTrack.css';
 import { useState } from 'react';
 
 import { InfoSheet } from '@/components/InfoSheet';
+import { WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import type {
   RoomTrack,
@@ -102,7 +103,8 @@ export function RoomTracks({ tracks }: { readonly tracks: readonly RoomTrack[] }
     <>
       <div className="room-track-group">
         {tracks.map((track) => (
-          <div className="room-track" key={track.key}>
+          // Each track shows whole at a scroller's edge (scrollEdge.ts).
+          <div className={`room-track ${WHOLE_UNIT_CLASS}`} key={track.key}>
             <p className="room-track-heading">{track.heading}</p>
             {track.layout === 'dots' ? (
               <TrackDots track={track} />

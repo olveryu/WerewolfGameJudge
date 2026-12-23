@@ -3,7 +3,7 @@
 import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { NIGHT_END_AUDIO_KEY } from '@game-judge/game-engine/platform/audio';
 
-import type { AudioClip } from '@/features/product/model/AudioClip';
+import type { AudioClip, PlaybackObserver } from '@/features/product/model/AudioClip';
 
 import {
   getWerewolfNightAudio,
@@ -14,7 +14,11 @@ import {
 } from './audioRegistry';
 
 export interface WerewolfAudioRuntime {
-  readonly playEffect: (audioKey: string, isEndAudio?: boolean) => Promise<void>;
+  readonly playEffect: (
+    audioKey: string,
+    isEndAudio?: boolean,
+    observe?: PlaybackObserver,
+  ) => Promise<void>;
   /** Starts buffering narration for the public board, never the secret assignment. */
   readonly preload: (roles: readonly RoleId[]) => void;
   readonly stopNarration: () => void;
@@ -30,7 +34,7 @@ export interface WerewolfAudioRuntime {
 }
 
 export interface WerewolfAudioPlaybackPort {
-  playClip(clip: AudioClip): Promise<void>;
+  playClip(clip: AudioClip, observe?: PlaybackObserver): Promise<void>;
   preloadClips(clips: readonly AudioClip[]): void;
   stop(): void;
   startBgm(urls: readonly string[]): void;
@@ -50,13 +54,19 @@ export class WerewolfAudioPlayer implements WerewolfAudioRuntime {
   }
 
   /** Resolves game narration semantics before delegating to platform playback. */
-  readonly playEffect = (audioKey: string, isEndAudio?: boolean): Promise<void> => {
-    if (isEndAudio) return this.#audioService.playClip(resolveWerewolfEndingAudio(audioKey));
-    if (audioKey === 'night') return this.#audioService.playClip(getWerewolfNightAudio());
-    if (audioKey === NIGHT_END_AUDIO_KEY) {
-      return this.#audioService.playClip(getWerewolfNightEndAudio());
-    }
-    return this.#audioService.playClip(resolveWerewolfBeginningAudio(audioKey));
+  readonly playEffect = (
+    audioKey: string,
+    isEndAudio?: boolean,
+    observe?: PlaybackObserver,
+  ): Promise<void> => {
+    const clip = isEndAudio
+      ? resolveWerewolfEndingAudio(audioKey)
+      : audioKey === 'night'
+        ? getWerewolfNightAudio()
+        : audioKey === NIGHT_END_AUDIO_KEY
+          ? getWerewolfNightEndAudio()
+          : resolveWerewolfBeginningAudio(audioKey);
+    return this.#audioService.playClip(clip, observe);
   };
 
   readonly preload = (roles: readonly RoleId[]): void =>

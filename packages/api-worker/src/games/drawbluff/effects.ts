@@ -16,6 +16,7 @@ import {
   publishGameRewards,
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
+import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
 import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
 import { createLogger } from '../../platform/observability/logger';
 import { drawbluffStatsSettlement } from './publicUserStats';
@@ -34,6 +35,19 @@ const gameCompletedEffectSchema = z.strictObject({
 
 export const drawbluffEffectSchema: z.ZodType<DrawbluffEffect> = z.union([
   z.strictObject({
+    type: z.literal('drawbluff.settle.due'),
+    payload: z.strictObject({
+      gameSequence: z.int().positive(),
+      phase: z.enum(['drawing', 'writing', 'voting']),
+      round: z.int().positive(),
+      deadlineAt: z.int().nonnegative(),
+    }),
+  }),
+  z.strictObject({
+    type: z.literal('drawbluff.drawing.discard'),
+    payload: z.strictObject({ objectKey: z.string().min(1) }),
+  }),
+  z.strictObject({
     type: z.literal('drawbluff.words.deal'),
     payload: z.strictObject({ gameSequence: z.int().nonnegative(), round: z.int().positive() }),
   }),
@@ -50,6 +64,22 @@ export const drawbluffEffectSchema: z.ZodType<DrawbluffEffect> = z.union([
   gameCompletedEffectSchema,
 ]);
 
+const handleSettle = createSettleDueHandler<
+  DrawbluffState,
+  Extract<DrawbluffEffect, { type: 'drawbluff.settle.due' }>['payload'],
+  DrawbluffInternalCommand
+>({
+  namespace: 'drawbluff:settle',
+  label: 'Drawbluff settle',
+  command: { type: 'drawbluff.phase.settleExpired' },
+  supersededReasons: [DRAWBLUFF_REASONS.phase],
+  isCurrent: ({ gameSequence, match }, pin) =>
+    gameSequence === pin.gameSequence &&
+    match?.stage === pin.phase &&
+    match.round === pin.round &&
+    match.deadlineAt === pin.deadlineAt,
+});
+
 /**
  * Deliver one validated Drawbluff effect. Exactly-once for the
  * completion effect is enforced in three layers: the engine emits it
@@ -62,6 +92,20 @@ export async function handleDrawbluffEffect(
   context: WorkerEffectContext<DrawbluffState, DrawbluffInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
+    case 'drawbluff.settle.due':
+      return handleSettle(effect, context);
+    case 'drawbluff.drawing.discard': {
+      const { objectKey } = effect.payload;
+      const { match } = context.state;
+      if (
+        !objectKey.startsWith(`drawbluff/${context.roomIdentity.creationId}/`) ||
+        match?.artworks.some((entry) => entry.media?.objectKey === objectKey) ||
+        match?.history.some((picture) => picture.artwork.media?.objectKey === objectKey)
+      )
+        throw new Error('Invalid superseded Drawbluff drawing');
+      await context.bindings.GAME_MEDIA.delete(objectKey);
+      return;
+    }
     case 'drawbluff.words.deal': {
       const { state } = context;
       const match = state.match;

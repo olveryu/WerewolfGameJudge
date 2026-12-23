@@ -154,7 +154,7 @@ function createSheriffElection(
       canVote: false,
       ...viewOverrides,
     },
-    remainingSeconds: null,
+    deadlineAt: null,
     register: vi.fn().mockResolvedValue(undefined),
     cancelRegistration: vi.fn().mockResolvedValue(undefined),
     withdraw: vi.fn().mockResolvedValue(undefined),

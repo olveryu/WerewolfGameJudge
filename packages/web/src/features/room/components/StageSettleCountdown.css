@@ -1,0 +1,9 @@
+.stage-settle-countdown {
+  grid-column: 1 / -1;
+  color: var(--color-error);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

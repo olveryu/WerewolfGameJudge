@@ -45,6 +45,11 @@ export interface RoomActionConfirmation {
   readonly tone?: 'default' | 'danger';
   /** Defaults to 「确定」, or to the action's label for a danger tone. */
   readonly confirmLabel?: string;
+  /**
+   * Names what the question is about when that can change while it is asked (whose turn is
+   * skipped). The menu's dialog closes once its action is gone or names another subject.
+   */
+  readonly subject?: string;
 }
 
 /**
@@ -118,5 +123,9 @@ export interface RoomPlayerActionGroup {
 
 export type RoomHostAction = RoomAction & {
   readonly icon: IoniconName;
-  readonly stageMenuRole?: 'abort';
+  /**
+   * What a host action does from the menu of a stage, which has no action zone: `abort` ends the
+   * round (`buildResetToLobbyAction`), `skipTurn` ends one player's turn (`buildSkipTurnAction`).
+   */
+  readonly stageMenuRole?: 'abort' | 'skipTurn';
 };

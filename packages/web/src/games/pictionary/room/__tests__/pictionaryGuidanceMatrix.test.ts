@@ -3,7 +3,7 @@
  * pictionaryGuidanceMatrix.ts is held true against
  * createPictionaryRoomShellModel, with states produced by the real
  * engine. Relay steps are crossed by expiring timed phases at their
- * deadlines and resolving every settling task with an empty entry,
+ * deadlines and resolving every answering task with an empty entry,
  * never by hand-assembling states.
  */
 import {
@@ -71,8 +71,8 @@ function testCapabilities(input: {
 
 const PHASES: readonly PictionaryPhase[] = [
   'lobby',
+  'dealing',
   'answering',
-  'settling',
   'transition',
   'gallery',
   'ended',
@@ -85,10 +85,10 @@ interface Session {
   settle(): void;
 }
 
-function createSession(): Session {
+function createSession(wordSource: 'free' | 'normal' = 'free'): Session {
   let now = 1000;
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_PICTIONARY_CONFIG, wordSource, numberOfPlayers: 4 },
     { roomCode: '2468', hostUserId: 'host', nowMs: now, commandId: 'create' },
   );
   const dispatch = (command: PictionaryCommandInput, userId = 'host') => {
@@ -132,8 +132,8 @@ function createSession(): Session {
 
 const seatUser = (seat: number) => (seat === 0 ? 'host' : `u${seat}`);
 
-function startedSession(): Session {
-  const session = createSession();
+function startedSession(wordSource: 'free' | 'normal' = 'free'): Session {
+  const session = createSession(wordSource);
   for (let seat = 0; seat < 4; seat += 1) {
     session.dispatch(
       { type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } },
@@ -141,38 +141,33 @@ function startedSession(): Session {
     );
   }
   session.dispatch({ type: 'pictionary.game.begin' });
-  if (session.state.phase !== 'answering') throw new Error('expected answering');
+  if (session.state.phase !== (wordSource === 'free' ? 'answering' : 'dealing'))
+    throw new Error('Unexpected start phase');
   return session;
 }
 
-/** Resolves every seat's task of the settling step with an empty entry. */
+/** Resolves every seat's task of the answering step with an empty entry. */
 function settleStep(session: Session) {
   for (let seat = 0; seat < 4; seat += 1) {
     session.dispatch({ type: 'pictionary.task.empty.submit' }, seatUser(seat));
   }
+  session.settle();
   if (session.state.phase !== 'transition') throw new Error('expected transition');
 }
 
-/** Crosses one relay step: expire answering, settle all tasks, expire transition. */
 function crossStep(session: Session) {
-  session.settle();
-  if (session.state.phase !== 'settling') throw new Error('expected settling');
   settleStep(session);
   session.settle();
 }
 
 function stateFor(phase: PictionaryPhase): PictionaryState {
   if (phase === 'lobby') return createSession().state;
+  if (phase === 'dealing') return startedSession('normal').state;
   const session = startedSession();
   switch (phase) {
     case 'answering':
       return session.state;
-    case 'settling':
-      session.settle();
-      if (session.state.phase !== 'settling') throw new Error('expected settling');
-      return session.state;
     case 'transition':
-      session.settle();
       settleStep(session);
       return session.state;
     case 'gallery': {
@@ -217,7 +212,6 @@ function bottomMessage(state: PictionaryState, audience: RoomViewerAudience): st
     capabilities,
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),

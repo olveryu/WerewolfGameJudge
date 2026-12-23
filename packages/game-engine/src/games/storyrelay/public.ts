@@ -8,7 +8,11 @@ export type {
   StoryRelayTaskIdentity,
 } from './commands/types';
 export { STORY_RELAY_REASONS, type StoryRelayEffect } from './domain/decision';
-export { getStoryRelayTaskForSeat } from './domain/relay';
+export {
+  getStoryRelayTaskForSeat,
+  matchesStoryRelayPrompt,
+  projectStoryRelayStateForUser,
+} from './domain/relay';
 export { decideStoryRelayCommand, getStoryRelayLifecycle, storyRelayEngine } from './engine';
 export {
   parseStoryRelayPublicStats,
@@ -18,21 +22,23 @@ export {
   type StoryRelayPublicStats,
   storyRelayPublicStatsSchema,
 } from './publicStats';
-export { STORY_RELAY_STATE_CODEC } from './state/codec';
+export { STORY_RELAY_STATE_CODEC, STORY_RELAY_VIEW_CODEC } from './state/codec';
 export { parseStoryRelayState } from './state/parseState';
 export {
   DEFAULT_STORY_RELAY_CONFIG,
   getStoryRelayOccupiedSeatCount,
+  getStoryRelayTextGraphemeCount,
   getStoryRelayUserSeat,
   isValidStoryRelayConfig,
+  isValidStoryRelayText,
   STORY_RELAY_CONFIG_SCHEMA,
   STORY_RELAY_GALLERY_DURATIONS,
   STORY_RELAY_GAME_TYPE,
   STORY_RELAY_MAX_PLAYERS,
   STORY_RELAY_MIN_PLAYERS,
+  STORY_RELAY_TEXT_MAX_CODE_UNITS,
   STORY_RELAY_TEXT_MAX_LENGTH,
   STORY_RELAY_TRANSITION_DURATIONS,
-  STORY_RELAY_WRITING_DURATIONS,
   type StoryRelayChain,
   type StoryRelayConfig,
   type StoryRelayEntry,
@@ -40,4 +46,5 @@ export {
   type StoryRelayHumanSeat,
   type StoryRelayState,
   type StoryRelayTask,
+  truncateStoryRelayText,
 } from './state/types';

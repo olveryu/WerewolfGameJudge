@@ -322,7 +322,7 @@ function assertUnitSuite(suite, where) {
 const UNIT_SUITES = {
   root: { source: 'root vitest', job: 'test-root' },
   engine: { source: 'game-engine vitest', job: 'test-root' },
-  web: { source: 'web vitest', job: 'test-root' },
+  web: { source: 'web vitest', job: 'test-web' },
   api: { source: 'api-worker vitest', job: 'test-api-worker' },
 };
 const UNIT_FILE = /^test-results-([a-z]+)-(\d+)\.json$/;

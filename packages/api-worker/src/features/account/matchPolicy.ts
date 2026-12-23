@@ -13,7 +13,7 @@ const seatMatches = {
 
 export type MatchGame = CompletionGame | keyof typeof seatMatches;
 
-function isCompletionGame(gameType: GameType): gameType is CompletionGame {
+export function isCompletionGame(gameType: GameType): gameType is CompletionGame {
   return Object.hasOwn(GAME_COMPLETION_REWARDS, gameType);
 }
 

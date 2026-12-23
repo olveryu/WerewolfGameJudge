@@ -50,7 +50,7 @@ vi.mock('@/features/navigation/pageFocus', () => ({
 /** The module under test, fresh for every test (its forward record is module state). */
 async function load() {
   const pageTransition = await import('@/app/pageTransition');
-  const { debugLogStore } = await import('@/utils/debugLogStore');
+  const { observeLogLines } = await import('@/test-utils/logLines');
   return {
     ...pageTransition,
     addTransitionType: mocks.addTransitionType,
@@ -59,7 +59,7 @@ async function load() {
       rememberStepTrigger: mocks.rememberStepTrigger,
       requestPageFocus: mocks.requestPageFocus,
     },
-    addLog: vi.spyOn(debugLogStore, 'addLog'),
+    logs: observeLogLines(),
   };
 }
 
@@ -128,9 +128,7 @@ async function go(router: DataRouter, to: To | number, options?: RouterNavigateO
 const key = (router: DataRouter): string => router.state.location.key;
 const queued = (): unknown[][] => t.addTransitionType.mock.calls;
 const errorLines = (): string[] =>
-  t.addLog.mock.calls.flatMap(([line, level]) =>
-    level === 'error' && line.includes('[PageTransition]') ? [line] : [],
-  );
+  t.logs.lines('error').filter((line) => line.includes('[PageTransition]'));
 const PAGE_UPDATE = { 'page-forward': 'page-forward', default: 'none' };
 
 /** A box at viewport top `top` (only `top` is read). */

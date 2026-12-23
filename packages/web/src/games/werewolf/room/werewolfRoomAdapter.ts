@@ -397,7 +397,7 @@ interface WerewolfPlayerActionsInput {
   readonly actions: WerewolfPlayerActionList;
   /** The actioner's bottom message (prompt + status lines); null for non-actioners. */
   readonly actionMessage: string | null;
-  /** The wolf settle countdown line, shown while audio playback locks the bottom message; null otherwise. */
+  /** Actor progress while audio playback locks the action message. */
   readonly nightStatusLine: string | null;
   readonly isStepActor: boolean;
   readonly guideMessage: string | null;
@@ -542,7 +542,6 @@ interface WerewolfRoomShellModelInput extends Pick<
   | 'onSeatPress'
   | 'onBack'
   | 'onTitlePress'
-  | 'onTitleLongPress'
   | 'user'
   | 'gachaStatus'
   | 'onUserActionPress'
@@ -649,7 +648,6 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     isAudioPlaying: state.isAudioPlaying,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,
-    onTitleLongPress: input.onTitleLongPress,
     user: input.user,
     gachaStatus: input.gachaStatus,
     onUserActionPress: input.onUserActionPress,

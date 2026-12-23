@@ -21,6 +21,7 @@ import {
   successfulRoomCommand,
   testRoomState,
 } from '@/test-utils/roomCommand';
+import * as logger from '@/utils/logger';
 
 import {
   RoomAudioOrchestrator,
@@ -102,6 +103,8 @@ function createHarness(
     ack: { dispatch },
     isHost: () => isHost,
     roomCode: 'test-room',
+    roomId: 'room-instance',
+    gameType: 'test',
     logger,
     onError,
     onResumeRequiredChange,
@@ -185,7 +188,8 @@ describe('RoomAudioOrchestrator batch-id acks', () => {
     harness.orchestrator.dispose();
   });
 
-  it('reports playback failures with the room, batch and cue instead of skipping and acknowledging', async () => {
+  it('reports playback failures by room and batch without publishing cue keys', async () => {
+    using checkpoints = vi.spyOn(logger, 'writeRoomDiagnostic');
     const error = new Error('Playback failed');
     const harness = createHarness(drainAckedBatch, {
       playEffect: vi.fn().mockRejectedValue(error),
@@ -195,11 +199,62 @@ describe('RoomAudioOrchestrator batch-id acks', () => {
     await flushPlayback();
     expect(harness.ackedBatchIds).toEqual([]);
     expect(harness.onError).toHaveBeenCalledWith(error, '语音播报');
-    expect(harness.logger.warn).toHaveBeenCalledWith(
-      'Narration failed; batch remains unacknowledged',
-      { roomCode: 'test-room', audioBatchId: 7, audioKey: 'night' },
-      error,
-    );
+    const failure = checkpoints.mock.calls.at(-1)?.[0];
+    expect(failure).toMatchObject({
+      event: 'room.audio.failed',
+      roomCode: 'test-room',
+      audioBatchId: 7,
+    });
+    expect(failure).not.toHaveProperty('audioKey');
+    harness.orchestrator.dispose();
+  });
+
+  it('requires a host retry after a stall and reports recovery only after the batch is acknowledged', async () => {
+    using checkpoints = vi.spyOn(logger, 'writeRoomDiagnostic');
+    const playEffect = vi
+      .fn<RoomAudioPlayerPort<TestEffect>['playEffect']>()
+      .mockImplementationOnce(async (_, observe) => {
+        observe({
+          kind: 'stalled',
+          stage: 'starting',
+          positionMs: 0,
+          durationMs: 10000,
+          readyState: 4,
+          paused: true,
+        });
+        throw new Error('stalled');
+      })
+      .mockImplementation(async (_, observe) => observe({ kind: 'playbackStarted' }));
+    const harness = createHarness(drainAckedBatch, { playEffect });
+    harness.setQueue(firstQueue, 7);
+    harness.emitCurrent();
+    await flushPlayback();
+    expect(harness.orchestrator.recovery).toBe('playback');
+    expect(harness.dispatch).not.toHaveBeenCalled();
+    await Promise.all([
+      harness.orchestrator.resumeInterrupted(),
+      harness.orchestrator.resumeInterrupted(),
+    ]);
+    expect(harness.ackedBatchIds).toEqual([7]);
+    const events = checkpoints.mock.calls.map(([fields]) => fields);
+    expect(events.map((event) => event.event)).toEqual([
+      'room.audio.started',
+      'room.audio.stalled',
+      'room.audio.retryRequested',
+      'room.audio.started',
+      'room.audio.playbackStarted',
+      'room.audio.completed',
+      'room.audio.ackRequested',
+      'room.audio.acknowledged',
+      'room.audio.recovered',
+    ]);
+    expect(events[1]).toMatchObject({
+      audioBatchId: 7,
+      audioStage: 'starting',
+      positionMs: 0,
+      mediaPaused: true,
+    });
+    expect(events.at(-1)).toMatchObject({ retryCount: 1 });
     harness.orchestrator.dispose();
   });
 
@@ -256,17 +311,31 @@ describe('RoomAudioOrchestrator batch-id acks', () => {
   });
 
   it('retries a rejected acknowledgement without replaying the completed batch', async () => {
+    using checkpoints = vi.spyOn(logger, 'writeRoomDiagnostic');
     const harness = createHarness(drainAckedBatch);
     harness.dispatch.mockResolvedValueOnce(rejectedRoomCommand<TestState>('ack_rejected'));
     harness.setQueue(firstQueue, 5);
     harness.emitCurrent();
     await flushPlayback();
     expect(harness.onError).toHaveBeenCalledOnce();
+    expect(harness.orchestrator.recovery).toBe('confirmation');
     expect(harness.orchestrator.needsResume).toBe(true);
     await harness.orchestrator.resumeInterrupted();
     expect(harness.ackedBatchIds).toEqual([5]);
     expect(harness.dispatch).toHaveBeenCalledTimes(2);
     expect(harness.playedKeys).toEqual(['night', 'evil_reveal']);
+    const events = checkpoints.mock.calls.map(([fields]) => fields);
+    expect(events.map((event) => event.event)).toEqual([
+      'room.audio.started',
+      'room.audio.completed',
+      'room.audio.ackRequested',
+      'room.audio.retryRequested',
+      'room.audio.ackRequested',
+      'room.audio.acknowledged',
+      'room.audio.recovered',
+    ]);
+    expect(events.at(-2)).toMatchObject({ audioBatchId: 5, revision: 1, roomId: 'room-instance' });
+    expect(JSON.stringify(events)).not.toContain('evil_reveal');
     harness.orchestrator.dispose();
   });
 
@@ -296,7 +365,25 @@ describe('RoomAudioOrchestrator batch-id acks', () => {
     harness.emitCurrent();
     await flushPlayback();
     expect(harness.orchestrator.needsResume).toBe(false);
+    expect(harness.onError).not.toHaveBeenCalled();
     expect(harness.ackedBatchIds).toEqual([]);
+    harness.orchestrator.dispose();
+  });
+
+  it('drops remaining cues and the stale ack when another host advances the queue', async () => {
+    const playEffect = vi
+      .fn<RoomAudioPlayerPort<TestEffect>['playEffect']>()
+      .mockImplementationOnce(async () => {
+        harness.setQueue(secondQueue, 2);
+        harness.emitCurrent();
+      })
+      .mockResolvedValue(undefined);
+    const harness = createHarness(drainAckedBatch, { playEffect });
+    harness.setQueue(firstQueue, 1);
+    harness.emitCurrent();
+    await flushPlayback();
+    expect(playEffect.mock.calls.map(([cue]) => cue.audioKey)).toEqual(['night', 'merlin_reveal']);
+    expect(harness.ackedBatchIds).toEqual([2]);
     harness.orchestrator.dispose();
   });
 

@@ -36,7 +36,7 @@ component owns the complete geometry, including the value area, not just its out
   explanations belong in the guide. Preserve specialized editors such as Werewolf role selection.
 - Session-based games do not write a config screen. They declare their lobby config once as an
   engine `GameConfigSchema` (`packages/game-engine/src/platform/config/configSchema.ts`:
-  `count` / `toggle` / `choice` / `duration` / `fixed`, plus a cross-field `validate` hook) and
+  `count` / `toggle` / `choice` / `choiceSet` / `duration` / `fixed`, plus a cross-field `validate` hook) and
   register it through `defineClientGameModule({ config: (define) => define({...}) })`. The same
   schema backs `isValid<Game>Config`, the Worker zod boundary (`configSchemaToZod`) and the
   client form, so a limit is declared exactly once. See
@@ -51,7 +51,12 @@ component owns the complete geometry, including the value area, not just its out
 - `Stepper` (`components/Stepper.tsx`) takes `label`, an `entry` (`{ kind: 'text', value,
 onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived one), the three
   test ids, `onDecrement`, `onIncrement`, `isDecrementDisabled` and `isIncrementDisabled`. `GameSettingsChoice` is the radio-pill group
-  for choice and duration fields; options are announced by their bare label.
+  for choice and duration fields; options are announced by their bare label. `OptionTiles` is the
+  check-box grid of a `choiceSet` field (one or several options, never none); a game supplies the
+  tiles' pictures through `optionPictures`.
+- A game whose host picks something for the round as it starts opens that pick from the shared
+  开始游戏 key (`buildStartGameAction({ onPress, opensDialog: true })`). The pick replaces the
+  start confirmation, and its confirm key sends the choice and the start as one command.
 - Werewolf keeps its role-selection `ConfigScreen` and `BoardPickerScreen`; its rules step renders
   `WEREWOLF_RULES_SCHEMA` through the same `GameConfigForm`.
 - Preserve each game's input capabilities and validation. Do not silently change limits or
@@ -124,7 +129,13 @@ Bind `useRoomAudioResume` and the existing `RoomAudioResumeDialog` to the shared
 reactive `isResumeRequired` signal. Re-entry and playback failure require a gesture
 to replay the complete pending batch, preserving engine-resolved cue keys and order.
 Preload, missing-asset, playback and cancellation failures leave the batch
-unacknowledged, log room/batch/cue context and keep recovery available.
+unacknowledged. Report the room, batch and playback stage, never cue keys or URLs.
+The shared foreground player bounds loading to 15 seconds and checks the media clock
+once a second. Ten seconds without foreground progress during start or playback
+rejects the clip, never acknowledges it. A visibility pause suspends these checks;
+returning starts a new check interval. There is no overall narration length limit.
+The host retries playback with “重新播放” or a completed batch's confirmation
+with “重新确认”; rejoining still uses “继续游戏”.
 Only completed narration may be acknowledged; an acknowledgement retry does not
 replay completed clips. Same-page connection-status changes do not create a new
 resume prompt, including while a durable acknowledgement is pending.
@@ -239,8 +250,8 @@ role composition, without the preset name. Game introductions stay in the guide.
 The header follows the original configuration card on main: the game name and
 full parenthesized player count share 18px semibold dark text. The transparent
 collapse button retains a 44px touch target and native focus/pressed behavior.
-Small phones are not a layout target; do not shrink approved typography, hide
-icons, or remove punctuation to fit them.
+A narrow window wraps the header; do not shrink approved typography, hide icons,
+or remove punctuation to fit it (packages/web/AGENTS.md「Choose the viewport」).
 `BoardInfoContent` renders public role counts without another frame.
 Games without roles put their existing public parameters inside the same
 card. Keep existing phase visibility and stage/canvas layouts. The card
@@ -257,8 +268,8 @@ Seat content has exactly one status bar above the seats. Games describe their
 stage status as `boardStatus` data (`RoomBoardStatusModel`) — Werewolf's sheriff
 election, Avalon's mission state and tracks, Secret Hitler's government vote and
 policy tracks, and Undercover's winner — and decide when it appears; the shell
-renders it. Detail surfaces remain game-owned: Werewolf retains its responsive
-sheet and inspector; Avalon and Secret Hitler use `PanelDialog`. Secret Hitler
+renders it. Detail surfaces remain game-owned: Werewolf uses its election details
+sheet and vote dialog; Avalon and Secret Hitler use `PanelDialog`. Secret Hitler
 hides its status until first-night narration finishes and the authoritative
 phase enters the election. Do not put an expanded stage
 card, terminal player list or full match history above the seats. Personal
@@ -345,6 +356,13 @@ Profile targets can identify a human without a numbered seat; such targets canno
 shared kick-seat or leave-seat actions. A game's account-based participation actions remain
 separate from those numbered-seat commands.
 
+`room.seat.kick` is a lobby command. A game whose host may also remove a seated player while a
+round runs or after it ends passes a `RoomSeatRemoval` to its room controller: for one profile
+target it returns the consequence to print, the subject of the question and the game's own command.
+The profile card then offers the removal in those phases; every other game keeps the lobby limit.
+A stage opens the card from the roster sheet through the content's `onOpenRosterProfile`; omitted,
+roster rows have no profile key.
+
 #### Host Task
 
 The host task is the declared "what to do now" entry in
@@ -401,8 +419,14 @@ Zone keys and menu entries use the action's declared test ID. The zone carries
 `data-zone-state` (`choices`, `confirm`, `notice`, `selecting`) for tests.
 
 `stage` content has no action zone. The host task is null and every host action declares
-`stageMenuRole`; the stage HUD renders status, and the header menu holds the directory and the
-authorized host actions.
+`stageMenuRole`: `abort` ends the round (`buildResetToLobbyAction`), `skipTurn` ends one player's
+turn (`buildSkipTurnAction`). The stage HUD renders status, and the header menu holds the
+directory and the authorized host actions.
+
+A question can outlive what it is about: the turn it would skip ends, or the player it would
+remove leaves. Such a `confirmation` names its `subject` (for example the game and turn number),
+and the menu takes the dialog back as soon as the action is gone or names another subject. The
+command still carries its own scope; the engine, not the dialog, decides a late one.
 
 #### Review （本局复盘）
 

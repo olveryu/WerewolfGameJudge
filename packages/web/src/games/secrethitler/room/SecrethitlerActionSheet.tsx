@@ -7,14 +7,15 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
+import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
 import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
+import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import { confirmAction } from '@/features/room/confirm';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -45,10 +46,11 @@ export function SecrethitlerActionSheet({
     'viewModel' | 'state' | 'submit' | 'controlledSeat' | 'closeAction'
   >;
 }) {
+  const view = screen.viewModel;
   const { remainingSeconds } = useStageDeadline({
     deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
+    refreshIntervalMs: 100,
   });
-  const view = screen.viewModel;
   const actionId = secrethitlerActionId(screen.state);
   const { openingKey, isCurrentPicker } = usePickerLifetime(
     open && screen.state.phase.kind === 'election'
@@ -162,13 +164,14 @@ export function SecrethitlerActionSheet({
         });
       const yes = voteKey('ja');
       const no = voteKey('nein');
+      const expired = remainingSeconds === 0;
       content = (
         <>
+          {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
           <p>
             当前选择：{view.myVote === null ? '尚未投票' : view.myVote === 'ja' ? '赞成' : '反对'}
             。揭晓前可修改。
           </p>
-          {remainingSeconds !== null && <p>{formatSettleCountdown(remainingSeconds, '投票')}</p>}
         </>
       );
       answer = (
@@ -178,7 +181,7 @@ export function SecrethitlerActionSheet({
             imageSrc={secrethitlerVoteYesImage}
             isSelected={view.myVote === 'ja'}
             submit={yes}
-            disabled={remainingSeconds === 0}
+            disabled={expired}
             testId={TESTIDS.secrethitlerVoteYes}
           />
           <ChoiceCard
@@ -186,7 +189,7 @@ export function SecrethitlerActionSheet({
             imageSrc={secrethitlerVoteNoImage}
             isSelected={view.myVote === 'nein'}
             submit={no}
-            disabled={remainingSeconds === 0}
+            disabled={expired}
             testId={TESTIDS.secrethitlerVoteNo}
           />
         </div>
@@ -338,8 +341,14 @@ export function SecrethitlerActionSheet({
       }
       actions={actions}
     >
-      {content}
-      {answer}
+      {content !== null && answer !== null ? (
+        <ChoiceDialogBody context={content} answer={answer} />
+      ) : (
+        <>
+          {content}
+          {answer}
+        </>
+      )}
     </DecisionDialog>
   );
 }

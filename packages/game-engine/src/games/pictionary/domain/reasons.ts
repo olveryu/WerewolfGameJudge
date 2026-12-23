@@ -8,8 +8,6 @@ export const REASON_PICTIONARY_PHASE_INVALID = 'pictionary_phase_invalid' as con
 export const REASON_PICTIONARY_PHASE_NOT_EXPIRED = 'pictionary_phase_not_expired' as const;
 export const REASON_PICTIONARY_PHASE_EXPIRED = 'pictionary_phase_expired' as const;
 export const REASON_PICTIONARY_TASK_INVALID = 'pictionary_task_invalid' as const;
-export const REASON_PICTIONARY_TASK_ALREADY_SUBMITTED =
-  'pictionary_task_already_submitted' as const;
 export const REASON_PICTIONARY_TEXT_INVALID = 'pictionary_text_invalid' as const;
 export const REASON_PICTIONARY_UPLOAD_INVALID = 'pictionary_upload_invalid' as const;
 export const REASON_PICTIONARY_UPLOAD_EXPIRED = 'pictionary_upload_expired' as const;

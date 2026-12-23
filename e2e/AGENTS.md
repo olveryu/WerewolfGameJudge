@@ -28,8 +28,8 @@ Do not swallow rejections, focus or skip tests. Attach evidence with `testInfo.a
 
 ## Verify one functional spec
 
-1. Register each spec exactly once in the `e2e` matrix in `.github/workflows/ci.yml`. Run `pnpm run test contracts/ciE2eCoverage.contract.test.ts` for matrix changes.
-2. With local servers available, use `pnpm exec playwright test e2e/specs/<file>` for local feedback. Desktop and small-mobile projects are functional checks, not design targets.
+1. Register each spec exactly once in the `e2e` matrix in `.github/workflows/ci-tests.yml`. Run `pnpm run test contracts/ciE2eCoverage.contract.test.ts` for matrix changes.
+2. With local servers available, use `pnpm exec playwright test e2e/specs/<file>` for local feedback. Desktop and small-mobile projects are functional checks, not design targets. The desktop window (1280×720) renders the split room arrangement; a spec whose flow differs in the one-column arrangement gives one player a portrait phone window (`page.setViewportSize`, as in `pictionary.spec.ts`) so one room covers both. Branch on the rendered `data-arrangement` (`RoomPage.arrangement()`: the room content, or a canvas task frame for a drawing step), never on a copy of the viewport rule.
 3. On the published branch run `gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>` with the bare filename. Do not push without authorization.
 4. Inspect `gh api repos/{owner}/{repo}/actions/runs/<run-id>`. Match workflow, `head_branch` and `head_sha` to the requested revision. Only completed `conclusion: success` passes. A dispatch, piped watch or local pass is not CI evidence.
 
@@ -38,7 +38,8 @@ Run CI browsers in the official image matching `@playwright/test` via `scripts/l
 ## Screenshot gate
 
 - Run `pnpm run e2e:visual` through the pinned image, not host browsers. Preserve `playwright.visual.config.ts` zero pixel budget, zero threshold and no retries. Anti-aliasing can still mask edge changes.
-- Check 390×844 and tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
+- Check 390×844 and the `visual-viewports` matrix (tag `@viewports`: 320×568, 466×600, 700×900, 806×540, 890×580; room screenshots also at 844×390, 1024×768 and 840×900). Exercise intermediate sizes on one mounted room in the live resize journey, including 806×580, 890×626 and 669×868. Tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
+- In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.
 - Use `/__bench/ui` for shared controls, dedicated room-menu and stage-HUD routes for real geometry. Verify pressed keys with motion and axe contrast. Keep `GALLERY_REST_CONTRAST_GAPS` accurate; report existing exclusions.
 - Use fixed snapshots or HTTP fixtures for randomness, delayed data and protected media. Keep screenshot masks limited to known random text; use `randomText: 'hide'` under open sheets.
 - Keep test-ID exceptions local to existing measurements: reveal readiness, HUD fit, Decrypto pinned geometry, sheet scroll rows and avatar probes. Wait for avatar geometry and image decoding; do not hide clipping, missing assets or timeouts.

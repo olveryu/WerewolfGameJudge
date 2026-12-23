@@ -10,6 +10,7 @@ interface SampleConfig {
   readonly numberOfPlayers: number;
   readonly hasBlank: boolean;
   readonly mode: 'public' | 'secret';
+  readonly packs: readonly ('short' | 'long')[];
 }
 
 const SAMPLE_SCHEMA: GameConfigSchema<SampleConfig> = {
@@ -24,8 +25,16 @@ const SAMPLE_SCHEMA: GameConfigSchema<SampleConfig> = {
         { value: 'secret', label: '隐藏' },
       ],
     },
+    packs: {
+      kind: 'choiceSet',
+      label: '词库',
+      options: [
+        { value: 'short', label: '短词' },
+        { value: 'long', label: '长词' },
+      ],
+    },
   },
-  defaults: { numberOfPlayers: 6, hasBlank: false, mode: 'public' },
+  defaults: { numberOfPlayers: 6, hasBlank: false, mode: 'public', packs: ['short'] },
   validate: (config) =>
     config.hasBlank && config.numberOfPlayers < 6
       ? { field: 'hasBlank', message: '启用白板至少需要 6 人' }
@@ -41,14 +50,16 @@ describe('configSchemaToZod', () => {
   });
 
   it.each([
-    ['below min', { numberOfPlayers: 3, hasBlank: false, mode: 'public' }],
-    ['above max', { numberOfPlayers: 13, hasBlank: false, mode: 'public' }],
-    ['non-integer', { numberOfPlayers: 6.5, hasBlank: false, mode: 'public' }],
-    ['wrong type', { numberOfPlayers: '6', hasBlank: false, mode: 'public' }],
-    ['unknown choice', { numberOfPlayers: 6, hasBlank: false, mode: 'hidden' }],
-    ['missing field', { numberOfPlayers: 6, hasBlank: false }],
-    ['extra field', { numberOfPlayers: 6, hasBlank: false, mode: 'public', extra: 1 }],
-    ['cross-field', { numberOfPlayers: 5, hasBlank: true, mode: 'public' }],
+    ['below min', { ...SAMPLE_SCHEMA.defaults, numberOfPlayers: 3 }],
+    ['above max', { ...SAMPLE_SCHEMA.defaults, numberOfPlayers: 13 }],
+    ['non-integer', { ...SAMPLE_SCHEMA.defaults, numberOfPlayers: 6.5 }],
+    ['wrong type', { ...SAMPLE_SCHEMA.defaults, numberOfPlayers: '6' }],
+    ['unknown choice', { ...SAMPLE_SCHEMA.defaults, mode: 'hidden' }],
+    ['no option of a set', { ...SAMPLE_SCHEMA.defaults, packs: [] }],
+    ['repeated option of a set', { ...SAMPLE_SCHEMA.defaults, packs: ['short', 'short'] }],
+    ['missing field', { numberOfPlayers: 6, hasBlank: false, mode: 'public' }],
+    ['extra field', { ...SAMPLE_SCHEMA.defaults, extra: 1 }],
+    ['cross-field', { ...SAMPLE_SCHEMA.defaults, numberOfPlayers: 5, hasBlank: true }],
     ['not an object', 6],
   ])('rejects %s', (_label, value) => {
     expect(sampleZod.safeParse(value).success).toBe(false);

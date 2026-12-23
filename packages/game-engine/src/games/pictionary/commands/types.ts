@@ -4,6 +4,7 @@ import type {
   RoomProfileUpdateCommand,
   RoomSeatCommand,
 } from '../../../platform/protocol/commands';
+import type { RelayWordCommand } from '../../../platform/room/relay/words';
 import { getPictionaryTaskForSeat } from '../domain/visibility';
 import type {
   PictionaryConfig,
@@ -20,7 +21,6 @@ export type PictionaryCommandInput =
   | PictionaryRoomCommand
   | { readonly type: 'pictionary.config.update'; readonly config: PictionaryConfig }
   | { readonly type: 'pictionary.game.begin' }
-  | { readonly type: 'pictionary.task.ready.set'; readonly isReady: boolean }
   | { readonly type: 'pictionary.task.empty.submit' }
   | { readonly type: 'pictionary.text.submit'; readonly text: string }
   | { readonly type: 'pictionary.drawing.reserve' }
@@ -42,10 +42,7 @@ type TaskCommand = Extract<
   PictionaryCommandInput,
   {
     readonly type:
-      | 'pictionary.task.ready.set'
-      | 'pictionary.task.empty.submit'
-      | 'pictionary.text.submit'
-      | 'pictionary.drawing.reserve';
+      'pictionary.task.empty.submit' | 'pictionary.text.submit' | 'pictionary.drawing.reserve';
   }
 >;
 
@@ -75,7 +72,6 @@ export function createPictionaryCommand(
   seat: number | null,
 ): PictionaryPublicCommand {
   switch (command.type) {
-    case 'pictionary.task.ready.set':
     case 'pictionary.task.empty.submit':
     case 'pictionary.text.submit':
     case 'pictionary.drawing.reserve': {
@@ -102,6 +98,7 @@ export function createPictionaryCommand(
 }
 
 export type PictionaryInternalCommand =
+  | RelayWordCommand<'pictionary'>
   | {
       readonly type: 'pictionary.drawing.commit';
       readonly submissionId: string;

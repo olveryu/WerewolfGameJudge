@@ -36,6 +36,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
+import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
@@ -112,9 +113,9 @@ export interface AvalonRoomScreenState {
   /** 板子信息里点开的角色预览；与身份卡共用同一弹窗，无揭示动效。 */
   readonly rolePreviewId: AvalonRoleId | null;
   readonly setRolePreviewId: Dispatch<SetStateAction<AvalonRoleId | null>>;
-  /** 投票/任务阶段倒计时剩余秒数；不在限时阶段或无截止时为 null。 */
+  /** 投票/任务结果展示剩余秒数；其他阶段为 null。 */
   readonly phaseRemainingSeconds: number | null;
-  /** 投票/任务结算逾期：截止已过且宽限期已过，房主可见自救重试（D3 follow-up）。 */
+  /** 结果展示逾期：截止已过且宽限期已过，房主可见自救重试（D3 follow-up）。 */
   readonly isOverdue: boolean;
   /** 投票弹窗开关：自动弹一次由 Screen 驱动，底部按钮重开也走这里。 */
   readonly voteModalOpen: boolean;
@@ -174,6 +175,7 @@ export function useAvalonRoomState(
   // 第一晚播报：房主按序播放服务端队列，播完 ack；重连后经续播门重放。
   const orchestration = useAvalonAudioOrchestration({ session, isHost, audio });
   const audioResume = useRoomAudioResume({
+    recovery: orchestration.recovery,
     isResumeRequired: orchestration.isResumeRequired,
     resume: orchestration.resumeAfterRejoin,
     onResumed: bgm.startBgmIfEnabled,
@@ -254,14 +256,11 @@ export function useAvalonRoomState(
     teamStep !== null && teamPickModal === teamStep ? actionScope : null,
   );
   const [previousScope, setPreviousScope] = useState(actionScope);
-  // 投票/任务倒计时：只做展示。结算的正确性由服务端定时投递保证（引擎武装倒计时的
+  // 结果倒计时：只做展示。结算的正确性由服务端定时投递保证（引擎武装倒计时的
   // 同时排下 avalon.settle.due，Worker 到点以系统身份内部结算）；任何手机都不发 expire。
   // isOverdue 是房主自救的共享判定（D3 follow-up）：截止后宽限期已过、结算仍未到达。
   const phaseDeadlineAt =
-    state.phase.kind === 'vote' ||
-    state.phase.kind === 'quest' ||
-    state.phase.kind === 'voteResult' ||
-    state.phase.kind === 'questResult'
+    state.phase.kind === 'voteResult' || state.phase.kind === 'questResult'
       ? state.phase.deadlineAt
       : null;
   const { remainingSeconds: phaseRemainingSeconds, isOverdue } = useStageDeadline({
@@ -356,7 +355,6 @@ export function useAvalonRoomState(
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
     onTitlePress: titleActions.handleTitlePress,
-    onTitleLongPress: titleActions.handleTitleLongPress,
     user,
     gachaStatus,
     onUserActionPress: props.onOpenUserSettings,
@@ -378,7 +376,6 @@ export function useAvalonRoomState(
     onViewRolePress: roleViewing.open,
     nightActions: nightInteraction.actions,
     nightMessage: nightInteraction.message,
-    settleCountdownSeconds: phaseRemainingSeconds,
     onOpenVotePress: () => setVoteModalOpen(true),
     onOpenQuestPress: () => setQuestModalOpen(true),
     // 两段式组队入口：底部按钮只打开选人 modal，选人与确认都在
@@ -392,6 +389,7 @@ export function useAvalonRoomState(
     buildHostManagement,
     releaseBot: bots.release,
   });
+  useRoomActionReadiness(shellModel, room.roomId, revision, nightInteraction.readiness);
   return {
     state,
     shellModel,

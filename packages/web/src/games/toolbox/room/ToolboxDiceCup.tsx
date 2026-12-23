@@ -183,7 +183,7 @@ export function ToolboxDiceDialog({
       onClose={onClose}
       onExitComplete={onExitComplete}
       footer={
-        <Button submit={rollKey} disabled={isUnavailable}>
+        <Button data-testid={TESTIDS.toolboxRoll} submit={rollKey} disabled={isUnavailable}>
           摇骰
         </Button>
       }
@@ -205,6 +205,7 @@ export function ToolboxDiceDialog({
           <Pressable
             focusRing="inverse"
             {...cupKey}
+            data-testid={TESTIDS.toolboxCup}
             disabled={isUnavailable || presentation === 'empty'}
             aria-label={presentation === 'open' ? '盖上骰盅' : '掀开骰盅'}
           >
@@ -231,6 +232,7 @@ export function ToolboxDiceDialog({
                       focusRing="inverse"
                       aria-label={`第${index + 1}颗骰子 ${die.value}点`}
                       aria-pressed={die.held}
+                      data-testid={TESTIDS.toolboxDie}
                       submit={hold}
                       disabled={isUnavailable}
                     >

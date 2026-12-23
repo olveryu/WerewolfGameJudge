@@ -1,0 +1,118 @@
+.forehead-result {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-medium);
+  inline-size: 100%;
+  max-inline-size: var(--size-forehead-stage-max);
+  margin-inline: auto;
+  padding: var(--space-medium);
+}
+
+.forehead-champions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--size-forehead-champion-min), 1fr));
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forehead-champion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--space-medium) var(--space-small);
+  border: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: center;
+}
+
+.forehead-champion-picture {
+  inline-size: var(--size-avatar-xl);
+  block-size: var(--size-avatar-xl);
+}
+
+.forehead-champion-word {
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-semibold);
+}
+
+.forehead-champion-name {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.forehead-champion-score {
+  display: inline-flex;
+  gap: var(--space-small);
+  align-items: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.forehead-unranked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.forehead-unranked-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forehead-unranked-row {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  min-inline-size: 0;
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.forehead-unranked-picture {
+  flex: 0 0 auto;
+  inline-size: var(--size-avatar-md);
+  block-size: var(--size-avatar-md);
+}
+
+.forehead-unranked-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.forehead-unranked-name {
+  overflow: hidden;
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forehead-unranked-cost,
+.forehead-result-note {
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.forehead-result-note {
+  margin: 0;
+  text-align: center;
+}

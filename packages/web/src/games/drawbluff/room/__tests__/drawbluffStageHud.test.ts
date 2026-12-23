@@ -31,7 +31,11 @@ function build(state: DrawbluffState) {
     userId: 'host',
     controlledSeat: null,
   });
-  return { hud: createDrawbluffStageHud({ match: projected.match, seats }), seats, projected };
+  return {
+    hud: createDrawbluffStageHud({ match: projected.match, seats, remainingSeconds: null }),
+    seats,
+    projected,
+  };
 }
 
 const playing = startDrawbluffTestGame(buildDrawbluffTestLobby());

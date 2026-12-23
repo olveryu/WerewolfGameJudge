@@ -102,29 +102,31 @@
   block-size: var(--room-ranking-avatar-size);
 }
 
-/* Name, tag and 「你」 on one line; the detail wraps onto its own line under them. */
+/* Name, tag and 「你」 on one line, where only a long name gives way; the detail stands under them. */
 .room-ranking-who {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
+  flex-direction: column;
+  min-width: 0;
+}
+.room-ranking-title-line {
+  display: flex;
   align-items: center;
   column-gap: var(--space-tight);
   min-width: 0;
+  white-space: nowrap;
 }
 .room-ranking-name {
   min-width: 0;
-  max-width: 100%;
   overflow: hidden;
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .room-ranking-detail {
-  display: inline-flex;
-  flex-basis: 100%;
+  display: flex;
   align-items: center;
   gap: var(--space-tight);
   color: var(--color-text-secondary);

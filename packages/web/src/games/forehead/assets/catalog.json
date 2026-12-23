@@ -1,0 +1,666 @@
+{
+  "source": {
+    "project": "Microsoft Fluent UI Emoji",
+    "repository": "https://github.com/microsoft/fluentui-emoji",
+    "commit": "1ffb34c752ecf5d402f04cfb4b392c77f57c54bc",
+    "style": "Color SVG",
+    "license": "MIT",
+    "licenseFile": "LICENSE",
+    "changes": "Files renamed to card IDs; contents unmodified."
+  },
+  "penalty": {
+    "file": "penalty.svg",
+    "path": "assets/Pile of poo/Color/pile_of_poo_color.svg",
+    "sha256": "fe0d4e5c2bd08ad9eb2ff734fb70973d5d2db5ac25b0fd61bd2c3f2cbe53ed84"
+  },
+  "cards": [
+    {
+      "id": "A01",
+      "file": "cards/A01.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "bd444cb956d015ca33b9ccd632b4dfad90b467f69f1a8a503c34fad3f2bfe0f9"
+    },
+    {
+      "id": "A02",
+      "file": "cards/A02.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "b7141b88cae309fa3b2c03bf4822dd48ca125c7f31f5d512c0961b646109f7b0"
+    },
+    {
+      "id": "A03",
+      "file": "cards/A03.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "520e47f57cd28d7a998c639dd063f65dc6d390c667a5652b815c1d337095d7a2"
+    },
+    {
+      "id": "A04",
+      "file": "cards/A04.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "670eaa70318a47adbe022ad5acae893d325846e44a6ef87f2dd7fbda2606ef74"
+    },
+    {
+      "id": "A05",
+      "file": "cards/A05.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "f5ea5c7c9f2dba98993f1a763a87134dd7f5a7427a193f30c5917886a848dad3"
+    },
+    {
+      "id": "A06",
+      "file": "cards/A06.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "1eef1f4af9ba65cf7597fdf96796147036d37a712fe2eaf025a48a6c538cda6f"
+    },
+    {
+      "id": "A07",
+      "file": "cards/A07.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "285a3671ad4391bc5daf6ce765776147d9c026b2ff05c96e25f70a2b3be8e2c4"
+    },
+    {
+      "id": "A08",
+      "file": "cards/A08.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "f4ed43a3b67f30a18efd266b81331c17484fe59e1253035f18300d5b9f0119cd"
+    },
+    {
+      "id": "A09",
+      "file": "cards/A09.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "0e3116641fcb31f23b446bd9ff7d68464261a384fe7482d3b40544aba086e560"
+    },
+    {
+      "id": "A10",
+      "file": "cards/A10.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "33b90d2b37d20f7d255ed52c6bb10e931db8db7af2ae291905e340229316e23e"
+    },
+    {
+      "id": "A11",
+      "file": "cards/A11.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "be346ad66f78687d5e71c0f7e8bdc408ec51485572f675eebb346a7a07cba2d2"
+    },
+    {
+      "id": "A12",
+      "file": "cards/A12.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "7b6cd8371ad3d63411a06395f132e82127ab4a28aba3e45b28c6788669261a9f"
+    },
+    {
+      "id": "A13",
+      "file": "cards/A13.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "d6c098069dc1234658c911eca4180ea56cc362feec6113a35fc32441db3d1d7c"
+    },
+    {
+      "id": "A14",
+      "file": "cards/A14.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "f0fc14357e6bdd74db2eaaca85515227f55431f9a10d2ce01189509a4e7297ea"
+    },
+    {
+      "id": "A15",
+      "file": "cards/A15.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "dcc36d62690ae5ee31aee59dcf92a617dd7a11ae8e5d5f57618ae361d26f98b0"
+    },
+    {
+      "id": "A16",
+      "file": "cards/A16.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "f898c8dc94cb631def9abb6ee393e67b52b76b10b28b5383e70e9f05f858ad1d"
+    },
+    {
+      "id": "A17",
+      "file": "cards/A17.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "6374da4470262eed5b01cc2a41e41ff39852f67da0dd3fefdf22ab0b7e6ba5f0"
+    },
+    {
+      "id": "A18",
+      "file": "cards/A18.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "e0119c42df8d23347c432cb070098405659dfa3701636bd06e9cfa97999e392f"
+    },
+    {
+      "id": "A19",
+      "file": "cards/A19.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "1952913129e364c52f50cab09df790e05ed1425eb4cda49a72adaf78f292a8b7"
+    },
+    {
+      "id": "A20",
+      "file": "cards/A20.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "dc6499a65a61176bb430e621ba6b793a470ad4b787949096a7750569842c673f"
+    },
+    {
+      "id": "A21",
+      "file": "cards/A21.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "593cd43dd30ba86bc3d354178568109d60dc69d3020fad9d82b29b756a25b64d"
+    },
+    {
+      "id": "A22",
+      "file": "cards/A22.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "5fbdd1a1680558eebee9fcc6a35fb4f07dd67a492a09a9934c15ee9ca7e30fb7"
+    },
+    {
+      "id": "A23",
+      "file": "cards/A23.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "d631f3e60bb3a649421fba53dc8a3629af1ec426f9f3bf2ed6bc2a6d7702dd24"
+    },
+    {
+      "id": "A24",
+      "file": "cards/A24.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "b654af82da26beaf9bb9939ed9647938e6a1ba6fb8fe1f79e16cce3a755bf42b"
+    },
+    {
+      "id": "A25",
+      "file": "cards/A25.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "9a899d5ce267e5750d3103ca88dddeed7f9fd5048af42c8d20b14d3a5774e087"
+    },
+    {
+      "id": "A26",
+      "file": "cards/A26.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "606b14164e4084b215b7b474682b69d5ea5e02efa22ffeed0632d822a7fd6fb7"
+    },
+    {
+      "id": "A27",
+      "file": "cards/A27.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "d3d44296f30b8116683407be63dd195eefd820fe1a2ee32ccfce83f99eee7543"
+    },
+    {
+      "id": "A28",
+      "file": "cards/A28.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "66c447abadb47053946f10d49d63822f6570bd912c2a33a12f21ac121ce8fb35"
+    },
+    {
+      "id": "A29",
+      "file": "cards/A29.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "b7ebfe7f96e700925bdfb965f6f056cd218a66ab40849c8f2f905c1273e5ef73"
+    },
+    {
+      "id": "A30",
+      "file": "cards/A30.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "629de83ac1b49c99360944c414f681c617cd37612ce22f6f19409d845a11bdc8"
+    },
+    {
+      "id": "A31",
+      "file": "cards/A31.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "eb86393bfdc834366c607ed837954cd07ff0dd26663027a9a2ca10ebb9dea454"
+    },
+    {
+      "id": "A32",
+      "file": "cards/A32.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "8f9145a7500d01dc221b759cac1ab098f1fd91b5e4bdf04c2c09b4633eb1886b"
+    },
+    {
+      "id": "A33",
+      "file": "cards/A33.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "bb3c45417257610909bf430524dc0494fe2765425fa903e93e0a9248748e81ab"
+    },
+    {
+      "id": "A34",
+      "file": "cards/A34.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "f7ba33e64c3d59e169c219993b29d3d01556653b2233d1d80ab7f5b88528259f"
+    },
+    {
+      "id": "A35",
+      "file": "cards/A35.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "cce5ab5fe58f466bf781f4d52e5f4e0be13597f68c78e8e92e11cc6dd304ae6d"
+    },
+    {
+      "id": "A36",
+      "file": "cards/A36.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "7f5a0ca665a28e6492ad6a2a373b0f0f23681e6f7a86e958d23fe931171ff588"
+    },
+    {
+      "id": "I01",
+      "file": "cards/I01.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "286aee3e128a8952ea375dcb6e59d2f0651e508306616606a725f26a481215bb"
+    },
+    {
+      "id": "I02",
+      "file": "cards/I02.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "00725fddfcfcd2d8b4de5ac65782a447ea6327d291c3fe0a13ca18b7763b615a"
+    },
+    {
+      "id": "I03",
+      "file": "cards/I03.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "458753b6644ab06ce2d8eea74f710d1466c28d170ade5f2bb3fdaa6396f79253"
+    },
+    {
+      "id": "I04",
+      "file": "cards/I04.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "9675509c4dd8a1355b7ee48454c43e9503b4ee4a7f7b902eb08e0e6a2bb8f3e8"
+    },
+    {
+      "id": "I05",
+      "file": "cards/I05.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "4f6a47589093d453f0dd17acac52966a93c351a13f74a9daa1ec90626aa9a862"
+    },
+    {
+      "id": "I06",
+      "file": "cards/I06.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "3b10189e3e07480638921f72bab8032089cddcbba9dc5c51045523012baee505"
+    },
+    {
+      "id": "I07",
+      "file": "cards/I07.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "b3c38898e656bc86e3ffb3994a0a30b9c701ae9fd168e18f27b3affa0fa48ba2"
+    },
+    {
+      "id": "I08",
+      "file": "cards/I08.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "f05f987e2c56b6dd39385f8932c8dfd1f17c9d553aa15bf0effa153d8a6c566c"
+    },
+    {
+      "id": "I09",
+      "file": "cards/I09.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "2b74aca08bf6a23838bac048bcef9447bec0d8dd0c18aeab31d5d4acd70dcf0d"
+    },
+    {
+      "id": "I10",
+      "file": "cards/I10.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "2050c8ca8e2be378fd7291ef67e212bbf97a5c5924a2fd66dc3a5b7134bef80d"
+    },
+    {
+      "id": "I11",
+      "file": "cards/I11.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "1d6cc9ac54d15188a5dbc8e5a35eb76c61eaaaeee729fd3ebfea5e1e69979e9a"
+    },
+    {
+      "id": "I12",
+      "file": "cards/I12.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "ba1fdb5f1a3fa1ff4c54a53c8d0e88161391161270f249ca551b553593cec090"
+    },
+    {
+      "id": "I13",
+      "file": "cards/I13.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "aa522e9b82e0d601dac2531e33eb17063cba7d301b71fa95f8ec41b0a058ab68"
+    },
+    {
+      "id": "I14",
+      "file": "cards/I14.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "08496ba7d9fdbd8d478c2aee23748ca6d666f2d2f9fee34f55783fa025957540"
+    },
+    {
+      "id": "I15",
+      "file": "cards/I15.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "b28d495bf31cdeb5d9a4799545c2a19dc57cca8910a9f71a0ca08723c6a20d6b"
+    },
+    {
+      "id": "I16",
+      "file": "cards/I16.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "533d6c2aacf9c43bf0fd170cbb3ebbe1ad4cc1194051a0f88d53301aacccd56d"
+    },
+    {
+      "id": "I17",
+      "file": "cards/I17.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "ec1a516ce6db5928e5989f9ed3769cd1139544d0f12d9c409b649812747a4ddb"
+    },
+    {
+      "id": "I18",
+      "file": "cards/I18.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "a8d700f3e2d6f93b00a5da44ba910122e5cdf272e034c3f9c237de266469bc79"
+    },
+    {
+      "id": "I19",
+      "file": "cards/I19.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "ed7180ee7dc92c94a0ef4eac5b9398169651ca44ef8bc78f5db1c96f65904820"
+    },
+    {
+      "id": "I20",
+      "file": "cards/I20.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "9a6c3d6544eb6afb5db1c4281a82cec610c8b96866301990629729a2655c619b"
+    },
+    {
+      "id": "I21",
+      "file": "cards/I21.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "eee38fd9119cfc20b4084a5ea9e37865824beab85b0c340d4699d0f7bc63dbdd"
+    },
+    {
+      "id": "I22",
+      "file": "cards/I22.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "347fccf08472dc10a513d8ad9915cfe357696da3323fe0ec26c032e739a9785a"
+    },
+    {
+      "id": "I23",
+      "file": "cards/I23.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "3f7236dda36c8ee622feb5b905f098a070cdf0dec1529a4c74e8f4b3e43dba97"
+    },
+    {
+      "id": "I24",
+      "file": "cards/I24.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "775c018222e6626694d3042378551a6e6ce66eedfa8ee99e16e94c77463d2b91"
+    },
+    {
+      "id": "I25",
+      "file": "cards/I25.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "9a48c131eeaaa9c949d236e75fda7a87243caaf9bf588f2fc390e42b5e8c7df6"
+    },
+    {
+      "id": "I26",
+      "file": "cards/I26.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "3f66626dbc45a0f0fe2e4578ca03528ba4a1a86a46e03907c17b463b6046e404"
+    },
+    {
+      "id": "I27",
+      "file": "cards/I27.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "8ac782f2f7bc67fe862cd736882d12495ba83217e074bcb5d00735a82b7915ae"
+    },
+    {
+      "id": "I28",
+      "file": "cards/I28.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "dd1db79bce0df1b44588abcced418fc17133b496a3867893b52ae74d1237476b"
+    },
+    {
+      "id": "I29",
+      "file": "cards/I29.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "3cbed479f928687b439d936e47febf4f1fa870889df478938083deec439f9102"
+    },
+    {
+      "id": "I30",
+      "file": "cards/I30.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "ea3fdcf53be819dbef5c8e691f3e3e474e25342e853dfed7ce5c13b50228ab3d"
+    },
+    {
+      "id": "I31",
+      "file": "cards/I31.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "7019c438a51a05326e48656e6742d6569c964d01a33400fc0934010900001422"
+    },
+    {
+      "id": "I32",
+      "file": "cards/I32.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "9d2cc22515874ba05b2082c1e69b7b7fece99138d59dba3d24472d9283b07d01"
+    },
+    {
+      "id": "I33",
+      "file": "cards/I33.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "f7eb00f05feaf4cb735371fa2bca5d0c782f41091b22612a04f26ea5c999dd18"
+    },
+    {
+      "id": "I34",
+      "file": "cards/I34.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "e565a4abc9c7459b9a5564fd704d064dc8baca6ff150bdc0608e008266459f15"
+    },
+    {
+      "id": "I35",
+      "file": "cards/I35.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "c3e176a21f67786d41a1093c8109e3feb22c4cd1a7d4f464e27825b3e14d230e"
+    },
+    {
+      "id": "I36",
+      "file": "cards/I36.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "06b30de9b4e00f0e6e9ac6ac57897eb26ad54de7a466279d888d4c6a7c8a75c0"
+    },
+    {
+      "id": "J01",
+      "file": "cards/J01.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "c1dcbc6b7d36786383d6f06a9f5ff639e7a062d58611c662d8ed88b0b17bf56c"
+    },
+    {
+      "id": "J02",
+      "file": "cards/J02.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "9fbd7a8e503efdc7aa561fdfea89df897970553b61ebaa4afac21773e9e10b35"
+    },
+    {
+      "id": "J03",
+      "file": "cards/J03.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "6d082e972ee0c03c73e28376144df53607f035db240bd42fb0004575665bb241"
+    },
+    {
+      "id": "J04",
+      "file": "cards/J04.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "f52a4b47dcb4f0db20095fb252d7bcd7c4ee71dd13a2bcc6e514b6884dee688a"
+    },
+    {
+      "id": "J05",
+      "file": "cards/J05.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "14105867f25cfc9dac022a4963a3ed08f40778d5c1fa99eb12d96b7f3f0d5b70"
+    },
+    {
+      "id": "J06",
+      "file": "cards/J06.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "a1c4b341475cb60b7c0c1c7a7cfd7de873deffdbfcea7d08376d19dd26a6826b"
+    },
+    {
+      "id": "J07",
+      "file": "cards/J07.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "c5fe398639b9f8039023482db668d9f76746164f6f6c8625076783ba01254a27"
+    },
+    {
+      "id": "J08",
+      "file": "cards/J08.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "9f843c0687e95658f08b5deadcef30f98bfe28d3283e0966ed364fd91b93f43f"
+    },
+    {
+      "id": "J09",
+      "file": "cards/J09.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "1759a83ae26f1177431fe17ca2d41b3260e7b48d307db8012f56cb4e1901a3e1"
+    },
+    {
+      "id": "J10",
+      "file": "cards/J10.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "1475fe5f8bd8a16f03cb32886b1f6d82a94d6a84f4e2a4414bb83e1376d5ca67"
+    },
+    {
+      "id": "J11",
+      "file": "cards/J11.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "7f1874adfa16caa226944fe9468e62a6921f3ebcece48f7707d5caf3838f08a1"
+    },
+    {
+      "id": "J12",
+      "file": "cards/J12.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "27460913292389fb3657c46210f46b2263b0d1610122c572587bbde7ffa4c13d"
+    },
+    {
+      "id": "J13",
+      "file": "cards/J13.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "b57d2f1deea1eba8a7bd3afebc04d5c40fc18341bf4745132062fafb9e84588f"
+    },
+    {
+      "id": "J14",
+      "file": "cards/J14.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "2970f232ec914ae17a1eb67e8f8e89c880fe6e8456ab9bb154c127669e4b2995"
+    },
+    {
+      "id": "J15",
+      "file": "cards/J15.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "d40c0de7087e82f95d0515590ca1f94b0115e9536f761b35cdabc12206dfc094"
+    },
+    {
+      "id": "J16",
+      "file": "cards/J16.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "3be4c50093a8c74a87a3bd513d9411c93af42b72fa0b31aba62f4f8dc2ddee02"
+    },
+    {
+      "id": "J17",
+      "file": "cards/J17.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "6467bf7a5f5a0c92419514939300d154c826f6bca38003c19a097aa9894ccfa0"
+    },
+    {
+      "id": "J18",
+      "file": "cards/J18.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "61934ecb752b9f0230d8a80d540d5480c88d7d901ca1a8de6804b13357958d09"
+    },
+    {
+      "id": "J19",
+      "file": "cards/J19.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "82858efa238ed55748b3bb688612fdaea7ba414757a76979eef03f5dc29a81af"
+    },
+    {
+      "id": "J20",
+      "file": "cards/J20.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "563667533e2a63353e701f86ecbb15e6ed7950775ff929aa5633d6061aa75bb1"
+    },
+    {
+      "id": "J21",
+      "file": "cards/J21.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "aa504af091a90b13f9aab56c7c82a7d5dca30cf5a90f4b0e919a233af29a8c0a"
+    },
+    {
+      "id": "J22",
+      "file": "cards/J22.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "a383d83441a4976723f1288e664b5f985fdcef7535e7ae912c80d9924b1dcfff"
+    },
+    {
+      "id": "J23",
+      "file": "cards/J23.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "e257843a2e9f29a790caef8cda195641d9ae15a67da6f69000c29ecc56a50356"
+    },
+    {
+      "id": "J24",
+      "file": "cards/J24.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "9a5194e754de71422e898a62903a1ade7aefc7a52819bc52334483c26d94594e"
+    },
+    {
+      "id": "J25",
+      "file": "cards/J25.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "cf99e6d55b1b961abfbb25b53ea8a9c50f0c298eae1e9b4719e0cb2ba40ab876"
+    },
+    {
+      "id": "J26",
+      "file": "cards/J26.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "ebbfc18812f578212d5f6b8c247ad3d485aae660d6733a44d623fa2264de1045"
+    },
+    {
+      "id": "J27",
+      "file": "cards/J27.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "b699571d0b79661c3477c90793036c9a9d9c08667ec9aefea1e5b4fbfb08a097"
+    },
+    {
+      "id": "J28",
+      "file": "cards/J28.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "b4382e5dd44cfb567d3636cc18b1a620489802bab8026b16d428d2cc9e497800"
+    },
+    {
+      "id": "J29",
+      "file": "cards/J29.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "230367fd6d26d6c24b38b7fbf5cc8adf8c187d382d62ebd6abbfbd4e609e3c54"
+    },
+    {
+      "id": "J30",
+      "file": "cards/J30.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "3bd634d833d20d88eaf8173f4576bd113f7af219f6f386273a6faeed0f494d29"
+    },
+    {
+      "id": "J31",
+      "file": "cards/J31.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "85dede82bf4561feb33413fbd22110f4cb6347190edc7db8c0996d633458711c"
+    },
+    {
+      "id": "J32",
+      "file": "cards/J32.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "2ea6829d80e33d5eacdd8524bf656c99149cf1e23cb807d5d0cba1bfc69da2a0"
+    },
+    {
+      "id": "J33",
+      "file": "cards/J33.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "c82bddfb40e45053f77bc05616ddebb0834819de98c8368910d2a0cf70dd40fe"
+    },
+    {
+      "id": "J34",
+      "file": "cards/J34.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "93c9dc828732a03963385cc40414b493712a2be7a9f24fb0748f56e4e3d4c506"
+    },
+    {
+      "id": "J35",
+      "file": "cards/J35.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "123c1dd1d6ee46358a6367492bf3f2e778038192cdbfaaa2f2bb57f3cd535609"
+    },
+    {
+      "id": "J36",
+      "file": "cards/J36.webp",
+      "source": "OpenAI ImageGen",
+      "sha256": "29b0d2d22562a0e318f4069286ade81c0b34e7833d27b1ae05cd3efd6f7dbc98"
+    }
+  ]
+}

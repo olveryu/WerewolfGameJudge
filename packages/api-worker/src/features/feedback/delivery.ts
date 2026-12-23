@@ -1,6 +1,5 @@
 /** Feedback publication journal: one create attempt, followed only by remote reconciliation. */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import * as Sentry from '@sentry/cloudflare';
 import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
@@ -152,8 +151,7 @@ export async function syncFeedbackDelivery(
       await completeDelivery(db, delivery, remoteId);
     }
   } catch (error) {
-    log.error('feedback delivery requires reconciliation', { deliveryId: delivery.id, error });
-    Sentry.captureException(error);
+    log.error('feedback delivery requires reconciliation', { deliveryId: delivery.id }, error);
   }
   const current = await db
     .select()

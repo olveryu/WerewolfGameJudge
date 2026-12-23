@@ -1,12 +1,12 @@
-name: E2E Run (Reusable)
+name: Internal · E2E Runner
 
 # The single implementation of "run a set of e2e specs on a runner".
 # Callers pass parameters only; there is no second copy of these steps.
-# - ci.yml calls this once per matrix shard with build-web: false and
-#   downloads the web-dist artifact its build-web job produced.
+# - ci-tests.yml and e2e-visual.yml pass their own build's artifact name
+#   to every shard, including when only failed shards rerun.
 # - e2e-single-spec.yml calls this with build-web: true and builds the
 #   web bundle inline, since it runs standalone.
-# - cross-origin-assets builds the bundle with its assets on a second origin
+# - The visual bundle has assets on a second origin
 #   (scripts/e2e-asset-origin.mjs on :8082, npmmirror's CORS and cache headers), the
 #   production topology; the visual gate always runs this way.
 # - Both suites run inside the official Playwright image pinned to the installed
@@ -14,7 +14,7 @@ name: E2E Run (Reusable)
 #   browsers, their system libraries and fonts; nothing is installed with apt on
 #   the runner. suite: e2e runs e2e/specs through scripts/playwright-image.mjs.
 # - suite: visual runs the screenshot gate (e2e/visual) through
-#   scripts/e2e-visual.mjs; ci.yml's e2e-visual job compares, e2e-visual.yml
+#   scripts/e2e-visual.mjs; ci-tests.yml's e2e-visual job compares, e2e-visual.yml
 #   (manual) compares or rewrites the baselines.
 
 on:
@@ -29,27 +29,25 @@ on:
         required: true
         type: string
       build-web:
-        description: 'true: export the web bundle inline. false: download the caller-provided web-dist artifact.'
+        description: 'true: build a standalone functional spec inline. false: download web-artifact.'
         required: true
         type: boolean
+      web-artifact:
+        description: 'Exact artifact name exported by the suite’s build job.'
+        type: string
       suite:
         description: 'e2e: specs under e2e/specs/. visual: the screenshot gate under e2e/visual/. Both run inside the pinned Playwright image.'
         required: false
         default: e2e
         type: string
       visual-project:
-        description: 'Playwright project for a CI visual comparison. Manual runs cover all projects.'
+        description: 'Playwright project for this visual comparison or update shard.'
         type: string
       visual-shard:
         description: 'Playwright shard within the visual project (current/total).'
         type: string
       update-snapshots:
-        description: 'visual only: rewrite the baselines and upload them as the visual-baselines artifact.'
-        required: false
-        default: false
-        type: boolean
-      cross-origin-assets:
-        description: 'visual only: build the web bundle with its assets on a second origin (port 8082, npmmirror CORS headers), the production topology. Requires build-web: true.'
+        description: 'visual only: generate and upload only this shard’s baselines.'
         required: false
         default: false
         type: boolean
@@ -103,29 +101,32 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # A cross-origin bundle needs its own build (the asset base is baked in), so it
-      # cannot reuse the caller's same-origin web-dist artifact.
-      - name: Validate cross-origin build input
-        if: ${{ inputs.cross-origin-assets && (!inputs.build-web || inputs.suite != 'visual') }}
+      # Never download all artifacts when an upstream output is missing.
+      - name: Validate bundle source
+        env:
+          SUITE: ${{ inputs.suite }}
+          INLINE: ${{ inputs.build-web }}
+          ARTIFACT: ${{ inputs.web-artifact }}
         run: |
-          echo "::error::cross-origin-assets requires build-web: true and suite: visual"
-          exit 1
+          case "$SUITE:$INLINE:$ARTIFACT" in
+            e2e:true:|e2e:false:web-dist-?*|visual:false:visual-web-dist-?*) ;;
+            *) echo "::error::Missing or mismatched web bundle for $SUITE"; exit 1 ;;
+          esac
 
       - name: Build web
         if: ${{ inputs.build-web }}
         env:
-          WEB_ASSET_BASE: ${{ inputs.cross-origin-assets && 'http://127.0.0.1:8082/' || '/' }}
+          WEB_ASSET_BASE: /
         run: |
           VITE_CF_API_URL=http://127.0.0.1:8787 \
           VITE_SENTRY_DSN='' \
           pnpm --filter @game-judge/web run build
 
-      # Download the pre-built web bundle from the caller's build-web job.
       - name: Download web dist
         if: ${{ !inputs.build-web }}
         uses: actions/download-artifact@v7.0.0
         with:
-          name: web-dist
+          name: ${{ inputs.web-artifact }}
           path: packages/web/dist/
 
       # Apply D1 migrations as a dedicated step (not buried inside the
@@ -158,20 +159,17 @@ jobs:
         env:
           SPECS: ${{ inputs.specs }}
           UPDATE: ${{ inputs.update-snapshots }}
-          CROSS_ORIGIN: ${{ inputs.cross-origin-assets }}
+          E2E_ASSET_ORIGIN_PORT: '8082'
           PROJECT: ${{ inputs.visual-project }}
           SHARD: ${{ inputs.visual-shard }}
         run: |
-          if [ "$CROSS_ORIGIN" = "true" ]; then
-            export E2E_ASSET_ORIGIN_PORT=8082
-          fi
+          args=(--project="${PROJECT:?Missing visual project}" --shard="${SHARD:?Missing visual shard}")
           if [ "$UPDATE" = "true" ]; then
-            node scripts/e2e-visual.mjs --update $SPECS
-          elif [ -n "$PROJECT" ] || [ -n "$SHARD" ]; then
-            node scripts/e2e-visual.mjs $SPECS --project="${PROJECT:?Missing visual project}" --shard="${SHARD:?Missing visual shard}"
-          else
-            node scripts/e2e-visual.mjs $SPECS
+            # Untouched files from checkout must never shadow another shard's new screenshots.
+            mv e2e/visual/__screenshots__ "$RUNNER_TEMP/previous-baselines"
+            args+=(--update)
           fi
+          node scripts/e2e-visual.mjs $SPECS "${args[@]}"
 
       # Expected, actual and diff PNGs of every failed comparison: plain images
       # that open on a phone straight from the run page.
@@ -184,14 +182,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Upload visual baselines
+      - name: Upload this shard's visual baselines
         uses: actions/upload-artifact@v7.0.2
         if: inputs.suite == 'visual' && inputs.update-snapshots
         with:
-          name: visual-baselines
+          name: visual-part-${{ inputs.shard }}
           path: e2e/visual/__screenshots__/
           if-no-files-found: error
-          retention-days: 7
+          overwrite: true
+          retention-days: 1
 
       # Both evidence artifacts are uploaded whenever the test step ran, under
       # a name carrying the run attempt and with their files under

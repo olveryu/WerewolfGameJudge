@@ -118,7 +118,10 @@ export function useStoryRelayRoomState(
   };
   // 倒计时只做展示：到期推进由服务端定时结算完成，任何手机都不发 expire。
   // isOverdue 是房主自救的共享判定：截止后宽限期已过、结算仍未到达。
-  const { remainingSeconds, isOverdue } = useStageDeadline({ deadlineAt: state.deadlineAt });
+  const { remainingSeconds, isOverdue } = useStageDeadline({
+    deadlineAt: state.deadlineAt,
+    refreshIntervalMs: state.phase === 'answering' ? 100 : undefined,
+  });
   const review = useRoomReview({
     contribution: props.review,
     state,
@@ -148,7 +151,6 @@ export function useStoryRelayRoomState(
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
     onTitlePress: titleActions.handleTitlePress,
-    onTitleLongPress: titleActions.handleTitleLongPress,
     user,
     gachaStatus,
     onUserActionPress: props.onOpenUserSettings,

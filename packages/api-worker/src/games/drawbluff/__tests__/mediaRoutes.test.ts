@@ -7,6 +7,7 @@ import {
   projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
+import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
@@ -15,6 +16,7 @@ import { createAnonymousSession } from '../../../../test/uploadTestSupport';
 import { TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, DispatchUserRoomCommand } from '../../../platform/room/types';
+import { drawbluffEffectSchema } from '../effects';
 import { drawbluffWorkerModule } from '../module';
 
 const creationId = 'drawbluff-media-test';
@@ -106,14 +108,10 @@ async function beginAndDealWords(room: Room, host: Session) {
 }
 
 function png(marker: number): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(25);
-  bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
-  bytes.set([73, 72, 68, 82], 12);
-  const dimensions = new DataView(bytes.buffer);
-  dimensions.setUint32(16, 1024);
-  dimensions.setUint32(20, 768);
-  bytes[24] = marker;
-  return bytes;
+  const image = new PNG({ width: 1024, height: 768 });
+  image.data.fill(255);
+  image.data[image.data.length - 4] = marker;
+  return new Uint8Array(PNG.sync.write(image, { filterType: 0 }));
 }
 
 async function dealRoom() {
@@ -366,6 +364,9 @@ describe('Drawbluff media privacy', () => {
   it('projects upload receipts and keeps unfinished drawings private', async () => {
     const { room, host, player, gameSequence, prompts } = await startRoom();
     const reservation = await reserve(room, player, gameSequence);
+    const blank = await upload(room, player, reservation.submissionId, 255);
+    expect(blank.status).toBe(400);
+    expect(await blank.text()).toContain('不能提交空白画作');
     const response = await upload(room, player, reservation.submissionId, 1);
     const receipt = await expectViewerReceipt(room, player, reservation.submissionId, response);
     const serialized = JSON.stringify(receipt);
@@ -408,7 +409,7 @@ describe('Drawbluff media privacy', () => {
     await expectViewerReceipt(room, player, submissionId, await put());
   });
 
-  it('rejects superseded reservations and serves only the current picture after all uploads', async () => {
+  it('keeps the confirmed artwork until replacement, then settles offline on the first deadline', async () => {
     const { room, host, player, gameSequence } = await startRoom();
     const old = await reserve(room, host, gameSequence);
     const current = await reserve(room, host, gameSequence);
@@ -421,7 +422,48 @@ describe('Drawbluff media privacy', () => {
       expect((await upload(room, host, bot.submissionId, seat, seat)).status).toBe(200);
     }
     expect((await upload(room, host, current.submissionId, 0)).status).toBe(200);
-    expect((await read(room, player, current.entryId)).status).toBe(200);
+    expect((await read(room, player, current.entryId)).status).toBe(404);
+    const replacement = await reserve(room, host, gameSequence);
+    expect((await upload(room, host, replacement.submissionId, 255)).status).toBe(400);
+    expect((await read(room, host, current.entryId)).status).toBe(200);
+    expect((await upload(room, host, replacement.submissionId, 4)).status).toBe(200);
+    expect((await read(room, host, current.entryId)).status).toBe(404);
+    await runInDurableObject(stub(room), async (instance: GameRoomRuntime, ctx) => {
+      await ctx.blockConcurrencyWhile(async () => {
+        const sql = ctx.storage.sql;
+        const { game_state } = sql
+          .exec<{ game_state: string }>('SELECT game_state FROM room_state WHERE id = 1')
+          .one();
+        const state = DRAWBLUFF_STATE_CODEC.parse(JSON.parse(game_state));
+        const { payload_json, available_at } = sql
+          .exec<{ payload_json: string; available_at: number }>(
+            `SELECT payload_json, available_at FROM effect_outbox WHERE effect_type = 'drawbluff.settle.due'`,
+          )
+          .one();
+        const due = drawbluffEffectSchema.parse(JSON.parse(payload_json));
+        if (due.type !== 'drawbluff.settle.due') throw new Error('Missing settlement effect');
+        expect(state.match).toMatchObject({ stage: 'drawing', deadlineAt: available_at });
+        expect(due.payload).toMatchObject({ phase: 'drawing', deadlineAt: available_at });
+        const deadlineAt = Date.now() - 1000;
+        sql.exec(
+          'UPDATE room_state SET game_state = ? WHERE id = 1',
+          JSON.stringify({ ...state, match: { ...state.match, deadlineAt } }),
+        );
+        sql.exec(
+          `UPDATE effect_outbox SET available_at = ?, payload_json = ? WHERE effect_type = 'drawbluff.settle.due'`,
+          deadlineAt,
+          JSON.stringify({ ...due, payload: { ...due.payload, deadlineAt } }),
+        );
+        await ctx.storage.setAlarm(deadlineAt);
+        await instance.alarm();
+      });
+    });
+    expect((await read(room, player, replacement.entryId)).status).toBe(200);
     expect((await read(room, player, second.entryId)).status).toBe(404);
+    expect(
+      await env.GAME_MEDIA.head(
+        `drawbluff/${creationId}/game-${gameSequence}/round-1/seat-0/${current.submissionId}.png`,
+      ),
+    ).toBeNull();
   });
 });

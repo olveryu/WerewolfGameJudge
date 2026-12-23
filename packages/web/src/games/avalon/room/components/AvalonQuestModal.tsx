@@ -8,13 +8,15 @@ import './AvalonStageModal.css';
 import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 
 import { ChoiceCard } from '@/components/ChoiceCard';
+import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
+import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
+import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
@@ -32,8 +34,7 @@ const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
  */
 export function AvalonQuestModal({
   viewModel,
-  remainingSeconds,
-  isOverdue,
+  deadlineAt,
   isHost,
   playKey,
   retryKey,
@@ -41,8 +42,7 @@ export function AvalonQuestModal({
 }: {
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
   readonly viewModel: AvalonViewModel | null;
-  readonly remainingSeconds: number | null;
-  readonly isOverdue: boolean;
+  readonly deadlineAt: number | null;
   readonly isHost: boolean;
   /** The key that plays `play`; its press runs once the confirmation is accepted. */
   readonly playKey: (play: AvalonPlay) => SubmitKey;
@@ -51,6 +51,11 @@ export function AvalonQuestModal({
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(viewModel);
+  const { remainingSeconds, isOverdue } = useStageDeadline({
+    deadlineAt: shown.content === null ? null : deadlineAt,
+    refreshIntervalMs: 100,
+  });
+  const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
   const view = shown.content;
   const instruction = resolveQuestInstruction(view);
@@ -85,62 +90,70 @@ export function AvalonQuestModal({
             }
       }
     >
-      <div className="avalon-stage-team">
-        <span className="avalon-stage-team-title">本轮队员</span>
-        {teamSeats.map((seat) => (
-          <span key={seat} className="avalon-stage-team-member">
-            {formatAvalonSeatName(view, seat)}
-          </span>
-        ))}
-      </div>
-      {remainingSeconds !== null && remainingSeconds > 0 && (
-        <p className="avalon-stage-countdown" data-testid={TESTIDS.avalonQuestCountdown}>
-          {formatSettleCountdown(remainingSeconds, '出牌')}
-        </p>
-      )}
-      {view.pendingPlaySeats !== null && view.pendingPlaySeats.length > 0 && (
-        <PendingSeatsRow
-          label="未出牌"
-          seats={view.pendingPlaySeats}
-          testId={TESTIDS.avalonQuestPendingSeats}
-        />
-      )}
-      <StageSettleRescue
-        remainingSeconds={remainingSeconds}
-        isOverdue={isOverdue}
-        isHost={isHost}
-        retryKey={retryKey}
-        waitingLabel="等待推进…"
+      <ChoiceDialogBody
+        context={
+          <>
+            {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
+            <div className="avalon-stage-team">
+              <span className="avalon-stage-team-title">本轮队员</span>
+              {teamSeats.map((seat) => (
+                <span key={seat} className="avalon-stage-team-member">
+                  {formatAvalonSeatName(view, seat)}
+                </span>
+              ))}
+            </div>
+            {view.pendingPlaySeats !== null && view.pendingPlaySeats.length > 0 && (
+              <PendingSeatsRow
+                label="未出牌"
+                seats={view.pendingPlaySeats}
+                testId={TESTIDS.avalonQuestPendingSeats}
+              />
+            )}
+            <StageSettleRescue
+              remainingSeconds={remainingSeconds}
+              isOverdue={isOverdue}
+              isHost={isHost}
+              retryKey={retryKey}
+              waitingLabel={null}
+            />
+          </>
+        }
+        answer={
+          <>
+            {instruction.isTeamMember && (
+              <div className="choice-row">
+                {instruction.availableCards.includes('success') && (
+                  <ChoiceCard
+                    label="成功"
+                    imageSrc={avalonVoteSuccessImage}
+                    isSelected={instruction.myPlay === 'success'}
+                    submit={card('success')}
+                    disabled={expired}
+                    testId={TESTIDS.avalonQuestSuccess}
+                  />
+                )}
+                {instruction.availableCards.includes('fail') && (
+                  <ChoiceCard
+                    label="失败"
+                    imageSrc={avalonVoteFailImage}
+                    isSelected={instruction.myPlay === 'fail'}
+                    submit={card('fail')}
+                    disabled={expired}
+                    testId={TESTIDS.avalonQuestFail}
+                  />
+                )}
+              </div>
+            )}
+            <p className="avalon-stage-hint">
+              {instruction.isTeamMember && instruction.myPlay !== null
+                ? `已出牌（${PLAY_COPY[instruction.myPlay]}），揭晓前可改牌；出了什么牌不公开。`
+                : instruction.isTeamMember
+                  ? '秘密出牌：点选一张卡，出了什么牌不公开。'
+                  : '等待队员出牌…'}
+            </p>
+          </>
+        }
       />
-      {instruction.isTeamMember && (
-        <div className="choice-row">
-          {instruction.availableCards.includes('success') && (
-            <ChoiceCard
-              label="成功"
-              imageSrc={avalonVoteSuccessImage}
-              isSelected={instruction.myPlay === 'success'}
-              submit={card('success')}
-              testId={TESTIDS.avalonQuestSuccess}
-            />
-          )}
-          {instruction.availableCards.includes('fail') && (
-            <ChoiceCard
-              label="失败"
-              imageSrc={avalonVoteFailImage}
-              isSelected={instruction.myPlay === 'fail'}
-              submit={card('fail')}
-              testId={TESTIDS.avalonQuestFail}
-            />
-          )}
-        </div>
-      )}
-      <p className="avalon-stage-hint">
-        {instruction.isTeamMember && instruction.myPlay !== null
-          ? `已出牌（${PLAY_COPY[instruction.myPlay]}），揭晓前可改牌；出了什么牌不公开。`
-          : instruction.isTeamMember
-            ? '秘密出牌：点选一张卡，出了什么牌不公开。'
-            : '等待队员出牌…'}
-      </p>
     </DecisionDialog>
   );
 }

@@ -7,7 +7,6 @@ import {
   type PictionaryInternalCommand,
 } from '../commands/types';
 import type { PictionaryEvent } from '../domain/events';
-import { REASON_PICTIONARY_PHASE_INVALID } from '../domain/reasons';
 import { getPictionaryTaskForSeat } from '../domain/visibility';
 import type { PictionaryEffect } from '../effects/types';
 import {
@@ -111,8 +110,8 @@ function createFullLobby(numberOfPlayers = 4): PictionaryState {
   let state = pictionaryEngine.createInitialState(
     {
       ...DEFAULT_PICTIONARY_CONFIG,
+      wordSource: 'free',
       numberOfPlayers,
-      drawingDurationSeconds: 90,
     },
     CREATE_CONTEXT,
   );
@@ -138,16 +137,15 @@ function expireCurrentPhase(state: PictionaryState): PictionaryState {
 }
 
 function advancePastAnsweringStep(state: PictionaryState): PictionaryState {
-  const settlingState = expireCurrentPhase(state);
-  expect(settlingState.phase).toBe('settling');
-  let transitionState = settlingState;
+  let transitionState = state;
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     transitionState = dispatch(
       transitionState,
       { type: 'pictionary.task.empty.submit' },
-      userContext(`user-${seat}`, state.deadlineAt! + seat + 1),
+      userContext(`user-${seat}`),
     );
   }
+  transitionState = expireCurrentPhase(transitionState);
   expect(transitionState.phase).toBe('transition');
   return expireCurrentPhase(transitionState);
 }
@@ -164,7 +162,6 @@ describe('Pictionary task sequence', () => {
       { type: 'pictionary.text.submit', text: 'old input' },
       0,
     );
-    state = expireCurrentPhase(state);
     state = dispatch(state, { type: 'pictionary.task.empty.submit' }, userContext('user-0'));
     expect(state.chains.flatMap((chain) => chain.entries)).toContainEqual(
       expect.objectContaining({ kind: 'missed', authorSeat: 0 }),
@@ -175,8 +172,7 @@ describe('Pictionary task sequence', () => {
         { type: 'pictionary.task.empty.submit' },
         userContext(`user-${seat}`),
       );
-    state = advancePastAnsweringStep(expireCurrentPhase(state));
-    state = expireCurrentPhase(state);
+    state = advancePastAnsweringStep(expireCurrentPhase(expireCurrentPhase(state)));
     expect(state.stepIndex).toBe(2);
     expect(decideBoundPictionaryCommand(state, delayed, userContext('user-0')).kind).toBe('reject');
   });
@@ -187,7 +183,6 @@ describe('Pictionary task sequence', () => {
       { type: 'pictionary.game.begin' },
       userContext('user-0'),
     );
-    state = expireCurrentPhase(state);
     state = dispatch(
       state,
       { type: 'pictionary.text.submit', text: 'retained' },
@@ -280,7 +275,6 @@ describe('Pictionary task sequence', () => {
       { type: 'pictionary.game.begin' },
       userContext('user-0'),
     );
-    state = expireCurrentPhase(state);
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(
         state,
@@ -292,6 +286,18 @@ describe('Pictionary task sequence', () => {
     state = dispatch(state, { type: 'pictionary.drawing.reserve' }, userContext('user-0'));
     const restored = parsePictionaryState(JSON.parse(JSON.stringify(state)));
     expect(restored).toEqual(state);
+    expect(() => parsePictionaryState({ ...restored, readySeats: [0] })).toThrow(
+      'Relay submitted seats',
+    );
+    expect(() => parsePictionaryState({ ...restored, deadlineAt: 12000 })).toThrow(
+      'Relay submitted seats',
+    );
+    expect(() =>
+      parsePictionaryState({
+        ...restored,
+        reservations: [...restored.reservations, ...restored.reservations],
+      }),
+    ).toThrow('Pictionary reservation');
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       expect(getPictionaryTaskForSeat(restored, seat)).toEqual(
         getPictionaryTaskForSeat(state, seat),
@@ -308,7 +314,6 @@ describe('Pictionary task sequence', () => {
         userContext('user-0'),
       );
       for (let step = 0; step < 4; step += 1) {
-        state = expireCurrentPhase(state);
         for (let seat = 0; seat < 4; seat += 1) {
           const command: PictionaryCommandInput | PictionaryInternalCommand =
             hasContent && step === 0 && seat === 0
@@ -324,6 +329,7 @@ describe('Pictionary task sequence', () => {
           expect(decision.effects).toEqual(seat === 3 ? [settleEffectFor(state, decision)] : []);
           state = applyDecision(state, decision);
         }
+        state = expireCurrentPhase(state);
         const decision = decidePictionaryCommand(
           state,
           { type: 'pictionary.phase.settleExpired' },
@@ -331,7 +337,7 @@ describe('Pictionary task sequence', () => {
         );
         if (decision.kind === 'reject') throw new Error(decision.reason);
         expect(decision.effects).toEqual([
-          settleEffectFor(state, decision),
+          ...(step === 3 ? [settleEffectFor(state, decision)] : []),
           ...(step === 3
             ? [
                 {
@@ -432,10 +438,12 @@ describe('Pictionary task sequence', () => {
   });
 
   it('keeps collection open until clients deliver their drafts', () => {
-    const state = expireCurrentPhase(
-      dispatch(createFullLobby(), { type: 'pictionary.game.begin' }, userContext('user-0', 10_000)),
+    const state = dispatch(
+      createFullLobby(),
+      { type: 'pictionary.game.begin' },
+      userContext('user-0', 10000),
     );
-    expect(state.phase).toBe('settling');
+    expect(state.phase).toBe('answering');
     expect(state.deadlineAt).toBeNull();
     const collected = dispatch(
       state,
@@ -456,7 +464,7 @@ describe('Pictionary task sequence', () => {
   });
 
   it.each([4, 5])('marks only the last of %i relay steps as final', (numberOfPlayers) => {
-    const config = { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers };
+    const config = { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers, wordSource: 'free' as const };
     const finals = Array.from({ length: numberOfPlayers }, (_, stepIndex) =>
       isPictionaryFinalStep({ stepIndex, config }),
     );
@@ -465,7 +473,7 @@ describe('Pictionary task sequence', () => {
     );
   });
 
-  it('starts every player with a prompt task and the text deadline', () => {
+  it('starts every player with a prompt task and no deadline', () => {
     const startTime = 10_000;
     const state = dispatch(
       createFullLobby(),
@@ -475,7 +483,7 @@ describe('Pictionary task sequence', () => {
 
     expect(state.phase).toBe('answering');
     expect(state.stepIndex).toBe(0);
-    expect(state.deadlineAt).toBe(startTime + 45_000);
+    expect(state.deadlineAt).toBeNull();
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       expect(getPictionaryTaskForSeat(state, seat)).toMatchObject({
         expectedKind: 'text',
@@ -484,23 +492,7 @@ describe('Pictionary task sequence', () => {
     }
   });
 
-  it('keeps final content out of the relay during the editable answering phase', () => {
-    const state = dispatch(
-      createFullLobby(),
-      { type: 'pictionary.game.begin' },
-      userContext('user-0', 10_000),
-    );
-
-    expect(
-      decidePictionaryCommand(
-        state,
-        { type: 'pictionary.text.submit', text: '仍可修改的草稿' },
-        userContext('user-0', 11_000),
-      ),
-    ).toEqual({ kind: 'reject', reason: REASON_PICTIONARY_PHASE_INVALID });
-  });
-
-  it('collects final content only after every player marks the local draft ready', () => {
+  it('replaces skips with text without changing the original deadline', () => {
     let state = dispatch(
       createFullLobby(),
       { type: 'pictionary.game.begin' },
@@ -510,13 +502,12 @@ describe('Pictionary task sequence', () => {
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(
         state,
-        { type: 'pictionary.task.ready.set', isReady: true },
+        { type: 'pictionary.task.empty.submit' },
         userContext(`user-${seat}`, 11_000 + seat),
       );
-      expect(state.chains.every((chain) => chain.entries.length === 0)).toBe(true);
     }
-    expect(state.phase).toBe('settling');
-    expect(state.readySeats).toEqual([]);
+    expect(state.phase).toBe('answering');
+    expect(state.deadlineAt).toBe(16003);
 
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(
@@ -525,11 +516,15 @@ describe('Pictionary task sequence', () => {
         userContext(`user-${seat}`, 12_000 + seat),
       );
     }
+    expect(state.deadlineAt).toBe(16003);
+    state = expireCurrentPhase(state);
     expect(state.phase).toBe('transition');
+    expect(state.readySeats).toEqual([]);
+    expect(state.chains.every((chain) => chain.entries[0]?.kind === 'text')).toBe(true);
     expect(state.chains.every((chain) => chain.entries.length === 1)).toBe(true);
   });
 
-  it('keeps readySeats in ascending seat order when players ready out of order', () => {
+  it('keeps readySeats in ascending seat order when players submit out of order', () => {
     let state = dispatch(
       createFullLobby(),
       { type: 'pictionary.game.begin' },
@@ -538,47 +533,24 @@ describe('Pictionary task sequence', () => {
 
     state = dispatch(
       state,
-      { type: 'pictionary.task.ready.set', isReady: true },
+      { type: 'pictionary.task.empty.submit' },
       userContext('user-2', 11_000),
     );
     expect(state.readySeats).toEqual([2]);
 
     state = dispatch(
       state,
-      { type: 'pictionary.task.ready.set', isReady: true },
+      { type: 'pictionary.task.empty.submit' },
       userContext('user-0', 11_001),
     );
     expect(state.readySeats).toEqual([0, 2]);
 
     state = dispatch(
       state,
-      { type: 'pictionary.task.ready.set', isReady: true },
+      { type: 'pictionary.task.empty.submit' },
       userContext('user-3', 11_002),
     );
     expect(state).toMatchObject({ phase: 'answering', readySeats: [0, 2, 3] });
-  });
-
-  it('lets a player resume editing before collection starts', () => {
-    let state = dispatch(
-      createFullLobby(),
-      { type: 'pictionary.game.begin' },
-      userContext('user-0', 10_000),
-    );
-
-    state = dispatch(
-      state,
-      { type: 'pictionary.task.ready.set', isReady: true },
-      userContext('user-0', 11_000),
-    );
-    expect(state.readySeats).toEqual([0]);
-
-    state = dispatch(
-      state,
-      { type: 'pictionary.task.ready.set', isReady: false },
-      userContext('user-0', 12_000),
-    );
-    expect(state).toMatchObject({ phase: 'answering', readySeats: [] });
-    expect(state.chains.every((chain) => chain.entries.length === 0)).toBe(true);
   });
 
   it.each([4, 5, 8])(

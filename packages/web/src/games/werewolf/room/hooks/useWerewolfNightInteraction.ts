@@ -30,7 +30,6 @@ export function useWerewolfNightInteraction(input: {
   readonly isReadingRoomInformation: boolean;
   readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
-  readonly nowMs: number;
 }) {
   const { state, viewModel, effectiveSeat } = input;
   const interaction = useStepInteraction({
@@ -50,7 +49,7 @@ export function useWerewolfNightInteraction(input: {
         { type: 'werewolf.step.submit', gameSequence: state.gameSequence, submission },
         {
           controlledSeat: input.controlledSeat,
-          durable: true,
+          ...(viewModel.stepProgressKind === 'vote' ? {} : { durable: true }),
           actionKey: submission.actionKey,
           transportFailure: 'toastAndRethrow',
         },
@@ -62,15 +61,19 @@ export function useWerewolfNightInteraction(input: {
     progress: deriveWerewolfBottomProgress(state),
   });
   const isStepActor = viewModel.step?.isActor === true;
+  const voteDeadlineAt =
+    viewModel.step?.isActor && viewModel.stepProgressKind === 'vote'
+      ? viewModel.step.deadlineMs
+      : null;
   const completionMessage = formatStepCompletion({
     isActor: isStepActor,
+    voteDeadlineAt,
     progressKind: viewModel.stepProgressKind,
     progress: interaction.completionProgress,
-    deadlineMs: viewModel.step?.deadlineMs ?? null,
-    nowMs: input.nowMs,
   });
   return {
     interaction,
+    voteDeadlineAt,
     isStepActor,
     actionMessage:
       [interaction.message, completionMessage].filter((part) => part !== null).join(' ') || null,

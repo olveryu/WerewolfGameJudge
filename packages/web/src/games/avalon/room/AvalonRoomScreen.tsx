@@ -29,6 +29,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import { boardRevealProgress } from '@/features/room/model/RoomBoardStatus';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
@@ -124,7 +125,6 @@ function AvalonRoomContent(
   const isVotePending = phase.kind === 'vote' && historyPendingSeats !== null;
   const isVoting = isVotePending && historyPendingSeats.length > 0;
   const isQuest = phase.kind === 'quest' && historyPendingSeats !== null;
-  const isQuestPending = isQuest && historyPendingSeats.length > 0;
   const historyStatus =
     historySummary === null || currentStatus === null || viewModel === null
       ? null
@@ -147,16 +147,22 @@ function AvalonRoomContent(
                   : statusContext === null
                     ? currentStatus
                     : `${statusContext} · ${currentStatus}`,
-            // 状态句唯一来源是 avalonRoomAdapter（投票/出牌进行中给不能提交者的说明、全员提交后
-            // 的结算倒计时句）；与阶段句重复时不再显示。
             message:
               screen.shellModel.playerActions.message === currentStatus
                 ? null
                 : screen.shellModel.playerActions.message,
-            progress: isVoting
-              ? `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`
-              : isQuestPending && phase.kind === 'quest'
-                ? `已出牌 ${phase.teamSeats.length - historyPendingSeats.length}/${phase.teamSeats.length}`
+            progress: isVotePending
+              ? boardRevealProgress(
+                  `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`,
+                  phase.deadlineAt,
+                  screen.voteModalOpen,
+                )
+              : isQuest
+                ? boardRevealProgress(
+                    `已出牌 ${phase.teamSeats.length - historyPendingSeats.length}/${phase.teamSeats.length}`,
+                    phase.deadlineAt,
+                    screen.questModalOpen,
+                  )
                 : null,
             isVoting,
           },
@@ -312,7 +318,12 @@ function AvalonRoomContent(
     />
   );
   const gameConfiguration = (
-    <RoomGameSummary title="阿瓦隆" playerCount={config.numberOfPlayers} settings={settings}>
+    <RoomGameSummary
+      title="阿瓦隆"
+      playerCount={config.numberOfPlayers}
+      settings={settings}
+      collapsed={screen.state.phase.kind === 'viewing'}
+    >
       {board}
     </RoomGameSummary>
   );
@@ -361,7 +372,6 @@ function AvalonRoomContent(
               kind: 'seats',
               boardStatus: historyStatus,
               contextHeader: null,
-              informationLayout: historySummary !== null ? 'scroll-with-seats' : 'fixed',
               beforeSeatBoard: <>{isPreGame && gameConfiguration}</>,
             }
       }
@@ -409,8 +419,7 @@ function AvalonRoomContent(
               <AvalonVoteModal
                 key={`vote:${actionScope}`}
                 viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
-                remainingSeconds={screen.phaseRemainingSeconds}
-                isOverdue={screen.isOverdue}
+                deadlineAt={phase.kind === 'vote' ? phase.deadlineAt : null}
                 isHost={screen.isHost}
                 voteKey={(vote) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.vote(vote), '投票', (actionKey) =>
@@ -438,8 +447,7 @@ function AvalonRoomContent(
               <AvalonQuestModal
                 key={`quest:${actionScope}`}
                 viewModel={screen.questModalOpen && viewModel.phase === 'quest' ? viewModel : null}
-                remainingSeconds={screen.phaseRemainingSeconds}
-                isOverdue={screen.isOverdue}
+                deadlineAt={phase.kind === 'quest' ? phase.deadlineAt : null}
                 isHost={screen.isHost}
                 playKey={(play) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.questPlay(play), '出牌', (actionKey) =>
@@ -478,6 +486,7 @@ function AvalonRoomContent(
           )}
           {screen.reviewOverlay}
           <RoomAudioResumeDialog
+            recovery={screen.audioResume.recovery}
             visible={screen.audioResume.isDue}
             onContinue={screen.audioResume.continueGame}
           />

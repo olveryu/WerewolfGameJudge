@@ -6,3 +6,83 @@
 .admin-room-status-dot[data-status='active'] {
   background: var(--color-success);
 }
+
+/* A row's two icon keys share the 操作 cell side by side, a touch-target gap apart. */
+.admin-room-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+/* The small look-up for rooms no longer listed, under the list. */
+.admin-room-lookup form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small) var(--space-medium);
+  padding: var(--space-small) var(--space-screen-h);
+  border-top: var(--border-width) solid var(--color-border-light);
+}
+
+.admin-room-lookup label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+
+.admin-room-lookup-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  width: 13rem;
+}
+
+/*
+ * The room table in a narrow box: three columns that all fit, never a sideways scroll. The game
+ * cell carries「游戏 · N 人」over the host, the count and host columns step aside, and the two
+ * icon keys stay whole at the row's end. 26rem is where five columns stop leaving the host a name.
+ */
+.admin-room-narrow {
+  display: none;
+}
+
+.admin-room-summary {
+  display: grid;
+  min-width: 0;
+}
+
+@container admin-table (width < 26rem) {
+  .admin-table.admin-room-table th:nth-child(3),
+  .admin-table.admin-room-table td:nth-child(3),
+  .admin-table.admin-room-table th:nth-child(4),
+  .admin-table.admin-room-table td:nth-child(4) {
+    display: none;
+  }
+
+  /* The status dot and a「#」four-digit code, nothing more: the rest goes to game and host. */
+  .admin-table.admin-room-table th:nth-child(1) {
+    width: 4.75rem;
+  }
+
+  .admin-table.admin-room-table th:nth-child(2) {
+    width: auto;
+  }
+
+  .admin-table.admin-room-table td {
+    vertical-align: middle;
+  }
+
+  .admin-room-narrow {
+    display: inline;
+  }
+
+  /* The host line: below the game, quieter than it. */
+  .admin-room-summary > .admin-room-narrow {
+    display: block;
+    min-width: 0;
+  }
+
+  .admin-room-summary > .admin-room-narrow .admin-room-host {
+    color: var(--_press-secondary-ink, var(--color-text-secondary));
+  }
+}

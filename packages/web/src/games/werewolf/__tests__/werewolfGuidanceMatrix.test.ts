@@ -59,6 +59,7 @@ function createGameState(overrides: Partial<GameState> = {}): GameState {
 }
 
 const EMPTY_STEP: StepInteraction = {
+  readiness: undefined,
   message: null,
   progress: null,
   completionProgress: null,
@@ -93,7 +94,7 @@ const ELECTION_VIEW: SheriffElectionViewModel = {
 function createElection(): SheriffElectionPanelModel {
   return {
     view: ELECTION_VIEW,
-    remainingSeconds: null,
+    deadlineAt: null,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
@@ -206,7 +207,6 @@ function bottomFor(
     onSeatPress: vi.fn(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),

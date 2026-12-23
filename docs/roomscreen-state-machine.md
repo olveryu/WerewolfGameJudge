@@ -55,9 +55,11 @@ Ongoing -- night complete --> Day -- election complete --> Ended
 ### Day Presentation
 
 - A compact election HUD remains above the seat board and shows the public phase and status summary.
-- Below 1100 px, tapping the HUD or the Vote dock action opens a safe-area-aware details Sheet.
-- At 1100 px and wider, a persistent 360 px Inspector replaces the Sheet; eligible voters cast their
-  ballot there, and the dock points them to the right side.
+- The HUD and its dialogs are the same in both room arrangements (docs/DESIGN.md「Room
+  arrangement」): tapping the HUD
+  opens the election details (`SheriffElectionDialog`, a bottom sheet on a phone and a centered
+  card from the medium width class up); eligible voters cast their ballot in the vote dialog
+  (`SheriffVoteDialog`) opened from the action zone. There is no side inspector.
 - The dock keeps Identity visible for seated users; the Host's restart stays in the menu's danger
   section. During audio, the dock center reports `语音播报中…`; election commands and restart cannot
   execute.
@@ -156,7 +158,7 @@ once per `rejectionId`; transport failures toast and keep the dialog open for re
 | `MvpSelectionModal`       | Host taps `select-mvp` (Ended, no MVP yet)                                                                                          | Host                                                   |
 | `BoardNominationModal`    | Tap 我来建议 / 修改建议 in the board info card (setup phases only; closes on leaving setup)                                         | All users                                              |
 | `RoomReviewProgressModal` | Share progress after the review dialog closes while a share it started is still running (`shareAll` also uses it but has no caller) | Viewers who may share                                  |
-| `SheriffElectionSheet`    | Day details requested below 1100 px                                                                                                 | All users                                              |
+| `SheriffElectionDialog`   | Tap the election HUD for its details (Day)                                                                                          | All users                                              |
 
 ## SeatTile Visual States
 

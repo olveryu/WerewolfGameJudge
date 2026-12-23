@@ -79,4 +79,30 @@ describe('useBotTakeover', () => {
     expect(result.current.controlledSeat).toBeNull();
     expect(result.current.capability.isAllowed).toBe(false);
   });
+
+  it('never renders as a seat that is no longer a bot, not even once before the release', () => {
+    let botSeats = new Set([2]);
+    const rendered: (number | null)[] = [];
+    const { result, rerender } = renderHook(() => {
+      const takeover = useBotTakeover({
+        viewer: host,
+        isBotSeat: (seat) => botSeats.has(seat),
+        gameName: 'Test',
+      });
+      rendered.push(takeover.controlledSeat);
+      return takeover;
+    });
+    act(() => result.current.takeOver(2));
+    expect(rendered.at(-1)).toBe(2);
+
+    rendered.length = 0;
+    botSeats = new Set();
+    rerender(undefined);
+    expect(new Set(rendered)).toEqual(new Set([null]));
+    expect(result.current.effectiveSeat).toBe(0);
+    // A bot that sits down later is not under control by accident.
+    botSeats = new Set([2]);
+    rerender(undefined);
+    expect(result.current.controlledSeat).toBeNull();
+  });
 });

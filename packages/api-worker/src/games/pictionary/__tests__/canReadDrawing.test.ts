@@ -20,10 +20,12 @@ function createMinimalState(
     hostUserId: 'host-1',
     phase,
     phaseRevision: 1,
+    promptWords: [],
+    dealFailed: false,
     config: {
+      wordSource: 'free',
+      includesAdultWords: false,
       numberOfPlayers: 4,
-      drawingDurationSeconds: null,
-      guessDurationSeconds: null,
       transitionDurationSeconds: 0,
       galleryItemDurationSeconds: null,
     },
@@ -82,13 +84,6 @@ describe('canReadDrawing', () => {
 
   it('rejects unseated viewer in answering phase', () => {
     const state = createMinimalState('answering', {
-      chains: [createChainWithDrawing('entry-1')],
-    });
-    expect(canReadDrawing(state, null, 'entry-1')).toBe(false);
-  });
-
-  it('rejects unseated viewer in settling phase', () => {
-    const state = createMinimalState('settling', {
       chains: [createChainWithDrawing('entry-1')],
     });
     expect(canReadDrawing(state, null, 'entry-1')).toBe(false);

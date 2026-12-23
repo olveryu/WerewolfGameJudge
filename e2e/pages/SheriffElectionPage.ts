@@ -337,17 +337,12 @@ export class SheriffElectionPage {
   }
 
   /**
-   * Assert the public tally (`'1/2 已提交'`): the HUD counts submissions while some are missing
-   * and counts down once all are in.
+   * Assert the public tally (`'1/2 已提交'`) throughout voting.
    */
   async expectVoteProgress(progress: string): Promise<void> {
     const match = /^(\d+)\/(\d+) 已提交$/.exec(progress);
     if (match === null) throw new Error(`Unexpected sheriff vote progress: ${progress}`);
     const [, submitted, eligible] = match;
-    if (submitted === eligible) {
-      await expect(this.hud).toContainText('已全部投票', { timeout: BROADCAST_SETTLE_MS });
-      return;
-    }
     await expect(this.hud).toContainText(`已投 ${submitted}/${eligible}`, {
       timeout: BROADCAST_SETTLE_MS,
     });
@@ -365,9 +360,9 @@ export class SheriffElectionPage {
     await expect(this.page.getByTestId(TESTIDS.sheriffHudPendingSeats)).not.toBeVisible();
   }
 
-  /** Assert the HUD counts down the armed settle countdown; seconds tick, so match the range. */
+  /** Closing the ballot hands the countdown back to the voter's HUD. */
   async expectSettleCountdown(countText: RegExp): Promise<void> {
-    await expect(this.page.getByTestId(TESTIDS.sheriffElectionHud)).toContainText(countText, {
+    await expect(this.hud).toContainText(countText, {
       timeout: BROADCAST_SETTLE_MS,
     });
   }

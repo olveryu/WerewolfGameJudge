@@ -28,10 +28,12 @@
 import { NIGHT_END_AUDIO_KEY } from '@game-judge/game-engine/platform/audio';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 
+import type { PlaybackObserver } from '@/features/product/model/AudioClip';
 import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
+import { recordRoomEvent } from '@/platform/diagnostics/roomEvents';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import type { Logger } from '@/utils/logger';
 
@@ -55,7 +57,7 @@ export interface RoomAudioQueueSource<TEffect> {
  * `stopBgm` is the shared dawn timing hook, called right before NIGHT_END_AUDIO_KEY plays.
  */
 export interface RoomAudioPlayerPort<TEffect> {
-  playEffect(effect: TEffect): Promise<void>;
+  playEffect(effect: TEffect, observe: PlaybackObserver): Promise<void>;
   /** Stops host background music immediately; must be idempotent. */
   stopBgm(): void;
   /** Optional batch preparation (asset preload) before sequential playback. */
@@ -77,6 +79,8 @@ export interface RoomAudioOrchestratorDeps<TEffect, TState extends BaseGameState
   /** Whether currently host (lazy-evaluated). */
   isHost: () => boolean;
   readonly roomCode: string;
+  readonly roomId: string;
+  readonly gameType: string;
   logger: RoomAudioLogger;
   /** Error pipeline hook for playback failures caught by the core. */
   onError: (error: unknown, label: string) => void;
@@ -92,6 +96,8 @@ export class RoomAudioOrchestrator<
   readonly #deps: RoomAudioOrchestratorDeps<TEffect, TState>;
   #isPlayingEffects = false;
   #needsResume = false;
+  #retryBatch: number | null = null;
+  #retryCount = 0;
   #awaitingEntryGesture = false;
   #disposed = false;
   #playedBatchId: number | null = null;
@@ -103,6 +109,8 @@ export class RoomAudioOrchestrator<
     this.#unsubscribeRoom = deps.queueSource.subscribe((snapshot) => {
       if (snapshot === null || !this.#isActive()) return;
       if (!snapshot.isAudioPlaying) {
+        this.#retryBatch = null;
+        this.#retryCount = 0;
         this.#playedBatchId = null;
         this.#acknowledgedBatchId = null;
         if (!this.#awaitingEntryGesture) this.setNeedsResume(false);
@@ -117,6 +125,13 @@ export class RoomAudioOrchestrator<
   /** Whether re-entry or a failed batch requires a new playback gesture. */
   get needsResume(): boolean {
     return this.#needsResume;
+  }
+
+  /** Distinguish re-entry from a failed clip or a completed batch awaiting confirmation. */
+  get recovery(): 'entry' | 'playback' | 'confirmation' | null {
+    if (!this.#needsResume) return null;
+    if (this.#retryBatch === null) return 'entry';
+    return this.#playedBatchId === this.#retryBatch ? 'confirmation' : 'playback';
   }
 
   /** Initializes recovery on entry and publishes subsequent recovery transitions. */
@@ -144,7 +159,7 @@ export class RoomAudioOrchestrator<
    */
   async #dispatchAudioAck(audioBatchId: number): Promise<DispatchOutcome<TState>> {
     const context = { roomCode: this.#deps.roomCode, audioBatchId };
-    this.#deps.logger.info('Acknowledging completed narration batch', context);
+    recordRoomEvent(this.#deps, { type: 'room.audio.ackRequested', audioBatchId });
     const outcome = await this.#deps.ack.dispatch(audioBatchId);
     if (outcome.kind === 'cancelled') {
       this.#deps.logger.info('Audio ack cancelled with its link epoch', context);
@@ -153,6 +168,13 @@ export class RoomAudioOrchestrator<
         ...context,
         commandId: outcome.commandId,
         reason: getRoomCommandFailureReason(outcome),
+      });
+    } else {
+      recordRoomEvent(this.#deps, {
+        type: 'room.audio.acknowledged',
+        audioBatchId,
+        commandId: outcome.commandId,
+        revision: outcome.snapshot.revision,
       });
     }
     return outcome;
@@ -172,6 +194,14 @@ export class RoomAudioOrchestrator<
         roomCode: this.#deps.roomCode,
       });
       return;
+    }
+    if (this.#retryBatch === snapshot.audioBatchId) {
+      this.#retryCount++;
+      recordRoomEvent(this.#deps, {
+        type: 'room.audio.retryRequested',
+        audioBatchId: snapshot.audioBatchId,
+        retryCount: this.#retryCount,
+      });
     }
     await this.#playPendingAudioEffects(snapshot);
   }
@@ -194,7 +224,8 @@ export class RoomAudioOrchestrator<
       await this.#playBatches(batch);
     } catch (error) {
       if (!this.#isActive()) return;
-      this.setNeedsResume(this.#deps.queueSource.getSnapshot()?.isAudioPlaying === true);
+      // A temporary non-ready link is not evidence that the batch was cleared.
+      this.setNeedsResume(this.#deps.queueSource.getSnapshot()?.isAudioPlaying !== false);
       throw error;
     } finally {
       this.#isPlayingEffects = false;
@@ -205,37 +236,56 @@ export class RoomAudioOrchestrator<
     return !this.#disposed && this.#deps.isHost();
   }
 
+  #superseded(audioBatchId: number): boolean {
+    const latest = this.#deps.queueSource.getSnapshot();
+    return latest !== null && (!latest.isAudioPlaying || latest.audioBatchId !== audioBatchId);
+  }
+
   async #playBatch(batch: RoomAudioQueueSnapshot<TEffect>): Promise<void> {
-    const { player, logger, roomCode } = this.#deps;
-    const context = { roomCode, audioBatchId: batch.audioBatchId };
-    let audioKey: string | null = null;
+    const { player, roomCode } = this.#deps;
+    let reported = false;
+    let started = false;
+    const observe: PlaybackObserver = (signal) => {
+      if (!this.#isActive()) return;
+      if (signal.kind === 'playbackStarted') {
+        if (started) return;
+        started = true;
+      }
+      if (signal.kind === 'failed' || signal.kind === 'stalled') reported = true;
+      recordRoomEvent(this.#deps, {
+        type: `room.audio.${signal.kind}`,
+        audioBatchId: batch.audioBatchId,
+        signal,
+        retryCount: this.#retryCount,
+      });
+    };
     try {
       if (batch.pendingAudioEffects.length === 0) {
         throw new Error(
           `[FAIL-FAST] Active narration batch is empty: ${roomCode}/${batch.audioBatchId}`,
         );
       }
-      logger.info('Playing narration batch', {
-        ...context,
-        audioKeys: batch.pendingAudioEffects.map((effect) => effect.audioKey),
-      });
+      recordRoomEvent(this.#deps, { type: 'room.audio.started', audioBatchId: batch.audioBatchId });
       await player.prepareQueue?.(batch.pendingAudioEffects);
       for (const effect of batch.pendingAudioEffects) {
-        if (!this.#isActive()) return;
-        audioKey = effect.audioKey;
-        if (audioKey === NIGHT_END_AUDIO_KEY) player.stopBgm();
-        await player.playEffect(effect);
+        if (!this.#isActive() || this.#superseded(batch.audioBatchId)) return;
+        if (effect.audioKey === NIGHT_END_AUDIO_KEY) player.stopBgm();
+        await player.playEffect(effect, observe);
       }
-      if (!this.#isActive()) return;
+      if (!this.#isActive() || this.#superseded(batch.audioBatchId)) return;
       this.#playedBatchId = batch.audioBatchId;
-      logger.info('Narration batch completed', context);
+      recordRoomEvent(this.#deps, {
+        type: 'room.audio.completed',
+        audioBatchId: batch.audioBatchId,
+      });
     } catch (error) {
-      if (!this.#isActive()) return;
-      logger.warn(
-        'Narration failed; batch remains unacknowledged',
-        { ...context, audioKey },
-        error,
-      );
+      if (!this.#isActive() || this.#superseded(batch.audioBatchId)) return;
+      if (!reported)
+        recordRoomEvent(this.#deps, {
+          type: 'room.audio.failed',
+          audioBatchId: batch.audioBatchId,
+          retryCount: this.#retryCount,
+        });
       throw error;
     }
   }
@@ -251,17 +301,36 @@ export class RoomAudioOrchestrator<
           `[FAIL-FAST] Narration chain exceeded ${MAX_CHAINED_QUEUES} batches: ${this.#deps.roomCode}/${current.audioBatchId}`,
         );
       }
-      if (this.#playedBatchId !== current.audioBatchId) {
-        await this.#playBatch(current);
+      const audioBatchId = current.audioBatchId;
+      const retries = this.#retryBatch === audioBatchId ? this.#retryCount : 0;
+      try {
+        if (this.#playedBatchId !== audioBatchId) await this.#playBatch(current);
+        if (!this.#isActive()) return;
+        if (this.#superseded(audioBatchId)) {
+          this.#retryBatch = null;
+          this.#retryCount = 0;
+          current = this.#deps.queueSource.getSnapshot();
+          continue;
+        }
+        const ackResult = await this.#dispatchAudioAck(audioBatchId);
+        if (!this.#isActive()) return;
+        if (!isSuccessfulRoomCommand(ackResult)) {
+          throw new Error(
+            `Narration acknowledgement failed: ${this.#deps.roomCode}/${audioBatchId}: ${getRoomCommandFailureReason(ackResult)}`,
+          );
+        }
+      } catch (error) {
+        this.#retryBatch = audioBatchId;
+        throw error;
       }
-      if (!this.#isActive()) return;
-      const ackResult = await this.#dispatchAudioAck(current.audioBatchId);
-      if (!this.#isActive()) return;
-      if (!isSuccessfulRoomCommand(ackResult)) {
-        throw new Error(
-          `Narration acknowledgement failed: ${this.#deps.roomCode}/${current.audioBatchId}: ${getRoomCommandFailureReason(ackResult)}`,
-        );
-      }
+      if (retries > 0)
+        recordRoomEvent(this.#deps, {
+          type: 'room.audio.recovered',
+          audioBatchId,
+          retryCount: retries,
+        });
+      this.#retryBatch = null;
+      this.#retryCount = 0;
       this.#acknowledgedBatchId = current.audioBatchId;
       current = this.#nextBatchAfter(current.audioBatchId);
     }

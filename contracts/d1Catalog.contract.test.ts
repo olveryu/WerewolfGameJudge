@@ -129,11 +129,12 @@ describe('D1 catalog projection', () => {
     // Fixtures must carry catalog ids, not display labels: before 0095/0096 the word tables had no
     // category CHECK, so fib 'literary' and the drawguess Chinese labels loaded fine and only the
     // new (game, category) foreign key exposed them. Same order as scripts/setup-e2e-api.mjs
-    // (fib → undercover → drawguess); alphabetical order would be drawguess → fib → undercover.
+    // (fib → undercover → drawguess → drawbluff).
     const fixtures = [
       'e2e/fixtures/fib-word-pool.sql',
       'e2e/fixtures/undercover-word-pool.sql',
       'e2e/fixtures/drawguess-word-pool.sql',
+      'e2e/fixtures/drawbluff-word-pool.sql',
     ] as const;
     expect(
       readdirSync('e2e/fixtures')

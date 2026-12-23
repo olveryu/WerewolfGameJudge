@@ -140,13 +140,17 @@ export function buildHostPressAction(
   }
 }
 
-/** "开始游戏" — every game has it. The label is chassis vocabulary: no per-game override. */
-export function buildStartGameAction(input: ConfirmableActionInput): RoomHostAction {
+/**
+ * "开始游戏" — every game has it. The label is chassis vocabulary: no per-game override. A game
+ * whose host chooses something for the round as it starts opens that choice (`onPress`), whose own
+ * confirm key then starts the game; every other game asks its confirmation and submits.
+ */
+export function buildStartGameAction(input: ConfirmableActionInput | ActionInput): RoomHostAction {
   return buildAction(
     'start-game',
     '开始游戏',
     'play-outline',
-    hostKind(input),
+    'submit' in input ? hostKind(input) : { category: 'host' },
     TESTIDS.startGameButton,
     input,
   );
@@ -185,6 +189,28 @@ export function buildResetToLobbyAction(
       input,
     ),
     stageMenuRole: 'abort',
+  };
+}
+
+/**
+ * End the acting player's turn for them, from the stage menu. The confirmation names the player
+ * and its `subject` the turn, so the question closes once that turn is over.
+ */
+export function buildSkipTurnAction(
+  input: CommandActionInput & {
+    readonly confirmation: RoomActionConfirmation & { readonly subject: string };
+  },
+): RoomHostAction {
+  return {
+    ...buildAction(
+      HOST_ACTION_KEYS.skipTurn,
+      '跳过本回合',
+      'play-forward-outline',
+      { category: 'host', confirmation: input.confirmation },
+      TESTIDS.skipTurnButton,
+      input,
+    ),
+    stageMenuRole: 'skipTurn',
   };
 }
 
@@ -380,6 +406,7 @@ export const HOST_ACTION_KEYS = {
   startGame: 'start-game',
   assignRoles: 'assign-roles',
   restart: 'restart',
+  skipTurn: 'skip-turn',
   fillBots: 'fill-bots',
   markBotsViewed: 'mark-bots-viewed',
   clearSeats: 'clear-seats',

@@ -1,9 +1,25 @@
+/*
+ * In the column room a tile is at most
+ * --size-seat-tile-max wide, so a short window's tiles do not grow past what it shows, and the
+ * spare width goes between the tiles, keeping the first and last against the board's edges.
+ */
 .seat-grid {
+  --seat-tile-max: var(--size-seat-tile-max);
+
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--seat-columns), minmax(0, 1fr));
-  gap: calc(var(--space-small) + var(--space-tight));
+  grid-template-columns: repeat(var(--seat-columns), minmax(0, var(--seat-tile-max)));
+  justify-content: space-between;
+  gap: var(--space-seat-grid);
   padding-top: var(--space-tight);
+}
+
+/* In the split room's seat pane three rows of tiles fit its height, and the spare width spreads
+   evenly around the tiles, the board centred in the pane. */
+.seat-grid[data-fit='pane'] {
+  --seat-tile-max: var(--size-seat-tile-pane-max);
+
+  justify-content: space-evenly;
 }
 
 /*

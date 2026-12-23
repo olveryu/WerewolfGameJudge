@@ -396,6 +396,10 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 
     expect(view.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('阿瓦隆');
+    // Collapsed once roles are dealt (docs/room-shell-contract.md).
+    expect(
+      within(view.getByTestId(TESTIDS.roomGameSummaryTitle)).getByRole('button'),
+    ).toHaveAttribute('aria-expanded', 'false');
     expect(view.queryByTestId(TESTIDS.roomConfigurationButton)).not.toBeInTheDocument();
     const menu = await openMenu(view);
     expect(menu.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();

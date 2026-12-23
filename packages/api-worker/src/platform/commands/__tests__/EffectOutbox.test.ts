@@ -1,5 +1,6 @@
 /** Final-delivery interruption remains recoverable until domain terminalization commits. */
 import { FIB_STATE_CODEC } from '@game-judge/game-engine/games/fibking/public';
+import * as Sentry from '@sentry/cloudflare';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { expect, it, vi } from 'vitest';
 
@@ -81,7 +82,26 @@ it.each([OUTBOX_MAX_ATTEMPTS - 1, OUTBOX_MAX_ATTEMPTS])(
         "UPDATE effect_outbox SET attempt_count = ?, available_at = 0 WHERE effect_type = 'fibking.word.select'",
         attemptCount,
       );
-      await instance.alarm();
+      // The same transaction also queued the directory write. Only make the game effect due.
+      state.storage.sql.exec(
+        "UPDATE effect_outbox SET available_at = ? WHERE effect_type = 'platform.room.gameStarted'",
+        Date.now() + 60_000,
+      );
+      const capture = vi.spyOn(Sentry, 'captureException');
+      try {
+        await instance.alarm();
+        expect(capture).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+          tags: { module: 'GameRoom', gameType: 'fibking', effectType: 'fibking.word.select' },
+          extra: {
+            roomId: stub.id.toString(),
+            revision: 3,
+            effectType: 'fibking.word.select',
+            attemptCount: OUTBOX_MAX_ATTEMPTS,
+          },
+        });
+      } finally {
+        capture.mockRestore();
+      }
       const snapshot = await instance.getSnapshot({
         roomCode: '4321',
         roomId: stub.id.toString(),
@@ -118,11 +138,14 @@ it('rolls back the terminal command and receipt when marking the outbox failed c
       "CREATE TRIGGER reject_terminal BEFORE UPDATE OF status ON effect_outbox WHEN NEW.status = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write blocked'); END",
     );
     const broadcast = vi.spyOn(RoomGateway.prototype, 'broadcastState');
+    const info = vi.spyOn(console, 'info');
     try {
       await expect(instance.alarm()).rejects.toThrow('terminal write blocked');
       expect(broadcast).not.toHaveBeenCalled();
+      expect(JSON.stringify(info.mock.calls)).not.toContain('room command decided');
     } finally {
       broadcast.mockRestore();
+      info.mockRestore();
     }
     const snapshot = await instance.getSnapshot({
       roomCode: '4321',

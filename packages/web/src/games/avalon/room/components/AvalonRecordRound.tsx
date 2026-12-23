@@ -16,6 +16,7 @@ import type {
 import type { ReactElement } from 'react';
 
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
+import { WholeTermsText } from '@/components/WholeTermsText';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import { TESTIDS } from '@/testids';
 import IconCheckmark from '~icons/ion/checkmark';
@@ -118,7 +119,9 @@ function AvalonQuestBanner({
         <p className="avalon-round-banner-subtitle">{subtitle}</p>
         {record.questProgress !== null && record.questProgress.pendingSeats.length > 0 && (
           <p className="avalon-round-banner-subtitle">
-            {formatPendingSeats('未出牌', record.questProgress.pendingSeats)}
+            <WholeTermsText
+              text={formatPendingSeats('未出牌', record.questProgress.pendingSeats)}
+            />
           </p>
         )}
       </div>
@@ -185,7 +188,9 @@ export function AvalonRecordRound({
               </p>
               {currentProposal.pendingSeats.length > 0 && (
                 <p className="avalon-current-proposal-line">
-                  {formatPendingSeats('未投票', currentProposal.pendingSeats)}
+                  <WholeTermsText
+                    text={formatPendingSeats('未投票', currentProposal.pendingSeats)}
+                  />
                 </p>
               )}
               {currentProposal.myBallot !== null && (

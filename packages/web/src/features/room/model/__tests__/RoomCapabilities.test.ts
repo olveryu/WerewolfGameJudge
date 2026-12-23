@@ -77,6 +77,18 @@ describe('createRoomSetupCapabilities', () => {
     expect(capabilities.canConfigureGame.isAllowed).toBe(false);
     expect(capabilities.canShareRoom.isAllowed).toBe(false);
   });
+
+  it('opens only the removal outside setup, only to the host, for a game with its own command', () => {
+    const outside = { isSetup: false, mySeat: 0, canRemoveOutsideLobby: true } as const;
+    const host = createRoomSetupCapabilities(createInput(outside));
+    expect(host.canKickSeat.isAllowed).toBe(true);
+    expect(host.canClearSeats.isAllowed).toBe(false);
+    expect(host.canLeaveSeat.isAllowed).toBe(false);
+    expect(host.canMoveSeat.isAllowed).toBe(false);
+
+    const player = createRoomSetupCapabilities(createInput({ ...outside, isHost: false }));
+    expect(player.canKickSeat.isAllowed).toBe(false);
+  });
 });
 
 describe('createBotTakeoverCapability', () => {

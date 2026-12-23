@@ -276,14 +276,38 @@ function finishNarration(game: EngineGame): void {
 // Recording what a viewer sees
 // ---------------------------------------------------------------------------
 
+/**
+ * The element a text node reads as part of: its parent, or for a term kept whole by
+ * `WholeTermsText` (a span inside the sentence) the sentence around it.
+ */
+function isWholeTerm(node: Node): boolean {
+  return node.parentElement?.classList.contains('whole-term') === true;
+}
+
+function proseOf(node: Node): Element | null {
+  return isWholeTerm(node) ? (node.parentElement?.parentElement ?? null) : node.parentElement;
+}
+
 function textOf(container: HTMLElement): string {
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-  const parts: string[] = [];
+  const parts: { prose: Element | null; endsInTerm: boolean; text: string }[] = [];
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    const text = node.textContent?.trim() ?? '';
-    if (text !== '') parts.push(text);
+    const prose = proseOf(node);
+    const term = isWholeTerm(node);
+    const text = node.textContent ?? '';
+    const last = parts.at(-1);
+    // A term kept whole reads as part of its sentence: joined to the text either side of it.
+    if (last !== undefined && last.prose === prose && (term || last.endsInTerm)) {
+      last.text += text;
+      last.endsInTerm = term;
+    } else {
+      parts.push({ prose, endsInTerm: term, text });
+    }
   }
-  return parts.join(SEPARATOR);
+  return parts
+    .map(({ text }) => text.trim())
+    .filter((text) => text !== '')
+    .join(SEPARATOR);
 }
 
 function renderedText(element: React.ReactElement): string {
@@ -389,7 +413,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       gameState: state,
       effectiveSeat: seat,
       isHost,
-      remainingSeconds: deadline === undefined ? null : Math.ceil((deadline - Date.now()) / 1000),
+      deadlineAt: deadline ?? null,
       submit: () => Promise.resolve(true),
     }),
   );

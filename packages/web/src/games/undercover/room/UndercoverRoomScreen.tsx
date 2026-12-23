@@ -173,6 +173,7 @@ function UndercoverRoomContent(
                 title="谁是卧底"
                 playerCount={state.config.numberOfPlayers}
                 settings={settings}
+                collapsed={state.phase === 'viewing'}
                 testId="undercover-room"
               >
                 {board}

@@ -11,7 +11,6 @@ import {
   applyRelayEntryAppended,
   applyRelayPhaseChanged,
   applyRelayRoundStarted,
-  applyRelayTaskReady,
   clearRelayRound,
 } from '../../../platform/room/relay/evolve';
 import { applyRosterChanges } from '../../../platform/room/seating';
@@ -28,17 +27,24 @@ export function evolveStoryRelayState(
       return { ...state, roster: applyRosterChanges(state.roster, event.changes) };
     case 'storyrelay.config.updated':
       return { ...state, config: event.config };
+    case 'storyrelay.words.requested':
+      return {
+        ...state,
+        phase: 'dealing',
+        phaseRevision: state.phaseRevision + 1,
+        roundId: event.roundId,
+        dealFailed: false,
+      };
     case 'storyrelay.round.started':
       return {
         ...state,
         ...applyRelayRoundStarted(state, event.round),
+        dealFailed: false,
         completedAt: null,
         revealSettlementPending: true,
       };
-    case 'storyrelay.task.ready':
-      return { ...state, ...applyRelayTaskReady(state.readySeats, event.seat, event.isReady) };
     case 'storyrelay.entries.appended':
-      return { ...state, ...applyRelayEntryAppended(state.chains, event.chainId, event.entry) };
+      return { ...state, ...applyRelayEntryAppended(state, event.chainId, event.entry) };
     case 'storyrelay.phase.changed':
       return {
         ...state,
@@ -47,10 +53,12 @@ export function evolveStoryRelayState(
       };
     case 'storyrelay.round.completed':
       return { ...state, completedAt: event.completedAt };
+    case 'storyrelay.words.unavailable':
     case 'storyrelay.game.returnedToLobby':
       return {
         ...state,
         ...clearRelayRound<StoryRelayEntry>(state),
+        dealFailed: event.type === 'storyrelay.words.unavailable',
         startedAt: null,
         completedAt: null,
         revealSettlementPending: false,

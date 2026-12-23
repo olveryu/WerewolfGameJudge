@@ -224,7 +224,11 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
       await click(view.getByRole('button', { name: '继续游戏' }));
 
       await waitFor(() => {
-        expect(playEffect).toHaveBeenCalledExactlyOnceWith('sheriff_signup', undefined);
+        expect(playEffect).toHaveBeenCalledExactlyOnceWith(
+          'sheriff_signup',
+          undefined,
+          expect.any(Function),
+        );
         expect(mock.dispatch).toHaveBeenCalledWith(
           { type: 'werewolf.audio.ack', audioBatchId: 3 },
           { controlledSeat: null, label: '播报确认', durable: true },

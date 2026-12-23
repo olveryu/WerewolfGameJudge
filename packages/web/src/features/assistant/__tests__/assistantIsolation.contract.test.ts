@@ -133,14 +133,13 @@ const ALLOWED_MEASUREMENTS = new Set([
   'features/assistant/components/AssistantWindow.tsx: list.clientHeight',
   'features/assistant/components/AssistantWindow.tsx: listRef.current.scrollTo',
   'features/assistant/components/AssistantWindow.tsx: listRef.current.scrollHeight',
-  // The on-screen keyboard: the window sits above it.
-  'features/assistant/hooks/useKeyboardHeight.ts: window.visualViewport',
-  'features/assistant/hooks/useKeyboardHeight.ts: window.innerHeight',
+  // The on-screen keyboard: the window sits above it (window size and visual viewport through
+  // theme/windowClass).
   'features/assistant/hooks/useKeyboardHeight.ts: viewport.offsetTop',
   // The screen and its safe-area insets: the bubble's one bound.
   'features/assistant/hooks/useScreenBounds.ts: getComputedStyle(document.documentElement)',
-  'features/assistant/hooks/useScreenBounds.ts: window.innerWidth',
-  'features/assistant/hooks/useScreenBounds.ts: window.innerHeight',
+  // A focused text field tells a keyboard from a shorter screen.
+  'features/assistant/hooks/useScreenBounds.ts: document.activeElement',
   // The bubble keeps its own drag pointer.
   'features/assistant/hooks/useBubbleDrag.ts: event.currentTarget.setPointerCapture',
   // Sending closes the on-screen keyboard.

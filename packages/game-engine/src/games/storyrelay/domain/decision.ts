@@ -2,6 +2,7 @@
 
 import { commit, type Decision } from '../../../platform/engine';
 import type { GameCompletionPayload } from '../../../platform/engine/completionEffect';
+import type { RelayDealEffect } from '../../../platform/room/relay/words';
 import type { RosterChange } from '../../../platform/room/seating';
 import type { StoryRelayCompletionPayload } from '../publicStats';
 import type {
@@ -15,7 +16,6 @@ export const STORY_RELAY_REASONS = {
   config: 'storyrelay_config_invalid',
   phase: 'storyrelay_phase_invalid',
   task: 'storyrelay_task_changed',
-  submitted: 'storyrelay_already_submitted',
   text: 'storyrelay_text_invalid',
   full: 'storyrelay_room_not_full',
   occupied: 'storyrelay_occupied_seat_out_of_range',
@@ -24,6 +24,8 @@ export const STORY_RELAY_REASONS = {
 } as const;
 
 export type StoryRelayEvent =
+  | { readonly type: 'storyrelay.words.requested'; readonly roundId: string }
+  | { readonly type: 'storyrelay.words.unavailable' }
   | {
       readonly type: 'storyrelay.seats.changed';
       readonly changes: readonly RosterChange<StoryRelayHumanSeat>[];
@@ -34,6 +36,7 @@ export type StoryRelayEvent =
       readonly round: Pick<
         StoryRelayState,
         | 'roundId'
+        | 'promptWords'
         | 'startedAt'
         | 'participants'
         | 'seatOrder'
@@ -42,7 +45,6 @@ export type StoryRelayEvent =
         | 'deadlineAt'
       >;
     }
-  | { readonly type: 'storyrelay.task.ready'; readonly seat: number; readonly isReady: boolean }
   | {
       readonly type: 'storyrelay.entries.appended';
       readonly chainId: string;
@@ -69,6 +71,7 @@ export interface StoryRelaySettleDueEffect {
 }
 
 export type StoryRelayEffect =
+  | RelayDealEffect<'storyrelay'>
   | {
       readonly type: 'storyrelay.game.completed';
       readonly payload: GameCompletionPayload | StoryRelayCompletionPayload;

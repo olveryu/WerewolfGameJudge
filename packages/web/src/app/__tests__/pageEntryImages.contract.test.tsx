@@ -138,7 +138,7 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
       linkedFrom: [{ path: `/games?purpose=${purpose}` }],
     })),
   ),
-  // The configuration and its stacked steps (board picker, rules) show no images.
+  // The configuration and its stacked steps (board picker, rules) need no warmed images.
   'game/:gameType/config/:mode/:roomCode?': GAME_MODE_OPTIONS.map(({ gameType }) => ({
     path: `/game/${gameType}/config/create`,
     user: MEMBER,
@@ -153,6 +153,7 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
     user: MEMBER,
     entryImages: () => (artUrl === undefined ? [] : [artUrl]),
     linkedFrom: [{ path: `/games/${tier}?purpose=guide` }],
+    readyTestId: artUrl === undefined ? TESTIDS.gameGuideScreenRoot(gameType) : undefined,
   })),
   'settings/:roomCode?': [MEMBER, GUEST].map((user) => ({
     path: '/settings',

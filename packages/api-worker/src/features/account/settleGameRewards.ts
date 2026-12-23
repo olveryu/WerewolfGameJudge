@@ -2,6 +2,7 @@
 
 import type { MatchHistory } from '@game-judge/game-engine/platform/engine';
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
   DAILY_COMPLETION_GOLDEN_PACKS,
   GAME_COMPLETION_REWARDS,
@@ -185,6 +186,40 @@ export async function settleGameRewards<T extends { readonly userId: string }>(
   return readAppliedRewards(batches[batches.length - 1].results, input.settlementId);
 }
 
+function gameRewardSettlementId(
+  room: Pick<WorkerEffectRoomIdentity, 'roomId' | 'creationId'>,
+  gameType: GameType,
+  roundId: string,
+  kind: GameRewardPolicy['kind'],
+): string {
+  return canonicalJson([room.roomId, room.creationId, gameType, roundId, kind]);
+}
+
+/** Read the commit marker for this exact round, independent of the visible history window. */
+export async function readMatchSettlementStatus(
+  db: D1Database,
+  gameType: GameType,
+  roomId: string,
+  roundId: string,
+): Promise<'pending' | 'settled' | null> {
+  const creationId = await db
+    .prepare('SELECT creation_id FROM rooms WHERE id = ? AND game_type = ?')
+    .bind(roomId, gameType)
+    .first<string>('creation_id');
+  if (creationId === null) return null;
+  const settlementId = gameRewardSettlementId(
+    { roomId, creationId },
+    gameType,
+    roundId,
+    'completion',
+  );
+  const applied = await db
+    .prepare('SELECT applied FROM game_matches WHERE effect_id = ?')
+    .bind(settlementId)
+    .first<number>('applied');
+  return applied === 1 ? 'settled' : 'pending';
+}
+
 /** Deliver completion or MVP results through the existing durable account inbox. */
 export async function publishGameRewards<T extends { readonly userId: string }>(
   reward: Omit<RewardIdentity, 'settlementId'> &
@@ -197,13 +232,12 @@ export async function publishGameRewards<T extends { readonly userId: string }>(
   },
   gameStats?: GameStatsSettlement<T>,
 ): Promise<void> {
-  const settlementId = canonicalJson([
-    context.roomIdentity.roomId,
-    context.roomIdentity.creationId,
+  const settlementId = gameRewardSettlementId(
+    context.roomIdentity,
     reward.gameType,
     reward.roundId,
     reward.kind,
-  ]);
+  );
   const input: GameRewardInput = { ...reward, settlementId };
   const results =
     reward.kind === 'completion' && reward.history

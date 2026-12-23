@@ -12,7 +12,8 @@ import { z } from 'zod';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
-const CI_WORKFLOW_PATH = path.join(ROOT_DIR, '.github/workflows/ci.yml');
+const WORKFLOW_DIR = path.join(ROOT_DIR, '.github/workflows');
+const CI_WORKFLOW_PATH = path.join(WORKFLOW_DIR, 'ci.yml');
 const CI_WORKFLOW_FILE = path.relative(ROOT_DIR, CI_WORKFLOW_PATH);
 const permissionsSchema = z.union([
   z.enum(['read-all', 'write-all']),
@@ -21,7 +22,6 @@ const permissionsSchema = z.union([
 const workflowSchema = z.object({
   on: z.object({ push: z.unknown() }),
   permissions: permissionsSchema,
-  concurrency: z.strictObject({ group: z.string(), 'cancel-in-progress': z.boolean() }),
   jobs: z.record(
     z.string(),
     z.object({
@@ -197,8 +197,30 @@ const rawWorkflowSchema = z.object({
   jobs: rawJobsSchema,
 });
 
-// ci.yml is read and parsed once; every test reads these.
-const ciDocument: unknown = parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8'));
+function readCiFile(file: string) {
+  return rawWorkflowSchema
+    .extend({
+      on: z.record(z.string(), z.unknown()),
+      concurrency: z.unknown().optional(),
+    })
+    .passthrough()
+    .parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, file), 'utf8')));
+}
+
+const main = readCiFile('ci.yml');
+const pr = readCiFile('ci-pr.yml');
+const staticChecks = readCiFile('ci-static.yml');
+const tests = readCiFile('ci-tests.yml');
+// Check the shared job bodies once; the two entry points are checked separately below.
+const ciDocument = {
+  ...main,
+  jobs: {
+    ...main.jobs,
+    ...staticChecks.jobs,
+    ...tests.jobs,
+    'fork-preview-build': requireJob(pr.jobs, 'fork-preview-build', 'ci-pr.yml'),
+  },
+};
 const ciWorkflow = workflowSchema.parse(ciDocument);
 const rawCiJobs = rawWorkflowSchema.parse(ciDocument).jobs;
 const ciJob = (name: string) => requireJob(ciWorkflow.jobs, name, CI_WORKFLOW_FILE);
@@ -270,7 +292,7 @@ function writeScopes(permissions: z.infer<typeof permissionsSchema> | undefined)
 }
 
 describe('CI production deployment gates', () => {
-  const { on, permissions, concurrency, jobs } = ciWorkflow;
+  const { on, permissions, jobs } = ciWorkflow;
 
   it.each(['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp'])(
     '%s waits for the complete CI gate',
@@ -292,7 +314,7 @@ describe('CI production deployment gates', () => {
     'deploy-miniapp':
       "needs.ci-gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'",
     'deploy-e2e-report':
-      "needs.merge-reports.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+      "!cancelled() && needs.tests.outputs.pages-artifact != '' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
     'merge-reports': "${{ !cancelled() && needs.e2e.result != 'skipped' }}",
     'failure-digest':
       "${{ !cancelled() && needs.e2e.result != 'skipped' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}",
@@ -318,7 +340,7 @@ describe('CI production deployment gates', () => {
     );
 
     // The condition of both jobs is pinned in JOB_CONDITIONS.
-    expect(publishJob.needs).toEqual(['quality', 'lint']);
+    expect(publishJob.needs).toBe('static-checks');
     // Without hidden files the artifact drops dist/.well-known from production.
     expect(upload?.with).toMatchObject({
       name: 'frontend-release-dist',
@@ -332,11 +354,15 @@ describe('CI production deployment gates', () => {
   // Every job is classified, so a job that deploys cannot join the workflow without either
   // holding the main-head gate or naming why it cannot (docs/DEPLOYMENT.md,
   // "Deployment order on main"). An unclassified job fails the classification test below.
-  const GATED_DEPLOY_JOBS = ['deploy-api-worker', 'deploy-frontend', 'deploy-e2e-report'];
+  const GATED_DEPLOY_JOBS = [
+    'deploy-api-worker',
+    'deploy-frontend',
+    'deploy-miniapp',
+    'deploy-e2e-report',
+  ];
   const UNGATED_DEPLOY_JOBS: Readonly<Record<string, string>> = {
-    'deploy-miniapp': 'uploads only commits that change miniapp/; skipping one would drop it',
     'publish-frontend-assets':
-      'publishes a commit-versioned package that no later publish overwrites; nothing reads its latest dist-tag',
+      'stages a commit-versioned package under candidate; deploy-frontend alone promotes latest',
   };
   const NON_DEPLOY_JOBS = [
     'quality',
@@ -344,9 +370,11 @@ describe('CI production deployment gates', () => {
     'links',
     'actions-lock',
     'test-root',
+    'test-web',
     'catalogues',
     'test-api-worker',
     'build-web',
+    'fork-preview-build',
     'e2e-visual',
     'e2e',
     'merge-reports',
@@ -357,7 +385,13 @@ describe('CI production deployment gates', () => {
 
   it('classifies every job as a gated deployment, an ungated deployment or not a deployment', () => {
     expect(Object.keys(jobs).sort()).toEqual(
-      [...GATED_DEPLOY_JOBS, ...Object.keys(UNGATED_DEPLOY_JOBS), ...NON_DEPLOY_JOBS].sort(),
+      [
+        ...GATED_DEPLOY_JOBS,
+        ...Object.keys(UNGATED_DEPLOY_JOBS),
+        ...NON_DEPLOY_JOBS,
+        'static-checks',
+        'tests',
+      ].sort(),
     );
   });
 
@@ -418,8 +452,10 @@ describe('CI production deployment gates', () => {
   // write scopes (its own block, or the workflow block it inherits) are exactly the ones its
   // steps use (docs/DEPLOYMENT.md, "GitHub Actions Secrets").
   const JOB_WRITE_SCOPES: Readonly<Record<string, readonly string[]>> = {
+    tests: ['issues', 'pull-requests'],
     'publish-frontend-assets': ['id-token'],
-    'deploy-frontend': ['deployments'],
+    'deploy-frontend': ['deployments', 'id-token'],
+    'deploy-miniapp': ['deployments'],
     'deploy-e2e-report': ['id-token', 'pages'],
     'failure-digest': ['issues', 'pull-requests'],
   };
@@ -480,11 +516,33 @@ describe('CI production deployment gates', () => {
       expect(steps.slice(0, gateIndex).map((step) => step.uses)).toEqual([
         expect.stringMatching(/^actions\/checkout@/),
       ]);
-      expect(steps.slice(gateIndex + 1).map((step) => step.if)).toEqual(
-        steps.slice(gateIndex + 1).map(() => MAIN_HEAD_GATE),
-      );
+      const uploadGate = steps.findIndex((step) => step.id === 'upload-head');
+      if (deploymentJob === 'deploy-frontend') {
+        expect(uploadGate).toBeGreaterThan(gateIndex);
+        expect(rawSteps[uploadGate]).toEqual({
+          name: 'Recheck main before Pages upload',
+          id: 'upload-head',
+          if: MAIN_HEAD_GATE,
+          uses: './.github/actions/require-main-head',
+        });
+        expect(steps[uploadGate + 1]?.uses).toMatch(/^cloudflare\/wrangler-action@/);
+      } else expect(uploadGate).toBe(-1);
+      for (const [index, step] of steps.entries()) {
+        if (index > gateIndex)
+          expect(step.if).toBe(
+            uploadGate !== -1 && index > uploadGate
+              ? `${MAIN_HEAD_GATE} && steps.upload-head.outputs.current == 'true'`
+              : MAIN_HEAD_GATE,
+          );
+      }
     },
   );
+
+  it('reconciles miniapp uploads against full history rather than the last push', () => {
+    const steps = ciSteps('deploy-miniapp');
+    expect(steps[0]?.with).toEqual({ 'fetch-depth': 0 });
+    expect(steps.at(-1)?.run).toBe('node scripts/deploy-miniapp.mjs');
+  });
 
   describe('require-main-head action', () => {
     const actionSchema = z.object({
@@ -576,27 +634,122 @@ describe('CI production deployment gates', () => {
     });
   });
 
-  it('requires every quality and test job in the stable CI gate', () => {
-    expect(ciJob('ci-gate').needs).toEqual([
-      'quality',
-      'lint',
-      'links',
-      'actions-lock',
-      'test-root',
-      'test-api-worker',
-      'catalogues',
-      'e2e',
-      'e2e-visual',
+  it('keeps one top-level required check and the same unprivileged checks for all PRs', () => {
+    expect(Object.keys(pr.jobs).sort()).toEqual([
+      'ci-gate',
+      'fork-preview-build',
+      'full-stack-build',
+      'static-checks',
+      'tests',
     ]);
+    for (const name of ['static-checks', 'tests', 'ci-gate']) {
+      expect(pr.jobs[name]).toEqual(main.jobs[name]);
+    }
+    expect(main.jobs['static-checks']).toEqual({ uses: './.github/workflows/ci-static.yml' });
+    expect(main.jobs.tests).toEqual({
+      uses: './.github/workflows/ci-tests.yml',
+      permissions: { contents: 'read', issues: 'write', 'pull-requests': 'write' },
+    });
+    for (const file of [pr, staticChecks, tests]) {
+      expect(file.permissions).toEqual({ contents: 'read' });
+      expect(nonGithubTokenSecretMentions(file)).toBe(0);
+    }
+    expect(rawCiJob('ci-gate').name ?? 'ci-gate').toBe('ci-gate');
+    expect(ciJob('ci-gate').needs).toEqual(['static-checks', 'tests']);
+    for (const [file, required] of [
+      [staticChecks, ['quality', 'lint']],
+      [
+        tests,
+        [
+          'links',
+          'actions-lock',
+          'test-root',
+          'test-web',
+          'test-api-worker',
+          'catalogues',
+          'e2e',
+          'e2e-visual',
+        ],
+      ],
+    ] as const) {
+      const condition = required.map((name) => `jobs.${name}.result == 'success'`).join(' && ');
+      const { outputs } = z
+        .object({ outputs: z.object({ 'required-passed': z.object({ value: z.string() }) }) })
+        .parse(file.on.workflow_call);
+      expect(normalizedCondition(outputs['required-passed'].value)).toBe(
+        '${{ ' + condition + ' }}',
+      );
+      for (const name of required) expect(file.jobs).toHaveProperty(name);
+    }
   });
 
-  it('runs api-worker tests in parallel with the root unit tests instead of behind them', () => {
-    expect(ciJob('test-api-worker').needs).toEqual(['quality', 'lint']);
+  it('rejects missing or failed check results even if the other workflow passed', () => {
+    const gate = z
+      .object({
+        steps: z.tuple([z.object({ env: z.record(z.string(), z.string()), run: z.string() })]),
+      })
+      .parse(rawCiJob('ci-gate')).steps[0];
+    expect(gate.env).toEqual({
+      STATIC_RESULT: '${{ needs.static-checks.outputs.required-passed }}',
+      TESTS_PASSED: '${{ needs.tests.outputs.required-passed }}',
+    });
+    for (const staticResult of ['true', 'false', '']) {
+      for (const testsPassed of ['true', 'false', '']) {
+        const result = spawnSync('bash', ['-e', '-c', gate.run], {
+          env: { STATIC_RESULT: staticResult, TESTS_PASSED: testsPassed },
+        });
+        expect(result.status).toBe(staticResult === 'true' && testsPassed === 'true' ? 0 : 1);
+      }
+    }
+  });
+
+  it('starts independent checks immediately and waits for all unit evidence before reporting', () => {
+    for (const job of ['test-root', 'test-web', 'test-api-worker', 'build-web', 'e2e-visual']) {
+      expect(jobNeeds(ciJob(job)), job).toEqual([]);
+    }
+    expect(jobNeeds(ciJob('e2e'))).toEqual(['build-web']);
+    expect(jobNeeds(ciJob('failure-digest'))).toEqual([
+      'e2e',
+      'test-root',
+      'test-web',
+      'test-api-worker',
+    ]);
+    expect(tests.on.workflow_call).toMatchObject({
+      outputs: {
+        'report-result': { value: '${{ jobs.merge-reports.result }}' },
+        'digest-result': { value: '${{ jobs.failure-digest.result }}' },
+      },
+    });
+  });
+
+  it('runs complementary generator profiles without filtering the engine shards', () => {
+    const { matrix } = z
+      .object({
+        matrix: z.object({
+          include: z.array(z.object({ shard: z.number(), 'root-pattern': z.string() })),
+        }),
+      })
+      .parse(ciJob('test-root').strategy);
+    const selected = (title: string) =>
+      matrix.include
+        .filter((entry) => new RegExp(entry['root-pattern']).test(title))
+        .map(({ shard }) => shard);
+    expect(selected('night toolchain: generated output')).toEqual([2]);
+    expect(selected('combined toolchain: generated output')).toEqual([1]);
+    expect(selected('unrelated root test')).toEqual([1]);
+    const steps = ciSteps('test-root');
+    expect(steps.find(({ id }) => id === 'test-engine')?.run).toContain(
+      '--shard=${{ matrix.shard }}/2',
+    );
+    const root = steps.find(({ id }) => id === 'test-root')?.run;
+    expect(root).toContain('--testNamePattern="$ROOT_PATTERN"');
+    expect(root).not.toContain('--shard');
   });
 
   it('cancels superseded pull-request runs while every main push keeps a group of its own', () => {
-    expect(concurrency).toEqual({
-      group: 'ci-${{ github.event.pull_request.number || github.run_id }}',
+    expect(main.concurrency).toBeUndefined();
+    expect(pr.concurrency).toEqual({
+      group: 'ci-${{ github.event.pull_request.number }}',
       'cancel-in-progress': true,
     });
   });
@@ -728,8 +881,79 @@ describe('CI production deployment gates', () => {
 });
 
 describe('CI Playwright shard coverage', () => {
+  const visual = readCiFile('e2e-visual.yml');
+  const visualJob = requireJob(visual.jobs, 'visual', 'e2e-visual.yml');
+
+  it('shares one cross-origin visual build across manual and CI shards, never functional specs', () => {
+    expect(rawCiJob('e2e-visual')).toEqual({ uses: './.github/workflows/e2e-visual.yml' });
+    for (const event of ['workflow_call', 'workflow_dispatch']) {
+      expect(visual.on[event]).toMatchObject({ inputs: { update: { default: false } } });
+    }
+    expect(visualJob).toMatchObject({
+      needs: 'build-visual',
+      uses: './.github/workflows/e2e-run.yml',
+      with: {
+        suite: 'visual',
+        'build-web': false,
+        'web-artifact': '${{ needs.build-visual.outputs.artifact }}',
+        'update-snapshots': '${{ inputs.update }}',
+      },
+    });
+    const producer = requireJob(visual.jobs, 'build-visual', 'e2e-visual.yml');
+    expect(producer).toMatchObject({
+      outputs: { artifact: '${{ steps.dist.outputs.name }}' },
+    });
+    const steps = z.array(z.record(z.string(), z.unknown())).parse(producer.steps);
+    expect(
+      steps.find((step) => step.run === 'pnpm --filter @game-judge/web run build'),
+    ).toMatchObject({
+      env: { WEB_ASSET_BASE: 'http://127.0.0.1:8082/' },
+    });
+    expect(
+      steps.find((step) => String(step.uses).startsWith('actions/upload-artifact@')),
+    ).toMatchObject({
+      with: { name: '${{ steps.dist.outputs.name }}' },
+    });
+    expect(rawCiJob('e2e').with).toMatchObject({
+      'build-web': false,
+      'web-artifact': '${{ needs.build-web.outputs.artifact }}',
+    });
+  });
+
+  it('accepts only the matching producer attempt or a standalone functional build', () => {
+    const runner = requireJob(readCiFile('e2e-run.yml').jobs, 'run', 'e2e-run.yml');
+    const { steps } = z
+      .object({
+        steps: z.array(z.object({ name: z.string().optional(), run: z.string().optional() })),
+      })
+      .parse(runner);
+    const validate = z
+      .string()
+      .parse(steps.find(({ name }) => name === 'Validate bundle source')?.run);
+    for (const [suite, inline, artifact, status] of [
+      ['e2e', 'true', '', 0],
+      ['e2e', 'false', 'web-dist-1', 0],
+      ['visual', 'false', 'visual-web-dist-2', 0],
+      ['visual', 'false', 'web-dist-2', 1],
+      ['e2e', 'false', 'visual-web-dist-1', 1],
+      ['visual', 'true', '', 1],
+      ['e2e', 'false', '', 1],
+    ] as const) {
+      const result = spawnSync('bash', ['-e', '-c', validate], {
+        env: { SUITE: suite, INLINE: inline, ARTIFACT: artifact },
+      });
+      expect(result.status).toBe(status);
+    }
+    const visualSteps = z.array(z.record(z.string(), z.unknown())).parse(runner.steps);
+    expect(
+      visualSteps.find((step) => step.name === 'Run visual gate (shard ${{ inputs.shard }})'),
+    ).toMatchObject({
+      env: { E2E_ASSET_ORIGIN_PORT: '8082' },
+    });
+  });
+
   it('covers every shard of each visual project exactly once', () => {
-    const projects = z.enum(['visual-390', 'visual-webkit-iphone']);
+    const projects = z.enum(['visual-390', 'visual-viewports', 'visual-webkit-iphone']);
     const { matrix } = z
       .object({
         matrix: z.object({
@@ -742,7 +966,7 @@ describe('CI Playwright shard coverage', () => {
           ),
         }),
       })
-      .parse(ciJob('e2e-visual').strategy);
+      .parse(visualJob.strategy);
     for (const project of projects.options) {
       const shards = matrix.include.filter((entry) => entry.project === project);
       expect(shards.length).toBeGreaterThan(0);
@@ -766,6 +990,9 @@ describe('CI Playwright shard coverage', () => {
     expect(frontend.needs).toEqual(['ci-gate', 'deploy-api-worker', 'publish-frontend-assets']);
     expect(verifyIndex).toBeGreaterThanOrEqual(0);
     expect(deployIndex).toBeGreaterThan(verifyIndex);
+    const promote = 'node scripts/frontend-assets.mjs promote';
+    expect(steps.findIndex((step) => step.run === promote)).toBeGreaterThan(deployIndex);
+    expect(ciSteps('publish-frontend-assets').map((step) => step.run)).not.toContain(promote);
   });
 
   it('runs every E2E spec exactly once', () => {
@@ -781,7 +1008,6 @@ describe('CI Playwright shard coverage', () => {
 });
 
 describe('CI Playwright environment', () => {
-  const WORKFLOW_DIR = path.join(ROOT_DIR, '.github/workflows');
   const runStepSchema = z.object({
     jobs: z.record(
       z.string(),
@@ -897,10 +1123,10 @@ describe('CI Playwright environment', () => {
         step.uses?.startsWith('actions/upload-artifact@') && isEvidence(step.with?.name),
     );
     expect(uploads.map(({ where }) => where).sort()).toEqual([
-      'ci.yml test-api-worker',
-      'ci.yml test-root',
-      'ci.yml test-root',
-      'ci.yml test-root',
+      'ci-tests.yml test-api-worker',
+      'ci-tests.yml test-root',
+      'ci-tests.yml test-root',
+      'ci-tests.yml test-web',
       'e2e-run.yml run',
       'e2e-run.yml run',
     ]);
@@ -914,9 +1140,9 @@ describe('CI Playwright environment', () => {
         step.uses?.startsWith('actions/download-artifact@') && isEvidence(step.with?.pattern),
     );
     expect(downloads.map(({ where, step }) => `${where}: ${String(step.with?.pattern)}`)).toEqual([
-      'ci.yml merge-reports: blob-report-*',
-      'ci.yml failure-digest: failure-bundle-*',
-      'ci.yml failure-digest: test-results-*',
+      'ci-tests.yml merge-reports: blob-report-*',
+      'ci-tests.yml failure-digest: failure-bundle-*',
+      'ci-tests.yml failure-digest: test-results-*',
     ]);
     for (const { where, step } of downloads) {
       expect(`${where}: ${String(step.with?.['merge-multiple'])}`).toBe(`${where}: true`);
@@ -1002,6 +1228,7 @@ describe('CI Playwright environment', () => {
 
     const unitSuites = [
       ...ciSteps('test-root').filter((step) => step.id?.startsWith('test-')),
+      ...ciSteps('test-web').filter((step) => step.id === 'test-web'),
       ...ciSteps('test-api-worker').filter((step) => step.id === 'test-api'),
     ];
     expect(unitSuites.map((step) => step.id)).toEqual([
@@ -1011,7 +1238,11 @@ describe('CI Playwright environment', () => {
       'test-api',
     ]);
     // Each suite that ran uploads its own results, so a suite that wrote none fails its upload.
-    const unitUploads = [...ciSteps('test-root'), ...ciSteps('test-api-worker')].filter(
+    const unitUploads = [
+      ...ciSteps('test-root'),
+      ...ciSteps('test-web'),
+      ...ciSteps('test-api-worker'),
+    ].filter(
       (step) =>
         step.uses?.startsWith('actions/upload-artifact@') &&
         String(step.with?.name).startsWith('test-results-'),
@@ -1032,7 +1263,7 @@ describe('CI Playwright environment', () => {
       );
     });
     // A failing suite does not skip the others: each runs once the engine is built.
-    for (const step of unitSuites.slice(0, 3)) {
+    for (const step of unitSuites.slice(0, 2)) {
       expect(`${step.id}: ${step.if}`).toBe(
         `${step.id}: \${{ !cancelled() && steps.build-engine.outcome == 'success' }}`,
       );
@@ -1097,6 +1328,14 @@ describe('CI Playwright environment', () => {
       z.object({ outputs: z.record(z.string(), z.string()) }).parse(rawCiJob('merge-reports'))
         .outputs['pages-artifact'],
     ).toBe(NAME_OUTPUT);
-    expect(deploy?.with?.artifact_name).toBe('${{ needs.merge-reports.outputs.pages-artifact }}');
+    expect(tests.on.workflow_call).toMatchObject({
+      outputs: {
+        'pages-artifact': {
+          value:
+            "${{ jobs.merge-reports.result == 'success' && jobs.merge-reports.outputs.pages-artifact || '' }}",
+        },
+      },
+    });
+    expect(deploy?.with?.artifact_name).toBe('${{ needs.tests.outputs.pages-artifact }}');
   });
 });

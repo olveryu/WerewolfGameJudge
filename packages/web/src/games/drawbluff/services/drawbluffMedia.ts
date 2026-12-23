@@ -16,5 +16,4 @@ export const drawbluffRenderer = createDrawingRenderer({
   maxBytes: 2 * 1024 * 1024,
   backgroundColor: DRAWING_CANVAS_BACKGROUND,
   emptyDrawingMessage: '画作为空',
-  allowEmptyDrawing: true,
 });

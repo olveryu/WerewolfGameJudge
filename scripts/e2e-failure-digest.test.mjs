@@ -317,7 +317,7 @@ test('readUnitResultsDir reads each shard from its highest attempt and tags the 
 test("readUnitResultsDir reports a suite that wrote no results on its job's newest attempt", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'digest-units-'));
   const green = { testResults: [] };
-  // test-root shard 2 ran twice; on attempt 2 the web suite crashed before writing JSON.
+  // Only test-root shard 2 reran. The engine crashed; independent web results remain valid.
   writeAttempt(dir, 1, {
     'test-results-root-2.json': green,
     'test-results-engine-2.json': green,
@@ -325,15 +325,13 @@ test("readUnitResultsDir reports a suite that wrote no results on its job's newe
   });
   writeAttempt(dir, 2, {
     'test-results-root-2.json': green,
-    'test-results-engine-2.json': green,
   });
-  // test-root shard 1 and test-api-worker shard 2 ran once: nothing missing.
   writeAttempt(dir, 1, { 'test-results-web-1.json': green, 'test-results-api-2.json': green });
   const units = await readUnitResultsDir(dir);
   assert.deepEqual(units, [
     {
-      source: 'web vitest',
-      specFile: 'test-results-web-2.json',
+      source: 'game-engine vitest',
+      specFile: 'test-results-engine-2.json',
       fullTitle: '(no results on attempt 2)',
       errorMessage:
         "test-root 2 ran again on attempt 2 without uploading this suite's results; see that job's log",

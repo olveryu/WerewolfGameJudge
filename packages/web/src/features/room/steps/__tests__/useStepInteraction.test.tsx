@@ -445,6 +445,20 @@ describe('useStepInteraction', () => {
     expect(result.current.cardPicker).toBeNull();
   });
 
+  it('tracks a direct seat pick through command holds and stops once the actor is done', () => {
+    const { result, presentation, rerender } = renderStepInteraction(
+      pickSeats('choose', '选择', 1),
+    );
+    expect(result.current.readiness).toBe('ready');
+    rerender({
+      currentPresentation: presentation,
+      flight: { inFlight: true, pendingKey: 'other-key' },
+    });
+    expect(result.current.readiness).toBe('busy');
+    rerender({ currentPresentation: EMPTY_PRESENTATION, flight: IDLE_KEY_GROUP_FLIGHT });
+    expect(result.current.readiness).toBeNull();
+  });
+
   it('presents nothing while narration plays', () => {
     const { result } = renderStepInteraction(pickSeats('choose', '选择座位', 1), {
       presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
@@ -452,6 +466,7 @@ describe('useStepInteraction', () => {
     });
     expect(result.current.interaction).toBeNull();
     expect(result.current.seatHint).toBeNull();
+    expect(result.current.readiness).toBe('narration');
   });
 
   it.each([
@@ -519,6 +534,7 @@ describe('useStepInteraction', () => {
       hasPendingDurable: true,
     });
     expect(keyLook(interactionOf(result, 'notice').acknowledgeKey)).toBe('disabled');
+    expect(result.current.readiness).toBe('pending');
   });
 
   it('drops an open question and reports it when the active step changes', () => {

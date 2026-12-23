@@ -71,7 +71,6 @@ function StoryRelayRoomContent(
       isHost={screen.isHost}
       remainingSeconds={screen.remainingSeconds}
       isOverdue={screen.isOverdue}
-      session={props.session}
       submit={screen.submit}
       openReview={screen.openReview}
     />
@@ -106,11 +105,16 @@ function StoryRelayRoomContent(
               kind: 'seats',
               contextHeader: null,
               beforeSeatBoard: (
-                <RoomGameSummary
-                  title="轮流讲故事"
-                  playerCount={config.numberOfPlayers}
-                  settings={settings}
-                />
+                <>
+                  {screen.state.dealFailed && (
+                    <p role="alert">题目不足或抽题失败，请房主重试或切换自由出题。</p>
+                  )}
+                  <RoomGameSummary
+                    title="轮流讲故事"
+                    playerCount={config.numberOfPlayers}
+                    settings={settings}
+                  />
+                </>
               ),
             }
           : screen.stageHud !== null

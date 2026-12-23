@@ -1,7 +1,8 @@
 /*
  * Design tokens for sizes, type, radii and shadows (docs/web-client-rewrite.md §5.11), ported
  * from the RN client's src/theme/tokens.ts. Colours (`--color-*`) come from theme/colors.ts via
- * applyColorTokens. Component CSS uses these custom properties, not literal values.
+ * applyColorTokens; the boot splash palette below is the exception, as the splash paints before
+ * the app runs. Component CSS uses these custom properties, not literal values.
  */
 :root {
   /*
@@ -17,6 +18,13 @@
    */
   --cell-layout: inline;
   --size-spotmatch-card-max: 420px;
+  /* 猜猜我是谁: the table's width cap, a candidate card's row height and picture. */
+  --size-forehead-stage-max: 520px;
+  --size-forehead-card-min: 76px;
+  --size-forehead-card-max: 112px;
+  --size-forehead-card-gap: 6px;
+  --size-forehead-art: 48px;
+  --size-forehead-champion-min: 144px;
   /* Spacing */
   --space-micro: 2px;
   --space-tight: 4px;
@@ -173,8 +181,9 @@
   --size-identity-reveal-skill-height: 154px;
   --size-identity-reveal-confirm-width: 200px;
   /* The reveal's design width (390px phone). A narrower screen narrows the stage to the screen;
-     nothing is scaled: the card, the type and the keys keep their sizes (small phones are not a
-     design target, packages/web/AGENTS.md), and only the left column gives up width. */
+     nothing is scaled: the reveal keeps one fixed size on every window (the card, the type and
+     the keys), only the left column gives up width, and a window below the compact height
+     scrolls the whole reveal (IdentityRevealDialog.css). */
   --size-identity-reveal-stage-width: 390px;
   /* The left column's width: what the card row leaves (read on the row's column, whose container
      is the row: `cqi` is the row's width) less the card, the page margin either side and the gap
@@ -230,15 +239,63 @@
   --line-reveal-skill: calc(20 / 13);
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
-  --size-appearance-cell-min: 88px;
-  --size-appearance-avatar-cell-min: 88px;
+  --size-collection-cell-min: 88px;
+  /* A choice card's square art (ChoiceCard.css) is at most a quarter of the window height: in a
+     540px window the fullest ballot (Avalon's, with the team and the unvoted row above two cards)
+     shows both cards' 135px art and labels above the pinned keys; on a portrait phone the card's
+     width is smaller and decides. */
+  --size-choice-image-max: 25dvh;
+  /* A seat tile's width cap in the one-column room (RoomSeatBoard.css): a landscape window too
+     narrow for the split arrangement (a small phone held sideways) keeps its tiles from growing
+     with the width past what its height shows; in a portrait window the columns are narrower
+     than this and decide. */
+  --size-seat-tile-max: 16dvh;
+  /* The gap between seat tiles (RoomSeatBoard.css). */
+  --space-seat-grid: calc(var(--space-small) + var(--space-tight));
+  /* A seat tile's width cap in the split room's seat pane (RoomShell.css, a size container as
+     tall as the window under the header): three rows of tiles fit the pane's height. A tile is
+     its button (the column less --space-tight) over its labels (--space-tight, the name row and
+     one secondary line), so a row is the column plus the name row and the secondary line. The
+     container unit resolves where the seat grid reads this token, inside the pane. */
+  --size-seat-tile-pane-max: calc(
+    (100cqb - var(--space-tight) - 2 * var(--space-seat-grid)) / 3 - var(--font-subtitle) -
+      var(--font-caption-small) * var(--line-caption-small)
+  );
+  /* The split room's side column (status, configuration and actions beside the seats or the
+     canvas): wide enough for a step's two keys and the lookup bar's labels. */
+  --size-room-side-column: clamp(300px, 40cqw, 400px);
+  /* A 4:3 drawing up to 720px tall in a stacked task. */
+  --size-room-canvas-column: 960px;
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;
+  /* Boot splash (boot/bootSplash.css). The title's centre line: where the night art puts it
+     (theme/nightArt.css, 52% down), or on a portrait screen 72% down the art, on its plain dark
+     foot. The gap between the title and the bottom block grows with the text. The refresh key keeps
+     the width it has on the 390px phone (the screen less the bottom block's --space-xlarge
+     margins) on wider windows. */
+  --size-boot-splash-title-centre: 52cqh;
+  --size-boot-splash-title-centre-portrait: calc(
+    var(--size-boot-splash-art-top) + var(--size-boot-splash-art-height) * 0.72
+  );
+  --space-boot-splash-title-gap: 1.625rem;
+  /* The splash art covers the screen at its own aspect ratio (1376 × 2048), centred: its height
+     and its top edge, in the splash's own container units (it is a size container). */
+  --size-boot-splash-art-height: max(100cqh, 100cqw * 2048 / 1376);
+  --size-boot-splash-art-top: calc((100cqh - var(--size-boot-splash-art-height)) / 2);
+  --size-boot-splash-key-width: calc(390px - 2 * var(--space-xlarge));
   --size-tab-max-width: 192px;
-  /* A sideways scroller's edge fades (inlineScroller.css): how far each reaches, and the scroll
-     ranges over which the start fade grows and the end fade goes. */
+  /* A scroller's edge fades (inlineScroller.css, blockScroller.css): how far each reaches, and
+     the scroll ranges over which the start fade grows and the end fade goes. */
   --size-scroll-fade: 32px;
+  /* How far a scroll shadow reaches into the content under pinned chrome or between
+     fixed blocks (pinnedEndRow.css, scrollEdge.css). */
+  --size-scroll-shadow: 12px;
+  /* The scroll ranges over which a scroll shadow comes in at the start and goes at the end: as
+     long as the shadow reaches, so a scroller that can scroll only a little still shows a full
+     shadow while more lies beyond its edge. */
+  --range-scroll-shadow-start: 0 var(--size-scroll-shadow);
+  --range-scroll-shadow-end: calc(100% - var(--size-scroll-shadow)) 100%;
   --range-scroll-fade-start: 0 var(--size-scroll-fade);
   --range-scroll-fade-end: calc(100% - var(--size-scroll-fade)) 100%;
   /* A short vertical scroller (one row of chips, blockScroller.css) fades a narrower band. */
@@ -247,7 +304,9 @@
   --size-admin-metric-min: 210px;
   --size-admin-content: 1280px;
   --size-admin-row: 40px;
-  --size-admin-room-table-compact: 352px;
+  /* An admin timeline's time column (one HH:MM:SS) and its event dot. */
+  --size-admin-timeline-time: 3.5rem;
+  --size-admin-timeline-dot: 0.625rem;
   /* A side panel's width (PanelDialog `presentation="side"` from 840px). */
   --size-side-panel: 480px;
   /*
@@ -289,9 +348,44 @@
   --surface-skeleton-tone: color-mix(in oklab, var(--color-text) 12%, var(--color-background));
   --surface-skeleton-highlight: color-mix(in oklab, var(--color-text) 4%, var(--color-background));
 
+  /* The boot splash's own palette (boot/bootSplash.css): it paints while the app downloads,
+   * before applyColorTokens publishes `--color-*`. Light ink on the night art, the bar's track,
+   * the sheen over a held bar, the failure tint and the light laid over the painted moon, mist
+   * and eyes. */
+  --boot-splash-ink: #ffffff;
+  --boot-splash-ink-muted: rgb(255 255 255 / 62%);
+  --boot-splash-track: rgb(255 255 255 / 18%);
+  --boot-splash-sheen: linear-gradient(
+    90deg,
+    var(--boot-splash-ink) 40%,
+    rgb(170 200 255) 50%,
+    var(--boot-splash-ink) 60%
+  );
+  --boot-splash-alert: #ffb4a8;
+  --boot-splash-moon-core: rgb(215 230 255 / 70%);
+  --boot-splash-moon-rim: rgb(150 180 240 / 32%);
+  --boot-splash-mist-far: rgb(175 195 235 / 42%);
+  --boot-splash-mist-far-soft: rgb(175 195 235 / 34%);
+  --boot-splash-mist-near: rgb(195 210 245 / 38%);
+  --boot-splash-mist-near-soft: rgb(195 210 245 / 30%);
+  --boot-splash-eye-core: rgb(255 214 140);
+  --boot-splash-eye-glow: rgb(255 160 50 / 55%);
+  /* The refresh key (the shared Button's stage keys, named on the splash root): the app's primary
+   * blue (theme/colors.ts PRIMARY / PRIMARY_DARK) once loading has failed, a translucent veil of the
+   * ink while loading only stalls. */
+  --boot-splash-key-fill: #285f86;
+  --boot-splash-key-fill-pressed: #1a405d;
+  --boot-splash-key-edge: #1a405d;
+  --boot-splash-veil-fill: rgb(255 255 255 / 12%);
+  --boot-splash-veil-fill-hover: rgb(255 255 255 / 18%);
+  --boot-splash-veil-fill-pressed: rgb(255 255 255 / 24%);
+  --boot-splash-veil-edge: rgb(255 255 255 / 28%);
+
   /* Shadows */
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 6%);
   --shadow-md: 0 2px 8px rgb(0 0 0 / 8%);
+  /* A scroll shadow's darkest edge: subtle, it hints more content without competing with it. */
+  --color-scroll-shadow: rgb(0 0 0 / 15%);
   --shadow-lg: 0 4px 16px rgb(0 0 0 / 10%);
   --surface-panel-shadow:
     inset 0 1px var(--color-text-inverse-a65), 0 1px 0 var(--color-border-light),
@@ -399,6 +493,11 @@
   --duration-equalizer-3: 350ms;
   /* Boot splash: how long loading may stall before the refresh key shows (a timer, not motion). */
   --boot-refresh-delay: 8s;
+  /* Boot splash art: the moon halo breathes, two mist layers drift out of step, the eyes glint. */
+  --duration-splash-moon: 7000ms;
+  --duration-splash-mist-far: 26000ms;
+  --duration-splash-mist-near: 17000ms;
+  --duration-splash-eyes: 5600ms;
 
   /* Stacking layers, named by what sits there. Inside one component: a part lifted over its
    * siblings (sticky screen header, menu, mark), then a badge or check on a lifted tile. */

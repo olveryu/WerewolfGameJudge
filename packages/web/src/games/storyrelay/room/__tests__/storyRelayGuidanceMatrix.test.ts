@@ -3,7 +3,7 @@
  * storyRelayGuidanceMatrix.ts is held true against
  * createStoryRelayRoomShellModel, with states produced by the real
  * engine (all seats mark each writing step ready, every seat resolves its
- * settling task with an empty entry, timed phases expire at their
+ * answering task with an empty entry, timed phases expire at their
  * deadlines).
  */
 import {
@@ -33,8 +33,8 @@ import { createStoryRelayRoomShellModel } from '../storyRelayRoomAdapter';
 type Phase = StoryRelayState['phase'];
 const PHASES: readonly Phase[] = [
   'lobby',
+  'dealing',
   'answering',
-  'settling',
   'transition',
   'gallery',
   'ended',
@@ -49,11 +49,11 @@ interface Session {
   settle(): void;
 }
 
-function createSession(): Session {
+function createSession(wordSource: 'free' | 'normal' = 'free'): Session {
   let commandNumber = 0;
   let now = 1000;
   let state: StoryRelayState = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource, numberOfPlayers: 4 },
     { roomCode: '1234', hostUserId: 'host', nowMs: now, commandId: 'create' },
   );
   const send = (
@@ -97,19 +97,20 @@ function createSession(): Session {
   };
 }
 
-function startedSession(): Session {
-  const session = createSession();
+function startedSession(wordSource: 'free' | 'normal' = 'free'): Session {
+  const session = createSession(wordSource);
   session.send({ type: 'room.seat.take', seat: 0, profile: { displayName: '房主' } });
-  // Bot seats: the host resolves their settling tasks through the
+  // Bot seats: the host resolves their answering tasks through the
   // takeover seat (controlledSeat is only legal for bot seats), the
   // same driving path as the engine relay-chain contract test.
   session.send({ type: 'room.seat.fillBots' });
   session.send({ type: 'storyrelay.game.begin' });
-  if (session.state.phase !== 'answering') throw new Error('expected answering');
+  if (session.state.phase !== (wordSource === 'free' ? 'answering' : 'dealing'))
+    throw new Error('Unexpected start phase');
   return session;
 }
 
-/** Resolves every seat's settling task with an empty entry, landing in transition. */
+/** Resolves every seat's answering task with an empty entry, landing in transition. */
 function settleStep(session: Session) {
   for (let seat = 0; seat < 4; seat += 1) {
     const task = getStoryRelayTaskForSeat(session.state, seat);
@@ -125,45 +126,23 @@ function settleStep(session: Session) {
       seat === 0 ? null : seat,
     );
   }
+  session.settle();
   if (session.state.phase !== 'transition') throw new Error('expected transition');
 }
 
-function finishWriting(session: Session) {
-  for (let seat = 0; seat < session.state.config.numberOfPlayers; seat += 1) {
-    const task = getStoryRelayTaskForSeat(session.state, seat);
-    if (task === null) throw new Error(`no task for seat ${seat}`);
-    session.send(
-      {
-        type: 'storyrelay.task.ready.set',
-        roundId: task.roundId,
-        stepIndex: task.stepIndex,
-        chainId: task.chainId,
-        isReady: true,
-      },
-      'host',
-      seat === 0 ? null : seat,
-    );
-  }
-  if (session.state.phase !== 'settling') throw new Error('expected settling');
-}
-
 function crossStep(session: Session) {
-  finishWriting(session);
   settleStep(session);
   session.settle();
 }
 
 function stateFor(phase: Phase): StoryRelayState {
   if (phase === 'lobby') return createSession().state;
+  if (phase === 'dealing') return startedSession('normal').state;
   const session = startedSession();
   switch (phase) {
     case 'answering':
       return session.state;
-    case 'settling':
-      finishWriting(session);
-      return session.state;
     case 'transition':
-      finishWriting(session);
       settleStep(session);
       return session.state;
     case 'gallery':
@@ -233,7 +212,6 @@ function bottomMessage(state: StoryRelayState, audience: RoomViewerAudience): st
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: undefined,
     onUserActionPress: vi.fn(),

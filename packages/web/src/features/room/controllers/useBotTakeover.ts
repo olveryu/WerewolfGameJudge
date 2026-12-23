@@ -44,14 +44,13 @@ export interface BotTakeover {
 }
 
 export function useBotTakeover({ viewer, isBotSeat, gameName }: BotTakeoverOptions): BotTakeover {
-  const { controlledSeat, takeOver, release } = useRoomBotControl();
+  const { controlledSeat: heldSeat, takeOver, release } = useRoomBotControl();
   const canControlBots = viewer.isHost;
-  useBotTakeoverGuard({
-    controlledSeat,
-    canControlBots,
-    seatStillBot: controlledSeat === null || isBotSeat(controlledSeat),
-    release,
-  });
+  const seatStillBot = heldSeat === null || isBotSeat(heldSeat);
+  useBotTakeoverGuard({ controlledSeat: heldSeat, canControlBots, seatStillBot, release });
+  // The guard releases after the commit; the render that already lost the seat (its bot was
+  // removed, the host changed) must not act or draw as it.
+  const controlledSeat = canControlBots && seatStillBot ? heldSeat : null;
   const effectiveSeat = resolveEffectiveSeat(viewer, controlledSeat);
   const capability = createBotTakeoverCapability(canControlBots, takeOver);
   const onBotSeatLongPress = useBotTakeoverLongPress({

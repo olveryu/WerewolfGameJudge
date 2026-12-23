@@ -9,6 +9,15 @@ import {
 } from '../RoomAudioResumeDialog';
 
 describe('RoomAudioResumeDialog', () => {
+  it.each([
+    ['playback', '重新播放'],
+    ['confirmation', '重新确认'],
+  ] as const)('offers the matching %s recovery action', (recovery, label) => {
+    const onContinue = vi.fn();
+    render(<RoomAudioResumeDialog visible recovery={recovery} onContinue={onContinue} />);
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(onContinue).toHaveBeenCalledOnce();
+  });
   it('renders the werewolf resume copy and continues on the button', () => {
     const onContinue = vi.fn();
     render(<RoomAudioResumeDialog visible onContinue={onContinue} />);

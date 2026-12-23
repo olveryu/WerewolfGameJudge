@@ -71,6 +71,74 @@ cross-request error counts, or trace delivery. Transaction mode is a compatibili
 setting; migrate dashboards before switching to streamed spans. Sentry logs no longer
 require `enableLogs` in v11. Self-hosted Sentry must be version 26.4.2 or newer.
 
+### Investigating a stalled room
+
+In **Admin → 房间**, each listed room has a diagnose key that opens its timeline in a
+panel. A listed room is read by its instance ID from the room's creation onward. A
+deleted room is looked up by its four-digit code under the table, over the last
+seven days, and may span several instances that shared the code.
+
+The Worker queries each provider on demand, one source and one page per request,
+with an 8-second deadline per page. Both queries filter to the recognized
+checkpoints at the provider (Sentry: the `RoomDiagnostics` module's events and the
+legacy runtime lines; Workers Observability: the checkpoint messages), so a page
+holds up to 100 checkpoints and its cursor continues with older ones. Each page
+reports its oldest row's time, which the panel shows as the point before which
+nothing is read yet. A row outside the query, or a Workers page that is not newest
+first, fails that page as `invalid`: the events view takes no sort order, so the
+order is checked rather than assumed. A failed first page is the source's failure;
+a failed earlier page keeps the rows already read and can be retried on its own.
+
+Times show in the browser's local time, or in Beijing time when toggled. Permission errors,
+missing configuration, rate limits and timeouts are not empty results. Old events
+without an instance ID are separate, not evidence that two events belong to the
+same game.
+
+Before deploying, provision both read-only Worker secrets below. Local development
+uses the same secret names in the ignored Worker `.dev.vars`. The project slug
+and organization match the web release configuration; the Worker reuses the
+existing account and script name. Never use the release token or dashboard cookies.
+The [Sentry Logs retention](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/)
+is 30 days, but the combined view uses the shorter Workers retention. The free
+allowances observed were 5 GB/month for Sentry Logs and 500 MB/day shared by
+Workers observability datasets; ingestion limits can leave gaps in either source.
+
+Use the two read-only log views with the same UTC interval. Start with the four-digit
+code, then restrict to one room instance (`roomId`) and one game in that room.
+Never join reused codes or assume that browser clocks agree.
+
+1. In **Sentry → Logs**, query `roomCode:1234 module:RoomDiagnostics`. Use `event`
+   for checkpoints and `commandId` for a particular attempt and its replays.
+   `room.sync.completed` describes an applied sync, not every broadcast. Compare
+   revisions with subsequent `room.action.ready` or `room.action.blocked`. These
+   describe committed UI models for awaited controls, not visibility to a human.
+   Narrated games distinguish batch preparation (`room.audio.started`) from the first
+   clip starting (`room.audio.playbackStarted`), completion, acknowledgement request
+   and confirmed success. `interrupted` means a deliberate background pause, not failure.
+   `stalled` and `failed` are anomalies: inspect the stage, time without progress,
+   media position, readiness and pause state. `retryRequested` is a host gesture;
+   `recovered` requires a successful acknowledgement, not just another playback attempt.
+   A missing completion alone does not prove a stall (the host may have left).
+2. In **Cloudflare → Workers & Pages → Worker → Observability → Events**, filter
+   `roomCode = "1234"` and narrow by `commandId` for a public command. Distinguish
+   replay from a new decision, `domainRejected` from success, and delivery to a socket
+   from application by a browser. For abnormal closes use `roomCode = "1234" AND code = 1006`.
+
+All games share transport diagnostics. Action readiness covers narrated steps in
+Werewolf, Avalon and Secret Hitler, plus awaited room keys in those games, FibKing
+and Undercover. Custom drawing stages and optional controls are not an action
+readiness signal. High-frequency strokes, reactions, guesses and card claims aren't
+logged individually as ordinary successful commands. Missing evidence (offline client,
+expired data, filtering, quota or unsupported control) is **unknown**, not inactivity.
+
+After rollout compare seven complete UTC days including peak traffic against the prior
+week. Check **Cloudflare Observability → Usage** for dropped days and ingestion by
+dataset; the 5% Workers trace sample is separate from Workers Logs and Sentry's 20%
+performance sample. Check **Sentry → Stats & Usage** for Logs bytes and Errors by
+outcome separately (quota, spike protection, client discards). If trace coverage is
+insufficient, adjust only the traces sampling rate; do not sample away individual
+command results. Reverting the diagnostics needs no state or protocol migration.
+
 ### Site Maintenance Mode
 
 After deploying the API Worker and frontend, open `/admin` and sign in with the admin
@@ -113,19 +181,21 @@ treating maintenance as disabled. No database migration or new Cloudflare resour
 
 `packages/api-worker/wrangler.toml` declares the required Worker secrets:
 
-| Secret                  | Purpose                                                        |
-| ----------------------- | -------------------------------------------------------------- |
-| `ADMIN_PASSWORD`        | Admin API authentication                                       |
-| `CF_API_TOKEN`          | Cloudflare Analytics API queries from the admin API            |
-| `GEMINI_API_KEY`        | Gemini AI requests                                             |
-| `TAVILY_API_KEY`        | Free-tier FibKing source discovery and definition verification |
-| `GITHUB_REPO_OWNER`     | GitHub feedback integration configuration                      |
-| `GITHUB_TOKEN`          | Create and update feedback issues and comments                 |
-| `GITHUB_WEBHOOK_SECRET` | Verify feedback webhook signatures                             |
-| `JWT_SECRET`            | Sign access tokens and derive refresh-token successors         |
-| `RESEND_API_KEY`        | Send password-reset email through Resend                       |
-| `WECHAT_APP_ID`         | WeChat `code2Session` client identifier                        |
-| `WECHAT_APP_SECRET`     | WeChat `code2Session` credential                               |
+| Secret                        | Purpose                                                        |
+| ----------------------------- | -------------------------------------------------------------- |
+| `ADMIN_PASSWORD`              | Admin API authentication                                       |
+| `CF_API_TOKEN`                | Cloudflare Analytics API queries from the admin API            |
+| `CF_OBSERVABILITY_READ_TOKEN` | Workers Observability: Read, restricted to the Worker account  |
+| `SENTRY_LOGS_READ_TOKEN`      | Internal integration with Organization: Read (`org:read`)      |
+| `GEMINI_API_KEY`              | Gemini AI requests                                             |
+| `TAVILY_API_KEY`              | Free-tier FibKing source discovery and definition verification |
+| `GITHUB_REPO_OWNER`           | GitHub feedback integration configuration                      |
+| `GITHUB_TOKEN`                | Create and update feedback issues and comments                 |
+| `GITHUB_WEBHOOK_SECRET`       | Verify feedback webhook signatures                             |
+| `JWT_SECRET`                  | Sign access tokens and derive refresh-token successors         |
+| `RESEND_API_KEY`              | Send password-reset email through Resend                       |
+| `WECHAT_APP_ID`               | WeChat `code2Session` client identifier                        |
+| `WECHAT_APP_SECRET`           | WeChat `code2Session` credential                               |
 
 Set each value through Wrangler's interactive prompt. Never put secret values in a command, shell history, committed file, or documentation.
 
@@ -147,25 +217,29 @@ pnpm exec wrangler secret list --config wrangler.toml
 | `SENTRY_AUTH_TOKEN`     | Frontend source-map upload  |
 | `MINIAPP_UPLOAD_KEY`    | WeChat Mini Program upload  |
 
-`GITHUB_TOKEN` is supplied by GitHub Actions. Frontend asset publication uses npm trusted publishing with OIDC and `id-token: write`; there is no `NPM_TOKEN`. The workflow upgrades to npm 11 because trusted publishing requires npm `>=11.5.1`.
+`GITHUB_TOKEN` is supplied by GitHub Actions. Frontend asset publication uses npm trusted publishing with OIDC and `id-token: write`; there is no `NPM_TOKEN`. **Before merging**, enable both publish and [Allow npm dist-tag](https://docs.npmjs.com/adding-dist-tags-to-packages/) for the `werewolf-judge-cdn` trusted publisher `ci.yml`. Tag promotion requires npm 11.21.0 or later in the 11.x series.
 
 `ci.yml` grants `contents: read` at the workflow level. A job that needs more declares its full set in its own `permissions` block, where every unlisted scope is `none`:
 
-| Job                       | Write scopes              | Used by                                                               |
-| ------------------------- | ------------------------- | --------------------------------------------------------------------- |
-| `publish-frontend-assets` | `id-token`                | npm trusted publishing (OIDC)                                         |
-| `deploy-frontend`         | `deployments`             | `cloudflare/wrangler-action` `gitHubToken` (GitHub deployment record) |
-| `deploy-e2e-report`       | `pages`, `id-token`       | `actions/deploy-pages`                                                |
-| `failure-digest`          | `pull-requests`, `issues` | PR failure-digest comment and the flake-ledger issue                  |
+| Job                       | Write scopes              | Used by                                                   |
+| ------------------------- | ------------------------- | --------------------------------------------------------- |
+| `publish-frontend-assets` | `id-token`                | npm trusted publishing (OIDC)                             |
+| `deploy-frontend`         | `deployments`, `id-token` | Pages deployment record and post-deployment npm promotion |
+| `deploy-miniapp`          | `deployments`             | WeChat development upload receipts                        |
+| `deploy-e2e-report`       | `pages`, `id-token`       | `actions/deploy-pages`                                    |
+| `failure-digest`          | `pull-requests`, `issues` | PR failure-digest comment and the flake-ledger issue      |
 
-Every other job, including the reusable `e2e-run.yml` it calls, runs with `contents: read` only. A called workflow can only lower the permissions of its caller.
+Both CI entry points grant the `tests` call the write scopes needed by `failure-digest`.
+Inside `ci-tests.yml` only that job requests them. Other checks, including `e2e-run.yml`, run with `contents: read` only. Neither caller passes deployment secrets.
 
 ## CI Deployment Pipeline
 
-`.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatches.
+`ci.yml` (CI · Main) handles pushes to `main` and manual dispatches. It remains the npm trusted publisher.
+`ci-pr.yml` (CI · PR) handles all pull requests targeting `main`, including forks whose source branch is named `main`.
+Both call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
 
 ```text
-quality + lint + links + actions-lock + test-root + test-api-worker + catalogues + e2e + e2e-visual
+quality + lint + links + actions-lock + test-root + test-web + test-api-worker + catalogues + (build-web → e2e) + (build-visual → e2e-visual)
 └── ci-gate (all required jobs must succeed)
 	├── deploy-api-worker (main only)
 	│   └── deploy-frontend (main only; waits for API deployment and the published assets)
@@ -177,6 +251,203 @@ quality + lint
 
 E2E uses local Wrangler/D1 and a local web build. It validates the commit independently of production deployment and does not wait for deploy jobs. All production deployment jobs wait for `ci-gate`, so remote migrations and releases cannot start while required tests are still running or have failed. The one production-side step ahead of the gate is `publish-frontend-assets`: it publishes an immutable, commit-versioned asset package that nothing references until `deploy-frontend` publishes the HTML. E2E reports are published separately after the matrix finishes.
 
+### Actions sidebar
+
+Keep **CI · Main**, **CI · PR**, **Preview · PR**, **E2E · Single Spec**, **E2E · Visual**
+and **GitHub Release · tag notes only** pinned via **Workflow options → Pin workflow**.
+**Internal · E2E Runner** is called by CI and both manual E2E workflows.
+Look for its jobs in the caller's run, not in its own run list.
+**Preview · PR** accepts only dispatches on `main`. The private
+GitHub App filters completions before dispatch, not inside a skipped workflow.
+GitHub can still show a skipped read-only build for an unrelated label addition:
+the isolated `pull_request` build must not run fork code in a main-branch context.
+Main uses GitHub's default push title rather than the entire commit message.
+**Maintenance · Cache Cleanup** runs only for a closed PR with remaining merge-ref caches.
+It verifies the PR again and deletes by cache ID, never by shared key. CodeQL
+and dependency caches on `main` are left to GitHub's own retention policy.
+**Maintenance · Reward Thumbnails** is a manual asset build. Pins and
+disabled states are repository settings, not part of workflow YAML. Reuse
+the single-spec and visual workflows for experiments where possible. When
+retiring a temporary workflow, disable it in Actions to retain its history
+without leaving it among the active workflows.
+
+### Preview router
+
+Install the private App on `olveryu/WerewolfGameJudge` only. Grant Actions
+read/write (required for dispatch), Pull requests read and mandatory Metadata
+read. Subscribe to Workflow run and Pull request. Use the HTTPS `/github`
+endpoint of `wwgj-preview-router` with a unique webhook secret. Keep the App
+private key, App ID and shared secret in that Worker only (`APP_PRIVATE_KEY`
+as multiline PEM, `APP_ID`, `WEBHOOK_SECRET`). Never give it Cloudflare tokens.
+
+Before switching, check the installation ID and the existing registry D1 ID.
+Deploy `pnpm exec wrangler deploy --config scripts/preview-router/registry.toml` first.
+This private Worker has no public route. It exposes only PR numbers, live
+revision names for comment repair and whether any resource is not live.
+The router gets a service binding, not D1 access.
+From the worktree root, run `pnpm exec wrangler deploy --config scripts/preview-router/wrangler.toml`
+for observe mode. Use `pnpm exec wrangler secret put NAME --config scripts/preview-router/wrangler.toml`
+for each binding. Verify a signed ping
+and the installation delivery (`verified observe` checks token issuance and
+repository access). Check the scheduled trigger in observe mode before merging.
+Observe mode neither dispatches nor requests redeliveries. Immediately after the
+dispatch workflow lands on main, use `pnpm exec wrangler deploy --config scripts/preview-router/wrangler.toml --var MODE:live`.
+A normal redeploy switches back to observe. For manual recovery dispatch
+`fork-preview.yml` on main with `operation` (`fork` for fork CI, `stack` for
+any full-stack build, `cleanup` for reconciliation), `pr`, and for
+publication the successful run's `run_id`, `attempt` and full `sha`.
+The workflow rechecks GitHub evidence; inputs alone never authorize deployment.
+Signed events receive HTTP 202 only after durable receipt. Separate alarms
+recheck the PR and latest attempt for each target. A failed optional job cannot
+veto a different preview: require the exact `ci-gate` and corresponding build
+on that attempt. Missing, cancelled, ambiguous or incomplete evidence blocks it.
+Use **Re-run all jobs** after partial reruns. The two paths may produce separate
+dispatches; a pending Pages approval does not hold the full-stack queue.
+
+Receipts are keyed by mode, operation, PR, source run, attempt and SHA for seven
+days. Alarm failures back off; on retry exhaustion inspect Worker exceptions and
+redeliver the event in App settings. Replaying a stack completion rechecks the
+current CI/build pair and wakes an exhausted pair without restarting a successful
+one. Since CI reruns can reuse the same standalone build, each pair records
+matching dispatch IDs before sending. Only a new matching run in the latest
+100 main dispatches counts as evidence after a lost response;
+the executor serializes duplicates, checks the Pages bot marker and reuses the
+live stack. A crash between Pages upload and posting its comment can still leave
+an unreferenced Pages deployment. A dispatch acknowledgment is not deployment
+success: inspect Actions and rerun failed deployments separately.
+
+At minute 17 UTC each hour the Worker checks the registry and PR cache refs,
+and in live mode requests replay of failed original App deliveries from the last
+three hours. Inspect older failures manually. Empty sweeps create no Actions runs.
+To roll back, redeploy in observe mode and use manual dispatch for maintenance;
+automatic recovery is paused too. Verify both old and new resource removal before
+retiring the old cleanup code. Do not roll back to code unable to retire `wwgj-pv-`
+while native previews remain registered.
+
+### Opt-in full-stack previews
+
+Only the upstream repository owner can authorize full-stack previews by adding
+`full-stack-preview` to a specific open PR targeting `main`. This includes approval
+for future revisions on that PR, not for other PRs from the same contributor.
+Remove the label to revoke. After reopening, remove and reapply the label.
+There is no second environment review. Ordinary Pages previews remain independent:
+unlisted forks still need review for each frontend deployment.
+
+The trusted workflow reads GitHub's label history, checks the owner by numeric ID
+and binds publication to that label event. The matching PR CI and preview build
+must succeed for the current head, with both original and rerun actors restricted
+to the PR author or upstream owner. Other actors pause publication. This checks
+the current runs, not the entire push history: a later authorized push or rebase
+can deploy changes from intermediate commits. Review the PR before labeling it.
+The owner label is rechecked before provisioning and activation. The registry
+no longer grants deployment authority.
+
+Removing the label or closing a labeled PR signals reconciliation directly
+through the App, independently of cache cleanup. Unlabeled pushes start no separate build.
+This signal only requests reconciliation: the trusted main job checks
+the registry and live GitHub state before deleting anything. No workflow needs
+Actions write for previews or a `pull_request_target` exception. The hourly sweep
+also covers missed events and forks whose workflows have not been approved.
+
+A fresh D1 receives the PR migrations and shared
+word fixtures, never the local dev login, rewards or production data. The last
+published revision stays live until its replacement passes smoke checks.
+
+Configure `CLOUDFLARE_PREVIEW_API_TOKEN` in the automatic `full-stack-owner`
+environment. The former `full-stack-preview` environment is not used. Use preview
+credentials only, never the production token. Automatic retirement uses a **different**
+`CLOUDFLARE_CLEANUP_API_TOKEN` in `full-stack-cleanup`, without review. Restrict
+both environments to the `main` branch only. Both token types need Workers Scripts,
+D1 and Workers R2 Storage Edit for the account in `CLOUDFLARE_ACCOUNT_ID`.
+These permissions and free quotas are account-wide, not resource-scoped.
+Never put either token in the PR build or deployed Worker.
+
+The read-only `pull_request` build uploads only the site, one Worker module and
+SQL, all from the same PR head. Older branches must sync `main` before opting
+in; the build checks for shared fixtures and runs the API resolver tests. In full-stack mode
+the client requires the exact HTTPS `wwgj-pv-<number>-<run>-<attempt>-wwgj-sandbox-web.<account>.workers.dev`
+origin format and calls its sibling Worker without `-web`. Deployment never
+rewrites hashed JavaScript or boot metadata. Add sample data to
+`scripts/seed-words.mjs` when adding a word game; the local setup contract checks every
+registered game for a nonempty general draw pool. No PR seed script runs in the
+deployment job. On a labeled push the read-only build runs inside PR CI and its
+artifact belongs to that CI attempt. Adding the label separately starts only the
+preview build, without rerunning CI. Either completion can resolve a ready pair;
+one receipt per CI attempt, build attempt and label event dispatches the build.
+The trusted publisher compares the packaged resolver with main before provisioning;
+sync older branches and rerun the build if their resolver differs or is missing.
+Both attempts, the PR and artifact are checked again before each Worker upload
+and activation. If the artifact expires, rerun
+all jobs of the workflow that produced it. The frontend and API are separate
+native Worker Previews on `wwgj-sandbox-web` and `wwgj-sandbox` with base config
+ignored, per-revision secrets and isolated Durable Objects. D1 and R2 are provisioned
+separately. No production routes are involved; clients need access
+to that domain. The public PR comment is the live link. Use guests only. There
+are no production credentials, scheduled tasks, email or AI integrations.
+
+The first deployment creates a permanent management D1,
+`wwgj-preview-registry`, never bound to game Workers. Reserve this name,
+`wwgj-pv-<number>-<source run>-<attempt>` and the two sandbox parents exclusively
+for previews. Account mutations queue serially. At most three registered PRs
+and ten D1 databases including production, registry and staged replacements
+are allowed. One SQL update makes the verified candidate live and marks its
+predecessor for retirement. The Actions environment URL and publish summary
+report that result. The bot comment is a repairable display, not a retention rule.
+
+Preflight, publication and cleanup are direct jobs in `fork-preview.yml`.
+Each reads its environment token only in the corresponding Cloudflare step.
+Do not forward tokens through a caller or use the production token as a fallback.
+Preflight checks only read access to D1, R2 and Workers. It does not prove
+delete access. A separate cleanup job reports comment synchronization and
+retirement failures without changing the publish job result. Close, merge or
+unlabel to retire; an hourly sweep retries failures and abandoned builds.
+Only registered resources are retired. Workers are deleted first. Nonempty
+R2 buckets use a one-day expiration rule; until Cloudflare empties them, deletion
+reports a failure and the registration still occupies a slot. Check the run log
+for the affected name before retrying. If the cleanup secret is absent, provisioning
+stops before provisioning. Rotate tokens before expiry and check actual account
+capacity on the first supervised run; local validation does not deploy remotely.
+
+### Approved fork previews
+
+Cloudflare Pages Git integration previews branches in the connected repository.
+For external forks, configure the `fork-preview` GitHub environment with the
+repository owner as the sole required reviewer, admin bypass disabled and only
+the `main` branch allowed. Never use real accounts or sensitive data: the
+**public frontend** targets the live API.
+
+For automatic frontend previews, create `fork-preview-trusted` with only the
+`main` branch permitted and no reviewers. Set the repository Actions variable
+`TRUSTED_FORK_USER_IDS` to a JSON array of numeric GitHub user IDs (`[]` by default).
+The PR author must own the fork and be listed, and the original CI actor must be
+that author or the base repository owner. Otherwise the usual approval applies.
+Remove an ID to revoke automatic deployment for future runs. The title and
+username never grant trust. Adding the full-stack label does not replace or delay
+Pages. The two links use different backends and follow independent approval rules.
+
+1. Successful fork PR CI automatically starts **Preview · PR** on `main`.
+   For manual approval, open the pending run from the review notification or Actions. Review the PR
+   and exact SHA shown in the publish job, including build scripts and client behavior.
+2. Unless the frontend is automatically deployed, select **Review deployments → fork-preview → Approve and deploy**. No PR
+   number or SHA input is needed. Reject the deployment if it is not approved.
+3. Find the immutable Pages URL in the run summary and PR comment. A new commit
+   needs a new approval unless it qualifies for automatic deployment. Old URLs identify older revisions and do
+   not expire when a PR closes; remove unwanted deployments in Cloudflare Pages.
+
+The `fork-preview-build` job runs only in fork PR CI with read-only permissions.
+It builds the head SHA, not the merge commit. Its artifact expires after seven
+days. For PRs predating this workflow, sync with `main` and push a new revision.
+If a partial rerun has no preview artifact for its attempt, rerun all CI jobs.
+
+The deployment workflow never checks out the fork. It downloads only the verified
+artifact from the latest matching PR CI attempt with successful required checks
+and frontend build (a newer attempt supersedes it). It rejects Workers and non-static files, replaces Pages
+policies with those from `main`, rechecks the PR head, run and attempt, and
+publishes with `main` tooling and Pages Functions to a non-production branch.
+It does not deploy the fork's Worker, migrations or Functions. Features requiring
+new server behavior need local testing. The E2E web artifact is unsuitable here
+because it targets localhost.
+
 ### Quality
 
 For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). CI runs the full quality and E2E gates. `turbo.json` registers root and workspace checks and builds `game-engine` before its consumers. CI splits the checks into jobs.
@@ -184,20 +455,21 @@ For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). 
 - `quality` runs `turbo run build typecheck knip` for workspace builds, generated types, TypeScript and Knip, then runs `pnpm run validate:agents`.
 - `lint`: ESLint, Stylelint and Prettier.
 - `links`: lychee checks repository-local links, images and heading anchors in every Markdown file outside `docs/archive/` (`lychee.toml`); external URLs are not checked.
-- `test-root`: root (contracts and script tests), game-engine and web Vitest suites.
-- `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs in parallel with `test-root` rather than behind it (independent suites, both enforced by `ci-gate`).
+- `test-root`: two engine shards. Complementary root test-name filters split the expensive generated-game toolchain across two runners (five night-related profiles and four combined profiles). Other root tests run once.
+- `test-web`: independent web Vitest shards, so the generator integration tests do not delay web feedback.
+- `test-api-worker`: Worker integration tests.
 - `catalogues`: generates the player-flow catalogue candidates and their differences from the reviewed baselines (`docs/catalogues/README.md`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
 - `actions-lock`: checks `.github/workflows/actions.lock` with GitHub's official verify action (`github/gh-actions-lock@verify/<version>`, which runs `gh actions-lock --verify`).
-- `e2e-visual`: the screenshot gate (`e2e/visual`). CI runs three Chromium shards and one WebKit iPhone shard, each with one worker. Manual comparisons and baseline updates still run all projects in one job.
+- `e2e-visual`: CI and manual runs share the same screenshot workflow. Three Chromium shards, WebKit iPhone and the viewport matrix download one cross-origin build per run. Manual regeneration checks for duplicate and missing baselines.
 
-`ci-gate` waits for every job in its `needs` list and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
+Independent checks start together, subject to runner capacity. Functional E2E waits for `build-web`; the visual suite waits for `build-visual`. Both use the producer's artifact identity on partial reruns. A lint failure does not suppress browser results. `ci-gate` requires explicit success from all ten required jobs across the two shared workflows. Missing results fail the gate. Reporting results are separate but their jobs can still delay completion of the reusable workflow. Production deployments depend on this aggregate gate rather than a separate subset of checks.
 
-A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches are grouped by `run_id`, so each gets a group of its own: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
+A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches have no workflow-level concurrency group: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
 
 ### Deployment order on main
 
-Every push to `main` runs its own pipeline, and runs reach their deploy jobs at different times: `publish-frontend-assets` waits for npm's publish-time scan, which varies by tens of minutes. An older run can therefore reach deployment after a newer one. To keep production from moving backwards, `deploy-api-worker`, `deploy-frontend` and `deploy-e2e-report` each:
+Every push to `main` runs its own pipeline, and runs reach their deploy jobs at different times: `publish-frontend-assets` waits for npm's publish-time scan, which varies by tens of minutes. An older run can therefore reach deployment after a newer one. To keep production from moving backwards, `deploy-api-worker`, `deploy-frontend`, `deploy-miniapp` and `deploy-e2e-report` each:
 
 1. Hold a job-level `concurrency` group named after the job, with `queue: max` and without `cancel-in-progress`. Deployments of one target run one at a time, a running deployment is never cancelled, and every waiting deployment stays queued instead of being cancelled and replaced (GitHub's default `queue: single` behaviour).
 2. Run `.github/actions/require-main-head` as the first step after checkout. It reads `refs/heads/main` through the GitHub API and compares it with `GITHUB_SHA`; every later step runs only when `steps.main-head.outputs.current == 'true'`.
@@ -208,9 +480,9 @@ The gate assumes that the commit at the head of `main` has a CI run of its own, 
 
 A superseded `deploy-e2e-report` run still creates a `github-pages` environment deployment, without a URL. The job-level `environment` is created before any step runs, and the `deployment` key accepts only expressions known when the job starts, so the skip decided inside the job cannot suppress it. Moving the check to an earlier job would release the concurrency group between the check and the deployment, which reopens the race the gate closes, so the empty record is accepted. That record is then the newest one listed for the environment, while the Pages site keeps serving the report of the newer commit; the `<job> skipped` notice on the run identifies it. Do not set `environment.deployment: false` to avoid it: the Pages API creates no deployment record of its own, so it would drop the record of real deployments as well, and the `actions/deploy-pages` documentation does not state that the action works without the environment deployment.
 
-`deploy-miniapp` does not take this gate. It uploads only when the commit itself changed `miniapp/` or is a `release:` commit, so skipping a superseded run would drop that upload when the newer commit does not touch `miniapp/`. Two commits that both change `miniapp/` can therefore still upload out of order; the upload is a development version, and the version submitted for release is chosen in the WeChat console. `contracts/ciE2eCoverage.contract.test.ts` classifies every CI job as a gated deployment, an ungated deployment with its reason in `UNGATED_DEPLOY_JOBS`, or not a deployment, checks the gate on every gated one, and rejects a job classified as not a deployment that mentions any secret other than `secrets.GITHUB_TOKEN`, passes secrets to a reusable workflow, or targets an environment. When such a job calls a local reusable workflow (`uses: ./.github/workflows/*.yml`, such as `e2e-run.yml`), the called workflow is held to the same rules, nested calls included: no secret other than `secrets.GITHUB_TOKEN` anywhere in the file, no job that targets an environment or passes secrets, and no write scope in any of its `permissions` blocks. A job that calls a reusable workflow outside the repository fails the contract, because the called file cannot be checked. Outside its jobs, `ci.yml` mentions no secret other than `secrets.GITHUB_TOKEN`. It also requires the workflow-level permissions to be exactly `contents: read` and every job's write scopes to equal the table above; a new job fails the contract until it is classified.
+`contracts/ciE2eCoverage.contract.test.ts` classifies CI jobs and checks head guards and permissions. Non-deployment checks cannot use deployment secrets or environments, including through nested local reusable workflows. External reusable workflows are not permitted. The entry point grants only `contents: read`; additional job permissions must match the table above.
 
-The `latest` dist-tag of `werewolf-judge-cdn` follows the order in which npm accepts publishes and can point at an older version. Nothing reads it: production HTML references the commit-versioned package address.
+The public npm `candidate` tag can move out of order. Production HTML always uses the commit-versioned package address, never a mutable tag. GitHub Releases describe source tags, not successful deployment.
 
 ### Workflow action lockfile
 
@@ -250,22 +522,23 @@ Frontend release is split into two jobs so the slow part overlaps with the test 
 1. Builds `game-engine` for the Pages Functions bundle.
 2. Downloads `frontend-release-dist` instead of rebuilding, so the HTML matches the published assets.
 3. Verifies every file under `dist/assets` byte-for-byte against the CDN.
-4. Deploys `dist/` to the `werewolfgamejudge` Cloudflare Pages project.
+4. Rechecks the main head immediately before deploying `dist/` to the `werewolfgamejudge` Cloudflare Pages project.
+5. Rechecks the current main head, then promotes that exact version to npm `latest`. Failure here does not roll back Pages. Check trusted-publisher permissions and rerun the job only for the current main head.
 
 This order prevents production HTML from referencing an asset package that the CDN cannot yet serve. A commit that fails `ci-gate` leaves an unreferenced `werewolf-judge-cdn` version on npm; it is never deployed.
 
 ### WeChat Mini Program
 
-`deploy-miniapp` runs only on a push to `main` after `ci-gate` succeeds. It uploads when either condition is true:
+`deploy-miniapp` runs only on a push to `main` after `ci-gate` succeeds. Under its concurrency group it checks the latest GitHub deployment receipt for `wechat-development` / `upload-miniapp`. Missing, interrupted or failed uploads force a new upload, including the first run after migration. Otherwise it uploads when either condition is true:
 
-- The commit subject starts with `release:`.
-- Files under `miniapp/` changed in the commit.
+- Any subject since the last successful upload starts with `release:`.
+- The `miniapp/` tree differs from that successful upload.
 
 The workflow reads the version from `package.json` and removes the temporary upload-key file after `miniprogram-ci` finishes.
 
 ### Playwright E2E
 
-CI divides the E2E suite into five measured groups. Each group uses the local Cloudflare Worker and D1 database created by `scripts/setup-e2e-api.mjs`; it does not connect to production data. Blob reports are retained for one day, merged into an HTML report retained for 30 days, and published to GitHub Pages for successful `main` runs.
+CI divides functional E2E into ten groups. Each group uses the local Cloudflare Worker and D1 database created by `scripts/setup-e2e-api.mjs`; it does not connect to production data. Blob reports are retained for one day, merged into an HTML report retained for 30 days, and published to GitHub Pages for successful `main` runs.
 
 ## Frontend CDN and Caching
 
@@ -339,9 +612,9 @@ external integrations (AI, email, WeChat, GitHub, admin); configure real credent
 only when testing those features. No fake credentials are generated for them.
 
 The initial account is `dev@test.local` / `dev123`, with level 99, all reward items
-unlocked and sample words for the four word-bank games, including 24 local Decrypto
-keywords. Later starts preserve
-existing account credentials, progress, rewards and word edits. Missing rows are
+unlocked and sample words from the shared fixtures. Later starts append missing
+catalog rewards to this account only, preserving credentials, progress, existing
+items, edited words and disabled entries. Missing rows are
 inserted independently, so rerunning after an interrupted seed completes it
 without resetting rows already written. An existing account with this email keeps
 its UUID; an unrelated account using the reserved seed UUID causes an explicit

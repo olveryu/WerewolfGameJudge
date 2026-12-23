@@ -1,255 +1,37 @@
-name: CI
-
+name: CI · Main
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
-# Every job starts read-only. A job that writes declares exactly the scopes it uses in
-# its own `permissions` block (a job-level block sets every unlisted scope to none), so
-# only the deployment and PR-comment jobs can deploy, publish or post.
 permissions:
   contents: read
 
-# A newer push to the same PR supersedes the run in flight: cancel it so
-# stale runs stop holding runners (each run fans out to ~25 jobs). Jobs that
-# must outlive a failure use `!cancelled()`, not `always()`, so a cancelled run
-# stops at once; only ci-gate keeps `always()` (a skipped required check
-# reports success), so the superseded run still has to get a runner for that
-# one short job; when runners are busy the new run in the group waits for it.
-# Every push to main (and every manual dispatch) gets a group of its own via
-# run_id, so main runs never queue behind each other and are never cancelled:
-# each main commit keeps its own ci-gate verdict. Production deploy jobs hold
-# per-target job-level groups instead and deploy only the head of main
-# (docs/DEPLOYMENT.md, "Deployment order on main").
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
-
 jobs:
-  quality:
+  static-checks:
+    uses: ./.github/workflows/ci-static.yml
+
+  tests:
+    uses: ./.github/workflows/ci-tests.yml
+    # Only failure-digest requests these writes; GitHub downgrades fork tokens.
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+
+  # Keep the required check at the top level, without a reusable workflow prefix.
+  ci-gate:
+    if: always()
+    needs: [static-checks, tests]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
-
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Build, typecheck workspace and check unused code
-        run: pnpm exec turbo run build typecheck knip
-
-      - name: Check agent configuration drift
-        run: pnpm run validate:agents
-
-  # ESLint, Stylelint and the format check run as their own job so they parallelize with
-  # quality / test-root instead of serializing inside quality.
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6.1.0
-
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
-
-      # ESLint applies eslint-suppressions.json itself and fails on entries no longer needed.
-      - name: Lint
-        run: pnpm run lint
-
-      # Stylelint applies stylelint-suppressions.json itself.
-      - name: Stylelint
-        run: pnpm run lint:css
-
-      # Stylelint does not fail on suppressions a fix left unused (ESLint does): rewriting the
-      # file must change nothing, so a fixed entry is removed in the same pull request.
-      - name: Stylelint suppressions are current
+      - name: Require all static checks and tests
+        env:
+          STATIC_RESULT: ${{ needs.static-checks.outputs.required-passed }}
+          TESTS_PASSED: ${{ needs.tests.outputs.required-passed }}
         run: |
-          pnpm run lint:css:suppress
-          git diff --exit-code -- stylelint-suppressions.json
-
-      - name: Format check
-        run: pnpm run format
-
-  # Local links and images in every tracked Markdown file; scope and exclusions live in
-  # lychee.toml. External URLs are not checked, so the job depends only on the repository.
-  links:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v6.1.0
-
-      - name: Check Markdown links and images
-        uses: lycheeverse/lychee-action@v2.9.0
-        with:
-          args: --config lychee.toml .
-
-  # Workflow dependency lockfile (.github/workflows/actions.lock): every
-  # `uses:` in every workflow, including the actions those actions use, must
-  # have a locked commit whose source repository still matches. The official
-  # verify action runs `gh actions-lock --verify` (network check, writes
-  # nothing) and fails on a stale or missing entry, a moved full-version tag,
-  # or a locked commit no longer reachable upstream. Regenerate with
-  # `gh actions-lock` after adding, removing or changing a `uses:` line.
-  actions-lock:
-    runs-on: ubuntu-slim
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
-      - uses: github/gh-actions-lock@verify/v0.5.1
-
-  # Root contracts and script tests + game-engine and web Vitest suites, sharded across 2
-  # runners (mirrors the test-api-worker sharding below). As its own job it
-  # runs in parallel with quality and lint.
-  # Shard flags go directly after `run test` with NO `--` separator: pnpm
-  # forwards a literal `--` to the script, which makes vitest ignore the flag.
-  test-root:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    steps:
-      - uses: actions/checkout@v6.1.0
-
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Build game-engine
-        id: build-engine
-        run: pnpm --filter @game-judge/game-engine run build
-
-      # JSON results ride along on both runners so the failure-digest job can
-      # fold unit failures into the digest and the flake ledger. Paths are
-      # absolute because pnpm --filter runs each suite inside its package
-      # directory. All three suites run once the engine is built, so one
-      # failing suite does not hide the others' results. Each suite that ran
-      # uploads its own result artifact, named per run attempt with the file
-      # under attempt-<n>/, for the same reason as the E2E evidence (see
-      # .github/workflows/e2e-run.yml).
-      - name: Test game-engine (shard ${{ matrix.shard }}/2)
-        id: test-engine
-        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
-        run: pnpm --filter @game-judge/game-engine run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/engine/attempt-${{ github.run_attempt }}/test-results-engine-${{ matrix.shard }}.json
-
-      - name: Test root contracts and scripts (shard ${{ matrix.shard }}/2)
-        id: test-root
-        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
-        run: pnpm --filter werewolfgamejudge run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/root/attempt-${{ github.run_attempt }}/test-results-root-${{ matrix.shard }}.json
-
-      - name: Test web (shard ${{ matrix.shard }}/2)
-        id: test-web
-        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
-        run: pnpm --filter @game-judge/web run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/web/attempt-${{ github.run_attempt }}/test-results-web-${{ matrix.shard }}.json
-
-      - name: Upload game-engine test results (shard ${{ matrix.shard }}/2)
-        if: ${{ !cancelled() && (steps.test-engine.outcome == 'success' || steps.test-engine.outcome == 'failure') }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: test-results-engine-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: unit-results/engine/
-          if-no-files-found: error
-
-      - name: Upload root test results (shard ${{ matrix.shard }}/2)
-        if: ${{ !cancelled() && (steps.test-root.outcome == 'success' || steps.test-root.outcome == 'failure') }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: test-results-root-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: unit-results/root/
-          if-no-files-found: error
-
-      - name: Upload web test results (shard ${{ matrix.shard }}/2)
-        if: ${{ !cancelled() && (steps.test-web.outcome == 'success' || steps.test-web.outcome == 'failure') }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: test-results-web-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: unit-results/web/
-          if-no-files-found: error
-
-  catalogues:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6.1.0
-      - uses: pnpm/action-setup@v5.0.0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @game-judge/game-engine run build
-      - name: Generate catalogue candidates and reviewed-baseline differences
-        run: pnpm run catalogue:check
-      - name: Upload complete catalogue reports
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: catalogue-reports
-          path: .catalogue-reports/
-          include-hidden-files: true
-          if-no-files-found: error
-
-  # api-worker tests are slow (Miniflare + D1). Shard across 3 runners.
-  # Same gate decoupling as build-web / e2e: api-worker tests do not depend on
-  # the root unit tests, so they run in parallel with them once quality and
-  # lint pass, report independently, and ci-gate (which still needs
-  # test-root) enforces both.
-  test-api-worker:
-    runs-on: ubuntu-latest
-    needs: [quality, lint]
-    if: |
-      !cancelled() &&
-      needs.quality.result == 'success' &&
-      needs.lint.result == 'success'
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@v6.1.0
-
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Test api-worker (shard ${{ matrix.shard }}/3)
-        id: test-api
-        run: pnpm --filter @game-judge/api-worker run test --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/api/attempt-${{ github.run_attempt }}/test-results-api-${{ matrix.shard }}.json
-
-      # Named per run attempt, as the root job's results above.
-      - name: Upload unit test results (shard ${{ matrix.shard }}/3)
-        if: ${{ !cancelled() && (steps.test-api.outcome == 'success' || steps.test-api.outcome == 'failure') }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: test-results-api-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: unit-results/api/
-          if-no-files-found: error
+          echo "Static checks: $STATIC_RESULT; required tests passed: $TESTS_PASSED"
+          [[ "$STATIC_RESULT" == true && "$TESTS_PASSED" == true ]]
 
   deploy-api-worker:
     runs-on: ubuntu-latest
@@ -307,7 +89,7 @@ jobs:
     if: |
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/main'
-    needs: [quality, lint]
+    needs: static-checks
     permissions:
       contents: read
       id-token: write
@@ -327,15 +109,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # OIDC trusted publishing requires npm >= 11.5.1 (Node 22 ships npm 10.x)
-      - run: npm install -g npm@11
+      - run: npm install -g npm@11.21.0
 
       # The hashed assets are served from the versioned npmmirror CDN address; Vite's `base`
       # bakes it into index.html and every dynamic import (docs/web-client-rewrite.md §5.10).
       - name: Resolve CDN base
         id: cdn
-        run: |
-          PKG_VERSION="0.0.0-g${GITHUB_SHA::8}"
-          echo "cdn_base=https://cdn.npmmirror.com/packages/werewolf-judge-cdn/${PKG_VERSION}/files" >> "$GITHUB_OUTPUT"
+        run: node scripts/frontend-assets.mjs resolve
 
       - name: Build
         run: bash scripts/build.sh
@@ -346,211 +126,27 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # Publish the built assets to npm → npmmirror CDN (OIDC trusted publishing, no token needed)
-      - name: Publish assets to npm
+      - name: Stage public assets under candidate (not latest)
         id: npm
         # Upload plus the 45-minute availability deadline in await-npm-version.mjs;
         # scripts/await-npm-version.test.mjs fails if this no longer covers it.
         timeout-minutes: 50
-        run: |
-          PKG_VERSION="0.0.0-g${GITHUB_SHA::8}"
-          WORK=$(mktemp -d)
-
-          # The assets/ tree already references the CDN base (Vite `base`).
-          cp -r dist/assets "$WORK/assets"
-
-          # Generate index.js — importable manifest of all bundled assets
-          FILES=$(cd "$WORK" && find assets -type f | sort)
-          {
-            echo '"use strict";'
-            echo "const VERSION = \"$PKG_VERSION\";"
-            echo "const ASSETS = ["
-            for f in $FILES; do
-              echo "  \"$f\","
-            done
-            echo "];"
-            echo "module.exports = { version: VERSION, assets: ASSETS };"
-          } > "$WORK/index.js"
-
-          cat > "$WORK/README.md" << 'EOF'
-          # werewolf-judge-cdn
-
-          Runtime asset loader and manifest for the [WerewolfJudge](https://github.com/olveryu/WerewolfGameJudge) web app.
-
-          Provides a versioned manifest of all bundled assets (fonts, audio sprites, image bundles)
-          so that Service Workers, deployment scripts, and build tools can enumerate and pre-cache them.
-
-          ## Installation
-
-          ```bash
-          npm install werewolf-judge-cdn
-          ```
-
-          ## Usage
-
-          ```js
-          const { version, assets } = require('werewolf-judge-cdn');
-          // version — semver string tied to the build commit
-          // assets  — array of relative asset paths for cache pre-warming
-          ```
-
-          ## License
-
-          MIT
-          EOF
-          # Trim leading spaces from heredoc (YAML indent)
-          sed -i 's/^          //' "$WORK/README.md"
-
-          printf '{"name":"werewolf-judge-cdn","version":"%s","description":"Runtime asset loader and manifest for the WerewolfJudge web app — fonts, audio sprites, and image bundles","license":"MIT","keywords":["werewolf","assets","manifest","loader"],"main":"index.js","files":["index.js","assets/","README.md"],"repository":{"type":"git","url":"https://github.com/olveryu/WerewolfGameJudge.git"}}' "$PKG_VERSION" > "$WORK/package.json"
-          cd "$WORK"
-          # Idempotent publish: skip if this version already exists on npm
-          # (happens when a reverted commit re-lands with the same SHA)
-          if npm view "werewolf-judge-cdn@$PKG_VERSION" version \
-            --registry=https://registry.npmjs.org/ --prefer-online \
-            --fetch-retries=0 --fetch-timeout=15000 >/dev/null; then
-            echo "⏭️ werewolf-judge-cdn@$PKG_VERSION already published — skipping"
-            echo "already_published=true" >> "$GITHUB_OUTPUT"
-          else
-            npm publish --access public --tag latest
-            echo "✅ npm accepted werewolf-judge-cdn@$PKG_VERSION; waiting for its publish-time scan"
-            echo "already_published=false" >> "$GITHUB_OUTPUT"
-          fi
-
-          # npm returns once it accepts the upload, then scans the package before
-          # serving it; the script documents the wait and its deadline.
-          node "$GITHUB_WORKSPACE/scripts/await-npm-version.mjs" werewolf-judge-cdn "$PKG_VERSION"
-
-          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+        run: node scripts/frontend-assets.mjs stage
 
       - name: Sync npmmirror and verify CDN
-        run: |
-          set -euo pipefail
+        run: node scripts/frontend-assets.mjs sync
 
-          PKG_VERSION="${{ steps.npm.outputs.version }}"
-          CDN_BASE="https://cdn.npmmirror.com/packages/werewolf-judge-cdn/${PKG_VERSION}/files"
-          SYNC_ENDPOINT="https://registry-direct.npmmirror.com/-/package/werewolf-judge-cdn/syncs"
-          REGISTRY_URL="https://registry.npmmirror.com/werewolf-judge-cdn/${PKG_VERSION}"
-          CDN_URL="${CDN_BASE}/index.js"
-          CHECK_INTERVAL_SECONDS=5
-          SYNC_RETRY_INTERVAL_SECONDS=180
-          MAX_WAIT_SECONDS=900
-          REQUEST_TIMEOUT_SECONDS=30
-          NEXT_SYNC_AT_SECONDS=$SYNC_RETRY_INTERVAL_SECONDS
-          REGISTRY_RESPONSE_FILE=$(mktemp)
-          trap 'rm -f "$REGISTRY_RESPONSE_FILE"' EXIT
-
-          trigger_sync() {
-            if ! SYNC_RESP=$(curl --fail --silent --show-error \
-              --max-time "$REQUEST_TIMEOUT_SECONDS" \
-              --request PUT "$SYNC_ENDPOINT"); then
-              echo "⚠️ npmmirror sync trigger failed; artifact polling will continue"
-              return
-            fi
-
-            SYNC_ID=$(python3 -c \
-              "import json,sys; data=json.load(sys.stdin); task_id=data['id']; assert task_id; print(task_id)" \
-              <<< "$SYNC_RESP")
-            echo "🔄 npmmirror sync triggered: $SYNC_ID"
-          }
-
-          report_sync_state() {
-            if [ -z "$SYNC_ID" ]; then
-              echo "ℹ️ No npmmirror sync task ID is available"
-              return
-            fi
-
-            if ! SYNC_RESP=$(curl --fail --silent --show-error \
-              --max-time "$REQUEST_TIMEOUT_SECONDS" \
-              "${SYNC_ENDPOINT}/${SYNC_ID}"); then
-              echo "⚠️ Could not read npmmirror sync task $SYNC_ID"
-              return
-            fi
-
-            STATE=$(python3 -c \
-              "import json,sys; print(json.load(sys.stdin).get('state', 'unknown'))" \
-              <<< "$SYNC_RESP")
-            echo "ℹ️ npmmirror sync task $SYNC_ID state: $STATE (diagnostic only)"
-          }
-
-          SYNC_ID=""
-          trigger_sync
-          SECONDS=0
-
-          while [ "$SECONDS" -le "$MAX_WAIT_SECONDS" ]; do
-            if ! REGISTRY_HTTP_CODE=$(curl --silent --show-error \
-              --max-time "$REQUEST_TIMEOUT_SECONDS" \
-              --output "$REGISTRY_RESPONSE_FILE" \
-              --write-out "%{http_code}" \
-              "$REGISTRY_URL"); then
-              REGISTRY_HTTP_CODE="request-error"
-              echo "⚠️ npmmirror registry request failed; retrying"
-            fi
-
-            VERSION_CHECK=""
-            if [ "$REGISTRY_HTTP_CODE" = "200" ]; then
-              VERSION_CHECK=$(python3 -c \
-                "import json,sys; version=json.load(open(sys.argv[1]))['version']; assert isinstance(version, str); print(version)" \
-                "$REGISTRY_RESPONSE_FILE")
-            fi
-
-            if ! CDN_HTTP_CODE=$(curl --silent --show-error \
-              --max-time "$REQUEST_TIMEOUT_SECONDS" \
-              --output /dev/null \
-              --write-out "%{http_code}" \
-              "$CDN_URL"); then
-              CDN_HTTP_CODE="request-error"
-              echo "⚠️ npmmirror CDN request failed; retrying"
-            fi
-
-            if [ "$VERSION_CHECK" = "$PKG_VERSION" ] && [ "$CDN_HTTP_CODE" = "200" ]; then
-              echo "✅ npmmirror registry and CDN confirmed $PKG_VERSION after ${SECONDS}s"
-              exit 0
-            fi
-
-            echo "⏳ Waiting for npmmirror artifacts (${SECONDS}s/${MAX_WAIT_SECONDS}s): registry=$REGISTRY_HTTP_CODE version=${VERSION_CHECK:-missing}, CDN=$CDN_HTTP_CODE"
-
-            if [ "$SECONDS" -ge "$MAX_WAIT_SECONDS" ]; then
-              break
-            fi
-
-            if [ "$SECONDS" -ge "$NEXT_SYNC_AT_SECONDS" ]; then
-              report_sync_state
-              trigger_sync
-              NEXT_SYNC_AT_SECONDS=$((SECONDS + SYNC_RETRY_INTERVAL_SECONDS))
-            fi
-
-            sleep "$CHECK_INTERVAL_SECONDS"
-          done
-
-          report_sync_state
-          echo "❌ npmmirror artifacts unavailable after ${MAX_WAIT_SECONDS}s — aborting deploy"
-          echo "   Registry: $REGISTRY_URL → $REGISTRY_HTTP_CODE (${VERSION_CHECK:-missing})"
-          echo "   CDN: $CDN_URL → $CDN_HTTP_CODE"
-          if [ -n "$SYNC_ID" ]; then
-            echo "   Last sync task: ${SYNC_ENDPOINT}/${SYNC_ID}"
-          fi
-          exit 1
-
-      # A re-run rebuilds dist/ from scratch, and `sentry-cli sourcemaps inject`
-      # stamps each build with fresh random debug IDs — so the rebuilt assets no
-      # longer match the published package, and deploy-frontend's byte check
-      # fails deterministically. When the version already exists, the published
+      # A re-run rebuilds dist/ from scratch, and nothing guarantees the rebuilt
+      # assets match the published package byte for byte, while deploy-frontend's
+      # byte check compares them. When the version already exists, the published
       # package is the single source of truth for the deployed bytes: restore
       # its assets into dist/ so the uploaded artifact matches the CDN exactly.
       # (Only dist/assets is replaced; index.html and dot-directories still come
-      # from this build, and they carry no debug IDs.)
+      # from this build, so the boot splash's listed script sizes are checked
+      # against the restored assets.)
       - name: Reuse published assets when version already exists
         if: steps.npm.outputs.already_published == 'true'
-        run: |
-          set -euo pipefail
-          PKG_VERSION="${{ steps.npm.outputs.version }}"
-          WORK=$(mktemp -d)
-          npm pack "werewolf-judge-cdn@${PKG_VERSION}" \
-            --registry=https://registry.npmjs.org/ \
-            --pack-destination "$WORK" >/dev/null
-          tar xzf "$WORK"/*.tgz -C "$WORK"
-          rm -rf dist/assets
-          cp -r "$WORK/package/assets" dist/assets
-          echo "✅ dist/assets restored from werewolf-judge-cdn@${PKG_VERSION}"
+        run: node scripts/frontend-assets.mjs restore
 
       # dist/ carries dot-directories (.well-known) that Pages must serve.
       # Retained long enough to re-run a failed deploy-frontend on its own.
@@ -575,6 +171,7 @@ jobs:
     permissions:
       contents: read
       deployments: write
+      id-token: write
     concurrency:
       group: deploy-frontend
       queue: max
@@ -600,6 +197,11 @@ jobs:
       - name: Build game-engine (Pages Functions dependency)
         if: steps.main-head.outputs.current == 'true'
         run: pnpm --filter @game-judge/game-engine run build
+
+      # npm dist-tag via OIDC needs >=11.21.0 and the trusted publisher's
+      # separate "Allow npm dist-tag" permission for ci.yml.
+      - run: npm install -g npm@11.21.0
+        if: steps.main-head.outputs.current == 'true'
 
       # Deploy the exact build whose assets are already on the CDN; a rebuild
       # here could produce HTML that references different asset bytes.
@@ -633,8 +235,13 @@ jobs:
           subject=${subject//\"/}
           echo "subject=$subject" >> "$GITHUB_OUTPUT"
 
-      - name: Deploy to Cloudflare Pages
+      - name: Recheck main before Pages upload
+        id: upload-head
         if: steps.main-head.outputs.current == 'true'
+        uses: ./.github/actions/require-main-head
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.main-head.outputs.current == 'true' && steps.upload-head.outputs.current == 'true'
         uses: cloudflare/wrangler-action@v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -643,323 +250,52 @@ jobs:
           command: pages deploy dist --project-name=werewolfgamejudge --commit-message="${{ steps.commit.outputs.subject }}"
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Promote the deployed version to npm latest if still current
+        if: steps.main-head.outputs.current == 'true' && steps.upload-head.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/frontend-assets.mjs promote
+
   deploy-miniapp:
     runs-on: ubuntu-latest
     if: |
       needs.ci-gate.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [ci-gate]
-    steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          fetch-depth: 2
-
-      - name: Check miniapp changes
-        id: changes
-        run: |
-          # Upload on release commits OR miniapp/ file changes
-          COMMIT_MSG=$(git log -1 --pretty=%s)
-          if echo "$COMMIT_MSG" | grep -q '^release:'; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only HEAD~1 HEAD -- miniapp/ | grep -q .; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/setup-node@v6.5.0
-        if: steps.changes.outputs.changed == 'true'
-        with:
-          node-version-file: '.nvmrc'
-
-      - name: Upload to WeChat Mini Program
-        if: steps.changes.outputs.changed == 'true'
-        run: |
-          echo "${{ secrets.MINIAPP_UPLOAD_KEY }}" > /tmp/miniapp-key.pem
-          VERSION=$(node -p "require('./package.json').version")
-          npx miniprogram-ci upload \
-            --pp miniapp \
-            --pkp /tmp/miniapp-key.pem \
-            --appid wx7f0c3bea5873908c \
-            --uv "$VERSION" \
-            --desc "CI deploy: $(git log -1 --pretty=%s)" \
-            -r 1
-          rm -f /tmp/miniapp-key.pem
-
-  # Build the web bundle ONCE and share via artifact, instead of each e2e
-  # shard building it independently.
-  build-web:
-    runs-on: ubuntu-latest
-    # Building needs types and lint to hold — unit test results are not a
-    # build prerequisite (gate decoupling: tests report independently and
-    # are enforced by ci-gate, not by chaining needs).
-    if: |
-      !cancelled() &&
-      needs.quality.result == 'success' &&
-      needs.lint.result == 'success'
-    needs: [quality, lint]
-    steps:
-      - uses: actions/checkout@v6.1.0
-
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Build web
-        run: |
-          VITE_CF_API_URL=http://127.0.0.1:8787 \
-          VITE_SENTRY_DSN='' \
-          pnpm --filter @game-judge/web run build
-
-      - name: Upload web dist
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: web-dist
-          path: packages/web/dist/
-          retention-days: 1
-
-  # Screenshot gate (UI drift lock P2): e2e/visual compared pixel for pixel
-  # with the committed baselines, inside the pinned Playwright image. Same
-  # reusable workflow as the e2e shards, with its own cross-origin build; on failure the
-  # failing shards upload separate expected/actual/diff PNGs.
-  e2e-visual:
-    if: |
-      !cancelled() &&
-      needs.quality.result == 'success' &&
-      needs.lint.result == 'success'
-    needs: [quality, lint]
-    # Measured test time: ~13min Chromium vs ~4.5min WebKit. Split within
-    # each project so the slower iPhone cases don't pile up on the last shard.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { project: visual-390, index: 1, total: 3 }
-          - { project: visual-390, index: 2, total: 3 }
-          - { project: visual-390, index: 3, total: 3 }
-          - { project: visual-webkit-iphone, index: 1, total: 1 }
-    uses: ./.github/workflows/e2e-run.yml
-    with:
-      specs: 'visual.spec.ts'
-      shard: ${{ matrix.project }}-${{ matrix.index }}
-      visual-project: ${{ matrix.project }}
-      visual-shard: ${{ matrix.index }}/${{ matrix.total }}
-      # Production serves the assets from the npmmirror CDN, a second origin; the
-      # gate builds that topology itself (Sentry 7B/7Y/7E tainted canvas, D-4).
-      build-web: true
-      cross-origin-assets: true
-      suite: visual
-
-  # The job body lives in e2e-run.yml (reusable workflow) — the same single
-  # implementation e2e-single-spec.yml calls. This job contributes only the
-  # gate, the shard matrix, and its parameters.
-  e2e:
-    # Decoupled gate: e2e's only hard input is the web dist from build-web
-    # (plus quality/lint, which build-web already implies — listed here so
-    # the needs context carries them for the explicit result checks below).
-    # Unit and api-worker test results no longer gate e2e: they run in
-    # parallel, report independently, and are enforced by ci-gate instead.
-    if: |
-      !cancelled() &&
-      needs.quality.result == 'success' &&
-      needs.lint.result == 'success' &&
-      needs.build-web.result == 'success'
-    needs: [quality, lint, build-web]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # ── Balanced by measured runtime (target ~10min wall each) ──
-          - shard: '1'
-            specs: 'werewolf-night-block.spec.ts werewolf-night-seed-wolf.spec.ts werewolf-night-special-roles.spec.ts werewolf-night-scarlet-bee.spec.ts'
-          - shard: '2'
-            specs: 'werewolf-night-protect.spec.ts werewolf-night-gargoyle.spec.ts'
-          - shard: '3'
-            specs: 'werewolf-night-kill.spec.ts werewolf-night-special-roles-2.spec.ts'
-          - shard: '4'
-            specs: 'werewolf-night-gun-status.spec.ts werewolf-night-check-interactions.spec.ts'
-          - shard: '5'
-            specs: 'werewolf-night-check.spec.ts werewolf-night-piper.spec.ts werewolf-night-wolf-girl.spec.ts'
-          - shard: '6'
-            specs: 'resilience-reconnect.spec.ts werewolf-night-flow.spec.ts resilience-db-recovery.spec.ts'
-          # avalon runs solo: a single 10-player full-game test (~7min,
-          # 20min spec timeout) that cannot be split across shards.
-          - shard: '7'
-            specs: 'avalon.spec.ts'
-          - shard: '8'
-            specs: 'werewolf-night-completion.spec.ts pictionary.spec.ts resilience-restart.spec.ts resilience-offline-canary.spec.ts spotmatch.spec.ts decrypto.spec.ts'
-          - shard: '9'
-            specs: 'undercover.spec.ts werewolf-seating.spec.ts fibking.spec.ts fibking-responsive.spec.ts storyrelay.spec.ts drawguess.spec.ts app-entry-flow.spec.ts app-home.spec.ts werewolf-config.spec.ts werewolf-sheriff-election.spec.ts app-room-lifecycle.spec.ts room-narration.spec.ts resilience-rejoin.spec.ts'
-          - shard: '10'
-            specs: 'secrethitler.spec.ts'
-    uses: ./.github/workflows/e2e-run.yml
-    with:
-      specs: ${{ matrix.specs }}
-      shard: ${{ matrix.shard }}
-      build-web: false
-
-  merge-reports:
-    runs-on: ubuntu-latest
-    if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
-    needs: e2e
-    # This job also runs when e2e failed, so a re-run of the failed shards runs
-    # it again. A later attempt may upload a name an earlier attempt already
-    # used, and download by name picks the highest artifact ID, which is not
-    # ordered by attempt; so the Pages artifact gets one name per attempt, read
-    # by deploy-e2e-report from this output (a re-run of only the deploy job
-    # keeps the attempt that produced the artifact).
-    outputs:
-      pages-artifact: ${{ steps.pages-artifact.outputs.name }}
-    steps:
-      - uses: actions/checkout@v6.1.0
-
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
-
-      # Every artifact extracts into one tree keyed by attempt-<n>/; the
-      # selection copies each blob's highest attempt into the directory
-      # merge-reports reads (see scripts/lib/latestAttempt.mjs).
-      - name: Download blob reports
-        uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: blob-report-*
-          path: blob-report-attempts
-          merge-multiple: true
-
-      - name: Select the latest attempt of each shard's blob report
-        run: node scripts/select-latest-attempt.mjs --in blob-report-attempts --out all-blob-reports
-
-      - name: Merge reports
-        run: pnpm exec playwright merge-reports --reporter=html ./all-blob-reports
-
-      - name: Upload merged report artifact
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: playwright-report-${{ github.run_number }}-${{ github.run_attempt }}
-          path: playwright-report/
-          retention-days: 30
-
-      - name: Name the Pages artifact
-        id: pages-artifact
-        if: |
-          github.ref == 'refs/heads/main' &&
-          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
-
-      - name: Upload Pages artifact
-        if: steps.pages-artifact.outcome == 'success'
-        uses: actions/upload-pages-artifact@v5.0.0
-        with:
-          name: ${{ steps.pages-artifact.outputs.name }}
-          path: playwright-report/
-
-  failure-digest:
-    runs-on: ubuntu-latest
-    # Maintains the single E2E failure-summary comment on the PR from the
-    # per-shard failure bundles (scripts/e2e-failure-digest.mjs), and always
-    # appends the same digest to the job step summary. On push-to-main runs
-    # there is no PR, so the digest goes to the step summary only. Fork PRs
-    # also use summary-only mode because their token is read-only. Runs even
-    # when e2e failed; skipped when e2e itself was skipped or the whole run was
-    # cancelled (a superseded run must not post a misleading digest).
-    if: ${{ !cancelled() && needs.e2e.result != 'skipped' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
-    # Waits for the unit-test jobs as well as e2e: their result artifacts
-    # must exist before the downloads below run, or unit failures would be
-    # recorded only when the test jobs happened to finish first.
-    needs: [e2e, test-root, test-api-worker]
     permissions:
       contents: read
-      pull-requests: write
-      issues: write
+      deployments: write
+    concurrency:
+      group: deploy-miniapp
+      queue: max
     steps:
       - uses: actions/checkout@v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Require main head
+        id: main-head
+        uses: ./.github/actions/require-main-head
 
       - uses: actions/setup-node@v6.5.0
+        if: steps.main-head.outputs.current == 'true'
         with:
           node-version-file: '.nvmrc'
 
-      # Every shard that ran tests uploads a bundle (empty when green) named
-      # per run attempt, its files under attempt-<n>/. The downloads extract
-      # every artifact into one tree and the digest reads each file's highest
-      # attempt (scripts/lib/latestAttempt.mjs), marking data that comes from
-      # an earlier attempt. A pattern with no matches downloads nothing and
-      # leaves the directory absent, which the digest reads as "no bundles";
-      # with a successful e2e result every shard uploaded one, so reading none
-      # fails the digest instead.
-      - name: Download failure bundles
-        uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: failure-bundle-*
-          path: failure-bundles-in
-          merge-multiple: true
-
-      - name: Download unit test results
-        uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: test-results-*
-          path: test-results-in
-          merge-multiple: true
-
-      - name: Post failure digest to the PR
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      - name: Reconcile WeChat development upload since last success
+        if: steps.main-head.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          node scripts/e2e-failure-digest.mjs
-          --bundles failure-bundles-in
-          --test-results test-results-in
-          --pr ${{ github.event.pull_request.number }}
-          --repo ${{ github.repository }}
-          --run-url ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          --run-attempt ${{ github.run_attempt }}
-          --e2e-result ${{ needs.e2e.result }}
-
-      - name: Write failure digest to the step summary (fork PRs)
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-        run: >-
-          node scripts/e2e-failure-digest.mjs
-          --bundles failure-bundles-in
-          --test-results test-results-in
-          --run-url ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          --run-attempt ${{ github.run_attempt }}
-          --e2e-result ${{ needs.e2e.result }}
-
-      # Push runs also maintain the rolling flake-ledger issue (--ledger):
-      # e2e flaky/failures plus unit failures, aggregated per test in the
-      # issue body. Record-only; see scripts/e2e-failure-digest.mjs.
-      - name: Write failure digest to the step summary (push runs)
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >-
-          node scripts/e2e-failure-digest.mjs
-          --bundles failure-bundles-in
-          --test-results test-results-in
-          --repo ${{ github.repository }}
-          --run-url ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          --run-id ${{ github.run_id }}
-          --run-attempt ${{ github.run_attempt }}
-          --e2e-result ${{ needs.e2e.result }}
-          --ledger
+          MINIAPP_UPLOAD_KEY: ${{ secrets.MINIAPP_UPLOAD_KEY }}
+        run: node scripts/deploy-miniapp.mjs
 
   deploy-e2e-report:
     runs-on: ubuntu-latest
     if: |
-      needs.merge-reports.result == 'success' &&
+      !cancelled() && needs.tests.outputs.pages-artifact != '' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: merge-reports
+    needs: tests
     permissions:
       contents: read
       pages: write
@@ -984,7 +320,7 @@ jobs:
         id: deploy
         uses: actions/deploy-pages@v5.0.1
         with:
-          artifact_name: ${{ needs.merge-reports.outputs.pages-artifact }}
+          artifact_name: ${{ needs.tests.outputs.pages-artifact }}
 
       - name: Add report link to summary
         if: steps.main-head.outputs.current == 'true'
@@ -992,29 +328,3 @@ jobs:
           echo "## 📊 Playwright Report" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "👉 [View Report](${{ steps.deploy.outputs.page_url }})" >> $GITHUB_STEP_SUMMARY
-
-  # The single stable required status check (ruleset "push to main"
-  # requires the context "ci-gate"). It aggregates the jobs that define
-  # "mergeable" so the ruleset names ONE context instead of every matrix
-  # shard — the matrices can grow or shrink without rotting the ruleset.
-  # Any needed job that fails, is cancelled, or is skipped turns this
-  # gate red; decoupled jobs therefore stay individually visible AND
-  # collectively enforced.
-  ci-gate:
-    name: ci-gate
-    runs-on: ubuntu-latest
-    if: always()
-    needs:
-      [quality, lint, links, actions-lock, test-root, test-api-worker, catalogues, e2e, e2e-visual]
-    steps:
-      - name: Assert every required job succeeded
-        # Reads every job in `needs`, so the list above is the only place that names them.
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          jq -r 'to_entries[] | "\(.key)=\(.value.result)"' <<<"$NEEDS"
-          jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null || {
-            echo "::error::ci-gate: at least one required job did not succeed"
-            exit 1
-          }
-          echo "ci-gate: all required jobs succeeded"

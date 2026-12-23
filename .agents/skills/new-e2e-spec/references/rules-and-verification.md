@@ -30,7 +30,8 @@ CI only, workers 2 on CI, reporters `html` + failure bundle (CI
 passes its own reporter list and must re-name the bundle reporter),
 `trace: retain-on-failure`, `screenshot: only-on-failure`. Projects:
 `chromium` (ignores `fibking-responsive.spec`) and `small-mobile`
-(320×640, matches `home` / `config` / `fibking-responsive` specs).
+(320×640, matches `home` / `config` / `fibking-responsive` specs). A new player screen also
+joins the `visual-viewports` screenshot matrix (`e2e/visual/visual.spec.ts`, tag `@viewports`).
 Two web servers (API on :8787, web on :8081); base URL single
 source `E2E_BASE_URL`, default `http://localhost:8081`.
 
@@ -49,7 +50,7 @@ gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>
 The job calls the single reusable implementation
 (`e2e-run.yml`, `shard: single`, `build-web: true`), which validates
 the spec file exists under `e2e/specs/` (bare filename, no `/`)
-before installing anything. The `e2e` matrix in `ci.yml` calls the
+before installing anything. The `e2e` matrix in `ci-tests.yml` calls the
 same workflow with space-separated spec lists and `build-web: false`
 (it serves the `packages/web/dist` artifact from the `build-web`
 job) and lists every spec in `e2e/specs/` exactly once across its

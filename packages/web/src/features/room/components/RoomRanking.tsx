@@ -235,17 +235,19 @@ export function RoomRanking(props: RoomRankingProps) {
               </span>
               <RankingAvatar avatar={row.avatar} look="row" />
               <span className="room-ranking-who">
-                <span className="room-ranking-name">{row.displayName}</span>
-                {row.tag !== undefined && (
-                  <Badge tone="muted" size="xs">
-                    {row.tag}
-                  </Badge>
-                )}
-                {row.isSelf && (
-                  <Badge tone="self" size="xs">
-                    你
-                  </Badge>
-                )}
+                <span className="room-ranking-title-line">
+                  <span className="room-ranking-name">{row.displayName}</span>
+                  {row.tag !== undefined && (
+                    <Badge tone="muted" size="xs">
+                      {row.tag}
+                    </Badge>
+                  )}
+                  {row.isSelf && (
+                    <Badge tone="self" size="xs">
+                      你
+                    </Badge>
+                  )}
+                </span>
                 {row.detail !== undefined && (
                   <span className="room-ranking-detail">{row.detail}</span>
                 )}

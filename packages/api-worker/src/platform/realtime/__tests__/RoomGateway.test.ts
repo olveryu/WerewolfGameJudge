@@ -45,6 +45,7 @@ function createState() {
 function createCommittedDispatch(commandId: string): CommandDispatch {
   return {
     kind: 'decided',
+    diagnostic: { roomCode: '1234', gameType: 'werewolf', revision: 4, source: 'user' },
     result: createRoomCommandResult({
       kind: 'committed',
       commandId,
@@ -83,6 +84,7 @@ function createSocketPair(): CollectedSocket {
 
 function createCtx(sockets: WebSocket[]): DurableObjectState {
   return {
+    id: { toString: () => IDENTITY.roomId },
     setWebSocketAutoResponse: () => {},
     acceptWebSocket: (socket: WebSocket) => {
       socket.accept();
@@ -464,12 +466,14 @@ describe('RoomGateway delivery and failure reporting', () => {
       expect.objectContaining({
         msg: 'websocket peer already left; delivery skipped',
         messageType: 'COMMAND_RESULT',
-        commandId: 'cmd-1',
-        commandType: 'room.seat.take',
-        userId: 'user-a',
+        roomId: IDENTITY.roomId,
+        gameType: 'werewolf',
+        revision: 4,
         roomCode: '1234',
+        userId: 'user-a',
       }),
     );
+    expect(JSON.stringify(info.mock.calls)).not.toMatch(/cmd-1|room\.seat/);
     expect(trafficIndexes(traffic)).not.toContain('websocket:COMMAND_RESULT');
 
     gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
@@ -500,8 +504,8 @@ describe('RoomGateway delivery and failure reporting', () => {
     expect(infoLines(errors)).toContainEqual(
       expect.objectContaining({
         msg: 'websocket send failed',
-        errorMessage: 'send failed',
-        userId: 'user-a',
+        roomId: IDENTITY.roomId,
+        revision: 4,
         roomCode: '1234',
         messageType: 'SYNC_RESULT',
       }),
@@ -538,13 +542,11 @@ describe('RoomGateway delivery and failure reporting', () => {
     expect(capture.mock.calls[0]?.[0]).toBe(failure);
     expect(infoLines(errors)).toEqual([
       expect.objectContaining({
-        errorMessage: 'dispatch failed',
-        commandId: 'cmd-1',
+        roomId: IDENTITY.roomId,
         roomCode: '1234',
-        userId: 'user-a',
       }),
     ]);
-    expect(JSON.stringify(errors.mock.calls)).not.toContain('private-name');
+    expect(JSON.stringify(errors.mock.calls)).not.toMatch(/private-name|user-a|cmd-1|room\.seat/);
   });
 
   it('does not classify projection or encoding errors as socket failures', async () => {
@@ -584,7 +586,9 @@ describe('RoomGateway delivery and failure reporting', () => {
       vi.spyOn(failed.server, 'send').mockImplementation(() => {
         throw new TypeError('send failed');
       });
-      gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
+      expect(gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take')).toBe(
+        1,
+      );
       await waitFor(
         'remaining recipient',
         () => healthy.messages.length === 1 && failed.closes.length === 1,
@@ -613,10 +617,20 @@ describe('RoomGateway peer Close frame', () => {
     const { gateway } = createGateway([socket.server]);
     await gateway.accept(socket.server, 'user-a', 1000);
     const close = vi.spyOn(socket.server, 'close');
+    const info = vi.spyOn(console, 'info');
 
     gateway.handleClose(socket.server, 4001, 'bye', true);
 
     expect(close).toHaveBeenCalledExactlyOnceWith(4001, 'bye');
+    expect(JSON.stringify(info.mock.calls)).not.toMatch(/bye|creation-1/);
+    expect(infoLines(info)).toContainEqual(
+      expect.objectContaining({
+        roomId: IDENTITY.roomId,
+        userId: 'user-a',
+        code: 4001,
+        wasClean: true,
+      }),
+    );
   });
 
   it('answers a reserved code without one and leaves an abnormal closure alone', async () => {

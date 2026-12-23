@@ -4,21 +4,17 @@ import './PictionaryStage.css';
 
 import {
   createPictionaryCommand,
-  getPictionaryTaskForSeat,
   type PictionaryPublicCommand,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
+import { useState } from 'react';
 
+import type { SeatDrawing } from '@/features/drawing/model/useSeatDrawingDraft';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { useRelayInputs } from '@/features/room/model/relayEditors';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 
-import {
-  type PictionaryTaskInput,
-  usePictionaryAutoSubmission,
-} from '../hooks/usePictionaryAutoSubmission';
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryEndedStage, PictionaryGalleryStage } from './PictionaryGalleryStage';
 import { PictionaryTaskStage } from './PictionaryTaskStage';
@@ -33,6 +29,10 @@ interface PictionaryStageProps {
   readonly remainingSeconds: number | null;
   /** The settle is overdue past its grace period: the host may retry it. */
   readonly isOverdue: boolean;
+  readonly submitSequence: ReadyRoomSession<
+    PictionaryState,
+    PictionaryPublicCommand
+  >['submitSequence'];
   readonly session: PictionaryRoomSession;
   /** The room's single-flight submit; seat actions pass `{ controlledSeat }`. */
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
@@ -59,36 +59,14 @@ function PictionaryStageContent({
   remainingSeconds,
   isOverdue,
   session,
+  submitSequence,
   submit,
   openReview,
 }: PictionaryStageProps) {
   if (state.phase === 'lobby') {
     throw new Error('[FAIL-FAST] Pictionary lobby must use the shared seat workspace');
   }
-  const inputs = useRelayInputs<PictionaryTaskInput>(
-    (seat, value) => {
-      if (typeof value === 'string' ? value === '' : !value.elements.length) return null;
-      const current = session.getSnapshot();
-      if (!current.room || !current.room.state.roundId)
-        throw new Error('Missing Pictionary editor identity');
-      const task = getPictionaryTaskForSeat(current.room.state, seat);
-      if (!task) throw new Error('Missing Pictionary editor task');
-      return {
-        roomId: current.identity.room.roomId,
-        userId,
-        roundId: current.room.state.roundId,
-        stepIndex: current.room.state.stepIndex,
-        chainId: task.chain.id,
-        seat,
-      };
-    },
-    (seat) =>
-      state.phase !== 'answering' &&
-      (state.phase !== 'settling' ||
-        getPictionaryTaskForSeat(state, seat)?.chain.entries[state.stepIndex] !== undefined),
-  );
-  const autoSubmission = usePictionaryAutoSubmission(state, userId, session, inputs);
-
+  const [inputs] = useState(() => new Map<number, string | SeatDrawing>());
   if (state.phase === 'gallery') {
     return (
       <div className="pictionary-stage">
@@ -123,17 +101,18 @@ function PictionaryStageContent({
         isOverdue={isOverdue}
         isHost={isHost}
         retryKey={retryKey}
-        waitingLabel="等待推进…"
+        waitingLabel={state.phase === 'answering' ? null : '等待推进…'}
       />
       <PictionaryTaskStage
         inputs={inputs}
+        submitSequence={submitSequence}
+        session={session}
         state={state}
         effectiveSeat={effectiveSeat}
         controlledSeat={controlledSeat}
         userId={userId}
         submit={submit}
-        isExpired={remainingSeconds === 0}
-        autoSubmission={autoSubmission}
+        remainingSeconds={remainingSeconds}
       />
     </div>
   );

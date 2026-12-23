@@ -261,7 +261,7 @@ function decideWerewolfCommandRules(
           actor.value.seat,
           command.gameSequence,
           command.submission,
-          context.randomSeed,
+          context,
         ),
         context,
         true,

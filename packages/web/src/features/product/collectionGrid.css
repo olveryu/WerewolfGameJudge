@@ -1,0 +1,29 @@
+/*
+ * The collection grids' one column rule (appearance, unlocks, shard exchange; collectionGrid.ts).
+ * Columns follow the grid's own width, not the viewport: as many cells of at least
+ * --size-collection-cell-min as fit, never fewer than three (a 320px phone keeps the row of three
+ * the first-screen count assumes) and never more than five (the grid is capped at
+ * --size-max-content-width, where five cells stay legible). auto-fill keeps a short last row at
+ * the same cell size.
+ */
+.collection-grid {
+  --collection-grid-gap: var(--space-small);
+
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      min(
+        max(var(--size-collection-cell-min), calc((100% - 4 * var(--collection-grid-gap)) / 5)),
+        calc((100% - 2 * var(--collection-grid-gap)) / 3)
+      ),
+      1fr
+    )
+  );
+  gap: var(--collection-grid-gap);
+}
+
+/* Cells with a caption under the art take the wider gap. */
+.collection-grid[data-spacing='captioned'] {
+  --collection-grid-gap: var(--space-medium);
+}

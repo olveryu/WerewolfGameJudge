@@ -36,7 +36,6 @@ import {
   handleAdvanceSheriffElection,
   handleCancelSheriffRegistration,
   handleCastSheriffVote,
-  handleClearSheriffElectionDeadline,
   handleCompleteSheriffElection,
   handleRegisterSheriffCandidate,
   handleSetSheriffElectionDeadline,
@@ -112,8 +111,6 @@ export function gameReducer(state: GameState, action: StateAction): GameState {
       return handleAdvanceSheriffElection(state, action);
     case 'SET_SHERIFF_ELECTION_DEADLINE':
       return handleSetSheriffElectionDeadline(state, action);
-    case 'CLEAR_SHERIFF_ELECTION_DEADLINE':
-      return handleClearSheriffElectionDeadline(state, action);
     case 'COMPLETE_SHERIFF_ELECTION':
       return handleCompleteSheriffElection(state, action);
     // ── Inline trivial cases ─────────────────────────────

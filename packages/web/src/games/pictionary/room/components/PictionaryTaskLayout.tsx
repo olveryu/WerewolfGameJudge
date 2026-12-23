@@ -11,32 +11,34 @@ import {
   DrawingCanvas,
   type DrawingCanvasGameProps,
 } from '@/features/drawing/components/DrawingCanvas';
+import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
+import type { SeatDrawing } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
-import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
+import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import { pictionaryDrawingPainter } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
 
-import type { PictionaryTaskInput } from '../hooks/usePictionaryAutoSubmission';
-
-/** Phone-sized stage column shared by every Pictionary task and waiting surface. */
-export const PICTIONARY_STAGE_MAX_WIDTH = 430;
-
 /** Props shared by the text and drawing task views. */
 export interface PictionaryTaskViewProps {
-  readonly inputs: RelayEditorInputs<PictionaryTaskInput>;
+  readonly inputs: Map<number, string | SeatDrawing>;
   readonly state: PictionaryState;
   readonly task: PictionaryTask;
   readonly effectiveSeat: number;
+  readonly session: PictionaryRoomSession;
+  readonly submitSequence: ReadyRoomSession<
+    PictionaryState,
+    PictionaryPublicCommand
+  >['submitSequence'];
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
   readonly controlledSeat: number | null;
-  readonly isExpired: boolean;
+  readonly remainingSeconds: number | null;
 }
 
 /** Fits a 4:3 child into the remaining task area without cropping, top-aligned under the heading. */
 export function PictionaryTaskMedia({ children }: { readonly children: ReactNode }) {
   return (
-    <div className="pictionary-task-media">
-      <div className="pictionary-task-media-fit">{children}</div>
+    <div className={`pictionary-task-media ${DRAWING_FIT_BOX_CLASS}`}>
+      <div className={DRAWING_FIT_CLASS}>{children}</div>
     </div>
   );
 }

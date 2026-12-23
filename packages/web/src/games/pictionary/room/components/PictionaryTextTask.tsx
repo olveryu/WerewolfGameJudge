@@ -8,14 +8,14 @@ import {
   type PictionaryTask,
 } from '@game-judge/game-engine/games/pictionary/public';
 import { randomPick } from '@game-judge/game-engine/platform/random';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
-import { formSubmission, useKeyGroupContext } from '@/components/keyGroup';
-import { ReadyToggleButton } from '@/components/ReadyToggleButton';
+import { useKeyGroupContext } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
+import { RelayPromptChoices } from '@/features/room/components/RelayPromptChoices';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
+import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
@@ -24,11 +24,7 @@ import IconCreateOutline from '~icons/ion/create-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryDrawingImage } from './PictionaryDrawingImage';
-import {
-  PICTIONARY_STAGE_MAX_WIDTH,
-  PictionaryTaskMedia,
-  type PictionaryTaskViewProps,
-} from './PictionaryTaskLayout';
+import { PictionaryTaskMedia, type PictionaryTaskViewProps } from './PictionaryTaskLayout';
 
 const PICTIONARY_OPENING_PROMPT_EXAMPLES = [
   '月球上的猫',
@@ -137,11 +133,6 @@ function PreviousDrawing({
   );
 }
 
-/**
- * Opening prompt (step 0) or guess of the previous drawing, with a ready toggle; Enter submits.
- * The opening prompt's field sits in the body and joins the footer form with `form`, so Enter is
- * the form's own implicit submission (an IME's Enter never submits).
- */
 export function PictionaryTextTask({
   inputs,
   state,
@@ -149,21 +140,23 @@ export function PictionaryTextTask({
   effectiveSeat,
   submit,
   controlledSeat,
-  isExpired,
+  remainingSeconds,
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('画画接龙写字');
-  const formId = useId();
   const [text, setText] = useState(() => {
     const input = inputs.get(effectiveSeat);
     if (input !== undefined && typeof input !== 'string') {
       throw new Error('[FAIL-FAST] Expected Pictionary text input');
     }
-    return input ?? '';
+    const entry = task.chain.entries[state.stepIndex];
+    return input ?? (entry?.kind === 'text' ? entry.text : '');
   });
   const [openingPromptExample] = useState(() => randomPick(PICTIONARY_OPENING_PROMPT_EXAMPLES));
   const isOpeningPrompt = state.stepIndex === 0;
-  const isReady = state.readySeats.includes(effectiveSeat);
+  const [revising, setRevising] = useState(false);
+  const editing = revising || !state.readySeats.includes(effectiveSeat);
+  const busy = commands.holds('any');
   if (isOpeningPrompt && task.previousEntry !== null) {
     throw new Error('[FAIL-FAST] Opening Pictionary prompt cannot have previous context');
   }
@@ -175,35 +168,41 @@ export function PictionaryTextTask({
     inputs.set(effectiveSeat, nextText);
   };
 
-  const canComplete = isValidPictionaryText(text);
-  const readyKey = commandSubmitKey(
+  const isChoosing = task.promptChoices.length > 0;
+  const canEdit = editing && !busy && remainingSeconds !== 0;
+  const canComplete = isChoosing ? task.promptChoices.includes(text) : isValidPictionaryText(text);
+  const submitKey = commandSubmitKey(
     PICTIONARY_ACTION_KEYS.taskReady,
-    isReady ? '继续编辑' : '完成编辑',
-    (actionKey) =>
-      submit(
-        isReady ? '继续编辑' : '完成编辑',
-        createPictionaryCommand(
-          state,
-          { type: 'pictionary.task.ready.set', isReady: !isReady },
-          effectiveSeat,
-        ),
-        { controlledSeat, durable: true, actionKey },
-      ),
+    '完成编辑',
+    async (actionKey) => {
+      if (!canEdit || !canComplete) return;
+      const ok = await submit(
+        '完成编辑',
+        createPictionaryCommand(state, { type: 'pictionary.text.submit', text }, effectiveSeat),
+        { controlledSeat, actionKey },
+      );
+      if (ok) setRevising(false);
+    },
   );
 
-  const field = (
+  const field = isChoosing ? (
+    <RelayPromptChoices
+      choices={task.promptChoices}
+      value={text}
+      disabled={!canEdit}
+      onChange={updateText}
+    />
+  ) : (
     <TextField
       value={text}
       onChange={(event) => updateText(event.target.value)}
       // readOnly, not a disabled fieldset: the field keeps focus and the phone keyboard while
       // the room's work runs (DESIGN.md 按键, registered).
-      readOnly={isReady || commands.holds('any') || isExpired}
+      readOnly={!canEdit}
       maxLength={PICTIONARY_TEXT_MAX_LENGTH}
       placeholder={copy.placeholder}
       aria-label={copy.fieldName}
-      enterKeyHint="done"
       autoComplete="off"
-      form={isOpeningPrompt ? formId : undefined}
       data-testid={TESTIDS.pictionaryTextInput}
     />
   );
@@ -212,39 +211,26 @@ export function PictionaryTextTask({
     <RoomTaskFrame
       gameType="pictionary"
       header={
-        <RoomTaskHeading icon={copy.icon} title={copy.title} description={copy.description} />
+        <RoomTaskHeading
+          icon={copy.icon}
+          title={isChoosing ? '给下一棒出题' : copy.title}
+          description={isChoosing ? '下一棒会把你选的题词画出来。' : copy.description}
+        />
       }
-      maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={
-        <>
-          {isReady && (
-            <RoomWaitingCard
-              variant="inline"
-              title="已提交，等待其他玩家"
-              testId={TESTIDS.pictionaryReadyStatus}
-            />
-          )}
-          <form
-            id={formId}
-            className="pictionary-answer-row"
-            // Enter submits through the submit key: while the command runs that key is busy and
-            // swallows the click the implicit submission dispatches at it, so this never re-enters.
-            onSubmit={formSubmission(commands, readyKey).onSubmit}
-          >
-            {!isOpeningPrompt && field}
-            <ReadyToggleButton
-              type="submit"
-              isReady={isReady}
-              submit={readyKey}
-              disabled={(!isReady && !canComplete) || isExpired}
-              data-testid={TESTIDS.pictionaryTextSubmitButton}
-            >
-              {isReady ? '继续编辑' : '完成编辑'}
-            </ReadyToggleButton>
-          </form>
-        </>
+        <SubmissionControls
+          inlineField={isOpeningPrompt ? null : field}
+          remainingSeconds={remainingSeconds}
+          editing={editing}
+          busy={busy}
+          disabled={!canComplete}
+          submitKey={submitKey}
+          onEdit={() => setRevising(true)}
+          submitTestId={TESTIDS.pictionaryTextSubmitButton}
+          editTestId={TESTIDS.pictionaryTextSubmitButton}
+        />
       }
     >
       {context === null

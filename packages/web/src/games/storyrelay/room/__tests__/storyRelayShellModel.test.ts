@@ -112,7 +112,6 @@ function shellFor(
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),
@@ -152,7 +151,6 @@ describe('createStoryRelayRoomShellModel', () => {
       capabilities: caps,
       onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
-      onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
       gachaStatus: undefined,
       onUserActionPress: vi.fn(),
@@ -204,7 +202,6 @@ describe('createStoryRelayRoomShellModel', () => {
       capabilities: caps,
       onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
-      onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
       gachaStatus: undefined,
       onUserActionPress: vi.fn(),
@@ -241,7 +238,6 @@ describe('createStoryRelayRoomShellModel', () => {
       capabilities: capabilities(),
       onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
-      onTitleLongPress: vi.fn(),
       user: { id: 'u1', avatarUrl: null },
       gachaStatus: null,
       onUserActionPress: vi.fn(),
@@ -300,7 +296,7 @@ describe('createStoryRelayRoomShellModel', () => {
     });
   });
 
-  it.each(['answering', 'settling', 'transition'] as const)(
+  it.each(['answering', 'transition'] as const)(
     'leaves the bottom panel and the host task card empty for the %s stage',
     (phase) => {
       const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase } });

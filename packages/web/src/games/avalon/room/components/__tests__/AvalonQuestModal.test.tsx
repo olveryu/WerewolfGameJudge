@@ -70,7 +70,6 @@ function renderModal(
   remainingSeconds: number | null = null,
   /** The `actionKey` of the room command in flight; undefined when none is. */
   pendingActionKey: string | null | undefined = undefined,
-  isOverdue = false,
   isHost = false,
 ) {
   const onPlay = vi.fn((_play: AvalonPlay) => Promise.resolve(true));
@@ -83,8 +82,7 @@ function renderModal(
   const utils = render(
     <AvalonQuestModal
       viewModel={questViewModel(overrides)}
-      remainingSeconds={remainingSeconds}
-      isOverdue={isOverdue}
+      deadlineAt={remainingSeconds === null ? null : Date.now() + 1000 * remainingSeconds}
       isHost={isHost}
       playKey={(play) =>
         commandSubmitKey(AVALON_ACTION_KEYS.questPlay(play), '提交', () => onPlay(play))
@@ -156,23 +154,24 @@ describe('AvalonQuestModal', () => {
   });
 
   it('shows the reveal countdown once every play is in', () => {
-    const { getByTestId } = renderModal({}, 3);
-    expect(getByTestId('avalon-quest-countdown')).toHaveTextContent('已全部出牌，3 秒后揭晓');
+    const { getByRole } = renderModal({}, 3);
+    expect(getByRole('timer')).toHaveTextContent('3 秒后揭晓');
   });
 
-  it('hides the reveal countdown once the deadline is reached', () => {
-    const { queryByTestId } = renderModal({ pendingPlaySeats: [] }, 0);
-    expect(queryByTestId('avalon-quest-countdown')).toBeNull();
+  it('closes changes when the deadline is reached', () => {
+    const { getByRole, getByTestId } = renderModal({ pendingPlaySeats: [] }, 0);
+    expect(getByRole('timer')).toHaveTextContent('揭晓中…');
+    expect(getByTestId(TESTIDS.avalonQuestSuccess)).toBeDisabled();
   });
 
   it('shows the settle rescue to the host once overdue', () => {
-    const { getByTestId, onRetry } = renderModal({}, 0, undefined, true, true);
+    const { getByTestId, onRetry } = renderModal({}, -10, undefined, true);
     fireEvent.click(getByTestId(TESTIDS.stageSettleRescueRetryButton));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('shows the waiting hint and no retry button to non-hosts once overdue', () => {
-    const { getByTestId, queryByTestId } = renderModal({}, 0, undefined, true, false);
+    const { getByTestId, queryByTestId } = renderModal({}, -10);
     expect(getByTestId(TESTIDS.stageSettleRescue)).toHaveTextContent(/等待房主处理/);
     expect(queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
   });

@@ -46,7 +46,8 @@ cp -R packages/web/dist dist
 if [ -n "${SENTRY_AUTH_TOKEN:-}" ]; then
   VERSION="werewolfjudge@$(node -p "require('./package.json').version")"
   echo "📡 上传 source maps → Sentry release: $VERSION"
-  npx sentry-cli sourcemaps inject dist/assets/
+  # vite build stamps the debug IDs into the chunks (@sentry/vite-plugin), so no inject step
+  # rewrites the scripts after the boot splash has listed their sizes.
   npx sentry-cli sourcemaps upload dist/assets/ \
     --release="$VERSION" \
     --org=edwin-47 \
@@ -58,5 +59,8 @@ else
   find dist -name '*.map' -delete
   echo "⏭️  跳过 Sentry source maps（SENTRY_AUTH_TOKEN 未设置）"
 fi
+
+# The scripts that ship must still be the size the boot splash lists.
+node packages/web/scripts/check-boot-assets.mjs dist
 
 echo "✅ 构建完成"

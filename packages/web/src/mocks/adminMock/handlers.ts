@@ -26,6 +26,7 @@ import {
 } from '@/features/admin/model/adminRewards';
 import { maintenanceSchema } from '@/features/maintenance/maintenance';
 
+import { DIAGNOSTICS_LOOKBACK_MS, diagnosticsPage } from './roomDiagnostics';
 import {
   type AdminMockRewards,
   createAdminMockState,
@@ -376,6 +377,29 @@ export const adminMockHandlers = [
       page,
       limit,
     });
+  }),
+  http.get(`${apiOrigin}/admin/rooms/:code/diagnostics`, ({ request }) => {
+    const failure = authorizedResponse(request);
+    if (failure !== null) return failure;
+    const roomCode = pathSegment(request, 2);
+    if (roomCode === undefined) return adminError('本地模拟房间路径无效', 404);
+    const query = new URL(request.url).searchParams;
+    const source = query.get('source');
+    const until = Date.parse(query.get('until') ?? '');
+    if ((source !== 'client' && source !== 'server') || Number.isNaN(until))
+      return adminError('本地模拟诊断参数无效', 400);
+    const roomId = query.get('roomId');
+    const since = query.get('since');
+    return HttpResponse.json(
+      diagnosticsPage({
+        roomCode,
+        roomId,
+        source,
+        from: since === null ? until - DIAGNOSTICS_LOOKBACK_MS : Date.parse(since),
+        to: until,
+        cursor: query.get('cursor'),
+      }),
+    );
   }),
   http.get(`${apiOrigin}/admin/rooms/:code/players`, ({ request }) => {
     const failure = authorizedResponse(request);

@@ -22,6 +22,7 @@ const PRODUCTION_GAME_TYPES = [
   'decrypto',
   'toolbox',
   'drawbluff',
+  'forehead',
 ] as const;
 
 describe('client game home production filter', () => {

@@ -19,6 +19,7 @@ import { createDecryptoClientModule } from '@/games/decrypto/module';
 import { createDrawbluffClientModule } from '@/games/drawbluff/module';
 import { createDrawGuessClientModule } from '@/games/drawguess/module';
 import { createFibClientModule } from '@/games/fibking/module';
+import { createForeheadClientModule } from '@/games/forehead/module';
 import type {
   ClientGameModule,
   ClientGameModuleDependencies,
@@ -50,6 +51,7 @@ const CLIENT_GAME_FACTORIES: ClientGameFactories = {
   decrypto: createDecryptoClientModule,
   toolbox: createToolboxClientModule,
   drawbluff: createDrawbluffClientModule,
+  forehead: createForeheadClientModule,
 };
 
 interface ClientGameModules {

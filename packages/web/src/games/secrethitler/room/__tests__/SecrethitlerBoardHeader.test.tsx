@@ -33,6 +33,7 @@ import {
   sendSecrethitlerSeatCommand,
   startSecrethitlerTestGame,
 } from '@/test-utils/secrethitlerState';
+import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import * as alertPresets from '@/utils/alertPresets';
@@ -87,13 +88,12 @@ it('shows voting progress and keeps policy rules interactive until the result is
         state: state,
         view: getSecrethitlerViewModel(state, null),
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );
   expect(screen.getByText('政府投票中')).toBeInTheDocument();
   expect(screen.getByText('已投 2/8')).toBeInTheDocument();
-  expect(screen.getByText('未投票：3号 4号 5号 6号 7号 8号')).toBeInTheDocument();
+  expect(screen.getByText(wholeText('未投票：3号 4号 5号 6号 7号 8号'))).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /自由派政策第1张.*查看规则/ }));
   expect(screen.getByRole('dialog', { name: '自由派政策 1' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '关闭自由派政策 1' }));
@@ -103,6 +103,7 @@ it('shows voting progress and keeps policy rules interactive until the result is
     phase: {
       ...state.phase,
       votes: { 0: 'ja', 1: 'nein', 2: 'ja', 3: 'ja', 4: 'ja', 5: 'ja', 6: 'ja', 7: 'ja' },
+      deadlineAt: Date.now() + 5000,
     },
   } satisfies SecrethitlerState;
   rerender(
@@ -111,11 +112,11 @@ it('shows voting progress and keeps policy rules interactive until the result is
         state: complete,
         view: getSecrethitlerViewModel(complete, null),
         actionMessage: null,
-        remainingSeconds: 4,
       })}
     />,
   );
-  expect(screen.getByText('已全部投票，4 秒后揭晓')).toBeInTheDocument();
+  expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+  expect(screen.queryByText('已投 8/8')).toBeNull();
   expect(screen.queryByText(/未投票：/)).not.toBeInTheDocument();
 });
 
@@ -391,7 +392,6 @@ it('explains policy effects without dismissing the room tracks', async () => {
         state: state,
         view: getSecrethitlerViewModel(state, 0),
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );
@@ -435,7 +435,6 @@ it('keeps terminal details behind the shared record dialog and preserves results
         state: state,
         view: view,
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );

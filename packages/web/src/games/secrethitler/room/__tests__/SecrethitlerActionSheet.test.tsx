@@ -315,6 +315,26 @@ it('submits a vote directly and closes after success', async () => {
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
 });
 
+it('locks both choices when the vote deadline has passed', () => {
+  const state = fixture('voting');
+  if (state.phase.kind !== 'voting') throw new Error('Expected voting');
+  const input = props(
+    {
+      ...state,
+      phase: {
+        ...state.phase,
+        votes: { 0: 'ja', 1: 'nein', 2: 'ja', 3: 'ja', 4: 'ja', 5: 'ja', 6: 'ja', 7: 'ja' },
+        deadlineAt: Date.now() - 1000,
+      },
+    },
+    1,
+  );
+  render(<SecrethitlerActionSheet open screen={input} />);
+  expect(screen.getByRole('timer')).toHaveTextContent('揭晓中…');
+  expect(screen.getByRole('button', { name: '赞成' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '反对' })).toBeDisabled();
+});
+
 it('renders vote choice cards with distinct images and no ballot selected yet', () => {
   const state = fixture('voting');
   render(<SecrethitlerActionSheet open screen={props(state, 1)} />);

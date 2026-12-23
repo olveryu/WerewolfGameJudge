@@ -3,7 +3,7 @@
  * Second-origin static server for the web bundle's assets (Sentry 7B/7Y/7E follow-up, D-4).
  *
  * Production serves index.html from werewolfgamer.com and every hashed asset from the
- * npmmirror CDN (`WEB_ASSET_BASE`, ci.yml build-web), so the page and its assets are
+ * npmmirror CDN (`WEB_ASSET_BASE`, ci-tests.yml build-web), so the page and its assets are
  * cross-origin. The e2e servers are same-origin, which hid the tainted-canvas class of bug.
  * The visual gate builds with `WEB_ASSET_BASE=http://127.0.0.1:<port>/` and this server
  * answers on that port with the CORS and caching response headers npmmirror sends (checked with

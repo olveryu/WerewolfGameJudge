@@ -4,6 +4,12 @@ import type { GameConfigSchema } from '../../../platform/config/configSchema';
 import { isValidConfig } from '../../../platform/config/configSchema';
 import type { PictionaryGameType } from '../../../platform/protocol/gameTypes';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
+import type { RelayPhase } from '../../../platform/room/relay/types';
+import {
+  RELAY_WORD_DEFAULTS,
+  type RelayWordConfig,
+  relayWordFields,
+} from '../../../platform/room/relay/words';
 import type { RoomProfileUpdate, RoomSeatProfile } from '../../../platform/room/roster';
 import {
   countOccupiedSeats,
@@ -21,31 +27,23 @@ export const PICTIONARY_DRAWING_WIDTH = 1024;
 export const PICTIONARY_DRAWING_HEIGHT = 768;
 export const PICTIONARY_DRAWING_MAX_BYTES = 2 * 1024 * 1024;
 
-export const PICTIONARY_DRAWING_DURATIONS = [60, 90, 120, 180, 300, null] as const;
-export const PICTIONARY_GUESS_DURATIONS = [15, 30, 45, 60, null] as const;
 export const PICTIONARY_TRANSITION_DURATIONS = [0, 3, 5, 10, 15] as const;
 export const PICTIONARY_GALLERY_ITEM_DURATIONS = [3, 5, 8, 10, null] as const;
 
-export type PictionaryDrawingDuration = (typeof PICTIONARY_DRAWING_DURATIONS)[number];
-export type PictionaryGuessDuration = (typeof PICTIONARY_GUESS_DURATIONS)[number];
 export type PictionaryTransitionDuration = (typeof PICTIONARY_TRANSITION_DURATIONS)[number];
 export type PictionaryGalleryItemDuration = (typeof PICTIONARY_GALLERY_ITEM_DURATIONS)[number];
-export type PictionaryPhase =
-  'lobby' | 'answering' | 'settling' | 'transition' | 'gallery' | 'ended';
+export type PictionaryPhase = RelayPhase;
 export type PictionaryExpectedEntryKind = 'text' | 'drawing';
 
-export interface PictionaryConfig {
+export interface PictionaryConfig extends RelayWordConfig {
   readonly numberOfPlayers: number;
-  readonly drawingDurationSeconds: PictionaryDrawingDuration;
-  readonly guessDurationSeconds: PictionaryGuessDuration;
   readonly transitionDurationSeconds: PictionaryTransitionDuration;
   readonly galleryItemDurationSeconds: PictionaryGalleryItemDuration;
 }
 
 export const DEFAULT_PICTIONARY_CONFIG: PictionaryConfig = {
   numberOfPlayers: PICTIONARY_DEFAULT_PLAYERS,
-  drawingDurationSeconds: 120,
-  guessDurationSeconds: 45,
+  ...RELAY_WORD_DEFAULTS,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,
 };
@@ -58,18 +56,7 @@ export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
       min: PICTIONARY_MIN_PLAYERS,
       max: PICTIONARY_MAX_PLAYERS,
     },
-    drawingDurationSeconds: {
-      kind: 'duration',
-      label: '绘画时间',
-      hint: '默认 120 秒，足够画清重点',
-      values: PICTIONARY_DRAWING_DURATIONS,
-    },
-    guessDurationSeconds: {
-      kind: 'duration',
-      label: '文字作答时间',
-      hint: '用于开场出题和看图猜词',
-      values: PICTIONARY_GUESS_DURATIONS,
-    },
+    ...relayWordFields('玩家出题'),
     transitionDurationSeconds: {
       kind: 'duration',
       label: '每棒间隔',
@@ -172,12 +159,14 @@ export interface PictionaryState extends BaseGameState<PictionaryGameType> {
   readonly roster: RosterMap<PictionaryHumanSeat>;
   readonly roundNumber: number;
   readonly roundId: string | null;
+  readonly promptWords: readonly string[];
+  readonly dealFailed: boolean;
   readonly participants: readonly PictionaryParticipant[];
   readonly seatOrder: readonly number[];
   readonly stepOffsets: readonly number[];
   readonly stepIndex: number;
   readonly deadlineAt: number | null;
-  /** Seats that marked their local draft ready during the current answering phase. */
+  /** Seats with an accepted submission for the current answering step. */
   readonly readySeats: readonly number[];
   readonly reservations: readonly PictionaryDrawingReservation[];
   readonly chains: readonly PictionaryChain[];
@@ -186,6 +175,7 @@ export interface PictionaryState extends BaseGameState<PictionaryGameType> {
 }
 
 export interface PictionaryTask {
+  readonly promptChoices: readonly string[];
   readonly chainIndex: number;
   readonly chain: PictionaryChain;
   readonly expectedKind: PictionaryExpectedEntryKind;

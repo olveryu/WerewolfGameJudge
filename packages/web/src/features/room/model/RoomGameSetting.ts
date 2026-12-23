@@ -16,3 +16,24 @@ export function createAdultWordsSettingRow(config: {
 }): RoomGameSetting {
   return { label: ADULT_WORDS_FIELD.label, value: config.includesAdultWords ? '开' : '关' };
 }
+
+interface RelayWordSettings {
+  readonly wordSource: 'normal' | 'absurd' | 'free';
+  readonly includesAdultWords: boolean;
+}
+
+export function isRelayFieldVisible(key: string, config: RelayWordSettings): boolean {
+  return key !== 'includesAdultWords' || config.wordSource !== 'free';
+}
+
+export function createRelayWordSettings(
+  config: RelayWordSettings,
+  freeLabel: string,
+): readonly RoomGameSetting[] {
+  const label = '题目来源';
+  if (config.wordSource === 'free') return [{ label, value: freeLabel }];
+  return [
+    { label, value: config.wordSource === 'normal' ? '正常' : '离谱' },
+    createAdultWordsSettingRow(config),
+  ];
+}

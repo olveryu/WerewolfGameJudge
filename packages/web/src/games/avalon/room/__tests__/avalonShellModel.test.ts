@@ -157,7 +157,6 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: 'host', avatarUrl: null },
     gachaStatus: { normalPacks: 3, goldenPacks: 2 },
     onUserActionPress: vi.fn(),
@@ -183,7 +182,6 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onViewRolePress: vi.fn(),
     nightActions: [],
     nightMessage: null,
-    settleCountdownSeconds: null,
     onOpenVotePress: vi.fn(),
     onOpenQuestPress: vi.fn(),
     onPreselectTeamPress: vi.fn(),
@@ -783,12 +781,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     if (running.state.phase.kind !== 'vote' || running.state.phase.deadlineAt === null) {
       throw new Error('expected the armed vote phase');
     }
-    const armed = shellFor(running, voter, { settleCountdownSeconds: 4 });
-    expect(armed.message).toBe('已全部投票，4 秒后揭晓');
-    // At 0 the sentence waits for the reveal.
-    expect(shellFor(running, voter, { settleCountdownSeconds: 0 }).message).toBe(
-      '已全部投票，等待揭晓',
-    );
+    expect(shellFor(running, voter).message).toBeNull();
   });
 
   it('quest: only team members get the play button, and no card content ever leaks', () => {
@@ -840,12 +833,8 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     if (running.state.phase.kind !== 'quest' || running.state.phase.deadlineAt === null) {
       throw new Error('expected the armed quest phase');
     }
-    const armed = shellFor(running, evil, { settleCountdownSeconds: 3 });
-    expect(armed.message).toBe('已全部出牌，3 秒后揭晓');
-    // At 0 the sentence waits for the reveal.
-    expect(shellFor(running, evil, { settleCountdownSeconds: 0 }).message).toBe(
-      '已全部出牌，等待揭晓',
-    );
+    expect(shellFor(running, evil).message).toBeNull();
+    expect(shellFor(running, outsider).message).toBeNull();
   });
 
   it('lady: holder sees the result, target waits, and the result remains private', () => {

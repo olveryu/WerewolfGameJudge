@@ -51,6 +51,13 @@ describe('StageSettleRescue', () => {
     expect(screen.queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
   });
 
+  it('leaves waiting feedback to the HUD without hiding an overdue retry', () => {
+    renderRescue({ waitingLabel: null, isOverdue: false });
+    expect(screen.queryByTestId(TESTIDS.stageSettleRescue)).toBeNull();
+    renderRescue({ waitingLabel: null });
+    expect(screen.getByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeEnabled();
+  });
+
   it('gives the host the retry once overdue', () => {
     const { onRetry } = renderRescue();
     const retry = screen.getByTestId(TESTIDS.stageSettleRescueRetryButton);

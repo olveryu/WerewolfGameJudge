@@ -1,4 +1,5 @@
-name: Reward Thumbs Bake
+name: Maintenance · Reward Thumbnails
+run-name: Reward thumbnails · ${{ inputs.mode }} · ${{ github.ref_name }}
 
 # Bakes the reward stills of frames, seat flairs, seat entrances and pets (scripts/reward-thumbs/).
 # Run it after a spec change fails the stills' drift gate
