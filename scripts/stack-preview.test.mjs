@@ -1,13 +1,18 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
-import { retirementPaths, workerConfig } from './stack-cloud.mjs';
+import {
+  requireNativeResolver,
+  retirementPaths,
+  uploadPair,
+  workerConfig,
+} from './stack-cloud.mjs';
 import { publish, reconcile } from './stack-lifecycle.mjs';
 import { checkCapacity, openRegistry } from './stack-registry.mjs';
 import { ownerLabel, requested, review } from './stack-review.mjs';
@@ -150,7 +155,7 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
     expect(await review(read, true)).toBeNull();
     ci.display_title = 'PR #713 · game';
     writeFileSync(path, dispatch(ci));
-    expect(await review(read, true)).toBeNull();
+    expect(await review(read, true)).toMatchObject({ build: '123', buildAttempt: '2' });
     ci.updated_at = build.updated_at;
     expect(await review(read, true)).toMatchObject({ pr: '713', build: '123' });
     ci.updated_at = '2026-12-22T12:40:00Z';
@@ -223,6 +228,29 @@ it('uses the labeled push CI artifact without a standalone run and rejects stale
   expect(noLabel).toHaveBeenCalledTimes(2);
   ci.run_attempt++;
   expect(await review(read, true)).toBeNull();
+});
+
+it('rejects missing and legacy origin resolvers before provisioning', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-resolver-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'resolver.ts');
+  expect(() => requireNativeResolver(dir)).toThrow('Sync the PR');
+  writeFileSync(path, 'const match = /wwgj-pr-/.exec(location.origin);');
+  expect(() => requireNativeResolver(dir)).toThrow('Sync the PR');
+  copyFileSync('packages/web/src/config/api.ts', path);
+  expect(() => requireNativeResolver(dir)).not.toThrow();
+});
+
+it('stops after revocation during seeding or API upload', async () => {
+  const api = vi.fn();
+  const site = vi.fn();
+  const check = vi.fn().mockResolvedValue(false);
+  expect(await uploadPair(check, api, site)).toBe(false);
+  expect(api).not.toHaveBeenCalled();
+  check.mockResolvedValueOnce(true);
+  expect(await uploadPair(check, api, site)).toBe(false);
+  expect(api).toHaveBeenCalledOnce();
+  expect(site).not.toHaveBeenCalled();
 });
 
 it('never infers ownership from database names alone', async () => {

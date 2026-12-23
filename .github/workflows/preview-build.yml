@@ -47,6 +47,7 @@ jobs:
           mkdir preview
           node --input-type=module -e "import { wordSeedSql } from './scripts/seed-words.mjs'; process.stdout.write(wordSeedSql)" > preview/words.sql
           cp "$RUNNER_TEMP/bundle/index.js" preview/api.mjs
+          cp packages/web/src/config/api.ts preview/resolver.ts
           cp -R packages/api-worker/migrations preview/migrations
           mv dist preview/site
       - uses: actions/upload-artifact@v7.0.2

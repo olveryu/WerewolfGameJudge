@@ -113,6 +113,25 @@ export function workerConfig(name, uuid) {
   };
 }
 
+/** Reject pre-native branches without executing any fork code in the publisher. */
+export function requireNativeResolver(source) {
+  const path = join(source, 'resolver.ts');
+  if (
+    !lstatSync(path, { throwIfNoEntry: false })?.isFile() ||
+    !readFileSync(path).equals(readFileSync('packages/web/src/config/api.ts'))
+  )
+    throw new Error('Sync the PR with main to include the current native preview resolver');
+}
+
+/** Recheck after seeding and again between the two independently visible uploads. */
+export async function uploadPair(check, uploadApi, uploadSite) {
+  if (!(await check())) return false;
+  await uploadApi();
+  if (!(await check())) return false;
+  await uploadSite();
+  return true;
+}
+
 async function provision(stack, domain) {
   const { name, uuid } = stack;
   const source = join(process.env.RUNNER_TEMP, 'stack');
@@ -175,7 +194,6 @@ async function provision(stack, domain) {
     }
     await cloud('r2/buckets', 'POST', { name });
     const preview = ['preview', '--name', name, '--ignore-base-config', '--config'];
-    run(...preview, 'api.json', '--secrets-file', 'secrets.json');
     writeFileSync(
       join(dir, 'web.json'),
       JSON.stringify({
@@ -185,7 +203,14 @@ async function provision(stack, domain) {
         assets: { directory: resolve('dist'), not_found_handling: 'single-page-application' },
       }),
     );
-    run(...preview, 'web.json');
+    if (
+      !(await uploadPair(
+        review,
+        () => run(...preview, 'api.json', '--secrets-file', 'secrets.json'),
+        () => run(...preview, 'web.json'),
+      ))
+    )
+      return null;
     await smoke(api, site);
     return site;
   } finally {
@@ -218,6 +243,7 @@ async function smoke(api, site) {
 async function deploy() {
   const revision = await review();
   if (!revision) return;
+  requireNativeResolver(join(process.env.RUNNER_TEMP, 'stack'));
   const { pr, sha } = revision;
   const name = `wwgj-pv-${pr}-${process.env.CI_RUN_ID}-${process.env.CI_ATTEMPT}`;
   if (!registration.test(name)) throw new Error('Invalid preview name');

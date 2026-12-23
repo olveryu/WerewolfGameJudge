@@ -108,17 +108,21 @@ export async function eligible(inputs, run, read) {
       passed(read, latest, 'fork')
     );
   }
-  return Boolean(await reviewRun(read, true, run));
+  return (await reviewRun(read, true, run)) || false;
 }
 
-async function enqueue(env, inputs, installation, key) {
+async function enqueue(env, inputs, installation, key, pair) {
   const id = env.DELIVERIES.idFromName(`${env.MODE}:${inputs.operation}:${inputs.pr}:${key}`);
   const response = await env.DELIVERIES.get(id).fetch('https://delivery.internal/', {
     method: 'POST',
-    body: JSON.stringify({ inputs, installation, mode: env.MODE }),
+    body: JSON.stringify({ inputs, installation, mode: env.MODE, pair }),
   });
   if (!response.ok)
     throw new Error(`Cannot persist ${inputs.operation} for #${inputs.pr}: ${response.status}`);
+}
+
+function revisionPair(decision) {
+  return `${decision.ci}:${decision.build}-${decision.buildAttempt}:${decision.labelId}`;
 }
 
 /** Serialize the durable receipt, not GitHub network I/O. */
@@ -173,7 +177,18 @@ export class Delivery {
       (String(run.id) === inputs.run_id &&
         String(run.run_attempt) === inputs.attempt &&
         run.head_sha === inputs.sha);
-    if (current && (await eligible(inputs, run, read))) {
+    const decision = current && (await eligible(inputs, run, read));
+    if (decision && inputs.operation === 'stack' && !receipt.pair) {
+      // Either completion can observe the ready pair first, even within one second.
+      const pair = revisionPair(decision);
+      await enqueue(
+        this.env,
+        { ...inputs, run_id: decision.build, attempt: decision.buildAttempt },
+        installation,
+        `pair:${pair}`,
+        pair,
+      );
+    } else if (decision && (!receipt.pair || receipt.pair === revisionPair(decision))) {
       if (mode === 'live') {
         const cache = inputs.operation === 'cache';
         const path = `actions/workflows/${cache ? 'cleanup-caches' : 'fork-preview'}.yml`;

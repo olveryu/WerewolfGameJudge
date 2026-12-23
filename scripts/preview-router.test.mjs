@@ -147,6 +147,89 @@ it('authenticates raw bytes, persists before I/O, and recovers a lost dispatch r
   });
 });
 
+it('joins same-second completions even when the higher-ID build saw pending CI', async () => {
+  const { env, deliveries } = harness();
+  env.MODE = 'live';
+  const actor = { id: 1 };
+  const label = { name: 'full-stack-preview' };
+  const time = '2026-12-20T12:00:00Z';
+  const ci = {
+    ...run,
+    head_repository: repository,
+    actor,
+    triggering_actor: actor,
+    created_at: time,
+    updated_at: time,
+  };
+  const standalone = {
+    ...ci,
+    id: 456,
+    path: '.github/workflows/preview-build.yml',
+    display_title: 'Build full-stack PR #713',
+  };
+  const pr = {
+    ...pull,
+    user: actor,
+    head: { ...pull.head, repo: repository },
+    base: { ref: 'main', repo: { owner: actor } },
+    labels: [label],
+  };
+  const dispatch = vi.fn();
+  let ready = false;
+  vi.stubGlobal('fetch', async (url, init) => {
+    if (url.endsWith('/14/access_tokens')) return Response.json({ token: 'fixture' });
+    if (url.endsWith('/pulls/713')) return Response.json(pr);
+    if (url.includes('/issues/713/events?'))
+      return Response.json([{ id: 10, event: 'labeled', actor, label, created_at: time }]);
+    if (url.endsWith('/runs/123')) return Response.json(ci);
+    if (url.endsWith('/runs/456')) return Response.json(standalone);
+    if (url.includes('ci-pr.yml/runs?'))
+      return Response.json({
+        total_count: 1,
+        workflow_runs: [ready ? ci : { ...ci, conclusion: null }],
+      });
+    if (url.includes('preview-build.yml/runs?'))
+      return Response.json({ total_count: 1, workflow_runs: [standalone] });
+    if (url.includes('/attempts/2/jobs?'))
+      return Response.json({ total_count: 1, jobs: [{ name: 'ci-gate', conclusion: 'success' }] });
+    if (url.includes('/456/artifacts?'))
+      return Response.json({
+        total_count: 1,
+        artifacts: [{ id: 555, name: 'stack-713-2', expired: false }],
+      });
+    if (url.endsWith('/dispatches')) {
+      dispatch(JSON.parse(init.body).inputs);
+      return new Response(null, { status: 204 });
+    }
+    throw new Error(url);
+  });
+  for (const event of [standalone, ci]) {
+    ready = event === ci;
+    const body = JSON.stringify({ ...payload, workflow_run: event });
+    await worker.fetch(
+      new Request('https://example.org/github', {
+        method: 'POST',
+        body,
+        headers: {
+          'x-hub-signature-256': `sha256=${createHmac('sha256', env.WEBHOOK_SECRET).update(body).digest('hex')}`,
+          'x-github-event': 'workflow_run',
+        },
+      }),
+      env,
+    );
+    await [...deliveries.values()].at(-1).alarm();
+  }
+  expect(deliveries.size).toBe(3);
+  await [...deliveries.values()].at(-1).alarm();
+  expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+    operation: 'stack',
+    pr: '713',
+    run_id: '456',
+    attempt: '2',
+    sha: run.head_sha,
+  });
+});
+
 it('schedules cleanup only for abandoned resources and closed PR caches, never main caches', async () => {
   const { env, deliveries } = harness();
   const entries = [{ ref: 'refs/heads/main' }];

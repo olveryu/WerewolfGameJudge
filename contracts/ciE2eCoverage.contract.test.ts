@@ -516,9 +516,25 @@ describe('CI production deployment gates', () => {
       expect(steps.slice(0, gateIndex).map((step) => step.uses)).toEqual([
         expect.stringMatching(/^actions\/checkout@/),
       ]);
-      expect(steps.slice(gateIndex + 1).map((step) => step.if)).toEqual(
-        steps.slice(gateIndex + 1).map(() => MAIN_HEAD_GATE),
-      );
+      const uploadGate = steps.findIndex((step) => step.id === 'upload-head');
+      if (deploymentJob === 'deploy-frontend') {
+        expect(uploadGate).toBeGreaterThan(gateIndex);
+        expect(rawSteps[uploadGate]).toEqual({
+          name: 'Recheck main before Pages upload',
+          id: 'upload-head',
+          if: MAIN_HEAD_GATE,
+          uses: './.github/actions/require-main-head',
+        });
+        expect(steps[uploadGate + 1]?.uses).toMatch(/^cloudflare\/wrangler-action@/);
+      } else expect(uploadGate).toBe(-1);
+      for (const [index, step] of steps.entries()) {
+        if (index > gateIndex)
+          expect(step.if).toBe(
+            uploadGate !== -1 && index > uploadGate
+              ? `${MAIN_HEAD_GATE} && steps.upload-head.outputs.current == 'true'`
+              : MAIN_HEAD_GATE,
+          );
+      }
     },
   );
 

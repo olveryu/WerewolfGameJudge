@@ -1848,18 +1848,14 @@ it('missing documentation index anchors fail before registering or creating any 
   assert.equal(fs.existsSync(path.join(root, 'docs/demoproto-game-design.md')), false);
 });
 
-it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier'))).each([
-  {
-    group: 'night',
-    scenarios: FULL_TOOLCHAIN_SCENARIOS.filter(({ name }) => nightProfiles.has(name)),
-  },
-  {
-    group: 'combined',
-    scenarios: FULL_TOOLCHAIN_SCENARIOS.filter(({ name }) => !nightProfiles.has(name)),
-  },
-])(
-  '$group toolchain: generated output passes format, lint, typecheck, engine and client tests',
-  ({ group, scenarios }) => {
+it
+  .skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))
+  .each(['night', 'combined'])(
+  '%s toolchain: generated output passes format, lint, typecheck, engine and client tests',
+  (group) => {
+    const scenarios = FULL_TOOLCHAIN_SCENARIOS.filter(
+      ({ name }) => nightProfiles.has(name) === (group === 'night'),
+    );
     // The fixture-repo cases above structurally cannot catch shaping
     // defects: without node_modules both shaping passes skip silently.
     // This case generates in a copy of the real tree (dependencies

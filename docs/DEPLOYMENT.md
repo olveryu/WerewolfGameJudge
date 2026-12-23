@@ -362,9 +362,12 @@ rewrites hashed JavaScript or boot metadata. Add sample data to
 registered game for a nonempty general draw pool. No PR seed script runs in the
 deployment job. On a labeled push the read-only build runs inside PR CI and its
 artifact belongs to that CI attempt. Adding the label separately starts only the
-preview build, without rerunning CI. For that path the later successful completion
-starts deployment (run ID breaks timestamp ties). Both attempts, the PR and
-artifact are checked again before publication. If the artifact expires, rerun
+preview build, without rerunning CI. Either completion can resolve a ready pair;
+one receipt per CI attempt, build attempt and label event dispatches the build.
+The trusted publisher compares the packaged resolver with main before provisioning;
+sync older branches and rerun the build if their resolver differs or is missing.
+Both attempts, the PR and artifact are checked again before each Worker upload
+and activation. If the artifact expires, rerun
 all jobs of the workflow that produced it. The frontend and API are separate
 native Worker Previews on `wwgj-sandbox-web` and `wwgj-sandbox` with base config
 ignored, per-revision secrets and isolated Durable Objects. D1 and R2 are provisioned
@@ -509,7 +512,7 @@ Frontend release is split into two jobs so the slow part overlaps with the test 
 1. Builds `game-engine` for the Pages Functions bundle.
 2. Downloads `frontend-release-dist` instead of rebuilding, so the HTML matches the published assets.
 3. Verifies every file under `dist/assets` byte-for-byte against the CDN.
-4. Deploys `dist/` to the `werewolfgamejudge` Cloudflare Pages project.
+4. Rechecks the main head immediately before deploying `dist/` to the `werewolfgamejudge` Cloudflare Pages project.
 5. Rechecks the current main head, then promotes that exact version to npm `latest`. Failure here does not roll back Pages. Check trusted-publisher permissions and rerun the job only for the current main head.
 
 This order prevents production HTML from referencing an asset package that the CDN cannot yet serve. A commit that fails `ci-gate` leaves an unreferenced `werewolf-judge-cdn` version on npm; it is never deployed.

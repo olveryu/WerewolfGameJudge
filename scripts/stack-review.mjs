@@ -158,10 +158,9 @@ export async function reviewRun(read, identify, event) {
   }
   if (!(Date.parse(build.created_at) >= Date.parse(label.created_at)))
     return superseded(`PR #${pr} build predates the current label`);
-  const [last] = [build, latest].sort(
-    (a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id,
-  );
-  if (last.id !== event.id || last.run_attempt !== event.run_attempt) {
+  if (
+    ![build, latest].some((run) => run.id === event.id && run.run_attempt === event.run_attempt)
+  ) {
     if (identify) return null;
     return superseded(`newer CI or build for ${event.head_sha}`);
   }
@@ -203,7 +202,15 @@ export async function reviewRun(read, identify, event) {
       process.env.CI_REVISION !== ci)
   )
     throw new Error('Approved CI attempt or preview artifact changed');
-  return { pr, artifact, ci, build: String(build.id), sha: build.head_sha, labelId };
+  return {
+    pr,
+    artifact,
+    ci,
+    build: String(build.id),
+    buildAttempt: String(build.run_attempt),
+    sha: build.head_sha,
+    labelId,
+  };
 }
 
 if (process.argv?.[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
