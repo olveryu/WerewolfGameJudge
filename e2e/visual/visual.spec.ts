@@ -1377,22 +1377,21 @@ declare global {
 }
 
 /**
- * Records every window `error` event from the first script on, and every console error. A
- * ResizeObserver loop is reported as a window `error` event without an error object; Chromium's
- * `pageerror` leaves it out, so the window's own event is the record.
+ * Records every window `error` event from the first script on. A ResizeObserver loop is reported
+ * as a window `error` event without an error object; Chromium's `pageerror` leaves it out, so the
+ * window's own event is the record. Uncaught exceptions also fail the test through
+ * `failOnPageError`; console errors are not recorded here, since the local worker answers the
+ * load-timing beacon with 500 on every screen (its `LOAD_TIMING` binding is undefined).
  */
-async function recordPageErrors(page: Page): Promise<string[]> {
+async function recordWindowErrors(page: Page): Promise<string[]> {
   const errors: string[] = [];
   await page.exposeFunction('reportWindowError', (message: string) => {
-    errors.push(`window error: ${message}`);
+    errors.push(message);
   });
   await page.addInitScript(() => {
     window.addEventListener('error', (event) => {
       void window.reportWindowError(event.message);
     });
-  });
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console error: ${message.text()}`);
   });
   return errors;
 }
@@ -1421,7 +1420,7 @@ async function readDetailsSpan(
  * columns, and the resize raises no error (a ResizeObserver loop shows up as one).
  */
 async function expectExpandedRoomFollowsResize(page: Page): Promise<void> {
-  const errors = await recordPageErrors(page);
+  const errors = await recordWindowErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const unexpected = await loadAdminRooms(page);
   await expandRoomParticipants(page);
