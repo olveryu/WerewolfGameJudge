@@ -1934,19 +1934,11 @@ it
 
       // A generated game draws only its own art. Before it exists, its home module fails at load
       // naming its missing box picture; with it, the reveal module fails at load naming the
-      // missing line art, then (with line art) the missing card portrait, and with both but no
-      // role portraits the portrait import fails to resolve — never a silent borrow. Then the
-      // clearly named fixtures go in.
+      // missing line art, then the missing card portrait and each missing role portrait.
       const identityProbe = generatedGames.find(({ features }) => features.identity === 'private');
-      const nightProbe = generatedGames.find(
-        ({ features }) => features.night === 'narrated' && features.identity !== 'private',
-      );
+      const nightProbe = generatedGames.find(({ features }) => features.night === 'narrated');
       assert.ok(identityProbe !== undefined);
-      const portraitProbes = [identityProbe];
-      if (group === 'night') {
-        assert.ok(nightProbe !== undefined);
-        portraitProbes.push(nightProbe);
-      }
+      assert.ok(nightProbe !== undefined);
       expectMissingArtFailures(root, [
         {
           testPath: 'src/games/__tests__/homeProductionFilter.contract.test.ts',
@@ -1972,17 +1964,26 @@ it
         },
       ]);
       for (const { gameId, features } of generatedGames) {
-        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['cardPortrait']);
+        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), [
+          'cardPortrait',
+          'portrait',
+        ]);
       }
-      expectMissingArtFailures(
-        root,
-        portraitProbes.map(({ gameId, features }) => ({
-          testPath: `src/games/${gameId}/room/__tests__/${gameId}GuidanceMatrix.test.ts`,
-          message: `assets/avatars/web/${gameId}-${features.identity === 'private' ? SCAFFOLD_IDENTITY_ID : SCAFFOLD_NIGHT_ROLE_ID}.webp`,
-        })),
-      );
-      for (const { gameId, features } of generatedGames) {
-        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['portrait']);
+      // Both roles can share one game. Leave exactly one import unresolved per run.
+      for (const [gameId, roleId] of [
+        [identityProbe.gameId, SCAFFOLD_IDENTITY_ID],
+        [nightProbe.gameId, SCAFFOLD_NIGHT_ROLE_ID],
+      ]) {
+        const message = `assets/avatars/web/${gameId}-${roleId}.webp`;
+        const target = path.join(root, message);
+        fs.unlinkSync(target);
+        expectMissingArtFailures(root, [
+          {
+            testPath: `src/games/${gameId}/room/__tests__/${gameId}GuidanceMatrix.test.ts`,
+            message,
+          },
+        ]);
+        fs.writeFileSync(target, FIXTURE_PORTRAIT_WEBP);
       }
 
       const webTestPaths = [
