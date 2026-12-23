@@ -1330,6 +1330,16 @@ async function routeAdminApi(page: Page): Promise<string[]> {
 /** Signs in to the admin workspace (a stored credential) and waits for the rooms directory. */
 async function openAdminRooms(page: Page): Promise<string[]> {
   await page.clock.setFixedTime(ADMIN_NOW);
+  return loadAdminRooms(page);
+}
+
+/**
+ * The rooms directory on the real clock. Under Playwright's fixed clock, WebKit with the iPhone
+ * description delivers no ResizeObserver notification after a viewport change (a bare page
+ * observing one div sees none), so a journey that resizes the window opens the page here; it
+ * compares no time text.
+ */
+async function loadAdminRooms(page: Page): Promise<string[]> {
   const unexpected = await routeAdminApi(page);
   await page.addInitScript(([key, credential]) => window.localStorage.setItem(key, credential), [
     prefixedStorageKey(ADMIN_PASSWORD_KEY),
@@ -1360,6 +1370,84 @@ async function expandRoomParticipants(page: Page): Promise<void> {
   await page.mouse.move(0, 0);
 }
 
+declare global {
+  interface Window {
+    reportWindowError(message: string): Promise<void>;
+  }
+}
+
+/**
+ * Records every window `error` event from the first script on, and every console error. A
+ * ResizeObserver loop is reported as a window `error` event without an error object; Chromium's
+ * `pageerror` leaves it out, so the window's own event is the record.
+ */
+async function recordPageErrors(page: Page): Promise<string[]> {
+  const errors: string[] = [];
+  await page.exposeFunction('reportWindowError', (message: string) => {
+    errors.push(`window error: ${message}`);
+  });
+  await page.addInitScript(() => {
+    window.addEventListener('error', (event) => {
+      void window.reportWindowError(event.message);
+    });
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console error: ${message.text()}`);
+  });
+  return errors;
+}
+
+/** The expanded room's details cell span, and the header cells the table declares and draws. */
+async function readDetailsSpan(
+  page: Page,
+  code: string,
+): Promise<{ span: number; declared: number; drawn: number }> {
+  return page.getByTestId(TESTIDS.adminRoomDetail(code)).evaluate((detail) => {
+    const cell = detail.closest('td');
+    const header = cell?.closest('table')?.tHead?.rows[0];
+    if (cell == null || header === undefined) throw new Error('Details cell outside its table');
+    const cells = [...header.cells];
+    return {
+      span: cell.colSpan,
+      declared: cells.length,
+      drawn: cells.filter((column) => getComputedStyle(column).display !== 'none').length,
+    };
+  });
+}
+
+/**
+ * A room stays expanded while the window crosses the narrow table's breakpoints both ways (a turn
+ * of the phone, a foldable opened and closed): its details cell keeps spanning exactly the drawn
+ * columns, and the resize raises no error (a ResizeObserver loop shows up as one).
+ */
+async function expectExpandedRoomFollowsResize(page: Page): Promise<void> {
+  const errors = await recordPageErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const unexpected = await loadAdminRooms(page);
+  await expandRoomParticipants(page);
+  const wide = await readDetailsSpan(page, '1001');
+  expect(wide.drawn, 'every column drawn in a wide window').toBe(wide.declared);
+  expect(wide.span).toBe(wide.drawn);
+  await page.setViewportSize({ width: 390, height: 664 });
+  // The span follows a resize observer; headless WebKit can deliver its notification a second or
+  // more after the resize.
+  await expect
+    .poll(async () => {
+      const narrow = await readDetailsSpan(page, '1001');
+      return narrow.drawn < narrow.declared && narrow.span === narrow.drawn;
+    }, 'columns stepped aside and the span on the drawn ones')
+    .toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect
+    .poll(async () => {
+      const back = await readDetailsSpan(page, '1001');
+      return back.drawn === back.declared && back.span === back.drawn;
+    }, 'every column back and the span over all of them')
+    .toBe(true);
+  expect(errors).toEqual([]);
+  expect(unexpected).toEqual([]);
+}
+
 async function lookUpDeletedRoom(page: Page): Promise<void> {
   await page.getByTestId(TESTIDS.adminRoomLookupCode).fill(DELETED_ROOM_CODE);
   await page.getByTestId(TESTIDS.adminRoomLookupSubmit).click();
@@ -1382,6 +1470,10 @@ test.describe('Visual — admin rooms and diagnosis', () => {
     await expandRoomParticipants(page);
     await expectPage(page, 'admin-rooms-expanded');
     expect(unexpected).toEqual([]);
+  });
+
+  test('admin rooms, a room expanded across window resizes', async ({ page }) => {
+    await expectExpandedRoomFollowsResize(page);
   });
 
   test('admin room diagnosis: opened, a row expanded, anomalies only', async ({ page }) => {
@@ -1442,6 +1534,9 @@ for (const viewport of ADMIN_VIEWPORTS) {
     test(`admin rooms with a room expanded at ${size}`, async ({ page }) => {
       const unexpected = await openAdminRooms(page);
       await expandRoomParticipants(page);
+      // A short window opens the details below its first screen: bring them into the shot.
+      await page.getByTestId(TESTIDS.adminRoomDetail('1001')).scrollIntoViewIfNeeded();
+      await page.mouse.move(0, 0);
       await expectPage(page, `admin-rooms-expanded__${size}`);
       expect(unexpected).toEqual([]);
     });
@@ -1462,6 +1557,10 @@ test.describe('Visual — admin rooms, WebKit iPhone', { tag: '@webkit-iphone' }
     await expandRoomParticipants(page);
     await expectPage(page, 'admin-rooms-expanded-webkit-iphone');
     expect(unexpected).toEqual([]);
+  });
+
+  test('admin rooms, a room expanded across window resizes, WebKit', async ({ page }) => {
+    await expectExpandedRoomFollowsResize(page);
   });
 });
 

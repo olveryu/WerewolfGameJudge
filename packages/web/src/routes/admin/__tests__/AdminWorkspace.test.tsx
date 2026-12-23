@@ -1423,13 +1423,16 @@ describe('admin workspace', () => {
     vi.mocked(fetchRooms).mockResolvedValue({ rooms: [room], total: 1, page: 1, limit: 50 });
     vi.mocked(fetchRoomPlayers).mockResolvedValue({ players: [] });
     let resize: (() => void) | undefined;
+    const observed: Element[] = [];
     vi.stubGlobal(
       'ResizeObserver',
       class {
         constructor(callback: () => void) {
           resize = callback;
         }
-        observe(): void {}
+        observe(target: Element): void {
+          observed.push(target);
+        }
         disconnect(): void {}
       },
     );
@@ -1446,8 +1449,12 @@ describe('admin workspace', () => {
     const detail = (await screen.findByRole('heading', { name: '#1234 · 参与者' })).closest('td');
     if (detail === null) throw new Error('Details cell not found');
     const table = screen.getByRole('table', { name: '房间目录' });
+    // The header row, whose box the span leaves alone (Primitives.tsx spanDrawnColumns).
+    expect(observed).toContain(table.querySelector('thead tr'));
     const declared = table.querySelectorAll('thead th').length;
-    expect(detail.colSpan).toBe(declared - 3);
+    const secondary = table.querySelectorAll('thead th.admin-secondary-column').length;
+    expect(secondary).toBeGreaterThan(0);
+    expect(detail.colSpan).toBe(declared - secondary);
     narrow.remove();
     const notify = resize;
     if (notify === undefined) throw new Error('The details cell observes no resize');
