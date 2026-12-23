@@ -7,11 +7,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
-import { advanceApproval, cancelObsolete } from './stack-approval.mjs';
-import { matchesGrant, workerConfig } from './stack-cloud.mjs';
+import { workerConfig } from './stack-cloud.mjs';
 import { publish, reconcile } from './stack-lifecycle.mjs';
 import { checkCapacity, openRegistry } from './stack-registry.mjs';
-import { requested, review } from './stack-review.mjs';
+import { ownerLabel, requested, review } from './stack-review.mjs';
 
 const name = 'wwgj-pr-713-1234-1';
 const build = {
@@ -24,15 +23,25 @@ const build = {
   head_repository: { id: 5 },
   head_branch: 'feature',
   run_attempt: 2,
+  actor: { id: 10 },
+  triggering_actor: { id: 10 },
+  created_at: '2026-12-22T12:15:00Z',
   run_number: 8,
   updated_at: '2026-12-22T12:30:00Z',
 };
 const pull = {
   state: 'open',
-  user: { id: 10 },
+  user: { id: 20 },
   base: { ref: 'main', repo: { id: 1, owner: { id: 10 } } },
   labels: [{ name: 'full-stack-preview' }],
   head: { ref: 'feature', repo: { id: 5 }, sha: build.head_sha },
+};
+const label = {
+  id: 44,
+  event: 'labeled',
+  label: { name: 'full-stack-preview' },
+  actor: { id: 10 },
+  created_at: '2026-12-22T12:14:00Z',
 };
 
 afterEach(() => vi.unstubAllEnvs());
@@ -54,6 +63,23 @@ it.each([
   expect(result.stderr).toContain(`${operation}: missing ${source}`);
 });
 
+it('only accepts the last owner label across pages, removal and reopening', async () => {
+  const events = Array.from({ length: 100 }, () => label);
+  const read = async (key) => (key.endsWith('page=1') ? events : events.slice(100));
+  expect(await ownerLabel('713', pull, read)).toEqual(label);
+  const next = [];
+  const history = async (key) => (key.endsWith('page=1') ? events : next);
+  next.push(
+    { event: 'unlabeled', id: 45, label: label.label },
+    { ...label, id: 46, actor: { id: 20 } },
+  );
+  expect(await ownerLabel('713', pull, history)).toBeNull();
+  next.push({ ...label, id: 47 }, { event: 'closed', id: 48 }, { event: 'reopened', id: 49 });
+  expect(await ownerLabel('713', pull, history)).toBeNull();
+  next.push({ ...label, id: 50 });
+  expect(await ownerLabel('713', pull, history)).toMatchObject({ id: 50 });
+});
+
 it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_requests', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'preview-event-'));
   try {
@@ -63,6 +89,9 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
     const ci = {
       ...build,
       path: '.github/workflows/ci-pr.yml',
+      display_title: 'PR #713 · game',
+      actor: { id: 20 },
+      triggering_actor: { id: 20 },
       id: 456,
       run_number: 6,
       updated_at: '2026-12-22T12:20:00Z',
@@ -75,44 +104,33 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
       [`actions/workflows/preview-build.yml/runs?event=pull_request&head_sha=${build.head_sha}&per_page=100`]:
         { total_count: 1, workflow_runs: [build] },
       'pulls/713': pull,
-      'issues/713/events?per_page=100&page=1': [
-        { id: 44, event: 'labeled', label: { name: 'full-stack-preview' } },
-      ],
+      'issues/713/events?per_page=100&page=1': [label],
       [`actions/workflows/ci-pr.yml/runs?event=pull_request&head_sha=${build.head_sha}&per_page=100`]:
         { total_count: 1, workflow_runs: [ci] },
     };
     const read = async (key) => records[key];
     expect(await review(read, true)).toMatchObject({ pr: '713', ci: '456-2', artifact: '19' });
     vi.stubEnv('PR_NUMBER', '713')
-      .stubEnv('PREVIEW_SESSION', '713:5:10:44:feature')
+      .stubEnv('PREVIEW_LABEL_ID', '44')
       .stubEnv('CI_REVISION', '456-2')
       .stubEnv('ARTIFACT_ID', '19')
-      .stubEnv('PREVIEW_AUTOMATIC', 'false')
       .stubEnv('BUILD_ID', '123');
     await expect(review(read)).resolves.toMatchObject({ sha: build.head_sha });
-    const ownerRun = { ...build, actor: { id: 10 } };
-    const ownerCi = { ...ci, actor: { id: 10 } };
-    const ownerPull = { ...pull, base: { ...pull.base, repo: { id: 5, owner: { id: 10 } } } };
-    const ownerRead = async (key) => {
-      if (key === 'pulls/713') return ownerPull;
-      if (key.startsWith('actions/workflows/'))
-        return {
-          total_count: 1,
-          workflow_runs: [key.includes('/ci-pr.yml/') ? ownerCi : ownerRun],
-        };
-      return read(key);
-    };
-    expect(await review(ownerRead, true)).toMatchObject({ automatic: true });
-    await expect(review(ownerRead)).rejects.toThrow('approval route changed');
-    vi.stubEnv('PREVIEW_AUTOMATIC', 'true');
-    await expect(review(ownerRead)).resolves.toMatchObject({ automatic: true });
-    await expect(review(read)).rejects.toThrow('approval route changed');
-    ownerCi.actor.id = 11;
-    expect(await review(ownerRead, true)).toMatchObject({ automatic: false });
-    ownerCi.actor.id = 10;
-    ownerPull.user = { id: 11 };
-    expect(await review(ownerRead, true)).toMatchObject({ automatic: false });
-    vi.stubEnv('PREVIEW_AUTOMATIC', 'false');
+    const withLabel = (event) => async (key) => (key.startsWith('issues/') ? [event] : read(key));
+    expect(await review(withLabel({ ...label, actor: { id: 20 } }), true)).toBeNull();
+    expect(await review(withLabel({ ...label, id: 45 }))).toBeNull();
+    expect(
+      await review(withLabel({ ...label, created_at: '2026-12-22T12:16:00Z' }), true),
+    ).toBeNull();
+    ci.actor.id = 30;
+    expect(await review(read, true)).toBeNull();
+    ci.actor.id = 20;
+    ci.triggering_actor.id = 30;
+    expect(await review(read)).toBeNull();
+    ci.triggering_actor.id = 20;
+    ci.display_title = 'PR #714 · other';
+    await expect(review(read, true)).rejects.toThrow('CI does not match');
+    ci.display_title = 'PR #713 · game';
     writeFileSync(path, JSON.stringify({ workflow_run: ci }));
     expect(await review(read, true)).toBeNull();
     ci.updated_at = build.updated_at;
@@ -187,7 +205,12 @@ function fixture() {
       check,
     );
   const sweep = async (current = pull, show = vi.fn()) =>
-    reconcile(await openRegistry(api), remove, async () => current, show);
+    reconcile(
+      await openRegistry(api),
+      remove,
+      async (key) => (key.startsWith('issues/') ? [label] : current),
+      show,
+    );
   return { deploy, sweep, remove, databases, api };
 }
 
@@ -199,81 +222,22 @@ it('does not activate a candidate superseded during installation', async () => {
   expect((await openRegistry(api)).stacks.map((stack) => stack.name)).toEqual([name]);
 });
 
-it('advances a reviewed fork only for consecutive trusted fast-forwards in the same label session', async () => {
-  const { api } = fixture();
-  const registry = await openRegistry(api, '713');
-  vi.stubEnv('TRUSTED_FORK_USER_IDS', '[20]');
-  const session = '713:5:20:44:feature';
-  const first = 'a'.repeat(40);
-  const second = 'b'.repeat(40);
-  const third = 'c'.repeat(40);
-  const matches = (sha) => matchesGrant(registry, { pr: '713', session, sha });
-  const push = (before, after, id, status = 'ahead', epoch = 44) =>
-    advanceApproval(
-      registry,
-      {
-        action: 'synchronize',
-        number: 713,
-        before,
-        after,
-        sender: { id },
-        pull_request: {
-          ...pull,
-          user: { id: 20 },
-          head: { ...pull.head, sha: after, repo: { id: 5, owner: { id: 20 } } },
-        },
-      },
-      async (path) => {
-        if (path.startsWith('issues/'))
-          return [{ id: epoch, event: 'labeled', label: { name: 'full-stack-preview' } }];
-        expect(path).toBe(`compare/${before}...${after}?per_page=1`);
-        return { status, merge_base_commit: { sha: before } };
-      },
+it('preserves live data on unreadable history but retires after unauthorized relabeling', async () => {
+  const { api, deploy, remove } = fixture();
+  await deploy(name);
+  const sweep = (events) =>
+    openRegistry(api).then((registry) =>
+      reconcile(
+        registry,
+        remove,
+        async (key) => (key.startsWith('issues/') ? events : pull),
+        vi.fn(),
+      ),
     );
-  expect(await matches(first)).toBe(false);
-  await registry.approve('713', session, first);
-  await push(first, second, 20);
-  expect(await matches(second)).toBe(true);
-  await push(second, third, 10);
-  expect(await matches(third)).toBe(true);
-  await push(third, first, 30);
-  await push(first, second, 20);
-  expect(await registry.approval('713')).toBeNull();
-  for (const send of [
-    () => push(first, second, 20, 'diverged'),
-    () => push(first, second, 20, 'ahead', 45),
-    () => push(second, third, 20),
-    () => advanceApproval(registry, { number: 713, action: 'closed' }),
-    () => advanceApproval(registry, { number: 713, action: 'unlabeled' }),
-  ]) {
-    await registry.approve('713', session, first);
-    await send();
-    expect(await registry.approval('713')).toBeNull();
-  }
-});
-
-it('cancels only an obsolete waiting stack, not the current revision, Pages or a different PR', async () => {
-  const cancelled = [];
-  await cancelObsolete({ number: 713 }, async (path, method) => {
-    if (path.startsWith('actions/workflows/'))
-      return { total_count: 4, workflow_runs: [1, 2, 3, 4].map((id) => ({ id })) };
-    if (path === 'pulls/713') return pull;
-    const id = Number(path.split('/')[2]);
-    if (path.endsWith('/jobs?per_page=100'))
-      return {
-        jobs: [
-          {
-            status: 'waiting',
-            name: `Publish full-stack PR #${id === 3 ? 714 : 713} at ${id === 2 ? build.head_sha : 'a'.repeat(40)}`,
-          },
-        ],
-      };
-    if (path.endsWith('/pending_deployments'))
-      return [{ environment: { name: id === 4 ? 'fork-preview' : 'full-stack-preview' } }];
-    expect(method).toBe('POST');
-    cancelled.push(path);
-  });
-  expect(cancelled).toEqual(['actions/runs/1/cancel']);
+  await expect(sweep([])).rejects.toThrow('reconciliation');
+  expect(remove).not.toHaveBeenCalled();
+  await sweep([{ ...label, actor: { id: 30 } }]);
+  expect(remove).toHaveBeenCalledTimes(1);
 });
 
 it('retains live data after failed approval recheck, then switches and retries only retired resources', async () => {

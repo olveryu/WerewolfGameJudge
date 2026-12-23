@@ -73,42 +73,6 @@ export async function openRegistry(api, createForPr) {
   }
   return {
     stacks,
-    async approval(pr) {
-      const table = await query(
-        "SELECT name FROM sqlite_schema WHERE type='table' AND name='preview_approvals'",
-      );
-      if (!table.results.length) return null;
-      const { results } = await query('SELECT session, sha FROM preview_approvals WHERE pr=?', pr);
-      return results[0] ?? null;
-    },
-    async approve(pr, session, sha) {
-      await query(`CREATE TABLE IF NOT EXISTS preview_approvals (
-        pr TEXT PRIMARY KEY, session TEXT NOT NULL, sha TEXT NOT NULL
-      )`);
-      await query(
-        'INSERT OR REPLACE INTO preview_approvals (pr,session,sha) VALUES (?,?,?)',
-        pr,
-        session,
-        sha,
-      );
-    },
-    async advance(pr, grant, sha) {
-      const result = sha
-        ? await query(
-            'UPDATE preview_approvals SET sha=? WHERE pr=? AND session=? AND sha=?',
-            sha,
-            pr,
-            grant.session,
-            grant.sha,
-          )
-        : await query(
-            'DELETE FROM preview_approvals WHERE pr=? AND session=? AND sha=?',
-            pr,
-            grant.session,
-            grant.sha,
-          );
-      if (result.meta.changes !== 1) throw new Error(`Approval changed while updating PR #${pr}`);
-    },
     async reserve({ name, pr, sha }) {
       if (
         registration.exec(name)?.[1] !== pr ||

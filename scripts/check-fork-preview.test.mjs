@@ -177,16 +177,22 @@ it('routes both previews through one run without forwarding deployment tokens or
   const load = (name) => parse(readFileSync(`.github/workflows/${name}.yml`, 'utf8'));
   const router = load('fork-preview');
   const publish = router.jobs['publish-stack'];
-  expect(publish.environment.name).toContain(
-    "(needs.full-stack.outputs.automatic == 'true' || needs.preflight.outputs.reuse == 'true') && 'full-stack-owner' || 'full-stack-preview'",
-  );
+  expect(publish.environment.name).toBe('full-stack-owner');
+  expect(publish.env.PREVIEW_LABEL_ID).toBe('${{ needs.full-stack.outputs.label_id }}');
   expect(publish.needs).toEqual(['full-stack', 'preflight']);
   expect(router.jobs.cleanup.needs).toBe('publish-stack');
-  expect(router.on.pull_request_target.types).toEqual(['synchronize', 'unlabeled', 'closed']);
-  expect(router.jobs['cancel-obsolete'].permissions.actions).toBe('write');
-  expect(router.jobs['cancel-obsolete'].environment).toBeUndefined();
+  expect(Object.keys(router.on).sort()).toEqual(['schedule', 'workflow_run']);
+  const build = load('preview-build');
+  expect(build.on.pull_request.types).toEqual(['labeled', 'synchronize', 'unlabeled', 'closed']);
+  expect(build.permissions).toEqual({ contents: 'read' });
+  expect(build.jobs.reconcile.steps).toHaveLength(1);
+  expect(build.jobs.reconcile.steps[0].uses).toBeUndefined();
+  expect(build.jobs.build.if).not.toMatch(/closed|unlabeled/);
+  expect(router.jobs.cleanup.if).toContain('Reconcile full-stack PR #');
+  expect(router.jobs.cleanup.if).toContain("github.event_name == 'schedule'");
+  for (const job of Object.values(router.jobs)) expect(job.permissions?.actions).not.toBe('write');
   for (const step of publish.steps.slice(2)) expect(step.if).toBe("steps.current.outputs.pr != ''");
-  for (const job of [router.jobs.preflight, router.jobs.cleanup, router.jobs['update-approval']]) {
+  for (const job of [router.jobs.preflight, router.jobs.cleanup]) {
     expect(job.environment).toBe('full-stack-cleanup');
     expect(job.steps.at(-1).env.CLOUDFLARE_API_TOKEN).toBe(
       '${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}',
