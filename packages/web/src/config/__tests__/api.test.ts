@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-const site = 'https://wwgj-pr-713-1234-2-web.example.workers.dev';
+const site = 'https://wwgj-pv-713-1234-2-wwgj-sandbox-web.example.workers.dev';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -12,13 +12,14 @@ it('uses the API paired with the current full-stack revision', async () => {
   vi.stubEnv('VITE_CF_API_URL', 'full-stack-preview');
   vi.stubGlobal('location', new URL(site));
   expect((await import('../api')).API_BASE_URL).toBe(
-    'https://wwgj-pr-713-1234-2.example.workers.dev',
+    'https://wwgj-pv-713-1234-2-wwgj-sandbox.example.workers.dev',
   );
 });
 
 it.each([
   `${site}.example.org`,
   `${site}:8443`,
+  site.replace('wwgj-sandbox', 'other'),
   site.replace('https:', 'http:'),
   'https://example.workers.dev',
 ])(

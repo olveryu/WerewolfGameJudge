@@ -38,6 +38,12 @@ jobs:
           echo "Static checks: $STATIC_RESULT; required tests passed: $TESTS_PASSED"
           [[ "$STATIC_RESULT" == true && "$TESTS_PASSED" == true ]]
 
+  full-stack-build:
+    if: github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')
+    uses: ./.github/workflows/preview-build.yml
+    permissions:
+      contents: read
+
   # Build the exact fork head, not the synthetic merge or the localhost E2E bundle.
   fork-preview-build:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.pull_request.base.repo.id

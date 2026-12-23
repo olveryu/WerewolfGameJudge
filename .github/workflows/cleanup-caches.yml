@@ -1,32 +1,45 @@
 name: Maintenance · Cache Cleanup
-run-name: 'Clean caches for PR #${{ github.event.pull_request.number }}'
+run-name: 'Clean caches for PR #${{ inputs.pr }}'
 
 on:
-  pull_request:
-    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        required: true
+        type: string
 
 permissions:
   actions: write
+  pull-requests: read
 
 jobs:
   cleanup:
+    if: github.ref == 'refs/heads/main'
+    concurrency: cleanup-caches-${{ inputs.pr }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6.1.0
-
-      - name: Cleanup caches for closed branch
-        run: |
-          echo "Fetching cache list for branch $BRANCH"
-          cacheKeysForPR=$(gh cache list --ref "refs/pull/$PR_NUMBER/merge" --limit 100 --json key --jq '.[].key')
-
-          echo "Deleting caches..."
-          for key in $cacheKeysForPR; do
-            echo "  Deleting $key"
-            gh cache delete "$key" || true
-          done
-
-          echo "Done"
+      - name: Delete only the closed PR's merge caches
+        shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH: ${{ github.head_ref }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR: ${{ inputs.pr }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          ref="refs/pull/$PR/merge"
+          caches=$(gh api --paginate --slurp "$repo/actions/caches?ref=$ref&per_page=100")
+          ids=$(jq -r --arg ref "$ref" '.[].actions_caches[] |
+            if .ref == $ref and (.id | tostring | test("^[1-9][0-9]*$"))
+            then .id else error("Unexpected cache identity") end' <<< "$caches")
+          for id in $ids; do
+            state=$(gh api "$repo/pulls/$PR" --jq .state)
+            if [[ "$state" == open ]]; then
+              echo "::notice::PR #$PR reopened; retaining caches"
+              exit 0
+            fi
+            [[ "$state" == closed ]]
+            echo "Removing cache $id for $ref"
+            gh api --method DELETE "$repo/actions/caches/$id"
+          done

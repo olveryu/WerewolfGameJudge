@@ -12,6 +12,11 @@ run-name: E2E · ${{ inputs.update && 'Update baselines' || 'Compare screenshots
 #   gh workflow run e2e-visual.yml --ref <branch> --field update=true
 
 on:
+  workflow_call:
+    inputs:
+      update:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       update:
@@ -24,8 +29,39 @@ permissions:
   contents: read
 
 jobs:
+  # The asset base is baked into the bundle. Keep this separate from the
+  # functional build and pass the producer's attempt to rerun shards.
+  build-visual:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.dist.outputs.name }}
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build web with cross-origin assets
+        env:
+          WEB_ASSET_BASE: http://127.0.0.1:8082/
+          VITE_CF_API_URL: http://127.0.0.1:8787
+          VITE_SENTRY_DSN: ''
+        run: pnpm --filter @game-judge/web run build
+      - id: dist
+        run: echo "name=visual-web-dist-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ steps.dist.outputs.name }}
+          path: packages/web/dist/
+          if-no-files-found: error
+          retention-days: 1
+
   visual:
-    # The coverage contract keeps this matrix in sync with the PR gate.
+    needs: build-visual
     strategy:
       fail-fast: false
       matrix:
@@ -41,8 +77,8 @@ jobs:
       shard: ${{ matrix.project }}-${{ matrix.index }}
       visual-project: ${{ matrix.project }}
       visual-shard: ${{ matrix.index }}/${{ matrix.total }}
-      build-web: true
-      cross-origin-assets: true
+      build-web: false
+      web-artifact: ${{ needs.build-visual.outputs.artifact }}
       suite: visual
       update-snapshots: ${{ inputs.update }}
 

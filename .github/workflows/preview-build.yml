@@ -1,29 +1,18 @@
 name: Internal · Preview Build
 run-name: >-
-  ${{ ((github.event.action == 'unlabeled' && github.event.label.name == 'full-stack-preview') ||
-       (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview'))) &&
-      format('Reconcile full-stack PR #{0}', github.event.number) ||
-      ((github.event.action == 'labeled' && github.event.label.name == 'full-stack-preview') ||
-       (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview'))) &&
+  ${{ github.event.action == 'labeled' && github.event.label.name == 'full-stack-preview' &&
       format('Build full-stack PR #{0}', github.event.number) || format('PR #{0} · No full-stack request', github.event.number) }}
 
 on:
+  workflow_call:
   pull_request:
     branches: [main]
-    types: [labeled, synchronize, unlabeled, closed]
+    types: [labeled]
 
 permissions:
   contents: read
 
 jobs:
-  reconcile:
-    if: >-
-      (github.event.action == 'unlabeled' && github.event.label.name == 'full-stack-preview') ||
-      (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview'))
-    runs-on: ubuntu-slim
-    steps:
-      - run: echo "Request a live PR state check on main"
-
   build:
     if: >-
       (github.event.action == 'labeled' && github.event.label.name == 'full-stack-preview') ||
@@ -58,6 +47,7 @@ jobs:
           mkdir preview
           node --input-type=module -e "import { wordSeedSql } from './scripts/seed-words.mjs'; process.stdout.write(wordSeedSql)" > preview/words.sql
           cp "$RUNNER_TEMP/bundle/index.js" preview/api.mjs
+          cp packages/web/src/config/api.ts preview/resolver.ts
           cp -R packages/api-worker/migrations preview/migrations
           mv dist preview/site
       - uses: actions/upload-artifact@v7.0.2

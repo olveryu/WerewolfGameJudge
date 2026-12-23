@@ -42,11 +42,21 @@ async function cloud(path, method = 'GET', body, allowMissing = false) {
   return data.result;
 }
 
-async function retire({ name, uuid, pr }) {
+const parent = 'wwgj-sandbox';
+
+/** Existing registry entries own standalone scripts; new entries own only named Previews. */
+export function retirementPaths(name, pr) {
   if (registration.exec(name)?.[1] !== pr) throw new Error('Invalid retirement target');
+  return name.startsWith('wwgj-pv-')
+    ? [`${parent}-web`, parent].map((worker) => `workers/workers/${worker}/previews/${name}`)
+    : [`${name}-web`, name].map((worker) => `workers/scripts/${worker}?force=true`);
+}
+
+async function retire({ name, uuid, pr }) {
+  const paths = retirementPaths(name, pr);
   if (uuid === null) return;
-  for (const worker of [`${name}-web`, name]) {
-    await cloud(`workers/scripts/${worker}?force=true`, 'DELETE', undefined, true);
+  for (const path of paths) {
+    await cloud(path, 'DELETE', undefined, true);
   }
   const bucket = `r2/buckets/${name}`;
   if (await cloud(bucket, 'GET', undefined, true)) {
@@ -69,19 +79,14 @@ async function retire({ name, uuid, pr }) {
 
 /** Only trusted configuration selects bindings. Never bundle, install or run code from the artifact here. */
 export function workerConfig(name, uuid) {
-  if (!registration.test(name)) throw new Error('Not a preview Worker');
-  return {
-    name,
-    main: 'api.mjs',
-    compatibility_date: '2026-10-01',
-    compatibility_flags: ['nodejs_compat'],
-    workers_dev: true,
+  if (!registration.test(name) || !name.startsWith('wwgj-pv-'))
+    throw new Error('Not a preview Worker');
+  const previews = {
     vars: { ENVIRONMENT: 'preview', SENTRY_DSN: '', CLOUDFLARE_WORKER_SCRIPT_NAME: name },
     version_metadata: { binding: 'CF_VERSION_METADATA' },
     d1_databases: [{ binding: 'DB', database_name: name, database_id: uuid }],
     r2_buckets: ['AVATARS', 'GAME_MEDIA'].map((binding) => ({ binding, bucket_name: name })),
     durable_objects: { bindings: [{ name: 'GAME_ROOM', class_name: 'GameRoom' }] },
-    migrations: [{ tag: 'v1', new_sqlite_classes: ['GameRoom'] }],
     analytics_engine_datasets: ['REQUEST_TRAFFIC', 'LOAD_TIMING', 'AI_USAGE'].map((binding) => ({
       binding,
       dataset: `preview_${binding.toLowerCase()}`,
@@ -97,6 +102,34 @@ export function workerConfig(name, uuid) {
       simple: { limit: [30, 20, 30, 10][i], period: 60 },
     })),
   };
+  return {
+    name: parent,
+    main: 'api.mjs',
+    no_bundle: true,
+    compatibility_date: '2026-10-01',
+    compatibility_flags: ['nodejs_compat'],
+    migrations: [{ tag: 'v1', new_sqlite_classes: ['GameRoom'] }],
+    previews,
+  };
+}
+
+/** Reject pre-native branches without executing any fork code in the publisher. */
+export function requireNativeResolver(source) {
+  const path = join(source, 'resolver.ts');
+  if (
+    !lstatSync(path, { throwIfNoEntry: false })?.isFile() ||
+    !readFileSync(path).equals(readFileSync('packages/web/src/config/api.ts'))
+  )
+    throw new Error('Sync the PR with main to include the current native preview resolver');
+}
+
+/** Recheck after seeding and again between the two independently visible uploads. */
+export async function uploadPair(check, uploadApi, uploadSite) {
+  if (!(await check())) return false;
+  await uploadApi();
+  if (!(await check())) return false;
+  await uploadSite();
+  return true;
 }
 
 async function provision(stack, domain) {
@@ -114,8 +147,8 @@ async function provision(stack, domain) {
     !lstatSync(join(source, 'words.sql')).size
   )
     throw new Error('Invalid SQL or Worker artifact');
-  const api = `https://${name}.${domain}.workers.dev`;
-  const site = `https://${name}-web.${domain}.workers.dev`;
+  const api = `https://${name}-${parent}.${domain}.workers.dev`;
+  const site = `https://${name}-${parent}-web.${domain}.workers.dev`;
   execFileSync(process.execPath, ['packages/web/scripts/check-boot-assets.mjs', 'dist']);
   rmSync('dist/_redirects');
   const dir = mkdtempSync(join(process.env.RUNNER_TEMP, 'publish-'));
@@ -135,7 +168,12 @@ async function provision(stack, domain) {
         },
       });
     copyFileSync(join(source, 'api.mjs'), join(dir, 'api.mjs'));
-    writeFileSync(join(dir, 'api.json'), JSON.stringify(workerConfig(name, uuid)));
+    const config = workerConfig(name, uuid);
+    writeFileSync(join(dir, 'api.json'), JSON.stringify(config));
+    writeFileSync(
+      join(dir, 'seed.json'),
+      JSON.stringify({ name, d1_databases: config.previews.d1_databases }),
+    );
     writeFileSync(
       join(dir, 'secrets.json'),
       JSON.stringify({
@@ -151,21 +189,28 @@ async function provision(stack, domain) {
     );
     copyFileSync(join(source, 'words.sql'), join(dir, 'words.sql'));
     for (const file of ['schema.sql', 'words.sql']) {
-      run('d1', 'execute', name, '--remote', '--config', 'api.json', '--file', file, '--yes');
+      run('d1', 'execute', name, '--remote', '--config', 'seed.json', '--file', file, '--yes');
       rmSync(join(dir, file));
     }
     await cloud('r2/buckets', 'POST', { name });
-    run('deploy', '--config', 'api.json', '--no-bundle', '--secrets-file', 'secrets.json');
+    const preview = ['preview', '--name', name, '--ignore-base-config', '--config'];
     writeFileSync(
       join(dir, 'web.json'),
       JSON.stringify({
-        name: `${name}-web`,
-        workers_dev: true,
+        name: `${parent}-web`,
+        previews: {},
         compatibility_date: '2026-10-01',
         assets: { directory: resolve('dist'), not_found_handling: 'single-page-application' },
       }),
     );
-    run('deploy', '--config', 'web.json');
+    if (
+      !(await uploadPair(
+        review,
+        () => run(...preview, 'api.json', '--secrets-file', 'secrets.json'),
+        () => run(...preview, 'web.json'),
+      ))
+    )
+      return null;
     await smoke(api, site);
     return site;
   } finally {
@@ -198,8 +243,9 @@ async function smoke(api, site) {
 async function deploy() {
   const revision = await review();
   if (!revision) return;
+  requireNativeResolver(join(process.env.RUNNER_TEMP, 'stack'));
   const { pr, sha } = revision;
-  const name = `wwgj-pr-${pr}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
+  const name = `wwgj-pv-${pr}-${process.env.CI_RUN_ID}-${process.env.CI_ATTEMPT}`;
   if (!registration.test(name)) throw new Error('Invalid preview name');
   const { subdomain } = await cloud('workers/subdomain');
   if (typeof subdomain !== 'string' || !/^[a-z0-9-]+$/.test(subdomain))

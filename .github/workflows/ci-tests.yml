@@ -12,6 +12,12 @@ on:
       pages-artifact:
         description: Only expose a successfully uploaded report.
         value: ${{ jobs.merge-reports.result == 'success' && jobs.merge-reports.outputs.pages-artifact || '' }}
+      report-result:
+        description: Report generation status, independent of the required checks.
+        value: ${{ jobs.merge-reports.result }}
+      digest-result:
+        description: Failure digest status, independent of the required checks.
+        value: ${{ jobs.failure-digest.result }}
 permissions:
   contents: read
 
@@ -47,7 +53,9 @@ jobs:
           persist-credentials: false
       - uses: github/gh-actions-lock@verify/v0.5.1
 
-  # Keep the slow generator integration tests off the web suite's critical path.
+  # File sharding put both expensive generator checks on the same runner.
+  # Reserve one runner for the night toolchain (including missing-art probes);
+  # the other runs the complementary profiles, narration and all other tests.
   # Shard flags go directly after `run test` with NO `--` separator: pnpm
   # forwards a literal `--` to the script, which makes vitest ignore the flag.
   test-root:
@@ -55,7 +63,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        include:
+          - shard: 1
+            root-pattern: '^(?!.*night toolchain:)'
+          - shard: 2
+            root-pattern: 'night toolchain:'
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -88,7 +100,9 @@ jobs:
       - name: Test root contracts and scripts (shard ${{ matrix.shard }}/2)
         id: test-root
         if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
-        run: pnpm --filter werewolfgamejudge run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/root/attempt-${{ github.run_attempt }}/test-results-root-${{ matrix.shard }}.json
+        env:
+          ROOT_PATTERN: ${{ matrix.root-pattern }}
+        run: pnpm --filter werewolfgamejudge run test --testNamePattern="$ROOT_PATTERN" --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/root/attempt-${{ github.run_attempt }}/test-results-root-${{ matrix.shard }}.json
 
       - name: Upload game-engine test results (shard ${{ matrix.shard }}/2)
         if: ${{ !cancelled() && (steps.test-engine.outcome == 'success' || steps.test-engine.outcome == 'failure') }}
@@ -191,6 +205,8 @@ jobs:
   # shard building it independently.
   build-web:
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.dist.outputs.name }}
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -209,11 +225,14 @@ jobs:
           VITE_SENTRY_DSN='' \
           pnpm --filter @game-judge/web run build
 
+      - id: dist
+        run: echo "name=web-dist-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - name: Upload web dist
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: web-dist
+          name: ${{ steps.dist.outputs.name }}
           path: packages/web/dist/
+          if-no-files-found: error
           retention-days: 1
 
   # Screenshot gate (UI drift lock P2): e2e/visual compared pixel for pixel
@@ -221,29 +240,7 @@ jobs:
   # reusable workflow as the e2e shards, with its own cross-origin build; on failure the
   # failing shards upload separate expected/actual/diff PNGs.
   e2e-visual:
-    # Measured test time: ~13min Chromium vs ~4.5min WebKit. Split within
-    # each project so the slower iPhone cases don't pile up on the last shard.
-    # The window-size matrix (visual-viewports) runs as its own shard.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { project: visual-390, index: 1, total: 3 }
-          - { project: visual-390, index: 2, total: 3 }
-          - { project: visual-390, index: 3, total: 3 }
-          - { project: visual-webkit-iphone, index: 1, total: 1 }
-          - { project: visual-viewports, index: 1, total: 1 }
-    uses: ./.github/workflows/e2e-run.yml
-    with:
-      specs: 'visual.spec.ts'
-      shard: ${{ matrix.project }}-${{ matrix.index }}
-      visual-project: ${{ matrix.project }}
-      visual-shard: ${{ matrix.index }}/${{ matrix.total }}
-      # Production serves the assets from the npmmirror CDN, a second origin; the
-      # gate builds that topology itself (Sentry 7B/7Y/7E tainted canvas, D-4).
-      build-web: true
-      cross-origin-assets: true
-      suite: visual
+    uses: ./.github/workflows/e2e-visual.yml
 
   # The job body lives in e2e-run.yml (reusable workflow) — the same single
   # implementation e2e-single-spec.yml calls. This job contributes only the
@@ -282,6 +279,7 @@ jobs:
       specs: ${{ matrix.specs }}
       shard: ${{ matrix.shard }}
       build-web: false
+      web-artifact: ${{ needs.build-web.outputs.artifact }}
 
   merge-reports:
     runs-on: ubuntu-latest

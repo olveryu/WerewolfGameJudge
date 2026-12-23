@@ -1,18 +1,34 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
-import { workerConfig } from './stack-cloud.mjs';
+import {
+  requireNativeResolver,
+  retirementPaths,
+  uploadPair,
+  workerConfig,
+} from './stack-cloud.mjs';
 import { publish, reconcile } from './stack-lifecycle.mjs';
 import { checkCapacity, openRegistry } from './stack-registry.mjs';
 import { ownerLabel, requested, review } from './stack-review.mjs';
 
 const name = 'wwgj-pr-713-1234-1';
+function dispatch(run) {
+  return JSON.stringify({
+    inputs: {
+      operation: 'stack',
+      run_id: String(run.id),
+      attempt: String(run.run_attempt),
+      sha: run.head_sha,
+      pr: '713',
+    },
+  });
+}
 const build = {
   path: '.github/workflows/preview-build.yml',
   display_title: 'Build full-stack PR #713',
@@ -84,7 +100,7 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
   const directory = mkdtempSync(join(tmpdir(), 'preview-event-'));
   try {
     const path = join(directory, 'event.json');
-    writeFileSync(path, JSON.stringify({ workflow_run: build }));
+    writeFileSync(path, dispatch(build));
     vi.stubEnv('GITHUB_EVENT_PATH', path);
     const ci = {
       ...build,
@@ -93,10 +109,17 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
       actor: { id: 20 },
       triggering_actor: { id: 20 },
       id: 456,
+      created_at: '2026-12-22T12:10:00Z',
       run_number: 6,
       updated_at: '2026-12-22T12:20:00Z',
     };
     const records = {
+      'actions/runs/456/attempts/2/jobs?per_page=100': {
+        total_count: 1,
+        jobs: [{ name: 'ci-gate', conclusion: 'success' }],
+      },
+      'actions/runs/123': build,
+      'actions/runs/456': { ...ci },
       'actions/runs/123/artifacts?per_page=100': {
         total_count: 1,
         artifacts: [{ id: 19, name: 'stack-713-2', expired: false }],
@@ -129,10 +152,10 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
     expect(await review(read)).toBeNull();
     ci.triggering_actor.id = 20;
     ci.display_title = 'PR #714 · other';
-    await expect(review(read, true)).rejects.toThrow('CI does not match');
-    ci.display_title = 'PR #713 · game';
-    writeFileSync(path, JSON.stringify({ workflow_run: ci }));
     expect(await review(read, true)).toBeNull();
+    ci.display_title = 'PR #713 · game';
+    writeFileSync(path, dispatch(ci));
+    expect(await review(read, true)).toMatchObject({ build: '123', buildAttempt: '2' });
     ci.updated_at = build.updated_at;
     expect(await review(read, true)).toMatchObject({ pr: '713', build: '123' });
     ci.updated_at = '2026-12-22T12:40:00Z';
@@ -153,13 +176,98 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
   }
 });
 
+it('uses the labeled push CI artifact without a standalone run and rejects stale or mismatched evidence', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'preview-ci-'));
+  onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, 'event.json');
+  const ci = {
+    ...build,
+    path: '.github/workflows/ci-pr.yml',
+    display_title: 'PR #713 · game',
+    id: 456,
+  };
+  writeFileSync(path, dispatch(ci));
+  vi.stubEnv('GITHUB_EVENT_PATH', path);
+  const artifact = { id: 99, name: 'stack-713-2', expired: false };
+  const jobs = [
+    { name: 'ci-gate', conclusion: 'success' },
+    { name: 'full-stack-build / build', conclusion: 'success' },
+    { name: 'fork-preview-build', conclusion: 'failure' },
+  ];
+  const read = async (key) => {
+    if (key === 'actions/runs/456/attempts/2/jobs?per_page=100')
+      return { total_count: jobs.length, jobs };
+    if (key === 'actions/runs/456') return ci;
+    if (key === 'pulls/713') return pull;
+    if (key.startsWith('issues/713/events')) return [label];
+    if (key.startsWith('actions/workflows/ci-pr.yml/'))
+      return { total_count: 1, workflow_runs: [ci] };
+    if (key.startsWith('actions/workflows/preview-build.yml/'))
+      return { total_count: 0, workflow_runs: [] };
+    if (key === 'actions/runs/456/artifacts?per_page=100')
+      return { total_count: 2, artifacts: [artifact, { name: 'fork-preview-713-2' }] };
+    throw new Error(`Unexpected request ${key}`);
+  };
+  expect(await review(read, true)).toMatchObject({
+    pr: '713',
+    ci: '456-2',
+    build: '456',
+    artifact: '99',
+  });
+  ci.conclusion = 'failure';
+  expect(await review(read, true)).toMatchObject({ artifact: '99' });
+  jobs[1].conclusion = 'failure';
+  expect(await review(read, true)).toBeNull();
+  jobs[1].conclusion = 'success';
+  artifact.name = 'stack-714-2';
+  await expect(review(read, true)).rejects.toThrow('does not match artifact');
+  artifact.name = 'stack-713-1';
+  await expect(review(read, true)).rejects.toThrow('current preview artifact');
+  const noLabel = vi.fn(async (key) => (key === 'actions/runs/456' ? ci : { ...pull, labels: [] }));
+  expect(await review(noLabel, true)).toBeNull();
+  expect(noLabel).toHaveBeenCalledTimes(2);
+  ci.run_attempt++;
+  expect(await review(read, true)).toBeNull();
+});
+
+it('rejects missing and legacy origin resolvers before provisioning', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-resolver-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'resolver.ts');
+  expect(() => requireNativeResolver(dir)).toThrow('Sync the PR');
+  writeFileSync(path, 'const match = /wwgj-pr-/.exec(location.origin);');
+  expect(() => requireNativeResolver(dir)).toThrow('Sync the PR');
+  copyFileSync('packages/web/src/config/api.ts', path);
+  expect(() => requireNativeResolver(dir)).not.toThrow();
+});
+
+it('stops after revocation during seeding or API upload', async () => {
+  const api = vi.fn();
+  const site = vi.fn();
+  const check = vi.fn().mockResolvedValue(false);
+  expect(await uploadPair(check, api, site)).toBe(false);
+  expect(api).not.toHaveBeenCalled();
+  check.mockResolvedValueOnce(true);
+  expect(await uploadPair(check, api, site)).toBe(false);
+  expect(api).toHaveBeenCalledOnce();
+  expect(site).not.toHaveBeenCalled();
+});
+
 it('never infers ownership from database names alone', async () => {
   const api = async () => [{ name: 'werewolf-db' }, { name, uuid: randomUUID() }];
   await expect(openRegistry(api)).rejects.toThrow('without their registry');
   expect(() => workerConfig('werewolf-api', 'id')).toThrow('Not a preview');
-  const config = workerConfig(name, 'id');
-  expect(config.r2_buckets.map((bucket) => bucket.bucket_name)).toEqual([name, name]);
-  expect(config.d1_databases[0].database_name).toBe(name);
+  const native = 'wwgj-pv-713-1234-1';
+  const config = workerConfig(native, 'id');
+  expect(config.previews.r2_buckets.map((bucket) => bucket.bucket_name)).toEqual([native, native]);
+  expect(config.previews.d1_databases[0].database_name).toBe(native);
+  expect(config.no_bundle).toBe(true);
+  expect(retirementPaths(native, '713')).toEqual([
+    `workers/workers/wwgj-sandbox-web/previews/${native}`,
+    `workers/workers/wwgj-sandbox/previews/${native}`,
+  ]);
+  expect(retirementPaths(name, '713')).toContain(`workers/scripts/${name}?force=true`);
+  expect(() => retirementPaths(native, '714')).toThrow('Invalid retirement');
   expect(config).not.toHaveProperty('routes');
   expect(config).not.toHaveProperty('triggers');
 });
@@ -213,6 +321,14 @@ function fixture() {
     );
   return { deploy, sweep, remove, databases, api };
 }
+
+it('reuses the live revision on duplicate dispatch without replacing its data', async () => {
+  const { deploy, databases } = fixture();
+  const url = await deploy(name);
+  const uuid = databases.get(name);
+  expect(await deploy(name)).toBe(url);
+  expect(databases.get(name)).toBe(uuid);
+});
 
 it('does not activate a candidate superseded during installation', async () => {
   const { deploy, sweep, api } = fixture();

@@ -1,5 +1,4 @@
 name: CI · Main
-run-name: CI · ${{ github.ref_name }} · ${{ github.event.head_commit.message || github.event_name }}
 on:
   push:
     branches: [main]
@@ -110,15 +109,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # OIDC trusted publishing requires npm >= 11.5.1 (Node 22 ships npm 10.x)
-      - run: npm install -g npm@11
+      - run: npm install -g npm@11.21.0
 
       # The hashed assets are served from the versioned npmmirror CDN address; Vite's `base`
       # bakes it into index.html and every dynamic import (docs/web-client-rewrite.md §5.10).
       - name: Resolve CDN base
         id: cdn
-        run: |
-          PKG_VERSION="0.0.0-g${GITHUB_SHA::8}"
-          echo "cdn_base=https://cdn.npmmirror.com/packages/werewolf-judge-cdn/${PKG_VERSION}/files" >> "$GITHUB_OUTPUT"
+        run: node scripts/frontend-assets.mjs resolve
 
       - name: Build
         run: bash scripts/build.sh
@@ -129,189 +126,15 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # Publish the built assets to npm → npmmirror CDN (OIDC trusted publishing, no token needed)
-      - name: Publish assets to npm
+      - name: Stage public assets under candidate (not latest)
         id: npm
         # Upload plus the 45-minute availability deadline in await-npm-version.mjs;
         # scripts/await-npm-version.test.mjs fails if this no longer covers it.
         timeout-minutes: 50
-        run: |
-          PKG_VERSION="0.0.0-g${GITHUB_SHA::8}"
-          WORK=$(mktemp -d)
-
-          # The assets/ tree already references the CDN base (Vite `base`).
-          cp -r dist/assets "$WORK/assets"
-
-          # Generate index.js — importable manifest of all bundled assets
-          FILES=$(cd "$WORK" && find assets -type f | sort)
-          {
-            echo '"use strict";'
-            echo "const VERSION = \"$PKG_VERSION\";"
-            echo "const ASSETS = ["
-            for f in $FILES; do
-              echo "  \"$f\","
-            done
-            echo "];"
-            echo "module.exports = { version: VERSION, assets: ASSETS };"
-          } > "$WORK/index.js"
-
-          cat > "$WORK/README.md" << 'EOF'
-          # werewolf-judge-cdn
-
-          Runtime asset loader and manifest for the [WerewolfJudge](https://github.com/olveryu/WerewolfGameJudge) web app.
-
-          Provides a versioned manifest of all bundled assets (fonts, audio sprites, image bundles)
-          so that Service Workers, deployment scripts, and build tools can enumerate and pre-cache them.
-
-          ## Installation
-
-          ```bash
-          npm install werewolf-judge-cdn
-          ```
-
-          ## Usage
-
-          ```js
-          const { version, assets } = require('werewolf-judge-cdn');
-          // version — semver string tied to the build commit
-          // assets  — array of relative asset paths for cache pre-warming
-          ```
-
-          ## License
-
-          MIT
-          EOF
-          # Trim leading spaces from heredoc (YAML indent)
-          sed -i 's/^          //' "$WORK/README.md"
-
-          printf '{"name":"werewolf-judge-cdn","version":"%s","description":"Runtime asset loader and manifest for the WerewolfJudge web app — fonts, audio sprites, and image bundles","license":"MIT","keywords":["werewolf","assets","manifest","loader"],"main":"index.js","files":["index.js","assets/","README.md"],"repository":{"type":"git","url":"https://github.com/olveryu/WerewolfGameJudge.git"}}' "$PKG_VERSION" > "$WORK/package.json"
-          cd "$WORK"
-          # Idempotent publish: skip if this version already exists on npm
-          # (happens when a reverted commit re-lands with the same SHA)
-          if npm view "werewolf-judge-cdn@$PKG_VERSION" version \
-            --registry=https://registry.npmjs.org/ --prefer-online \
-            --fetch-retries=0 --fetch-timeout=15000 >/dev/null; then
-            echo "⏭️ werewolf-judge-cdn@$PKG_VERSION already published — skipping"
-            echo "already_published=true" >> "$GITHUB_OUTPUT"
-          else
-            npm publish --access public --tag latest
-            echo "✅ npm accepted werewolf-judge-cdn@$PKG_VERSION; waiting for its publish-time scan"
-            echo "already_published=false" >> "$GITHUB_OUTPUT"
-          fi
-
-          # npm returns once it accepts the upload, then scans the package before
-          # serving it; the script documents the wait and its deadline.
-          node "$GITHUB_WORKSPACE/scripts/await-npm-version.mjs" werewolf-judge-cdn "$PKG_VERSION"
-
-          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+        run: node scripts/frontend-assets.mjs stage
 
       - name: Sync npmmirror and verify CDN
-        run: |
-          set -euo pipefail
-
-          PKG_VERSION="${{ steps.npm.outputs.version }}"
-          CDN_BASE="https://cdn.npmmirror.com/packages/werewolf-judge-cdn/${PKG_VERSION}/files"
-          SYNC_ENDPOINT="https://registry-direct.npmmirror.com/-/package/werewolf-judge-cdn/syncs"
-          REGISTRY_URL="https://registry.npmmirror.com/werewolf-judge-cdn/${PKG_VERSION}"
-          CDN_URL="${CDN_BASE}/index.js"
-          CHECK_INTERVAL_SECONDS=5
-          SYNC_RETRY_INTERVAL_SECONDS=180
-          MAX_WAIT_SECONDS=900
-          REQUEST_TIMEOUT_SECONDS=30
-          NEXT_SYNC_AT_SECONDS=$SYNC_RETRY_INTERVAL_SECONDS
-          REGISTRY_RESPONSE_FILE=$(mktemp)
-          trap 'rm -f "$REGISTRY_RESPONSE_FILE"' EXIT
-
-          trigger_sync() {
-            if ! SYNC_RESP=$(curl --fail --silent --show-error \
-              --max-time "$REQUEST_TIMEOUT_SECONDS" \
-              --request PUT "$SYNC_ENDPOINT"); then
-              echo "⚠️ npmmirror sync trigger failed; artifact polling will continue"
-              return
-            fi
-
-            SYNC_ID=$(python3 -c \
-              "import json,sys; data=json.load(sys.stdin); task_id=data['id']; assert task_id; print(task_id)" \
-              <<< "$SYNC_RESP")
-            echo "🔄 npmmirror sync triggered: $SYNC_ID"
-          }
-
-          report_sync_state() {
-            if [ -z "$SYNC_ID" ]; then
-              echo "ℹ️ No npmmirror sync task ID is available"
-              return
-            fi
-
-            if ! SYNC_RESP=$(curl --fail --silent --show-error \
-              --max-time "$REQUEST_TIMEOUT_SECONDS" \
-              "${SYNC_ENDPOINT}/${SYNC_ID}"); then
-              echo "⚠️ Could not read npmmirror sync task $SYNC_ID"
-              return
-            fi
-
-            STATE=$(python3 -c \
-              "import json,sys; print(json.load(sys.stdin).get('state', 'unknown'))" \
-              <<< "$SYNC_RESP")
-            echo "ℹ️ npmmirror sync task $SYNC_ID state: $STATE (diagnostic only)"
-          }
-
-          SYNC_ID=""
-          trigger_sync
-          SECONDS=0
-
-          while [ "$SECONDS" -le "$MAX_WAIT_SECONDS" ]; do
-            if ! REGISTRY_HTTP_CODE=$(curl --silent --show-error \
-              --max-time "$REQUEST_TIMEOUT_SECONDS" \
-              --output "$REGISTRY_RESPONSE_FILE" \
-              --write-out "%{http_code}" \
-              "$REGISTRY_URL"); then
-              REGISTRY_HTTP_CODE="request-error"
-              echo "⚠️ npmmirror registry request failed; retrying"
-            fi
-
-            VERSION_CHECK=""
-            if [ "$REGISTRY_HTTP_CODE" = "200" ]; then
-              VERSION_CHECK=$(python3 -c \
-                "import json,sys; version=json.load(open(sys.argv[1]))['version']; assert isinstance(version, str); print(version)" \
-                "$REGISTRY_RESPONSE_FILE")
-            fi
-
-            if ! CDN_HTTP_CODE=$(curl --silent --show-error \
-              --max-time "$REQUEST_TIMEOUT_SECONDS" \
-              --output /dev/null \
-              --write-out "%{http_code}" \
-              "$CDN_URL"); then
-              CDN_HTTP_CODE="request-error"
-              echo "⚠️ npmmirror CDN request failed; retrying"
-            fi
-
-            if [ "$VERSION_CHECK" = "$PKG_VERSION" ] && [ "$CDN_HTTP_CODE" = "200" ]; then
-              echo "✅ npmmirror registry and CDN confirmed $PKG_VERSION after ${SECONDS}s"
-              exit 0
-            fi
-
-            echo "⏳ Waiting for npmmirror artifacts (${SECONDS}s/${MAX_WAIT_SECONDS}s): registry=$REGISTRY_HTTP_CODE version=${VERSION_CHECK:-missing}, CDN=$CDN_HTTP_CODE"
-
-            if [ "$SECONDS" -ge "$MAX_WAIT_SECONDS" ]; then
-              break
-            fi
-
-            if [ "$SECONDS" -ge "$NEXT_SYNC_AT_SECONDS" ]; then
-              report_sync_state
-              trigger_sync
-              NEXT_SYNC_AT_SECONDS=$((SECONDS + SYNC_RETRY_INTERVAL_SECONDS))
-            fi
-
-            sleep "$CHECK_INTERVAL_SECONDS"
-          done
-
-          report_sync_state
-          echo "❌ npmmirror artifacts unavailable after ${MAX_WAIT_SECONDS}s — aborting deploy"
-          echo "   Registry: $REGISTRY_URL → $REGISTRY_HTTP_CODE (${VERSION_CHECK:-missing})"
-          echo "   CDN: $CDN_URL → $CDN_HTTP_CODE"
-          if [ -n "$SYNC_ID" ]; then
-            echo "   Last sync task: ${SYNC_ENDPOINT}/${SYNC_ID}"
-          fi
-          exit 1
+        run: node scripts/frontend-assets.mjs sync
 
       # A re-run rebuilds dist/ from scratch, and nothing guarantees the rebuilt
       # assets match the published package byte for byte, while deploy-frontend's
@@ -323,18 +146,7 @@ jobs:
       # against the restored assets.)
       - name: Reuse published assets when version already exists
         if: steps.npm.outputs.already_published == 'true'
-        run: |
-          set -euo pipefail
-          PKG_VERSION="${{ steps.npm.outputs.version }}"
-          WORK=$(mktemp -d)
-          npm pack "werewolf-judge-cdn@${PKG_VERSION}" \
-            --registry=https://registry.npmjs.org/ \
-            --pack-destination "$WORK" >/dev/null
-          tar xzf "$WORK"/*.tgz -C "$WORK"
-          rm -rf dist/assets
-          cp -r "$WORK/package/assets" dist/assets
-          echo "✅ dist/assets restored from werewolf-judge-cdn@${PKG_VERSION}"
-          node packages/web/scripts/check-boot-assets.mjs dist
+        run: node scripts/frontend-assets.mjs restore
 
       # dist/ carries dot-directories (.well-known) that Pages must serve.
       # Retained long enough to re-run a failed deploy-frontend on its own.
@@ -359,6 +171,7 @@ jobs:
     permissions:
       contents: read
       deployments: write
+      id-token: write
     concurrency:
       group: deploy-frontend
       queue: max
@@ -384,6 +197,11 @@ jobs:
       - name: Build game-engine (Pages Functions dependency)
         if: steps.main-head.outputs.current == 'true'
         run: pnpm --filter @game-judge/game-engine run build
+
+      # npm dist-tag via OIDC needs >=11.21.0 and the trusted publisher's
+      # separate "Allow npm dist-tag" permission for ci.yml.
+      - run: npm install -g npm@11.21.0
+        if: steps.main-head.outputs.current == 'true'
 
       # Deploy the exact build whose assets are already on the CDN; a rebuild
       # here could produce HTML that references different asset bytes.
@@ -417,8 +235,13 @@ jobs:
           subject=${subject//\"/}
           echo "subject=$subject" >> "$GITHUB_OUTPUT"
 
-      - name: Deploy to Cloudflare Pages
+      - name: Recheck main before Pages upload
+        id: upload-head
         if: steps.main-head.outputs.current == 'true'
+        uses: ./.github/actions/require-main-head
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.main-head.outputs.current == 'true' && steps.upload-head.outputs.current == 'true'
         uses: cloudflare/wrangler-action@v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -427,48 +250,44 @@ jobs:
           command: pages deploy dist --project-name=werewolfgamejudge --commit-message="${{ steps.commit.outputs.subject }}"
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Promote the deployed version to npm latest if still current
+        if: steps.main-head.outputs.current == 'true' && steps.upload-head.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/frontend-assets.mjs promote
+
   deploy-miniapp:
     runs-on: ubuntu-latest
     if: |
       needs.ci-gate.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [ci-gate]
+    permissions:
+      contents: read
+      deployments: write
+    concurrency:
+      group: deploy-miniapp
+      queue: max
     steps:
       - uses: actions/checkout@v6.1.0
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
-      - name: Check miniapp changes
-        id: changes
-        run: |
-          # Upload on release commits OR miniapp/ file changes
-          COMMIT_MSG=$(git log -1 --pretty=%s)
-          if echo "$COMMIT_MSG" | grep -q '^release:'; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only HEAD~1 HEAD -- miniapp/ | grep -q .; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Require main head
+        id: main-head
+        uses: ./.github/actions/require-main-head
 
       - uses: actions/setup-node@v6.5.0
-        if: steps.changes.outputs.changed == 'true'
+        if: steps.main-head.outputs.current == 'true'
         with:
           node-version-file: '.nvmrc'
 
-      - name: Upload to WeChat Mini Program
-        if: steps.changes.outputs.changed == 'true'
-        run: |
-          echo "${{ secrets.MINIAPP_UPLOAD_KEY }}" > /tmp/miniapp-key.pem
-          VERSION=$(node -p "require('./package.json').version")
-          npx miniprogram-ci upload \
-            --pp miniapp \
-            --pkp /tmp/miniapp-key.pem \
-            --appid wx7f0c3bea5873908c \
-            --uv "$VERSION" \
-            --desc "CI deploy: $(git log -1 --pretty=%s)" \
-            -r 1
-          rm -f /tmp/miniapp-key.pem
+      - name: Reconcile WeChat development upload since last success
+        if: steps.main-head.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MINIAPP_UPLOAD_KEY: ${{ secrets.MINIAPP_UPLOAD_KEY }}
+        run: node scripts/deploy-miniapp.mjs
 
   deploy-e2e-report:
     runs-on: ubuntu-latest
