@@ -109,7 +109,7 @@ it('authenticates raw bytes, persists before I/O, and recovers a lost dispatch r
       });
     if (url.includes('fork-preview.yml/runs?'))
       return Response.json({
-        workflow_runs: [{ display_title: 'Preview · fork PR #713 · 123-2' }],
+        workflow_runs: [{ id: 911, display_title: 'Preview · fork PR #713 · 123-2' }],
       });
     if (url.endsWith('/fork-preview.yml/dispatches')) {
       dispatch(JSON.parse(init.body));
@@ -176,6 +176,7 @@ it('joins same-second completions even when the higher-ID build saw pending CI',
   };
   const dispatch = vi.fn();
   let ready = false;
+  let unavailable = true;
   vi.stubGlobal('fetch', async (url, init) => {
     if (url.endsWith('/14/access_tokens')) return Response.json({ token: 'fixture' });
     if (url.endsWith('/pulls/713')) return Response.json(pr);
@@ -197,14 +198,18 @@ it('joins same-second completions even when the higher-ID build saw pending CI',
         total_count: 1,
         artifacts: [{ id: 555, name: 'stack-713-2', expired: false }],
       });
+    if (url.includes('fork-preview.yml/runs?'))
+      return Response.json({
+        workflow_runs: [{ id: 999, display_title: 'Preview · stack PR #713 · 456-2' }],
+      });
     if (url.endsWith('/dispatches')) {
+      if (unavailable) throw new Error('dispatch unavailable');
       dispatch(JSON.parse(init.body).inputs);
       return new Response(null, { status: 204 });
     }
     throw new Error(url);
   });
-  for (const event of [standalone, ci]) {
-    ready = event === ci;
+  const send = async (event) => {
     const body = JSON.stringify({ ...payload, workflow_run: event });
     await worker.fetch(
       new Request('https://example.org/github', {
@@ -217,10 +222,26 @@ it('joins same-second completions even when the higher-ID build saw pending CI',
       }),
       env,
     );
-    await [...deliveries.values()].at(-1).alarm();
-  }
+  };
+  await send(standalone);
+  await [...deliveries.values()][0].alarm();
+  ready = true;
+  await send(ci);
+  const source = [...deliveries.values()][1];
+  await source.alarm();
   expect(deliveries.size).toBe(3);
-  await [...deliveries.values()].at(-1).alarm();
+  const pair = [...deliveries.values()][2];
+  await expect(pair.alarm()).rejects.toThrow('dispatch unavailable');
+  await expect(pair.alarm({ retryCount: 6 })).rejects.toThrow('retries exhausted');
+  unavailable = false;
+  await send(ci);
+  await source.alarm();
+  expect(pair.state.storage.get('receipt').failed).toBe(false);
+  await pair.alarm();
+  const scheduled = pair.state.storage.setAlarm.mock.calls.length;
+  await send(standalone);
+  await [...deliveries.values()][0].alarm();
+  expect(pair.state.storage.setAlarm).toHaveBeenCalledTimes(scheduled);
   expect(dispatch).toHaveBeenCalledExactlyOnceWith({
     operation: 'stack',
     pr: '713',
