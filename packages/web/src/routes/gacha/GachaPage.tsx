@@ -17,6 +17,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, use, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
+import cup from '@/assets/journal/cup.svg';
+import dice from '@/assets/journal/dice.svg';
 import gem from '@/assets/journal/gem.svg';
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
@@ -40,7 +42,7 @@ import { PackStack } from '@/features/gacha/pack/PackStack';
 import { PackSummary } from '@/features/gacha/pack/PackSummary';
 import { useStackLook } from '@/features/gacha/pack/useStackLook';
 import { ENTRY_PACK_TYPE } from '@/features/gacha/pack/useWarmGachaPage';
-import { PACK_HOW_TO_GET_TEXT, PACK_SOURCES_TEXT } from '@/features/gacha/packRewardCopy';
+import { PACK_HOW_TO_GET_TEXT } from '@/features/gacha/packRewardCopy';
 import {
   useOpenPackMutation,
   usePendingGachaOperation,
@@ -387,14 +389,15 @@ function GachaSession() {
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parsePackTab(value))}>
             <TabList
               label="卡包类型"
-              variant="underline"
+              variant="seal"
+              layout="wrap"
               disabled={poolLocked}
               items={PACK_TYPES.map((packType) => ({
                 value: packType,
                 label: PACK_NAMES[packType],
                 testId: TESTIDS.gachaPackTab(packType),
                 trailing: (
-                  <span className="gacha-tab-count" data-pack-type={packType}>
+                  <span className="gacha-tab-count">
                     {counts[packType]}
                     <span className="visually-hidden"> 包</span>
                   </span>
@@ -407,7 +410,11 @@ function GachaSession() {
                   <>
                     <PackStack look={stackLook.lookOf(activeTab)} count={count} />
                     <div className="gacha-guarantee">
-                      <InkWash src={cardBacks[activeTab]} />
+                      <span className="gacha-card-fan" aria-hidden>
+                        {Array.from({ length: PACK_SIZE }, (_, index) => (
+                          <InkWash key={index} src={cardBacks[activeTab]} />
+                        ))}
+                      </span>
                       <span>
                         一封 {PACK_SIZE} 张 · 至少 1 张
                         <strong>{RARITY_VISUAL[PACK_FLOOR[activeTab]].label}以上</strong>
@@ -420,6 +427,7 @@ function GachaSession() {
                       <InkWash src={cardBacks[activeTab]} />
                     </div>
                     <p className="gacha-empty-title">暂无{PACK_NAMES[activeTab]}</p>
+                    <InkWash src={activeTab === 'normal' ? dice : cup} />
                     <p className="gacha-empty-hint">{PACK_HOW_TO_GET_TEXT[activeTab]}</p>
                   </div>
                 )}
@@ -458,9 +466,15 @@ function GachaSession() {
                     </span>
                   </Link>
                   <div className="gacha-meta">
-                    <span className="gacha-meta-hint">{PACK_SOURCES_TEXT}</span>
+                    {count > 0 && (
+                      <>
+                        <InkWash src={activeTab === 'normal' ? dice : cup} />
+                        <span className="gacha-meta-hint">{PACK_HOW_TO_GET_TEXT[activeTab]}</span>
+                      </>
+                    )}
                     <Button variant="text" size="sm" onClick={() => setShowRates(true)}>
                       概率公示
+                      <InkIcon name="next" />
                     </Button>
                   </div>
                 </div>

@@ -4,15 +4,13 @@ import { type ReactNode, useRef } from 'react';
 
 import { Avatar } from '@/components/avatar/Avatar';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
-import { IonIcon } from '@/components/icons/IonIcon';
 import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
-import { getRarityGlow, getRaritySelectedTint } from '@/config/rarityVisual';
+import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { COLLECTION_GRID_CLASS, collectionCellLoading } from '@/features/product/collectionGrid';
 import { REWARD_TYPE_OF_COSMETIC_TAB } from '@/features/product/components/CosmeticTabs';
-import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import { RewardStill, stillRewardOf } from '@/features/product/components/RewardStill';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { TESTIDS } from '@/testids';
@@ -62,8 +60,6 @@ function useLongPress(onLongPress: (() => void) | undefined) {
 interface PickerCellProps {
   /** The accessible name; locked items do not reveal theirs. */
   readonly label: string;
-  /** The caption under the thumbnail, or none (avatars). */
-  readonly caption?: string;
   readonly unlocked: boolean;
   readonly rarity: Rarity | null;
   readonly isSelected: boolean;
@@ -81,7 +77,6 @@ interface PickerCellProps {
 
 function PickerCell({
   label,
-  caption,
   unlocked,
   rarity,
   isSelected,
@@ -102,29 +97,26 @@ function PickerCell({
       {...longPress.handlers}
       fullWidth
       aria-label={label}
+      aria-description={unlocked && rarity !== null ? RARITY_VISUAL[rarity].label : undefined}
       aria-pressed={isSelected}
       data-testid={testId}
       onClick={() => {
         if (!longPress.consumeClick()) onPress();
       }}
     >
-      <span
-        className="appearance-cell"
-        data-active={showActive}
-        style={{
-          '--rest-shadow': getRarityGlow(rarity),
-          '--rest-fill': isSelected && rarity !== null ? getRaritySelectedTint(rarity) : undefined,
-        }}
-      >
-        <RarityCellBg rarity={rarity} />
+      <span className="appearance-cell" data-active={showActive}>
         <span className="appearance-cell-thumb" data-inset={inset} data-locked={!unlocked}>
           {children}
         </span>
-        {caption !== undefined && (
-          <span className="appearance-cell-caption" data-locked={!unlocked}>
-            {unlocked ? caption : '???'}
-          </span>
-        )}
+        <span
+          className="appearance-cell-caption"
+          data-locked={!unlocked}
+          style={{
+            '--rarity-color': unlocked && rarity !== null ? RARITY_VISUAL[rarity].color : undefined,
+          }}
+        >
+          {unlocked ? label : '???'}
+        </span>
         {!unlocked && (
           <span className="appearance-cell-lock">
             <InkIcon name="lock" />
@@ -284,7 +276,6 @@ function StillGrid({
     <PickerCell
       key={item.id}
       label={itemLabel(item)}
-      caption={item.name}
       unlocked={item.unlocked}
       rarity={item.rarity}
       isSelected={selection === item.id}
@@ -314,7 +305,6 @@ function NameStyleGrid({ state }: Pick<PickerPanelProps, 'state'>) {
     <PickerCell
       key={item.id}
       label={itemLabel(item)}
-      caption={item.name}
       unlocked={item.unlocked}
       rarity={item.rarity}
       isSelected={state.selectedNameStyle === item.id}
@@ -334,11 +324,10 @@ function NameStyleGrid({ state }: Pick<PickerPanelProps, 'state'>) {
 }
 
 function PetGrid({ state }: Pick<PickerPanelProps, 'state'>) {
-  return state.petGrid.map((item: PetGridItem) => (
+  return state.petGrid.map((item: PetGridItem, index) => (
     <PickerCell
       key={item.id}
       label={itemLabel(item)}
-      caption={item.name}
       unlocked={item.unlocked}
       rarity={item.rarity}
       isSelected={state.selectedPet === item.id}
@@ -346,9 +335,20 @@ function PetGrid({ state }: Pick<PickerPanelProps, 'state'>) {
       showCheck={item.isActive && state.selectedPet !== item.id}
       onPress={() => state.handleSelectPet(item.id)}
     >
-      <span className="appearance-cell-icon" data-locked={!item.unlocked}>
-        <IonIcon name={item.icon} />
-      </span>
+      {item.id === 'none' ? (
+        <NoneThumb />
+      ) : item.id === 'random' ? (
+        <span className="appearance-cell-icon">
+          <InkIcon name="dice" />
+        </span>
+      ) : (
+        <span>
+          <RewardStill
+            reward={{ kind: 'pet', id: item.id }}
+            loading={collectionCellLoading(index)}
+          />
+        </span>
+      )}
     </PickerCell>
   ));
 }

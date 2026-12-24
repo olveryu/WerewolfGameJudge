@@ -1,5 +1,5 @@
 /*
- * The collection grids' one column rule (appearance, unlocks, shard exchange; collectionGrid.ts).
+ * The collection grids' one column rule (appearance and unlocks; collectionGrid.ts).
  * Columns follow the grid's own width, not the viewport: as many cells of at least
  * --size-collection-cell-min as fit, never fewer than three (a 320px phone keeps the row of three
  * the first-screen count assumes) and never more than five (the grid is capped at

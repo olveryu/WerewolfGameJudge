@@ -456,7 +456,7 @@
   aspect-ratio: 1;
 }
 
-.pack-portrait {
+.pack-cover-portrait {
   position: absolute;
   left: 4%;
   bottom: 0;
@@ -818,8 +818,8 @@
 
 /* The fill avatar needs a square parent, not the full height of the landscape window. */
 .pack-portrait {
-  --avatar-backdrop: transparent;
   display: grid;
+  width: 64%;
   aspect-ratio: 1;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
@@ -1064,6 +1064,30 @@
   mask: var(--ink-rule);
 }
 
+.pack-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  flex: none;
+  gap: var(--space-small);
+  border-block: var(--border-width) solid currentColor;
+  margin: var(--space-medium);
+  padding-block: var(--space-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-totals span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.pack-totals img {
+  width: var(--size-icon-lg);
+  aspect-ratio: 1;
+}
+
+.pack-spread[inert] .pack-totals,
 .pack-spread[inert] .pack-result-title {
   visibility: hidden;
 }
@@ -1222,6 +1246,7 @@
 
 .pack-mini .pack-portrait {
   width: 100%;
+  max-height: 100%;
 }
 
 .pack-mini[data-art='nameStyle'] {

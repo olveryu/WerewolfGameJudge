@@ -16,6 +16,7 @@ import { PACK_FLOOR, PACK_SIZE, type PackType } from '@game-judge/game-engine/pr
 import type { MouseEvent, PointerEvent, RefObject } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import gem from '@/assets/journal/gem.svg';
 import sky from '@/assets/journal/sky.webp';
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
@@ -750,6 +751,15 @@ function PackStage({
               );
             })}
         </div>
+        {(stage === 'dealing' || landed) && pack !== null && (
+          <p className="pack-totals">
+            <span>新获得 {pack.cards.filter((card) => card.isNew).length} 件</span>
+            <span>
+              <InkWash src={gem} />
+              碎片合计 +{pack.totalShardsAwarded}
+            </span>
+          </p>
+        )}
       </div>
       <div
         ref={keyRef}

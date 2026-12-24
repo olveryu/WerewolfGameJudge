@@ -18,7 +18,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { getRarityGlow } from '@/config/rarityVisual';
+import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { ownUnlockedItems, useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
@@ -31,7 +31,6 @@ import {
   RarityFilterBar,
   REWARD_TYPE_OF_COSMETIC_TAB,
 } from '@/features/product/components/CosmeticTabs';
-import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import {
   RewardStill,
   type StillReward,
@@ -111,13 +110,12 @@ function UnlockCell(props: ThumbProps) {
   const holdsAvatar =
     content.kind === 'avatar' || (content.kind === 'still' && content.reward.kind === 'frame');
   return (
-    <li className="unlocks-cell" aria-label={item.unlocked ? item.displayName : '未解锁'}>
-      <span
-        className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
-        data-locked={!item.unlocked}
-        style={{ '--rest-shadow': item.unlocked ? getRarityGlow(item.rarity) : undefined }}
-      >
-        {item.unlocked && <RarityCellBg rarity={item.rarity} />}
+    <li
+      className="unlocks-cell"
+      aria-label={item.unlocked ? item.displayName : '未解锁'}
+      aria-description={item.unlocked ? RARITY_VISUAL[item.rarity].label : undefined}
+    >
+      <span className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}>
         <UnlockThumb {...props} content={content} />
         {!item.unlocked && (
           <span className="unlocks-cell-badge" aria-hidden>
@@ -125,7 +123,12 @@ function UnlockCell(props: ThumbProps) {
           </span>
         )}
       </span>
-      <span className="unlocks-cell-name" data-locked={!item.unlocked} aria-hidden>
+      <span
+        className="unlocks-cell-name"
+        data-locked={!item.unlocked}
+        aria-hidden
+        style={{ '--rarity-color': item.unlocked ? RARITY_VISUAL[item.rarity].color : undefined }}
+      >
         {tab === 'nameStyle' && item.unlocked ? (
           <NameStyleText styleId={item.id}>{item.displayName}</NameStyleText>
         ) : item.unlocked ? (

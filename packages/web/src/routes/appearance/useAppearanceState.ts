@@ -1,14 +1,11 @@
 /** Appearance page draft state: current items, the draft selection, grids and press handlers. */
 import type { PetSelection } from '@game-judge/game-engine/product/rewards';
 import {
-  getItemRarity,
   getUnlockedAvatars,
   isFlairUnlocked,
   isFrameUnlocked,
   isNameStyleUnlocked,
-  isPetUnlocked,
   isSeatAnimationUnlocked,
-  type Rarity,
 } from '@game-judge/game-engine/product/rewards';
 import { useMemo, useState } from 'react';
 
@@ -17,7 +14,7 @@ import type { User } from '@/contexts/AuthContext';
 import type { CosmeticTab, RarityFilter } from '@/features/product/components/CosmeticTabs';
 import { buildAvatarGridData } from '@/features/product/model/avatarGrid';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
-import { FRAME_NAMES } from '@/features/product/model/cosmeticNames';
+import { cosmeticName, FRAME_NAMES } from '@/features/product/model/cosmeticNames';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import {
@@ -79,7 +76,8 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
   const [selectedFrame, setSelectedFrame] = useState<Selection>(null);
   const [selectedFlair, setSelectedFlair] = useState<Selection>(null);
   const [selectedNameStyle, setSelectedNameStyle] = useState<Selection>(null);
-  const [selectedPet, setSelectedPet] = useState<PetSelection | null>(null);
+  const [draftPet, setDraftPet] = useState<PetSelection | null>(null);
+  const [previewPet, setPreviewPet] = useState<PetSelection | null>(null);
   const [selectedSeatAnimation, setSelectedSeatAnimation] = useState<Selection>(null);
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
@@ -122,8 +120,15 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
   const effectiveFrame = effectiveItem(selectedFrame, currentFrameId);
   const effectiveFlair = effectiveItem(selectedFlair, currentFlairId);
   const effectiveNameStyle = effectiveItem(selectedNameStyle, currentNameStyleId);
-  const frameLabel = effectiveFrame ? (FRAME_NAMES[effectiveFrame] ?? '') : '无框';
+  const frameLabel = effectiveFrame ? cosmeticName(FRAME_NAMES, effectiveFrame) : '无框';
 
+  const equippedPet = petGrid.find((item) => item.isActive);
+  if (!equippedPet) throw new Error('[FAIL-FAST] Missing equipped pet in the catalog');
+  const pendingPet = petGrid.find(
+    (item) => item.id === draftPet && item.unlocked && !item.isActive,
+  );
+  const selectedPet = pendingPet?.id ?? null;
+  const effectivePet = pendingPet ?? equippedPet;
   const hasSelection =
     selected !== null ||
     selectedFrame !== null ||
@@ -132,14 +137,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     selectedPet !== null ||
     selectedSeatAnimation !== null;
 
-  const heroPetId: PetSelection =
-    selectedPet ?? petGrid.find((item) => item.isActive)?.id ?? 'none';
-  const heroPetPresentation = productUi.getPetPresentation(heroPetId);
-  const isConcretePet = heroPetId !== 'none' && heroPetId !== 'random';
-  const heroPetRarity: Rarity | null = isConcretePet ? getItemRarity(heroPetId) : null;
-  const heroPetUnlocked = !isConcretePet || isPetUnlocked(heroPetId, unlockedIds);
-  const heroPetIsEquipped =
-    heroPetId === currentEquippedPet || (heroPetId === 'none' && !currentEquippedPet);
+  const heroPet = petGrid.find((item) => item.id === previewPet && !item.unlocked) ?? effectivePet;
 
   const handleSelectAvatar = (cellId: string) => {
     if (readOnly) return;
@@ -152,10 +150,14 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
 
   const handleSelectPet = (id: PetSelection) => {
     if (readOnly) return;
-    setSelectedPet(id);
+    const pet = petGrid.find((item) => item.id === id);
+    if (!pet) throw new Error(`[FAIL-FAST] Unknown pet: ${id}`);
+    setPreviewPet(pet.unlocked ? null : id);
+    if (pet.unlocked) setDraftPet(pet.isActive ? null : id);
   };
 
   const handleChangeTab = (tab: CosmeticTab) => {
+    setPreviewPet(null);
     setActiveTab(tab);
     setRarityFilter('all');
   };
@@ -174,10 +176,6 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     selectedPet,
     selectedSeatAnimation,
     hasSelection,
-    currentAvatarUrl: user?.avatarUrl ?? null,
-    currentFrameId,
-    currentFlairId,
-    currentNameStyleId,
     previewAvatarUrl,
     previewAvatarId,
     effectiveFrame,
@@ -192,11 +190,11 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     nameStyleGrid: filterGridDataByRarity(nameStyleGrid, rarityFilter),
     petGrid: filterGridDataByRarity(petGrid, rarityFilter),
     seatAnimationGrid: filterGridDataByRarity(seatAnimationGrid, rarityFilter),
-    heroPetId,
-    heroPetPresentation,
-    heroPetRarity,
-    heroPetUnlocked,
-    heroPetIsEquipped,
+    heroPetId: heroPet.id,
+    heroPetPresentation: productUi.getPetPresentation(heroPet.id),
+    heroPetRarity: heroPet.rarity,
+    heroPetUnlocked: heroPet.unlocked,
+    effectiveSeatAnimation: effectiveItem(selectedSeatAnimation, currentSeatAnimationId),
     handleSelectAvatar,
     handleSelectFrame: makeItemPress(
       readOnly,

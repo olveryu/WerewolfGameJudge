@@ -30,12 +30,7 @@ import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { useActiveRoomAccount } from '@/games/clientModules';
 import { TESTIDS } from '@/testids';
 
-import {
-  AppearanceBenefits,
-  AppearanceFooter,
-  HeroPreview,
-  PetHeroPreview,
-} from './AppearanceHero';
+import { AppearanceBenefits, AppearanceFooter, HeroPreview } from './AppearanceHero';
 import { AppearancePickerGrid } from './AppearancePickers';
 import { useAppearanceSave } from './useAppearanceSave';
 import { type AppearanceState, useAppearanceState } from './useAppearanceState';
@@ -106,7 +101,6 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
   const state = useAppearanceState({ user, unlockedIds, productUi });
   const save = useAppearanceSave({
     ...state,
-    heroPetOptionLabel: state.heroPetPresentation.label,
     updateProfile: (patch) => updateProfile.mutateAsync(patch),
     uploadAvatar: (file) => uploadAvatar.mutateAsync(file),
     refreshUser,
@@ -164,34 +158,23 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
                   藏品刷新失败，重试
                 </Button>
               )}
-              {state.activeTab === 'effect' ? (
-                <PetHeroPreview
-                  state={state}
-                  userId={userId}
-                  sceneHostRef={sceneHostRef}
-                  scrollRootRef={scrollRootRef}
-                  equipKey={{ key: 'equip', label: '装备宠物', action: save.handleEquipPet }}
-                  onEquipUnavailable={save.handleEquipPetUnavailable}
-                />
-              ) : (
-                <HeroPreview
-                  state={state}
-                  userId={userId}
-                  displayName={user?.displayName ?? '玩家'}
-                  sceneHostRef={sceneHostRef}
-                  scrollRootRef={scrollRootRef}
-                />
-              )}
+              <HeroPreview
+                state={state}
+                userId={userId}
+                displayName={user?.displayName ?? '玩家'}
+                sceneHostRef={sceneHostRef}
+                scrollRootRef={scrollRootRef}
+              />
               {state.readOnly && <AppearanceBenefits hasUser={user !== null} />}
               <CosmeticTabList />
               <RarityFilterBar value={state.rarityFilter} onChange={state.setRarityFilter} />
             </div>
             <TabPanel value={state.activeTab} fill>
               <div className="appearance-panel" data-testid={TESTIDS.appearancePanel}>
-                {/* The picks are the draft 确认使用 and 装备宠物 submit. The upload cell sits inside the
+                {/* The picks are the draft 确认使用 submits. The upload cell sits inside the
                   grid and must keep its focus while its own upload runs, so an upload does not
                   freeze the grid; a pick made meanwhile is left behind when the upload saves. */}
-                <DraftFieldset legend="外观选择" submittedBy={['confirm', 'equip']}>
+                <DraftFieldset legend="外观选择" submittedBy={['confirm']}>
                   <AppearancePickerGrid
                     state={state}
                     productUi={productUi}
@@ -205,11 +188,6 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
         </div>
         <footer className="appearance-footer">
           <div className="appearance-footer-content">
-            {state.hasSelection && (
-              <p className="appearance-status" aria-live="polite">
-                有未保存的更改
-              </p>
-            )}
             <AppearanceFooter
               readOnly={state.readOnly}
               hasSelection={state.hasSelection}

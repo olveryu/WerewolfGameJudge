@@ -36,7 +36,7 @@ export function PackPrint({ look }: { readonly look: PackLook }) {
         {golden ? '鎏金藏帖' : '月夜藏帖'}
       </span>
       <div className="pack-mascot" aria-hidden>
-        <span className="pack-portrait">
+        <span className="pack-cover-portrait">
           <RolePortrait image={look.portrait} size="fill" />
         </span>
       </div>

@@ -3,8 +3,6 @@
  */
 import type { Rarity } from '@game-judge/game-engine/product/rewards';
 
-import { withAlpha } from '@/theme/colorUtils';
-
 interface RarityVisual {
   /** Theme colour. */
   readonly color: string;
@@ -32,52 +30,6 @@ export const RARITY_VISUAL: Readonly<Record<Rarity, RarityVisual>> = {
   epic: { color: CARD_PAPERS.epic.stock, label: '史诗' },
   legendary: { color: CARD_PAPERS.legendary.stock, label: '传说' },
 };
-
-interface RarityCellConfig {
-  /** Top and bottom colours of the cell's background tint. */
-  readonly gradient: readonly [string, string];
-  /** Outer glow, or `undefined` when the tier has none. */
-  readonly glow: string | undefined;
-}
-
-function cell(
-  rarity: Rarity,
-  top: number,
-  bottom: number,
-  glow?: { readonly blur: number; readonly alpha: number },
-): RarityCellConfig {
-  const { color } = RARITY_VISUAL[rarity];
-  return {
-    gradient: [withAlpha(color, top), withAlpha(color, bottom)],
-    glow: glow && `0px 0px ${glow.blur}px ${withAlpha(color, glow.alpha)}`,
-  };
-}
-
-/** Restrained grid-cell tints for rare and better; common cells get no special treatment. */
-const RARITY_CELL: Readonly<Record<Exclude<Rarity, 'common'>, RarityCellConfig>> = {
-  mythic: cell('mythic', 0.02, 0.08, { blur: 6, alpha: 0.1 }),
-  rare: cell('rare', 0.01, 0.04),
-  epic: cell('epic', 0.02, 0.06),
-  legendary: cell('legendary', 0.02, 0.08, { blur: 5, alpha: 0.08 }),
-};
-
-/** The grid-cell tint of `rarity`, or `null` for common and unrated items. */
-export function getRarityCellConfig(rarity: Rarity | null): RarityCellConfig | null {
-  return rarity === null || rarity === 'common' ? null : RARITY_CELL[rarity];
-}
-
-/**
- * The cell's glow (mythic and legendary only), a `box-shadow` value. Rarity shows through the
- * background tint; the border is reserved for the selection state.
- */
-export function getRarityGlow(rarity: Rarity | null): string | undefined {
-  return getRarityCellConfig(rarity)?.glow;
-}
-
-/** A subtle rarity tint, independent of the picker’s selection mark. */
-export function getRaritySelectedTint(rarity: Rarity | null): string {
-  return withAlpha(RARITY_VISUAL[rarity ?? 'common'].color, 0.03);
-}
 
 /** Orders rarities highest first; unrated items count as common. */
 function compareByRarity(a: Rarity | null, b: Rarity | null): number {

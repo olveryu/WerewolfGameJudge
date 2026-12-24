@@ -136,12 +136,8 @@
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
-  padding: var(--space-small);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-surface);
-  background-image: var(--surface-card-texture);
-  box-shadow: var(--surface-panel-shadow);
+  padding-block: var(--space-small);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 
 .unlocks-cell-frame {
@@ -156,8 +152,6 @@
   box-sizing: border-box;
   border: 0;
   background: transparent;
-  /* An unlocked rarity's glow arrives inline as --rest-shadow (rarityVisual.ts). */
-  box-shadow: var(--rest-shadow, none);
 }
 
 /* A text or icon preview is a card. */
@@ -168,12 +162,6 @@
 /* An avatar preview (bare, or framed) takes the shared concentric corners: its inset is the padding. */
 .unlocks-cell-frame.avatar-concentric {
   --avatar-inset: var(--space-small);
-}
-
-.unlocks-cell-frame[data-locked='true'] {
-  border-color: transparent;
-  background: var(--color-text-muted-a30);
-  box-shadow: none;
 }
 
 .unlocks-thumb {
@@ -222,7 +210,7 @@
   font-family: var(--font-family-print);
   position: relative;
   max-width: 100%;
-  color: var(--color-text);
+  color: var(--rarity-color, var(--color-text));
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);

@@ -108,10 +108,37 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gacha-guarantee img {
-  width: var(--size-avatar-sm);
+.gacha-card-fan {
+  flex: none;
+  display: flex;
+  padding: var(--space-small);
+}
+
+.gacha-card-fan img {
+  width: var(--size-icon-lg);
   aspect-ratio: 600/870;
-  rotate: -9deg;
+  transform-origin: bottom center;
+  rotate: -24deg;
+}
+
+.gacha-card-fan img + img {
+  margin-inline-start: calc(var(--size-icon-lg) * -0.65);
+}
+
+.gacha-card-fan img:nth-child(2) {
+  rotate: -12deg;
+}
+
+.gacha-card-fan img:nth-child(3) {
+  rotate: 0deg;
+}
+
+.gacha-card-fan img:nth-child(4) {
+  rotate: 12deg;
+}
+
+.gacha-card-fan img:nth-child(5) {
+  rotate: 24deg;
 }
 
 .gacha-guarantee strong {
@@ -119,13 +146,8 @@
 }
 
 .gacha-tab-count {
-  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
-}
-
-.gacha-tab-count[data-pack-type='golden'] {
-  color: var(--_press-text-ink, var(--color-warning-text));
 }
 
 /* An empty pool sizes to the sketch and instructions, not the unopened artwork. */
@@ -250,7 +272,14 @@
   gap: var(--space-small);
 }
 
+.gacha-empty > img,
+.gacha-meta > img {
+  width: var(--size-avatar-md);
+  aspect-ratio: 1;
+}
+
 .gacha-meta-hint {
+  flex: 1 1 9em;
   color: var(--color-text-muted);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);

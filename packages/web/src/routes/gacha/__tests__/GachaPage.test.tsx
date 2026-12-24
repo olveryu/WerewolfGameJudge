@@ -295,7 +295,7 @@ describe('GachaPage pack runs', () => {
 function stackPortrait(): string | null {
   return (
     document
-      .querySelector('.pack-stack .pack[data-depth="0"] .pack-portrait img')
+      .querySelector('.pack-stack .pack[data-depth="0"] .pack-cover-portrait img')
       ?.getAttribute('src') ?? null
   );
 }
@@ -308,7 +308,7 @@ async function openingPortrait(): Promise<string | null> {
   const opening = await screen.findByTestId(TESTIDS.gachaPackReveal, undefined, {
     timeout: OPENING_LOAD_TIMEOUT_MS,
   });
-  return opening.querySelector('.pack-portrait img')?.getAttribute('src') ?? null;
+  return opening.querySelector('.pack-cover-portrait img')?.getAttribute('src') ?? null;
 }
 
 /** Every portrait the page has warmed for its stack's top packs, once each. */
@@ -409,7 +409,7 @@ describe('GachaPage pack looks', () => {
       expect([
         screen
           .getByTestId(TESTIDS.gachaPackReveal)
-          .querySelector('.pack-portrait img')
+          .querySelector('.pack-cover-portrait img')
           ?.getAttribute('src'),
       ]).toEqual(second),
     );

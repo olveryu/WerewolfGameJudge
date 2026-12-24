@@ -10,11 +10,12 @@ import { type ReactNode, use } from 'react';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { parseBuiltinAvatarId } from '@/components/avatar/avatarSources';
-import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { InkIcon } from '@/components/InkIcon';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { SectionHeading } from '@/components/SectionHeading';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
 import type { UserPublicProfile } from '@/features/account/services/accountApi';
+import { RewardStill, type StillReward } from '@/features/product/components/RewardStill';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import {
@@ -42,14 +43,14 @@ function catalogSlot(
   typeLabel: string,
   names: Readonly<Record<string, string>>,
   itemId: string | undefined,
-  icon: IoniconName,
+  kind: StillReward['kind'],
 ): EquipmentSlotInfo {
   if (itemId === undefined) return emptySlot(typeLabel);
   return {
     typeLabel,
     name: cosmeticName(names, itemId),
     rarity: getItemRarity(itemId),
-    preview: <IonIcon name={icon} />,
+    preview: <RewardStill reward={{ kind, id: itemId }} />,
   };
 }
 
@@ -90,7 +91,12 @@ function petSlot(
     typeLabel: '宠物',
     name: presentation.label,
     rarity: petId === 'random' ? null : getItemRarity(petId),
-    preview: <IonIcon name={presentation.icon} />,
+    preview:
+      petId === 'random' ? (
+        <InkIcon name="dice" />
+      ) : (
+        <RewardStill reward={{ kind: 'pet', id: petId }} />
+      ),
   };
 }
 
@@ -132,11 +138,11 @@ export function ProfileEquipmentShowcase({
   const productUi = use(loadClientProductUi());
   const slots = [
     avatarSlot(profile.avatarUrl, avatarSeed, productUi),
-    catalogSlot('头像框', FRAME_NAMES, profile.avatarFrame, 'person-circle-outline'),
+    catalogSlot('头像框', FRAME_NAMES, profile.avatarFrame, 'frame'),
     nameStyleSlot(profile.nameStyle),
-    catalogSlot('座位特效', FLAIR_NAMES, profile.seatFlair, 'sparkles-outline'),
+    catalogSlot('座位特效', FLAIR_NAMES, profile.seatFlair, 'seatFlair'),
     petSlot(profile.revealEffect, productUi),
-    catalogSlot('入座动画', SEAT_ANIMATION_NAMES, profile.seatAnimation, 'film-outline'),
+    catalogSlot('入座动画', SEAT_ANIMATION_NAMES, profile.seatAnimation, 'seatAnimation'),
   ];
   return (
     <section className="profile-equip" data-testid={TESTIDS.playerProfileEquipment}>

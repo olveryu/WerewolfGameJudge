@@ -45,14 +45,6 @@
   margin-inline: auto;
 }
 
-.appearance-status {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  text-align: center;
-}
-
 .appearance-query-status {
   display: flex;
   flex-direction: column;
@@ -75,22 +67,6 @@
   background: var(--color-surface);
   background-image: var(--surface-panel-texture);
   box-shadow: var(--surface-panel-shadow);
-}
-
-.appearance-hero-before {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-tight);
-  width: var(--size-avatar-xl);
-  grid-template-columns: minmax(0, 1fr);
-  overflow-wrap: anywhere;
-  font-size: var(--font-secondary);
-}
-
-.appearance-hero-arrow {
-  width: var(--size-icon-md);
-  height: var(--size-icon-md);
-  color: var(--color-seal);
 }
 
 .appearance-hero-avatar {
@@ -140,20 +116,9 @@
   line-height: var(--line-secondary);
 }
 
-.appearance-hero-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-micro) var(--space-small);
-}
-
-.appearance-hero-title {
-  font-size: var(--font-title);
-  line-height: var(--line-title);
-  font-weight: var(--weight-bold);
-}
-
 .appearance-hero-rarity {
+  display: inline-block;
+  margin-inline-start: var(--space-small);
   color: var(--rarity-color);
   border: var(--border-width) solid currentColor;
   padding-inline: var(--space-tight);
@@ -161,19 +126,6 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
-}
-
-.appearance-hero-effect-icon {
-  display: flex;
-  color: var(--color-text-secondary);
-  font-size: var(--size-icon-xl);
-}
-
-.appearance-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-small);
-  margin-top: var(--space-tight);
 }
 
 .appearance-panel {
@@ -210,9 +162,8 @@
   align-items: center;
   gap: var(--space-tight);
   padding: var(--space-small);
-  border: var(--border-width-thick) solid transparent;
+  border-bottom: var(--border-width) solid var(--color-border);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-card-texture);
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
   user-select: none;
@@ -223,26 +174,15 @@
     translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
-  /* A rarity's glow and selected tint arrive inline as --rest-shadow / --rest-fill (rarityVisual.ts). */
-  --rest-fill: var(--color-surface);
+  --rest-fill: transparent;
   --rest-ink: var(--color-text);
-  --rest-shadow: var(--surface-card-shadow);
+  --rest-shadow: none;
   --press-fill: var(--press-surface-text-fill);
   --press-ink: var(--press-surface-text-ink);
   --press-shadow: var(--surface-panel-shadow);
   --press-grey-muted: var(--press-surface-text-muted-grey);
   --press-depth: var(--space-tight);
   --press-hover-lift: var(--space-micro);
-}
-
-/* The paper edge belongs to the card, never to the portrait or its equipment. */
-.appearance-cell::after {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--border-width-thick));
-  background: var(--color-text-secondary);
-  mask: var(--ink-square);
-  pointer-events: none;
 }
 
 /* Picked: raised at rest; a press brings it back level, a hover lifts it further. */
@@ -274,8 +214,7 @@
   justify-content: center;
 }
 
-/* A locked item is dimmed, as in the previous client (a pet's icon greys instead). */
-.appearance-cell-thumb[data-locked='true'] > :not(.appearance-cell-icon) {
+.appearance-cell-thumb[data-locked='true'] > * {
   opacity: 0.4;
 }
 
@@ -304,10 +243,6 @@
   font-size: var(--size-icon-xl);
 }
 
-.appearance-cell-icon[data-locked='false'] {
-  color: var(--color-text);
-}
-
 .appearance-cell-name-style {
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -317,6 +252,8 @@
 }
 
 .appearance-cell-caption {
+  font-family: var(--font-family-print);
+  color: var(--_press-ink, var(--rarity-color, var(--color-text)));
   position: relative;
   max-width: 100%;
   font-size: var(--font-secondary);
