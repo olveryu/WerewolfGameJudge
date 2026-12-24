@@ -30,8 +30,6 @@ import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/Bo
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { TESTIDS } from '@/testids';
-import IconFunnel from '~icons/ion/funnel';
-import IconFunnelOutline from '~icons/ion/funnel-outline';
 
 import { BoardCard } from './BoardCard';
 import { useBoardPickerScreenState } from './useBoardPickerScreenState';
@@ -65,9 +63,8 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
         <IconButton
           label="筛选角色"
           variant="plain"
-          icon={
-            state.filterVisible ? <IconFunnel aria-hidden /> : <IconFunnelOutline aria-hidden />
-          }
+          active={state.filterVisible}
+          icon={<InkIcon name="filter" />}
           aria-pressed={state.filterVisible}
           onClick={state.toggleFilter}
         />

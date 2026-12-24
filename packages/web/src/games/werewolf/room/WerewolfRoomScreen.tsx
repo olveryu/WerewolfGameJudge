@@ -22,6 +22,7 @@ import { useNavigate } from 'react-router';
 
 import wolfMoon from '@/assets/journal/wolfMoon.svg';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -52,8 +53,6 @@ import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSes
 import { ConfigScreen } from '@/games/werewolf/screens/ConfigScreen/ConfigScreen';
 import { WerewolfEncyclopedia } from '@/games/werewolf/screens/EncyclopediaScreen/EncyclopediaScreen';
 import { TESTIDS } from '@/testids';
-import IconMusicalNotes from '~icons/ion/musical-notes';
-import IconPause from '~icons/ion/pause';
 
 import { BoardNominationModal } from './components/BoardNominationList';
 import { MvpSelectionModal } from './components/MvpSelectionModal';
@@ -314,7 +313,7 @@ function WerewolfRoomContent(
           <IconButton
             active={bgm.isBgmPlaying}
             label={bgm.isBgmPlaying ? '暂停音乐' : '播放音乐'}
-            icon={bgm.isBgmPlaying ? <IconPause aria-hidden /> : <IconMusicalNotes aria-hidden />}
+            icon={bgm.isBgmPlaying ? <InkIcon name="pause" /> : <InkIcon name="treble" />}
             onClick={bgm.isBgmPlaying ? bgm.stopBgm : bgm.playBgm}
             data-testid={TESTIDS.bgmToggleButton}
           />

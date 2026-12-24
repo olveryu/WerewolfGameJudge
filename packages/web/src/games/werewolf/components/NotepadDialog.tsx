@@ -18,8 +18,6 @@ import { type ActiveWerewolfNotepadRoom, useNotepad } from '@/games/werewolf/hoo
 import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
-import IconTrashOutline from '~icons/ion/trash-outline';
 
 const LEGEND = [
   { faction: 'god', label: '神职' },
@@ -70,12 +68,12 @@ export function NotepadDialog({
     <div className="notepad-actions">
       {isAssistantAvailable && (
         <Button variant="outline" onClick={handleAIAnalysis}>
-          <IconSparklesOutline aria-hidden />
+          <InkIcon name="spark" />
           AI分析
         </Button>
       )}
       <Button variant="danger-outline" onClick={confirmClear}>
-        <IconTrashOutline aria-hidden />
+        <InkIcon name="trash" />
         清除笔记
       </Button>
     </div>

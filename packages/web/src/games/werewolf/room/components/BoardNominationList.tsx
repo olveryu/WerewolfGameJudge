@@ -26,8 +26,6 @@ import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { computeFactionStats } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
-import IconThumbsUp from '~icons/ion/thumbs-up';
-import IconThumbsUpOutline from '~icons/ion/thumbs-up-outline';
 
 function NominationCard({
   nomination,
@@ -101,7 +99,7 @@ function NominationCard({
           submit={upvoteKey}
           disabled={isReadOnly}
         >
-          {hasUpvoted ? <IconThumbsUp aria-hidden /> : <IconThumbsUpOutline aria-hidden />}
+          <InkIcon name={hasUpvoted ? 'liked' : 'like'} />
           {nomination.upvoters.length > 0 ? `${nomination.upvoters.length}` : '点赞'}
         </Button>
         {isMine && (

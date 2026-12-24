@@ -6,7 +6,6 @@ import './Encyclopedia.css';
 
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
-import IconFilter from '~icons/ion/filter';
 
 import type { EncyclopediaRoleSource } from './encyclopediaSource';
 import type { EncyclopediaRolesState } from './useEncyclopediaRolesState';
@@ -25,7 +24,7 @@ export function EncyclopediaRolesHeaderActions({
         <IconButton
           label="能力筛选"
           variant="plain"
-          icon={<IconFilter aria-hidden />}
+          icon={<InkIcon name="filter" />}
           active={state.activeTag !== null}
           onClick={() => state.setTagDropdownVisible(true)}
         />

@@ -33,7 +33,6 @@ import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSes
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
 import { TESTIDS } from '@/testids';
-import IconTrashOutline from '~icons/ion/trash-outline';
 
 import { FactionTabs } from './components/FactionTabs';
 import { RoleChip } from './components/RoleChip';
@@ -166,7 +165,7 @@ export function ConfigScreen({
       <IconButton
         label="清空角色"
         variant="plain"
-        icon={<IconTrashOutline aria-hidden />}
+        icon={<InkIcon name="trash" />}
         onClick={state.clearRoles}
         data-testid={TESTIDS.configClearRoles}
       />

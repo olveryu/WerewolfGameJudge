@@ -7,7 +7,7 @@
  * so it is its own 「清空角色」 trash key, not this one.
  */
 import { IconButton } from '@/components/IconButton';
-import IconRefreshOutline from '~icons/ion/refresh-outline';
+import { InkIcon } from '@/components/InkIcon';
 
 /** An open key: it edits the draft, so it starts no work of its own. */
 export function ConfigResetButton({
@@ -23,7 +23,7 @@ export function ConfigResetButton({
     <IconButton
       label="重置配置"
       variant="plain"
-      icon={<IconRefreshOutline aria-hidden />}
+      icon={<InkIcon name="loop" />}
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}
