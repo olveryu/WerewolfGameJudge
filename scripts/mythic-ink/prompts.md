@@ -234,7 +234,7 @@
 
 框、饰品、宠物、入座暗影用 Codex 内置 ImageGen 生成，以本套当时的头像为配色和笔触参考。原图见 `assets/mythic/raw/`。
 
-- 头像（`avatar.webp`）← `media-generation-genshin-impact-official-charac-0-9245bb62-7c81-44fd-98c5-7fde3ef60dd4.webp`：按 `docs/portrait-prompts.md`「卡包头像（神话，无对应角色）」生成、取景和抠图，prompt 原文见该节本套条目。
+- 头像（`avatar.webp`）← `media-generation-match-the-painting-style-of-th-0-fb70c1ab-6702-4d8c-956c-5e812ff2a726.webp`：按 `docs/portrait-prompts.md`「卡包头像（神话，无对应角色）」生成、取景和抠图，prompt 原文见该节本套条目。
 
 - 头像框（`frame.webp`）
 
@@ -256,7 +256,7 @@
 
 框、饰品、宠物、入座暗影用 Codex 内置 ImageGen 生成，以本套当时的头像为配色和笔触参考。原图见 `assets/mythic/raw/`。
 
-- 头像（`avatar.webp`）← `media-generation-genshin-impact-official-charac-0-1e23f7f5-1f0e-4afd-8a9a-205ff62df2e2.webp`：按 `docs/portrait-prompts.md`「卡包头像（神话，无对应角色）」生成、取景和抠图，prompt 原文见该节本套条目。
+- 头像（`avatar.webp`）← `media-generation-match-the-painting-style-of-th-0-7431adfc-59e4-482f-ac9a-ea2d17e252cf.webp`：按 `docs/portrait-prompts.md`「卡包头像（神话，无对应角色）」生成、取景和抠图，prompt 原文见该节本套条目。
 
 - 头像框（`frame.webp`）
 
