@@ -4,7 +4,7 @@ import type {
   StepSubmission,
 } from '@game-judge/game-engine/platform/steps';
 import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
-import { act, renderHook } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { z } from 'zod';
 
 import { toast } from '@/components/AppToaster';
@@ -16,12 +16,16 @@ import {
   type KeySpec,
 } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import { RoomActionZone } from '@/features/room/components/RoomActionZone';
+import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import { stepOffer, useRoomTasks } from '@/features/room/hooks/useRoomTasks';
 import type { RoomNarrationState } from '@/features/room/model/audioPlaybackLock';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import type { LinkStatus } from '@/platform/realtime/types';
-import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { keyGroupWrapper, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { type StepInteraction, useStepInteraction } from '../useStepInteraction';
@@ -593,6 +597,99 @@ describe('useStepInteraction', () => {
     });
     expect(keyLook(interactionOf(result, 'notice').acknowledgeKey)).toBe('disabled');
     expect(result.current.readiness).toBe(reason);
+  });
+
+  it('arms a local view in the actual syncing zone, but waits for live before sending the ACK', async () => {
+    vi.useFakeTimers();
+    const submit = vi.fn().mockResolvedValue(true);
+    function SyncZone({
+      status,
+      pending = 0,
+      reading = false,
+    }: {
+      status: LinkStatus;
+      pending?: number;
+      reading?: boolean;
+    }) {
+      const commands = testKeyGroup();
+      const connection = { status, pendingDurableCount: pending, onRetryNow: vi.fn() };
+      const presentation = { ...EMPTY_PRESENTATION, actions: [VIEW] };
+      const step = useStepInteraction({
+        presentation,
+        commands,
+        connection,
+        submit,
+        draftIdentity: { userId: 'user', roomId: 'room' },
+        describeConfirmation: () => ({ title: '确认', body: null, tone: 'default' }),
+        narration: IDLE_NARRATION,
+        isReadingRoomInformation: reading,
+        resolvePortrait: portraitOf,
+      });
+      const tasks = useRoomTasks(
+        {
+          gameType: 'avalon',
+          roomId: 'room',
+          roomCode: '1234',
+          revision: 1,
+          viewer: { userId: 'user', seat: 0, isHost: false },
+          commands,
+          connection,
+          controlledSeat: null,
+          reading,
+        },
+        [stepOffer(1, presentation, 'avalon.step.submit')],
+      );
+      const { zone, pressKey } = useRoomActionZone(
+        step.interaction
+          ? { kind: 'interaction', interaction: step.interaction, lookups: [] }
+          : { kind: 'absent' },
+        commands,
+        tasks,
+      );
+      if (!step.interaction)
+        return (
+          <button type="button" onClick={() => pressRoomAction(step.actions[0])}>
+            打开
+          </button>
+        );
+      return (
+        <RoomActionZone
+          zone={zone}
+          tasks={tasks}
+          seats={seatSource([seatViewModel(0)])}
+          onKeyPress={pressKey}
+          placement="dock"
+        />
+      );
+    }
+    try {
+      const syncing = { kind: 'syncing' } as const;
+      const { rerender } = render(<SyncZone status={syncing} />, { wrapper: keyGroupWrapper() });
+      fireEvent.click(screen.getByText('打开'));
+      const view = () => screen.getByRole('button', { name: '查看' });
+      act(() => {
+        vi.advanceTimersByTime(399);
+      });
+      fireEvent.click(view());
+      expect(screen.queryByText('内容')).not.toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      fireEvent.click(view());
+      expect(screen.getByText('内容')).toBeInTheDocument();
+      const ack = () => screen.getByRole('button', { name: '知道了' });
+      expect(ack()).toBeDisabled();
+      fireEvent.click(ack());
+      expect(submit).not.toHaveBeenCalled();
+      rerender(<SyncZone status={{ kind: 'live' }} pending={1} />);
+      expect(ack()).toBeDisabled();
+      rerender(<SyncZone status={{ kind: 'live' }} />);
+      fireEvent.click(ack());
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(submit).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('allows local reading but not action selection or acknowledgement during foreground sync', async () => {

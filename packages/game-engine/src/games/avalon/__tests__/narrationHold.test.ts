@@ -47,8 +47,14 @@ const PROBES = {
     build: (s) => [{ type: 'avalon.config.update', config: s.state.config }, 'host'],
     hold: 'held',
   },
-  'avalon.roles.assign': { build: () => [{ type: 'avalon.roles.assign' }, 'host'], hold: 'held' },
-  'avalon.game.begin': { build: () => [{ type: 'avalon.game.begin' }, 'host'], hold: 'held' },
+  'avalon.roles.assign': {
+    build: () => [{ type: 'avalon.roles.assign', gameSequence: 0 }, 'host'],
+    hold: 'held',
+  },
+  'avalon.game.begin': {
+    build: () => [{ type: 'avalon.game.begin', gameSequence: 1 }, 'host'],
+    hold: 'held',
+  },
   'avalon.game.restart': {
     build: (s) => [
       { type: 'avalon.game.restart', gameSequence: s.state.gameSequence, wasEnded: false },
@@ -64,7 +70,7 @@ const PROBES = {
     hold: 'held',
   },
   'avalon.bots.markAllBotsViewed': {
-    build: () => [{ type: 'avalon.bots.markAllBotsViewed' }, 'host'],
+    build: () => [{ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 }, 'host'],
     hold: 'held',
   },
   'avalon.bots.markAllBotsGroupConfirmed': {
@@ -165,14 +171,14 @@ const PROBES = {
 /** Begins the game and stops with the first night step's narration still playing. */
 function inNightStepNarration(): AvalonTestGame {
   const session = game({ numberOfPlayers: 7 });
-  session.send({ type: 'avalon.roles.assign' });
+  session.send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < 7; seat += 1) {
     session.send(
       { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
       session.seatUser(seat),
     );
   }
-  session.send({ type: 'avalon.game.begin' });
+  session.send({ type: 'avalon.game.begin', gameSequence: 1 });
   expect(session.state.phase.kind).toBe('night');
   expect(session.state.isAudioPlaying).toBe(true);
   return session;

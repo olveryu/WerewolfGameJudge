@@ -748,7 +748,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
         submit: (actionKey) =>
           input.submit(
             '标记机器人已查看',
-            { type: 'avalon.bots.markAllBotsViewed' },
+            { type: 'avalon.bots.markAllBotsViewed', gameSequence: state.gameSequence },
             { actionKey },
           ),
       }),
@@ -813,7 +813,11 @@ export function createAvalonHostManagement(
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
     const submitAssign = (actionKey: string) =>
-      submit('分配角色', { type: 'avalon.roles.assign' }, { actionKey });
+      submit(
+        '分配角色',
+        { type: 'avalon.roles.assign', gameSequence: state.gameSequence },
+        { actionKey },
+      );
     const assignAction = buildAssignRolesAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.assignTitle,
@@ -842,7 +846,11 @@ export function createAvalonHostManagement(
       ),
     });
     const submitBegin = (actionKey: string) =>
-      submit('开始游戏', { type: 'avalon.game.begin' }, { actionKey });
+      submit(
+        '开始游戏',
+        { type: 'avalon.game.begin', gameSequence: state.gameSequence },
+        { actionKey },
+      );
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,

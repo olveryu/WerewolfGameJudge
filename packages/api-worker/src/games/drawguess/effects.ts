@@ -18,7 +18,10 @@ import {
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type {
+  WorkerEffectContext,
+  WorkerEffectDelivery,
+} from '../../platform/gameModules/workerModule';
 import { drawGuessStatsSettlement } from './publicUserStats';
 import { dealDrawGuessWords, recordDrawGuessWordSeen } from './wordDeal';
 
@@ -162,10 +165,11 @@ async function handleDrawGuessDealWordsEffect(
 /** Deliver one validated DrawGuess effect through the Worker runtime. */
 export async function handleDrawGuessEffect(
   effect: DrawGuessEffect,
-  context: WorkerEffectContext<DrawGuessState, DrawGuessInternalCommand>,
+  context: WorkerEffectDelivery<DrawGuessState, DrawGuessInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'drawguess.words.deal':
+      if (context.state === null) return;
       await handleDrawGuessDealWordsEffect(effect, context);
       return;
     case 'drawguess.word.recordSeen':
@@ -183,9 +187,11 @@ export async function handleDrawGuessEffect(
       );
       return;
     case 'drawguess.hint.due':
+      if (context.state === null) return;
       await handleHint(effect, context);
       return;
     case 'drawguess.settle.due':
+      if (context.state === null) return;
       await handleDrawGuessSettleDueEffect(effect, context);
       return;
   }

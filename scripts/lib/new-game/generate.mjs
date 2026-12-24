@@ -442,7 +442,7 @@ function createGenerationContext(options) {
     __GAME_TEST_BEGIN__: [
       capabilities.identityViewing
         ? 'viewAllAndBegin(session);'
-        : `session.send({ type: '${gameId}.game.begin' });`,
+        : `session.send({ type: '${gameId}.game.begin', gameSequence: session.state.gameSequence });`,
       ...(capabilities.nightPhase && !capabilities.identityViewing
         ? ['finishScaffoldNight(session.session);']
         : []),

@@ -87,16 +87,16 @@ describe('__GAME_PASCAL__ public command schema', () => {
 //#end
       { type: '__GAME_ID__.config.update', config: { ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers: 6 } },
 //#cap identityViewing
-      { type: '__GAME_ID__.roles.assign' },
+      { type: '__GAME_ID__.roles.assign', gameSequence: 0 },
 //#end
-      { type: '__GAME_ID__.game.begin' },
+      { type: '__GAME_ID__.game.begin', gameSequence: 1 },
       { type: '__GAME_ID__.game.restart', gameSequence: 1, wasEnded: false },
       { type: '__GAME_ID__.game.restart', gameSequence: 1, wasEnded: true },
 //#cap identityViewing
-      { type: '__GAME_ID__.role.viewed' },
+      { type: '__GAME_ID__.role.viewed', gameSequence: 1 },
 //#end
 //#cap botBulkViewing
-      { type: '__GAME_ID__.bots.markAllBotsViewed' },
+      { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: 1 },
 //#end
 //#cap stageDeadline
       { type: '__GAME_ID__.phase.retrySettle' },
@@ -116,6 +116,21 @@ describe('__GAME_PASCAL__ public command schema', () => {
   });
 
 //#end
+  it('requires the initiating game sequence for each deal and viewing command', () => {
+    for (const type of [
+      '__GAME_ID__.game.begin',
+//#cap identityViewing
+      '__GAME_ID__.roles.assign',
+      '__GAME_ID__.role.viewed',
+//#end
+//#cap botBulkViewing
+      '__GAME_ID__.bots.markAllBotsViewed',
+//#end
+    ]) {
+      expect(__GAME_CAMEL__PublicCommandSchema.safeParse({ type }).success).toBe(false);
+    }
+  });
+
   it('rejects stale restart command forms and invalid restart payloads', () => {
     for (const command of [
       { type: '__GAME_ID__.game.abort' },
@@ -137,13 +152,13 @@ describe('__GAME_PASCAL__ public command schema', () => {
     );
 //#cap identityViewing
     expect(
-      __GAME_CAMEL__PublicCommandSchema.safeParse({ type: '__GAME_ID__.roles.assign', extra: 1 })
+      __GAME_CAMEL__PublicCommandSchema.safeParse({ type: '__GAME_ID__.roles.assign', gameSequence: 0, extra: 1 })
         .success,
     ).toBe(false);
 //#end
 //#cap stageDeadline
     expect(
-      __GAME_CAMEL__PublicCommandSchema.safeParse({ type: '__GAME_ID__.game.begin', extra: 1 })
+      __GAME_CAMEL__PublicCommandSchema.safeParse({ type: '__GAME_ID__.game.begin', gameSequence: 1, extra: 1 })
         .success,
     ).toBe(false);
 //#end

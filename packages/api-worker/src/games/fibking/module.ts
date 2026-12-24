@@ -19,6 +19,7 @@ export const fibWorkerModule = defineWorkerGameModule({
   publicCommandSchema: fibPublicCommandSchema,
   internalCommandSchema: fibInternalCommandSchema,
   effectSchema: fibEffectSchema,
+  isRoomOnlyEffect: (effect) => effect.type === 'fibking.word.select',
   httpRoutes: [],
   parsePublicUserStats: parseFibPublicStats,
   getPublicUserStats: getFibPublicUserStats,

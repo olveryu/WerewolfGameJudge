@@ -37,6 +37,7 @@ const publicCommandOptions = definePublicCommandOptions<FibPublicCommand>()([
   z.strictObject({ type: z.literal('fibking.game.begin'), roundId: z.string().min(1) }),
   z.strictObject({
     type: z.literal('fibking.round.guess'),
+    guessIndex: z.int().nonnegative(),
     roundId: z.string().min(1),
     seat: z.number().int().nonnegative(),
   }),

@@ -225,7 +225,11 @@ export function createSecrethitlerHostManagement(
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
     const submitAssign = (actionKey: string) =>
-      input.submit('分配角色', { type: 'secrethitler.roles.assign' }, { actionKey });
+      input.submit(
+        '分配角色',
+        { type: 'secrethitler.roles.assign', gameSequence: state.gameSequence },
+        { actionKey },
+      );
     const assignAction = buildAssignRolesAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.assignTitle,
@@ -254,7 +258,11 @@ export function createSecrethitlerHostManagement(
       ),
     });
     const submitBegin = (actionKey: string) =>
-      input.submit('开始游戏', { type: 'secrethitler.game.begin' }, { actionKey });
+      input.submit(
+        '开始游戏',
+        { type: 'secrethitler.game.begin', gameSequence: state.gameSequence },
+        { actionKey },
+      );
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
@@ -325,6 +333,7 @@ function createSecrethitlerHostTools(
               '标记机器人已查看',
               {
                 type: 'secrethitler.bots.markAllBotsViewed',
+                gameSequence: state.gameSequence,
               },
               { actionKey },
             ),

@@ -24,6 +24,8 @@ export const decryptoWorkerModule = defineWorkerGameModule({
   publicCommandSchema: decryptoPublicCommandSchema,
   internalCommandSchema: decryptoInternalCommandSchema,
   effectSchema: decryptoEffectSchema,
+  isRoomOnlyEffect: (effect) =>
+    effect.type === 'decrypto.words.select' || effect.type === 'decrypto.reveal.due',
   parsePublicUserStats: parseDecryptoPublicStats,
   getPublicUserStats: getDecryptoPublicUserStats,
   httpRoutes: [

@@ -243,7 +243,8 @@ function decideGuessFibSeat(
   const hostRejection = requireHost<FibEvent, FibEffect>(context, state.hostUserId);
   if (hostRejection !== null) return hostRejection;
   if (state.phase !== 'ongoing') return reject(REASON_FIB_ROUND_NOT_ONGOING);
-  if (state.round.roundId !== command.roundId) return reject(REASON_FIB_ROUND_MISMATCH);
+  if (state.round.roundId !== command.roundId || state.round.guesses.length !== command.guessIndex)
+    return reject(REASON_FIB_ROUND_MISMATCH);
   const { seat } = command;
   if (state.roster[seat] == null) return reject(REASON_NOT_SEATED);
   if (hasBeenRevealed(state.round.guesses, seat)) {

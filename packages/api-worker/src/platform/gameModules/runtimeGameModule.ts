@@ -74,6 +74,14 @@ export interface RuntimeWorkerEffectContext {
   publishUserEvent(userId: string, eventId: string, message: object): Promise<void>;
 }
 
+/** Committed external facts can outlive a room, but cannot read or mutate its old state. */
+export type RetiredEffectContext = Omit<
+  RuntimeWorkerEffectContext,
+  'state' | 'dispatchInternal'
+> & {
+  readonly state: null;
+};
+
 /** Runtime-erased game operations consumed by the generic room authority. */
 export interface RuntimeWorkerGameModule {
   readonly gameType: GameType;
@@ -96,7 +104,11 @@ export interface RuntimeWorkerGameModule {
   getEffectDeliveryAt?(effect: unknown, context: WorkerEffectBusinessContext): number | null;
   getEffectFailureCommand(effect: unknown, state: unknown): GameCommand | null;
   canReplayFailedEffect(effect: unknown): boolean;
-  handleEffect(effect: unknown, context: RuntimeWorkerEffectContext): Promise<void>;
+  expiresWithRoom(effect: unknown, creationId: string): boolean;
+  handleEffect(
+    effect: unknown,
+    context: RuntimeWorkerEffectContext | RetiredEffectContext,
+  ): Promise<void>;
 }
 
 export type WorkerGameModuleResolver = (gameType: GameType) => RuntimeWorkerGameModule;

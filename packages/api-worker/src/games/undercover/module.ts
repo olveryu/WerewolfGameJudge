@@ -24,6 +24,7 @@ export const undercoverWorkerModule = defineWorkerGameModule({
   publicCommandSchema: undercoverPublicCommandSchema,
   internalCommandSchema: undercoverInternalCommandSchema,
   effectSchema: undercoverEffectSchema,
+  isRoomOnlyEffect: (effect) => effect.type === 'undercover.word.select',
   parsePublicUserStats: parseUndercoverPublicStats,
   getPublicUserStats: getUndercoverPublicUserStats,
   httpRoutes: [],

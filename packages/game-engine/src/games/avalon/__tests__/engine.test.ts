@@ -148,19 +148,29 @@ describe('Avalon engine', () => {
 
   it('rejects starting when seats are not full or the actor is not the host', () => {
     const session = game({ numberOfPlayers: 6 }, 4);
-    session.expectReject({ type: 'avalon.roles.assign' }, 'avalon_room_not_full');
-    session.expectReject({ type: 'avalon.roles.assign' }, 'avalon_not_host_start', 'u1');
+    session.expectReject(
+      { type: 'avalon.roles.assign', gameSequence: session.state.gameSequence },
+      'avalon_room_not_full',
+    );
+    session.expectReject(
+      { type: 'avalon.roles.assign', gameSequence: session.state.gameSequence },
+      'avalon_not_host_start',
+      'u1',
+    );
   });
 
   it('rejects marking bots when the room has no bot seats (werewolf parity)', () => {
     const session = game({ numberOfPlayers: 5 });
-    session.send({ type: 'avalon.roles.assign' });
-    session.expectReject({ type: 'avalon.bots.markAllBotsViewed' }, 'avalon_no_bot_seats');
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
+    session.expectReject(
+      { type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 },
+      'avalon_no_bot_seats',
+    );
   });
 
   it('aborts viewing without changing the roster, config or game sequence', () => {
     const session = game({ numberOfPlayers: 6 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     session.send({ type: 'avalon.role.viewed', gameSequence: session.state.gameSequence });
     const { roster, config, gameSequence } = session.state;
     const command = { type: 'avalon.game.restart', gameSequence, wasEnded: false } as const;
@@ -179,13 +189,13 @@ describe('Avalon engine', () => {
     });
     expect(session.effects).toEqual([]);
     session.expectReject(command, 'avalon_phase_invalid');
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     expect(session.state.gameSequence).toBe(gameSequence + 1);
   });
 
   it('resets the active round without rewards and rejects stale or unauthorized confirmations', () => {
     const session = game({ numberOfPlayers: 6 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     const { roster, config, gameSequence } = session.state;
     const command = { type: 'avalon.game.restart', gameSequence, wasEnded: false } as const;
     session.expectReject(command, 'avalon_not_host_abort', 'u1');
@@ -202,19 +212,19 @@ describe('Avalon engine', () => {
       roleViewedSeats: [],
     });
     expect(session.effects).toEqual([]);
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     session.expectReject(command, 'avalon_phase_invalid');
   });
 
   it('respects audio lock and rejects an unfinished-round confirmation after settlement', () => {
     const session = game({ numberOfPlayers: 6 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 6; seat += 1)
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     const command = {
       type: 'avalon.game.restart',
       gameSequence: session.state.gameSequence,
@@ -264,14 +274,14 @@ describe('Avalon engine', () => {
   it('marks only current night participants who are bots, after the narration and before humans', () => {
     const session = game({ numberOfPlayers: 6 }, 4);
     session.send({ type: 'room.seat.fillBots' });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 4; seat += 1)
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
-    session.send({ type: 'avalon.bots.markAllBotsViewed' });
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     // Narration holds the table before any actor rule runs.
     session.expectReject(
       { type: 'avalon.bots.markAllBotsGroupConfirmed' },
@@ -1745,13 +1755,16 @@ describe('Avalon engine', () => {
     }
     session.accuse(session.seatOfRole('merlin'));
     expect(session.state.phase.kind).toBe('ended');
-    session.expectReject({ type: 'avalon.roles.assign' }, 'avalon_phase_invalid');
+    session.expectReject(
+      { type: 'avalon.roles.assign', gameSequence: session.state.gameSequence },
+      'avalon_phase_invalid',
+    );
     session.send({
       type: 'avalon.game.restart',
       gameSequence: session.state.gameSequence,
       wasEnded: true,
     });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     expect(session.state.phase.kind).toBe('viewing');
     expect(session.state.gameSequence).toBe(2);
     expect(session.state.questResults).toEqual([]);
@@ -1805,7 +1818,7 @@ describe('Avalon engine', () => {
     expect(userOf(5)).toBe('u9');
     // The new roster starts cleanly: deal, viewing checkpoint and the
     // night steps all key off the new seat owner.
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     expect(Object.keys(session.state.roles)).toHaveLength(6);
     for (let seat = 0; seat < 6; seat += 1) {
       session.send(
@@ -1813,7 +1826,7 @@ describe('Avalon engine', () => {
         userOf(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     if (session.state.isAudioPlaying) session.send(session.currentAck(), 'host');
     while (session.state.phase.kind === 'night') {
       const participants = currentNightActors(session.state);
@@ -2218,7 +2231,7 @@ describe('Avalon engine', () => {
 
   it('queues night narration on game begin (never at deal) and holds views until the host ack', () => {
     const raw = game({ numberOfPlayers: 7 });
-    raw.send({ type: 'avalon.roles.assign' });
+    raw.send({ type: 'avalon.roles.assign', gameSequence: raw.state.gameSequence });
     // 发牌不排任何播报、不进夜晚：查看阶段无声无夜。
     expect(raw.state.phase.kind).toBe('viewing');
     expect(raw.state.isAudioPlaying).toBe(false);
@@ -2229,7 +2242,7 @@ describe('Avalon engine', () => {
         raw.seatUser(seat),
       );
     }
-    raw.send({ type: 'avalon.game.begin' });
+    raw.send({ type: 'avalon.game.begin', gameSequence: raw.state.gameSequence });
     expect(raw.state.isAudioPlaying).toBe(true);
     expect(raw.state.pendingAudioEffects.map((e) => e.audioKey)).toEqual([
       'night',
@@ -2257,7 +2270,7 @@ describe('Avalon engine', () => {
 
   it('queues step transition narration with end+begin pairs', () => {
     const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     // 身份查看协议：全员先查看角色，房主开始游戏后才进夜晚。
     for (let seat = 0; seat < 7; seat += 1) {
       session.send(
@@ -2265,7 +2278,7 @@ describe('Avalon engine', () => {
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     // 开局队列：night + evil_reveal_except_oberon begin。
     expect(session.state.pendingAudioEffects.map((e) => e.audioKey)).toEqual([
       'night',
@@ -2298,14 +2311,14 @@ describe('Avalon engine', () => {
 
   it('advances on the last view once the host ack opened the gate', () => {
     const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 7; seat += 1) {
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     session.send(session.currentAck(), 'host');
     const morgana = session.seatOfRole('morgana');
     const assassin = session.seatOfRole('assassin');
@@ -2338,14 +2351,14 @@ describe('Avalon engine', () => {
 
   it('advances exactly once per step, each step opening only on its own narration ack', () => {
     const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 7; seat += 1) {
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     const steps = [
       { step: 'evilReveal', viewers: ['morgana', 'assassin'] },
       { step: 'merlinReveal', viewers: ['merlin'] },
@@ -2378,14 +2391,14 @@ describe('Avalon engine', () => {
 
   it('keeps the participant gate and rejects a repeated view', () => {
     const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 7; seat += 1) {
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     session.send(session.currentAck(), 'host');
     // 参与门：非参与者与奥伯伦被拒。
     session.expectReject(
@@ -2409,14 +2422,14 @@ describe('Avalon engine', () => {
 
   it('keeps extra acks inert before completion and after the night ends', () => {
     const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 7; seat += 1) {
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     session.send(session.currentAck(), 'host');
     // 未齐时多发一笔 ack：空 decision 成功、不推进、无事件。
     const idle = session.decideAs(session.currentAck(), 'host');
@@ -2450,14 +2463,14 @@ describe('Avalon engine', () => {
 
   it('clears the queue on an ack carrying the current batch id', () => {
     const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 7; seat += 1) {
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     expect(session.state.audioBatchId).toBe(1);
     expect(session.state.isAudioPlaying).toBe(true);
     const decision = session.decideAs(session.currentAck(), 'host');
@@ -2473,14 +2486,14 @@ describe('Avalon engine', () => {
 
   it('treats an ack for an older batch as a no-op that commits nothing', () => {
     const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 7; seat += 1) {
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     // 批次 1 已 ack；走到批次 2（转场播报）后再次 ack 批次 1。
     session.send(session.currentAck(), 'host');
     for (const seat of [session.seatOfRole('morgana'), session.seatOfRole('assassin')]) {
@@ -2502,14 +2515,14 @@ describe('Avalon engine', () => {
 
   it('rejects an ack for a batch id above the current one', () => {
     const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     for (let seat = 0; seat < 7; seat += 1) {
       session.send(
         { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     session.expectReject(
       { type: 'avalon.audio.ack', audioBatchId: session.state.audioBatchId + 1 },
       'avalon_unknown_audio_batch',
@@ -2519,7 +2532,7 @@ describe('Avalon engine', () => {
 
   it('blocks restart while the night-end narration is playing', () => {
     const session = game({ numberOfPlayers: 6 });
-    session.send({ type: 'avalon.roles.assign' });
+    session.send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
     // 身份查看协议：全员先查看角色，房主开始游戏后才进夜晚。
     for (let seat = 0; seat < 6; seat += 1) {
       session.send(
@@ -2527,7 +2540,7 @@ describe('Avalon engine', () => {
         session.seatUser(seat),
       );
     }
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     // 不 ack 开局播报，手动走完 night（每步 ack 转场播报，但保留最后的 night_end 未 ack）。
     session.send(session.currentAck(), 'host');
     const evilSeats = [session.seatOfRole('morgana'), session.seatOfRole('assassin')];

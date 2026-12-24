@@ -332,14 +332,25 @@ export function useDrawGuessStrokeSync({
     [enqueueStroke, isCurrent],
   );
 
+  const visibleElements = useCallback(
+    (pending: readonly DrawingElement[]) => [
+      ...authoritativeStrokes
+        .filter((stroke) => stroke.id !== optimisticUndoneId)
+        .map(drawGuessStrokeToElement),
+      ...pending.filter(
+        (element) => element.id !== optimisticUndoneId && !authoritativeIds.has(element.id),
+      ),
+    ],
+    [authoritativeIds, authoritativeStrokes, optimisticUndoneId],
+  );
+  const currentElements = useCallback(
+    () => visibleElements([...pendingRef.current.values()].map((entry) => entry.element)),
+    [visibleElements],
+  );
   const onFill = useCallback(
     (point: DrawingPoint, color: DrawingColor): void => {
       if (!isCurrent()) return;
-      const currentElements = [
-        ...authoritativeStrokes.map(drawGuessStrokeToElement),
-        ...[...pendingRef.current.values()].map((entry) => entry.element),
-      ];
-      const fillElement = createDrawGuessFillElement(currentElements, point, color);
+      const fillElement = createDrawGuessFillElement(currentElements(), point, color);
       if (fillElement !== null) {
         // 新填充使重做栈失效
         if (redoStackRef.current.length > 0) {
@@ -349,7 +360,7 @@ export function useDrawGuessStrokeSync({
         enqueueStroke(fillElement);
       }
     },
-    [authoritativeStrokes, enqueueStroke, isCurrent],
+    [currentElements, enqueueStroke, isCurrent],
   );
 
   const edit = useCallback(
@@ -377,11 +388,7 @@ export function useDrawGuessStrokeSync({
   const undo = useCallback(() => {
     // 先算出要撤销的是哪一笔（必须在 flush 清掉 pending 之前，
     // 否则 authoritativeStrokes 还没收到服务端广播，会算出空数组导致第一下没反应）
-    const displayedBeforeFlush = [
-      ...authoritativeStrokes.map(drawGuessStrokeToElement),
-      ...[...pendingRef.current.values()].map((entry) => entry.element),
-    ];
-    const last = displayedBeforeFlush.at(-1);
+    const last = currentElements().at(-1);
     if (last === undefined) return;
     void edit(async () => {
       // A new stroke completed after the tap invalidates redo even if the undo is still waiting.
@@ -418,7 +425,7 @@ export function useDrawGuessStrokeSync({
       setOptimisticUndoneId(null);
       presentRoomCommandFailure('撤销失败', result, getDrawGuessRoomCommandFailureMessage(result));
     });
-  }, [authoritativeStrokes, edit, session, isCurrent, scope]);
+  }, [currentElements, edit, session, isCurrent, scope]);
 
   const redo = useCallback(() => {
     if (editingRef.current || !isCurrent()) return;
@@ -466,15 +473,10 @@ export function useDrawGuessStrokeSync({
     });
   }, [edit, session, isCurrent, scope]);
 
-  const elements = useMemo(() => {
-    const confirmed = authoritativeStrokes
-      .map(drawGuessStrokeToElement)
-      .filter((element) => element.id !== optimisticUndoneId);
-    return [
-      ...confirmed,
-      ...pendingElements.filter((element) => !authoritativeIds.has(element.id)),
-    ];
-  }, [authoritativeIds, authoritativeStrokes, optimisticUndoneId, pendingElements]);
+  const elements = useMemo(
+    () => visibleElements(pendingElements),
+    [visibleElements, pendingElements],
+  );
 
   return {
     elements,

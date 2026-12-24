@@ -128,6 +128,7 @@ export function useFibGuess(
     onPick: (seat) => {
       if (state.phase !== 'ongoing') throw new Error('[FAIL-FAST] Guess requires ongoing play');
       const { roundId } = state.round;
+      const guessIndex = state.round.guesses.length;
       confirmation.ask({
         context: '大聪明选人',
         title: `指认${formatSeat(seat)}为老实人？`,
@@ -141,7 +142,7 @@ export function useFibGuess(
         onConfirm: (actionKey) =>
           submit(
             '大聪明选人',
-            { type: 'fibking.round.guess', roundId, seat },
+            { type: 'fibking.round.guess', roundId, guessIndex, seat },
             { actionKey, transportFailure: 'toastAndRethrow' },
           ),
       });

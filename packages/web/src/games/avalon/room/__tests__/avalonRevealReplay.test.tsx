@@ -136,12 +136,12 @@ function drivenGame(numberOfPlayers: AvalonPlayerCount, botSeats: readonly numbe
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
   }
   if (botSeats.length > 0) send({ type: 'room.seat.fillBots' });
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   const viewingState = state;
   for (const seat of humanSeats)
     send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
-  if (botSeats.length > 0) send({ type: 'avalon.bots.markAllBotsViewed' });
-  send({ type: 'avalon.game.begin' });
+  if (botSeats.length > 0) send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
+  send({ type: 'avalon.game.begin', gameSequence: 1 });
   const ackAudio = () => {
     if (state.isAudioPlaying) send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   };

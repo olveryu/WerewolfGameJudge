@@ -26,6 +26,7 @@ export const secrethitlerWorkerModule = defineWorkerGameModule({
   publicCommandSchema: secrethitlerPublicCommandSchema,
   internalCommandSchema: secrethitlerInternalCommandSchema,
   effectSchema: secrethitlerEffectSchema,
+  isRoomOnlyEffect: (effect) => effect.type === 'secrethitler.settle.due',
   parsePublicUserStats: parseSecrethitlerPublicStats,
   getPublicUserStats: getSecrethitlerPublicUserStats,
   httpRoutes: [secrethitlerAssistantRoute],

@@ -13,7 +13,7 @@ function read(state: SecrethitlerState, userId: string) {
 
 it('keeps private panels and unrevealed identities out of other users’ display models', () => {
   const current = game(5);
-  current.send({ type: 'secrethitler.roles.assign' });
+  current.send({ type: 'secrethitler.roles.assign', gameSequence: 0 });
   const { state } = current.session;
   const host = read(state, 'host');
   const spectator = read(state, 'spectator');

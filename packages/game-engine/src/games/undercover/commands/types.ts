@@ -21,7 +21,12 @@ export type UndercoverPublicCommand =
   | { readonly type: 'undercover.role.viewed'; readonly roundId: string }
   | { readonly type: 'undercover.game.begin'; readonly roundId: string }
   | { readonly type: 'undercover.bots.markAllBotsViewed'; readonly roundId: string }
-  | { readonly type: 'undercover.round.reveal'; readonly roundId: string; readonly seat: number }
+  | {
+      readonly type: 'undercover.round.reveal';
+      readonly roundId: string;
+      readonly revelationIndex: number;
+      readonly seat: number;
+    }
   | {
       readonly type: 'undercover.game.restart';
       readonly roundId: string;

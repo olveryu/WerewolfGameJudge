@@ -86,10 +86,10 @@ function session() {
     userOf,
     /** Deals, clears the viewing checkpoint, and passes the first night. */
     toNominate() {
-      send({ type: 'avalon.roles.assign' });
+      send({ type: 'avalon.roles.assign', gameSequence: 0 });
       for (let seat = 0; seat < 5; seat += 1)
         send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, userOf(seat));
-      send({ type: 'avalon.game.begin' });
+      send({ type: 'avalon.game.begin', gameSequence: 1 });
       ackAudio();
       while (state.phase.kind === 'night') {
         const participants = getAvalonNightParticipants(
@@ -141,7 +141,7 @@ describe('createAvalonHistorySummary', () => {
   it('is hidden in the lobby, identity viewing and night', () => {
     const room = session();
     expect(createAvalonHistorySummary(room.state)).toBeNull();
-    room.send({ type: 'avalon.roles.assign' });
+    room.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     expect(createAvalonHistorySummary(room.state)).toBeNull();
     for (let seat = 0; seat < 5; seat += 1) {
       room.send(
@@ -149,7 +149,7 @@ describe('createAvalonHistorySummary', () => {
         room.userOf(seat),
       );
     }
-    room.send({ type: 'avalon.game.begin' });
+    room.send({ type: 'avalon.game.begin', gameSequence: 1 });
     expect(createAvalonHistorySummary(room.state)).toBeNull();
   });
 

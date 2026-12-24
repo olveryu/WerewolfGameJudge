@@ -124,7 +124,7 @@ function session(playerCount: 5 | 9, humanSeats: number = playerCount): Session 
 }
 
 function startViewing(s: Session) {
-  s.send({ type: 'avalon.roles.assign' });
+  s.send({ type: 'avalon.roles.assign', gameSequence: 0 });
   if (s.state.phase.kind !== 'viewing') throw new Error('expected viewing');
 }
 
@@ -134,7 +134,7 @@ function beginNight(s: Session) {
   for (let seat = 0; seat < count; seat += 1) {
     s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
   }
-  s.send({ type: 'avalon.game.begin' });
+  s.send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (s.state.isAudioPlaying)
     s.send({ type: 'avalon.audio.ack', audioBatchId: s.state.audioBatchId }, 'host');
   if (s.state.phase.kind !== 'night') throw new Error('expected night');
@@ -542,7 +542,7 @@ describe('viewing phase host line', () => {
       s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
       return progressPoint(s);
     });
-    s.send({ type: 'avalon.bots.markAllBotsViewed' });
+    s.send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
     points.push(progressPoint(s));
     const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'shown' });
     expect(points.at(-1)?.begin.confirmation?.body).toMatch(

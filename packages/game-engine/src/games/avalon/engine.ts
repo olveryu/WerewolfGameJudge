@@ -876,14 +876,17 @@ function decideCommand(
     case 'avalon.config.update':
       return decideAvalonRoom(state, command, context);
     case 'avalon.roles.assign':
+      if (command.gameSequence !== state.gameSequence) return reject(AVALON_REASONS.phase);
       return startGame(state, context);
     case 'avalon.game.begin':
+      if (command.gameSequence !== state.gameSequence) return reject(AVALON_REASONS.phase);
       return beginGame(state, context);
     case 'avalon.game.restart':
       return restartGame(state, command, context);
     case 'avalon.role.viewed':
       return markRoleViewed(state, command.gameSequence, context);
     case 'avalon.bots.markAllBotsViewed':
+      if (command.gameSequence !== state.gameSequence) return reject(AVALON_REASONS.phase);
       return markAllBotsViewed(state, context);
     case 'avalon.bots.markAllBotsGroupConfirmed':
       return markAllBotsGroupConfirmed(state, context);

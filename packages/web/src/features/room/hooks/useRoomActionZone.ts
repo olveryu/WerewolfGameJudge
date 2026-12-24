@@ -70,7 +70,7 @@ export function useRoomActionZone(
     }
     if (state.kind !== 'ready') return;
     const owner = ownerOf(key.id);
-    if (owner && !(key.press.kind === 'open' ? owner.canView() : owner.isCurrent())) {
+    if (owner && !(key.press.kind === 'open' ? owner.isViewCurrent() : owner.isCurrent())) {
       showNoticeToast(BLOCKED_KEY_NOTICE_TITLE, ACTION_UNAVAILABLE_FALLBACK_REASON);
       return;
     }
@@ -103,7 +103,7 @@ export function useRoomActionZone(
           openingKey: JSON.stringify([viewerScope, task?.scope, interaction.openingKey]),
           onCheckpoint: task?.report,
           confirmKey:
-            task && !task.canSelect
+            task && !(interaction.localView ? task.canView : task.canSelect)
               ? { ...interaction.confirmKey, disabled: true }
               : interaction.confirmKey,
         },

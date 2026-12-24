@@ -122,7 +122,7 @@ export function useUndercoverRoundControls({
   const { isCurrentPicker: isCurrentCard } = usePickerLifetime(cardKey);
   const { isCurrentPicker: isVisibleCard } = usePickerLifetime(visible?.key ?? null);
   // 出局是房主在对局中必须做的事：座位直接可点，不需要先进入选人。选中的座位经共享
-  // 点选机制持有（replace 模式，锚 = roundId，换锚自动清空）。
+  // 点选机制持有（replace 模式，按局次和揭晓序号换锚清空）。
   const isSelecting = selectionTask !== undefined && state.phase === 'ongoing';
   const selectionRoundId = selectionTask?.scope;
   // 资格 = 尚未揭晓的座位（与原 selectSeat 的静默守卫同集）：已揭晓座位
@@ -203,6 +203,7 @@ export function useUndercoverRoundControls({
       {
         type: 'undercover.round.reveal',
         roundId: state.round.roundId,
+        revelationIndex: state.round.revelations.length,
         seat: selectedSeat,
       },
       { actionKey },

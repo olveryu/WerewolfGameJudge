@@ -142,14 +142,20 @@ export function startSecrethitlerTestGame(
   from: SecrethitlerState,
   onState: (state: SecrethitlerState) => void = () => undefined,
 ): SecrethitlerState {
-  let state = driveSecrethitlerTestCommand(from, { type: 'secrethitler.roles.assign' });
+  let state = driveSecrethitlerTestCommand(from, {
+    type: 'secrethitler.roles.assign',
+    gameSequence: from.gameSequence,
+  });
   onState(state);
   for (const seat of state.livingSeats)
     state = sendSecrethitlerSeatCommand(state, seat, {
       type: 'secrethitler.role.viewed',
       gameSequence: state.gameSequence,
     });
-  state = driveSecrethitlerTestCommand(state, { type: 'secrethitler.game.begin' });
+  state = driveSecrethitlerTestCommand(state, {
+    type: 'secrethitler.game.begin',
+    gameSequence: state.gameSequence,
+  });
   onState(state);
   // The reveal narration plays before anyone may view.
   state = driveSecrethitlerTestCommand(state, {

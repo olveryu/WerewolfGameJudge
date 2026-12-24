@@ -163,16 +163,34 @@ describe('FibKing room adapter', () => {
     });
     expect(result.current.picking.interaction).toBeNull();
     expect(send.mock.calls.map(([, command, options]) => [command, options.taskId])).toEqual(
-      Array(2).fill([{ type: 'fibking.round.guess', roundId, seat }, id]),
+      Array(2).fill([{ type: 'fibking.round.guess', guessIndex: 0, roundId, seat }, id]),
     );
-    const next = dispatchFibkingTestCommand(state, { type: 'fibking.round.guess', roundId, seat });
+    const next = dispatchFibkingTestCommand(state, {
+      type: 'fibking.round.guess',
+      guessIndex: 0,
+      roundId,
+      seat,
+    });
+    act(() => {
+      result.current.picking.handleSeatTap(roles.honestSeat);
+    });
+    const oldQuestion = result.current.picking.interaction;
+    if (oldQuestion?.kind !== 'confirm' || !oldQuestion.confirmKey.submit)
+      throw new Error('missing second target');
+    const late = oldQuestion.confirmKey.submit;
     rerender(next);
+    expect(result.current.picking.interaction).toBeNull();
+    await act(async () => {
+      await late.action();
+    });
+    expect(send).toHaveBeenCalledTimes(2);
     expect(first.isCurrent()).toBe(false);
     expect(pick().begin()).not.toBe(id);
     expect(fibTasks(next, 1, false)).toEqual([]);
     rerender(
       dispatchFibkingTestCommand(next, {
         type: 'fibking.round.guess',
+        guessIndex: 1,
         roundId,
         seat: roles.honestSeat,
       }),

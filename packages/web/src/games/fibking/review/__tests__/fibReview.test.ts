@@ -72,12 +72,14 @@ describe('fibReview.resolve', () => {
     if (fibberSeat === undefined) throw new Error('expected a fibber seat');
     const missed = dispatchFibkingTestCommand(ongoing, {
       type: 'fibking.round.guess',
+      guessIndex: 0,
       roundId: ongoing.round.roundId,
       seat: fibberSeat,
     });
     expect(missed.phase).toBe('ongoing');
     const found = dispatchFibkingTestCommand(missed, {
       type: 'fibking.round.guess',
+      guessIndex: 1,
       roundId: ongoing.round.roundId,
       seat: honestSeat,
     });

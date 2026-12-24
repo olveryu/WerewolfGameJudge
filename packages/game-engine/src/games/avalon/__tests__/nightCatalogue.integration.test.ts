@@ -52,14 +52,14 @@ function playNight(numberOfPlayers: AvalonPlayerCount): PlayedNight {
       userOf(seat),
     );
   }
-  session.send({ type: 'avalon.roles.assign' });
+  session.send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < numberOfPlayers; seat += 1) {
     session.send(
       { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
       userOf(seat),
     );
   }
-  session.send({ type: 'avalon.game.begin' });
+  session.send({ type: 'avalon.game.begin', gameSequence: 1 });
   acknowledgeAudio();
 
   const sightings: PlayedStepSighting[] = [];

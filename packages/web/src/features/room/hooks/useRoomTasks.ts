@@ -243,7 +243,8 @@ export function useRoomTasks(
       zoneIds: (offer.keys ?? []).map(offer.host ? hostZoneKeyId : playerZoneKeyId),
       ready: !offer.answered && gate.canSelect,
       canSelect: gate.canSelect,
-      canView: () => active.current && live.current.get(token)?.viewable === true,
+      canView: gate.canView,
+      isViewCurrent: () => active.current && live.current.get(token)?.viewable === true,
       isCurrent,
       begin: () => {
         const lifetime = live.current.get(token);

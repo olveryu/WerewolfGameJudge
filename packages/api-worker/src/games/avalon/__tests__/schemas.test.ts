@@ -68,7 +68,7 @@ describe('Avalon public command schema', () => {
         type: 'avalon.config.update',
         config: { numberOfPlayers: 8, voteMode: 'secret', vetoLimit: 4 },
       },
-      { type: 'avalon.roles.assign' },
+      { type: 'avalon.roles.assign', gameSequence: 0 },
       { type: 'avalon.game.restart', gameSequence: 1, wasEnded: false },
       { type: 'avalon.phase.retrySettle' },
       { type: 'avalon.bots.markAllBotsGroupConfirmed' },
@@ -98,6 +98,10 @@ describe('Avalon public command schema', () => {
   it('rejects unknown commands, extra fields and mistyped payloads', () => {
     for (const command of [
       { type: 'avalon.game.abort' },
+      { type: 'avalon.roles.assign' },
+      { type: 'avalon.bots.markAllBotsViewed' },
+      { type: 'avalon.game.begin' },
+      { type: 'avalon.game.begin', gameSequence: -1 },
       { type: 'avalon.game.returnToLobby' },
       { type: 'avalon.game.restart', gameSequence: -1, wasEnded: false },
       { type: 'avalon.game.restart', gameSequence: 1 },
@@ -120,7 +124,11 @@ describe('Avalon public command schema', () => {
         .success,
     ).toBe(false);
     expect(
-      avalonPublicCommandSchema.safeParse({ type: 'avalon.roles.assign', extra: 1 }).success,
+      avalonPublicCommandSchema.safeParse({
+        type: 'avalon.roles.assign',
+        gameSequence: 0,
+        extra: 1,
+      }).success,
     ).toBe(false);
     expect(
       avalonPublicCommandSchema.safeParse({

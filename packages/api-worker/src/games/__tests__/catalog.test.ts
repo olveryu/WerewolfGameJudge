@@ -168,7 +168,7 @@ const VALID_FIB_PUBLIC_COMMAND_BY_TYPE = {
   'fibking.role.viewed': { type: 'fibking.role.viewed', roundId: 'round-1' },
   'fibking.bots.markAllBotsViewed': { type: 'fibking.bots.markAllBotsViewed' },
   'fibking.game.begin': { type: 'fibking.game.begin', roundId: 'round' },
-  'fibking.round.guess': { type: 'fibking.round.guess', seat: 0, roundId: 'round' },
+  'fibking.round.guess': { type: 'fibking.round.guess', seat: 0, roundId: 'round', guessIndex: 0 },
   'fibking.round.reveal': { type: 'fibking.round.reveal', roundId: 'round' },
 } as const satisfies {
   readonly [Type in FibPublicCommand['type']]: Extract<FibPublicCommand, { readonly type: Type }>;
@@ -349,8 +349,10 @@ describe('Worker game catalog', () => {
       { type: 'fibking.game.returnToLobby' },
       { type: 'fibking.game.begin' },
       { type: 'fibking.round.guess', seat: 0 },
-      { type: 'fibking.round.guess', seat: 0, roundId: '' },
-      { type: 'fibking.round.guess', seat: 0, roundId: 'current', extra: true },
+      { type: 'fibking.round.guess', seat: 0, roundId: 'current' },
+      { type: 'fibking.round.guess', seat: 0, roundId: 'current', guessIndex: -1 },
+      { type: 'fibking.round.guess', seat: 0, roundId: '', guessIndex: 0 },
+      { type: 'fibking.round.guess', seat: 0, roundId: 'current', guessIndex: 0, extra: true },
       { type: 'fibking.round.reveal' },
       { type: 'fibking.round.cancelPreparing' },
       { type: 'fibking.game.restart', roundId: '', wasEnded: false },

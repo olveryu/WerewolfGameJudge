@@ -177,7 +177,7 @@ it.each(['lobby', 'viewing', 'playing', 'ended'] as const)(
       phase === 'lobby'
         ? lobby
         : phase === 'viewing'
-          ? drive__GAME_PASCAL__TestCommand(lobby, { type: '__GAME_ID__.roles.assign' })
+          ? drive__GAME_PASCAL__TestCommand(lobby, { type: '__GAME_ID__.roles.assign', gameSequence: 0 })
           : phase === 'playing'
             ? start__GAME_PASCAL__TestGame(lobby)
             : end__GAME_PASCAL__TestGame(start__GAME_PASCAL__TestGame(lobby));
@@ -259,6 +259,7 @@ it('shows assigned bot identities to the room host only', () => {
 
   const viewing = drive__GAME_PASCAL__TestCommand(lobby, {
     type: '__GAME_ID__.roles.assign',
+    gameSequence: lobby.gameSequence,
   });
   const identity = viewing.identities[2];
   if (identity === undefined) throw new Error('Missing assigned bot identity');
@@ -274,6 +275,7 @@ it('shows assigned bot identities to the room host only', () => {
 it('never labels a seated identity on the seat board, even for the room host', () => {
   const viewing = drive__GAME_PASCAL__TestCommand(build__GAME_PASCAL__TestLobby(), {
     type: '__GAME_ID__.roles.assign',
+    gameSequence: 0,
   });
   const hostSeats = create__GAME_PASCAL__SeatDataSource({
     state: viewing,

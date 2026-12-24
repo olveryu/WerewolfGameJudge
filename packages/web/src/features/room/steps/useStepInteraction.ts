@@ -455,6 +455,7 @@ function useStepAsk(input: {
       interaction: {
         kind: 'confirm',
         openingKey: `ask:${openingKey}`,
+        localView: true,
         portrait,
         context: stepTitle,
         title: action.label.endsWith('？') ? action.label : `${action.label}？`,

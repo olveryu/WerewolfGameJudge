@@ -30,6 +30,7 @@ export const werewolfWorkerModule = defineWorkerGameModule({
   publicCommandSchema: werewolfPublicCommandSchema,
   internalCommandSchema: werewolfInternalCommandSchema,
   effectSchema: werewolfEffectSchema,
+  retiredTimerType: 'werewolf.settle.due',
   httpRoutes: [werewolfAssistantRoute],
   parsePublicUserStats: parseWerewolfPublicStats,
   getPublicUserStats: getWerewolfPublicUserStats,

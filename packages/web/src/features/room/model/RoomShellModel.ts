@@ -62,7 +62,8 @@ export interface RoomInteractionTask {
   readonly commands: readonly string[];
   readonly ready: boolean;
   readonly canSelect: boolean;
-  readonly canView: () => boolean;
+  readonly canView: boolean;
+  readonly isViewCurrent: () => boolean;
   readonly isCurrent: () => boolean;
   readonly begin: () => string | null;
   readonly report: (stage: 'mounted' | 'confirm' | 'guarded' | 'armed') => void;

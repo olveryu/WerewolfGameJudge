@@ -157,11 +157,11 @@ function avalonOpeningNight(narration: Narration): AvalonState {
   for (let seat = 0; seat < 5; seat += 1) {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, userOf(seat));
   }
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < 5; seat += 1) {
     send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, userOf(seat));
   }
-  send({ type: 'avalon.game.begin' });
+  send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (narration === 'played') send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   return state;
 }

@@ -144,31 +144,23 @@ Never join reused codes or assume that browser clocks agree.
 
 #### Coordinated room and diagnostics cutover
 
-The old strict admin decoder rejects new task IDs, `armed` checkpoints and new
-block reasons. The new decoder accepts older rows without task IDs. No dual
-protocol, feature switch, new telemetry or storage is assumed.
+For [this incompatible release](room-decision-design.md#11-合并切换和恢复), pre-release rooms
+expire, including games in progress. No drain, room migration or dual protocol is required.
 
-1. **Before merge or release**, rehearse the [drain and recovery plan](room-decision-design.md#11-合并切换和恢复)
-   outside production. Stop affected creates and restarts, allow old games to finish,
-   then close admission and reconnects. Account for idle and reconnectable rooms,
-   queued commands, receipts, alarms and effects. Require verified drain or approved
-   disposition, not just zero active games. Close old admin tabs and block access to
-   room diagnostics **including the API** from already loaded pages. Site maintenance
-   alone leaves admin accessible. If these controls, drain or version checks cannot
-   be enforced, **do not merge or release**.
-2. Keep those restrictions throughout [CI](../.github/workflows/ci.yml):
-   `deploy-api-worker` first, then `deploy-frontend`. Publishing immutable assets
-   early is not a Web cutover. If either deployment fails or is skipped, stay closed.
-3. Verify the served Worker, HTML and assets match the candidate. Force a fresh
-   load of player and admin pages, including cached tabs and WeChat web-views.
-   With access restricted to verification clients, check new sessions, reconnect,
-   replay, old-page exclusion and diagnostics pagination with legacy rows, task IDs,
-   `armed` and link holds. Reopen only after the pair is verified.
-4. On failure close access again. Before new-format state is written, revert the
-   pair under the same restrictions, refresh caches and verify both clients.
-   After that boundary use a version that can read the new state or fix forward;
-   never force an old Worker to read it. Keep diagnostics restricted until the
-   restored decoder handles all rows returned by its Worker.
+Before switching, verify the 48-hour R2 lifecycle rule on `drawbluff/`. A retired room cannot
+check its drawing references and will not delete PNGs directly. Monitor `retiring incompatible room`,
+outbox failures and directory reconciliation. Preserve failed rows for [recovery](outbox-recovery.md);
+do not clear the DO to free a code. A retirement write also counts as a new-format write for rollback.
+
+1. Deploy `deploy-api-worker` then `deploy-frontend` through [CI](../.github/workflows/ci.yml).
+   Verify both ran for the same revision. Reload cached player pages, WeChat web-views
+   and admin tabs: the old admin decoder rejects new task IDs, `armed` and block reasons.
+2. Check that old links and connections end with a clear room or version error, not
+   a retry loop. Reusing a room code must not replay old commands into the new room.
+   Check creation, joining, reconnect, replay and the diagnostics timeline on a new room.
+3. If deployment fails before new-format writes, roll back Worker and Web together.
+   After new writes, use a pair that can read them or fix forward. Refresh and repeat
+   the checks. Restoring service does not restore expired rooms.
 
 All games share transport diagnostics. Readiness applies to declared room tasks,
 not to every optional control. High-frequency strokes, reactions, guesses and card claims aren't

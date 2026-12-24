@@ -47,7 +47,7 @@ function startFivePlayerGame(playerCount: 5 | 9 = 5) {
   for (let seat = 0; seat < playerCount; seat += 1) {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
   }
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   return {
     get view() {
       return projectAvalonStateForUser(state, 'host');
@@ -68,7 +68,7 @@ function beginGame(session: ReturnType<typeof startFivePlayerGame>) {
       session.seatUser(seat),
     );
   }
-  session.send({ type: 'avalon.game.begin' });
+  session.send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (session.state.isAudioPlaying)
     session.send({ type: 'avalon.audio.ack', audioBatchId: session.state.audioBatchId }, 'host');
 }

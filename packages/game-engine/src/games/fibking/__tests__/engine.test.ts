@@ -258,16 +258,21 @@ describe('FibKing host guess flow', () => {
       expect(
         decideFibCommand(
           current,
-          { type: 'fibking.round.guess', seat, roundId },
+          { type: 'fibking.round.guess', guessIndex: 0, seat, roundId },
           userContext('host'),
         ),
       ).toEqual(stale);
     }
-    const guess = { type: 'fibking.round.guess', roundId: current.round!.roundId } as const;
+    const guess = {
+      type: 'fibking.round.guess',
+      guessIndex: 0,
+      roundId: current.round!.roundId,
+    } as const;
     const missed = dispatch(current, { ...guess, seat: fibberSeat(current) }, userContext('host'));
     expect(missed.phase).toBe('ongoing');
     const found = { ...guess, seat: current.round!.roles.honestSeat };
-    const result = decideFibCommand(missed, found, userContext('host'));
+    expect(decideFibCommand(missed, found, userContext('host'))).toEqual(stale);
+    const result = decideFibCommand(missed, { ...found, guessIndex: 1 }, userContext('host'));
     if (result.kind !== 'commit') throw new Error(result.reason);
     expect(result.events.map((event) => event.type)).toEqual([
       'fibking.round.guessed',
@@ -305,14 +310,14 @@ describe('FibKing host guess flow', () => {
     expect(
       decideFibCommand(
         ongoing,
-        { type: 'fibking.round.guess', roundId: ongoing.round.roundId, seat },
+        { type: 'fibking.round.guess', guessIndex: 0, roundId: ongoing.round.roundId, seat },
         userContext('alice'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_NOT_HOST });
     expect(
       decideFibCommand(
         ongoing,
-        { type: 'fibking.round.guess', roundId: ongoing.round.roundId, seat: 99 },
+        { type: 'fibking.round.guess', guessIndex: 0, roundId: ongoing.round.roundId, seat: 99 },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_NOT_SEATED });
@@ -325,7 +330,7 @@ describe('FibKing host guess flow', () => {
     expect(
       decideFibCommand(
         viewing,
-        { type: 'fibking.round.guess', roundId: viewing.round!.roundId, seat },
+        { type: 'fibking.round.guess', guessIndex: 0, roundId: viewing.round!.roundId, seat },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_NOT_ONGOING });
@@ -336,7 +341,7 @@ describe('FibKing host guess flow', () => {
     const seat = fibberSeat(ongoing);
     const decision = decideFibCommand(
       ongoing,
-      { type: 'fibking.round.guess', roundId: ongoing.round!.roundId, seat },
+      { type: 'fibking.round.guess', guessIndex: 0, roundId: ongoing.round!.roundId, seat },
       userContext('host'),
     );
     if (decision.kind !== 'commit') throw new Error('Expected commit');
@@ -361,7 +366,7 @@ describe('FibKing host guess flow', () => {
     expect(
       decideFibCommand(
         next,
-        { type: 'fibking.round.guess', roundId: next.round.roundId, seat },
+        { type: 'fibking.round.guess', guessIndex: 1, roundId: next.round.roundId, seat },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_SEAT_ALREADY_GUESSED });
@@ -375,7 +380,12 @@ describe('FibKing host guess flow', () => {
     const honestUserId = honestSeat === 0 ? 'host' : `u${honestSeat}`;
     const guessDecision = decideFibCommand(
       ongoing,
-      { type: 'fibking.round.guess', roundId: ongoing.round.roundId, seat: honestSeat },
+      {
+        type: 'fibking.round.guess',
+        guessIndex: 0,
+        roundId: ongoing.round.roundId,
+        seat: honestSeat,
+      },
       userContext('host'),
     );
     const revealDecision = decideFibCommand(
@@ -424,7 +434,12 @@ describe('FibKing host guess flow', () => {
     expect(
       decideFibCommand(
         ended,
-        { type: 'fibking.round.guess', roundId: ended.round.roundId, seat: honestSeat },
+        {
+          type: 'fibking.round.guess',
+          guessIndex: 1,
+          roundId: ended.round.roundId,
+          seat: honestSeat,
+        },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_NOT_ONGOING });
@@ -437,12 +452,22 @@ describe('FibKing host guess flow', () => {
     const { honestSeat } = state.round.roles;
     state = dispatch(
       state,
-      { type: 'fibking.round.guess', roundId: state.round.roundId, seat: missedSeat },
+      {
+        type: 'fibking.round.guess',
+        guessIndex: 0,
+        roundId: state.round.roundId,
+        seat: missedSeat,
+      },
       userContext('host'),
     );
     const decision = decideFibCommand(
       state,
-      { type: 'fibking.round.guess', roundId: state.round!.roundId, seat: honestSeat },
+      {
+        type: 'fibking.round.guess',
+        guessIndex: 1,
+        roundId: state.round!.roundId,
+        seat: honestSeat,
+      },
       userContext('host'),
     );
     if (decision.kind === 'reject') throw new Error(decision.reason);

@@ -44,10 +44,10 @@ function armedVote() {
   };
   send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
   send({ type: 'room.seat.fillBots' });
-  send({ type: 'secrethitler.roles.assign' });
+  send({ type: 'secrethitler.roles.assign', gameSequence: 0 });
   for (const seat of state.livingSeats)
     send({ type: 'secrethitler.role.viewed', gameSequence: state.gameSequence }, seat);
-  send({ type: 'secrethitler.game.begin' });
+  send({ type: 'secrethitler.game.begin', gameSequence: 1 });
   // Views open once the reveal narration has played.
   send({ type: 'secrethitler.audio.ack', audioBatchId: state.audioBatchId });
   for (const seat of getSecrethitlerNightParticipants(state)) {
@@ -137,7 +137,7 @@ it('replays a lobby command with the current deal', async ({ onTestFinished }) =
   const take = { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } } as const;
   await send(take);
   await send({ type: 'room.seat.fillBots' });
-  const deal = await send({ type: 'secrethitler.roles.assign' });
+  const deal = await send({ type: 'secrethitler.roles.assign', gameSequence: 0 });
   if (deal.kind !== 'decided' || deal.result.kind !== 'committed') throw new Error('Deal failed');
   expect(deal.result.snapshot).toEqual(await stub.getSnapshot(identity));
   const replay = await send(take);

@@ -26,6 +26,7 @@ export const avalonWorkerModule = defineWorkerGameModule({
   publicCommandSchema: avalonPublicCommandSchema,
   internalCommandSchema: avalonInternalCommandSchema,
   effectSchema: avalonEffectSchema,
+  isRoomOnlyEffect: (effect) => effect.type === 'avalon.settle.due',
   httpRoutes: [avalonAssistantRoute],
   parsePublicUserStats: parseAvalonPublicStats,
   getPublicUserStats: getAvalonPublicUserStats,

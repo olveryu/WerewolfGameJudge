@@ -109,6 +109,8 @@ export type RoomZoneInteraction = { readonly illustration?: ActionIllustration }
       /** Local only. Never send this identifier to diagnostics. */
       readonly openingKey?: string;
       readonly ownerCommand?: string;
+      /** Opens already available private content. Its acknowledgement still requires the link. */
+      readonly localView?: true;
       readonly onCheckpoint?: (stage: 'confirm' | 'guarded' | 'armed') => void;
       readonly portrait: RolePortraitImage | null;
       /** The step the question belongs to; null when the question stands alone. */

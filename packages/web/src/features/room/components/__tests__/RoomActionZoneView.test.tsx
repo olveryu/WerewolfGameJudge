@@ -82,7 +82,8 @@ function Zone({
           commands: [],
           begin: () => task.scope,
           isCurrent: () => true,
-          canView: () => true,
+          canView: true,
+          isViewCurrent: () => true,
         },
       ]
     : [];

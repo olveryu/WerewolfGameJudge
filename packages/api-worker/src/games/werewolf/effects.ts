@@ -29,7 +29,7 @@ import {
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { settleGameResults } from './settlement/settleGameResults';
 
 const roleIdSchema = z.custom<RoleId>(
@@ -118,7 +118,7 @@ const SUPERSEDED_ROSTER_REASONS: readonly string[] = [];
 
 async function handleGameEnded(
   effect: WerewolfGameEndedEffect,
-  context: WorkerEffectContext<GameState, WerewolfInternalCommand>,
+  context: WorkerEffectDelivery<GameState, WerewolfInternalCommand>,
 ): Promise<void> {
   if (effect.payload.roomCode !== context.roomIdentity.roomCode) {
     throw new Error(
@@ -129,19 +129,21 @@ async function handleGameEnded(
   const results = await settleGameResults(context.effectId, effect, context.bindings);
   if (results.length === 0) return;
 
-  const levels = Object.fromEntries(results.map((result) => [result.userId, result.newLevel]));
-  await dispatchEffectCommand(
-    context,
-    {
-      type: 'werewolf.growth.applyRosterLevels',
-      levels,
-    },
-    {
-      namespace: 'werewolf:growth',
-      supersededReasons: SUPERSEDED_ROSTER_REASONS,
-      label: 'Roster-level',
-    },
-  );
+  if (context.state !== null) {
+    const levels = Object.fromEntries(results.map((result) => [result.userId, result.newLevel]));
+    await dispatchEffectCommand(
+      context,
+      {
+        type: 'werewolf.growth.applyRosterLevels',
+        levels,
+      },
+      {
+        namespace: 'werewolf:growth',
+        supersededReasons: SUPERSEDED_ROSTER_REASONS,
+        label: 'Roster-level',
+      },
+    );
+  }
 
   for (const result of results) {
     const eventId = `${context.effectId}:${result.userId}`;
@@ -163,13 +165,14 @@ async function handleGameEnded(
 
 export async function handleWerewolfEffect(
   effect: WerewolfEffect,
-  context: WorkerEffectContext<GameState, WerewolfInternalCommand>,
+  context: WorkerEffectDelivery<GameState, WerewolfInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'werewolf.mvp.awarded':
       await publishGameRewards({ ...effect.payload, kind: 'mvp', gameType: 'werewolf' }, context);
       return;
     case 'werewolf.settle.due':
+      if (context.state === null) return;
       await handleWerewolfSettleDueEffect(effect, context);
       return;
     case 'werewolf.game.ended':

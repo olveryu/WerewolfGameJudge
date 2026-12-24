@@ -25,6 +25,8 @@ export const storyRelayWorkerModule = defineWorkerGameModule({
   publicCommandSchema: storyRelayPublicCommandSchema,
   internalCommandSchema: storyRelayInternalCommandSchema,
   effectSchema: storyRelayEffectSchema,
+  isRoomOnlyEffect: (effect) =>
+    effect.type === 'storyrelay.words.deal' || effect.type === 'storyrelay.settle.due',
   parsePublicUserStats: parseStoryRelayPublicStats,
   getPublicUserStats: getStoryRelayPublicUserStats,
   httpRoutes: [],

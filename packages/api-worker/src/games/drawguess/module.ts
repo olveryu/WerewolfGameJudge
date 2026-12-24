@@ -35,6 +35,10 @@ export const drawGuessWorkerModule = defineWorkerGameModule({
   publicCommandSchema: drawGuessPublicCommandSchema,
   internalCommandSchema: drawGuessInternalCommandSchema,
   effectSchema: drawGuessEffectSchema,
+  isRoomOnlyEffect: (effect) =>
+    effect.type === 'drawguess.words.deal' ||
+    effect.type === 'drawguess.settle.due' ||
+    effect.type === 'drawguess.hint.due',
   parsePublicUserStats: parseDrawGuessPublicStats,
   getPublicUserStats: getDrawGuessPublicUserStats,
   httpRoutes: [

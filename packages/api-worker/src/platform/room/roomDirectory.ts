@@ -510,6 +510,30 @@ const expirableRoomStatus = or(
   ne(rooms.deleteRequestedBy, SYSTEM_ROOM_EXPIRY_ACTOR),
 );
 
+function expiryUpdate(timestamp: string) {
+  return {
+    status: 'deleting',
+    failureOperation: null,
+    lastError: null,
+    reconciliationAttemptCount: 0,
+    reconcileAfter: timestamp,
+    deleteRequestedBy: SYSTEM_ROOM_EXPIRY_ACTOR,
+    updatedAt: timestamp,
+  } as const;
+}
+
+/** Retire this DO only. The normal reconciliation saga owns deletion after outbox delivery. */
+export async function retireIncompatibleRoom(
+  env: Env,
+  roomId: string,
+  nowMs: number,
+): Promise<void> {
+  await createDb(env.DB)
+    .update(rooms)
+    .set(expiryUpdate(isoTimestamp(nowMs)))
+    .where(and(eq(rooms.id, roomId), or(eq(rooms.status, 'active'), createSagaStatus)));
+}
+
 export async function markExpiredRoomsDeleting(
   env: Env,
   cutoffMs: number,
@@ -536,15 +560,7 @@ export async function markExpiredRoomsDeleting(
     const batch = candidates.slice(i, i + ROOM_EXPIRY_UPDATE_BATCH_SIZE);
     const updated = await db
       .update(rooms)
-      .set({
-        status: 'deleting',
-        failureOperation: null,
-        lastError: null,
-        reconciliationAttemptCount: 0,
-        reconcileAfter: timestamp,
-        deleteRequestedBy: SYSTEM_ROOM_EXPIRY_ACTOR,
-        updatedAt: timestamp,
-      })
+      .set(expiryUpdate(timestamp))
       .where(
         and(
           expirableRoomStatus,

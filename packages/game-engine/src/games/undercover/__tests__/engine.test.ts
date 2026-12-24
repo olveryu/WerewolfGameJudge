@@ -115,7 +115,12 @@ function reveal(state: UndercoverState, role: UndercoverRole, context = user()):
   if (seat < 0) throw new Error(`Missing live ${role}`);
   return dispatch(
     state,
-    { type: 'undercover.round.reveal', roundId: state.round.roundId, seat },
+    {
+      type: 'undercover.round.reveal',
+      revelationIndex: state.round.revelations.length,
+      roundId: state.round.roundId,
+      seat,
+    },
     context,
   );
 }
@@ -372,6 +377,7 @@ describe('Undercover authoritative engine', () => {
       );
       const command: UndercoverCommand = {
         type: 'undercover.round.reveal',
+        revelationIndex: state.round.revelations.length,
         roundId: state.round.roundId,
         seat,
       };
@@ -414,6 +420,27 @@ describe('Undercover authoritative engine', () => {
     expect(state).toMatchObject({ phase: 'ended', winner });
   });
 
+  it('requires a fresh confirmation for another target in the same round', () => {
+    const first = reveal(ongoing(8), 'blank');
+    if (first.phase !== 'ongoing') throw new Error('Expected an active round');
+    const stale = {
+      type: 'undercover.round.reveal',
+      roundId: first.round.roundId,
+      revelationIndex: first.round.revelations.length,
+      seat: first.round.roles.lastIndexOf('undercover'),
+    } as const;
+    const next = reveal(first, 'undercover');
+    expect(undercoverEngine.decide(next, stale, user())).toEqual({
+      kind: 'reject',
+      reason: UNDERCOVER_REASONS.round,
+    });
+    const result = undercoverEngine.decide(next, { ...stale, revelationIndex: 2 }, user());
+    expect(result).toMatchObject({
+      kind: 'commit',
+      effects: [{ type: 'undercover.game.completed' }],
+    });
+  });
+
   it('does not emit completion with bots even when four humans participate', () => {
     let state = ongoing(4);
     state = reveal(reveal(state, 'blank'), 'undercover');
@@ -424,14 +451,23 @@ describe('Undercover authoritative engine', () => {
     );
     const decision = undercoverEngine.decide(
       state,
-      { type: 'undercover.round.reveal', roundId: state.round.roundId, seat },
+      {
+        type: 'undercover.round.reveal',
+        revelationIndex: state.round.revelations.length,
+        roundId: state.round.roundId,
+        seat,
+      },
       user(),
     );
     if (decision.kind === 'reject') throw new Error(decision.reason);
     expect(decision.effects).toEqual([]);
     expect(
-      dispatch(state, { type: 'undercover.round.reveal', roundId: state.round.roundId, seat })
-        .phase,
+      dispatch(state, {
+        type: 'undercover.round.reveal',
+        revelationIndex: state.round.revelations.length,
+        roundId: state.round.roundId,
+        seat,
+      }).phase,
     ).toBe('ended');
   });
 
@@ -592,7 +628,12 @@ describe('Undercover authoritative engine', () => {
     expect(
       undercoverEngine.decide(
         state,
-        { type: 'undercover.round.reveal', roundId: state.round!.roundId, seat: 1 },
+        {
+          type: 'undercover.round.reveal',
+          revelationIndex: 0,
+          roundId: state.round!.roundId,
+          seat: 1,
+        },
         user(),
       ).kind,
     ).toBe('reject');
@@ -603,12 +644,13 @@ describe('Undercover authoritative engine', () => {
     if (state.round === null) throw new Error('Expected round');
     const command: UndercoverCommand = {
       type: 'undercover.round.reveal',
+      revelationIndex: state.round.revelations.length,
       roundId: state.round.roundId,
       seat: 0,
     };
     expect(undercoverEngine.decide(state, command, user('guest')).kind).toBe('reject');
     state = dispatch(state, command);
-    expect(undercoverEngine.decide(state, command, user())).toEqual({
+    expect(undercoverEngine.decide(state, { ...command, revelationIndex: 1 }, user())).toEqual({
       kind: 'reject',
       reason: UNDERCOVER_REASONS.alreadyRevealed,
     });

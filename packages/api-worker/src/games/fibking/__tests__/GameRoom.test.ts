@@ -3,7 +3,7 @@ import {
   type FibPublicCommand,
   isBotSeat,
 } from '@game-judge/game-engine/games/fibking/public';
-import { runInDurableObject } from 'cloudflare:test';
+import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -86,6 +86,79 @@ function requireCommitted(result: DispatchRoomResult) {
 }
 
 describe('FibKing generic GameRoom integration', () => {
+  it.each([false, true])(
+    'expires failed and interrupted selections without clearing external failures (mixed: %s)',
+    async (mixed) => {
+      const stub = getStub();
+      await initialize(stub);
+      await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+        state.storage.kv.delete('room.format');
+        const select = {
+          type: 'fibking.word.select',
+          payload: { roundId: 'r', avoidWords: [], participantUserIds: ['fib-host'] },
+        };
+        const insert = (
+          id: string,
+          effect: { type: string; payload: object },
+          game = 'fibking',
+          type = effect.type,
+        ) => {
+          state.storage.sql.exec(
+            `INSERT INTO effect_outbox (
+          id,origin_command_id,scope,game_type,effect_type,business_key,payload_json,status,
+          attempt_count,available_at,created_revision,created_at,last_error
+        ) VALUES (?, 'old','game', ?, ?, ?, ?, ?,7,0,1,0,'prior failure')`,
+            id,
+            game,
+            type,
+            id,
+            JSON.stringify(effect),
+            id === 'interrupted' ? 'pending' : 'failed',
+          );
+        };
+        insert('failed', select);
+        insert('interrupted', select);
+        state.storage.sql.exec(`INSERT INTO effect_replays
+        (id,effect_id,reason,requested_by,requested_at,original_effect_json,status,last_error)
+        VALUES ('audit','failed','retry','admin-token',0,'{}','failed','prior failure')`);
+        if (mixed) {
+          insert('record', {
+            type: 'fibking.word.recordUsage',
+            payload: {
+              roundId: 'r',
+              word: '射覆',
+              source: 'gemini',
+              usedAt: 1000,
+              participantUserIds: ['fib-host'],
+            },
+          });
+          insert('unknown', { type: 'fibking.unknown', payload: {} });
+          insert('foreign', select, 'werewolf');
+          insert('mismatch', select, 'fibking', 'fibking.game.completed');
+          insert('malformed', { type: select.type, payload: {} });
+        }
+      });
+      await evictDurableObject(stub);
+      await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+        expect(
+          state.storage.sql
+            .exec('SELECT id FROM effect_outbox ORDER BY id')
+            .toArray()
+            .map((row) => row.id),
+        ).toEqual(mixed ? ['foreign', 'malformed', 'mismatch', 'record', 'unknown'] : []);
+        expect(
+          state.storage.sql
+            .exec("SELECT status,last_error FROM effect_replays WHERE id='audit'")
+            .one(),
+        ).toEqual({ status: 'failed', last_error: 'prior failure' });
+        expect(state.storage.sql.exec('SELECT * FROM command_receipts').toArray()).toEqual([]);
+      });
+      expect(
+        await stub.deleteRoomStorage({ ...roomIdentity(stub), shouldDiscardFailedEffects: true }),
+      ).toMatchObject({ success: !mixed });
+    },
+  );
+
   it('ends preparation immediately when no new question remains', async () => {
     await env.DB.prepare('DELETE FROM fib_word_sequence').run();
     const stub = getStub();

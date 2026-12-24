@@ -80,7 +80,7 @@ function viewingStateWithBots(): AvalonState {
     );
   }
   send({ type: 'room.seat.fillBots' });
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   return state;
 }
 
@@ -124,10 +124,10 @@ function buildNominateWithBots(): AvalonState {
   };
   send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'P0' } });
   send({ type: 'room.seat.fillBots' });
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence });
-  send({ type: 'avalon.bots.markAllBotsViewed' });
-  send({ type: 'avalon.game.begin' });
+  send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
+  send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (state.isAudioPlaying) send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   while (state.phase.kind === 'night') {
     const participants = getAvalonNightParticipants(state.roles, state.phase.steps.current!.stepId);
@@ -219,7 +219,7 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
       markBots();
     });
     expect(dispatch).toHaveBeenCalledWith(
-      { type: 'avalon.bots.markAllBotsViewed' },
+      { type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 },
       expect.objectContaining({ controlledSeat: null }),
     );
 

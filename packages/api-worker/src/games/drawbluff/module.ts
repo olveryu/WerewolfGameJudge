@@ -26,6 +26,11 @@ export const drawbluffWorkerModule = defineWorkerGameModule({
   publicCommandSchema: drawbluffPublicCommandSchema,
   internalCommandSchema: drawbluffInternalCommandSchema,
   effectSchema: drawbluffEffectSchema,
+  isRoomOnlyEffect: (effect, creationId) =>
+    effect.type === 'drawbluff.settle.due' ||
+    effect.type === 'drawbluff.words.deal' ||
+    (effect.type === 'drawbluff.drawing.discard' &&
+      effect.payload.objectKey.startsWith(`drawbluff/${creationId}/`)),
   parsePublicUserStats: parseDrawbluffPublicStats,
   getPublicUserStats: getDrawbluffPublicUserStats,
   httpRoutes: [{ path: '/api/games/drawbluff/rooms', router: drawbluffMediaRoutes }],

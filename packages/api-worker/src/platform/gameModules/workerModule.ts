@@ -26,6 +26,7 @@ import { z, type ZodType } from 'zod';
 
 import type { AppEnv, Env } from '../../env';
 import type {
+  RetiredEffectContext,
   RuntimeWorkerGameModule,
   WorkerEffectBusinessContext,
   WorkerEffectRoomIdentity,
@@ -35,6 +36,9 @@ export interface WorkerGameHttpRoute<TGameType extends string> {
   readonly path: `/api/games/${TGameType}/${string}`;
   readonly router: Hono<AppEnv>;
 }
+
+export type WorkerEffectDelivery<TState extends BaseGameState<string>, TInternalCommand> =
+  WorkerEffectContext<TState, TInternalCommand> | RetiredEffectContext;
 
 export interface WorkerEffectContext<TState extends BaseGameState<string>, TInternalCommand> {
   readonly bindings: Env;
@@ -130,7 +134,11 @@ export interface WorkerModuleRuntime<
   getEffectDeliveryAt?(effect: unknown, context: WorkerEffectBusinessContext): number | null;
   getEffectFailureCommand(effect: unknown, state: unknown): GameCommand | null;
   canReplayFailedEffect(effect: unknown): boolean;
-  handleEffect(effect: unknown, context: WorkerModuleRuntimeEffectContext<TState>): Promise<void>;
+  expiresWithRoom(effect: unknown, creationId: string): boolean;
+  handleEffect(
+    effect: unknown,
+    context: WorkerModuleRuntimeEffectContext<TState> | RetiredEffectContext,
+  ): Promise<void>;
 }
 
 export interface WorkerGameModuleDefinition<
@@ -164,6 +172,10 @@ export interface WorkerGameModuleDefinition<
   readonly publicCommandSchema: ZodType<TPublicCommand>;
   readonly internalCommandSchema: ZodType<TInternalCommand>;
   readonly effectSchema: ZodType<TEffect>;
+  /** A superseded room-only timer whose old payload no longer matches the current codec. */
+  readonly retiredTimerType?: TEffect['type'];
+  /** Only effects with no external fact to deliver may expire with their room. */
+  readonly isRoomOnlyEffect?: (effect: TEffect, creationId: string) => boolean;
   readonly httpRoutes: readonly WorkerGameHttpRoute<TGameType>[];
   parsePublicUserStats(value: unknown): TPublicUserStats;
   getPublicUserStats(userId: string, bindings: Env): Promise<TPublicUserStats>;
@@ -178,7 +190,7 @@ export interface WorkerGameModuleDefinition<
   canReplayFailedEffect(effect: TEffect): boolean;
   handleEffect(
     effect: TEffect,
-    context: WorkerEffectContext<TState, TInternalCommand>,
+    context: WorkerEffectDelivery<TState, TInternalCommand>,
   ): Promise<void>;
 }
 
@@ -675,8 +687,21 @@ function buildWorkerGameModule<
     },
     canReplayFailedEffect: (rawEffect) =>
       definition.canReplayFailedEffect(definition.effectSchema.parse(rawEffect)),
-    handleEffect: (rawEffect, context) =>
-      definition.handleEffect(definition.effectSchema.parse(rawEffect), {
+    expiresWithRoom: (rawEffect, creationId) => {
+      if (
+        definition.retiredTimerType !== undefined &&
+        isRecord(rawEffect) &&
+        rawEffect.type === definition.retiredTimerType
+      )
+        return true;
+      if (!definition.isRoomOnlyEffect) return false;
+      const parsed = definition.effectSchema.safeParse(rawEffect);
+      return parsed.success && definition.isRoomOnlyEffect(parsed.data, creationId);
+    },
+    handleEffect: async (rawEffect, context) => {
+      const effect = definition.effectSchema.parse(rawEffect);
+      if (!('dispatchInternal' in context)) return definition.handleEffect(effect, context);
+      return definition.handleEffect(effect, {
         bindings: context.bindings,
         effectId: context.effectId,
         state: parseState(context.state),
@@ -687,7 +712,8 @@ function buildWorkerGameModule<
           context.dispatchInternal(commandId, command, isCurrent),
         publishUserEvent: (userId, eventId, message) =>
           context.publishUserEvent(userId, eventId, message),
-      }),
+      });
+    },
   };
 }
 
@@ -740,25 +766,28 @@ export function registerWorkerGameModule<
         : (effect, context) => module.getEffectDeliveryAt!(effect, context),
     getEffectFailureCommand: (effect, state) => module.getEffectFailureCommand(effect, state),
     canReplayFailedEffect: (effect) => module.canReplayFailedEffect(effect),
+    expiresWithRoom: (effect, creationId) => module.expiresWithRoom(effect, creationId),
     handleEffect: (effect, context) =>
-      module.handleEffect(effect, {
-        bindings: context.bindings,
-        effectId: context.effectId,
-        state: module.parseState(context.state),
-        roomIdentity: context.roomIdentity,
-        createdRevision: context.createdRevision,
-        deliveryAttemptCount: context.deliveryAttemptCount,
-        dispatchInternal: async (commandId, command, isCurrent) => {
-          const result = await context.dispatchInternal(
-            commandId,
-            command,
-            isCurrent && ((state) => isCurrent(module.parseState(state))),
-          );
-          return result === null ? null : module.parseCommandResult(result);
-        },
-        publishUserEvent: (userId, eventId, message) =>
-          context.publishUserEvent(userId, eventId, message),
-      }),
+      context.state === null
+        ? module.handleEffect(effect, context)
+        : module.handleEffect(effect, {
+            bindings: context.bindings,
+            effectId: context.effectId,
+            state: module.parseState(context.state),
+            roomIdentity: context.roomIdentity,
+            createdRevision: context.createdRevision,
+            deliveryAttemptCount: context.deliveryAttemptCount,
+            dispatchInternal: async (commandId, command, isCurrent) => {
+              const result = await context.dispatchInternal(
+                commandId,
+                command,
+                isCurrent && ((state) => isCurrent(module.parseState(state))),
+              );
+              return result === null ? null : module.parseCommandResult(result);
+            },
+            publishUserEvent: (userId, eventId, message) =>
+              context.publishUserEvent(userId, eventId, message),
+          }),
   };
 
   return {

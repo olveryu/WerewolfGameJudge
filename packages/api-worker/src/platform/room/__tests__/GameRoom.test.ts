@@ -220,76 +220,109 @@ describe('GameRoom initialization', () => {
     });
   });
 
-  it('requires admin authorization and records an idempotent settlement replay through completion', async () => {
-    const stub = getStub();
-    await initialize(stub);
-    const effectId = 'failed-settlement';
-    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
-      state.storage.sql.exec(
-        `INSERT INTO effect_outbox (
+  it.each([false, true])(
+    'requires admin authorization and records an idempotent settlement replay (retired: %s)',
+    async (retired) => {
+      const stub = getStub();
+      await initialize(stub);
+      const effectId = `failed-settlement-${stub.id}`;
+      await env.DB.prepare("UPDATE users SET is_anonymous = 0 WHERE id = 'host-1'").run();
+      await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+        state.storage.sql.exec(
+          `INSERT INTO effect_outbox (
         id, origin_command_id, scope, game_type, effect_type, business_key, payload_json,
         status, attempt_count, available_at, created_revision, created_at, last_error
       ) VALUES (?, 'ended', 'game', 'werewolf', 'werewolf.game.ended', 'settlement', ?, 'failed', 7, 0, 1, 0, 'dependency unavailable')`,
-        effectId,
-        JSON.stringify({
-          type: 'werewolf.game.ended',
-          payload: {
-            roomCode: ROOM_CODE,
-            participants: [{ userId: 'host-1', role: 'wolf' }],
-          },
-        }),
-      );
-    });
-    const command = {
-      ...roomIdentity(stub),
-      id: crypto.randomUUID(),
-      effectId,
-      reason: 'dependency repaired',
-    };
-    const request = (token?: string) =>
-      SELF.fetch('https://test.local/admin/effect-replays', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token === undefined ? {} : { 'X-Admin-Token': token }),
-        },
-        body: JSON.stringify(command),
+          effectId,
+          JSON.stringify({
+            type: 'werewolf.game.ended',
+            payload: {
+              roomCode: ROOM_CODE,
+              participants: [
+                { userId: 'host-1', role: 'wolf' },
+                ...Array.from({ length: 5 }, (_, index) => ({
+                  userId: `guest-${index}`,
+                  role: 'villager',
+                })),
+              ],
+            },
+          }),
+        );
+        if (retired) {
+          state.storage.kv.delete('room.format');
+          state.storage.sql.exec("UPDATE room_state SET game_state = '{}'");
+        }
       });
-    expect((await request()).status).toBe(401);
-    expect((await request('invalid')).status).toBe(403);
-    const token = 'test-admin-token-do-not-use-in-production';
-    expect((await request(token)).status).toBe(202);
-    // The replay wakes the room now: run that alarm unless workerd already started it, then wait
-    // for delivery. A second manual alarm() would find the effect claimed and return early.
-    await runDurableObjectAlarm(stub);
-    await vi.waitFor(async () => {
-      await runInDurableObject(stub, async (instance: GameRoom) => {
-        expect(await instance.readEffectReplay(command)).toMatchObject({
-          id: command.id,
-          effect_id: effectId,
-          reason: command.reason,
-          requested_by: 'admin-token',
-          status: 'succeeded',
+      if (retired) {
+        await evictDurableObject(stub);
+        await expect(
+          stub.deleteRoomStorage({ ...roomIdentity(stub), shouldDiscardFailedEffects: true }),
+        ).resolves.toMatchObject({ success: false });
+      }
+      const command = {
+        ...roomIdentity(stub),
+        id: crypto.randomUUID(),
+        effectId,
+        reason: 'dependency repaired',
+      };
+      const request = (token?: string) =>
+        SELF.fetch('https://test.local/admin/effect-replays', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token === undefined ? {} : { 'X-Admin-Token': token }),
+          },
+          body: JSON.stringify(command),
+        });
+      expect((await request()).status).toBe(401);
+      expect((await request('invalid')).status).toBe(403);
+      const token = 'test-admin-token-do-not-use-in-production';
+      expect((await request(token)).status).toBe(202);
+      // The replay wakes the room now: run that alarm unless workerd already started it, then wait
+      // for delivery. A second manual alarm() would find the effect claimed and return early.
+      await runDurableObjectAlarm(stub);
+      await vi.waitFor(async () => {
+        await runInDurableObject(stub, async (instance: GameRoom) => {
+          expect(await instance.readEffectReplay(command)).toMatchObject({
+            id: command.id,
+            effect_id: effectId,
+            reason: command.reason,
+            requested_by: 'admin-token',
+            status: 'succeeded',
+          });
         });
       });
-    });
-    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
-      expect(state.storage.sql.exec('SELECT COUNT(*) AS count FROM effect_outbox').one()).toEqual({
-        count: 0,
+      await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+        expect(state.storage.sql.exec('SELECT COUNT(*) AS count FROM effect_outbox').one()).toEqual(
+          {
+            count: 0,
+          },
+        );
+        await state.storage.deleteAlarm();
+        if (retired) {
+          expect(state.storage.sql.exec('SELECT revision FROM room_state').one()).toEqual({
+            revision: 1,
+          });
+          expect(state.storage.sql.exec('SELECT * FROM command_receipts').toArray()).toEqual([]);
+        }
       });
-      await state.storage.deleteAlarm();
-    });
-    expect((await request(token)).status).toBe(202);
-    const response = await SELF.fetch('https://test.local/admin/effect-replays/read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token },
-      body: JSON.stringify({ ...roomIdentity(stub), id: command.id }),
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      replay: { id: command.id, status: 'succeeded' },
-    });
-  });
+      expect(
+        await env.DB.prepare('SELECT event_id FROM user_event_inbox WHERE event_id = ?')
+          .bind(`${effectId}:host-1`)
+          .first(),
+      ).not.toBeNull();
+      expect((await request(token)).status).toBe(202);
+      const response = await SELF.fetch('https://test.local/admin/effect-replays/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token },
+        body: JSON.stringify({ ...roomIdentity(stub), id: command.id }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        replay: { id: command.id, status: 'succeeded' },
+      });
+    },
+  );
 
   it('discards storage with missing columns and recreates the current schema', async () => {
     const stub = getStub();
@@ -1171,6 +1204,97 @@ describe('GameRoom command receipts', () => {
     socket.accept();
     return closed;
   }
+
+  it('retires same-schema legacy rooms before decoding and drains only committed external facts', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    const closed = admissionClose(await stub.fetch(admissionRequest(stub)));
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      state.storage.kv.delete('room.format');
+      state.storage.sql.exec(
+        `UPDATE room_state SET game_state = json_set(game_state, '$.sheriffElection',json('{"phase":"result"}'))`,
+      );
+      for (const [scope, effect] of [
+        [
+          'game',
+          {
+            type: 'werewolf.settle.due',
+            payload: { gameSequence: 1, phase: 'firstVote', deadlineAt: 1 },
+          },
+        ],
+        [
+          'platform',
+          {
+            type: 'platform.room.participantJoined',
+            roomCode: ROOM_CODE,
+            userId: 'host-1',
+            joinedAtMs: 1000,
+          },
+        ],
+      ] as const) {
+        state.storage.sql.exec(
+          `INSERT INTO effect_outbox (
+          id,origin_command_id,scope,game_type,effect_type,business_key,payload_json,
+          status,attempt_count,available_at,created_revision,created_at
+        ) VALUES (?, 'old', ?, 'werewolf', ?, ?, ?, 'pending', 0, 1, 1, 1)`,
+          effect.type,
+          scope,
+          effect.type,
+          effect.type,
+          JSON.stringify(effect),
+        );
+      }
+      await expect(initializeRoomStorage(state.storage)).resolves.toBe('retired');
+    });
+    await evictDurableObject(stub);
+    const expired = { code: REALTIME_CLOSE_CODE.ROOM_DELETED, reason: 'room_deleted' };
+    await expect(admissionClose(await stub.fetch(admissionRequest(stub)))).resolves.toEqual(
+      expired,
+    );
+    await expect(closed).resolves.toEqual(expired);
+    await expect(stub.getSnapshot(roomIdentity(stub))).resolves.toBeNull();
+    await expect(initialize(stub)).resolves.toEqual({ success: false, reason: REASON_NO_STATE });
+    await expect(
+      dispatch(stub, {
+        commandId: 'old',
+        actorUserId: 'host-1',
+        command: { type: 'werewolf.roles.assign', gameSequence: 0 },
+      }),
+    ).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+    await runDurableObjectAlarm(stub);
+    await vi.waitFor(async () => {
+      expect(
+        await env.DB.prepare('SELECT status FROM rooms WHERE id = ?')
+          .bind(stub.id.toString())
+          .first(),
+      ).toEqual({ status: 'deleting' });
+      expect(
+        await env.DB.prepare('SELECT user_id FROM room_participants WHERE room_id = ?')
+          .bind(stub.id.toString())
+          .first(),
+      ).toEqual({ user_id: 'host-1' });
+      await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+        expect(state.storage.sql.exec('SELECT * FROM effect_outbox').toArray()).toEqual([]);
+        expect(state.storage.sql.exec('SELECT revision FROM room_state').one()).toEqual({
+          revision: 1,
+        });
+      });
+    });
+    await evictDurableObject(stub);
+    await expect(admissionClose(await stub.fetch(admissionRequest(stub)))).resolves.toEqual(
+      expired,
+    );
+    await expect(
+      stub.deleteRoomStorage({ ...roomIdentity(stub), shouldDiscardFailedEffects: true }),
+    ).resolves.toEqual({ success: true });
+    await env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(stub.id.toString()).run();
+    const fresh = getStub();
+    expect(await initialize(fresh, 'new')).toMatchObject({ success: true, isReplay: false });
+    await evictDurableObject(fresh);
+    expect(await initialize(fresh, 'new')).toMatchObject({ success: true, isReplay: true });
+    expect(await stub.getSnapshot(roomIdentity(stub))).toBeNull();
+    expect(await fresh.getSnapshot(roomIdentity(fresh, 'new'))).toMatchObject({ revision: 1 });
+  });
 
   it('re-arms the alarm for a parked future effect when the room wakes after eviction', async () => {
     const stub = getStub();

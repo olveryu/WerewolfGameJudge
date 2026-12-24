@@ -30,7 +30,10 @@ import {
 describe('Secrethitler host conveniences', () => {
   it('restarts an active round only for the host and rejects stale confirmations', () => {
     const current = game(5, 1);
-    current.send({ type: 'secrethitler.roles.assign' });
+    current.send({
+      type: 'secrethitler.roles.assign',
+      gameSequence: current.session.state.gameSequence,
+    });
     const before = current.session.state;
     const command = {
       type: 'secrethitler.game.restart',
@@ -54,7 +57,10 @@ describe('Secrethitler host conveniences', () => {
       history: { governments: [], policies: [], actions: [] },
     });
     expect(current.session.effects).toEqual([]);
-    current.send({ type: 'secrethitler.roles.assign' });
+    current.send({
+      type: 'secrethitler.roles.assign',
+      gameSequence: current.session.state.gameSequence,
+    });
     current.session.expectReject(command, SECRETHITLER_REASONS.phase);
   });
 
@@ -70,7 +76,10 @@ describe('Secrethitler host conveniences', () => {
       else {
         assignAndViewAll(current);
         if (phase === 'night') {
-          current.send({ type: 'secrethitler.game.begin' });
+          current.send({
+            type: 'secrethitler.game.begin',
+            gameSequence: current.session.state.gameSequence,
+          });
           current.session.expectReject(
             {
               type: 'secrethitler.game.restart',
@@ -106,32 +115,40 @@ describe('Secrethitler host conveniences', () => {
 
   it('bulk marks only bots viewed, remains idempotent and keeps human viewing mandatory', () => {
     const current = game(5, 2);
-    current.send({ type: 'secrethitler.roles.assign' });
+    current.send({
+      type: 'secrethitler.roles.assign',
+      gameSequence: current.session.state.gameSequence,
+    });
     current.session.expectReject(
-      { type: 'secrethitler.bots.markAllBotsViewed' },
+      { type: 'secrethitler.bots.markAllBotsViewed', gameSequence: 1 },
       SECRETHITLER_REASONS.notHostMarkBots,
       'u1',
     );
     current.session.expectReject(
-      { type: 'secrethitler.bots.markAllBotsViewed' },
+      { type: 'secrethitler.bots.markAllBotsViewed', gameSequence: 1 },
       REASON_CONTROLLED_SEAT_NOT_ALLOWED,
       'host',
       2,
     );
-    current.send({ type: 'secrethitler.bots.markAllBotsViewed' });
+    current.send({ type: 'secrethitler.bots.markAllBotsViewed', gameSequence: 1 });
     expect(current.session.state.roleViewedSeats).toEqual([2, 3, 4]);
-    expect(current.session.decide({ type: 'secrethitler.bots.markAllBotsViewed' })).toMatchObject({
+    expect(
+      current.session.decide({ type: 'secrethitler.bots.markAllBotsViewed', gameSequence: 1 }),
+    ).toMatchObject({
       kind: 'commit',
       events: [],
     });
     current.session.expectReject(
-      { type: 'secrethitler.game.begin' },
+      { type: 'secrethitler.game.begin', gameSequence: 1 },
       SECRETHITLER_REASONS.notAllViewed,
     );
     const humans = game(5);
-    humans.send({ type: 'secrethitler.roles.assign' });
+    humans.send({
+      type: 'secrethitler.roles.assign',
+      gameSequence: humans.session.state.gameSequence,
+    });
     humans.session.expectReject(
-      { type: 'secrethitler.bots.markAllBotsViewed' },
+      { type: 'secrethitler.bots.markAllBotsViewed', gameSequence: 1 },
       SECRETHITLER_REASONS.noBotSeats,
     );
   });
@@ -139,7 +156,10 @@ describe('Secrethitler host conveniences', () => {
   it('holds bulk bot acknowledgement until the reveal narration has played', () => {
     const current = game(7, 0);
     assignAndViewAll(current);
-    current.send({ type: 'secrethitler.game.begin' });
+    current.send({
+      type: 'secrethitler.game.begin',
+      gameSequence: current.session.state.gameSequence,
+    });
     // Narration holds the table before any actor rule runs.
     for (const user of ['other', 'host']) {
       current.session.expectReject(
@@ -174,7 +194,10 @@ describe('Secrethitler host conveniences', () => {
   it('rejects bulk night viewing when no bot seat has a view left to record', () => {
     const humans = game(5);
     assignAndViewAll(humans);
-    humans.send({ type: 'secrethitler.game.begin' });
+    humans.send({
+      type: 'secrethitler.game.begin',
+      gameSequence: humans.session.state.gameSequence,
+    });
     acknowledgeAudio(humans);
     humans.session.expectReject(
       { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
@@ -184,7 +207,7 @@ describe('Secrethitler host conveniences', () => {
     // Seats 0–6 are human and 7–9 bots; the night pairs human seat 6 with bot seats 7 and 8.
     const mixed = game(10, 7);
     assignAndViewAll(mixed);
-    mixed.send({ type: 'secrethitler.game.begin' });
+    mixed.send({ type: 'secrethitler.game.begin', gameSequence: mixed.session.state.gameSequence });
     expect(getSecrethitlerNightParticipants(mixed.session.state)).toEqual([6, 7, 8]);
     acknowledgeAudio(mixed);
     mixed.send({ type: 'secrethitler.bots.markAllBotsGroupConfirmed' });
@@ -198,7 +221,10 @@ describe('Secrethitler host conveniences', () => {
   it('bulk night viewing never marks a human or a nonparticipating bot', () => {
     const current = game(10, 2);
     assignAndViewAll(current);
-    current.send({ type: 'secrethitler.game.begin' });
+    current.send({
+      type: 'secrethitler.game.begin',
+      gameSequence: current.session.state.gameSequence,
+    });
     const botParticipants = getSecrethitlerNightParticipants(current.session.state).filter(
       (seat) => seat >= 2,
     );
@@ -224,7 +250,10 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
     (count) => {
       const current = game(count);
       assignAndViewAll(current);
-      current.send({ type: 'secrethitler.game.begin' });
+      current.send({
+        type: 'secrethitler.game.begin',
+        gameSequence: current.session.state.gameSequence,
+      });
       const revealBatch = current.session.state.audioBatchId;
       const participants = getSecrethitlerNightParticipants(current.session.state);
       const firstParticipant = participants[0];
@@ -273,7 +302,10 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
   );
   it('allows an entirely bot-filled room to receive identities and a bot first president', () => {
     const current = game(5, 0);
-    current.send({ type: 'secrethitler.roles.assign' });
+    current.send({
+      type: 'secrethitler.roles.assign',
+      gameSequence: current.session.state.gameSequence,
+    });
     expect(current.session.state.phase.kind).toBe('viewing');
     expect(Object.keys(current.session.state.identities)).toHaveLength(5);
     expect(isBotSeat(current.session.state.roster, current.session.state.nextPresidentSeat)).toBe(
@@ -284,8 +316,14 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
     for (let count = 5; count <= 10; count += 1) {
       const first = game(count, count, `roles:${count}`);
       const second = game(count, count, `roles:${count}`);
-      first.send({ type: 'secrethitler.roles.assign' });
-      second.send({ type: 'secrethitler.roles.assign' });
+      first.send({
+        type: 'secrethitler.roles.assign',
+        gameSequence: first.session.state.gameSequence,
+      });
+      second.send({
+        type: 'secrethitler.roles.assign',
+        gameSequence: second.session.state.gameSequence,
+      });
       expect(first.session.state.identities).toEqual(second.session.state.identities);
       const roles = Object.values(first.session.state.identities);
       const fascists = count >= 9 ? 3 : count >= 7 ? 2 : 1;
@@ -304,12 +342,15 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
       ),
     ).toThrow(SECRETHITLER_REASONS.config);
     const current = game(5, 3, 'not-full', false);
-    const decision = current.session.decide({ type: 'secrethitler.roles.assign' });
+    const decision = current.session.decide({ type: 'secrethitler.roles.assign', gameSequence: 0 });
     expect(decision).toEqual({ kind: 'reject', reason: SECRETHITLER_REASONS.full });
     const presidents = new Set<number>();
     for (let seed = 0; seed < 30; seed += 1) {
       const botFilled = game(5, 3, `first-president:${seed}`);
-      botFilled.send({ type: 'secrethitler.roles.assign' });
+      botFilled.send({
+        type: 'secrethitler.roles.assign',
+        gameSequence: botFilled.session.state.gameSequence,
+      });
       presidents.add(botFilled.session.state.nextPresidentSeat);
     }
     expect([...presidents].sort()).toEqual([0, 1, 2, 3, 4]);
@@ -320,7 +361,10 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
     (numberOfPlayers) => {
       const current = game(numberOfPlayers);
       assignAndViewAll(current);
-      current.send({ type: 'secrethitler.game.begin' });
+      current.send({
+        type: 'secrethitler.game.begin',
+        gameSequence: current.session.state.gameSequence,
+      });
       acknowledgeAudio(current);
       const state = current.session.state;
       const participants = new Set(getSecrethitlerNightParticipants(state));
@@ -352,7 +396,10 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
   it('automatically advances the electronic audio sequence and crops first-night knowledge', () => {
     const current = game(5);
     assignAndViewAll(current);
-    current.send({ type: 'secrethitler.game.begin' });
+    current.send({
+      type: 'secrethitler.game.begin',
+      gameSequence: current.session.state.gameSequence,
+    });
     expect(current.session.state.phase).toMatchObject({
       kind: 'night',
       steps: {
@@ -411,7 +458,10 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
 
     const tenPlayers = game(10);
     assignAndViewAll(tenPlayers);
-    tenPlayers.send({ type: 'secrethitler.game.begin' });
+    tenPlayers.send({
+      type: 'secrethitler.game.begin',
+      gameSequence: tenPlayers.session.state.gameSequence,
+    });
     const tenHitler = Number(
       Object.entries(tenPlayers.session.state.identities).find(
         ([, role]) => role === 'hitler',
@@ -1368,7 +1418,10 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     );
     expect(completion?.payload.participantUserIds).toHaveLength(5);
     const previousSequence = current.session.state.gameSequence;
-    current.session.expectReject({ type: 'secrethitler.roles.assign' }, SECRETHITLER_REASONS.phase);
+    current.session.expectReject(
+      { type: 'secrethitler.roles.assign', gameSequence: 0 },
+      SECRETHITLER_REASONS.phase,
+    );
     const unfinishedCommand = {
       type: 'secrethitler.game.restart',
       gameSequence: previousSequence,
@@ -1379,7 +1432,10 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     current.send({ ...unfinishedCommand, wasEnded: true });
     expect(current.session.state.phase.kind).toBe('lobby');
     expect(current.session.effects).toHaveLength(effectsBefore);
-    current.send({ type: 'secrethitler.roles.assign' });
+    current.send({
+      type: 'secrethitler.roles.assign',
+      gameSequence: current.session.state.gameSequence,
+    });
     expect(current.session.state.gameSequence).toBe(previousSequence + 1);
     expect(current.session.state.livingSeats).toHaveLength(5);
     expect(current.session.state.history).toEqual({ governments: [], policies: [], actions: [] });

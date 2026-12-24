@@ -71,10 +71,10 @@ function quietFirstNight(): AvalonState {
   for (let seat = 0; seat < 5; seat += 1) {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
   }
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < 5; seat += 1)
     send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
-  send({ type: 'avalon.game.begin' });
+  send({ type: 'avalon.game.begin', gameSequence: 1 });
   send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   if (state.phase.kind !== 'night' || state.isAudioPlaying) {
     throw new Error(`expected a quiet night, got ${state.phase.kind}`);

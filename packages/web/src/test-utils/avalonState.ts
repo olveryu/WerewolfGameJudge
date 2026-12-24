@@ -139,11 +139,11 @@ export function playAvalonTestGame(
   for (const seat of seats) {
     asSeat({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seat);
   }
-  asSeat({ type: 'avalon.roles.assign' }, 0);
+  asSeat({ type: 'avalon.roles.assign', gameSequence: read().gameSequence }, 0);
   if (failedQuests === 'viewing') return read();
   for (const seat of seats)
     asSeat({ type: 'avalon.role.viewed', gameSequence: read().gameSequence }, seat);
-  asSeat({ type: 'avalon.game.begin' }, 0);
+  asSeat({ type: 'avalon.game.begin', gameSequence: read().gameSequence }, 0);
   ackAudio();
   for (let step = nightStep(); step !== null; step = nightStep()) {
     for (const seat of getAvalonNightParticipants(read().roles, step)) {

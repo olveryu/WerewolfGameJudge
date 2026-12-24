@@ -26,6 +26,8 @@ export const pictionaryWorkerModule = defineWorkerGameModule({
   publicCommandSchema: pictionaryPublicCommandSchema,
   internalCommandSchema: pictionaryInternalCommandSchema,
   effectSchema: pictionaryEffectSchema,
+  isRoomOnlyEffect: (effect) =>
+    effect.type === 'pictionary.words.deal' || effect.type === 'pictionary.settle.due',
   parsePublicUserStats: parsePictionaryPublicStats,
   getPublicUserStats: getPictionaryPublicUserStats,
   httpRoutes: [

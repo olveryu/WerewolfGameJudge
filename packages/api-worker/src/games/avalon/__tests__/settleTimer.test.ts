@@ -124,12 +124,12 @@ async function nominationRoom(stub: DurableObjectStub<GameRoom>): Promise<Avalon
       profile: { displayName: `P${seat}` },
     });
   }
-  await send(stub, HOST, { type: 'avalon.roles.assign' });
+  await send(stub, HOST, { type: 'avalon.roles.assign', gameSequence: 0 });
   const { gameSequence } = await readState(stub);
   for (let seat = 0; seat < 5; seat += 1) {
     await send(stub, seatUser(seat), { type: 'avalon.role.viewed', gameSequence });
   }
-  await send(stub, HOST, { type: 'avalon.game.begin' });
+  await send(stub, HOST, { type: 'avalon.game.begin', gameSequence: 1 });
   await ackAudio(stub);
   let state = await readState(stub);
   while (state.phase.kind === 'night') {

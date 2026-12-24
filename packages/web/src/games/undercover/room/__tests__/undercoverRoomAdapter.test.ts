@@ -110,7 +110,12 @@ function createEndedState() {
     const seat = state.round.roles.findIndex(
       (role, index) => role !== 'civilian' && !revealed.includes(index),
     );
-    state = dispatch(state, { type: 'undercover.round.reveal', roundId, seat });
+    state = dispatch(state, {
+      type: 'undercover.round.reveal',
+      revelationIndex: state.round.revelations.length,
+      roundId,
+      seat,
+    });
   }
   return state;
 }
@@ -307,7 +312,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
   ).not.toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
 });
 
-it('selects directly for confirmation, cancels without submission and invalidates eliminated targets', () => {
+it('selects directly for confirmation, cancels without submission and retires the previous window', async () => {
   let state = createViewingState();
   const roundId = state.round!.roundId;
   state = dispatch(state, { type: 'undercover.bots.markAllBotsViewed', roundId });
@@ -397,9 +402,21 @@ it('selects directly for confirmation, cancels without submission and invalidate
   expect(result.current.isSelecting).toBe(true);
   expect(result.current.selectedSeat).toBeNull();
   expect(session.dispatch).not.toHaveBeenCalled();
-  act(() => result.current.selectSeat(1));
-  const eliminated = dispatch(state, { type: 'undercover.round.reveal', roundId, seat: 1 });
+  act(() => result.current.selectSeat(2));
+  const late = result.current.revealKey;
+  rerender({ currentState: { ...state } });
+  expect(result.current.selectedSeat).toBe(2);
+  const eliminated = dispatch(state, {
+    type: 'undercover.round.reveal',
+    revelationIndex: 0,
+    roundId,
+    seat: 1,
+  });
   rerender({ currentState: eliminated });
+  await act(async () => {
+    await late.action();
+  });
+  expect(session.dispatch).not.toHaveBeenCalled();
   expect(result.current.selectedSeat).toBeNull();
   expect(
     createUndercoverSeatDataSource({

@@ -9,6 +9,8 @@ import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/ro
 import { act, renderHook } from '@testing-library/react';
 
 import type { DrawingElement } from '@/features/drawing/model/drawing';
+import { createFillRectangles } from '@/features/drawing/services/floodFill';
+import * as drawingRenderer from '@/games/drawguess/services/renderDrawGuessDrawing';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import { buildDrawGuessTestState, playDrawGuessDrawing } from '@/test-utils/drawguessState';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
@@ -85,7 +87,92 @@ describe('useDrawGuessStrokeSync', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it.each([true, false])(
+    'fills the displayed region while a rectangle undo is pending (committed: %s)',
+    async (committed) => {
+      const rectangle: DrawGuessStroke = {
+        id: 'border',
+        kind: 'rectangle',
+        color: '#000000',
+        width: 5,
+        start: { x: 0.2, y: 0.2 },
+        end: { x: 0.8, y: 0.8 },
+        authorSeat: 0,
+      };
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { hook, link } = renderSync(
+        async (command) => {
+          if (command.type === 'drawguess.stroke.undo') {
+            await pending;
+            if (!committed) return rejectedRoomCommand('invalid_stroke');
+          }
+          return successfulRoomCommand(STATE);
+        },
+        [rectangle],
+      );
+      // Rasterize just the closed border in a 5x5 test surface; keep the production flood fill.
+      const fill = vi
+        .spyOn(drawingRenderer, 'createDrawGuessFillElement')
+        .mockImplementation((elements, _point, color) => {
+          const pixels = new Uint8Array(100).fill(255);
+          if (elements.some((element) => element.id === 'border')) {
+            for (const pixel of [6, 7, 8, 11, 13, 16, 17, 18]) pixels[pixel * 4] = 0;
+          }
+          return {
+            id: 'paint',
+            kind: 'fill',
+            color,
+            width: 5,
+            rectangles: createFillRectangles(pixels, 5, 5, 12, [255, 255, 255, 255]),
+          };
+        });
+      await act(async () => hook.result.current.undo());
+      expect(hook.result.current.elements).toEqual([]);
+      act(() => hook.result.current.onFill({ x: 0.5, y: 0.5 }, '#ff0000'));
+      expect(fill.mock.calls[0]?.[0]).toEqual([]);
+      expect(hook.result.current.elements).toMatchObject([
+        { kind: 'fill', rectangles: [{ x: 0, y: 0, width: 5, height: 5 }] },
+      ]);
+      await tick();
+      expect(link.dispatch).toHaveBeenCalledOnce();
+      await act(async () => release());
+      if (committed) hook.rerender({ turnIndex: 0, authoritativeStrokes: [] });
+      expect(hook.result.current.elements.map((item) => item.id)).toEqual(
+        committed ? ['paint'] : ['border', 'paint'],
+      );
+      await tick();
+      expect(link.dispatch.mock.calls.map(([command]) => command.type)).toEqual([
+        'drawguess.stroke.undo',
+        'drawguess.stroke.add',
+      ]);
+      if (!committed) {
+        act(() => hook.result.current.onFill({ x: 0.5, y: 0.5 }, '#ff0000'));
+        expect(hook.result.current.elements.at(-1)).toMatchObject({
+          rectangles: [{ x: 2, y: 2, width: 1, height: 1 }],
+        });
+      }
+    },
+  );
+
+  it('uses immediate pending strokes once when filling before the next render', () => {
+    const { hook } = renderSync(
+      async () => successfulRoomCommand(STATE),
+      [authoritativeStroke('A')],
+    );
+    const fill = vi.spyOn(drawingRenderer, 'createDrawGuessFillElement').mockReturnValue(null);
+    act(() => {
+      hook.result.current.onElementComplete(brush('A'));
+      hook.result.current.onElementComplete(brush('B'));
+      hook.result.current.onFill({ x: 0.5, y: 0.5 }, '#ff0000');
+    });
+    expect(fill.mock.calls[0]?.[0].map((item) => item.id)).toEqual(['A', 'B']);
   });
 
   it('keeps an undelivered stroke queued and resends it on the next flush', async () => {
