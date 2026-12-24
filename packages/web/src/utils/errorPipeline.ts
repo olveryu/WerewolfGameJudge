@@ -28,8 +28,10 @@ type Feedback = 'alert' | 'toast' | ErrorAlertAction | false;
 
 /** Options for `handleError()` */
 interface HandleErrorOptions {
-  /** Descriptive label for log output, e.g. '创建房间' or '[wolfVote]' */
+  /** Descriptive label for UI feedback. */
   label: string;
+  /** Override a private UI label for logs and error grouping. */
+  diagnosticLabel?: string;
 
   /** Logger instance — pass the module's named logger (e.g. `roomSessionLog`) */
   logger: Logger;
@@ -90,7 +92,8 @@ function extractStatusCode(err: unknown): number | undefined {
  * ```
  */
 export function handleError(err: unknown, opts: HandleErrorOptions): void {
-  const { label, logger, expectedCodes, alertMessage, isExpected } = opts;
+  const { logger, expectedCodes, alertMessage, isExpected } = opts;
+  const label = opts.diagnosticLabel ?? opts.label;
   const feedbackMode: Feedback = opts.feedback ?? 'toast';
 
   // ── Abort: log.warn only, no Sentry, no UI ──
@@ -103,7 +106,11 @@ export function handleError(err: unknown, opts: HandleErrorOptions): void {
   if (isNetworkError(err)) {
     logger.warn(`[${label}] network error`, {}, err);
     // An action key (reload / leave) would only strand an offline user; retrying in place is the fix.
-    showFeedback(typeof feedbackMode === 'object' ? 'toast' : feedbackMode, label, NETWORK_ERROR);
+    showFeedback(
+      typeof feedbackMode === 'object' ? 'toast' : feedbackMode,
+      opts.label,
+      NETWORK_ERROR,
+    );
     return;
   }
 
@@ -136,7 +143,7 @@ export function handleError(err: unknown, opts: HandleErrorOptions): void {
     });
   }
 
-  showFeedback(feedbackMode, label, alertMessage ?? getErrorMessage(err));
+  showFeedback(feedbackMode, opts.label, alertMessage ?? getErrorMessage(err));
 }
 
 function showFeedback(mode: Feedback, label: string, message: string): void {

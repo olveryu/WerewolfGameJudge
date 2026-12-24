@@ -25,6 +25,40 @@ function renderPanel(onClosedByGate: () => void) {
 }
 
 describe('useGatedPanel', () => {
+  it('ignores a late close after a manual reopen within the same decision', () => {
+    const { result } = renderPanel(vi.fn());
+    act(result.current.open);
+    const previous = result.current;
+    act(previous.close);
+    act(result.current.open);
+    act(previous.close);
+    expect(result.current.isOpen).toBe(true);
+  });
+  it('drops a ballot across a missed reveal even if the viewer can vote in both rounds', () => {
+    const onClosedByGate = vi.fn();
+    const { result, rerender } = renderHook(
+      (decisionId: string) =>
+        useGatedPanel({
+          decisionId,
+          isGateOpen: true,
+          actionKey: 'vote',
+          scope: { gameType: 'werewolf', phase: 'day' },
+          onClosedByGate,
+        }),
+      { initialProps: 'first', wrapper: StrictMode },
+    );
+    const first = result.current;
+    act(first.open);
+    rerender('runoff');
+    expect(result.current.isOpen).toBe(false);
+    expect(onClosedByGate).toHaveBeenCalledOnce();
+    act(first.open);
+    expect(result.current.isOpen).toBe(false);
+    act(result.current.open);
+    act(first.close);
+    expect(result.current.isOpen).toBe(true);
+  });
+
   it('reports a gate closing the open panel exactly once, and does not reopen later', () => {
     const onClosedByGate = vi.fn();
     const { result, rerender } = renderPanel(onClosedByGate);

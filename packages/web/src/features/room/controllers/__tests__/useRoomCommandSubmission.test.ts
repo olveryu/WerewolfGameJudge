@@ -125,12 +125,8 @@ describe('useRoomCommandSubmission', () => {
       conflict = error;
     }
     expect(conflict).toBeInstanceOf(RoomOperationConflictError);
-    expect(conflict).toMatchObject({
-      message:
-        'Room operation "评选 MVP" (actionKey select-mvp) is in progress while requesting "重新开始"',
-      requested: '重新开始',
-      inFlight: { label: '评选 MVP', actionKey: 'select-mvp' },
-    });
+    expect(conflict).toMatchObject({ message: 'Room command submission already in progress' });
+    expect(JSON.stringify(conflict)).not.toMatch(/select-mvp|评选 MVP|重新开始/);
     expect(second).not.toHaveBeenCalled();
     expect(result.current.commands.lookOf('select-mvp')).toBe(KeyLook.busy);
 
@@ -414,7 +410,7 @@ describe('useRoomCommandSubmission', () => {
       expect(succeeded).toBe(false);
       expect(logError).toHaveBeenCalledTimes(1);
       expect(logError).toHaveBeenCalledWith(
-        '[提交画作] unexpected error',
+        '[room.sequence] unexpected error',
         {},
         expect.objectContaining({ message: 'upload rejected: too_large' }),
       );
@@ -424,7 +420,7 @@ describe('useRoomCommandSubmission', () => {
       logError.mockRestore();
     });
 
-    it('fails fast when the room is already held, naming the work that holds it', async () => {
+    it('fails fast when the room is already held, without exposing either action', async () => {
       const local = deferred<void>();
       const { result } = renderHook(() => useRoomCommandSubmission(() => '请重试'));
       let sequence!: Promise<boolean>;
@@ -442,9 +438,7 @@ describe('useRoomCommandSubmission', () => {
         result.current.submit('继续', async () => successfulRoomCommand(state), {
           actionKey: 'next',
         }),
-      ).toThrow(
-        'Room operation "提交画作" (actionKey draw) is in progress while requesting "继续"',
-      );
+      ).toThrow('Room command submission already in progress');
       expect(work).not.toHaveBeenCalled();
       await act(async () => {
         local.resolve();

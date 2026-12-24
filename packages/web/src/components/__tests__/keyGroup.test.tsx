@@ -115,15 +115,16 @@ describe('key groups', () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
-  it('logs a rejection with its scope and key, and frees the group for a retry', async () => {
+  it('logs the scope but not the private key or label, and frees the group for a retry', async () => {
     const failure = new Error('network');
+    const durationMs: unknown = expect.any(Number);
     const save = vi.fn(() => Promise.reject(failure));
     render(<Pair save={save} remove={() => Promise.resolve()} />);
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() =>
       expect(warn).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ scope: '测试组', key: 'save', label: '保存' }),
+        { scope: '测试组', durationMs },
         failure,
       ),
     );
@@ -151,17 +152,9 @@ describe('key groups', () => {
     if (idlePress === undefined) throw new Error('Expected the idle handler');
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(() => idlePress()).toThrow(
-      '[FAIL-FAST] 测试组: key "保存" pressed while "保存" is in flight',
+      '[FAIL-FAST] 测试组: submit pressed while group is in flight',
     );
-    expect(error).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        scope: '测试组',
-        key: 'save',
-        runningKey: 'save',
-        runningLabel: '保存',
-      }),
-    );
+    expect(error).toHaveBeenCalledWith(expect.any(String), { scope: '测试组', external: false });
   });
 
   it('rethrows a press that throws before returning its work, logged, and never holds the group', () => {
@@ -185,11 +178,7 @@ describe('key groups', () => {
     const press = bind.mock.calls[0]?.[0];
     if (press === undefined) throw new Error('Expected the idle handler');
     expect(() => act(() => press())).toThrow(failure);
-    expect(error).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ scope: '测试组', key: 'save' }),
-      failure,
-    );
+    expect(error).toHaveBeenCalledWith(expect.any(String), { scope: '测试组' }, failure);
     expect(screen.getByRole('button', { name: '删除' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '保存' })).not.toHaveAttribute('aria-busy');
   });

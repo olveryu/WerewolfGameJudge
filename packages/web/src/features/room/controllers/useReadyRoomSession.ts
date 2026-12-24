@@ -13,7 +13,7 @@
  */
 
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 
 import type { KeyGroup } from '@/components/keyGroup';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
@@ -28,6 +28,8 @@ import {
 import { useRoomLinkSnapshot } from './useRoomLinkSnapshot';
 
 export interface ReadyRoomSession<TState extends BaseGameState<string>, TCommand extends object> {
+  /** Local correlation only; this is neither a command field nor a decision credential. */
+  readonly bindTask: (id: string | undefined) => void;
   readonly user: User;
   readonly state: TState;
   readonly revision: number;
@@ -92,12 +94,16 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
   const { user } = useAuthContext();
   const snapshot = useRoomLinkSnapshot(session);
   const submission = useRoomCommandSubmission(getFailureMessage);
+  const task = useRef<string | undefined>(undefined);
+  const bindTask = useCallback((id: string | undefined) => {
+    task.current = id;
+  }, []);
   const submit = useCallback(
     (label: string, command: TCommand, options: ReadyRoomSubmitOptions) => {
       const { controlledSeat = null, durable = false, ...presentation } = options;
       return submission.submit(
         label,
-        () => session.dispatch(command, { controlledSeat, label, durable }),
+        () => session.dispatch(command, { controlledSeat, label, durable, taskId: task.current }),
         presentation,
       );
     },
@@ -108,17 +114,19 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
       label: string,
       options: { readonly actionKey: string | null },
       work: (step: ReadyRoomStep<TCommand>) => Promise<boolean>,
-    ) =>
-      submission.submitSequence(label, options, (step) =>
+    ) => {
+      const taskId = task.current;
+      return submission.submitSequence(label, options, (step) =>
         work((stepLabel, command, stepOptions) => {
           const { controlledSeat = null, durable = false, ...presentation } = stepOptions;
           return step(
             stepLabel,
-            () => session.dispatch(command, { controlledSeat, label: stepLabel, durable }),
+            () => session.dispatch(command, { controlledSeat, label: stepLabel, durable, taskId }),
             presentation,
           );
         }),
-      ),
+      );
+    },
     [session, submission],
   );
   if (user === null) {
@@ -128,6 +136,7 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
     throw new Error(`[FAIL-FAST] Room session is not ready: ${snapshot.phase}`);
   }
   return {
+    bindTask,
     user,
     state: snapshot.room.state,
     revision: snapshot.room.revision,

@@ -64,13 +64,15 @@ function choices(
  * room's key group (frozen at `flight`). */
 function Zone({
   model,
+  task,
   flight = IDLE_KEY_GROUP_FLIGHT,
 }: {
   readonly model: RoomActionZoneModel;
+  readonly task?: Parameters<typeof useRoomActionZone>[2];
   readonly flight?: KeyGroupFlight;
 }) {
   const group = testKeyGroup(flight);
-  const { zone, pressKey } = useRoomActionZone(model, group);
+  const { zone, pressKey } = useRoomActionZone(model, group, task);
   return (
     <KeyGroupProvider group={group}>
       <RoomActionZone
@@ -209,6 +211,34 @@ describe('RoomActionZone', () => {
     fireEvent.click(confirm);
     expect(press).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: '分配角色' })).toBeInTheDocument();
+  });
+
+  it('rearms a same-key question in a new decision and records only the first guarded tap', () => {
+    const report = vi.fn();
+    const model = choices([zoneKey('推进', { confirmation: { title: '推进？' } })]);
+    const { rerender } = render(
+      <Zone model={model} task={{ scope: 'first', ready: true, report }} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '推进' }));
+    act(() => {
+      vi.advanceTimersByTime(ZONE_CONFIRM_ARM_DELAY_MS);
+    });
+    rerender(<Zone model={model} task={{ scope: 'runoff', ready: true, report }} />);
+    expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '推进' }));
+    const answer = screen.getByRole('button', { name: '确定' });
+    act(() => {
+      vi.advanceTimersByTime(ZONE_CONFIRM_ARM_DELAY_MS - 1);
+    });
+    fireEvent.click(answer);
+    fireEvent.click(answer);
+    expect(press).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    fireEvent.click(answer);
+    expect(press).toHaveBeenCalledOnce();
+    expect(report.mock.calls.flat()).toEqual(['confirm', 'armed', 'confirm', 'guarded', 'armed']);
   });
 
   it('returns to the choices on cancel and names a destructive confirm key after its action', () => {

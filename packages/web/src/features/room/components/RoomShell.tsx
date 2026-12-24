@@ -264,7 +264,21 @@ export function RoomShell({
     seatHint,
     roomLookups: selectRoomEntryLookups(listRoomDirectoryEntries(directory), entryMoment),
   };
-  const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput), model.commands);
+  const { zone, pressKey } = useRoomActionZone(
+    buildRoomActionZone(zoneInput),
+    model.commands,
+    model.interactionTask,
+    JSON.stringify([
+      model.gameType,
+      model.roomCode,
+      model.viewer.userId,
+      model.viewer.isHost,
+      model.viewer.seat,
+      model.controlledSeat?.seat,
+      model.phase,
+      model.step,
+    ]),
+  );
   const menu = buildRoomMenu({
     playerActions: model.playerActions,
     hostManagement,
@@ -387,6 +401,7 @@ export function RoomShell({
             </div>
           )}
           <RoomActionZone
+            task={model.interactionTask}
             seats={model.seats.source}
             zone={zone}
             onKeyPress={pressKey}

@@ -7,6 +7,8 @@ import { showNoticeToast } from '@/utils/alertPresets';
 import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '../model/RoomAction';
 import type { RoomActionZoneModel, RoomZonePressable } from '../model/RoomActionZone';
 import { resolveRoomKeyState } from '../model/roomKeyState';
+import type { RoomInteractionTask } from '../model/RoomShellModel';
+import { usePickerLifetime } from './usePickerLifetime';
 
 const DEFAULT_CONFIRM_LABEL = '确定';
 const BLOCKED_KEY_NOTICE_TITLE = '暂不可操作';
@@ -40,14 +42,22 @@ function findReadyKey(
 export function useRoomActionZone(
   zone: RoomActionZoneModel,
   commands: KeyGroup,
+  task?: RoomInteractionTask,
+  viewerScope = '',
 ): {
   readonly zone: RoomActionZoneModel;
   readonly pressKey: (key: RoomZonePressable) => void;
 } {
-  const [confirmingKeyId, setConfirmingKeyId] = useState<string | null>(null);
-  const confirming = findReadyKey(zone, commands, confirmingKeyId);
-  if (confirmingKeyId !== null && confirming === null) setConfirmingKeyId(null);
+  const scope = JSON.stringify([viewerScope, task?.scope]);
+  const { isCurrentPicker: isCurrentTask } = usePickerLifetime(scope);
+  const [question, setQuestion] = useState<{ scope: string; id: string } | null>(null);
+  const confirming = findReadyKey(zone, commands, question?.scope === scope ? question.id : null);
+  if (question !== null && confirming === null) setQuestion(null);
+  const { openingKey, isCurrentPicker } = usePickerLifetime(
+    confirming === null ? null : JSON.stringify([scope, confirming.id]),
+  );
   const pressKey = (key: RoomZonePressable) => {
+    if (!isCurrentTask()) return;
     const state = resolveRoomKeyState(commands, key.press);
     if (state.kind === 'blocked') {
       showNoticeToast(BLOCKED_KEY_NOTICE_TITLE, state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON);
@@ -55,7 +65,7 @@ export function useRoomActionZone(
     }
     if (state.kind !== 'ready') return;
     if (key.confirmation === null) state.onPress();
-    else setConfirmingKeyId(key.id);
+    else setQuestion({ scope, id: key.id });
   };
   const confirmingState =
     confirming === null ? null : resolveRoomKeyState(commands, confirming.press);
@@ -65,7 +75,23 @@ export function useRoomActionZone(
     confirming.confirmation === null ||
     confirmingState?.kind !== 'ready'
   ) {
-    return { zone, pressKey };
+    if (zone.kind !== 'interaction' || zone.interaction.kind !== 'confirm')
+      return { zone, pressKey };
+    const { interaction } = zone;
+    return {
+      zone: {
+        ...zone,
+        interaction: {
+          ...interaction,
+          openingKey: JSON.stringify([
+            scope,
+            interaction.openingKey ?? [interaction.context, interaction.title],
+          ]),
+          onCheckpoint: task?.report,
+        },
+      },
+      pressKey,
+    };
   }
   const { confirmation, label } = confirming;
   const state = confirmingState;
@@ -77,6 +103,8 @@ export function useRoomActionZone(
       lookups: zone.lookups,
       interaction: {
         kind: 'confirm',
+        openingKey: `zone:${openingKey}`,
+        onCheckpoint: task?.report,
         illustration: confirming.drawing ? { drawing: confirming.drawing } : undefined,
         // A key's confirmation is not a role's step, even when a host key is pressed at night.
         portrait: null,
@@ -90,11 +118,14 @@ export function useRoomActionZone(
         // The key's own press runs once the question closes; the key then shows its own state.
         confirmKey: {
           onClick: () => {
-            setConfirmingKeyId(null);
+            if (!isCurrentPicker()) return;
+            setQuestion(null);
             state.onPress();
           },
         },
-        onCancel: () => setConfirmingKeyId(null),
+        onCancel: () => {
+          if (isCurrentPicker()) setQuestion(null);
+        },
       },
     },
   };

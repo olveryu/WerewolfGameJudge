@@ -50,7 +50,7 @@ import type {
 export const COMMAND_SEND_WINDOW_MS = SOCKET_OPEN_TIMEOUT_MS + SYNC_TIMEOUT_MS;
 
 interface PendingIntent<TState extends BaseGameState<string>> {
-  readonly diagnostics: { readonly startedAt: number; replay: boolean } | null;
+  readonly diagnostics: { readonly startedAt: number; replay: boolean; taskId?: string } | null;
   readonly prepared: PreparedCommand<object>;
   readonly label: string;
   readonly durable: boolean;
@@ -146,6 +146,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     if (intent === undefined) {
       const prepared = this.#prepare(command, options.controlledSeat, this.#options.newCommandId());
       intent = this.#register(key, prepared, options.label, options.durable);
+      if (intent.diagnostics !== null) intent.diagnostics.taskId = options.taskId;
     } else if (intent.durable !== options.durable) {
       throw new Error('[FAIL-FAST] Durability changed for one pending intent');
     }
@@ -366,6 +367,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
           if (intent.diagnostics === null) return;
           this.#options.record({
             type: intent.diagnostics.replay ? 'room.command.replayed' : 'room.command.sent',
+            taskId: intent.diagnostics.taskId,
             commandId: intent.prepared.commandId,
           });
           intent.diagnostics.replay = true;

@@ -128,6 +128,7 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
       if (settled.kind === 'error') {
         handleError(settled.error, {
           label,
+          diagnosticLabel: 'room.command',
           logger: roomScreenLog,
           alertMessage: `${label}失败，请稍后重试`,
         });
@@ -141,12 +142,12 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
       const message = getFailureMessage(result);
       const title = `${label}失败`;
       if (result.kind === 'undelivered' || result.kind === 'unavailable') {
-        roomScreenLog.warn('room operation not delivered', { label, reason });
+        roomScreenLog.warn('room operation not delivered', { reason });
         presentRoomCommandFailure(title, result, message);
         if (rethrow) throw new RoomCommandUndeliveredError(reason);
         return false;
       }
-      roomScreenLog.warn('room operation rejected', { label, reason });
+      roomScreenLog.warn('room operation rejected', { reason });
       if (isRoomGoneFailure(result)) {
         presentRoomCommandFailure(title, result, message);
         return false;
@@ -168,13 +169,7 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
       operation: () => Promise<DispatchOutcome<TState>>,
       options: RoomCommandSubmitOptions,
     ): Promise<boolean> => {
-      const inFlight = running();
-      if (inFlight !== null) {
-        throw new RoomOperationConflictError(label, {
-          label: inFlight.label,
-          actionKey: inFlight.key,
-        });
-      }
+      if (running() !== null) throw new RoomOperationConflictError('command');
       const settled = present(label, operation(), options);
       // The room is held until the settlement only; its outcome (or rethrow) goes to the caller.
       run({ key: options.actionKey, label }, settled.then(ignoreSettlement, ignoreSettlement));
@@ -189,13 +184,7 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
       options: { readonly actionKey: string | null },
       work: (step: RoomCommandStep<TState>) => Promise<boolean>,
     ): Promise<boolean> => {
-      const inFlight = running();
-      if (inFlight !== null) {
-        throw new RoomOperationConflictError(label, {
-          label: inFlight.label,
-          actionKey: inFlight.key,
-        });
-      }
+      if (running() !== null) throw new RoomOperationConflictError('command');
       // transportFailure is written out, not left to the Omit type: a wider object reaching here
       // through a rest spread would otherwise carry 'toastAndRethrow' into `present` at run time,
       // and a rethrown failure would be presented a second time by the catch below.
@@ -206,7 +195,12 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
           transportFailure: 'toast',
         });
       const settled = work(step).catch((error: unknown) => {
-        handleError(error, { label, logger: roomScreenLog, alertMessage: `${label}失败，请重试` });
+        handleError(error, {
+          label,
+          diagnosticLabel: 'room.sequence',
+          logger: roomScreenLog,
+          alertMessage: `${label}失败，请重试`,
+        });
         return false;
       });
       // Held until the whole sequence settles, not only its first command.

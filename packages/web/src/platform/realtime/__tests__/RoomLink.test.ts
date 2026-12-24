@@ -598,10 +598,11 @@ describe('RoomLink commands', () => {
       const record = captureRoomEvents();
       const decision = harness.link.dispatch(
         { type: 'test.increment', amount: 5 },
-        { controlledSeat: null, label: '持久', durable: true },
+        { controlledSeat: null, label: '持久', durable: true, taskId: 'opaque-task' },
       );
       await flush();
       expect(commandFrameSent(firstSocket).commandId).toBe('cmd-1');
+      expect(commandFrameSent(firstSocket)).not.toHaveProperty('taskId');
       expect(harness.link.getSnapshot().pendingDurableCount).toBe(1);
       expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(1);
 
@@ -632,8 +633,8 @@ describe('RoomLink commands', () => {
       expect(
         record.mock.calls.map(([, event]) => event).filter((event) => 'commandId' in event),
       ).toEqual([
-        { type: 'room.command.sent', commandId: 'cmd-1' },
-        { type: 'room.command.replayed', commandId: 'cmd-1' },
+        { type: 'room.command.sent', commandId: 'cmd-1', taskId: 'opaque-task' },
+        { type: 'room.command.replayed', commandId: 'cmd-1', taskId: 'opaque-task' },
         {
           type: 'room.command.settled',
           commandId: 'cmd-1',

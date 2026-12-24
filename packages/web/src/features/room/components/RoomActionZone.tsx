@@ -5,7 +5,7 @@
  */
 import './RoomActionZone.css';
 
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 
 import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
@@ -38,6 +38,7 @@ import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
+import type { RoomInteractionTask } from '../model/RoomShellModel';
 import {
   AbilityStatus,
   intelPlayer,
@@ -437,8 +438,20 @@ function ZoneConfirm({
 }) {
   const confirmRef = useAnswerFocus();
   const [isArmed, setIsArmed] = useState(false);
+  const reportedMount = useRef(false);
+  const reportedGuard = useRef(false);
+  const checkpoint = useEffectEvent((stage: 'confirm' | 'armed') =>
+    interaction.onCheckpoint?.(stage),
+  );
   useEffect(() => {
-    const timer = setTimeout(() => setIsArmed(true), ZONE_CONFIRM_ARM_DELAY_MS);
+    if (!reportedMount.current) {
+      reportedMount.current = true;
+      checkpoint('confirm');
+    }
+    const timer = setTimeout(() => {
+      setIsArmed(true);
+      checkpoint('armed');
+    }, ZONE_CONFIRM_ARM_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
   const { confirmKey } = interaction;
@@ -511,6 +524,10 @@ function ZoneConfirm({
                 data-testid={TESTIDS.roomActionZoneConfirm}
                 onClick={() => {
                   if (isArmed) press?.();
+                  else if (!reportedGuard.current) {
+                    reportedGuard.current = true;
+                    interaction.onCheckpoint?.('guarded');
+                  }
                 }}
               >
                 {interaction.confirmLabel}
@@ -656,7 +673,7 @@ function ZoneInteraction({
       // A new question is a new key: it re-arms and takes focus again.
       return (
         <ZoneConfirm
-          key={`${interaction.context}:${interaction.title}`}
+          key={interaction.openingKey ?? `${interaction.context}:${interaction.title}`}
           interaction={interaction}
         />
       );
@@ -675,11 +692,13 @@ function ZoneInteraction({
 
 /** Renders the projected zone; nothing at all while the game asks nothing of the viewer. */
 export function RoomActionZone({
+  task,
   seats,
   zone,
   onKeyPress,
   placement,
 }: {
+  readonly task?: RoomInteractionTask;
   readonly seats: RoomSeatDataSource;
   readonly zone: RoomActionZoneModel;
   readonly onKeyPress: (key: RoomZonePressable) => void;
@@ -689,6 +708,14 @@ export function RoomActionZone({
    */
   readonly placement: 'dock' | 'side';
 }) {
+  const mountedScope = task?.ready && zone.kind !== 'absent' ? task.scope : null;
+  const reported = useRef<string | null>(null);
+  const mounted = useEffectEvent(() => task?.report('mounted'));
+  useEffect(() => {
+    if (reported.current === mountedScope) return;
+    reported.current = mountedScope;
+    if (mountedScope !== null) mounted();
+  }, [mountedScope]);
   if (zone.kind === 'absent') return null;
   return (
     <div

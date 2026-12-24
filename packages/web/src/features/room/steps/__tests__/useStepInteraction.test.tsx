@@ -184,6 +184,53 @@ beforeEach(() => {
 afterEach(() => localStorage.clear());
 
 describe('useStepInteraction', () => {
+  it('invalidates a retained answer on takeover even when the step and action stay the same', async () => {
+    const submit = vi.fn().mockResolvedValue(true);
+    const { result, rerender } = renderHook(
+      (roomId: string) =>
+        useStepInteraction({
+          presentation: { ...EMPTY_PRESENTATION, actions: [DIRECT] },
+          draftIdentity: { userId: 'host', roomId },
+          describeConfirmation: () => ({ title: '确认行动？', body: null, tone: 'default' }),
+          submit,
+          narration: IDLE_NARRATION,
+          commands: testKeyGroup(),
+          hasPendingDurable: false,
+          resolvePortrait: portraitOf,
+        }),
+      { initialProps: 'room:1:0' },
+    );
+    pressRoomAction(result.current.actions[0]);
+    const old = interactionOf(result, 'confirm');
+    rerender('room:1:1');
+    expect(result.current.interaction).toBeNull();
+    pressRoomAction(result.current.actions[0]);
+    await act(() => pressKey(old.confirmKey));
+    act(old.onCancel);
+    expect(submit).not.toHaveBeenCalled();
+    expect(result.current.interaction?.kind).toBe('confirm');
+  });
+
+  it('does not close a reopened question when the first submission resolves late', async () => {
+    const { result, submit } = renderStepInteraction(DIRECT);
+    let finish!: (accepted: boolean) => void;
+    submit.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    pressRoomAction(result.current.actions[0]);
+    const question = interactionOf(result, 'confirm');
+    const pending = pressKey(question.confirmKey);
+    act(question.onCancel);
+    pressRoomAction(result.current.actions[0]);
+    await act(async () => {
+      finish(true);
+      await pending;
+    });
+    expect(result.current.interaction?.kind).toBe('confirm');
+  });
+
   it('asks a direct action in the zone and submits it on confirm', async () => {
     const { result, submit } = renderStepInteraction(DIRECT);
     expect(result.current.heading).toEqual({ title: '行动', portrait: portraitOf('seer') });
