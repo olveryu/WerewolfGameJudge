@@ -106,9 +106,15 @@ arrow distinguish open from closed without competing with the art.
   Tap selects, hold opens details, change variant inside the introduction.
 - **Listen and collect:** show each track, mood and audition with the volume control.
   Distinguish equipped, preview and pending changes. Fit collection circles to the full
-  fraction and keep price, balance, shortfall and ownership distinct.
+  fraction. Ring selected categories and their counts together. Keep a single live
+  preview above the picker and only the confirm action below. Pets use the same
+  confirmation as other equipment; a locked pet can be inspected but never replaces
+  the draft. Keep collection art free of coloured tiles and glows. Put rarity ink
+  on the label. Exchange rows pair each
+  real preview with its rarity, name, price and action, shortfall or ownership mark.
 - **Open packs:** a red moon and plum branches for ordinary, gilded moon and pines for
-  golden. Centre the chosen cover portrait; it promises no drop. Check signed out,
+  golden. Centre the chosen cover portrait; its fade never applies to reward art.
+  Show the guarantee beside a fan of card backs, not sample drops. Check signed out,
   empty, single, chain, reveal, rates and illustrated sources. Keep each new item or
   duplicate payout next to its reward, not just in the total.
 - **Play:** check party size, captain and mission history together; keep private clues
@@ -616,6 +622,11 @@ Controls and surfaces use the shared radius scale. Full-radius shapes remain app
 badges and progress tracks. Stylelint (`scale-unlimited/declaration-strict-value`) accepts a radius
 only as a token (`var(--radius-*)`) or a keyword; tokens are defined in
 `packages/web/src/theme/tokens.css`.
+
+`Avatar` renders built-in hand-drawn portraits with a transparent background everywhere,
+including settings, seats and reward previews. Resolve the image origin in `avatarSources.ts`,
+not in a page or from the final image URL. Hosts own the surrounding paper, frames and effects,
+not the portrait backdrop. Uploads, generated art and fallback paws retain their own treatments.
 
 Avatars are rounded squares at every size: `Avatar.css` alone sets their corners from
 `AVATAR_CORNER_RATIO` in `packages/web/src/config/avatarShape.ts`, which `applyAvatarShapeTokens`
