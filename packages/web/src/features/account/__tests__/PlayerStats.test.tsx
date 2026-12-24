@@ -63,7 +63,7 @@ it('defers history until selected, retries a failure, and resets on game change'
   await waitFor(() => expect(screen.getByRole('tab', { name: '历史对局' })).toHaveFocus());
   expect(api).not.toHaveBeenCalled();
   await user.keyboard('{Enter}');
-  await screen.findByText('加载失败');
+  expect(await screen.findByRole('alert')).toHaveTextContent('战绩加载失败');
   expect(screen.queryByText('还没有狼人杀对局')).toBeNull();
   await user.click(screen.getByRole('button', { name: '重试' }));
   expect(await screen.findByRole('button', { name: /^3号\s*预言家\s*神/ })).toBeVisible();

@@ -90,8 +90,13 @@ test.describe('Werewolf Night — Piper (吹笛者)', () => {
             const role = roleMap.get(i);
             if (!role) continue;
 
-            const msg = await driveGroupConfirmAck(page, '查看催眠信息', '知道了');
             const seat = role.seat;
+            const msg = await driveGroupConfirmAck(
+              page,
+              '查看催眠信息',
+              '知道了',
+              seat === wolfSeat ? [wolfSeat] : [],
+            );
 
             if (seat === wolfSeat) {
               // Wolf was hypnotized → should see hypnotized message
@@ -173,13 +178,16 @@ test.describe('Werewolf Night — Piper (吹笛者)', () => {
             const role = roleMap.get(i);
             if (!role) continue;
 
-            const msg = await driveGroupConfirmAck(pages[i]!, '查看催眠信息', '知道了');
+            const hypnotized = hypnotizedSeats.includes(role.seat);
+            const msg = await driveGroupConfirmAck(
+              pages[i]!,
+              '查看催眠信息',
+              '知道了',
+              hypnotized ? hypnotizedSeats : [],
+            );
 
-            if (hypnotizedSeats.includes(role.seat)) {
-              // Hypnotized player sees seat list
+            if (hypnotized) {
               expect(msg).toContain('催眠');
-              expect(msg).toContain(formatSeat(target1Seat));
-              expect(msg).toContain(formatSeat(target2Seat));
             } else {
               // Non-hypnotized (piper or other players)
               expect(msg).toContain('未被催眠');
@@ -236,7 +244,7 @@ test.describe('Werewolf Night — Piper (吹笛者)', () => {
           await waitForGroupConfirmStep(pages, 'piperHypnotizedReveal', '查看催眠信息');
 
           for (let i = 0; i < pages.length; i++) {
-            const msg = await driveGroupConfirmAck(pages[i]!, '查看催眠信息', '知道了');
+            const msg = await driveGroupConfirmAck(pages[i]!, '查看催眠信息', '知道了', []);
             // Everyone should see "未被催眠" since piper skipped
             expect(msg).toContain('未被催眠');
           }

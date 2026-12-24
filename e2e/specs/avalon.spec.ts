@@ -828,7 +828,8 @@ test.describe('Avalon full game', () => {
         const configRoot = hostPage.getByTestId(TESTIDS.gameConfigScreenRoot('avalon'));
         await expect(configRoot).toContainText('公投：投票结算后同时亮票');
         await expect(configRoot).toContainText('本局板子（10 人）');
-        await expect(configRoot).toContainText('任务人数：3-4-4-5-5');
+        await expect(configRoot).toContainText('第1轮3人第2轮4人第3轮4人第4轮5人需2败第5轮5人');
+        await expect(configRoot).toContainText('私下只看阵营，不看角色');
         await hostPage.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
         await rooms[0]!.waitForReady('created');
       });

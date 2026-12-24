@@ -4,6 +4,12 @@ Use `modern-web-guidance` for browser-platform work. Start with [design conventi
 
 ## Visual approval
 
+Browser acceptance, Docker comparisons, baseline updates and CI fixes do not authorize design changes.
+Preserve approved fonts, colors, artwork, layout and interactions. Diagnose differences first: for
+example, wait for the approved font before measuring text instead of switching to a system font.
+If a fix would change an approved decision, show the evidence and proposed change, then wait for
+explicit approval. Do not weaken checks or accept an unintended change into the baselines.
+
 Finish the whole UI batch, then run the nonvisual checks. If more edits are planned, defer visual checks.
 List the pending steps and wait for explicit approval for each, in order:
 

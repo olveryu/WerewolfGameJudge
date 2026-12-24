@@ -1220,7 +1220,9 @@ async function readSplashFoot(
   readonly subtitleBottom: number;
   readonly firstTop: number;
 }> {
-  return page.evaluate((selector) => {
+  return page.evaluate(async (selector) => {
+    // Compare the same font metrics across the two navigations, not a transient fallback.
+    await document.fonts.ready;
     const subtitle = document.querySelector('.night-art-subtitle');
     const first = document.querySelector(selector);
     if (subtitle === null || first === null) throw new Error(`Boot splash is missing ${selector}`);
@@ -4264,15 +4266,29 @@ appTest.describe('Visual — rules, foldable width', () => {
 
   appTest('avalon room rules at 700px', async ({ app }) => {
     const { page } = app;
-    const room = await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
-    await room.clickRoomAction(TESTIDS.roomGuideButton('avalon'));
-    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await openAvalonRoomRules(page);
+    await selectAvalonQuickstart(page);
     await expectPage(page, 'avalon-room-rules-700', { avatars: true });
   });
 });
+
+async function openAvalonRoomRules(page: Page): Promise<void> {
+  const room = await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+  await room.clickRoomAction(TESTIDS.roomGuideButton('avalon'));
+  await expect(page.getByTestId(TESTIDS.gameRulesTab('room'))).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByTestId(TESTIDS.gameGuideScreenRoot('avalon'))).toContainText(
+    '本局任务与组队',
+  );
+}
+
+async function selectAvalonQuickstart(page: Page): Promise<void> {
+  const play = page.getByTestId(TESTIDS.gameRulesTab('play'));
+  await play.click();
+  await expect(play).toHaveAttribute('aria-selected', 'true');
+}
 
 /** The twelve-seat werewolf room's rules sheet, open on its own tab (本局). */
 async function openWerewolfRoomRules(page: Page): Promise<void> {
@@ -4328,14 +4344,9 @@ appTest.describe('Visual — rules', () => {
 
   appTest('avalon room rules', async ({ app }) => {
     const { page } = app;
-    const room = await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
-    await room.clickRoomAction(TESTIDS.roomGuideButton('avalon'));
-    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    // What a player sees first: the sheet as it opens on 快速上手, nothing scrolled.
+    await openAvalonRoomRules(page);
     await expectPage(page, 'avalon-room-rules-first-screen', { avatars: true });
+    await selectAvalonQuickstart(page);
     await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
     await expectPage(page, 'avalon-room-rules', { avatars: true });
   });

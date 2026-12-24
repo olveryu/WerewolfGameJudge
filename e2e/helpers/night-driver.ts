@@ -15,6 +15,7 @@ import { awaitCommit, type CommandMatcher } from './command-frames';
 import type { CapturedRole } from './multi-player';
 import {
   expectNoPrompt,
+  expectRecognitionSeats,
   isPromptOpen,
   pressPromptButton,
   pressPromptPrimary,
@@ -824,6 +825,7 @@ export async function driveGroupConfirmAck(
   page: Page,
   statusButtonText: string,
   ackButtonText: string,
+  expectedSeats?: readonly number[],
 ): Promise<string> {
   await clickNightButton(page, 'groupConfirmAck', statusButtonText);
   await pressPromptButton(page, {
@@ -835,6 +837,7 @@ export async function driveGroupConfirmAck(
   // 查看 replaced its question with the reveal notice (pressPromptButton waited for that).
   const title = await readOpenedPromptTitle(page);
   const message = await readPromptText(page, title);
+  if (expectedSeats !== undefined) await expectRecognitionSeats(page, title, expectedSeats);
   // The acknowledgement is a command: wait until its notice has closed before returning.
   await pressPromptButton(page, {
     title,

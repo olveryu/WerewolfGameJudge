@@ -1426,7 +1426,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-micro);
-  padding: var(--space-micro) var(--space-tight);
+  padding: var(--space-micro);
   border-radius: var(--radius-tight) var(--radius-inset);
   color: var(--team-accent);
 }
