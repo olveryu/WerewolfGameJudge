@@ -342,8 +342,11 @@ describe('AvalonHistoryOverlay', () => {
   });
 
   it('shows the config line in the header', () => {
-    const { getByText } = renderOverlay([settledRound], { voteMode: 'secret' });
-    expect(getByText('投票暗投 · 最多组队 5 次 · 任务人数 2 / 3 / 2 / 3 / 3')).toBeTruthy();
+    const { getByText, getByRole } = renderOverlay([settledRound], { voteMode: 'secret' });
+    expect(getByText('投票暗投 · 最多组队 5 次')).toBeVisible();
+    expect(getByRole('list', { name: '任务人数' })).toHaveTextContent(
+      '第1轮2人第2轮3人第3轮2人第4轮3人第5轮3人',
+    );
   });
 
   it('marks an ended interrupted round as unfinished, not in progress', () => {

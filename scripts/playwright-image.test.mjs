@@ -62,4 +62,40 @@ test('runs the installed Playwright version and pinned pnpm in the image, as the
   ]);
   assert.match(args.at(-4) ?? '', /pnpm@10\.32\.1 && .* pnpm exec playwright "\$@"$/);
   assert.deepEqual(args.slice(-2), ['test', 'a.spec.ts']);
+  assert.ok(!args.includes('--tmpfs'));
+});
+
+test('isolates both root and workspace dependencies before running Playwright on macOS', () => {
+  const args = dockerRunArgs({
+    root: '/repo',
+    uid: 503,
+    gid: 20,
+    image: 'img',
+    packageManager: 'pnpm@10.32.1',
+    macWorkspaces: ['packages/web', 'packages/api-worker', 'packages/game-engine'],
+    env: [],
+    playwrightArgs: ['test', '--grep', 'home | login'],
+  });
+  assert.deepEqual(
+    args.filter((_, index) => args[index - 1] === '--tmpfs').map((mount) => mount.split(':')[0]),
+    ['/repo/packages/api-worker', '/repo/packages/game-engine', '/repo/packages/web/node_modules'],
+  );
+  assert.ok(args.includes('/repo:/project-source:ro'));
+  assert.match(
+    args.at(-5) ?? '',
+    /--exclude=\.wrangler .*packages\/api-worker packages\/game-engine/,
+  );
+  assert.equal(
+    args[args.indexOf('--mount') + 1],
+    'type=volume,dst=/repo/node_modules,volume-nocopy',
+  );
+  assert.ok(args.includes('--rm'));
+  const init = args.indexOf('init-dependencies');
+  assert.match(args[init - 1], /chown .* && exec setpriv .*--clear-groups --no-new-privs/);
+  assert.deepEqual(args.slice(init + 1, init + 4), ['503', '20', 'bash']);
+  assert.match(
+    args.at(-5) ?? '',
+    /pnpm install --store-dir \/tmp\/[^ ]+ --frozen-lockfile && pnpm exec playwright "\$@"$/,
+  );
+  assert.deepEqual(args.slice(-3), ['test', '--grep', 'home | login']);
 });

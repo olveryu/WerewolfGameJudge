@@ -11,8 +11,10 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { secrethitlerRoomImages } from './assets/revealArt';
 import { secrethitlerAssistant } from './assistant/secrethitlerAssistant';
 import { SecrethitlerAudioPlayer } from './audio/secrethitlerAudioRuntime';
+import { SecrethitlerLineup } from './components/SecrethitlerLineup';
 import { secrethitlerHome } from './home';
 import {
   parseSecrethitlerConfigRouteParams,
@@ -29,11 +31,13 @@ export const defineSecrethitlerConfig = (
 ) =>
   define({
     schema: SECRETHITLER_CONFIG_SCHEMA,
+    roomImages: secrethitlerRoomImages,
     parseRouteParams: parseSecrethitlerConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
     buildUpdateCommand: (config) => ({ type: 'secrethitler.config.update', config }),
     getFailureMessage: getSecrethitlerRoomCommandFailureMessage,
     creationLabel: '创建秘密希特勒房间',
+    Extra: SecrethitlerLineup,
   });
 
 export const createSecrethitlerClientModule = defineClientGameModule<

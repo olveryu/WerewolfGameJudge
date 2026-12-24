@@ -22,7 +22,7 @@ describe('shared color contrast', () => {
         expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
       }
     }
-    expect(contrast(colors.textInverse, colors.primary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colors.textInverse, packStageColors.accent)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -121,7 +121,7 @@ describe('tinted chip text contrast', () => {
 });
 
 describe('team colors', () => {
-  it('publishes both teams, team A paper being the primary 8% variant', () => {
+  it('keeps the named teams distinct from each other and the page ink', () => {
     const properties = colorCustomProperties();
     for (const name of [
       '--color-team-a-ink',
@@ -131,12 +131,13 @@ describe('team colors', () => {
     ]) {
       expect(properties[name]).toBeDefined();
     }
-    expect(properties['--color-team-a-paper']).toBe(properties['--color-primary-a8']);
+    expect(properties['--color-team-a-ink']).not.toBe(properties['--color-primary']);
+    expect(properties['--color-team-a-ink']).not.toBe(properties['--color-team-b-ink']);
   });
 
   it('reads each team ink at AA on white, the shared surface and its own paper', () => {
     for (const [ink, paper] of [
-      [colors.teamAInk, flatten(colors.teamAPaper, colors.surface)],
+      [colors.teamAInk, colors.teamAPaper],
       [colors.teamBInk, colors.teamBPaper],
     ] as const) {
       for (const background of [colors.surface, colors.card, paper]) {
@@ -183,7 +184,7 @@ describe('identity reveal palette contrast', () => {
       expect(contrast(text, revealColors.ink)).toBeGreaterThanOrEqual(4.5);
     }
     expect(contrast(revealColors.winIcon, revealColors.ink)).toBeGreaterThanOrEqual(3);
-    expect(contrast(revealColors.paper, colors.primary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(revealColors.paper, revealColors.accent)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('reads the outlined key label at AA and its edge at 3:1 on the ink', () => {
@@ -253,9 +254,9 @@ describe('pack stage palette contrast', () => {
 
   it('reads the stage key label at AA and its edge at 3:1 over the ground', () => {
     for (const fill of [packStageColors.keyFill, packStageColors.keyFillHover]) {
-      expect(contrast(packStageColors.text, flatten(fill, ground))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(packStageColors.keyInk, fill)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fill, ground)).toBeGreaterThanOrEqual(3);
     }
-    expect(contrast(flatten(packStageColors.keyEdge, ground), ground)).toBeGreaterThanOrEqual(3);
     expect(contrast(packStageColors.text, ground)).toBeGreaterThanOrEqual(4.5);
   });
 

@@ -1,4 +1,5 @@
 .chip {
+  position: relative;
   /* Border of a toned chip; the ink, its text; the tint, the pressed chip's container. The ink is
      the AA variant of the hue (`--color-*-text`) where the hue misses 4.5:1 on its own tint. */
   --chip-accent: var(--color-primary);
@@ -9,7 +10,7 @@
   --press-depth: var(--space-micro);
   --rest-fill: var(--color-surface);
   --rest-ink: var(--color-text-secondary);
-  --rest-shadow: var(--surface-button-shadow-light);
+  --rest-shadow: none;
   --press-fill: var(--press-surface-text-secondary-fill);
   --press-ink: var(--press-surface-text-secondary-ink);
   --press-shadow: var(--surface-button-shadow-pressed);
@@ -20,15 +21,17 @@
   gap: var(--space-tight);
   min-height: var(--size-min-touch-target);
   padding: var(--space-tight) var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-pill);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--rest-texture, var(--surface-button-texture));
   color: var(--_press-ink, var(--rest-ink));
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
-  white-space: nowrap;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   box-shadow: var(--_press-shadow, var(--rest-shadow));
   opacity: var(--_press-opacity, var(--rest-opacity));
   cursor: pointer;
@@ -52,10 +55,6 @@
  * centred on it, as Button.css does for keys; a chip 44px or larger is unaffected.
  */
 @media (pointer: coarse) {
-  .chip {
-    position: relative;
-  }
-
   .chip::before {
     content: '';
     position: absolute;
@@ -182,6 +181,15 @@
 
   border-color: var(--chip-ink);
   font-weight: var(--weight-semibold);
+}
+
+.chip[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-micro);
+  background: currentColor;
+  mask: var(--ink-frame);
+  pointer-events: none;
 }
 
 .chip:focus-visible {

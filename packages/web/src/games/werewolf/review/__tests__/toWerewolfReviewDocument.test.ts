@@ -295,7 +295,7 @@ describe('toWerewolfReviewDocument', () => {
 
       expect(() => assertReviewDocument(document)).not.toThrow();
       expect(document).toMatchObject({
-        kicker: '🌙 第一夜 · 夜报',
+        kicker: '第一夜 · 夜报',
         fileStem: 'werewolf-1234-3',
         footer: FOOTER,
       });

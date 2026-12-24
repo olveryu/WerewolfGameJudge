@@ -8,10 +8,9 @@ import type { AvalonRoleId } from '@game-judge/game-engine/games/avalon/public';
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type {
-  IdentityIntroContent,
   IdentityRevealContent,
   IdentityRevealRole,
-  RevealFace,
+  PortraitIntroContent,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
@@ -32,7 +31,10 @@ function toCardRole(roleId: AvalonRoleId): IdentityRevealRole {
  * The card face: the 1024px card portrait on the dealt card, the 512px one on an introduction
  * (the reveal card alone ships the large set).
  */
-function toCardFace(roleId: AvalonRoleId, portrait: RolePortraitImage): RevealFace {
+function toCardFace(
+  roleId: AvalonRoleId,
+  portrait: RolePortraitImage,
+): PortraitIntroContent['face'] {
   return {
     kind: 'role',
     portrait,
@@ -59,7 +61,7 @@ export function toAvalonIdentityReveal(roleId: AvalonRoleId): IdentityRevealCont
 }
 
 /** A role's introduction (the board preview): the same card, in its side's scene. */
-export function toAvalonRoleIntro(roleId: AvalonRoleId): IdentityIntroContent {
+export function toAvalonRoleIntro(roleId: AvalonRoleId): PortraitIntroContent {
   return {
     role: toCardRole(roleId),
     background: getRevealArt(roleId).background,

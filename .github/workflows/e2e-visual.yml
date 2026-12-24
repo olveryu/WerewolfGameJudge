@@ -3,11 +3,8 @@ run-name: E2E · ${{ inputs.update && 'Update baselines' || 'Compare screenshots
 
 # Manual runs of the screenshot gate (e2e/visual) on the dispatch ref, through
 # the same reusable workflow ci-tests.yml's e2e-visual job calls.
-# - update: false compares with the committed baselines (repeat it on one
-#   commit to prove the gate is deterministic).
-# - update: true regenerates each shard in isolation in the pinned Playwright
-#   image, then combines the results into one visual-baselines artifact for
-#   e2e/visual/__screenshots__/ in the same pull request as the visible change.
+# Both modes render once and publish the complete candidate set before comparison.
+# Only explicit manual update runs omit the comparison. PRs always compare.
 # Usage:
 #   gh workflow run e2e-visual.yml --ref <branch> --field update=true
 
@@ -73,25 +70,26 @@ jobs:
           - { project: visual-viewports, index: 1, total: 1 }
     uses: ./.github/workflows/e2e-run.yml
     with:
-      specs: 'visual.spec.ts'
       shard: ${{ matrix.project }}-${{ matrix.index }}
       visual-project: ${{ matrix.project }}
       visual-shard: ${{ matrix.index }}/${{ matrix.total }}
       build-web: false
       web-artifact: ${{ needs.build-visual.outputs.artifact }}
       suite: visual
-      update-snapshots: ${{ inputs.update }}
 
   baselines:
-    if: inputs.update
     needs: visual
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6.1.0
         with:
-          sparse-checkout: e2e/visual/__screenshots__
           persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
       - uses: actions/download-artifact@v8.0.2
         with:
           pattern: visual-part-*
@@ -117,3 +115,22 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+      - name: Install comparison tools
+        if: ${{ !inputs.update }}
+        run: pnpm install --frozen-lockfile
+      - name: Compare the published candidates without launching browsers
+        id: compare
+        if: ${{ !inputs.update }}
+        run: node scripts/playwright-image.mjs -- test --config=e2e/visual-comparison/playwright.config.ts
+      - name: Summarize changed regions
+        if: failure() && steps.compare.outcome == 'failure'
+        run: cat test-results-visual/*/review.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload expected, actual, diff and grouped review
+        if: failure() && steps.compare.outcome == 'failure'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: visual-diff-review
+          path: test-results-visual/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30

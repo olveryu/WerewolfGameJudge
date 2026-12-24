@@ -5,10 +5,12 @@
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  white-space: nowrap;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
 }
 .drawing-reaction-count-list-item {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-micro);
   color: var(--color-text);

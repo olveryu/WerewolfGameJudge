@@ -1,5 +1,5 @@
 import type { AnyStepAction } from './actions';
-import type { SeatRecord, StepRecord } from './types';
+import type { SeatRecord, StepRecord, StepResultContent } from './types';
 
 export type StepCompletion =
   { readonly kind: 'pending' } | { readonly kind: 'complete' } | { readonly kind: 'armCountdown' };
@@ -39,10 +39,7 @@ export interface StepDefinition<TStepId extends string, TContext, TFacts, TResul
   readonly lock?: (context: TContext) => StepLock | null;
   readonly situationHints?: (context: TContext) => readonly string[];
   readonly ruleHints?: (context: TContext) => readonly string[];
-  readonly renderResult?: (
-    context: TContext,
-    result: TResult,
-  ) => { readonly title: string; readonly text: string };
+  readonly renderResult?: (context: TContext, result: TResult) => StepResultContent;
   readonly reviewSubject: (context: TContext, seat: number) => string;
   readonly reviewSuffix?: (context: TContext, entry: SeatSubmissionForReview) => string | null;
   /** Replace the individual action lines with the step's own summary. */

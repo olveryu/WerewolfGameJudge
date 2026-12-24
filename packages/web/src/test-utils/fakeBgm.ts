@@ -10,6 +10,8 @@ export function createFakeBgm() {
     for (const listener of listeners) listener();
   };
   return {
+    prepareBgm: vi.fn((_urls: readonly string[]) => vi.fn<() => void>()),
+    clearPreloaded: vi.fn<() => void>(),
     startBgm: vi.fn<(urls: readonly string[]) => void>(() => setPlaying(true)),
     stopBgm: vi.fn<() => void>(() => setPlaying(false)),
     isBgmPlaying: (): boolean => playing,

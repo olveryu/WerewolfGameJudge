@@ -3,6 +3,7 @@ import './RoomTrack.css';
 import { useState } from 'react';
 
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import type {
@@ -18,12 +19,27 @@ type DotsTrack = Extract<RoomTrack, { readonly layout: 'dots' }>;
 /** A round board space: one value inside, a rule fact under it; a settled space is filled. */
 function TrackSpace({
   cell,
+  settlement,
   onOpenDetail,
 }: {
   readonly cell: RoomTrackCell;
+  readonly settlement: CellsTrack['settlement'];
   readonly onOpenDetail: (detail: RoomTrackDetail) => void;
 }) {
   const detail = cell.detail;
+  const face = (
+    <>
+      <span aria-hidden>{cell.value}</span>
+      {(cell.state === 'success' || cell.state === 'fail') && (
+        <InkIcon
+          name={
+            settlement === 'enactment' ? 'papers' : cell.state === 'success' ? 'check' : 'close'
+          }
+          className="room-track-outcome"
+        />
+      )}
+    </>
+  );
   return (
     <li className="room-track-slot">
       {detail === null ? (
@@ -33,7 +49,7 @@ function TrackSpace({
           data-state={cell.state}
           aria-label={cell.accessibleLabel}
         >
-          <span aria-hidden>{cell.value}</span>
+          {face}
         </span>
       ) : (
         <button
@@ -41,9 +57,10 @@ function TrackSpace({
           className="room-track-cell"
           data-state={cell.state}
           aria-label={`${cell.accessibleLabel}，查看规则`}
+          aria-haspopup="dialog"
           onClick={() => onOpenDetail(detail)}
         >
-          <span aria-hidden>{cell.value}</span>
+          {face}
         </button>
       )}
       {cell.caption !== null && (
@@ -65,7 +82,12 @@ function TrackCells({
   return (
     <ol className="room-track-cells" aria-label={track.accessibleLabel}>
       {track.cells.map((cell) => (
-        <TrackSpace key={cell.key} cell={cell} onOpenDetail={onOpenDetail} />
+        <TrackSpace
+          key={cell.key}
+          cell={cell}
+          settlement={track.settlement}
+          onOpenDetail={onOpenDetail}
+        />
       ))}
     </ol>
   );
@@ -78,7 +100,11 @@ function TrackDot({ dot }: { readonly dot: RoomTrackDot }) {
       data-state={dot.state}
       role="img"
       aria-label={dot.accessibleLabel}
-    />
+    >
+      {(dot.state === 'success' || dot.state === 'fail') && (
+        <InkIcon name={dot.state === 'success' ? 'check' : 'close'} />
+      )}
+    </li>
   );
 }
 
@@ -122,7 +148,21 @@ export function RoomTracks({ tracks }: { readonly tracks: readonly RoomTrack[] }
           onExitComplete={shownDetail.onExitComplete}
           header={{ description: null, closeLabel: `关闭${shownDetail.content.title}` }}
         >
-          <p className="room-track-detail">{shownDetail.content.body}</p>
+          <div className="room-track-detail">
+            <div className="ink-note">
+              <strong className="ink-focus">{shownDetail.content.focus}</strong>
+            </div>
+            <ul className="ink-ticks" role="list">
+              {shownDetail.content.instructions.map((instruction) => (
+                <li key={instruction}>
+                  <span>{instruction}</span>
+                </li>
+              ))}
+            </ul>
+            {shownDetail.content.aside !== null && (
+              <p className="ink-aside">{shownDetail.content.aside}</p>
+            )}
+          </div>
         </InfoSheet>
       )}
     </>

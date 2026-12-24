@@ -10,7 +10,7 @@
 
 import { formatSeat } from '../../../platform/room/formatSeat';
 import { getBotDisplayName } from '../../../platform/room/getBotDisplayName';
-import { getSeatDisplayName } from '../../../platform/room/seatIdentity';
+import { buildSeatIdentityView } from '../../../platform/room/seatIdentity';
 import {
   defineCopy,
   describeStepConfirmation,
@@ -127,15 +127,20 @@ const AVALON_NIGHT_AUDIO: Readonly<
   percivalReveal: () => ({ begin: 'percival_reveal', end: 'percival_reveal' }),
 };
 
-function formatSeatList(state: AvalonState, seats: readonly number[]): string {
-  return seats
-    .map((seat) =>
+function recognition(state: AvalonState, seats: readonly number[], copy: string) {
+  const people = seats.map((seat) => buildSeatIdentityView(state.roster, seat, getBotDisplayName));
+  const list = people
+    .map(({ seat, displayName }) =>
       renderCopy(COPY.seatWithName, {
         seat: formatSeat(seat),
-        name: getSeatDisplayName(state.roster, seat, getBotDisplayName),
+        name: displayName,
       }),
     )
     .join(COPY.seatSeparator);
+  return {
+    text: renderCopy(copy, { seats: list }),
+    recognition: { notice: renderCopy(copy, { seats: '' }), people },
+  };
 }
 
 function requireViewerSeat(context: AvalonNightStepContext): number {
@@ -155,7 +160,7 @@ function defineRevealStep(input: {
   readonly title: string;
   /** The role this step is shown as to its viewer. */
   readonly portrait: (context: AvalonNightStepContext) => AvalonRoleId;
-  readonly content: (context: AvalonNightStepContext) => string;
+  readonly content: (context: AvalonNightStepContext) => ReturnType<typeof recognition>;
 }): AvalonNightStepDefinition {
   return {
     id: input.id,
@@ -187,30 +192,25 @@ export const AVALON_NIGHT_STEP_DEFINITIONS: Readonly<
     // Each evil viewer sees their own role; the step names no one else's.
     portrait: requireViewerRole,
     content: (context) =>
-      renderCopy(COPY.evilPeers, {
-        seats: formatSeatList(
-          context.state,
-          context.state.nightInfo.evilPeers[requireViewerSeat(context)] ?? [],
-        ),
-      }),
+      recognition(
+        context.state,
+        context.state.nightInfo.evilPeers[requireViewerSeat(context)] ?? [],
+        COPY.evilPeers,
+      ),
   }),
   merlinReveal: defineRevealStep({
     id: 'merlinReveal',
     title: COPY.merlinRevealTitle,
     portrait: () => 'merlin',
     content: (context) =>
-      renderCopy(COPY.merlinSees, {
-        seats: formatSeatList(context.state, context.state.nightInfo.merlinSees),
-      }),
+      recognition(context.state, context.state.nightInfo.merlinSees, COPY.merlinSees),
   }),
   percivalReveal: defineRevealStep({
     id: 'percivalReveal',
     title: COPY.percivalRevealTitle,
     portrait: () => 'percival',
     content: (context) =>
-      renderCopy(COPY.percivalSees, {
-        seats: formatSeatList(context.state, context.state.nightInfo.percivalSees),
-      }),
+      recognition(context.state, context.state.nightInfo.percivalSees, COPY.percivalSees),
   }),
 };
 

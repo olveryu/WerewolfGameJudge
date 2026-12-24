@@ -1,14 +1,23 @@
 /** Product background-music metadata and static asset registry. */
 
 import bgmBathroomDance from '../../../../../../assets/bgm/bathroom_dance.m4a';
+import bathroomDanceMp3 from '../../../../../../assets/bgm/bathroom_dance.mp3';
 import bgmCallMeJoker from '../../../../../../assets/bgm/call_me_joker.m4a';
+import callMeJokerMp3 from '../../../../../../assets/bgm/call_me_joker.mp3';
 import bgmDefeatedClown from '../../../../../../assets/bgm/defeated_clown.m4a';
+import defeatedClownMp3 from '../../../../../../assets/bgm/defeated_clown.mp3';
 import bgmFinale from '../../../../../../assets/bgm/finale.m4a';
+import finaleMp3 from '../../../../../../assets/bgm/finale.mp3';
 import bgmGustave from '../../../../../../assets/bgm/gustave.m4a';
+import gustaveMp3 from '../../../../../../assets/bgm/gustave.mp3';
 import bgmLumiereALaube from '../../../../../../assets/bgm/lumiere_a_laube.m4a';
+import lumiereALaubeMp3 from '../../../../../../assets/bgm/lumiere_a_laube.mp3';
 import bgmSpeakSoftlyLove from '../../../../../../assets/bgm/speak_softly_love.m4a';
+import speakSoftlyLoveMp3 from '../../../../../../assets/bgm/speak_softly_love.mp3';
 import bgmTheGodfatherWaltz from '../../../../../../assets/bgm/the_godfather_waltz.m4a';
+import theGodfatherWaltzMp3 from '../../../../../../assets/bgm/the_godfather_waltz.mp3';
 import bgmTheImmigrant from '../../../../../../assets/bgm/the_immigrant.m4a';
+import theImmigrantMp3 from '../../../../../../assets/bgm/the_immigrant.mp3';
 
 type BgmTrackId =
   | 'finale'
@@ -28,6 +37,7 @@ export interface BgmTrackEntry {
   readonly subtitle: string;
   readonly mood: string;
   readonly url: string;
+  readonly mp3Url: string;
 }
 
 export const BGM_TRACKS: readonly BgmTrackEntry[] = [
@@ -37,6 +47,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '教父华尔兹',
     mood: '优雅庄重',
     url: bgmTheGodfatherWaltz,
+    mp3Url: theGodfatherWaltzMp3,
   },
   {
     id: 'speakSoftlyLove',
@@ -44,6 +55,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '温柔倾诉',
     mood: '浪漫深情',
     url: bgmSpeakSoftlyLove,
+    mp3Url: speakSoftlyLoveMp3,
   },
   {
     id: 'theImmigrant',
@@ -51,6 +63,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '移民者',
     mood: '悠远苍凉',
     url: bgmTheImmigrant,
+    mp3Url: theImmigrantMp3,
   },
   {
     id: 'finale',
@@ -58,6 +71,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '终曲',
     mood: '紧张宏大',
     url: bgmFinale,
+    mp3Url: finaleMp3,
   },
   {
     id: 'gustave',
@@ -65,6 +79,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '古斯塔夫',
     mood: '深情忧伤',
     url: bgmGustave,
+    mp3Url: gustaveMp3,
   },
   {
     id: 'lumiereALaube',
@@ -72,6 +87,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '破晓微光',
     mood: '空灵静谧',
     url: bgmLumiereALaube,
+    mp3Url: lumiereALaubeMp3,
   },
   {
     id: 'defeatedClown',
@@ -79,6 +95,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '落败小丑',
     mood: '阴郁沉重',
     url: bgmDefeatedClown,
+    mp3Url: defeatedClownMp3,
   },
   {
     id: 'bathroomDance',
@@ -86,6 +103,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '浴室之舞',
     mood: '诡谲压抑',
     url: bgmBathroomDance,
+    mp3Url: bathroomDanceMp3,
   },
   {
     id: 'callMeJoker',
@@ -93,6 +111,7 @@ export const BGM_TRACKS: readonly BgmTrackEntry[] = [
     subtitle: '小丑降临',
     mood: '癫狂张扬',
     url: bgmCallMeJoker,
+    mp3Url: callMeJokerMp3,
   },
 ] as const;
 
@@ -131,3 +150,10 @@ export function resolveBgmTrackUrls(track: BgmTrackSetting): string[] {
 
 /** Default BGM volume (0.0–1.0). */
 export const BGM_VOLUME = 0.5;
+
+/** Choose the same single codec for preparation and playback. */
+export function playbackSource(audio: HTMLAudioElement, url: string): string {
+  const track = BGM_TRACKS.find((entry) => entry.url === url);
+  if (!track || audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')) return url;
+  return track.mp3Url;
+}

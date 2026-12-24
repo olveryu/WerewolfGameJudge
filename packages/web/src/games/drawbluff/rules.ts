@@ -2,9 +2,11 @@
 import {
   DRAWBLUFF_MAX_PLAYERS,
   DRAWBLUFF_MIN_PLAYERS,
+  DRAWBLUFF_POINTS,
+  DRAWBLUFF_ROUNDS,
 } from '@game-judge/game-engine/games/drawbluff/public';
+import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
-import drawbluffArt from '@/assets/game-art/drawbluff.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
 
@@ -13,8 +15,8 @@ export const DRAWBLUFF_RULES = defineGameRules({
   title: '画里有话玩法',
   heading: '画出秘密题目，编造答案骗过大家',
   intro: '每人选一个秘密题目并同时作画，再为每幅画编假答案并找出真题。得分最高者获胜。',
-  cover: drawbluffArt,
   facts: [
+    { label: '每人作画', value: formatRange(DRAWBLUFF_ROUNDS.min, DRAWBLUFF_ROUNDS.max, '轮') },
     {
       label: '人数',
       value: formatRange(DRAWBLUFF_MIN_PLAYERS, DRAWBLUFF_MAX_PLAYERS, '人'),
@@ -36,8 +38,8 @@ export const DRAWBLUFF_RULES = defineGameRules({
         title: '每位玩家',
         art: 'people-outline',
         rows: [
-          ['作画', '从三个候选词中选一个画出来，不能交白卷'],
-          ['猜画', '为别人的画编假答案并选出真题'],
+          ['action', '作画', '从三个候选词中选一个画出来，不能交白卷'],
+          ['action', '猜画', { before: '为别人的画编假答案并', focus: '选出真题' }],
         ],
       },
     ],
@@ -54,8 +56,12 @@ export const DRAWBLUFF_RULES = defineGameRules({
         {
           icon: 'play-outline',
           title: '作画与猜答',
-          description:
-            '每人从三个不同的候选词中选一个，大家同时作画，之后按座位顺序展示。非画手各编一个假答案，再从所有选项中选出真题；不能选择自己的答案。画里不要写出题目的字。',
+          description: {
+            before:
+              '每人从三个不同的候选词中选一个，大家同时作画，之后按座位顺序展示。非画手各编一个假答案，再从所有选项中选出真题；',
+            focus: '不能选择自己的答案',
+            after: '。画里不要写出题目的字。',
+          },
         },
         {
           icon: 'gift-outline',
@@ -66,14 +72,23 @@ export const DRAWBLUFF_RULES = defineGameRules({
         {
           icon: 'trophy-outline',
           title: '得分与揭晓',
-          description:
-            '猜对得 1000 分，画手每被猜对一次得 1000 分，假答案每骗到一人得 500 分。连续猜对从第二次起额外得分，每次增加 250 分，最多额外 1000 分。',
+          description: {
+            rows: [
+              ['猜对', `每次 ${DRAWBLUFF_POINTS.correct} 分`],
+              ['画手', `每被猜对一次得 ${DRAWBLUFF_POINTS.artist} 分`],
+              ['假答案', `每骗到一人得 ${DRAWBLUFF_POINTS.bluff} 分`],
+              [
+                '连续猜对',
+                `从第二次起额外得分，每次增加 ${DRAWBLUFF_POINTS.streak} 分，最多额外 ${DRAWBLUFF_POINTS.streakLimit} 分。`,
+              ],
+            ],
+          },
         },
       ],
     },
   ],
   notices: [
-    '作画、编答案和投票不限时。每阶段全员交齐后倒计时 5 秒，截止前可重新提交或改票，不会延长倒计时。',
+    `作画、编答案和投票不限时。每阶段全员交齐后倒计时 ${SETTLE_COUNTDOWN_MS / 1000} 秒，截止前可重新提交或改票，不会延长倒计时。`,
     '点「完成编辑」保存；「继续编辑」不会撤回已交内容。以截止前最后一次提交成功的版本为准。',
     '揭晓后由房主推进。得分相同并列排名。',
   ],

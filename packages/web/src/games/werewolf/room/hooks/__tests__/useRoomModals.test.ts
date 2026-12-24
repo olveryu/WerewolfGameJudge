@@ -151,7 +151,9 @@ describe('useRoomModals last-night info', () => {
     expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(
       '乌鸦信息',
       '3号被诅咒（放逐+1票）',
-      expect.anything(),
+      ACKNOWLEDGE_KEYS,
+      undefined,
+      'book',
     );
   });
 });

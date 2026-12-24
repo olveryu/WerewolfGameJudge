@@ -1,12 +1,13 @@
 import './BottomSheet.css';
+import './HeaderSurface.css';
 
 import { createContext, type ReactNode, use, useLayoutEffect, useState } from 'react';
 
 import { AppDrawer, type DrawerPlacement } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { useViewportWidth } from '@/theme/windowClass';
 import { log } from '@/utils/logger';
-import IconClose from '~icons/ion/close';
 
 import { isSheetDocked, SIDE_PANEL_MIN_VIEWPORT } from './sheetSize';
 
@@ -140,7 +141,7 @@ export function BottomSheet({
   testId,
   height,
   layout = 'sheet',
-  widthPx,
+  cardMaxWidth,
   header,
   cornerCloseLabel,
   belowHeader,
@@ -167,8 +168,8 @@ export function BottomSheet({
   readonly testId?: string;
   readonly height: SheetHeight;
   readonly layout?: SheetLayout;
-  /** The surface's width in CSS pixels (a panel, sized by `resolvePanelDialogWidth`). */
-  readonly widthPx?: number;
+  /** Optional reading cap for a card in a non-compact window, shared with print export. */
+  readonly cardMaxWidth?: number;
   readonly header?: BottomSheetHeader;
   /**
    * Without `header`: accessible name of a close key drawn in the sheet's top corner, over
@@ -227,7 +228,9 @@ export function BottomSheet({
       `[FAIL-FAST] BottomSheet「${title}」has no onClose with layout "sheet": a sheet docked to the bottom edge is dragged down to close; a step that cannot be dismissed is "centered"`,
     );
   }
-  const placement = resolvePlacement(layout, useViewportWidth());
+  const viewportWidth = useViewportWidth();
+  const placement = resolvePlacement(layout, viewportWidth);
+  const isWideCard = placement === 'center' && !isSheetDocked(viewportWidth);
   const isExpandable = placement === 'bottom' && height === 'expandable';
   const snapPoints = isExpandable ? EXPANDABLE_SNAP_POINTS : SINGLE_SNAP_POINT;
   const [expandableSnapPoint, setExpandableSnapPoint] = useState<number | string>(
@@ -312,7 +315,10 @@ export function BottomSheet({
               aria-label={isTitled ? undefined : title}
               data-height={height}
               data-testid={testId}
-              style={{ '--bottom-sheet-width': widthPx === undefined ? undefined : `${widthPx}px` }}
+              style={{
+                '--sheet-card-limit':
+                  isWideCard && cardMaxWidth !== undefined ? `${cardMaxWidth}px` : undefined,
+              }}
             >
               {placement === 'bottom' && (
                 <AppDrawer.Grabber className="bottom-sheet-grabber">
@@ -323,7 +329,7 @@ export function BottomSheet({
                 <span className="bottom-sheet-corner-close">
                   <IconButton
                     label={cornerCloseLabel}
-                    icon={<IconClose aria-hidden />}
+                    icon={<InkIcon name="close" />}
                     disabled={held}
                     onClick={() => onClose('close-key')}
                   />
@@ -331,7 +337,7 @@ export function BottomSheet({
               )}
               <div className="bottom-sheet-page">
                 {header !== undefined && (
-                  <header className="bottom-sheet-header">
+                  <header className="bottom-sheet-header ink-divider">
                     <div className="bottom-sheet-heading">
                       <SheetTitle className="bottom-sheet-title" testId={header.titleTestId}>
                         {title}
@@ -345,7 +351,7 @@ export function BottomSheet({
                     {header.closeLabel !== null && onClose !== null && (
                       <IconButton
                         label={header.closeLabel}
-                        icon={<IconClose aria-hidden />}
+                        icon={<InkIcon name="close" />}
                         disabled={held}
                         onClick={() => onClose('close-key')}
                         data-testid={header.closeTestId}

@@ -10,7 +10,6 @@ import {
   DECRYPTO_TEAMS,
 } from '@game-judge/game-engine/games/decrypto/public';
 
-import decryptoArt from '@/assets/game-art/decrypto.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatChineseCount, formatChineseNumeral } from '@/utils/formatChineseNumeral';
 import { formatRange } from '@/utils/formatRange';
@@ -25,7 +24,6 @@ export const DECRYPTO_RULES = defineGameRules({
   title: '解码战玩法',
   heading: '传递线索，破解对手密码',
   intro: `${TEAM_COUNT_TEXT}队各有${KEYWORD_COUNT_TEXT}个秘密词。出题人用${CODE_LENGTH_TEXT}条线索编码，队友破解自己的密码，同时尝试拦截对手。`,
-  cover: decryptoArt,
   facts: [
     { label: '人数', value: PLAYER_RANGE },
     { label: '最多', value: `${DECRYPTO_MAX_ROUNDS} 轮` },
@@ -58,22 +56,30 @@ export const DECRYPTO_RULES = defineGameRules({
         title: '出题人',
         art: 'create-outline',
         rows: [
-          ['要做', `按密码写 ${DECRYPTO_CODE_LENGTH} 条线索`],
-          ['规则', '队友解码时不说话'],
+          ['action', '要做', { before: '按密码写 ', focus: `${DECRYPTO_CODE_LENGTH} 条线索` }],
+          ['condition', '规则', '队友解码时不说话'],
         ],
       },
       {
         title: '队友',
         art: 'people-outline',
         rows: [
-          ['要做', `猜本队密码，第 ${DECRYPTO_FIRST_INTERCEPT_ROUND} 轮起拦截对手`],
-          ['规则', '每项全队只交一次'],
+          [
+            'action',
+            '要做',
+            {
+              before: '猜本队密码，',
+              focus: `第 ${DECRYPTO_FIRST_INTERCEPT_ROUND} 轮起`,
+              after: '拦截对手',
+            },
+          ],
+          ['condition', '规则', '每项全队只交一次'],
         ],
       },
       {
         title: '房主',
         art: 'person-outline',
-        rows: [['可以', '每轮推进；加赛时逐个判定']],
+        rows: [['skill', '可以', { before: '每轮推进；加赛时', focus: '逐个判定' }]],
       },
     ],
   },
@@ -89,13 +95,27 @@ export const DECRYPTO_RULES = defineGameRules({
         {
           icon: 'play-outline',
           title: '编码与破解',
-          description: `出题人按自己队伍的${KEYWORD_COUNT_TEXT}个词和${CODE_LENGTH_TEXT}位密码写${CODE_LENGTH_TEXT}条线索；${TEAM_COUNT_TEXT}队都写好后，线索同时公开。队友先猜本队密码，第${formatChineseNumeral(DECRYPTO_FIRST_INTERCEPT_ROUND)}轮起再猜对手密码（拦截）。出题人不参与解码，这时也不能说话或提示。每项全队只交一次，谁先交算谁的。`,
+          description: {
+            steps: [
+              `出题人按自己队伍的${KEYWORD_COUNT_TEXT}个词和${CODE_LENGTH_TEXT}位密码写${CODE_LENGTH_TEXT}条线索。`,
+              `${TEAM_COUNT_TEXT}队都写好后，线索同时公开。`,
+              '队友先猜本队密码。',
+              `第${formatChineseNumeral(DECRYPTO_FIRST_INTERCEPT_ROUND)}轮起再猜对手密码（拦截）。`,
+              '出题人不参与解码，这时也不能说话或提示。',
+              '每项全队只交一次，谁先交算谁的。',
+            ],
+          },
         },
         {
           icon: 'layers-outline',
           title: '逐步揭晓',
-          description:
-            '双方提交后，先揭晓蓝队、再揭晓紫队：依次亮出对手的拦截、本队的解码和正确密码（第一轮没有拦截），并标出对错。每轮结束由房主进入下一轮；随机轮换会在队内轮换出题人，固定模式则整局不变。',
+          description: {
+            ticks: [
+              '双方提交后，先揭晓蓝队、再揭晓紫队：依次亮出对手的拦截、本队的解码和正确密码（第一轮没有拦截），并标出对错。',
+              '每轮结束由房主进入下一轮。',
+              '随机轮换会在队内轮换出题人，固定模式则整局不变。',
+            ],
+          },
         },
       ],
     },
@@ -105,12 +125,26 @@ export const DECRYPTO_RULES = defineGameRules({
         {
           icon: 'trophy-outline',
           title: '达成胜负条件',
-          description: `本队累计成功拦截 ${DECRYPTO_MARK_LIMIT} 次获胜，累计误解 ${DECRYPTO_MARK_LIMIT} 次则负。一队同时达到胜负条件、双方同轮各拿到第 ${DECRYPTO_MARK_LIMIT} 枚拦截标记、双方同轮各拿到第 ${DECRYPTO_MARK_LIMIT} 枚误解标记，或第 ${DECRYPTO_MAX_ROUNDS} 轮仍无人胜负时，比较“拦截数－误解数”；同分猜词决胜。`,
+          description: {
+            rows: [
+              ['获胜', `累计成功拦截 ${DECRYPTO_MARK_LIMIT} 次。`],
+              ['落败', `累计误解 ${DECRYPTO_MARK_LIMIT} 次。`],
+              [
+                '改比分差',
+                `同队同时达到胜负条件、双方同轮都达到拦截或误解上限，或第 ${DECRYPTO_MAX_ROUNDS} 轮仍无人胜负。`,
+              ],
+              ['判定顺序', '先比较“拦截数－误解数”，同分再猜词决胜。'],
+            ],
+          },
         },
         {
           icon: 'help-circle-outline',
           title: '平分加赛',
-          description: `分差相同则双方提交对手的${KEYWORD_COUNT_TEXT}个词，由房主逐个判定；正确更多的一队获胜，仍相同则双方共同获胜。`,
+          description: {
+            before: `分差相同则双方提交对手的${KEYWORD_COUNT_TEXT}个词，由房主逐个判定；正确更多的一队获胜，仍相同则`,
+            focus: '双方共同获胜',
+            after: '。',
+          },
         },
       ],
     },

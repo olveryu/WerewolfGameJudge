@@ -136,11 +136,13 @@ export function AreaChart({
     return timeZone === 'UTC' ? `${formatted} UTC` : formatted;
   }
   if (points.length === 0) return <p className="admin-empty">所选范围暂无趋势记录</p>;
-  const max = Math.max(1, ...points.map((point) => point.count));
+  const peak = Math.max(...points.map((point) => point.count));
+  const scale = Math.max(1, peak);
   const coordinates = points.map((point, index) => ({
     x: points.length === 1 ? 300 : (index / (points.length - 1)) * 600,
-    y: 160 - (point.count / max) * 145,
+    y: 160 - (point.count / scale) * 145,
   }));
+  const peakPoint = coordinates[points.findIndex((point) => point.count === peak)];
   const first = coordinates[0];
   const last = coordinates.at(-1);
   if (first === undefined || last === undefined) throw new Error('Chart points must not be empty');
@@ -155,24 +157,36 @@ export function AreaChart({
   }
   return (
     <div className="admin-area-chart">
+      <p className="admin-chart-peak" aria-hidden="true">
+        <span className="ink-focus">
+          最高 {formatNumber(peak)} {unit}
+        </span>
+      </p>
       <svg
-        viewBox="0 0 600 180"
+        viewBox="-8 0 616 180"
         role="img"
-        aria-label={`${label}，共 ${points.length} 个时段，最高 ${formatNumber(max)} ${unit}`}
+        aria-label={`${label}，共 ${points.length} 个时段，最高 ${formatNumber(peak)} ${unit}`}
       >
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="var(--color-pine)" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="var(--color-pine)" stopOpacity="0.01" />
           </linearGradient>
         </defs>
         {[15, 87.5, 160].map((y) => (
           <line key={y} x1="0" y1={y} x2="600" y2={y} className="admin-chart-grid" />
         ))}
         <path d={`${path} L ${last.x} 160 L ${first.x} 160 Z`} fill={`url(#${id})`} />
-        <path d={path} fill="none" stroke="var(--color-primary)" strokeWidth="2" />
-        {coordinates.length === 1 && (
-          <circle cx={first.x} cy={first.y} r="4" fill="var(--color-primary)" />
+        <path d={path} fill="none" stroke="var(--color-pine)" strokeWidth="3" />
+        {peakPoint !== undefined && (peak > 0 || coordinates.length === 1) && (
+          <circle
+            cx={peakPoint.x}
+            cy={peakPoint.y}
+            r="5"
+            fill="var(--color-surface)"
+            stroke="var(--color-pine)"
+            strokeWidth="3"
+          />
         )}
       </svg>
       <div className="admin-chart-labels">

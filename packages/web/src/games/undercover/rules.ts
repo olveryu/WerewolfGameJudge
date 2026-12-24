@@ -8,7 +8,6 @@ import {
   UNDERCOVER_TIERS,
 } from '@game-judge/game-engine/games/undercover/public';
 
-import undercoverArt from '@/assets/game-art/undercover.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatChineseCount } from '@/utils/formatChineseNumeral';
 import { formatRange } from '@/utils/formatRange';
@@ -17,14 +16,15 @@ import { getRolePortrait } from './assets/roleAvatars';
 import { UNDERCOVER_ROLE_DESCRIPTIONS } from './room/components/UndercoverRoleCardAdapter';
 
 /** 人数配置：分档表渲染，档位起止由上一档上限递推，与引擎查表同源。 */
-function formatUndercoverTiers(): string {
+function formatUndercoverTiers() {
   let low = UNDERCOVER_MIN_PLAYERS;
-  const parts: string[] = [];
+  const parts: [string, string][] = [];
   for (const tier of UNDERCOVER_TIERS) {
-    parts.push(`${low} 至 ${tier.maxPlayers} 人配置 ${tier.undercover} 名卧底`);
+    parts.push([`${low} 至 ${tier.maxPlayers} 人`, `配置 ${tier.undercover} 名卧底`]);
     low = tier.maxPlayers + 1;
   }
-  return parts.join('，');
+  parts.push(['启用白板', `至少需要 ${UNDERCOVER_BLANK_MIN_PLAYERS} 人，白板替换一名平民。`]);
+  return { rows: parts };
 }
 
 export const UNDERCOVER_RULES = defineGameRules({
@@ -32,7 +32,6 @@ export const UNDERCOVER_RULES = defineGameRules({
   title: '谁是卧底玩法',
   heading: '描述词语，找出不同的人',
   intro: '平民和卧底拿到相关但不同的词，通过描述寻找线索，再在线下投票选出出局玩家。',
-  cover: undercoverArt,
   facts: [
     { label: '人数', value: formatRange(UNDERCOVER_MIN_PLAYERS, UNDERCOVER_MAX_PLAYERS, '人') },
     { label: '白板', value: `${UNDERCOVER_BLANK_MIN_PLAYERS} 人起可开` },
@@ -53,24 +52,32 @@ export const UNDERCOVER_RULES = defineGameRules({
         title: '平民',
         art: getRolePortrait('civilian'),
         rows: [
-          ['目标', '投出全部卧底和白板'],
-          ['知道', '自己的词，不知道是不是平民'],
+          ['goal', '目标', { before: '投出', focus: '全部卧底和白板' }],
+          ['knowledge', '知道', '自己的词，不知道是不是平民'],
         ],
       },
       {
         title: '卧底',
         art: getRolePortrait('undercover'),
         rows: [
-          ['目标', '白板出局后，活着的卧底不少于平民'],
-          ['知道', '自己的词，不知道是不是卧底'],
+          ['goal', '目标', { before: '白板出局后，活着的卧底', focus: '不少于平民' }],
+          ['knowledge', '知道', '自己的词，不知道是不是卧底'],
         ],
       },
       {
         title: '白板',
         art: getRolePortrait('blank'),
         rows: [
-          ['目标', `活到只剩 ${UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS} 人，独赢`],
-          ['知道', `自己没有词；${UNDERCOVER_BLANK_MIN_PLAYERS} 人起可开`],
+          [
+            'goal',
+            '目标',
+            {
+              before: '活到',
+              focus: `只剩 ${UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS} 人`,
+              after: '，独赢',
+            },
+          ],
+          ['knowledge', '知道', `自己没有词；${UNDERCOVER_BLANK_MIN_PLAYERS} 人起可开`],
         ],
       },
     ],
@@ -108,19 +115,31 @@ export const UNDERCOVER_RULES = defineGameRules({
         {
           icon: 'chatbubbles-outline',
           title: '描述与投票',
-          description: '轮流描述自己的词语，不能直接说出词语本身。大家在线下指人投票。',
+          description: {
+            before: '轮流描述自己的词语，',
+            focus: '不能直接说出词语本身',
+            after: '。大家在线下指人投票。',
+          },
         },
         {
           icon: 'person-remove-outline',
           title: '揭晓出局',
-          description:
-            '房主选择被投出的玩家并确认揭晓，该玩家立即出局。继续描述和投票，直到满足获胜条件。',
+          description: {
+            steps: [
+              '房主选择被投出的玩家并确认揭晓，该玩家立即出局。',
+              '继续描述和投票，直到满足获胜条件。',
+            ],
+          },
         },
         {
           icon: 'refresh-outline',
           title: '重新开始',
-          description:
-            '房主可保留座位和设置，重新分配词语与身份，所有人重新确认词卡。进行中重开需确认，未结束的对局不计胜负。',
+          description: {
+            ticks: [
+              '房主可保留座位和设置，重新分配词语与身份，所有人重新确认词卡。',
+              '进行中重开需确认，未结束的对局不计胜负。',
+            ],
+          },
         },
       ],
     },
@@ -150,7 +169,7 @@ export const UNDERCOVER_RULES = defineGameRules({
         {
           icon: 'people-outline',
           title: '卧底与白板',
-          description: `${formatUndercoverTiers()}。启用白板至少需要 ${UNDERCOVER_BLANK_MIN_PLAYERS} 人，白板替换一名平民。`,
+          description: formatUndercoverTiers(),
         },
       ],
     },

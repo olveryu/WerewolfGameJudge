@@ -23,7 +23,7 @@ interface UseRoomModalsDeps {
   /** The game the dialogs belong to; a new game closes the grant picker. */
   readonly gameSequence: number;
   /** Get last-night info text */
-  readonly getLastNightInfo: () => string;
+  readonly getLastNightInfo: () => Parameters<typeof showDismissAlert>[1];
   /**
    * Grants the seats access to the review under the grant key's `actionKey`; resolves true when
    * committed (the submission reports failures).
@@ -89,11 +89,11 @@ export function useRoomModals({
   );
 
   const showAnnouncement = useCallback((announcement: WerewolfDaytimeAnnouncement) => {
-    showDismissAlert(announcement.title, announcement.message);
+    showDismissAlert(announcement.title, { summary: announcement.message, drawing: 'book' });
   }, []);
 
   const showPersonalView = useCallback((view: WerewolfPersonalDaytimeView) => {
-    showDismissAlert(view.title, view.text);
+    showDismissAlert(view.title, { summary: view.text, drawing: 'eye' });
   }, []);
 
   return {

@@ -6,16 +6,36 @@
 
 .toolbox-identity-role {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-small);
   min-width: 0;
   margin: 0;
-  padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+}
+
+.toolbox-identity-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.toolbox-identity-title > svg {
+  width: var(--size-avatar-lg);
+}
+
+.toolbox-identity-title > div {
+  flex: 1 1 8rem;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-tight);
 }
 
 .toolbox-identity-role legend {
-  padding: 0 var(--space-tight);
+  padding: var(--space-tight) var(--space-medium);
+  color: var(--color-text-inverse);
+  background: var(--color-text);
+  mask: var(--brush-mask);
+  font-size: var(--font-subtitle);
   font-weight: var(--weight-semibold);
 }
 
@@ -25,7 +45,7 @@
 
 .toolbox-identity-saved {
   padding: var(--space-medium);
-  border-radius: var(--radius-card-nested);
+  border-block: var(--border-width) solid var(--color-border);
   background: var(--color-background);
 }
 
@@ -71,7 +91,6 @@
   gap: var(--space-small);
 }
 
-.toolbox-identity-summary,
 .toolbox-identity-shortage,
 .toolbox-identity-message {
   margin: 0;

@@ -236,9 +236,8 @@ jobs:
           retention-days: 1
 
   # Screenshot gate (UI drift lock P2): e2e/visual compared pixel for pixel
-  # with the committed baselines, inside the pinned Playwright image. Same
-  # reusable workflow as the e2e shards, with its own cross-origin build; on failure the
-  # failing shards upload separate expected/actual/diff PNGs.
+  # with the committed baselines. Render once in the pinned image with cross-origin assets;
+  # compare the complete candidate artifact with Playwright's PNG matcher.
   e2e-visual:
     uses: ./.github/workflows/e2e-visual.yml
 

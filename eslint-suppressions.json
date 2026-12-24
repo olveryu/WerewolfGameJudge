@@ -70,11 +70,6 @@
       "count": 4
     }
   },
-  "packages/web/src/features/room/review/components/RoomReviewExportStage.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/games/avalon/room/components/AvalonRecordProposal.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -107,21 +102,6 @@
   },
   "packages/web/src/platform/realtime/RoomLinkFactory.ts": {
     "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/routes/appearance/AppearanceHero.tsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "packages/web/src/routes/gacha/components/RateDisclosureModal.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "packages/web/src/routes/shardExchange/ShardExchangePage.tsx": {
-    "no-restricted-syntax": {
       "count": 1
     }
   },

@@ -26,6 +26,10 @@ const SCAN_ROOTS = [
 ];
 
 const FORBIDDEN_PATTERNS: readonly { readonly pattern: RegExp; readonly label: string }[] = [
+  {
+    pattern: /<p>\s*\{`[^`]*（\$\{[^}]+\}人）`/,
+    label: 'local configuration title (give gameTitle and playerCount to RoomInformationDialog)',
+  },
   { pattern: /StatusRibbon/, label: 'status ribbon (component, model or factory)' },
   { pattern: /buildRoomNextStep/, label: 'buildRoomNextStep derivation' },
   { pattern: /RoomNextStep/, label: 'RoomNextStep model types' },

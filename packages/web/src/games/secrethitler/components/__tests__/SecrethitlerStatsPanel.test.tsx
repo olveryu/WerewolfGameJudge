@@ -59,4 +59,8 @@ it('reports loading/error/empty counts and avoids duplicate profile game counts'
   expect(onGamesPlayedChange).toHaveBeenLastCalledWith(2);
   view.rerender(<SecrethitlerStatsPanel userId="user" />);
   expect(screen.getByText('2局')).toBeInTheDocument();
+  query.data = { gameType: 'secrethitler', gamesPlayed: 16, liberalWins: 6, fascistWins: 4 };
+  view.rerender(<SecrethitlerStatsPanel userId="user" />);
+  expect(screen.getByText('自由派胜率').parentElement).toHaveTextContent('38%');
+  expect(screen.getByText('法西斯胜率').parentElement).toHaveTextContent('25%');
 });

@@ -3,14 +3,9 @@
  *
  * Dealing, word choice and night order are random in a real room, so a room screen is not
  * reproducible from the UI flow. Each fixture here plays a game through the real engine with
- * fixed seeds (the same builders the client unit tests use), and `serveRoomFixture` hands that
- * state to the page in place of the server's snapshot, over the room's own socket protocol
- * (Playwright `routeWebSocket`, the network-mocking route Playwright documents for this). The
- * room itself is created through the real flow, so the directory record, the signed-in user and
- * every other request stay real; only the room socket is answered from the fixture.
+ * fixed seeds (the same builders the client unit tests use). The visual room transport serves
+ * this viewer's state without allocating a live room.
  */
-import type { Page, WebSocketRoute } from '@playwright/test';
-import { z } from 'zod';
 
 import type { AvalonState } from '../../packages/game-engine/src/games/avalon/public';
 import {
@@ -50,18 +45,7 @@ import {
 } from '../../packages/game-engine/src/games/werewolf/public';
 import { createEngineDriver } from '../../packages/game-engine/src/platform/engine/__tests__/engineDriver';
 import type { BaseGameState } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
-import {
-  createRoomSnapshot,
-  type RoomSnapshot,
-} from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import { createSeededRng } from '../../packages/game-engine/src/platform/random';
-import {
-  createCommandDecidedFrame,
-  createCommandUnavailableFrame,
-  createSyncFrame,
-  createSyncSnapshotFrame,
-  parseClientFrame,
-} from '../../packages/game-engine/src/platform/realtime/protocol';
 import {
   botSeatOccupant,
   type RosterMap,
@@ -120,15 +104,11 @@ import {
 import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
 import { DECRYPTO_PAST_CLUE_DATA, type DecryptoPastClueGroup } from './decryptoPastClueData';
 
-/** The room identity a fixture was built for, rebound to the real room on the page. */
+/** The original identity used by the engine builder. */
 interface FixtureIdentity {
   readonly roomCode: string;
   readonly hostUserId: string;
-  /**
-   * The seated non-host the page plays, for a fixture viewed by a player who is not the host:
-   * serveRoomFixture maps it to the one seated non-host of the real room (the page's user, who
-   * joined another context's room and took a seat). Absent: the page's user is the host.
-   */
+  /** The projected viewer, if different from the host. */
   readonly viewerUserId?: string;
 }
 
@@ -1197,8 +1177,7 @@ export function decryptoRoundResultFixture({
 
 /**
  * Round 1 settled, as the lobby's second person (`buildDecryptoTestLobby`'s 小明) sees it from its
- * own seat: a seated player who is not the host, waiting for the host to open round 2. Serve it to
- * a page whose user joined another context's room and took a seat (`viewerUserId`).
+ * own seat: a seated player who is not the host, waiting for the host to open round 2.
  */
 export function decryptoRoundResultPlayerFixture(): RoomFixture {
   const state = buildDecryptoRoundsTestGame(
@@ -1645,153 +1624,6 @@ export function toolboxIdentityActiveFixture(): RoomFixture {
   };
 }
 
-/** Replace every string (value or key) equal to a fixture id by the real room's id. */
-function rebind(value: unknown, ids: ReadonlyMap<string, string>): unknown {
-  if (typeof value === 'string') return ids.get(value) ?? value;
-  if (Array.isArray(value)) return value.map((item) => rebind(item, ids));
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [ids.get(key) ?? key, rebind(item, ids)]),
-    );
-  }
-  return value;
-}
-
-/** The identity part of the server's snapshot answer to a SYNC (the state is not read here). */
-const serverSnapshotFrameSchema = z.object({
-  type: z.literal('SYNC_RESULT'),
-  outcome: z.literal('snapshot'),
-  snapshot: z.object({
-    revision: z.int().nonnegative(),
-    state: z.object({ roomCode: z.string(), hostUserId: z.string() }),
-  }),
-});
-
-/**
- * The seats of a seat-map game's snapshot (each game owns its roster shape, so this is read only
- * for a player-view fixture): a seat is empty, a bot (no user identity) or a person.
- */
-const serverSeatMapFrameSchema = z.object({
-  snapshot: z.object({
-    state: z.object({
-      roster: z.record(
-        z.string(),
-        z.union([z.null(), z.object({ kind: z.literal('bot') }), z.object({ userId: z.string() })]),
-      ),
-    }),
-  }),
-});
-
-/** The people seated in a seat-map game's snapshot answer (`readServerSnapshot` matched it). */
-function readSeatedUserIds(frame: unknown): readonly string[] {
-  const { snapshot } = serverSeatMapFrameSchema.parse(frame);
-  return Object.values(snapshot.state.roster).flatMap((occupant) =>
-    occupant !== null && 'userId' in occupant ? [occupant.userId] : [],
-  );
-}
-
-/**
- * Reads the server's snapshot answer to the forwarded SYNC: the real room code, host and
- * revision. Any other frame (a push before it) is skipped; a snapshot of another shape throws.
- */
-function readServerSnapshot(message: string | Buffer): {
-  readonly roomCode: string;
-  readonly hostUserId: string;
-  readonly revision: number;
-  /** The parsed frame, for a game-specific read of the same snapshot. */
-  readonly frame: unknown;
-} | null {
-  if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
-  const frame: unknown = JSON.parse(message);
-  const isSnapshot = z
-    .object({ type: z.literal('SYNC_RESULT'), outcome: z.literal('snapshot') })
-    .safeParse(frame).success;
-  if (!isSnapshot) return null;
-  const { snapshot } = serverSnapshotFrameSchema.parse(frame);
-  return {
-    roomCode: snapshot.state.roomCode,
-    hostUserId: snapshot.state.hostUserId,
-    revision: snapshot.revision,
-    frame,
-  };
-}
-
-/**
- * Answer the page's room socket with `fixture` instead of the server's room state. Install before
- * the page enters the room (Playwright routes only sockets opened after the route exists).
- *
- * The first SYNC goes to the real server; its snapshot supplies the real room code and host user
- * id, which replace the fixture's ids, and the fixture is sent as that SYNC's snapshot. From then
- * on the page talks to the fixture alone: every SYNC gets the same snapshot and every COMMAND is
- * answered `unavailable`, or rejected with the fixture's `commandRejection` when it has one (the
- * screen is a still picture; nothing it sends may change it).
- */
-export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promise<void> {
-  await page.routeWebSocket('**/ws*', (ws: WebSocketRoute) => {
-    const server = ws.connectToServer();
-    let snapshot: RoomSnapshot<BaseGameState<string>> | null = null;
-    let firstRequestId: string | null = null;
-    const sendSnapshot = (requestId: string) => {
-      if (snapshot === null) throw new Error('[FAIL-FAST] Fixture snapshot not built yet');
-      ws.send(JSON.stringify(createSyncSnapshotFrame(requestId, snapshot)));
-    };
-    server.onMessage((message) => {
-      if (snapshot !== null) return;
-      const real = readServerSnapshot(message);
-      if (real === null || firstRequestId === null) return;
-      const ids = new Map([
-        [fixture.identity.roomCode, real.roomCode],
-        [fixture.identity.hostUserId, real.hostUserId],
-      ]);
-      const { viewerUserId } = fixture.identity;
-      if (viewerUserId !== undefined) {
-        const players = readSeatedUserIds(real.frame).filter(
-          (userId) => userId !== real.hostUserId,
-        );
-        const [player, ...others] = players;
-        if (player === undefined || others.length > 0) {
-          throw new Error(
-            `[FAIL-FAST] A player-view fixture needs exactly one seated non-host, got ${players.length}`,
-          );
-        }
-        ids.set(viewerUserId, player);
-      }
-      const state = rebind(fixture.state, ids) as BaseGameState<string>;
-      snapshot = createRoomSnapshot(state, real.revision + 1);
-      sendSnapshot(firstRequestId);
-    });
-    ws.onMessage((message) => {
-      // Keepalive stays with the page: the real socket carries only the first SYNC.
-      if (message === 'ping') {
-        ws.send('pong');
-        return;
-      }
-      if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
-      const frame = parseClientFrame(JSON.parse(message));
-      if (frame.type === 'COMMAND') {
-        const { commandId } = frame;
-        const reason = fixture.commandRejection;
-        ws.send(
-          JSON.stringify(
-            reason === undefined
-              ? createCommandUnavailableFrame(commandId)
-              : createCommandDecidedFrame(commandId, { kind: 'rejected', commandId, reason }),
-          ),
-        );
-        return;
-      }
-      if (snapshot !== null) {
-        sendSnapshot(frame.requestId);
-        return;
-      }
-      // Ask the real room for its snapshot whatever revision the page already holds (the
-      // server answers `current` for a known revision, which carries no identity).
-      firstRequestId = frame.requestId;
-      server.send(JSON.stringify(createSyncFrame(frame.requestId, null)));
-    });
-  });
-}
-
 /** Six players at the 画里有话 table (the default six-seat room), every seat a person. */
 const DRAWBLUFF_NAMES = ['小雨', '米粒', '大熊', '阿哲', '豆豆', '七七'];
 
@@ -1843,8 +1675,7 @@ export type DrawbluffScreen =
  * 画里有话 screens, built through the real engine and projected for the viewer. The viewer is the
  * page's user: the host (seat 1, a guesser of the first picture, unless the screen says otherwise;
  * seat 0 for the artist's view; no seat for a spectator), or, for `reveal-player` and `reveal-15`,
- * the non-host at seat 1 (`u1`): another page creates the real room and the page user takes seat 1
- * (`RoomFixture.identity.viewerUserId`). The first picture is seat 0's.
+ * the non-host at seat 1 (`u1`, `RoomFixture.identity.viewerUserId`). The first picture is seat 0's.
  * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth
  * (`reveal-15` spreads its votes as the stress sample does). Where the samples draw a sent reaction
  * (answer submitted, voting, the host's reveal, `reveal-15`), the viewer has sent the artist a flower.
@@ -1879,7 +1710,7 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
     identity: { roomCode: '1234', hostUserId: 'host' },
     countdownCaptureAtMs: null,
   });
-  /** Seat 1's view (`u1`, not the host): the page user joins the real room at seat 1. */
+  /** Seat 1's view (`u1`, not the host). */
   const asSeat1 = (state: DrawbluffState): RoomFixture => ({
     state: projectDrawbluffStateForUser(state, 'u1'),
     identity: { roomCode: '1234', hostUserId: 'host', viewerUserId: 'u1' },

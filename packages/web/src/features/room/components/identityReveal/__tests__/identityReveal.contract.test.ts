@@ -5,12 +5,11 @@
  * - No script clock: no timers or WAAPI; the key unlocks on its own keyframe's `animationend`.
  * - Every time in the sheets is a token: the reveal timeline or the shared motion scale.
  * - No faction drives a colour or an attribute (anti-peek: every role looks the same until read).
- * - A screen narrower than the design scales nothing: the left column takes the width the card row
- *   leaves, and its text wraps there (no control or type shrinks to fit, packages/web/AGENTS.md).
+ * - A narrow screen scales nothing: facts wrap beside or below the physical card.
  * - The card is dealt from the deck: the deck's place and the deal's start are one pair, on the
  *   card's own row, never a screen size.
- * - The name plate holds one line: an undercover word (up to 16 characters) never reaches it; the
- *   word card's plate is the constant 「你的词」 and the word wraps in the left column.
+ * - An undercover word (up to 16 characters) never reaches the name plate; the
+ *   word card's plate is the constant 「你的词」 and the word wraps with the other facts.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -117,14 +116,8 @@ describe('identity reveal contract', () => {
     it('centres the deck on the card box before the pair moves it', () => {
       const card = block('.identity-reveal-card');
       const deck = block('.identity-reveal-deck');
-      expect(declaration(card, 'inset-block-start')).toBe('0');
-      expect(declaration(card, 'inset-inline-end')).toBe('var(--space-medium)');
-      expect(declaration(deck, 'inset-block-start')).toBe(
-        'calc( (var(--size-identity-reveal-card-height) - var(--size-identity-reveal-deck-height)) / 2 )',
-      );
-      expect(declaration(deck, 'inset-inline-end')).toBe(
-        'calc( var(--space-medium) + (var(--size-identity-reveal-card-width) - var(--size-identity-reveal-deck-width)) / 2 )',
-      );
+      expect(declaration(deck, 'grid-area')).toBe(declaration(card, 'grid-area'));
+      for (const layer of [card, deck]) expect(declaration(layer, 'place-self')).toBe('center');
     });
 
     it('reads no screen size for the deal', () => {
@@ -133,30 +126,14 @@ describe('identity reveal contract', () => {
     });
   });
 
-  describe('a narrower screen narrows the left column, never scales', () => {
-    it('derives the column width from the card row, with no fixed width', () => {
-      const width = /--size-identity-reveal-info-width\s*:([^;]+);/.exec(tokens);
-      expect(width).not.toBeNull();
-      expect((width?.[1] ?? '').replace(/\s+/g, ' ').trim()).toBe(
-        'calc( 100cqi - var(--size-identity-reveal-card-width) - var(--space-medium) * 2 - var(--space-small) )',
-      );
-      expect(declaration(block('.identity-reveal-info'), 'inline-size')).toBe(
-        'var(--size-identity-reveal-info-width)',
-      );
-      expect(declaration(block('.identity-reveal-info'), 'inset-inline-start')).toBe(
-        'var(--space-medium)',
-      );
-      expect(declaration(block('.identity-reveal-card'), 'inline-size')).toBe(
-        'var(--size-identity-reveal-card-width)',
-      );
-    });
-
+  describe('a narrower screen reflows the facts, never scales', () => {
     it('scales and zooms nothing, and lets the word wrap inside the column', () => {
       for (const layout of [
         '.identity-reveal',
         '.identity-reveal-stage',
         '.identity-reveal-top',
         '.identity-reveal-info',
+        '.identity-reveal-pile',
         '.identity-reveal-card',
       ]) {
         expect(block(layout), layout).not.toMatch(/(^|[;{\s])(scale|zoom|transform)\s*:/);
@@ -170,11 +147,10 @@ describe('identity reveal contract', () => {
     });
   });
 
-  it('never puts an undercover word on the one-line plate', () => {
+  it('never puts an undercover word on the plate', () => {
     const dialog = readFileSync(join(DIR, 'IdentityRevealDialog.tsx'), 'utf-8');
     expect(dialog).toMatch(/const WORD_CARD_PLATE = '你的词';/);
     expect(dialog).toMatch(/plate: WORD_CARD_PLATE,/);
     expect(dialog).not.toMatch(/plate: face\.word/);
-    expect(declaration(block('.identity-reveal-plate'), 'white-space')).toBe('nowrap');
   });
 });

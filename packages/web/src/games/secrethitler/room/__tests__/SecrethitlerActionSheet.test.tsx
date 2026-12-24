@@ -276,7 +276,9 @@ it('shows hands only to their authorized office and submits the actual available
   if (policy === undefined) throw new Error('Missing policy');
   const label = `弃置${policy === 'liberal' ? '自由派' : '法西斯'}政策`;
   // Duplicate policies share the label, so address the first card by its indexed testid.
-  fireEvent.click(screen.getByTestId(`secrethitler-policy-discard-${policy}-0`));
+  const card = screen.getByTestId(`secrethitler-policy-discard-${policy}-0`);
+  expect(card).toHaveAccessibleName(label);
+  fireEvent.click(card);
   expect(input.submit).not.toHaveBeenCalled();
   await confirmLabeled(label);
   expect(input.submit).toHaveBeenCalledWith(
@@ -437,7 +439,9 @@ it('submits the chancellor enact command for the tapped policy card', async () =
   const policy = state.phase.hand[0];
   if (policy === undefined) throw new Error('Missing policy');
   const label = `施行${policy === 'liberal' ? '自由派' : '法西斯'}政策`;
-  fireEvent.click(screen.getByTestId(`secrethitler-policy-enact-${policy}-0`));
+  const card = screen.getByTestId(`secrethitler-policy-enact-${policy}-0`);
+  expect(card).toHaveAccessibleName(label);
+  fireEvent.click(card);
   expect(input.submit).not.toHaveBeenCalled();
   await confirmLabeled(label);
   expect(input.submit).toHaveBeenCalledWith(
@@ -535,6 +539,7 @@ describe('first-night portrait for the host controlling a seat', () => {
     expect(result.current.heading).toEqual({
       title: '坏人互认',
       portrait: getRolePortrait('fascist'),
+      illustration: { drawing: 'lens' },
     });
   });
 

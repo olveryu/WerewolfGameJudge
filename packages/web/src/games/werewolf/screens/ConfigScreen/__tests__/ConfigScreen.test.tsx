@@ -11,12 +11,13 @@ import type {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { PRESET_TEMPLATES } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 
 import { useAuthContext } from '@/contexts/AuthContext';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { ConfigScreen } from '@/games/werewolf/screens/ConfigScreen/ConfigScreen';
 import { expectNoPageTitleIn, requestHostPageFocus } from '@/test-utils/dialogPageTitle';
@@ -129,7 +130,10 @@ describe('ConfigScreen rendering', () => {
     expect(screen.getByTestId(TESTIDS.configStepperDec('villager'))).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.configClearRoles)).toHaveAccessibleName('清空角色');
     expect(screen.getByTestId(TESTIDS.configNextButton)).toHaveTextContent('下一步：规则');
-    expect(screen.getByText('点按选角色 · 长按看介绍 · 变体在卡里换')).toBeInTheDocument();
+    const guide = screen.getByRole('list', { name: '选角操作' });
+    expect(guide).toHaveTextContent('点按选中或移除');
+    expect(guide).toHaveTextContent('长按查看介绍');
+    expect(guide).toHaveTextContent('变体在介绍中切换');
   });
 
   it('switches faction tabs and steps bulk roles', async () => {
@@ -150,7 +154,9 @@ describe('ConfigScreen rendering', () => {
     longPressChip('witch');
     await userEvent.click(screen.getByRole('radio', { name: '毒师' }));
 
-    expect(screen.getByTestId(TESTIDS.configRoleChip('witch'))).toHaveTextContent('毒师');
+    const chip = screen.getByTestId(TESTIDS.configRoleChip('witch'));
+    expect(chip).toHaveTextContent('毒师');
+    expect(within(chip).getByAltText('')).toHaveAttribute('src', getRolePortrait('poisoner').url);
     expect(chipSelected('witch')).toBe(true);
   });
 

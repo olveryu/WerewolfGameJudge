@@ -9,7 +9,6 @@ import {
 } from '@game-judge/game-engine/games/spotmatch/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
-import spotmatchArt from '@/assets/game-art/spotmatch.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { formatChineseCount } from '@/utils/formatChineseNumeral';
@@ -26,7 +25,6 @@ export const SPOTMATCH_RULES = defineGameRules({
   title: '一眼成对玩法',
   heading: '同时找相同，抢先出完手牌',
   intro: '同时观察桌面公共牌和你的手牌，点击任一张牌上的唯一共同图案。先出完手牌者获胜。',
-  cover: spotmatchArt,
   facts: [
     { label: '人数', value: formatRange(SPOTMATCH_MIN_PLAYERS, SPOTMATCH_MAX_PLAYERS, '人') },
     { label: '手牌', value: HAND_SIZE_TEXT },
@@ -47,14 +45,14 @@ export const SPOTMATCH_RULES = defineGameRules({
         title: '每位玩家',
         art: 'people-outline',
         rows: [
-          ['要做', '点你的顶牌或公共牌上的共同图案'],
-          ['手牌', `每人 ${HAND_SIZE_TEXT}`],
+          ['action', '要做', { before: '点你的顶牌或公共牌上的', focus: '共同图案' }],
+          ['condition', '手牌', `每人 ${HAND_SIZE_TEXT}`],
         ],
       },
       {
         title: '房主',
         art: 'person-outline',
-        rows: [['可以', '设手牌数，中途中止']],
+        rows: [['skill', '可以', { focus: '设手牌数', after: '，中途中止' }]],
       },
     ],
   },
@@ -70,17 +68,38 @@ export const SPOTMATCH_RULES = defineGameRules({
         {
           icon: 'play-outline',
           title: '两张牌都能点',
-          description: `每张牌恰有${formatChineseCount(SPOTMATCH_SYMBOLS_PER_CARD)}个图案。出对后全桌显示绿色匹配与出牌者，暂停 ${SUCCESS_PAUSE_SECONDS} 秒后换牌：你的顶牌成为公共牌，剩余减一；其他人的手牌不变。`,
+          description: {
+            steps: [
+              `每张牌恰有${formatChineseCount(SPOTMATCH_SYMBOLS_PER_CARD)}个图案。`,
+              `出对后全桌显示绿色匹配与出牌者，暂停 ${SUCCESS_PAUSE_SECONDS} 秒后换牌。`,
+              '你的顶牌成为公共牌，剩余减一；其他人的手牌不变。',
+            ],
+          },
         },
         {
           icon: 'hand-left-outline',
           title: `误点稍等 ${WRONG_LOCK_SECONDS} 秒`,
-          description: `误点只锁定自己 ${WRONG_LOCK_SECONDS} 秒。别人抢先出牌造成旧中央牌失效时，不算误点也不锁定。比赛不限时。`,
+          description: {
+            before: '误点',
+            focus: `只锁定自己 ${WRONG_LOCK_SECONDS} 秒`,
+            after: '。别人抢先出牌造成旧中央牌失效时，不算误点也不锁定。比赛不限时。',
+          },
+        },
+        {
+          icon: 'trophy-outline',
+          title: '排名',
+          description: {
+            rows: [
+              ['首位出完', `获胜，展示 ${SUCCESS_PAUSE_SECONDS} 秒成功反馈后显示结果。`],
+              ['其他玩家', '按剩余张数排名，同数并列。'],
+            ],
+          },
         },
       ],
     },
   ],
   notices: [
-    `支持 ${formatRange(SPOTMATCH_MIN_PLAYERS, SPOTMATCH_MAX_PLAYERS, '人')}，每人可选 ${HAND_SIZE_TEXT}。首位出完者获胜，展示 ${SUCCESS_PAUSE_SECONDS} 秒成功反馈后显示结果，其余按剩余张数排名，同数并列。房主可中止。纯真人对局自然结束且至少正确出一张牌的注册真人，按平台日限获得 ${GAME_COMPLETION_REWARDS.spotmatch.xpEarned} XP 和 ${GAME_PACK_REWARD_TEXT}。`,
+    '房主可中止比赛。',
+    `纯真人对局自然结束且至少正确出一张牌的注册真人，按平台日限获得 ${GAME_COMPLETION_REWARDS.spotmatch.xpEarned} XP 和 ${GAME_PACK_REWARD_TEXT}。`,
   ],
 });

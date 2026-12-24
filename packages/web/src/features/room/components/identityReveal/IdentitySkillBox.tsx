@@ -1,6 +1,6 @@
 /**
- * The identity reveal's skill box: the same fixed height for every role and game, so the card,
- * the left column and the confirm key never move. Sections are `DescriptionField`s, one per
+ * The identity reveal's skill box grows with short descriptions up to its scroll limit.
+ * Sections are `DescriptionField`s, one per
  * heading; the first is always the main section, the rest are small grey details. Content longer than the box scrolls inside it; the bottom fade and the
  * 「下滑看全部」 hint are scroll-driven CSS (IdentitySkillBox.css), no scroll listener. On a first
  * reveal the dialog sets `playsEntrance` once its art is decoded, and the sections slide in on the
@@ -8,37 +8,42 @@
  */
 import './IdentitySkillBox.css';
 
+import { ActionArt } from '@/components/ActionArt';
 import { BLOCK_SCROLLER_CLASS } from '@/components/blockScroller';
 import { PlacedHeading } from '@/components/SectionHeading';
-import IonTrophy from '~icons/ion/trophy';
 
 import type { DescriptionField } from '../../model/DescriptionField';
 
-/** One section's items: the copy writes them as one string separated by 「；」. */
-export function splitSkillItems(content: string): readonly string[] {
-  return content.split('；');
+/** Preserve explicit items; authored skill copy uses 「；」 between clauses. */
+export function splitSkillItems(content: DescriptionField['content']): readonly string[] {
+  return typeof content === 'string' ? content.split('；') : content;
 }
 
 function SkillHeading({ field }: { readonly field: DescriptionField }) {
+  const drawing =
+    field.drawing ??
+    (field.tone === 'warning' ? 'lock' : field.tone === 'success' ? 'seal' : 'book');
+  const art = <ActionArt name={drawing} />;
   switch (field.tone) {
     case 'warning':
       return (
         <PlacedHeading className="identity-skill-heading">
-          <span className="identity-skill-badge">{field.label}</span>
+          {art}
+          <span className="identity-skill-badge ink-circle">{field.label}</span>
         </PlacedHeading>
       );
     case 'success':
       return (
         <PlacedHeading className="identity-skill-heading">
-          <IonTrophy className="identity-skill-trophy" aria-hidden />
-          {field.label}
+          {art}
+          <span className="ink-focus">{field.label}</span>
         </PlacedHeading>
       );
     case 'default':
     case undefined:
       return (
         <PlacedHeading className="identity-skill-heading">
-          <span className="identity-skill-bar" aria-hidden />
+          {art}
           {field.label}
         </PlacedHeading>
       );
@@ -82,7 +87,6 @@ export function IdentitySkillBox({
           >
             <SkillHeading field={field} />
             <ul className="identity-skill-items" data-testid={field.contentTestID}>
-              {/* Items are a stateless split of one string, never reordered: the position is the key. */}
               {splitSkillItems(field.content).map((item, itemIndex) => (
                 <li key={itemIndex}>{item}</li>
               ))}

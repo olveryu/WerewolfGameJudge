@@ -267,9 +267,12 @@ interface FakeAlert {
 function pageWithAlertSequence(sequence: readonly (FakeAlert | null)[]): Page {
   let reads = 0;
   const modalOf = (alert: FakeAlert) => ({
+    querySelectorAll: () => [],
     querySelector: (selector: string) => {
       if (selector.includes(TESTIDS.alertTitle)) return { textContent: alert.title };
-      return alert.message === null ? null : { textContent: alert.message };
+      return selector.includes(TESTIDS.alertMessage) && alert.message !== null
+        ? { textContent: alert.message }
+        : null;
     },
   });
   return {
@@ -301,6 +304,7 @@ describe('night driver prompt reading', () => {
 
   it('reads the alert when one stands over a question asked in the action zone', async () => {
     const rootOf = (testIds: Record<string, string>) => ({
+      querySelectorAll: () => [],
       querySelector: (selector: string) => {
         const [, testId] = /"(.+)"/.exec(selector) ?? [];
         const text = testId === undefined ? undefined : testIds[testId];

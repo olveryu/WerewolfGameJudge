@@ -124,7 +124,7 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
 
     await test.step('guide opens from the room', async () => {
       await room.clickRoomAction(TESTIDS.roomGuideButton('drawguess'));
-      await expect(hostPage.getByTestId(TESTIDS.gameGuideScreenRoot('drawguess'))).toBeVisible();
+      await room.expectGuideFits('drawguess');
       await expect(hostPage.getByTestId(TESTIDS.gameGuideHeading)).toHaveText('一人作画，其余人猜');
       await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
       await expect(hostPage.getByTestId(TESTIDS.gameGuideScreenRoot('drawguess'))).toBeHidden();

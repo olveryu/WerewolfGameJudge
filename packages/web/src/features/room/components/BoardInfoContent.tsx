@@ -34,7 +34,7 @@ export function BoardInfoContent({
                     tone={section.tone}
                     size="md"
                     onPress={() => onRolePress(item.roleId)}
-                    showChevron
+                    fill="paper"
                     data-testid={TESTIDS.boardInfoRoleChip(item.roleId)}
                   />
                 ))}

@@ -18,14 +18,13 @@ import {
   type SheetLayout,
 } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { HeadingsInSurface, HeadingsUnderTitle, PlacedHeading } from '@/components/SectionHeading';
 import { LabeledSelect, type LabeledSelectProps } from '@/components/Select';
 import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
-import { useViewportWidth } from '@/theme/windowClass';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { log } from '@/utils/logger';
-import IconArrowBack from '~icons/ion/arrow-back';
 
 import {
   type ActiveSubpage,
@@ -40,7 +39,7 @@ import {
   PanelTabRowContext,
   type StackedSubpage,
 } from './panelSlots';
-import { resolvePanelDialogWidth } from './sheetSize';
+import { PANEL_CARD_MAX_WIDTH } from './sheetSize';
 
 const panelLog = log.extend('PanelDialog');
 
@@ -217,7 +216,6 @@ export function PanelDialog({
       `[FAIL-FAST] PanelDialog「${title}」renders inside the panel「${outerPanel.getTitle()}」: a panel never opens over a panel; push a PanelSubpage (or render a PanelOrSubpage) instead`,
     );
   }
-  const viewportWidth = useViewportWidth();
   const [host] = useState(() => createPanelHost(title));
   useLayoutEffect(() => {
     host.retitle(title);
@@ -265,14 +263,16 @@ export function PanelDialog({
       testId={testId}
       height={height}
       layout={presentation}
-      widthPx={resolvePanelDialogWidth(viewportWidth)}
+      cardMaxWidth={PANEL_CARD_MAX_WIDTH}
       header={{
         description: subtitle ?? null,
         closeLabel: onClose === null ? null : closeLabel,
         closeTestId,
         titleTestId,
       }}
-      belowHeader={<div ref={(element) => tabRow.attach(element)} className="panel-dialog-tabs" />}
+      belowHeader={
+        <div ref={(element) => tabRow.attach(element)} className="panel-dialog-tabs ink-divider" />
+      }
       subpageSlotRef={(element) => host.subpages.slot.attach(element)}
       bodyFlush={isContentFlush}
       footer={footer === null ? null : <footer className="panel-dialog-footer">{footer}</footer>}
@@ -476,11 +476,11 @@ function PlacedSubpage({
         hidden={!isOnTop}
         data-uncovered={wasCovered}
       >
-        <header className="panel-subpage-header">
+        <header className="panel-subpage-header ink-divider">
           <IconButton
             ref={backRef}
             label="返回"
-            icon={<IconArrowBack aria-hidden />}
+            icon={<InkIcon name="back" />}
             onClick={subpage.back}
             // Its own save in flight holds the step like the panel's close key (Escape is held by
             // `closeUnlessUnsaved`).
@@ -489,7 +489,7 @@ function PlacedSubpage({
           />
           <PlacedHeading className="panel-subpage-title">{title}</PlacedHeading>
         </header>
-        <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs" />
+        <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs ink-divider" />
         <PanelTabRowContext value={tabRow}>
           <PanelSubpageParentContext value={subpage}>
             <div className="panel-subpage-body">

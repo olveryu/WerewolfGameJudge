@@ -37,6 +37,8 @@ export class __GAME_PASCAL__AudioPlayer implements __GAME_PASCAL__AudioRuntime {
 
   readonly stopBgm = (): void => this.#audioService.stopBgm();
   readonly startBgm = (urls: readonly string[]): void => this.#audioService.startBgm(urls);
+  readonly prepareBgm = (urls: readonly string[]) => this.#audioService.prepareBgm(urls);
+  readonly clearPreloaded = () => this.#audioService.clearPreloaded();
   readonly isBgmPlaying = (): boolean => this.#audioService.isBgmPlaying();
   readonly subscribeBgm = (listener: () => void): (() => void) =>
     this.#audioService.subscribeBgm(listener);

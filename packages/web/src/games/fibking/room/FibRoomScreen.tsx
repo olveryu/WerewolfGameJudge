@@ -133,11 +133,11 @@ function FibRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="瞎掰王玩法"
+            gameTitle="瞎掰王"
+            playerCount={screen.playerCount}
             guide={<GameRules doc={FIBKING_RULES} placement="room" room={null} />}
             configuration={
               <>
-                <p>{`瞎掰王（${screen.playerCount}人）`}</p>
                 {board}
                 <RoomGameSettings settings={screen.settings} />
               </>

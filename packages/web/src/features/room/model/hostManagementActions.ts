@@ -21,6 +21,43 @@ import type {
 } from './RoomAction';
 import type { RoomHostMove, RoomHostTask } from './RoomHostManagement';
 
+/** Restart always returns to preparation. Each game names what that transition affects. */
+export function restartConfirmation(
+  ended: boolean,
+  options: {
+    readonly keep?: string;
+    readonly clear?: string;
+    readonly noRecord?: boolean;
+    readonly save?: boolean;
+    readonly warning?: string;
+    readonly subject?: string;
+  },
+): RoomActionConfirmation {
+  return {
+    title: '重新开始？',
+    confirmLabel: '重新开始',
+    tone: 'danger',
+    subject: options.subject,
+    body: ended
+      ? `${options.warning ?? ''}${options.save ? '请先保存需要保留的内容。' : ''}之后可能无法查看复盘。`
+      : '本局中止，回到准备。',
+    facts: [
+      ['清除', options.clear ?? '本局进度'],
+      ['保留', options.keep ?? '座位和配置'],
+      [
+        '结算',
+        ended
+          ? options.noRecord
+            ? '已结算的战绩和奖励保留。'
+            : '本局已结算，奖励不会撤销。'
+          : options.noRecord
+            ? '不结算战绩与奖励。'
+            : '不结算完成奖励。',
+      ],
+    ],
+  };
+}
+
 /** The game's own reason a key cannot be pressed now (seats not full, not all viewed). */
 interface ActionAvailability {
   readonly isEnabled?: boolean;

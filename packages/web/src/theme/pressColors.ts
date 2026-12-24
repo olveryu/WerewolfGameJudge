@@ -113,6 +113,7 @@ const underlineTab = (ink: Hex, tint: Hex, alpha: number, pressedInk?: Hex): Pre
  * colors.test fails both a missing step and an unneeded one.
  */
 export const PRESS_SCHEMES = {
+  pine: { kind: 'filled', rest: colors.pine, dark: colors.primaryDark, ink: colors.textInverse },
   primary: {
     kind: 'filled',
     rest: colors.primary,
@@ -206,14 +207,12 @@ export const PRESS_SCHEMES = {
     hover: colors.surfaceHover,
     layer: colors.textSecondary,
     ink: colors.textSecondary,
-    pressedInk: colors.text,
   },
   'surface-hover-text-secondary': {
     kind: 'opaque',
     rest: colors.surfaceHover,
     layer: colors.textSecondary,
     ink: colors.textSecondary,
-    pressedInk: colors.text,
   },
   'background-text': {
     kind: 'opaque',
@@ -226,7 +225,6 @@ export const PRESS_SCHEMES = {
     rest: colors.background,
     layer: colors.textSecondary,
     ink: colors.textSecondary,
-    pressedInk: colors.text,
   },
   'background-hoverable-text-secondary': {
     kind: 'opaque',
@@ -234,7 +232,12 @@ export const PRESS_SCHEMES = {
     hover: colors.surfaceHover,
     layer: colors.textSecondary,
     ink: colors.textSecondary,
-    pressedInk: colors.text,
+  },
+  'team-a': {
+    kind: 'opaque',
+    rest: colors.teamAPaper,
+    layer: colors.teamAInk,
+    ink: colors.teamAInk,
   },
   'hand-host': {
     kind: 'opaque',
@@ -256,7 +259,6 @@ export const PRESS_SCHEMES = {
     kind: 'clear',
     layer: colors.primary,
     ink: colors.textSecondary,
-    pressedInk: colors.text,
     backdrops: PAGE_SURFACES.map((surface) => mix(surface, colors.primary, 0.1)),
   },
   'clear-text': { kind: 'clear', layer: colors.text, ink: colors.text, backdrops: PAGE_SURFACES },
@@ -264,7 +266,6 @@ export const PRESS_SCHEMES = {
     kind: 'clear',
     layer: colors.textSecondary,
     ink: colors.textSecondary,
-    pressedInk: colors.text,
     backdrops: PAGE_SURFACES,
   },
   'clear-error': {
@@ -313,7 +314,6 @@ export const PRESS_SCHEMES = {
     hover: colors.surfaceHover,
     layer: colors.textSecondary,
     ink: colors.textSecondary,
-    pressedInk: colors.text,
     backdrops: PAGE_SURFACES,
   },
   /** Disclosure `link` on a team's card: the team's ink over the hover surface. */
@@ -332,9 +332,9 @@ export const PRESS_SCHEMES = {
     backdrops: [colors.surface],
   },
   'primary-a8': tint(colors.primary, 8, colors.primary),
-  'primary-a10': tint(colors.primary, 10, colors.primary, colors.primaryDark),
-  'primary-a12': tint(colors.primary, 12, colors.primary, colors.primaryDark),
-  'primary-a15': tint(colors.primary, 15, colors.primary, colors.primaryDark),
+  'primary-a10': tint(colors.primary, 10, colors.primary),
+  'primary-a12': tint(colors.primary, 12, colors.primary),
+  'primary-a15': tint(colors.primary, 15, colors.primary),
   /** A selected secondary key or option: the tint under the dark primary label. */
   'primary-a15-dark-ink': tint(colors.primary, 15, colors.primaryDark),
   'primary-a25': tint(colors.primary, 25, colors.primaryDark),
@@ -350,7 +350,7 @@ export const PRESS_SCHEMES = {
   'villager-a12': tint(colors.villager, 12, colors.villagerText, colors.text),
   'villager-a15': tint(colors.villager, 15, colors.villagerText, colors.text),
   'third-a12': tint(colors.third, 12, colors.thirdText),
-  'third-a15': tint(colors.third, 15, colors.thirdText, colors.text),
+  'third-a15': tint(colors.third, 15, colors.thirdText),
   /** Spotmatch's symbols: clear at rest, a primary veil under a hover; the symbol is a picture. */
   'clear-hover-primary-a12': {
     kind: 'tint',
@@ -398,7 +398,6 @@ export const PRESS_SCHEMES = {
     layer: colors.textSecondary,
     ink: colors.textSecondary,
     backdrops: [colors.surfaceHover],
-    pressedInk: colors.text,
   },
   'tab-segmented-team-a-selected': {
     kind: 'clear',
@@ -427,7 +426,7 @@ export const PRESS_SCHEMES = {
   'tab-underline': underlineTab(colors.primary, colors.primary, 0.08),
   'tab-underline-wolf': underlineTab(colors.wolf, colors.wolf, 0.06, colors.wolfText),
   'tab-underline-god': underlineTab(colors.god, colors.god, 0.06, colors.godText),
-  'tab-underline-villager': underlineTab(colors.villagerText, colors.villager, 0.06, colors.text),
+  'tab-underline-villager': underlineTab(colors.villagerText, colors.villager, 0.06),
   'tab-underline-third': underlineTab(colors.thirdText, colors.third, 0.06),
   /** The identity card's segmented choice (no Indicator on the stage): paper type on the ink. */
   'reveal-stage-tab': {
@@ -443,6 +442,12 @@ export const PRESS_SCHEMES = {
     layer: revealColors.ink,
     ink: revealColors.ink,
   },
+  'stage-primary': {
+    kind: 'filled',
+    rest: revealColors.accent,
+    dark: revealColors.accentDark,
+    ink: colors.textInverse,
+  },
   'reveal-stage-key': {
     kind: 'tint',
     hue: revealColors.paper,
@@ -452,12 +457,10 @@ export const PRESS_SCHEMES = {
     backdrops: [revealColors.ink],
   },
   'pack-stage-key': {
-    kind: 'tint',
-    hue: packStageColors.text,
-    alpha: 0.12,
-    hoverAlpha: 0.2,
-    ink: packStageColors.text,
-    backdrops: [packStageColors.ground],
+    kind: 'opaque',
+    rest: packStageColors.keyFill,
+    layer: packStageColors.keyInk,
+    ink: packStageColors.keyInk,
   },
 } as const satisfies Record<string, PressSchemeSpec>;
 

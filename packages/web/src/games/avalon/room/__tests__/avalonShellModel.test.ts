@@ -368,6 +368,11 @@ describe('createAvalonRoomShellModel', () => {
     expect(notice).toMatchObject({ kind: 'notice', title: '坏人互认' });
     if (notice?.kind !== 'notice') throw new Error('expected the night notice');
     expect(notice.text).toMatch(/^你看到的坏人同伴：/);
+    expect(notice.recognition?.people.map((person) => person.seat)).toEqual(
+      running.state.nightInfo.evilPeers[evilSeat],
+    );
+    for (const person of notice.recognition?.people ?? [])
+      expect(person).not.toHaveProperty('identity');
     expect(submit).not.toHaveBeenCalled();
     await act(() => pressKeySpec(notice.acknowledgeKey));
     expect(submit).toHaveBeenCalledWith(

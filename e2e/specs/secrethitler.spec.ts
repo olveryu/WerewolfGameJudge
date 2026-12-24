@@ -14,7 +14,7 @@ import {
   awaitNarrationReleased,
   markBeforeNarration,
 } from '../helpers/command-frames';
-import { pressPromptButton, readPromptText } from '../helpers/prompts';
+import { expectRecognitionSeats, pressPromptButton } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { HomePage } from '../pages/HomePage';
 import { SecrethitlerRoomPage } from '../pages/SecrethitlerRoomPage';
@@ -48,12 +48,6 @@ async function viewAndCaptureRole(room: PlayerRoom): Promise<RoleName> {
   throw new Error(`Secret Hitler role card shows an unknown role: ${displayName}`);
 }
 
-function parseSeatNumbers(message: string): number[] {
-  const seats = new Set<number>();
-  for (const match of message.matchAll(/(\d+)号/g)) seats.add(Number(match[1]) - 1);
-  return [...seats].sort((a, b) => a - b);
-}
-
 /**
  * The first-night recognition of one participant. The caller has awaited the host's release of
  * the night-start narration, so the step key reaches this page as a broadcast.
@@ -71,9 +65,7 @@ async function confirmNightInfo(page: Page, expectedSeats: readonly number[]): P
     buttonLabel: '查看',
     command: null,
   });
-  const info = await readPromptText(page, '坏人互认');
-  const message = info.slice(info.indexOf('\n') + 1);
-  expect(parseSeatNumbers(message)).toEqual([...expectedSeats].sort((a, b) => a - b));
+  await expectRecognitionSeats(page, '坏人互认', expectedSeats);
   await pressPromptButton(page, {
     title: '坏人互认',
     buttonIndex: 0,

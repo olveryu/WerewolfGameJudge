@@ -28,6 +28,7 @@ import { readAssistantBubblePosition } from '@/services/assistant/assistantPosit
 import { playAvalonTestGame } from '@/test-utils/avalonState';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import { seatSource } from '@/test-utils/roomSeat';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 const USER = 'host-1';
@@ -65,7 +66,7 @@ function Zone({ model }: { readonly model: RoomActionZoneModel }) {
   const { zone, pressKey } = useRoomActionZone(model, group);
   return (
     <KeyGroupProvider group={group}>
-      <RoomActionZone zone={zone} onKeyPress={pressKey} placement="dock" />
+      <RoomActionZone seats={seatSource([])} zone={zone} onKeyPress={pressKey} placement="dock" />
     </KeyGroupProvider>
   );
 }

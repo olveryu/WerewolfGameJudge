@@ -5,7 +5,7 @@ import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
-import { RARITY_VISUAL, rarityStarLabel } from '@/config/rarityVisual';
+import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { ResidentAvatarTile } from '@/features/product/components/ResidentPreview';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
 
@@ -74,7 +74,6 @@ export function PetHeroPreview({
 }: PetHeroPreviewProps) {
   const { heroPetId, heroPetPresentation: presentation, heroPetRarity } = state;
   const canEquip = state.heroPetUnlocked && !state.heroPetIsEquipped;
-  const rarityColor = heroPetRarity === null ? undefined : RARITY_VISUAL[heroPetRarity].color;
   const isChoice = heroPetId === 'none' || heroPetId === 'random';
   let equipLabel = '装备';
   if (!state.heroPetUnlocked) equipLabel = '未解锁';
@@ -83,7 +82,7 @@ export function PetHeroPreview({
     <div className="appearance-hero" role="group" aria-label="宠物预览">
       <div className="appearance-hero-avatar">
         {isChoice ? (
-          <span className="appearance-hero-effect-icon" style={{ color: rarityColor }}>
+          <span className="appearance-hero-effect-icon">
             <IonIcon name={presentation.icon} />
           </span>
         ) : (
@@ -100,8 +99,11 @@ export function PetHeroPreview({
         <p className="appearance-hero-heading">
           <span className="appearance-hero-title">{presentation.label}</span>
           {heroPetRarity !== null && (
-            <span className="appearance-hero-rarity" style={{ color: rarityColor }}>
-              {rarityStarLabel(heroPetRarity)}
+            <span
+              className="appearance-hero-rarity"
+              style={{ '--rarity-color': RARITY_VISUAL[heroPetRarity].color }}
+            >
+              {RARITY_VISUAL[heroPetRarity].label}
             </span>
           )}
         </p>
@@ -132,7 +134,22 @@ interface AppearanceFooterProps {
   readonly onUpgrade: () => void;
 }
 
-/** Confirm the draft, or (guests and anonymous players) the bind/register pitch. */
+/** Account benefits scroll with the preview, leaving only the action pinned. */
+export function AppearanceBenefits({ hasUser }: { readonly hasUser: boolean }) {
+  return (
+    <div className="appearance-upgrade">
+      <p className="appearance-upgrade-title">{hasUser ? '绑定邮箱' : '注册账号'}，打造专属形象</p>
+      <ul className="appearance-upgrade-benefits ink-ticks" role="list">
+        <li>收集并使用头像</li>
+        <li>上传自定义头像</li>
+        <li>收集并装备头像框</li>
+        <li>设置昵称</li>
+      </ul>
+    </div>
+  );
+}
+
+/** Confirm the draft or open registration. */
 export function AppearanceFooter({
   readOnly,
   hasSelection,
@@ -143,18 +160,9 @@ export function AppearanceFooter({
 }: AppearanceFooterProps) {
   if (readOnly) {
     return (
-      <div className="appearance-upgrade">
-        <p className="appearance-upgrade-title">
-          {hasUser ? '绑定邮箱' : '注册账号'}，打造专属形象
-        </p>
-        <ul className="appearance-upgrade-benefits">
-          <li>· 收集并使用头像</li>
-          <li>· 上传自定义头像</li>
-          <li>· 收集并装备头像框</li>
-          <li>· 设置昵称</li>
-        </ul>
-        <Button onClick={onUpgrade}>{hasUser ? '立即绑定' : '立即注册'}</Button>
-      </div>
+      <Button fullWidth onClick={onUpgrade}>
+        {hasUser ? '立即绑定' : '立即注册'}
+      </Button>
     );
   }
   return (

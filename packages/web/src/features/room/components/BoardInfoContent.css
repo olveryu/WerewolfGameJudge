@@ -12,9 +12,12 @@
 
 .board-info-category-label {
   flex-shrink: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  max-inline-size: 42%;
+  color: var(--color-text);
+  background: var(--note-highlight);
+  font-family: var(--font-family-print);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   font-weight: var(--weight-semibold);
 }
 

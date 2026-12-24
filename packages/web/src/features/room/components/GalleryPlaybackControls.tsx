@@ -12,10 +12,9 @@ import './GalleryPlaybackControls.css';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
-import IconChevronBack from '~icons/ion/chevron-back';
-import IconChevronForward from '~icons/ion/chevron-forward';
 import IconPause from '~icons/ion/pause';
 import IconPlay from '~icons/ion/play';
 
@@ -68,7 +67,7 @@ export function GalleryPlaybackControls({
     <div className="gallery-playback-controls">
       <IconButton
         label={rewindLabel}
-        icon={<IconChevronBack aria-hidden />}
+        icon={<InkIcon name="back" />}
         submit={rewindKey}
         disabled={isFirst}
         data-testid={TESTIDS.galleryRewindButton}
@@ -80,7 +79,7 @@ export function GalleryPlaybackControls({
       ) : (
         <IconButton
           label={advanceLabel}
-          icon={<IconChevronForward aria-hidden />}
+          icon={<InkIcon name="next" />}
           submit={advanceKey}
           data-testid={advanceTestId}
         />

@@ -534,7 +534,7 @@ describe('FibKing room adapter', () => {
     expect(restartGame).toHaveBeenCalledWith('restart');
     expect(revealAction.confirmation).toMatchObject({ title: '公布答案？' });
     expect(redrawAction.confirmation).toMatchObject({ title: '重新抽词？' });
-    expect(abandonAction.confirmation?.body).toContain('不结算完成奖励');
+    expect(abandonAction.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
 
     const ended = { ...ongoing, phase: 'ended' as const };
     const endedCapabilities = createFibRoomCapabilities({
@@ -560,7 +560,7 @@ describe('FibKing room adapter', () => {
     });
     const endAction = endedManagement?.actions.find((action) => action.key === 'restart');
     assertRoomKeyKind(endAction, 'ready');
-    expect(endAction.confirmation?.body).toContain('本局已结算');
+    expect(endAction.confirmation?.facts).toContainEqual(['结算', '本局已结算，奖励不会撤销。']);
     expect(endAction.confirmation?.body).toContain('可能无法查看复盘');
     pressRoomKey(endAction);
     expect(restartGame).toHaveBeenCalledTimes(2);
@@ -866,6 +866,7 @@ describe('createFibRoomShellModel', () => {
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({
       source: seatSource,
+      emptySeatAction: 'move',
       visuallyDisabled: true,
       onSeatPress,
       onBotSeatLongPress: null,

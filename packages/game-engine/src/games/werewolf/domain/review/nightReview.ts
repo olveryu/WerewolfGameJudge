@@ -257,7 +257,7 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
           definition.renderResult !== undefined
         ) {
           const rendered = definition.renderResult(actorContext, result);
-          renderedResult = renderCopy(COPY.result, rendered);
+          renderedResult = renderCopy(COPY.result, { title: rendered.title, text: rendered.text });
           resultsAdded.add(line.seat);
         }
         const isVoidedByConversion =

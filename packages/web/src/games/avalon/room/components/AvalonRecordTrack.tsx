@@ -8,19 +8,17 @@
  */
 import './AvalonRecord.css';
 
-import type {
-  AvalonRoundRecordView,
-  AvalonViewModel,
+import {
+  AVALON_QUEST_ROUNDS,
+  type AvalonRoundRecordView,
+  type AvalonViewModel,
 } from '@game-judge/game-engine/games/avalon/public';
 import { Fragment } from 'react';
 
-import IconCheckmark from '~icons/ion/checkmark';
-import IconClose from '~icons/ion/close';
+import { InkIcon } from '@/components/InkIcon';
 
 import { AVALON_INTERRUPTED_LABEL, AVALON_QUEST_RESULT_LABELS } from '../avalonRecordCopy';
 import { formatAvalonQuestLabel } from '../policy/avalonInteractionPolicy';
-
-const QUEST_TRACK_ROUNDS = [1, 2, 3, 4, 5] as const;
 
 type QuestTrackState = 'success' | 'fail' | 'current' | 'interrupted' | 'upcoming';
 
@@ -56,7 +54,7 @@ export function AvalonRecordTrack({
   const recordByRound = new Map(rounds.map((record) => [record.round, record]));
   return (
     <div className="avalon-track" data-testid={prefix}>
-      {QUEST_TRACK_ROUNDS.map((round, index) => {
+      {AVALON_QUEST_ROUNDS.map((round, index) => {
         const record = recordByRound.get(round);
         const result = record?.quest?.result ?? questResults[round - 1];
         const state: QuestTrackState =
@@ -80,8 +78,8 @@ export function AvalonRecordTrack({
                 aria-label={`${formatAvalonQuestLabel(round)}，${trackStateLabel(state, ended)}`}
                 data-testid={`${prefix}-round-${round}`}
               >
-                {state === 'success' && <IconCheckmark aria-hidden />}
-                {state === 'fail' && <IconClose aria-hidden />}
+                {state === 'success' && <InkIcon name="check" />}
+                {state === 'fail' && <InkIcon name="close" />}
                 {!isSettled && <span aria-hidden>{round}</span>}
               </span>
               <span
@@ -93,7 +91,7 @@ export function AvalonRecordTrack({
                 {formatAvalonQuestLabel(round)}
               </span>
             </div>
-            {index < QUEST_TRACK_ROUNDS.length - 1 && (
+            {index < AVALON_QUEST_ROUNDS.length - 1 && (
               <span className="avalon-track-link" data-done={isSettled} aria-hidden />
             )}
           </Fragment>

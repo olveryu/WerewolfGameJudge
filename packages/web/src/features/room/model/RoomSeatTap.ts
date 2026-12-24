@@ -5,6 +5,13 @@ import type { RoomProfileTarget } from './RoomCapabilities';
 /** Title of every seat-tap rejection alert, in all seven games. */
 export const ROOM_SEAT_TAP_BLOCKED_TITLE = '不可选择';
 
+export const SEAT_ACTION_LABELS = { take: '入座', move: '换座' } as const;
+
+/** The same lobby intent drives the empty seat, its confirmation and the submitted action. */
+export function emptySeatAction(currentSeat: number | null) {
+  return currentSeat === null ? 'take' : 'move';
+}
+
 export type RoomSeatTapIntent<TTarget> =
   | { readonly kind: 'blocked'; readonly reason: string }
   | { readonly kind: 'take'; readonly seat: number }
@@ -87,7 +94,5 @@ export function getRoomSeatTapIntent<TTarget>(
   if (input.target !== null) {
     return { kind: 'profile', target: input.target };
   }
-  return input.currentSeat === null
-    ? { kind: 'take', seat: input.seat }
-    : { kind: 'move', seat: input.seat };
+  return { kind: emptySeatAction(input.currentSeat), seat: input.seat };
 }

@@ -8,7 +8,7 @@
  *
  * The variant says where the fold sits, and with it how its label row reads:
  * - `ruled`: a run of folds in reading content (rules, strategy), drawn as a ruled list; the
- *   marker sits before the label and turns, a tone bar marks a side, a gist reads while closed.
+ *   marker sits before the label and turns, the underlined name marks a side, a gist reads while closed.
  * - `panel`: a fold in a panel or a game stage; 展开/收起 follows the label, and `tail` keeps the
  *   last two lines of the folded text in the row while closed (the context a reader continues
  *   from).
@@ -23,11 +23,11 @@ import './Disclosure.css';
 
 import { type ReactNode, useState } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { TESTIDS } from '@/testids';
 import type { TeamTone } from '@/theme/colors';
-import IconChevronDown from '~icons/ion/chevron-down';
 
-/** Accent of a ruled label and its colour bar: a side of the table, a warning, or plain text (no bar). */
+/** Ink of a ruled label: a side of the table, a warning, or neutral text. */
 export type DisclosureTone = 'neutral' | 'good' | 'evil' | 'third' | 'warning';
 
 type DisclosureVariant =
@@ -57,6 +57,8 @@ type DisclosureVariant =
     }
   | ({
       readonly variant: 'header';
+      /** The composed header supplies its own visible expand/collapse indicator. */
+      readonly customMarker?: boolean;
       /** The head the reader presses, given the open state: text and badges, no other control. */
       readonly header: (isOpen: boolean) => ReactNode;
       /** Exclusive group of one list's folds, unique on the page; null for an independent fold. */
@@ -133,9 +135,8 @@ function DisclosureLabelRow(props: DisclosureProps & { readonly isOpen: boolean 
     case 'ruled':
       return (
         <>
-          <IconChevronDown className="disclosure-marker" aria-hidden />
-          {props.tone !== 'neutral' && <span className="disclosure-accent" aria-hidden />}
-          <span className="disclosure-label">{props.label}</span>
+          <InkIcon name="down" className="disclosure-marker" />
+          <span className="disclosure-label ink-underline">{props.label}</span>
           {props.gist !== null && <span className="disclosure-gist">{props.gist}</span>}
         </>
       );
@@ -157,13 +158,13 @@ function DisclosureLabelRow(props: DisclosureProps & { readonly isOpen: boolean 
       return (
         <>
           <span className="disclosure-label">{props.label}</span>
-          <IconChevronDown className="disclosure-marker" aria-hidden />
+          <InkIcon name="down" className="disclosure-marker" />
         </>
       );
     case 'header':
       return (
         <>
-          <IconChevronDown className="disclosure-marker" aria-hidden />
+          {!props.customMarker && <InkIcon name="down" className="disclosure-marker" />}
           <span className="disclosure-head">{props.header(props.isOpen)}</span>
         </>
       );

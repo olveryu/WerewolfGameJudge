@@ -8,6 +8,7 @@
 import type { DrawGuessViewModel } from '@game-judge/game-engine/games/drawguess/public';
 import { useEffect, useRef } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { TESTIDS } from '@/testids';
 
 export type DrawGuessGuessMessage = DrawGuessViewModel['messages'][number];
@@ -42,11 +43,17 @@ export function GuessMessageContent({
 }) {
   switch (getGuessMessageKind(message, viewerSeat)) {
     case 'own-correct':
-      return <>🎉 你猜中了！</>;
+      return (
+        <>
+          <InkIcon name="check" />
+          你猜中了！
+        </>
+      );
     case 'other-correct':
       return (
         <>
-          🎯 {message.displayName} 猜中了{message.text === null ? '' : `：${message.text}`}
+          <InkIcon name="check" />
+          {message.displayName} 猜中了{message.text === null ? '' : `：${message.text}`}
         </>
       );
     case undefined:

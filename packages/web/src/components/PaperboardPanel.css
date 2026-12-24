@@ -1,7 +1,7 @@
 .paperboard-panel {
   box-sizing: border-box;
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
   background-image: var(--surface-panel-texture);
   box-shadow: var(--surface-panel-shadow);

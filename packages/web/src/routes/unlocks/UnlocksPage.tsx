@@ -8,6 +8,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -36,8 +37,6 @@ import {
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { TESTIDS } from '@/testids';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconLockClosed from '~icons/ion/lock-closed';
 
 import {
   buildUnlockedSet,
@@ -118,7 +117,7 @@ function UnlockCell(props: ThumbProps) {
         {item.unlocked && <RarityCellBg rarity={item.rarity} />}
         <UnlockThumb {...props} content={content} />
         <span className="unlocks-cell-badge" data-locked={!item.unlocked} aria-hidden>
-          {item.unlocked ? <IconCheckmark /> : <IconLockClosed />}
+          {item.unlocked ? <InkIcon name="check" /> : <InkIcon name="lock" />}
         </span>
       </span>
       <span className="unlocks-cell-name" data-locked={!item.unlocked} aria-hidden>
@@ -234,7 +233,7 @@ function UnlocksLoader({
   if (query.unlockedItems === undefined) {
     return query.isError ? (
       <div className="unlocks-status">
-        <p role="alert">加载失败</p>
+        <p role="alert">收藏加载失败</p>
         <KeyGroupProvider group={keys}>
           <Button submit={{ key: 'retry', label: '重试加载收藏', action: () => query.refetch() }}>
             重试

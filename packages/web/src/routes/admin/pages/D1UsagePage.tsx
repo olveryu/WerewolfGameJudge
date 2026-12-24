@@ -42,8 +42,10 @@ type QueryRow = AdminD1Insights['queries'][number];
 function QueryDetails({ row }: { row: QueryRow }) {
   return (
     <Disclosure variant="plain" label={row.label}>
-      <p className="admin-muted">查询标识：{row.id.slice(0, 12)}</p>
-      <p className="admin-muted">
+      <p>
+        查询标识：<code>{row.id.slice(0, 12)}</code>
+      </p>
+      <p>
         {row.count > 0
           ? `估算单次平均：读取 ${formatNumber(Math.round(row.reads / row.count))} 行，写入 ${formatNumber(Math.round(row.writes / row.count))} 行`
           : '暂无单次平均数据'}

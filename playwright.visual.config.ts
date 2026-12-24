@@ -1,5 +1,6 @@
 import { defineConfig, devices, type Project } from '@playwright/test';
 
+import { PIXEL_BUDGET } from './e2e/visual-comparison/pixelBudget';
 import base from './playwright.config';
 
 /** Tag of the tests the WebKit iPhone project runs (and only those). */
@@ -49,6 +50,9 @@ const DETERMINISTIC_CHROMIUM: Project['use'] = {
  */
 export default defineConfig({
   ...base,
+  webServer: Array.isArray(base.webServer)
+    ? base.webServer.map((server) => ({ ...server, reuseExistingServer: false }))
+    : base.webServer,
   testDir: './e2e/visual',
   // A retry would turn a flaky screenshot into a pass; the gate must be
   // deterministic on the first try.
@@ -75,8 +79,7 @@ export default defineConfig({
       // colour from passing as stable.
       // Not covered: the comparator always skips pixels it classifies as anti-aliasing, with no
       // public option to count them, so a change confined to shape edges can still pass.
-      maxDiffPixels: 0,
-      threshold: 0,
+      ...PIXEL_BUDGET,
     },
   },
   use: {

@@ -54,6 +54,7 @@ import {
   hostActionTask,
   hostMovesTask,
   projectViewingProgress,
+  restartConfirmation,
   seatShortageReason,
   viewedProgressReason,
   type ViewingProgress,
@@ -528,6 +529,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   if (vm.canEarlyStrike) {
     secondary.push({
       key: AVALON_EARLY_STRIKE_ACTION_KEY,
+      drawing: 'sword',
       label: '刺杀',
       audience: 'participant',
       category: 'player',
@@ -549,6 +551,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           message = `请点击「预选队伍」。需要 ${instruction.requiredSize} 名队员，确认后全房可见`;
           primary.push({
             key: 'preselectTeam',
+            drawing: 'shield',
             label: '预选队伍',
             audience: 'participant',
             category: 'player',
@@ -560,6 +563,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           message = '请点击「最终队伍」。可调整预选的队伍';
           primary.push({
             key: 'proposeTeam',
+            drawing: 'shield',
             label: '最终队伍',
             audience: 'participant',
             category: 'player',
@@ -581,6 +585,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         primary.push({
           key: 'openVote',
           label: instruction.myBallot === null ? '去投票' : '修改投票',
+          drawing: 'ballot',
           audience: 'participant',
           category: 'player',
           standing: instruction.myBallot === null ? 'awaited' : 'available',
@@ -608,6 +613,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         primary.push({
           key: 'openQuest',
           label: instruction.myPlay === null ? '去出牌' : '修改出牌',
+          drawing: 'cards',
           audience: 'participant',
           category: 'player',
           standing: instruction.myPlay === null ? 'awaited' : 'available',
@@ -725,15 +731,7 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
   const { state } = input;
   return buildResetToLobbyAction({
     category: state.phase.kind === 'ended' ? 'host' : 'danger',
-    confirmation: {
-      title: '重新开始？',
-      body:
-        state.phase.kind === 'ended'
-          ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-          : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
-    },
+    confirmation: restartConfirmation(state.phase.kind === 'ended', {}),
     submit: (actionKey) =>
       input.submit(
         '重新开始',

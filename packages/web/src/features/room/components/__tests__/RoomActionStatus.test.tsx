@@ -33,6 +33,7 @@ const GAME_STATUS: RoomBoardStatusModel = {
     {
       key: 'quests',
       layout: 'cells',
+      settlement: 'outcome',
       heading: '任务轨道',
       accessibleLabel: '任务轨道',
       cells: [

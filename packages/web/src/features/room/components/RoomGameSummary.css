@@ -1,19 +1,31 @@
 .room-game-summary {
+  position: relative;
   margin-bottom: var(--space-medium);
-  padding: var(--space-medium);
+  padding-block: var(--space-tight) var(--space-medium);
+}
+
+.room-game-summary::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--border-width-highlight);
+  background: var(--color-text-muted);
+  mask: var(--ink-rule);
+  pointer-events: none;
 }
 
 .room-game-summary-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-small);
 }
 
 .room-game-summary-title {
-  /* Zero basis: the title absorbs all shrinking; the collapse control keeps its size. */
-  flex: 1;
+  flex: 1 1 7em;
   min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-subtitle);
@@ -28,7 +40,7 @@
   align-items: center;
   min-width: 0;
   min-height: var(--size-min-touch-target);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
@@ -64,8 +76,8 @@
 
 .room-game-summary-settings {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small) var(--space-medium);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8em, 45%)), 1fr));
+  gap: var(--space-small);
   margin: 0;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -73,10 +85,18 @@
 
 .room-game-summary-setting {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-small);
+  gap: var(--space-tight) var(--space-small);
   min-width: 0;
+  padding: var(--space-small);
+  background: var(--note-paper);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.room-game-summary-setting:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .room-game-summary-setting dt,
@@ -87,21 +107,37 @@
 
 .room-game-summary-setting dt {
   color: var(--color-text-secondary);
+  font-family: var(--font-family-system);
 }
 
 .room-game-summary-setting dd {
   font-weight: var(--weight-semibold);
+  font-family: var(--font-family-print);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
 .board-info-content + .room-game-summary-settings {
   padding-top: var(--space-medium);
-  border-top: var(--border-width) solid var(--color-border-light);
+  position: relative;
+}
+
+.board-info-content + .room-game-summary-settings::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--border-width-thick);
+  background: var(--color-text-muted);
+  mask: var(--ink-rule);
 }
 
 .room-game-summary-chevron {
   display: inline-flex;
+  gap: var(--space-tight);
+  font-size: var(--font-subtitle);
+  padding-inline: var(--space-small);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -120,6 +156,10 @@
   --press-depth: var(--space-micro);
   --press-hover-lift: calc(0 * var(--press-depth));
   --rest-ink: var(--color-text-secondary);
+}
+
+[aria-expanded='true'] > .room-game-summary-chevron {
+  --rest-ink: var(--color-seal);
 }
 
 .room-game-summary-chevron svg {

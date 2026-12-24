@@ -58,7 +58,7 @@ const show = ({ a, b, c }: Specificity): string => `${a},${b},${c}`;
  */
 const BODY_INK = 'global.css body';
 const IN_HEADER = {
-  ground: '--color-surface',
+  ground: '--color-background',
   ink: '--color-text',
   why: `HeaderSurface.css .page-header-surface (ScreenHeader); ink from ${BODY_INK}`,
 } as const;
@@ -74,6 +74,35 @@ const ADMIN_PANEL = {
 } as const;
 
 const PLACEMENTS: Readonly<Record<string, Placement>> = {
+  'components/ScreenHeader.tsx IconButton#1': [
+    IN_HEADER,
+    { ...IN_HEADER, ground: '--color-surface', why: 'ScreenHeader.css admin header' },
+  ],
+  'features/room/components/RoomShell.tsx IconButton#1': [IN_HEADER],
+  'features/room/components/RoomShell.tsx IconButton#2': [IN_HEADER],
+  'routes/gacha/GachaPage.tsx IconButton#1': [IN_HEADER],
+  'routes/gacha/GachaPage.tsx IconButton#2': [IN_HEADER],
+  'features/encyclopedia/EncyclopediaRolesHeaderActions.tsx IconButton#1': [IN_HEADER, IN_PANEL],
+  'features/encyclopedia/EncyclopediaRolesHeaderActions.tsx IconButton#2': [IN_HEADER, IN_PANEL],
+  'games/werewolf/screens/EncyclopediaScreen/EncyclopediaScreen.tsx IconButton#1': [
+    IN_HEADER,
+    IN_PANEL,
+  ],
+  'games/werewolf/screens/EncyclopediaScreen/EncyclopediaScreen.tsx IconButton#2': [
+    IN_HEADER,
+    IN_PANEL,
+  ],
+  'routes/home/HomePage.tsx IconButton#1': [IN_HEADER],
+  'games/werewolf/screens/BoardPickerScreen/BoardPickerScreen.tsx IconButton#1': [
+    IN_HEADER,
+    IN_PANEL,
+  ],
+  'games/werewolf/screens/BoardPickerScreen/BoardPickerScreen.tsx IconButton#2': [
+    IN_HEADER,
+    IN_PANEL,
+  ],
+  'components/Stepper.tsx IconButton#1': [IN_PANEL, { ...IN_HEADER, why: 'Stepper on page paper' }],
+  'components/Stepper.tsx IconButton#2': [IN_PANEL, { ...IN_HEADER, why: 'Stepper on page paper' }],
   'features/room/config/ConfigResetButton.tsx IconButton#1': [IN_HEADER],
   'games/werewolf/screens/ConfigScreen/ConfigScreen.tsx IconButton#1': [
     IN_HEADER,
@@ -84,13 +113,13 @@ const PLACEMENTS: Readonly<Record<string, Placement>> = {
   ],
   'games/decrypto/room/DecryptoTeamSetup.tsx IconButton#1': [
     {
-      ground: '--color-primary-a8-on-surface',
-      ink: '--color-primary',
+      ground: '--color-team-a-paper',
+      ink: '--color-team-a-ink',
       why: 'DecryptoRoomScreen.css .decrypto-team (--team-tint) / .decrypto-team-move (--team-accent)',
     },
     {
-      ground: '--color-hand-host-paper',
-      ink: '--color-hand-host-ink',
+      ground: '--color-team-b-paper',
+      ink: '--color-team-b-ink',
       why: 'DecryptoRoomScreen.css .decrypto-team-purple',
     },
   ],

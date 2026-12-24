@@ -5,8 +5,8 @@
 
 import { WINDOW_COMPACT_MAX_WIDTH, WINDOW_EXPANDED_MIN_WIDTH } from '@/theme/windowClass';
 
-const PANEL_CARD_MAX_WIDTH = 440;
-const PANEL_CARD_WIDTH_FRACTION = 0.94;
+/** Reading cap for a wide panel card, also the print export's page width. */
+export const PANEL_CARD_MAX_WIDTH = 440;
 
 /**
  * The compact window class's end (`theme/windowClass.ts`): below it a sheet docks to the bottom
@@ -33,13 +33,11 @@ export function isSheetDocked(viewportWidth: number): boolean {
 export const SIDE_PANEL_MIN_VIEWPORT = WINDOW_EXPANDED_MIN_WIDTH;
 
 /**
- * A panel's rendered width for a viewport width: the full width while it is docked to the bottom
- * edge, else a fraction of the viewport, capped. Surfaces that must match a panel pixel for pixel
- * (the review export page) size from this. A docked side panel is sized by `--size-side-panel`.
+ * Only print export needs the pixel count. A review fills the dock; above the compact breakpoint
+ * the card cap already fits between the gutters. CSS sizes the on-screen sheet itself.
  */
 export function resolvePanelDialogWidth(viewportWidth: number): number {
-  if (isSheetDocked(viewportWidth)) return viewportWidth;
-  return Math.min(viewportWidth * PANEL_CARD_WIDTH_FRACTION, PANEL_CARD_MAX_WIDTH);
+  return isSheetDocked(viewportWidth) ? viewportWidth : PANEL_CARD_MAX_WIDTH;
 }
 
 /**

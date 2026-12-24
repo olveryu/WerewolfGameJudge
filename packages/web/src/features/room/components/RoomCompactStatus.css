@@ -1,11 +1,19 @@
 .room-compact-status {
+  position: relative;
   min-width: 0;
   padding: var(--space-small) var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card);
-  background-color: var(--color-surface);
-  box-shadow: var(--surface-panel-shadow);
+  background: var(--surface-panel-texture) var(--color-primary-a6);
   text-align: start;
+}
+
+.room-compact-status::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-text-muted);
+  mask: var(--ink-frame);
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .room-compact-status-heading {
@@ -15,9 +23,9 @@
   justify-content: space-between;
   gap: var(--space-tight) var(--space-small);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 .room-compact-status-context {
@@ -30,12 +38,19 @@
 
 .room-compact-status-context svg {
   flex: none;
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  padding: var(--space-micro);
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+  rotate: -4deg;
 }
 
 .room-compact-status-progress {
-  color: var(--color-primary);
+  padding-inline: var(--space-tight);
+  color: var(--color-text-inverse);
+  background: var(--color-primary);
+  border-radius: var(--radius-tight);
 }
 
 .room-compact-status[data-inline='true'] {
@@ -62,9 +77,9 @@
 .room-compact-status-message {
   margin: var(--space-tight) 0 0;
   color: var(--color-text);
-  font-size: var(--font-body);
+  font-size: var(--font-subtitle);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-body);
+  line-height: var(--line-subtitle);
   overflow-wrap: anywhere;
 }
 
@@ -78,6 +93,6 @@
 .room-compact-status-footnote {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }

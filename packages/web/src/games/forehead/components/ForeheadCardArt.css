@@ -25,6 +25,13 @@
 }
 
 .forehead-penalty-mark {
+  display: grid;
+  place-items: center;
   inline-size: var(--size-icon-md);
   block-size: var(--size-icon-md);
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  rotate: -4deg;
 }

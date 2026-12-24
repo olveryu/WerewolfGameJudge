@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { ActionArt } from '@/components/ActionArt';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { GameRules } from '@/components/GameRules';
 import { PanelDialog } from '@/components/PanelDialog';
@@ -24,6 +25,7 @@ import {
   ROLE_INTRO_TEST_IDS,
   RoleIntroDialog,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
+import { intelPlayer, IntelVerdict } from '@/features/room/components/PrivateIntel';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomBgmToggle } from '@/features/room/components/RoomBgmToggle';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -46,6 +48,7 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -61,10 +64,11 @@ import {
   secrethitlerVoteFailImage,
   secrethitlerVotePassImage,
 } from '../assets/secrethitlerVoteImages';
+import { PolicyPreview } from '../components/PolicyPreview';
 import { SecrethitlerIdentityReveal } from '../components/SecrethitlerIdentityReveal';
 import { toSecrethitlerRoleIntro } from '../components/SecrethitlerRoleCardAdapter';
 import { SecrethitlerStatsPanel } from '../components/SecrethitlerStatsPanel';
-import { SECRETHITLER_RULES } from '../rules';
+import { SECRETHITLER_RULES, secrethitlerRoomRules } from '../rules';
 import {
   type SecrethitlerRoomScreenState,
   useSecrethitlerRoomState,
@@ -177,8 +181,15 @@ function SecrethitlerRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="秘密希特勒玩法"
-            guide={<GameRules doc={SECRETHITLER_RULES} placement="room" room={null} />}
+            gameTitle="秘密希特勒"
+            playerCount={screen.state.config.numberOfPlayers}
+            guide={
+              <GameRules
+                doc={SECRETHITLER_RULES}
+                placement="room"
+                room={secrethitlerRoomRules(screen.state.config)}
+              />
+            }
             configuration={<SecrethitlerBoardInfo state={screen.state} embedded />}
             onClose={() => setInformation(null)}
           />
@@ -221,7 +232,7 @@ function SecrethitlerRoomContent(
               }
             />
           )}
-          <SecrethitlerInvestigationResult screen={screen} />
+          <SecrethitlerInvestigationResult screen={screen} seats={screen.shellModel.seats.source} />
           {screen.reviewOverlay}
           <SecrethitlerPublicResult screen={screen} />
         </>
@@ -311,7 +322,11 @@ export function SecrethitlerPublicResult({
           <p className="secrethitler-result-summary">施行{policyLabel(phase.policy)}政策</p>
         </>
       )}
-      {previous.kind === 'vetoResponse' && <p>总统{phase.vetoApproved ? '同意' : '拒绝'}否决</p>}
+      {previous.kind === 'vetoResponse' && (
+        <p>
+          总统<strong className="ink-focus">{phase.vetoApproved ? '同意' : '拒绝'}否决</strong>
+        </p>
+      )}
       {phase.chaosPolicy !== null && (
         <>
           <PolicyResultImage policy={phase.chaosPolicy} />
@@ -352,7 +367,9 @@ function PolicyResultImage({ policy }: { readonly policy: SecrethitlerPolicy }) 
 /** Displays the pending result only to the investigating seat. */
 export function SecrethitlerInvestigationResult({
   screen,
+  seats,
 }: {
+  readonly seats: RoomSeatDataSource;
   readonly screen: Pick<
     SecrethitlerRoomScreenState,
     'state' | 'viewModel' | 'submit' | 'controlledSeat'
@@ -362,7 +379,7 @@ export function SecrethitlerInvestigationResult({
   const live = screen.viewModel;
   const hasResult =
     live !== null && live.myInvestigation !== null && live.myInvestigation !== undefined;
-  const shown = useOverlayContent(hasResult ? screen : null);
+  const shown = useOverlayContent(hasResult ? { ...screen, seats } : null);
   const view = shown.content?.viewModel;
   const result = view?.myInvestigation;
   if (!shown.content || !view || result === null || result === undefined) return null;
@@ -400,10 +417,22 @@ export function SecrethitlerInvestigationResult({
         },
       }}
     >
-      <p data-testid={TESTIDS.secrethitlerInvestigationResultFaction}>
-        {secrethitlerSeatLabel(view, result.targetSeat)}：
-        {result.faction === 'liberal' ? '自由派' : '法西斯阵营'}
-      </p>
+      <div className="intel-caption">
+        <ActionArt name="lens" />
+        仅总统可见
+      </div>
+      <IntelVerdict
+        testId={TESTIDS.secrethitlerInvestigationResultFaction}
+        player={intelPlayer(shown.content.seats, result.targetSeat)}
+        subjectLabel={secrethitlerSeatLabel(view, result.targetSeat)}
+        link="："
+        verdict={{
+          seat: result.targetSeat,
+          label: result.faction === 'liberal' ? '自由派' : '法西斯阵营',
+          tone: 'neutral',
+        }}
+      />
+      <p className="ink-aside">只有你能查看阵营，调查不揭示具体身份。</p>
     </DecisionDialog>
   );
 }
@@ -447,7 +476,7 @@ export function SecrethitlerBoardInfo({
     <>
       {embedded ? (
         <>
-          <p>{`秘密希特勒（${state.config.numberOfPlayers}人）`}</p>
+          <PolicyPreview playerCount={state.config.numberOfPlayers} />
           {board}
           <RoomGameSettings settings={settings} />
         </>

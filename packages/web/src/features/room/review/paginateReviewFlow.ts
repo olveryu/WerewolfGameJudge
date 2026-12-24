@@ -37,27 +37,40 @@ const NARROWEST_WINDOW_WIDTH = 320;
 /** Estimated block height one page may hold. */
 export const REVIEW_PAGE_FLOW_BUDGET = 4000;
 
-/**
- * The review renderer's tokens (`theme/tokens.css`, applied in `review.css`):
- * `.review-body` gaps and padding, `.review-caption`, `.review-paragraph`,
- * `.review-divider`.
- */
+// The exported bitmap has a print scale independent of the reader's screen text size.
+const SPACE_MICRO = 2;
 const SPACE_TIGHT = 4;
 const SPACE_SMALL = 8;
 const SPACE_MEDIUM = 16;
 const SPACE_LARGE = 24;
 const BORDER_WIDTH_THICK = 2;
-const FONT_CAPTION = 12;
-const LINE_CAPTION = 16;
+const BORDER_WIDTH = 1;
+const FONT_CAPTION = 14;
+const LINE_CAPTION = 20;
 const FONT_BODY = 16;
 const LINE_BODY = 24;
 
-const PAGE_PADDING = SPACE_LARGE * 2;
+/** Print tokens scoped to the captured article. The screen keeps the reader's rem scale. */
+export const reviewPrintStyle = {
+  micro: `${SPACE_MICRO}px`,
+  tight: `${SPACE_TIGHT}px`,
+  small: `${SPACE_SMALL}px`,
+  medium: `${SPACE_MEDIUM}px`,
+  large: `${SPACE_LARGE}px`,
+  border: `${BORDER_WIDTH}px`,
+  divider: `${BORDER_WIDTH_THICK}px`,
+  caption: `${FONT_CAPTION}px`,
+  captionLine: LINE_CAPTION / FONT_CAPTION,
+  body: `${FONT_BODY}px`,
+  bodyLine: LINE_BODY / FONT_BODY,
+} as const;
+
+const PAGE_PADDING = (SPACE_LARGE + BORDER_WIDTH) * 2;
 const TEXT_WIDTH = resolvePanelDialogWidth(NARROWEST_WINDOW_WIDTH) - PAGE_PADDING;
 const IMAGE_WIDTH = PANEL_DIALOG_MAX_WIDTH - PAGE_PADDING;
 
-function lineCount(text: string, fontSize: number): number {
-  const glyphsPerLine = Math.max(1, Math.floor(TEXT_WIDTH / fontSize));
+function lineCount(text: string, fontSize: number, width = TEXT_WIDTH): number {
+  const glyphsPerLine = Math.max(1, Math.floor(width / fontSize));
   return text
     .split('\n')
     .reduce(
@@ -75,7 +88,7 @@ function captionHeight(caption: string | null): number {
 export function estimateFlowBlockHeight(block: ReviewFlowBlock): number {
   switch (block.kind) {
     case 'section':
-      return lineCount(block.title, FONT_CAPTION) * LINE_CAPTION;
+      return lineCount(block.title, FONT_BODY + SPACE_MICRO, TEXT_WIDTH - SPACE_SMALL) * LINE_BODY;
     case 'divider':
       return BORDER_WIDTH_THICK + SPACE_SMALL;
     case 'paragraph':
@@ -107,11 +120,12 @@ export function paginateReviewFlow(
   let height = 0;
   for (const group of groups) {
     if (group.length === 0) throw new Error('[FAIL-FAST] A review flow group needs a block');
-    const added = (page.length === 0 ? 0 : SPACE_MEDIUM) + groupHeight(group);
+    const measured = groupHeight(group);
+    const added = (page.length === 0 ? 0 : SPACE_MEDIUM) + measured;
     if (page.length > 0 && height + added > REVIEW_PAGE_FLOW_BUDGET) {
       pages.push(page);
       page = [...group];
-      height = groupHeight(group);
+      height = measured;
       continue;
     }
     page.push(...group);

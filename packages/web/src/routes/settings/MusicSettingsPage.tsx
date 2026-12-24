@@ -7,6 +7,7 @@ import { useLocation, useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
@@ -16,20 +17,21 @@ import {
   BGM_TRACKS,
   type BgmTrackEntry,
   type BgmTrackSetting,
+  playbackSource,
+  resolveBgmTrackUrls,
 } from '@/features/product/model/BgmCatalog';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { reportAudioPreviewFailure } from '@/features/settings/audioPreviewFailure';
 import { audioSettings } from '@/features/settings/audioSettings';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
 import { type ClientGameAudioPreview, loadClientGameAudioPreviews } from '@/games/catalog';
+import { prepareAudio } from '@/platform/assets/preload';
 import type { AudioPreviewPlayback, AudioService } from '@/services/infra/AudioService';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { createLogger } from '@/utils/logger';
 import IconMusicalNotes from '~icons/ion/musical-notes';
-import IconPlayCircle from '~icons/ion/play-circle';
 import IconShuffle from '~icons/ion/shuffle';
-import IconStopCircle from '~icons/ion/stop-circle';
 import IconVolumeHigh from '~icons/ion/volume-high';
 import IconVolumeLow from '~icons/ion/volume-low';
 
@@ -138,7 +140,7 @@ function TrackRow({
         size="lg"
         active={isPreviewing}
         label={isPreviewing ? `停止试听 ${track.label}` : `试听 ${track.label}`}
-        icon={isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
+        icon={<InkIcon name={isPreviewing ? 'stop' : 'play'} />}
         onClick={onPreviewToggle}
       />
     </div>
@@ -159,6 +161,17 @@ function BgmSection({
   const previewingTrack = isBgmPlaying ? requestedPreview : null;
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
   const previewActiveRef = useRef(false);
+
+  useEffect(() => {
+    if (!settings.bgmEnabled) return;
+    const probe = document.createElement('audio');
+    const candidates = resolveBgmTrackUrls(settings.bgmTrack).slice(0, 2);
+    return prepareAudio(
+      candidates.map((url) => playbackSource(probe, url)),
+      'music preview',
+      'later',
+    ).release;
+  }, [settings.bgmEnabled, settings.bgmTrack]);
 
   useEffect(
     () => () => {
@@ -261,7 +274,7 @@ function BgmSection({
               size="lg"
               active
               label="停止试听"
-              icon={<IconStopCircle aria-hidden />}
+              icon={<InkIcon name="stop" />}
               onClick={stopPreview}
             />
           </div>
@@ -291,6 +304,15 @@ function GameAudioSection({
   >(null);
   // A fresh object per invocation, so a stopped invocation's completion cannot clear a restart.
   const activePlaybackRef = useRef<{ readonly preview: ClientGameAudioPreview } | null>(null);
+  useEffect(
+    () =>
+      prepareAudio(
+        previews.map((preview) => preview.url),
+        'voice preview',
+        'current',
+      ).release,
+    [previews],
+  );
 
   useEffect(
     () => () => {
@@ -359,7 +381,7 @@ function GameAudioSection({
               size="sm"
               onClick={() => togglePreview(preview)}
             >
-              {isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
+              <InkIcon name={isPreviewing ? 'stop' : 'play'} />
               <span>{isPreviewing ? '停止试听' : preview.label}</span>
             </Button>
           );
@@ -385,7 +407,12 @@ export function MusicSettingsContent() {
     staleTime: Infinity,
   });
   const location = useLocation();
-  if (audio.isPending) return <p className="settings-content">正在加载音频</p>;
+  if (audio.isPending)
+    return (
+      <p role="status" className="settings-content">
+        正在加载音频
+      </p>
+    );
   if (audio.isError) {
     // The audio service load is cached for the page's lifetime (`cacheLoad`) and the rest of the
     // load is synchronous, so running it again fails the same way; the way out is a reload.

@@ -5,11 +5,11 @@ import { Fragment, type Key, type ReactNode } from 'react';
 import { AppDialog } from '@/components/AppDialog';
 import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { type GroupHold, useGroupHold } from '@/components/keyGroup';
 import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
 import { WholeTermsText } from '@/components/WholeTermsText';
 import { TESTIDS } from '@/testids';
-import IconClose from '~icons/ion/close';
 
 /**
  * How a decision ends; every decision states it. `keys`: the keys the user answers with (confirm
@@ -151,7 +151,7 @@ export function DecisionDialog({
                 <span className="decision-dialog-close">
                   <IconButton
                     label={closeButtonLabel}
-                    icon={<IconClose aria-hidden />}
+                    icon={<InkIcon name="close" />}
                     onClick={onCloseProp}
                     disabled={isHeld}
                     data-testid={closeButtonTestId}

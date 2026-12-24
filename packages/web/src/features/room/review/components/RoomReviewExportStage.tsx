@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { TESTIDS } from '@/testids';
 
+import { reviewPrintStyle } from '../paginateReviewFlow';
 import { type ReviewExportGate, ReviewExportGateContext } from '../reviewAssetStore';
 import type { RoomReviewDocument, RoomReviewPage } from '../types';
 import { ReviewDocumentView } from './ReviewDocumentView';
@@ -117,7 +118,25 @@ export function RoomReviewExportStage({
   }, [expectedImages, imageStates, request, stagedPages]);
 
   return (
-    <div className="review-export-stage" aria-hidden inert>
+    <div
+      className="review-export-stage"
+      aria-hidden
+      inert
+      style={{
+        '--review-print-width': `${width}px`,
+        '--space-micro': reviewPrintStyle.micro,
+        '--space-tight': reviewPrintStyle.tight,
+        '--space-small': reviewPrintStyle.small,
+        '--space-medium': reviewPrintStyle.medium,
+        '--space-large': reviewPrintStyle.large,
+        '--border-width': reviewPrintStyle.border,
+        '--border-width-thick': reviewPrintStyle.divider,
+        '--font-secondary': reviewPrintStyle.caption,
+        '--line-secondary': reviewPrintStyle.captionLine,
+        '--font-body': reviewPrintStyle.body,
+        '--line-body': reviewPrintStyle.bodyLine,
+      }}
+    >
       <ReviewExportGateContext value={gate}>
         {stagedPages.map(({ page, pageIndex }) => {
           const { key } = page;
@@ -128,7 +147,7 @@ export function RoomReviewExportStage({
                 if (node === null) nodesRef.current.delete(key);
                 else nodesRef.current.set(key, node);
               }}
-              style={{ width }}
+              className="review-print-page"
               data-testid={TESTIDS.roomReviewStagePage(key)}
             >
               <ReviewDocumentView

@@ -34,17 +34,17 @@ describe('DRAWGUESS_RULES', () => {
     );
     expect(texts).toContain(`${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒作画`);
     expect(texts).toContain(
-      `画手有 ${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒作画。第一人猜中后剩余时间最多留 ${DRAWGUESS_FIRST_GUESS_REMAINING_CAP_SECONDS} 秒；除画手外全部猜中后 ${DRAWGUESS_ALL_GUESSED_REMAINING_SECONDS} 秒结束本轮。画布提供画笔、橡皮、直线、矩形、椭圆和填充工具；作画不许写字、写数字，这是房间规则。`,
+      `画手有 ${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒作画。第一人猜中后剩余时间最多留 ${DRAWGUESS_FIRST_GUESS_REMAINING_CAP_SECONDS} 秒。除画手外全部猜中后 ${DRAWGUESS_ALL_GUESSED_REMAINING_SECONDS} 秒结束本轮。画布提供画笔、橡皮、直线、矩形、椭圆和填充工具。作画不许写字、写数字，这是房间规则。`,
     );
     expect(texts).toContain(
-      `猜中得 ${DRAWGUESS_GUESS_BASE_SCORE} 分保底 + 最高 ${DRAWGUESS_GUESS_SPEED_BONUS_MAX} 分速度加成：开局即猜中得 ${DRAWGUESS_GUESS_BASE_SCORE + DRAWGUESS_GUESS_SPEED_BONUS_MAX} 分，压哨猜中得 ${DRAWGUESS_GUESS_BASE_SCORE} 分。速度按作画开始时间计算，倒计时被压缩不影响得分。`,
+      `猜中得 ${DRAWGUESS_GUESS_BASE_SCORE} 分保底 + 最高 ${DRAWGUESS_GUESS_SPEED_BONUS_MAX} 分速度加成。开局即猜中得 ${DRAWGUESS_GUESS_BASE_SCORE + DRAWGUESS_GUESS_SPEED_BONUS_MAX} 分，压哨猜中得 ${DRAWGUESS_GUESS_BASE_SCORE} 分。速度按作画开始时间计算，倒计时被压缩不影响得分。`,
     );
     expect(texts).toContain('画手得分看难度');
     expect(texts).toContain(
-      `首个猜中者得分的一半归画手，之后每多一人猜中加 ${DRAWGUESS_DRAWER_FLAT_AFTER_FIRST} 分，单轮封顶 ${DRAWGUESS_DRAWER_ROUND_CAP} 分；全员猜中则画手本轮 0 分（画得太简单）。无人猜中则画手 0 分。`,
+      `首个猜中者得分的一半归画手。之后每多一人猜中加 ${DRAWGUESS_DRAWER_FLAT_AFTER_FIRST} 分，单轮封顶 ${DRAWGUESS_DRAWER_ROUND_CAP} 分。全员猜中则画手本轮 0 分（画得太简单）。无人猜中则画手 0 分。`,
     );
     expect(texts).toContain(
-      `猜题者看到题目字数和拼音首字母占位（如「3个字 · d _ _」），每 ${DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS} 秒揭示一个首字母，始终至少留一个不揭示。`,
+      `猜题者看到题目字数和拼音首字母占位（如「3个字 · d _ _」）。每 ${DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS} 秒揭示一个首字母，始终至少留一个不揭示。`,
     );
     expect(texts).toContain(
       `作画倒计时结束后公布答案，结算展示 ${DRAWGUESS_ROUND_END_SECONDS} 秒后自动进入下一轮。房主可在菜单中重新开始，清除本局画作、猜词记录和比分，保留座位和设置并返回大厅，不发完成奖励。`,

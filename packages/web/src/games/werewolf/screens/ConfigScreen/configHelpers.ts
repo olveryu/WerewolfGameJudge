@@ -142,19 +142,18 @@ export const computeTotalCount = (
   variantOverrides?: VariantOverrides,
 ): number => getPlayerCount(selectionToRoles(selection, variantOverrides));
 
-/** Expand a RoleSlot into an array of {key, label} for rendering chips */
+/** Keep selection on the original slot while the displayed role follows its variant. */
 export const expandSlotToChipEntries = (
   slot: RoleSlot,
   variantOverrides?: VariantOverrides,
-): { key: string; label: string; hasVariants: boolean }[] => {
+): { key: string; roleId: RoleId; hasVariants: boolean }[] => {
   const count = slot.count ?? 1;
   const activeRoleId = variantOverrides?.[slot.roleId] ?? slot.roleId;
-  const label = getRoleCard(activeRoleId).displayName;
   const hasVariants = slot.variants !== undefined && slot.variants.length > 0;
 
   return Array.from({ length: count }, (_, i) => ({
     key: slotSelectionKey(slot.roleId, i),
-    label,
+    roleId: activeRoleId,
     hasVariants,
   }));
 };

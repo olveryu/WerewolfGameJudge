@@ -8,7 +8,9 @@
  */
 
 import {
+  DECRYPTO_CODE_LENGTH,
   DECRYPTO_CODES,
+  DECRYPTO_MARK_LIMIT,
   DECRYPTO_MAX_ROUNDS,
   DECRYPTO_TEAMS,
   type DecryptoCode,
@@ -21,6 +23,7 @@ import {
   getDecryptoEnding,
 } from '@game-judge/game-engine/games/decrypto/public';
 
+import type { ReadingFacts } from '@/components/ReadingRows';
 import type { TeamTone } from '@/theme/colors';
 
 export const DECRYPTO_TEAM_NAMES: Readonly<Record<DecryptoTeam, string>> = {
@@ -101,7 +104,7 @@ export type DecryptoTaskWork =
   | { readonly kind: 'tiebreakJudge'; readonly team: DecryptoTeam }
   /** `team`: the team whose guesses the host is judging now. */
   | { readonly kind: 'tiebreakPublic'; readonly team: DecryptoTeam }
-  | { readonly kind: 'ended'; readonly winner: DecryptoTeam | null };
+  | { readonly kind: 'ended'; readonly winner: DecryptoTeam | null; readonly facts: ReadingFacts };
 
 export interface DecryptoTask {
   /** Null where the screen has no steps (tiebreak submission, the end). */
@@ -112,7 +115,7 @@ export interface DecryptoTask {
   /** The secondary line under the sentence; null when nothing helps. */
   readonly sub: string | null;
   /** The rules aside opened from the head's 「?」; null hides the 「?」. */
-  readonly help: string | null;
+  readonly help: readonly string[] | null;
   /** Whom the room waits for, named by seat or team; null when this viewer is the one to act. */
   readonly waitingFor: string | null;
   readonly work: DecryptoTaskWork;
@@ -183,10 +186,10 @@ function summarizeDecryptoRound(game: DecryptoGame): string {
   return game.round === 1 ? '两队都解对了，没有记分' : '两队都解对，也都没被拦截，没有记分';
 }
 
-/** The ended headline and its one-sentence reason. */
+/** Explain the engine's judgement without deciding the winner again. */
 function describeDecryptoOutcome(game: DecryptoGame): {
   readonly headline: string;
-  readonly reason: string;
+  readonly facts: ReadingFacts;
 } {
   const outcome = game.outcome;
   // The engine ends a game only with an outcome (roundCommands: finished.outcome !== null).
@@ -197,33 +200,38 @@ function describeDecryptoOutcome(game: DecryptoGame): {
   const blueJudged = game.tiebreakJudgements.blue;
   const purpleJudged = game.tiebreakJudgements.purple;
   if (blueJudged !== null && purpleJudged !== null) {
-    const blue = blueJudged.filter(Boolean).length;
-    const purple = purpleJudged.filter(Boolean).length;
     return {
       headline,
-      reason:
-        blue === purple
-          ? `比分持平，加赛两队都猜对 ${blue} 个`
-          : `比分持平，加赛蓝队猜对 ${blue} 个，紫队 ${purple} 个`,
+      facts: [
+        ['判定', '比分持平，进入加赛'],
+        ['蓝队', `猜对 ${blueJudged.filter(Boolean).length} 个`],
+        ['紫队', `猜对 ${purpleJudged.filter(Boolean).length} 个`],
+      ],
     };
   }
-  const triggers: string[] = [];
+  const facts: [string, string][] = [];
   for (const team of DECRYPTO_TEAMS) {
-    if (game.interceptions[team] >= 2) triggers.push(`${DECRYPTO_TEAM_NAMES[team]}拦截满 2 次`);
-    if (game.miscommunications[team] >= 2) triggers.push(`${DECRYPTO_TEAM_NAMES[team]}误解满 2 次`);
+    if (game.interceptions[team] >= DECRYPTO_MARK_LIMIT)
+      facts.push([`${DECRYPTO_TEAM_NAMES[team]}拦截`, `满 ${DECRYPTO_MARK_LIMIT} 次`]);
+    if (game.miscommunications[team] >= DECRYPTO_MARK_LIMIT)
+      facts.push([`${DECRYPTO_TEAM_NAMES[team]}误解`, `满 ${DECRYPTO_MARK_LIMIT} 次`]);
   }
-  if (triggers.length === 0) triggers.push(`${DECRYPTO_MAX_ROUNDS} 轮打完`);
+  if (facts.length === 0) facts.push(['轮次', `${DECRYPTO_MAX_ROUNDS} 轮打完`]);
   // A game ended outside the tiebreak has settled at least one round, so it has an ending.
   const ending = getDecryptoEnding(game);
   if (ending === null)
     throw new Error(`[FAIL-FAST] Decrypto ended with no settled round (round ${game.round})`);
   // Only a points decision explains itself with the margin; a direct win names its condition.
-  if (!ending.byPoints) return { headline, reason: triggers.join('，') };
-  const margin = (team: DecryptoTeam) => game.interceptions[team] - game.miscommunications[team];
-  return {
-    headline,
-    reason: `${triggers.join('，')}；按拦截数减误解数：蓝队 ${margin('blue')}，紫队 ${margin('purple')}`,
-  };
+  if (ending.byPoints) {
+    facts.push(['判定', '按拦截数减误解数']);
+    for (const team of DECRYPTO_TEAMS) {
+      facts.push([
+        DECRYPTO_TEAM_NAMES[team],
+        `${game.interceptions[team] - game.miscommunications[team]} 分`,
+      ]);
+    }
+  }
+  return { headline, facts };
 }
 
 const ROUND_STEPS = [
@@ -294,7 +302,7 @@ function deriveEncrypt(input: DecryptoTaskInput): DecryptoTask {
       role: seatedRole(true, myTeam),
       sentence: '按顺序给每个词写提示',
       sub: null,
-      help: '每条提示对应密码里一个号码的词。提示要让队友想到，又别让对方看出是哪个词。',
+      help: ['每条提示对应密码里一个号码的词。', '提示要让队友想到，又别让对方看出是哪个词。'],
       waitingFor: null,
       work: { kind: 'clues', team: myTeam },
     };
@@ -304,7 +312,10 @@ function deriveEncrypt(input: DecryptoTaskInput): DecryptoTask {
     role: seatedRole(false, myTeam),
     sentence: `等${encryptorName(input, myTeam)}写线索`,
     sub: null,
-    help: '出题人会按密码顺序给 3 条提示，你们再根据提示猜出 3 个号码。',
+    help: [
+      `出题人会按密码顺序给 ${DECRYPTO_CODE_LENGTH} 条提示。`,
+      `你们再根据提示猜出 ${DECRYPTO_CODE_LENGTH} 个号码。`,
+    ],
     waitingFor: encryptorName(input, myTeam),
     work: { kind: 'waiting' },
   };
@@ -360,7 +371,11 @@ function deriveGuess(input: DecryptoTaskInput): DecryptoTask {
       role: seatedRole(false, myTeam),
       sentence: '猜我方密码',
       sub: '点一格，再按号码',
-      help: '每条线索对应我方一个词。按顺序选出 3 个号码；全队商量好再交，只能交一次。',
+      help: [
+        '每条线索对应我方一个词。',
+        `按顺序选出 ${DECRYPTO_CODE_LENGTH} 个号码。`,
+        '全队商量好再交，只能交一次。',
+      ],
       waitingFor: null,
       work: { kind: 'decode', team: myTeam },
     };
@@ -371,7 +386,10 @@ function deriveGuess(input: DecryptoTaskInput): DecryptoTask {
     role: { label: `拦截${opponentName}`, team: opponent },
     sentence: `猜${opponentName}的密码`,
     sub: `${opponentName}${isDecryptoGuessDone(submissions, opponent, game.round) ? '已交' : '还没交'}`,
-    help: `每一列是${opponentName}这个号码以前的线索；3 个号码全猜中，我方记 1 次拦截。`,
+    help: [
+      `每一列是${opponentName}这个号码以前的线索。`,
+      `${DECRYPTO_CODE_LENGTH} 个号码全猜中，我方记 1 次拦截。`,
+    ],
     waitingFor: null,
     work: { kind: 'intercept', team: opponent },
   };
@@ -491,16 +509,17 @@ function deriveTiebreakJudge(input: DecryptoTaskInput): DecryptoTask {
 export function deriveDecryptoTask(input: DecryptoTaskInput): DecryptoTask {
   const { game } = input;
   if (input.isEnded) {
-    const { headline, reason } = describeDecryptoOutcome(game);
+    const { headline, facts } = describeDecryptoOutcome(game);
     return {
       steps: null,
       role: null,
       sentence: headline,
-      sub: reason,
+      sub: null,
       help: null,
       waitingFor: null,
       work: {
         kind: 'ended',
+        facts,
         winner: game.outcome === 'blue' || game.outcome === 'purple' ? game.outcome : null,
       },
     };

@@ -23,7 +23,7 @@ import {
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
-import { pressPromptButton, readPromptText } from '../helpers/prompts';
+import { expectRecognitionSeats, pressPromptButton, readPromptText } from '../helpers/prompts';
 import { RoomPage } from '../pages/RoomPage';
 
 /**
@@ -314,10 +314,8 @@ test.describe('Werewolf Night — Special Roles: Hidden Wolf & Crow', () => {
           revealPrivateStatus: true,
         });
 
-        // Read the view — should show wolf teammate seat numbers (1-indexed display)
-        const hwReveal = await readPromptText(pages[hiddenWolfIdx]!, '狼同伴');
         const wolfSeat = roleMap.get(wolfIdx)!.seat;
-        expect(hwReveal).toContain(`${wolfSeat + 1}号`);
+        await expectRecognitionSeats(pages[hiddenWolfIdx]!, '狼同伴', [wolfSeat]);
         // The view's 知道了 submits the step.
         await dismissPrompt(pages[hiddenWolfIdx]!, { title: '狼同伴', command: STEP_SUBMIT });
 

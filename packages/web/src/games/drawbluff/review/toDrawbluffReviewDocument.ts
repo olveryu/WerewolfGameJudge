@@ -124,7 +124,7 @@ export function toDrawbluffReviewDocument(input: {
   });
   return {
     roundKey: `game-${state.gameSequence}`,
-    kicker: `🎮 第 ${state.gameSequence} 局 · 终局`,
+    kicker: `第 ${state.gameSequence} 局 · 终局`,
     fileStem: `${DRAWBLUFF_GAME_TYPE}-${roomCode}-${state.gameSequence}`,
     footer: REVIEW_GENERATED_FOOTER,
     pages: [ranking, ...pages],

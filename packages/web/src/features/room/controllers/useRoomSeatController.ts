@@ -10,6 +10,7 @@ import {
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
 import type { RoomSeatPendingAction } from '@/features/room/model/RoomSeatConfirmation';
+import { SEAT_ACTION_LABELS } from '@/features/room/model/RoomSeatTap';
 import { REENTER_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import { handleError } from '@/utils/errorPipeline';
@@ -69,15 +70,6 @@ function assertSeat(seat: number): void {
   }
 }
 
-function getActionLabel(action: RoomSeatPendingAction): '入座' | '换座' {
-  switch (action.kind) {
-    case 'take':
-      return '入座';
-    case 'move':
-      return '换座';
-  }
-}
-
 export function useRoomSeatController<TState extends BaseGameState<string>>({
   currentSeat,
   takeSeat,
@@ -125,7 +117,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
       throw new Error(`Cannot confirm room seat action while controller is ${state.kind}`);
     }
     const action = state.action;
-    const label = getActionLabel(action);
+    const label = SEAT_ACTION_LABELS[action.kind];
     if (submissionRef.current !== null) {
       throw new RoomOperationConflictError(label, submissionRef.current);
     }

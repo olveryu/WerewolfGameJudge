@@ -1,4 +1,9 @@
-import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameStatsPanel';
+import {
+  GameStatsGroup,
+  GameStatsNote,
+  GameStatsPanel,
+  GameStatsRow,
+} from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { usePictionaryPublicStats } from '../hooks/usePictionaryPublicStats';
@@ -23,8 +28,10 @@ export function PictionaryStatsPanel({ userId, onGamesPlayedChange }: GameStatsP
     >
       {data !== undefined && (
         <>
-          <GameStatsRow label="写词" value={`${data.textSubmissions}次`} />
-          <GameStatsRow label="作画" value={`${data.drawingSubmissions}次`} />
+          <GameStatsGroup icon="brush">
+            <GameStatsRow label="写词" value={`${data.textSubmissions}次`} />
+            <GameStatsRow label="作画" value={`${data.drawingSubmissions}次`} />
+          </GameStatsGroup>
           <GameStatsNote>只记录已结算对局中的创作，不设胜负。</GameStatsNote>
         </>
       )}

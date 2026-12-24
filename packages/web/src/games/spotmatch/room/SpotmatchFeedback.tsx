@@ -6,6 +6,7 @@
 import { SPOTMATCH_SUCCESS_PAUSE_MS } from '@game-judge/game-engine/games/spotmatch/public';
 import type { Ref } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 
@@ -30,25 +31,18 @@ export function SpotmatchFeedbackPanel({
     feedback.kind === 'success' ? 'success' : feedback.kind === 'wrong' ? 'danger' : 'neutral';
   const content = (
     <div className="spotmatch-feedback" key={`${feedback.kind}:${feedback.until}`}>
-      <svg
+      <ActionArt
         className="spotmatch-feedback-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="10" />
-        <path
-          d={
-            feedback.kind === 'success'
-              ? 'm6 12 4 4 8-8'
-              : feedback.kind === 'wrong'
-                ? 'm8 8 8 8m0-8-8 8'
-                : 'M8 12h8m-4-4v8'
-          }
-        />
-      </svg>
+        name={
+          feedback.kind === 'success'
+            ? 'check'
+            : feedback.kind === 'wrong'
+              ? 'ban'
+              : feedback.kind === 'notice'
+                ? 'book'
+                : 'target'
+        }
+      />
       <div className="spotmatch-feedback-copy" role="status" aria-live="polite" aria-atomic="true">
         <strong>{feedback.title}</strong>
         <span className={hud ? 'visually-hidden' : undefined}>{feedback.detail}</span>

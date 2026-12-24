@@ -7,17 +7,13 @@ import {
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
+import { ActionArt } from '@/components/ActionArt';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import {
   RoomWaitingCard,
   type RoomWaitingCardBody,
 } from '@/features/room/components/RoomWaitingCard';
 import { TESTIDS } from '@/testids';
-import IconBrushOutline from '~icons/ion/brush-outline';
-import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
-import IconEyeOutline from '~icons/ion/eye-outline';
-import IconHourglassOutline from '~icons/ion/hourglass-outline';
-import IconImagesOutline from '~icons/ion/images-outline';
 
 import { PictionaryDrawingTask } from './PictionaryDrawingTask';
 import type { PictionaryTaskViewProps } from './PictionaryTaskLayout';
@@ -28,7 +24,7 @@ function getTransitionCard(state: PictionaryState): RoomWaitingCardBody {
   if (isPictionaryFinalStep(state)) {
     return {
       tone: 'neutral',
-      icon: <IconImagesOutline />,
+      icon: <ActionArt name="paint" />,
       title: '即将揭晓画册',
       keepOnline: false,
     };
@@ -36,7 +32,7 @@ function getTransitionCard(state: PictionaryState): RoomWaitingCardBody {
   const isNextDrawing = getPictionaryExpectedKind(state.stepIndex + 1) === 'drawing';
   return {
     tone: 'neutral',
-    icon: isNextDrawing ? <IconBrushOutline /> : <IconChatbubbleEllipsesOutline />,
+    icon: isNextDrawing ? <ActionArt name="paint" /> : <ActionArt name="speech" />,
     title: isNextDrawing ? '下一棒：画画' : '下一棒：猜词',
     detail: '马上交换任务，请不要透露刚才看到的内容。',
     keepOnline: false,
@@ -45,7 +41,7 @@ function getTransitionCard(state: PictionaryState): RoomWaitingCardBody {
 
 const SPECTATOR_CARD: RoomWaitingCardBody = {
   tone: 'neutral',
-  icon: <IconEyeOutline />,
+  icon: <ActionArt name="eye" />,
   title: '正在旁观接龙',
   detail: '本轮开始后加入的玩家可以等待揭晓。',
   keepOnline: false,
@@ -86,7 +82,7 @@ export function PictionaryTaskStage({
       <PictionaryWaitingCard
         card={{
           tone: 'neutral',
-          icon: <IconHourglassOutline />,
+          icon: <ActionArt name="sand" />,
           title: '正在抽题',
           keepOnline: false,
         }}

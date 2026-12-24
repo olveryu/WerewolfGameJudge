@@ -1,9 +1,11 @@
 .avalon-result-banner-image {
   display: block;
   width: 100%;
-  height: calc(var(--size-button-lg) * 3);
+  height: auto;
+  aspect-ratio: 2 / 1;
   object-fit: cover;
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
+  box-shadow: var(--surface-card-shadow);
 }
 
 .avalon-result-banner {
@@ -21,8 +23,8 @@
 .avalon-vote-result-eyebrow {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
   letter-spacing: 0.1em;
   text-align: center;
@@ -40,8 +42,10 @@
 .avalon-result-summary {
   margin: 0;
   padding: var(--space-small);
-  border-radius: var(--radius-inset);
+  border-inline-start: var(--border-width-highlight) solid var(--color-primary);
+  border-radius: var(--radius-tight);
   background: var(--color-primary-a6);
+  background-image: var(--surface-card-texture);
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -57,8 +61,8 @@
 .avalon-vote-section-title {
   margin: 0 0 var(--space-small);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -78,8 +82,9 @@
   min-width: 0;
   padding: var(--space-small);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-inset);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
@@ -90,10 +95,11 @@
   place-items: center;
   width: var(--size-avatar-xs);
   height: var(--size-avatar-xs);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
+  border: var(--border-width) solid currentColor;
   background: var(--color-background);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -110,7 +116,7 @@
 .avalon-vote-ballot {
   flex: none;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -128,8 +134,9 @@
   gap: var(--space-tight);
   margin-top: var(--space-small);
   padding: var(--space-small) var(--space-medium);
-  border-radius: var(--radius-inset);
+  border-radius: var(--radius-tight);
   background: var(--color-background);
+  background-image: var(--surface-card-texture);
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -146,6 +153,7 @@
 }
 
 .avalon-vote-progress {
+  mask: var(--brush-mask);
   width: 100%;
   height: var(--space-tight);
   border: 0;
@@ -172,8 +180,8 @@
 .avalon-vote-hint {
   margin: 0 0 var(--space-tight);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 

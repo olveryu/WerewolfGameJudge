@@ -7,9 +7,9 @@ import { SheetTitle } from '@/components/BottomSheet';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
-import IconCheckmark from '~icons/ion/checkmark';
 
 /**
  * How many seats the sheet takes: exactly `size` (a team or a nominee), any number (an access
@@ -179,7 +179,7 @@ function useRoomPlayerPick({
                 onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
               >
                 <span className="room-player-pick-checkbox" aria-hidden>
-                  {checked && <IconCheckmark />}
+                  {checked && <InkIcon name="check" />}
                 </span>
                 <span className="room-player-pick-label">{player.label}</span>
                 {player.tag !== null && <span className="room-player-pick-tag">{player.tag}</span>}

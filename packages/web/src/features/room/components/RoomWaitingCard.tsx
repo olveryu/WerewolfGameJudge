@@ -4,10 +4,8 @@ import './RoomWaitingCard.css';
 
 import type { ReactNode } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { PlacedHeading } from '@/components/SectionHeading';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
-import IconInformationCircleOutline from '~icons/ion/information-circle-outline';
 
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
 
@@ -56,7 +54,7 @@ export function RoomWaitingCard(props: RoomWaitingCardProps) {
     return (
       <RoomStagePanel tone="success" density="compact" data-testid={props.testId}>
         <p className="room-waiting-card-inline">
-          <IconCheckmarkCircle aria-hidden />
+          <InkIcon name="check" />
           {props.title}
         </p>
       </RoomStagePanel>
@@ -73,18 +71,18 @@ export function RoomWaitingCard(props: RoomWaitingCardProps) {
               {icon}
             </span>
             <PlacedHeading className="room-waiting-card-title">{title}</PlacedHeading>
-            {detail !== undefined && <p className="room-waiting-card-detail">{detail}</p>}
             {selfStatus !== undefined && (
               <p className="room-waiting-card-self">
-                <IconCheckmark aria-hidden />
+                <InkIcon name="check" />
                 {selfStatus}
               </p>
             )}
+            {detail !== undefined && <p className="room-waiting-card-detail">{detail}</p>}
           </div>
           {action !== undefined && <div className="room-waiting-card-action">{action}</div>}
           {keepOnline !== false && (
             <p className="room-waiting-card-keep-online" data-look={keepOnline}>
-              <IconInformationCircleOutline aria-hidden />
+              <InkIcon name="info" />
               {ROOM_KEEP_ONLINE_TEXT}
             </p>
           )}

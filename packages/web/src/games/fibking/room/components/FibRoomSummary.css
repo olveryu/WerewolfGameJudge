@@ -3,9 +3,11 @@
   align-items: center;
   gap: var(--space-tight);
   margin: var(--space-small) 0 0;
+  padding-inline-start: var(--space-small);
+  border-inline-start: var(--border-width-thick) solid currentColor;
   color: var(--color-primary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 

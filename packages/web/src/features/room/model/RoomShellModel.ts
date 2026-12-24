@@ -38,6 +38,7 @@ export interface RoomHeaderModel {
 
 export interface RoomSeatBoardModel {
   readonly source: RoomSeatDataSource;
+  readonly emptySeatAction: 'take' | 'move';
   /**
    * Dimmed for the game's reason or the seat request (`createRoomShellModel`); the board also dims
    * while the room's key group has a command in flight (`RoomSeatBoard`).

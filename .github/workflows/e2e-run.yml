@@ -14,15 +14,13 @@ name: Internal · E2E Runner
 #   browsers, their system libraries and fonts; nothing is installed with apt on
 #   the runner. suite: e2e runs e2e/specs through scripts/playwright-image.mjs.
 # - suite: visual runs the screenshot gate (e2e/visual) through
-#   scripts/e2e-visual.mjs; ci-tests.yml's e2e-visual job compares, e2e-visual.yml
-#   (manual) compares or rewrites the baselines.
+#   scripts/e2e-visual.mjs. Only a successful render contributes candidates to the comparison.
 
 on:
   workflow_call:
     inputs:
       specs:
-        description: 'Space-separated spec filenames under e2e/specs/ (e.g. "avalon.spec.ts fibking.spec.ts")'
-        required: true
+        description: 'Required only for functional runs: space-separated filenames under e2e/specs/.'
         type: string
       shard:
         description: 'Shard label used for artifact names and the failure-bundle shard tag (e.g. "1", "single")'
@@ -46,11 +44,6 @@ on:
       visual-shard:
         description: 'Playwright shard within the visual project (current/total).'
         type: string
-      update-snapshots:
-        description: 'visual only: generate and upload only this shard’s baselines.'
-        required: false
-        default: false
-        type: boolean
 
 jobs:
   run:
@@ -71,8 +64,21 @@ jobs:
           SUITE: ${{ inputs.suite }}
         run: |
           case "$SUITE" in
-            e2e) dir=e2e/specs ;;
-            visual) dir=e2e/visual ;;
+            e2e)
+              if [[ ! "$SPECS" =~ [^[:space:]] ]]; then
+                echo "::error::Missing functional specs"
+                exit 1
+              fi
+              dir=e2e/specs
+              ;;
+            visual)
+              # Playwright discovers the complete visual suite, not a hand-maintained file list.
+              if [[ -n "$SPECS" ]] || ! compgen -G 'e2e/visual/*.spec.ts' >/dev/null; then
+                echo "::error::Visual runs require automatic discovery of e2e/visual/*.spec.ts"
+                exit 1
+              fi
+              exit 0
+              ;;
             *)
               echo "::error::Unknown suite: $SUITE (expected e2e or visual)"
               exit 1
@@ -157,22 +163,16 @@ jobs:
       - name: Run visual gate (shard ${{ inputs.shard }})
         if: inputs.suite == 'visual'
         env:
-          SPECS: ${{ inputs.specs }}
-          UPDATE: ${{ inputs.update-snapshots }}
           E2E_ASSET_ORIGIN_PORT: '8082'
           PROJECT: ${{ inputs.visual-project }}
           SHARD: ${{ inputs.visual-shard }}
         run: |
           args=(--project="${PROJECT:?Missing visual project}" --shard="${SHARD:?Missing visual shard}")
-          if [ "$UPDATE" = "true" ]; then
-            # Untouched files from checkout must never shadow another shard's new screenshots.
-            mv e2e/visual/__screenshots__ "$RUNNER_TEMP/previous-baselines"
-            args+=(--update)
-          fi
-          node scripts/e2e-visual.mjs $SPECS "${args[@]}"
+          # Never seed candidates from checkout. A missing scene must fail completeness checks.
+          mv e2e/visual/__screenshots__ "$RUNNER_TEMP/previous-baselines"
+          node scripts/e2e-visual.mjs --update "${args[@]}"
 
-      # Expected, actual and diff PNGs of every failed comparison: plain images
-      # that open on a phone straight from the run page.
+      # Rendering and assertion errors are separate from pixel differences.
       - name: Upload visual diffs
         uses: actions/upload-artifact@v7.0.2
         if: inputs.suite == 'visual' && failure()
@@ -184,7 +184,7 @@ jobs:
 
       - name: Upload this shard's visual baselines
         uses: actions/upload-artifact@v7.0.2
-        if: inputs.suite == 'visual' && inputs.update-snapshots
+        if: inputs.suite == 'visual'
         with:
           name: visual-part-${{ inputs.shard }}
           path: e2e/visual/__screenshots__/

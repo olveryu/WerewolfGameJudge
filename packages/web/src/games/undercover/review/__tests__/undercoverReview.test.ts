@@ -113,7 +113,7 @@ describe('toUndercoverReviewDocument', () => {
   it('reviews a won round: verdict, words, identity wall and elimination order', () => {
     expect(toUndercoverReviewDocument(INPUT)).toEqual({
       roundKey: 'undercover-round:r1',
-      kicker: '🕵️ 本局 · 终局',
+      kicker: '本局 · 终局',
       fileStem: 'undercover-1234',
       footer: '本局复盘由对局记录自动生成',
       pages: [

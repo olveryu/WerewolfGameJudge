@@ -1,11 +1,11 @@
 /** Which Home picture this page load shows, and which one was shown last, so the next differs. */
 
 import { LAST_HOME_HERO_KEY } from '@/config/storageKeys';
-import { type HomeHeroId, isHomeHeroId, pickHomeHero } from '@/features/home/model/homeHero';
+import { type HomeHero, pickHomeHero } from '@/features/home/model/homeHero';
 import { storage } from '@/platform/storage/localStorage';
 
-/** This page load's picture, set on Home's first render; a reload starts over. */
-let thisLoad: HomeHeroId | undefined;
+/** Only a committed Home can set the picture for subsequent visits in this document. */
+let thisLoad: HomeHero | undefined;
 
 /**
  * This page load's picture: picked on Home's first render, among those other than the one
@@ -14,18 +14,13 @@ let thisLoad: HomeHeroId | undefined;
  * in the list (a picture retired since) counts as nothing shown yet. Reads only: Home records
  * the picture with `rememberHomeHero` once it has been shown.
  */
-export function homeHeroOfThisLoad(random: () => number): HomeHeroId {
-  if (thisLoad === undefined) {
-    const stored = storage.getString(LAST_HOME_HERO_KEY);
-    thisLoad = pickHomeHero(
-      random,
-      stored !== undefined && isHomeHeroId(stored) ? stored : undefined,
-    );
-  }
-  return thisLoad;
+export function homeHeroOfThisLoad(random: () => number): HomeHero {
+  return thisLoad ?? pickHomeHero(random, storage.getString(LAST_HOME_HERO_KEY));
 }
 
 /** Records the picture Home showed, so the next opening shows another one. */
-export function rememberHomeHero(id: HomeHeroId): void {
-  storage.set(LAST_HOME_HERO_KEY, id);
+export function rememberHomeHero(hero: HomeHero): void {
+  if (thisLoad === hero) return;
+  storage.set(LAST_HOME_HERO_KEY, hero.id);
+  thisLoad = hero;
 }

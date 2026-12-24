@@ -25,7 +25,7 @@ import type {
 import { FIB_DEFINITION_LABELS, getFibRoleName } from '../room/fibRoomAdapter';
 
 // The state carries no round ordinal, so the kicker names the round 本局.
-const KICKER = '💡 本局 · 终局';
+const KICKER = '本局 · 终局';
 const PAGE_KEY = 'round';
 const IDENTITIES_TITLE = '全员身份';
 const PICKS_TITLE = '点选记录';

@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import {
   type EncyclopediaRoleIntroActions,
   EncyclopediaRolesContent,
@@ -31,9 +32,7 @@ import type { WerewolfGuideRouteParams } from '@/games/werewolf/navigation/types
 import { parseWerewolfGuideRouteParams } from '@/games/werewolf/navigation/werewolfGameNavigation';
 import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
-import IconClose from '~icons/ion/close';
 import IconFilter from '~icons/ion/filter';
-import IconSearch from '~icons/ion/search';
 
 import { BoardsGuideContent } from './BoardsGuideContent';
 import { WEREWOLF_ENCYCLOPEDIA_SOURCE } from './werewolfEncyclopediaSource';
@@ -124,13 +123,15 @@ export function WerewolfEncyclopedia({
     <>
       <IconButton
         label="标签筛选"
+        variant="plain"
         icon={<IconFilter aria-hidden />}
         active={boardsTagFilter !== null}
         onClick={() => setBoardsTagFilterVisible(true)}
       />
       <IconButton
         label="搜索板子"
-        icon={boardsSearchVisible ? <IconClose aria-hidden /> : <IconSearch aria-hidden />}
+        variant="plain"
+        icon={boardsSearchVisible ? <InkIcon name="close" /> : <InkIcon name="search" />}
         onClick={toggleBoardsSearch}
       />
     </>

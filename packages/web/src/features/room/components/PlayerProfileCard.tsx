@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { useGroupHold } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { PanelOrSubpage } from '@/components/PanelDialog';
@@ -39,7 +40,6 @@ import {
 import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
 import { resolveResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
-import IconChevronForward from '~icons/ion/chevron-forward';
 
 import { ProfileEquipmentShowcase } from './ProfileEquipmentShowcase';
 import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
@@ -270,7 +270,7 @@ export function PlayerProfileCard({
                 data-testid={TESTIDS.playerProfileHistoryButton}
               >
                 历史对局
-                <IconChevronForward aria-hidden />
+                <InkIcon name="next" />
               </Button>
             </div>
             <NestedHeadings>

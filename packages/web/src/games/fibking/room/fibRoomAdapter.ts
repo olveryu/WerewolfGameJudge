@@ -36,6 +36,7 @@ import {
   hostMessageTask,
   hostMovesTask,
   projectViewingProgress,
+  restartConfirmation,
   seatShortageReason,
   viewedProgressReason,
   type ViewingProgress,
@@ -206,15 +207,9 @@ interface FibHostManagementInput {
 function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
   return buildResetToLobbyAction({
     category: input.state.phase === 'ended' ? 'host' : 'danger',
-    confirmation: {
-      title: '重新开始？',
-      body:
-        input.state.phase === 'ended'
-          ? '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-          : '保留座位、配置和已用词记录，清除本局并回到准备。本局中止，不结算完成奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
-    },
+    confirmation: restartConfirmation(input.state.phase === 'ended', {
+      keep: '座位、配置和已用词记录',
+    }),
     submit: input.restartGame,
   });
 }
@@ -543,7 +538,7 @@ export function getFibRoleName(role: FibRole): string {
 }
 
 /** 瞎掰王板子信息分组：大聪明 1 + 老实人 1 + 瞎掰王 N−2。 */
-export function createFibBoardInfoSections(playerCount: number): readonly BoardInfoSection[] {
+export function createFibBoardInfoSections(playerCount: number) {
   return [
     {
       title: getFibRoleName('guesser'),
@@ -560,7 +555,7 @@ export function createFibBoardInfoSections(playerCount: number): readonly BoardI
       items: [{ roleId: 'fibber', displayName: getFibRoleName('fibber'), count: playerCount - 2 }],
       tone: 'wolf',
     },
-  ];
+  ] as const satisfies readonly BoardInfoSection[];
 }
 
 export interface FibRoomShellModelInput extends Omit<

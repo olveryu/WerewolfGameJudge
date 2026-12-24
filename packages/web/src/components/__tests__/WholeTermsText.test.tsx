@@ -13,7 +13,7 @@ function termsOf(text: string): string[] {
 }
 
 describe('WholeTermsText', () => {
-  it('keeps each 「quoted」 name in its own non-wrapping span and the prose as text', () => {
+  it('keeps each 「quoted」 name in its own span and the prose as text', () => {
     expect(termsOf('请选择要查验的玩家，如不使用请点击「不用技能」')).toEqual(['「不用技能」']);
   });
 

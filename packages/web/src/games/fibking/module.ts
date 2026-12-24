@@ -11,6 +11,8 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { fibRoomImages } from './assets/revealArt';
+import { FibLineup } from './components/FibLineup';
 import { fibHome } from './home';
 import { fibGameNavigation, parseFibConfigRouteParams } from './navigation/fibGameNavigation';
 import { fibReview } from './review/fibReview';
@@ -27,6 +29,9 @@ export const createFibClientModule = defineClientGameModule<'fibking', FibState,
   config: (define) =>
     define({
       schema: FIB_CONFIG_SCHEMA,
+      roomImages: fibRoomImages,
+      Example: FibLineup,
+      flow: FIBKING_RULES.quickStart.flow,
       parseRouteParams: parseFibConfigRouteParams,
       readConfig: (state) => (state.phase === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'fibking.config.update', config }),

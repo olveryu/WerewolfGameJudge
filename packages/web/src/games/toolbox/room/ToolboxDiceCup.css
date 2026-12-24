@@ -39,7 +39,7 @@
   top: var(--space-medium);
   left: var(--space-medium);
   color: var(--color-text-inverse-a65);
-  font-size: var(--font-caption-small);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
   letter-spacing: 0.16em;
 }
@@ -208,21 +208,14 @@
   border-radius: var(--radius-inset);
   background: var(--color-warning-text);
   color: var(--color-text-inverse);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .toolbox-dice-status {
   margin: var(--space-medium) 0 0;
   text-align: center;
   font-weight: var(--weight-semibold);
-}
-
-.toolbox-dice-hint {
-  margin: var(--space-tight) 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  text-align: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {

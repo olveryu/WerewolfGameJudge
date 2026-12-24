@@ -11,8 +11,9 @@
   gap: var(--space-small);
   padding-inline-end: var(--space-small);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
 }
 
 .drawing-reaction-entry {

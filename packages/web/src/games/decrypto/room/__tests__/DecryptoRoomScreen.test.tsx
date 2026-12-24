@@ -729,7 +729,9 @@ it('says who won and how on the ended screen, with both teams’ words', () => {
   state = endDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
   renderRoom();
   expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent('蓝队获胜');
-  expect(screen.getByText('比分持平，加赛蓝队猜对 2 个，紫队 1 个')).toBeVisible();
+  expect(screen.getByText('比分持平，进入加赛')).toBeVisible();
+  expect(screen.getByText('猜对 2 个')).toBeVisible();
+  expect(screen.getByText('猜对 1 个')).toBeVisible();
   expect(
     screen.queryByRole('heading', { name: '两队关键词（结束后公开）' }),
   ).not.toBeInTheDocument();

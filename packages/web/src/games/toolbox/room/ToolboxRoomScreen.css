@@ -14,12 +14,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 20rem;
   padding: var(--space-large);
   text-align: center;
 }
 
 .toolbox-room-phase {
+  font-family: var(--font-family-print);
   margin: 0 0 var(--space-xlarge);
   color: var(--color-text);
   font-size: var(--font-hero);
@@ -34,6 +34,7 @@
 }
 
 .toolbox-room-name {
+  overflow-wrap: anywhere;
   margin: var(--space-medium) 0 var(--space-small);
   color: var(--color-text);
   font-size: var(--font-title);
@@ -42,26 +43,27 @@
 
 .toolbox-room-status-label {
   margin: 0;
+  border: var(--border-width) solid currentColor;
   padding: var(--space-tight) var(--space-medium);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   font-size: var(--font-subtitle);
   font-weight: var(--weight-semibold);
 }
 
 .toolbox-room-status[data-state='seated'] .toolbox-room-status-label,
 .toolbox-room-status[data-state='participating'] .toolbox-room-status-label {
-  background: var(--color-primary-a10);
+  background: var(--surface-card-texture) var(--color-primary-a10);
   color: var(--color-primary-dark);
 }
 
 .toolbox-room-status[data-state='unseated'] .toolbox-room-status-label {
-  background: var(--color-warning-a13);
+  background: var(--surface-card-texture) var(--color-warning-a13);
   color: var(--color-warning-text);
 }
 
 .toolbox-room-status[data-state='watching'] .toolbox-room-status-label,
 .toolbox-room-status[data-state='joining'] .toolbox-room-status-label {
-  background: var(--color-surface-hover);
+  background: var(--surface-card-texture) var(--color-surface-hover);
   color: var(--color-text-secondary);
 }
 

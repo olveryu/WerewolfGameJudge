@@ -65,7 +65,7 @@ const confessRevealStep = createGroupConfirmStep({
     );
     if (confession === undefined) return COPY.notConfessed;
     return context.role.roleOf(confession.targetSeat) === 'villager'
-      ? renderCopy(COPY.confessedVillager, { seat: formatSeat(confession.actorSeat) })
+      ? recognizeSeats(COPY.confessedVillager, [confession.actorSeat])
       : COPY.confessed;
   },
 });
@@ -91,3 +91,4 @@ export const wolfGirl = defineRole({
   },
   steps: [confessStep, confessRevealStep],
 });
+import { recognizeSeats } from './roleSteps';

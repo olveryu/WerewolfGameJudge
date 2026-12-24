@@ -36,6 +36,7 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
+import { formatRoomGameTitle } from '@/features/room/model/RoomGameSetting';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -347,7 +348,7 @@ function WerewolfRoomContent(
               open={configuration.open}
               onExitComplete={configuration.onExitComplete}
               title="本局配置"
-              subtitle={`狼人杀（${seatCount}人）`}
+              subtitle={formatRoomGameTitle('狼人杀', seatCount)}
               onClose={() => setIsConfigurationOpen(false)}
               height="expandable"
               unsavedChanges={null}

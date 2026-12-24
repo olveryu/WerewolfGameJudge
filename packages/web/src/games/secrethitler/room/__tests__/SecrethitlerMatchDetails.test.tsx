@@ -171,7 +171,7 @@ it('switches between policy and president records without mixing their order', a
   expect(screen.getByRole('tab', { name: '政策记录' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByText('第 1 张 · 自由派政策')).toBeInTheDocument();
   expect(screen.getByText('第 2 张 · 法西斯政策')).toBeInTheDocument();
-  expect(screen.getByText('三次失败自动施行')).toBeInTheDocument();
+  expect(screen.getByText('三次失败自动施行 · 不触发总统权力')).toBeVisible();
   await userEvent.click(screen.getByRole('tab', { name: '总统行动' }));
   expect(screen.getByRole('heading', { name: '调查' })).toBeInTheDocument();
   expect(screen.getByText('总统 1 号 · 目标 2 号')).toBeInTheDocument();

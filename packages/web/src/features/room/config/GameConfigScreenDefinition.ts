@@ -14,6 +14,7 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import type React from 'react';
 
+import type { RuleFlow } from '@/components/GameRules';
 import type { StandardConfigRouteParams } from '@/features/navigation/model/standardRouteParsers';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 
@@ -26,6 +27,11 @@ export interface GameConfigScreenDefinition<
   TConfig extends object,
 > {
   readonly schema: GameConfigSchema<TConfig>;
+  /** Public draft only. Null means the room has no static game art to fetch. */
+  readonly roomImages: ((config: TConfig) => readonly string[]) | null;
+  /** Use the guide's stage data, not a separate explanation of the game. */
+  readonly flow?: RuleFlow;
+  readonly Example?: React.ComponentType<{ readonly config: TConfig }>;
   /** Hide inapplicable controls without losing the host's saved preference. */
   readonly isFieldVisible?: (key: keyof TConfig, config: TConfig) => boolean;
   readonly parseRouteParams: (params: unknown) => StandardConfigRouteParams<TGameType>;

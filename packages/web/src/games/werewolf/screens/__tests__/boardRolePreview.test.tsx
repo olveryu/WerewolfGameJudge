@@ -3,6 +3,7 @@
  * boards (no select button) and filters them by category and strategy tag.
  */
 import {
+  getRoleCard,
   PRESET_TEMPLATES,
   TEMPLATE_CATEGORY_LABELS,
   TemplateCategory,
@@ -12,6 +13,7 @@ import type { ReactElement } from 'react';
 import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
+import { BoardStrategyContent } from '@/games/werewolf/components/BoardStrategy/BoardStrategyContent';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
 import { BoardsGuideContent } from '@/games/werewolf/screens/EncyclopediaScreen/BoardsGuideContent';
@@ -76,7 +78,7 @@ describe.each([
     renderScreen();
 
     const card = openFirstClassicCard();
-    expect(screen.getAllByText('›').length).toBeGreaterThan(0);
+    expect(await card.findByText('收起')).toBeVisible();
     fireEvent.click(card.getByRole('button', { name: '预言家' }));
 
     expect(within(screen.getByTestId(TESTIDS.roleCardModal)).getByText('预言家')).toBeVisible();
@@ -89,13 +91,28 @@ describe.each([
   });
 });
 
+it('emphasizes only the first role mention and keeps the complete advice and role rules', () => {
+  renderInRouter(<BoardStrategyContent boardName="狼美守卫" />);
+  const lead = screen.getByText(
+    (_, element) =>
+      element?.tagName === 'P' && element.textContent === BOARD_STRATEGY.狼美守卫.oneLine.text,
+  );
+  const queen = getRoleCard('wolfQueen');
+  expect(lead.querySelectorAll('strong')).toHaveLength(1);
+  expect(lead.querySelector('strong')).toHaveTextContent(queen.displayName);
+  fireEvent.click(screen.getByText('更多'));
+  expect(
+    screen.getByText(queen.displayName, { selector: 'dt' }).nextElementSibling,
+  ).toHaveTextContent(queen.description);
+});
+
 describe('BoardsGuideContent', () => {
   it('browses boards without a select button', () => {
     renderInRouter(<BoardsGuideHost />);
 
     const card = openFirstClassicCard();
 
-    expect(screen.getAllByText('›').length).toBeGreaterThan(0);
+    expect(card.getByRole('button', { name: '预言家' })).toBeVisible();
     expect(card.getByRole('button', { name: '查看攻略' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '以此为基础' })).toBeNull();
   });

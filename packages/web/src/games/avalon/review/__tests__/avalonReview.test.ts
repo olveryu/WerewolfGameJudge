@@ -50,7 +50,7 @@ describe('avalonReview', () => {
     // The room's first game: the engine counted the deal to 1.
     expect(document).toMatchObject({
       roundKey: 'game-1',
-      kicker: '🏰 第 1 局 · 终局',
+      kicker: '第 1 局 · 终局',
       fileStem: 'avalon-ABCD-1',
     });
     const blocks = document.pages[0]?.blocks ?? [];

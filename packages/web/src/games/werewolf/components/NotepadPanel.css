@@ -13,7 +13,7 @@
   gap: var(--space-tight);
   padding: var(--space-tight);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
   background-image: var(--surface-panel-texture);
   box-shadow: var(--surface-panel-shadow);
@@ -38,9 +38,11 @@
 }
 
 .notepad-seat-number {
+  background: var(--note-highlight);
+  font-family: var(--font-family-print);
   min-width: var(--size-icon-lg);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   font-weight: var(--weight-bold);
   text-align: center;
 }
@@ -54,8 +56,8 @@
   border-radius: var(--radius-inset);
   background: var(--faction-a15);
   color: var(--faction-color);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -72,16 +74,18 @@
   min-height: var(--size-button-sm);
   padding: var(--space-tight) var(--space-small);
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-background);
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .notepad-hand-tag[data-active='true'] {
-  border-color: var(--color-primary-light);
-  background: var(--color-primary-a15);
+  border-color: var(--color-seal);
+  background: var(--surface-card-texture) var(--color-primary-a15);
+  outline: var(--border-width) solid var(--color-seal);
+  outline-offset: calc(-1 * var(--space-tight));
   color: var(--color-primary);
   font-weight: var(--weight-semibold);
 }

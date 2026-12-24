@@ -15,7 +15,7 @@ import {
   type CommitReceipt,
   markBeforeNarration,
 } from '../helpers/command-frames';
-import { confirmPrompt, pressPromptButton, readPromptText } from '../helpers/prompts';
+import { confirmPrompt, expectRecognitionSeats, pressPromptButton } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
@@ -84,12 +84,14 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
     fixture.pages.map((page) =>
       page.evaluateHandle(() => {
         const elements = new Set<HTMLMediaElement>();
+        // Only BGM routes a media element through Web Audio. Both music and narration can use
+        // blob URLs, so neither the URL scheme nor a filename extension identifies the track.
         // eslint-disable-next-line @typescript-eslint/unbound-method -- Forwarded below with its original receiver.
-        const originalPlay = HTMLMediaElement.prototype.play;
-        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-          // Vite emits BGM tracks as /assets/<track>-<hash>.m4a; no other audio is m4a.
-          if (new URL(this.src).pathname.endsWith('.m4a')) elements.add(this);
-          return originalPlay.call(this);
+        const createSource = AudioContext.prototype.createMediaElementSource;
+        AudioContext.prototype.createMediaElementSource = function (this: AudioContext, element) {
+          const source = createSource.call(this, element);
+          elements.add(element);
+          return source;
         };
         return elements;
       }),
@@ -309,12 +311,6 @@ async function viewAndCaptureRole(room: RoomPage): Promise<RoleName> {
 // Night
 // ---------------------------------------------------------------------------
 
-function parseSeatNumbers(message: string): number[] {
-  const seats = new Set<number>();
-  for (const match of message.matchAll(/(\d+)号/g)) seats.add(Number(match[1]) - 1);
-  return [...seats].sort((a, b) => a - b);
-}
-
 const NIGHT_INFO_BUTTON = TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY);
 
 /**
@@ -338,9 +334,7 @@ async function confirmNightInfo(
     buttonLabel: '查看',
     command: null,
   });
-  const info = await readPromptText(page, expectedTitle);
-  const message = info.slice(info.indexOf('\n') + 1);
-  expect(parseSeatNumbers(message)).toEqual([...expectedSeats].sort((a, b) => a - b));
+  await expectRecognitionSeats(page, expectedTitle, expectedSeats);
   return await pressPromptButton(page, {
     title: expectedTitle,
     buttonIndex: 0,
@@ -836,7 +830,8 @@ test.describe('Avalon full game', () => {
         const configRoot = hostPage.getByTestId(TESTIDS.gameConfigScreenRoot('avalon'));
         await expect(configRoot).toContainText('公投：投票结算后同时亮票');
         await expect(configRoot).toContainText('本局板子（10 人）');
-        await expect(configRoot).toContainText('任务人数：3-4-4-5-5');
+        await expect(configRoot).toContainText('第1轮3人第2轮4人第3轮4人第4轮5人需2败第5轮5人');
+        await expect(configRoot).toContainText('私下只看阵营，不看角色');
         await hostPage.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
         await rooms[0]!.waitForReady('created');
       });

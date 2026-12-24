@@ -8,6 +8,7 @@ import './SheriffElection.css';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { InkIcon } from '@/components/InkIcon';
 import { useSubmitKey } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
@@ -17,7 +18,6 @@ import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { createSheriffElectionPresentationFromView } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 
 import { SheriffElectionVoteProgressRow } from './SheriffElectionReadOnly';
 
@@ -49,7 +49,7 @@ function BallotChoice({
     >
       <span className="sheriff-ballot-choice">
         <span className="sheriff-ballot-indicator">
-          {isLoading ? <Spinner inKey /> : isSelected ? <IconCheckmarkCircle aria-hidden /> : null}
+          {isLoading ? <Spinner inKey /> : isSelected ? <InkIcon name="check" /> : null}
         </span>
         {label}
       </span>

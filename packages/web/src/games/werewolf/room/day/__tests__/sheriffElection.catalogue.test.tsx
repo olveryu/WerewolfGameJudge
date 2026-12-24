@@ -352,8 +352,9 @@ function pressOf(key: RoomZoneKey): string {
     act(() => hook.result.current.pressKey(key));
     const shown = hook.result.current.zone;
     if (shown.kind !== 'interaction' || shown.interaction.kind !== 'confirm') return '（直接执行）';
-    const { title, body, confirmLabel } = shown.interaction;
-    return `确认「${title}」${body ?? ''} 键：取消／${confirmLabel}`;
+    const { title, body, facts, confirmLabel } = shown.interaction;
+    const consequences = facts?.map(([label, value]) => ` ${label}：${value}`).join('') ?? '';
+    return `确认「${title}」${body ?? ''}${consequences} 键：取消／${confirmLabel}`;
   } finally {
     hook.unmount();
   }

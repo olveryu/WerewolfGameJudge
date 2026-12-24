@@ -51,7 +51,7 @@
   height: 100%;
   padding: 0;
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--surface-button-texture);
   color: var(--_press-ink, var(--rest-ink));
@@ -88,8 +88,8 @@
 
 .assistant-bubble-label {
   color: var(--_press-muted-ink, var(--color-text-muted));
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -97,7 +97,7 @@
   position: absolute;
   inset: 0;
   border: var(--border-width-thick) solid var(--color-primary);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight) var(--radius-inset);
   opacity: 0;
   pointer-events: none;
 }
@@ -124,6 +124,9 @@
 .assistant-positioner {
   position: fixed;
   inset: 0;
+  padding-inline: max(env(safe-area-inset-left), var(--space-medium))
+    max(env(safe-area-inset-right), var(--space-medium));
+  padding-top: env(safe-area-inset-top);
   padding-bottom: calc(var(--assistant-keyboard-height) + var(--space-small));
   display: flex;
   flex-direction: column;
@@ -134,12 +137,13 @@
 .assistant-window {
   display: flex;
   flex-direction: column;
-  width: min(calc(100vw - var(--space-xlarge)), 380px);
-  height: clamp(320px, 55vh, 600px);
-  overflow: hidden;
+  inline-size: min(100%, 380px);
+  block-size: min(100%, clamp(20rem, 55dvh, 600px));
+  overflow-y: auto;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--surface-panel-shadow);
 }
 
@@ -155,16 +159,18 @@
 
 .assistant-header {
   display: flex;
+  flex-wrap: wrap;
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   padding: var(--space-tight) var(--space-tight) var(--space-tight) var(--space-medium);
-  border-bottom: var(--border-width) solid var(--color-border);
   background: var(--color-background);
+  background-image: var(--surface-card-texture);
 }
 
 .assistant-title {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -201,23 +207,25 @@
 .assistant-message {
   max-width: 85%;
   padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
   -webkit-user-select: text;
   user-select: text;
 }
 
 .assistant-message-row[data-role='user'] .assistant-message {
   border-bottom-right-radius: var(--radius-tight);
-  background: var(--color-primary);
+  background: var(--surface-card-texture) var(--color-primary);
   color: var(--color-text-inverse);
 }
 
 .assistant-message-row[data-role='assistant'] .assistant-message {
   border-bottom-left-radius: var(--radius-tight);
-  background: var(--color-background);
+  background: var(--surface-card-texture) var(--color-background);
+  border-inline-start: var(--border-width-thick) solid var(--color-primary-a40);
 }
 
 .assistant-message-text {
@@ -249,7 +257,7 @@
   align-items: center;
   gap: var(--space-tight);
   padding: var(--space-small) var(--space-medium);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   border-bottom-left-radius: var(--radius-tight);
   background: var(--color-background);
 }
@@ -299,12 +307,19 @@
 }
 
 /* Markdown */
+.ai-md {
+  font-family: var(--font-family-system);
+}
+
 .assistant-md-paragraph,
 .assistant-md-heading {
   margin: 0;
 }
 
 .assistant-md-heading {
+  font-family: var(--font-family-print);
+  width: fit-content;
+  background: var(--note-highlight);
   margin: var(--space-tight) 0 var(--space-micro);
   font-weight: var(--weight-bold);
 }
@@ -336,6 +351,7 @@
 }
 
 .assistant-md-bullet {
+  color: var(--color-seal);
   flex-shrink: 0;
   margin-right: var(--space-tight);
 }
@@ -350,7 +366,7 @@
 .assistant-md-code-block {
   background: var(--color-surface-hover);
   font-family: var(--font-family-mono);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
 }
 
 .assistant-md-code {
@@ -363,7 +379,7 @@
   padding: var(--space-small);
   overflow-x: auto;
   border-radius: var(--radius-inset);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
   white-space: pre-wrap;
 }
 
@@ -378,23 +394,23 @@
   overscroll-behavior: contain;
   padding: var(--space-small);
   border-top: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--surface-panel-texture) var(--color-surface);
 }
 
 .assistant-quick-questions:empty {
   display: none;
 }
 
-/* Suggestion chips, two per line; a long question stays on one line and ends in an ellipsis. */
+/* A suggested prompt must be readable before it is sent. */
 .assistant-quick-questions > * {
-  flex: 0 1 calc(50% - var(--space-small) / 2);
+  flex: 1 1 10em;
   min-width: 0;
 }
 
 .assistant-quick-question-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Input */
@@ -406,4 +422,5 @@
   padding: var(--space-small);
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-background);
+  background-image: var(--surface-card-texture);
 }

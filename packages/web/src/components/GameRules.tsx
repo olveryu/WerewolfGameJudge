@@ -14,20 +14,68 @@
  * house rules) as the first tab, 本局.
  */
 import './GameRules.css';
-import '@/components/PaperboardPanel.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { useState } from 'react';
 
-import { Badge } from '@/components/Badge';
-import { IconMedallion } from '@/components/IconMedallion';
-import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import type { IoniconName } from '@/components/icons/IonIcon';
+import { InkIcon, type InkIconName } from '@/components/InkIcon';
+import { type ReadingFacts, ReadingRows } from '@/components/ReadingRows';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { TESTIDS } from '@/testids';
 import { assetLog } from '@/utils/logger';
-import IconInformationCircleOutline from '~icons/ion/information-circle-outline';
+
+/** Game documents name the subject. A new subject must have artwork before it can ship. */
+const RULE_MARKS = {
+  'albums-outline': 'papers',
+  'book-outline': 'book',
+  'brush-outline': 'brush',
+  'chatbubble-ellipses-outline': 'chat',
+  'chatbubble-outline': 'chat',
+  'chatbubbles-outline': 'chat',
+  'checkbox-outline': 'check',
+  'checkmark-circle-outline': 'check',
+  'cloud-offline-outline': 'offline',
+  'create-outline': 'pen',
+  'document-outline': 'papers',
+  'document-text-outline': 'papers',
+  'eye-outline': 'eye',
+  'flag-outline': 'flag',
+  'flash-outline': 'lightning',
+  'flask-outline': 'flask',
+  'game-controller-outline': 'game',
+  'gift-outline': 'gift',
+  'hand-left-outline': 'select',
+  'help-circle-outline': 'question',
+  'images-outline': 'picture',
+  'information-circle-outline': 'info',
+  'layers-outline': 'papers',
+  'locate-outline': 'target',
+  'lock-closed-outline': 'lock',
+  'moon-outline': 'moon',
+  'people-outline': 'group',
+  'person-outline': 'profile',
+  'person-remove-outline': 'remove',
+  'play-outline': 'play',
+  'refresh-outline': 'loop',
+  'ribbon-outline': 'medal',
+  'search-outline': 'search',
+  'shield-checkmark-outline': 'shield',
+  'sparkles-outline': 'spark',
+  'stop-circle-outline': 'stop',
+  'sunny-outline': 'sun',
+  'swap-horizontal-outline': 'swap',
+  'text-outline': 'text',
+  'timer-outline': 'time',
+  'trophy-outline': 'trophy',
+  'volume-high-outline': 'voice',
+  'warning-outline': 'alert',
+  'water-outline': 'drop',
+} as const satisfies Partial<Record<IoniconName, InkIconName>>;
+type RuleMark = keyof typeof RULE_MARKS;
 
 /** A key number of the game (players, rounds). Values come from engine constants. */
 export interface RuleFact {
@@ -35,11 +83,71 @@ export interface RuleFact {
   readonly value: string;
 }
 
+/** Authors split a sentence at its one key phrase; the punctuation belongs to the surrounding text. */
+type RuleText =
+  string | { readonly before?: string; readonly focus: string; readonly after?: string };
+
+function RuleCopy({ text }: { readonly text: RuleText }) {
+  if (typeof text === 'string') return text;
+  return (
+    <>
+      {text.before}
+      <strong className="ink-focus">{text.focus}</strong>
+      {text.after}
+    </>
+  );
+}
+
 /** One rule: a decorative icon, a bold name and its full text. */
 export interface RuleItem {
-  readonly icon: IoniconName;
+  readonly icon: RuleMark;
   readonly title: string;
-  readonly description: string;
+  readonly description:
+    | RuleText
+    | { readonly rows: ReadingFacts }
+    | { readonly steps: readonly string[] }
+    | { readonly track: readonly string[]; readonly note?: string }
+    | { readonly ticks: readonly string[] };
+}
+
+function RuleDescription({ content }: { readonly content: RuleItem['description'] }) {
+  if (typeof content === 'string' || 'focus' in content) {
+    return (
+      <p className="game-rules-item-description">
+        <RuleCopy text={content} />
+      </p>
+    );
+  }
+  if ('rows' in content) return <ReadingRows rows={content.rows} />;
+  if ('track' in content)
+    return (
+      <>
+        <ol className="game-rules-track" role="list">
+          {content.track.map((label, index) => (
+            <li key={index}>
+              <span className="ink-number">{index + 1}</span>
+              {label}
+            </li>
+          ))}
+        </ol>
+        {content.note && <p className="game-rules-item-description">{content.note}</p>}
+      </>
+    );
+  if ('steps' in content)
+    return (
+      <ol className="ink-steps">
+        {content.steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+    );
+  return (
+    <ul className="ink-ticks" role="list">
+      {content.ticks.map((tick) => (
+        <li key={tick}>{tick}</li>
+      ))}
+    </ul>
+  );
 }
 
 /** Rules grouped under one heading. */
@@ -49,6 +157,20 @@ export interface RuleSection {
   readonly items: readonly RuleItem[];
 }
 
+/** Room guides read the same public settings as the configuration panel. */
+export function roomSettingsRules(settings: readonly RuleFact[]): RuleSection {
+  return {
+    title: '本局规则',
+    items: [
+      {
+        icon: 'layers-outline',
+        title: '本局设置',
+        description: { rows: settings.map(({ label, value }) => [label, value] as const) },
+      },
+    ],
+  };
+}
+
 /**
  * One stage of the round: an icon, a short name and a shorter note. The note is written as its
  * phrases, each kept whole on its line, so a narrow cell wraps between phrases rather than between
@@ -56,12 +178,12 @@ export interface RuleSection {
  * break inside, so `defineGameRules` caps each phrase at `FLOW_PHRASE_MAX_EM`.
  */
 export interface FlowNode {
-  readonly icon: IoniconName;
+  readonly icon: RuleMark;
   readonly title: string;
   readonly note: readonly [string, ...string[]];
 }
 
-/** The round as a loop: four stages left to right, and what repeats under them. */
+/** Four stages in reading order, followed by what repeats. */
 export interface RuleFlow {
   readonly nodes: readonly [FlowNode, FlowNode, FlowNode, FlowNode];
   /** Index of the stage the loop goes back to. */
@@ -74,12 +196,22 @@ export interface RuleFlow {
   readonly loop: readonly [string, ...string[]];
 }
 
+const ROW_ICONS = {
+  goal: null,
+  action: 'check',
+  knowledge: 'eye',
+  skill: 'lightning',
+  caution: 'alert',
+  condition: 'info',
+} as const satisfies Record<string, InkIconName | null>;
+
+type PerspectiveRow = readonly [kind: keyof typeof ROW_ICONS, label: string, text: RuleText];
+
 /** One seat at the table: its art (a role portrait, or an icon), its name and its rows. */
 export interface RulePerspective {
   readonly title: string;
-  readonly art: RolePortraitImage | IoniconName;
-  /** [label, text] pairs: 目标 / 要做 / 知道 / 得分 / 可以 … */
-  readonly rows: readonly [readonly [string, string], ...(readonly [string, string])[]];
+  readonly art: RolePortraitImage | RuleMark;
+  readonly rows: readonly [PerspectiveRow, ...PerspectiveRow[]];
 }
 
 /** The 快速上手 tab: the loop and one card per seat. */
@@ -96,11 +228,6 @@ export interface GameRulesDoc {
   readonly heading: string;
   /** What the game is, in a sentence or two: the goal over the loop. */
   readonly intro: string;
-  /**
-   * The game's cover art (`@/assets/game-art/<game>.webp`), the same file as its home card's
-   * `artUrl`; `null` only while a new game has no cover yet (its home card has no art either).
-   */
-  readonly cover: string | null;
   readonly facts: readonly [RuleFact, ...RuleFact[]];
   /** `null` for a game without rounds or a winner: no 快速上手 tab. */
   readonly quickStart: RulesQuickStart | null;
@@ -112,21 +239,8 @@ export interface GameRulesDoc {
 /** Where the rules are read: their own page (with the cover) or a room's panel (without). */
 export type GameRulesPlacement = 'page' | 'room';
 
-/**
- * The widest a flow note phrase may be, in caption ems. The note line is at least this wide
- * (GameRules.css `.game-rules-flow-note`, given it as `--game-rules-phrase-max`), so a phrase within
- * it never breaks; in a cell narrower than the line, the line takes the cell's tight side paddings.
- * Below 600px a room's rules panel is a sheet that spans the viewport, so the narrowest cell is that
- * sheet at a 360px viewport: 56px on the e2e/visual baseline werewolf-room-rules-quickstart-360
- * (63px at 390px on werewolf-room-rules-quickstart; 66px on the rules page at 390px,
- * secrethitler-rules-quickstart). Inside the node's side paddings (2 × --space-tight, 8px) that
- * leaves 48px, which holds four 12px CJK characters.
- */
+/** Keep stage captions and titles brief even when the flow reflows into a vertical list. */
 const FLOW_PHRASE_MAX_EM = 4;
-/**
- * A stage title is one line in the title face (16px): three characters are the same 48px, so it
- * stays on one line in the same narrowest cell (`.game-rules-flow-title` does not wrap).
- */
 const FLOW_TITLE_MAX_EM = 3;
 /** A digit or a space: at most 0.6em in the sans face, in tenths so the sum stays exact. */
 const DIGIT_OR_SPACE = /[0-9 ]/;
@@ -162,6 +276,10 @@ function requireText(gameType: GameType, what: string, text: string): void {
 export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
   const { gameType } = doc;
   const text = (what: string, value: string) => requireText(gameType, what, value);
+  const copy = (what: string, value: RuleText) => {
+    if (typeof value === 'string') text(what, value);
+    else text(`focus in ${what}`, value.focus);
+  };
   text('title', doc.title);
   text('heading', doc.heading);
   text('intro', doc.intro);
@@ -179,7 +297,27 @@ export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
     if (section.items.length === 0) fail(gameType, `no rule in 「${section.title}」`);
     for (const item of section.items) {
       text(`rule title in 「${section.title}」`, item.title);
-      text(`rule 「${item.title}」`, item.description);
+      const detail = item.description;
+      const name = `rule 「${item.title}」`;
+      if (typeof detail === 'string' || 'focus' in detail) copy(name, detail);
+      else {
+        const entries =
+          'rows' in detail
+            ? detail.rows.map(([label, value]) => {
+                text(name, value);
+                return label;
+              })
+            : 'steps' in detail
+              ? detail.steps
+              : 'ticks' in detail
+                ? detail.ticks
+                : detail.track;
+        if (!entries.length) fail(gameType, `empty ${name}`);
+        for (const entry of entries) text(name, entry);
+        if ('track' in detail) {
+          if (detail.note !== undefined) text(name, detail.note);
+        } else requireUnique(gameType, name, entries);
+      }
     }
     requireUnique(
       gameType,
@@ -226,14 +364,14 @@ export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
     requireUnique(gameType, 'flow loop phrase', flow.loop);
     for (const seat of perspectives) {
       text('perspective title', seat.title);
-      for (const [label, row] of seat.rows) {
+      for (const [, label, row] of seat.rows) {
         text(`row label of 「${seat.title}」`, label);
-        text(`row 「${label}」 of 「${seat.title}」`, row);
+        copy(`row 「${label}」 of 「${seat.title}」`, row);
       }
       requireUnique(
         gameType,
         `row of 「${seat.title}」`,
-        seat.rows.map(([label]) => label),
+        seat.rows.map(([, label]) => label),
       );
     }
     requireUnique(
@@ -266,7 +404,7 @@ export function GameRules({
       <NestedHeadings>
         {doc.quickStart === null && room === null ? (
           <>
-            <p className="game-rules-intro">{doc.intro}</p>
+            <p className="ink-note">{doc.intro}</p>
             <RulesSections sections={doc.sections} />
             <RulesNotices notices={doc.notices} />
           </>
@@ -289,10 +427,11 @@ function RulesHero({
   readonly doc: GameRulesDoc;
   readonly placement: GameRulesPlacement;
 }) {
-  const { cover, gameType } = doc;
+  const { gameType } = doc;
+  const cover = placement === 'page' ? gameGuideCover(gameType) : null;
   return (
     <header className="game-rules-hero">
-      {placement === 'page' && cover !== null && (
+      {cover !== null && (
         <img
           crossOrigin="anonymous"
           className="game-rules-cover"
@@ -300,7 +439,7 @@ function RulesHero({
           alt=""
           fetchPriority="high"
           width={960}
-          height={640}
+          height={320}
           onError={() => logCoverFailure(gameType, cover)}
         />
       )}
@@ -310,10 +449,8 @@ function RulesHero({
       <ul className="game-rules-facts" aria-label="关键数字">
         {doc.facts.map((fact) => (
           <li key={fact.label}>
-            <Badge tone="muted" size="md">
-              <span className="game-rules-fact-label">{fact.label}</span>
-              <span className="game-rules-fact-value">{fact.value}</span>
-            </Badge>
+            <span className="game-rules-fact-label">{fact.label}</span>
+            <span className="game-rules-fact-value">{fact.value}</span>
           </li>
         ))}
       </ul>
@@ -321,38 +458,59 @@ function RulesHero({
   );
 }
 
+/** Setup and the public reference show the same stages without the guide's detail. */
+export function GameFlowStrip({ flow }: { readonly flow: RuleFlow }) {
+  return (
+    <div className="game-rules-strip">
+      <div className="game-rules-flow">
+        <FlowStages flow={flow} compact />
+      </div>
+    </div>
+  );
+}
+
+function FlowStages({
+  flow,
+  compact = false,
+}: {
+  readonly flow: RuleFlow;
+  readonly compact?: boolean;
+}) {
+  return (
+    <ol role="list" aria-label="游戏流程">
+      {flow.nodes.map((node, index) => (
+        <li key={node.title} className="game-rules-flow-cell">
+          {index > 0 && (
+            <span className="game-rules-flow-arrow" aria-hidden>
+              <InkIcon name="next" />
+            </span>
+          )}
+          <span className="game-rules-flow-node">
+            <InkIcon name={RULE_MARKS[node.icon]} className="game-rules-flow-art" />
+            <span className="game-rules-flow-title">{node.title}</span>
+            {!compact && (
+              <span className="game-rules-flow-note">
+                <FlowPhrases phrases={node.note} />
+              </span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** The round as a loop: stage tiles joined by arrows, the loop drawn under the stages it repeats. */
 function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: RuleFlow }) {
   return (
     <section className="game-rules-glance">
-      <PlacedHeading className="game-rules-goal">{intro}</PlacedHeading>
-      <div
-        className="game-rules-flow"
-        data-testid={TESTIDS.gameRulesFlow}
-        style={{ '--game-rules-phrase-max': `${FLOW_PHRASE_MAX_EM}em` }}
-      >
-        <ol>
-          {flow.nodes.map((node, index) => (
-            <li key={node.title} className="game-rules-flow-cell">
-              {index > 0 && (
-                <span className="game-rules-flow-arrow" aria-hidden>
-                  <IonIcon name="arrow-forward-outline" />
-                </span>
-              )}
-              <span className="game-rules-flow-node">
-                <IconMedallion>
-                  <IonIcon name={node.icon} />
-                </IconMedallion>
-                <span className="game-rules-flow-title">{node.title}</span>
-                <span className="game-rules-flow-note">
-                  <FlowPhrases phrases={node.note} />
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
+      <PlacedHeading className="ink-note game-rules-goal">{intro}</PlacedHeading>
+      <RuleChapter number={1} title="流程速览" />
+      <div className="game-rules-flow" data-testid={TESTIDS.gameRulesFlow}>
+        <FlowStages flow={flow} />
         <p className="game-rules-flow-loop" data-loop-from={flow.loopFrom}>
-          <IonIcon name="repeat-outline" className="game-rules-flow-loop-icon" aria-hidden />
+          <InkIcon name="loop" className="game-rules-flow-loop-icon" />
+          <span className="game-rules-return">回到{flow.nodes[flow.loopFrom].title} · </span>
           <FlowPhrases phrases={flow.loop} />
         </p>
       </div>
@@ -361,8 +519,7 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
 }
 
 /**
- * A stage note or the loop line, written as its phrases: each phrase is one unbreakable box, so the
- * line wraps only between phrases. `defineGameRules` keeps the phrases unique, so a phrase is its key.
+ * Keep phrases together when they fit. `defineGameRules` keeps them unique, so a phrase is its key.
  */
 function FlowPhrases({ phrases }: { readonly phrases: readonly string[] }) {
   return phrases.map((phrase) => (
@@ -377,7 +534,7 @@ function PerspectiveArt({ art }: { readonly art: RulePerspective['art'] }) {
   return (
     <span className="game-rules-perspective-art" aria-hidden>
       {typeof art === 'string' ? (
-        <IonIcon name={art} />
+        <InkIcon name={RULE_MARKS[art]} />
       ) : (
         <RolePortrait image={art} size="lg" loading="lazy" />
       )}
@@ -393,17 +550,27 @@ function RulesPerspectives({
   return (
     <ul className="game-rules-perspectives">
       {perspectives.map((seat) => (
-        <li key={seat.title} className="game-rules-perspective paperboard-panel">
+        <li key={seat.title} className="game-rules-perspective">
           <PerspectiveArt art={seat.art} />
           <div className="game-rules-perspective-body">
-            <PlacedHeading className="game-rules-perspective-title">{seat.title}</PlacedHeading>
+            <PlacedHeading className="game-rules-perspective-title ink-underline">
+              {seat.title}
+            </PlacedHeading>
             <dl className="game-rules-perspective-rows">
-              {seat.rows.map(([label, text]) => (
-                <div key={label} className="game-rules-perspective-row">
-                  <dt>{label}</dt>
-                  <dd>{text}</dd>
-                </div>
-              ))}
+              {seat.rows.map(([kind, label, text]) => {
+                const icon = ROW_ICONS[kind];
+                return (
+                  <div key={label} className="game-rules-perspective-row" data-kind={kind}>
+                    <dt className={kind === 'goal' ? 'ink-circle' : undefined}>
+                      {icon !== null && <InkIcon name={icon} />}
+                      {label}
+                    </dt>
+                    <dd>
+                      <RuleCopy text={text} />
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
           </div>
         </li>
@@ -414,31 +581,51 @@ function RulesPerspectives({
 
 function RulesNotices({ notices }: { readonly notices: readonly string[] }) {
   return notices.map((notice) => (
-    <p key={notice} className="game-rules-notice">
-      <IconInformationCircleOutline className="game-rules-notice-icon" aria-hidden />
+    <p key={notice} className="game-rules-notice ink-aside">
+      <InkIcon name="info" className="game-rules-notice-icon" />
       <span>{notice}</span>
     </p>
   ));
 }
 
-function RulesSections({ sections }: { readonly sections: readonly RuleSection[] }) {
-  return sections.map((section) => (
-    <section key={section.title} className="game-rules-section">
-      <PlacedHeading
-        className="game-rules-section-title"
-        data-testid={TESTIDS.gameGuideSectionTitle}
-      >
-        {section.title}
+function RuleChapter({
+  number,
+  title,
+  testId,
+}: {
+  readonly number: number;
+  readonly title: string;
+  readonly testId?: string;
+}) {
+  return (
+    <div className="game-rules-chapter">
+      <span className="ink-number" aria-hidden>
+        {number}
+      </span>
+      <PlacedHeading className="game-rules-section-title" data-testid={testId}>
+        {title}
       </PlacedHeading>
+    </div>
+  );
+}
+
+function RulesSections({ sections }: { readonly sections: readonly RuleSection[] }) {
+  return sections.map((section, index) => (
+    <section key={section.title} className="game-rules-section">
+      <RuleChapter
+        number={index + 1}
+        title={section.title}
+        testId={TESTIDS.gameGuideSectionTitle}
+      />
       <ul className="game-rules-items">
         {section.items.map((item) => (
           <li key={item.title} className="game-rules-item">
             <span className="game-rules-item-icon" aria-hidden>
-              <IonIcon name={item.icon} />
+              <InkIcon name={RULE_MARKS[item.icon]} />
             </span>
             <div className="game-rules-item-text">
-              <p className="game-rules-item-title">{item.title}</p>
-              <p className="game-rules-item-description">{item.description}</p>
+              <p className="game-rules-item-title ink-underline">{item.title}</p>
+              <RuleDescription content={item.description} />
             </div>
           </li>
         ))}
@@ -485,6 +672,7 @@ function RulesTabs({
         <TabPanel value="play">
           <div className="game-rules-tab">
             <RulesFlow intro={doc.intro} flow={quickStart.flow} />
+            <RuleChapter number={2} title="不同身份怎么做" />
             <RulesPerspectives perspectives={quickStart.perspectives} />
             <RulesNotices notices={doc.notices} />
           </div>
@@ -492,9 +680,9 @@ function RulesTabs({
       )}
       <TabPanel value="full">
         <div className="game-rules-tab">
-          {quickStart === null && <p className="game-rules-intro">{doc.intro}</p>}
+          {quickStart === null && <p className="ink-note">{doc.intro}</p>}
           <RulesSections sections={doc.sections} />
-          {quickStart === null && <RulesNotices notices={doc.notices} />}
+          <RulesNotices notices={doc.notices} />
         </div>
       </TabPanel>
     </Tabs>

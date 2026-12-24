@@ -107,7 +107,7 @@ const loversRevealStep = createGroupConfirmStep({
     if (partner === undefined) return COPY.notLover;
     const other = pair.find((selection) => selection.landingSeat !== context.seat);
     if (other === undefined) throw new Error('[FAIL-FAST] Cupid pair has only one member');
-    return renderCopy(COPY.isLover, { seat: formatSeat(other.landingSeat) });
+    return recognizeSeats(COPY.isLover, [other.landingSeat]);
   },
 });
 
@@ -129,3 +129,4 @@ export const cupid = defineRole({
   presence: cupidPresence[0],
   steps: [chooseLoversStep, loversRevealStep],
 });
+import { recognizeSeats } from './roleSteps';

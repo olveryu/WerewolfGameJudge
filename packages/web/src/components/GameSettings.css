@@ -1,9 +1,10 @@
-.game-settings-section {
+.game-settings-section,
+.game-settings-choice {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
   padding: var(--space-medium) 0;
-  border-bottom: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) dashed var(--color-border);
 }
 
 .game-settings-row {
@@ -19,21 +20,67 @@
   flex-shrink: 1;
   padding: 0;
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   font-weight: var(--weight-semibold);
+}
+
+.game-settings-label:not(:has(svg))::before {
+  display: inline-block;
+  inline-size: var(--space-small);
+  block-size: var(--space-small);
+  margin-inline-end: var(--space-small);
+  vertical-align: middle;
+  background: var(--color-seal);
+  rotate: 45deg;
+  content: '';
+}
+
+.game-settings-label > svg {
+  vertical-align: middle;
+  color: var(--color-seal);
+  margin-inline-end: var(--space-small);
+}
+
+.game-settings-illustrated {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  align-items: center;
+  padding-block: var(--space-medium);
+  border-block-end: var(--border-width) dashed var(--color-border);
+}
+
+.game-settings-illustrated > svg {
+  width: var(--size-avatar-lg);
+}
+
+.game-settings-illustrated > .game-settings-section {
+  flex: 1 1 12rem;
+  min-width: 0;
+  border: none;
+  padding: 0;
+}
+
+.game-settings-illustrated .game-settings-label::before {
+  display: none;
 }
 
 .game-settings-hint,
 .game-settings-issue,
 .game-settings-summary {
   margin: 0;
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .game-settings-hint {
+  font-family: var(--font-family-system);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
   color: var(--color-text-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
 }
 
 .game-settings-issue {
@@ -42,21 +89,33 @@
 
 .game-settings-summary {
   margin-bottom: var(--space-small);
-  color: var(--color-text-muted);
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   text-align: center;
 }
 
-.game-settings-choice {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
-  padding: var(--space-medium) 0;
-  border-bottom: var(--border-width) solid var(--color-border);
+.game-settings-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1em;
+  block-size: 1em;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-tight);
+  rotate: -4deg;
+}
+
+.game-settings-option[aria-checked='true'] .game-settings-mark {
+  border-color: var(--color-seal);
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
 }
 
 .game-settings-options {
   display: flex;
   flex-wrap: wrap;
+  flex-wrap: balance;
   gap: var(--space-small);
 }
 
@@ -72,14 +131,17 @@
   --press-hover-lift: calc(0 * var(--press-depth));
   display: inline-flex;
   align-items: center;
-  min-height: var(--size-button-md);
-  padding: var(--space-small) var(--space-medium);
+  gap: var(--space-tight);
+  min-height: var(--size-min-touch-target);
+  padding: var(--space-small);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
   background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--rest-texture, none);
   color: var(--_press-ink, var(--rest-ink));
-  font-size: var(--font-secondary);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  overflow-wrap: anywhere;
   font-weight: var(--weight-semibold);
   box-shadow: var(--_press-shadow, var(--rest-shadow));
   cursor: pointer;
@@ -94,10 +156,9 @@
 .game-settings-option[aria-checked='true'] {
   --rest-fill: var(--color-primary-a15);
   --rest-ink: var(--color-primary);
-  --rest-texture: none;
   --press-fill: var(--press-primary-a15-fill);
   --press-ink: var(--press-primary-a15-ink);
-  border-color: var(--color-primary);
+  border-color: var(--color-seal);
 }
 
 .game-settings-option:focus-visible {

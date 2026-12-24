@@ -2,13 +2,13 @@ import './DrawingArtistCaption.css';
 
 import type { ReactNode } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { SeatDot } from '@/components/SeatDot';
-import IconBrush from '~icons/ion/brush';
 
 /**
  * Who drew the picture on screen: a brush, the artist's seat dot and name, the game's suffix
- * (「的画」「在画」, set against the name with no gap), and an optional trailing slot (reaction chips). One row of
- * `--size-drawing-artist-caption`; the name truncates, the suffix and the slot never shrink.
+ * (「的画」「在画」, set against the name with no gap), and an optional trailing slot (reaction chips).
+ * Long names and the trailing slot wrap above the drawing.
  * Whether the row shows (the artist's own view, a keyboard state) belongs to the caller.
  */
 export function DrawingArtistCaption({
@@ -27,7 +27,7 @@ export function DrawingArtistCaption({
   return (
     <div className="drawing-artist-caption">
       <p className="drawing-artist-caption-who">
-        <IconBrush aria-hidden />
+        <InkIcon name="pen" />
         <SeatDot seat={seat} />
         <span className="drawing-artist-caption-label">
           <span className="drawing-artist-caption-name">{displayName}</span>

@@ -21,6 +21,7 @@ const WEB_PORT = process.env.WEB_PORT || '8081';
  * origin with npmmirror's CORS headers, the production topology.
  */
 const ASSET_ORIGIN_PORT = process.env.E2E_ASSET_ORIGIN_PORT;
+const usePrebuiltWeb = Boolean(process.env.CI) || ASSET_ORIGIN_PORT !== undefined;
 
 // Export to process.env so ui.ts and webServer can access it
 (process.env as Record<string, string | undefined>).E2E_BASE_URL = E2E_BASE_URL;
@@ -109,10 +110,12 @@ export default defineConfig({
   webServer: [
     {
       name: 'API',
-      command:
-        'node scripts/setup-e2e-api.mjs && pnpm --filter @game-judge/api-worker run dev:test',
+      command: usePrebuiltWeb
+        ? `node scripts/setup-e2e-api.mjs && node scripts/e2e-api.mjs ${LOCAL_CF_API_URL}`
+        : 'node scripts/setup-e2e-api.mjs && pnpm --filter @game-judge/api-worker run dev:test',
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
       url: `${LOCAL_CF_API_URL}/health`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !usePrebuiltWeb,
       timeout: 120 * 1000,
       stdout: 'pipe',
       stderr: 'pipe',
@@ -122,11 +125,11 @@ export default defineConfig({
       // CI: `packages/web/dist/` is pre-built by the workflow's "Build web" step, so
       // the webServer only starts `serve` (near-instant readiness); a build inside
       // the webServer would share its readiness timeout (#79/#80).
-      command: process.env.CI
+      command: usePrebuiltWeb
         ? `npx serve packages/web/dist -l ${WEB_PORT} -s`
         : `pnpm --filter @game-judge/web run dev --port ${WEB_PORT} --strictPort`,
       url: E2E_BASE_URL,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !usePrebuiltWeb,
       timeout: 60 * 1000, // static serve starts in seconds
       stdout: 'pipe',
       stderr: 'pipe',

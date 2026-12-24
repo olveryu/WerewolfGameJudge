@@ -232,6 +232,7 @@ interface PressOutcome {
 
 interface PromptSnapshot {
   readonly title: string;
+  readonly seatLabels: readonly (string | null)[];
   /** Empty when the prompt has no message. */
   readonly message: string;
 }
@@ -254,11 +255,17 @@ async function readPromptSnapshot(page: Page): Promise<PromptSnapshot | null> {
         const title = alertTitle ?? select(root, testIds.zoneTitle);
         if (title === null) return [];
         const message = select(root, testIds.alertMessage) ?? select(root, testIds.zoneMessage);
+        const facts = select(root, testIds.facts);
+        const seatLabels = Array.from(
+          root.querySelectorAll(`[data-testid="${testIds.recognitionSeat}"]`),
+          (seat) => seat.getAttribute('aria-label'),
+        );
         return [
           {
             isAlert: alertTitle !== null,
             title: title.textContent ?? '',
-            message: message?.textContent ?? '',
+            message: [message?.textContent, facts?.textContent].filter(Boolean).join('\n'),
+            seatLabels,
           },
         ];
       });
@@ -266,23 +273,24 @@ async function readPromptSnapshot(page: Page): Promise<PromptSnapshot | null> {
       if (alerts.length > 1) throw new Error(`${alerts.length} alerts are open at once`);
       // An open alert stands over the zone: it is the prompt the player sees.
       const shown = alerts[0] ?? open[0];
-      return shown === undefined ? null : { title: shown.title, message: shown.message };
+      return shown ?? null;
     },
     {
       alertTitle: TESTIDS.alertTitle,
       alertMessage: TESTIDS.alertMessage,
       zoneTitle: TESTIDS.roomActionZonePromptTitle,
       zoneMessage: TESTIDS.roomActionZonePromptMessage,
+      facts: TESTIDS.promptFacts,
+      recognitionSeat: TESTIDS.recognitionSeat,
     },
   );
 }
 
 /**
- * Wait for the prompt titled `expectedTitle` and read its title and message, joined by a
- * newline. The caller has already reached the prompt's trigger: its own committed receipt, or
+ * Wait for the prompt titled `expectedTitle`. The caller has reached its own committed receipt or
  * the sync point of a change broadcast by the server, so the wait is the UI settle budget.
  */
-export async function readPromptText(page: Page, expectedTitle: string): Promise<string> {
+async function waitForPrompt(page: Page, expectedTitle: string): Promise<PromptSnapshot> {
   const seen: { prompt: PromptSnapshot | null } = { prompt: null };
   await expect(async () => {
     seen.prompt = await readPromptSnapshot(page);
@@ -292,7 +300,23 @@ export async function readPromptText(page: Page, expectedTitle: string): Promise
     );
   }).toPass({ timeout: UI_SETTLE_MS });
   if (seen.prompt === null) throw new Error('[FAIL-FAST] The prompt wait passed without a prompt');
-  return `${seen.prompt.title}\n${seen.prompt.message}`;
+  return seen.prompt;
+}
+
+/** Read the heading and complete message from one snapshot, including any consequences. */
+export async function readPromptText(page: Page, expectedTitle: string): Promise<string> {
+  const { title, message } = await waitForPrompt(page, expectedTitle);
+  return `${title}\n${message}`;
+}
+
+/** Check the actual seat markers; nicknames can themselves contain seat numbers. */
+export async function expectRecognitionSeats(
+  page: Page,
+  expectedTitle: string,
+  expectedSeats: readonly number[],
+): Promise<void> {
+  const { seatLabels } = await waitForPrompt(page, expectedTitle);
+  expect([...seatLabels].sort()).toEqual(expectedSeats.map((seat) => `${seat + 1}号`).sort());
 }
 
 /**

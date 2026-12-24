@@ -227,6 +227,10 @@ export function createWerewolfSeatDataSource(input: WerewolfSeatSourceInput): Ro
         seat,
         player,
         isSelf: seat === viewModel.mySeat,
+        isHost:
+          isWerewolfSetup(status) &&
+          player?.occupant.kind === 'human' &&
+          player.occupant.userId === state.hostUserId,
         highlight: controlledSeat === seat ? 'controlled' : isWolfPeer ? 'danger' : 'none',
         secondaryLabel:
           seatView !== null && seatView.isBot && seatView.visibleRole !== null

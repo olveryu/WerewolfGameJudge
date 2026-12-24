@@ -1,6 +1,6 @@
 /*
- * A board-game box on the game picker's cabinet (GameBox.tsx): a rendered box picture, cut off its
- * background with its contact shadow (scripts/game-box/README.md), standing at its shelf's foot.
+ * A board-game box on the game picker's cabinet (GameBox.tsx): a printed paper box with a
+ * translucent contact shadow (scripts/game-box/README.md), standing at its shelf's foot.
  * Its key is the picture's frame; held, it sinks onto its shelf and darkens (components/press.css
  * --_press-dim), the picture alone, so its shadow on the shelf darkens with it and nothing else.
  */
@@ -36,11 +36,29 @@
   filter: brightness(var(--_press-dim)) var(--_box-art-shadow);
 }
 
-/* An entry box fills its shelf's height: the picture as large as the bay allows, standing on its
-   board and centred across it. */
-.game-box[data-size='entry'] > .game-box-art {
-  position: absolute;
-  inset: 0;
+/* The caption owns its height. The art fills the remaining track, not its intrinsic bitmap size. */
+.game-box[data-size='entry'] {
+  display: grid;
+  grid-template-rows: minmax(var(--size-game-box-entry-min), 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game-box-picture {
+  display: block;
+}
+
+/* A replaced element retains its natural aspect ratio even with size containment. */
+.game-box[data-size='entry'] > .game-box-picture {
+  contain: size;
+}
+
+.game-box-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.game-box[data-size='entry'] .game-box-art {
   height: 100%;
   object-fit: contain;
   object-position: var(--position-game-box-entry);

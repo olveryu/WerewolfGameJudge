@@ -12,6 +12,7 @@ import type {
 } from './role';
 import { defineRole } from './role';
 import { getActingSeat, getRoleAbilityLock, renderIdentityCheckResult } from './roleSteps';
+import { shootingStatus } from './viewStep';
 
 const COPY = defineCopy({
   name: '机械狼人',
@@ -94,9 +95,7 @@ const wolfRobotLearnStep: WerewolfRoleStepDefinition = {
           : { kind: 'hidden' };
       },
       content: (context) =>
-        context.canShootAtNight(getActingSeat(context), 'hunter')
-          ? COPY.canShoot
-          : COPY.cannotShoot,
+        shootingStatus(context.canShootAtNight(getActingSeat(context), 'hunter'), COPY),
       reviewPhrase: () => null,
     },
   ],

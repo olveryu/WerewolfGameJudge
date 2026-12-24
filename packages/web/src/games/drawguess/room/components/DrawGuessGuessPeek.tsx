@@ -8,10 +8,9 @@ import { useState } from 'react';
 import { SheetTitle } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { TESTIDS } from '@/testids';
-import IconChevronForward from '~icons/ion/chevron-forward';
-import IconClose from '~icons/ion/close';
 
 import {
   DrawGuessGuessLog,
@@ -62,7 +61,7 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
             )}
           </span>
           <span className="drawguess-guess-peek-count">{messages.length} 条</span>
-          <IconChevronForward aria-hidden />
+          <InkIcon name="next" />
         </span>
       </Pressable>
       <p className="visually-hidden" aria-live="polite">
@@ -81,7 +80,7 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
           </div>
           <IconButton
             label={`关闭${LOG_SHEET_TITLE}`}
-            icon={<IconClose aria-hidden />}
+            icon={<InkIcon name="close" />}
             onClick={() => setIsLogOpen(false)}
           />
         </header>

@@ -1,9 +1,8 @@
 import './roomControls.css';
 
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { TESTIDS } from '@/testids';
-import IconChevronBack from '~icons/ion/chevron-back';
-import IconChevronForward from '~icons/ion/chevron-forward';
 
 /**
  * Gallery pager: previous / next icon buttons, around an "N / M" position when `showPosition`.
@@ -35,7 +34,7 @@ export function GalleryPagerControls({
     <div className="gallery-pager">
       <IconButton
         label={prevLabel}
-        icon={<IconChevronBack aria-hidden />}
+        icon={<InkIcon name="back" />}
         disabled={current <= 0}
         onClick={onPrev}
         data-testid={TESTIDS.galleryPagerPrevButton(testIdScope)}
@@ -50,7 +49,7 @@ export function GalleryPagerControls({
       )}
       <IconButton
         label={nextLabel}
-        icon={<IconChevronForward aria-hidden />}
+        icon={<InkIcon name="next" />}
         disabled={current >= total - 1}
         onClick={onNext}
         data-testid={TESTIDS.galleryPagerNextButton(testIdScope)}

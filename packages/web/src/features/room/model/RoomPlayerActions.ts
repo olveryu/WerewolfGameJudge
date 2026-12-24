@@ -136,6 +136,7 @@ export function buildPrivateViewButton(
     label: action.label,
     audience: surface.audience,
     icon: 'eye-outline',
+    drawing: 'eye',
     category: 'player',
     // 先问再看: the surface showing the action asks — in place in the action zone, in a dialog
     // from the menu.
@@ -164,6 +165,7 @@ export function buildViewIdentityButton<L extends string>(
 ): RoomPlayerAction {
   return {
     ...buildPrivateViewButton(action, surface),
+    drawing: 'cards',
     slot: identitySlot<L>(surface.cellLabel, surface.cellDetail),
   };
 }

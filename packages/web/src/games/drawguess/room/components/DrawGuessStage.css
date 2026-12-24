@@ -34,10 +34,20 @@
 
 .drawguess-section-title {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  font-family: var(--font-family-print);
   color: var(--color-text);
   font-size: var(--font-subtitle);
   font-weight: var(--weight-semibold);
   line-height: var(--line-subtitle);
+}
+
+.drawguess-section-title svg {
+  flex: none;
+  inline-size: var(--size-avatar-md);
+  block-size: auto;
 }
 
 .drawguess-section {
@@ -58,7 +68,7 @@
 .drawguess-panel {
   box-sizing: border-box;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
   background: var(--color-surface);
   background-image: var(--surface-panel-texture);
   box-shadow: var(--surface-panel-shadow);
@@ -103,14 +113,17 @@
   left: 50%;
   margin: 0;
   padding: var(--space-tight) var(--space-medium);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-success);
   box-shadow: var(--surface-panel-shadow);
   color: var(--color-text-inverse);
   font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
   line-height: var(--line-secondary);
-  white-space: nowrap;
+  width: max-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
   pointer-events: none;
   transform: translateX(-50%);
 }
@@ -160,10 +173,11 @@
 .drawguess-guess-peek-count {
   flex: 0 0 auto;
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-round);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-tight);
   background: var(--color-background);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* ── Guess log aside: the split frame's side column (RoomTaskFrame.css), its spare height ── */
@@ -208,16 +222,16 @@
 }
 
 .drawguess-log-sheet-count {
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-normal);
-  line-height: var(--line-caption);
+  color: var(--color-seal);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
 }
 
 .drawguess-log-sheet-body {
   display: flex;
   flex-direction: column;
-  height: 60dvh;
+  max-height: 60dvh;
   min-height: 0;
   padding: 0 var(--space-medium) var(--space-medium);
 }
@@ -225,7 +239,7 @@
 /* ── Guess log ── */
 .drawguess-message-list {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-tight);
   min-height: 0;
@@ -298,8 +312,8 @@
 .drawguess-too-fast {
   margin: 0;
   color: var(--color-warning);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .drawguess-locked-bar {
@@ -307,9 +321,10 @@
   align-items: center;
   justify-content: center;
   min-height: var(--size-min-touch-target);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   border: var(--border-width) solid var(--color-border-light);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--surface-panel-shadow);
   color: var(--color-success);
   font-size: var(--font-body);

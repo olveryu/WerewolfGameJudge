@@ -10,7 +10,9 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { SpotmatchExample } from './components/SpotmatchExample';
 import { spotmatchHome } from './home';
+import { SPOTMATCH_SYMBOLS } from './model/symbols';
 import {
   parseSpotmatchConfigRouteParams,
   spotmatchGameNavigation,
@@ -33,6 +35,8 @@ export const createSpotmatchClientModule = defineClientGameModule<
   config: (define) =>
     define({
       schema: SPOTMATCH_CONFIG_SCHEMA,
+      roomImages: () => SPOTMATCH_SYMBOLS.map((symbol) => symbol.url),
+      Example: SpotmatchExample,
       parseRouteParams: parseSpotmatchConfigRouteParams,
       readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'spotmatch.config.update', config }),

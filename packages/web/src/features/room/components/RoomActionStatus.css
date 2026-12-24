@@ -4,8 +4,8 @@
   margin: 0 0 var(--space-small);
   padding: 0 var(--space-small);
   color: var(--color-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 
@@ -20,7 +20,6 @@
 .room-progress {
   margin-bottom: var(--space-small);
   padding-top: var(--space-small);
-  border-top: var(--border-width) solid var(--color-border-light);
 }
 
 .room-progress-header {
@@ -29,12 +28,12 @@
   justify-content: space-between;
   gap: var(--space-small);
   margin-bottom: var(--space-tight);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .room-progress-step {
-  color: var(--color-text-secondary);
+  color: var(--color-seal);
   font-weight: var(--weight-semibold);
 }
 
@@ -44,6 +43,7 @@
 }
 
 .room-progress-track {
+  mask: var(--brush-mask);
   overflow: hidden;
   height: var(--border-width-highlight);
   border-radius: var(--radius-pill);

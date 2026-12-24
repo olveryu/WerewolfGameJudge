@@ -212,7 +212,7 @@ describe('Forehead host controls', () => {
     const state = playingState();
     const action = hostModel(state).actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
     assertRoomKeyKind(action, 'ready');
-    expect(action.confirmation?.body).toContain('本局不会计入战绩和奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算战绩与奖励。']);
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',

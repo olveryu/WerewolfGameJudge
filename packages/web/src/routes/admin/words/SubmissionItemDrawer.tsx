@@ -319,7 +319,9 @@ function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
                 ? '独立审核未完成；已记录人工通过。发布仍需单独确认。'
                 : '独立审核未完成，不代表词条不合格。可重试审核，或核对材料后人工通过，再单独发布。'}
             </p>
-            <p className="admin-submission-note">诊断码：{item.failure}</p>
+            <p className="admin-submission-note">
+              <code>诊断码：{item.failure}</code>
+            </p>
           </>
         ) : (
           <p>
@@ -330,7 +332,10 @@ function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
         )
       ) : (
         <>
-          <p>原模型结论：{item.review.passed ? '通过' : '未通过'}。人工操作不会覆盖此结论。</p>
+          <p>
+            <strong>原模型结论：{item.review.passed ? '通过' : '未通过'}</strong>
+            。人工操作不会覆盖此结论。
+          </p>
           <ul className="admin-submission-checks">
             {Object.entries(item.review.checks).map(([key, passed]) => (
               <li key={key}>
@@ -356,7 +361,7 @@ function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
       )}
       {item.approvalReason !== null && (
         <p className="admin-notice">
-          已人工通过；未修改原模型结论。
+          <strong>已人工通过；未修改原模型结论。</strong>
           {item.approvalReason.length > 0 && <>人工通过说明：{item.approvalReason}</>}
         </p>
       )}

@@ -16,7 +16,6 @@ import {
   DRAWGUESS_WORD_SELECT_SECONDS,
 } from '@game-judge/game-engine/games/drawguess/public';
 
-import drawguessArt from '@/assets/game-art/drawguess.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
 
@@ -28,7 +27,6 @@ export const DRAWGUESS_RULES = defineGameRules({
   title: '你画我猜玩法',
   heading: '一人作画，其余人猜',
   intro: '每轮一人当画手作画，其他人在聊天框里打字猜词。猜得越快分越高，画手得分看难度。',
-  cover: drawguessArt,
   facts: [
     { label: '人数', value: formatRange(DRAWGUESS_MIN_PLAYERS, DRAWGUESS_MAX_PLAYERS, '人') },
     { label: '作画', value: `${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒` },
@@ -54,10 +52,15 @@ export const DRAWGUESS_RULES = defineGameRules({
         art: 'brush-outline',
         rows: [
           [
+            'action',
             '要做',
-            `${DRAWGUESS_WORD_CHOICE_COUNT} 选 1，${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒画出来，不写字和数字`,
+            {
+              before: `${DRAWGUESS_WORD_CHOICE_COUNT} 选 1，${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒画出来，`,
+              focus: '不写字和数字',
+            },
           ],
           [
+            'goal',
             '得分',
             `首个猜中者的一半，之后每人 +${DRAWGUESS_DRAWER_FLAT_AFTER_FIRST}，封顶 ${DRAWGUESS_DRAWER_ROUND_CAP}；全员猜中或无人猜中 0 分`,
           ],
@@ -67,17 +70,28 @@ export const DRAWGUESS_RULES = defineGameRules({
         title: '猜题者',
         art: 'chatbubbles-outline',
         rows: [
-          ['要做', '聊天框打字猜，看字数和拼音首字母提示'],
+          ['action', '要做', '聊天框打字猜，看字数和拼音首字母提示'],
           [
+            'goal',
             '得分',
-            `${formatRange(DRAWGUESS_GUESS_BASE_SCORE, MAX_GUESSER_SCORE, '分')}，越早猜中越高；猜中即锁定`,
+            {
+              before: `${formatRange(DRAWGUESS_GUESS_BASE_SCORE, MAX_GUESSER_SCORE, '分')}，`,
+              focus: '越早猜中越高',
+              after: '；猜中即锁定',
+            },
           ],
         ],
       },
       {
         title: '房主',
         art: 'person-outline',
-        rows: [['可以', '菜单里重新开始，比分清零，座位和设置保留']],
+        rows: [
+          [
+            'skill',
+            '可以',
+            { before: '菜单里重新开始，', focus: '比分清零', after: '，座位和设置保留' },
+          ],
+        ],
       },
     ],
   },
@@ -88,12 +102,26 @@ export const DRAWGUESS_RULES = defineGameRules({
         {
           icon: 'hand-left-outline',
           title: `画手 ${DRAWGUESS_WORD_CHOICE_COUNT} 选 1`,
-          description: `支持 ${DRAWGUESS_MIN_PLAYERS} 至 ${DRAWGUESS_MAX_PLAYERS} 人。轮到你当画手时，从 ${DRAWGUESS_WORD_CHOICE_COUNT} 个候选词里选 1 个作画，${DRAWGUESS_WORD_SELECT_SECONDS} 秒内没选则由系统随机指派。每人按座位顺序轮流画 ${DRAWGUESS_ROUNDS_PER_DRAWER} 轮。`,
+          description: {
+            steps: [
+              `支持 ${DRAWGUESS_MIN_PLAYERS} 至 ${DRAWGUESS_MAX_PLAYERS} 人。`,
+              `轮到你当画手时，从 ${DRAWGUESS_WORD_CHOICE_COUNT} 个候选词里选 1 个作画，${DRAWGUESS_WORD_SELECT_SECONDS} 秒内没选则由系统随机指派。`,
+              `每人按座位顺序轮流画 ${DRAWGUESS_ROUNDS_PER_DRAWER} 轮。`,
+            ],
+          },
         },
         {
           icon: 'timer-outline',
           title: `${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒作画`,
-          description: `画手有 ${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒作画。第一人猜中后剩余时间最多留 ${DRAWGUESS_FIRST_GUESS_REMAINING_CAP_SECONDS} 秒；除画手外全部猜中后 ${DRAWGUESS_ALL_GUESSED_REMAINING_SECONDS} 秒结束本轮。画布提供画笔、橡皮、直线、矩形、椭圆和填充工具；作画不许写字、写数字，这是房间规则。`,
+          description: {
+            ticks: [
+              `画手有 ${DRAWGUESS_DRAWING_DURATION_SECONDS} 秒作画。`,
+              `第一人猜中后剩余时间最多留 ${DRAWGUESS_FIRST_GUESS_REMAINING_CAP_SECONDS} 秒。`,
+              `除画手外全部猜中后 ${DRAWGUESS_ALL_GUESSED_REMAINING_SECONDS} 秒结束本轮。`,
+              '画布提供画笔、橡皮、直线、矩形、椭圆和填充工具。',
+              '作画不许写字、写数字，这是房间规则。',
+            ],
+          },
         },
         {
           icon: 'chatbubbles-outline',
@@ -109,17 +137,34 @@ export const DRAWGUESS_RULES = defineGameRules({
         {
           icon: 'flash-outline',
           title: '猜中按速度计分',
-          description: `猜中得 ${DRAWGUESS_GUESS_BASE_SCORE} 分保底 + 最高 ${DRAWGUESS_GUESS_SPEED_BONUS_MAX} 分速度加成：开局即猜中得 ${MAX_GUESSER_SCORE} 分，压哨猜中得 ${DRAWGUESS_GUESS_BASE_SCORE} 分。速度按作画开始时间计算，倒计时被压缩不影响得分。`,
+          description: {
+            ticks: [
+              `猜中得 ${DRAWGUESS_GUESS_BASE_SCORE} 分保底 + 最高 ${DRAWGUESS_GUESS_SPEED_BONUS_MAX} 分速度加成。`,
+              `开局即猜中得 ${MAX_GUESSER_SCORE} 分，压哨猜中得 ${DRAWGUESS_GUESS_BASE_SCORE} 分。`,
+              '速度按作画开始时间计算，倒计时被压缩不影响得分。',
+            ],
+          },
         },
         {
           icon: 'brush-outline',
           title: '画手得分看难度',
-          description: `首个猜中者得分的一半归画手，之后每多一人猜中加 ${DRAWGUESS_DRAWER_FLAT_AFTER_FIRST} 分，单轮封顶 ${DRAWGUESS_DRAWER_ROUND_CAP} 分；全员猜中则画手本轮 0 分（画得太简单）。无人猜中则画手 0 分。`,
+          description: {
+            ticks: [
+              '首个猜中者得分的一半归画手。',
+              `之后每多一人猜中加 ${DRAWGUESS_DRAWER_FLAT_AFTER_FIRST} 分，单轮封顶 ${DRAWGUESS_DRAWER_ROUND_CAP} 分。`,
+              '全员猜中则画手本轮 0 分（画得太简单）。',
+              '无人猜中则画手 0 分。',
+            ],
+          },
         },
         {
           icon: 'trophy-outline',
           title: '终局排名',
-          description: '全部轮次结束后按总分排名；同分并列，按竞赛排名 1、2、2、4 顺延。',
+          description: {
+            before: '全部轮次结束后按总分排名；',
+            focus: '同分并列',
+            after: '，按竞赛排名 1、2、2、4 顺延。',
+          },
         },
       ],
     },
@@ -129,7 +174,12 @@ export const DRAWGUESS_RULES = defineGameRules({
         {
           icon: 'text-outline',
           title: '拼音首字母提示',
-          description: `猜题者看到题目字数和拼音首字母占位（如「3个字 · d _ _」），每 ${DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS} 秒揭示一个首字母，始终至少留一个不揭示。`,
+          description: {
+            ticks: [
+              '猜题者看到题目字数和拼音首字母占位（如「3个字 · d _ _」）。',
+              `每 ${DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS} 秒揭示一个首字母，始终至少留一个不揭示。`,
+            ],
+          },
         },
       ],
     },

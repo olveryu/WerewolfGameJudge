@@ -274,7 +274,7 @@ function CategoryRow({
 }
 
 function CountList({ category }: { category: AdminWordCategory }) {
-  // Each count is one unbreakable item; the dots are CSS, so a wrap never strands one.
+  // Each count is one flex item; the dots are CSS, so a wrap never strands one.
   // role="list": Safari drops list semantics from a `list-style: none` / flex list.
   return (
     <div className="admin-muted admin-category-counts">

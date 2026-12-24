@@ -1,12 +1,17 @@
 import {
-  AVALON_QUEST_ROUNDS,
   type AvalonViewModel,
-  getAvalonFailsNeeded,
-  getAvalonQuestSize,
   isAvalonPlayerCount,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { RoomTrack, RoomTrackCellState } from '@/features/room/model/RoomBoardStatus';
+
+import {
+  avalonQuestPlan,
+  LADY_CHECK,
+  LADY_TRANSFER,
+  QUEST_PLAY,
+  questFailureText,
+} from '../questPlan';
 
 const QUEST_OUTCOME: Record<RoomTrackCellState, string> = {
   success: '成功',
@@ -50,9 +55,10 @@ export function buildAvalonRoomTracks(view: AvalonViewModel): readonly RoomTrack
   const questTrack: RoomTrack = {
     key: 'quests',
     layout: 'cells',
+    settlement: 'outcome',
     heading: '任务轨道',
     accessibleLabel: '任务轨道',
-    cells: AVALON_QUEST_ROUNDS.map((round) => {
+    cells: avalonQuestPlan(playerCount).rounds.map(({ round, size, fails, ladyCheck }) => {
       // State source: view.questResults (engine public view); the round is the board position.
       const result = view.questResults[round - 1];
       const state: RoomTrackCellState =
@@ -63,15 +69,23 @@ export function buildAvalonRoomTracks(view: AvalonViewModel): readonly RoomTrack
             : round === currentRound
               ? 'current'
               : 'upcoming';
-      const size = getAvalonQuestSize(playerCount, round);
-      const needsTwoFails = getAvalonFailsNeeded(playerCount, round) === 2;
       return {
         key: String(round),
         state,
         value: String(size),
-        caption: needsTwoFails ? '需2败' : null,
-        accessibleLabel: `任务${round}，${size}人，${needsTwoFails ? '需2张失败牌，' : ''}${QUEST_OUTCOME[state]}`,
-        detail: null,
+        caption: fails > 1 ? `需${fails}败` : null,
+        accessibleLabel: `任务${round}，${size}人，需${fails}张失败牌，${QUEST_OUTCOME[state]}`,
+        detail: {
+          title: `第 ${round} 轮任务 · ${size} 人`,
+          focus: questFailureText(fails),
+          instructions: [
+            QUEST_PLAY,
+            `失败牌少于 ${fails} 张，任务成功。只公布票数，不公布谁出了哪张牌。`,
+          ],
+          aside: ladyCheck
+            ? `本轮后若还要继续做任务，先使用湖中仙女。${LADY_CHECK}${LADY_TRANSFER}`
+            : null,
+        },
       };
     }),
   };

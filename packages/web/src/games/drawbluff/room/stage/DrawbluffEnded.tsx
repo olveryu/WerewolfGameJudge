@@ -1,10 +1,10 @@
+import { ActionArt } from '@/components/ActionArt';
 import { NestedHeadings } from '@/components/SectionHeading';
 import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
 import type { DrawingReactionCounts } from '@/features/drawing/model/drawingReactions';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
-import IconTrophy from '~icons/ion/trophy';
 
 /**
  * The ended game: the final ranking and the game's reaction totals. A plain section in the room's
@@ -20,7 +20,7 @@ export function DrawbluffEnded({
 }) {
   return (
     <section className="drawbluff-ended" data-testid={TESTIDS.drawbluffEnded}>
-      <RoomTaskHeading icon={<IconTrophy />} title="本局结束" />
+      <RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />
       <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={ranking} />
       </NestedHeadings>

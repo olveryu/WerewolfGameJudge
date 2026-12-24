@@ -29,7 +29,7 @@ import type {
 import { formatUndercoverBlankMode } from '../room/undercoverCopy';
 
 // The state carries no round ordinal, so the kicker names the round 本局.
-const KICKER = '🕵️ 本局 · 终局';
+const KICKER = '本局 · 终局';
 const PAGE_KEY = 'round';
 const CIVILIAN_WORD_LABEL = '平民词';
 const UNDERCOVER_WORD_LABEL = '卧底词';

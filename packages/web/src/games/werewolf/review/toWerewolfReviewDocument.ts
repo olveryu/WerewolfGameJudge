@@ -38,7 +38,7 @@ import type {
 import { createSheriffElectionPresentationFromSection } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { DEATH_REASON_LABELS } from '@/games/werewolf/room/NightReview.helpers';
 
-const KICKER = '🌙 第一夜 · 夜报';
+const KICKER = '第一夜 · 夜报';
 const FOOTER = '仅供裁判及观战者参考 · 本夜报由对局记录自动生成';
 const TIMELINE_TITLE = '第一夜';
 const SHERIFF_TITLE = '警长竞选';

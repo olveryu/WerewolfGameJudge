@@ -4,22 +4,51 @@
  * spare width goes between the tiles, keeping the first and last against the board's edges.
  */
 .seat-grid {
-  --seat-tile-max: var(--size-seat-tile-max);
+  --seat-columns: initial;
 
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--seat-columns), minmax(0, var(--seat-tile-max)));
+  grid-template-columns: repeat(var(--seat-columns), minmax(0, var(--size-seat-tile-max)));
   justify-content: space-between;
   gap: var(--space-seat-grid);
   padding-top: var(--space-tight);
 }
 
-/* In the split room's seat pane three rows of tiles fit its height, and the spare width spreads
-   evenly around the tiles, the board centred in the pane. */
+/* Each row measures its own labels. Only the portrait spaces share the remaining height. */
 .seat-grid[data-fit='pane'] {
-  --seat-tile-max: var(--size-seat-tile-pane-max);
+  flex: 1 0 auto;
+  grid-template-columns: repeat(var(--seat-columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--size-button-lg), 1fr) auto;
+}
 
-  justify-content: space-evenly;
+.seat-grid[data-fit='pane'] .seat-tile {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  row-gap: 0;
+}
+
+.seat-art-space {
+  display: grid;
+  place-items: end center;
+  width: 100%;
+}
+
+.seat-grid[data-fit='pane'] .seat-art-space {
+  container-type: size;
+}
+
+.seat-face {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.seat-grid[data-fit='pane'] .seat-face {
+  width: min(100%, 100cqb);
 }
 
 /*
@@ -77,8 +106,9 @@
   justify-content: center;
   width: calc(100% - var(--space-tight));
   aspect-ratio: 1;
+  min-height: 0;
   padding: 0;
-  border: var(--border-width-thick) solid var(--color-border);
+  border: var(--border-width-thick) solid transparent;
   background: var(--rest-fill);
   box-shadow: var(--rest-shadow);
   cursor: pointer;
@@ -89,9 +119,17 @@
   opacity: var(--_press-opacity, var(--rest-opacity));
   animation: var(--rest-animation, none);
   transition: opacity var(--_press-duration, var(--duration-fast)) ease-out;
-  --rest-fill: var(--color-surface);
-  --rest-shadow: var(--shadow-md);
+  --rest-fill: transparent;
+  --rest-shadow: none;
   --press-opacity: var(--opacity-pressed);
+}
+
+.seat-ink-edge {
+  position: absolute;
+  inset: calc(-1 * var(--border-width-thick));
+  mask: var(--seat-edge, var(--ink-square));
+  background: var(--seat-ring, var(--seat-ink, var(--color-text-secondary)));
+  pointer-events: none;
 }
 
 .seat-tile-button[data-inert='true'] {
@@ -105,29 +143,35 @@
 
 .seat-tile-button[data-empty='true'] {
   --rest-fill: var(--color-primary-a3);
-  --rest-shadow: none;
-  border-style: dashed;
-  border-color: var(--color-primary-a25);
+  --seat-ink: var(--color-text-muted);
 }
 
 /* The seat that leads this turn; a highlight ring (selection, target) still wins. */
 .seat-tile-button[data-leads='true'] {
-  border-color: var(--color-warning-text);
+  --seat-ring: var(--color-warning-text);
 }
 
 .seat-tile-button[data-highlight='danger'] {
   --seat-ring: var(--color-error);
-  --seat-ring-glow: var(--color-error-a40);
+}
+
+/* A second, separate brush stroke distinguishes the red ring even without colour. */
+.seat-tile-button[data-highlight='danger']::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * (var(--border-width-thick) + var(--space-micro)));
+  background: var(--seat-ring);
+  mask: var(--ink-square);
+  pointer-events: none;
 }
 
 .seat-tile-button[data-highlight='info'] {
   --seat-ring: var(--color-primary-dark);
-  --seat-ring-glow: var(--color-primary-dark-a40);
 }
 
-.seat-tile-button[data-highlight='selected'] {
+.seat-tile-button[data-highlight='selected'],
+.seat-tile-button[aria-pressed='true'][data-highlight='none'] {
   --seat-ring: var(--color-primary-dark);
-  --seat-ring-glow: var(--color-primary-dark-a40);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -138,15 +182,19 @@
 
 .seat-tile-button[data-highlight='controlled'] {
   --seat-ring: var(--color-warning);
-  --seat-ring-glow: var(--color-warning-a40);
 }
 
-.seat-tile-button[data-highlight='danger'],
-.seat-tile-button[data-highlight='info'],
-.seat-tile-button[data-highlight='selected'],
-.seat-tile-button[data-highlight='controlled'] {
-  --rest-shadow: var(--glow-seat-ring) var(--seat-ring-glow);
-  border-color: var(--seat-ring);
+.seat-tile-button:is([data-leads='true'], [aria-pressed='true'], :not([data-highlight='none'])) {
+  --seat-edge: var(--ink-square), var(--ink-frame);
+}
+
+.seat-ink-emphasis {
+  position: absolute;
+  inset: calc(-1 * var(--space-tight));
+  z-index: var(--layer-raised);
+  mask: var(--ink-square);
+  background: var(--color-info);
+  pointer-events: none;
 }
 
 /*
@@ -198,9 +246,10 @@
 }
 
 .seat-empty-mark {
-  color: var(--color-primary-a40);
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* The tile's border box; its padding keeps the avatar inside the border. */
@@ -270,12 +319,20 @@
 
 .seat-ready-badge {
   position: absolute;
-  right: calc(-1 * var(--space-tight));
   bottom: calc(-1 * var(--space-tight));
+  right: calc(-1 * var(--space-tight));
   z-index: var(--layer-raised);
-  display: flex;
-  color: var(--color-success);
-  font-size: var(--size-icon-md);
+  display: grid;
+  place-items: center;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  padding: var(--border-width);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  outline: var(--border-width) solid var(--color-surface);
+  pointer-events: none;
+  font-size: var(--font-body);
+  rotate: 4deg;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -285,13 +342,10 @@
 }
 
 .seat-markers {
-  position: absolute;
-  right: calc(var(--space-tight) + var(--space-micro));
-  bottom: calc(var(--space-tight) + var(--space-micro));
-  left: calc(var(--space-tight) + var(--space-micro));
-  z-index: var(--layer-raised);
   display: flex;
   flex-wrap: wrap;
+  max-width: 100%;
+  align-items: center;
   justify-content: center;
   gap: var(--space-micro);
   pointer-events: none;
@@ -299,10 +353,11 @@
 
 .seat-marker {
   padding: 0 var(--space-micro);
-  border-radius: var(--radius-inset);
+  border-radius: var(--radius-tight);
+  box-shadow: inset 0 0 0 var(--border-width) currentColor;
   background: var(--color-surface);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
 }
 
 .seat-marker[data-tone='lead'] {
@@ -314,39 +369,44 @@
 }
 
 .seat-status-badge {
-  position: absolute;
-  bottom: calc(var(--space-tight) + var(--space-micro));
-  left: calc(var(--space-tight) + var(--space-micro));
-  z-index: var(--layer-raised);
+  max-width: 100%;
   padding: var(--space-micro) calc(var(--space-tight) + var(--space-micro));
-  border-radius: var(--radius-inset);
+  border-radius: var(--radius-tight);
+  background-image: var(--surface-card-texture);
   color: var(--color-text-inverse);
   font-size: var(--font-caption);
   font-weight: var(--weight-bold);
 }
 
 .seat-status-badge[data-tone='primary'] {
-  background: var(--color-primary);
+  background-color: var(--color-primary);
 }
 
 .seat-status-badge[data-tone='info'] {
-  background: var(--color-info);
+  background-color: var(--color-info);
 }
 
 .seat-status-badge[data-tone='success'] {
-  background: var(--color-success-text);
+  background-color: var(--color-success-text);
 }
 
 .seat-status-badge[data-tone='warning'] {
-  background: var(--color-warning-text);
+  background-color: var(--color-warning-text);
+}
+
+.seat-control-mark {
+  font-family: var(--font-family-print);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--border-width-thick));
+  rotate: -3deg;
 }
 
 .seat-status-badge[data-tone='muted'] {
-  background: var(--color-text-muted);
+  background-color: var(--color-text-muted);
 }
 
 .seat-status-badge[data-tone='danger'] {
-  background: var(--color-error);
+  background-color: var(--color-error);
 }
 
 .seat-level-badge {
@@ -357,13 +417,13 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-micro);
-  padding: 1px calc(var(--space-tight) + var(--space-micro));
+  padding: var(--border-width) calc(var(--space-tight) + var(--space-micro));
   border: var(--border-width) solid var(--color-text-secondary);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
   background: var(--color-text);
-  color: var(--color-primary-light);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  color: var(--color-text-inverse);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
   font-weight: var(--weight-bold);
   white-space: nowrap;
   transform: translateX(-50%);
@@ -382,19 +442,54 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--size-icon-md);
-  height: var(--size-icon-md);
-  border-radius: var(--radius-round);
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
+  min-width: var(--size-icon-md);
+  min-height: var(--size-icon-md);
+  border-radius: var(--radius-tight);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--surface-panel-shadow);
+  outline: var(--border-width) solid var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-caption);
   font-weight: var(--weight-bold);
   pointer-events: none;
 }
 
 .seat-number-badge[data-mine='true'] {
-  background: var(--color-success);
-  box-shadow: var(--glow-badge) var(--color-success-a40);
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+  outline-color: var(--color-surface);
+}
+
+.seat-stamp {
+  position: absolute;
+  top: calc(-1 * var(--space-tight));
+  right: var(--space-micro);
+  z-index: var(--layer-badge);
+  padding: var(--space-micro);
+  border: var(--border-width) solid var(--color-background);
+  border-radius: var(--radius-tight);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  font-size: var(--font-secondary);
+  line-height: normal;
+  rotate: 5deg;
+  pointer-events: none;
+}
+
+.seat-stamp[data-mine='true'] {
+  background: var(--color-seal);
+}
+
+.seat-labels {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-micro);
+  margin-top: var(--space-tight);
+  width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .seat-name-row {
@@ -403,11 +498,10 @@
   justify-content: center;
   gap: var(--space-micro);
   width: calc(100% - var(--space-tight));
-  height: var(--font-subtitle);
-  margin-top: var(--space-tight);
-  color: var(--color-primary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  min-height: var(--font-subtitle);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: normal;
 }
 
 .seat-name-row[data-anonymous='true'] {
@@ -415,19 +509,12 @@
 }
 
 .seat-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .seat-bot-icon {
   flex-shrink: 0;
   font-size: var(--font-caption);
-}
-
-.seat-name-placeholder {
-  height: var(--font-subtitle);
-  margin-top: var(--space-tight);
 }
 
 .seat-progress {
@@ -450,21 +537,18 @@
 }
 
 .seat-secondary-label {
-  overflow: hidden;
   width: calc(100% - var(--space-tight));
   color: var(--color-text-muted);
   font-size: var(--font-caption-small);
   line-height: var(--line-caption-small);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .seat-selection-reason {
   width: calc(100% - var(--space-tight));
   color: var(--color-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   overflow-wrap: anywhere;
   text-align: center;
 }

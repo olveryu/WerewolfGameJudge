@@ -80,7 +80,10 @@ export function AvalonVoteModal({
           <>
             {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
             <div className="avalon-stage-team">
-              <span className="avalon-stage-team-title">待表决的队伍</span>
+              <span className="avalon-stage-team-title">
+                <ActionArt name="ballot" />
+                待表决的队伍
+              </span>
               {proposed.map((seat) => (
                 <span
                   key={seat}
@@ -142,3 +145,4 @@ export function AvalonVoteModal({
     </DecisionDialog>
   );
 }
+import { ActionArt } from '@/components/ActionArt';

@@ -87,9 +87,10 @@ describe('PackSummary', () => {
     const rows = within(summary).getAllByRole('listitem');
     expect(rows.map((row) => row.dataset.rarity)).toEqual(['rare', 'common']);
     const [rareRow, commonRow] = rows;
-    expect(rareRow).toHaveTextContent('◆+25');
+    expect(rareRow).toHaveTextContent('碎片 +25');
     expect(commonRow).toHaveTextContent('+7');
-    expect(commonRow).toHaveTextContent('新 8 · ◆+20');
+    expect(commonRow).toHaveTextContent('新 8');
+    expect(commonRow).toHaveTextContent('碎片 +20');
   });
 
   it('收下 is the main key and 去装扮 the second', async () => {

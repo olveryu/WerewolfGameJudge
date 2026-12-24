@@ -4,7 +4,7 @@ import type {
   __GAME_PASCAL__PhaseKind,
   __GAME_PASCAL__State,
 } from '@game-judge/game-engine/games/__GAME_ID__/public';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import type { RoomAudioPlayerPort } from '@/features/room/audio/RoomAudioOrchestrator';
 import {
@@ -55,6 +55,9 @@ export function use__GAME_PASCAL__AudioOrchestration({
   readonly isHost: boolean;
   readonly audio: __GAME_PASCAL__AudioRuntime;
 }): RoomAudioOrchestration {
+  useEffect(() => {
+    if (isHost) audio.preload();
+  }, [audio, isHost, session]);
   const player = useMemo(
     (): RoomAudioPlayerPort<AudioEffect> & { readonly stopNarration: () => void } => ({
       playEffect: audio.playEffect,

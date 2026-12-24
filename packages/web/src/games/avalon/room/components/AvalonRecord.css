@@ -12,7 +12,8 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-tight);
-  width: var(--size-avatar-md);
+  flex: 0 1 max-content;
+  min-width: var(--size-avatar-sm);
 }
 
 .avalon-track-dot {
@@ -22,7 +23,7 @@
   width: var(--size-avatar-sm);
   height: var(--size-avatar-sm);
   border: var(--border-width-thick) solid var(--color-border);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
   color: var(--color-text-muted);
   font-size: var(--font-secondary);
@@ -48,6 +49,8 @@
 
 .avalon-track-dot[data-state='current'] {
   border-color: var(--color-primary);
+  outline: var(--border-width) solid var(--color-primary);
+  outline-offset: var(--space-micro);
   color: var(--color-primary);
 }
 
@@ -57,9 +60,10 @@
 }
 
 .avalon-track-label {
+  text-wrap: balance;
   color: var(--color-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 
@@ -74,6 +78,7 @@
 }
 
 .avalon-track-link {
+  mask: var(--ink-rule);
   flex: 1;
   height: var(--border-width-thick);
   margin-top: var(--space-medium);
@@ -98,16 +103,19 @@
   align-items: center;
   gap: var(--space-small);
   padding: var(--space-small);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-primary-a8);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background-color: var(--color-primary-a8);
+  background-image: var(--surface-panel-texture);
+  border-inline-start: var(--border-width-highlight) solid var(--color-primary);
 }
 
 .avalon-round-banner[data-tone='success'] {
-  background: var(--color-primary-a12);
+  background-color: var(--color-primary-a12);
 }
 
 .avalon-round-banner[data-tone='fail'] {
-  background: var(--color-error-a10);
+  background-color: var(--color-error-a10);
+  border-color: var(--color-error);
 }
 
 .avalon-round-banner-medal {
@@ -117,7 +125,10 @@
   justify-content: center;
   width: var(--size-button-md);
   height: var(--size-button-md);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
+  outline: var(--border-width) solid var(--color-text-inverse);
+  outline-offset: calc(-1 * var(--space-tight));
+  rotate: -4deg;
   background: var(--color-primary);
   color: var(--color-text-inverse);
   font-size: var(--size-icon-md);
@@ -146,8 +157,8 @@
 .avalon-round-banner-subtitle {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .avalon-quest-cards {
@@ -165,8 +176,9 @@
   min-height: var(--size-button-md);
   padding: var(--space-tight);
   border: var(--border-width) solid var(--color-primary);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--surface-panel-shadow);
 }
 
@@ -177,6 +189,7 @@
 .avalon-quest-card[data-empty='true'] {
   border-color: var(--color-border);
   background: var(--color-surface-hover);
+  background-image: var(--surface-card-texture);
   box-shadow: none;
 }
 
@@ -197,8 +210,8 @@
 
 .avalon-quest-card-label {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 
@@ -206,9 +219,9 @@
   margin: var(--space-tight) 0 0;
   padding: 0 var(--space-tight);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
   letter-spacing: var(--letter-wide);
 }
 
@@ -218,8 +231,8 @@
   gap: var(--space-tight);
   padding: var(--space-small);
   border: var(--border-width) solid var(--color-primary-a40);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-primary-a6);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-panel-texture) var(--color-primary-a6);
 }
 
 .avalon-current-proposal-header {
@@ -242,8 +255,8 @@
   margin: 0;
   padding-left: calc(var(--size-icon-sm) + var(--space-small));
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* Proposals */
@@ -280,19 +293,21 @@
 .avalon-adopted-badge {
   flex-shrink: 0;
   padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-round);
-  background: var(--color-primary);
+  border-radius: var(--radius-tight);
+  background: var(--color-seal);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--space-micro));
   color: var(--color-text-inverse);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 .avalon-team-label {
   width: var(--size-avatar-sm);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .avalon-vote-bar {
@@ -327,13 +342,6 @@
 }
 
 .avalon-vote-count,
-.avalon-secret-note {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
 .avalon-vote-count strong {
   color: var(--color-text);
   font-weight: var(--weight-bold);
@@ -354,7 +362,7 @@
   gap: var(--space-tight);
   padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-micro);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
   background: var(--color-surface);
   color: var(--color-primary);
   font-size: var(--size-icon-xs);
@@ -366,7 +374,7 @@
 
 .avalon-rejected-proposal {
   border: var(--border-width) dashed var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-text-a3);
 }
 
@@ -414,11 +422,11 @@
   flex-shrink: 0;
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 .avalon-rejected-details {
@@ -431,16 +439,16 @@
   flex-direction: column;
   gap: var(--space-tight);
   padding: var(--space-small);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-primary-a6);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-panel-texture) var(--color-primary-a6);
 }
 
 .avalon-lake-title {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 .avalon-lake-line {
@@ -452,13 +460,6 @@
   color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-}
-
-.avalon-lake-note {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
 }
 
 /* History summary strip */
@@ -474,8 +475,8 @@
 .avalon-history-config {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .avalon-history-score-success {

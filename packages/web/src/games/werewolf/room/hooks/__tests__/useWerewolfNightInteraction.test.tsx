@@ -15,7 +15,7 @@ import { useWerewolfNightInteraction } from '../useWerewolfNightInteraction';
 
 const STATE = buildWerewolfTestState();
 const STEP: StepPresentation = {
-  stepId: 'vote',
+  stepId: 'wolfKill',
   serial: 1,
   title: '投票',
   isActor: true,

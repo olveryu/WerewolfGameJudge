@@ -1,6 +1,5 @@
 /**
- * Rarity display metadata (colour, label, chip shadow, grid-cell tint), shared by the appearance
- * and unlocks pages. Pure data and helpers; no game state or IO.
+ * Rarity papers and label inks shared by opening, collection and exchange surfaces.
  */
 import type { Rarity } from '@game-judge/game-engine/product/rewards';
 
@@ -11,38 +10,28 @@ interface RarityVisual {
   readonly color: string;
   /** Display label. */
   readonly label: string;
-  /** Coloured shadow of an active filter chip. */
-  readonly chipShadow: string;
 }
 
 /** Rarity display order, highest first. */
 export const RARITY_ORDER: readonly Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'common'];
 
-function visual(color: string, label: string): RarityVisual {
-  return { color, label, chipShadow: `0px 2px 8px ${withAlpha(color, 0.35)}` };
-}
+/** The spread and summary share each tier's printed face. */
+export const CARD_PAPERS = {
+  common: { stock: '#EAD9B9', ink: '#492F22' },
+  rare: { stock: '#A5C4BC', ink: '#163A35' },
+  epic: { stock: '#634055', ink: '#FFF1DF' },
+  legendary: { stock: '#8A382A', ink: '#FFE5A8' },
+  mythic: { stock: '#27221E', ink: '#F4CB7D' },
+} as const satisfies Record<Rarity, { stock: string; ink: string }>;
 
+/** On light surfaces, use the dark half of each paper pair, never the pale metallic ink. */
 export const RARITY_VISUAL: Readonly<Record<Rarity, RarityVisual>> = {
-  mythic: visual('#C73D5C', '神话'),
-  common: visual('#9E9E9E', '普通'),
-  rare: visual('#4A90D9', '稀有'),
-  epic: visual('#9B59B6', '史诗'),
-  legendary: visual('#F5A623', '传说'),
+  mythic: { color: CARD_PAPERS.mythic.stock, label: '神话' },
+  common: { color: CARD_PAPERS.common.ink, label: '普通' },
+  rare: { color: CARD_PAPERS.rare.ink, label: '稀有' },
+  epic: { color: CARD_PAPERS.epic.stock, label: '史诗' },
+  legendary: { color: CARD_PAPERS.legendary.stock, label: '传说' },
 };
-
-/** Stars shown before a rarity label, one per tier. */
-const RARITY_STARS: Readonly<Record<Rarity, number>> = {
-  mythic: 5,
-  legendary: 4,
-  epic: 3,
-  rare: 2,
-  common: 1,
-};
-
-/** `★★★ 史诗`-style rarity caption. */
-export function rarityStarLabel(rarity: Rarity): string {
-  return `${'★'.repeat(RARITY_STARS[rarity])} ${RARITY_VISUAL[rarity].label}`;
-}
 
 interface RarityCellConfig {
   /** Top and bottom colours of the cell's background tint. */
@@ -85,7 +74,7 @@ export function getRarityGlow(rarity: Rarity | null): string | undefined {
   return getRarityCellConfig(rarity)?.glow;
 }
 
-/** A subtle rarity tint (a colour); selection emphasis belongs to the card's independent gold state. */
+/** A subtle rarity tint, independent of the picker’s selection mark. */
 export function getRaritySelectedTint(rarity: Rarity | null): string {
   return withAlpha(RARITY_VISUAL[rarity ?? 'common'].color, 0.03);
 }

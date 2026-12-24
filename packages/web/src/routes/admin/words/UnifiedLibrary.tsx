@@ -89,6 +89,7 @@ function LibrarySummary({
   const accepted = stats.reviewDecisions.find((item) => item.decision === 'accepted')?.count ?? 0;
   const decisions = stats.reviewDecisions.reduce((sum, item) => sum + item.count, 0);
   const inventory = stats.categories.reduce((sum, item) => sum + item.active, 0);
+  const pending = statusCount(totals.submissions, 'pending');
   return (
     <div className="paperboard-panel admin-library-stats" role="group" aria-label="词库概览">
       <div className="admin-library-stats-row">
@@ -102,13 +103,12 @@ function LibrarySummary({
           value={decisions === 0 ? '—' : `${Math.round((accepted / decisions) * 100)}%`}
           hint="模型审核有结论的投稿中通过的占比，人工通过不计入。"
         />
-        <span className="admin-library-stat-hot">
-          <StatTile
-            label="待你批准"
-            value={formatNumber(statusCount(totals.submissions, 'pending'))}
-            hint="投稿中，还没批的。"
-          />
-        </span>
+        <StatTile
+          label="待你批准"
+          value={formatNumber(pending)}
+          tone={pending > 0 ? 'pending' : undefined}
+          hint="投稿中，还没批的。"
+        />
       </div>
       <div className="admin-library-status-grid">
         {LIBRARY_SUMMARY_STATUSES.map((status) => (

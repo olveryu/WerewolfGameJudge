@@ -12,6 +12,7 @@ import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { GameFlowStrip } from '@/components/GameRules';
 import { GameSettingsSection, GameSettingsSummary } from '@/components/GameSettings';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
@@ -20,6 +21,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import { ConfigResetButton } from './ConfigResetButton';
 import { GameConfigForm } from './GameConfigForm';
@@ -78,6 +80,7 @@ function createGameConfigScreen<
 ): GameConfigScreen<TState, TCommand> {
   const { displayName, createParentPath } = frame;
   const Extra = definition.Extra;
+  const Example = definition.Example;
   const summary = definition.summary ?? describeDefaultSummary;
 
   function GameConfigPage({
@@ -99,6 +102,7 @@ function createGameConfigScreen<
       params,
       ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
     });
+    useWarmImages(definition.roomImages?.(state.config) ?? [], 'room draft');
     const summaryText = summary(state.config);
     const keys = useKeyGroup('房间设置');
     const submitKey: SubmitKey = {
@@ -108,6 +112,12 @@ function createGameConfigScreen<
     };
     const form = (
       <DraftFieldset legend="房间设置">
+        {Example && <Example config={state.config} />}
+        {definition.flow && (
+          <div className="ink-note">
+            <GameFlowStrip flow={definition.flow} />
+          </div>
+        )}
         <GameConfigForm
           gameType={gameType}
           schema={definition.schema}

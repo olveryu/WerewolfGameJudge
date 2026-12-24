@@ -13,9 +13,8 @@ import {
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type {
-  IdentityIntroContent,
   IdentityRevealContent,
-  RevealFace,
+  PortraitIntroContent,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { DescriptionField } from '@/features/room/model/DescriptionField';
 import {
@@ -38,7 +37,7 @@ interface SecrethitlerRoleSource {
   readonly factionName: string;
   /** Whether the identity card's left column carries the 阵营 row (Hitler only). */
   readonly revealsFactionRow: boolean;
-  readonly guideDescription: string;
+  readonly guideDescription: string | { readonly rows: readonly (readonly [string, string])[] };
   readonly sections: SecrethitlerRoleSections;
 }
 
@@ -77,7 +76,13 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     name: '法西斯',
     factionName: '法西斯阵营',
     revealsFactionRow: false,
-    guideDescription: `你的目标是帮助法西斯获胜。${SECRETHITLER_SMALL_TABLE_TEXT}会与希特勒互认；${SECRETHITLER_LARGE_TABLE_TEXT}的普通法西斯彼此认识，也知道希特勒是谁。`,
+    guideDescription: {
+      rows: [
+        ['目标', '帮助法西斯获胜。'],
+        [SECRETHITLER_SMALL_TABLE_TEXT, '与希特勒互认。'],
+        [SECRETHITLER_LARGE_TABLE_TEXT, '普通法西斯彼此认识，也知道希特勒是谁。'],
+      ],
+    },
     sections: {
       winCondition: `施行 ${SECRETHITLER_FASCIST_POLICIES_TO_WIN} 张法西斯政策，或让希特勒在法西斯政策达到 ${SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES} 张后当选总理。`,
       firstNight: '互认范围由人数决定；应用会私下显示获准知道的法西斯阵营座位。',
@@ -88,7 +93,13 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     name: '希特勒',
     factionName: '法西斯阵营',
     revealsFactionRow: true,
-    guideDescription: `你的目标与法西斯阵营一致。${SECRETHITLER_SMALL_TABLE_TEXT}会与普通法西斯互认；${SECRETHITLER_LARGE_TABLE_TEXT}不知道其他法西斯是谁。`,
+    guideDescription: {
+      rows: [
+        ['目标', '与法西斯阵营一致。'],
+        [SECRETHITLER_SMALL_TABLE_TEXT, '与普通法西斯互认。'],
+        [SECRETHITLER_LARGE_TABLE_TEXT, '不知道其他法西斯是谁。'],
+      ],
+    },
     sections: {
       winCondition: `施行 ${SECRETHITLER_FASCIST_POLICIES_TO_WIN} 张法西斯政策，或在法西斯政策达到 ${SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES} 张后当选总理。`,
       firstNight: `${SECRETHITLER_SMALL_TABLE_TEXT}能识别普通法西斯；${SECRETHITLER_LARGE_TABLE_TEXT}不会获知其他法西斯玩家身份。`,
@@ -114,7 +125,10 @@ function getRoleDetails(identity: string): SecrethitlerRoleDetails {
  * The card face: the 1024px card portrait on the dealt card, the 512px one on an introduction
  * (the reveal card alone ships the large set).
  */
-function toCardFace(role: SecrethitlerRoleDetails, portrait: RolePortraitImage): RevealFace {
+function toCardFace(
+  role: SecrethitlerRoleDetails,
+  portrait: RolePortraitImage,
+): PortraitIntroContent['face'] {
   return {
     kind: 'role',
     portrait,
@@ -144,7 +158,7 @@ export function toSecrethitlerIdentityReveal(identity: string): IdentityRevealCo
 }
 
 /** A role's introduction (the board preview): the same card, in its party's scene. */
-export function toSecrethitlerRoleIntro(identity: string): IdentityIntroContent {
+export function toSecrethitlerRoleIntro(identity: string): PortraitIntroContent {
   const role = getRoleDetails(identity);
   return {
     role: { name: role.name, description: role.description },

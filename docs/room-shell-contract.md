@@ -46,8 +46,9 @@ component owns the complete geometry, including the value area, not just its out
   创建房间 / 保存设置. Out-of-range counts disable the stepper at the bounds and report typed
   text inline; they do not alert. Fields marked `isRemembered` seed the next new room through
   `SettingsService.getRememberedGameConfig` and persist on change.
-- Content the schema cannot express goes in an `Extra` block below the form (e.g. the Avalon
-  board preview). It may not bypass schema validation.
+- When a short setup needs context, pass `flow` from the game's quick-start rules or an
+  `Example` based on the public configuration. Keep longer `Extra` blocks below the form
+  (e.g. the Avalon board preview). None may bypass schema validation.
 - `Stepper` (`components/Stepper.tsx`) takes `label`, an `entry` (`{ kind: 'text', value,
 onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived one), the three
   test ids, `onDecrement`, `onIncrement`, `isDecrementDisabled` and `isIncrementDisabled`. `GameSettingsChoice` is the radio-pill group
@@ -262,7 +263,9 @@ disclosure control.
 
 The guide body opens in `PanelDialog` without page navigation.
 After dealing, rooms can move the public board into `本局配置`, reusing
-`BoardInfoContent` and `RoomGameSettings`. Keep live status outside that dialog.
+`BoardInfoContent` and `RoomGameSettings`. The guide stays expandable; the public
+reference fits its contents and scrolls at the sheet limit. Use `GameFlowStrip` via
+`RoomGameSettings.flow` when the parameters refer to stages. Keep live status outside that dialog.
 
 Seat content has exactly one status bar above the seats. Games describe their
 stage status as `boardStatus` data (`RoomBoardStatusModel`) — Werewolf's sheriff

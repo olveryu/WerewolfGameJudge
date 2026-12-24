@@ -11,10 +11,10 @@
   justify-content: center;
   gap: var(--space-tight);
   min-width: var(--size-min-touch-target);
-  height: var(--size-min-touch-target);
+  min-height: var(--size-min-touch-target);
   padding: 0 var(--space-tight);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-tight);
   background-image: var(--rest-texture, var(--surface-button-texture));
   cursor: pointer;
   background-color: var(--_press-fill, var(--rest-fill));
@@ -36,17 +36,15 @@
   --press-hover-lift: calc(0 * var(--press-depth));
 }
 
-/* Panel options carry a caption under the icon and need the taller cell. */
-.drawing-toolbar-option-grid > .drawing-toolbar-button {
-  height: calc(var(--size-min-touch-target) + var(--space-medium));
-}
-
-.drawing-toolbar-button[data-selected='true'] {
+.drawing-toolbar-button[data-selected='true'],
+.drawing-width-option[aria-pressed='true'] {
   --rest-fill: var(--color-primary-a15);
   --rest-ink: var(--color-primary);
   --press-fill: var(--press-primary-a15-fill);
   --press-ink: var(--press-primary-a15-ink);
-  border-color: var(--color-primary);
+  border-color: var(--color-seal);
+  outline: var(--border-width) solid var(--color-seal);
+  outline-offset: calc(-1 * var(--space-tight));
 }
 
 .drawing-toolbar-button:disabled {
@@ -79,8 +77,8 @@
 
 .drawing-toolbar-caption {
   color: var(--_press-secondary-ink, var(--color-text-secondary));
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .drawing-toolbar-color-dot {
@@ -141,7 +139,9 @@
 }
 
 .drawing-toolbar-option-grid > .drawing-toolbar-button {
-  flex: 0 0 var(--size-min-touch-target);
+  flex: 0 1 auto;
+  padding-block: var(--space-small);
+  overflow-wrap: anywhere;
 }
 
 .drawing-width-option {
@@ -152,7 +152,7 @@
   height: var(--size-min-touch-target);
   padding: 0;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background-image: var(--rest-texture, var(--surface-button-texture));
   cursor: pointer;
   background-color: var(--_press-fill, var(--rest-fill));
@@ -173,13 +173,6 @@
   --press-hover-lift: calc(0 * var(--press-depth));
 }
 
-.drawing-width-option[aria-pressed='true'] {
-  --rest-fill: var(--color-primary-a15);
-  --press-fill: var(--press-primary-a15-fill);
-  --press-ink: var(--press-primary-a15-ink);
-  border-color: var(--color-primary);
-}
-
 .drawing-width-dot {
   border-radius: var(--radius-round);
 }
@@ -192,13 +185,13 @@
   gap: var(--space-small);
   overflow-y: auto;
   padding: var(--space-medium);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
   box-shadow: var(--surface-panel-shadow);
 }
 
 .drawing-color-panel[data-placement='popover'] {
-  width: var(--size-drawing-color-popover);
+  inline-size: min(100% - 2 * var(--space-small), var(--size-drawing-color-popover));
 }
 
 .drawing-color-panel[data-placement='sheet'] {
@@ -207,7 +200,8 @@
   left: 0;
   max-height: calc(100dvh - env(safe-area-inset-top) - var(--space-medium));
   padding-bottom: max(env(safe-area-inset-bottom), var(--space-medium));
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  border-radius: var(--radius-inset) var(--radius-inset) 0 0;
+  background-image: var(--surface-panel-texture);
 }
 
 .drawing-color-current {

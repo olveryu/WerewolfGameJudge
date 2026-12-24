@@ -1,18 +1,34 @@
+.admin-progress {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--space-small);
+  accent-color: var(--color-pine);
+  mask: var(--brush-mask);
+}
+
+.admin-meter[data-tone='warning'] .admin-progress {
+  accent-color: var(--color-warning-text);
+}
+
+.admin-meter[data-tone='danger'] .admin-progress {
+  accent-color: var(--color-error-text);
+}
+
 .admin-meter {
   font-size: var(--font-caption);
   color: var(--color-text-secondary);
 }
 
 .admin-meter[data-tone='warning'] {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .admin-meter[data-tone='danger'] {
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 .admin-quota-ring {
-  color: var(--color-primary);
+  color: var(--color-pine);
 }
 
 .admin-quota-ring svg {
@@ -30,11 +46,11 @@
 }
 
 .admin-quota-ring[data-tone='warning'] {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .admin-quota-ring[data-tone='danger'] {
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 .admin-quota-ring strong {
@@ -56,9 +72,14 @@
 }
 
 .admin-chart-grid {
-  stroke: var(--color-border-light);
+  stroke: var(--color-border);
   stroke-width: 1;
   stroke-dasharray: 4 4;
+}
+
+.admin-chart-peak {
+  text-align: end;
+  color: var(--color-pine);
 }
 
 .admin-chart-labels {

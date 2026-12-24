@@ -14,6 +14,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
+import { InkSketch } from '@/components/InkSketch';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -41,10 +43,6 @@ import { TESTIDS } from '@/testids';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
 import { gachaLog } from '@/utils/logger';
 import { useWarmImages } from '@/utils/useWarmImages';
-import IconChevronForward from '~icons/ion/chevron-forward';
-import IconDiamondOutline from '~icons/ion/diamond-outline';
-import IconGridOutline from '~icons/ion/grid-outline';
-import IconShirtOutline from '~icons/ion/shirt-outline';
 
 import { useWarmShardExchangePage } from '../shardExchange/shardExchangeEntryImages';
 import { useWarmUnlocksPage } from '../unlocks/unlocksEntryImages';
@@ -284,12 +282,14 @@ function GachaSession() {
     <ScreenHeader title="卡包" parentPath={withRoomCode('/settings', roomCode)}>
       <IconButton
         label="装扮"
-        icon={<IconShirtOutline aria-hidden />}
+        variant="plain"
+        icon={<InkIcon name="shirt" />}
         onClick={() => prefetchStatsAndGo(appearancePath)}
       />
       <IconButton
         label="收藏"
-        icon={<IconGridOutline aria-hidden />}
+        variant="plain"
+        icon={<InkIcon name="collection" />}
         onClick={() => prefetchStatsAndGo(withRoomCode('/unlocks', roomCode))}
       />
     </ScreenHeader>
@@ -303,6 +303,9 @@ function GachaSession() {
           <div className="gacha-status">
             {isAnon ? (
               <>
+                <div className="gacha-sketch">
+                  <InkSketch motif="pack" />
+                </div>
                 {isGuest && <p className="gacha-status-message">{GUEST_GROWTH_NOTICE}</p>}
                 <Button
                   submit={gachaKey('login', '登录开卡包', () => requestPackLogin(isGuest))}
@@ -365,7 +368,7 @@ function GachaSession() {
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parsePackTab(value))}>
             <TabList
               label="卡包类型"
-              variant="segmented"
+              variant="underline"
               disabled={poolLocked}
               items={PACK_TYPES.map((packType) => ({
                 value: packType,
@@ -385,6 +388,9 @@ function GachaSession() {
                   <PackStack look={stackLook.lookOf(activeTab)} count={count} />
                 ) : (
                   <div className="gacha-empty" data-testid={TESTIDS.gachaEmpty}>
+                    <div className="gacha-sketch">
+                      <InkSketch motif="pack" />
+                    </div>
                     <p className="gacha-empty-title">暂无{PACK_NAMES[activeTab]}</p>
                     <p className="gacha-empty-hint">{PACK_HOW_TO_GET_TEXT[activeTab]}</p>
                   </div>
@@ -414,18 +420,18 @@ function GachaSession() {
                     aria-label="碎片兑换"
                   >
                     <span className="gacha-shard-info">
-                      <IconDiamondOutline aria-hidden className="gacha-shard-icon" />
+                      <InkIcon name="shard" className="gacha-shard-icon" />
                       <span className="gacha-shard-count">{status.shards.toLocaleString()}</span>
                       <span className="gacha-shard-label">碎片</span>
                     </span>
                     <span className="gacha-shard-hint">
                       兑换
-                      <IconChevronForward aria-hidden />
+                      <InkIcon name="next" />
                     </span>
                   </Link>
                   <div className="gacha-meta">
                     <span className="gacha-meta-hint">{PACK_SOURCES_TEXT}</span>
-                    <Button variant="text" size="xs" onClick={() => setShowRates(true)}>
+                    <Button variant="text" size="sm" onClick={() => setShowRates(true)}>
                       概率公示
                     </Button>
                   </div>

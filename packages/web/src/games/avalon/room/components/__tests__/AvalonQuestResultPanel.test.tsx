@@ -33,6 +33,7 @@ function renderPanel(
 ) {
   const utils = render(
     <AvalonQuestResultPanel
+      playerCount={7}
       entry={entry}
       remainingSeconds={rescue.remainingSeconds}
       isOverdue={rescue.isOverdue}
@@ -51,6 +52,18 @@ function renderPanel(
 }
 
 describe('AvalonQuestResultPanel', () => {
+  it('explains a successful fourth mission with a failure card', () => {
+    const { getByText, getByTestId } = renderPanel({
+      ...ENTRY,
+      round: 4,
+      result: 'success',
+      teamSeats: [0, 1, 2, 3],
+      successCount: 3,
+    });
+    expect(getByText('至少 2 张失败牌才失败')).toBeVisible();
+    expect(getByTestId(TESTIDS.avalonQuestResultCounts)).toHaveTextContent('成功牌 3 · 失败牌 1');
+  });
+
   it('shows the failure banner with the round and the card counts', () => {
     const { getByTestId } = renderPanel();
     expect(getByTestId('avalon-quest-result-banner')).toHaveTextContent('第 2 轮 · 任务失败');

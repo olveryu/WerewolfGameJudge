@@ -20,15 +20,18 @@ import { useState } from 'react';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
+import { InkSketch } from '@/components/InkSketch';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelSubpage } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
 import { rememberConfigField } from '@/features/room/config/rememberConfigField';
+import { boardImages } from '@/games/werewolf/assets/boardImages';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { TESTIDS } from '@/testids';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import { useGameRulesSubmission } from './useGameRulesSubmission';
 
@@ -61,6 +64,7 @@ interface GameRulesScreenProps {
 }
 
 export function GameRulesScreen({ session, params, onRulesChange, dialog }: GameRulesScreenProps) {
+  useWarmImages(boardImages(params.roles), 'werewolf draft');
   const [rules, setRules] = useState<GameRuleOverrides>(params.rules);
   const { submit, isEditMode, isEditAvailable } = useGameRulesSubmission({
     session,
@@ -94,6 +98,11 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <GameConfigForm
         gameType="werewolf"
         schema={WEREWOLF_RULES_SCHEMA}
+        fieldArt={{
+          isSheriffElectionEnabled: <InkSketch motif="badge" />,
+          witchCanSelfHeal: <InkSketch motif="potion" />,
+          isPlagueMode: <InkSketch motif="identity" />,
+        }}
         config={toWerewolfRules(rules)}
         countDrafts={{}}
         issue={null}

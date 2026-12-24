@@ -1,10 +1,42 @@
+.admin-room-label {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-micro);
+}
+
+.admin-room-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
 .admin-room-status-dot {
   border-radius: var(--radius-round);
   background: var(--color-error);
 }
 
-.admin-room-status-dot[data-status='active'] {
+.admin-room-status[data-status='active'] .admin-room-status-dot {
   background: var(--color-success);
+}
+
+.admin-room-detail {
+  border-inline-start: var(--border-width-highlight) solid var(--color-pine);
+  padding-inline-start: var(--space-small);
+}
+
+.admin-room-cover {
+  inline-size: var(--size-icon-xl);
+  block-size: var(--size-icon-xl);
+  border-radius: var(--radius-tight);
+  border: var(--border-width) solid var(--color-border);
+  grid-row: 1 / span 2;
+}
+
+.admin-room-cover svg {
+  inline-size: var(--size-icon-md);
+  block-size: var(--size-icon-md);
 }
 
 /* A row's two icon keys share the 操作 cell side by side, a touch-target gap apart. */
@@ -34,7 +66,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-small);
-  width: 13rem;
+  inline-size: min(100%, 13rem);
 }
 
 /*
@@ -48,7 +80,21 @@
 
 .admin-room-summary {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-small);
   min-width: 0;
+}
+
+/* Before the five-column layout folds, keep the game name ahead of decorative art. */
+@container admin-table (width < 22rem) or (26rem <= width < 35rem) {
+  .admin-room-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-room-table .admin-room-summary .admin-room-cover {
+    display: none;
+  }
 }
 
 @container admin-table (width < 26rem) {
@@ -59,7 +105,7 @@
     display: none;
   }
 
-  /* The status dot and a「#」four-digit code, nothing more: the rest goes to game and host. */
+  /* A four-digit code over its lifecycle, leaving the rest to game and host. */
   .admin-table.admin-room-table th:nth-child(1) {
     width: 4.75rem;
   }
@@ -84,5 +130,15 @@
 
   .admin-room-summary > .admin-room-narrow .admin-room-host {
     color: var(--_press-secondary-ink, var(--color-text-secondary));
+  }
+}
+
+@container admin-table (width < 18rem) {
+  .admin-room-actions {
+    flex-direction: column;
+  }
+
+  .admin-table.admin-room-table th:last-child {
+    width: calc(var(--size-min-touch-target) + 2 * var(--space-tight));
   }
 }

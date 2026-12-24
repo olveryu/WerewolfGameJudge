@@ -1,14 +1,18 @@
 .admin-page-title {
-  font-size: var(--font-heading);
-  line-height: var(--line-heading);
-  letter-spacing: var(--letter-tight);
-  font-weight: var(--weight-semibold);
+  color: var(--color-pine);
+  font: var(--font-hero) / var(--line-hero) var(--font-family-print);
 }
 
 .admin-panel-title {
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
+  color: var(--color-pine);
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+}
+
+.admin-panel,
+.admin-library-stats {
+  border-color: var(--color-text-muted);
+  outline: var(--border-width) solid var(--color-border);
+  outline-offset: calc(-1 * var(--space-tight));
 }
 
 .admin-page-meta p {
@@ -22,7 +26,12 @@
 }
 
 .admin-panel-heading {
-  border-bottom: var(--border-width) solid var(--color-border-light);
+  border-bottom: var(--border-width) dashed var(--color-border);
+}
+
+.admin-panel-heading p,
+.admin-page-meta p {
+  text-wrap: pretty;
 }
 
 .admin-panel-heading p {
@@ -36,10 +45,29 @@
 }
 
 .admin-stat strong {
+  color: var(--color-pine);
   font-size: var(--font-admin-metric);
   font-weight: var(--weight-semibold);
   line-height: var(--line-admin-metric);
   letter-spacing: var(--letter-tight);
+}
+
+.admin-stats-grid:not(.admin-stats-compact) .admin-stat {
+  border-block-end: var(--border-width) solid var(--color-border-light);
+}
+
+.admin-stat .admin-stat-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--size-min-touch-target);
+  min-inline-size: min(100%, var(--size-min-touch-target));
+  max-inline-size: 100%;
+  font-family: var(--font-family-system);
+}
+
+.admin-stat[data-tone='pending'] .admin-stat-value {
+  color: var(--color-seal);
 }
 
 .admin-detail-stats .admin-stat strong {
@@ -94,9 +122,9 @@
 }
 
 .admin-table th {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  font-weight: var(--weight-medium);
+  background: var(--surface-card-texture) var(--color-surface-hover);
+  color: var(--color-pine);
+  font-weight: var(--weight-semibold);
 }
 
 .admin-table th,
@@ -153,7 +181,7 @@
   border: var(--border-width) solid var(--color-error);
   border-radius: var(--radius-inset);
   background: var(--color-error-a10);
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 .admin-error-box p {
@@ -162,6 +190,8 @@
 
 .admin-empty {
   color: var(--color-text-muted);
+  background: var(--note-lines);
+  text-wrap: pretty;
 }
 
 .admin-skeleton span {
@@ -187,13 +217,5 @@
 
   .admin-stats-compact .admin-stat strong:not([data-figure]) {
     font-size: var(--font-secondary);
-  }
-}
-
-@media (max-width: 1023px) {
-  @media (max-width: 640px) {
-    .admin-stats-grid:not(.admin-stats-compact) .admin-stat + .admin-stat {
-      border-top: var(--border-width) solid var(--color-border-light);
-    }
   }
 }

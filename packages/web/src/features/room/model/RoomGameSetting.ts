@@ -10,6 +10,11 @@ export interface RoomGameSetting {
   readonly value: string;
 }
 
+/** The same public title in the lobby and the configuration panel. */
+export function formatRoomGameTitle(title: string, playerCount: number): string {
+  return `${title}（${playerCount}人）`;
+}
+
 /** The 「成人内容」 row every word-library game shows, on or off. */
 export function createAdultWordsSettingRow(config: {
   readonly includesAdultWords: boolean;

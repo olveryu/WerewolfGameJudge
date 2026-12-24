@@ -9,7 +9,7 @@ import {
   type DecryptoTeam,
 } from '@game-judge/game-engine/games/decrypto/public';
 
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
+import { InkIcon } from '@/components/InkIcon';
 import IconCreateOutline from '~icons/ion/create-outline';
 
 import { DECRYPTO_TEAM_NAMES, isDecryptoGuessDone } from '../model/decryptoTask';
@@ -45,7 +45,7 @@ function StatusLine({ status }: { readonly status: DecryptoTeamStatus }) {
   return (
     <span className="decrypto-team-status" data-done={status.done || undefined}>
       {status.done ? (
-        <IconCheckmarkCircle className="decrypto-team-status-mark" aria-hidden />
+        <InkIcon name="check" className="decrypto-team-status-mark" />
       ) : (
         <span className="decrypto-team-status-mark" aria-hidden />
       )}

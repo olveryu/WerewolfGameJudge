@@ -1,5 +1,5 @@
 /** __GAME_DISPLAY_NAME__ contribution to the Home surface. */
-import { gameBoxArt } from '@/features/navigation/model/gameBoxArt';
+import { gameArtwork } from '@/features/navigation/model/gameBoxArt';
 import type { GameHomeContribution } from '@/games/model/GameHome';
 import { colors } from '@/theme/colors';
 import __GAME_ICON_COMPONENT__ from '~icons/ion/__GAME_ICON_NAME__';
@@ -10,7 +10,7 @@ export const __GAME_CAMEL__Home = {
     Icon: __GAME_ICON_COMPONENT__,
     tier: '__GAME_TIER__',
     coverFill: colors.primary,
-    // TODO(art): 按 scripts/game-box/README.md 出本游戏的桌游盒图并导出；缺图时首页模块加载即失败。
-    boxArt: gameBoxArt('__GAME_ID__'),
+    // TODO(art): 按 scripts/game-box/README.md 从无字封画一次导出桌游盒、玩法横幅和方图。
+    ...gameArtwork('__GAME_ID__'),
   },
 } satisfies GameHomeContribution;

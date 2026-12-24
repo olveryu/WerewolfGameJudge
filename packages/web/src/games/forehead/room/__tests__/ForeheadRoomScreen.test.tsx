@@ -247,7 +247,7 @@ describe('host management during a game', () => {
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole('button', { name: '跳过本回合' }));
     const question = await screen.findByRole('alertdialog', { name: '跳过 3 号本回合？' });
-    expect(question).toHaveTextContent('本回合已记的 1 💩 保留，下圈仍可行动');
+    expect(question).toHaveTextContent('保留本回合已记的 1 枚罚签，下圈仍可行动');
     await user.click(within(question).getByRole('button', { name: '跳过' }));
     await waitFor(() =>
       expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent('轮到 4 号小雨'),
@@ -286,7 +286,7 @@ describe('host management during a game', () => {
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole('button', { name: '重新开始' }));
     const question = await screen.findByRole('alertdialog', { name: '重新开始？' });
-    expect(question).toHaveTextContent('本局不会计入战绩和奖励');
+    expect(question).toHaveTextContent('不结算战绩与奖励');
     await user.click(within(question).getByRole('button', { name: '重新开始' }));
     expect(await screen.findByTestId(TESTIDS.foreheadThemes)).toBeInTheDocument();
     expect(room.sent()).toEqual([
@@ -557,7 +557,11 @@ describe('results', () => {
     const user = userEvent.setup();
     renderForeheadRoom(endForeheadTestGame(humanTable()), 'visitor');
     await user.click(await screen.findByRole('button', { name: /复盘/ }));
-    expect(await screen.findByText(/房主 夺冠/)).toBeInTheDocument();
+    const review = within(await screen.findByTestId(TESTIDS.roomReviewDialog));
+    expect(await review.findByRole('heading', { name: '冠军' })).toBeVisible();
+    const winner = review.getByTestId(TESTIDS.roomReviewRosterRow(0));
+    expect(winner).toHaveTextContent('房主');
+    expect(winner).toHaveTextContent('第 1 名');
   });
 });
 

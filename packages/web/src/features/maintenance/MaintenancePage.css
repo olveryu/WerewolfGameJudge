@@ -7,7 +7,7 @@
   justify-content: center;
   gap: var(--space-xlarge);
   color: var(--color-text);
-  background: var(--color-background);
+  background: var(--paper-texture) var(--color-background);
   text-align: center;
 }
 
@@ -27,10 +27,11 @@
   height: var(--size-avatar-xl);
   display: grid;
   place-items: center;
-  background: var(--color-surface);
+  background: var(--surface-card-texture) var(--color-surface);
   color: var(--color-primary);
   box-shadow: var(--surface-card-shadow);
-  border-radius: var(--radius-card);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-tight) var(--radius-inset);
   transform: rotate(-12deg);
 }
 
@@ -69,22 +70,25 @@
   max-width: var(--size-max-content-width);
   padding: var(--space-xlarge) var(--space-large);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--surface-panel-shadow);
 }
 
 .maintenance-eyebrow {
-  color: var(--color-primary);
-  font-size: var(--font-caption);
+  color: var(--color-seal);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--letter-wide);
 }
 
 .maintenance-card h1 {
+  font-family: var(--font-family-print);
   margin: var(--space-medium) 0;
-  font-size: var(--font-hero);
-  line-height: var(--line-hero);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+  text-wrap: balance;
   letter-spacing: var(--letter-tight);
 }
 
@@ -99,13 +103,14 @@
 
 .maintenance-return {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-medium);
   margin: var(--space-large) 0;
   padding: var(--space-large) var(--space-medium);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-background);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-panel-texture) var(--color-background);
   text-align: left;
 }
 
@@ -123,7 +128,7 @@
 
 .maintenance-return span {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   margin-bottom: var(--space-small);
 }
 
@@ -137,8 +142,8 @@
 .maintenance-note,
 .maintenance-footer {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .maintenance-note {

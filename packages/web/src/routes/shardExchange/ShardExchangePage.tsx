@@ -9,6 +9,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -38,8 +39,6 @@ import { TESTIDS } from '@/testids';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
 import { gachaLog } from '@/utils/logger';
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
-import IconDiamondOutline from '~icons/ion/diamond-outline';
 
 import { RewardPreview } from '../gacha/components/RewardPreview';
 import { buildExchangeItems, type ExchangeItem } from './exchangeItems';
@@ -67,12 +66,9 @@ function ExchangeCell({ item, index, shards, productUi, exchangeKey }: ExchangeC
   const exchange = exchangeKey(item, displayName);
   return (
     <li className="shard-cell" data-owned={item.isOwned}>
-      <span
-        className="shard-cell-dot"
-        style={{ backgroundColor: visual.color }}
-        role="img"
-        aria-label={visual.label}
-      />
+      <span className="shard-cell-rarity" style={{ '--rarity-color': visual.color }}>
+        {visual.label}
+      </span>
       <RewardPreview
         rewardType={item.type}
         rewardId={item.id}
@@ -83,7 +79,7 @@ function ExchangeCell({ item, index, shards, productUi, exchangeKey }: ExchangeC
       <span className="shard-cell-name">{displayName}</span>
       {item.isOwned ? (
         <span className="shard-cell-owned">
-          <IconCheckmarkCircle aria-hidden />
+          <InkIcon name="check" />
           已拥有
         </span>
       ) : (
@@ -96,10 +92,7 @@ function ExchangeCell({ item, index, shards, productUi, exchangeKey }: ExchangeC
           submit={exchange}
           disabled={!canAfford}
         >
-          <span className="shard-cell-exchange-icon" aria-hidden>
-            ✦
-          </span>{' '}
-          {item.cost}
+          <InkIcon name="shard" /> {item.cost}
         </Button>
       )}
       {!item.isOwned && !canAfford && (
@@ -188,7 +181,7 @@ export function ShardExchangePage() {
       }
     },
     ask: (run) =>
-      showAlert('确认兑换', `消耗 ✦ ${item.cost} 碎片兑换「${displayName}」？`, {
+      showAlert('确认兑换', `消耗 ${item.cost} 碎片兑换「${displayName}」？`, {
         kind: 'confirm',
         dismiss: CANCEL_KEY,
         confirm: { label: '兑换', onPress: run },
@@ -225,7 +218,7 @@ export function ShardExchangePage() {
             role="img"
             aria-label={`碎片 ${shards.toLocaleString()}`}
           >
-            <IconDiamondOutline aria-hidden />
+            <InkIcon name="shard" />
             <span aria-hidden>{shards.toLocaleString()}</span>
           </span>
         </ScreenHeader>
@@ -246,7 +239,7 @@ export function ShardExchangePage() {
 
         {queryFailed ? (
           <div className="shard-exchange-status">
-            <p role="alert">加载失败</p>
+            <p role="alert">兑换列表加载失败</p>
             <Button
               submit={{
                 key: 'retry',

@@ -152,7 +152,11 @@ export function createSheriffSelfDestructAction(
     testID: TESTIDS.sheriffSelfDestructButton,
     confirmation: {
       title: '自爆结束竞选？',
-      body: '确认后，本次警长竞选将直接结束且不产生警长。单爆、双爆，以及单爆后是否在下一天退水并直接投票，请按本局规则线下决定；应用不判断或记录自爆次数。',
+      body: '确认后，本次警长竞选将直接结束且不产生警长。',
+      facts: [
+        ['线下决定', '单爆、双爆，以及单爆后是否在下一天退水并直接投票，请按本局规则线下决定。'],
+        ['应用范围', '应用不判断或记录自爆次数。'],
+      ],
       tone: 'danger',
       confirmLabel: '结束竞选',
     },

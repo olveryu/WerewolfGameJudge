@@ -108,6 +108,7 @@ function UndercoverRoomContent(
           // Undercover has no night steps.
           portrait: null,
           context: '揭晓并出局',
+          illustration: { drawing: 'mask' },
           title: `让${formatSeat(controls.selectedSeat)}出局？`,
           body: `${eliminationTarget.displayName}将被揭晓身份并立即出局。此操作不可撤销。`,
           tone: 'danger',
@@ -186,11 +187,11 @@ function UndercoverRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="谁是卧底玩法"
+            gameTitle="谁是卧底"
+            playerCount={state.config.numberOfPlayers}
             guide={<GameRules doc={UNDERCOVER_RULES} placement="room" room={null} />}
             configuration={
               <>
-                <p>{`谁是卧底（${state.config.numberOfPlayers}人）`}</p>
                 {board}
                 <RoomGameSettings settings={settings} />
               </>

@@ -98,6 +98,7 @@ export const TESTIDS = {
   gamePickerEntryBox: (tier: string) => `game-picker-entry-box-${tier}`,
   gamePickerTierPage: (tier: string) => `game-picker-tier-page-${tier}`,
   gameModePickerOption: (gameType: string) => `game-mode-picker-option-${gameType}`,
+  gamePickerSelect: 'game-picker-select',
 
   // User bar / login (HomeScreen)
   homeUserName: 'home-user-name',
@@ -226,6 +227,8 @@ export const TESTIDS = {
   /** The title of the question or notice the zone presents in place (absent while it shows keys). */
   roomActionZonePromptTitle: 'room-action-zone-prompt-title',
   roomActionZonePromptMessage: 'room-action-zone-prompt-message',
+  promptFacts: 'prompt-facts',
+  recognitionSeat: 'recognition-seat',
   roomMenuButton: 'room-menu-button',
   roomMenuSheet: 'room-menu-sheet',
   roomMenuSheetBody: 'room-menu-sheet-body',
@@ -725,6 +728,8 @@ export const TESTIDS = {
   gachaPackReveal: 'gacha-pack-reveal',
   /** The summary after a run of two or more packs. */
   gachaPackSummary: 'gacha-pack-summary',
+  gachaResults: 'gacha-results',
+  gachaActions: 'gacha-actions',
   /** The card-pack page, and its empty state when the chosen pool has no packs. */
   gachaScreen: 'gacha-screen',
   gachaEmpty: 'gacha-empty',
