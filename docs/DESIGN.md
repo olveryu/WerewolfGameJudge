@@ -1002,6 +1002,9 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
     screens.
   - A grid of chips is only for values that must all stay spread out side by side because
     comparing them is the screen's main task.
+  - Player-facing content categories (guides, stats, announcements and collections) use
+    `variant="seal"`. Wrap short sets; scroll the variable announcement list so the fixed
+    row leaves room for the content. Round selectors and mode switches are not categories.
   - A sideways-scrolling `TabList layout="scroll"` switches between panels; it is not a way to pick
     a value.
 - The home page is one column in four tiers, each lighter than the one above: the create card (a
@@ -1339,6 +1342,14 @@ draws held, and the backdrop, Escape and a drag do nothing (`BottomSheet` `held`
 the save's key group answering `holds(...)` (see [按键](#按键)). A sheet whose close may be refused
 settles back where it was after a slow drag; a flick down asks to close. A closing backdrop keeps
 taking presses while it fades, so a second tap never reaches the page beneath.
+
+**One page across entries.** When a panel or pushed step presents a screen, use `pageTitle`
+for the screen heading scale. The shell owns Back or Close. Put the same trailing controls
+in `ScreenHeader` on the page and `PanelHeaderActions` inside a panel or step. Keep search
+and filter state with the content, not with the shell. A screen that already insets its
+rows marks its direct body root `panel-page-content` so it owns the horizontal gutter once;
+ordinary forms and reading columns use the panel gutter. The same available width and text
+size must yield the same cards and column count. Keep touch targets intact as text grows.
 
 **One sheet, never two.** A panel never opens a second panel over itself: a step of its flow is a
 `PanelSubpage` pushed in the same sheet (the board picker and the rules step of the werewolf room

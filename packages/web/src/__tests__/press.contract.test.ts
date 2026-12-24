@@ -108,7 +108,7 @@ const PLACEMENTS: Readonly<Record<string, Placement>> = {
     IN_HEADER,
     {
       ...IN_PANEL,
-      why: `ConfigScreen.css .config-dialog-tools in the panel; ink from ${BODY_INK}`,
+      why: `PanelHeaderActions in the panel; ink from ${BODY_INK}`,
     },
   ],
   'games/decrypto/room/DecryptoTeamSetup.tsx IconButton#1': [

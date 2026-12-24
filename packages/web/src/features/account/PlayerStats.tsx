@@ -54,7 +54,8 @@ export function PlayerStats({
       <Tabs value={tab} onValueChange={setTab} lazy manualActivation>
         <TabList
           label="战绩类别"
-          variant="underline"
+          variant="seal"
+          layout="wrap"
           scope="section"
           items={[
             { value: 'stats', label: '累计统计' },

@@ -5,6 +5,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
+import { PanelDialog, PanelHeaderActions, PanelSubpage } from '@/components/PanelDialog';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
 import { expectNoPageTitleIn, requestHostPageFocus } from '@/test-utils/dialogPageTitle';
 import { TESTIDS } from '@/testids';
@@ -49,10 +50,28 @@ describe('BoardPickerScreen role filter', () => {
 });
 
 describe('BoardPickerScreen in a dialog', () => {
-  it('renders no page title and takes no page focus', async () => {
+  it('places controls next to Back, not in the covered panel or a new page header', async () => {
     requestHostPageFocus();
-    const element = <BoardPickerScreen exitPath={null} onSelect={vi.fn()} onCustom={null} />;
+    const element = (
+      <PanelDialog
+        open
+        title="房间设置"
+        height="full"
+        unsavedChanges={null}
+        onClose={vi.fn()}
+        footer={null}
+      >
+        <PanelHeaderActions>清空角色</PanelHeaderActions>
+        <PanelSubpage title="选择板子" unsavedChanges={null} onBack={vi.fn()} footer={null}>
+          <BoardPickerScreen exitPath={null} onSelect={vi.fn()} onCustom={null} />
+        </PanelSubpage>
+      </PanelDialog>
+    );
     render(<RouterProvider router={createMemoryRouter([{ path: '/', element }])} />);
     await expectNoPageTitleIn(() => screen.findByTestId(TESTIDS.boardPickerScreenRoot));
+    const header = screen.getByTestId(TESTIDS.panelSubpageBack).closest('header');
+    expect(header).toContainElement(screen.getByRole('button', { name: '筛选角色' }));
+    expect(header).not.toHaveTextContent('清空角色');
+    expect(screen.getByText('清空角色').closest('header')).not.toBe(header);
   });
 });

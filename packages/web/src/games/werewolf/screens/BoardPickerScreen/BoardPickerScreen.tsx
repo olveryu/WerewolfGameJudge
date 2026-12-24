@@ -21,6 +21,7 @@ import { Chip } from '@/components/Chip';
 import { Disclosure } from '@/components/Disclosure';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
+import { PanelHeaderActions } from '@/components/PanelDialog';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -84,11 +85,11 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
   );
   return (
     <div
-      className={exitPath === null ? undefined : 'board-picker-page'}
+      className={exitPath === null ? 'panel-page-content' : 'board-picker-page'}
       data-testid={TESTIDS.boardPickerScreenRoot}
     >
       {exitPath === null ? (
-        <div className="encyclopedia-header-actions">{actions}</div>
+        <PanelHeaderActions>{actions}</PanelHeaderActions>
       ) : (
         <ScreenHeader title="选择板子" parentPath={exitPath}>
           {actions}

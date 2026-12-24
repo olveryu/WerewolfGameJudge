@@ -209,6 +209,7 @@
   place-items: center;
   width: var(--size-icon-md);
   height: var(--size-icon-md);
+  font-size: var(--size-icon-sm);
   border-radius: var(--radius-tight);
   background: var(--color-seal);
   color: var(--color-text-inverse);
@@ -243,9 +244,8 @@
   padding: var(--space-tight) var(--space-medium);
 }
 
-.config-dialog-tools {
+.config-dialog-template {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-small);
+  justify-content: center;
+  padding-inline: var(--space-screen-h);
 }

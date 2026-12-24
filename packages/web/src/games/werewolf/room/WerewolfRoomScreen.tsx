@@ -416,6 +416,7 @@ function WerewolfRoomContent(
           <PanelDialog
             open={isGuideOpen}
             title="狼人杀玩法"
+            pageTitle
             onClose={() => setIsGuideOpen(false)}
             height="expandable"
             unsavedChanges={null}

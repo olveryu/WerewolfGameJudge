@@ -67,10 +67,9 @@
   height: 100dvh;
 }
 
-.encyclopedia-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
+/* Room rules, unlike the card lists, rely on their containing column for the gutter. */
+.panel-page-content .encyclopedia-scroll {
+  padding-inline: var(--space-screen-h);
 }
 
 .encyclopedia-tabs {

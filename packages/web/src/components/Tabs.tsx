@@ -1,6 +1,6 @@
 /**
  * The one tabs implementation (Ark UI tabs: roving focus, arrow/Home/End keys, tab ↔ panel ids).
- * `Tabs` holds the value, `TabList` draws the triggers in one of two looks, `TabPanel` is the
+ * `Tabs` holds the value, `TabList` draws the triggers, `TabPanel` is the
  * content of the active tab. Spacing around the list belongs to the caller's layout.
  *
  * The segmented look is also the one look of two controls that are not tabs: `SegmentedChoice`, a
@@ -18,7 +18,7 @@ import { Link } from 'react-router';
 import type { TeamTone } from '@/theme/colors';
 
 import { INLINE_SCROLLER_CLASS } from './inlineScroller';
-import { PanelTabRowContext } from './panelSlots';
+import { PanelPageSlotsContext } from './panelSlots';
 
 /**
  * Accent of a tab; the primary colour when omitted. A faction tones an underline tab (its bar,
@@ -88,12 +88,12 @@ function useSelectedTabInView(isScrolling: boolean, value: string | null) {
 /**
  * How a tab list looks. `segmented`: a pill track whose selected tab is raised (page sections).
  * `underline`: tabs with a bar under the selected one (categories inside a card).
- * `seal`: collection categories with a vermilion ring around the label and count.
+ * `seal`: player categories with a vermilion ring around the label and count.
  * `layout`: `fill` shares the row between the tabs; `scroll` keeps each tab at its own width
  * (long names end in an ellipsis) and scrolls the row sideways, fading the edge that has more tabs
  * beyond it (`INLINE_SCROLLER_CLASS`); `wrap` moves whole tabs to the next line.
  *
- * Only the underline look scrolls. The fade is a mask on the scrolling element, and the segmented
+ * Only underline and seal lists scroll. The fade is a mask on the scrolling element, and the segmented
  * track (its border and fill) is drawn on that same element, so a scrolling segmented list would
  * fade its own track away at both edges; a segmented control is a few values that all fit. A
  * choice with more values than fit a phone row is a drop-down (`OptionSelect`, `LabeledSelect`:
@@ -103,7 +103,7 @@ function useSelectedTabInView(isScrolling: boolean, value: string | null) {
 export type TabListLook =
   | { readonly variant: 'segmented'; readonly layout?: 'fill' }
   | { readonly variant: 'underline'; readonly layout?: 'fill' | 'scroll' }
-  | { readonly variant: 'seal'; readonly layout: 'wrap' };
+  | { readonly variant: 'seal'; readonly layout: 'wrap' | 'scroll' };
 
 /** What a tab list shows: its accessible name and its tabs. */
 export interface TabListContent {
@@ -141,8 +141,8 @@ export function TabList({
   testId,
   disabled = false,
 }: TabListProps) {
-  const panelTabRow = use(PanelTabRowContext);
-  if (panelTabRow !== null && scope !== 'section') {
+  const panelPage = use(PanelPageSlotsContext);
+  if (panelPage !== null && scope !== 'section') {
     throw new Error(
       `[FAIL-FAST] TabList "${label}" is in a PanelDialog body: a panel's own tabs are PanelDialogTabBar; tabs of one section pass scope="section"`,
     );

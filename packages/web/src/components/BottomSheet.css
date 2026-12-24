@@ -146,9 +146,10 @@
 
 .bottom-sheet-heading {
   min-width: 0;
+  flex: 1 1 auto;
 }
 
-.bottom-sheet-title {
+:where(.bottom-sheet-title) {
   font-family: var(--font-family-print);
   margin: 0;
   color: var(--color-text);
@@ -184,6 +185,11 @@
   padding: 0 var(--space-large) max(var(--space-xlarge), env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* A screen with its own gutters keeps the sheet's scrolling and safe area. */
+.bottom-sheet-body:has(> .panel-page-content) {
+  padding-inline: 0;
 }
 
 .bottom-sheet:is([data-height='expandable'], [data-height='full'])

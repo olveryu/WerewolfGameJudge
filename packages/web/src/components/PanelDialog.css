@@ -17,6 +17,10 @@
   padding-inline: var(--space-large);
 }
 
+.panel-dialog-tab-bar[data-variant='seal'] {
+  padding: var(--space-small) var(--space-screen-h);
+}
+
 .panel-dialog-tab-bar[data-variant='segmented'],
 .panel-dialog-tab-bar[data-variant='select'] {
   padding-block-end: var(--space-small);
@@ -62,11 +66,14 @@
 }
 
 .panel-subpage-title {
-  font-family: var(--font-family-print);
   flex: 1;
   min-width: 0;
-  margin: 0;
   color: var(--color-text);
+}
+
+:where(.panel-subpage-title) {
+  margin: 0;
+  font-family: var(--font-family-print);
   font-size: var(--font-subtitle);
   font-weight: var(--weight-semibold);
   line-height: var(--line-subtitle);
@@ -83,6 +90,10 @@
   padding: var(--space-large);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.panel-subpage-body:has(> .panel-page-content) {
+  padding-inline: 0;
 }
 
 /* Without a footer row below, the step's body keeps clear of the home indicator. */

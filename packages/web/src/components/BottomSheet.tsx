@@ -32,6 +32,8 @@ const SheetTitleContext = createContext<SheetTitleRegistry | null>(null);
  * (`closeLabel: null` when a confirm row below is the sheet's way out).
  */
 export interface BottomSheetHeader {
+  readonly actions?: ReactNode;
+  readonly pageTitle?: boolean;
   readonly description: string | null;
   readonly closeLabel: string | null;
   readonly closeTestId?: string;
@@ -339,7 +341,14 @@ export function BottomSheet({
                 {header !== undefined && (
                   <header className="bottom-sheet-header ink-divider">
                     <div className="bottom-sheet-heading">
-                      <SheetTitle className="bottom-sheet-title" testId={header.titleTestId}>
+                      <SheetTitle
+                        className={
+                          header.pageTitle
+                            ? 'bottom-sheet-title page-heading'
+                            : 'bottom-sheet-title'
+                        }
+                        testId={header.titleTestId}
+                      >
                         {title}
                       </SheetTitle>
                       {header.description !== null && (
@@ -348,6 +357,7 @@ export function BottomSheet({
                         </AppDrawer.Description>
                       )}
                     </div>
+                    {header.actions}
                     {header.closeLabel !== null && onClose !== null && (
                       <IconButton
                         label={header.closeLabel}

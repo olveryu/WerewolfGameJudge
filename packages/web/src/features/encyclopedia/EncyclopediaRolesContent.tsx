@@ -1,6 +1,6 @@
 /**
  * Shared encyclopedia "roles" segment: the faction drop-down, the ability tag filter (when the
- * source has a `tagCatalog`), search, the two-column role grid and the role detail sheet. The
+ * source has a `tagCatalog`), search, the responsive role grid and the role detail sheet. The
  * shell's binding owns the state and passes it in.
  */
 import './Encyclopedia.css';

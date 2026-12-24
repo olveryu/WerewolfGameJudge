@@ -8,7 +8,7 @@ import './Encyclopedia.css';
 
 import { type ReactNode, useState } from 'react';
 
-import { PanelDialogTabBar } from '@/components/PanelDialog';
+import { PanelDialogTabBar, PanelHeaderActions } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
@@ -53,24 +53,33 @@ export function EncyclopediaShell({
     testId: TESTIDS.encyclopediaSegment(segment.key),
   }));
 
+  const actions = segmentHeaderActions?.[activeTab];
+  const categories = {
+    label: title,
+    variant: 'seal',
+    layout: 'wrap',
+    items: segmentItems,
+  } as const;
   return (
-    <div className={parentPath === null ? undefined : 'encyclopedia-page'} data-testid={testId}>
-      {parentPath !== null && (
+    <div
+      className={parentPath === null ? 'panel-page-content' : 'encyclopedia-page'}
+      data-testid={testId}
+    >
+      {parentPath === null ? (
+        <PanelHeaderActions>{actions}</PanelHeaderActions>
+      ) : (
         <ScreenHeader title={title} parentPath={parentPath}>
-          <div className="encyclopedia-header-actions">{segmentHeaderActions?.[activeTab]}</div>
+          {actions}
         </ScreenHeader>
       )}
       <div className="encyclopedia-tabs">
         <Tabs value={activeTab} onValueChange={setActiveTab} fill>
           {parentPath === null ? (
-            <PanelDialogTabBar label={title} variant="underline" items={segmentItems} />
+            <PanelDialogTabBar {...categories} />
           ) : (
             <div className="encyclopedia-segments">
-              <TabList label={title} variant="underline" items={segmentItems} />
+              <TabList {...categories} />
             </div>
-          )}
-          {parentPath === null && segmentHeaderActions?.[activeTab] !== undefined && (
-            <div className="encyclopedia-header-actions">{segmentHeaderActions[activeTab]}</div>
           )}
           <TabPanel value={activeTab} fill>
             {renderSegment(activeTab)}

@@ -23,7 +23,7 @@ import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider } from '@/components/keyGroup';
-import { PanelDialog, PanelSubpage } from '@/components/PanelDialog';
+import { PanelDialog, PanelHeaderActions, PanelSubpage } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
@@ -281,6 +281,7 @@ export function ConfigScreen({
         <PanelDialog
           open={dialog.open}
           title={nominationDialog?.title ?? '房间设置'}
+          pageTitle
           height="full"
           unsavedChanges={{
             isDirty: state.isDirty || settingsDialog?.rulesDirty === true,
@@ -290,14 +291,15 @@ export function ConfigScreen({
           onExitComplete={dialog.onExitComplete}
           footer={submit}
         >
-          <div className="config-dialog-tools">
-            {templateControl}
-            {reset}
+          <PanelHeaderActions>{reset}</PanelHeaderActions>
+          <div className="panel-page-content">
+            <div className="config-dialog-template">{templateControl}</div>
+            {fields}
           </div>
-          {fields}
           {isPickerOpen && (
             <PanelSubpage
               title="选择板子"
+              pageTitle
               unsavedChanges={null}
               onBack={() => setIsPickerOpen(false)}
               footer={null}

@@ -13,7 +13,7 @@
   display: grid;
   grid-template-columns:
     minmax(var(--size-min-touch-target), 1fr) auto
-    minmax(var(--size-min-touch-target), 1fr);
+    minmax(max-content, 1fr);
   align-items: center;
   padding-inline: var(--space-small);
 }
@@ -26,15 +26,6 @@
 }
 
 .screen-header-title {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  font-family: var(--font-family-print);
-  font-synthesis: none;
-  margin: 0;
-  font-size: var(--font-heading);
-  line-height: var(--line-heading);
-  font-weight: var(--weight-semibold);
   text-align: center;
 }
 
@@ -42,13 +33,4 @@
   font-size: var(--font-title);
   line-height: var(--line-title);
   color: var(--color-text);
-}
-
-.screen-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  min-inline-size: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-small);
 }

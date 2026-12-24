@@ -57,14 +57,14 @@ export function ScreenHeader({
         data-testid={backTestId}
       />
       <h1
-        className="screen-header-title"
+        className="screen-header-title page-heading"
         data-testid={TESTIDS.screenHeaderTitle}
         tabIndex={-1}
         ref={pageTitleRef}
       >
         {title}
       </h1>
-      <div className="screen-header-actions">{children}</div>
+      <div className="header-actions">{children}</div>
     </header>
   );
 }

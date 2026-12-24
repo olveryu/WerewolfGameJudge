@@ -28,15 +28,15 @@ import { log } from '@/utils/logger';
 
 import {
   type ActiveSubpage,
-  createElementSlot,
   createPanelHost,
+  createPanelPageSlots,
   type DeclaredUnsavedChanges,
   type ElementSlot,
   holdsClose,
   type PanelHost,
   PanelHostContext,
+  PanelPageSlotsContext,
   PanelSubpageParentContext,
-  PanelTabRowContext,
   type StackedSubpage,
 } from './panelSlots';
 import { PANEL_CARD_MAX_WIDTH } from './sheetSize';
@@ -170,6 +170,7 @@ export function PanelDialog({
   subtitle,
   titleTestId,
   testId,
+  pageTitle,
   isContentFlush = false,
   height,
   unsavedChanges,
@@ -187,6 +188,8 @@ export function PanelDialog({
   readonly subtitle?: string;
   readonly titleTestId?: string;
   readonly testId?: string;
+  /** Use the screen heading scale when this panel presents a standalone page. */
+  readonly pageTitle?: boolean;
   /** Children print edge to edge (a full-bleed page) instead of inside the padded column. */
   readonly isContentFlush?: boolean;
   readonly height: SheetHeight;
@@ -220,7 +223,7 @@ export function PanelDialog({
   useLayoutEffect(() => {
     host.retitle(title);
   }, [host, title]);
-  const [tabRow] = useState(createElementSlot);
+  const [slots] = useState(createPanelPageSlots);
   const stack = useSyncExternalStore(
     host.subpages.subscribe,
     host.subpages.getStack,
@@ -255,6 +258,8 @@ export function PanelDialog({
       onClose={requestClose}
       onExitComplete={onExitComplete}
       onEscapeKeyDown={(event) => {
+        // A handled Escape must not dismiss the page just uncovered by that same keydown.
+        if (event.defaultPrevented) return;
         const top = host.subpages.getStack().at(-1);
         if (top === undefined) return;
         event.preventDefault();
@@ -265,13 +270,20 @@ export function PanelDialog({
       layout={presentation}
       cardMaxWidth={PANEL_CARD_MAX_WIDTH}
       header={{
+        actions: (
+          <div className="header-actions" ref={(element) => slots.actions.attach(element)} />
+        ),
+        pageTitle,
         description: subtitle ?? null,
         closeLabel: onClose === null ? null : closeLabel,
         closeTestId,
         titleTestId,
       }}
       belowHeader={
-        <div ref={(element) => tabRow.attach(element)} className="panel-dialog-tabs ink-divider" />
+        <div
+          ref={(element) => slots.tabs.attach(element)}
+          className="panel-dialog-tabs ink-divider"
+        />
       }
       subpageSlotRef={(element) => host.subpages.slot.attach(element)}
       bodyFlush={isContentFlush}
@@ -279,9 +291,9 @@ export function PanelDialog({
       guarded={holdsClose(combined)}
       held={combined.isSubmitting}
     >
-      <PanelTabRowContext value={tabRow}>
+      <PanelPageSlotsContext value={slots}>
         <PanelHostContext value={host}>{children}</PanelHostContext>
-      </PanelTabRowContext>
+      </PanelPageSlotsContext>
     </BottomSheet>
   );
 }
@@ -305,15 +317,25 @@ function useSubpageFocusReturn(stack: readonly StackedSubpage[]) {
 type PanelTabBarProps = TabListLook & TabListContent;
 
 /**
- * The fixed row under a panel page's heading, or a fail-fast outside one (`component` names the
- * caller).
+ * The current page's fixed slots, never those of a dialog underneath it.
  */
-function usePanelTabRow(component: string): ElementSlot {
-  const row = use(PanelTabRowContext);
-  if (row === null) {
+function usePanelPageSlots(component: string) {
+  const slots = use(PanelPageSlotsContext);
+  if (slots === null) {
     throw new Error(`[FAIL-FAST] ${component} renders only inside a PanelDialog`);
   }
-  return row;
+  return slots;
+}
+
+/** Keep a page's live actions next to its title, before the panel's own close key. */
+export function PanelHeaderActions({ children }: { readonly children: ReactNode }) {
+  const { actions } = usePanelPageSlots('PanelHeaderActions');
+  const element = useSyncExternalStore(actions.subscribe, actions.getElement, noElementOnServer);
+  if (element === null) return null;
+  return createPortal(
+    <PanelPageSlotsContext value={null}>{children}</PanelPageSlotsContext>,
+    element,
+  );
 }
 
 /**
@@ -326,7 +348,7 @@ function usePanelTabRow(component: string): ElementSlot {
  * opened from one.
  */
 export function PanelDialogTabBar(props: PanelTabBarProps) {
-  const row = usePanelTabRow('PanelDialogTabBar');
+  const { tabs: row } = usePanelPageSlots('PanelDialogTabBar');
   return (
     <PlacedInTabRow row={row} look={props.variant}>
       <TabList {...props} />
@@ -341,7 +363,7 @@ export function PanelDialogTabBar(props: PanelTabBarProps) {
  * never scrolls away from the content it switches. Throws outside a panel page.
  */
 export function PanelDialogSelectBar<V extends string>(props: LabeledSelectProps<V>) {
-  const row = usePanelTabRow('PanelDialogSelectBar');
+  const { tabs: row } = usePanelPageSlots('PanelDialogSelectBar');
   return (
     <PlacedInTabRow row={row} look="select">
       <LabeledSelect {...props} />
@@ -363,7 +385,7 @@ function PlacedInTabRow({
   if (element === null) return null;
   return createPortal(
     <div className="panel-dialog-tab-bar" data-variant={look}>
-      <PanelTabRowContext value={null}>{children}</PanelTabRowContext>
+      <PanelPageSlotsContext value={null}>{children}</PanelPageSlotsContext>
     </div>,
     element,
   );
@@ -371,6 +393,8 @@ function PlacedInTabRow({
 
 interface PanelSubpageProps {
   readonly title: string;
+  /** Match the standalone screen's heading when it is pushed as a step. */
+  readonly pageTitle?: boolean;
   readonly testId?: string;
   /**
    * What leaving this subpage loses (its own form, a save in flight), or `null`. Back and Escape
@@ -405,6 +429,7 @@ function PlacedSubpage({
   host,
   parent,
   title,
+  pageTitle,
   testId,
   unsavedChanges,
   onBack,
@@ -449,7 +474,7 @@ function PlacedSubpage({
   if (!isOnTop && stack.some((entry) => entry.subpage === subpage) && !wasCovered) {
     setWasCovered(true);
   }
-  const [tabRow] = useState(createElementSlot);
+  const [slots] = useState(createPanelPageSlots);
   const element = useSyncExternalStore(
     host.subpages.slot.subscribe,
     host.subpages.slot.getElement,
@@ -487,16 +512,21 @@ function PlacedSubpage({
             disabled={isSubmitting}
             data-testid={TESTIDS.panelSubpageBack}
           />
-          <PlacedHeading className="panel-subpage-title">{title}</PlacedHeading>
+          <PlacedHeading
+            className={pageTitle ? 'panel-subpage-title page-heading' : 'panel-subpage-title'}
+          >
+            {title}
+          </PlacedHeading>
+          <div className="header-actions" ref={(row) => slots.actions.attach(row)} />
         </header>
-        <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs ink-divider" />
-        <PanelTabRowContext value={tabRow}>
+        <div ref={(row) => slots.tabs.attach(row)} className="panel-dialog-tabs ink-divider" />
+        <PanelPageSlotsContext value={slots}>
           <PanelSubpageParentContext value={subpage}>
             <div className="panel-subpage-body">
               <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
             </div>
           </PanelSubpageParentContext>
-        </PanelTabRowContext>
+        </PanelPageSlotsContext>
         {footer !== null && <footer className="panel-dialog-footer">{footer}</footer>}
       </section>
     </HeadingsInSurface>,

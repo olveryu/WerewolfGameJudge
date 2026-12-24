@@ -37,7 +37,7 @@ import { type ReactNode, useLayoutEffect } from 'react';
 import { registerOpenModal } from '@/components/modalPresence';
 import { log } from '@/utils/logger';
 
-import { PanelHostContext, PanelSubpageParentContext, PanelTabRowContext } from './panelSlots';
+import { PanelHostContext, PanelPageSlotsContext, PanelSubpageParentContext } from './panelSlots';
 import { HeadingsInSurface } from './SectionHeading';
 
 const dialogLog = log.extend('Dialog');
@@ -90,13 +90,13 @@ function preventCascadeDismiss(event: LayerDismissEvent) {
  */
 function OverlayScope({ children }: { readonly children: ReactNode }) {
   return (
-    <PanelTabRowContext value={null}>
+    <PanelPageSlotsContext value={null}>
       <PanelHostContext value={null}>
         <PanelSubpageParentContext value={null}>
           <HeadingsInSurface>{children}</HeadingsInSurface>
         </PanelSubpageParentContext>
       </PanelHostContext>
-    </PanelTabRowContext>
+    </PanelPageSlotsContext>
   );
 }
 
