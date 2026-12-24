@@ -133,6 +133,9 @@ it('retains previous pages on retry, then shows the selected practice match by s
   expect(players[2]).not.toHaveAttribute('aria-current');
   expect(dialog.getByText('练习局')).toBeVisible();
   expect(dialog.getByText('房间 1234')).toBeVisible();
+  await user.click(dialog.getByRole('button', { name: '返回' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '对局详情' })).toBeNull());
+  expect(screen.getByRole('button', { name: /^3号\s*狼人/ })).toBeVisible();
   expect(api.mock.calls.map(([request]) => request.path)).toEqual([
     path,
     `${path}?cursor=a%2B%2F%3D`,

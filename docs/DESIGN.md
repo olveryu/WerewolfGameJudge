@@ -104,7 +104,11 @@ arrow distinguish open from closed without competing with the art.
   individual slips. The room's paper ends at the roster, above the seats. On a role
   tile, put variants at upper left and the white check on a red seal at upper right.
   Tap selects, hold opens details, change variant inside the introduction.
-- **Listen and collect:** show each track, mood and audition with the volume control.
+- **Listen and collect:** put account, collection, display and about rows on one continuous sheet.
+  The profile sits on a landscape above the growth bar and portrait fan. Show the unlock fraction
+  and games played on their respective entries. Open 我的战绩 as a page (a subpage within the
+  room settings panel), not inline. Only standalone settings adds 音乐设置; in a room the existing
+  host and phase rules still own it. Show each track, mood and audition with the volume control.
   Distinguish equipped, preview and pending changes. Fit collection circles to the full
   fraction. Ring selected categories and their counts together. Keep a single live
   preview above the picker and only the confirm action below. Pets use the same
@@ -1036,13 +1040,16 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
 
 ## 历史对局
 
+The personal records page pairs a game-cover picker with 累计统计 and 历史对局 on the same paper.
+The werewolf breakdown shows the eligible total and each camp's portrait, count and share; the
+small room profile retains its compact bars. Only a registered account opens personal records.
 The match history (`features/account/MatchHistory.tsx`, `MatchCard.tsx`, `MatchDetail.tsx`) reads
 like a stack of result cards. What each game records and how it is worded is the game's
 `matchResult` (`games/model/MatchResult.ts`); the page only lays it out.
 
 - **Card.** One card face (`CardFace.css`, `data-standalone`) per match, the whole card one
   key. Left: the seat's role art on its side's tint, or the game's cover when the game has no role
-  art, with the seat number (`Badge tone="surface"`). Middle: the headline (the role; else the
+  art, with the seat number in a pine stamp. Middle: the headline (the role; else the
   outcome, the score or the first count the game records) and a row of facts (the side as a
   `Badge` in its tone, the other counts, the player count, 「练习局」). Right: the result stamp
   over the date; a game that records no outcome shows the date on two lines and a chevron.
@@ -1051,10 +1058,12 @@ like a stack of result cards. What each game records and how it is worded is the
   filled primary, loss a muted outline, draw a warning outline.
 - **Recent form.** For a game that records outcomes, a primary card above the list counts the
   first page's outcomes (at most ten) and shows one cell per match. Loading more never changes it.
-- **Table.** A solid banner says who won (「X获胜」, 「平局」); a game without an outcome names the game
+- **Table.** Open the table as a `page` in `PanelOrSubpage`, preserving the list and its loaded pages.
+  Use the panoramic art, not the square thumbnail, for both the game picker and the table banner.
+  The banner says who won (「X获胜」, 「平局」); a game without an outcome names the game
   and the player count and lists each side's head count. Seats follow in one block per side, the
   winners first, three a row; a block whose last row would hold one seat alone runs four a row.
-  Each seat shows its avatar with the seat dot, the viewer's 「我」 and the role art on its corner,
+  Each seat shows its avatar with the seat stamp, the viewer's vermilion 「我」 and the role art on its corner,
   the full name and the role in its side's ink. The player whose history is open is outlined
   (`aria-current`).
 - **Empty.** The game's cover and 「还没有{游戏}对局」, nothing more.
@@ -1321,7 +1330,8 @@ class 3. Long content, tabs or a form? → class 4.
 | 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a vote tally                                                                                    | bottom sheet as tall as its content; `height="expandable"` for a long table                                                                                                                                                                                                                                                                                                                                                                                                                                            | backdrop, Escape, a drag down, the close key; no confirm key                                                                                                                        |
 | 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form                                                                                                            | bottom sheet with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) or for the drop-down picking what the whole panel shows (`PanelDialogSelectBar`) and an optional fixed footer; `height` is required: `fit` (short), `expandable` (long content: opens at three quarters of the screen, dragged up to full height) or `full` (a form or an editor: full height only, its footer pinned to the bottom edge) | the close key, backdrop, Escape, a drag down; with unsaved edits each asks 「放弃修改？」 first (`unsavedChanges`, any height); `onClose: null` (no way out) only as a centred card |
 
-**Heights.** A sheet's full height stops under the page's header band (`--size-sheet-full`), so the
+**Heights.** A `page` drill-down takes over the phone screen with a back key and centered title;
+inside a panel it pushes a subpage instead. A sheet's `full` height stops under the page's header band (`--size-sheet-full`), so the
 room stays in view above it; an `expandable` sheet rests at three quarters of the screen (under a
 heading and a tab row, half a phone screen leaves too little body) and keeps its heading and footer
 on screen at both snap points. The grabber and the content drag the sheet between its snap points

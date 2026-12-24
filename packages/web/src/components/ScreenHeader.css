@@ -10,12 +10,6 @@
   position: sticky;
   top: 0;
   z-index: var(--layer-raised);
-  display: grid;
-  grid-template-columns:
-    minmax(var(--size-min-touch-target), 1fr) auto
-    minmax(max-content, 1fr);
-  align-items: center;
-  padding-inline: var(--space-small);
 }
 
 .screen-header[data-tone='admin'] {
@@ -23,10 +17,6 @@
   background-image: var(--surface-panel-texture);
   border-bottom-color: transparent;
   box-shadow: none;
-}
-
-.screen-header-title {
-  text-align: center;
 }
 
 .screen-header[data-tone='admin'] .screen-header-title {

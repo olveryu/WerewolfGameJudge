@@ -43,6 +43,7 @@ import {
   matchAt,
   matchSeat,
   openMatchHistory,
+  openPersonalStats,
   openSelectSheet,
   openSettingsWithStatistics,
   openToolboxIdentitySetup,
@@ -155,12 +156,15 @@ test.describe('Visual — signed-in pages', () => {
   });
 
   test('settings with statistics', async ({ app }) => {
-    await openSettingsWithStatistics(app.page);
+    await bindVisualAccount(app.page, 'visual-settings');
+    await expect(app.page.getByTestId(TESTIDS.settingsStatsEntry)).toBeVisible();
     await expectPage(app.page, 'settings-statistics', { avatars: true });
-    // Every key of the page held: the entries, the unlocks row with its progress bar, the header.
+    // Every key of the page held: the collection and account entries, the header.
     await expectPagePressed(app.page, 'settings-statistics-pressed', '[data-press]', {
       avatars: true,
     });
+    await openPersonalStats(app.page);
+    await expectPage(app.page, 'personal-statistics');
     await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
     // The pack tabs of this bound account (an anonymous one sees no packs), the current one and
     // the other: captured tab by tab, as the pack stack below is printed at random.
@@ -780,13 +784,14 @@ test.describe('Visual — room seat board, forced colours', () => {
   });
 });
 
-// 设置 in WebKit with the 战绩 card: the game drop-down in the card's title row holds every game's
-// name, and a row's control stays beside its title (动画帧率; WebKit ignores a float on a rendered
-// legend).
+// Settings rows and the separate records page's game picker on iPhone.
 test.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   test('settings with statistics, WebKit', async ({ app }) => {
-    await openSettingsWithStatistics(app.page);
+    await bindVisualAccount(app.page, 'visual-settings');
+    await expect(app.page.getByTestId(TESTIDS.settingsStatsEntry)).toBeVisible();
     await expectPage(app.page, 'settings-statistics-webkit-iphone', { avatars: true });
+    await openPersonalStats(app.page);
+    await expectPage(app.page, 'personal-statistics-webkit-iphone');
     await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
   });
 

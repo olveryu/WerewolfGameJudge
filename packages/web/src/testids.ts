@@ -115,6 +115,7 @@ export const TESTIDS = {
   settingsBackButton: 'settings-back-button',
   settingsSeatDecorationsSwitch: 'settings-seat-decorations-switch',
   settingsBindEmailButton: 'settings-bind-email-button',
+  settingsStatsEntry: 'settings-stats-entry',
   settingsStatsCard: 'settings-stats-card',
   settingsStatsGameSelect: 'settings-stats-game-select',
   matchHistoryTab: 'match-history-tab',

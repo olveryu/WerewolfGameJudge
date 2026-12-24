@@ -53,9 +53,7 @@ export function MatchCard({
     >
       <span className="card-face match-card" data-standalone data-tone={seat.team?.tone ?? 'none'}>
         <span className="match-card-art">
-          <span className="match-card-seat">
-            <Badge tone="surface" size="xs">{`${item.seat + 1}号`}</Badge>
-          </span>
+          <span className="match-card-seat match-mark">{`${item.seat + 1}号`}</span>
           {seat.portrait === null ? (
             <GameCover media={media} className="match-card-cover" />
           ) : (

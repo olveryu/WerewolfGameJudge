@@ -242,11 +242,13 @@ export function SegmentedChoice<Value extends string>({
   onValueChange,
   testId,
   describedBy,
+  variant = 'segmented',
   orientation = 'horizontal',
   surface = 'page',
 }: SegmentedChoiceName & {
   /** Id of the text that explains the choice (the settings row's hint), read with the group. */
   readonly describedBy?: string;
+  readonly variant?: 'segmented' | 'seal';
   readonly value: Value;
   readonly options: readonly SegmentedOption<Value>[];
   readonly onValueChange: (value: Value) => void;
@@ -257,7 +259,7 @@ export function SegmentedChoice<Value extends string>({
   return (
     <SegmentGroup.Root
       className="tab-list"
-      data-variant="segmented"
+      data-variant={variant}
       data-layout="fill"
       data-surface={surface}
       orientation={orientation}
@@ -285,7 +287,9 @@ export function SegmentedChoice<Value extends string>({
         </SegmentGroup.Item>
       ))}
       {/* The stage has its own choreography: its checked value paints its own face, no Indicator. */}
-      {surface === 'page' && <SegmentGroup.Indicator className="tab-indicator" />}
+      {surface === 'page' && variant === 'segmented' && (
+        <SegmentGroup.Indicator className="tab-indicator" />
+      )}
     </SegmentGroup.Root>
   );
 }

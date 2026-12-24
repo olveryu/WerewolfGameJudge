@@ -394,7 +394,7 @@ function PlacedInTabRow({
 interface PanelSubpageProps {
   readonly title: string;
   /** Match the standalone screen's heading when it is pushed as a step. */
-  readonly pageTitle?: boolean;
+  readonly pageTitle?: boolean | 'centered';
   readonly testId?: string;
   /**
    * What leaving this subpage loses (its own form, a save in flight), or `null`. Back and Escape
@@ -501,11 +501,19 @@ function PlacedSubpage({
         hidden={!isOnTop}
         data-uncovered={wasCovered}
       >
-        <header className="panel-subpage-header ink-divider">
+        <header
+          className={
+            pageTitle === 'centered'
+              ? 'panel-page-header page-header-layout ink-divider'
+              : 'panel-subpage-header ink-divider'
+          }
+        >
           <IconButton
             ref={backRef}
             label="返回"
             icon={<InkIcon name="back" />}
+            variant={pageTitle === 'centered' ? 'plain' : undefined}
+            size={pageTitle === 'centered' ? 'lg' : undefined}
             onClick={subpage.back}
             // Its own save in flight holds the step like the panel's close key (Escape is held by
             // `closeUnlessUnsaved`).
@@ -589,6 +597,7 @@ export function PanelOrSubpage({
     <SubpageWhileOpen
       open={open}
       title={title}
+      pageTitle={height === 'page' ? 'centered' : undefined}
       testId={testId}
       unsavedChanges={unsavedChanges}
       onBack={onClose}

@@ -60,6 +60,15 @@
   padding: var(--space-small) var(--space-large) var(--space-small) var(--space-small);
 }
 
+.panel-subpage > .panel-page-header {
+  flex-shrink: 0;
+  padding-block: var(--space-tight);
+}
+
+.panel-subpage:has(> .panel-page-header) > .panel-subpage-body {
+  padding-block-start: var(--space-medium);
+}
+
 /* With a tab bar placed in the subpage's tab row, the divider moves under the bar. */
 .panel-subpage-header:has(+ .panel-dialog-tabs > *) {
   --ink-divider-content: none;

@@ -1,8 +1,6 @@
 import { Avatar } from '@/components/avatar/Avatar';
-import { Badge } from '@/components/Badge';
 import { GameCover } from '@/components/GameCover';
 import { RolePortrait } from '@/components/RolePortrait';
-import { SeatDot } from '@/components/SeatDot';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import type { ClientGameAccountStatsSection } from '@/games/catalog';
 import {
@@ -64,16 +62,10 @@ function MatchTile({
         <span className="match-tile-avatar">
           <Avatar userId={`${matchId}:${player.seat}`} avatarUrl={player.avatarUrl} size="fill" />
         </span>
-        <span className="match-tile-seat">
-          <SeatDot seat={player.seat} />
+        <span className="match-tile-seat match-mark" role="img" aria-label={`${player.seat + 1}号`}>
+          {player.seat + 1}
         </span>
-        {player.isSelf && (
-          <span className="match-tile-self">
-            <Badge tone="self" size="xs">
-              我
-            </Badge>
-          </span>
-        )}
+        {player.isSelf && <span className="match-tile-self match-mark">我</span>}
         {seat.portrait !== null && (
           <span className="match-tile-role">
             <RolePortrait image={seat.portrait} size="fill" />
@@ -113,7 +105,7 @@ function MatchGrid({
 }
 
 /**
- * The table of one match (docs/DESIGN.md「历史对局」): a solid banner saying who won (the game and
+ * The table of one match (docs/DESIGN.md「历史对局」): a landscape banner saying who won (the game and
  * the player count, with each side's head count, when the game records no outcome), then the
  * seats in their side's block, the winners first.
  */
@@ -129,9 +121,9 @@ export function MatchDetail({
   const title = bannerTitle(table);
   const tone = table === null ? 'none' : table.kind === 'draw' ? 'draw' : table.team.tone;
   return (
-    <div className="match-detail" data-testid={TESTIDS.matchHistoryDetail}>
+    <div className="match-detail panel-page-content" data-testid={TESTIDS.matchHistoryDetail}>
       <div className="match-banner" data-tone={tone}>
-        <GameCover media={section.media} className="match-banner-cover" />
+        <GameCover media={section.banner} className="match-banner-cover" />
         <div className="match-banner-text">
           <PlacedHeading
             className="match-banner-title"
@@ -150,11 +142,7 @@ export function MatchDetail({
           {table === null && blocks !== null && (
             <ul className="match-banner-camps" aria-label="阵营人数">
               {blocks.map((block) => (
-                <li key={block.teamId}>
-                  <Badge tone={block.team.tone} size="sm" fill="surface">
-                    {`${block.team.label} ${block.players.length}`}
-                  </Badge>
-                </li>
+                <li key={block.teamId}>{`${block.team.label} ${block.players.length} 人`}</li>
               ))}
             </ul>
           )}
@@ -173,10 +161,10 @@ export function MatchDetail({
           {blocks.map((block) => (
             <section key={block.teamId} className="match-block" data-tone={block.team.tone}>
               <div className="match-block-head">
-                <PlacedHeading className="match-block-title">
+                <PlacedHeading className="ink-section-title match-block-title">
                   {block.team.label}
-                  <span className="match-block-count">{block.players.length} 人</span>
                 </PlacedHeading>
+                <span className="match-block-count">{block.players.length} 人</span>
                 {block.won && <span className="match-block-won">获胜</span>}
               </div>
               <MatchGrid section={section} match={match} players={block.players} />

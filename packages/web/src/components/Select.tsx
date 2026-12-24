@@ -3,6 +3,7 @@ import './Select.css';
 
 import { type ComponentType, type Ref, type SVGProps, useId, useRef, useState } from 'react';
 
+import { GameCover } from '@/components/GameCover';
 import { InkIcon } from '@/components/InkIcon';
 import { OptionList } from '@/components/OptionList';
 import { PickerSheet } from '@/components/PickerSheet';
@@ -89,6 +90,7 @@ function SelectTrigger({
   labelledBy,
   valueId,
   text,
+  cover,
   isPlaceholder,
   sizers,
   expanded,
@@ -101,6 +103,7 @@ function SelectTrigger({
   readonly labelledBy: string;
   readonly valueId: string;
   readonly text: string;
+  readonly cover?: OptionMedia;
   readonly isPlaceholder: boolean;
   /**
    * `null`: the trigger fills its container. Otherwise it is fitted: every option's label is laid
@@ -127,10 +130,12 @@ function SelectTrigger({
       onClick={onPress}
     >
       <span
+        data-cover={cover !== undefined || undefined}
         className={
           sizers === null ? 'text-field select-trigger' : 'text-field select-trigger select-fitted'
         }
       >
+        {cover && <GameCover className="select-cover" media={cover} />}
         <span className="select-trigger-values">
           <span
             id={valueId}
@@ -167,6 +172,7 @@ function SelectTrigger({
 function SelectField<V extends string>(
   props: SelectFieldProps<V> & {
     readonly width: 'fitted' | 'fill';
+    readonly cover?: OptionMedia;
     readonly id?: string;
     /** The element naming the field: the caller's visible label, or OptionSelect's hidden one. */
     readonly labelId: string;
@@ -190,6 +196,7 @@ function SelectField<V extends string>(
         labelledBy={`${props.labelId} ${valueId}`}
         valueId={valueId}
         text={shown.label}
+        cover={props.cover}
         isPlaceholder={shown.isPlaceholder}
         expanded={open}
         disabled={props.disabled}
@@ -256,15 +263,22 @@ interface FittedSelectProps<V extends string> {
  */
 export function OptionSelect<V extends string>({
   label,
+  cover,
   ...props
-}: FittedSelectProps<V> & { readonly label: string }) {
+}: FittedSelectProps<V> & { readonly label: string; readonly cover?: OptionMedia }) {
   const labelId = useId();
   return (
     <>
       <span id={labelId} className="visually-hidden">
         {label}
       </span>
-      <SelectField {...props} width="fitted" labelId={labelId} title={label} />
+      <SelectField
+        {...props}
+        width={cover ? 'fill' : 'fitted'}
+        cover={cover}
+        labelId={labelId}
+        title={label}
+      />
     </>
   );
 }

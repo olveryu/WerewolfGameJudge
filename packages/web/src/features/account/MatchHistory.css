@@ -87,15 +87,19 @@
   flex-wrap: wrap;
 }
 
+.player-stats-head[data-page] {
+  margin-bottom: var(--space-medium);
+}
+
 .match-history,
 .match-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-small);
+  gap: calc(var(--space-small) + var(--space-tight));
 }
 
 .match-history {
-  padding-block: var(--space-small);
+  padding-block: var(--space-medium);
 }
 
 .match-list {
@@ -186,6 +190,11 @@
 }
 
 /* ---- a match card (a card face: the page lays it out, CardFace.css paints it) ---- */
+.match-card[data-standalone] {
+  --card-face-corner: 0;
+  --rest-fill: var(--color-background);
+}
+
 .match-card {
   position: relative;
   display: grid;
@@ -200,18 +209,31 @@
 .match-card-art {
   position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   overflow: hidden;
   background: linear-gradient(
-    to top,
-    color-mix(in oklab, var(--match-team) 34%, var(--color-surface)),
-    color-mix(in oklab, var(--match-team) 10%, var(--color-surface))
+    to right,
+    color-mix(in oklab, var(--match-team) 22%, transparent),
+    transparent
   );
 }
 
 .match-card-art:has(> .match-card-cover) {
   align-items: stretch;
+}
+
+.match-mark {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--size-badge-md);
+  padding: var(--space-micro) var(--space-tight);
+  background: var(--color-pine);
+  color: var(--color-text-inverse);
+  mask: var(--brush-mask);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 .match-card-seat {
@@ -221,11 +243,9 @@
   z-index: var(--layer-badge);
 }
 
-/* The portrait sinks below the card's edge, like a figure standing behind it. */
 .match-card-portrait {
   display: block;
   width: var(--size-match-card-art);
-  margin-bottom: calc(-1 * (var(--space-tight) + var(--space-micro)));
 }
 
 .match-card-cover {
@@ -249,6 +269,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 }
 
 .match-card-title {
+  font-family: var(--font-family-print);
   color: var(--color-text);
   font-size: var(--font-title);
   line-height: var(--line-title);
@@ -279,10 +300,10 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 }
 
 .match-card-side[data-center] {
+  gap: var(--space-medium);
   flex-direction: row;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-tight);
 }
 
 .match-card-date {
@@ -335,35 +356,42 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  padding-block: var(--space-small);
+  padding-inline: var(--space-screen-h);
 }
 
 .match-banner {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-medium);
-  padding: var(--space-medium);
-  border-radius: var(--radius-tight) var(--radius-inset);
+  position: relative;
+  isolation: isolate;
+  padding: var(--space-screen-h);
+  mask: var(--brush-mask);
   background: var(--match-team-solid, var(--match-team));
   background-image: var(--surface-panel-texture);
-  outline: var(--border-width) solid var(--color-text-inverse-a65);
-  outline-offset: calc(-1 * var(--space-tight));
   color: var(--color-text-inverse);
 }
 
+.match-banner[data-tone='none'] {
+  background-color: var(--color-pine);
+}
+
 .match-banner-cover {
-  width: var(--size-match-cover);
-  height: var(--size-match-cover);
-  border: var(--border-width-thick) solid var(--color-text-inverse);
-  border-radius: var(--radius-tight);
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 64%;
+  height: 100%;
+  object-position: 24% center;
+  mask-image: linear-gradient(to right, transparent 22%, currentColor 70%);
 }
 
 .match-banner-text {
   min-width: 0;
+  max-inline-size: 74%;
+  overflow-wrap: anywhere;
 }
 
 .match-banner-title {
+  font-family: var(--font-family-print);
   margin: 0;
   font-size: var(--font-hero);
   line-height: var(--line-match-banner-title);
@@ -371,7 +399,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 }
 
 .match-banner-title[data-tone='plain'] {
-  font-size: var(--font-heading);
+  font-size: var(--font-title);
 }
 
 .match-banner-meta {
@@ -386,7 +414,8 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 .match-banner-camps {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-tight);
+  gap: var(--space-tight) var(--space-medium);
+  font-size: var(--font-secondary);
   margin: var(--space-small) 0 0;
   padding: 0;
   list-style: none;
@@ -396,14 +425,11 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  padding: var(--space-small) var(--space-small) var(--space-medium);
-  border: var(--border-width) solid color-mix(in oklab, var(--match-team) 25%, var(--color-surface));
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: color-mix(in oklab, var(--match-team) 7%, var(--color-surface));
-  background-image: var(--surface-panel-texture);
+  padding-block-start: var(--space-small);
 }
 
 .match-block-head {
+  gap: var(--space-small);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -412,10 +438,9 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 }
 
 .match-block-title {
-  margin: 0;
+  --ink-section-mark: var(--match-team-ink);
   color: var(--match-team-ink);
-  font-size: var(--font-body);
-  font-weight: var(--weight-bold);
+  font-size: var(--font-subtitle);
 }
 
 .match-block-count {
@@ -463,43 +488,45 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 }
 
 .match-tile[data-target='true'] {
-  outline: var(--border-width-thick) solid var(--color-primary);
+  outline: var(--border-width) solid var(--color-seal);
   outline-offset: calc(-1 * var(--border-width-thick));
-  background: var(--color-surface);
+  background: color-mix(in srgb, var(--color-seal) 6%, transparent);
   background-image: var(--surface-card-texture);
 }
 
 .match-tile-art {
   position: relative;
+  width: min(100%, var(--size-match-tile-avatar));
 }
 
 .match-tile-avatar {
   display: block;
-  width: var(--size-match-tile-avatar);
-  height: var(--size-match-tile-avatar);
+  width: 100%;
+  aspect-ratio: 1;
 }
 
 .match-tile-seat {
   position: absolute;
   top: calc(-1 * var(--space-tight));
-  left: calc(-1 * var(--space-small));
+  left: calc(-1 * var(--space-tight));
 }
 
 .match-tile-self {
+  background: var(--color-seal);
   position: absolute;
   top: calc(-1 * var(--space-tight));
-  right: calc(-1 * var(--space-small));
+  right: calc(-1 * var(--space-tight));
 }
 
 .match-tile-role {
   position: absolute;
-  right: calc(-1 * var(--space-small));
+  right: calc(-1 * var(--space-tight));
   bottom: calc(-1 * var(--space-tight));
   width: var(--size-match-tile-role);
   height: var(--size-match-tile-role);
   overflow: hidden;
-  border: var(--border-width) solid var(--match-team);
-  border-radius: var(--radius-inset);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-round);
   background: var(--color-surface);
 }
 

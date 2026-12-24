@@ -40,6 +40,18 @@
   padding-block-end: var(--drawer-snap-point-offset-y);
 }
 
+.bottom-sheet[data-placement='bottom'][data-height='page'] {
+  max-height: none;
+  height: 100dvh;
+  border: none;
+  border-radius: 0;
+  background: var(--paper-texture) var(--color-background);
+}
+
+.bottom-sheet[data-height='page'] > .bottom-sheet-page > .bottom-sheet-body {
+  padding-block-start: var(--space-medium);
+}
+
 /* Dragged up past its top, the sheet's surface keeps going instead of showing the page (Ark drawer docs). */
 .bottom-sheet[data-placement='bottom']::after {
   position: absolute;

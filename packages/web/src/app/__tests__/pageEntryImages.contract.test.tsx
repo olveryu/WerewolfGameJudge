@@ -28,6 +28,7 @@ import {
 import { appearancePageEntryImages } from '@/features/product/appearanceEntryImages';
 import { settingsPageEntryImages } from '@/features/settings/settingsEntryImages';
 import { GAME_MODE_OPTIONS } from '@/games/catalog';
+import { statsPageEntryImages } from '@/routes/settings/StatsPage';
 import { shardExchangePageEntryImages } from '@/routes/shardExchange/shardExchangeEntryImages';
 import { unlocksPageEntryImages } from '@/routes/unlocks/unlocksEntryImages';
 import { TESTIDS } from '@/testids';
@@ -161,6 +162,15 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
     entryImages: () => settingsPageEntryImages(user),
     linkedFrom: [{ path: '/' }],
   })),
+  'settings/stats/:roomCode?': [
+    {
+      path: '/settings/stats',
+      user: MEMBER,
+      entryImages: statsPageEntryImages,
+      linkedFrom: [{ path: '/settings' }],
+      readyTestId: TESTIDS.settingsStatsGameSelect,
+    },
+  ],
   'settings/music/:roomCode?': [
     {
       path: '/settings/music',

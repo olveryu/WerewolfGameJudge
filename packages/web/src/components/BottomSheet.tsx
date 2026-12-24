@@ -44,10 +44,11 @@ export interface BottomSheetHeader {
  * How tall a sheet docked to the bottom edge is (docs/DESIGN.md「浮层」). `fit`: as tall as its
  * content (a look, a pick). `expandable`: long content; it opens at three quarters of the screen
  * and is dragged up to full height. `full`: a form; it opens at full height only, its footer
- * pinned to the bottom.
+ * pinned to the bottom. `page`: a drill-down that replaces the whole phone view, including
+ * its heading, without unmounting the list beneath it.
  * Lifted into a card (from 600px) every sheet is as tall as its content, capped.
  */
-export type SheetHeight = 'fit' | 'expandable' | 'full';
+export type SheetHeight = 'fit' | 'expandable' | 'full' | 'page';
 
 /**
  * `sheet`: docked to the bottom edge below 600px, a card from there. `centered`: a card at every
@@ -322,7 +323,7 @@ export function BottomSheet({
                   isWideCard && cardMaxWidth !== undefined ? `${cardMaxWidth}px` : undefined,
               }}
             >
-              {placement === 'bottom' && (
+              {placement === 'bottom' && height !== 'page' && (
                 <AppDrawer.Grabber className="bottom-sheet-grabber">
                   <AppDrawer.GrabberIndicator className="bottom-sheet-grabber-indicator" />
                 </AppDrawer.Grabber>
@@ -339,11 +340,28 @@ export function BottomSheet({
               )}
               <div className="bottom-sheet-page">
                 {header !== undefined && (
-                  <header className="bottom-sheet-header ink-divider">
+                  <header
+                    className={
+                      height === 'page'
+                        ? 'page-header-layout page-header-band ink-divider'
+                        : 'bottom-sheet-header ink-divider'
+                    }
+                  >
+                    {height === 'page' && onClose !== null && (
+                      <IconButton
+                        label="返回"
+                        variant="plain"
+                        size="lg"
+                        icon={<InkIcon name="back" />}
+                        disabled={held}
+                        onClick={() => onClose('close-key')}
+                        data-testid={header.closeTestId}
+                      />
+                    )}
                     <div className="bottom-sheet-heading">
                       <SheetTitle
                         className={
-                          header.pageTitle
+                          header.pageTitle || height === 'page'
                             ? 'bottom-sheet-title page-heading'
                             : 'bottom-sheet-title'
                         }
@@ -358,7 +376,7 @@ export function BottomSheet({
                       )}
                     </div>
                     {header.actions}
-                    {header.closeLabel !== null && onClose !== null && (
+                    {height !== 'page' && header.closeLabel !== null && onClose !== null && (
                       <IconButton
                         label={header.closeLabel}
                         icon={<InkIcon name="close" />}

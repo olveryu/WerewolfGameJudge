@@ -102,7 +102,7 @@ function GameRoom({
         height="full"
         unsavedChanges={null}
       >
-        <SettingsContent />
+        <SettingsContent inPanel />
       </PanelDialog>
     </>
   );

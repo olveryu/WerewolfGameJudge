@@ -8,11 +8,23 @@ import './CampDistributionBar.css';
 import './faction.css';
 
 import {
+  type RoleId,
   WEREWOLF_CAMP_ORDER,
   type WerewolfCampStats,
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { InkIcon } from '@/components/InkIcon';
+import { RolePortrait } from '@/components/RolePortrait';
+import { PlacedHeading } from '@/components/SectionHeading';
+
+import { getRolePortrait } from '../assets/roleAvatars';
+
+const CAMP_PORTRAIT = {
+  wolf: 'wolf',
+  god: 'seer',
+  villager: 'villager',
+  third: 'piper',
+} as const satisfies Record<keyof WerewolfCampStats['counts'], RoleId>;
 
 export const CAMP_LABEL: Readonly<Record<keyof WerewolfCampStats['counts'], string>> = {
   wolf: '狼人',
@@ -36,6 +48,14 @@ export function CampDistributionBar({
 }) {
   return (
     <div className="camp-distribution" data-compact={compact}>
+      {!compact && campStats.total > 0 && (
+        <div className="camp-distribution-heading">
+          <PlacedHeading className="ink-section-title">阵营分布</PlacedHeading>
+          <span>
+            共 <strong>{campStats.total}</strong> 局
+          </span>
+        </div>
+      )}
       {campStats.total === 0 ? (
         <p className="camp-distribution-empty">暂无阵营数据</p>
       ) : (
@@ -43,7 +63,19 @@ export function CampDistributionBar({
           const percent = toPercent(campStats.counts[bucket], campStats.total);
           return (
             <div key={bucket} className="camp-distribution-row" data-faction={bucket}>
+              {!compact && (
+                <span className="camp-distribution-art">
+                  <RolePortrait
+                    image={getRolePortrait(CAMP_PORTRAIT[bucket])}
+                    size="fill"
+                    loading="lazy"
+                  />
+                </span>
+              )}
               <span className="camp-distribution-label">{CAMP_LABEL[bucket]}</span>
+              {!compact && (
+                <span className="camp-distribution-count">{campStats.counts[bucket]} 局</span>
+              )}
               <span className="camp-distribution-track" aria-hidden>
                 <span className="camp-distribution-fill" style={{ width: `${percent}%` }} />
               </span>

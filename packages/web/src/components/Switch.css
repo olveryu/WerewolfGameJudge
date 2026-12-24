@@ -69,3 +69,40 @@
 .switch:checked::after {
   transform: translateX(20px);
 }
+
+.switch-stamp {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-height: var(--size-min-touch-target);
+  min-width: var(--size-min-touch-target);
+  padding-inline: var(--space-small);
+  color: var(--color-primary);
+  font: var(--font-subtitle) / var(--line-body) var(--font-family-print);
+}
+
+.switch-stamp::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight) 0;
+  background: currentColor;
+  mask: var(--ink-frame);
+  rotate: -2deg;
+}
+
+.switch-stamp .switch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.switch-stamp:has(:focus-visible) {
+  outline: var(--border-width-thick) solid currentColor;
+}
+
+.switch-stamp .switch:checked ~ :last-child,
+.switch-stamp .switch:not(:checked) + span {
+  display: none;
+}

@@ -1,5 +1,19 @@
 .settings-page {
+  min-block-size: 100dvh;
   background-image: var(--paper-texture);
+}
+
+.stats-content {
+  --seal-tab-inset: var(--space-medium);
+  isolation: isolate;
+  inline-size: 100%;
+  max-inline-size: var(--size-max-content-width);
+  margin-inline: auto;
+  padding-inline: var(--space-screen-h);
+}
+
+.settings-page .stats-content {
+  padding-block: var(--space-medium) calc(env(safe-area-inset-bottom) + var(--space-large));
 }
 
 .settings-content {
@@ -26,11 +40,21 @@
   background-image: var(--surface-panel-texture);
 }
 
-.settings-card:has(.settings-profile) {
-  border: var(--border-width) solid var(--color-text-secondary);
-  outline: var(--border-width) solid var(--color-border);
-  outline-offset: calc(-1 * var(--space-tight));
-  box-shadow: var(--surface-card-shadow);
+.settings-sheet {
+  gap: var(--space-large);
+  padding-block-start: var(--space-medium);
+  isolation: isolate;
+}
+
+.settings-sheet > .settings-card {
+  padding: 0;
+  border: none;
+  background: none;
+  flex: none;
+}
+
+.settings-sheet > .settings-card:has(.settings-profile) {
+  gap: var(--space-tight);
 }
 
 .settings-card-title {
@@ -56,16 +80,24 @@
   mask: var(--ink-rule);
 }
 
-/* A card title that shares its row with the control choosing what the card shows. */
-.player-stats-head > .settings-card-title {
-  margin: 0;
-}
-
 .settings-profile {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-medium);
+  gap: calc(var(--space-small) + var(--space-tight));
+  padding-block: calc(var(--space-small) + var(--space-tight));
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: color-mix(in srgb, var(--color-surface) 40%, transparent);
+}
+
+.settings-profile > .ink-landscape {
+  height: 100%;
+  mask-image: linear-gradient(
+    to right,
+    transparent 28%,
+    var(--color-primary-a40) 68%,
+    currentColor
+  );
 }
 
 /* The avatar tile's own box (its focus ring), concentric with the avatar. */
@@ -82,23 +114,9 @@
   --avatar-inset: initial;
 }
 
-/* Above the scene layer, so the frame never covers the badge. */
-.settings-avatar-badge {
-  position: absolute;
-  z-index: var(--layer-badge);
-  right: calc(-1 * var(--space-small));
-  bottom: calc(-1 * var(--space-tight));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-icon-lg);
-  height: var(--size-icon-lg);
-  /* stylelint-disable-next-line rule-selector-property-disallowed-list -- a badge beside the avatar, not the avatar */
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-  color: var(--color-text-secondary);
-  font-size: var(--size-icon-sm);
+.settings-avatar .resident-tile:has(.avatar[data-origin='portrait']) {
+  border-color: transparent;
+  background: transparent;
 }
 
 .settings-name-row {
@@ -108,15 +126,22 @@
   gap: var(--space-small);
 }
 
-.settings-level {
-  padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-tight);
+.settings-level,
+.settings-entry-badge {
+  min-width: var(--size-icon-xl);
+  padding: var(--space-tight) var(--space-small);
+  mask: var(--brush-mask);
+  rotate: -4deg;
   background: var(--color-seal);
   color: var(--color-text-inverse);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font: var(--font-body) / var(--line-secondary) var(--font-family-print);
+  text-align: center;
   overflow-wrap: anywhere;
-  font-weight: var(--weight-semibold);
+}
+
+.settings-level {
+  font-family: inherit;
+  font-size: var(--font-secondary);
 }
 
 .settings-teaser {
@@ -134,20 +159,28 @@
   justify-content: center;
   width: 100%;
   align-items: center;
-  padding-block: var(--space-medium);
+  padding-block: var(--space-medium) var(--space-tight);
 }
 
 .settings-teaser-item,
 .settings-teaser-lock {
-  width: min(16%, var(--size-avatar-lg));
-  aspect-ratio: 1;
+  width: min(19%, var(--size-avatar-xl));
+  aspect-ratio: 4 / 5;
 }
 
 .settings-teaser-item {
+  display: grid;
+  place-items: center;
   padding: var(--space-micro);
   background: var(--surface-card-texture) var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   box-shadow: var(--surface-card-shadow);
+}
+
+.settings-print {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
 }
 
 .settings-teaser-item:first-child {
@@ -217,28 +250,14 @@
 }
 
 .settings-status {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--space-tight);
-  padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-success-a12);
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
 
-.settings-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-round);
-  background: var(--color-success);
-}
-
 .settings-email {
   overflow-wrap: anywhere;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: var(--font-secondary);
 }
 
@@ -247,9 +266,8 @@
   flex-direction: column;
 }
 
-/* Hairlines between rows (and an inline form), not above the first. */
-.settings-list > * + * {
-  border-top: var(--border-width) solid var(--color-border-light);
+.settings-list > * {
+  border-block-end: var(--border-width) solid var(--color-border);
 }
 
 /* A row: a link, or an action's face inside its Pressable. */
@@ -259,10 +277,9 @@
   align-items: center;
   gap: var(--space-small);
   width: 100%;
-  min-height: calc(var(--size-min-touch-target) + var(--space-small));
-  padding: var(--space-small) 0;
+  min-height: calc(var(--size-min-touch-target) + var(--space-screen-h));
+  padding: var(--space-small) 0 var(--space-small) var(--space-tight);
   border-right: none;
-  border-bottom: none;
   border-left: none;
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
@@ -286,10 +303,6 @@
   --press-hover-lift: calc(0 * var(--press-depth));
 }
 
-.settings-list > .settings-entry:first-child {
-  border-top: none;
-}
-
 :is(:disabled, [aria-busy='true'][aria-disabled='true']) > .settings-entry {
   --rest-ink: var(--color-text-secondary);
 }
@@ -300,16 +313,19 @@
 
 .settings-entry-icon {
   display: flex;
+  justify-content: center;
+  width: var(--size-icon-xl);
+  margin-inline-end: var(--space-tight);
   flex-shrink: 0;
   color: var(--_press-primary-ink, var(--color-primary));
-  font-size: var(--size-icon-md);
+  font-size: var(--size-icon-xl);
 }
 
 .settings-entry-chevron {
   display: flex;
   flex-shrink: 0;
   color: var(--_press-muted-ink, var(--color-text-muted));
-  font-size: var(--size-icon-lg);
+  font-size: var(--font-subtitle);
 }
 
 [data-tone='danger'] > .settings-entry {
@@ -326,25 +342,9 @@
   display: none;
 }
 
-.settings-entry-badge {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--size-badge-md);
-  min-height: var(--size-badge-md);
-  padding: 0 var(--space-micro);
-  border-radius: var(--radius-tight);
-  background: var(--color-seal);
-  color: var(--color-text-inverse);
-  font-size: var(--font-secondary);
-  line-height: 1;
-  font-weight: var(--weight-bold);
-}
-
 .settings-entry-text {
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -388,8 +388,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-medium);
-  min-height: var(--size-min-touch-target);
+  gap: var(--space-small);
+  min-height: calc(var(--size-min-touch-target) + var(--space-screen-h));
+  padding: var(--space-small) 0 var(--space-small) var(--space-tight);
 }
 
 .settings-row-text {
@@ -397,18 +398,6 @@
   flex: 1 1 8rem;
   flex-direction: column;
   min-inline-size: 0;
-}
-
-.settings-dice {
-  width: var(--size-avatar-lg);
-}
-
-.settings-dice svg {
-  display: block;
-}
-
-.settings-about .settings-row + .settings-row {
-  border-block-start: var(--border-width) dashed var(--color-border);
 }
 
 .settings-version {
