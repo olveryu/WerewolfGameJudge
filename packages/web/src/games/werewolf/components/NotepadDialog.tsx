@@ -5,6 +5,8 @@
 import './NotepadDialog.css';
 import '@/games/werewolf/components/faction.css';
 
+import { getWerewolfUserSeat } from '@game-judge/game-engine/games/werewolf/public';
+
 import { Button } from '@/components/Button';
 import { InkIcon } from '@/components/InkIcon';
 import { PanelDialog } from '@/components/PanelDialog';
@@ -38,7 +40,9 @@ export function NotepadDialog({
   readonly onExitComplete: () => void;
 }) {
   const notepad = useNotepad(activeNotepadRoom);
-  const isAssistantAvailable = useAssistantAvailable('werewolf');
+  const canAnalyseNotes =
+    useAssistantAvailable('werewolf') &&
+    getWerewolfUserSeat(activeNotepadRoom.gameState, activeNotepadRoom.userId) !== null;
 
   const handleAIAnalysis = () => {
     const notes = buildNotepadSummary(
@@ -66,7 +70,7 @@ export function NotepadDialog({
   // replace 44px controls), pinned under the editor in the dialog footer.
   const actions = (
     <div className="notepad-actions">
-      {isAssistantAvailable && (
+      {canAnalyseNotes && (
         <Button variant="outline" onClick={handleAIAnalysis}>
           <InkIcon name="spark" />
           AI分析

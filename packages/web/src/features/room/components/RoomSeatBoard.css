@@ -14,6 +14,16 @@
   padding-top: var(--space-tight);
 }
 
+.seat-grid[data-fit='column'] {
+  column-gap: calc(var(--space-small) + var(--space-micro));
+  row-gap: var(--space-large);
+}
+
+.room-board-information:has(.room-game-summary) + .room-board-seats .seat-grid[data-fit='column'] {
+  row-gap: calc(var(--space-tight) + var(--space-micro));
+  padding-block-start: 0;
+}
+
 /* Each row measures its own labels. Only the portrait spaces share the remaining height. */
 .seat-grid[data-fit='pane'] {
   flex: 1 0 auto;
@@ -104,7 +114,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: calc(100% - var(--space-tight));
+  width: 100%;
   aspect-ratio: 1;
   min-height: 0;
   padding: 0;
@@ -119,7 +129,7 @@
   opacity: var(--_press-opacity, var(--rest-opacity));
   animation: var(--rest-animation, none);
   transition: opacity var(--_press-duration, var(--duration-fast)) ease-out;
-  --rest-fill: transparent;
+  --rest-fill: var(--color-surface);
   --rest-shadow: none;
   --press-opacity: var(--opacity-pressed);
 }
@@ -128,7 +138,7 @@
   position: absolute;
   inset: calc(-1 * var(--border-width-thick));
   mask: var(--seat-edge, var(--ink-square));
-  background: var(--seat-ring, var(--seat-ink, var(--color-text-secondary)));
+  background: var(--seat-ring, var(--color-text));
   pointer-events: none;
 }
 
@@ -143,7 +153,16 @@
 
 .seat-tile-button[data-empty='true'] {
   --rest-fill: var(--color-primary-a3);
-  --seat-ink: var(--color-text-muted);
+}
+
+.seat-tile-button[data-empty='true'][data-highlight='none'] .seat-ink-edge {
+  --seat-edge: none;
+  background: transparent;
+  border: var(--border-width) dashed var(--color-text-muted);
+}
+
+.seat-tile-button[data-mine='true'][data-framed='false'] {
+  --rest-shadow: inset 0 0 0 var(--border-width) var(--color-seal);
 }
 
 /* The seat that leads this turn; a highlight ring (selection, target) still wins. */
@@ -246,10 +265,9 @@
 }
 
 .seat-empty-mark {
-  overflow-wrap: anywhere;
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-lg);
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
 }
 
 /* The tile's border box; its padding keeps the avatar inside the border. */
@@ -435,45 +453,44 @@
 }
 
 .seat-number-badge {
-  font-family: var(--font-family-print);
+  font-family: var(--font-family-system);
   position: absolute;
-  top: calc(-1 * var(--space-tight));
-  left: var(--space-micro);
+  top: 0;
+  left: 0;
   z-index: var(--layer-badge);
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: var(--size-icon-md);
   min-height: var(--size-icon-md);
-  border-radius: var(--radius-tight);
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--surface-panel-shadow);
-  outline: var(--border-width) solid var(--color-text-secondary);
+  background: var(--color-text);
+  color: var(--color-text-inverse);
+  rotate: -2deg;
   font-variant-numeric: tabular-nums;
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-caption);
   font-weight: var(--weight-bold);
   pointer-events: none;
 }
 
 .seat-number-badge[data-mine='true'] {
   background: var(--color-seal);
-  color: var(--color-text-inverse);
-  outline-color: var(--color-surface);
 }
 
 .seat-stamp {
   position: absolute;
-  top: calc(-1 * var(--space-tight));
-  right: var(--space-micro);
+  top: 0;
+  right: 0;
   z-index: var(--layer-badge);
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--size-icon-md);
+  min-block-size: var(--size-icon-md);
   padding: var(--space-micro);
-  border: var(--border-width) solid var(--color-background);
-  border-radius: var(--radius-tight);
   background: var(--color-primary);
   color: var(--color-text-inverse);
-  font-size: var(--font-secondary);
-  line-height: normal;
+  font-size: var(--font-body);
+  line-height: var(--line-caption);
   rotate: 5deg;
   pointer-events: none;
 }
@@ -499,11 +516,11 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-micro);
-  width: calc(100% - var(--space-tight));
+  width: 100%;
   min-height: var(--font-subtitle);
   color: var(--color-text);
   font-size: var(--font-secondary);
-  line-height: normal;
+  line-height: var(--line-secondary);
 }
 
 .seat-name-row[data-anonymous='true'] {

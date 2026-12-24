@@ -132,7 +132,9 @@ arrow distinguish open from closed without competing with the art.
   Keep the single-pack type and five-card totals together on the dark stage.
   In the disclosure, show a worked duplicate conversion and group illustrated
   games by their registered daily targets.
-- **Play:** check party size, captain and mission history together; keep private clues
+- **Play:** use the game's public phase name for the assistant introduction. Refresh
+  suggestions on a phase change without resetting the conversation or moving its bubble.
+  Check party size, captain and mission history together; keep private clues
   separate from the team track. Keep the canvas white, colour samples accurate and
   symbol targets clear. Give the winner emphasis without hiding the remaining ranks.
 - **Support:** distinguish waiting, offline and retry on the original launch art.
@@ -518,8 +520,9 @@ framing, and the surrounding paper stays quiet.
 - **Other controls:** inputs, switches, tabs, progress indicators, tables, and similar UI also
   follow the tactile language, with treatments suited to their purpose rather than making every
   control a raised card.
-- **Room seats:** use the original main-branch seat appearance, including the dashed empty seat
-  and plain plus sign, rather than the tactile seat mock. Preserve seat interactions and states.
+- **Room seats:** keep the seat number and dashed empty seat. Show an ink plus to join and
+  two opposing arrows to move, neither when unavailable. Use 入座 and 换座 in the accessible
+  name and confirmation, not as repeated text inside tiles.
 - **Dense tables:** give the table as a whole a physical panel treatment while keeping its rows
   compact, especially on mobile.
 - **Dialogs and sheets:** present them as physical panels above the underlying content, with
@@ -862,11 +865,12 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   on the board: rank number, square avatar, name with an optional tag (`Badge` muted) and a 「你」
   badge (`Badge` self) on the viewer's own row, an optional detail line, then the numbers. Names
   and tags wrap, and a round's two numbers move together to the next line when necessary. The
-  first-ranked rows take the primary tint with a primary inset ring; the viewer's row a lighter
-  ring. `kind` selects one of three uses: `round` (this round's points as a success pill, `+0`
+  first-ranked rows take the primary tint; the viewer's row carries a vermilion margin
+  mark. `kind` selects one of three uses: `round` (this round's points as a success pill, `+0`
   transparent, before the running total; the caller names both columns, 「本轮｜总分」 or
   「本张｜总分」), `standings` (one value column, no champion) and `final` (every rank-1 row merged
-  into one champion banner on solid primary — trophy on the avatar, 「冠军」, 「并列第 1」 when
+  into one champion banner on solid primary — trophy beside the portraits, 「冠军」, 「你」
+  if the viewer is a champion, 「并列第 1」 when
   shared, the detail only for a sole champion — unless everyone ties for first, the rest as strips).
   Games pass data, never layout switches: value text, detail line and tag. The rank is an image
   with a name; avatar pictures are decorative. Ranking math lives in `rankByScore`; a game never
@@ -1423,8 +1427,15 @@ including the keys, without shrinking the text or scaling the card. The gacha
 results, `MediaViewer`, the assistant window (one shared window for every
 game with an assistant), and the drawing colour panel.
 
-**The assistant bubble** goes wherever the user drags it (dragging is its only move) and stays there,
-app-wide, until moved again. Its only bound is the screen's safe area;
+**The assistant seal** is available in every ready game room, including party tools.
+Spectators and unseated hosts can ask about rules and public play. Only a seated viewer can use
+their own private information, never a controlled seat's. Changing between those perspectives
+ends the current request and switches to a separate conversation, including saved history.
+The paper seal starts near the upper right. A tap opens the shared reading panel with the
+game cover, illustrated questions and a pinned composer. A conversation replaces the prompts.
+Drag the seal or use the arrow keys; its position and visibility persist per user. The room
+menu always opens the same window without adding a sixth lookup key. Its settings offer left,
+right, reset and hide/restore. Its only bound is the screen's safe area;
 no other surface (the action zone, the keyboard, a sheet) moves it.
 
 **Errors and notices.** Can the user carry on without reading it — the screen stays as it was and
@@ -1544,7 +1555,8 @@ state).
   tracks) and the seats scroll together in one column, the action zone docked below it across the
   window's width. No block is hidden by the window's height, and only the seat tiles size to it; a
   short window scrolls the column. The seat board's column count and pagination follow its own
-  width after gutters (`useSeatColumns`); a tile is at most `--size-seat-tile-max` (16dvh)
+  width after gutters (`useSeatColumns`), not the player count. A phone's four-column
+  board keeps four columns for five or six seats. A tile is at most `--size-seat-tile-max` (16dvh)
   wide, the spare width set between the tiles
   so the first and last stay against the board's edges.
 - **Split (seats rooms).** The seat pane takes the window's height under the header on the

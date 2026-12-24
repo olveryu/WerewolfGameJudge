@@ -55,3 +55,16 @@ export {
   isValidDrawbluffConfig,
 } from './state/types';
 export { type DrawbluffView, parseDrawbluffView } from './state/view';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const DRAWBLUFF_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  waitingWords: '准备题目',
+  wordError: '准备失败',
+  wordSelect: '选题',
+  drawing: '作画',
+  writing: '编写假答案',
+  voting: '投票',
+  reveal: '揭晓答案',
+  ended: '本局结束',
+} as const;

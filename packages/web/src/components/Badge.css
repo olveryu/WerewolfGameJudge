@@ -234,3 +234,15 @@ button.badge {
   border-color: transparent;
   border-block-end-color: color-mix(in srgb, var(--badge-color) 46%, transparent);
 }
+
+.badge[data-fill='slip'] {
+  --rest-fill: var(--badge-wash);
+  --rest-shadow: none;
+  --rest-texture: var(--paper-texture);
+  border: none;
+  border-radius: 0;
+  padding: var(--space-micro) var(--space-tight);
+  font-family: var(--font-family-system);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}

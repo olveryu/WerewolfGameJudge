@@ -1,6 +1,5 @@
 /** One collapsible public configuration card for every game's room. */
 import './RoomGameSummary.css';
-import '@/components/PaperboardPanel.css';
 
 import { type ReactNode, useId, useState } from 'react';
 
@@ -14,6 +13,7 @@ import { TESTIDS } from '@/testids';
 /** Games supply public content and intents, never another header or configuration frame. */
 export function RoomGameSummary({
   title,
+  layout = 'card',
   illustration,
   playerCount,
   settings = [],
@@ -23,6 +23,7 @@ export function RoomGameSummary({
 }: {
   /** Game name only; the shared card formats the player count. */
   readonly title: string;
+  readonly layout?: 'card' | 'lineup';
   readonly illustration?: ReactNode;
   readonly playerCount: number;
   /** Public settings only; introductions belong in the guide. */
@@ -38,8 +39,15 @@ export function RoomGameSummary({
   const hasContent = settings.length > 0 || children != null;
   const toggle = () => setUserCollapsed(!isCollapsed);
   const gameTitle = formatRoomGameTitle(title, playerCount);
+  const heading = layout === 'lineup' ? '本局板子' : gameTitle;
   return (
-    <section className="room-game-summary paperboard-panel" data-testid={testId}>
+    <div
+      role={layout === 'lineup' ? 'group' : undefined}
+      className="room-game-summary"
+      data-layout={layout}
+      data-testid={testId}
+      aria-label={layout === 'lineup' ? gameTitle : undefined}
+    >
       <div className="room-game-summary-row ink-scene">
         {illustration}
         <PlacedHeading
@@ -54,10 +62,10 @@ export function RoomGameSummary({
               aria-controls={contentId}
               onClick={toggle}
             >
-              <span className="room-game-summary-toggle">{gameTitle}</span>
+              <span className="room-game-summary-toggle">{heading}</span>
             </Pressable>
           ) : (
-            gameTitle
+            heading
           )}
         </PlacedHeading>
         {hasContent && (
@@ -83,7 +91,7 @@ export function RoomGameSummary({
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 }
 

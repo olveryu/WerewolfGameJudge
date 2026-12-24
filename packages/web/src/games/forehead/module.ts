@@ -11,6 +11,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { foreheadAssistant } from './assistant';
 import { FOREHEAD_THEME_PICTURES } from './components/foreheadThemePictures';
 import { foreheadHome } from './home';
 import { getForeheadThemeArt } from './model/cardArt';
@@ -53,6 +54,7 @@ export const createForeheadClientModule = defineClientGameModule<
   ForeheadCommand
 >({
   gameType: 'forehead',
+  assistant: foreheadAssistant,
   home: foreheadHome.mode,
   stateCodec: FOREHEAD_VIEW_CODEC,
   navigation: foreheadGameNavigation,

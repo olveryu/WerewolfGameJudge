@@ -1,4 +1,40 @@
+.drawing-reaction-summary {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-small) + var(--space-tight));
+  padding-block: var(--space-small);
+  color: var(--color-text);
+  font-size: calc((var(--font-secondary) + var(--font-body)) / 2);
+  line-height: var(--line-body);
+}
+
+.drawing-reaction-drawers {
+  inline-size: 100%;
+  margin: 0;
+  display: grid;
+  gap: var(--space-small);
+}
+
+.drawing-reaction-drawers > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.drawing-reaction-drawers dt {
+  flex: 1 1 5em;
+  overflow-wrap: anywhere;
+}
+
+.drawing-reaction-drawers dd {
+  margin: 0;
+  margin-inline-start: auto;
+  min-inline-size: 0;
+}
+
 .drawing-reaction-count-list {
+  --reaction-gift-size: var(--size-icon-md);
   display: inline-flex;
   align-items: center;
   gap: var(--space-tight);
@@ -7,6 +43,11 @@
   line-height: var(--line-caption);
   flex-wrap: wrap;
   max-inline-size: 100%;
+}
+
+.drawing-reaction-drawers .drawing-reaction-count-list {
+  font-size: inherit;
+  gap: calc(var(--space-small) + var(--space-micro));
 }
 .drawing-reaction-count-list-item {
   display: inline-flex;
@@ -18,19 +59,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* labeled: a standalone summary line; the names read secondary, the counts in the text ink. */
+.drawing-reaction-summary .drawing-reaction-count-list-item {
+  gap: calc(var(--space-small) + var(--space-micro));
+  font-weight: var(--weight-medium);
+}
+
 .drawing-reaction-count-list[data-look='labeled'] {
+  --reaction-gift-size: calc(var(--size-icon-lg) + var(--space-tight));
+  justify-content: space-around;
   gap: var(--space-small);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: inherit;
+  line-height: var(--line-body);
 }
-.drawing-reaction-count-list[data-look='labeled'] .drawing-reaction-count-list-item {
-  color: var(--color-text-secondary);
-  font-weight: var(--weight-normal);
-}
+
 .drawing-reaction-count-list-count {
-  color: var(--color-text);
-  font-weight: var(--weight-bold);
+  margin-inline-start: var(--space-tight);
 }
 
 /*

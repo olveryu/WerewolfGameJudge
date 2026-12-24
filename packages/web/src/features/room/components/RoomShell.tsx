@@ -4,10 +4,12 @@ import '@/components/HeaderSurface.css';
 
 import { type ReactElement, type ReactNode, useRef, useState } from 'react';
 
+import pines from '@/assets/journal/pines.svg';
 import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
 import { Pressable } from '@/components/Pressable';
 import { SHADOW_SCROLLER_CLASS } from '@/components/scrollEdge';
@@ -41,6 +43,7 @@ import {
 } from '@/features/room/model/RoomMenu';
 import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
+import { openAssistant, useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 
 import { PlayerProfileCard } from './PlayerProfileCard';
@@ -55,6 +58,7 @@ import { ConnectionStatusBar, ControlledSeatBanner, RoomSeatConfirmModal } from 
 type RoomShellContent =
   | {
       readonly kind: 'seats';
+      readonly lobbyMasthead?: { readonly title: string; readonly illustration: string } | null;
       readonly contextHeader: ReactElement | null;
       /**
        * The game's status for the one bar above the seats, replacing the shell's phase status.
@@ -200,6 +204,7 @@ export function RoomShell({
   ) => ReactNode;
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const assistantAvailable = useAssistantAvailable(model.gameType);
   // Only a seats room splits: a stage's game and a workspace lay out their own content.
   const contentRef = useRef<HTMLDivElement>(null);
   const arrangement = useRoomArrangement(contentRef, content.kind === 'seats');
@@ -207,7 +212,9 @@ export function RoomShell({
   const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
   const seatCall = round.seatCall;
+  const masthead = content.kind === 'seats' ? content.lobbyMasthead : null;
   const seatsMissing = seatCall === null ? 0 : model.seats.source.count - seatCall.occupiedSeats;
+  const fullPrefix = masthead ? '' : '座位已满，';
   const lobbyTask =
     seatCall === null || hostManagement === null
       ? null
@@ -228,8 +235,8 @@ export function RoomShell({
                 move.standing === 'awaited' &&
                 resolveRoomKeyState(model.commands, move.action.press).kind === 'ready',
             )
-          ? `座位已满，可以${seatCall.label}`
-          : `座位已满，等待房主${seatCall.label}`;
+          ? `${fullPrefix}可以${seatCall.label}`
+          : `${fullPrefix}等待房主${seatCall.label}`;
   const share = model.capabilities.canShareRoom;
   const profile = useOverlayContent(model.profile);
   if (isStage) {
@@ -268,11 +275,34 @@ export function RoomShell({
   const menu = buildRoomMenu({
     playerActions: model.playerActions,
     hostManagement,
-    directory,
+    directory: assistantAvailable
+      ? {
+          ...directory,
+          manual: [
+            ...directory.manual,
+            {
+              key: 'assistant',
+              label: '小助手',
+              category: 'resource',
+              icon: 'chatbubble-ellipses-outline',
+              opensDialog: true,
+              press: { kind: 'open', onPress: () => openAssistant(model.gameType) },
+            },
+          ],
+        }
+      : directory,
     share: share.isAllowed ? share : { isAllowed: false, reason: share.reason },
     zoneKeyIds: listRoomZoneKeyIds(zoneInput),
   });
   const isMenuBusy = isMenuSubmitting(menu, model.commands);
+  const menuProps = {
+    'aria-haspopup': 'dialog' as const,
+    'aria-expanded': isMenuOpen,
+    'aria-busy': isMenuBusy,
+    onClick: () => setIsMenuOpen(true),
+    'data-testid': TESTIDS.roomMenuButton,
+  };
+  const menuIcon = isMenuBusy ? <Spinner size="sm" inKey /> : <InkIcon name="menu" />;
 
   // Every submit key under the shell (zone, menu, dialogs, the game's own stage and overlays)
   // reads the room's group from here.
@@ -298,17 +328,8 @@ export function RoomShell({
           </div>
           <RoomTitle model={model} />
           <div className="room-header-side" data-side="trailing">
-            {!isRoomMenuEmpty(menu) && (
-              <IconButton
-                label="菜单"
-                variant="plain"
-                icon={isMenuBusy ? <Spinner size="sm" inKey /> : <InkIcon name="menu" />}
-                aria-haspopup="dialog"
-                aria-expanded={isMenuOpen}
-                aria-busy={isMenuBusy}
-                onClick={() => setIsMenuOpen(true)}
-                data-testid={TESTIDS.roomMenuButton}
-              />
+            {!masthead && !isRoomMenuEmpty(menu) && (
+              <IconButton label="菜单" variant="plain" icon={menuIcon} {...menuProps} />
             )}
             {model.header.userAction !== null && (
               <RoomUserButton action={model.header.userAction} />
@@ -340,8 +361,20 @@ export function RoomShell({
         >
           {content.kind === 'seats' ? (
             <div className="room-board-column">
-              {content.contextHeader !== null && (
-                <div className="room-context-header">{content.contextHeader}</div>
+              {(masthead || content.contextHeader !== null) && (
+                <div className="room-context-header">
+                  {masthead && (
+                    <div className="room-lobby-masthead">
+                      <span>{masthead.title}</span>
+                      {!isRoomMenuEmpty(menu) && (
+                        <Pressable {...menuProps}>
+                          <span className="room-lobby-menu">房间菜单 {menuIcon}</span>
+                        </Pressable>
+                      )}
+                    </div>
+                  )}
+                  {content.contextHeader}
+                </div>
               )}
               {/* Split, the information takes its content's height or ends under the last whole
                   unit the column holds, scrolling past it under its shadows (scrollEdge.css); in
@@ -354,17 +387,34 @@ export function RoomShell({
                 }
                 data-testid={TESTIDS.roomBoardInformation}
               >
-                <div className="room-board-status" data-testid={TESTIDS.roomBoardStatus}>
+                <div
+                  className={masthead ? 'room-board-status ink-scene' : 'room-board-status'}
+                  data-testid={TESTIDS.roomBoardStatus}
+                >
+                  {masthead && (
+                    <>
+                      <InkWash src={pines} className="ink-landscape" />
+                      <InkWash src={masthead.illustration} className="room-lobby-art" />
+                    </>
+                  )}
                   <RoomActionStatus
                     model={model.playerActions}
                     isAudioPlaying={model.isAudioPlaying}
                     stepDeadlineAt={content.stepDeadlineAt ?? null}
                     board={{
-                      phaseLabel,
+                      phaseLabel: masthead
+                        ? [
+                            phaseLabel,
+                            `${model.seats.source.count} 人`,
+                            seatCall !== null && seatsMissing === 0 ? '座位已满' : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : phaseLabel,
                       lobbyTitle,
                       lobbyDetail:
                         seatCall !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
-                      icon: content.statusIcon ?? null,
+                      icon: masthead ? null : (content.statusIcon ?? null),
                       gameStatus: content.boardStatus ?? null,
                       notices: content.statusNotices ?? [],
                     }}

@@ -1,4 +1,8 @@
-import { GameStatus, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  GameStatus,
+  getPresetBoard,
+  type RoleId,
+} from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { act, waitFor, within } from '@testing-library/react';
@@ -41,6 +45,30 @@ const nextStepState = requireBoardNightScenario(
 ).state;
 
 describe('Werewolf room configuration', () => {
+  it('keeps all four factions and counted roles together in the collapsible piper lobby', async () => {
+    const view = await mountRoomFor({
+      ...actorStep('seerCheck', 'seer', 0),
+      isHost: true,
+      gameStateOverrides: {
+        status: GameStatus.Seated,
+        templateRoles: [...getPresetBoard('吹笛者').roles],
+      },
+    });
+    expect(view.getByTestId(TESTIDS.roomBoardStatus)).toHaveTextContent(
+      '待开局 · 12 人 · 座位已满',
+    );
+    expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('可以分配角色');
+    const board = within(view.getByRole('group', { name: '狼人杀（12人）' }));
+    expect(board.getByRole('button', { name: '狼人×4' })).toBeVisible();
+    expect(board.getByRole('button', { name: '预言家' })).toBeVisible();
+    expect(board.getByRole('button', { name: '平民×3' })).toBeVisible();
+    expect(board.getByRole('button', { name: '吹笛者' })).toBeVisible();
+    await click(board.getByRole('button', { name: '本局板子' }));
+    expect(board.queryByRole('button', { name: '吹笛者' })).toBeNull();
+    await click(board.getByRole('button', { name: '展开配置' }));
+    expect(board.getByRole('button', { name: '吹笛者' })).toBeVisible();
+  });
+
   it.each([
     [GameStatus.Unseated, true],
     [GameStatus.Seated, true],
@@ -121,11 +149,11 @@ describe('Werewolf room configuration', () => {
       expect(view.queryByRole('heading', { level: 2, name: '选择板子' })).toBeNull(),
     );
     await click(editor.getByRole('button', { name: '清空角色' }));
-    expect(editor.getByText('已选 0 人')).toBeVisible();
+    expect(editor.getByText('0人')).toBeVisible();
     act(() =>
       reactive.simulateStateUpdate({ gameStateOverrides: { status: GameStatus.Assigned } }),
     );
-    expect(editor.getByText('已选 0 人')).toBeVisible();
+    expect(editor.getByText('0人')).toBeVisible();
     expect(editor.getByText(/本局建议已结束/)).toHaveAttribute('role', 'status');
     expect(editor.getByRole('button', { name: '提交建议' })).toBeDisabled();
     expect(reactive.mock.dispatch).not.toHaveBeenCalled();

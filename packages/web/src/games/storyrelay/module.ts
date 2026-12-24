@@ -12,6 +12,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { isRelayFieldVisible } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { storyrelayAssistant } from './assistant';
 import { storyRelayHome } from './home';
 import {
   parseStoryRelayConfigRouteParams,
@@ -28,6 +29,7 @@ export const createStoryRelayClientModule = defineClientGameModule<
   StoryRelayCommand
 >({
   gameType: 'storyrelay',
+  assistant: storyrelayAssistant,
   home: storyRelayHome.mode,
   stateCodec: STORY_RELAY_VIEW_CODEC,
   navigation: storyRelayGameNavigation,

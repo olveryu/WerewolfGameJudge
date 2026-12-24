@@ -65,10 +65,13 @@ describe('AssistantOverlay', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('mounts nothing for a viewer without a seat', () => {
-    const { container } = renderOverlay(readySession(GameStatus.Ongoing, {}));
-    expect(container).toBeEmptyDOMElement();
-  });
+  it.each([GameStatus.Unseated, GameStatus.Ongoing])(
+    'offers the assistant to an unseated host in %s without a role pulse',
+    (status) => {
+      renderOverlay(readySession(status, {}));
+      expect(screen.getByText('bubble for host, pulse false')).toBeInTheDocument();
+    },
+  );
 
   it.each([
     [GameStatus.Seated, false],

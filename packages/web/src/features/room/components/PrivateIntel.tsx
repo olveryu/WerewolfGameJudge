@@ -3,31 +3,20 @@ import './PrivateIntel.css';
 import type { StepRecognition, StepVerdict } from '@game-judge/game-engine/platform/steps';
 
 import { ActionArt } from '@/components/ActionArt';
-import { Avatar } from '@/components/avatar/Avatar';
 import { SeatDot } from '@/components/SeatDot';
-import { getRoomOccupantAvatarSeed } from '@/features/room/model/RoomOccupant';
-import type { RoomSeatDataSource, RoomSeatPlayer } from '@/features/room/model/RoomSeatDataSource';
+import {
+  requireSeatPlayer,
+  type RoomSeatDataSource,
+  type RoomSeatPlayer,
+} from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
-/** Resolve only the public occupant of an explicitly disclosed seat. */
-export function intelPlayer(seats: RoomSeatDataSource, seat: number): RoomSeatPlayer {
-  const { player } = seats.getSeat(seat);
-  if (!player) throw new Error(`[FAIL-FAST] Missing public player at disclosed seat ${seat}`);
-  return player;
-}
+import { PublicSeatFace } from './PublicSeatFace';
 
-function Face({ player }: { readonly player: RoomSeatPlayer }) {
+function IntelFace({ player }: { readonly player: RoomSeatPlayer }) {
   return (
     <span className="intel-face" aria-hidden>
-      {player.occupant.kind === 'bot' ? (
-        <ActionArt name="robot" />
-      ) : (
-        <Avatar
-          userId={getRoomOccupantAvatarSeed(player.occupant)}
-          avatarUrl={player.avatarUrl ?? null}
-          size="fill"
-        />
-      )}
+      <PublicSeatFace player={player} />
     </span>
   );
 }
@@ -45,7 +34,7 @@ export function IntelSubject({
   return (
     <span className="intel-subject">
       <span className="intel-medallion">
-        <Face player={player} />
+        <IntelFace player={player} />
         <span className="intel-seat">
           <SeatDot
             seat={seat}
@@ -80,7 +69,7 @@ export function RecognitionList({
         >
           {recognition.people.map(({ seat, identity }) => (
             <li key={seat}>
-              <IntelSubject seat={seat} player={intelPlayer(seats, seat)} recognized />
+              <IntelSubject seat={seat} player={requireSeatPlayer(seats, seat)} recognized />
               {identity && <strong className="ink-focus">{identity}</strong>}
             </li>
           ))}
@@ -110,7 +99,7 @@ export function IntelVerdict({
   return (
     <div className="intel-verdict" data-testid={testId}>
       <span className="intel-subject">
-        <Face player={player} />
+        <IntelFace player={player} />
         <bdi>{subjectLabel ?? `${seat + 1}号`}</bdi>
       </span>
       <span className="intel-arrow">

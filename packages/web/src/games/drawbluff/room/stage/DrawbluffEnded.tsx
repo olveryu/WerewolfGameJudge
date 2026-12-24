@@ -1,6 +1,6 @@
 import { ActionArt } from '@/components/ActionArt';
 import { NestedHeadings } from '@/components/SectionHeading';
-import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
+import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
 import type { DrawingReactionCounts } from '@/features/drawing/model/drawingReactions';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
@@ -23,11 +23,8 @@ export function DrawbluffEnded({
       <RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />
       <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={ranking} />
+        <DrawingReactionSummary kind="pictures" counts={reactionCounts} />
       </NestedHeadings>
-      <p className="drawbluff-ended-reactions">
-        <span className="drawbluff-ended-reactions-label">画作互动</span>
-        <DrawingReactionCountList counts={reactionCounts} look="labeled" />
-      </p>
     </section>
   );
 }

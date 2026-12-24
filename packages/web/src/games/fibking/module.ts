@@ -12,6 +12,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { fibRoomImages } from './assets/revealArt';
+import { fibkingAssistant } from './assistant';
 import { FibLineup } from './components/FibLineup';
 import { fibHome } from './home';
 import { fibGameNavigation, parseFibConfigRouteParams } from './navigation/fibGameNavigation';
@@ -22,6 +23,7 @@ import { FIBKING_RULES } from './rules';
 
 export const createFibClientModule = defineClientGameModule<'fibking', FibState, FibPublicCommand>({
   gameType: 'fibking',
+  assistant: fibkingAssistant,
   home: fibHome.mode,
   stateCodec: FIB_STATE_CODEC,
   navigation: fibGameNavigation,

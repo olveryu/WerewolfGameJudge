@@ -10,6 +10,7 @@ import {
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { pictionaryAssistantRoute } from './assistant';
 import { handlePictionaryEffect } from './effects';
 import { pictionaryMediaRoutes } from './mediaRoutes';
 import { getPictionaryPublicUserStats } from './publicUserStats';
@@ -36,6 +37,7 @@ export const pictionaryWorkerModule = defineWorkerGameModule({
   parsePublicUserStats: parsePictionaryPublicStats,
   getPublicUserStats: getPictionaryPublicUserStats,
   httpRoutes: [
+    pictionaryAssistantRoute,
     {
       path: '/api/games/pictionary/rooms',
       router: pictionaryMediaRoutes,

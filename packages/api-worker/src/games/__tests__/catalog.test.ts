@@ -22,19 +22,29 @@ import {
   WORKER_GAME_CATALOG,
   WORKER_GAME_HTTP_ROUTES,
 } from '../catalog';
+import { decryptoAssistantRoute } from '../decrypto/assistant';
 import { decryptoWordRoutes } from '../decrypto/wordRoutes';
+import { drawbluffAssistantRoute } from '../drawbluff/assistant';
 import { drawbluffMediaRoutes } from '../drawbluff/mediaRoutes';
+import { drawguessAssistantRoute } from '../drawguess/assistant';
 import { drawGuessMediaRoutes } from '../drawguess/mediaRoutes';
+import { fibkingAssistantRoute } from '../fibking/assistant';
 import { fibEffectSchema } from '../fibking/effects';
 import {
   fibCreateConfigSchema,
   fibInternalCommandSchema,
   fibPublicCommandSchema,
 } from '../fibking/schemas';
+import { foreheadAssistantRoute } from '../forehead/assistant';
+import { pictionaryAssistantRoute } from '../pictionary/assistant';
 import { pictionaryMediaRoutes } from '../pictionary/mediaRoutes';
 import { WORKER_GAME_REGISTRY } from '../registry';
 import { secrethitlerAssistantRoute } from '../secrethitler/assistant/routes';
+import { spotmatchAssistantRoute } from '../spotmatch/assistant';
+import { storyrelayAssistantRoute } from '../storyrelay/assistant';
+import { toolboxAssistantRoute } from '../toolbox/assistant';
 import { toolboxPresetRoutes } from '../toolbox/routes';
+import { undercoverAssistantRoute } from '../undercover/assistant';
 import { werewolfAssistantRoute } from '../werewolf/assistant/routes';
 import { werewolfEffectSchema } from '../werewolf/effects';
 import {
@@ -201,6 +211,16 @@ describe('Worker game catalog', () => {
 
   it('projects game-owned HTTP routes from the same catalog', () => {
     const routerByPath: Readonly<Record<string, RegisteredWorkerGameHttpRoute['router']>> = {
+      '/api/games/fibking/assistant': fibkingAssistantRoute.router,
+      '/api/games/undercover/assistant': undercoverAssistantRoute.router,
+      '/api/games/pictionary/assistant': pictionaryAssistantRoute.router,
+      '/api/games/drawguess/assistant': drawguessAssistantRoute.router,
+      '/api/games/drawbluff/assistant': drawbluffAssistantRoute.router,
+      '/api/games/storyrelay/assistant': storyrelayAssistantRoute.router,
+      '/api/games/spotmatch/assistant': spotmatchAssistantRoute.router,
+      '/api/games/decrypto/assistant': decryptoAssistantRoute.router,
+      '/api/games/forehead/assistant': foreheadAssistantRoute.router,
+      '/api/games/toolbox/assistant': toolboxAssistantRoute.router,
       '/api/games/werewolf/assistant': werewolfAssistantRoute.router,
       '/api/games/avalon/assistant': avalonAssistantRoute.router,
       '/api/games/secrethitler/assistant': secrethitlerAssistantRoute.router,

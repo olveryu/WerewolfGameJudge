@@ -52,3 +52,13 @@ export {
   type UndercoverState,
   type UndercoverWordPair,
 } from './state/types';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const UNDERCOVER_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  preparing: '准备题目',
+  preparationFailed: '准备失败',
+  viewing: '查看词卡',
+  ongoing: '描述与投票',
+  ended: '本局结束',
+} as const;

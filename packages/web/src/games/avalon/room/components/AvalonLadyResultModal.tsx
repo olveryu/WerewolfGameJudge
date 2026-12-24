@@ -8,8 +8,11 @@ import { ActionArt } from '@/components/ActionArt';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { intelPlayer, IntelVerdict } from '@/features/room/components/PrivateIntel';
-import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
+import { IntelVerdict } from '@/features/room/components/PrivateIntel';
+import {
+  requireSeatPlayer,
+  type RoomSeatDataSource,
+} from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
 import { getAvalonCheckedFactionDisplayName } from '../../model/avalonRoleDisplay';
@@ -31,7 +34,7 @@ export function AvalonLadyResultModal({
   const shown = useOverlayContent(result);
   if (shown.content === null) return null;
   const { seats, targetSeat, faction } = shown.content;
-  const player = intelPlayer(seats, targetSeat);
+  const player = requireSeatPlayer(seats, targetSeat);
   return (
     <DecisionDialog
       logName="AvalonLadyResultModal"

@@ -23,7 +23,6 @@ import { useNavigate } from 'react-router';
 import wolfMoon from '@/assets/journal/wolfMoon.svg';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
-import { InkWash } from '@/components/InkWash';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -54,6 +53,8 @@ import { ConfigScreen } from '@/games/werewolf/screens/ConfigScreen/ConfigScreen
 import { WerewolfEncyclopedia } from '@/games/werewolf/screens/EncyclopediaScreen/EncyclopediaScreen';
 import { TESTIDS } from '@/testids';
 
+import { createWerewolfBoardInfoSections } from '../boardRoles';
+import { WEREWOLF_PHASE_LABELS } from '../werewolfPhaseLabels';
 import { BoardNominationModal } from './components/BoardNominationList';
 import { MvpSelectionModal } from './components/MvpSelectionModal';
 import { ShareReviewModal } from './components/ShareReviewModal';
@@ -65,7 +66,7 @@ import { SheriffVoteDialog } from './components/SheriffVoteDialog';
 import { WerewolfIdentityReveal } from './components/WerewolfIdentityReveal';
 import { buildSheriffElectionBoardStatus } from './day/sheriffElectionBoardStatus';
 import { useWerewolfRoomState } from './hooks/useWerewolfRoomState';
-import { createWerewolfBoardInfoSections, isWerewolfSetup } from './werewolfRoomAdapter';
+import { isWerewolfSetup } from './werewolfRoomAdapter';
 
 const renderProfileDetails = (
   statsUserId: string,
@@ -179,17 +180,7 @@ function WerewolfRoomContent(
       board={null}
     />
   );
-  const phaseLabel = isSetup
-    ? '待开局'
-    : status === GameStatus.Assigned
-      ? '已发牌'
-      : status === GameStatus.Ready
-        ? '准备开局'
-        : status === GameStatus.Ongoing
-          ? '夜晚'
-          : status === GameStatus.Day
-            ? '白天'
-            : '本局结束';
+  const phaseLabel = WEREWOLF_PHASE_LABELS[status];
   // 竞选存在于白天及其后的终局；有竞选时它就是唯一状态条的内容。
   const sheriffBoardStatus =
     sheriffElectionPanel === null
@@ -269,6 +260,7 @@ function WerewolfRoomContent(
       }}
       content={{
         kind: 'seats',
+        lobbyMasthead: useConfigurationDialog ? null : { title: '狼人杀', illustration: wolfMoon },
         boardStatus: sheriffBoardStatus,
         stepDeadlineAt: voteDeadlineAt,
         statusNotices: publicAnnouncements.map((announcement) => ({
@@ -293,11 +285,12 @@ function WerewolfRoomContent(
             {!useConfigurationDialog && (
               <RoomGameSummary
                 title="狼人杀"
-                illustration={<InkWash src={wolfMoon} />}
+                layout="lineup"
                 playerCount={seatCount}
                 collapsed={status === GameStatus.Assigned || status === GameStatus.Ready}
               >
                 <BoardInfoContent
+                  compact
                   sections={boardSections}
                   onRolePress={openSkillPreview}
                   footer={null}

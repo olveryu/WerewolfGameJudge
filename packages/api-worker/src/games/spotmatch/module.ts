@@ -8,6 +8,7 @@ import {
 } from '@game-judge/game-engine/games/spotmatch/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { spotmatchAssistantRoute } from './assistant';
 import { handleSpotmatchEffect, spotmatchEffectSchema } from './effects';
 import { getSpotmatchPublicUserStats } from './publicUserStats';
 import {
@@ -28,7 +29,7 @@ export const spotmatchWorkerModule = defineWorkerGameModule({
   effectSchema: spotmatchEffectSchema,
   parsePublicUserStats: parseSpotmatchPublicStats,
   getPublicUserStats: getSpotmatchPublicUserStats,
-  httpRoutes: [],
+  httpRoutes: [spotmatchAssistantRoute],
   getEffectBusinessKey: (effect, context) =>
     `spotmatch:game-completed:${context.createdRevision}:${effect.payload.roundId}`,
   handleEffect: handleSpotmatchEffect,

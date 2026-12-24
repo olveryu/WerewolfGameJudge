@@ -115,6 +115,88 @@
   margin-bottom: 0;
 }
 
+.room-board-information:has(> .room-game-summary) {
+  gap: 0;
+  --room-summary-separator: var(--border-width) dashed var(--color-border);
+  --room-status-frame-opacity: 0;
+  --room-status-paper: var(--surface-panel-texture) var(--color-surface);
+}
+
+.room-context-header:has(> .room-lobby-masthead) {
+  padding-block-start: 0;
+}
+
+.room-lobby-masthead,
+.room-lobby-menu {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-block-size: var(--size-min-touch-target);
+  font-family: var(--font-family-system);
+  font-size: var(--font-body);
+  color: var(--color-text);
+}
+
+.room-lobby-masthead {
+  justify-content: space-between;
+}
+
+.room-lobby-menu svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+
+.room-board-information:has(.room-lobby-art) {
+  padding-block-start: var(--space-tight);
+  --room-status-paper: transparent;
+}
+
+.room-board-status:has(.room-lobby-art) {
+  display: flex;
+  align-items: center;
+  padding-inline-start: var(--space-small);
+  min-block-size: calc(var(--size-avatar-xl) - var(--space-tight));
+  background: linear-gradient(to right, var(--color-surface) 55%, var(--color-primary-a6));
+}
+
+.room-board-status:has(.room-lobby-art)::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 42%;
+  inline-size: var(--size-avatar-lg);
+  block-size: calc(var(--space-small) + var(--space-micro));
+  transform: translateY(-50%) rotate(-4deg);
+  background: var(--color-warning-a30);
+  pointer-events: none;
+}
+
+.room-lobby-art {
+  width: var(--size-avatar-lg);
+  flex: none;
+}
+
+.room-content[data-arrangement='column'] .room-board-column:has(.room-lobby-masthead) {
+  container: lobby-column / size;
+}
+
+.room-content[data-arrangement='column']
+  .room-context-header:has(.room-lobby-masthead)
+  ~ .room-board-seats {
+  padding-block-start: var(--space-seat-grid);
+}
+
+/* Preserve all three rows when the host's task leaves less than a full lobby column. */
+@container lobby-column (block-size < 39rem) {
+  .room-board-status:has(.room-lobby-art) {
+    min-block-size: var(--size-avatar-lg);
+  }
+
+  .room-board-seats {
+    --size-seat-tile-max: calc(var(--size-avatar-xl) - var(--space-tight));
+  }
+}
+
 .room-workspace {
   flex: 1;
   min-height: 0;

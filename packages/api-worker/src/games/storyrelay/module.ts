@@ -10,6 +10,7 @@ import {
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { storyrelayAssistantRoute } from './assistant';
 import { handleStoryRelayEffect } from './effects';
 import { getStoryRelayPublicUserStats } from './publicUserStats';
 import {
@@ -34,7 +35,7 @@ export const storyRelayWorkerModule = defineWorkerGameModule({
   effectSchema: storyRelayEffectSchema,
   parsePublicUserStats: parseStoryRelayPublicStats,
   getPublicUserStats: getStoryRelayPublicUserStats,
-  httpRoutes: [],
+  httpRoutes: [storyrelayAssistantRoute],
   getEffectBusinessKey: (effect) =>
     effect.type === 'storyrelay.settle.due'
       ? settleDueBusinessKey('storyrelay:settle', effect.payload)

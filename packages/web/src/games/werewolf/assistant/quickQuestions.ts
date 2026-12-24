@@ -13,117 +13,138 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { randomPick, shuffleArray } from '@game-judge/game-engine/platform/random';
 
+import ballot from '@/assets/journal/ballot.webp';
+import book from '@/assets/journal/book.webp';
+import eye from '@/assets/journal/eye.webp';
+import flag from '@/assets/journal/flag.svg';
+import shield from '@/assets/journal/shield.webp';
+import speech from '@/assets/journal/speech.webp';
+import wolfMoon from '@/assets/journal/wolfMoon.svg';
+import { type IllustratedQuestion, question } from '@/features/assistant/model/GameAssistant';
+
 // ── Question pool ───────────────────────────────────────
 
-/** General question pool — used outside of a game (≤10 chars) */
+function prompts(topic: string, art: string, texts: readonly string[]) {
+  return texts.map((text, index) => question(`${topic}-${index}`, text, art));
+}
+
 const GENERAL_QUESTIONS = [
-  // Basic rules
-  '狼人杀基本规则？',
-  '游戏怎么获胜？',
-  '出局有哪些方式？',
-  '什么是遗言环节？',
-  '投票怎么进行？',
-  '如何判断出局？',
-  // Faction concepts
-  '好人怎么配合？',
-  '狼人怎么隐藏？',
-  '狼队怎么配合？',
-  '好人阵营有哪些？',
-  '狼人阵营有哪些？',
-  '第三方阵营是啥？',
-  // Core terminology
-  '什么是金水银水？',
-  '什么是查杀？',
-  '什么是悍跳？',
-  '什么是对跳？',
-  '什么是站边？',
-  '什么是踩人拉人？',
-  '什么是做票？',
-  '什么是警上警下？',
-  // Speech strategy
-  '怎么分析发言？',
-  '首轮怎么发言？',
-  '好人发言重点？',
-  '怎么听逻辑链？',
-  '怎么判断真假？',
-  '怎么回应质疑？',
-  '末位发言技巧？',
-  '怎么总结发言？',
-  // Voting strategy
-  '投票该投谁？',
-  '弃票好不好？',
-  '怎么看投票站边？',
-  '归票是什么意思？',
-  '怎么分析票型？',
-  // Information analysis
-  '怎么判断狼人？',
-  '怎么保护神职？',
-  '怎么分析夜间？',
-  '狼人怎么选袭击目标？',
-  '怎么分析遗言？',
-  '怎么分析站位？',
-  '如何排号码位？',
-  // Advanced concepts
-  '什么是锤？',
-  '什么是银水狼？',
-  '什么是穿衣服？',
-  '什么是裸跳？',
-  '什么是深水狼？',
-  '什么是自刀？',
-  '什么是倒钩？',
-  '什么是预言家坑？',
-  '首日怎么排听？',
-  '怎么上警发言？',
-  // Identity nicknames
-  '什么是铜水？',
-  '什么是链子？',
-  '什么是金银双水？',
-  '什么是双金水？',
-  '什么是双查杀？',
-  '什么是形势金水？',
-  '身份高低什么意思？',
-  // Situational terms
-  '什么是轮次？',
-  '什么是容错？',
-  '什么是共边打包？',
-  '面是什么意思？',
-  '什么是力度？',
-  '什么是吃信息？',
-  '什么是坑位？',
-  '什么是置位？',
-  '什么是外置位？',
-  '什么是警推在先？',
-  '什么是狼刀在先？',
-  '什么是奶穿？',
-  '什么是板子？',
-  '什么是相面？',
-  // In-game behavior
-  '什么是抿身份？',
-  '什么是诈身份？',
-  '什么是保人捞人？',
-  '什么是钓鱼？',
-  '什么是递话？',
-  '什么是垫飞？',
-  '什么是凿船？',
-  '什么是锁龙？',
-  '什么是追刀？',
-  // Voting terms
-  '什么是分票？',
-  '什么是冲票？',
-  '什么是压票绑票？',
-  '什么是做规矩？',
-  '什么是倒冲？',
-  // Elimination and outcome
-  '什么是抗刀挡刀？',
-  '什么是屠边屠城？',
-  '什么是交牌？',
-  // Wolf archetypes
-  '什么是局气狼？',
-  '什么是煽动狼？',
-  '什么是金刚狼？',
-  '什么是铁狼公共狼？',
-  '什么是阴阳倒钩？',
-  '什么是自刀做局？',
+  ...prompts('rules', book, [
+    '狼人杀基本规则？',
+    '游戏怎么获胜？',
+    '出局有哪些方式？',
+    '什么是遗言环节？',
+    '投票怎么进行？',
+    '如何判断出局？',
+  ]),
+  ...prompts('factions', flag, [
+    '好人怎么配合？',
+    '狼人怎么隐藏？',
+    '狼队怎么配合？',
+    '好人阵营有哪些？',
+    '狼人阵营有哪些？',
+    '第三方阵营是啥？',
+  ]),
+  ...prompts('terms', book, [
+    '什么是金水银水？',
+    '什么是查杀？',
+    '什么是悍跳？',
+    '什么是对跳？',
+    '什么是站边？',
+    '什么是踩人拉人？',
+    '什么是做票？',
+    '什么是警上警下？',
+  ]),
+  ...prompts('speech', speech, [
+    '怎么分析发言？',
+    '首轮怎么发言？',
+    '好人发言重点？',
+    '怎么听逻辑链？',
+    '怎么判断真假？',
+    '怎么回应质疑？',
+    '末位发言技巧？',
+    '怎么总结发言？',
+  ]),
+  ...prompts('vote', ballot, [
+    '投票该投谁？',
+    '弃票好不好？',
+    '怎么看投票站边？',
+    '归票是什么意思？',
+    '怎么分析票型？',
+  ]),
+  ...prompts('analysis', eye, [
+    '怎么判断狼人？',
+    '怎么保护神职？',
+    '怎么分析夜间？',
+    '狼人怎么选袭击目标？',
+    '怎么分析遗言？',
+    '怎么分析站位？',
+    '如何排号码位？',
+  ]),
+  ...prompts('advanced', book, [
+    '什么是锤？',
+    '什么是银水狼？',
+    '什么是穿衣服？',
+    '什么是裸跳？',
+    '什么是深水狼？',
+    '什么是自刀？',
+    '什么是倒钩？',
+    '什么是预言家坑？',
+    '首日怎么排听？',
+    '怎么上警发言？',
+  ]),
+  ...prompts('names', eye, [
+    '什么是铜水？',
+    '什么是链子？',
+    '什么是金银双水？',
+    '什么是双金水？',
+    '什么是双查杀？',
+    '什么是形势金水？',
+    '身份高低什么意思？',
+  ]),
+  ...prompts('situation', book, [
+    '什么是轮次？',
+    '什么是容错？',
+    '什么是共边打包？',
+    '面是什么意思？',
+    '什么是力度？',
+    '什么是吃信息？',
+    '什么是坑位？',
+    '什么是置位？',
+    '什么是外置位？',
+    '什么是警推在先？',
+    '什么是狼刀在先？',
+    '什么是奶穿？',
+    '什么是板子？',
+    '什么是相面？',
+  ]),
+  ...prompts('behavior', speech, [
+    '什么是抿身份？',
+    '什么是诈身份？',
+    '什么是保人捞人？',
+    '什么是钓鱼？',
+    '什么是递话？',
+    '什么是垫飞？',
+    '什么是凿船？',
+    '什么是锁龙？',
+    '什么是追刀？',
+  ]),
+  ...prompts('ballot', ballot, [
+    '什么是分票？',
+    '什么是冲票？',
+    '什么是压票绑票？',
+    '什么是做规矩？',
+    '什么是倒冲？',
+  ]),
+  ...prompts('outcome', flag, ['什么是抗刀挡刀？', '什么是屠边屠城？', '什么是交牌？']),
+  ...prompts('wolves', wolfMoon, [
+    '什么是局气狼？',
+    '什么是煽动狼？',
+    '什么是金刚狼？',
+    '什么是铁狼公共狼？',
+    '什么是阴阳倒钩？',
+    '什么是自刀做局？',
+  ]),
 ];
 
 /** Role-specific questions, keyed by every role a viewer can be shown (≤10 chars). */
@@ -675,12 +696,14 @@ export function getWerewolfRoleQuestions(roleId: RoleId): readonly string[] {
  * Quick questions for the viewer: the board's skills once a board is set, two about the role
  * the viewer is shown, then general questions up to six.
  */
-export function generateQuickQuestions(viewModel: WerewolfViewModel): string[] {
-  const questions: string[] = [];
-  if (viewModel.template.roles.length > 0) questions.push('本局角色技能介绍？');
+export function generateQuickQuestions(viewModel: WerewolfViewModel): IllustratedQuestion[] {
+  const questions: IllustratedQuestion[] = [];
+  if (viewModel.template.roles.length > 0)
+    questions.push(question('board', '本局角色技能介绍？', book));
 
   if (viewModel.myRole !== null) {
-    const pool = [...getWerewolfRoleQuestions(getWerewolfShownRoleId(viewModel.myRole))];
+    const shown = getWerewolfShownRoleId(viewModel.myRole);
+    const pool = prompts(shown, shield, getWerewolfRoleQuestions(shown));
     for (let i = 0; i < ROLE_QUESTION_COUNT && pool.length > 0; i++) {
       const question = randomPick(pool);
       questions.push(question);
@@ -688,6 +711,8 @@ export function generateQuickQuestions(viewModel: WerewolfViewModel): string[] {
     }
   }
 
-  const general = shuffleArray(GENERAL_QUESTIONS.filter((q) => !questions.includes(q)));
+  const general = shuffleArray(
+    GENERAL_QUESTIONS.filter((q) => !questions.some(({ text }) => text === q.text)),
+  );
   return [...questions, ...general].slice(0, WEREWOLF_QUICK_QUESTION_COUNT);
 }

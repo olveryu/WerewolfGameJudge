@@ -25,7 +25,7 @@ import {
   ROLE_INTRO_TEST_IDS,
   RoleIntroDialog,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import { intelPlayer, IntelVerdict } from '@/features/room/components/PrivateIntel';
+import { IntelVerdict } from '@/features/room/components/PrivateIntel';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomBgmToggle } from '@/features/room/components/RoomBgmToggle';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -48,7 +48,10 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
-import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
+import {
+  requireSeatPlayer,
+  type RoomSeatDataSource,
+} from '@/features/room/model/RoomSeatDataSource';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -423,7 +426,7 @@ export function SecrethitlerInvestigationResult({
       </div>
       <IntelVerdict
         testId={TESTIDS.secrethitlerInvestigationResultFaction}
-        player={intelPlayer(shown.content.seats, result.targetSeat)}
+        player={requireSeatPlayer(shown.content.seats, result.targetSeat)}
         subjectLabel={secrethitlerSeatLabel(view, result.targetSeat)}
         link="："
         verdict={{

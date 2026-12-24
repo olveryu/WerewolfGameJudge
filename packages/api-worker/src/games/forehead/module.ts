@@ -9,6 +9,7 @@ import {
 } from '@game-judge/game-engine/games/forehead/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { foreheadAssistantRoute } from './assistant';
 import { foreheadEffectSchema, handleForeheadEffect } from './effects';
 import { getForeheadPublicUserStats } from './publicUserStats';
 import {
@@ -34,7 +35,7 @@ export const foreheadWorkerModule = defineWorkerGameModule({
   effectSchema: foreheadEffectSchema,
   parsePublicUserStats: parseForeheadPublicStats,
   getPublicUserStats: getForeheadPublicUserStats,
-  httpRoutes: [],
+  httpRoutes: [foreheadAssistantRoute],
   getEffectBusinessKey: (effect, context) =>
     `forehead:game-completed:${context.createdRevision}:${effect.payload.roundId}`,
   handleEffect: handleForeheadEffect,

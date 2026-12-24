@@ -145,6 +145,7 @@ function RoomSeatTileComponent({
             data-testid={TESTIDS.seatTilePressable(seat)}
             data-empty={player === null}
             data-framed={wearsFrame(residents)}
+            data-mine={isMySeat}
             data-highlight={model.highlight}
             data-leads={indicators?.markers.some((marker) => marker.tone === 'lead') === true}
             data-inert={isBoardDisabled || model.disabledReason !== undefined}
@@ -167,9 +168,12 @@ function RoomSeatTileComponent({
             }}
           >
             {player === null ? (
-              <span className="seat-empty-mark" aria-hidden>
-                {actionLabel ?? '+'}
-              </span>
+              actionLabel !== null && (
+                <InkIcon
+                  className="seat-empty-mark"
+                  name={emptySeatAction === 'take' ? 'plus' : 'swap'}
+                />
+              )
             ) : (
               <span className="seat-avatar-stage" data-entrance={hasEntrance} aria-hidden>
                 {hasEntrance && <span ref={ghostHostRef} className="seat-avatar-ghosts" />}

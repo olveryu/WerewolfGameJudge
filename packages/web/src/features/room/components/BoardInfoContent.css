@@ -36,3 +36,17 @@
   gap: var(--space-small);
   margin-top: var(--space-small);
 }
+
+.board-info-content[data-compact='true'] .board-info-category,
+.board-info-content[data-compact='true'] .board-info-chips {
+  gap: calc(var(--space-tight) + var(--space-micro));
+}
+
+.board-info-content[data-compact='true'] .board-info-category-label {
+  background: transparent;
+  font-family: var(--font-family-system);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-secondary);
+  padding-block: var(--space-micro);
+}

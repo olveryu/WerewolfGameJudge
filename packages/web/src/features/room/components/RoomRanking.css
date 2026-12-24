@@ -77,16 +77,18 @@
   align-items: center;
   gap: var(--space-small);
   min-width: 0;
-  padding: var(--space-small);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--surface-card-texture) var(--color-background);
+  row-gap: var(--space-tight);
+  padding: var(--space-tight) var(--space-small);
+}
+.room-ranking-row:not(:last-child) {
+  border-block-end: var(--border-width) solid var(--color-border-light);
 }
 .room-ranking-row[aria-current='true'] {
-  box-shadow: inset 0 0 0 var(--border-width-thick) var(--color-primary-a40);
+  background: var(--note-paper);
+  border-inline-start: var(--border-width-highlight) solid var(--color-seal);
 }
 .room-ranking-row[data-first] {
   background: var(--color-primary-a15-on-surface);
-  box-shadow: inset 0 0 0 var(--border-width-thick) var(--color-primary);
 }
 
 .room-ranking-bar {
@@ -203,99 +205,140 @@
   text-align: right;
 }
 
-/* The champion banner: every first place, solid primary, avatars side by side under one trophy. */
-.room-ranking-champion {
+/* The final board sits directly on the paper, with room for the score strokes. */
+.room-ranking[data-kind='final'] {
+  --room-ranking-avatar-size: var(--size-avatar-md);
+  gap: calc(var(--space-xlarge) - var(--space-tight));
+}
+
+.room-ranking[data-kind='final'] .room-ranking-board {
+  padding: 0;
+  gap: var(--space-small);
+  background: none;
+  box-shadow: none;
+}
+
+.room-ranking[data-kind='final'] .room-ranking-list {
+  gap: 0;
+}
+
+.room-ranking[data-kind='final'] .room-ranking-row {
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
+  min-block-size: calc(var(--size-avatar-lg) + var(--space-small));
+  column-gap: calc(var(--space-small) + var(--space-micro));
+  padding: var(--space-small) 0;
+  border-inline-start: none;
+  border-block-end: var(--border-width) solid var(--color-track-light);
+  background: none;
+}
+
+.room-ranking[data-kind='final'] .room-ranking-bar {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: var(--border-width);
+  inline-size: var(--rank-share);
+  background: var(--color-pine);
+  mask: none;
+  clip-path: polygon(0 70%, 1% 0, 100% 48%, 99% 88%, 2% 100%);
+}
+
+.room-ranking[data-kind='final'] [aria-current='true'] > .room-ranking-bar {
+  background: var(--color-seal);
+}
+
+.room-ranking[data-kind='final'] .room-ranking-rank {
+  min-inline-size: var(--size-icon-md);
+  font-size: var(--font-card-title);
+  font-weight: var(--weight-normal);
+  color: var(--color-text);
+}
+
+.room-ranking[data-kind='final'] .room-ranking-name {
+  font-size: calc((var(--font-secondary) + var(--font-body)) / 2);
+  font-weight: var(--weight-medium);
+}
+
+.room-ranking[data-kind='final'] .room-ranking-title-line {
+  column-gap: var(--space-small);
+}
+
+.room-ranking[data-kind='final'] .room-ranking-row > .room-ranking-value {
+  margin-inline-start: auto;
+  font-size: var(--font-body);
+}
+
+/* One trophy at the far edge, even when first place spans several rows of portraits. */
+.room-ranking-champion {
+  --ranking-gold: color-mix(in oklch, var(--color-background), var(--color-warning));
+  container: ranking-banner / inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) var(--size-avatar-lg);
   align-items: center;
-  gap: var(--space-medium);
-  min-width: 0;
-  padding: var(--space-medium);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-primary);
-  background-image: var(--surface-panel-texture);
-  outline: var(--border-width) solid var(--color-text-inverse-a65);
+  gap: calc(var(--space-tight) + var(--space-micro));
+  padding: calc(var(--space-small) + var(--space-tight));
+  min-block-size: calc(var(--size-avatar-xl) + var(--size-avatar-md) - var(--space-tight));
+  background: color-mix(in srgb, var(--color-pine) 58%, var(--color-primary-dark));
+  outline: var(--border-width) solid color-mix(in srgb, var(--ranking-gold) 70%, transparent);
   outline-offset: calc(-1 * var(--space-tight));
-  color: var(--color-text-inverse);
-  box-shadow: var(--surface-card-shadow);
+  color: var(--color-background);
 }
 .room-ranking-champion > .ink-landscape {
   object-fit: cover;
   object-position: center;
-  opacity: 0.35;
+  opacity: 0.13;
+  mask-image: none;
 }
 
-.room-ranking-champion::before {
-  content: '';
-  position: absolute;
-  inset: var(--space-tight);
-  background: linear-gradient(to left, transparent, var(--color-text-inverse) 20%, transparent);
-  mask: var(--mountain-scroll);
-  mask-position: right bottom;
-  opacity: 0.09;
-  pointer-events: none;
-}
 .room-ranking-champion-faces {
-  position: relative;
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  max-inline-size: 100%;
-  gap: var(--space-tight);
+  gap: calc(var(--space-tight) + var(--space-micro));
+  max-inline-size: calc(2 * var(--size-avatar-lg));
 }
 .room-ranking-avatar[data-look='champion'] {
-  /* The champion banner is solid primary; the wolf-paw tints reach 3:1 only on a light backdrop. */
-  --avatar-fallback-backdrop: var(--color-surface);
-  inline-size: var(--size-avatar-lg);
+  padding: var(--space-small) var(--space-tight);
+  inline-size: calc(var(--size-avatar-xl) - var(--space-small));
+  block-size: var(--size-avatar-xl);
+  background: radial-gradient(ellipse closest-side, var(--color-background) 98%, transparent);
+}
+.room-ranking-champion[data-tie] .room-ranking-avatar {
+  padding: var(--space-tight) var(--space-micro);
+  inline-size: calc(var(--size-avatar-lg) - var(--space-tight) + var(--border-width));
   block-size: var(--size-avatar-lg);
-  box-shadow: 0 0 0 var(--border-width-thick) var(--color-text-inverse);
 }
 .room-ranking-champion-cup {
-  position: absolute;
-  right: calc(-1 * var(--space-tight));
-  bottom: calc(-1 * var(--space-tight));
-  display: grid;
-  place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-warning);
-  box-shadow: var(--surface-button-shadow-soft);
-}
-.room-ranking-champion-cup img {
-  inline-size: var(--size-icon-lg);
-  block-size: var(--size-icon-lg);
+  inline-size: 100%;
+  aspect-ratio: 1;
 }
 .room-ranking-champion-text {
-  position: relative;
   display: flex;
-  flex: 1 1 6em;
   flex-direction: column;
   gap: var(--space-micro);
   min-width: 0;
 }
 .room-ranking-champion-label {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight);
-  color: var(--color-text-inverse-a65);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  overflow-wrap: anywhere;
+  font-size: calc((var(--font-secondary) + var(--font-body)) / 2);
+  line-height: var(--line-body);
   font-weight: var(--weight-semibold);
 }
-.room-ranking-champion-name {
-  overflow-wrap: anywhere;
-  font-family: var(--font-family-system);
-  font-size: var(--font-title);
-  line-height: var(--line-title);
-  font-weight: var(--weight-bold);
+.room-ranking-stamp {
+  padding-inline: calc(var(--space-tight) + var(--space-micro));
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+  font: var(--font-subtitle) / var(--line-caption) var(--font-family-print);
+}
+.room-ranking-champion[data-tie] .room-ranking-champion-name {
+  flex-basis: 100%;
 }
 .room-ranking-champion .room-ranking-value {
-  color: var(--color-text-inverse);
-  font-size: var(--font-hero);
-  line-height: var(--line-hero);
+  color: var(--ranking-gold);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
   text-align: start;
 }
 .room-ranking-champion-detail {
@@ -308,13 +351,29 @@
   line-height: var(--line-secondary);
 }
 
+/* Below the width of the portraits, score and cup, let the names use the whole line. */
+@container ranking-banner (inline-size < 17.5rem) {
+  .room-ranking-champion-faces {
+    grid-column: 1 / 3;
+    max-inline-size: none;
+  }
+
+  .room-ranking-champion-cup {
+    grid-area: 1 / 3;
+  }
+
+  .room-ranking-champion-text {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (forced-colors: active) {
   .room-ranking-row,
   .room-ranking-champion,
   .room-ranking-delta {
     border: var(--border-width) solid CanvasText;
   }
-  /* The first-place and own-row rings are inset shadows, which forced colours drop. */
+  /* Forced colours drop the first-place tint and the viewer's margin ink. */
   .room-ranking-row:is([data-first], [aria-current='true']) {
     border: var(--border-width-thick) solid Highlight;
   }

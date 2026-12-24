@@ -15,7 +15,7 @@ describe('assistantBridge', () => {
     const listener = vi.fn();
     let unregister = () => {};
     act(() => {
-      unregister = registerAssistantBridge('werewolf', listener);
+      unregister = registerAssistantBridge('werewolf', listener, vi.fn());
     });
     expect(werewolf.result.current).toBe(true);
     expect(avalon.result.current).toBe(false);
@@ -32,8 +32,8 @@ describe('assistantBridge', () => {
   });
 
   it('never holds two windows: a second register fails fast', () => {
-    const unregister = registerAssistantBridge('werewolf', vi.fn());
-    expect(() => registerAssistantBridge('avalon', vi.fn())).toThrow(
+    const unregister = registerAssistantBridge('werewolf', vi.fn(), vi.fn());
+    expect(() => registerAssistantBridge('avalon', vi.fn(), vi.fn())).toThrow(
       'avalon assistant mounted while werewolf is still mounted',
     );
     unregister();

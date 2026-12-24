@@ -13,6 +13,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { undercoverRoomImages } from './assets/revealArt';
+import { undercoverAssistant } from './assistant';
 import { UndercoverLineup } from './components/UndercoverLineup';
 import { undercoverHome } from './home';
 import {
@@ -30,6 +31,7 @@ export const createUndercoverClientModule = defineClientGameModule<
   UndercoverPublicCommand
 >({
   gameType: 'undercover',
+  assistant: undercoverAssistant,
   home: undercoverHome.mode,
   stateCodec: UNDERCOVER_STATE_CODEC,
   navigation: undercoverGameNavigation,

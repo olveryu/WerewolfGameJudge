@@ -8,6 +8,7 @@ import {
 } from '@game-judge/game-engine/games/toolbox/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { toolboxAssistantRoute } from './assistant';
 import { toolboxPresetRoutes } from './routes';
 import {
   toolboxCreateConfigSchema,
@@ -29,7 +30,10 @@ export const toolboxWorkerModule = defineWorkerGameModule({
   publicCommandSchema: toolboxPublicCommandSchema,
   internalCommandSchema: toolboxInternalCommandSchema,
   effectSchema: toolboxEffectSchema,
-  httpRoutes: [{ path: '/api/games/toolbox/presets', router: toolboxPresetRoutes }],
+  httpRoutes: [
+    toolboxAssistantRoute,
+    { path: '/api/games/toolbox/presets', router: toolboxPresetRoutes },
+  ],
   // 奖励策略为 `none`：引擎不产生任何副作用，到达这里说明不变量已破坏。
   handleEffect: (effect) =>
     Promise.reject(new Error(`[FAIL-FAST] Toolbox has no effects, received ${String(effect)}`)),

@@ -10,6 +10,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { spotmatchAssistant } from './assistant';
 import { SpotmatchExample } from './components/SpotmatchExample';
 import { spotmatchHome } from './home';
 import { SPOTMATCH_SYMBOLS } from './model/symbols';
@@ -28,6 +29,7 @@ export const createSpotmatchClientModule = defineClientGameModule<
   SpotmatchCommand
 >({
   gameType: 'spotmatch',
+  assistant: spotmatchAssistant,
   home: spotmatchHome.mode,
   stateCodec: SPOTMATCH_STATE_CODEC,
   navigation: spotmatchGameNavigation,

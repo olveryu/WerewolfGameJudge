@@ -8,6 +8,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { toolboxAssistant } from './assistant';
 import { ToolboxConfigScreen } from './config/ToolboxConfigScreen';
 import { toolboxHome } from './home';
 import { toolboxGameNavigation } from './navigation/toolboxGameNavigation';
@@ -21,6 +22,7 @@ export const createToolboxClientModule = defineClientGameModule<
   ToolboxPublicCommand
 >({
   gameType: 'toolbox',
+  assistant: toolboxAssistant,
   home: toolboxHome.mode,
   stateCodec: TOOLBOX_VIEW_CODEC,
   navigation: toolboxGameNavigation,

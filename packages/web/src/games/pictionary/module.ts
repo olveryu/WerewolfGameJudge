@@ -12,6 +12,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { isRelayFieldVisible } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { pictionaryAssistant } from './assistant';
 import { pictionaryHome } from './home';
 import {
   parsePictionaryConfigRouteParams,
@@ -28,6 +29,7 @@ export const createPictionaryClientModule = defineClientGameModule<
   PictionaryPublicCommand
 >({
   gameType: 'pictionary',
+  assistant: pictionaryAssistant,
   home: pictionaryHome.mode,
   stateCodec: PICTIONARY_VIEW_CODEC,
   navigation: pictionaryGameNavigation,

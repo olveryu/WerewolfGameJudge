@@ -16,6 +16,7 @@ import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
+import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
@@ -782,6 +783,11 @@ function DrawGuessRoundEndView({
 
 function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenState }) {
   const { viewModel, userId, isHost, mySeat } = screen;
+  const rows = buildDrawGuessFinalRanking({
+    viewModel,
+    effectiveSeat: screen.effectiveSeat,
+    seats: screen.shellModel.seats.source,
+  });
   const waitingMessage = buildEndedWaitingMessage({
     isEnded: true,
     viewer: { userId, isHost, seat: mySeat },
@@ -792,15 +798,8 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
       header={<RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />}
     >
       <NestedHeadings>
-        <RoomRanking
-          kind="final"
-          title="最终排名"
-          rows={buildDrawGuessFinalRanking({
-            viewModel,
-            effectiveSeat: screen.effectiveSeat,
-            seats: screen.shellModel.seats.source,
-          })}
-        />
+        <RoomRanking kind="final" title="最终排名" rows={rows} />
+        <DrawingReactionSummary kind="drawers" rows={rows} />
         {waitingMessage !== null && <p className="drawguess-hint">{waitingMessage}</p>}
       </NestedHeadings>
     </DrawGuessStageColumn>

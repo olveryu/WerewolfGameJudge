@@ -195,8 +195,9 @@
 }
 
 .game-stats-gift {
-  width: var(--size-icon-md);
-  height: var(--size-icon-md);
+  inline-size: var(--reaction-gift-size, var(--size-icon-xl));
+  aspect-ratio: 1;
+  filter: saturate(var(--illustration-saturation, 1));
   flex: 0 0 auto;
   object-fit: contain;
 }

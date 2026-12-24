@@ -13,31 +13,42 @@ const seatSchema = z.number().int().min(0);
 const policySchema = z.enum(['liberal', 'fascist']);
 const roleSchema = z.enum(SECRETHITLER_ROLES);
 
-export const secrethitlerAssistantContextSchema = z.strictObject({
-  phase: z.enum(SECRETHITLER_PHASES),
-  mySeat: seatSchema,
-  /** Null before identities are dealt. */
-  myIdentity: roleSchema.nullable(),
-  playerCount: z.number().int().min(0),
-  livingSeats: z.array(seatSchema),
-  presidentSeat: seatSchema.nullable(),
-  chancellorSeat: seatSchema.nullable(),
-  electionTracker: z.number().int().min(0),
-  liberalPolicies: z.number().int().min(0),
-  fascistPolicies: z.number().int().min(0),
-  vetoUnlocked: z.boolean(),
-  /** The viewer's own policy hand while legislating; null otherwise. */
-  myHand: z.array(policySchema).nullable(),
-  /** The president's policy peek; null otherwise. */
-  policyPreview: z.array(policySchema).nullable(),
-  /** Teammates the viewer recognizes during the night; empty otherwise. */
-  knownFascists: z.array(
-    z.strictObject({ seat: seatSchema, identity: z.enum(['fascist', 'hitler']) }),
-  ),
-  /** The investigating president's own result; null otherwise. */
-  myInvestigation: z.strictObject({ targetSeat: seatSchema, faction: policySchema }).nullable(),
-  winner: policySchema.nullable(),
-});
+export const secrethitlerAssistantContextSchema = z
+  .strictObject({
+    phase: z.enum(SECRETHITLER_PHASES),
+    mySeat: seatSchema.nullable(),
+    /** Null for spectators and before identities are dealt. */
+    myIdentity: roleSchema.nullable(),
+    playerCount: z.number().int().min(0),
+    livingSeats: z.array(seatSchema),
+    presidentSeat: seatSchema.nullable(),
+    chancellorSeat: seatSchema.nullable(),
+    electionTracker: z.number().int().min(0),
+    liberalPolicies: z.number().int().min(0),
+    fascistPolicies: z.number().int().min(0),
+    vetoUnlocked: z.boolean(),
+    /** The viewer's own policy hand while legislating; null otherwise. */
+    myHand: z.array(policySchema).nullable(),
+    /** The president's policy peek; null otherwise. */
+    policyPreview: z.array(policySchema).nullable(),
+    /** Teammates the viewer recognizes during the night; empty otherwise. */
+    knownFascists: z.array(
+      z.strictObject({ seat: seatSchema, identity: z.enum(['fascist', 'hitler']) }),
+    ),
+    /** The investigating president's own result; null otherwise. */
+    myInvestigation: z.strictObject({ targetSeat: seatSchema, faction: policySchema }).nullable(),
+    winner: policySchema.nullable(),
+  })
+  .refine(
+    (context) =>
+      context.mySeat !== null ||
+      (context.myIdentity === null &&
+        context.myHand === null &&
+        context.policyPreview === null &&
+        context.knownFascists.length === 0 &&
+        context.myInvestigation === null),
+    { message: 'A spectator cannot have private Secret Hitler information' },
+  );
 export type SecrethitlerAssistantContext = z.infer<typeof secrethitlerAssistantContextSchema>;
 
 export const secrethitlerAssistantAskSchema = assistantChatAskSchema;
@@ -57,13 +68,10 @@ function parseIdentity(identity: string | null): SecrethitlerRole | null {
   return role;
 }
 
-/** The seated viewer's context; only the viewer's own projection enters. */
+/** The viewer's own projection, public only for a spectator. */
 export function buildSecrethitlerAssistantContext(
   viewModel: SecrethitlerViewModel,
 ): SecrethitlerAssistantContext {
-  if (viewModel.mySeat === null) {
-    throw new Error('[FAIL-FAST] Secret Hitler assistant context needs a seated viewer');
-  }
   return {
     phase: viewModel.phase,
     mySeat: viewModel.mySeat,

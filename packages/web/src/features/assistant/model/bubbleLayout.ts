@@ -25,11 +25,11 @@ export interface ScreenBounds {
   readonly safeLeft: number;
 }
 
-/** The spot before the user ever drags: bottom right, a margin inside the safe area. */
+/** Start near the top of the page, not on the bottom-right lookup key. */
 export function getDefaultPosition(screen: ScreenBounds): BubblePosition {
   return {
     x: screen.width - screen.safeRight - BUBBLE_SIZE - BUBBLE_MARGIN,
-    y: screen.height - screen.safeBottom - BUBBLE_SIZE - BUBBLE_MARGIN,
+    y: screen.safeTop + 2 * BUBBLE_SIZE,
   };
 }
 

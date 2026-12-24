@@ -71,6 +71,14 @@ export interface RoomSeatDataSource {
   getSeat(index: number): RoomSeatViewModel;
 }
 
+/** Resolve the public occupant only after the game has disclosed the seat. */
+export function requireSeatPlayer(source: RoomSeatDataSource, seat: number): RoomSeatPlayer {
+  const { player } = source.getSeat(seat);
+  if (player === null)
+    throw new Error(`[FAIL-FAST] Missing public player at disclosed seat ${seat}`);
+  return player;
+}
+
 export function formatRoomSeat(seat: number): string {
   if (!Number.isSafeInteger(seat) || seat < 0) {
     throw new Error(`Invalid zero-based seat index: ${seat}`);

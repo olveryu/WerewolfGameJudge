@@ -11,6 +11,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { drawbluffAssistant } from './assistant';
 import { drawbluffHome } from './home';
 import {
   drawbluffGameNavigation,
@@ -42,6 +43,7 @@ export const createDrawbluffClientModule = defineClientGameModule<
   DrawbluffCommand
 >({
   gameType: 'drawbluff',
+  assistant: drawbluffAssistant,
   home: drawbluffHome.mode,
   stateCodec: DRAWBLUFF_VIEW_CODEC,
   navigation: drawbluffGameNavigation,

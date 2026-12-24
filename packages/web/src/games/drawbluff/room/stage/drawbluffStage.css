@@ -429,20 +429,6 @@
   padding: var(--space-small) var(--space-medium) 0;
 }
 
-.drawbluff-ended-reactions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-small);
-  align-items: center;
-  margin: 0;
-}
-
-.drawbluff-ended-reactions-label {
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
 /* The guesser's heading gives its room to the picture while the keyboard is open. */
 .drawbluff-answer-heading[data-keyboard] {
   display: none;

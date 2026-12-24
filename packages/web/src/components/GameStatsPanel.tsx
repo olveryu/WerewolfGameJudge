@@ -3,12 +3,10 @@ import './GameStatsPanel.css';
 import { type ReactNode, useEffect } from 'react';
 
 import cup from '@/assets/journal/cup.svg';
-import egg from '@/assets/journal/egg.webp';
-import flower from '@/assets/journal/floret.webp';
-import tomato from '@/assets/journal/tomato.webp';
 
 import { InkIcon, type InkIconName } from './InkIcon';
 import { InkWash } from './InkWash';
+import { reactionGifts } from './reactionGifts';
 import { PlacedHeading, SectionHeading } from './SectionHeading';
 import { Spinner } from './Spinner';
 
@@ -90,11 +88,9 @@ export function GameStatsNote({ children }: { readonly children: ReactNode }) {
   return <p className="game-stats-note ink-aside">{children}</p>;
 }
 
-const reactionArt = { flower, egg, tomato };
-
 /** The same painted gift accompanies its count in statistics and in the final ranking. */
-export function GameStatsReactionIcon({ kind }: { readonly kind: keyof typeof reactionArt }) {
-  return <InkWash src={reactionArt[kind]} className="game-stats-gift" />;
+export function GameStatsReactionIcon({ kind }: { readonly kind: keyof typeof reactionGifts }) {
+  return <InkWash src={reactionGifts[kind]} className="game-stats-gift" />;
 }
 
 export function GameStatsReactionTotals({

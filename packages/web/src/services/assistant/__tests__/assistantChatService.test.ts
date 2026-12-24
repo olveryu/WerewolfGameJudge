@@ -4,6 +4,7 @@
  * cancellation and SSE parsing.
  */
 import type { AssistantChatAsk } from '@game-judge/game-engine/platform/assistant';
+import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
 import {
   askAssistant,
@@ -72,17 +73,8 @@ describe('assistantChatService', () => {
     signIn();
   });
 
-  it.each(['werewolf', 'avalon', 'secrethitler'] as const)(
-    "asks %s at that game's declared assistant route",
-    (gameType) => {
-      expect(assistantRoutePath(gameType)).toBe(`/api/games/${gameType}/assistant`);
-    },
-  );
-
-  it('fails fast for a game that declares no assistant route', () => {
-    expect(() => assistantRoutePath('pictionary')).toThrow(
-      'pictionary declares no assistant route',
-    );
+  it.each(GAME_TYPES)("asks %s at that game's declared assistant route", (gameType) => {
+    expect(assistantRoutePath(gameType)).toBe(`/api/games/${gameType}/assistant`);
   });
 
   it('sends exactly context, history and ask with the bearer, never a system prompt', async () => {

@@ -58,3 +58,10 @@ export {
   type SpotmatchPhaseKind,
   type SpotmatchState,
 } from './state/types';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const SPOTMATCH_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  playing: '寻找共同图案',
+  ended: '本局结束',
+} as const;

@@ -203,7 +203,7 @@ function expectedSecrets(state: SecrethitlerState, seat: number): Secrets {
   return { myIdentity: identity, knownFascists, myHand, policyPreview, myInvestigation };
 }
 
-function contextOf(state: SecrethitlerState, seat: number): SecrethitlerAssistantContext {
+function contextOf(state: SecrethitlerState, seat: number | null): SecrethitlerAssistantContext {
   return secrethitlerAssistantContextSchema.parse(
     buildSecrethitlerAssistantContext(getSecrethitlerViewModel(state, seat)),
   );
@@ -218,6 +218,20 @@ function hitlerAtNight(played: readonly SecrethitlerState[]) {
 }
 
 describe('Secret Hitler assistant context visibility', () => {
+  it('keeps identities, policy hands, previews and investigation results out of spectator chat', () => {
+    for (const state of states) {
+      expect(contextOf(state, null)).toMatchObject({
+        phase: state.phase.kind,
+        mySeat: null,
+        myIdentity: null,
+        knownFascists: [],
+        myHand: null,
+        policyPreview: null,
+        myInvestigation: null,
+      });
+    }
+  });
+
   it('the played fixtures reach every phase, a policy peek and an investigation', () => {
     expect(new Set(states.map((state) => state.phase.kind))).toEqual(new Set(SECRETHITLER_PHASES));
     expect(

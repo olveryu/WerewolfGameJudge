@@ -82,7 +82,10 @@ describe('RoomSeatBoard scene layer', () => {
 
   it('offers to take an open seat while unseated', () => {
     renderBoard([seat(0, null)]);
-    expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/入座/);
+    const openSeat = screen.getByTestId(TESTIDS.seatTilePressable(0));
+    expect(openSeat).toHaveAccessibleName(/入座/);
+    expect(openSeat).not.toHaveTextContent('入座');
+    expect(openSeat.querySelector('svg')).toBeInTheDocument();
   });
 
   it('distinguishes a controlled bot from a red-ringed player without a warning', () => {
@@ -112,10 +115,11 @@ describe('RoomSeatBoard scene layer', () => {
     ]);
     expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/房主/);
     expect(screen.getByTestId(TESTIDS.seatTile(1))).toContainElement(screen.getByText('我'));
-    expect(screen.getByTestId(TESTIDS.seatTilePressable(2))).toContainElement(
-      screen.getByText('换座'),
-    );
-    expect(screen.getByTestId(TESTIDS.seatTilePressable(2))).toHaveAccessibleName(/换座/);
+    const openSeat = screen.getByTestId(TESTIDS.seatTilePressable(2));
+    expect(openSeat).not.toHaveTextContent('换座');
+    expect(openSeat).toHaveAccessibleName(/换座/);
+    expect(openSeat.querySelector('svg')).toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(3)).querySelector('svg')).toBeNull();
     expect(screen.getByTestId(TESTIDS.seatTilePressable(3))).not.toHaveAccessibleName(/入座|换座/);
   });
 

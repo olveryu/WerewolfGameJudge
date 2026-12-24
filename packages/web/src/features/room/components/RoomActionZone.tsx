@@ -35,16 +35,13 @@ import {
   type RoomZoneSection,
 } from '@/features/room/model/RoomActionZone';
 import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
-import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
+import {
+  requireSeatPlayer,
+  type RoomSeatDataSource,
+} from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
-import {
-  AbilityStatus,
-  intelPlayer,
-  IntelSubject,
-  IntelVerdict,
-  RecognitionList,
-} from './PrivateIntel';
+import { AbilityStatus, IntelSubject, IntelVerdict, RecognitionList } from './PrivateIntel';
 
 /** A confirm key ignores presses this long after it appears, so a double tap cannot submit. */
 export const ZONE_CONFIRM_ARM_DELAY_MS = 400;
@@ -337,7 +334,7 @@ function ZoneSection({
         <div className={textClass('room-action-target')}>
           <IntelSubject
             seat={section.illustration.subject.seat}
-            player={intelPlayer(seats, section.illustration.subject.seat)}
+            player={requireSeatPlayer(seats, section.illustration.subject.seat)}
           />
           <strong>{section.illustration.subject.label}</strong>
         </div>
@@ -562,7 +559,9 @@ function ZoneNotice({
               uncertainPair={illustration?.uncertainPair}
             />
           )}
-          {verdict && <IntelVerdict player={intelPlayer(seats, verdict.seat)} verdict={verdict} />}
+          {verdict && (
+            <IntelVerdict player={requireSeatPlayer(seats, verdict.seat)} verdict={verdict} />
+          )}
           {abilityAvailable !== undefined && (
             <AbilityStatus available={abilityAvailable} text={interaction.text} />
           )}

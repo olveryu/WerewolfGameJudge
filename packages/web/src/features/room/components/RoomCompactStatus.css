@@ -2,7 +2,7 @@
   position: relative;
   min-width: 0;
   padding: var(--space-small) var(--space-medium);
-  background: var(--surface-panel-texture) var(--color-primary-a6);
+  background: var(--room-status-paper, var(--surface-panel-texture) var(--color-primary-a6));
   text-align: start;
 }
 
@@ -12,7 +12,7 @@
   inset: 0;
   background: var(--color-text-muted);
   mask: var(--ink-frame);
-  opacity: 0.45;
+  opacity: var(--room-status-frame-opacity, 0.45);
   pointer-events: none;
 }
 
@@ -95,4 +95,29 @@
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
+}
+
+.room-lobby-art + .room-compact-status {
+  display: block;
+  flex: 1;
+  padding: var(--space-small);
+}
+
+.room-lobby-art + .room-compact-status .room-compact-status-heading {
+  display: flex;
+  justify-content: flex-start;
+  color: var(--color-seal);
+  font-weight: var(--weight-normal);
+}
+
+.room-lobby-art + .room-compact-status .room-compact-status-progress {
+  color: inherit;
+  background: transparent;
+  padding-inline: 0;
+}
+
+.room-lobby-art + .room-compact-status .room-compact-status-message {
+  margin-block-start: var(--space-tight);
+  color: var(--color-primary-dark);
+  font-weight: var(--weight-bold);
 }
