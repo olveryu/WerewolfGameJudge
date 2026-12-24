@@ -188,7 +188,7 @@
   overflow-wrap: anywhere;
   padding: var(--space-micro) var(--space-tight);
   border-radius: var(--radius-inset);
-  background: var(--note-highlight);
+  background-color: var(--color-warning-a12);
   color: var(--_press-primary-ink, var(--color-primary));
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);

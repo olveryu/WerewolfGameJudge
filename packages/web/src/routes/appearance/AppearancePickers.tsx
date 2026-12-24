@@ -104,17 +104,17 @@ function PickerCell({
         if (!longPress.consumeClick()) onPress();
       }}
     >
-      <span className="appearance-cell" data-active={showActive}>
+      <span
+        className="appearance-cell"
+        data-active={showActive}
+        style={{
+          '--rarity-color': unlocked && rarity !== null ? RARITY_VISUAL[rarity].color : undefined,
+        }}
+      >
         <span className="appearance-cell-thumb" data-inset={inset} data-locked={!unlocked}>
           {children}
         </span>
-        <span
-          className="appearance-cell-caption"
-          data-locked={!unlocked}
-          style={{
-            '--rarity-color': unlocked && rarity !== null ? RARITY_VISUAL[rarity].color : undefined,
-          }}
-        >
+        <span className="appearance-cell-caption" data-locked={!unlocked}>
           {unlocked ? label : '???'}
         </span>
         {!unlocked && (
