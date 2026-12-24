@@ -119,7 +119,7 @@ describe('GameRoom initialization', () => {
       dispatch(stub, {
         commandId: 'before-init',
         actorUserId: 'host-1',
-        command: { type: 'werewolf.roles.assign' },
+        command: { type: 'werewolf.roles.assign', gameSequence: 0 },
       }),
     ).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
   });
@@ -579,6 +579,28 @@ describe('GameRoom command receipts', () => {
     expect(replay.isReplay).toBe(true);
     expect(replay.result).toEqual(first.result);
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(2);
+
+    const left = requireCommitted(
+      await dispatch(stub, {
+        commandId: 'leave-host',
+        actorUserId: request.actorUserId,
+        command: { type: 'room.seat.leave' },
+      }),
+    );
+    expect(left.result.snapshot.revision).toBe(3);
+    const late = requireCommitted(await dispatch(stub, request));
+    expect(late.isReplay).toBe(true);
+    expect(late.result.commandId).toBe(request.commandId);
+    expect(late.result.snapshot).toEqual(left.result.snapshot);
+    expect(late.result.snapshot.state.display.perspectives.map(({ seat }) => seat)).toEqual([null]);
+    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(3);
+    await runInDurableObject(stub, (_instance, state) => {
+      expect(
+        state.storage.sql
+          .exec("SELECT revision FROM command_receipts WHERE command_id = 'seat-host'")
+          .one(),
+      ).toEqual({ revision: 2 });
+    });
   });
 
   it('advances revision for a committed state event even when JSON values are unchanged', async () => {
@@ -686,7 +708,10 @@ describe('GameRoom command receipts', () => {
     await dispatch(stub, {
       commandId: 'assign-roles',
       actorUserId: 'host-1',
-      command: { type: 'werewolf.roles.assign' },
+      command: {
+        type: 'werewolf.roles.assign',
+        gameSequence: rejectedRequest.command.gameSequence,
+      },
     });
 
     const replay = await dispatch(stub, rejectedRequest);

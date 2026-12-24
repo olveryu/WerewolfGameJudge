@@ -78,7 +78,7 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
     type: 'room.profile.update',
     profile: { displayName: '新名字' },
   },
-  'werewolf.roles.assign': { type: 'werewolf.roles.assign' },
+  'werewolf.roles.assign': { type: 'werewolf.roles.assign', gameSequence: 0 },
   'werewolf.game.restart': { type: 'werewolf.game.restart', gameSequence: 0, wasEnded: false },
   'werewolf.mvp.select': {
     type: 'werewolf.mvp.select',
@@ -101,7 +101,7 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
     type: 'werewolf.config.update',
     templateRoles: ['villager'],
   },
-  'werewolf.review.share': { type: 'werewolf.review.share', allowedSeats: [0] },
+  'werewolf.review.share': { type: 'werewolf.review.share', gameSequence: 0, allowedSeats: [0] },
   'werewolf.lastNightInfo.confirm': { type: 'werewolf.lastNightInfo.confirm', gameSequence: 0 },
   'werewolf.board.nominate': {
     type: 'werewolf.board.nominate',
@@ -110,7 +110,7 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
   },
   'werewolf.board.upvote': { type: 'werewolf.board.upvote', targetUserId: 'user-1' },
   'werewolf.board.withdraw': { type: 'werewolf.board.withdraw' },
-  'werewolf.game.begin': { type: 'werewolf.game.begin' },
+  'werewolf.game.begin': { type: 'werewolf.game.begin', gameSequence: 0 },
   'werewolf.sheriff.register': { type: 'werewolf.sheriff.register', decisionId: '1:sheriff:1' },
   'werewolf.sheriff.cancelRegistration': {
     type: 'werewolf.sheriff.cancelRegistration',
@@ -128,7 +128,7 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
     decisionId: '1:sheriff:2',
   },
   'werewolf.audio.ack': { type: 'werewolf.audio.ack', audioBatchId: 0 },
-  'werewolf.phase.retrySettle': { type: 'werewolf.phase.retrySettle' },
+  'werewolf.phase.retrySettle': { type: 'werewolf.phase.retrySettle', decisionId: '2:Day:3:6000' },
 } as const satisfies {
   readonly [Type in WerewolfPublicCommand['type']]: Extract<
     WerewolfPublicCommand,
@@ -311,8 +311,13 @@ describe('Worker game catalog', () => {
     }
   });
 
-  it('requires a valid game sequence for last-night acknowledgement', () => {
+  it('rejects unscoped host actions instead of applying them to the current game', () => {
     for (const command of [
+      { type: 'werewolf.roles.assign' },
+      { type: 'werewolf.game.begin' },
+      { type: 'werewolf.review.share', allowedSeats: [0] },
+      { type: 'werewolf.phase.retrySettle' },
+      { type: 'werewolf.phase.retrySettle', decisionId: '' },
       { type: 'werewolf.lastNightInfo.confirm' },
       { type: 'werewolf.lastNightInfo.confirm', gameSequence: -1 },
       { type: 'werewolf.lastNightInfo.confirm', gameSequence: 1.5 },

@@ -82,7 +82,7 @@ const PROBES = {
   },
   'werewolf.roles.assign': {
     seat: 0,
-    build: () => ({ type: 'werewolf.roles.assign' }),
+    build: (context) => ({ type: 'werewolf.roles.assign', gameSequence: sequence(context) }),
     hold: 'held',
   },
   'werewolf.game.restart': {
@@ -146,7 +146,11 @@ const PROBES = {
   },
   'werewolf.review.share': {
     seat: 0,
-    build: () => ({ type: 'werewolf.review.share', allowedSeats: [1] }),
+    build: (context) => ({
+      type: 'werewolf.review.share',
+      gameSequence: sequence(context),
+      allowedSeats: [1],
+    }),
     hold: 'held',
   },
   'werewolf.lastNightInfo.confirm': {
@@ -172,7 +176,11 @@ const PROBES = {
     build: () => ({ type: 'werewolf.board.withdraw' }),
     hold: 'held',
   },
-  'werewolf.game.begin': { seat: 0, build: () => ({ type: 'werewolf.game.begin' }), hold: 'held' },
+  'werewolf.game.begin': {
+    seat: 0,
+    build: (context) => ({ type: 'werewolf.game.begin', gameSequence: sequence(context) }),
+    hold: 'held',
+  },
   'werewolf.sheriff.register': {
     seat: 1,
     build: (context) => {
@@ -221,7 +229,7 @@ const PROBES = {
   // The settle clock decides by its own guards; no narrated window carries an expirable deadline.
   'werewolf.phase.retrySettle': {
     seat: 0,
-    build: () => ({ type: 'werewolf.phase.retrySettle' }),
+    build: () => ({ type: 'werewolf.phase.retrySettle', decisionId: 'expired' }),
     hold: { exempt: NOT_SETTLEABLE },
   },
   'werewolf.phase.settleExpired': {

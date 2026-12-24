@@ -354,7 +354,11 @@ export function useWerewolfRoomState(
     gameSequence: state.gameSequence,
     getLastNightInfo: () => buildLastNightInfo(state),
     grantReviewAccess: (allowedSeats, actionKey) =>
-      submit('授权查看复盘', { type: 'werewolf.review.share', allowedSeats }, { actionKey }),
+      submit(
+        '授权查看复盘',
+        { type: 'werewolf.review.share', gameSequence: state.gameSequence, allowedSeats },
+        { actionKey },
+      ),
   });
 
   // ── Host flow ──
@@ -539,9 +543,11 @@ export function useWerewolfRoomState(
     closeSheriffVote: sheriffVote.close,
     mvpSelection: hostFlow.mvpSelection,
     closeMvpSelection: hostFlow.closeMvpSelection,
-    retrySettleKey: commandSubmitKey(WEREWOLF_ACTION_KEYS.retrySettle, '重新推进', (actionKey) =>
-      submit('重新推进', { type: 'werewolf.phase.retrySettle' }, { actionKey }),
-    ),
+    retrySettleKey: commandSubmitKey(WEREWOLF_ACTION_KEYS.retrySettle, '重新推进', (actionKey) => {
+      const decisionId = state.display.retryDecisionId;
+      if (!decisionId) throw new Error('[FAIL-FAST] Missing armed host retry');
+      return submit('重新推进', { type: 'werewolf.phase.retrySettle', decisionId }, { actionKey });
+    }),
     reviewAccess: {
       overlay: review.overlay,
       isGrantVisible: modals.isGrantVisible,

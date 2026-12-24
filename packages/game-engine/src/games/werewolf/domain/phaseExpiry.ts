@@ -13,11 +13,9 @@
  */
 
 import { type CommandContext, commit, type Decision, reject } from '../../../platform/engine';
-import {
-  guardPhaseExpiry,
-  type PhaseExpiryActorChannel,
-} from '../../../platform/room/phaseDeadline';
+import { guardPhaseExpiry } from '../../../platform/room/phaseDeadline';
 import { sheriffDecisionSerial } from '../commands/sheriff';
+import type { WerewolfPublicCommand } from '../commands/types';
 import type { WerewolfDeadlinePhase, WerewolfEffect } from '../effects/types';
 import { isNightStepId } from '../roles/nightStepOrder';
 import { runInlineProgression } from './inlineProgression';
@@ -79,6 +77,11 @@ export function readArmedDeadline(state: GameState): ArmedDeadline | null {
   return null;
 }
 
+/** Bind a host retry to one arming without exposing the private step name. */
+export function retryDecisionId(state: GameState, armed: ArmedDeadline): string {
+  return `${state.gameSequence}:${state.status}:${armed.phaseRevision}:${armed.deadlineAt}`;
+}
+
 /**
  * Settles the armed deadline once it is reached, via the internal
  * settleExpired command only (the scheduled `werewolf.settle.due`
@@ -89,19 +92,22 @@ export function readArmedDeadline(state: GameState): ArmedDeadline | null {
  * The host retry (`werewolf.phase.retrySettle`) runs the same guard
  * sequence and the same dispatch, only on the uncontrolled-user
  * channel: the decide case gates the host first, then calls this
- * with `actorChannel: 'uncontrolledUser'`. It is not an expire send
+ * with the retry command. It is not an expire send
  * — the retry re-drives the current phase's settle, never a
  * client-sent expiry.
  */
 export function decidePhaseExpiry(
   state: GameState,
   context: CommandContext,
-  actorChannel: PhaseExpiryActorChannel = 'system',
+  retry?: Extract<WerewolfPublicCommand, { type: 'werewolf.phase.retrySettle' }>,
 ): Decision<StateAction, WerewolfEffect> {
   const armed = readArmedDeadline(state);
+  if (retry && armed && retry.decisionId !== retryDecisionId(state, armed)) {
+    return reject(REASON_PHASE_NOT_EXPIRABLE);
+  }
   return guardPhaseExpiry<StateAction, WerewolfEffect>(context, {
     phaseRejection: isExpirablePhase(state) ? null : reject(REASON_PHASE_NOT_EXPIRABLE),
-    actorChannel,
+    actorChannel: retry ? 'uncontrolledUser' : 'system',
     deadlineAt: armed === null ? null : armed.deadlineAt,
     notExpiredReason: REASON_DEADLINE_NOT_REACHED,
     dispatch: () => {

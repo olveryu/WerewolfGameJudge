@@ -76,6 +76,7 @@ function Zone({
   return (
     <KeyGroupProvider group={group}>
       <RoomActionZone
+        task={task}
         seats={seatSource([seatViewModel(0), seatViewModel(1, { isBot: true }), seatViewModel(2)])}
         zone={zone}
         onKeyPress={pressKey}
@@ -97,8 +98,12 @@ describe('RoomActionZone', () => {
   });
 
   it('renders nothing while the game asks nothing of the viewer', () => {
-    const { container } = render(<Zone model={{ kind: 'absent' }} />);
+    const report = vi.fn();
+    const { container } = render(
+      <Zone model={{ kind: 'absent' }} task={{ scope: 'hidden', ready: true, report }} />,
+    );
     expect(container).toBeEmptyDOMElement();
+    expect(report).not.toHaveBeenCalled();
   });
 
   it('announces the turn, the step and the seat hint above the keys, and runs a key at once', () => {
@@ -238,7 +243,15 @@ describe('RoomActionZone', () => {
     });
     fireEvent.click(answer);
     expect(press).toHaveBeenCalledOnce();
-    expect(report.mock.calls.flat()).toEqual(['confirm', 'armed', 'confirm', 'guarded', 'armed']);
+    expect(report.mock.calls.flat()).toEqual([
+      'mounted',
+      'confirm',
+      'armed',
+      'mounted',
+      'confirm',
+      'guarded',
+      'armed',
+    ]);
   });
 
   it('returns to the choices on cancel and names a destructive confirm key after its action', () => {

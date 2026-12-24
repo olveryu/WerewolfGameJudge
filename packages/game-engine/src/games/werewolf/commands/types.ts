@@ -22,7 +22,7 @@ export interface WerewolfMvpSelection {
 }
 
 type WerewolfGameCommand =
-  | { readonly type: 'werewolf.roles.assign' }
+  | { readonly type: 'werewolf.roles.assign'; readonly gameSequence: number }
   | {
       readonly type: 'werewolf.game.restart';
       readonly gameSequence: number;
@@ -47,7 +47,11 @@ type WerewolfGameCommand =
       readonly templateRoles: readonly RoleId[];
       readonly rules?: Readonly<GameRuleOverrides>;
     }
-  | { readonly type: 'werewolf.review.share'; readonly allowedSeats: readonly number[] }
+  | {
+      readonly type: 'werewolf.review.share';
+      readonly gameSequence: number;
+      readonly allowedSeats: readonly number[];
+    }
   | { readonly type: 'werewolf.lastNightInfo.confirm'; readonly gameSequence: number }
   | {
       readonly type: 'werewolf.board.nominate';
@@ -56,10 +60,10 @@ type WerewolfGameCommand =
     }
   | { readonly type: 'werewolf.board.upvote'; readonly targetUserId: string }
   | { readonly type: 'werewolf.board.withdraw' }
-  | { readonly type: 'werewolf.game.begin' }
+  | { readonly type: 'werewolf.game.begin'; readonly gameSequence: number }
   | SheriffCommand
   | { readonly type: 'werewolf.audio.ack'; readonly audioBatchId: number }
-  | { readonly type: 'werewolf.phase.retrySettle' };
+  | { readonly type: 'werewolf.phase.retrySettle'; readonly decisionId: string };
 
 export type WerewolfPublicCommand = WerewolfRoomCommand | WerewolfGameCommand;
 

@@ -1,4 +1,6 @@
 import {
+  describeWerewolfStepConfirmation,
+  describeWerewolfViewConfirmation,
   type GameState,
   GameStatus,
   getRoleDisplayName,
@@ -27,7 +29,17 @@ describe('spec-driven night through production commands', () => {
     const game = createGame('预女猎白');
     const wolf = game.findSeatByRole('wolf');
     const target = game.findSeatByRole('villager');
-    submit(game, wolf, { actionKey: 'wolfKill', seats: [target] });
+    const selection = { actionKey: 'wolfKill', seats: [target] };
+    const active = game.getGameState();
+    const projected = projectWerewolfStateForUser(
+      active,
+      wolf === 0 ? active.hostUserId : `player_${wolf}`,
+    );
+    const { step } = readWerewolfView(projected, { seat: wolf, isHost: wolf === 0 });
+    expect(describeWerewolfViewConfirmation(step, selection)).toEqual(
+      describeWerewolfStepConfirmation(active, wolf, selection),
+    );
+    submit(game, wolf, selection);
     const state = game.getGameState();
     for (const seat of [wolf, target, 0, null]) {
       const userId = seat === null ? 'observer' : seat === 0 ? state.hostUserId : `player_${seat}`;
@@ -49,6 +61,18 @@ describe('spec-driven night through production commands', () => {
   it('only releases an authorized report, and never leaks registration or open ballots', () => {
     const game = createGame('预女猎白');
     driveNight(game, {});
+    const { gameSequence } = game.getGameState();
+    expect(
+      game.dispatch({
+        type: 'werewolf.review.share',
+        gameSequence: gameSequence + 1,
+        allowedSeats: [1],
+      }),
+    ).toMatchObject({
+      kind: 'rejected',
+      reason: 'invalid_status',
+    });
+    expect(projectWerewolfStateForUser(game.getGameState(), 'player_1').display.report).toBeNull();
     const state = {
       ...game.getGameState(),
       status: GameStatus.Day,
@@ -70,6 +94,13 @@ describe('spec-driven night through production commands', () => {
     expect(project('player_1').sheriffElection?.registeredSeats).toEqual([1]);
     expect(project('player_1').display.report?.identities).toHaveLength(12);
     expect(project('player_2').display.report).toBeNull();
+    expect(() =>
+      WEREWOLF_VIEW_CODEC.parse({ ...project('player_1'), sheriffElection: registration }),
+    ).toThrow(/viewer seats/);
+    expect(
+      projectWerewolfStateForUser({ ...registered, nightReviewAllowedSeats: [] }, 'player_1')
+        .display.report,
+    ).toBeNull();
     expect(project('observer').display.report?.identities).toHaveLength(12);
     const voting = {
       ...state,
@@ -82,6 +113,9 @@ describe('spec-driven night through production commands', () => {
       },
     } as const;
     const host = projectWerewolfStateForUser(voting, state.hostUserId);
+    expect(() =>
+      WEREWOLF_VIEW_CODEC.parse({ ...host, sheriffElection: voting.sheriffElection }),
+    ).toThrow(/viewer seats/);
     expect(host.sheriffElection?.phase === 'firstVote' && host.sheriffElection.ballots).toEqual({
       0: 2,
     });

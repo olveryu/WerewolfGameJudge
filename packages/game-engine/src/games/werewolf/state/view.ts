@@ -5,7 +5,7 @@ import { finishObject, parseObject } from '../../../platform/protocol/runtimeDec
 import { isBotSeat } from '../../../platform/room/seating';
 import { stepPresentationSchema } from '../../../platform/steps';
 import { GameStatus } from '../domain/models/GameStatus';
-import { readArmedDeadline } from '../domain/phaseExpiry';
+import { readArmedDeadline, retryDecisionId } from '../domain/phaseExpiry';
 import { getWerewolfUserSeat } from '../domain/playerHelpers';
 import type { GameState, SheriffElectionState } from '../domain/protocol/types';
 import { getWerewolfNightReview, type WerewolfNightReview } from '../domain/review/nightReview';
@@ -80,6 +80,7 @@ const display = z.strictObject({
   perspectives: z.array(perspective).min(1),
   progress: z.strictObject({ current: seat, total: seat, label: text }).nullable(),
   deadlineAt: z.int().nonnegative().nullable(),
+  retryDecisionId: text.min(1).max(64).optional(),
   announcements: z.array(
     z.strictObject({
       key: text,
@@ -154,6 +155,7 @@ export function projectWerewolfStateForUser(state: GameState, userId: string): W
     personalDaytimeViews: [...getWerewolfPersonalDaytimeViews(state, seat)],
   }));
   const election = state.sheriffElection;
+  const armed = readArmedDeadline(state);
   const voteProgress = election && getSheriffVoteProgress(election);
   const afterDawn = state.status === GameStatus.Day || state.status === GameStatus.Ended;
   return {
@@ -193,7 +195,8 @@ export function projectWerewolfStateForUser(state: GameState, userId: string): W
     display: {
       perspectives,
       progress: getWerewolfNightProgress(state),
-      deadlineAt: readArmedDeadline(state)?.deadlineAt ?? null,
+      deadlineAt: armed?.deadlineAt ?? null,
+      ...(isHost && armed ? { retryDecisionId: retryDecisionId(state, armed) } : {}),
       announcements: afterDawn
         ? getWerewolfDaytimeAnnouncements(state).filter(
             (entry) => isHost || entry.timing === 'beforeSheriff',
@@ -231,7 +234,12 @@ export const WEREWOLF_VIEW_CODEC = {
       'WerewolfView',
     );
     const visible = new Set(parsed.display.perspectives.map((view) => view.seat));
+    const election = parsed.sheriffElection;
     if (
+      (election?.phase === 'registration' &&
+        election.registeredSeats.some((seat) => !visible.has(seat))) ||
+      ((election?.phase === 'firstVote' || election?.phase === 'runoffVote') &&
+        Object.keys(election.ballots).some((seat) => !visible.has(Number(seat)))) ||
       visible.size !== parsed.display.perspectives.length ||
       Object.values(parsed.players).some(
         (player) => player?.role != null && !visible.has(player.seat),

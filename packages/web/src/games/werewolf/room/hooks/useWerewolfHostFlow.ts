@@ -99,9 +99,17 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
     (action: WerewolfHostControlAction, actionKey: string) => {
       switch (action) {
         case 'prepareToFlip':
-          return submit('分配角色', { type: 'werewolf.roles.assign' }, { actionKey });
+          return submit(
+            '分配角色',
+            { type: 'werewolf.roles.assign', gameSequence: state.gameSequence },
+            { actionKey },
+          );
         case 'startGame':
-          return submit('开始游戏', { type: 'werewolf.game.begin' }, { actionKey });
+          return submit(
+            '开始游戏',
+            { type: 'werewolf.game.begin', gameSequence: state.gameSequence },
+            { actionKey },
+          );
         case 'restart':
           return resetAudioThenSubmit(
             '重新开始',

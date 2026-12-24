@@ -285,7 +285,11 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
         await click(within(picker).getByRole('button', { name: '确认（1人）' }));
         await waitFor(() =>
           expect(mock.dispatch).toHaveBeenCalledWith(
-            { type: 'werewolf.review.share', allowedSeats: [0] },
+            {
+              type: 'werewolf.review.share',
+              gameSequence: mock.state.gameSequence,
+              allowedSeats: [0],
+            },
             expect.anything(),
           ),
         );
@@ -460,7 +464,11 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       await click(within(picker).getByRole('button', { name: '确认（1人）' }));
       await waitFor(() =>
         expect(mock.dispatch).toHaveBeenCalledWith(
-          { type: 'werewolf.review.share', allowedSeats: [1] },
+          {
+            type: 'werewolf.review.share',
+            gameSequence: mock.state.gameSequence,
+            allowedSeats: [1],
+          },
           expect.anything(),
         ),
       );

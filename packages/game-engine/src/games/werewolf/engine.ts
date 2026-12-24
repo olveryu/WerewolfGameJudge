@@ -178,6 +178,7 @@ function decideWerewolfCommandRules(
     case 'werewolf.roles.assign': {
       const actor = resolveHostActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
+      if (state.gameSequence !== command.gameSequence) return reject('invalid_status');
       return decideHandler(
         state,
         handleAssignRoles({ type: 'ASSIGN_ROLES' }, actor.value.handlerContext, context),
@@ -312,6 +313,7 @@ function decideWerewolfCommandRules(
     case 'werewolf.review.share': {
       const actor = resolveHostActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
+      if (state.gameSequence !== command.gameSequence) return reject('invalid_status');
       return decideHandler(
         state,
         handleShareNightReview(
@@ -370,6 +372,7 @@ function decideWerewolfCommandRules(
     case 'werewolf.game.begin': {
       const actor = resolveHostActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
+      if (state.gameSequence !== command.gameSequence) return reject('invalid_status');
       return decideHandler(
         state,
         handleBeginSpecNight(actor.value.handlerContext.state),
@@ -399,7 +402,7 @@ function decideWerewolfCommandRules(
     case 'werewolf.phase.retrySettle': {
       const actor = resolveHostActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
-      return decidePhaseExpiry(state, context, 'uncontrolledUser');
+      return decidePhaseExpiry(state, context, command);
     }
     case 'werewolf.growth.applyRosterLevels': {
       const actor = resolveSystemActor(state, context);

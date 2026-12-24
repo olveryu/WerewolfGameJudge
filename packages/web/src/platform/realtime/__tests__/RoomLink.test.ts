@@ -168,13 +168,15 @@ describe('RoomLink diagnostics', () => {
     ]);
   });
 
-  it('omits stroke and reaction traffic including restored sends and cancellation', async () => {
+  it('omits frequent traffic including restored sends and cancellation', async () => {
     const harness = createLinkHarness();
     const record = captureRoomEvents();
     for (const type of [
       'drawguess.stroke.add',
       'drawguess.reaction.send',
       'drawbluff.reaction.submit',
+      'drawguess.guess.submit',
+      'spotmatch.card.claim',
     ]) {
       harness.outboxStorage.save({
         roomCode: context.roomCode,
@@ -188,7 +190,7 @@ describe('RoomLink diagnostics', () => {
       });
     }
     await harness.goLive();
-    expect(commandFramesSent(harness.sockets.latest())).toHaveLength(3);
+    expect(commandFramesSent(harness.sockets.latest())).toHaveLength(5);
     harness.link.close();
     expect(record.mock.calls.some(([, event]) => 'commandId' in event)).toBe(false);
   });

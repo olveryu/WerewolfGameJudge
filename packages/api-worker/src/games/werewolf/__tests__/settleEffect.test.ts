@@ -12,6 +12,7 @@
 import {
   type GameState,
   GameStatus,
+  projectWerewolfStateForUser,
   readArmedDeadline,
   REASON_DEADLINE_NOT_REACHED,
   REASON_PHASE_NOT_EXPIRABLE,
@@ -98,9 +99,10 @@ function acknowledgeFixtureAudio(state: GameState, nowMs: number): GameState {
 
 /** Use the current commands to arm the real shared wolf-vote deadline. */
 function armedWolfVoteState(onArmed?: (effect: WerewolfSettleDueEffect) => void): GameState {
+  const ready = baseState();
   let state = dispatchPublicFixture(
-    { ...baseState(), status: GameStatus.Ready },
-    { type: 'werewolf.game.begin' },
+    { ...ready, status: GameStatus.Ready },
+    { type: 'werewolf.game.begin', gameSequence: ready.gameSequence },
     'host',
     1000,
   );
@@ -300,6 +302,32 @@ describe('Werewolf settle effect', () => {
           },
         ).kind,
       ).toBe('reject');
+    }
+  });
+
+  it('does not let a late host retry settle a new game or the following result display', async () => {
+    const vote = sheriffVoteState();
+    const { retryDecisionId } = projectWerewolfStateForUser(vote, 'host').display;
+    if (!retryDecisionId) throw new Error('Expected an armed vote');
+    expect(projectWerewolfStateForUser(vote, 'u2').display.retryDecisionId).toBeUndefined();
+    const closing = settleContext(vote);
+    await handleWerewolfEffect(settleEffectFor(vote), closing.context);
+    const result = closing.box.current;
+    expect(result.sheriffElection).toMatchObject({ phase: 'result', deadline: 11000 });
+    for (const current of [result, { ...vote, gameSequence: vote.gameSequence + 1 }]) {
+      expect(
+        werewolfWorkerModule.decidePublic(
+          current,
+          { type: 'werewolf.phase.retrySettle', decisionId: retryDecisionId },
+          {
+            actor: { kind: 'user', userId: 'host' },
+            controlledSeat: null,
+            nowMs: 11000,
+            commandId: 'late-retry',
+            randomSeed: 'fixture',
+          },
+        ),
+      ).toMatchObject({ kind: 'reject', reason: REASON_PHASE_NOT_EXPIRABLE });
     }
   });
 
@@ -509,12 +537,19 @@ describe('Werewolf settle effect', () => {
     const effects: WerewolfSettleDueEffect[] = [];
     const state = armedWolfVoteState((effect) => effects.push(effect));
     expect(effects).toHaveLength(1);
-    await checkSettleArming(state, effects[0], {
-      gameSequence: state.gameSequence + 1,
-      phase: 'seerCheck',
-      phaseRevision: 99,
-      deadlineAt: DEADLINE_AT + 1,
-    });
+    const { retryDecisionId } = projectWerewolfStateForUser(state, state.hostUserId).display;
+    if (!retryDecisionId) throw new Error('Expected an armed host retry');
+    await checkSettleArming(
+      state,
+      effects[0],
+      {
+        gameSequence: state.gameSequence + 1,
+        phase: 'seerCheck',
+        phaseRevision: 99,
+        deadlineAt: DEADLINE_AT + 1,
+      },
+      retryDecisionId,
+    );
     // A deadline that was cleared (vote retracted) is stale too.
     const nightState = state.nightState;
     if (nightState === null) throw new Error('Expected the active night state');

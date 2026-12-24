@@ -60,7 +60,7 @@ describe('useWerewolfHostFlow', () => {
 
   it('submits game start without preparing audio in the host command', async () => {
     const { result, submit, audio } = renderFlow(
-      buildWerewolfTestState({ status: GameStatus.Assigned }),
+      buildWerewolfTestState({ status: GameStatus.Assigned, gameSequence: 3 }),
     );
     expect(result.current.hostControlConfirmations.startGame).toEqual({
       title: '开始游戏？',
@@ -69,7 +69,7 @@ describe('useWerewolfHostFlow', () => {
     await act(async () => result.current.onHostControl('startGame', HOST_ACTION_KEYS.startGame));
     expect(submit).toHaveBeenCalledWith(
       '开始游戏',
-      { type: 'werewolf.game.begin' },
+      { type: 'werewolf.game.begin', gameSequence: 3 },
       {
         actionKey: 'start-game',
       },
