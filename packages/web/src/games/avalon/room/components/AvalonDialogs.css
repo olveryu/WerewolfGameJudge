@@ -6,14 +6,6 @@
   text-align: center;
 }
 
-.avalon-dialog-hint {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  text-align: center;
-}
-
 .avalon-dialog-actions {
   display: flex;
   flex-direction: column;

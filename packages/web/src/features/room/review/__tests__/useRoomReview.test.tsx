@@ -129,7 +129,7 @@ describe('useRoomReview dialog', () => {
     act(() => entry.onPress());
     expect(screen.getByTestId(TESTIDS.roomReviewDialog)).toBeTruthy();
     expect(screen.getByText('本局复盘')).toBeTruthy();
-    expect(screen.getByText('🌙 第一夜 · 夜报')).toBeTruthy();
+    expect(screen.getByText('第一夜 · 夜报')).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText('关闭详情'));
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());

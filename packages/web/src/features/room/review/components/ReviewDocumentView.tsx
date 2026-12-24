@@ -1,9 +1,7 @@
 /**
  * One review page. The in-room dialog and the exported image render this
- * same view, so the two cannot drift; `export` mode adds only the image
- * chrome — the share title, the page position of a multi-page document
- * and rounded corners. The dialog already titles the screen, so only the
- * export receives a share title.
+ * same content. The export uses the paginator's print scale and adds
+ * the share title, page position, border and rounded corners.
  */
 import './review.css';
 

@@ -78,6 +78,7 @@ vi.mock('@/features/home/services/announcementReceiptStore', () => ({
   markAnnouncementSeen: vi.fn(),
 }));
 vi.mock('@/games/catalog', () => ({
+  GAME_ROLE_PORTRAITS: [{ image: { gameType: 'werewolf', roleId: 'seer', url: '/seer.webp' } }],
   GAME_MODE_OPTIONS: [] as ClientGameModeOption[],
   GAME_CREATE_OPTIONS: [] as ClientGameModeOption[],
   GAME_HOME_CREATE_OPTIONS: [] as ClientGameModeOption[],

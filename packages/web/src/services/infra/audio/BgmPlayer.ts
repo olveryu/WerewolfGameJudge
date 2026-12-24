@@ -23,7 +23,7 @@
 
 import { shuffleArray } from '@game-judge/game-engine/platform/random';
 
-import { BGM_VOLUME } from '@/features/product/model/BgmCatalog';
+import { BGM_TRACKS, BGM_VOLUME } from '@/features/product/model/BgmCatalog';
 import { isCaughtError } from '@/utils/caughtError';
 import { handleError } from '@/utils/errorPipeline';
 import { audioLog } from '@/utils/logger';
@@ -33,6 +33,26 @@ import { getUnlockedBgmElement } from './webAudioUnlock';
 
 /** Brief silence between playlist tracks so the listener notices the transition. */
 const PLAYLIST_GAP_MS = 2000;
+
+function playbackSource(audio: HTMLAudioElement, url: string): string {
+  const track = BGM_TRACKS.find((entry) => entry.url === url);
+  if (!track || audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')) return url;
+  return track.mp3Url;
+}
+
+function playbackFailureMessage(error: unknown, mediaError: MediaError | null): string {
+  if (isCaughtError(error) && error.name === 'NotAllowedError')
+    return '浏览器阻止了播放，请点音乐按钮重试。';
+  if (mediaError?.code === 2 || (isCaughtError(error) && error.name === 'NetworkError'))
+    return '背景音乐加载中断，请检查网络后重试。';
+  if (
+    mediaError?.code === 3 ||
+    mediaError?.code === 4 ||
+    (isCaughtError(error) && error.name === 'NotSupportedError')
+  )
+    return '无法读取或解码这首音乐，请尝试支持 AAC 或 MP3 的浏览器。';
+  return '背景音乐播放失败，请重试。';
+}
 
 /** BGM player over one reused HTMLAudioElement routed through the shared AudioContext. */
 export class BgmPlayer {
@@ -126,7 +146,7 @@ export class BgmPlayer {
   #play(audio: HTMLAudioElement, attempt: string): void {
     const generation = ++this.#playGeneration;
     const trackIndex = this.#currentIndex;
-    const track = this.#playlist[trackIndex];
+    const track = audio.src;
     audio.play().catch((error: unknown) => {
       const details = {
         attempt,
@@ -134,6 +154,8 @@ export class BgmPlayer {
         track,
         visibility: document.visibilityState,
         audioContextState: this.#routing?.context.state ?? 'unavailable',
+        mediaErrorCode: audio.error?.code,
+        mediaErrorMessage: audio.error?.message,
       };
       if (generation !== this.#playGeneration) {
         if (isCaughtError(error) && error.name === 'AbortError') {
@@ -144,12 +166,13 @@ export class BgmPlayer {
         return;
       }
       audioLog.warn('BGM play request failed; stopping', details, error);
+      const alertMessage = playbackFailureMessage(error, audio.error);
       this.stop();
       handleError(error, {
         label: '背景音乐播放',
         logger: audioLog,
         feedback: 'toast',
-        alertMessage: '背景音乐播放失败，请检查音乐设置后重试。',
+        alertMessage,
         isExpected: (failure) => isCaughtError(failure) && failure.name === 'NotAllowedError',
       });
     });
@@ -205,19 +228,15 @@ export class BgmPlayer {
     void ensureAudioContextRunning();
     routing.gain.gain.value = this.#volume;
 
-    let audio = this.#element;
-    if (!audio) {
-      // Prefer the gesture-authorized element: Android WebView rejects play() on
-      // elements created outside a user gesture.
-      audio = getUnlockedBgmElement() ?? new Audio();
-      audio.src = url;
+    // Android WebView needs the gesture-authorized element, including for format selection.
+    const audio = this.#element ?? getUnlockedBgmElement() ?? new Audio();
+    audio.src = playbackSource(audio, url);
+    if (!this.#element) {
       // createMediaElementSource binds an element permanently; a second call throws.
       const source = routing.context.createMediaElementSource(audio);
       source.connect(routing.gain);
       this.#element = audio;
       this.#sourceNode = source;
-    } else {
-      audio.src = url;
     }
     audio.loop = loop;
     this.#trackEndFired = false;

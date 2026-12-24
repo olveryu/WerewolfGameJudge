@@ -33,6 +33,7 @@ import {
   hostActionTask,
   hostMessageTask,
   hostMovesTask,
+  restartConfirmation,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -225,15 +226,9 @@ export function createUndercoverHostManagement(
     actions.push(
       buildResetToLobbyAction({
         category: state.phase === 'ended' ? 'host' : 'danger',
-        confirmation: {
-          title: '重新开始？',
-          body:
-            state.phase === 'ended'
-              ? '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-              : '保留座位、配置和已用词记录，清除本局并回到准备。本局中止，不结算完成奖励。',
-          tone: 'danger',
-          confirmLabel: '重新开始',
-        },
+        confirmation: restartConfirmation(state.phase === 'ended', {
+          keep: '座位、配置和已用词记录',
+        }),
         submit: controls.restart,
       }),
     );
@@ -343,7 +338,11 @@ export function createUndercoverHostManagement(
               testID: TESTIDS.undercoverAllowRepeated,
               confirmation: {
                 title: '允许重复词对？',
-                body: '词库里没有未使用词对。只对下一局生效，之后各局仍按去重设置。',
+                body: '词库里没有未使用词对。',
+                facts: [
+                  ['允许重复', '只对下一局生效'],
+                  ['之后各局', '仍按去重设置'],
+                ],
               },
             },
             controls.allowRepeated,

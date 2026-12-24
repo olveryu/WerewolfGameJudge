@@ -10,6 +10,7 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { useState } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import {
   RoomWaitingCard,
@@ -20,10 +21,6 @@ import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomS
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
-import IconBookOutline from '~icons/ion/book-outline';
-import IconEyeOutline from '~icons/ion/eye-outline';
-import IconHourglassOutline from '~icons/ion/hourglass-outline';
-import IconSwapHorizontalOutline from '~icons/ion/swap-horizontal-outline';
 
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import { StoryRelayGallery } from './StoryRelayGallery';
@@ -52,7 +49,7 @@ function getStoryRelayWaitingCard(
   if (state.phase === 'dealing') {
     return {
       tone: 'neutral',
-      icon: <IconHourglassOutline />,
+      icon: <ActionArt name="sand" />,
       title: '正在抽题',
       keepOnline: false,
     };
@@ -61,14 +58,14 @@ function getStoryRelayWaitingCard(
     return state.phase === 'transition'
       ? {
           tone: 'neutral',
-          icon: <IconEyeOutline />,
+          icon: <ActionArt name="eye" />,
           title: '全部收稿',
           detail: '等待下一阶段',
           keepOnline: false,
         }
       : {
           tone: 'neutral',
-          icon: <IconEyeOutline />,
+          icon: <ActionArt name="eye" />,
           title: '旁观中',
           detail: '等待故事揭晓',
           keepOnline: false,
@@ -82,7 +79,7 @@ function getStoryRelayWaitingCard(
     const isLast = state.completedAt !== null;
     return {
       tone: 'neutral',
-      icon: isLast ? <IconBookOutline /> : <IconSwapHorizontalOutline />,
+      icon: isLast ? <ActionArt name="book" /> : <ActionArt name="cards" />,
       title: '本棒已结束',
       detail: isLast ? '所有故事写完，马上揭晓。' : '马上交换任务，请不要透露刚才看到的内容。',
       selfStatus: entry.kind === 'empty' ? '已交空白' : '已收稿',

@@ -198,6 +198,7 @@ function FieldView({
         <div>
           <GameSettingsChoice
             title={spec.label}
+            icon="time"
             hint={spec.hint}
             options={spec.values.map((candidate) => {
               const option = toChoiceValue(candidate, fieldKey);
@@ -226,6 +227,7 @@ export function GameConfigForm<TConfig extends object>({
   countDrafts,
   issue,
   optionPictures,
+  fieldArt,
   onFieldChange,
   onCountDraftChange,
   onStepCount,
@@ -238,6 +240,8 @@ export function GameConfigForm<TConfig extends object>({
   readonly issue: ConfigValidationIssue<TConfig> | null;
   /** Pictures for the tiles of `choiceSet` fields; a field without any shows its words alone. */
   readonly optionPictures?: Partial<Readonly<Record<keyof TConfig, OptionPictures>>>;
+  /** Decorative only; the schema and controls own every label and consequence. */
+  readonly fieldArt?: Partial<Readonly<Record<keyof TConfig, ReactNode>>>;
   readonly onFieldChange: (key: keyof TConfig, value: ConfigFieldValue) => void;
   readonly onCountDraftChange: (key: keyof TConfig, text: string) => void;
   readonly onStepCount: (key: keyof TConfig, delta: number) => void;
@@ -251,7 +255,7 @@ export function GameConfigForm<TConfig extends object>({
         const spec: AnyConfigFieldSpec = schema.fields[key];
         const issueMessage = issue !== null && issue.field === key ? issue.message : null;
         const value = readFieldValue(config, key);
-        return (
+        const field = (
           <FieldView
             key={key}
             gameType={gameType}
@@ -265,6 +269,15 @@ export function GameConfigForm<TConfig extends object>({
             onDraftChange={(text) => onCountDraftChange(key, text)}
             onStep={(delta) => onStepCount(key, delta)}
           />
+        );
+        const art = fieldArt?.[key];
+        return art === undefined || spec.kind === 'fixed' ? (
+          field
+        ) : (
+          <div className="game-settings-illustrated" key={key}>
+            {art}
+            {field}
+          </div>
         );
       })}
       {issue !== null && issue.field === null && (

@@ -70,9 +70,14 @@ function roundTimeline(game: DecryptoGame): ReviewTimelineStep[] {
       lines.push([
         {
           kind: 'text',
-          text: `${DECRYPTO_TEAM_NAMES[team]}线索：${entry.clues.join(' / ')}`,
+          text: `${DECRYPTO_TEAM_NAMES[team]}线索：`,
           tone: DECRYPTO_TEAM_TONES[team],
         },
+        ...entry.clues.map((clue, index): ReviewInline => ({
+          kind: 'tag',
+          text: `${index + 1} · ${clue}`,
+          tone: DECRYPTO_TEAM_TONES[team],
+        })),
       ]);
       lines.push(guessLine(`${DECRYPTO_TEAM_NAMES[team]}解码`, entry.decode, entry.code));
       if (entry.intercept !== null)
@@ -97,9 +102,14 @@ function tiebreakTimeline(game: DecryptoGame): ReviewTimelineStep | null {
     return [
       {
         kind: 'text',
-        text: `${DECRYPTO_TEAM_NAMES[team]}：${guesses.join('、')} · `,
+        text: `${DECRYPTO_TEAM_NAMES[team]}：`,
         tone: DECRYPTO_TEAM_TONES[team],
       },
+      ...guesses.map((guess, index): ReviewInline => ({
+        kind: 'tag',
+        text: `${index + 1} · ${guess}`,
+        tone: DECRYPTO_TEAM_TONES[team],
+      })),
       {
         kind: 'tag',
         text: `${correctCount} / ${guesses.length} 判定正确`,
@@ -129,6 +139,7 @@ export function toDecryptoReviewDocument(input: {
   const game = state.phase.game;
   if (game.outcome === null || game.keywords === null)
     throw new Error('[FAIL-FAST] Decrypto ended review is missing its outcome or keywords');
+  const { keywords } = game;
   const history = roundTimeline(game);
   const tiebreak = tiebreakTimeline(game);
   if (tiebreak !== null) history.push(tiebreak);
@@ -155,10 +166,12 @@ export function toDecryptoReviewDocument(input: {
           },
           {
             kind: 'facts',
-            items: [
-              { label: '蓝队关键词', value: game.keywords.blue.join(' · ') },
-              { label: '紫队关键词', value: game.keywords.purple.join(' · ') },
-            ],
+            items: DECRYPTO_TEAMS.flatMap((team) =>
+              keywords[team].map((word, index) => ({
+                label: `${DECRYPTO_TEAM_NAMES[team]}关键词 ${index + 1}`,
+                value: word,
+              })),
+            ),
           },
           { kind: 'section', title: '对局记录' },
           { kind: 'timeline', steps: history },

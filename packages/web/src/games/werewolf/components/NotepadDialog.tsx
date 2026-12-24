@@ -6,6 +6,7 @@ import './NotepadDialog.css';
 import '@/games/werewolf/components/faction.css';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { PanelDialog } from '@/components/PanelDialog';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { TextArea } from '@/components/TextArea';
@@ -17,7 +18,6 @@ import { type ActiveWerewolfNotepadRoom, useNotepad } from '@/games/werewolf/hoo
 import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
-import IconClipboardOutline from '~icons/ion/clipboard-outline';
 import IconSparklesOutline from '~icons/ion/sparkles-outline';
 import IconTrashOutline from '~icons/ion/trash-outline';
 
@@ -103,7 +103,7 @@ export function NotepadDialog({
 
       <section className="notepad-public">
         <PlacedHeading className="notepad-public-label">
-          <IconClipboardOutline aria-hidden /> 记录
+          <InkIcon name="pen" /> 记录
         </PlacedHeading>
         <div className="notepad-public-row">
           <TextArea

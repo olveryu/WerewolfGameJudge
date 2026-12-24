@@ -5,9 +5,11 @@
  * no quick start.
  */
 import {
+  DEFAULT_SECRETHITLER_CONFIG,
   SECRETHITLER_MAX_PLAYERS,
   SECRETHITLER_MIN_PLAYERS,
 } from '@game-judge/game-engine/games/secrethitler/public';
+import { DEFAULT_TOOLBOX_CONFIG } from '@game-judge/game-engine/games/toolbox/public';
 import {
   WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION,
   WEREWOLF_SHERIFF_ELECTION_ORDER,
@@ -18,7 +20,8 @@ import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/prot
 import { defineGameRules, type GameRulesDoc } from '@/components/GameRules';
 import { AVALON_RULES } from '@/games/avalon/rules';
 import { FIBKING_RULES } from '@/games/fibking/rules';
-import { SECRETHITLER_RULES } from '@/games/secrethitler/rules';
+import { SECRETHITLER_RULES, secrethitlerRoomRules } from '@/games/secrethitler/rules';
+import { toolboxRoomRules } from '@/games/toolbox/rules';
 import {
   buildWerewolfRoomRules,
   getWerewolfRoomRulesDoc,
@@ -56,6 +59,18 @@ function docOf(gameType: GameType): GameRulesDoc {
 }
 
 describe('game rules docs', () => {
+  it('only teaches tools that are enabled in this room', () => {
+    const identity = collectRuleTexts(
+      toolboxRoomRules({ ...DEFAULT_TOOLBOX_CONFIG, tools: ['identity'] }),
+    ).join('');
+    expect(identity).toContain('查看身份');
+    expect(identity).not.toMatch(/骰子|骰盅/);
+    const dice = collectRuleTexts(
+      toolboxRoomRules({ ...DEFAULT_TOOLBOX_CONFIG, tools: ['dice'] }),
+    ).join('');
+    expect(dice).toContain('骰盅');
+    expect(dice).not.toContain('身份');
+  });
   it('has exactly one doc per game type', () => {
     expect(DOC_LIST.map((doc) => doc.gameType).toSorted()).toEqual([...GAME_TYPES].toSorted());
   });
@@ -68,6 +83,24 @@ describe('game rules docs', () => {
     const withoutQuickStart = GAME_TYPES.filter((gameType) => docOf(gameType).quickStart === null);
     expect(withoutQuickStart).toEqual(['toolbox']);
   });
+
+  it.each(GAME_TYPES)(
+    '%s marks the essential rule and one key phrase per perspective',
+    (gameType) => {
+      const doc = docOf(gameType);
+      expect(
+        doc.sections.some((section) =>
+          section.items.some((item) => typeof item.description !== 'string'),
+        ),
+      ).toBe(true);
+      for (const seat of doc.quickStart?.perspectives ?? []) {
+        expect(
+          seat.rows.filter(([, , text]) => typeof text !== 'string'),
+          seat.title,
+        ).toHaveLength(1);
+      }
+    },
+  );
 
   it('keeps the werewolf sheriff order in the one sentence shared with the config hint', () => {
     expect(collectRuleTexts(WEREWOLF_RULES).join('\n')).toContain(WEREWOLF_SHERIFF_ELECTION_ORDER);
@@ -129,12 +162,32 @@ describe('game rules docs', () => {
     expect(collectRuleTexts(FIBKING_RULES).join('\n')).toContain('大聪明在查看身份时就公开');
   });
 
+  it('covers every policy track in the guide but only the current powers in a room', () => {
+    const full = collectRuleTexts(SECRETHITLER_RULES);
+    expect(full).toEqual(expect.arrayContaining(['5–6 人局', '7–8 人局', '9–10 人局']));
+    const policies = (numberOfPlayers: number) =>
+      collectRuleTexts({
+        ...SECRETHITLER_RULES,
+        sections: [secrethitlerRoomRules({ ...DEFAULT_SECRETHITLER_CONFIG, numberOfPlayers })],
+      }).join('');
+    expect(policies(6)).toContain('总统私下查看牌堆顶的 3 张政策');
+    expect(policies(6)).not.toContain('临时总统');
+    expect(policies(7)).toContain('临时总统');
+    expect(policies(9)).toContain('法西斯政策 1 · 调查');
+  });
+
   it('covers the secret hitler veto in the full rules', () => {
     const sections: GameRulesDoc['sections'] = SECRETHITLER_RULES.sections;
     const veto = sections
       .flatMap((section) => section.items)
       .find((item) => item.title === '否决权');
-    expect(veto?.description).toMatch(/五项.*总统同意.*选举失败次数加一/);
+    expect(veto?.description).toEqual({
+      rows: [
+        ['解锁否决权', expect.stringMatching(/五项.*总理可提议否决/)],
+        ['总统同意', '弃置全部手牌，选举失败次数加一。'],
+        ['总统拒绝', '总理必须施行其中一张，本届不能再提否决。'],
+      ],
+    });
     expect(SECRETHITLER_RULES.intro).toContain(
       `${SECRETHITLER_MIN_PLAYERS}–${SECRETHITLER_MAX_PLAYERS} 名玩家`,
     );
@@ -147,7 +200,6 @@ describe('defineGameRules', () => {
     title: '用法',
     heading: '标题',
     intro: '介绍',
-    cover: 'cover.webp',
     facts: [{ label: '骰子', value: '1–20 颗' }],
     quickStart: null,
     sections: [

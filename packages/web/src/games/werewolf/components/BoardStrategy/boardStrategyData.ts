@@ -902,10 +902,12 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     wolfHeadline: s`表白发言强的人，自爆前先判断`,
     wolfStrategy: [
       s`${'wolfGirl'}表白时优先选发言强、难被抗推的玩家：若是平民就成为狼伴侣，白天能替狼队带票`,
-      s`${'wolfGirl'}白天发言环节或被投票放逐后可自爆带走被表白者，但对方可能是神，也可能是自己的狼伴侣，自爆前先从发言判断`,
+      s`${'wolfGirl'}白天发言环节或被投票放逐后可自爆带走被表白者`,
+      s`自爆前先听发言判断：被表白者可能是神，也可能是自己的狼伴侣`,
     ],
     firstNight: [
-      s`${'wolfGirl'}睁眼表白，表白步内可见狼队友座位，选一名非狼队玩家；表白后狼队见面（${'poisoner'}在场，首夜不刀）`,
+      s`${'wolfGirl'}睁眼表白，表白步内可见狼队友座位，选一名非狼队玩家`,
+      s`表白后狼队见面（${'poisoner'}在场，首夜不刀）`,
       s`${'poisoner'}在场首夜无法袭击，狼队空票；${'poisoner'}可正常毒杀`,
       s`${'seer'}查验被表白者仍是好人，表白不改变查验结果`,
     ],

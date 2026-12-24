@@ -233,7 +233,7 @@ export function ToolboxPresetSection({
       <div className="toolbox-identity-saved">
         <Disclosure variant="plain" label="身份方案（可选）">
           <div className="toolbox-identity-saved-body">
-            <p>登录后可保存和使用方案。</p>
+            <p className="ink-aside">登录后可保存和使用方案。</p>
           </div>
         </Disclosure>
       </div>

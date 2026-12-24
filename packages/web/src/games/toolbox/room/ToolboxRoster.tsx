@@ -3,6 +3,7 @@ import './ToolboxRoster.css';
 
 import { Avatar } from '@/components/avatar/Avatar';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import IconPersonRemoveOutline from '~icons/ion/person-remove-outline';
@@ -32,6 +33,7 @@ export function ToolboxRoster({
     <section className="toolbox-roster paperboard-panel">
       <header className="toolbox-roster-heading">
         <PlacedHeading className="toolbox-roster-title">参与名单</PlacedHeading>
+        <span>共 {members.length} 人</span>
       </header>
       <NestedHeadings>
         {([true, false] as const).map((seated) => {
@@ -43,9 +45,14 @@ export function ToolboxRoster({
               <PlacedHeading className="toolbox-roster-group-title">
                 {label} <span>{group.length} 人</span>
               </PlacedHeading>
-              <ul role="list" aria-label={label}>
+              <ul role="list" aria-label={label} className={seated ? 'ink-card' : undefined}>
                 {group.map((member) => (
                   <li key={member.id}>
+                    {seated && (
+                      <span className="ink-number">
+                        <InkIcon name="check" />
+                      </span>
+                    )}
                     <span className="toolbox-roster-portrait" aria-hidden>
                       <Avatar userId={member.id} avatarUrl={member.avatarUrl} size={32} />
                     </span>
@@ -53,6 +60,9 @@ export function ToolboxRoster({
                       {member.name}
                       {member.id === viewerId ? '（你）' : ''}
                     </span>
+                    {isHost && member.id === viewerId && (
+                      <span className="toolbox-roster-host">房主</span>
+                    )}
                     {isHost && !isLocked && member.id !== viewerId && member.seated && (
                       <span className="toolbox-roster-remove">
                         <IconButton

@@ -229,7 +229,11 @@ export function useFibRoomState({
     guessConfirmation.ask({
       context: '大聪明选人',
       title: `指认${formatSeat(seat)}为老实人？`,
-      body: '选择后将公开该座位的身份；选中老实人将直接结束本轮。',
+      body: '选择后将公开该座位的身份。',
+      facts: [
+        ['选中老实人', '公布答案，直接结束本轮。'],
+        ['其他身份', '可以继续指认。'],
+      ],
       confirmLabel: '确认指认',
       actionKey: FIB_GUESS_ACTION_KEY,
       onConfirm: (actionKey) =>

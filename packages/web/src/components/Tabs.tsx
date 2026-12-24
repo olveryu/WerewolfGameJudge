@@ -193,8 +193,15 @@ export function TabPanel({
   readonly testId?: string;
   readonly children: ReactNode;
 }) {
+  const tabs = useTabsContext();
   return (
-    <ArkTabs.Content className="tab-panel" data-fill={fill} value={value} data-testid={testId}>
+    <ArkTabs.Content
+      className="tab-panel"
+      data-fill={fill}
+      value={value}
+      hidden={tabs.value !== value}
+      data-testid={testId}
+    >
       {children}
     </ArkTabs.Content>
   );

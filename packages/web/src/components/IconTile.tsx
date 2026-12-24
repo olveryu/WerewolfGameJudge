@@ -61,10 +61,7 @@ export function IconTile({
   const face = (
     <span className="card-face icon-tile" data-available={available} data-shape={shape}>
       <span className="icon-tile-medal">
-        {/* On a page (`tall`) the tiles sit below larger keys: their medallions step back. */}
-        <IconMedallion tone={tone} quiet={shape === 'tall'}>
-          {icon}
-        </IconMedallion>
+        {shape === 'tall' ? icon : <IconMedallion tone={tone}>{icon}</IconMedallion>}
         {mark}
       </span>
       <span className="icon-tile-label">{label}</span>

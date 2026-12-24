@@ -52,7 +52,9 @@ export function LoadingScreen({
       aria-busy={error === undefined}
       data-testid={TESTIDS.loadingScreen}
     >
-      <AppIcon className="loading-screen-icon" />
+      <div className="loading-screen-mark">
+        <AppIcon className="loading-screen-icon" />
+      </div>
       {error === undefined ? (
         <>
           {/* Not a live region (a transitional state is not announced): the bar is the loading

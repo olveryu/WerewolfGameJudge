@@ -1,15 +1,14 @@
 /** One collapsible public configuration card for every game's room. */
 import './RoomGameSummary.css';
-import '@/components/PaperboardPanel.css';
 
 import { type ReactNode, useId, useState } from 'react';
 
+import { GameFlowStrip, type RuleFlow } from '@/components/GameRules';
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
-import type { RoomGameSetting } from '@/features/room/model/RoomGameSetting';
+import { formatRoomGameTitle, type RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import { TESTIDS } from '@/testids';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconChevronUp from '~icons/ion/chevron-up';
 
 /** Games supply public content and intents, never another header or configuration frame. */
 export function RoomGameSummary({
@@ -35,9 +34,9 @@ export function RoomGameSummary({
   const isCollapsed = userCollapsed ?? collapsed;
   const hasContent = settings.length > 0 || children != null;
   const toggle = () => setUserCollapsed(!isCollapsed);
-  const gameTitle = `${title}（${playerCount}人）`;
+  const gameTitle = formatRoomGameTitle(title, playerCount);
   return (
-    <section className="room-game-summary paperboard-panel" data-testid={testId}>
+    <section className="room-game-summary" data-testid={testId}>
       <div className="room-game-summary-row">
         <PlacedHeading
           className="room-game-summary-title"
@@ -65,8 +64,9 @@ export function RoomGameSummary({
             aria-controls={contentId}
             onClick={toggle}
           >
-            <span className="room-game-summary-chevron">
-              {isCollapsed ? <IconChevronDown aria-hidden /> : <IconChevronUp aria-hidden />}
+            <span className="room-game-summary-chevron" aria-hidden>
+              {isCollapsed ? '展开' : '收起'}
+              {isCollapsed ? <InkIcon name="down" /> : <InkIcon name="up" />}
             </span>
           </Pressable>
         )}
@@ -84,16 +84,25 @@ export function RoomGameSummary({
 }
 
 /** Displays public settings in either the lobby summary or the configuration dialog. */
-export function RoomGameSettings({ settings }: { readonly settings: readonly RoomGameSetting[] }) {
+export function RoomGameSettings({
+  settings,
+  flow,
+}: {
+  readonly settings: readonly RoomGameSetting[];
+  readonly flow?: RuleFlow;
+}) {
   if (settings.length === 0) return null;
   return (
-    <dl className="room-game-summary-settings">
-      {settings.map(({ label, value }) => (
-        <div className="room-game-summary-setting" key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      {flow && <GameFlowStrip flow={flow} />}
+      <dl className="room-game-summary-settings">
+        {settings.map(({ label, value }) => (
+          <div className="room-game-summary-setting" key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }

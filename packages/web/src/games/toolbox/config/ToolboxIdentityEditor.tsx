@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { InkSketch } from '@/components/InkSketch';
 import { closeUnlessUnsaved, PanelDialogSelectBar, PanelOrSubpage } from '@/components/PanelDialog';
 import { Stepper } from '@/components/Stepper';
 import { TextArea } from '@/components/TextArea';
@@ -97,17 +98,22 @@ function IdentityRoleEditor({
 }) {
   const prefix = useId();
   return (
-    <fieldset className="toolbox-identity-role" disabled={isDisabled}>
+    <fieldset className="toolbox-identity-role ink-card" disabled={isDisabled}>
       <legend>身份 {index + 1}</legend>
-      <label htmlFor={`${prefix}-name`}>身份名称</label>
-      <TextField
-        id={`${prefix}-name`}
-        data-testid={TESTIDS.toolboxIdentityNameField}
-        value={role.name}
-        maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
-        autoComplete="off"
-        onChange={(event) => onChange({ ...role, name: event.currentTarget.value })}
-      />
+      <div className="toolbox-identity-title">
+        <InkSketch motif="identity" />
+        <div>
+          <label htmlFor={`${prefix}-name`}>身份名称</label>
+          <TextField
+            id={`${prefix}-name`}
+            data-testid={TESTIDS.toolboxIdentityNameField}
+            value={role.name}
+            maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
+            autoComplete="off"
+            onChange={(event) => onChange({ ...role, name: event.currentTarget.value })}
+          />
+        </div>
+      </div>
       <label htmlFor={`${prefix}-description`}>身份说明（可选）</label>
       <TextArea
         id={`${prefix}-description`}
@@ -281,7 +287,7 @@ function ToolboxIdentitySetupFooter({
         decrementTestId={TESTIDS.gameConfigFieldDecrement('toolbox', 'cardsPerPlayer')}
         incrementTestId={TESTIDS.gameConfigFieldIncrement('toolbox', 'cardsPerPlayer')}
       />
-      <p className="toolbox-identity-summary" aria-live="polite">
+      <p className="ink-aside" aria-live="polite">
         共 {total} 张 ·{' '}
         {requirement === null
           ? '开始时按入座人数核对'

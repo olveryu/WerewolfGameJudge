@@ -37,24 +37,22 @@ export function RoomTaskHeading({
       data-has-content={content === undefined ? undefined : true}
       data-testid={TESTIDS.roomTaskHeading}
     >
-      <div className="room-task-heading-row">
-        <span className="room-task-heading-icon" aria-hidden>
-          {icon}
-        </span>
-        <div className="room-task-heading-copy">
-          <PlacedHeading
-            id={titleId}
-            className="room-task-heading-title"
-            data-testid={TESTIDS.roomTaskHeadingTitle}
-          >
-            {title}
-          </PlacedHeading>
-          {description !== undefined && (
-            <p id={descriptionId} className="room-task-heading-description">
-              {description}
-            </p>
-          )}
-        </div>
+      <span className="room-task-heading-icon" aria-hidden>
+        {icon}
+      </span>
+      <div className="room-task-heading-copy">
+        <PlacedHeading
+          id={titleId}
+          className="room-task-heading-title"
+          data-testid={TESTIDS.roomTaskHeadingTitle}
+        >
+          {title}
+        </PlacedHeading>
+        {description !== undefined && (
+          <p id={descriptionId} className="room-task-heading-description">
+            {description}
+          </p>
+        )}
       </div>
       {content !== undefined && (
         <div className="room-task-heading-content" data-testid={TESTIDS.roomTaskHeadingContent}>

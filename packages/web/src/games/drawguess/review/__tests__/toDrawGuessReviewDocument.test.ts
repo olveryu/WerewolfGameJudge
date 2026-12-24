@@ -83,7 +83,7 @@ describe('toDrawGuessReviewDocument', () => {
     expect(() => assertReviewDocument(document)).not.toThrow();
     expect(document).toMatchObject({
       roundKey: 'game-1',
-      kicker: '🎨 第 1 局 · 终局',
+      kicker: '第 1 局 · 终局',
       fileStem: 'drawguess-ABCD-1',
       footer: '本局复盘由对局记录自动生成',
     });
@@ -108,7 +108,7 @@ describe('toDrawGuessReviewDocument', () => {
     expect(pageOf(document, 'standings').blocks).toEqual([
       {
         kind: 'hero',
-        headline: [{ kind: 'text', text: '第一名 小雨' }],
+        headline: [{ kind: 'text', text: '第一名' }],
         tone: 'highlight',
         stamps: [
           { seat: 1, tone: 'highlight', title: '小雨', caption: '第 1 名', note: '392 分' },
@@ -161,8 +161,13 @@ describe('toDrawGuessReviewDocument', () => {
     const [hero, scoreboard] = pageOf(documentFor(playDrawGuessTestGame([])), 'standings').blocks;
     expect(hero).toMatchObject({
       kind: 'hero',
-      headline: [{ kind: 'text', text: '第一名 阿杰、小雨、机器人3号、机器人4号' }],
-      stamps: [0, 1, 2, 3].map((seat) => ({ seat, caption: '第 1 名', note: '0 分' })),
+      headline: [{ kind: 'text', text: '4 人并列第一' }],
+      stamps: ['阿杰', '小雨', '机器人3号', '机器人4号'].map((title, seat) => ({
+        seat,
+        title,
+        caption: '第 1 名',
+        note: '0 分',
+      })),
     });
     expect(scoreboard).toMatchObject({
       kind: 'scoreboard',

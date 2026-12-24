@@ -109,7 +109,7 @@ export function toPictionaryReviewDocument(input: {
   }
   return {
     roundKey: `round-${state.roundNumber}`,
-    kicker: `🖼️ 第 ${state.roundNumber} 轮 · 画册`,
+    kicker: `第 ${state.roundNumber} 轮 · 画册`,
     fileStem: `pictionary-${roomCode}-${state.roundNumber}`,
     footer: REVIEW_GENERATED_FOOTER,
     pages: state.chains.flatMap((chain, albumIndex) =>

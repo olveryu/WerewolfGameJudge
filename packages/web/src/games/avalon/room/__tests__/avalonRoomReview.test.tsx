@@ -60,7 +60,7 @@ function renderRoom(state: AvalonState, viewerUserId: string) {
 
 function expectAvalonReviewDialog() {
   const dialog = within(screen.getByTestId(TESTIDS.roomReviewDialog));
-  expect(dialog.getByText('🏰 第 1 局 · 终局')).toBeTruthy();
+  expect(dialog.getByText('第 1 局 · 终局')).toBeTruthy();
   expect(dialog.getByText('坏人获胜')).toBeTruthy();
   expect(dialog.getByText('三个任务失败')).toBeTruthy();
   for (const title of ['全员身份', '本局配置', '任务进程']) {

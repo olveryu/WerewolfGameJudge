@@ -10,6 +10,8 @@ import {
 import { randomPick } from '@game-judge/game-engine/platform/random';
 import { useState } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
+import { InkIcon } from '@/components/InkIcon';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
 import { RelayPromptChoices } from '@/features/room/components/RelayPromptChoices';
@@ -18,9 +20,6 @@ import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
-import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
-import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
-import IconCreateOutline from '~icons/ion/create-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryDrawingImage } from './PictionaryDrawingImage';
@@ -84,7 +83,7 @@ function getGuessContext(task: PictionaryTask): GuessContext {
 function getTextTaskCopy(context: GuessContext | null, openingPromptExample: string) {
   if (context === null) {
     return {
-      icon: <IconCreateOutline />,
+      icon: <ActionArt name="quill" />,
       title: '写下一个题目',
       description: '一个词语或短句，下一棒会把它画出来。',
       placeholder: `例如：${openingPromptExample}`,
@@ -93,7 +92,7 @@ function getTextTaskCopy(context: GuessContext | null, openingPromptExample: str
   }
   if (context.kind === 'missed') {
     return {
-      icon: <IconAlertCircleOutline />,
+      icon: <InkIcon name="alert" />,
       title: '上一棒未完成，请自由发挥',
       description: '写一个词语或短句，下一棒会把它画出来。',
       placeholder: `例如：${openingPromptExample}`,
@@ -101,7 +100,7 @@ function getTextTaskCopy(context: GuessContext | null, openingPromptExample: str
     };
   }
   return {
-    icon: <IconChatbubbleEllipsesOutline />,
+    icon: <ActionArt name="speech" />,
     title: '猜猜画的是什么',
     description: undefined,
     placeholder: '写下你的猜测',

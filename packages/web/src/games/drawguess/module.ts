@@ -35,6 +35,7 @@ export const createDrawGuessClientModule = defineClientGameModule<
   config: (define) =>
     define({
       schema: DRAWGUESS_CONFIG_SCHEMA,
+      flow: DRAWGUESS_RULES.quickStart.flow,
       parseRouteParams: parseDrawGuessConfigRouteParams,
       readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'drawguess.config.update', config }),

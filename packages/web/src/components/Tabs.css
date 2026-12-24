@@ -4,7 +4,7 @@
 }
 
 .tabs[data-fill='true'],
-.tab-panel[data-fill='true'] {
+.tab-panel[data-fill='true']:not([hidden]) {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -80,9 +80,7 @@
   }
 }
 
-/* An opened panel fades in once (opacity only, so reduced motion keeps it). Only the open state
-   names the animation: Ark keeps a closing panel shown while an animation runs on it, so a closed
-   panel names none and hides at once. */
+/* Entry only. TabPanel hides the old panel on selection, before Ark finishes its exit check. */
 .tab-panel[data-state='open'] {
   animation: motion-fade-in var(--duration-base) ease-out;
 }
@@ -112,19 +110,21 @@
 }
 
 .tab-list[data-layout='scroll'] .tab-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-/* Segmented: the selected tab is a raised block on an inset track. */
+/* Keep the measured indicator behind the labels, independent of the keyboard ring. */
 .tab-list[data-variant='segmented'] {
   gap: var(--space-micro);
   padding: var(--space-micro);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-inset-shadow);
+  border-block: var(--border-width) solid var(--section-tab-edge, var(--color-border));
+  background: var(--surface-card-texture), var(--section-tab-paper, var(--color-surface));
+}
+
+.tab-list[data-variant='segmented']:where(:not([data-surface='stage'])) .tab {
+  min-height: var(--size-min-touch-target);
+  font-size: var(--font-body);
 }
 
 .tab-list[data-variant='segmented'] .tab {
@@ -132,16 +132,12 @@
   --press-ink: var(--press-tab-segmented-ink);
   --press-grey-muted: var(--press-tab-segmented-muted-grey);
   --press-grey-secondary: var(--press-tab-segmented-secondary-grey);
-  padding: var(--space-small) var(--space-tight);
-  border-radius: var(--radius-inset);
+  padding: var(--space-small) var(--space-micro);
+  border-radius: var(--radius-tight);
 }
 
 /*
- * A horizontal segmented control gives every value the same width (the platform segmented
- * control) and keeps each label on one line. Flex items growing from a zero basis would split a
- * content-sized track evenly and leave the widest label too little room, wrapping
- * it. Values whose labels cannot share the row stack (`orientation="vertical"`); an ellipsis is
- * the last resort for a narrower container than the control was laid out for, never an overlap.
+ * Equal tracks share the height of the longest label, including at enlarged type sizes.
  */
 .tab-list[data-variant='segmented']:not([data-orientation='vertical']) {
   display: grid;
@@ -150,9 +146,8 @@
 }
 
 .tab-list[data-variant='segmented']:not([data-orientation='vertical']) .tab-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 /* Selected tab, checked choice (`SegmentedChoice`): primary type over the Indicator. */
@@ -176,13 +171,33 @@
   --press-grey-secondary: var(--press-tab-segmented-current-secondary-grey);
 }
 
-/* Its shape (a block with a transparent edge, drawn in forced colours) marks the selection. */
-.tab-list[data-variant='segmented'] > .tab-indicator {
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-inset);
-  background-color: var(--color-primary-a15);
-  background-image: var(--surface-button-texture);
-  box-shadow: var(--surface-button-shadow-light);
+.tab-list[data-variant='segmented']:where(:not([data-surface='stage'])) > .tab-indicator {
+  background-color: var(--section-tab-ink, var(--color-primary-a15));
+  mask: var(--section-tab-mask, var(--brush-mask));
+}
+
+.tab-list[data-variant='segmented']:not([data-surface='stage'])
+  .tab:not([data-tone='teamA'], [data-tone='teamB']):is(
+    [aria-selected='true'],
+    [data-state='checked'],
+    [aria-current='page']
+  ) {
+  --rest-tab-mark: var(--section-tab-line, '');
+}
+
+.tab-list[data-variant='segmented'] .tab::after {
+  content: var(--rest-tab-mark, none);
+  position: absolute;
+  inset-inline: var(--space-tight);
+  bottom: var(--space-micro);
+  border-block-end: var(--border-width-highlight) solid var(--color-seal);
+  pointer-events: none;
+}
+
+@media (forced-colors: none) {
+  .tab-list[data-variant='segmented'] .tab::after {
+    mask: var(--brush-mask);
+  }
 }
 
 /*
@@ -243,12 +258,15 @@
  * the stage's type, the checked value filled in it. The stage root names `--stage-key-*`.
  */
 .tab-list[data-variant='segmented'][data-surface='stage'] {
-  border-color: var(--stage-key-edge);
+  border: var(--border-width) solid var(--stage-key-edge);
+  border-radius: var(--radius-tight);
   background: none;
   box-shadow: none;
 }
 
 .tab-list[data-variant='segmented'][data-surface='stage'] .tab {
+  border-radius: var(--radius-tight);
+  padding-inline: var(--space-tight);
   --rest-ink: var(--stage-key-text);
   --press-fill: var(--press-reveal-stage-tab-fill);
   --press-ink: var(--press-reveal-stage-tab-ink);
@@ -257,13 +275,14 @@
 .tab-list[data-variant='segmented'][data-surface='stage'] .tab[data-state='checked'] {
   --rest-fill: var(--stage-key-text);
   --rest-ink: var(--stage-key-on-text);
-  --rest-texture: none;
+  --rest-texture: var(--surface-card-texture);
   --press-fill: var(--press-reveal-stage-tab-checked-fill);
   --press-ink: var(--press-reveal-stage-tab-checked-ink);
 }
 
 /* Underline: the Indicator tints the selected tab and carries a bar in its accent. */
 .tab-list[data-variant='underline'] .tab {
+  font-size: var(--font-body);
   --rest-ink: var(--tab-text);
   --press-fill: var(--press-tab-underline-fill);
   --press-ink: var(--press-tab-underline-ink);
@@ -292,8 +311,17 @@
 }
 
 .tab-list[data-variant='underline'] > .tab-indicator {
-  border-bottom: var(--border-width-thick) solid var(--tab-accent);
   background-color: var(--tab-tint);
+}
+
+.tab-list[data-variant='underline'] > .tab-indicator::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--space-tight);
+  bottom: 0;
+  height: var(--space-tight);
+  background: var(--tab-accent);
+  mask: var(--brush-mask);
 }
 
 /* A tone colours its tab, and — named on the list for the selected tab — the Indicator. */
@@ -331,6 +359,20 @@
  * invisible `::before` keeps each tab a 44px target (Button.css does the same for keys).
  */
 @container style(--density: compact) {
+  .tab-list[data-variant='segmented']:has([aria-current='page']) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
+    gap: var(--space-small);
+  }
+
+  .tab-list[data-variant='segmented'] .tab[aria-current='page'] {
+    --rest-fill: var(--color-pine);
+    --rest-ink: var(--color-text-inverse);
+    --press-fill: var(--press-pine-fill);
+    --press-ink: var(--press-pine-ink);
+    border-block-end: var(--border-width-highlight) solid var(--color-seal);
+  }
+
   .tab-list[data-variant='underline'] .tab,
   .tab-list[data-variant='segmented'] .tab {
     min-height: var(--size-button-sm);

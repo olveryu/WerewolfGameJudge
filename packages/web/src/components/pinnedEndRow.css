@@ -28,6 +28,7 @@
   margin-block-end: calc(-1 * var(--pinned-end-inset));
   padding-block-end: var(--pinned-end-inset);
   background: var(--color-surface);
+  background-image: var(--surface-panel-texture);
 }
 
 .pinned-end-row::before {

@@ -80,7 +80,7 @@
   gap: var(--space-small);
   grid-column: 1 / -1;
   padding-block-start: var(--space-medium);
-  border-top: var(--border-width) solid var(--color-border-light);
+  border-top: var(--border-width) dashed var(--color-border);
 }
 
 .room-menu-danger-group {
@@ -101,7 +101,7 @@
 .room-menu-danger-reason {
   margin: var(--space-micro) 0 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }

@@ -172,16 +172,18 @@ const resolveWerewolfSeatTapIntent = createRoomSeatTapIntentResolver<GameState>(
   getRoomProfileTarget(state.roster, seat),
 );
 
-function buildLastNightInfo(state: GameState): string {
+function buildLastNightInfo(state: GameState) {
   const deaths = state.lastNightDeaths ?? [];
-  const deathText =
-    deaths.length === 0
-      ? '昨夜平安夜'
-      : `昨夜死亡: ${deaths.map((seat) => formatSeat(seat)).join(', ')}`;
   const announcements = getWerewolfDaytimeAnnouncements(state)
     .filter((announcement) => announcement.timing === 'beforeSheriff')
     .map((announcement) => announcement.message);
-  return [deathText, ...announcements].join('\n');
+  return {
+    summary: deaths.length === 0 ? '昨夜平安夜' : `昨夜死亡 ${deaths.length} 人`,
+    facts: [
+      ...deaths.map((seat) => [formatSeat(seat), '昨夜死亡'] as const),
+      ...announcements.map((message, index) => [`公告 ${index + 1}`, message] as const),
+    ],
+  };
 }
 
 export function useWerewolfRoomState(

@@ -2,7 +2,7 @@ import './MediaViewer.css';
 
 import { AppDialog } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
-import IconClose from '~icons/ion/close';
+import { InkIcon } from '@/components/InkIcon';
 
 /**
  * Fullscreen image viewer: the image fills an opaque stage above every page layer, contained
@@ -43,7 +43,7 @@ export function MediaViewer({
               <IconButton
                 variant="on-media"
                 label="关闭"
-                icon={<IconClose aria-hidden />}
+                icon={<InkIcon name="close" />}
                 onClick={onClose}
                 data-testid={closeButtonTestId}
               />

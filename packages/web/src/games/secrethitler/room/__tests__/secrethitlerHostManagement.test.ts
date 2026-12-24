@@ -58,7 +58,7 @@ it('dispatches restart only after confirmation', async () => {
     tone: 'danger',
     confirmLabel: '重新开始',
   });
-  expect(restart.confirmation?.body).toContain('不结算完成奖励');
+  expect(restart.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
   pressRoomKey(restart);
   expect(submit).toHaveBeenCalledWith(
     '重新开始',
@@ -77,7 +77,7 @@ it('warns about the settled round and review before restarting an ended game', a
   const restart = model(state).actions.find((action) => action.key === 'restart');
   assertRoomKeyKind(restart, 'ready');
   expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger' });
-  expect(restart.confirmation?.body).toContain('本局已结算');
+  expect(restart.confirmation?.facts).toContainEqual(['结算', '本局已结算，奖励不会撤销。']);
   expect(restart.confirmation?.body).toContain('复盘');
   pressRoomKey(restart);
   expect(submit).toHaveBeenCalledWith(

@@ -4,31 +4,47 @@
   height: 100vh;
   height: 100dvh;
   background: var(--color-background);
+  background-image: var(--paper-texture);
 }
 
 .gacha-status {
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: var(--space-medium);
   padding: var(--space-large);
 }
 
 .gacha-status-banner {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-small);
-  padding: 0 var(--space-screen-h);
+  margin-inline: var(--space-screen-h);
+  padding: var(--space-medium);
+  background: var(--surface-panel-texture) var(--color-primary-a6);
+}
+
+.gacha-status-banner::before,
+.gacha-empty::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: var(--ink-frame);
+  background: var(--color-text-muted);
+  pointer-events: none;
 }
 
 .gacha-status-message {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   text-align: center;
 }
 
@@ -47,10 +63,22 @@
 }
 
 .gacha-panel {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-large);
   padding-top: var(--space-medium);
+}
+
+.gacha-sketch {
+  width: min(65%, var(--size-pack-stack-height));
+  min-height: 0;
+  color: var(--color-primary);
+}
+
+.gacha-sketch svg {
+  display: block;
+  width: 100%;
+  max-height: calc(var(--size-pack-stack-height) / 2);
 }
 
 .gacha-tab-count {
@@ -63,32 +91,31 @@
   color: var(--_press-text-ink, var(--color-warning-text));
 }
 
-/* The empty pool takes the stack's place, so the keys below do not jump between pools. */
+/* An empty pool sizes to the sketch and instructions, not the unopened artwork. */
 .gacha-empty {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-tight);
   align-items: center;
   justify-content: center;
-  height: calc(var(--size-pack-stack-height) + var(--space-xxlarge));
-  border: var(--border-width) dashed var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-hover);
+  padding-block: var(--space-medium);
+  background-image: var(--surface-panel-texture);
 }
 
 .gacha-empty-title {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  color: var(--color-text);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
 }
 
 .gacha-empty-hint {
   margin: 0;
   padding: 0 var(--space-medium);
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   text-align: center;
   /* Keeps a lone character off the last line (Modern Web Guidance `improve-text-layout-and-legibility`). */
   text-wrap: pretty;
@@ -100,21 +127,31 @@
   gap: var(--space-medium);
 }
 
-/* 开 1 包 and 连开 n 包 share the row, the same key size. */
+/* Share a row when both labels fit, separate rows otherwise. */
 .gacha-keys {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-small);
+}
+
+.gacha-keys > * {
+  flex: 1 1 max-content;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .gacha-shard-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  min-height: var(--size-button-lg);
   align-items: center;
   justify-content: space-between;
   padding: var(--space-small) var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--color-text-muted);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background-image: var(--surface-card-texture);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -142,13 +179,14 @@
 }
 
 .gacha-shard-info {
+  flex-wrap: wrap;
+  min-width: 0;
   gap: var(--space-tight);
 }
 
 .gacha-shard-hint {
-  gap: var(--space-micro);
-  color: var(--_press-muted-ink, var(--color-text-muted));
-  font-size: var(--font-caption);
+  gap: var(--space-small);
+  font-size: var(--font-subtitle);
 }
 
 .gacha-shard-icon {
@@ -156,15 +194,14 @@
 }
 
 .gacha-shard-count {
-  color: var(--_press-warning-ink, var(--color-warning));
-  font-size: var(--font-secondary);
+  overflow-wrap: anywhere;
+  font-size: var(--font-title);
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
 
 .gacha-shard-label {
-  color: var(--_press-muted-ink, var(--color-text-muted));
-  font-size: var(--font-caption);
+  font-size: var(--font-body);
 }
 
 .gacha-meta {
@@ -177,6 +214,6 @@
 
 .gacha-meta-hint {
   color: var(--color-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }

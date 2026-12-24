@@ -13,11 +13,10 @@ import {
 
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
+import { InkIcon } from '@/components/InkIcon';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
-import IconCloseCircle from '~icons/ion/close-circle';
 
 import {
   DECRYPTO_TEAM_NAMES,
@@ -42,8 +41,8 @@ function Mark({
 }) {
   return (
     <span className="decrypto-mark" data-tone={tone}>
-      {tone === 'right' && <IconCheckmarkCircle aria-hidden />}
-      {tone === 'wrong' && <IconCloseCircle aria-hidden />}
+      {tone === 'right' && <InkIcon name="check" />}
+      {tone === 'wrong' && <InkIcon name="close" />}
       {children}
     </span>
   );

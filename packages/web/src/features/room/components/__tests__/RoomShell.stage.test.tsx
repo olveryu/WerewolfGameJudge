@@ -210,6 +210,7 @@ describe('RoomShell stage content', () => {
               {
                 key: 'record',
                 layout: 'cells',
+                settlement: 'outcome',
                 heading: '本局记录',
                 accessibleLabel: '本局记录',
                 cells: [
@@ -271,6 +272,7 @@ describe('RoomShell stage content', () => {
         {
           key: 'election',
           layout: 'cells',
+          settlement: 'outcome',
           heading: '竞选轨道',
           accessibleLabel: '竞选轨道',
           cells: [

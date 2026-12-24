@@ -15,10 +15,12 @@ import {
 
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
+import { InkIcon } from '@/components/InkIcon';
+import { RolePortrait } from '@/components/RolePortrait';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { FactionRoleList, FactionStatBadges } from '@/games/werewolf/components/FactionRoleList';
 import { getKeyRoles } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
-import IconBookOutline from '~icons/ion/book-outline';
 
 import { KeyRoleRow } from './KeyRoleRow';
 
@@ -49,20 +51,41 @@ export function BoardCard({
     <article className="board-card" data-expanded={isOpen}>
       <Disclosure
         variant="header"
+        customMarker
         open={isOpen}
         onOpenChange={(open) => onOpenChange(template.name, open)}
         name={null}
         testId={TESTIDS.boardCardHeader(template.name)}
         header={(headOpen) => (
           <span className="board-card-header">
-            <span className="board-card-title-row">
-              <span className="board-card-title">{template.name}</span>
-              <span className="board-card-players">{getPlayerCount(template.roles)}人</span>
-            </span>
-            <FactionStatBadges roles={template.roles} />
-            {!headOpen && firstKeyRole !== undefined && (
-              <KeyRoleRow keyRoles={[firstKeyRole, ...otherKeyRoles]} specialCount={specialCount} />
+            {firstKeyRole && (
+              <span className="board-card-art">
+                <RolePortrait
+                  image={getRolePortrait(firstKeyRole.roleId)}
+                  size="fill"
+                  loading="lazy"
+                />
+              </span>
             )}
+            <span className="board-card-details">
+              <span className="board-card-title-row">
+                <span className="board-card-title">{template.name}</span>
+                <span className="board-card-fold">
+                  {headOpen ? '收起' : '展开'}
+                  <InkIcon name="down" />
+                </span>
+              </span>
+              <span className="board-card-stats">
+                <span>{getPlayerCount(template.roles)}人</span>
+                <FactionStatBadges roles={template.roles} />
+              </span>
+              {!headOpen && firstKeyRole !== undefined && (
+                <KeyRoleRow
+                  keyRoles={[firstKeyRole, ...otherKeyRoles]}
+                  specialCount={specialCount}
+                />
+              )}
+            </span>
           </span>
         )}
       >
@@ -72,7 +95,7 @@ export function BoardCard({
             roles={template.roles}
             showStats={false}
             onRolePress={onRolePress}
-            showChevrons
+            fill="paper"
           />
           <div
             className="board-card-actions"
@@ -80,17 +103,14 @@ export function BoardCard({
           >
             <Button
               variant={onSelect === undefined ? 'primary' : 'secondary'}
-              size="sm"
               data-testid={TESTIDS.boardCardStrategyButton(template.name)}
               onClick={() => onStrategyPress(template.name)}
             >
-              <IconBookOutline aria-hidden />
               查看攻略
             </Button>
             {onSelect !== undefined && (
               <Button
                 variant="primary"
-                size="sm"
                 data-testid={TESTIDS.boardCardSelectButton(template.name)}
                 onClick={() => onSelect(template.name)}
               >

@@ -183,6 +183,10 @@ describe('Werewolf seat data source', () => {
       revision: 1,
     });
     expect(source.getSeat(0)).toMatchObject({ showLevel, decorationsEnabled });
+    expect(source.getSeat(0).isHost).toBe(
+      status === GameStatus.Unseated || status === GameStatus.Seated,
+    );
+    expect(source.getSeat(1).isHost).toBe(false);
   });
 });
 

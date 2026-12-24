@@ -12,6 +12,7 @@ import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } fr
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { ZONE_CONFIRM_ARM_DELAY_MS } from '@/features/room/components/RoomActionZone';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
@@ -20,8 +21,6 @@ import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { ForeheadCardArt, ForeheadPenalty } from '@/games/forehead/components/ForeheadCardArt';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
-import IconArrowDown from '~icons/ion/arrow-down';
-import IconArrowUp from '~icons/ion/arrow-up';
 
 import { ForeheadCandidates } from './ForeheadCandidates';
 import { ForeheadIdentities, ForeheadPublicTable } from './ForeheadPlayers';
@@ -119,6 +118,18 @@ function TaskHead({
 }) {
   return (
     <div className="forehead-head">
+      <ActionArt
+        name={
+          stage.isMyTurn
+            ? 'mask'
+            : stage.panel.kind === 'solved'
+              ? 'seal'
+              : stage.panel.kind === 'active'
+                ? 'speech'
+                : 'eye'
+        }
+        className="forehead-head-art"
+      />
       <div className="forehead-head-copy">
         <PlacedHeading className="forehead-head-title">{title}</PlacedHeading>
         {(stage.isControlled || note !== null) && (
@@ -248,7 +259,10 @@ function IdentitySection({
 }) {
   return (
     <section className="forehead-section">
-      <PlacedHeading className="forehead-section-title">其他人的身份</PlacedHeading>
+      <PlacedHeading className="forehead-section-title">
+        <ActionArt name="eye" />
+        其他人的身份
+      </PlacedHeading>
       <ForeheadIdentities board={stage.board} others={others} />
     </section>
   );
@@ -287,7 +301,7 @@ function ShowIdentitiesKey({ sections }: { readonly sections: TableSectionRefs }
       data-testid={TESTIDS.foreheadShowIdentities}
     >
       看身份
-      <IconArrowDown aria-hidden />
+      <InkIcon name="down" />
     </Button>
   );
 }
@@ -344,7 +358,7 @@ function TableSections({
             data-testid={TESTIDS.foreheadShowCandidates}
           >
             回候选
-            <IconArrowUp aria-hidden />
+            <InkIcon name="up" />
           </Button>
         </div>
         <ForeheadIdentities board={stage.board} others={others} />
@@ -445,7 +459,10 @@ function ForeheadGuessing({
       after.panel.seat === panel.seat &&
       after.panel.wrongIds.includes(cardId)
     ) {
-      showNoticeToast(`${getForeheadCard(cardId).name}猜错了，+1 💩`, '这张牌已锁定，本局不能再选');
+      showNoticeToast(
+        `${getForeheadCard(cardId).name}猜错了，+1 罚签`,
+        '这张牌已锁定，本局不能再选',
+      );
     }
   };
 
@@ -455,7 +472,7 @@ function ForeheadGuessing({
     : isMyTurn
       ? {
           title: `轮到${isControlled ? ` ${self}` : self}了，问个是非问题`,
-          note: '已自动 +1 💩，听完回答再选',
+          note: '已自动 +1 罚签，听完回答再选',
         }
       : { title: '点牌排除不可能的选项', note: null };
 
@@ -556,3 +573,4 @@ function ForeheadGuessing({
     </RoomTaskFrame>
   );
 }
+import { ActionArt } from '@/components/ActionArt';

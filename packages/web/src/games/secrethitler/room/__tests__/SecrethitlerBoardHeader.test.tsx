@@ -20,6 +20,7 @@ import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
+import { RoomInformationDialog } from '@/features/room/components/RoomInformationDialog';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
 import { roomKeyState } from '@/test-utils/keyGroup';
@@ -48,7 +49,10 @@ import {
 } from '../../assets/secrethitlerVoteImages';
 import { secrethitlerReview } from '../../review/secrethitlerReview';
 import { shouldShowMatchSummary } from '../secrethitlerPresentation';
-import { createSecrethitlerHostManagement } from '../secrethitlerRoomAdapter';
+import {
+  createSecrethitlerHostManagement,
+  createSecrethitlerSeatDataSource,
+} from '../secrethitlerRoomAdapter';
 import {
   buildSecrethitlerBoardStatus,
   SecrethitlerBoardInfo,
@@ -308,7 +312,13 @@ it('shows a pending private investigation only to its president until explicit a
     controlledSeat: seat,
     submit,
   };
-  const { rerender } = render(<SecrethitlerInvestigationResult screen={props} />);
+  const seats = createSecrethitlerSeatDataSource({
+    state,
+    revision: 1,
+    userId: 'host',
+    controlledSeat: seat,
+  });
+  const { rerender } = render(<SecrethitlerInvestigationResult screen={props} seats={seats} />);
   expect(screen.getByRole('dialog', { name: '私密调查结果' })).toBeVisible();
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(submit).not.toHaveBeenCalled();
@@ -321,6 +331,7 @@ it('shows a pending private investigation only to its president until explicit a
   expect(screen.getByRole('dialog', { name: '私密调查结果' })).toBeVisible();
   rerender(
     <SecrethitlerInvestigationResult
+      seats={seats}
       screen={{ ...props, viewModel: getSecrethitlerViewModel(state, null) }}
     />,
   );
@@ -396,9 +407,10 @@ it('explains policy effects without dismissing the room tracks', async () => {
     />,
   );
   await userEvent.click(screen.getByRole('button', { name: /法西斯政策第3张/ }));
-  expect(screen.getByRole('dialog', { name: '法西斯政策 3' })).toHaveTextContent(
-    '混乱自动施行政策时不触发总统权力',
-  );
+  const policy = screen.getByRole('dialog', { name: '法西斯政策 3' });
+  expect(policy).toHaveTextContent('临时总统提名总理');
+  expect(policy).toHaveTextContent('希特勒一旦当选总理');
+  expect(policy).toHaveTextContent('混乱自动施行政策时不触发总统权力');
   await userEvent.click(screen.getByRole('button', { name: '关闭法西斯政策 3' }));
   expect(screen.getByRole('list', { name: '选举失败轨道' })).toBeVisible();
 });
@@ -816,20 +828,34 @@ it('shows private night recognition through the shared view action', async () =>
   expect(zone).toHaveAttribute('data-zone-state', 'notice');
   expect(zone).toHaveTextContent('坏人互认');
   expect(zone).toHaveTextContent('仅你获准查看');
+  const people = within(zone).getAllByRole('listitem');
+  for (const person of people) {
+    expect(within(person).getByRole('img', { name: /号$/ })).toBeVisible();
+    expect(person).toHaveTextContent(/希特勒|法西斯/);
+  }
 });
 
 it('shows public composition in the room dialog without revealing seat identities', async () => {
   const user = userEvent.setup();
   const state = buildSecrethitlerPhaseStates().get('viewing');
   if (state === undefined) throw new Error('Missing viewing fixture');
-  render(<SecrethitlerBoardInfo state={state} embedded />);
+  render(
+    <RoomInformationDialog
+      information="configuration"
+      gameTitle="秘密希特勒"
+      playerCount={state.config.numberOfPlayers}
+      guide={null}
+      configuration={<SecrethitlerBoardInfo state={state} embedded />}
+      onClose={vi.fn()}
+    />,
+  );
   expect(screen.getByText('秘密希特勒（8人）')).toBeVisible();
   expect(screen.queryByRole('button', { name: '展开配置' })).not.toBeInTheDocument();
   expect(screen.getByText('投票方式').nextElementSibling).toHaveTextContent('公投');
   expect(screen.getByText('自由派×5')).toBeInTheDocument();
   expect(screen.getByText('法西斯×2')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /^希特勒/ }));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: '希特勒' })).toBeInTheDocument();
   expect(screen.getByText('胜利条件')).toBeInTheDocument();
   expect(screen.queryByText(/号 ·/)).not.toBeInTheDocument();
 });

@@ -19,7 +19,10 @@ import { useCallback, useState } from 'react';
 
 import type { SubmitKey } from '@/components/keyPress';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { HOST_FLOW_CONFIRM } from '@/features/room/model/hostManagementActions';
+import {
+  HOST_FLOW_CONFIRM,
+  restartConfirmation,
+} from '@/features/room/model/hostManagementActions';
 import type { RoomActionConfirmation } from '@/features/room/model/RoomAction';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
@@ -117,19 +120,17 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
   const hostControlConfirmations: WerewolfHostFlow['hostControlConfirmations'] = {
     prepareToFlip: { title: HOST_FLOW_CONFIRM.assignTitle, body: ASSIGN_CONFIRM_TEXT },
     startGame: { title: START_CONFIRM_TITLE, body: START_CONFIRM_TEXT },
-    restart: {
-      title: '重新开始？',
-      body:
-        state.status === GameStatus.Ended
-          ? state.lastNightInfoConfirmed !== true
-            ? '你尚未确认昨夜信息。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+    restart: restartConfirmation(state.status === GameStatus.Ended, {
+      keep: '座位和板子',
+      warning:
+        state.status !== GameStatus.Ended
+          ? undefined
+          : state.lastNightInfoConfirmed !== true
+            ? '你尚未确认昨夜信息。'
             : !isWerewolfReviewShared(state)
-              ? '你尚未授权玩家查看复盘。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-              : '保留座位和板子，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-          : '保留座位和板子，清除本局并回到准备。本局中止，不结算完成奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
-    },
+              ? '你尚未授权玩家查看复盘。'
+              : undefined,
+    }),
   };
 
   const markAllBotsViewed = useCallback(

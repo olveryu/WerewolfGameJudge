@@ -11,3 +11,25 @@
   background-image: var(--surface-header-texture);
   box-shadow: var(--surface-header-shadow);
 }
+
+.page-header-surface:not([data-tone='admin']) {
+  border-bottom-color: transparent;
+  background-color: var(--color-background);
+  box-shadow: none;
+}
+
+.ink-divider {
+  position: relative;
+}
+
+.page-header-surface::after,
+.ink-divider::after {
+  content: var(--ink-divider-content, '');
+  position: absolute;
+  inset-inline: var(--space-screen-h);
+  bottom: 0;
+  height: var(--border-width-thick);
+  background: var(--color-primary);
+  mask: var(--brush-mask);
+  pointer-events: none;
+}

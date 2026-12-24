@@ -31,6 +31,7 @@ function board(count: number): RoomSeatBoardModel {
   const seats = Array.from({ length: count }, (_, index) => seat(index));
   return {
     source: { count, revision: 1, getSeat: (index) => seats[index]! },
+    emptySeatAction: 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
     onBotSeatLongPress: null,

@@ -14,18 +14,16 @@ import { useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { BottomSheet, SheetTitle } from '@/components/BottomSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { isSheetDocked } from '@/components/sheetSize';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 import { readWindowSize, useViewportWidth } from '@/theme/windowClass';
 import IconAdd from '~icons/ion/add';
-import IconArrowBack from '~icons/ion/arrow-back';
 import IconArrowRedoOutline from '~icons/ion/arrow-redo-outline';
 import IconArrowUndoOutline from '~icons/ion/arrow-undo-outline';
 import IconBackspaceOutline from '~icons/ion/backspace-outline';
 import IconBrushOutline from '~icons/ion/brush-outline';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconClose from '~icons/ion/close';
 import IconColorFillOutline from '~icons/ion/color-fill-outline';
 import IconEllipse from '~icons/ion/ellipse';
 import IconEllipseOutline from '~icons/ion/ellipse-outline';
@@ -140,7 +138,7 @@ function PanelCloseButton({ onClick }: { readonly onClick: () => void }) {
       data-testid={TESTIDS.drawingToolbarPanelCloseButton}
       onClick={onClick}
     >
-      <IconClose aria-hidden />
+      <InkIcon name="close" />
     </button>
   );
 }
@@ -337,7 +335,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                     data-testid={TESTIDS.drawingToolbarColorBackButton}
                     onClick={() => setIsColorPickerVisible(false)}
                   >
-                    <IconArrowBack aria-hidden />
+                    <InkIcon name="back" />
                   </button>
                 )}
                 <AppDialog.Title className="drawing-toolbar-panel-title">
@@ -371,7 +369,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                           style={{ '--rest-fill': entry.value }}
                           onClick={() => chooseColor(entry.value)}
                         >
-                          {isSelected && <IconCheckmark aria-hidden />}
+                          {isSelected && <InkIcon name="check" />}
                         </button>
                       );
                     })}

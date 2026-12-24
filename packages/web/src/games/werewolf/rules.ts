@@ -14,7 +14,6 @@ import {
   WEREWOLF_SHERIFF_ELECTION_ORDER_BRIEF,
 } from '@game-judge/game-engine/games/werewolf/public';
 
-import werewolfArt from '@/assets/game-art/werewolf.webp';
 import {
   defineGameRules,
   type FlowNode,
@@ -23,6 +22,8 @@ import {
   type RuleSection,
 } from '@/components/GameRules';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
+
+import { getFactionName } from './components/roleDisplayUtils';
 
 type WerewolfRoomConfig = Pick<GameState, 'templateRoles' | 'rules'>;
 
@@ -52,7 +53,6 @@ function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
     title: '狼人杀玩法',
     heading: '狼人杀',
     intro: '隐藏身份，通过夜间行动、白天讨论和投票，为自己的阵营争取胜利。',
-    cover: werewolfArt,
     facts: [
       { label: '角色', value: `${getAllRoleIds().length} 个` },
       { label: '预设板子', value: `${PRESET_TEMPLATES.length} 套` },
@@ -73,24 +73,24 @@ function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
           title: '好人',
           art: getRolePortrait('villager'),
           rows: [
-            ['目标', '让狼人全部出局'],
-            ['要做', '发言、查验，投票放逐狼人'],
+            ['goal', '目标', { before: '让', focus: '狼人全部出局' }],
+            ['action', '要做', '发言、查验，投票放逐狼人'],
           ],
         },
         {
           title: '狼人',
           art: getRolePortrait('wolf'),
           rows: [
-            ['目标', '淘汰对手，屠边还是屠城开局前约定'],
-            ['要做', '夜里行动，白天藏好身份'],
+            ['goal', '目标', { focus: '淘汰对手', after: '，屠边还是屠城开局前约定' }],
+            ['action', '要做', '夜里行动，白天藏好身份'],
           ],
         },
         {
           title: '房主',
           art: 'person-outline',
           rows: [
-            ['要做', '配板子、开始、放语音、推进流程'],
-            ['技能', '照自己的身份操作'],
+            ['action', '要做', { before: '配板子、开始、放语音、', focus: '推进流程' }],
+            ['skill', '技能', '照自己的身份操作'],
           ],
         },
       ],
@@ -102,14 +102,20 @@ function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
           {
             icon: 'people-outline',
             title: '好人阵营',
-            description:
-              '通过发言、查验等信息辨认狼人，投票放逐狼人。通常以所有狼人出局为胜利目标。',
+            description: {
+              before: '通过发言、查验等信息辨认狼人，投票放逐狼人。通常以',
+              focus: '所有狼人出局',
+              after: '为胜利目标。',
+            },
           },
           {
             icon: 'moon-outline',
             title: '狼人阵营',
-            description:
-              '隐藏身份、干扰好人判断，通过夜间行动和白天投票淘汰对手。屠边、屠城等胜利条件须在开局前按本桌板子约定。',
+            description: {
+              before: '隐藏身份、干扰好人判断，通过夜间行动和白天投票淘汰对手。',
+              focus: '屠边、屠城',
+              after: '等胜利条件须在开局前按本桌板子约定。',
+            },
           },
           {
             icon: 'flag-outline',
@@ -130,8 +136,11 @@ function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
           {
             icon: 'moon-outline',
             title: '夜间行动',
-            description:
-              '按语音和界面提示行动。只有当前行动角色进行选择或确认，其他玩家等待，避免用言语或动作泄露信息。',
+            description: {
+              before: '按语音和界面提示行动。',
+              focus: '只有当前行动角色',
+              after: '进行选择或确认，其他玩家等待，避免用言语或动作泄露信息。',
+            },
           },
           {
             icon: 'sunny-outline',
@@ -141,8 +150,15 @@ function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
           {
             icon: 'hand-left-outline',
             title: '投票与后续轮次',
-            description:
-              '按本桌约定投票放逐玩家，处理角色技能并判断胜负。未结束时继续下一轮昼夜，后续夜晚由现场主持。',
+            description: {
+              rows: [
+                ['应用负责', '首夜行动、天亮结算和已开启的首日警长竞选。'],
+                [
+                  '现场主持',
+                  '按本桌约定投票放逐玩家，处理角色技能并判断胜负。未结束时继续下一轮昼夜，后续夜晚由现场主持。',
+                ],
+              ],
+            },
           },
         ],
       },
@@ -158,8 +174,11 @@ function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
           {
             icon: 'volume-high-outline',
             title: '房主也是玩家',
-            description:
-              '房主负责配置板子、开始游戏、播放公共语音和推进公共流程；个人技能仍按自己的身份操作。',
+            description: {
+              before: '房主负责配置板子、开始游戏、播放公共语音和推进公共流程；个人技能仍按',
+              focus: '自己的身份',
+              after: '操作。',
+            },
           },
         ],
       },
@@ -214,15 +233,32 @@ export function buildWerewolfRoomRules(
       ],
     };
   }
+  const byFaction = new Map<string, Map<string, number>>();
+  for (const role of gameState.templateRoles) {
+    const faction = getFactionName(role);
+    const members = byFaction.get(faction) ?? new Map<string, number>();
+    const name = getRoleCard(role).displayName;
+    members.set(name, (members.get(name) ?? 0) + 1);
+    byFaction.set(faction, members);
+  }
   return {
     title: '本局规则',
     items: [
       {
         icon: 'people-outline',
         title: `本局板子 · ${getPlayerCount(gameState.templateRoles)} 人`,
-        description: gameState.templateRoles
-          .map((roleId) => getRoleCard(roleId).displayName)
-          .join('、'),
+        description: {
+          rows: Array.from(
+            byFaction,
+            ([faction, members]) =>
+              [
+                faction,
+                Array.from(members, ([name, count]) =>
+                  count > 1 ? `${name} ×${count}` : name,
+                ).join('、'),
+              ] as const,
+          ),
+        },
       },
       {
         icon: 'ribbon-outline',

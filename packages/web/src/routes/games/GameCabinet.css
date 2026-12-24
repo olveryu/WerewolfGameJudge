@@ -1,26 +1,9 @@
 /*
- * The game picker's cabinet (GameCabinet.tsx; values in theme/tokens.css «The game picker's
- * cabinet»). The crown, the plinth and each shelf's bay and board are drawn by the cabinet's own
- * boxes and pseudo-elements; nothing clips. A bay and a board are laid over the boxes' keys (the
- * slot rules below), so a focused key is lifted over them to show its ring whole.
- */
-/*
- * The cabinet's shadow on the page follows its outline (the crown overhangs the body, the plinth is
- * inset), so it is a drop-shadow filter, as in the sample: a box-shadow here would draw the column's
- * rectangle. The filter makes the cabinet a layer of its own.
+ * The first box of each shelf draws the row's paper shading and rule. Keep focus above both.
  */
 .game-cabinet {
   display: block;
   margin: 0 var(--space-cabinet-margin);
-  filter: var(--shadow-cabinet-drop);
-}
-
-.game-cabinet-crown {
-  height: var(--size-cabinet-crown);
-  margin: 0 calc(-1 * var(--space-cabinet-crown-overhang));
-  border-radius: var(--radius-cabinet-crown);
-  background: var(--surface-cabinet-crown);
-  box-shadow: var(--shadow-cabinet-crown);
 }
 
 .game-cabinet-body {
@@ -28,15 +11,6 @@
      their shadows (.game-cabinet-slot). */
   isolation: isolate;
   padding: 0 var(--size-cabinet-side);
-  background: var(--surface-cabinet-body);
-}
-
-.game-cabinet-plinth {
-  height: var(--size-cabinet-plinth);
-  margin: 0 var(--space-cabinet-plinth-inset);
-  border-radius: var(--radius-cabinet-plinth);
-  background: var(--surface-cabinet-plinth);
-  box-shadow: var(--shadow-cabinet-plinth);
 }
 
 /* A shelf: its rows of boxes, between the side panels less the bay's inline padding. Its width
@@ -96,8 +70,7 @@
   inset-block: 0;
   left: calc(-1 * var(--game-cabinet-bay-inline));
   inline-size: calc(100cqi + 2 * var(--game-cabinet-bay-inline));
-  background: var(--cabinet-back);
-  box-shadow: var(--shadow-cabinet-inner);
+  background: radial-gradient(ellipse at bottom, var(--color-primary-a8), transparent 70%);
 }
 
 .game-cabinet-slot::after {
@@ -111,9 +84,10 @@
       (var(--game-cabinet-bay-inline) + var(--size-cabinet-side) - var(--space-cabinet-board-inset))
   );
   block-size: var(--size-cabinet-board);
-  border-radius: var(--radius-cabinet-board);
-  background: var(--surface-cabinet-board);
-  box-shadow: var(--shadow-cabinet-board);
+  background: var(--color-text-muted);
+  mask: var(--ink-rule);
+  mask-size: 100% var(--border-width-highlight);
+  mask-position: top;
 }
 
 /* Which slots start a row follows the columns the shelf's width allows (the queries below). The
@@ -189,8 +163,6 @@
    never shorter than an entry box's least height. Its boards are thicker, each carrying its
    shelf's count. */
 .game-cabinet[data-fill] {
-  --size-cabinet-board: var(--size-cabinet-board-entry);
-
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -212,31 +184,31 @@
 
 .game-cabinet[data-fill] .game-cabinet-row {
   flex: 1;
-  grid-auto-rows: minmax(
-    calc(var(--space-cabinet-bay-top) + var(--size-game-box-entry-min) + var(--size-cabinet-board)),
-    1fr
-  );
+  grid-auto-rows: 1fr;
 }
 
 .game-cabinet[data-fill] .game-cabinet-slot {
   align-items: stretch;
+  padding-bottom: 0;
+}
+
+.game-cabinet[data-fill] .game-cabinet-slot::before,
+.game-cabinet[data-fill] .game-cabinet-slot::after {
+  display: none;
 }
 
 /* Text printed on a slot's board, across the board's front edge (an entry shelf's count). */
 .game-cabinet-label {
-  position: absolute;
-  z-index: var(--layer-cabinet-board-label);
-  inset-inline: 0;
-  bottom: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  block-size: var(--size-cabinet-board);
-  color: var(--cabinet-board-label);
-  font-size: var(--font-caption);
+  min-block-size: var(--size-min-touch-target);
+  gap: var(--space-small);
+  color: var(--color-text);
+  font-family: var(--font-family-print);
+  font-size: var(--font-subtitle);
   font-weight: var(--weight-medium);
-  line-height: var(--line-caption);
-  letter-spacing: var(--letter-cabinet-board-label);
-  text-shadow: var(--shadow-cabinet-board-label);
+  line-height: var(--line-subtitle);
   pointer-events: none;
 }

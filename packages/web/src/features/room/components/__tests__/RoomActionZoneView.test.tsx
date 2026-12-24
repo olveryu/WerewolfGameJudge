@@ -6,6 +6,7 @@ import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPres
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import { keyGroupWrapper, testKeyGroup } from '@/test-utils/keyGroup';
 import { roomMenuDangerSection } from '@/test-utils/roomMenu';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -72,7 +73,12 @@ function Zone({
   const { zone, pressKey } = useRoomActionZone(model, group);
   return (
     <KeyGroupProvider group={group}>
-      <RoomActionZone zone={zone} onKeyPress={pressKey} placement="dock" />
+      <RoomActionZone
+        seats={seatSource([seatViewModel(0), seatViewModel(1, { isBot: true }), seatViewModel(2)])}
+        zone={zone}
+        onKeyPress={pressKey}
+        placement="dock"
+      />
     </KeyGroupProvider>
   );
 }
@@ -241,6 +247,34 @@ describe('RoomActionZone', () => {
     expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument();
   });
 
+  it('only names disclosed seats and does not turn an ambiguous pair into an identity assignment', () => {
+    render(
+      <Zone
+        model={{
+          kind: 'interaction',
+          lookups: [],
+          interaction: {
+            kind: 'notice',
+            portrait: null,
+            title: '视野',
+            text: '候选',
+            isResult: false,
+            illustration: { drawing: 'eye', uncertainPair: true },
+            recognition: { notice: '候选', people: [{ seat: 1 }, { seat: 2 }] },
+            acknowledgeKey: { onClick: press },
+          },
+        }}
+      />,
+    );
+    const list = screen.getByRole('list');
+    expect(within(list).getByLabelText('2号')).toBeVisible();
+    expect(within(list).getByLabelText('3号')).toBeVisible();
+    expect(list).toHaveTextContent('机器人');
+    expect(list).toHaveTextContent('玩家3');
+    expect(list).not.toHaveTextContent(/玩家1|玩家2|梅林|莫甘娜/);
+    expect(press).not.toHaveBeenCalled();
+  });
+
   it('shows a private notice with its one acknowledgement key', () => {
     const acknowledge = vi.fn();
     render(
@@ -259,7 +293,8 @@ describe('RoomActionZone', () => {
         }}
       />,
     );
-    expect(screen.getByRole('heading', { name: '5号是好人' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '查验结果' })).toBeVisible();
+    expect(screen.getByTestId(TESTIDS.roomActionZonePromptMessage)).toHaveTextContent('5号是好人');
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(acknowledge).toHaveBeenCalledOnce();
   });
@@ -482,7 +517,7 @@ describe('RoomActionZone step portrait', () => {
     const result = render(<Zone model={notice(true)} />);
     expectPortraitAtRowEnd(result.container, 'result');
     expect(headOf(result.container)).toContainElement(
-      screen.getByRole('heading', { name: '5号是好人' }),
+      screen.getByTestId(TESTIDS.roomActionZonePromptMessage),
     );
     result.unmount();
     const view = render(<Zone model={notice(false)} />);

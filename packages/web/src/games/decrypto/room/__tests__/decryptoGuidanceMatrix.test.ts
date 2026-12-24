@@ -110,7 +110,12 @@ describe('Decrypto host controls', () => {
     });
     expect(restart?.confirmation).toMatchObject({
       title: '重新开始？',
-      body: '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
+      body: '本局中止，回到准备。',
+      facts: [
+        ['清除', '本局进度'],
+        ['保留', '座位和配置'],
+        ['结算', '不结算完成奖励。'],
+      ],
       confirmLabel: '重新开始',
     });
   });

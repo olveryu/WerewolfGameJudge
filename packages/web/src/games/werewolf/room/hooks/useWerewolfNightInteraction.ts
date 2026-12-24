@@ -1,10 +1,13 @@
 import {
   describeWerewolfStepConfirmation,
   type GameState,
+  isNightStepId,
+  type NightStepId,
   type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
+import type { ActionDrawing } from '@/components/ActionArt';
 import { formatStepCompletion } from '@/features/room/steps/formatStepCompletion';
 import {
   useStepInteraction,
@@ -15,7 +18,56 @@ import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession'
 
 import { deriveWerewolfBottomProgress } from '../werewolfRoomAdapter';
 
-const COPY = defineCopy({ action: '操作' });
+const COPY = defineCopy({
+  action: '操作',
+  attacked: '今晚遇袭',
+  faction: '点座位查验阵营',
+  identity: '点座位查验身份',
+  poison: '点座位选择毒杀目标',
+});
+
+const STEP_ART: Record<NightStepId, ActionDrawing> = {
+  thiefChoose: 'cards',
+  treasureMasterChoose: 'cards',
+  cupidChooseLovers: 'heart',
+  cupidLoversReveal: 'heart',
+  magicianSwap: 'cards',
+  slackerChooseIdol: 'seal',
+  wildChildChooseIdol: 'vines',
+  shadowChooseMimic: 'mask',
+  avengerConfirm: 'sword',
+  eclipseWolfQueenShelter: 'moon',
+  nightmareBlock: 'lock',
+  dreamcatcherDream: 'moon',
+  guardProtect: 'shield',
+  silenceElderSilence: 'hush',
+  votebanElderBan: 'ballot',
+  crowCurse: 'raven',
+  wolfGirlConfess: 'heart',
+  wolfKill: 'claw',
+  scarletWolfKingMark: 'target',
+  seedWolfInfect: 'vines',
+  wolfQueenCharm: 'heart',
+  hiddenWolfReveal: 'eye',
+  witchAction: 'poison',
+  poisonerPoison: 'poison',
+  hunterConfirm: 'weapon',
+  darkWolfKingConfirm: 'weapon',
+  wolfRobotLearn: 'robot',
+  seerCheck: 'orb',
+  mirrorSeerCheck: 'orb',
+  drunkSeerCheck: 'orb',
+  wolfWitchCheck: 'lens',
+  gargoyleCheck: 'lens',
+  pureWhiteCheck: 'eye',
+  psychicCheck: 'lens',
+  awakenedGargoyleConvert: 'mask',
+  piperHypnotize: 'flute',
+  piperHypnotizedReveal: 'flute',
+  awakenedGargoyleConvertReveal: 'mask',
+  seedWolfInfectReveal: 'vines',
+  wolfGirlConfessReveal: 'heart',
+};
 
 /** Connect the shared step controls to the current room and its authoritative command. */
 export function useWerewolfNightInteraction(input: {
@@ -39,6 +91,20 @@ export function useWerewolfNightInteraction(input: {
       roomId: `${input.roomId}:${state.gameSequence}:${effectiveSeat ?? 'spectator'}`,
     },
     resolvePortrait: getRolePortrait,
+    illustrate: ({ stepId, actions }) => {
+      if (!isNightStepId(stepId)) throw new Error(`[FAIL-FAST] Unknown night step: ${stepId}`);
+      const antidote = actions.find(
+        (action) => action.kind === 'direct' && action.key === 'antidote',
+      );
+      const target = antidote?.kind === 'direct' ? antidote.targetSeat : undefined;
+      return {
+        drawing: STEP_ART[stepId],
+        subject: target === undefined ? undefined : { seat: target, label: COPY.attacked },
+        seatInstruction: SEAT_GUIDES[stepId],
+      };
+    },
+    actionDrawing: (action) =>
+      action.key === 'antidote' ? 'antidote' : action.key === 'poison' ? 'poison' : undefined,
     describeConfirmation: (selection) => {
       if (effectiveSeat === null) throw new Error('[FAIL-FAST] Step confirmation without a seat');
       return describeWerewolfStepConfirmation(state, effectiveSeat, selection);
@@ -80,3 +146,17 @@ export function useWerewolfNightInteraction(input: {
     nightStatusLine: completionMessage,
   };
 }
+
+const SEAT_GUIDES: Partial<Record<NightStepId, string>> = defineCopy({
+  seerCheck: COPY.faction,
+  mirrorSeerCheck: COPY.faction,
+  drunkSeerCheck: COPY.faction,
+  witchAction: COPY.poison,
+  poisonerPoison: COPY.poison,
+  wolfKill: '点座位选择袭击目标',
+  guardProtect: '点座位选择守护对象',
+  psychicCheck: '点座位通灵，查验身份',
+  wolfWitchCheck: COPY.identity,
+  gargoyleCheck: COPY.identity,
+  pureWhiteCheck: COPY.identity,
+});

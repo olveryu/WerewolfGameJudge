@@ -1,23 +1,21 @@
-# 桌游盒图的来源与复现
+# 纸裱桌游盒
 
-创建游戏与选择游戏图鉴（入口页、主游戏页、小游戏页）上，每只盒子是一张照片级 3/4 视角的桌游盒渲染图，等比立在柜子层板上（`packages/web/src/features/navigation/model/gameBoxArt.ts`，游戏的 `GameModePresentation.boxArt`）。
+创建页和图鉴共用同一套成品。分类盒和每款游戏各有一张独立的**无字封画**，当前为占位画。正式画稿只需替换 [covers](../../assets/game-box/covers/) 下的同名 WebP，再重新导出。题签、墨框、盒盖、盒脊和阴影由 [paper_box.py](./paper_box.py) 合成，不要交给画师。名称只在正面题签印一次，盒脊保留纸纹、底色和折边，不加文字或装饰字章。旧 `raw/`、`entry-cover/` 是摄影盒档案，不参与当前导出。
 
-- 原图：`assets/game-box/raw/<id>.webp`，`<id>` 是游戏类型；`main`、`mini` 是入口页的两只大盒。竖盒 1024×1280、狼人杀横盒 1536×1024，无损 WebP（生成器给出的 PNG 原样转存）。生成 prompt 与逐张目检规则见 [`prompts.md`](./prompts.md)；入口盒的封面画归档在 `assets/game-box/entry-cover/`。
-- 去底：`cutout.py`。原图是纯白无缝背景上的商品照，盒子整只不透明，接触阴影转成半透明黑，盒身用自身像素的凸包描边，浅色封面（天空、湖面）不会被当成背景挖空。裁切统一为盒身外框，左侧只留盒身宽 5% 的阴影并渐隐，所以同宽排的盒子盒身一样大，不随渲染时阴影长短变化。
-- 瞎掰王：模型画不出「掰」，出无字盒后用 `compose_title.py` 以 Noto Serif CJK 透视贴字（参数见 `prompts.md`）。
-- 猜猜我是谁：由 `compose_forehead.py` 用游戏的卡牌插画合成，不经图像生成（见 `prompts.md`）。
-- 入库成品：`packages/web/src/assets/game-box/<id>-<宽>.webp`，440 / 880 两档（带透明），页面用 `srcset` + `sizes` 让浏览器只下一档；去底后每张都宽于 880，不上采样。`sizes.json` 记录每张去底后的宽高，页面据此给 `<img>` 写 `width`/`height`，图片未到时盒位不跳动。
-- 处理：`export.py` 调用共用的 `scripts/lib/webp_export.py`（首页主插画用的同一份），Lanczos 缩放，WebP 质量 82。
+1. 按[封画说明](./prompts.md)准备原画。竖幅 1024×1280，狼人杀横幅 1536×1024。`main` 和 `mini` 是分类盒，其他文件名使用游戏 ID。
+2. 新游戏还要在 `PRINTS` 登记与游戏展示名一致的题签和盒脊色，在游戏的 `home.ts` 使用 `...gameArtwork('<gameId>')`。更名时同步更新印字。原图与印刷表不匹配、尺寸不对或本地字库缺字都会中止导出。
+3. 从仓库根执行以下命令。需要 NumPy 和能通过 FreeType 读取 WOFF2 的 Pillow；字体直接读取 Web 的两份 Ma Shan Zheng 子集。
 
 ```sh
-# 重新导出全部文件与 sizes.json
 python3 scripts/game-box/export.py
-# 只比对、不覆盖：任一入库文件与导出结果不一致即失败
 python3 scripts/game-box/export.py --verify
 ```
 
-依赖：Pillow、NumPy、SciPy（与 `scripts/mythic-ink/` 相同）。
+[导出器](../lib/webp_export.py) 使用 Lanczos 和质量 82 写入 `packages/web/src/assets/game-box/<id>-440.webp`、`<id>-880.webp`，并把带透明边的成品尺寸写入 `sizes.json`。网页用这些尺寸预留版面，以 `srcset` 和 `sizes` 选择一档。`--verify` 只核对文件，不覆盖成品。提交时同时包含源画、成品和尺寸清单。
 
-## 新游戏
+每款游戏还从同一张无字原画导出两种平面图（质量 85），不裁切盒子成品。分类盒不生成平面图。
 
-新游戏按 `prompts.md` 的画法锁出盒图，原图放进 `assets/game-box/raw/<gameId>.webp`，跑 `export.py`，在 `home.ts` 的 `boxArt` 填 `gameBoxArt('<gameId>')`。缺图时页面加载即报错（fail fast），不会退回别的图。
+- `packages/web/src/assets/game-art/<id>.webp`：960×320 玩法长卷。[横幅合成](./panorama.py) 保留主体比例，以原画色调向两侧延展山景。玩法页与预热使用同一 `gameGuideCover`。
+- `packages/web/src/assets/game-art/<id>-square.webp`：256×256 最近房间和战绩方图。主体需避开竖幅上下边缘，横幅靠左取景。
+
+换稿时同时检查三种构图。先画盒脊竖线，再画盒顶，让竖线停在斜折边，不穿过顶面。若主体被遮住，调整源画构图，不要单独替换某个页面的导出图。启动与微信登录背景不属于这一组。

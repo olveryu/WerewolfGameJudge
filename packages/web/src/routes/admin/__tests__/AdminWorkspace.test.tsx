@@ -42,10 +42,12 @@ import {
 } from '@/features/admin/services/adminCredentialStore';
 import { fetchWordCategories } from '@/features/admin/services/wordCategoriesApi';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
+import { gameModePresentation } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
 import { AdminPage } from '../AdminPage';
+import { AreaChart } from '../components/Charts';
 import { StatTile } from '../components/Primitives';
 import { D1UsagePage } from '../pages/D1UsagePage';
 import { MaintenanceSettingsPage } from '../pages/MaintenanceSettingsPage';
@@ -452,24 +454,27 @@ describe('admin workspace', () => {
     view.client.clear();
   });
 
-  it('returns to the room after changing D1 time ranges', async () => {
-    const view = mount('/room/1234');
-    await userEvent.click(screen.getByRole('button', { name: '进入后台' }));
-    await screen.findByRole('navigation', { name: '管理后台导航' });
-    await userEvent.click(screen.getByRole('link', { name: 'D1 用量' }));
-    await screen.findByRole('heading', { name: 'D1 用量' });
-    await userEvent.click(screen.getByRole('tab', { name: '用量分析' }));
+  it.each(['D1 用量', '查看用量 →'])(
+    'returns to the room after opening %s and changing D1 time ranges',
+    async (link) => {
+      const view = mount('/room/1234');
+      await userEvent.click(screen.getByRole('button', { name: '进入后台' }));
+      await screen.findByRole('navigation', { name: '管理后台导航' });
+      await userEvent.click(screen.getByRole('link', { name: link }));
+      await screen.findByRole('heading', { name: 'D1 用量' });
+      await userEvent.click(screen.getByRole('tab', { name: '用量分析' }));
 
-    await userEvent.click(await screen.findByRole('radio', { name: '24 小时' }));
-    await waitFor(() => expect(view.router.state.location.search).toContain('range=24h'));
-    await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
-    await waitFor(() => expect(view.router.state.location.search).toContain('range=7d'));
+      await userEvent.click(await screen.findByRole('radio', { name: '24 小时' }));
+      await waitFor(() => expect(view.router.state.location.search).toContain('range=24h'));
+      await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
+      await waitFor(() => expect(view.router.state.location.search).toContain('range=7d'));
 
-    await userEvent.click(screen.getByRole('button', { name: '返回' }));
-    await waitFor(() => expect(view.router.state.location.pathname).toBe('/room/1234'));
-    view.unmount();
-    view.client.clear();
-  });
+      await userEvent.click(screen.getByRole('button', { name: '返回' }));
+      await waitFor(() => expect(view.router.state.location.pathname).toBe('/room/1234'));
+      view.unmount();
+      view.client.clear();
+    },
+  );
 
   it('returns home after admin navigation replaces a direct entry', async () => {
     const view = mount('/admin');
@@ -844,6 +849,25 @@ describe('admin workspace', () => {
     },
   );
 
+  it('does not label a small nonzero AI error rate as zero', async () => {
+    vi.mocked(fetchAIUsage).mockResolvedValueOnce({
+      totalRequests: 10000,
+      avgTtfrMs: 1,
+      errorRate: 0.01,
+      providers: [],
+      models: [],
+      countries: [],
+      statuses: [],
+      topUsers: [],
+    });
+    const view = mount('/admin/ai');
+    expect(
+      await screen.findByRole('button', { name: '错误率：0.01%，查看完整数值' }),
+    ).toHaveTextContent('0.01%');
+    view.unmount();
+    view.client.clear();
+  });
+
   it('loads all populated countries only on opening and reuses cached choices after filtering', async () => {
     const view = mount();
     await screen.findByText('测试用户');
@@ -920,6 +944,12 @@ describe('admin workspace', () => {
     expect(fetchStats).toHaveBeenCalledTimes(1);
     view.unmount();
     view.client.clear();
+  });
+
+  it('reports a zero peak, not the minimum graph scale, for an idle period', () => {
+    render(<AreaChart points={[{ timestamp: '2026-11-11T08:00:00Z', count: 0 }]} />);
+    expect(screen.getByRole('img', { name: /最高 0 次/ })).toBeInTheDocument();
+    expect(screen.getByText('最高 0 次')).toBeVisible();
   });
 
   it('starts request-route sorting in ascending order on the first click', async () => {
@@ -1353,6 +1383,28 @@ describe('admin workspace', () => {
       view.client.clear();
     },
   );
+
+  it('pairs each room with its own catalogue artwork without reading participants', async () => {
+    vi.mocked(fetchRooms).mockResolvedValue({
+      rooms: [room, { ...room, id: 'other-room', code: '5678', gameType: 'drawguess' }],
+      total: 2,
+      page: 1,
+      limit: 50,
+    });
+    const view = mount('/admin/rooms');
+    for (const [code, game] of [
+      ['1234', 'werewolf'],
+      ['5678', 'drawguess'],
+    ] as const) {
+      const row = await screen.findByRole('row', { name: `房间 ${code}，展开参与者` });
+      const mode = gameModePresentation(game);
+      expect(row).toHaveTextContent(mode.displayName);
+      expect(within(row).getByAltText('')).toHaveAttribute('src', mode.artUrl);
+    }
+    expect(fetchRoomPlayers).not.toHaveBeenCalled();
+    view.unmount();
+    view.client.clear();
+  });
 
   it('reads room participants only after expansion and supports retry', async () => {
     vi.mocked(fetchRooms).mockResolvedValue({

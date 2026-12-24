@@ -54,7 +54,7 @@ describe('toStoryRelayReviewDocument', () => {
     expect(() => assertReviewDocument(document)).not.toThrow();
     expect(document).toMatchObject({
       roundKey: 'round-1',
-      kicker: '📖 第 1 轮 · 故事',
+      kicker: '第 1 轮 · 故事',
       fileStem: 'storyrelay-ABCD-1',
       footer: '本局复盘由对局记录自动生成',
     });

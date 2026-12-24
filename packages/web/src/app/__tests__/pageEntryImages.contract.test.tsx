@@ -7,7 +7,7 @@
  * until it warms them (docs/DESIGN.md「Images on a first visit」).
  */
 import { REWARD_POOL } from '@game-judge/game-engine/product/rewards';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, type RouteObject, RouterProvider } from 'react-router';
 
@@ -18,6 +18,7 @@ import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import type { User } from '@/contexts/AuthContext';
 import { gachaPageEntryImages } from '@/features/gacha/pack/useWarmGachaPage';
 import { fetchMaintenance } from '@/features/maintenance/maintenance';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import {
   GAME_PICKER_TIERS,
   gamePickerEntryImages,
@@ -147,13 +148,12 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
     // A new werewolf configuration opens on its board picker step.
     readyTestId: gameType === 'werewolf' ? TESTIDS.boardPickerScreenRoot : TESTIDS.configScreenRoot,
   })),
-  // The guide's cover is the game's card art, warmed by the guide picker shelf that opens it.
-  'game/:gameType/guide/:roomCode?': GAME_MODE_OPTIONS.map(({ gameType, artUrl, tier }) => ({
+  // The guide's wordless banner is warmed by the guide picker shelf that opens it.
+  'game/:gameType/guide/:roomCode?': GAME_MODE_OPTIONS.map(({ gameType, tier }) => ({
     path: `/game/${gameType}/guide`,
     user: MEMBER,
-    entryImages: () => (artUrl === undefined ? [] : [artUrl]),
+    entryImages: () => [gameGuideCover(gameType)],
     linkedFrom: [{ path: `/games/${tier}?purpose=guide` }],
-    readyTestId: artUrl === undefined ? TESTIDS.gameGuideScreenRoot(gameType) : undefined,
   })),
   'settings/:roomCode?': [MEMBER, GUEST].map((user) => ({
     path: '/settings',
@@ -356,13 +356,39 @@ describe('page entry images', () => {
   );
 
   it('opens a guide only from a picker that warms its cover', () => {
-    for (const { gameType, artUrl } of GAME_MODE_OPTIONS) {
-      if (artUrl === undefined) continue;
+    for (const { gameType } of GAME_MODE_OPTIONS) {
       const shownIn = (['main', 'mini'] as const).some((tier) =>
         gamePickerOptions('guide', tier).some((option) => option.gameType === gameType),
       );
       expect({ gameType, shownIn }).toEqual({ gameType, shownIn: true });
     }
+  });
+
+  it('warms only the selected guide when opening a box for creation', async () => {
+    const router = await renderPage({ path: '/games/main?purpose=create', user: MEMBER });
+    const box = await screen.findByTestId(TESTIDS.gameModePickerOption('avalon'));
+    const warmed = () =>
+      new Set(
+        harness.warmed
+          .filter(({ reason }) => reason === 'game guide covers')
+          .flatMap(({ urls }) => urls),
+      );
+    expect(warmed().size).toBe(0);
+    fireEvent.click(box);
+    const guide = await screen.findByRole('link', { name: '玩法' });
+    expect(warmed()).toEqual(new Set([gameGuideCover('avalon')]));
+    fireEvent.click(guide);
+    expect(await screen.findByRole('tab', { name: '玩法' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    await screen.findByTestId(TESTIDS.gameModePickerOption('avalon'));
+    expect(router.state.location).toMatchObject({
+      pathname: '/games/main',
+      search: '?purpose=create',
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it.each(['/', '/settings', '/shard-exchange'])(

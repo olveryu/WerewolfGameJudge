@@ -4,10 +4,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
+  overflow-y: auto;
   padding: var(--space-large);
-  background: var(--color-text);
-  color: var(--color-text-inverse);
+  background: var(--color-background);
+  background-image: var(--paper-texture);
+  color: var(--color-text);
   text-align: center;
 }
 
@@ -15,6 +17,8 @@
   position: absolute;
   top: var(--space-medium);
   right: var(--space-large);
+  rotate: -45deg;
+  color: var(--color-seal);
   font-size: var(--font-display);
 }
 
@@ -25,25 +29,31 @@
 }
 
 .wechat-guide-icon {
+  display: grid;
+  padding: var(--space-small);
+  color: var(--color-seal);
+  border: var(--border-width-highlight) double currentColor;
+  rotate: -4deg;
   margin-bottom: var(--space-large);
   font-size: var(--font-display);
 }
 
 .wechat-guide-title {
   margin: 0 0 var(--space-small);
-  font-size: var(--font-title);
+  font-size: var(--font-heading);
 }
 
 .wechat-guide-desc {
   max-width: var(--size-modal-min-width);
   margin: 0;
-  opacity: 0.7;
+  color: var(--color-text-secondary);
 }
 
 .wechat-guide-steps {
   margin-top: var(--space-large);
+  padding: var(--space-medium);
+  background: var(--note-paper);
   text-align: left;
-  line-height: 2;
 }
 
 @keyframes wechat-guide-bounce {

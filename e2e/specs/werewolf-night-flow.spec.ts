@@ -171,7 +171,7 @@ test.describe('Werewolf Night — Flow Verification', () => {
           command: null,
         });
         const review = hostPage.getByTestId(TESTIDS.roomReviewDialog);
-        await expect(review).toContainText('🌙 第一夜 · 夜报');
+        await expect(review).toContainText('第一夜 · 夜报');
         await expect(review).toContainText('人出局');
         await expect(review).toContainText('全员身份');
         const shareButton = review.getByTestId(TESTIDS.roomReviewShareButton);

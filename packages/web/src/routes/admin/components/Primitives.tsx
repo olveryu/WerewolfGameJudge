@@ -112,7 +112,9 @@ export function Panel({
       {title !== undefined && (
         <header className="admin-panel-heading">
           <div>
-            <PlacedHeading className="admin-panel-title">{title}</PlacedHeading>
+            <PlacedHeading className="admin-panel-title">
+              <span className="ink-focus">{title}</span>
+            </PlacedHeading>
             {description !== undefined && <p>{description}</p>}
           </div>
           {action}
@@ -145,8 +147,8 @@ export function StatTile({
   label: string;
   value: string | number;
   hint?: string;
-  /** `error`: the measure reports a failure (the tile turns red). */
-  tone?: 'error';
+  /** Circle a failure or work awaiting an operator's decision. */
+  tone?: 'error' | 'pending' | undefined;
   /** The value is a lower bound: more exists than was counted (drawn as a trailing「+」). */
   partial?: boolean;
 }) {
@@ -158,7 +160,10 @@ export function StatTile({
         aria-label={`${label}：${shown}，查看完整数值`}
         onClick={() => showAlert(label, shown, ACKNOWLEDGE_KEYS)}
       >
-        <strong className="admin-stat-value" data-figure={typeof value === 'number' || undefined}>
+        <strong
+          className={tone ? 'admin-stat-value ink-circle' : 'admin-stat-value'}
+          data-figure={typeof value === 'number' || undefined}
+        >
           {compactMetric(value)}
           {partial && <small className="admin-stat-partial">+</small>}
         </strong>

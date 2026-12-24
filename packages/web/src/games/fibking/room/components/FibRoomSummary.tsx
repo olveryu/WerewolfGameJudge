@@ -8,11 +8,11 @@ import type {
 } from '@game-judge/game-engine/games/fibking/public';
 import type { ReactNode } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
+import { InkIcon } from '@/components/InkIcon';
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import type { RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import { TESTIDS } from '@/testids';
-import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
-import IconTimeOutline from '~icons/ion/time-outline';
 
 interface FibRoomSummaryProps {
   readonly children?: ReactNode;
@@ -81,9 +81,9 @@ export function FibRoomSummary({
           role="status"
         >
           {isFailed ? (
-            <IconAlertCircleOutline className="fib-preparation-status-icon" aria-hidden />
+            <InkIcon name="alert" className="fib-preparation-status-icon" />
           ) : (
-            <IconTimeOutline className="fib-preparation-status-icon" aria-hidden />
+            <ActionArt name="sand" className="fib-preparation-status-icon" />
           )}
           <span data-testid={TESTIDS.fibPreparationStatus}>{preparationStatus}</span>
         </p>

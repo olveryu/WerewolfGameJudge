@@ -45,6 +45,7 @@ import { TESTIDS } from '@/testids';
 import IconMusicalNotes from '~icons/ion/musical-notes';
 import IconPause from '~icons/ion/pause';
 
+import { AvalonQuestPlan } from '../components/AvalonQuestPlan';
 import { toAvalonRoleIntro } from '../components/AvalonRoleCardAdapter';
 import { AvalonGuide } from '../screens/AvalonGuideScreen';
 import { AVALON_ACTION_KEYS } from './avalonActionKeys';
@@ -219,6 +220,7 @@ function AvalonRoomContent(
       ? {
           kind: 'confirm',
           // The endgame strike, the lady and the early strike are not night steps.
+          illustration: { drawing: 'sword' },
           portrait: null,
           context: strikeConfirm.mode === 'earlyStrike' ? '提前刺杀' : '刺杀',
           title:
@@ -236,6 +238,7 @@ function AvalonRoomContent(
             kind: 'confirm',
             portrait: null,
             context: '湖中仙女',
+            illustration: { drawing: 'lake' },
             title: `查验${formatSeat(ladyCheckTarget)}？`,
             body: null,
             tone: 'default',
@@ -248,6 +251,7 @@ function AvalonRoomContent(
               kind: 'selecting',
               portrait: null,
               context: '提前刺杀',
+              illustration: { drawing: 'sword' },
               title: '点座位选择刺杀目标',
               confirmLabel: '确认刺杀',
               canConfirm: false,
@@ -301,8 +305,6 @@ function AvalonRoomContent(
   const ladyResultNeedsConfirmation =
     viewModel?.phase === 'lady' && viewModel.lady?.needsAcknowledge === true;
   const showLadyResult = ladyResult !== null && ladyResultNeedsConfirmation && !isReading;
-  const seatDisplayName = (seat: number) =>
-    `${seat + 1} 号 · ${viewModel?.seats.find((entry) => entry.seat === seat)?.displayName ?? `座位${seat + 1}`}`;
   // 晚上阶段：座位盘保持可见（对齐狼人杀），确认信息走弹窗。
   // 全程座位盘保持可见；阶段交互按落点总规则分布（盘上点选 / 弹窗 / 底部
   // 动作区），座位盘下方不放任何阶段 UI——与全平台各家一致。
@@ -348,7 +350,14 @@ function AvalonRoomContent(
           : ROOM_ROUND_DEALT
       }
       zoneInteraction={screen.nightZone.interaction ?? seatPickInteraction}
-      stepHeading={screen.nightZone.heading}
+      stepHeading={
+        screen.nightZone.heading ??
+        (screen.seatPicking.seatHint === null
+          ? null
+          : viewModel?.phase === 'lady'
+            ? { portrait: null, title: '湖中仙女', illustration: { drawing: 'lake' } }
+            : { portrait: null, title: '刺杀', illustration: { drawing: 'sword' } })
+      }
       seatHint={screen.nightZone.seatHint ?? screen.seatPicking.seatHint}
       directory={{
         main: [],
@@ -395,11 +404,12 @@ function AvalonRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="阿瓦隆玩法"
-            guide={<AvalonGuide parentPath={null} />}
+            gameTitle="阿瓦隆"
+            playerCount={config.numberOfPlayers}
+            guide={<AvalonGuide parentPath={null} config={config} />}
             configuration={
               <>
-                <p>{`阿瓦隆（${config.numberOfPlayers}人）`}</p>
+                <AvalonQuestPlan playerCount={config.numberOfPlayers} />
                 {board}
                 <RoomGameSettings settings={settings} />
               </>
@@ -466,7 +476,8 @@ function AvalonRoomContent(
                 result={
                   showLadyResult && ladyResult !== null
                     ? {
-                        targetName: seatDisplayName(ladyResult.targetSeat),
+                        targetSeat: ladyResult.targetSeat,
+                        seats: screen.shellModel.seats.source,
                         faction: ladyResult.faction,
                       }
                     : null
@@ -522,6 +533,7 @@ function AvalonRoomContent(
             retryKey={retryKey}
           />
           <AvalonQuestResultPanel
+            playerCount={config.numberOfPlayers}
             entry={
               viewModel !== null &&
               phase.kind === 'questResult' &&

@@ -38,11 +38,6 @@
       "count": 1
     }
   },
-  "packages/web/src/features/room/components/ProfileEquipmentShowcase.css": {
-    "csstools/value-no-unknown-custom-properties": {
-      "count": 3
-    }
-  },
   "packages/web/src/features/room/components/RoomActionHand.css": {
     "csstools/value-no-unknown-custom-properties": {
       "count": 6
@@ -50,9 +45,6 @@
   },
   "packages/web/src/features/room/components/RoomSeatBoard.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    },
-    "csstools/value-no-unknown-custom-properties": {
       "count": 1
     }
   },

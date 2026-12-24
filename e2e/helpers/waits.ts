@@ -57,6 +57,7 @@ export async function waitForRoomScreenReady(
   await expect(page.getByTestId(TESTIDS.roomHeader)).toBeVisible({
     timeout: FIRST_LOAD_TIMEOUT_MS,
   });
+  await waitForPageChange(page);
 
   if (opts.entry === 'created') {
     const qrModal = page.getByTestId(TESTIDS.qrCodeModal);
@@ -79,15 +80,17 @@ export async function waitForRoomScreenReady(
 export async function waitForPageChange(page: Page): Promise<void> {
   await expect
     .poll(() =>
-      page.evaluate(() =>
-        document
+      page.evaluate(() => {
+        // The route can mount before the browser creates its transition animations.
+        if (document.activeViewTransition) return true;
+        return document
           .getAnimations()
           .some((animation) =>
             animation.effect instanceof KeyframeEffect
               ? (animation.effect.pseudoElement ?? '').startsWith('::view-transition')
               : false,
-          ),
-      ),
+          );
+      }),
     )
     .toBe(false);
 }

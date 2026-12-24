@@ -6,8 +6,6 @@
   /* The row avatar (36px, between the sm and md tokens); a strip is the avatar plus a small inset
      above and below. */
   --room-ranking-avatar-size: calc(var(--size-avatar-md) * 0.9);
-  /* The running total's cell (48px), wide enough for four digits; the column names share it. */
-  --room-ranking-total-size: calc(3 * var(--space-medium));
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
@@ -20,19 +18,23 @@
   gap: var(--space-tight);
   min-width: 0;
   padding: var(--space-small);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--surface-card-shadow);
 }
 
 .room-ranking-head {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
   align-items: baseline;
   padding: var(--space-tight) var(--space-small) 0;
 }
 
 .room-ranking-title {
   margin: 0;
+  font-family: var(--font-family-print);
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -40,16 +42,22 @@
 }
 
 /* The round's two column names, right-aligned over the number cells below. */
-.room-ranking-columns {
-  display: inline-flex;
-  gap: var(--space-medium);
+.room-ranking-columns,
+.room-ranking-scores {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  inline-size: min(100%, 7.5rem);
+  overflow-wrap: anywhere;
+  align-items: center;
+  gap: var(--space-small);
   margin-inline-start: auto;
+}
+.room-ranking-columns {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 .room-ranking-columns > span {
-  inline-size: var(--room-ranking-total-size);
   text-align: right;
 }
 
@@ -65,13 +73,13 @@
 /* A player strip. */
 .room-ranking-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-small);
   min-width: 0;
-  min-height: calc(var(--room-ranking-avatar-size) + 2 * var(--space-small));
-  padding: 0 var(--space-small);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-background);
+  padding: var(--space-small);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-card-texture) var(--color-background);
 }
 .room-ranking-row[aria-current='true'] {
   box-shadow: inset 0 0 0 var(--border-width-thick) var(--color-primary-a40);
@@ -83,7 +91,7 @@
 
 .room-ranking-rank {
   flex: none;
-  inline-size: var(--size-icon-lg);
+  min-inline-size: var(--size-icon-lg);
   color: var(--color-text-secondary);
   font-size: var(--font-title);
   line-height: var(--line-title);
@@ -102,44 +110,44 @@
   block-size: var(--room-ranking-avatar-size);
 }
 
-/* Name, tag and 「你」 on one line, where only a long name gives way; the detail stands under them. */
+/* Scores wrap as one unit rather than squeezing the player's name out of the row. */
 .room-ranking-who {
   display: flex;
-  flex: 1;
+  flex: 1 1 4em;
   flex-direction: column;
   min-width: 0;
 }
 .room-ranking-title-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-tight);
   min-width: 0;
-  white-space: nowrap;
 }
 .room-ranking-name {
   min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
-  text-overflow: ellipsis;
 }
 .room-ranking-detail {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: var(--space-tight);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* The round's points: a green pill, see-through at zero. */
 .room-ranking-delta {
   flex: none;
-  min-inline-size: 56px;
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-success-a12-on-surface);
   color: var(--color-success-text);
   font-size: var(--font-body);
@@ -155,7 +163,6 @@
 }
 .room-ranking-total {
   flex: none;
-  min-inline-size: var(--room-ranking-total-size);
   color: var(--color-text);
   font-size: var(--font-title);
   line-height: var(--line-title);
@@ -165,6 +172,8 @@
 }
 .room-ranking-value {
   flex: none;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   color: var(--color-text);
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
@@ -175,20 +184,37 @@
 
 /* The champion banner: every first place, solid primary, avatars side by side under one trophy. */
 .room-ranking-champion {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-medium);
   min-width: 0;
   padding: var(--space-medium);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-primary);
+  background-image: var(--surface-panel-texture);
+  outline: var(--border-width) solid var(--color-text-inverse-a65);
+  outline-offset: calc(-1 * var(--space-tight));
   color: var(--color-text-inverse);
   box-shadow: var(--surface-card-shadow);
+}
+.room-ranking-champion::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight);
+  background: linear-gradient(to left, transparent, var(--color-text-inverse) 20%, transparent);
+  mask: var(--mountain-scroll);
+  mask-position: right bottom;
+  opacity: 0.09;
+  pointer-events: none;
 }
 .room-ranking-champion-faces {
   position: relative;
   display: inline-flex;
-  flex: none;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  gap: var(--space-tight);
 }
 .room-ranking-avatar[data-look='champion'] {
   /* The champion banner is solid primary; the wolf-paw tints reach 3:1 only on a light backdrop. */
@@ -196,9 +222,6 @@
   inline-size: var(--size-avatar-lg);
   block-size: var(--size-avatar-lg);
   box-shadow: 0 0 0 var(--border-width-thick) var(--color-text-inverse);
-}
-.room-ranking-avatar[data-look='champion'] + .room-ranking-avatar[data-look='champion'] {
-  margin-inline-start: calc(-1 * var(--space-medium));
 }
 .room-ranking-champion-cup {
   position: absolute;
@@ -218,28 +241,29 @@
   block-size: var(--size-icon-sm);
 }
 .room-ranking-champion-text {
+  position: relative;
   display: flex;
-  flex: 1;
+  flex: 1 1 6em;
   flex-direction: column;
   gap: var(--space-micro);
   min-width: 0;
 }
 .room-ranking-champion-label {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight);
   color: var(--color-text-inverse-a65);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 .room-ranking-champion-name {
-  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--font-family-print);
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .room-ranking-champion .room-ranking-value {
   color: var(--color-text-inverse);
@@ -249,11 +273,12 @@
 }
 .room-ranking-champion-detail {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight);
   color: var(--color-text-inverse-a65);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 @media (forced-colors: active) {

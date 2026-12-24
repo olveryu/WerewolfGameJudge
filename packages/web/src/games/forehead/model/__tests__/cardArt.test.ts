@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { FOREHEAD_THEMES, getForeheadDeck } from '@game-judge/game-engine/games/forehead/public';
 
 import catalog from '../../assets/catalog.json';
-import { FOREHEAD_PENALTY_ART, getForeheadCardArt, getForeheadThemeArt } from '../cardArt';
+import { getForeheadCardArt, getForeheadThemeArt } from '../cardArt';
 import { presentForeheadTheme } from '../themes';
 
 const ASSETS = join(import.meta.dirname, '../../assets');
@@ -43,7 +43,7 @@ it('serves local files only, and a whole theme in pack order', () => {
     // A stable list: the room warms it once, not on every render.
     expect(getForeheadThemeArt(theme)).toBe(getForeheadThemeArt(theme));
   }
-  for (const url of [...cards.map((card) => getForeheadCardArt(card.id)), FOREHEAD_PENALTY_ART]) {
+  for (const url of cards.map((card) => getForeheadCardArt(card.id))) {
     expect(url).not.toMatch(/^(https?:)?\/\/|^data:/);
   }
   expect(() => getForeheadCardArt('A99')).toThrow('[FAIL-FAST]');

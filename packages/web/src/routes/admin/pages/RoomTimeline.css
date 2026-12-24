@@ -2,6 +2,7 @@
 
 .admin-timeline {
   container: admin-timeline / inline-size;
+  inline-size: 100%;
   display: grid;
   gap: var(--space-medium);
   min-width: 0;
@@ -9,6 +10,7 @@
 
 .admin-timeline-source-alert {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-small);
@@ -127,12 +129,13 @@
 .admin-timeline-day {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-small);
   margin-top: var(--space-small);
   padding: var(--space-small) var(--space-small) var(--space-tight);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
+  background: var(--surface-panel-texture) var(--color-surface-hover);
+  color: var(--color-pine);
   font-size: var(--font-caption);
   font-weight: var(--weight-semibold);
   line-height: var(--line-caption);
@@ -251,6 +254,8 @@
 .admin-timeline-row[data-anomaly='true'] .admin-timeline-headline {
   color: var(--color-error-text);
   font-weight: var(--weight-semibold);
+  border-inline-start: var(--border-width-highlight) solid var(--color-seal);
+  padding-inline-start: var(--space-tight);
 }
 
 .admin-timeline-count {
@@ -261,12 +266,10 @@
 .admin-timeline-who {
   grid-area: who;
   min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /*
@@ -280,9 +283,10 @@
 
   .admin-timeline-row-main {
     grid-template-areas:
-      'dot headline headline'
-      'dot time who';
-    grid-template-columns: var(--size-admin-timeline-dot) auto minmax(0, 1fr);
+      'dot headline'
+      'dot time'
+      'dot who';
+    grid-template-columns: var(--size-admin-timeline-dot) minmax(0, 1fr);
   }
 
   .admin-timeline-row-main .admin-timeline-time {

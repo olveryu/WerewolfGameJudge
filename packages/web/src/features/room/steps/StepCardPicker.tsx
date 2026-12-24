@@ -3,6 +3,7 @@ import './StepCardPicker.css';
 import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
 import { SheetTitle } from '@/components/BottomSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait } from '@/components/RolePortrait';
@@ -52,7 +53,10 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
         {/* A size smaller than the zone's: stacked above the title, it must not outweigh it. */}
         <div className="step-card-picker-head">
           <RolePortrait image={portrait} size="md" />
-          <SheetTitle className="step-card-picker-title">{title}</SheetTitle>
+          <SheetTitle className="step-card-picker-title">
+            <ActionArt name="cards" />
+            {title}
+          </SheetTitle>
         </div>
         {hint !== null && <p className="step-card-picker-hint">{hint}</p>}
         <div className="step-card-picker-options" role="group" aria-label={title}>
@@ -76,11 +80,11 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
                   onSelect(card.index);
                 }}
               >
-                <span
-                  className="step-card-picker-option"
-                  data-selected={selectedIndex === card.index}
-                >
-                  <span className="step-card-picker-label">{card.label}</span>
+                <span className="step-card-picker-option">
+                  <span className="step-card-picker-label">
+                    {card.label}
+                    {selectedIndex === card.index && <InkIcon name="check" />}
+                  </span>
                   {card.unavailableReason !== null && (
                     <span id={reasonId} className="step-card-picker-reason">
                       {card.unavailableReason}
@@ -95,3 +99,4 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
     </PickerSheet>
   );
 }
+import { ActionArt } from '@/components/ActionArt';

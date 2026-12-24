@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { pageTitleRef } from '@/features/navigation/pageFocus';
 import { TESTIDS } from '@/testids';
 import IconChevronBack from '~icons/ion/chevron-back';
@@ -19,7 +20,7 @@ interface ScreenHeaderProps {
   backTestId?: string;
   /** Trailing actions. */
   children?: ReactNode;
-  /** `admin`: the console's plain, untextured header that stays above its sticky toolbars. */
+  /** `admin`: the compact ledger header stays above the console's sticky toolbars. */
   tone?: 'default' | 'admin';
 }
 
@@ -51,7 +52,8 @@ export function ScreenHeader({
       <IconButton
         size="lg"
         label="返回"
-        icon={<IconChevronBack aria-hidden />}
+        variant="plain"
+        icon={tone === 'admin' ? <IconChevronBack aria-hidden /> : <InkIcon name="back" />}
         onClick={onBack ?? goBack}
         data-testid={backTestId}
       />

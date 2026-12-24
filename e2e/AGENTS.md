@@ -35,8 +35,17 @@ Do not swallow rejections, focus or skip tests. Attach evidence with `testInfo.a
 
 Run CI browsers in the official image matching `@playwright/test` via `scripts/lib/playwrightImage.mjs` and existing wrappers. Merge blob reports on the runner; do not install browser dependencies there.
 
+On macOS the visual wrapper builds the cross-origin web bundle before starting Docker. Docker initializes ownership of an empty anonymous volume for the hoisted dependencies, then runs the frozen Linux install and tests as the caller. Keep this tree off tmpfs so multi-player browsers can use the memory. Wrangler bundles private copies of the Worker and engine sources, not the macOS share. The Worker database stays private to the run. `--rm` removes the volume. Allow registry access and group related comparisons in one invocation. Linux CI reuses its installed dependencies.
+
+Prebuilt comparisons start their own Worker, Web and asset servers. The Worker uses the setup
+script's local D1 with file watching disabled; live development keeps hot reload. An occupied port is a
+setup error, not permission to compare another worktree's running app.
+Playwright stops the API process group with SIGTERM. Miniflare runs its own cleanup and exits
+with status 143 on that signal. Check port release after shutdown, not a zero exit status.
+
 ## Screenshot gate
 
+- For UI changes, follow [Web visual approval](../packages/web/AGENTS.md#visual-approval) before inspecting, comparing or updating baselines.
 - Run `pnpm run e2e:visual` through the pinned image, not host browsers. Preserve `playwright.visual.config.ts` zero pixel budget, zero threshold and no retries. Anti-aliasing can still mask edge changes.
 - Check 390×844 and the `visual-viewports` matrix (tag `@viewports`: 320×568, 466×600, 700×900, 806×540, 890×580; room screenshots also at 844×390, 1024×768 and 840×900). Exercise intermediate sizes on one mounted room in the live resize journey, including 806×580, 890×626 and 669×868. Tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.

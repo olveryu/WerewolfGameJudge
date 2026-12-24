@@ -172,7 +172,7 @@ export interface RoomReviewPage {
 export interface RoomReviewDocument {
   /** The game round this document reviews; part of the export cache scope. */
   readonly roundKey: string;
-  /** Masthead kicker on every surface （🌙 第一夜 · 夜报）. */
+  /** Masthead kicker on every surface （第一夜 · 夜报）. */
   readonly kicker: string;
   /** Image file name stem `${gameType}-${roomCode}-${roundTag}`; pages append `-p<n>`. */
   readonly fileStem: string;

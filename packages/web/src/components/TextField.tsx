@@ -2,9 +2,7 @@ import './TextField.css';
 
 import { type InputHTMLAttributes, type Ref, useState } from 'react';
 
-import IconEyeOffOutline from '~icons/ion/eye-off-outline';
-import IconEyeOutline from '~icons/ion/eye-outline';
-import IconSearch from '~icons/ion/search';
+import { InkIcon } from '@/components/InkIcon';
 
 type TextFieldType =
   'text' | 'email' | 'password' | 'search' | 'number' | 'date' | 'datetime-local';
@@ -61,7 +59,7 @@ export function TextField({
   if (type === 'search') {
     return (
       <label className="text-field-search">
-        <IconSearch aria-hidden />
+        <InkIcon name="search" />
         {input}
       </label>
     );
@@ -77,7 +75,7 @@ export function TextField({
           aria-pressed={isRevealed}
           onClick={() => setIsRevealed((current) => !current)}
         >
-          {isRevealed ? <IconEyeOffOutline aria-hidden /> : <IconEyeOutline aria-hidden />}
+          {isRevealed ? <InkIcon name="eyeOff" /> : <InkIcon name="eye" />}
         </button>
       </span>
     );

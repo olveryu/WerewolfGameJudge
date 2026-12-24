@@ -47,6 +47,8 @@ export interface RoomSeatViewModel {
   readonly seat: number;
   readonly player: RoomSeatPlayer | null;
   readonly isSelf: boolean;
+  /** Shown only when the game identifies the host on the public seating chart. */
+  readonly isHost?: boolean;
   readonly highlight: RoomSeatHighlight;
   readonly secondaryLabel: string | null;
   readonly disabledReason?: string;

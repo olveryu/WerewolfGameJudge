@@ -15,7 +15,7 @@ import { ScreenHeader, useScreenBack } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { rarityStarLabel } from '@/config/rarityVisual';
+import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
 import { useUpdateProfile, useUploadAvatar } from '@/features/account/accountMutations';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
@@ -30,7 +30,12 @@ import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { useActiveRoomAccount } from '@/games/clientModules';
 import { TESTIDS } from '@/testids';
 
-import { AppearanceFooter, HeroPreview, PetHeroPreview } from './AppearanceHero';
+import {
+  AppearanceBenefits,
+  AppearanceFooter,
+  HeroPreview,
+  PetHeroPreview,
+} from './AppearanceHero';
 import { AppearancePickerGrid } from './AppearancePickers';
 import { useAppearanceSave } from './useAppearanceSave';
 import { type AppearanceState, useAppearanceState } from './useAppearanceState';
@@ -67,7 +72,7 @@ function AvatarPreviewSheet({
       onClose={() => state.setPreviewAvatarId(null)}
       onExitComplete={preview.onExitComplete}
       header={{
-        description: rarityStarLabel(getItemRarity(avatarId)),
+        description: `稀有度：${RARITY_VISUAL[getItemRarity(avatarId)].label}`,
         closeLabel: `关闭${name}预览`,
       }}
     >
@@ -177,6 +182,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
                   scrollRootRef={scrollRootRef}
                 />
               )}
+              {state.readOnly && <AppearanceBenefits hasUser={user !== null} />}
               <CosmeticTabList />
               <RarityFilterBar value={state.rarityFilter} onChange={state.setRarityFilter} />
             </div>
@@ -277,8 +283,8 @@ function AppearanceSession() {
 /**
  * Appearance: pick an avatar (or upload a custom one), frame, seat flair, name style, seat pet
  * and seat entrance, previewed with the room's own scene code. The preview, category tabs
- * and rarity filter stay in place while the grid scrolls (on short screens the whole page
- * scrolls), and nothing above the grid changes height once loaded. Opened from a room
+ * and rarity filter stay in place when they fit above the scrolling grid. Taller previews
+ * scroll with the outer page, as does the entire grid on short screens. Opened from a room
  * (`/appearance/:roomCode`), it returns to that room's settings and applies saves to the room.
  */
 export function AppearancePage() {

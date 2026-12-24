@@ -10,6 +10,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { SpotmatchExample } from './components/SpotmatchExample';
 import { spotmatchHome } from './home';
 import {
   parseSpotmatchConfigRouteParams,
@@ -33,6 +34,7 @@ export const createSpotmatchClientModule = defineClientGameModule<
   config: (define) =>
     define({
       schema: SPOTMATCH_CONFIG_SCHEMA,
+      Example: SpotmatchExample,
       parseRouteParams: parseSpotmatchConfigRouteParams,
       readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'spotmatch.config.update', config }),

@@ -240,9 +240,9 @@ function ConnectionInstructions() {
         </p>
       </Panel>
       <Panel title="权限与安全" className="admin-span-6">
+        <p>不允许启动模型审核、发布、删除线上内容或管理其他凭证。</p>
         <p>
-          不允许启动模型审核、发布、删除线上内容或管理其他凭证。完整 Token
-          只在创建或更换时显示一次。
+          <strong>完整 Token 只在创建或更换时显示一次。</strong>
         </p>
         <p className="admin-submission-note">
           202 仅表示已收稿。来源链接和 Agent 自评不是审核凭证；瞎掰王由服务端独立检索证据。
@@ -395,7 +395,8 @@ function AgentEditor({
           </DraftFieldset>
           {agent !== undefined && (
             <p className="admin-submission-note">
-              保存不更换凭证、不重置已用额度；选择天数将从保存时间重新计算现有凭证的有效期。
+              保存不更换凭证、不重置已用额度。
+              <strong>选择天数将从保存时间重新计算现有凭证的有效期。</strong>
             </p>
           )}
           <p className="admin-muted">

@@ -20,6 +20,7 @@ import { useState } from 'react';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
+import { InkSketch } from '@/components/InkSketch';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelSubpage } from '@/components/PanelDialog';
@@ -94,6 +95,11 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <GameConfigForm
         gameType="werewolf"
         schema={WEREWOLF_RULES_SCHEMA}
+        fieldArt={{
+          isSheriffElectionEnabled: <InkSketch motif="badge" />,
+          witchCanSelfHeal: <InkSketch motif="potion" />,
+          isPlagueMode: <InkSketch motif="identity" />,
+        }}
         config={toWerewolfRules(rules)}
         countDrafts={{}}
         issue={null}

@@ -8,7 +8,7 @@ import {
   type WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { EncyclopediaScreen } from '@/games/werewolf/screens/EncyclopediaScreen/EncyclopediaScreen';
@@ -84,9 +84,13 @@ describe('EncyclopediaScreen gameplay guide', () => {
     expect(screen.getByRole('tab', { name: '玩法' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: '快速上手' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('tab', { name: '本局' })).toBeNull();
-    expect(screen.getByText(/不是整局自动裁判/)).toBeVisible();
+    const quick = screen.getByRole('tabpanel', { name: '快速上手' });
+    expect(within(quick).getByText(/不是整局自动裁判/)).toBeVisible();
     fireEvent.click(screen.getByRole('tab', { name: '完整规则' }));
     expect(await screen.findByRole('heading', { name: '基本流程' })).toBeVisible();
+    expect(quick).not.toBeVisible();
+    const full = screen.getByRole('tabpanel', { name: '完整规则' });
+    expect(within(full).getByText(/不是整局自动裁判/)).toBeVisible();
     expect(screen.queryByRole('button', { name: '搜索' })).toBeNull();
     expect(screen.queryByRole('button', { name: '搜索板子' })).toBeNull();
 

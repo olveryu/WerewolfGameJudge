@@ -12,8 +12,10 @@
   min-inline-size: 0;
   padding: var(--space-small);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
+  box-shadow: var(--surface-card-shadow);
   color: var(--color-text);
   text-align: center;
   cursor: pointer;
@@ -27,8 +29,9 @@
 }
 
 .option-tile:has(:checked) {
-  border-color: var(--color-primary);
-  background: var(--color-primary-a10);
+  border-color: var(--color-seal);
+  outline: var(--border-width) solid var(--color-seal);
+  outline-offset: calc(-1 * var(--space-tight));
 }
 
 .option-tile:has(:disabled) {
@@ -36,19 +39,19 @@
 }
 
 .option-tile-picture {
-  inline-size: var(--size-avatar-lg);
-  block-size: var(--size-avatar-lg);
+  inline-size: min(100%, var(--size-avatar-xl));
+  aspect-ratio: 1;
 }
 
 .option-tile-label {
   overflow-wrap: anywhere;
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   font-weight: var(--weight-semibold);
 }
 
 .option-tile-hint {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }

@@ -1,14 +1,19 @@
 /*
- * Night splash art shared by the boot splash (index.html) and the WeChat login entry: a fixed
- * dark surface with light text, independent of the app palette, which only exists once
- * applyColorTokens has run.
+ * The boot splash and WeChat entry share the same illustration and pre-script palette.
  */
 .night-art {
+  --stage-key-primary-fill: var(--boot-splash-key-fill);
+  --stage-key-primary-fill-pressed: var(--boot-splash-key-fill-pressed);
+  --stage-key-primary-ink: var(--boot-splash-ink);
+  --stage-key-primary-edge: var(--boot-splash-key-edge);
+  --stage-focus: var(--boot-splash-ink);
+
+  container-type: size;
   position: fixed;
   inset: 0;
   overflow: hidden;
   background: #0a0a12;
-  color: #ffffff;
+  color: var(--boot-splash-ink);
 }
 
 .night-art-image,
@@ -29,6 +34,10 @@
   background: linear-gradient(to bottom, transparent, rgb(8 8 16 / 85%) 70%, rgb(8 8 16 / 95%));
 }
 
+.night-art :focus-visible {
+  outline: var(--border-width-thick) solid var(--stage-focus);
+}
+
 .night-art-title {
   position: absolute;
   top: 52%;
@@ -38,28 +47,29 @@
   flex-direction: column;
   align-items: center;
   transform: translateY(-50%);
+  text-shadow: 0 4px 12px rgb(0 0 0 / 80%);
 }
 
 .night-art-title h1 {
   margin: 0;
   font-size: var(--font-display);
   line-height: var(--line-display);
-  font-weight: 900;
-  letter-spacing: 10px;
-  text-shadow: 0 4px 12px rgb(0 0 0 / 80%);
+  font-weight: var(--weight-normal);
+  letter-spacing: var(--letter-wide);
 }
 
 .night-art-divider {
-  width: 120px;
-  height: 1px;
-  margin: 10px 0;
-  background: rgb(255 255 255 / 30%);
+  width: calc(var(--size-avatar-xl) * 2);
+  height: var(--space-small);
+  margin: var(--space-tight) 0;
+  background: var(--boot-splash-ink);
+  mask: var(--brush-mask);
 }
 
 .night-art-subtitle {
-  font-size: var(--font-secondary);
-  letter-spacing: 6px;
-  opacity: 0.6;
+  font-size: var(--font-subtitle);
+  letter-spacing: var(--letter-wide);
+  color: var(--boot-splash-ink);
 }
 
 .night-art-bottom {
@@ -72,4 +82,26 @@
   align-items: center;
   gap: var(--space-medium);
   padding: 0 var(--space-xlarge) calc(env(safe-area-inset-bottom) + var(--space-xxlarge));
+}
+
+@container (orientation: landscape) and (height < 22rem) {
+  .night-art-title {
+    top: 24%;
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-small);
+  }
+
+  .night-art-divider {
+    display: none;
+  }
+
+  .night-art-title h1 {
+    font-size: var(--font-heading);
+    line-height: var(--line-heading);
+  }
+
+  .night-art-bottom {
+    padding-block-end: max(env(safe-area-inset-bottom), var(--space-medium));
+  }
 }

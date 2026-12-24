@@ -12,6 +12,15 @@ This repo uses pre-generated mp3 narration files, produced by
 Playback in-app is offline (assets are bundled); generation requires
 internet access.
 
+## Background music
+
+For licensed tracks in `assets/bgm`, register both the AAC-LC `.m4a` and the same
+recording in `.mp3` in `BgmCatalog`. The existing playback element selects one
+source before loading it, for both previews and rooms. Do not retry another
+recording or treat a network or permission error as a codec mismatch.
+Generate the compatibility file with
+`ffmpeg -nostdin -xerror -n -i NAME.m4a -map 0:a:0 -map_metadata -1 -c:a libmp3lame -b:a 128k NAME.mp3`.
+
 ## Canonical voice — one narrator for every game
 
 The script's `DEFAULT_*` constants are the single source of truth for the

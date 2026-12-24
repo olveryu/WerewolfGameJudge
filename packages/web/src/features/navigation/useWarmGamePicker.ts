@@ -5,6 +5,7 @@
  * the entry page the boxes of both tiers' shelves, and a guide shelf the covers of the guides it
  * opens.
  */
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { useMemo } from 'react';
 
 import type { GamePickerPurpose } from '@/features/navigation/model/gamePaths';
@@ -36,8 +37,15 @@ export function useWarmGamePickerTiers(purpose: GamePickerPurpose): void {
   useWarmImages(images, 'game picker shelves');
 }
 
-/** A tier's shelf warms the covers of the guides it opens (none for the create shelves). */
-export function useWarmGamePickerGuides(purpose: GamePickerPurpose, tier: GameHomeTier): void {
-  const urls = useMemo(() => gamePickerGuideCovers(purpose, tier), [purpose, tier]);
+/** Warm the covers reachable in one tap: one open box or the entire guide shelf. */
+export function useWarmGamePickerGuides(
+  purpose: GamePickerPurpose,
+  tier: GameHomeTier,
+  selected: GameType | undefined,
+): void {
+  const urls = useMemo(
+    () => gamePickerGuideCovers(purpose, tier, selected),
+    [purpose, tier, selected],
+  );
   useWarmImages(urls, 'game guide covers');
 }

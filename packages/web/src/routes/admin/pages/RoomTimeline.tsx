@@ -321,7 +321,11 @@ function TimelineBody({
             data-testid={TESTIDS.adminRoomTimelineSourceAlert}
           >
             <div>
-              <strong>{failed.join('，')}</strong>
+              <strong className="reading-tags">
+                {failed.map((source) => (
+                  <span key={source}>{source}</span>
+                ))}
+              </strong>
               <p>
                 {failed.length === sources.length
                   ? '两边都没读到，下面没有记录，不代表玩家没操作。'
@@ -350,8 +354,12 @@ function TimelineBody({
               data-tone={earlierFailed.length > 0 ? 'error' : 'warning'}
               role={earlierFailed.length > 0 ? 'alert' : undefined}
             >
-              {earlierFailed.length > 0 && `${earlierFailed.join('，')}，`}
-              {partial.map(([source]) => SOURCE_NAME[source]).join('、')}{' '}
+              {earlierFailed.map((source) => (
+                <strong key={source}>{source} </strong>
+              ))}
+              {partial.map(([source]) => (
+                <span key={source}>{SOURCE_NAME[source]} </span>
+              ))}
               {format.time.format(new Date(readFrom))} 之前的还没读取
             </p>
             <Button
@@ -452,8 +460,12 @@ function TimelineBody({
                               )}
                             </span>
                             {who.length > 0 && (
-                              <span className="admin-timeline-who">
-                                {who.map(nameOf).join('、')}
+                              <span className="admin-timeline-who reading-tags">
+                                {who.map((userId) => (
+                                  <span key={userId}>
+                                    <bdi>{nameOf(userId)}</bdi>
+                                  </span>
+                                ))}
                               </span>
                             )}
                           </span>

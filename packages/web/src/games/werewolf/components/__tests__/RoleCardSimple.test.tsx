@@ -113,7 +113,7 @@ describe('RoleCardSimple', () => {
     expect(keys.map((key) => key.dataset.variant)).toEqual([
       'stage-secondary',
       'stage-secondary',
-      'primary',
+      'stage-primary',
     ]);
   });
 

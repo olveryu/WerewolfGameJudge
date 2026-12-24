@@ -10,6 +10,7 @@ import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
 import { Chip } from '@/components/Chip';
+import { InkIcon } from '@/components/InkIcon';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { TextArea } from '@/components/TextArea';
@@ -21,7 +22,6 @@ import type {
   RoleTagInfo,
   WerewolfNotepadState,
 } from '@/games/werewolf/state/WerewolfNotepadState';
-import IconCloseCircleOutline from '~icons/ion/close-circle-outline';
 
 function sheriffStatusLabel(
   status: NotepadSheriffCandidateStatus | null,
@@ -141,7 +141,7 @@ function RolePickerSheet({
           </Chip>
         ))}
         <Chip aria-label="清除角色" onClick={() => onSelect(seat, null)}>
-          <IconCloseCircleOutline aria-hidden />
+          <InkIcon name="close" />
         </Chip>
       </div>
     </PickerSheet>

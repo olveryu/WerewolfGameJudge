@@ -11,6 +11,7 @@ import type { FibRole, FibRoundView } from '@game-judge/game-engine/games/fibkin
 import type {
   IdentityIntroContent,
   IdentityRevealContent,
+  PortraitIntroContent,
   RevealTextDetail,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { DescriptionField } from '@/features/room/model/DescriptionField';
@@ -53,7 +54,7 @@ export function isFibRole(roleId: string): roleId is FibRole {
  * BoardInfo 角色介绍：只有种类名、立绘与角色说明——不含本轮词语/释义，
  * 不触发身份查看协议（介绍不播动画、不落查看记录，与阿瓦隆一致）。
  */
-export function toFibRoleIntro(role: FibRole): IdentityIntroContent {
+export function toFibRoleIntro(role: FibRole): PortraitIntroContent {
   return {
     role: {
       name: getFibRoleName(role),
@@ -71,11 +72,14 @@ export function toFibRoleIntro(role: FibRole): IdentityIntroContent {
 
 /** 本轮的说明与公开信息；本轮词语在左栏（开牌与公开视图都是），技能框里不再重复。 */
 function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
-  const fields: DescriptionField[] = [{ label: '角色说明', content: getRoleInstruction(view) }];
+  const fields: DescriptionField[] = [
+    { label: '角色说明', drawing: 'speech', content: getRoleInstruction(view) },
+  ];
   const wordPinyin = formatFibWordPinyin(view.word);
   if (wordPinyin !== null) {
     fields.push({
       label: '拼音',
+      drawing: 'quill',
       content: wordPinyin,
       contentTestID: TESTIDS.fibIdentityPinyin,
     });
@@ -83,6 +87,7 @@ function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
   if (view.definition !== null) {
     fields.push({
       label: FIB_DEFINITION_LABELS.coreMeaning,
+      drawing: 'lens',
       content: view.definition.coreMeaning,
       testID: TESTIDS.fibIdentityDefinition,
       contentTestID: TESTIDS.fibIdentityCoreMeaning,
@@ -98,7 +103,7 @@ function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
     assignments.push(`${formatRoomSeat(view.honestSeat)} · 老实人`);
     assignments.push('其余座位 · 瞎掰王');
   }
-  fields.push({ label: '公开身份', content: assignments.join('；') });
+  fields.push({ label: '公开身份', drawing: 'cards', content: assignments });
   return fields;
 }
 

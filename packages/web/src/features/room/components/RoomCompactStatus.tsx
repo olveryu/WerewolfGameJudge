@@ -1,6 +1,8 @@
 import './RoomCompactStatus.css';
 
+import { ActionArt } from '@/components/ActionArt';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { InkIcon } from '@/components/InkIcon';
 import { LEAD_UNIT_CLASS, WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
 import { WholeTermsText } from '@/components/WholeTermsText';
 import type {
@@ -63,7 +65,15 @@ export function RoomCompactStatus({
         <div className="room-compact-status-heading">
           {context !== null && (
             <span className="room-compact-status-context" data-testid={contextTestId}>
-              {icon !== null && <IonIcon name={icon} />}
+              {icon === 'checkbox-outline' ? (
+                <ActionArt name="ballot" />
+              ) : icon === 'moon-outline' ? (
+                <InkIcon name="moon" />
+              ) : icon === 'time-outline' ? (
+                <InkIcon name="time" />
+              ) : (
+                icon !== null && <IonIcon name={icon} />
+              )}
               {context}
             </span>
           )}

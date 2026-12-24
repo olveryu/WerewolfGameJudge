@@ -12,6 +12,7 @@ import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { GameFlowStrip } from '@/components/GameRules';
 import { GameSettingsSection, GameSettingsSummary } from '@/components/GameSettings';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
@@ -78,6 +79,7 @@ function createGameConfigScreen<
 ): GameConfigScreen<TState, TCommand> {
   const { displayName, createParentPath } = frame;
   const Extra = definition.Extra;
+  const Example = definition.Example;
   const summary = definition.summary ?? describeDefaultSummary;
 
   function GameConfigPage({
@@ -108,6 +110,12 @@ function createGameConfigScreen<
     };
     const form = (
       <DraftFieldset legend="房间设置">
+        {Example && <Example config={state.config} />}
+        {definition.flow && (
+          <div className="ink-note">
+            <GameFlowStrip flow={definition.flow} />
+          </div>
+        )}
         <GameConfigForm
           gameType={gameType}
           schema={definition.schema}

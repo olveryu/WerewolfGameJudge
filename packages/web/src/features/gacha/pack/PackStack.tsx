@@ -6,12 +6,13 @@
 import './PackReveal.css';
 
 import type { ReactNode } from 'react';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import { applyPackPalette } from '@/features/gacha/gachaPalette';
 
-import { applyPackLook, PackPrint, PackSkin } from './PackBag';
+import { PackPrint, PackSkin } from './PackBag';
 import type { PackLook } from './packLook';
+import { SEALED_PACK_CLIP } from './packTear';
 
 /** Packs drawn behind the front one, at most. */
 const BEHIND_MAX = 2;
@@ -26,19 +27,8 @@ function PackShape({
   readonly depth: number;
   readonly children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (ref.current === null) throw new Error('[FAIL-FAST] Stacked pack is not mounted');
-    applyPackLook(ref.current, look);
-  }, [look]);
   return (
-    <div
-      ref={ref}
-      className="pack pack-stacked"
-      data-pack-type={look.packType}
-      data-palette={look.palette}
-      data-depth={depth}
-    >
+    <div className="pack pack-stacked" data-pack-type={look.packType} data-depth={depth}>
       {children}
     </div>
   );
@@ -55,11 +45,11 @@ export function PackStack({
   if (!Number.isInteger(count) || count < 1) {
     throw new Error(`[FAIL-FAST] A pack stack holds at least one pack, got ${count}`);
   }
-  const gradientId = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (stageRef.current === null) throw new Error('[FAIL-FAST] Pack stack is not mounted');
     applyPackPalette(stageRef.current);
+    stageRef.current.style.setProperty('--pack-bag-clip', SEALED_PACK_CLIP);
   }, []);
   const behind = Math.min(count - 1, BEHIND_MAX);
 
@@ -77,7 +67,7 @@ export function PackStack({
           <div className="pack-bag">
             <PackSkin />
           </div>
-          <PackPrint look={look} gradientId={gradientId} />
+          <PackPrint look={look} />
           <span className="pack-stack-count">×{count}</span>
         </PackShape>
       </div>

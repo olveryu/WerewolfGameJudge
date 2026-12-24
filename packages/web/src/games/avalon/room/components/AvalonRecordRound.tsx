@@ -15,12 +15,11 @@ import type {
 } from '@game-judge/game-engine/games/avalon/public';
 import type { ReactElement } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { WholeTermsText } from '@/components/WholeTermsText';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import { TESTIDS } from '@/testids';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconClose from '~icons/ion/close';
 import IconHourglassOutline from '~icons/ion/hourglass-outline';
 import IconPeopleOutline from '~icons/ion/people-outline';
 
@@ -83,18 +82,18 @@ function AvalonQuestBanner({
 
   if (record.quest !== null) {
     const isSuccess = record.quest.result === 'success';
-    icon = isSuccess ? <IconCheckmark aria-hidden /> : <IconClose aria-hidden />;
+    icon = isSuccess ? <InkIcon name="check" /> : <InkIcon name="close" />;
     title = `${questLabel} · ${AVALON_QUEST_RESULT_LABELS[record.quest.result]}`;
     subtitle = '任务出牌结果（出了什么牌不公开）';
     tone = isSuccess ? 'success' : 'fail';
   } else if (record.vetoEnded) {
-    icon = <IconClose aria-hidden />;
+    icon = <InkIcon name="close" />;
     title = AVALON_VETO_ENDED_LABEL;
     subtitle = formatAvalonVetoEndedNote(record.proposals.length);
     tone = 'fail';
   } else if (ended) {
     // 否决终局轮已在上一分支处理；走到这里的终局未结算轮只能是被刺杀打断。
-    icon = <IconClose aria-hidden />;
+    icon = <InkIcon name="close" />;
     title = `${questLabel} · ${AVALON_INTERRUPTED_LABEL}`;
     subtitle = AVALON_INTERRUPTED_NOTE;
   } else if (record.questProgress !== null) {

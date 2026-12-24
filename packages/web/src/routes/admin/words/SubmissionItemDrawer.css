@@ -1,11 +1,15 @@
 /* The word-detail panel's own content: the word, its material and its checks. */
 .admin-submission-word {
-  font-size: var(--font-heading);
-  line-height: var(--line-heading);
+  font: var(--font-heading) / var(--line-heading) var(--font-family-print);
+  background: var(--note-highlight);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 .admin-submission-material,
 .admin-submission-material dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .admin-submission-material > div {
   padding-top: var(--space-small);
@@ -21,11 +25,16 @@
   list-style: none;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--space-small);
   margin: var(--space-medium) 0;
 }
 .admin-submission-checks li {
   display: flex;
+  flex-wrap: wrap;
+  padding-block: var(--space-tight);
+  border-block-end: var(--border-width) dashed var(--color-border);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-small);

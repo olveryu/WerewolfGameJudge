@@ -9,6 +9,7 @@ import { APP_VERSION } from '../../packages/web/src/config/version';
 import { prefixedStorageKey } from '../../packages/web/src/platform/storage/localStorage';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { FIRST_LOAD_TIMEOUT_MS } from './budgets';
+import { waitForPageChange } from './waits';
 
 /**
  * Home Screen Helpers
@@ -35,8 +36,8 @@ export async function suppressVersionAnnouncement(page: Page): Promise<void> {
   );
 }
 
-/** The picture `pinHomeHero` makes Home draw: the first of `HOME_HERO_IDS`. */
-export const PINNED_HOME_HERO = 'r01';
+/** The first portrait of the production game catalog. */
+export const PINNED_HOME_HERO = 'werewolf:villager';
 
 /**
  * Make every page load draw the first Home picture, so screenshots of Home are stable. Before
@@ -89,6 +90,7 @@ export async function waitForAppReady(page: Page): Promise<void> {
 
 /** Complete the explicit Home create-room mode selection. */
 export async function startRoomCreation(page: Page, gameType: GameType): Promise<void> {
+  await waitForPageChange(page);
   await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
   await selectGameMode(page, gameType);
 }
@@ -97,7 +99,7 @@ export async function startRoomCreation(page: Page, gameType: GameType): Promise
 const GAME_PICKER_TIERS = ['main', 'mini'] as const;
 
 /**
- * Select a catalog-backed game mode from the picker's entry page. A game's tier lives in the web
+ * Select a catalog-backed game mode from the creation picker. A game's tier lives in the web
  * catalog's asset-importing home modules, which the e2e runner cannot load, so each tier's shelf
  * is opened in turn and read once its page is shown (the shelf renders with its page, so the read
  * is not a timing guess); a shelf without the game is left with Back.
@@ -106,10 +108,13 @@ export async function selectGameMode(page: Page, gameType: GameType): Promise<vo
   await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
   const option = page.getByTestId(TESTIDS.gameModePickerOption(gameType));
   for (const tier of GAME_PICKER_TIERS) {
+    await waitForPageChange(page);
     await page.getByTestId(TESTIDS.gamePickerEntryBox(tier)).click();
     await expect(page.getByTestId(TESTIDS.gamePickerTierPage(tier))).toBeVisible();
+    await waitForPageChange(page);
     if ((await option.count()) === 1) {
       await option.click();
+      await page.getByTestId(TESTIDS.gamePickerSelect).click();
       return;
     }
     await page.goBack();

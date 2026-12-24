@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/react';
 
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
 import { AvalonLadyResultModal } from '../AvalonLadyResultModal';
 
@@ -9,7 +10,11 @@ describe('AvalonLadyResultModal', () => {
     const onClose = vi.fn(async () => undefined);
     const { getByTestId } = render(
       <AvalonLadyResultModal
-        result={{ targetName: '3 号 · 玩家3', faction: 'evil' }}
+        result={{
+          targetSeat: 2,
+          seats: seatSource([0, 1, 2].map((index) => seatViewModel(index))),
+          faction: 'evil',
+        }}
         acknowledgeKey={{ key: 'avalon-lady-ack', label: '知道了', action: onClose }}
       />,
       { wrapper: keyGroupWrapper() },

@@ -33,6 +33,7 @@ export const createDecryptoClientModule = defineClientGameModule<
   config: (define) =>
     define({
       schema: DECRYPTO_CONFIG_SCHEMA,
+      flow: DECRYPTO_RULES.quickStart.flow,
       parseRouteParams: parseDecryptoConfigRouteParams,
       readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'decrypto.config.update', config }),

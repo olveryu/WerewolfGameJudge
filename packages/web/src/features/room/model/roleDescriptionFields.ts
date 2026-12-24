@@ -44,6 +44,16 @@ const FIELD_TONES: Readonly<Record<RoleDescriptionKey, DescriptionField['tone']>
   firstNight: 'default',
 } as const;
 
+const FIELD_ART = {
+  skill: 'orb',
+  passive: 'shield',
+  trigger: 'target',
+  restriction: 'lock',
+  special: 'book',
+  winCondition: 'seal',
+  firstNight: 'moon',
+} as const satisfies Record<RoleDescriptionKey, DescriptionField['drawing']>;
+
 /** 把结构化介绍转成共享渲染字段；缺省或空串的节跳过不渲染。 */
 export function toRoleDescriptionFields(
   description: Readonly<Partial<Record<RoleDescriptionKey, string>>>,
@@ -54,6 +64,7 @@ export function toRoleDescriptionFields(
     if (content !== undefined && content.length > 0) {
       fields.push({
         label: ROLE_DESCRIPTION_LABELS[key],
+        drawing: FIELD_ART[key],
         content,
         tone: FIELD_TONES[key],
       });

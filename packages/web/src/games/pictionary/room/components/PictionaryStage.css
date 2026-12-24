@@ -38,9 +38,9 @@
   aspect-ratio: 4 / 3;
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
   background: var(--color-surface);
-  box-shadow: var(--surface-panel-shadow);
+  box-shadow: var(--surface-drawing-shadow);
 }
 
 .pictionary-drawing-image-picture {
@@ -77,6 +77,8 @@
 /* Gallery entry content; GalleryRelayEntry draws the dot, rail and byline around it. */
 .pictionary-gallery-text {
   margin: 0;
+  padding-inline-start: var(--space-small);
+  border-inline-start: var(--border-width-highlight) solid var(--color-seal);
   padding-block-start: var(--space-micro);
   color: var(--color-text);
   font-size: var(--font-title);

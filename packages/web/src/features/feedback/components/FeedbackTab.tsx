@@ -13,6 +13,8 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
+import { InkSketch } from '@/components/InkSketch';
 import { KeyGroupProvider, useKeyGroup, useKeyGroupContext } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
@@ -33,12 +35,7 @@ import {
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { homeLog } from '@/utils/logger';
-import IconAddCircleOutline from '~icons/ion/add-circle-outline';
-import IconArrowBack from '~icons/ion/arrow-back';
-import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 import IconEllipsisHorizontalCircle from '~icons/ion/ellipsis-horizontal-circle';
-import IconLockClosedOutline from '~icons/ion/lock-closed-outline';
 import IconSend from '~icons/ion/send';
 import IconShieldCheckmark from '~icons/ion/shield-checkmark';
 import IconSyncOutline from '~icons/ion/sync-outline';
@@ -70,7 +67,7 @@ function countUnreadAdminReplies(item: FeedbackItem): number {
 function BackButton({ onBack, testId }: { onBack: () => void; testId?: string }) {
   return (
     <Button variant="text" size="sm" onClick={onBack} data-testid={testId}>
-      <IconArrowBack aria-hidden />
+      <InkIcon name="back" />
       返回列表
     </Button>
   );
@@ -202,11 +199,7 @@ function FeedbackDetail({
           disabled={!isSynced}
           data-testid={TESTIDS.feedbackResolveButton}
         >
-          {isResolved ? (
-            <IconCheckmarkCircle aria-hidden />
-          ) : (
-            <IconEllipsisHorizontalCircle aria-hidden />
-          )}
+          {isResolved ? <InkIcon name="check" /> : <IconEllipsisHorizontalCircle aria-hidden />}
           {!isSynced
             ? '反馈已保存，远端待确认'
             : isResolved
@@ -216,42 +209,40 @@ function FeedbackDetail({
       </div>
 
       <div ref={chatRef} className="feedback-chat">
-        <div className="feedback-bubble-row" data-side="user">
-          <p className="feedback-bubble" data-side="user">
-            {feedback.content}
-          </p>
-          <span className="feedback-time">{formatTime(feedback.createdAt)}</span>
+        <div className="feedback-letter">
+          <div className="feedback-letter-heading">
+            <span>我</span>
+            <span className="feedback-time">{formatTime(feedback.createdAt)}</span>
+          </div>
+          <p>{feedback.content}</p>
           <SyncStatusRow syncStatus={feedback.syncStatus} syncKey={syncKey(feedback.id)} />
         </div>
 
-        {feedback.replies.map((reply) =>
-          reply.isAdmin === 1 ? (
-            <div key={reply.id} className="feedback-bubble-row" data-side="admin">
-              <span className="feedback-admin-label">
-                <IconShieldCheckmark aria-hidden />
-                开发者
-              </span>
-              <p className="feedback-bubble" data-side="admin">
-                {reply.body}
-              </p>
+        {feedback.replies.map((reply) => (
+          <div key={reply.id} className="feedback-letter" data-admin={reply.isAdmin === 1}>
+            <div className="feedback-letter-heading">
+              {reply.isAdmin === 1 ? (
+                <span className="feedback-admin-label">
+                  <IconShieldCheckmark aria-hidden />
+                  开发者
+                </span>
+              ) : (
+                <span>我</span>
+              )}
               <span className="feedback-time">{formatTime(reply.createdAt)}</span>
             </div>
-          ) : (
-            <div key={reply.id} className="feedback-bubble-row" data-side="user">
-              <p className="feedback-bubble" data-side="user">
-                {reply.body}
-              </p>
-              <span className="feedback-time">{formatTime(reply.createdAt)}</span>
+            <p>{reply.body}</p>
+            {reply.isAdmin !== 1 && (
               <SyncStatusRow syncStatus={reply.syncStatus} syncKey={syncKey(reply.id)} />
-            </div>
-          ),
-        )}
+            )}
+          </div>
+        ))}
 
         {feedback.status === 'open' && lastReply?.isAdmin === 1 && (
           <Button variant="secondary" fullWidth submit={resolvePromptKey}>
             <span>问题解决了？</span>
             <span className="feedback-resolve-prompt-answer">
-              <IconCheckmarkCircle aria-hidden />
+              <InkIcon name="check" />
               是的
             </span>
           </Button>
@@ -322,7 +313,7 @@ function FeedbackList({
 
       {filteredItems.length === 0 ? (
         <div className="feedback-center">
-          <IconChatbubbleEllipsesOutline className="feedback-center-icon" aria-hidden />
+          <InkIcon name="mail" className="ink-empty-mark" />
           <p className="feedback-muted">
             {filter === 'open' ? '没有进行中的反馈' : '还没有反馈记录'}
           </p>
@@ -349,7 +340,7 @@ function FeedbackList({
                 >
                   <span className="feedback-history-item">
                     <span className="feedback-history-header">
-                      <span className="feedback-history-content">{item.content}</span>
+                      <InkSketch motif="letter" />
                       {isPendingSync && <span className="feedback-time">待同步</span>}
                       {unreadCount > 0 && (
                         <span
@@ -359,16 +350,14 @@ function FeedbackList({
                           {unreadCount}
                         </span>
                       )}
-                    </span>
-                    <span className="feedback-history-footer">
-                      <span className="feedback-time">{formatTime(item.createdAt)}</span>
                       <span className="feedback-history-status" data-status={status}>
                         {status === 'resolved'
-                          ? '✅ 已解决'
+                          ? '已解决'
                           : status === 'replied'
                             ? '已回复'
                             : '待回复'}
                       </span>
+                      <span className="feedback-history-content">{item.content}</span>
                     </span>
                     {lastReply && (
                       <span className="feedback-history-preview">
@@ -376,6 +365,7 @@ function FeedbackList({
                         {lastReply.body}
                       </span>
                     )}
+                    <span className="feedback-time">{formatTime(item.createdAt)}</span>
                   </span>
                 </Pressable>
               </li>
@@ -390,7 +380,7 @@ function FeedbackList({
         onClick={onCompose}
         data-testid={TESTIDS.feedbackNewButton}
       >
-        <IconAddCircleOutline aria-hidden />
+        <InkIcon name="plus" />
         提交新反馈
       </Button>
     </div>
@@ -542,7 +532,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   if (userId === null) {
     return (
       <div className="feedback-area feedback-center">
-        <IconLockClosedOutline className="feedback-center-icon" aria-hidden />
+        <InkIcon name="lock" className="feedback-center-icon" />
         <p className="feedback-muted">登录后可提交建议</p>
       </div>
     );
@@ -551,7 +541,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   if (historyQuery.isError && historyQuery.data === undefined) {
     return (
       <div className="feedback-area feedback-center" role="alert">
-        <p className="feedback-muted">反馈记录加载失败</p>
+        <p>反馈记录加载失败</p>
         <KeyGroupProvider group={keys}>
           <Button
             variant="text"

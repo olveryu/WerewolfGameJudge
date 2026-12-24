@@ -266,7 +266,7 @@ describe('Drawbluff host controls', () => {
     const state = playingState();
     const action = hostModel(state).actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
     assertRoomKeyKind(action, 'ready');
-    expect(action.confirmation?.body).toContain('不结算完成奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',

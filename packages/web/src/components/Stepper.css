@@ -10,8 +10,8 @@
 .stepper-label {
   flex-shrink: 1;
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   font-weight: var(--weight-semibold);
 }
 
@@ -20,10 +20,6 @@
   align-items: center;
   margin-left: auto;
   padding: var(--space-micro);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-background);
-  box-shadow: var(--surface-inset-shadow);
 }
 
 .stepper-count {
@@ -35,9 +31,10 @@
   padding: 0 var(--space-tight);
   border: none;
   border-radius: var(--radius-control);
-  background: var(--color-primary-a8);
+  background: transparent;
   color: var(--color-primary);
-  font-size: var(--font-body);
+  font-family: inherit;
+  font-size: var(--font-title);
   font-weight: var(--weight-semibold);
   text-align: center;
 }

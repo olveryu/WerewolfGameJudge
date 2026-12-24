@@ -7,7 +7,7 @@
  * run (a runner that comes up with no Ubuntu archive source fails `playwright install-deps`
  * before any test runs).
  *
- * The repository (with its installed node_modules and, on CI, the prebuilt
+ * The repository (with Linux node_modules on CI and the prebuilt
  * `packages/web/dist`) is mounted at its own path; the container shares the host network so
  * the API (:8787) and web (:8081) servers that the Playwright configs start are reachable as
  * on the host.
@@ -16,6 +16,7 @@
  * (any other Playwright run on CI).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { globSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -48,11 +49,65 @@ export function pinnedPnpm(packageManager) {
  *   gid: number,
  *   image: string,
  *   packageManager: string,
+ *   macWorkspaces?: readonly string[],
  *   env: ReadonlyArray<readonly [string, string]>,
  *   playwrightArgs: readonly string[],
  * }} options
  */
-export function dockerRunArgs({ root, uid, gid, image, packageManager, env, playwrightArgs }) {
+export function dockerRunArgs({
+  root,
+  uid,
+  gid,
+  image,
+  packageManager,
+  macWorkspaces,
+  env,
+  playwrightArgs,
+}) {
+  // Wrangler bundles both the Worker and the engine sources resolved by its tsconfig.
+  // Snapshot them together off the macOS file share; never copy local D1 or credentials.
+  const workerSources = ['packages/api-worker', 'packages/game-engine'];
+  const mounts = macWorkspaces
+    ? [
+        '-v',
+        `${root}:/project-source:ro`,
+        // The hoisted tree alone pins over 1 GiB on tmpfs. Let Docker reclaim
+        // its file cache while six Chromium contexts run. --rm removes this volume.
+        '--mount',
+        `type=volume,dst=${root}/node_modules,volume-nocopy`,
+        ...[
+          ...workerSources,
+          ...macWorkspaces
+            .filter((name) => !workerSources.includes(name))
+            .map((name) => `${name}/node_modules`),
+        ].flatMap((directory) => [
+          '--tmpfs',
+          `${path.resolve(root, directory)}:exec,uid=${uid},gid=${gid},mode=0755`,
+        ]),
+      ]
+    : [];
+  // Anonymous volumes start root-owned. Only initialize the empty mount as root;
+  // run the shell that installs packages and executes project code as the caller.
+  const owner = `${uid}:${gid}`;
+  const bootstrap = macWorkspaces
+    ? [
+        '/bin/sh',
+        '-c',
+        'uid=$1; gid=$2; shift 2; chown "$uid:$gid" ./node_modules && exec setpriv --reuid="$uid" --regid="$gid" --clear-groups --no-new-privs "$@"',
+        'init-dependencies',
+        String(uid),
+        String(gid),
+      ]
+    : [];
+  const launch = macWorkspaces
+    ? [
+        'set -o pipefail',
+        `tar -C /project-source --exclude=node_modules --exclude=.wrangler --exclude='.dev.vars*' --exclude='.env*' -cf - ${workerSources.join(' ')} | tar -xf -`,
+        `export PATH=${BIN}:$PATH`,
+        `HUSKY=0 pnpm install --store-dir ${HOME}/store --frozen-lockfile`,
+        'pnpm exec playwright "$@"',
+      ].join(' && ')
+    : `PATH=${BIN}:$PATH pnpm exec playwright "$@"`;
   return [
     'run',
     '--rm',
@@ -60,22 +115,23 @@ export function dockerRunArgs({ root, uid, gid, image, packageManager, env, play
     '--ipc=host',
     '--init',
     // Files written into the mounted repository keep the caller's ownership.
-    '--user',
-    `${uid}:${gid}`,
+    ...(macWorkspaces ? [] : ['--user', owner]),
     '-e',
     `HOME=${HOME}`,
     ...env.flatMap(([name, value]) => ['-e', `${name}=${value}`]),
+    ...mounts,
     '-v',
     `${root}:${root}`,
     '-w',
     root,
     image,
+    ...bootstrap,
     'bash',
     '-c',
     // The image has no corepack (CI run 46059503167: `corepack: command not found`), so npm
     // installs the pnpm pinned by `packageManager` into the container's home and puts it on
     // PATH: the Playwright configs' servers call `pnpm` themselves.
-    `npm install --global --silent --prefix ${HOME} ${packageManager} && PATH=${BIN}:$PATH pnpm exec playwright "$@"`,
+    `npm install --global --prefix ${HOME} ${packageManager} && ${launch}`,
     'playwright-image',
     ...playwrightArgs,
   ];
@@ -116,6 +172,12 @@ export function runPlaywrightInImage({ label, playwrightArgs, envNames }) {
       gid: process.getgid(),
       image,
       packageManager: pinnedPnpm(packageManager),
+      macWorkspaces:
+        process.platform === 'darwin'
+          ? globSync('packages/*/package.json', { cwd: ROOT }).map((manifest) =>
+              path.dirname(manifest),
+            )
+          : undefined,
       env,
       playwrightArgs,
     }),

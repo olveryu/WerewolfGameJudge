@@ -11,16 +11,18 @@ import { addRecentRoom, getRecentRooms } from '@/features/room/services/recentRo
 import type { ClientGameModeOption } from '@/games/catalog';
 import { RoomPage } from '@/routes/room/RoomPage';
 import { TESTIDS } from '@/testids';
-import { homeLog } from '@/utils/logger';
+import { assetLog } from '@/utils/logger';
 
 import { HomePage } from '../HomePage';
 
 const mocks = vi.hoisted(() => ({
   catalog: {
+    GAME_ROLE_PORTRAITS: [{ image: { gameType: 'avalon', roleId: 'merlin', url: '/merlin.webp' } }],
     GAME_MODE_OPTIONS: [
       {
         gameType: 'werewolf',
         displayName: '游戏1',
+        artUrl: '/cover-werewolf.webp',
         Icon: () => null,
         tier: 'main',
         coverFill: '#4F46E5',
@@ -33,6 +35,7 @@ const mocks = vi.hoisted(() => ({
       {
         gameType: 'toolbox',
         displayName: '聚会工具',
+        artUrl: '/cover-toolbox.webp',
         Icon: () => null,
         tier: 'mini',
         createPlacement: 'home',
@@ -115,6 +118,7 @@ function modeOption(index: number): ClientGameModeOption {
     // Synthetic game types keep the hero keys unique; only the count matters here.
     gameType: `game-${index}` as GameType,
     displayName: `游戏${index + 1}`,
+    artUrl: `/cover-${index}.webp`,
     Icon: HeroIcon,
     tier: 'main',
     coverFill: '#4F46E5',
@@ -142,9 +146,9 @@ function renderHome(component = HomePage, destination = LocationProbe) {
     },
     { path: '*', Component: LocationProbe },
   ]);
-  // The recent-rooms sheet checks each room through react-query.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -186,13 +190,17 @@ describe('HomePage', () => {
 
       expect(screen.getByText('创建房间')).toBeInTheDocument();
       expect(screen.getByText('进入房间')).toBeInTheDocument();
-      expect(screen.getByText('1 款游戏 · 点开挑一款')).toBeInTheDocument();
+      expect(screen.getByTestId(TESTIDS.homeCreateRoomButton)).toHaveAccessibleName(
+        /创建房间.*推理 · 绘画 · 聚会.*1 款游戏/,
+      );
     });
 
     it('renders the app title', () => {
       renderHome();
 
-      expect(screen.getByText('狼人面杀电子裁判助手')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: '狼人面杀电子裁判助手' })).toHaveTextContent(
+        /^狼人面杀电子裁判助手$/,
+      );
     });
 
     it('renders the guide as a tactile key and the account entry as the plain avatar link', () => {
@@ -291,16 +299,15 @@ describe('HomePage', () => {
   });
 
   describe('Create card', () => {
-    it('draws one picture at three widths, loaded first and never lazily', () => {
+    it('loads only one catalog portrait at high priority without the scenery', () => {
       setModeOptionCount(10);
       renderHome();
 
-      const picture = screen.getByTestId(TESTIDS.homeCreateRoomButton).querySelector('img');
-      expect(picture).not.toBeNull();
-      expect(picture?.getAttribute('srcset')?.split(', ')).toHaveLength(3);
+      const picture = within(screen.getByTestId(TESTIDS.homeCreateRoomButton)).getByAltText('');
+      expect(picture).toHaveAttribute('src', '/merlin.webp');
       expect(picture).toHaveAttribute('fetchpriority', 'high');
       expect(picture).not.toHaveAttribute('loading');
-      expect(screen.getByText('10 款游戏 · 点开挑一款')).toBeInTheDocument();
+      expect(screen.getByText('10 款游戏')).toBeInTheDocument();
     });
 
     it('dims the sign-in keys and holds the recent row as a skeleton while sign-in is pending', () => {
@@ -335,15 +342,16 @@ describe('HomePage', () => {
     });
 
     it('logs a picture that fails to load and keeps the card', () => {
-      const logError = vi.spyOn(homeLog, 'error');
+      const logError = vi.spyOn(assetLog, 'warn');
       renderHome();
-      const picture = screen.getByTestId(TESTIDS.homeHeroImage);
+      const picture = within(screen.getByTestId(TESTIDS.homeHeroImage)).getByAltText('');
 
       fireEvent.error(picture);
 
-      expect(logError).toHaveBeenCalledWith('Home hero failed to load', {
-        hero: picture.getAttribute('data-hero'),
-      });
+      expect(logError).toHaveBeenCalledWith(
+        '角色立绘加载失败',
+        mocks.catalog.GAME_ROLE_PORTRAITS[0]?.image,
+      );
       expect(screen.getByTestId(TESTIDS.homeCreateRoomButton)).toBeInTheDocument();
       logError.mockRestore();
     });
@@ -371,6 +379,30 @@ describe('HomePage', () => {
         '回到 1234秘密希特勒',
       );
       expect(screen.getByRole('button', { name: '全部 2 个最近房间' })).toBeInTheDocument();
+    });
+
+    it('pairs each room with its game and cover, showing status only when unavailable', async () => {
+      addRecentRoom(OWNER, room('2345'));
+      addRecentRoom(OWNER, room('1234', 'secrethitler'));
+      mocks.getRoom.mockImplementation(async (code) => {
+        if (code === '2345') throw new TypeError('Failed to fetch');
+        return liveRoom(code, 'secrethitler');
+      });
+      renderHome();
+
+      await userEvent.click(screen.getByTestId(TESTIDS.homeRecentAllButton));
+      const ready = await screen.findByTestId(TESTIDS.recentRoomJoin('1234'));
+      await waitFor(() => expect(ready).toBeEnabled());
+      expect(ready).toHaveAccessibleName(/秘密希特勒.*1234/);
+      expect(within(ready).getByAltText('')).toHaveAttribute('src', '/cover-secrethitler.webp');
+      expect(ready).not.toHaveTextContent(/在线|检查中/);
+      expect(ready).toHaveTextContent(/\d\d:\d\d/);
+
+      const failed = screen.getByTestId(TESTIDS.recentRoomJoin('2345'));
+      await within(failed).findByText('网络异常');
+      expect(failed).toBeDisabled();
+      expect(failed).toHaveAccessibleName(/狼人杀.*2345/);
+      expect(within(failed).getByAltText('')).toHaveAttribute('src', '/cover-werewolf.webp');
     });
 
     it('shows no all-rooms key for a single room', () => {

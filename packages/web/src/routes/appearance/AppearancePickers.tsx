@@ -3,9 +3,9 @@ import { getItemRarity, type Rarity } from '@game-judge/game-engine/product/rewa
 import { type ReactNode, useRef } from 'react';
 
 import { Avatar } from '@/components/avatar/Avatar';
-import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { IonIcon } from '@/components/icons/IonIcon';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
@@ -16,10 +16,6 @@ import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import { RewardStill, stillRewardOf } from '@/features/product/components/RewardStill';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { TESTIDS } from '@/testids';
-import IconCameraOutline from '~icons/ion/camera-outline';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconCloseCircleOutline from '~icons/ion/close-circle-outline';
-import IconLockClosed from '~icons/ion/lock-closed';
 
 import type { CosmeticGridItem, PetGridItem } from './types';
 import type { AppearanceState } from './useAppearanceState';
@@ -77,8 +73,6 @@ interface PickerCellProps {
   readonly showCheck?: boolean;
   /** Leaves room around the thumbnail for artwork drawn past its edge (avatar frames). */
   readonly inset?: boolean;
-  /** The thumbnail is a bare avatar (the avatar grid): the cell is concentric with it. */
-  readonly holdsAvatar?: boolean;
   readonly onPress: () => void;
   readonly onLongPress?: () => void;
   readonly testId?: string;
@@ -94,7 +88,6 @@ function PickerCell({
   showActive,
   showCheck = false,
   inset = false,
-  holdsAvatar = false,
   onPress,
   onLongPress,
   testId,
@@ -116,7 +109,7 @@ function PickerCell({
       }}
     >
       <span
-        className={holdsAvatar ? `appearance-cell ${AVATAR_CONCENTRIC_CLASS}` : 'appearance-cell'}
+        className="appearance-cell"
         data-active={showActive}
         style={{
           '--rest-shadow': getRarityGlow(rarity),
@@ -134,7 +127,7 @@ function PickerCell({
         )}
         {!unlocked && (
           <span className="appearance-cell-lock">
-            <IconLockClosed aria-hidden />
+            <InkIcon name="lock" />
           </span>
         )}
         {(isSelected || showCheck) && (
@@ -143,7 +136,7 @@ function PickerCell({
             data-state={isSelected ? 'selected' : 'active'}
             aria-hidden
           >
-            <IconCheckmark aria-hidden />
+            {isSelected && <InkIcon name="check" />}
             <span>{isSelected ? '已选' : '已装备'}</span>
           </span>
         )}
@@ -155,7 +148,7 @@ function PickerCell({
 function NoneThumb() {
   return (
     <span className="appearance-cell-icon">
-      <IconCloseCircleOutline aria-hidden />
+      <InkIcon name="close" />
     </span>
   );
 }
@@ -191,10 +184,10 @@ function UploadCell({
       aria-label={hasCustomAvatar ? '更换自定义头像' : '上传自定义头像'}
       submit={uploadKey}
     >
-      <span className={`appearance-cell ${AVATAR_CONCENTRIC_CLASS}`}>
+      <span className="appearance-cell">
         <span className="appearance-cell-thumb">
-          <span className={`appearance-cell-upload ${AVATAR_CONCENTRIC_CLASS}`}>
-            <IconCameraOutline aria-hidden />
+          <span className="appearance-cell-upload">
+            <InkIcon name="camera" />
             <span>{hasCustomAvatar ? '更换' : '上传'}</span>
           </span>
         </span>
@@ -210,7 +203,6 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
       return (
         <PickerCell
           key={item.key}
-          holdsAvatar
           label="默认头像"
           unlocked
           rarity={null}
@@ -227,7 +219,6 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
       return (
         <PickerCell
           key={item.key}
-          holdsAvatar
           label="自定义头像"
           unlocked
           rarity={null}
@@ -251,7 +242,6 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
     return (
       <PickerCell
         key={item.key}
-        holdsAvatar
         label={unlocked ? productUi.getAvatarDisplayName(avatarId) : '未解锁头像'}
         unlocked={unlocked}
         rarity={getItemRarity(avatarId)}

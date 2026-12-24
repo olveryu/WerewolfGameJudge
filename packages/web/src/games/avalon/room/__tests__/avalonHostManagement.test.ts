@@ -486,7 +486,7 @@ describe('createAvalonHostManagement', () => {
       tone: 'danger',
       confirmLabel: '重新开始',
     });
-    expect(action.confirmation?.body).toContain('不结算完成奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
@@ -578,7 +578,12 @@ describe('createAvalonHostManagement', () => {
       throw new Error('expected enabled restart');
     expect(restart.confirmation).toEqual({
       title: '重新开始？',
-      body: expect.stringContaining('本局已结算') as unknown,
+      body: '之后可能无法查看复盘。',
+      facts: [
+        ['清除', '本局进度'],
+        ['保留', '座位和配置'],
+        ['结算', '本局已结算，奖励不会撤销。'],
+      ],
       tone: 'danger',
       confirmLabel: '重新开始',
     });

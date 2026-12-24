@@ -1,0 +1,232 @@
+/* Fixed-width rules, not a stretched picture: the border never crosses long content. */
+.ink-card {
+  min-inline-size: 0;
+  padding: var(--space-medium);
+  border: var(--border-width) solid var(--color-text-secondary);
+  border-radius: var(--radius-tight);
+  outline: var(--border-width) solid var(--color-border);
+  outline-offset: calc(-1 * var(--space-tight));
+  background: var(--surface-card-texture) var(--color-surface);
+  box-shadow: var(--surface-card-shadow);
+  overflow-wrap: anywhere;
+}
+
+/* Shared reading marks. The note and its tape grow with the text; only the tape floats. */
+.ink-note {
+  position: relative;
+  margin: var(--space-small) 0 0;
+  padding: var(--space-medium);
+  background: var(--note-paper) var(--color-surface);
+  box-shadow: var(--surface-card-shadow);
+  font-family: var(--font-family-system);
+  line-height: var(--line-reading);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.ink-note::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 37%;
+  inline-size: 26%;
+  block-size: var(--space-medium);
+  transform: translateY(-50%) rotate(-3deg);
+  background: var(--color-warning-a30);
+  mask: var(--brush-mask);
+  pointer-events: none;
+}
+
+.ink-underline {
+  width: fit-content;
+  max-width: 100%;
+  font-family: var(--font-family-print);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.ink-underline::after {
+  content: '';
+  display: block;
+  block-size: var(--space-tight);
+  background: currentColor;
+  mask: var(--ink-rule);
+  transform: rotate(-1deg);
+  pointer-events: none;
+}
+
+.ink-aside {
+  margin: 0;
+  padding: var(--space-small) var(--space-medium);
+  font: var(--font-secondary) / var(--line-reading) var(--font-family-system);
+  color: var(--color-text);
+  background: var(--note-paper);
+  border-inline-start: var(--border-width-thick) solid var(--color-seal);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.ink-ticks,
+.ink-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-family: var(--font-family-system);
+  line-height: var(--line-reading);
+  overflow-wrap: anywhere;
+}
+
+.ink-ticks > li,
+.ink-steps > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-small);
+}
+
+.ink-ticks > li::before {
+  content: '';
+  inline-size: 1em;
+  block-size: calc(1em * var(--line-reading));
+  mask: var(--ink-tick);
+  background: var(--color-seal);
+}
+
+.ink-steps {
+  counter-reset: instruction;
+}
+
+.ink-steps > li::before {
+  counter-increment: instruction;
+  content: counter(instruction) / '';
+  background: var(--ink-ring);
+}
+
+.ink-focus {
+  color: inherit;
+  font-weight: var(--weight-bold);
+  background: var(--note-highlight);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.ink-circle {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: var(--space-micro) var(--space-ink-circle);
+  font-family: var(--font-family-print);
+  color: var(--color-seal);
+  overflow-wrap: anywhere;
+}
+
+.reading-rows {
+  display: grid;
+  gap: var(--space-tight);
+  margin: 0;
+  font-family: var(--font-family-system);
+  line-height: var(--line-reading);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.reading-rows > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-tight) var(--space-small);
+  padding-block: var(--space-tight);
+  border-block-end: var(--border-width) dashed var(--color-border-light);
+}
+
+.reading-rows dt {
+  color: var(--color-primary-dark);
+  font-weight: var(--weight-bold);
+  flex: 0 1 5em;
+}
+
+.reading-rows dd {
+  flex: 1 1 min(100%, 9em);
+  margin: 0;
+  min-inline-size: 0;
+  user-select: text;
+}
+
+.reading-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight) var(--space-small);
+  overflow-wrap: anywhere;
+}
+
+.reading-tags > span {
+  border-inline-start: var(--border-width-thick) solid currentColor;
+  padding-inline-start: var(--space-tight);
+  max-inline-size: 100%;
+}
+
+.reading-verdict {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  overflow-wrap: anywhere;
+}
+
+.reading-verdict strong {
+  font-family: var(--font-family-print);
+  font-size: var(--font-title);
+}
+
+.ink-number,
+.ink-steps > li::before {
+  place-self: start center;
+  aspect-ratio: 1;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+  min-inline-size: 1.72em;
+  min-block-size: 1.72em;
+  font-family: var(--font-family-print);
+  color: var(--color-seal);
+  line-height: var(--line-caption);
+}
+
+.ink-circle::before,
+.ink-number::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask: var(--ink-ring);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .ink-note,
+  .ink-aside {
+    border: var(--border-width) solid CanvasText;
+  }
+
+  .ink-ticks > li::before {
+    content: '✓' / '';
+    mask: none;
+  }
+}
+
+.ink-empty-mark {
+  display: block;
+  inline-size: var(--size-avatar-lg);
+  block-size: var(--size-avatar-lg);
+  margin: 0 auto var(--space-small);
+  color: var(--color-text-secondary);
+  rotate: -5deg;
+}

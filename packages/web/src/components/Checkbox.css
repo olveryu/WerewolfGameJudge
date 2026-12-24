@@ -25,8 +25,8 @@
 
 .checkbox:checked,
 .checkbox:indeterminate {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  border-color: var(--color-seal);
+  background: var(--color-seal);
 }
 
 .checkbox:checked::after {

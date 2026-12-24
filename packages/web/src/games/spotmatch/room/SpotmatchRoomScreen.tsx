@@ -10,7 +10,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { GameRules } from '@/components/GameRules';
+import { GameRules, roomSettingsRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -34,6 +34,7 @@ import { TESTIDS } from '@/testids';
 import { createCorsImage } from '@/utils/corsImage';
 import { assetLog } from '@/utils/logger';
 
+import { SpotmatchExample } from '../components/SpotmatchExample';
 import { SpotmatchStatsPanel } from '../components/SpotmatchStatsPanel';
 import { SPOTMATCH_SYMBOLS } from '../model/symbols';
 import { SPOTMATCH_RULES } from '../rules';
@@ -183,11 +184,18 @@ function SpotmatchRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="一眼成对玩法"
-            guide={<GameRules doc={SPOTMATCH_RULES} placement="room" room={null} />}
+            gameTitle="一眼成对"
+            playerCount={config.numberOfPlayers}
+            guide={
+              <GameRules
+                doc={SPOTMATCH_RULES}
+                placement="room"
+                room={roomSettingsRules(settings)}
+              />
+            }
             configuration={
               <>
-                <p>{`一眼成对（${config.numberOfPlayers}人）`}</p>
+                <SpotmatchExample />
                 <RoomGameSettings settings={settings} />
               </>
             }

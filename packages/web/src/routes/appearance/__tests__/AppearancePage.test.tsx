@@ -171,7 +171,7 @@ describe('AppearancePage', () => {
 
     expect(await screen.findByText('注册或绑定邮箱后可上传')).toBeInTheDocument();
     expect(screen.getByText('注册账号，打造专属形象')).toBeInTheDocument();
-    expect(screen.getByText('· 收集并使用头像')).toBeInTheDocument();
+    expect(screen.getByText('收集并使用头像')).toBeInTheDocument();
     expect(screen.queryByTestId(TESTIDS.appearanceAvatarInput)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '立即注册' }));
 
@@ -183,7 +183,7 @@ describe('AppearancePage', () => {
     await renderAt('/appearance');
 
     expect(await screen.findByText('绑定邮箱，打造专属形象')).toBeInTheDocument();
-    expect(screen.getByText('· 收集并使用头像')).toBeInTheDocument();
+    expect(screen.getByText('收集并使用头像')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '立即绑定' })).toBeInTheDocument();
   });
 

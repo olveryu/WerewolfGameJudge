@@ -15,7 +15,7 @@ import {
   type CommitReceipt,
   markBeforeNarration,
 } from '../helpers/command-frames';
-import { confirmPrompt, pressPromptButton, readPromptText } from '../helpers/prompts';
+import { confirmPrompt, expectRecognitionSeats, pressPromptButton } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
@@ -309,12 +309,6 @@ async function viewAndCaptureRole(room: RoomPage): Promise<RoleName> {
 // Night
 // ---------------------------------------------------------------------------
 
-function parseSeatNumbers(message: string): number[] {
-  const seats = new Set<number>();
-  for (const match of message.matchAll(/(\d+)号/g)) seats.add(Number(match[1]) - 1);
-  return [...seats].sort((a, b) => a - b);
-}
-
 const NIGHT_INFO_BUTTON = TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY);
 
 /**
@@ -338,9 +332,7 @@ async function confirmNightInfo(
     buttonLabel: '查看',
     command: null,
   });
-  const info = await readPromptText(page, expectedTitle);
-  const message = info.slice(info.indexOf('\n') + 1);
-  expect(parseSeatNumbers(message)).toEqual([...expectedSeats].sort((a, b) => a - b));
+  await expectRecognitionSeats(page, expectedTitle, expectedSeats);
   return await pressPromptButton(page, {
     title: expectedTitle,
     buttonIndex: 0,

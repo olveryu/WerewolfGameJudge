@@ -7,7 +7,6 @@
  */
 .panel-dialog-tabs {
   flex-shrink: 0;
-  border-bottom: var(--border-width) solid var(--color-border);
 }
 
 .panel-dialog-tabs:empty {
@@ -55,15 +54,15 @@
   align-items: center;
   gap: var(--space-tight);
   padding: var(--space-small) var(--space-large) var(--space-small) var(--space-small);
-  border-bottom: var(--border-width) solid var(--color-border);
 }
 
 /* With a tab bar placed in the subpage's tab row, the divider moves under the bar. */
 .panel-subpage-header:has(+ .panel-dialog-tabs > *) {
-  border-bottom: none;
+  --ink-divider-content: none;
 }
 
 .panel-subpage-title {
+  font-family: var(--font-family-print);
   flex: 1;
   min-width: 0;
   margin: 0;

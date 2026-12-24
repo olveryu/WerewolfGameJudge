@@ -13,6 +13,7 @@ import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { secrethitlerAssistant } from './assistant/secrethitlerAssistant';
 import { SecrethitlerAudioPlayer } from './audio/secrethitlerAudioRuntime';
+import { SecrethitlerLineup } from './components/SecrethitlerLineup';
 import { secrethitlerHome } from './home';
 import {
   parseSecrethitlerConfigRouteParams,
@@ -34,6 +35,7 @@ export const defineSecrethitlerConfig = (
     buildUpdateCommand: (config) => ({ type: 'secrethitler.config.update', config }),
     getFailureMessage: getSecrethitlerRoomCommandFailureMessage,
     creationLabel: '创建秘密希特勒房间',
+    Extra: SecrethitlerLineup,
   });
 
 export const createSecrethitlerClientModule = defineClientGameModule<

@@ -46,6 +46,12 @@ function entryArt(tier: 'main' | 'mini'): HTMLImageElement {
 }
 
 describe('GamePickerPage', () => {
+  it('keeps guide choices on individual games, not the creation header', () => {
+    renderEntry();
+    expect(screen.getByRole('heading', { name: '创建游戏' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '游戏图鉴' })).not.toBeInTheDocument();
+  });
+
   it.each([
     ['create', '创建游戏'],
     ['guide', '选择游戏图鉴'],
@@ -86,8 +92,8 @@ describe('GamePickerPage', () => {
       renderEntry({ purpose });
 
       for (const tier of ['main', 'mini'] as const) {
-        const slot = screen.getByTestId(TESTIDS.gamePickerEntryBox(tier)).parentElement;
-        const label = slot?.querySelector('.game-cabinet-label');
+        const button = screen.getByTestId(TESTIDS.gamePickerEntryBox(tier));
+        const label = button.querySelector('.game-cabinet-label');
         expect(label).toHaveTextContent(`${gamePickerOptions(purpose, tier).length} 款`);
         expect(label).toHaveAttribute('aria-hidden', 'true');
       }

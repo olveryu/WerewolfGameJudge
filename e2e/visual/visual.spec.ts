@@ -41,7 +41,7 @@ import {
 } from '../helpers/home';
 import { pressPromptButton } from '../helpers/prompts';
 import { anySeatTestId, gotoWithRetry } from '../helpers/ui';
-import { waitForRoomScreenReady } from '../helpers/waits';
+import { waitForPageChange, waitForRoomScreenReady } from '../helpers/waits';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { ConfigPage } from '../pages/ConfigPage';
 import { DecryptoRoomPage } from '../pages/DecryptoRoomPage';
@@ -380,6 +380,16 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
  * (`object-fit: contain`, standing at its foot), so its element's box is checked.
  */
 async function expectGameBoxesStandOnShelves(page: Page): Promise<void> {
+  await waitForPageChange(page);
+  // Resizing can select a new srcset candidate even when the previous bitmap was decoded.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      [...document.querySelectorAll<HTMLImageElement>('img.game-box-art')].map((image) =>
+        image.decode(),
+      ),
+    );
+  });
   const problems = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLImageElement>('img.game-box-art')].flatMap((img) => {
       const slot = img.closest('.game-cabinet-slot');
@@ -389,9 +399,30 @@ async function expectGameBoxesStandOnShelves(page: Page): Promise<void> {
       const outer = slot.getBoundingClientRect();
       const left = outer.left + Number.parseFloat(style.paddingLeft);
       const right = outer.right - Number.parseFloat(style.paddingRight);
-      const foot = outer.bottom - Number.parseFloat(style.paddingBottom);
+      const entry = img.closest('.game-box[data-size="entry"]');
+      const label = entry?.querySelector('.game-cabinet-label');
+      if (entry && !label) throw new Error(`${name}: missing shelf label`);
+      const foot = label
+        ? label.getBoundingClientRect().top
+        : outer.bottom - Number.parseFloat(style.paddingBottom);
       const rect = img.getBoundingClientRect();
       const found: string[] = [];
+      if (label) {
+        const button = img.closest('button');
+        const bounds = label.getBoundingClientRect();
+        const x = bounds.left + bounds.width / 2;
+        const y = bounds.top + bounds.height / 2;
+        if (
+          !button ||
+          !button.contains(label) ||
+          bounds.height === 0 ||
+          bounds.bottom > outer.bottom + 0.5 ||
+          (y >= 0 && y < innerHeight && !button.contains(document.elementFromPoint(x, y)))
+        ) {
+          found.push(`${name}: label outside its pressable shelf`);
+        }
+      }
+      if (rect.width === 0 || rect.height === 0) found.push(`${name}: empty art`);
       if (!img.complete || img.naturalWidth === 0) found.push(`${name}: not loaded`);
       if (rect.left < left - 0.5 || rect.right > right + 0.5) {
         found.push(`${name}: ${rect.left}–${rect.right} outside ${left}–${right}`);
@@ -727,20 +758,18 @@ test.describe('Visual — UI gallery', () => {
     await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
   });
 
-  // The gallery at rest adds no colour contrast gap (axe's `color-contrast`, WCAG AA). The gaps it
-  // already has on main are listed by axe target in GALLERY_REST_CONTRAST_GAPS; any other node
-  // fails, and so does a listed gap that no longer fails, until the list drops it.
-  test('gallery at rest adds no contrast gap', async ({ page }) => {
+  // The muted badge now clears AA too; no gallery target is exempt.
+  test('gallery at rest adds no contrast gap or label mismatch', async ({ page }) => {
     const { violations } = await new AxeBuilder({ page })
       .include(`[data-testid="${TESTIDS.uiGalleryRoot}"]`)
-      .withRules(['color-contrast'])
+      .withRules(['color-contrast', 'label-content-name-mismatch'])
       .analyze();
     const nodes = violations.flatMap((violation) =>
       violation.nodes.map((node) => ({ target: node.target.join(' '), why: node.failureSummary })),
     );
     expect(
       nodes.map(({ target }) => target).sort(),
-      `color-contrast nodes at rest: ${JSON.stringify(nodes, null, 1)}`,
+      `Contrast or label violations at rest: ${JSON.stringify(nodes, null, 1)}`,
     ).toEqual([...GALLERY_REST_CONTRAST_GAPS].sort());
   });
 
@@ -825,14 +854,7 @@ test.describe('Visual — UI gallery', () => {
   }
 });
 
-/**
- * The gallery's colour contrast gaps at rest, each already on main (not changed by the press),
- * by axe target: what fails and its colours. Fixing one means removing it here.
- */
-const GALLERY_REST_CONTRAST_GAPS: readonly string[] = [
-  // The muted Badge (badge block, 12px): text-secondary #5b6e80 on its grey fill #e0e9f1, 4.28:1.
-  'span[data-tone="muted"]',
-];
+const GALLERY_REST_CONTRAST_GAPS: readonly string[] = [];
 
 /** Gallery blocks whose keys take the press look (press.css): one pressed shot each. */
 const PRESSED_GALLERY_BLOCKS = [
@@ -2095,15 +2117,11 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'settings', { avatars: true });
   });
 
-  // The home page's brand mark and the room loading screen draw the same app icon from the asset
-  // origin, which answers without `Vary: Origin`: one no-cors load caches a copy that breaks the
-  // other's CORS load. Joining from home, the loading screen's icon must still decode.
-  appTest('room loading after home keeps the app icon', async ({ app }) => {
+  appTest('room loading artwork decodes while joining from home', async ({ app }) => {
     const { page } = app;
     await expectPinnedHomeHero(page);
     await expectPageArtDecoded(page, true);
-    // Held: the room lookup never answers, so the loading screen stays up. Held in the page, not
-    // with page.route, which disables the HTTP cache this test depends on.
+    // Hold the room lookup so that the loading screen stays mounted for the decode check.
     await page.evaluate(() => {
       const send = window.fetch.bind(window);
       window.fetch = (input, init) =>
@@ -2517,8 +2535,7 @@ appTest.describe('Visual — signed-in pages', () => {
       await expectPage(page, 'game-picker-entry');
       // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
       await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
-      // A short viewport: the entry page still fits its first screen, both boxes whole on their
-      // boards.
+      // A short viewport can scroll; both boxes must still stand on their own boards.
       await page.setViewportSize({ width: 320, height: 568 });
       await expectGameBoxesStandOnShelves(page);
       await expectGameBoxSizesMatchLayout(page);
@@ -2733,7 +2750,6 @@ appTest.describe('Visual — signed-in pages', () => {
   });
 });
 
-/** Create a room of `gameType` through the real flow, its socket answered by `fixture`. */
 /**
  * Lead the page clock is started with before a countdown fixture's capture instant: room
  * entry runs on a flowing clock (pages pace their own work by it), then the clock is paused at
@@ -2771,12 +2787,23 @@ type SessionGameType =
 /** Create a session-game room with its default config, as its host, through the real flow. */
 async function enterSessionRoom(page: Page, gameType: SessionGameType): Promise<RoomPage> {
   await new HomePage(page).clickCreateRoom(gameType);
-  await page.getByTestId(TESTIDS.gameConfigSubmit(gameType)).click();
+  const submit = page.getByTestId(TESTIDS.gameConfigSubmit(gameType));
+  await expect(submit).toBeVisible();
+  await waitForPageChange(page);
+  await submit.click();
   const room = new RoomPage(page);
   await room.waitForReady('created');
   // The submit tap leaves the pointer over the room's hand; park it so no card shows its hover lift.
   await page.mouse.move(0, 0);
   return room;
+}
+
+/** Finish the real creation share first. A mid-game ballot can otherwise hide the QR dialog. */
+async function reenterFixtureRoom(page: Page, fixture: RoomFixture): Promise<void> {
+  await serveRoomFixture(page, fixture);
+  await page.reload();
+  await waitForRoomScreenReady(page, { entry: 'other' });
+  await page.mouse.move(0, 0);
 }
 
 /** `enterSessionRoom` with the room socket answered by `fixture`, its clock paused if it has one. */
@@ -2786,8 +2813,8 @@ async function enterFixtureRoom(
   fixture: RoomFixture,
 ): Promise<RoomPage> {
   await installFixtureClock(page, fixture);
-  await serveRoomFixture(page, fixture);
   const room = await enterSessionRoom(page, gameType);
+  await reenterFixtureRoom(page, fixture);
   await pauseFixtureClock(page, fixture);
   return room;
 }
@@ -2816,10 +2843,7 @@ async function enterFixtureRoomAsSeat1(
     const room = new RoomPage(page);
     await room.joinViaCode(await extractRoomCode(host));
     await room.seatAt(1);
-    await serveRoomFixture(page, fixture);
-    await page.reload();
-    await waitForRoomScreenReady(page, { entry: 'other' });
-    await page.mouse.move(0, 0);
+    await reenterFixtureRoom(page, fixture);
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }
@@ -2828,7 +2852,6 @@ async function enterFixtureRoomAsSeat1(
 
 /** Create a 12-seat werewolf room through the real flow, its socket answered by `fixture`. */
 async function enterWerewolfFixtureRoom(page: Page, fixture: RoomFixture): Promise<void> {
-  await serveRoomFixture(page, fixture);
   await startRoomCreation(page, 'werewolf');
   const boardPicker = new BoardPickerPage(page);
   await boardPicker.waitForReady();
@@ -2837,6 +2860,7 @@ async function enterWerewolfFixtureRoom(page: Page, fixture: RoomFixture): Promi
   await config.waitForReady();
   await config.clickCreate();
   await waitForRoomScreenReady(page, { entry: 'created' });
+  await reenterFixtureRoom(page, fixture);
   await new RoomPage(page).expectSeatCount(12);
 }
 
@@ -2850,6 +2874,40 @@ async function enterWerewolfNightFixtureRoom(page: Page, fixture: RoomFixture): 
 }
 
 test.describe('Visual — fixed-data screens', () => {
+  for (const summary of [false, true]) {
+    test(`gacha keyboard scroll reaches the last ${summary ? 'summary row' : 'reward'}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await suppressVersionAnnouncement(page);
+      await gotoWithRetry(page, `/__bench/gacha-result${summary ? '?summary' : ''}`);
+      const results = page.getByTestId(TESTIDS.gachaResults);
+      const actions = page.getByTestId(TESTIDS.gachaActions);
+      await expect(results).toBeVisible();
+      await setRootTextScale(page, 200);
+      await expectPageArtDecoded(page, true);
+      await expect
+        .poll(() => actions.evaluate((el) => el.contains(document.activeElement)))
+        .toBe(true);
+      await page.keyboard.press('Shift+Tab');
+      await expect(results).toBeFocused();
+      expect(await results.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      await page.keyboard.press('End');
+      await expect
+        .poll(() => results.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+        .toBeLessThanOrEqual(1);
+      const bottom = await results.evaluate((el) => el.getBoundingClientRect().bottom);
+      const keys = await actions.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return { top, bottom };
+      });
+      expect(bottom).toBeLessThanOrEqual(keys.top);
+      expect(keys.bottom).toBeLessThanOrEqual(568);
+      await page.keyboard.press('Tab');
+      expect(await actions.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    });
+  }
+
   test('gacha pack result', async ({ page }) => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/gacha-result');
@@ -4239,8 +4297,8 @@ async function expectWerewolfRulesQuickstart(page: Page, name: string): Promise<
 }
 
 /**
- * The rules loop's narrowest cell (GameRules.tsx FLOW_PHRASE_MAX_EM): the room's rules sheet at a
- * 360px viewport, where four-character note phrases stay whole. The page opens at that width:
+ * The rules loop in the room's sheet at a 360px viewport: check the stage phrases and the return
+ * target as the available content width determines the layout. The page opens at that width:
  * a resized open sheet moves to its new resting point through a transform transition
  * (AppDialog.css), and a scroll into view measured during it lands at a different offset.
  */
@@ -4391,6 +4449,51 @@ async function parkPointer(page: Page): Promise<void> {
  * room's public view (a glyph card).
  */
 appTest.describe('Visual — role introductions', () => {
+  appTest(
+    'role information reflows around the card and keeps the close key reachable',
+    async ({ app }) => {
+      const { page } = app;
+      await gotoWithRetry(page, '/game/werewolf/guide?roleId=seer');
+      const plate = page.getByTestId(TESTIDS.roleCardName);
+      await expect(plate).toHaveText('预言家');
+      await setRootTextScale(page, 200);
+      const close = page.getByTestId(TESTIDS.roleIntroCloseButton);
+      for (const viewport of [
+        { width: 320, height: 568 },
+        { width: 844, height: 390 },
+      ]) {
+        await page.setViewportSize(viewport);
+        const bounds = await plate.evaluate(async (title) => {
+          await document.fonts.ready;
+          const scene = title.closest('.identity-reveal-scene');
+          const info = scene?.querySelector('.identity-reveal-info');
+          const card = title.closest('.identity-reveal-card');
+          const skills = scene?.querySelector('.identity-skill-box');
+          if (!info || !card || !skills) throw new Error('[FAIL-FAST] incomplete reveal');
+          const facts = info.getBoundingClientRect();
+          const portrait = card.getBoundingClientRect();
+          const description = skills.getBoundingClientRect();
+          const name = title.getBoundingClientRect();
+          return {
+            separate:
+              portrait.bottom <= facts.top &&
+              (facts.bottom <= description.top || facts.right <= description.left),
+            plateFits:
+              title.scrollWidth <= title.clientWidth &&
+              name.left >= portrait.left &&
+              name.right <= portrait.right,
+            infoFits: info.scrollWidth <= info.clientWidth && facts.width >= portrait.width,
+          };
+        });
+        expect(bounds).toEqual({ separate: true, plateFits: true, infoFits: true });
+        await close.scrollIntoViewIfNeeded();
+        await expect(close).toBeInViewport({ ratio: 1 });
+      }
+      await close.click();
+      await expect(plate).toBeHidden();
+    },
+  );
+
   appTest('werewolf config, witch with its variant switch', async ({ app }) => {
     const { page } = app;
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();

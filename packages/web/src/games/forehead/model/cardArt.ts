@@ -1,5 +1,5 @@
 /**
- * Bundled pictures: illustrated WebP cards and the Fluent UI Emoji penalty mark.
+ * Bundled pictures: illustrated WebP cards.
  * assets/catalog.json records their provenance and checksums. The name on the card always comes
  * from the engine's catalog.
  */
@@ -10,17 +10,12 @@ import {
   getForeheadDeck,
 } from '@game-judge/game-engine/games/forehead/public';
 
-import penaltyUrl from '../assets/penalty.svg?no-inline';
-
 /** Files stay separate from the app's code (`no-inline`), so only a room of this game loads them. */
 const files = import.meta.glob<string>('../assets/cards/*.webp', {
   eager: true,
   query: '?no-inline',
   import: 'default',
 });
-
-/** The picture that counts 💩; it belongs to no pack. */
-export const FOREHEAD_PENALTY_ART = penaltyUrl;
 
 /** The picture of a card; a card without a file is a broken build. */
 export function getForeheadCardArt(cardId: string): string {

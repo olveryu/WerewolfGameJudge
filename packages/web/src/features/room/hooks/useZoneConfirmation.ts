@@ -1,6 +1,7 @@
 /** In-place confirmation for game flows that confirm a choice they just collected (a picked seat). */
 import { useCallback, useState } from 'react';
 
+import type { ReadingFacts } from '@/components/ReadingRows';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { log } from '@/utils/logger';
 
@@ -13,6 +14,7 @@ export interface ZoneConfirmationRequest {
   readonly context?: string;
   readonly title: string;
   readonly body?: string;
+  readonly facts?: ReadingFacts;
   readonly tone?: 'default' | 'danger';
   readonly confirmLabel: string;
   /** The `actionKey` the answer's room command submits with: its confirm key is busy meanwhile. */
@@ -72,6 +74,7 @@ export function useZoneConfirmation(anchorKey: string): {
       context: request.context ?? null,
       title: request.title,
       body: request.body ?? null,
+      facts: request.facts,
       tone: request.tone ?? 'default',
       confirmLabel: request.confirmLabel,
       confirmKey: { submit: confirmKey },

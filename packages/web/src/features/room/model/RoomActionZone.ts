@@ -11,7 +11,9 @@
  */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import type { StepRecognition, StepVerdict } from '@game-judge/game-engine/platform/steps';
 
+import type { ActionDrawing } from '@/components/ActionArt';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import type { KeySpec } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
@@ -45,6 +47,7 @@ export type RoomZoneKeyRole = 'primary' | 'tonal' | 'secondary' | 'danger-entry'
 
 /** What every pressable key of the zone carries, in either tier. */
 export interface RoomZonePressable {
+  readonly drawing?: ActionDrawing;
   /** Unique in the room: the owner and the action key. Shared with the menu to place an action once. */
   readonly id: string;
   readonly label: string;
@@ -67,7 +70,15 @@ export interface RoomZoneLookupKey extends RoomZonePressable {
   readonly accessibleLabel: string | null;
 }
 
+interface ActionIllustration {
+  readonly drawing: ActionDrawing;
+  readonly seatInstruction?: string;
+  readonly subject?: { readonly seat: number; readonly label: string };
+  readonly uncertainPair?: boolean;
+}
+
 export interface RoomZoneSection {
+  readonly illustration?: ActionIllustration;
   readonly owner: 'player' | 'host';
   /** The step or group the keys belong to; null when the keys name themselves. */
   readonly title: string | null;
@@ -81,6 +92,7 @@ export interface RoomZoneSection {
 
 /** The viewer's current step as the zone heads it: its title and the role it is shown as. */
 export interface RoomStepHeading {
+  readonly illustration?: ActionIllustration;
   readonly title: string;
   /** Null when the viewer is not this step's actor, or the step is not a role's (a day power). */
   readonly portrait: RolePortraitImage | null;
@@ -91,7 +103,7 @@ export interface RoomStepHeading {
  * `portrait` is the role whose step asks it; null when the interaction is not a role's night step
  * (a room key's confirmation, a day power, an endgame choice).
  */
-export type RoomZoneInteraction =
+export type RoomZoneInteraction = { readonly illustration?: ActionIllustration } & (
   | {
       readonly kind: 'confirm';
       readonly portrait: RolePortraitImage | null;
@@ -99,6 +111,7 @@ export type RoomZoneInteraction =
       readonly context: string | null;
       readonly title: string;
       readonly body: string | null;
+      readonly facts?: RoomActionConfirmation['facts'];
       readonly tone: 'default' | 'danger';
       readonly confirmLabel: string;
       /**
@@ -116,6 +129,9 @@ export type RoomZoneInteraction =
       readonly isResult: boolean;
       readonly title: string;
       readonly text: string;
+      readonly recognition?: StepRecognition;
+      readonly abilityAvailable?: boolean;
+      readonly verdict?: StepVerdict;
       /** 「知道了」, bound like `confirmKey`. */
       readonly acknowledgeKey: KeySpec;
     }
@@ -129,7 +145,8 @@ export type RoomZoneInteraction =
       readonly onConfirm: () => void;
       /** Null when the selection cannot be left (the step's only action). */
       readonly onCancel: (() => void) | null;
-    };
+    }
+);
 
 export type RoomActionZoneModel =
   | { readonly kind: 'absent' }
@@ -234,6 +251,7 @@ export function arrangeZoneRows<T>(
 function toZoneKey(id: string, action: RoomAction, role: RoomZoneKeyRole): RoomZoneKey {
   return {
     id,
+    drawing: action.drawing,
     label: action.label,
     role: action.category === 'danger' ? 'danger-entry' : role,
     press: action.press,
@@ -328,6 +346,7 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
   return {
     owner: 'player',
     title: group?.label ?? (input.step === null ? null : input.step.title),
+    illustration: input.step?.illustration,
     portrait: input.step === null ? null : input.step.portrait,
     message: null,
     note: null,
@@ -510,6 +529,7 @@ function toLookupKey(
   return {
     id,
     label: slot.label,
+    drawing: action.drawing,
     accessibleLabel: lookupAccessibleName(slot),
     slot: slot.kind,
     icon,

@@ -254,7 +254,7 @@ function readZoneInteraction(): ZoneInteractionReading | null {
   const state = zone?.getAttribute('data-zone-state');
   if (zone === null || (state !== 'confirm' && state !== 'notice')) return null;
   const kicker = zone.querySelector('.room-zone-kicker')?.textContent ?? '';
-  const heading = zone.querySelector('.room-zone-title')?.textContent ?? '';
+  const heading = screen.getByTestId(TESTIDS.roomActionZonePromptTitle).textContent ?? '';
   if (state === 'confirm') {
     const message = zone.querySelector('.room-zone-hint')?.textContent ?? '';
     const confirm = zoneKeyOf(TESTIDS.roomActionZoneConfirm)?.textContent ?? '';
@@ -268,10 +268,10 @@ function readZoneInteraction(): ZoneInteractionReading | null {
       ],
     };
   }
-  const message = zone.querySelector('.room-zone-notice-text')?.textContent ?? heading;
+  const message = screen.getByTestId(TESTIDS.roomActionZonePromptMessage).textContent ?? '';
   return {
-    signature: `notice:${kicker}:${message}`,
-    title: kicker,
+    signature: `notice:${heading}:${message}`,
+    title: heading,
     message,
     buttons: [
       { text: zoneKeyOf(TESTIDS.roomActionZoneAcknowledge)?.textContent ?? '', style: 'default' },

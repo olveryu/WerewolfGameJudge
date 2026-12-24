@@ -1,0 +1,60 @@
+.avalon-quest-plan {
+  display: grid;
+  gap: var(--space-small);
+}
+
+.avalon-quest-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-small);
+}
+
+.avalon-quest-heading strong {
+  font-size: var(--font-subtitle);
+}
+
+.avalon-quest-rounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25em), 1fr));
+  gap: var(--space-small) var(--space-tight);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--font-secondary);
+}
+
+.avalon-quest-rounds > li {
+  display: grid;
+  place-items: start center;
+  align-content: start;
+  gap: var(--space-tight);
+  font-size: var(--font-title);
+}
+
+@supports (grid-template-rows: subgrid) {
+  .avalon-quest-rounds > li {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+}
+
+.avalon-lady-token {
+  border-block-start: var(--border-width) dashed var(--color-border-light);
+  padding-block-start: var(--space-small);
+  display: grid;
+  gap: var(--space-small);
+}
+
+.avalon-lady-token strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--color-primary-dark);
+  font-size: var(--font-subtitle);
+}
+
+.avalon-quest-round {
+  font-size: var(--font-secondary);
+}

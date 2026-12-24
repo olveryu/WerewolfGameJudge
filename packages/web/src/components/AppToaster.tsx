@@ -21,6 +21,7 @@ import { useDeferredValue, useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { toast as sonnerToast, Toaster } from 'sonner';
 
+import { InkIcon } from '@/components/InkIcon';
 import { modalPresenceStore, openModalNames } from '@/components/modalPresence';
 import { pageFocusStore, pendingPageForLog } from '@/features/navigation/pageFocus';
 import { TESTIDS } from '@/testids';
@@ -256,6 +257,13 @@ export function AppToaster() {
         right: 'var(--app-toast-offset-inline)',
       }}
       containerAriaLabel="通知"
+      icons={{
+        success: <InkIcon name="check" />,
+        error: <InkIcon name="alert" />,
+        warning: <InkIcon name="alert" />,
+        info: <InkIcon name="info" />,
+        close: <InkIcon name="close" />,
+      }}
       closeButton
       toastOptions={{ classNames: TOAST_CLASS_NAMES, closeButtonAriaLabel: '关闭通知' }}
     />,

@@ -29,12 +29,12 @@ function pageHeight(blocks: readonly ReviewFlowBlock[]): number {
 
 describe('estimateFlowBlockHeight', () => {
   it('wraps text a full em per glyph on the narrowest page, keeping explicit line breaks', () => {
-    // 320px window → the sheet spans it → 272px content: 17 body glyphs a line.
+    // The two print borders leave 270px, so the seventeenth full-width glyph wraps.
     expect(
       estimateFlowBlockHeight({
         kind: 'paragraph',
         caption: null,
-        text: '一'.repeat(17),
+        text: '一'.repeat(16),
         isMissing: false,
       }),
     ).toBe(24);
@@ -42,7 +42,7 @@ describe('estimateFlowBlockHeight', () => {
       estimateFlowBlockHeight({
         kind: 'paragraph',
         caption: null,
-        text: '一'.repeat(18),
+        text: '一'.repeat(17),
         isMissing: false,
       }),
     ).toBe(48);
@@ -64,7 +64,16 @@ describe('estimateFlowBlockHeight', () => {
         text: '苹果',
         isMissing: false,
       }),
-    ).toBe(16 + 4 + 24);
+    ).toBe(20 + 4 + 24);
+    expect(
+      estimateFlowBlockHeight({
+        kind: 'paragraph',
+        caption: '第 1 棒 · 小明',
+        text: '一'.repeat(17),
+        isMissing: false,
+      }),
+    ).toBe(72);
+    expect(estimateFlowBlockHeight({ kind: 'section', title: '章'.repeat(15) })).toBe(48);
     expect(
       estimateFlowBlockHeight({
         kind: 'image',
@@ -73,7 +82,7 @@ describe('estimateFlowBlockHeight', () => {
         aspectRatio: 4 / 3,
         load: async () => ({ kind: 'unavailable', message: 'x' }),
       }),
-    ).toBeCloseTo(16 + 4 + 552 * 0.75);
+    ).toBeCloseTo(20 + 4 + 550 * 0.75);
   });
 
   it('sizes drawings for the widest panel page, a sheet docked at 599px', () => {

@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Badge } from '@/components/Badge';
+import { InkIcon } from '@/components/InkIcon';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { TESTIDS } from '@/testids';
-import IconTrophy from '~icons/ion/trophy';
 
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
 
@@ -95,7 +95,7 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
       return props.rows.map((row) => ({
         row,
         numbers: (
-          <>
+          <span className="room-ranking-scores">
             <span className="room-ranking-delta" data-zero={row.delta === 0 || undefined}>
               <span className="visually-hidden">{deltaName}</span>+{row.delta}
             </span>
@@ -103,7 +103,7 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
               <span className="visually-hidden">{totalName}</span>
               {row.total}
             </span>
-          </>
+          </span>
         ),
       }));
     }
@@ -160,7 +160,7 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
           <RankingAvatar key={row.seat} avatar={row.avatar} look="champion" />
         ))}
         <span className="room-ranking-champion-cup" aria-hidden="true">
-          <IconTrophy />
+          <InkIcon name="trophy" />
         </span>
       </span>
       <span className="room-ranking-champion-text">

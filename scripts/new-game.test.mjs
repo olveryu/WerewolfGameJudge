@@ -217,7 +217,7 @@ const GAME_BOX_SIZES_JSON = 'packages/web/src/assets/game-box/sizes.json';
 /**
  * Write the scaffold art a generated game must supply itself (the generator borrows no other
  * game's files) as clearly named test fixtures, only inside the private repository copy: box
- * pictures as 1×1 WebPs entered in the copy's sizes.json at an upright box's cut size, card
+ * pictures, banners and squares as 1×1 WebPs (only the box enters sizes.json), card
  * portraits as a 1024×1024 WebP, line art as an 864×1536 WebP, role portraits as a 1×1 WebP.
  * `kinds` limits which kinds are written.
  */
@@ -1990,6 +1990,7 @@ it
         ...generatedGames.map(({ gameId }) => `src/games/${gameId}`),
         'src/__tests__',
         'src/games/__tests__/homeProductionFilter.contract.test.ts',
+        'src/games/__tests__/accountStatsMedia.test.ts',
         // The generated rules.ts must pass the rules contract (one doc per game type, quick start,
         // no bot copy) like a shipped game's.
         'src/games/__tests__/gameRules.contract.test.ts',

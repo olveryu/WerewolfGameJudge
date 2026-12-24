@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameStatsPanel';
+import {
+  GameStatsBar,
+  GameStatsNote,
+  GameStatsPanel,
+  GameStatsRow,
+} from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { getRolePortrait } from '../assets/roleAvatars';
@@ -19,14 +24,6 @@ export const secrethitlerMatchResult = {
 
 export function SecrethitlerStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useQuery(secrethitlerPublicStatsOptions(userId));
-  const liberalWinRate =
-    data !== undefined && data.gamesPlayed > 0
-      ? `${Math.round((data.liberalWins / data.gamesPlayed) * 100)}%`
-      : '暂无数据';
-  const fascistWinRate =
-    data !== undefined && data.gamesPlayed > 0
-      ? `${Math.round((data.fascistWins / data.gamesPlayed) * 100)}%`
-      : '暂无数据';
   return (
     <GameStatsPanel
       gamesPlayed={data?.gamesPlayed}
@@ -43,10 +40,24 @@ export function SecrethitlerStatsPanel({ userId, onGamesPlayedChange }: GameStat
           {onGamesPlayedChange === undefined && (
             <GameStatsRow label="完成局数" value={`${data.gamesPlayed}局`} />
           )}
-          <GameStatsRow label="自由派胜场" value={`${data.liberalWins}场`} />
-          <GameStatsRow label="自由派胜率" value={liberalWinRate} />
-          <GameStatsRow label="法西斯胜场" value={`${data.fascistWins}场`} />
-          <GameStatsRow label="法西斯胜率" value={fascistWinRate} />
+          <div className="game-stats-bars ink-card">
+            <GameStatsBar
+              label="自由派胜场"
+              winRateLabel="自由派胜率"
+              numerator={data.liberalWins}
+              denominator={data.gamesPlayed}
+              value={`${data.liberalWins}场`}
+              tone="good"
+            />
+            <GameStatsBar
+              label="法西斯胜场"
+              winRateLabel="法西斯胜率"
+              numerator={data.fascistWins}
+              denominator={data.gamesPlayed}
+              value={`${data.fascistWins}场`}
+              tone="evil"
+            />
+          </div>
           <GameStatsNote>胜率以正常完成局数为分母，被处决玩家仍按开局阵营计胜。</GameStatsNote>
         </>
       )}

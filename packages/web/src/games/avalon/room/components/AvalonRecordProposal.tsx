@@ -15,9 +15,8 @@ import type {
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { Disclosure } from '@/components/Disclosure';
+import { InkIcon } from '@/components/InkIcon';
 import { SeatDot } from '@/components/SeatDot';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconClose from '~icons/ion/close';
 
 import { formatAvalonVoteTally } from '../avalonRecordCopy';
 
@@ -46,7 +45,7 @@ function BallotChips({
           data-testid={`${testIdPrefix}-ballot-seat-${seat + 1}`}
         >
           <SeatDot seat={seat} size="sm" />
-          {ballot === 'approve' ? <IconCheckmark aria-hidden /> : <IconClose aria-hidden />}
+          {ballot === 'approve' ? <InkIcon name="check" /> : <InkIcon name="close" />}
         </li>
       ))}
     </ul>
@@ -185,7 +184,7 @@ export function AvalonRecordProposal({
         </div>
         {!proposal.automatic && <VoteRatioBar proposal={proposal} />}
         {proposal.automatic ? null : proposal.ballots === null ? (
-          <p className="avalon-secret-note">暗投模式不公布逐人票</p>
+          <p className="ink-aside">暗投模式不公布逐人票</p>
         ) : (
           <BallotChips ballots={proposal.ballots} testIdPrefix={prefix} />
         )}
@@ -201,7 +200,7 @@ export function AvalonRecordProposal({
           <RejectedSummary proposal={proposal} index={index} testIdPrefix={prefix} />
         </div>
         <div className="avalon-rejected-details">
-          <p className="avalon-secret-note">暗投模式不公布逐人票</p>
+          <p className="ink-aside">暗投模式不公布逐人票</p>
         </div>
       </article>
     );

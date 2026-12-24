@@ -1,3 +1,4 @@
+import type { StepViewContent } from '../../../platform/steps';
 import { defineWerewolfStepAudio } from './audio';
 import type { WerewolfRoleStepContext, WerewolfRoleStepDefinition } from './role';
 import { getRoleAbilityLock } from './roleSteps';
@@ -8,8 +9,16 @@ interface ViewStepOptions {
   readonly roleName: string;
   readonly stepTitle: string;
   readonly viewTitle: string;
-  readonly content: (context: WerewolfRoleStepContext) => string;
+  readonly content: (context: WerewolfRoleStepContext) => string | StepViewContent;
   readonly reviewPhrase: (context: WerewolfRoleStepContext) => string;
+}
+
+/** Keep the illustration and sentence tied to the same private decision. */
+export function shootingStatus(
+  abilityAvailable: boolean,
+  copy: { readonly canShoot: string; readonly cannotShoot: string },
+): StepViewContent {
+  return { abilityAvailable, text: abilityAvailable ? copy.canShoot : copy.cannotShoot };
 }
 
 export function createViewStep(options: ViewStepOptions): WerewolfRoleStepDefinition {

@@ -1,13 +1,45 @@
 /* The game picker's pages (GamePickerPage, GameTierPage): the header over the cabinet, inside the
    page's own width owner (--size-max-content-width caps it at an unfolded foldable). */
 .picker {
-  max-width: var(--size-max-content-width);
-  margin: 0 auto;
+  inline-size: 100%;
+  max-inline-size: var(--size-max-content-width);
+  margin-inline: auto;
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--space-large));
 }
 
 .picker-body {
   padding: var(--space-medium) var(--space-screen-h) 0;
+}
+
+.picker-game-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
+  gap: var(--space-medium);
+}
+
+.picker-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  margin: 0;
+  font-size: var(--font-title);
+}
+
+.picker-heading::before {
+  content: '';
+  width: var(--space-small);
+  height: var(--space-small);
+  background: var(--color-seal);
+  rotate: 45deg;
+}
+
+.picker-heading::after,
+.picker-rule {
+  content: '';
+  flex: 1;
+  height: var(--border-width-highlight);
+  background: var(--color-text-muted);
+  mask: var(--ink-rule);
 }
 
 /* The entry page fills the first screen with its cabinet; a shorter screen scrolls. */

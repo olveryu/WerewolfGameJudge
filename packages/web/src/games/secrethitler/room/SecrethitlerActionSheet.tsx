@@ -2,14 +2,19 @@ import type {
   SecrethitlerCommand,
   SecrethitlerVote,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
+import {
+  SECRETHITLER_POLICY_PEEK_COUNT,
+  secrethitlerActionId,
+} from '@game-judge/game-engine/games/secrethitler/public';
 import type { ReactNode } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
 import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
+import { ReadingRows } from '@/components/ReadingRows';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import { confirmAction } from '@/features/room/confirm';
@@ -17,6 +22,7 @@ import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
+import { formatChineseCount } from '@/utils/formatChineseNumeral';
 
 import {
   secrethitlerPolicyFascistImage,
@@ -26,6 +32,7 @@ import {
   secrethitlerVoteNoImage,
   secrethitlerVoteYesImage,
 } from '../assets/secrethitlerVoteImages';
+import { VETO_OUTCOMES } from '../policyPlan';
 import type { SecrethitlerRoomScreenState } from './hooks/useSecrethitlerRoomState';
 import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from './secrethitlerActionKeys';
 import { secrethitlerInstruction, secrethitlerSeatLabel } from './secrethitlerPresentation';
@@ -169,7 +176,10 @@ export function SecrethitlerActionSheet({
         <>
           {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
           <p>
-            当前选择：{view.myVote === null ? '尚未投票' : view.myVote === 'ja' ? '赞成' : '反对'}
+            <ActionArt name="ballot" /> 当前选择：
+            <strong className="ink-focus">
+              {view.myVote === null ? '尚未投票' : view.myVote === 'ja' ? '赞成' : '反对'}
+            </strong>
             。揭晓前可修改。
           </p>
         </>
@@ -203,7 +213,11 @@ export function SecrethitlerActionSheet({
         <>
           <div className="choice-row">
             {(view.myHand ?? []).map((policy, index) => {
-              const label = `${action === 'discard' ? '弃置' : '施行'}${policy === 'liberal' ? '自由派' : '法西斯'}政策`;
+              const label = [
+                action === 'discard' ? '弃置' : '施行',
+                policy === 'liberal' ? '自由派' : '法西斯',
+                '政策',
+              ];
               const command: SecrethitlerCommand =
                 action === 'discard'
                   ? { actionId, type: 'secrethitler.policy.presidentDiscard', policy }
@@ -224,7 +238,7 @@ export function SecrethitlerActionSheet({
                   }
                   submit={confirmedKey(
                     SECRETHITLER_ACTION_KEYS.policyCard(action, index),
-                    label,
+                    label.join(''),
                     command,
                   )}
                   testId={TESTIDS.secrethitlerPolicyCard(action, policy, index)}
@@ -242,6 +256,7 @@ export function SecrethitlerActionSheet({
               })}
               data-testid={TESTIDS.secrethitlerVetoRequest}
             >
+              <ActionArt name="lock" />
               请求否决
             </Button>
           )}
@@ -250,7 +265,7 @@ export function SecrethitlerActionSheet({
       break;
     }
     case 'vetoResponse':
-      content = <p>同意将弃置两张政策并增加一次选举失败；拒绝后总理必须施行一张。</p>;
+      content = <ReadingRows rows={VETO_OUTCOMES} />;
       // The same two cards as the vote: approving and rejecting are equal answers, not keys.
       answer = (
         <div className="choice-row">
@@ -287,7 +302,13 @@ export function SecrethitlerActionSheet({
       }
       content = (
         <>
-          <p>牌堆顶三张（顺序不变）：</p>
+          <p>
+            <ActionArt name="eye" /> 牌堆顶
+            <strong className="ink-focus">
+              {formatChineseCount(SECRETHITLER_POLICY_PEEK_COUNT)}张
+            </strong>
+            （顺序不变）：
+          </p>
           <div className="secrethitler-policy-peek">
             {view.policyPreview?.map((policy, index) => (
               <img

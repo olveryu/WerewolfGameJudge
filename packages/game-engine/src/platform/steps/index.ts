@@ -38,8 +38,12 @@ export type {
   StepActionStance,
   StepPosition,
   StepPresentation,
+  StepRecognition,
   StepRecord,
+  StepResultContent,
   StepReviewLine,
   StepSlice,
   StepSubmission,
+  StepVerdict,
+  StepViewContent,
 } from './types';

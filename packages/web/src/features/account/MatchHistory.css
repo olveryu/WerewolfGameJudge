@@ -99,6 +99,8 @@
 }
 
 .match-list {
+  container: matches / inline-size;
+  inline-size: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -110,8 +112,9 @@
   flex-direction: column;
   gap: var(--space-small);
   padding: var(--space-medium);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-primary);
+  background-image: var(--surface-card-texture);
   color: var(--color-text-inverse);
 }
 
@@ -164,12 +167,13 @@
   display: block;
   width: 100%;
   padding-block: var(--space-micro);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
   /* An outline, not a shadow: forced colours keep it (they drop box-shadow). */
   outline: var(--border-width) solid var(--color-text-inverse-a65);
   outline-offset: calc(-1 * var(--border-width));
   color: var(--color-text-inverse);
-  font-size: var(--font-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-normal);
   text-align: center;
 }
@@ -240,6 +244,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   justify-content: center;
   gap: var(--space-tight);
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--space-small) var(--space-small) var(--space-small) var(--space-medium);
 }
 
@@ -257,7 +262,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   align-items: center;
   gap: var(--space-tight) var(--space-small);
   color: var(--_press-secondary-ink, var(--color-text-secondary));
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
 }
 
 .match-card-side {
@@ -268,8 +273,9 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   gap: var(--space-small);
   padding: var(--space-small) var(--space-medium) var(--space-small) 0;
   color: var(--_press-secondary-ink, var(--color-text-secondary));
-  font-size: var(--font-caption);
-  white-space: nowrap;
+  font-size: var(--font-secondary);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .match-card-side[data-center] {
@@ -284,6 +290,21 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   line-height: var(--line-caption);
 }
 
+/* Keep a readable headline beside the portrait when the date needs its own row. */
+@container matches (inline-size < 20rem) {
+  .match-card {
+    grid-template-columns: var(--size-match-card-art) minmax(0, 1fr);
+  }
+
+  .match-card-side {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-inline-start: var(--space-medium);
+  }
+}
+
 .match-stamp {
   display: inline-flex;
   align-items: center;
@@ -296,7 +317,6 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
     inset 0 0 0 var(--border-width-highlight) var(--color-surface),
     inset 0 0 0 calc(var(--border-width-highlight) + var(--border-width)) var(--match-result);
   color: var(--match-result-ink);
-  font-family: var(--font-family-pack-serif);
   font-size: var(--font-title);
   font-weight: var(--weight-bold);
   rotate: var(--angle-match-stamp);
@@ -324,8 +344,11 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   align-items: center;
   gap: var(--space-medium);
   padding: var(--space-medium);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--match-team-solid, var(--match-team));
+  background-image: var(--surface-panel-texture);
+  outline: var(--border-width) solid var(--color-text-inverse-a65);
+  outline-offset: calc(-1 * var(--space-tight));
   color: var(--color-text-inverse);
 }
 
@@ -333,7 +356,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   width: var(--size-match-cover);
   height: var(--size-match-cover);
   border: var(--border-width-thick) solid var(--color-text-inverse);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
 }
 
 .match-banner-text {
@@ -356,7 +379,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   flex-wrap: wrap;
   gap: var(--space-tight) var(--space-small);
   margin: var(--space-tight) 0 0;
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   opacity: var(--opacity-banner-meta);
 }
 
@@ -375,8 +398,9 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   gap: var(--space-small);
   padding: var(--space-small) var(--space-small) var(--space-medium);
   border: var(--border-width) solid color-mix(in oklab, var(--match-team) 25%, var(--color-surface));
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: color-mix(in oklab, var(--match-team) 7%, var(--color-surface));
+  background-image: var(--surface-panel-texture);
 }
 
 .match-block-head {
@@ -397,13 +421,16 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 .match-block-count {
   margin-inline-start: var(--space-tight);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-normal);
 }
 
 .match-block-won {
+  padding-inline: var(--space-tight);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-tight);
   color: var(--match-team-ink);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -431,7 +458,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   gap: var(--space-micro);
   min-width: 0;
   padding: var(--space-small) var(--space-tight);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   text-align: center;
 }
 
@@ -439,6 +466,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(-1 * var(--border-width-thick));
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
 }
 
 .match-tile-art {
@@ -478,8 +506,8 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 .match-tile-name {
   margin-top: var(--space-tight);
   color: var(--color-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -492,13 +520,13 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 
 .match-tile-role-name {
   color: var(--match-team-ink);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
 }
 
 .match-tile-fact {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
 }
 
 /* ---- the empty history ---- */
@@ -521,5 +549,5 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 .match-empty-cover {
   width: var(--size-avatar-xl);
   height: var(--size-avatar-xl);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
 }

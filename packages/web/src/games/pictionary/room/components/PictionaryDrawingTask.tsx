@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
@@ -29,7 +30,6 @@ import { dismissAlert } from '@/utils/alert';
 import { showDismissAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
-import IconBrushOutline from '~icons/ion/brush-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { submitPictionaryDrawing } from '../submitPictionaryDrawing';
@@ -138,7 +138,7 @@ export function PictionaryDrawingTask({
       gameType="pictionary"
       header={
         <RoomTaskHeading
-          icon={<IconBrushOutline />}
+          icon={<ActionArt name="paint" />}
           title={previousEntry.kind === 'text' ? '把这句话画出来' : '上一棒未完成'}
           content={previousEntry.kind === 'text' ? previousEntry.text : '请自由发挥'}
         />

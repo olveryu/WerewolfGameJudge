@@ -113,11 +113,11 @@ describe('my turn', () => {
   it('counts the question as asked the moment the turn starts, without a press', async () => {
     const state = humanTable(3);
     const room = await openTable(state);
-    expect(screen.getByText('我的 💩 0')).toBeInTheDocument();
+    expect(screen.getByText('我的罚签 0')).toBeInTheDocument();
     await room.other('u3', { type: 'forehead.turn.pass', ...turnOf(state) });
     expect(screen.getByRole('heading', { name: '轮到你了，问个是非问题' })).toBeInTheDocument();
-    expect(screen.getByText('已自动 +1 💩，听完回答再选')).toBeInTheDocument();
-    expect(screen.getByText('我的 💩 1')).toBeInTheDocument();
+    expect(screen.getByText('已自动 +1 罚签，听完回答再选')).toBeInTheDocument();
+    expect(screen.getByText('我的罚签 1')).toBeInTheDocument();
     expect(room.sent()).toEqual([]);
   });
 
@@ -146,15 +146,15 @@ describe('my turn', () => {
         fireEvent.click(key(TESTIDS.foreheadPass));
         await act(() => vi.advanceTimersByTimeAsync(0));
       };
-      expect(screen.getByText('我的 💩 1')).toBeInTheDocument();
+      expect(screen.getByText('我的罚签 1')).toBeInTheDocument();
       await pressPass(0);
-      expect(screen.getByText('我的 💩 2')).toBeInTheDocument();
+      expect(screen.getByText('我的罚签 2')).toBeInTheDocument();
       await pressPass(ZONE_CONFIRM_ARM_DELAY_MS - 1);
       expect(room.sent()).toHaveLength(1);
-      expect(screen.getByText('我的 💩 2')).toBeInTheDocument();
+      expect(screen.getByText('我的罚签 2')).toBeInTheDocument();
       // On purpose, a moment later, it is a new turn like any other.
       await pressPass(1);
-      expect(screen.getByText('我的 💩 3')).toBeInTheDocument();
+      expect(screen.getByText('我的罚签 3')).toBeInTheDocument();
       expect(room.sent()).toHaveLength(2);
     } finally {
       vi.useRealTimers();
@@ -337,7 +337,7 @@ describe('my turn', () => {
     await user.click(key(TESTIDS.foreheadPick));
     await user.click(card(wrongId));
     await user.click(key(TESTIDS.foreheadGuess));
-    expect(await screen.findByText(`${name}猜错了，+1 💩`)).toBeInTheDocument();
+    expect(await screen.findByText(`${name}猜错了，+1 罚签`)).toBeInTheDocument();
     expect(card(wrongId)).toHaveAccessibleName(`${name}，猜错`);
     expect(card(wrongId)).toBeDisabled();
     expect(screen.queryByTestId(TESTIDS.foreheadPick)).not.toBeInTheDocument();
@@ -444,7 +444,7 @@ describe('waiting, helping and watching', () => {
       const player = screen.getByTestId(TESTIDS.foreheadPlayer(seat));
       expect(player).toHaveTextContent(`累计惩罚 ${seat === 0 ? 1 : 0} 次`);
       expect(within(player).queryByRole('img', { hidden: true })).not.toBeInTheDocument();
-      expect(player.querySelector('img:not(.forehead-penalty-mark)')).toBeNull();
+      expect(player.querySelector('img')).toBeNull();
     }
     // No card of the pack at all: neither an identity nor somebody's candidate or guess.
     const text = document.body.textContent;
@@ -603,7 +603,7 @@ describe('a controlled test seat', () => {
     expect(screen.queryByTestId(TESTIDS.foreheadPlayer(0))).not.toBeInTheDocument();
     expect(screen.getByText('可选 25/25')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '轮到 3 号了，问个是非问题' })).toBeInTheDocument();
-    expect(screen.getByText('3 号的 💩 1')).toBeInTheDocument();
+    expect(screen.getByText('3 号的罚签 1')).toBeInTheDocument();
     await settleTurn();
     await user.click(key(TESTIDS.foreheadPass));
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.foreheadPass)).not.toBeInTheDocument());

@@ -63,10 +63,10 @@ export function EncyclopediaShell({
       <div className="encyclopedia-tabs">
         <Tabs value={activeTab} onValueChange={setActiveTab} fill>
           {parentPath === null ? (
-            <PanelDialogTabBar label={title} variant="segmented" items={segmentItems} />
+            <PanelDialogTabBar label={title} variant="underline" items={segmentItems} />
           ) : (
             <div className="encyclopedia-segments">
-              <TabList label={title} variant="segmented" items={segmentItems} />
+              <TabList label={title} variant="underline" items={segmentItems} />
             </div>
           )}
           {parentPath === null && segmentHeaderActions?.[activeTab] !== undefined && (

@@ -29,6 +29,7 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMovesTask,
+  restartConfirmation,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
@@ -168,15 +169,10 @@ export function createSpotmatchHostManagement(
   const expectedPhase = state.phase.kind;
   const restart = buildResetToLobbyAction({
     category: expectedPhase === 'ended' ? 'host' : 'danger',
-    confirmation: {
-      title: '重新开始？',
-      body:
-        expectedPhase === 'ended'
-          ? '保留座位和配置，清除本局结果并回到准备。已结算的战绩和奖励保留；之后可能无法查看复盘。'
-          : '保留座位和配置，清除本局牌面与进度并回到准备。本局中止，不结算战绩与奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
-    },
+    confirmation: restartConfirmation(expectedPhase === 'ended', {
+      clear: expectedPhase === 'ended' ? '本局结果' : '本局牌面与进度',
+      noRecord: true,
+    }),
     submit: (actionKey) =>
       input.submit(
         '重新开始',

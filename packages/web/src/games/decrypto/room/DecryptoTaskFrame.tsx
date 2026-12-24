@@ -9,13 +9,14 @@
 
 import { type ReactNode, useState } from 'react';
 
+import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
 import { IconButton } from '@/components/IconButton';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/RoomTaskFrame';
 import { TESTIDS } from '@/testids';
-import IconHelpCircleOutline from '~icons/ion/help-circle-outline';
 
 import type { DecryptoTask, DecryptoTaskStep } from '../model/decryptoTask';
 
@@ -41,7 +42,7 @@ function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[
           aria-current={step.status === 'current' ? 'step' : undefined}
         >
           <span className="decrypto-step-mark" aria-hidden="true">
-            {step.status === 'done' ? '✓' : index + 1}
+            {step.status === 'done' ? <InkIcon name="check" /> : index + 1}
           </span>
           <span className="decrypto-step-label">{step.label}</span>
           <span className="visually-hidden">{STEP_STATUS_TEXT[step.status]}</span>
@@ -52,7 +53,7 @@ function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[
 }
 
 /** The head's 「?」: the step's rules aside in a glance sheet. */
-function DecryptoHelp({ help }: { readonly help: string }) {
+function DecryptoHelp({ help }: { readonly help: readonly string[] }) {
   const [isOpen, setIsOpen] = useState(false);
   const sheet = useOverlayContent(isOpen ? help : null);
   return (
@@ -60,7 +61,7 @@ function DecryptoHelp({ help }: { readonly help: string }) {
       <IconButton
         label="玩法提示"
         variant="plain"
-        icon={<IconHelpCircleOutline aria-hidden />}
+        icon={<InkIcon name="question" />}
         aria-haspopup="dialog"
         onClick={() => setIsOpen(true)}
       />
@@ -72,17 +73,35 @@ function DecryptoHelp({ help }: { readonly help: string }) {
           header={{ description: null, closeLabel: '关闭玩法提示' }}
           onClose={() => setIsOpen(false)}
         >
-          <p>{sheet.content}</p>
+          <ol className="ink-steps">
+            {sheet.content.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ol>
         </InfoSheet>
       )}
     </>
   );
 }
 
-/** One flat row: who the viewer is, the one sentence with its secondary line, and 「?」. */
+const TASK_DRAWINGS: Record<DecryptoTask['work']['kind'], ActionDrawing> = {
+  clues: 'quill',
+  decode: 'lock',
+  intercept: 'lens',
+  waiting: 'sand',
+  reveal: 'eye',
+  result: 'book',
+  tiebreakSubmit: 'quill',
+  tiebreakJudge: 'ballot',
+  tiebreakPublic: 'eye',
+  ended: 'seal',
+};
+
+/** The viewer's role, the task with its secondary line, and 「?」. */
 function DecryptoTaskHead({ task }: { readonly task: DecryptoTask }) {
   return (
     <section className="decrypto-task-head" aria-live="polite">
+      <ActionArt name={TASK_DRAWINGS[task.work.kind]} className="decrypto-task-art" />
       {task.role !== null && (
         <span className="decrypto-role" data-team={task.role.team ?? undefined}>
           {task.role.label}

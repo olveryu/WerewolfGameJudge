@@ -46,6 +46,7 @@ function seat(index: number, player: Partial<RoomSeatPlayer> | null, decorations
 function board(seats: readonly RoomSeatViewModel[]): RoomSeatBoardModel {
   return {
     source: { count: seats.length, revision: 1, getSeat: (index) => seats[index]! },
+    emptySeatAction: seats.some((seat) => seat.isSelf) ? 'move' : 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
     onBotSeatLongPress: null,
@@ -77,6 +78,45 @@ describe('RoomSeatBoard scene layer', () => {
   it('leaves the board lit while the room is idle', () => {
     const { container } = renderBoard([seat(0, {})]);
     expect(container.querySelector('.seat-grid')).toHaveAttribute('data-disabled', 'false');
+  });
+
+  it('offers to take an open seat while unseated', () => {
+    renderBoard([seat(0, null)]);
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/入座/);
+  });
+
+  it('distinguishes a controlled bot from a red-ringed player without a warning', () => {
+    renderBoard([
+      {
+        ...seat(0, { occupant: { kind: 'bot', seat: 0 } }),
+        isSelf: true,
+        highlight: 'controlled',
+        statusBadge: { label: '袭击10号', tone: 'danger' },
+      },
+      { ...seat(1, {}), highlight: 'danger' },
+    ]);
+    const controlled = screen.getByTestId(TESTIDS.seatTile(0));
+    expect(controlled).toContainElement(screen.getByText('代控'));
+    expect(controlled).toContainElement(screen.getByText('我'));
+    expect(controlled).toContainElement(screen.getByText('袭击10号'));
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/代控中/);
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(1))).toHaveAccessibleName(/红框标记/);
+  });
+
+  it('identifies the host independently of the viewer and labels only open seats', () => {
+    renderBoard([
+      { ...seat(0, {}), isHost: true },
+      { ...seat(1, {}), isSelf: true },
+      seat(2, null),
+      { ...seat(3, null), disabledReason: '座位已锁定' },
+    ]);
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/房主/);
+    expect(screen.getByTestId(TESTIDS.seatTile(1))).toContainElement(screen.getByText('我'));
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(2))).toContainElement(
+      screen.getByText('换座'),
+    );
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(2))).toHaveAccessibleName(/换座/);
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(3))).not.toHaveAccessibleName(/入座|换座/);
   });
 
   it('stays unloaded when no seated player has a resident decoration', () => {

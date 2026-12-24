@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 
 import {
+  GameStatsGroup,
   GameStatsNote,
   GameStatsPanel,
   GameStatsReactionTotals,
   GameStatsRow,
 } from '@/components/GameStatsPanel';
+import { InkIcon } from '@/components/InkIcon';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { drawbluffPublicStatsOptions } from '../services/drawbluffStats';
@@ -32,9 +34,8 @@ export function DrawbluffStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
           {onGamesPlayedChange === undefined && (
             <GameStatsRow label="完成局数" value={`${data.gamesPlayed}局`} />
           )}
-          <GameStatsRow label="猜对次数" value={`${data.correctGuesses}次`} />
-          <GameStatsRow label="有效投票" value={`${data.votesCast}次`} />
           <GameStatsRow
+            illustration={<InkIcon name="target" />}
             label="猜中率"
             value={
               data.votesCast === 0
@@ -42,6 +43,10 @@ export function DrawbluffStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
                 : `${((data.correctGuesses / data.votesCast) * 100).toFixed(1)}%`
             }
           />
+          <GameStatsGroup>
+            <GameStatsRow label="猜对次数" value={`${data.correctGuesses}次`} />
+            <GameStatsRow label="有效投票" value={`${data.votesCast}次`} />
+          </GameStatsGroup>
           <GameStatsRow label="假答案骗到" value={`${data.fooledPlayers}人次`} />
           <GameStatsRow label="画作被猜对" value={`${data.drawingGuesses}人次`} />
           <GameStatsReactionTotals

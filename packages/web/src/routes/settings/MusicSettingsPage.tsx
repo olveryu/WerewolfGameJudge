@@ -7,6 +7,7 @@ import { useLocation, useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
@@ -27,9 +28,7 @@ import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { createLogger } from '@/utils/logger';
 import IconMusicalNotes from '~icons/ion/musical-notes';
-import IconPlayCircle from '~icons/ion/play-circle';
 import IconShuffle from '~icons/ion/shuffle';
-import IconStopCircle from '~icons/ion/stop-circle';
 import IconVolumeHigh from '~icons/ion/volume-high';
 import IconVolumeLow from '~icons/ion/volume-low';
 
@@ -138,7 +137,7 @@ function TrackRow({
         size="lg"
         active={isPreviewing}
         label={isPreviewing ? `停止试听 ${track.label}` : `试听 ${track.label}`}
-        icon={isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
+        icon={<InkIcon name={isPreviewing ? 'stop' : 'play'} />}
         onClick={onPreviewToggle}
       />
     </div>
@@ -261,7 +260,7 @@ function BgmSection({
               size="lg"
               active
               label="停止试听"
-              icon={<IconStopCircle aria-hidden />}
+              icon={<InkIcon name="stop" />}
               onClick={stopPreview}
             />
           </div>
@@ -359,7 +358,7 @@ function GameAudioSection({
               size="sm"
               onClick={() => togglePreview(preview)}
             >
-              {isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
+              <InkIcon name={isPreviewing ? 'stop' : 'play'} />
               <span>{isPreviewing ? '停止试听' : preview.label}</span>
             </Button>
           );
@@ -385,7 +384,12 @@ export function MusicSettingsContent() {
     staleTime: Infinity,
   });
   const location = useLocation();
-  if (audio.isPending) return <p className="settings-content">正在加载音频</p>;
+  if (audio.isPending)
+    return (
+      <p role="status" className="settings-content">
+        正在加载音频
+      </p>
+    );
   if (audio.isError) {
     // The audio service load is cached for the page's lifetime (`cacheLoad`) and the rest of the
     // load is synchronous, so running it again fails the same way; the way out is a reload.

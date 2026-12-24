@@ -7,6 +7,7 @@ import { type ReactElement, type ReactNode, useRef, useState } from 'react';
 import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
+import { InkIcon } from '@/components/InkIcon';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
 import { Pressable } from '@/components/Pressable';
 import { SHADOW_SCROLLER_CLASS } from '@/components/scrollEdge';
@@ -41,8 +42,6 @@ import {
 import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
-import IconChevronBack from '~icons/ion/chevron-back';
-import IconMenu from '~icons/ion/menu';
 
 import { PlayerProfileCard } from './PlayerProfileCard';
 import { RoomActionStatus } from './RoomActionStatus';
@@ -290,7 +289,8 @@ export function RoomShell({
           <div className="room-header-side" data-side="leading">
             <IconButton
               label="离开房间"
-              icon={<IconChevronBack aria-hidden />}
+              variant="plain"
+              icon={<InkIcon name="back" />}
               {...model.header.back}
               data-testid={TESTIDS.roomBackButton}
             />
@@ -301,7 +301,8 @@ export function RoomShell({
             {!isRoomMenuEmpty(menu) && (
               <IconButton
                 label="菜单"
-                icon={isMenuBusy ? <Spinner size="sm" inKey /> : <IconMenu aria-hidden />}
+                variant="plain"
+                icon={isMenuBusy ? <Spinner size="sm" inKey /> : <InkIcon name="menu" />}
                 aria-haspopup="dialog"
                 aria-expanded={isMenuOpen}
                 aria-busy={isMenuBusy}
@@ -386,6 +387,7 @@ export function RoomShell({
             </div>
           )}
           <RoomActionZone
+            seats={model.seats.source}
             zone={zone}
             onKeyPress={pressKey}
             placement={arrangement === 'split' ? 'side' : 'dock'}

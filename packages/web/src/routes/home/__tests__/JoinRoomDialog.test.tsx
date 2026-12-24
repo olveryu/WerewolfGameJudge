@@ -31,6 +31,10 @@ describe('JoinRoomDialog', () => {
       await user.click(screen.getByTestId(TESTIDS.numpadKey(digit)));
     }
     expect(activeBoxes()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: '退格' }));
+    expect(activeBoxes()).toEqual([3]);
+    await user.click(screen.getByRole('button', { name: '清空' }));
+    expect(activeBoxes()).toEqual([0]);
   });
 
   it('keeps 加入 aria-disabled but pressable until the code is complete', async () => {

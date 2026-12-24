@@ -35,6 +35,7 @@ export const createStoryRelayClientModule = defineClientGameModule<
   config: (define) =>
     define({
       schema: STORY_RELAY_CONFIG_SCHEMA,
+      flow: STORY_RELAY_RULES.quickStart.flow,
       isFieldVisible: isRelayFieldVisible,
       parseRouteParams: parseStoryRelayConfigRouteParams,
       readConfig: (state) => (state.phase === 'lobby' ? state.config : null),

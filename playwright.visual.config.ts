@@ -49,6 +49,9 @@ const DETERMINISTIC_CHROMIUM: Project['use'] = {
  */
 export default defineConfig({
   ...base,
+  webServer: Array.isArray(base.webServer)
+    ? base.webServer.map((server) => ({ ...server, reuseExistingServer: false }))
+    : base.webServer,
   testDir: './e2e/visual',
   // A retry would turn a flaky screenshot into a pass; the gate must be
   // deterministic on the first try.

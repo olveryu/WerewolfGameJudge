@@ -1,4 +1,5 @@
-/** Overview reads only lightweight reports, never all three word libraries. */
+/** Overview reads only lightweight reports, not the word libraries. */
+import { GAME_WORD_GAMES } from '@game-judge/game-engine/product/wordSupply';
 import { useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/Badge';
@@ -12,6 +13,7 @@ import {
   fetchStats,
   getTimeRange,
 } from '@/features/admin/services/adminApi';
+import { gameDisplayName } from '@/games/catalog';
 
 import { AreaChart, Meter, QuotaRing } from '../components/Charts';
 import {
@@ -59,11 +61,56 @@ export function OverviewPage() {
       />
       <div className="admin-content admin-grid">
         <Panel
+          title="今天"
+          description="注册与活跃按 UTC 今日统计；请求为近 24 小时。"
+          className="admin-span-12"
+        >
+          <div className="admin-overview-metrics">
+            <AsyncBoundary query={growth}>
+              {(data) => (
+                <div className="admin-stats-grid">
+                  <StatTile label="新注册" value={formatNumber(data.registered)} />
+                  <StatTile label="活跃用户" value={formatNumber(data.active)} />
+                </div>
+              )}
+            </AsyncBoundary>
+            <AsyncBoundary query={traffic}>
+              {(data) => (
+                <div className="admin-stats-grid">
+                  <StatTile
+                    label="平台请求 · 24 小时"
+                    value={formatNumber(data.platform.requests)}
+                  />
+                  <StatTile
+                    label="Worker 错误 · 24 小时"
+                    value={formatNumber(data.platform.errors)}
+                    tone={data.platform.errors > 0 ? 'error' : undefined}
+                  />
+                </div>
+              )}
+            </AsyncBoundary>
+          </div>
+        </Panel>
+        <Panel
+          title="近 24 小时请求"
+          description="应用记录的 HTTP 请求"
+          className="admin-span-7"
+          action={
+            <ButtonLink to="/admin/traffic" replace size="sm">
+              查看请求 →
+            </ButtonLink>
+          }
+        >
+          <AsyncBoundary query={traffic}>
+            {(data) => <AreaChart points={data.http.series} />}
+          </AsyncBoundary>
+        </Panel>
+        <Panel
           title="D1 今日用量"
           description={`账号级 · UTC 日 · 约 ${hours} 小时后重置`}
           className="admin-span-5"
           action={
-            <ButtonLink to="/admin/d1" size="sm">
+            <ButtonLink to="/admin/d1" replace size="sm">
               查看用量 →
             </ButtonLink>
           }
@@ -81,46 +128,7 @@ export function OverviewPage() {
             )}
           </AsyncBoundary>
         </Panel>
-        <Panel
-          title="今天"
-          description="注册与活跃按 UTC 今日统计；请求为近 24 小时。"
-          className="admin-span-7"
-        >
-          <AsyncBoundary query={growth}>
-            {(data) => (
-              <div className="admin-stats-grid">
-                <StatTile label="新注册" value={formatNumber(data.registered)} />
-                <StatTile label="活跃用户" value={formatNumber(data.active)} />
-              </div>
-            )}
-          </AsyncBoundary>
-          <AsyncBoundary query={traffic}>
-            {(data) => (
-              <div className="admin-stats-grid">
-                <StatTile label="平台请求 · 24 小时" value={formatNumber(data.platform.requests)} />
-                <StatTile
-                  label="Worker 错误 · 24 小时"
-                  value={formatNumber(data.platform.errors)}
-                />
-              </div>
-            )}
-          </AsyncBoundary>
-        </Panel>
-        <Panel
-          title="近 24 小时请求"
-          description="应用记录的 HTTP 请求"
-          className="admin-span-8"
-          action={
-            <ButtonLink to="/admin/traffic" replace size="sm">
-              查看请求 →
-            </ButtonLink>
-          }
-        >
-          <AsyncBoundary query={traffic}>
-            {(data) => <AreaChart points={data.http.series} />}
-          </AsyncBoundary>
-        </Panel>
-        <Panel title="运营工作区" className="admin-span-4">
+        <Panel title="运营工作区" className="admin-span-7">
           <PlacedHeading className="admin-section-title">最近房间的恢复状态</PlacedHeading>
           <AsyncBoundary query={rooms}>
             {(data) => {
@@ -138,7 +146,7 @@ export function OverviewPage() {
                       </ButtonLink>
                     </div>
                   ) : (
-                    <ul className="admin-link-list">
+                    <ul className="admin-link-list ink-note">
                       {failed.map((room) => (
                         <li key={room.id}>
                           <ButtonLink to={`/admin/rooms?room=${room.code}`} replace size="sm">
@@ -158,24 +166,16 @@ export function OverviewPage() {
               );
             }}
           </AsyncBoundary>
-          <div className="admin-section-divider" />
-          <PlacedHeading className="admin-section-title">词库管理</PlacedHeading>
+        </Panel>
+        <Panel title="词库管理" className="admin-span-5">
           <ul className="admin-link-list">
-            <li>
-              <ButtonLink to="/admin/words/fibking" replace size="sm">
-                瞎掰王 <span aria-hidden>↗</span>
-              </ButtonLink>
-            </li>
-            <li>
-              <ButtonLink to="/admin/words/undercover" replace size="sm">
-                谁是卧底 <span aria-hidden>↗</span>
-              </ButtonLink>
-            </li>
-            <li>
-              <ButtonLink to="/admin/words/drawguess" replace size="sm">
-                你画我猜 <span aria-hidden>↗</span>
-              </ButtonLink>
-            </li>
+            {GAME_WORD_GAMES.map((game) => (
+              <li key={game}>
+                <ButtonLink to={`/admin/words/${game}`} replace size="sm">
+                  {gameDisplayName(game)} <span aria-hidden>↗</span>
+                </ButtonLink>
+              </li>
+            ))}
           </ul>
         </Panel>
       </div>

@@ -131,6 +131,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       label: '查看身份',
       audience: 'participant',
       icon: 'eye-outline',
+      drawing: 'cards',
       category: 'player',
       standing: 'available',
       slot: expect.objectContaining({ kind: 'identity', label: '查看身份' }) as unknown,

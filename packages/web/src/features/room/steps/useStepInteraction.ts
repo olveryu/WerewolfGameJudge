@@ -10,6 +10,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 
+import type { ActionDrawing } from '@/components/ActionArt';
 import { toast } from '@/components/AppToaster';
 import type { KeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
@@ -107,6 +108,11 @@ export interface UseStepInteractionInput {
   readonly hasPendingDurable: boolean;
   /** The game's one way from the role id the engine shows a step as to its portrait. */
   readonly resolvePortrait: (roleId: string) => RolePortraitImage;
+  /** Only called with the actor's projection, never with a spectator's step. */
+  readonly illustrate?: (
+    step: Extract<StepPresentation, { isActor: true }>,
+  ) => RoomStepHeading['illustration'];
+  readonly actionDrawing?: (action: PresentedAction) => ActionDrawing | undefined;
   /** Game-level step position; engine progress counts actors, not night steps. */
   readonly progress?: NightStepProgress | null;
 }
@@ -210,6 +216,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
       ? null
       : {
           title: presentation.title,
+          illustration: presentation.isActor ? input.illustrate?.(presentation) : undefined,
           portrait: presentation.isActor ? resolvePortrait(presentation.portraitRoleId) : null,
         };
   const stepTitle = heading === null ? null : heading.title;
@@ -259,6 +266,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     [openCardPicker, requestAsk, setSelectionDraft],
   );
   const actions = projectActions({
+    actionDrawing: input.actionDrawing,
     actions: listZoneActions(presentation, soleSeatAction),
     isSuspended,
     hasPendingDurable,
@@ -291,12 +299,16 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
       describeConfirmation,
       submitSelection,
     }),
-    interaction,
+    interaction:
+      interaction === null || !heading?.illustration
+        ? interaction
+        : { ...interaction, illustration: heading.illustration },
     seatHint:
       soleSeatAction !== null && !isSuspended && interaction === null
-        ? renderCopy(actions.length > 0 ? COPY.seatHintWithKeys : COPY.seatHint, {
+        ? (heading?.illustration?.seatInstruction ??
+          renderCopy(actions.length > 0 ? COPY.seatHintWithKeys : COPY.seatHint, {
             action: soleSeatAction.label,
-          })
+          }))
         : null,
   };
 }
@@ -420,6 +432,8 @@ function useStepAsk(input: {
         isResult: false,
         title: action.content.title,
         text: action.content.text,
+        recognition: action.content.recognition,
+        abilityAvailable: action.content.abilityAvailable,
         acknowledgeKey: answerKey,
       },
     };
@@ -557,6 +571,7 @@ function useResultNotice(input: {
     isResult: true,
     title: result.title,
     text: result.text,
+    verdict: result.verdict,
     acknowledgeKey: stepKey(STEP_RESULT_ACK_ACTION_KEY, result.title, (actionKey) =>
       submitSelection(actionKey).then(
         (accepted) => {
@@ -836,6 +851,7 @@ const STANDING_OF_STANCE = {
  * still awaits the server, or the engine marks the action unavailable.
  */
 function projectActions(input: {
+  readonly actionDrawing: UseStepInteractionInput['actionDrawing'];
   readonly actions: readonly PresentedAction[];
   readonly isSuspended: boolean;
   readonly hasPendingDurable: boolean;
@@ -855,6 +871,7 @@ function projectActions(input: {
       audience: 'participant',
       category: 'player',
       icon: getActionIcon(action),
+      drawing: input.actionDrawing?.(action),
       opensDialog: action.kind === 'pickCard',
       standing: STANDING_OF_STANCE[action.stance],
       testID: TESTIDS.stepInteractionButton(action.key),

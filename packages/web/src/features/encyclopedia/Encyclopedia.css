@@ -60,6 +60,7 @@
 
 /* Shell */
 .encyclopedia-page {
+  background-image: var(--paper-texture);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -139,7 +140,7 @@
 
 .encyclopedia-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
   gap: var(--space-small);
   padding: var(--space-small) var(--space-screen-h);
 }
@@ -152,10 +153,11 @@
   align-items: center;
   align-self: stretch;
   min-width: 0;
-  padding: 0 0 var(--space-small);
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  position: relative;
+  padding: var(--space-small) 0 var(--space-medium);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-tight);
+  background-image: var(--surface-card-texture);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -173,28 +175,39 @@
   --press-depth: var(--space-micro);
 }
 
+.encyclopedia-role-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-text-muted);
+  mask: var(--ink-frame);
+  pointer-events: none;
+}
+
 .encyclopedia-role-accent {
-  align-self: stretch;
-  height: calc(var(--border-width) + var(--border-width-thick));
+  width: 60%;
+  height: var(--space-tight);
+  mask: var(--brush-mask);
   background: var(--key-color);
 }
 
 .encyclopedia-role-badge-slot {
-  margin-top: var(--space-small);
+  display: flex;
+  justify-content: center;
+  width: 72%;
+  margin-top: var(--space-tight);
 }
 
 .encyclopedia-role-name {
   max-width: 100%;
   margin-top: var(--space-tight);
   padding: 0 var(--space-small);
-  overflow: hidden;
   color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
   font-weight: var(--weight-semibold);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .encyclopedia-tag-row {
@@ -208,11 +221,11 @@
 
 .encyclopedia-tag {
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
   background: var(--key-a12);
   color: var(--key-color);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
 }
 
@@ -227,10 +240,6 @@
   color: var(--color-text-muted);
 }
 
-.encyclopedia-empty-icon {
-  font-size: var(--size-icon-xl);
-}
-
 .encyclopedia-empty-text {
   margin: var(--space-medium) 0 0;
   font-size: var(--font-body);
@@ -240,6 +249,6 @@
 
 .encyclopedia-empty-hint {
   margin: var(--space-tight) 0 0;
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }

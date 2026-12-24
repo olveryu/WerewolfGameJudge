@@ -114,6 +114,7 @@ function presentActions<TContext, TFacts, TResult>(
           kind: action.kind,
           key: action.key,
           stance: action.stance,
+          ...(target === null ? {} : { targetSeat: target }),
           label:
             target === null
               ? action.name
@@ -123,6 +124,7 @@ function presentActions<TContext, TFacts, TResult>(
       ];
     }
     if (action.kind === 'view') {
+      const content = availability.kind === 'available' ? action.content(context) : null;
       return [
         {
           kind: action.kind,
@@ -131,9 +133,12 @@ function presentActions<TContext, TFacts, TResult>(
           label: renderCopy(STEP_COPY.viewAction, { title: action.title }),
           availability,
           content:
-            availability.kind === 'available'
-              ? { title: action.contentTitle ?? action.title, text: action.content(context) }
-              : null,
+            content === null
+              ? null
+              : {
+                  title: action.contentTitle ?? action.title,
+                  ...(typeof content === 'string' ? { text: content } : content),
+                },
         },
       ];
     }

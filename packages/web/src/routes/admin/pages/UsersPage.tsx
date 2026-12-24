@@ -222,7 +222,7 @@ function userColumns(
       label: '等级',
       numeric: true,
       ...sortable('level'),
-      render: (user) => user.level,
+      render: (user) => <span className="admin-level">{user.level}</span>,
     },
     {
       key: 'xp',

@@ -12,6 +12,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { UndercoverLineup } from './components/UndercoverLineup';
 import { undercoverHome } from './home';
 import {
   parseUndercoverConfigRouteParams,
@@ -40,6 +41,7 @@ export const createUndercoverClientModule = defineClientGameModule<
       buildUpdateCommand: (config) => ({ type: 'undercover.config.update', config }),
       getFailureMessage: getUndercoverRoomCommandFailureMessage,
       creationLabel: '创建谁是卧底房间',
+      Extra: UndercoverLineup,
       summary: (config) => {
         if (!isValidUndercoverConfig(config)) return `共 ${config.numberOfPlayers} 人`;
         const counts = getUndercoverRoleCounts(config.numberOfPlayers, config.hasBlank);

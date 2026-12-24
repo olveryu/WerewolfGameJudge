@@ -5,6 +5,7 @@
  */
 import type { Mock } from 'vitest';
 
+import { BGM_TRACKS, BGM_VOLUME, resolveBgmTrackUrls } from '@/features/product/model/BgmCatalog';
 import { handleError } from '@/utils/errorPipeline';
 import { audioLog } from '@/utils/logger';
 
@@ -12,7 +13,6 @@ import { ensureAudioContextRunning, getAudioContext } from '../AudioContextOwner
 import { BgmPlayer } from '../BgmPlayer';
 import { getUnlockedBgmElement } from '../webAudioUnlock';
 
-vi.mock('@/features/product/model/BgmCatalog', () => ({ BGM_VOLUME: 0.3 }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 vi.mock('@/utils/logger', () => ({
   audioLog: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -22,8 +22,6 @@ vi.mock('../AudioContextOwner', () => ({
   ensureAudioContextRunning: vi.fn(),
 }));
 vi.mock('../webAudioUnlock', () => ({ getUnlockedBgmElement: vi.fn() }));
-
-const BGM_VOLUME = 0.3;
 
 interface FakeGain {
   gain: { value: number };
@@ -46,6 +44,7 @@ function makeFakeElement() {
   const listeners: Record<string, Array<() => void>> = {};
   return {
     src: '',
+    canPlayType: vi.fn<(type: string) => CanPlayTypeResult>(() => 'probably'),
     loop: false,
     currentTime: 0,
     duration: 100,
@@ -226,7 +225,36 @@ describe('stop()', () => {
   });
 });
 
+it('uses only the selected song in the format supported by the unlocked element', () => {
+  const bgm = new BgmPlayer();
+  const urls = resolveBgmTrackUrls('gustave');
+  bgm.start(urls);
+  expect(element.src).toBe(urls[0]);
+  bgm.stop();
+  element.canPlayType.mockImplementation((type) => (type === 'audio/mpeg' ? 'probably' : ''));
+  bgm.start(urls);
+  expect(element.src).toBe(BGM_TRACKS.find((track) => track.id === 'gustave')?.mp3Url);
+  expect(element.src).toMatch(/gustave\.mp3/);
+  expect(element.loop).toBe(true);
+  expect(element.play).toHaveBeenCalledTimes(2);
+});
+
 describe('isPlaying() / subscribe()', () => {
+  it.each([
+    ['NotAllowedError', '浏览器阻止'],
+    ['NetworkError', '检查网络'],
+    ['NotSupportedError', '解码'],
+  ])('explains %s without retrying a different song', async (name, message) => {
+    element.play.mockRejectedValueOnce(new DOMException('Playback failed', name));
+    const bgm = new BgmPlayer();
+    bgm.start(resolveBgmTrackUrls('random'));
+    await vi.waitFor(() =>
+      expect(vi.mocked(handleError).mock.lastCall?.[1].alertMessage).toContain(message),
+    );
+    expect(element.play).toHaveBeenCalledTimes(1);
+    expect(bgm.isPlaying()).toBe(false);
+  });
+
   it('stops and notifies when the current track play() rejects', async () => {
     element.play.mockReturnValueOnce(
       Promise.reject(new DOMException('Playback was blocked', 'NotAllowedError')),

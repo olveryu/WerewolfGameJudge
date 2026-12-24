@@ -1,4 +1,7 @@
-/* A term stays on one line (WholeTermsText.tsx); terms are a few characters long. */
+/* Move a short term to the next line whole, but let an oversized term wrap inside it. */
 .whole-term {
-  white-space: nowrap;
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

@@ -1,10 +1,13 @@
 .game-stats-panel {
+  container: stats / inline-size;
+  font-family: var(--font-family-system);
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .game-stats-empty {
@@ -30,14 +33,9 @@
   color: var(--color-error);
 }
 
-.game-stats-note {
-  margin: 0;
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
 .game-stats-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-small);
@@ -52,10 +50,67 @@
   text-align: right;
 }
 
-.game-stats-group + .game-stats-group {
-  margin-top: var(--space-small);
-  padding-top: var(--space-small);
-  border-top: var(--border-width) solid var(--color-border-light);
+.game-stats-row[data-headline] {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--space-medium);
+  padding-block: var(--space-small);
+  color: var(--color-text);
+}
+
+.game-stats-art {
+  grid-row: span 2;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.game-stats-art svg {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: var(--size-avatar-xl);
+}
+
+.game-stats-row[data-headline] strong {
+  font-size: var(--font-hero);
+  line-height: var(--line-hero);
+  color: var(--color-success-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.game-stats-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.game-stats-mark {
+  width: var(--size-icon-xl);
+  height: var(--size-icon-xl);
+  color: var(--color-seal);
+}
+
+.game-stats-group .game-stats-row {
+  display: grid;
+  flex: 1 1 5em;
+  gap: var(--space-tight);
+  justify-content: center;
+  text-align: center;
+}
+
+.game-stats-group strong {
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  text-align: center;
+}
+
+.game-stats-rate-label {
+  display: block;
+  font-weight: var(--weight-normal);
+  color: var(--color-text-secondary);
 }
 
 /* A titled section inside the panel (its heading a level-4 SectionHeading, the fold header's tier). */
@@ -81,12 +136,11 @@
 }
 
 .game-stats-bar-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .game-stats-bar-track {
+  mask: var(--brush-mask);
   height: var(--space-tight);
   overflow: hidden;
   border-radius: var(--radius-pill);
@@ -127,12 +181,13 @@
 
 .game-stats-reactions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5em), 1fr));
   gap: var(--space-small);
 }
 
 .game-stats-reaction {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-tight);
@@ -166,4 +221,25 @@
   color: var(--color-text);
   font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+/* A full track below the count stays readable even inside a narrow profile fold. */
+@container stats (width < 21rem) {
+  .game-stats-bar-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .game-stats-bar-share {
+    min-width: 0;
+  }
+
+  .game-stats-bar-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .game-stats-row[data-headline] {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
 }

@@ -30,6 +30,7 @@ export const define__GAME_PASCAL__Config = (
 ) =>
   define({
     schema: __GAME_UPPER___CONFIG_SCHEMA,
+    flow: __GAME_UPPER___RULES.quickStart.flow,
     parseRouteParams: parse__GAME_PASCAL__ConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
     buildUpdateCommand: (config) => ({ type: '__GAME_ID__.config.update', config }),

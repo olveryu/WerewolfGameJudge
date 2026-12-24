@@ -300,7 +300,7 @@ export function useSecrethitlerRoomState(
     viewModel,
     zone: {
       interaction: nightInteraction.interaction ?? privateActions.zone.interaction,
-      heading: resolveZoneHeading(nightInteraction.heading, privateActions.zone.title),
+      heading: nightInteraction.heading ?? privateActions.zone.heading,
       seatHint: nightInteraction.seatHint ?? privateActions.zone.seatHint,
     },
     roomCode: room.roomCode,
@@ -357,6 +357,21 @@ function useSecrethitlerPrivateActions(
   // A targeted power must be used, so the president's seats are pickable as soon as it is theirs.
   const isSelecting =
     targetAction !== null && phase.kind === 'executive' && phase.presidentSeat === effectiveSeat;
+  const heading: RoomStepHeading | null =
+    !isSelecting || targetAction === null
+      ? null
+      : {
+          title: SECRETHITLER_POWER_COPY[targetAction],
+          portrait: null,
+          illustration: {
+            drawing:
+              targetAction === 'investigate'
+                ? 'lens'
+                : targetAction === 'specialElection'
+                  ? 'seal'
+                  : 'sword',
+          },
+        };
   // The question is anchored to the action: a changed action drops it instead of answering late.
   const confirmation = useZoneConfirmation(currentActionKey);
   const view = getSecrethitlerViewModel(state, effectiveSeat);
@@ -429,8 +444,11 @@ function useSecrethitlerPrivateActions(
         dismissedVoteKey !== currentActionKey),
     isSelecting,
     zone: {
-      interaction: confirmation.interaction,
-      title: isSelecting && targetAction !== null ? SECRETHITLER_POWER_COPY[targetAction] : null,
+      interaction:
+        confirmation.interaction === null
+          ? null
+          : { ...confirmation.interaction, illustration: heading?.illustration },
+      heading,
       seatHint: isSelecting && targetAction !== null ? TARGET_SEAT_HINT[targetAction] : null,
     },
     handleSeatTap: seatPicking.handleSeatTap,
@@ -440,16 +458,4 @@ function useSecrethitlerPrivateActions(
       setActionKey((current) => (current === currentActionKey ? null : current));
     },
   };
-}
-
-/**
- * The zone's heading: the night step's, or a day power's title. A day power is not a role's
- * step, so it is headed without a portrait.
- */
-function resolveZoneHeading(
-  nightHeading: RoomStepHeading | null,
-  powerTitle: string | null,
-): RoomStepHeading | null {
-  if (nightHeading !== null) return nightHeading;
-  return powerTitle === null ? null : { title: powerTitle, portrait: null };
 }

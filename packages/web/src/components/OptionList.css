@@ -4,8 +4,8 @@
  * `.option-row[data-look='grouped']`; this sheet draws only the card.
  */
 .option-list-content[data-look='grouped'] {
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-tight);
   background-color: var(--color-surface);
   background-image: var(--surface-card-texture);
   box-shadow: var(--surface-card-shadow);

@@ -2,8 +2,7 @@
  * BoardStrategyContent — one preset board's strategy guide, read top-down: the board in one play
  * line; one headline per side, each opening that side's points; then 「更多」, which folds the
  * first-night decisions, the common pitfalls and the board's role rules (rendered from each role's
- * own copy, the one rule source). Every fold is the shared `Disclosure`; each side keeps its colour
- * bar (the faction it speaks for).
+ * own copy, the one rule source). Each shared fold names its side in that faction's ink.
  */
 import './BoardStrategy.css';
 
@@ -15,7 +14,10 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { Disclosure, type DisclosureTone } from '@/components/Disclosure';
+import { InkIcon } from '@/components/InkIcon';
+import { RolePortrait } from '@/components/RolePortrait';
 import { PlacedHeading } from '@/components/SectionHeading';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 
 import {
   BOARD_STRATEGY,
@@ -27,32 +29,12 @@ import {
 /** Base cards every player knows; the rule section lists the board's other roles. */
 const BASE_ROLE_IDS: ReadonlySet<RoleId> = new Set<RoleId>(['wolf', 'villager']);
 
-/** Colour bar of a section under 「更多」: a warning, or a supporting tone. */
-type MoreAccent = 'warning' | 'muted';
-
 interface SideSection {
   readonly key: string;
   readonly label: string;
   readonly tone: DisclosureTone;
   readonly headline: StrategyLine;
   readonly items: readonly StrategyLine[];
-}
-
-interface MoreSection {
-  readonly key: string;
-  readonly title: string;
-  readonly accent: MoreAccent;
-  readonly items: readonly string[];
-}
-
-/** Each special role of the board once, in board order, with its own rule copy. */
-function buildRoleRules(roles: readonly RoleId[]): readonly string[] {
-  return [...new Set(roles)]
-    .filter((roleId) => !BASE_ROLE_IDS.has(roleId))
-    .map((roleId) => {
-      const card = getRoleCard(roleId);
-      return `${card.displayName}：${card.description}`;
-    });
 }
 
 function buildExtraSide(extra: ExtraStrategy): SideSection {
@@ -80,34 +62,31 @@ function buildSides(data: BoardStrategy): readonly SideSection[] {
   ];
 }
 
-function buildMore(boardName: PresetName, data: BoardStrategy): readonly MoreSection[] {
-  return [
-    {
-      key: 'firstNight',
-      title: '首夜关键决策',
-      accent: 'warning',
-      items: data.firstNight.map((line) => line.text),
-    },
-    {
-      key: 'pitfalls',
-      title: '常见翻车',
-      accent: 'muted',
-      items: data.pitfalls.map((line) => line.text),
-    },
-    {
-      key: 'roles',
-      title: '本板角色规则',
-      accent: 'muted',
-      items: buildRoleRules(getPresetBoard(boardName).roles),
-    },
-  ];
+/** Mark only the first authored role reference, even when the same role is mentioned again. */
+function StrategyCopy({ line }: { readonly line: StrategyLine }) {
+  const role = line.roleIds[0];
+  if (role === undefined) return line.text;
+  const before = line.literals[0];
+  if (before === undefined) throw new Error('[FAIL-FAST] Missing strategy prefix');
+  const name = getRoleCard(role).displayName;
+  return (
+    <>
+      {before}
+      <strong className="ink-focus">{name}</strong>
+      {line.text.slice(before.length + name.length)}
+    </>
+  );
 }
 
-function StrategyList({ items }: { readonly items: readonly string[] }) {
+function StrategyList({ items }: { readonly items: readonly StrategyLine[] }) {
   return (
-    <ul className="board-strategy-list">
+    <ul className="ink-ticks" role="list">
       {items.map((item) => (
-        <li key={item}>{item}</li>
+        <li key={item.text}>
+          <span>
+            <StrategyCopy line={item} />
+          </span>
+        </li>
       ))}
     </ul>
   );
@@ -115,6 +94,15 @@ function StrategyList({ items }: { readonly items: readonly string[] }) {
 
 export function BoardStrategyContent({ boardName }: { readonly boardName: PresetName }) {
   const data = BOARD_STRATEGY[boardName];
+  const roles = [...new Set(getPresetBoard(boardName).roles)];
+  const leadRoles = [
+    ...new Set([
+      ...data.oneLine.roleIds,
+      ...roles.filter((role) => role === 'wolf'),
+      ...data.goodHeadline.roleIds,
+      ...data.wolfHeadline.roleIds,
+    ]),
+  ].slice(0, 2);
   return (
     <div className="board-strategy">
       <div className="board-strategy-meta-row">
@@ -127,7 +115,21 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: Preset
         ))}
       </div>
 
-      <p className="board-strategy-one-line">{data.oneLine.text}</p>
+      <div className="ink-note board-strategy-lead">
+        <div>
+          <PlacedHeading className="ink-underline board-strategy-title">对局要点</PlacedHeading>
+          <p className="board-strategy-one-line">
+            <StrategyCopy line={data.oneLine} />
+          </p>
+        </div>
+        {leadRoles.length > 0 && (
+          <div className="board-strategy-portraits">
+            {leadRoles.map((role) => (
+              <RolePortrait key={role} image={getRolePortrait(role)} size="lg" />
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="board-strategy-folds" role="group" aria-label="各方要点">
         {buildSides(data).map((side) => (
@@ -138,19 +140,49 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: Preset
             gist={side.headline.text}
             tone={side.tone}
           >
-            <StrategyList items={side.items.map((line) => line.text)} />
+            <StrategyList items={side.items} />
           </Disclosure>
         ))}
         <Disclosure variant="ruled" label="更多" gist={null} tone="neutral">
-          {buildMore(boardName, data).map((section) => (
-            <section key={section.key} className="board-strategy-more" data-accent={section.accent}>
-              <PlacedHeading className="board-strategy-more-title">
-                <span className="board-strategy-accent" aria-hidden />
-                {section.title}
-              </PlacedHeading>
-              <StrategyList items={section.items} />
-            </section>
-          ))}
+          <section className="board-strategy-more">
+            <PlacedHeading className="board-strategy-more-title">
+              <InkIcon name="moon" />
+              首夜关键决策
+            </PlacedHeading>
+            <StrategyList items={data.firstNight} />
+          </section>
+          <section className="board-strategy-more ink-aside">
+            <PlacedHeading className="board-strategy-more-title">
+              <InkIcon name="alert" />
+              常见翻车
+            </PlacedHeading>
+            <ul className="board-strategy-pitfalls">
+              {data.pitfalls.map((line) => (
+                <li key={line.text}>
+                  <StrategyCopy line={line} />
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="board-strategy-more">
+            <PlacedHeading className="board-strategy-more-title">
+              <InkIcon name="book" />
+              本板角色规则
+            </PlacedHeading>
+            <dl className="board-strategy-roles">
+              {roles
+                .filter((id) => !BASE_ROLE_IDS.has(id))
+                .map((id) => {
+                  const card = getRoleCard(id);
+                  return (
+                    <div key={id}>
+                      <dt className="ink-circle">{card.displayName}</dt>
+                      <dd>{card.description}</dd>
+                    </div>
+                  );
+                })}
+            </dl>
+          </section>
         </Disclosure>
       </div>
     </div>

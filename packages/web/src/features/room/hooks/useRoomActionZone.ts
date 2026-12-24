@@ -77,11 +77,13 @@ export function useRoomActionZone(
       lookups: zone.lookups,
       interaction: {
         kind: 'confirm',
+        illustration: confirming.drawing ? { drawing: confirming.drawing } : undefined,
         // A key's confirmation is not a role's step, even when a host key is pressed at night.
         portrait: null,
         context: null,
         title: confirmation.title.endsWith('？') ? confirmation.title : `${confirmation.title}？`,
         body: confirmation.body ?? null,
+        facts: confirmation.facts,
         tone,
         confirmLabel:
           confirmation.confirmLabel ?? (tone === 'danger' ? label : DEFAULT_CONFIRM_LABEL),

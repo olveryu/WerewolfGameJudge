@@ -2,7 +2,7 @@
 
 import { formatSeat } from '../../../platform/room/formatSeat';
 import { getBotDisplayName } from '../../../platform/room/getBotDisplayName';
-import { getSeatDisplayName } from '../../../platform/room/seatIdentity';
+import { buildSeatIdentityView } from '../../../platform/room/seatIdentity';
 import {
   defineCopy,
   describeStepConfirmation,
@@ -74,18 +74,25 @@ function getIdentityName(state: SecrethitlerState, seat: number): string {
   return requireRecognizedIdentity(state, seat) === 'hitler' ? COPY.hitler : COPY.fascist;
 }
 
-function renderRecognition(context: SecrethitlerNightStepContext): string {
+function renderRecognition(context: SecrethitlerNightStepContext) {
   const viewerSeat = requireViewerSeat(context);
   const peers = getKnownFascistSeats(context.state, viewerSeat);
-  const list = peers
-    .map((seat) =>
+  const people = peers.map((seat) => ({
+    ...buildSeatIdentityView(context.state.roster, seat, getBotDisplayName),
+    identity: getIdentityName(context.state, seat),
+  }));
+  const list = people
+    .map(({ seat, displayName, identity }) =>
       COPY.seatWithIdentity
         .replace('{seat}', formatSeat(seat))
-        .replace('{name}', getSeatDisplayName(context.state.roster, seat, getBotDisplayName))
-        .replace('{identity}', getIdentityName(context.state, seat)),
+        .replace('{identity}', identity)
+        .replace('{name}', () => displayName),
     )
     .join(COPY.seatSeparator);
-  return list.length === 0 ? COPY.privacyNotice : `${COPY.privacyNotice}\n${list}`;
+  return {
+    text: list.length === 0 ? COPY.privacyNotice : `${COPY.privacyNotice}\n${list}`,
+    recognition: { notice: COPY.privacyNotice, people },
+  };
 }
 
 const SECRETHITLER_NIGHT_STEP_DEFINITIONS: Readonly<

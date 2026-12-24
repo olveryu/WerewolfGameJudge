@@ -31,6 +31,6 @@
 .gallery-album-controls {
   padding: var(--space-small) var(--space-medium);
   border-top: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--surface-panel-texture) var(--color-surface);
   box-shadow: var(--surface-sheet-shadow);
 }
