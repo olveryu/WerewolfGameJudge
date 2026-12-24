@@ -1,7 +1,7 @@
 import { evolveStepSlice, type StepEvent } from '../../../platform/steps';
 import type { RoleId } from '../domain/models';
 import type { GameState } from '../domain/protocol/types';
-import type { DeathEffect } from './deathEffects';
+import type { DeathEffect, DeathResolution } from './deathEffects';
 import { getActiveRoleIds, getSeatIdentity, replaceCurrentRole } from './identity';
 import {
   applyWerewolfRoleFacts,
@@ -27,6 +27,7 @@ type WerewolfStepEvent = StepEvent<string, WerewolfNightFacts, WerewolfRoleStepR
 /** Events owned by the Werewolf night; shared step events remain intact. */
 export type WerewolfNightEvent =
   | { readonly type: 'initialized'; readonly night: WerewolfNightState }
+  | { readonly type: 'resolved'; readonly resolution: DeathResolution }
   | { readonly type: 'step'; readonly event: WerewolfStepEvent }
   | {
       readonly type: 'wolfKillSettled';
@@ -50,10 +51,19 @@ function createNightDeal(state: GameState): WerewolfNightDeal {
   };
 }
 
-/** Build the first-night state from the assigned physical cards. */
+/** Establish identities once at game start, independently of the transient night plan. */
 export function createWerewolfNightState(state: GameState): WerewolfNightState {
   const deal = createNightDeal(state);
-  const order = createWerewolfNightPlan(deal).map((step) => step.stepId);
+  return openNight(
+    createWerewolfRoleState(deal),
+    createWerewolfNightPlan(deal).map((step) => step.stepId),
+  );
+}
+
+function openNight(
+  roles: WerewolfNightState['roles'],
+  order: readonly string[],
+): WerewolfNightState {
   const firstStep = order[0];
   return {
     slice: {
@@ -62,11 +72,12 @@ export function createWerewolfNightState(state: GameState): WerewolfNightState {
       records: {},
       deadlineMs: null,
     },
-    roles: createWerewolfRoleState(deal),
+    roles,
     facts: EMPTY_WEREWOLF_NIGHT_FACTS,
     emissions: [],
     wolfKill: null,
     conversion: null,
+    resolution: null,
   };
 }
 
@@ -78,7 +89,13 @@ export function evolveWerewolfNight(
   if (event.type === 'initialized') return event.night;
   const night = state.nightState;
   if (night === null) throw new Error('[FAIL-FAST] Night event without an initialized night');
+  if (night.resolution !== null) throw new Error('[FAIL-FAST] Night already resolved');
   switch (event.type) {
+    case 'resolved':
+      if (night.slice.current !== null || night.slice.deadlineMs !== null) {
+        throw new Error('[FAIL-FAST] Cannot resolve an active night');
+      }
+      return { ...night, resolution: event.resolution };
     case 'step':
       return evolveStep(state, night, event.event);
     case 'wolfKillSettled': {

@@ -472,8 +472,27 @@ function assertSpecNightState(state: GameState, night: NonNullable<GameState['ni
   if (state.status !== GameStatus.Ongoing) {
     if (current !== null || night.slice.deadlineMs !== null)
       fail('completed night is still active');
+    const settled = night.resolution;
+    if (settled === null) fail('completed night has no resolution');
+    const deaths = state.lastNightDeaths ?? [];
+    if (
+      deaths.length !== settled.deaths.length ||
+      new Set(deaths).size !== deaths.length ||
+      Object.keys(settled.causes).length !== deaths.length ||
+      Object.keys(state.deathReasons ?? {}).length !== deaths.length ||
+      deaths.some(
+        (seat, index) =>
+          !seatedSeats.includes(seat) ||
+          settled.deaths[index] !== seat ||
+          !settled.causes[seat]?.length ||
+          settled.causes[seat]?.at(-1) !== state.deathReasons?.[seat],
+      )
+    ) {
+      fail('night resolution disagrees with the published deaths');
+    }
     return;
   }
+  if (night.resolution !== null) fail('active night has a resolution');
   if (current === null && night.slice.deadlineMs !== null) {
     fail('finished night still has a deadline');
   }

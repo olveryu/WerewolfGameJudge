@@ -1,9 +1,8 @@
 import { GameStatus } from '../domain/models/GameStatus';
 import type { GameState } from '../domain/protocol/types';
-import { resolveDeathEffects } from './deathEffects';
 import { getActiveRoleIds } from './identity';
 import { getWerewolfRoleDefinition } from './nightPlan';
-import { collectWerewolfDeathEffects, createWerewolfStepRuntime } from './nightRuntime';
+import { requireNightResolution } from './nightState';
 
 /** One card in a player's hand on the day after the night, visible to that player alone. */
 export interface WerewolfPersonalDaytimeView {
@@ -38,9 +37,7 @@ export function getWerewolfPersonalDaytimeViews(
     return declaration === undefined ? [] : [{ roleId, declaration }];
   });
   if (declaringRoles.length === 0) return [];
-  const runtime = createWerewolfStepRuntime(null);
-  const context = runtime.createContext(state, night.facts, null, { bySeat: {} });
-  const resolution = resolveDeathEffects(collectWerewolfDeathEffects(context));
+  const resolution = requireNightResolution(night);
   return declaringRoles.map(({ roleId, declaration }) => ({
     key: roleId,
     label: declaration.label,

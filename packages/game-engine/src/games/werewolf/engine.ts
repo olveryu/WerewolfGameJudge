@@ -45,6 +45,7 @@ import {
   handleSpecNightSubmission,
 } from './domain/handlers/specNightHandler';
 import type { HandlerResult } from './domain/handlers/types';
+import { handsOffHosting } from './domain/matchFlow';
 import {
   createTemplateFromRoles,
   type GameRuleOverrides,
@@ -508,13 +509,15 @@ function finalizeWerewolfDecision(
   decision: WerewolfDecision,
   nowMs: number,
 ): WerewolfDecision {
-  if (decision.kind === 'reject' || state.status === GameStatus.Ended) return decision;
+  if (decision.kind === 'reject' || !handsOffHosting(state, decision.events)) return decision;
 
   let nextState = state;
   for (const event of decision.events) {
     nextState = gameReducer(nextState, event);
   }
-  if (nextState.status !== GameStatus.Ended) return decision;
+  if (nextState.status !== GameStatus.Ended) {
+    throw new Error('[FAIL-FAST] Werewolf handoff did not finish the hosting task');
+  }
 
   const completion = createWerewolfGameEndedEffect(nextState, nowMs);
   if (completion === null) return decision;

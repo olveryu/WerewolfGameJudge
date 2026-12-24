@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { StepSlice } from '../../../platform/steps';
 import type { ResolvedWolfKillVerdict } from '../domain/protocol/types';
 import { isValidRoleId } from './catalog';
-import type { DeathEffect } from './deathEffects';
+import type { DeathEffect, DeathResolution } from './deathEffects';
 import { isNightStepId } from './nightStepOrder';
 import type {
   WerewolfConversionOutcome,
@@ -32,6 +32,8 @@ export interface WerewolfNightState {
   } | null;
   /** How tonight's conversion attempt ended; null until it is decided. */
   readonly conversion: WerewolfConversionOutcome | null;
+  /** Frozen at dawn; later views never repeat the death resolver. */
+  readonly resolution: DeathResolution | null;
 }
 
 const seat = z.number().int().nonnegative();
@@ -94,6 +96,32 @@ const deathEffect = z.discriminatedUnion('kind', [
     scope: z.strictObject({ cause: attackCause, target: seat }),
   }),
 ]);
+export const deathCause = z.union([attackCause, linkCause, z.literal('reflection')]);
+const resolution = z.strictObject({
+  deaths: z.array(seat),
+  causes: z.record(seatKey, z.array(deathCause).min(1)),
+  trace: z.array(
+    z.discriminatedUnion('kind', [
+      z.strictObject({
+        kind: z.literal('attackBlocked'),
+        cause: attackCause,
+        target: seat,
+        by: z.enum(['immunity', 'protection', 'void']),
+      }),
+      z.strictObject({
+        kind: z.literal('protectionConflict'),
+        cause: attackCause,
+        target: seat,
+        group: z.string(),
+      }),
+      z.strictObject({ kind: z.literal('deathBlocked'), cause: deathCause, target: seat }),
+      z.strictObject({ kind: z.literal('shelter'), cause: deathCause, target: seat }),
+      z.strictObject({ kind: z.literal('link'), cause: linkCause, from: seat, to: seat }),
+      z.strictObject({ kind: z.literal('reflection'), source: seat, target: seat }),
+      z.strictObject({ kind: z.literal('wound'), cause: deathCause, target: seat }),
+    ]),
+  ),
+});
 const identityChange = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('replaceCurrentRole'), seat, roleId }),
   z.strictObject({ kind: z.literal('grantBorrowedAbility'), seat, roleId }),
@@ -209,7 +237,14 @@ const nightStateSchema = z.strictObject({
     })
     .nullable(),
   conversion: conversion.nullable(),
+  resolution: resolution.nullable(),
 }) satisfies z.ZodType<WerewolfNightState>;
+
+/** Read the actual settlement, not a simulation under the viewer's current state. */
+export function requireNightResolution(night: WerewolfNightState): DeathResolution {
+  if (!night.resolution) throw new Error('[FAIL-FAST] No settled night to display');
+  return night.resolution;
+}
 
 /** Reject malformed persisted night state instead of attempting a migration. */
 export function parseWerewolfNightState(value: unknown, path: string): WerewolfNightState {

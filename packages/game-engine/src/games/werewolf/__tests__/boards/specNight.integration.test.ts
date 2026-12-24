@@ -496,7 +496,9 @@ describe('spec-driven night through production commands', () => {
       poisonerPoison: { actionKey: 'poisonerPoison', seats: [4] },
       witchAction: { actionKey: 'poison', seats: [6] },
     });
-    const review = getWerewolfNightReview(context.getGameState());
+    const restored = parseWerewolfState(JSON.parse(JSON.stringify(context.getGameState())));
+    const review = getWerewolfNightReview(restored);
+    expect(restored.nightState?.resolution?.causes).toMatchObject({ 4: ['poison'], 6: ['poison'] });
     expect(review.deaths).toEqual(
       expect.arrayContaining([
         { seat: 4, reason: 'poison', note: { kind: 'poisonedBy', actorRoleId: 'poisoner' } },
