@@ -31,11 +31,16 @@ import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { TESTIDS } from '@/testids';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import type { ToolboxRoomSession } from '../model/ToolboxRoomSession';
 import { toolboxRoomRules } from '../rules';
 import { ToolboxDiceDialog } from './ToolboxDiceCup';
-import { createToolboxIdentityBoardSections, toToolboxIdentityIntro } from './toolboxIdentityBoard';
+import {
+  createToolboxIdentityBoardSections,
+  toolboxIdentityBackground,
+  toToolboxIdentityIntro,
+} from './toolboxIdentityBoard';
 import { ToolboxIdentityViewDialog } from './ToolboxIdentityPanel';
 import { describeToolboxSettings } from './toolboxRoomAdapter';
 import { ToolboxRoster } from './ToolboxRoster';
@@ -70,6 +75,11 @@ function ToolboxRoomContent(
   const isPreparing = view.phase.kind === 'preparing';
   const settings = describeToolboxSettings(view.config);
   const identity = view.config.tools.includes('identity') ? view.config.identity : null;
+  useWarmImages(
+    identity === null ? [] : [toolboxIdentityBackground.url],
+    'toolbox identity',
+    'current',
+  );
   const rolePreview = useOverlayContent(identity === null ? null : previewRoleId);
   const board =
     identity === null ? null : (

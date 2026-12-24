@@ -275,6 +275,16 @@ export type DecorationNode =
   | ImageNode
   | GroupNode;
 
+/** Every bitmap URL a decoration draws, in tree order. */
+export function imageSources(nodes: readonly DecorationNode[], size: number): string[] {
+  return nodes.flatMap((node) => {
+    if (node.kind === 'image') return [node.art(size).src];
+    if (node.kind === 'layer') return imageSources(node.children ?? [], size);
+    if (node.kind === 'group') return imageSources(node.children, size);
+    return [];
+  });
+}
+
 /**
  * Where a decoration's square sits on its seat tile:
  * - `tile` (default): from the tile's padding edge, spanning the tile's outer size (flairs).

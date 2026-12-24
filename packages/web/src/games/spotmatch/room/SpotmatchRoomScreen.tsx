@@ -30,8 +30,8 @@ import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import type { SpotmatchRoomSession } from '@/games/spotmatch/model/SpotmatchRoomSession';
+import { prepareImages } from '@/platform/assets/preload';
 import { TESTIDS } from '@/testids';
-import { createCorsImage } from '@/utils/corsImage';
 import { assetLog } from '@/utils/logger';
 
 import { SpotmatchExample } from '../components/SpotmatchExample';
@@ -85,21 +85,32 @@ function SpotmatchRoomContent(
   const [information, setInformation] = useState<RoomInformation>(null);
   useEffect(() => {
     let active = true;
-    void Promise.all(
-      SPOTMATCH_SYMBOLS.map(async (symbol) => {
-        await createCorsImage(symbol.url).decode();
-      }),
-    ).then(
-      () => {
-        if (active) setAssetsReady(true);
-      },
-      (error: unknown) => {
-        assetLog.error('Spotmatch symbol images failed to decode', {}, error);
-        if (active) setAssetError(true);
-      },
+    const symbols = prepareImages(
+      SPOTMATCH_SYMBOLS.map((symbol) => symbol.url),
+      'spotmatch room',
+      'current',
     );
+    function checkSymbols() {
+      void symbols.ready().then(
+        () => {
+          if (active) {
+            setAssetError(false);
+            setAssetsReady(true);
+          }
+        },
+        (error: unknown) => {
+          if (!active) return;
+          assetLog.error('Spotmatch symbol images failed to decode', {}, error);
+          setAssetError(true);
+        },
+      );
+    }
+    checkSymbols();
+    window.addEventListener('online', checkSymbols);
     return () => {
+      window.removeEventListener('online', checkSymbols);
       active = false;
+      symbols.release();
     };
   }, []);
   const config = screen.state.config;

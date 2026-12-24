@@ -23,8 +23,7 @@ import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
-import { getBoardRevealArtUrls } from '@/games/undercover/assets/revealArt';
-import { getBoardRolePortraits } from '@/games/undercover/assets/roleAvatars';
+import { undercoverRoomImages } from '@/games/undercover/assets/revealArt';
 import { useWarmImages } from '@/utils/useWarmImages';
 
 import type { UndercoverRoomSession } from '../../model/UndercoverRoomSession';
@@ -74,10 +73,7 @@ export function useUndercoverRoomState({
     session,
     getUndercoverRoomCommandFailureMessage,
   );
-  useWarmImages(
-    [...getBoardRolePortraits(state.config.hasBlank), ...getBoardRevealArtUrls()],
-    'undercover room',
-  );
+  useWarmImages(undercoverRoomImages(state.config.hasBlank), 'undercover room', 'current');
   const isHost = state.hostUserId === user.id;
   const mySeat = getUndercoverUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };

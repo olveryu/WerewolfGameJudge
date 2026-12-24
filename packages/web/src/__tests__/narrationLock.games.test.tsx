@@ -226,7 +226,6 @@ const GAMES: readonly NarratedGame[] = [
             audio: {
               playEffect: vi.fn(async () => undefined),
               preload: vi.fn(),
-              clearPreloaded: vi.fn(),
               stopNarration: vi.fn(),
               ...createFakeBgm(),
               setBgmVolume: vi.fn(),

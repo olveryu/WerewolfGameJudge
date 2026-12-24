@@ -50,6 +50,7 @@ const previewPlay = vi.fn(
     }),
 );
 const werewolfPreview: ClientGameAudioPreview = {
+  url: '/wolf.mp3',
   gameType: 'werewolf',
   label: '试听狼人杀音效',
   play: previewPlay,

@@ -24,6 +24,7 @@ export interface WerewolfAudioRuntime {
   readonly stopNarration: () => void;
   /** Starts background music: one URL loops, several shuffle; no-op while playing. */
   readonly startBgm: (urls: readonly string[]) => void;
+  readonly prepareBgm: (urls: readonly string[]) => () => void;
   readonly stopBgm: () => void;
   /** Actual BGM playback state, for `useSyncExternalStore`. */
   readonly isBgmPlaying: () => boolean;
@@ -38,6 +39,7 @@ export interface WerewolfAudioPlaybackPort {
   preloadClips(clips: readonly AudioClip[]): void;
   stop(): void;
   startBgm(urls: readonly string[]): void;
+  prepareBgm(urls: readonly string[]): () => void;
   stopBgm(): void;
   isBgmPlaying(): boolean;
   subscribeBgm(listener: () => void): () => void;
@@ -75,6 +77,7 @@ export class WerewolfAudioPlayer implements WerewolfAudioRuntime {
   readonly stopNarration = (): void => this.#audioService.stop();
 
   readonly startBgm = (urls: readonly string[]): void => this.#audioService.startBgm(urls);
+  readonly prepareBgm = (urls: readonly string[]) => this.#audioService.prepareBgm(urls);
 
   readonly stopBgm = (): void => this.#audioService.stopBgm();
 

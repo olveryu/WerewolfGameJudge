@@ -10,6 +10,15 @@ import {
   getForeheadDeck,
 } from '@game-judge/game-engine/games/forehead/public';
 
+import { presentForeheadTheme } from './themes';
+
+/** Only one public sample per theme on the picker, not the entire deck. */
+export function themeSamples(): readonly string[] {
+  return FOREHEAD_THEMES.map((theme) =>
+    getForeheadCardArt(presentForeheadTheme(theme).sampleCardId),
+  );
+}
+
 /** Files stay separate from the app's code (`no-inline`), so only a room of this game loads them. */
 const files = import.meta.glob<string>('../assets/cards/*.webp', {
   eager: true,

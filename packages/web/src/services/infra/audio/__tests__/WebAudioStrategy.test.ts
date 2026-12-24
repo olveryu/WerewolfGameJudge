@@ -55,6 +55,45 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it('plays prepared bytes on the unlocked element until the real end, then revokes them', async () => {
+  const audio = createFakeAudioElement();
+  mockGetUnlockedAudioElement.mockReturnValue(audio as unknown as HTMLAudioElement);
+  const blob = new Blob(['voice']);
+  const request = vi.fn(async () => ({ ok: true, blob: async () => blob }));
+  vi.stubGlobal('fetch', request);
+  const create = vi.fn(() => 'blob:voice');
+  const revoke = vi.fn();
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = create;
+      static revokeObjectURL = revoke;
+    },
+  );
+  try {
+    const strategy = new WebAudioStrategy();
+    strategy.preload(['/night.mp3', '/night.mp3']);
+    await vi.advanceTimersByTimeAsync(0);
+    const observer = vi.fn();
+    const result = strategy.play('/night.mp3', observer);
+    expect(request).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledWith(blob);
+    expect(audio.src).toBe('blob:voice');
+    expect(observer).not.toHaveBeenCalled();
+    strategy.clearPreloaded();
+    audio.oncanplaythrough?.();
+    await Promise.resolve();
+    expect(observer).toHaveBeenCalledWith({ kind: 'playbackStarted' });
+    expect(revoke).not.toHaveBeenCalled();
+    audio.ended = true;
+    audio.onended?.();
+    await result;
+    expect(revoke).toHaveBeenCalledWith('blob:voice');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('rejects after the bounded deadline when loading never recovers', async () => {
   const audio = createFakeAudioElement();
   mockGetUnlockedAudioElement.mockReturnValue(audio as unknown as HTMLAudioElement);

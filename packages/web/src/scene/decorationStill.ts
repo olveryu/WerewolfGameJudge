@@ -8,18 +8,8 @@
  * still and fails fast. A bundled bitmap is embedded as a data URL: an SVG shown through `<img>`
  * loads no external resource.
  */
-import type { DecorationNode, DecorationSpec } from './decoration';
+import { type DecorationNode, type DecorationSpec, imageSources } from './decoration';
 import { svgDocument } from './svgTexture';
-
-/** Every bitmap URL a decoration draws, in tree order. */
-function imageSources(nodes: readonly DecorationNode[], size: number): string[] {
-  return nodes.flatMap((node) => {
-    if (node.kind === 'image') return [node.art(size).src];
-    if (node.kind === 'layer') return imageSources(node.children ?? [], size);
-    if (node.kind === 'group') return imageSources(node.children, size);
-    return [];
-  });
-}
 
 async function fileDataUrl(src: string): Promise<string> {
   const response = await fetch(src, { mode: 'cors' });

@@ -27,6 +27,8 @@ export interface GameConfigScreenDefinition<
   TConfig extends object,
 > {
   readonly schema: GameConfigSchema<TConfig>;
+  /** Public draft only. Null means the room has no static game art to fetch. */
+  readonly roomImages: ((config: TConfig) => readonly string[]) | null;
   /** Use the guide's stage data, not a separate explanation of the game. */
   readonly flow?: RuleFlow;
   readonly Example?: React.ComponentType<{ readonly config: TConfig }>;

@@ -17,12 +17,15 @@ import {
   BGM_TRACKS,
   type BgmTrackEntry,
   type BgmTrackSetting,
+  playbackSource,
+  resolveBgmTrackUrls,
 } from '@/features/product/model/BgmCatalog';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { reportAudioPreviewFailure } from '@/features/settings/audioPreviewFailure';
 import { audioSettings } from '@/features/settings/audioSettings';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
 import { type ClientGameAudioPreview, loadClientGameAudioPreviews } from '@/games/catalog';
+import { prepareAudio } from '@/platform/assets/preload';
 import type { AudioPreviewPlayback, AudioService } from '@/services/infra/AudioService';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
@@ -159,6 +162,17 @@ function BgmSection({
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
   const previewActiveRef = useRef(false);
 
+  useEffect(() => {
+    if (!settings.bgmEnabled) return;
+    const probe = document.createElement('audio');
+    const candidates = resolveBgmTrackUrls(settings.bgmTrack).slice(0, 2);
+    return prepareAudio(
+      candidates.map((url) => playbackSource(probe, url)),
+      'music preview',
+      'later',
+    ).release;
+  }, [settings.bgmEnabled, settings.bgmTrack]);
+
   useEffect(
     () => () => {
       if (previewActiveRef.current) preview.stopBgm();
@@ -290,6 +304,15 @@ function GameAudioSection({
   >(null);
   // A fresh object per invocation, so a stopped invocation's completion cannot clear a restart.
   const activePlaybackRef = useRef<{ readonly preview: ClientGameAudioPreview } | null>(null);
+  useEffect(
+    () =>
+      prepareAudio(
+        previews.map((preview) => preview.url),
+        'voice preview',
+        'current',
+      ).release,
+    [previews],
+  );
 
   useEffect(
     () => () => {

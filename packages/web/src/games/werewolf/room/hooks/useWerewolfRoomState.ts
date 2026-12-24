@@ -23,7 +23,7 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 import { isBotOccupant, isBotSeat } from '@game-judge/game-engine/platform/room/seating/roster';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 
 import type { SubmitKey } from '@/components/keyPress';
 import {
@@ -58,8 +58,7 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
-import { getBoardRevealArtUrls } from '@/games/werewolf/assets/revealArt';
-import { getBoardRolePortraits } from '@/games/werewolf/assets/roleAvatars';
+import { boardImages } from '@/games/werewolf/assets/boardImages';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type {
   WerewolfRoomSession,
@@ -199,11 +198,11 @@ export function useWerewolfRoomState(
   const roomCode = room.roomCode;
   const ready = useReadyRoomSession(session, getWerewolfRoomCommandFailureMessage);
   const { user, state, revision, submit } = ready;
-  useWarmImages(
-    [...getBoardRolePortraits(state.templateRoles), ...getBoardRevealArtUrls(state.templateRoles)],
-    'werewolf room',
-  );
+  useWarmImages(boardImages(state.templateRoles), 'werewolf room', 'current');
   const isHost = state.hostUserId === user.id;
+  useEffect(() => {
+    if (isHost) audio.preload(state.templateRoles);
+  }, [audio, isHost, room.roomCode, state.templateRoles]);
   const mySeat = getWerewolfUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
   const status = state.status;

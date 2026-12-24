@@ -1222,8 +1222,9 @@ for (const scenario of FEATURE_SCENARIOS) {
         'the reveal runs on the one shared viewing-protocol reveal',
       );
       assert.ok(
-        reviewHook.includes('...getBoardRevealArtUrls()'),
-        'the room preload warms the public board reveal art',
+        reviewHook.includes('...getBoardRevealArtUrls()') &&
+          clientModule.includes('...getBoardRevealArtUrls()'),
+        'configuration and direct room entry both warm public board reveal art',
       );
       assert.ok(
         !reviewHook.includes('Object.values(state.identities)'),

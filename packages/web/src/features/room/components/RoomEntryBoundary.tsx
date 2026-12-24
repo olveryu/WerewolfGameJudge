@@ -9,12 +9,16 @@ import type { ReactNode } from 'react';
 
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { useAuthContext } from '@/contexts/AuthContext';
+import { useSeatDecorationsPreference } from '@/features/product/hooks/useSeatDecorationsPreference';
 import {
   type RoomEntryController,
   useRoomEntryController,
 } from '@/features/room/controllers/useRoomEntryController';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import type { RoomLink } from '@/platform/realtime/types';
+import { resolveResidentDecorations } from '@/scene/residentDecorations';
+
+import { useWarmSeatScene } from './RoomSeatScene';
 
 export function RoomEntryBoundary<TState extends BaseGameState<GameType>, TCommand extends object>({
   room,
@@ -31,6 +35,17 @@ export function RoomEntryBoundary<TState extends BaseGameState<GameType>, TComma
   if (user === null) {
     throw new Error('[FAIL-FAST] RoomEntryBoundary rendered without an authenticated user');
   }
+  const showDecorations = useSeatDecorationsPreference();
+  useWarmSeatScene(
+    showDecorations
+      ? resolveResidentDecorations({
+          avatarFrame: user.avatarFrame ?? undefined,
+          seatAnimation: user.seatAnimation ?? undefined,
+          seatFlair: user.seatFlair ?? undefined,
+          seatPetId: user.equippedEffect ?? undefined,
+        })
+      : null,
+  );
   const controller = useRoomEntryController({
     room,
     link: session,

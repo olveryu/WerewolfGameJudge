@@ -150,3 +150,10 @@ export function resolveBgmTrackUrls(track: BgmTrackSetting): string[] {
 
 /** Default BGM volume (0.0–1.0). */
 export const BGM_VOLUME = 0.5;
+
+/** Choose the same single codec for preparation and playback. */
+export function playbackSource(audio: HTMLAudioElement, url: string): string {
+  const track = BGM_TRACKS.find((entry) => entry.url === url);
+  if (!track || audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')) return url;
+  return track.mp3Url;
+}

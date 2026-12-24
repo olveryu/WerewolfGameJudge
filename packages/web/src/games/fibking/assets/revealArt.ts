@@ -11,6 +11,13 @@ import {
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
 
+import { FIBKING_ROLE_PORTRAITS } from './roleAvatars';
+
+/** All three identities are possible for every public board. */
+export function fibRoomImages(): readonly string[] {
+  return [...FIBKING_ROLE_PORTRAITS, ...getBoardRevealArtUrls()];
+}
+
 /** The one scene every fibking card stands in: the own reveal, an introduction, the public view. */
 export const FIB_REVEAL_BACKGROUND: RevealAssetImage = getRevealBackground('fibking', 'fibking');
 

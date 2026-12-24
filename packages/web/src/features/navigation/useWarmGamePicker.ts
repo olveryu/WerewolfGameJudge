@@ -9,6 +9,7 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import { useMemo } from 'react';
 
 import type { GamePickerPurpose } from '@/features/navigation/model/gamePaths';
+import { gameConfigImages } from '@/games/catalog';
 import type { GameHomeTier } from '@/games/model/GameHome';
 import { useWarmImages } from '@/utils/useWarmImages';
 
@@ -26,6 +27,14 @@ export function useWarmGamePicker(purposes: readonly GamePickerPurpose[]): void 
     [purposes],
   );
   useWarmImages(images, 'game picker entry');
+  const shelves = useMemo(
+    () =>
+      purposes.flatMap((purpose) =>
+        GAME_PICKER_TIERS.flatMap((tier) => gamePickerTierEntryImages(purpose, tier)),
+      ),
+    [purposes],
+  );
+  useWarmImages(shelves, 'game picker shelves', 'later');
 }
 
 /** The entry page warms the shelves its two boxes open. */
@@ -34,7 +43,7 @@ export function useWarmGamePickerTiers(purpose: GamePickerPurpose): void {
     () => GAME_PICKER_TIERS.flatMap((tier) => gamePickerTierEntryImages(purpose, tier)),
     [purpose],
   );
-  useWarmImages(images, 'game picker shelves');
+  useWarmImages(images, 'game picker shelves', 'current');
 }
 
 /** Warm the covers reachable in one tap: one open box or the entire guide shelf. */
@@ -48,4 +57,5 @@ export function useWarmGamePickerGuides(
     [purpose, tier, selected],
   );
   useWarmImages(urls, 'game guide covers');
+  useWarmImages(selected === undefined ? [] : gameConfigImages(selected), 'game config', 'current');
 }

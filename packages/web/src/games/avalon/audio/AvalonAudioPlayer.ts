@@ -22,6 +22,8 @@ export interface AvalonAudioRuntime {
   readonly stopNarration: () => void;
   /** Starts background music: one URL loops, several shuffle; no-op while playing. */
   readonly startBgm: (urls: readonly string[]) => void;
+  readonly prepareBgm: (urls: readonly string[]) => () => void;
+  readonly clearPreloaded: () => void;
   /** Stops host BGM; the shared audio core calls it right before the dawn narration. */
   readonly stopBgm: () => void;
   /** Actual BGM playback state, for `useSyncExternalStore`. */
@@ -37,6 +39,8 @@ export interface AvalonAudioPlaybackPort {
   preloadClips(clips: readonly AudioClip[]): void;
   stop(): void;
   startBgm(urls: readonly string[]): void;
+  prepareBgm(urls: readonly string[]): () => void;
+  clearPreloaded(): void;
   stopBgm(): void;
   isBgmPlaying(): boolean;
   subscribeBgm(listener: () => void): () => void;
@@ -67,6 +71,8 @@ export class AvalonAudioPlayer implements AvalonAudioRuntime {
   readonly stopNarration = (): void => this.#audioService.stop();
 
   readonly startBgm = (urls: readonly string[]): void => this.#audioService.startBgm(urls);
+  readonly prepareBgm = (urls: readonly string[]) => this.#audioService.prepareBgm(urls);
+  readonly clearPreloaded = () => this.#audioService.clearPreloaded();
 
   readonly stopBgm = (): void => this.#audioService.stopBgm();
 

@@ -1,4 +1,5 @@
 import type { PlaybackObserver } from '@/features/product/model/AudioClip';
+import { playbackUrl, prepareAudio } from '@/platform/assets/preload';
 import { audioLog } from '@/utils/logger';
 
 import { getUnlockedAudioElement } from './webAudioUnlock';
@@ -20,6 +21,7 @@ class Playback {
   #position = 0;
   #loaded = false;
   #started = false;
+  #prepared: string | undefined;
 
   constructor(
     private readonly audio: HTMLAudioElement,
@@ -54,7 +56,11 @@ class Playback {
 
   #fetch(ready: () => void): void {
     try {
-      this.audio.src = this.url;
+      // A retry after a media error must reload the original file, not the same bad blob.
+      if (this.#prepared?.startsWith('blob:')) URL.revokeObjectURL(this.#prepared);
+      const source = this.#prepared === undefined ? playbackUrl(this.url) : this.url;
+      this.#prepared = source;
+      this.audio.src = source;
       this.audio.load();
       if (this.audio.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
         ready();
@@ -140,6 +146,7 @@ class Playback {
         paused: this.audio.paused,
       });
     }
+    if (this.#prepared?.startsWith('blob:')) URL.revokeObjectURL(this.#prepared);
     this.done(error);
   }
 
@@ -172,7 +179,7 @@ export class WebAudioStrategy {
   #volume = 1;
   #playback: Playback | null = null;
   #hidden = false;
-  readonly #preloadedAudios = new Map<string, HTMLAudioElement>();
+  #release: (() => void) | undefined;
 
   /** Only a natural end resolves. Failure and cancellation reject. */
   play(url: string, observe?: PlaybackObserver): Promise<void> {
@@ -230,19 +237,21 @@ export class WebAudioStrategy {
     if (this.#audioElement) this.#audioElement.volume = this.#volume;
   }
 
-  /** Start buffering one audio file for a faster first play. */
-  preloadFile(key: string, url: string): void {
-    if (this.#preloadedAudios.has(key)) return;
-    const audio = new Audio();
-    audio.preload = 'auto';
-    audio.src = url;
-    audio.load();
-    this.#preloadedAudios.set(key, audio);
+  /** Replace the public board as one lease, keeping unchanged URLs in flight. */
+  preload(urls: readonly string[]): void {
+    const opening = prepareAudio(urls.slice(0, 1), 'opening narration', 'current');
+    const remaining = prepareAudio(urls.slice(1), 'board narration', 'next');
+    this.#release?.();
+    this.#release = () => {
+      opening.release();
+      remaining.release();
+    };
   }
 
-  /** Release the preloaded elements. */
+  /** Active playback owns its object URL until cancellation or a natural end. */
   clearPreloaded(): void {
-    this.#preloadedAudios.clear();
+    this.#release?.();
+    this.#release = undefined;
     audioLog.debug('WebAudioStrategy: preloaded audio cleared');
   }
 }

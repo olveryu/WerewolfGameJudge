@@ -2,6 +2,7 @@
 import type { AudioPreviewPlayback } from '@/services/infra/AudioService';
 
 export interface GameAudioPreview {
+  readonly url: string;
   readonly label: string;
   readonly play: () => Promise<void>;
   readonly stop: () => void;
