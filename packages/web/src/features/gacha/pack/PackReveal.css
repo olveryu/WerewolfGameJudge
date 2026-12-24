@@ -1033,6 +1033,7 @@
 }
 
 .pack-spread {
+  container-type: size;
   display: flex;
   flex-direction: column;
   perspective: var(--size-pack-perspective);
@@ -1071,7 +1072,7 @@
   flex: none;
   gap: var(--space-small);
   border-block: var(--border-width) solid currentColor;
-  margin: var(--space-medium);
+  margin: var(--space-small) var(--space-medium);
   padding-block: var(--space-small);
   font-variant-numeric: tabular-nums;
 }
