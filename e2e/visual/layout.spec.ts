@@ -339,6 +339,8 @@ test.describe(
 
     test('werewolf viewing, host section past the zone', async ({ app }) => {
       const { page } = app;
+      // Measure whole units at rest, not during the zone's entrance translation.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
       const zone = new RoomPage(page).actionZone;
       await expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toBeVisible();
