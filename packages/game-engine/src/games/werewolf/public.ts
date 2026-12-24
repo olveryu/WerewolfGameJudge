@@ -11,6 +11,7 @@ export {
   werewolfAssistantContextSchema,
   werewolfAssistantRequestSchema,
 } from './assistant/context';
+export { type SheriffAction, sheriffCommand, sheriffDecisionId } from './commands/sheriff';
 export type {
   WerewolfCommand,
   WerewolfInternalCommand,

@@ -15,6 +15,7 @@ import {
   readArmedDeadline,
   REASON_DEADLINE_NOT_REACHED,
   REASON_PHASE_NOT_EXPIRABLE,
+  sheriffCommand,
   type WerewolfEffect,
   type WerewolfInternalCommand,
   type WerewolfPublicCommand,
@@ -304,6 +305,64 @@ describe('Werewolf settle effect', () => {
           },
         ).kind,
       ).toBe('reject');
+    }
+  });
+
+  it('rejects a first ballot arriving for the first time in PK, but accepts a fresh vote', async () => {
+    const first = sheriffVoteState(false);
+    const late = sheriffCommand(first, { type: 'werewolf.sheriff.vote', targetSeat: 0 });
+    const tied = dispatchPublicFixture(
+      first,
+      sheriffCommand(first, { type: 'werewolf.sheriff.vote', targetSeat: null }),
+      'u2',
+      1000,
+    );
+    const closing = settleContext(tied);
+    await handleWerewolfEffect(settleEffectFor(tied), closing.context);
+    const result = closing.box.current;
+    expect(result.sheriffElection).toMatchObject({ phase: 'result', deadline: 11000 });
+    const display = settleContext(result, 11000);
+    await handleWerewolfEffect(settleEffectFor(result), display.context);
+    const runoff = dispatchPublicFixture(
+      display.box.current,
+      sheriffCommand(display.box.current, { type: 'werewolf.sheriff.advance' }),
+      'host',
+      12000,
+    );
+    expect(runoff.sheriffElection).toMatchObject({ phase: 'runoffVote', ballots: {} });
+    const decision = werewolfWorkerModule.decidePublic(runoff, late, {
+      actor: { kind: 'user', userId: 'u2' },
+      controlledSeat: null,
+      nowMs: 13000,
+      commandId: 'late-first-vote',
+      randomSeed: 'fixture',
+    });
+    expect(decision).toMatchObject({ kind: 'reject', reason: 'invalid_election_phase' });
+    const fresh = dispatchPublicFixture(
+      runoff,
+      sheriffCommand(runoff, { type: 'werewolf.sheriff.vote', targetSeat: 0 }),
+      'u2',
+      13001,
+    );
+    expect(fresh.sheriffElection).toMatchObject({ phase: 'runoffVote', ballots: { 2: 0 } });
+  });
+
+  it('rejects previous-game votes and host decisions even at the same phase', () => {
+    const first = sheriffVoteState(false);
+    const restarted = { ...first, gameSequence: first.gameSequence + 1 };
+    for (const [userId, command] of [
+      ['u2', sheriffCommand(first, { type: 'werewolf.sheriff.vote', targetSeat: 1 })],
+      ['host', sheriffCommand(first, { type: 'werewolf.sheriff.endBySelfDestruct' })],
+    ] as const) {
+      expect(
+        werewolfWorkerModule.decidePublic(restarted, command, {
+          actor: { kind: 'user', userId },
+          controlledSeat: null,
+          nowMs: 1000,
+          commandId: 'late',
+          randomSeed: 'fixture',
+        }),
+      ).toMatchObject({ kind: 'reject', reason: 'invalid_election_phase' });
     }
   });
 
