@@ -1,9 +1,11 @@
 import {
   getSecrethitlerViewModel,
+  projectSecrethitlerStateForUser,
   secrethitlerActionId,
   type SecrethitlerCommand,
   secrethitlerEngine,
   type SecrethitlerState,
+  type SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -31,6 +33,7 @@ import {
   buildSecrethitlerPhaseStates,
   buildSecrethitlerTestLobby,
   completeSecrethitlerTestVote,
+  secrethitlerTestScreen,
   sendSecrethitlerSeatCommand,
   startSecrethitlerTestGame,
 } from '@/test-utils/secrethitlerState';
@@ -66,6 +69,7 @@ import {
 const roomFlight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
 const RoomKeys = liveKeyGroupWrapper(() => roomFlight, '房间');
 const render = (ui: ReactElement) => renderUi(ui, { wrapper: RoomKeys });
+const hostView = (state: SecrethitlerState) => projectSecrethitlerStateForUser(state, 'host');
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuthContext: () => ({
@@ -86,11 +90,12 @@ it('shows voting progress and keeps policy rules interactive until the result is
     ...fixture,
     phase: { ...fixture.phase, votes: { 0: 'ja', 1: 'nein' } },
   } satisfies SecrethitlerState;
+  const voting = projectSecrethitlerStateForUser(state, 'spectator');
   const { rerender } = render(
     <BoardStatusPreview
       status={buildSecrethitlerBoardStatus({
-        state: state,
-        view: getSecrethitlerViewModel(state, null),
+        state: voting,
+        view: voting.model,
         actionMessage: null,
       })}
     />,
@@ -110,11 +115,12 @@ it('shows voting progress and keeps policy rules interactive until the result is
       deadlineAt: Date.now() + 5000,
     },
   } satisfies SecrethitlerState;
+  const counted = projectSecrethitlerStateForUser(complete, 'spectator');
   rerender(
     <BoardStatusPreview
       status={buildSecrethitlerBoardStatus({
-        state: complete,
-        view: getSecrethitlerViewModel(complete, null),
+        state: counted,
+        view: counted.model,
         actionMessage: null,
       })}
     />,
@@ -134,8 +140,7 @@ it('shows public vote results without allowing dismissal or confirmation', () =>
     throw new Error('Missing vote result fixture');
   const submit = vi.fn(async () => false);
   const props = {
-    state,
-    viewModel: getSecrethitlerViewModel(state, 0),
+    ...secrethitlerTestScreen(state, 0),
     effectiveSeat: 0,
     controlledSeat: null,
     isHost: false,
@@ -174,10 +179,10 @@ it('shows public vote results without allowing dismissal or confirmation', () =>
     <SecrethitlerPublicResult
       screen={{
         ...props,
-        state: {
+        state: hostView({
           ...state,
           phase: { ...state.phase, previous: legislative.phase, policy: 'liberal' },
-        },
+        }),
         viewModel: { ...props.viewModel, publicVoteResult: null },
       }}
     />,
@@ -191,10 +196,10 @@ it('shows public vote results without allowing dismissal or confirmation', () =>
     <SecrethitlerPublicResult
       screen={{
         ...props,
-        state: {
+        state: hostView({
           ...state,
           phase: { ...state.phase, previous: legislative.phase, policy: 'fascist' },
-        },
+        }),
         viewModel: { ...props.viewModel, publicVoteResult: null },
       }}
     />,
@@ -223,8 +228,7 @@ it('shows the enacted policy image for chaos without revealing secret ballots', 
   render(
     <SecrethitlerPublicResult
       screen={{
-        state: secretState,
-        viewModel: getSecrethitlerViewModel(secretState, 0),
+        ...secrethitlerTestScreen(secretState, 0),
         effectiveSeat: 0,
         controlledSeat: null,
         isHost: false,
@@ -248,19 +252,19 @@ it('projects aggregate vote results while hiding secret ballots', () => {
     state.phase.previous.kind !== 'voting'
   )
     throw new Error('Missing vote result fixture');
-  const publicView = getSecrethitlerViewModel(
+  const publicView = projectSecrethitlerStateForUser(
     { ...state, config: { ...state.config, voteMode: 'public' } } satisfies SecrethitlerState,
-    null,
-  );
+    'spectator',
+  ).model;
   const publicVoteResult = publicView.publicVoteResult;
   if (publicVoteResult === null) throw new Error('Missing public vote result projection');
   expect(publicVoteResult.votes).toHaveLength(state.livingSeats.length);
   expect(publicVoteResult.passed).toBe(true);
 
-  const secretView = getSecrethitlerViewModel(
+  const secretView = projectSecrethitlerStateForUser(
     { ...state, config: { ...state.config, voteMode: 'secret' } } satisfies SecrethitlerState,
-    null,
-  );
+    'spectator',
+  ).model;
   expect(secretView.publicVoteResult).toEqual({
     yesCount: publicVoteResult.yesCount,
     noCount: publicVoteResult.noCount,
@@ -277,8 +281,7 @@ it('lets the overdue Secret Hitler host retry public-result settlement', () => {
   vi.setSystemTime(new Date(state.phase.deadlineAt + 5_000));
   const submit = vi.fn(async () => false);
   const props = {
-    state,
-    viewModel: getSecrethitlerViewModel(state, 0),
+    ...secrethitlerTestScreen(state, 0),
     effectiveSeat: 0,
     controlledSeat: null,
     isHost: true,
@@ -307,16 +310,15 @@ it('shows a pending private investigation only to its president until explicit a
   const submit = vi.fn(async () => false);
   const seat = state.phase.presidentSeat;
   const props = {
-    state,
-    viewModel: getSecrethitlerViewModel(state, seat),
+    ...secrethitlerTestScreen(state, seat),
     controlledSeat: seat,
     submit,
   };
   const seats = createSecrethitlerSeatDataSource({
-    state,
+    state: hostView(state),
     revision: 1,
     userId: 'host',
-    controlledSeat: seat,
+    controlledSeat: null,
   });
   const { rerender } = render(<SecrethitlerInvestigationResult screen={props} seats={seats} />);
   expect(screen.getByRole('dialog', { name: '私密调查结果' })).toBeVisible();
@@ -332,7 +334,7 @@ it('shows a pending private investigation only to its president until explicit a
   rerender(
     <SecrethitlerInvestigationResult
       seats={seats}
-      screen={{ ...props, viewModel: getSecrethitlerViewModel(state, null) }}
+      screen={{ ...props, ...secrethitlerTestScreen(state, null) }}
     />,
   );
   await waitFor(() =>
@@ -360,7 +362,7 @@ it('allows assigning roles when every occupied seat is a bot', () => {
   const state = decision.events.reduce(secrethitlerEngine.evolve, initial);
   const denied = { isAllowed: false, reason: null } as const;
   const panel = createSecrethitlerHostManagement({
-    state,
+    state: hostView(state),
     submit: vi.fn(async () => true),
     onMusicSettings: vi.fn(),
     capabilities: {
@@ -377,7 +379,7 @@ it('allows assigning roles when every occupied seat is a bot', () => {
 it.each(['lobby', 'viewing'] as const)('hides the match summary during %s', (phase) => {
   const state = buildSecrethitlerPhaseStates().get(phase);
   if (state === undefined) throw new Error(`Missing ${phase} fixture`);
-  expect(shouldShowMatchSummary(state)).toBe(false);
+  expect(shouldShowMatchSummary(hostView(state))).toBe(false);
 });
 
 it('keeps the match summary hidden until first-night narration finishes', () => {
@@ -386,22 +388,23 @@ it('keeps the match summary hidden until first-night narration finishes', () => 
   const election = states.get('election');
   if (night === undefined || election === undefined)
     throw new Error('Missing first-night transition fixtures');
-  expect(shouldShowMatchSummary(night)).toBe(false);
+  expect(shouldShowMatchSummary(hostView(night))).toBe(false);
   startSecrethitlerTestGame(buildSecrethitlerTestLobby(), (state) => {
     if (state.phase.kind !== 'election' || !state.isAudioPlaying) return;
-    expect(shouldShowMatchSummary(state)).toBe(false);
+    expect(shouldShowMatchSummary(hostView(state))).toBe(false);
   });
-  expect(shouldShowMatchSummary(election)).toBe(true);
+  expect(shouldShowMatchSummary(hostView(election))).toBe(true);
 });
 
 it('explains policy effects without dismissing the room tracks', async () => {
   const state = buildSecrethitlerPhaseStates().get('election');
   if (state === undefined) throw new Error('Missing election fixture');
+  const election = hostView(state);
   render(
     <BoardStatusPreview
       status={buildSecrethitlerBoardStatus({
-        state: state,
-        view: getSecrethitlerViewModel(state, 0),
+        state: election,
+        view: election.model,
         actionMessage: null,
       })}
     />,
@@ -420,7 +423,7 @@ it('uses electronic first-night guidance without manual progression controls', (
   if (state === undefined) throw new Error('Missing night fixture');
   const denied = { isAllowed: false, reason: null } as const;
   const panel = createSecrethitlerHostManagement({
-    state,
+    state: hostView(state),
     submit: vi.fn(async () => true),
     onMusicSettings: vi.fn(),
     capabilities: {
@@ -439,12 +442,12 @@ it('keeps terminal details behind the shared record dialog and preserves results
   const user = userEvent.setup();
   const state = buildSecrethitlerPhaseStates().get('ended');
   if (state === undefined || state.phase.kind !== 'ended') throw new Error('Missing ended fixture');
-  const view = getSecrethitlerViewModel(state, null);
+  const view = hostView(state).model;
   if (view === null) throw new Error('Missing ended view');
   const { rerender } = render(
     <BoardStatusPreview
       status={buildSecrethitlerBoardStatus({
-        state: state,
+        state: hostView(state),
         view: view,
         actionMessage: null,
       })}
@@ -457,7 +460,7 @@ it('keeps terminal details behind the shared record dialog and preserves results
     <SecrethitlerHistoryDialog
       open
       onExitComplete={() => undefined}
-      state={state}
+      state={hostView(state)}
       view={view}
       mySeat={0}
       onClose={onClose}
@@ -486,8 +489,8 @@ it('stands the match record in the lookup bar once the first government settled'
   if (viewing === undefined || election === undefined || settled === undefined)
     throw new Error('Missing phase fixture');
   const identity = testIdentity('secrethitler');
-  const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
-    readyLinkSnapshot(identity, createRoomSnapshot(viewing, 1)),
+  const session = createFakeRoomLink<SecrethitlerView, SecrethitlerCommand>(
+    readyLinkSnapshot(identity, createRoomSnapshot(hostView(viewing), 1)),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   Object.defineProperty(document.documentElement, 'clientWidth', {
@@ -518,10 +521,10 @@ it('stands the match record in the lookup bar once the first government settled'
     </QueryClientProvider>,
   );
   expect(screen.queryByTestId(TESTIDS.secrethitlerHistoryButton)).not.toBeInTheDocument();
-  act(() => session.publishRoom(createRoomSnapshot(election, 2)));
+  act(() => session.publishRoom(createRoomSnapshot(hostView(election), 2)));
   // The first election has no settled government yet, so there is no public record.
   expect(screen.queryByTestId(TESTIDS.secrethitlerHistoryButton)).not.toBeInTheDocument();
-  act(() => session.publishRoom(createRoomSnapshot(settled, 3)));
+  act(() => session.publishRoom(createRoomSnapshot(hostView(settled), 3)));
   const zone = within(screen.getByTestId(TESTIDS.roomActionZoneLookups));
   fireEvent.click(zone.getByTestId(TESTIDS.secrethitlerHistoryButton));
   expect(screen.getByRole('dialog', { name: '对局记录' })).toBeVisible();
@@ -540,8 +543,8 @@ it('automatically opens the acting president hand when reconnecting', () => {
     phase: { ...state.phase, presidentSeat: 0 },
   };
   const identity = testIdentity('secrethitler');
-  const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
-    readyLinkSnapshot(identity, createRoomSnapshot(presidentState, 1)),
+  const session = createFakeRoomLink<SecrethitlerView, SecrethitlerCommand>(
+    readyLinkSnapshot(identity, createRoomSnapshot(hostView(presidentState), 1)),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -592,8 +595,8 @@ it.each([
     const error = vi.spyOn(alertPresets, 'showErrorToast').mockImplementation(() => undefined);
     const notice = vi.spyOn(alertPresets, 'showNoticeToast').mockImplementation(() => undefined);
     const identity = testIdentity('secrethitler');
-    const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
-      readyLinkSnapshot(identity, createRoomSnapshot(state, 1)),
+    const session = createFakeRoomLink<SecrethitlerView, SecrethitlerCommand>(
+      readyLinkSnapshot(identity, createRoomSnapshot(hostView(state), 1)),
     );
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -670,8 +673,8 @@ it.each([
 /** Mounts the host's room inside the night, as after a reload, over recording audio. */
 function renderHostNight(state: SecrethitlerState) {
   const identity = testIdentity('secrethitler');
-  const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
-    readyLinkSnapshot(identity, createRoomSnapshot(state, 1)),
+  const session = createFakeRoomLink<SecrethitlerView, SecrethitlerCommand>(
+    readyLinkSnapshot(identity, createRoomSnapshot(hostView(state), 1)),
   );
   const audio = {
     ...createFakeBgm(),
@@ -738,7 +741,7 @@ it.each([
     const [first, second] = getSecrethitlerViewModel(state, president).eligibleChancellorSeats;
     if (first === undefined || second === undefined) throw new Error('Expected candidates');
     const { session } = renderHostNight(state);
-    session.dispatch.mockResolvedValue(successfulRoomCommand(state));
+    session.dispatch.mockResolvedValue(successfulRoomCommand(hostView(state)));
     if (controlledSeat !== null) {
       const bot = screen.getByTestId(TESTIDS.seatTilePressable(controlledSeat));
       fireEvent.pointerDown(bot);
@@ -752,7 +755,7 @@ it.each([
       type: 'room.profile.update',
       profile: { displayName: 'Renamed' },
     });
-    act(() => session.publishRoom(createRoomSnapshot(renamed, 2)));
+    act(() => session.publishRoom(createRoomSnapshot(hostView(renamed), 2)));
     expect(row(second)).toHaveAttribute('aria-checked', 'true');
     const old = screen.getByTestId(TESTIDS.secrethitlerNominationConfirm);
     const locked = sendSecrethitlerSeatCommand(renamed, president, {
@@ -760,7 +763,7 @@ it.each([
       actionId: secrethitlerActionId(state),
       chancellorSeatId: first,
     });
-    act(() => session.publishRoom(createRoomSnapshot(locked, 3)));
+    act(() => session.publishRoom(createRoomSnapshot(hostView(locked), 3)));
     fireEvent.click(old);
     expect(session.dispatch).not.toHaveBeenCalled();
     await waitFor(() =>
@@ -845,7 +848,7 @@ it('shows public composition in the room dialog without revealing seat identitie
       gameTitle="秘密希特勒"
       playerCount={state.config.numberOfPlayers}
       guide={null}
-      configuration={<SecrethitlerBoardInfo state={state} embedded />}
+      configuration={<SecrethitlerBoardInfo state={hostView(state)} embedded />}
       onClose={vi.fn()}
     />,
   );
@@ -865,7 +868,7 @@ it('shows the configured Secret Hitler ballot mode in the room configuration', (
   if (state === undefined) throw new Error('Missing viewing fixture');
   render(
     <SecrethitlerBoardInfo
-      state={{ ...state, config: { ...state.config, voteMode: 'secret' } }}
+      state={hostView({ ...state, config: { ...state.config, voteMode: 'secret' } })}
       embedded
     />,
   );

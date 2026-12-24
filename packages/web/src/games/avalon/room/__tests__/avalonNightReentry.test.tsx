@@ -6,7 +6,9 @@ import {
   avalonEngine,
   type AvalonPublicCommand,
   type AvalonState,
+  type AvalonView,
   DEFAULT_AVALON_CONFIG,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { fireEvent, render, waitFor } from '@testing-library/react';
@@ -82,8 +84,8 @@ function quietFirstNight(): AvalonState {
 
 describe('Avalon host night re-entry', () => {
   it('asks the host to continue and starts music only from that gesture', async () => {
-    const state = quietFirstNight();
-    const session = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
+    const state = projectAvalonStateForUser(quietFirstNight(), 'host');
+    const session = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
       readyLinkSnapshot({ room: ROOM, userId: 'host' }, createRoomSnapshot(state, 1)),
       async () => successfulRoomCommand(state),
     );

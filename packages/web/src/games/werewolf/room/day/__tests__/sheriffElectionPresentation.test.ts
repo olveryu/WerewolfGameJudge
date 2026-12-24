@@ -17,6 +17,7 @@ import {
   type SheriffElectionPresentationRow,
 } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { createSheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 const FIRST_ROUND: NonNullable<GameState['sheriffElection']>['completedRounds'][number] = {
@@ -333,7 +334,7 @@ describe('presentation adapters', () => {
       { kind: 'elected', sheriffSeat: 2 },
     );
     const view = createSheriffElectionViewModel({
-      gameState: state,
+      gameState: werewolfSeatView(state, 0),
       effectiveSeat: 0,
       isHost: false,
     });
@@ -356,7 +357,7 @@ describe('presentation adapters', () => {
       speakingDirection: 'clockwise',
     });
     const view = createSheriffElectionViewModel({
-      gameState: state,
+      gameState: werewolfSeatView(state, 0),
       effectiveSeat: 0,
       isHost: false,
     });
@@ -376,7 +377,7 @@ describe('presentation adapters', () => {
       completedRounds: [],
     });
     const view = createSheriffElectionViewModel({
-      gameState: state,
+      gameState: werewolfSeatView(state, 0),
       effectiveSeat: 0,
       isHost: false,
     });

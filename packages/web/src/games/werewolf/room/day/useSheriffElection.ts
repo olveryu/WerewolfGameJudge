@@ -7,9 +7,9 @@
  */
 
 import {
-  type GameState,
   type SheriffAction,
   sheriffCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useCallback, useMemo } from 'react';
 
@@ -65,7 +65,7 @@ export interface SheriffElectionPanelModel {
 }
 
 interface UseSheriffElectionInput {
-  readonly gameState: GameState;
+  readonly gameState: WerewolfView;
   readonly effectiveSeat: number | null;
   readonly isHost: boolean;
   readonly deadlineAt: number | null;

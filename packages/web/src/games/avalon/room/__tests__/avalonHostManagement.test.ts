@@ -14,6 +14,7 @@ import {
   isAvalonEvilRole,
   isBotSeat,
   parseAvalonState,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { KeyGroupFlight } from '@/components/keyPress';
@@ -56,7 +57,7 @@ const submit = vi.fn(async () => true);
 const releaseBot = vi.fn();
 function build(state: AvalonState, isSetup: boolean) {
   return createAvalonHostManagement({
-    state,
+    state: projectAvalonStateForUser(state, state.hostUserId),
     capabilities: capabilities(isSetup),
     controlledSeat: null,
     releaseBot,

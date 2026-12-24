@@ -2,9 +2,9 @@
 import {
   getSecrethitlerUserSeat,
   SECRETHITLER_CONFIG_SCHEMA,
-  SECRETHITLER_STATE_CODEC,
+  SECRETHITLER_VIEW_CODEC,
   type SecrethitlerCommand,
-  type SecrethitlerState,
+  type SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
@@ -27,7 +27,7 @@ import { SECRETHITLER_RULES } from './rules';
 
 /** Declares the shared configuration page for this game's room session. */
 export const defineSecrethitlerConfig = (
-  define: GameConfigDefiner<'secrethitler', SecrethitlerState, SecrethitlerCommand>,
+  define: GameConfigDefiner<'secrethitler', SecrethitlerView, SecrethitlerCommand>,
 ) =>
   define({
     schema: SECRETHITLER_CONFIG_SCHEMA,
@@ -42,13 +42,13 @@ export const defineSecrethitlerConfig = (
 
 export const createSecrethitlerClientModule = defineClientGameModule<
   'secrethitler',
-  SecrethitlerState,
+  SecrethitlerView,
   SecrethitlerCommand,
   SecrethitlerAudioPlayer
 >({
   gameType: 'secrethitler',
   home: secrethitlerHome.mode,
-  stateCodec: SECRETHITLER_STATE_CODEC,
+  stateCodec: SECRETHITLER_VIEW_CODEC,
   navigation: secrethitlerGameNavigation,
   RoomScreen: SecrethitlerRoomScreen,
   config: defineSecrethitlerConfig,

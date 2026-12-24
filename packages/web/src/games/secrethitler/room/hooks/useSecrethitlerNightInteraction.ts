@@ -1,8 +1,7 @@
-import {
-  describeSecrethitlerStepConfirmation,
-  type SecrethitlerPublicCommand,
-  type SecrethitlerState,
-  type SecrethitlerViewModel,
+import type {
+  SecrethitlerPublicCommand,
+  SecrethitlerView,
+  SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -17,13 +16,13 @@ const NIGHT_SUBMIT_LABEL = '查看夜间信息';
 
 /** Connects Secret Hitler's first-night reveal to the shared step controls. */
 export function useSecrethitlerNightInteraction(input: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly viewModel: SecrethitlerViewModel | null;
   readonly userId: string;
   readonly roomId: string;
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
-  readonly submit: ReadyRoomSession<SecrethitlerState, SecrethitlerPublicCommand>['submit'];
+  readonly submit: ReadyRoomSession<SecrethitlerView, SecrethitlerPublicCommand>['submit'];
   readonly narration: UseStepInteractionInput['narration'];
   readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
@@ -37,10 +36,8 @@ export function useSecrethitlerNightInteraction(input: {
     },
     resolvePortrait: getRolePortrait,
     illustrate: () => ({ drawing: 'lens' }),
-    describeConfirmation: (selection) => {
-      if (effectiveSeat === null)
-        throw new Error('[FAIL-FAST] Secret Hitler step confirmation without a seat');
-      return describeSecrethitlerStepConfirmation(state, effectiveSeat, selection);
+    describeConfirmation: () => {
+      throw new Error('[FAIL-FAST] Secret Hitler night has only a view action');
     },
     submit: (submission) =>
       input.submit(

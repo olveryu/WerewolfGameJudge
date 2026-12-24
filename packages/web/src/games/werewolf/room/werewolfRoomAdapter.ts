@@ -2,7 +2,7 @@
  * werewolfRoomAdapter — Werewolf's projections onto the shared room shell.
  *
  * Every function here is a pure mapping from the authoritative facts
- * (GameState, the viewer-cropped WerewolfViewModel, the night
+ * (WerewolfView, the viewer-cropped WerewolfViewModel, the night
  * interaction model) plus a few UI states into the shared room
  * contracts: capabilities, seat data source, player actions, board
  * info, and the shell model. No game rule is derived here — the engine
@@ -10,10 +10,10 @@
  */
 
 import type {
-  GameState,
   RoleId,
   WerewolfDaytimeAnnouncement,
   WerewolfPersonalDaytimeView,
+  WerewolfView,
   WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
 import {
@@ -22,7 +22,6 @@ import {
   getPlayerCount,
   getRoleCard,
   getRoleDisplayName,
-  getWerewolfNightProgress,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 import { isBotOccupant } from '@game-judge/game-engine/platform/room/seating/roster';
@@ -151,7 +150,7 @@ export function createWerewolfRoomCapabilities(input: WerewolfCapabilitiesInput)
 // =============================================================================
 
 interface WerewolfSeatSourceInput {
-  readonly state: GameState;
+  readonly state: Pick<WerewolfView, 'roster' | 'hostUserId'>;
   readonly viewModel: WerewolfViewModel;
   readonly controlledSeat: number | null;
   readonly sheriffElectionView: SheriffElectionViewModel | null;
@@ -268,8 +267,8 @@ export function createWerewolfSeatDataSource(input: WerewolfSeatSourceInput): Ro
 // =============================================================================
 
 /** The night progress bar: only while a step is live. */
-export function deriveWerewolfBottomProgress(state: GameState): NightStepProgress | null {
-  return getWerewolfNightProgress(state);
+export function deriveWerewolfBottomProgress(state: WerewolfView): NightStepProgress | null {
+  return state.display.progress;
 }
 
 // =============================================================================
@@ -394,7 +393,7 @@ const PERSONAL_DAYTIME_VIEW_STANDING = {
 } as const satisfies Record<GameStatus.Day | GameStatus.Ended, RoomPlayerStanding>;
 
 interface WerewolfPlayerActionsInput {
-  readonly state: GameState;
+  readonly state: WerewolfView;
   readonly viewModel: WerewolfViewModel;
   readonly isHost: boolean;
   readonly isAudioPlaying: boolean;
@@ -550,7 +549,7 @@ interface WerewolfRoomShellModelInput extends Pick<
   | 'gachaStatus'
   | 'onUserActionPress'
 > {
-  readonly state: GameState;
+  readonly state: WerewolfView;
   readonly viewModel: WerewolfViewModel;
   readonly seatSelection?: WerewolfSeatSelection | null;
   readonly revision: number;
@@ -582,7 +581,7 @@ interface WerewolfRoomShellModelInput extends Pick<
 
 /** Counts the host panel gates on: seated, viewed, total. */
 export function deriveWerewolfSeatCounts(
-  state: GameState,
+  state: Pick<WerewolfView, 'templateRoles'>,
   viewModel: WerewolfViewModel,
 ): {
   readonly seatedCount: number;
@@ -648,7 +647,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     share: input.share,
     onSeatPress: input.onSeatPress,
     phase: viewModel.status,
-    step: state.nightState?.slice.current?.stepId ?? null,
+    step: viewModel.step?.stepId ?? null,
     isAudioPlaying: state.isAudioPlaying,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,

@@ -50,6 +50,7 @@ import {
 } from '@/games/werewolf/room/day/useSheriffElection';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
 import { keyGroupWrapper, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 
 import { verifyCatalogue } from '../../../../../../../../scripts/lib/catalogues/verify.mjs';
 import type { EngineGame } from '../../__tests__/harness/engineGame';
@@ -422,7 +423,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
   const deadline = deadlineOf(election);
   const hook = renderHook(() =>
     useSheriffElection({
-      gameState: state,
+      gameState: werewolfSeatView(state, seat),
       effectiveSeat: seat,
       isHost,
       deadlineAt: deadline ?? null,

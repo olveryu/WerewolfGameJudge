@@ -9,6 +9,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
 import { useSheriffElection } from '@/games/werewolf/room/day/useSheriffElection';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 function dayState(sheriffElection: GameState['sheriffElection']): GameState {
@@ -63,7 +64,7 @@ function submitMock(impl: () => Promise<boolean> = () => Promise.resolve(true)):
 function renderElection(gameState: GameState, submit: SubmitMock = submitMock()) {
   const hook = renderHook(() =>
     useSheriffElection({
-      gameState,
+      gameState: werewolfSeatView(gameState, 0),
       effectiveSeat: 0,
       isHost: true,
       deadlineAt: null,

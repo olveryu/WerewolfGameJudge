@@ -1,3 +1,4 @@
+import { projectWerewolfStateForUser } from '@game-judge/game-engine/games/werewolf/public';
 import {
   type GameState,
   getWerewolfViewModel,
@@ -35,7 +36,7 @@ function renderNight(step: StepPresentation, isAudioPlaying = false) {
   };
   return renderHook(() =>
     useWerewolfNightInteraction({
-      state: STATE,
+      state: projectWerewolfStateForUser(STATE, STATE.hostUserId),
       viewModel,
       userId: 'user',
       roomId: 'room',
@@ -85,7 +86,7 @@ describe('Werewolf step portrait for the host controlling a seat', () => {
   function controlling(state: GameState, seat: number) {
     return renderHook(() =>
       useWerewolfNightInteraction({
-        state,
+        state: projectWerewolfStateForUser(state, state.hostUserId),
         viewModel: getWerewolfViewModel(state, { seat, isHost: true }),
         userId: 'host-uid',
         roomId: 'room',

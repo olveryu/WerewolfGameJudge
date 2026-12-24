@@ -9,10 +9,10 @@
  */
 
 import {
-  type GameState,
   GameStatus,
   werewolfMvpPacks,
   type WerewolfPublicCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { isBotOccupant } from '@game-judge/game-engine/platform/room/seating/roster';
 import { useCallback, useState } from 'react';
@@ -68,7 +68,7 @@ interface WerewolfHostFlow {
 }
 
 interface UseWerewolfHostFlowInput {
-  readonly state: GameState;
+  readonly state: WerewolfView;
   readonly submit: WerewolfSubmit;
   readonly audio: WerewolfAudioRuntime;
 }
@@ -200,11 +200,11 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
 }
 
 function useMarkAllBotsGroupConfirmed(
-  state: GameState,
+  state: WerewolfView,
   submit: WerewolfSubmit,
 ): (actionKey: string) => Promise<unknown> {
   const gameSequence = state.gameSequence;
-  const currentStep = state.nightState?.slice.current;
+  const currentStep = state.display.perspectives[0]?.step;
   return useCallback(
     (actionKey: string) => {
       if (currentStep === null || currentStep === undefined) {

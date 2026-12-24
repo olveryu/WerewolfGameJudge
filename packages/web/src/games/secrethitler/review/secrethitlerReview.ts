@@ -3,14 +3,14 @@
  * 可分享，打开前无需确认。重新开始（局中即中止本局）后不提供上一局复盘。
  */
 
-import type { SecrethitlerState } from '@game-judge/game-engine/games/secrethitler/public';
+import type { SecrethitlerView } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { RoomReviewContribution } from '@/features/room/review/types';
 
 import { toSecrethitlerReviewDocument } from './toSecrethitlerReviewDocument';
 
 /** The Secrethitler review: available to every viewer once the game ended. */
-export const secrethitlerReview: RoomReviewContribution<SecrethitlerState> = {
+export const secrethitlerReview: RoomReviewContribution<SecrethitlerView> = {
   resolve: ({ state, roomCode }) =>
     state.phase.kind === 'ended'
       ? {

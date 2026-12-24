@@ -1,8 +1,7 @@
-import {
-  type AvalonPublicCommand,
-  type AvalonState,
-  type AvalonViewModel,
-  describeAvalonStepConfirmation,
+import type {
+  AvalonPublicCommand,
+  AvalonView,
+  AvalonViewModel,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -20,13 +19,13 @@ const NIGHT_SUBMIT_LABEL = '查看夜间信息';
  * Narration holds the view keys through the shared playback lock until its line has played.
  */
 export function useAvalonNightInteraction(input: {
-  readonly state: AvalonState;
+  readonly state: AvalonView;
   readonly viewModel: AvalonViewModel | null;
   readonly userId: string;
   readonly roomId: string;
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
-  readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
+  readonly submit: ReadyRoomSession<AvalonView, AvalonPublicCommand>['submit'];
   readonly narration: UseStepInteractionInput['narration'];
   readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
@@ -40,9 +39,8 @@ export function useAvalonNightInteraction(input: {
     },
     resolvePortrait: getRolePortrait,
     illustrate: ({ stepId }) => ({ drawing: 'eye', uncertainPair: stepId === 'percivalReveal' }),
-    describeConfirmation: (selection) => {
-      if (effectiveSeat === null) throw new Error('[FAIL-FAST] Step confirmation without a seat');
-      return describeAvalonStepConfirmation(state, effectiveSeat, selection);
+    describeConfirmation: () => {
+      throw new Error('[FAIL-FAST] Avalon night only has view actions');
     },
     submit: (submission) =>
       input.submit(

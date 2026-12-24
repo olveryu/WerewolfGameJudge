@@ -1,4 +1,4 @@
-import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
+import type { WerewolfView } from '@game-judge/game-engine/games/werewolf/public';
 import {
   ASSISTANT_MAX_HISTORY_CONTENT_LENGTH,
   type AssistantHistoryMessage,
@@ -215,7 +215,7 @@ describe('useAssistantMessages', () => {
 
   it('refuses an ask from a stale room owner before changing chat or persistence state', async () => {
     const source = {
-      getSnapshot: (): LinkSnapshot<GameState> => idleLinkSnapshot<GameState>(),
+      getSnapshot: (): LinkSnapshot<WerewolfView> => idleLinkSnapshot<WerewolfView>(),
     };
     const onReplySettled = vi.fn();
     const fetchMock = vi.fn();

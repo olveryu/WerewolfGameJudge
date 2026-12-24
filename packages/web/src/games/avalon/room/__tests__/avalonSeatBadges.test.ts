@@ -18,11 +18,24 @@ import {
   getAvalonNightParticipants,
   getAvalonViewModel,
   hasViewedNightStep,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { avalonCurrentNightStep, avalonViewNightCommand } from '@/test-utils/avalonState';
 
-import { createAvalonSeatDataSource } from '../avalonRoomAdapter';
+import {
+  type AvalonSeatSourceInput,
+  createAvalonSeatDataSource as createSeatSource,
+} from '../avalonRoomAdapter';
+
+function createAvalonSeatDataSource(
+  input: Omit<AvalonSeatSourceInput, 'state'> & { state: AvalonState },
+) {
+  return createSeatSource({
+    ...input,
+    state: projectAvalonStateForUser(input.state, input.userId),
+  });
+}
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
 
@@ -250,7 +263,7 @@ describe('createAvalonSeatDataSource — quest played badge removed', () => {
 });
 
 describe('createAvalonSeatDataSource — night badges', () => {
-  function nightSession() {
+  function nightSession(humans = 5) {
     let commandNumber = 0;
     let state: AvalonState = avalonEngine.createInitialState(
       { ...DEFAULT_AVALON_CONFIG, numberOfPlayers: 5 },
@@ -270,13 +283,15 @@ describe('createAvalonSeatDataSource — night badges', () => {
       return state;
     };
     const seatUser = (seat: number) => (seat === 0 ? 'host' : `u${seat}`);
-    for (let seat = 0; seat < 5; seat += 1) {
+    for (let seat = 0; seat < humans; seat += 1) {
       send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
     }
+    if (humans < 5) send({ type: 'room.seat.fillBots' });
     send({ type: 'avalon.roles.assign' });
-    for (let seat = 0; seat < 5; seat += 1) {
+    for (let seat = 0; seat < humans; seat += 1) {
       send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
     }
+    if (humans < 5) send({ type: 'avalon.bots.markAllBotsViewed' });
     send({ type: 'avalon.game.begin' });
     if (state.isAudioPlaying)
       send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId }, 'host');
@@ -455,8 +470,9 @@ describe('createAvalonSeatDataSource — night badges', () => {
   });
 
   it('uses the controlled seat’s night view while keeping its controlled highlight', () => {
-    const session = nightSession();
-    const [controlledSeat, peerSeat] = getAvalonNightParticipants(
+    const session = nightSession(1);
+    // Participants are in seat order. Only seat zero is human.
+    const [peerSeat, controlledSeat] = getAvalonNightParticipants(
       session.state.roles,
       'evilReveal',
     );

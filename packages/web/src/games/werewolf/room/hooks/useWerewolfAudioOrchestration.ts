@@ -9,9 +9,9 @@
 
 import {
   type AudioEffect,
-  type GameState,
   GameStatus,
   type WerewolfPublicCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useMemo } from 'react';
 
@@ -47,7 +47,9 @@ const WEREWOLF_STATUS_BGM_LIFECYCLE = {
  * END_NIGHT leaves Ongoing before the tail batch with night_end plays, so the dawn tail is
  * visible only through isAudioPlaying.
  */
-export function resolveWerewolfBgmLifecycle(state: GameState): RoomBgmLifecycle {
+export function resolveWerewolfBgmLifecycle(
+  state: Pick<WerewolfView, 'status' | 'isAudioPlaying'>,
+): RoomBgmLifecycle {
   return state.isAudioPlaying ? 'auto' : WEREWOLF_STATUS_BGM_LIFECYCLE[state.status];
 }
 

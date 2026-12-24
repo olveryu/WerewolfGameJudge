@@ -4,47 +4,17 @@
  * end. Shared semantics (mount, unmount, host loss, logging) are pinned in the shared hook's test.
  */
 
-import { AVALON_PHASES, type AvalonState } from '@game-judge/game-engine/games/avalon/public';
+import { AVALON_PHASES, type AvalonPhaseKind } from '@game-judge/game-engine/games/avalon/public';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { BGM_TRACKS } from '@/features/product/model/BgmCatalog';
 import { useRoomBgmControl } from '@/features/room/audio/useRoomBgmControl';
 import { audioSettings } from '@/features/settings/audioSettings';
-import { avalonNightPhase, buildAvalonTestState } from '@/test-utils/avalonState';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
 
 import type { AvalonAudioRuntime } from '../../../audio/AvalonAudioPlayer';
 import { resolveAvalonBgmLifecycle } from '../useAvalonAudioOrchestration';
-
-type Phase = AvalonState['phase'];
-
-const PHASES = {
-  lobby: { kind: 'lobby' },
-  viewing: { kind: 'viewing' },
-  night: avalonNightPhase('evilReveal'),
-  nominate: { kind: 'nominate', round: 1, requiredSize: 2, preselectedSeats: [] },
-  vote: { kind: 'vote', round: 1, proposedSeats: [0, 1], ballots: {}, deadlineAt: null },
-  voteResult: { kind: 'voteResult', round: 1, proposedSeats: [0, 1], deadlineAt: null },
-  quest: {
-    kind: 'quest',
-    round: 1,
-    teamSeats: [0, 1],
-    plays: {},
-    deadlineAt: null,
-    ballots: {},
-    approveCount: 5,
-    rejectCount: 0,
-    abstainCount: 0,
-    automatic: false,
-  },
-  questResult: { kind: 'questResult', round: 1, deadlineAt: null },
-  lady: { kind: 'lady', afterRound: 2, holderSeat: 3, examinedSeats: [3], targetSeat: null },
-  assassin: { kind: 'assassin', accusedSeat: null },
-  ended: { kind: 'ended', winner: 'good', reason: 'assassinationMiss', accusedSeat: 2 },
-} satisfies Record<AvalonState['phase']['kind'], Phase>;
-
-type PhaseName = keyof typeof PHASES;
 
 function createAudio() {
   return {
@@ -61,7 +31,7 @@ let audio = createAudio();
 const logger = { info: vi.fn() };
 
 interface MusicProps {
-  readonly phase: PhaseName;
+  readonly phase: AvalonPhaseKind;
   readonly isAudioPlaying: boolean;
 }
 
@@ -71,9 +41,7 @@ function renderMusic(initialProps: MusicProps) {
       useRoomBgmControl({
         audio,
         isHost: true,
-        lifecycle: resolveAvalonBgmLifecycle(
-          buildAvalonTestState({ phase: PHASES[phase], isAudioPlaying }),
-        ),
+        lifecycle: resolveAvalonBgmLifecycle({ phase, isAudioPlaying }),
         roomCode: 'ABCD',
         logger,
       }),
@@ -168,18 +136,9 @@ it('maps every engine phase to its lifecycle, and pending narration to auto', ()
     assassin: 'manual',
     ended: 'off',
   } as const;
-  expect(Object.keys(PHASES).sort()).toEqual([...AVALON_PHASES].sort());
   for (const kind of AVALON_PHASES) {
-    expect(
-      resolveAvalonBgmLifecycle(
-        buildAvalonTestState({ phase: PHASES[kind], isAudioPlaying: false }),
-      ),
-    ).toBe(expected[kind]);
-    expect(
-      resolveAvalonBgmLifecycle(
-        buildAvalonTestState({ phase: PHASES[kind], isAudioPlaying: true }),
-      ),
-    ).toBe('auto');
+    expect(resolveAvalonBgmLifecycle({ phase: kind, isAudioPlaying: false })).toBe(expected[kind]);
+    expect(resolveAvalonBgmLifecycle({ phase: kind, isAudioPlaying: true })).toBe('auto');
   }
 });
 

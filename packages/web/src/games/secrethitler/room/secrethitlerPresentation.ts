@@ -1,11 +1,10 @@
 import type {
   SecrethitlerEndReason,
   SecrethitlerPhaseKind,
-  SecrethitlerState,
+  SecrethitlerView,
   SecrethitlerViewModel,
   SecrethitlerVoteMode,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import { hasViewedSecrethitlerNightStep } from '@game-judge/game-engine/games/secrethitler/public';
 
 export const SECRETHITLER_PHASE_LABELS: Readonly<Record<SecrethitlerPhaseKind, string>> = {
   lobby: '等待入座',
@@ -55,17 +54,16 @@ export function getSecrethitlerNightStepLabel(): string {
 }
 
 function nightInstruction(
-  state: SecrethitlerState,
+  state: SecrethitlerView,
   view: SecrethitlerViewModel,
 ): { readonly message: string; readonly action: string | null } {
   if (state.phase.kind !== 'night') throw new Error('Night instruction requires night phase');
   if (view.mySeat === null) return { message: '等待首夜互认完成', action: null };
   const viewAction = view.step?.actions.find((action) => action.kind === 'view');
-  const hasViewed = hasViewedSecrethitlerNightStep(state, view.mySeat);
   const canView = view.step?.isActor === true && viewAction?.availability.kind === 'available';
   return {
     message: !canView
-      ? hasViewed
+      ? view.hasViewedNight
         ? '信息已查看，等待本步其他玩家查看'
         : '请保持闭眼，等待本步玩家查看'
       : '请点击「查看夜间信息」',
@@ -81,7 +79,7 @@ export function secrethitlerSeatLabel(view: SecrethitlerViewModel, seat: number)
 
 /** Personal guidance and the protected action entry for the current viewer. */
 export function secrethitlerInstruction(
-  state: SecrethitlerState,
+  state: SecrethitlerView,
   view: SecrethitlerViewModel,
 ): { readonly message: string; readonly action: string | null } {
   const seat = view.mySeat;
@@ -168,7 +166,7 @@ export function secrethitlerInstruction(
 }
 
 /** The public match status and tracks wait until roles are viewed and first-night narration ends. */
-export function shouldShowMatchSummary(state: SecrethitlerState): boolean {
+export function shouldShowMatchSummary(state: SecrethitlerView): boolean {
   return (
     state.phase.kind !== 'lobby' &&
     state.phase.kind !== 'viewing' &&

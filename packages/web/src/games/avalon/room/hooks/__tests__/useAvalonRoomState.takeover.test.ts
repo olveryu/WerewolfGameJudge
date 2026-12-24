@@ -11,9 +11,11 @@ import {
   avalonEngine,
   type AvalonPublicCommand,
   type AvalonState,
+  type AvalonView,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
   isBotSeat,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -139,8 +141,9 @@ function buildNominateWithBots(): AvalonState {
   return state;
 }
 
-function createFakeSession(state: AvalonState) {
-  const session = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
+function createFakeSession(authority: AvalonState) {
+  const state = projectAvalonStateForUser(authority, 'host');
+  const session = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
     readyLinkSnapshot(testIdentity('avalon'), createRoomSnapshot(state, 1)),
     async () => successfulRoomCommand(state),
   );

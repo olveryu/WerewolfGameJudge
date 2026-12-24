@@ -9,9 +9,11 @@ import {
   type AvalonNightStep,
   type AvalonPublicCommand,
   type AvalonState,
+  type AvalonView,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
   isAvalonEvilRole,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
@@ -235,8 +237,11 @@ export function playAvalonTestGame(
   return read();
 }
 
-export const AVALON_REVIEW_ROUNDS: ReviewTestRounds<AvalonState> = {
-  lobby: () => buildAvalonTestState(),
-  ended: () => playAvalonTestGame(3),
-  nextRound: (ended) => ({ ...ended, gameSequence: ended.gameSequence + 1 }),
+export const AVALON_REVIEW_ROUNDS: ReviewTestRounds<AvalonView> = {
+  lobby: () => projectAvalonStateForUser(buildAvalonTestState(), HOST_USER_ID),
+  ended: () => projectAvalonStateForUser(playAvalonTestGame(3), HOST_USER_ID),
+  nextRound: (ended) => {
+    const next = { ...ended, gameSequence: ended.gameSequence + 1 };
+    return { ...next, actionId: avalonActionId(next) };
+  },
 };

@@ -14,9 +14,11 @@ import {
   type AvalonPlayerCount,
   type AvalonPublicCommand,
   type AvalonState,
+  type AvalonView,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
   isBotSeat,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, fireEvent, render, type RenderResult, within } from '@testing-library/react';
@@ -234,15 +236,16 @@ const ROOM: RoomRecord<'avalon'> = {
 /** Fake link whose room snapshot can be replaced mid-test, notifying subscribers like production. */
 function createMutableSession(initialState: AvalonState, userId: string) {
   let revision = 1;
-  const link = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
-    readyLinkSnapshot({ room: ROOM, userId }, createRoomSnapshot(initialState, revision)),
-    async () => successfulRoomCommand(initialState),
+  const projection = projectAvalonStateForUser(initialState, userId);
+  const link = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
+    readyLinkSnapshot({ room: ROOM, userId }, createRoomSnapshot(projection, revision)),
+    async () => successfulRoomCommand(projection),
   );
   return {
     session: link,
     push(nextState: AvalonState) {
       revision += 1;
-      link.publishRoom(createRoomSnapshot(nextState, revision));
+      link.publishRoom(createRoomSnapshot(projectAvalonStateForUser(nextState, userId), revision));
     },
   };
 }
@@ -419,7 +422,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const game = drivenGame(5, []);
     const { session } = createMutableSession(game.viewingState, 'host');
     session.dispatch.mockResolvedValueOnce(
-      successfulRoomCommand(game.viewingState, 'role-viewed', 2),
+      successfulRoomCommand(projectAvalonStateForUser(game.viewingState, 'host'), 'role-viewed', 2),
     );
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 

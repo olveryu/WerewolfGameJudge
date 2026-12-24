@@ -11,6 +11,7 @@ import {
   type AvalonState,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
@@ -48,6 +49,9 @@ function startFivePlayerGame(playerCount: 5 | 9 = 5) {
   }
   send({ type: 'avalon.roles.assign' });
   return {
+    get view() {
+      return projectAvalonStateForUser(state, 'host');
+    },
     get state() {
       return state;
     },
@@ -73,14 +77,14 @@ describe('deriveAvalonBottomProgress', () => {
   it('carries no progress in the lobby or the viewing stage', () => {
     const session = startFivePlayerGame();
     expect(session.state.phase.kind).toBe('viewing');
-    expect(deriveAvalonBottomProgress(session.state)).toBeNull();
+    expect(deriveAvalonBottomProgress(session.view)).toBeNull();
   });
 
   it('renders the night as shared progress (step x of y + label) once begun', () => {
     const session = startFivePlayerGame();
     beginGame(session);
     expect(session.state.phase.kind).toBe('night');
-    expect(deriveAvalonBottomProgress(session.state)).toEqual({
+    expect(deriveAvalonBottomProgress(session.view)).toEqual({
       current: 1,
       total: 3,
       label: '坏人互认',
@@ -108,6 +112,6 @@ describe('deriveAvalonBottomProgress', () => {
         );
     }
     expect(session.state.phase.kind).not.toBe('night');
-    expect(deriveAvalonBottomProgress(session.state)).toBeNull();
+    expect(deriveAvalonBottomProgress(session.view)).toBeNull();
   });
 });

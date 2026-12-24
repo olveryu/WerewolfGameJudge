@@ -2,9 +2,8 @@
  * 阿瓦隆房间：按权威阶段渲染大厅（座位表）、晚上、组队、投票、出牌、湖仙、刺杀与终局。
  */
 
-import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
-  type AvalonState,
+  type AvalonView,
   getAvalonOccupiedSeatCount,
 } from '@game-judge/game-engine/games/avalon/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
@@ -69,7 +68,7 @@ import { resolveQuestInstruction, resolveVoteInstruction } from './policy/avalon
 
 type AvalonRoomScreenProps = GameRoomScreenProps<'avalon'> & {
   readonly session: AvalonRoomSession;
-  readonly review: RoomReviewContribution<AvalonState>;
+  readonly review: RoomReviewContribution<AvalonView>;
   readonly audio: AvalonAudioRuntime;
 };
 
@@ -91,12 +90,12 @@ function AvalonRoomContent(
   props: AvalonRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
   const screen = useAvalonRoomState(props);
-  const actionId = avalonActionId(screen.state);
+  const { actionId, phase, teamSeats, deadlineAt } = screen.state;
   const actionScope = `${actionId}:${screen.effectiveSeat}`;
   const rolePreview = useOverlayContent(screen.rolePreviewId);
   const config = screen.state.config;
-  const isLobby = screen.state.phase.kind === 'lobby';
-  const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
+  const isLobby = phase === 'lobby';
+  const isPreGame = isLobby || phase === 'viewing';
   const viewModel = screen.viewModel;
   const { historyVisible } = screen;
   const history = useOverlayContent(historyVisible ? viewModel : null);
@@ -107,7 +106,6 @@ function AvalonRoomContent(
   const isReading = information !== null || historyVisible || screen.rolePreviewId !== null;
   const historySummary = createAvalonHistorySummary(screen.state);
   const currentStatus = createAvalonCurrentStatus(screen.state);
-  const phase = screen.state.phase;
   // The one overdue-settle retry key, shared by the vote, quest and result dialogs.
   const retryKey = commandSubmitKey(AVALON_ACTION_KEYS.retrySettle, '重新推进', (actionKey) =>
     screen.submit('重新推进', { type: 'avalon.phase.retrySettle' }, { actionKey }),
@@ -123,16 +121,16 @@ function AvalonRoomContent(
           ? viewModel.pendingPlaySeats
           : null;
   const historyPendingLabel = viewModel?.phase === 'quest' ? '未出牌' : '未投票';
-  const isVotePending = phase.kind === 'vote' && historyPendingSeats !== null;
+  const isVotePending = phase === 'vote' && historyPendingSeats !== null;
   const isVoting = isVotePending && historyPendingSeats.length > 0;
-  const isQuest = phase.kind === 'quest' && historyPendingSeats !== null;
+  const isQuest = phase === 'quest' && historyPendingSeats !== null && teamSeats !== null;
   const historyStatus =
     historySummary === null || currentStatus === null || viewModel === null
       ? null
       : buildAvalonBoardStatus({
           tracks: buildAvalonRoomTracks(viewModel),
           latestResult:
-            phase.kind !== 'ended' &&
+            phase !== 'ended' &&
             (screen.state.roundHistory.some((round) => round.proposals.length > 0) ||
               screen.state.questHistory.length > 0)
               ? historySummary
@@ -155,13 +153,13 @@ function AvalonRoomContent(
             progress: isVotePending
               ? boardRevealProgress(
                   `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`,
-                  phase.deadlineAt,
+                  deadlineAt,
                   screen.voteModalOpen,
                 )
               : isQuest
                 ? boardRevealProgress(
-                    `已出牌 ${phase.teamSeats.length - historyPendingSeats.length}/${phase.teamSeats.length}`,
-                    phase.deadlineAt,
+                    `已出牌 ${teamSeats.length - historyPendingSeats.length}/${teamSeats.length}`,
+                    deadlineAt,
                     screen.questModalOpen,
                   )
                 : null,
@@ -324,7 +322,7 @@ function AvalonRoomContent(
       title="阿瓦隆"
       playerCount={config.numberOfPlayers}
       settings={settings}
-      collapsed={screen.state.phase.kind === 'viewing'}
+      collapsed={phase === 'viewing'}
     >
       {board}
     </RoomGameSummary>
@@ -337,7 +335,7 @@ function AvalonRoomContent(
           ? '待开局'
           : isPreGame
             ? '已发牌'
-            : screen.state.phase.kind === 'night'
+            : phase === 'night'
               ? '夜晚'
               : (statusContext ?? '游戏进行中')
       }
@@ -429,7 +427,7 @@ function AvalonRoomContent(
               <AvalonVoteModal
                 key={`vote:${actionScope}`}
                 viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
-                deadlineAt={phase.kind === 'vote' ? phase.deadlineAt : null}
+                deadlineAt={phase === 'vote' ? deadlineAt : null}
                 isHost={screen.isHost}
                 voteKey={(vote) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.vote(vote), '投票', (actionKey) =>
@@ -457,7 +455,7 @@ function AvalonRoomContent(
               <AvalonQuestModal
                 key={`quest:${actionScope}`}
                 viewModel={screen.questModalOpen && viewModel.phase === 'quest' ? viewModel : null}
-                deadlineAt={phase.kind === 'quest' ? phase.deadlineAt : null}
+                deadlineAt={phase === 'quest' ? deadlineAt : null}
                 isHost={screen.isHost}
                 playKey={(play) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.questPlay(play), '出牌', (actionKey) =>
@@ -520,7 +518,7 @@ function AvalonRoomContent(
           <AvalonVoteResultPanel
             result={
               viewModel !== null &&
-              phase.kind === 'voteResult' &&
+              phase === 'voteResult' &&
               voteResult !== null &&
               !screen.voteModalOpen
                 ? voteResult
@@ -536,7 +534,7 @@ function AvalonRoomContent(
             playerCount={config.numberOfPlayers}
             entry={
               viewModel !== null &&
-              phase.kind === 'questResult' &&
+              phase === 'questResult' &&
               questResultEntry !== undefined &&
               !screen.questModalOpen
                 ? questResultEntry

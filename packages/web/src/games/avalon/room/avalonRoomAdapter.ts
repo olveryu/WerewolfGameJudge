@@ -1,5 +1,5 @@
 /**
- * 把阿瓦隆权威状态投影到共享座位表与房间壳模型，不暴露私密信息。
+ * 将当前观看者的阿瓦隆视图接入共享座位表与房间壳模型。
  */
 
 import { getAvalonRoleDisplayName } from '@game-judge/game-engine/games/avalon/public';
@@ -11,16 +11,13 @@ import {
   type AvalonPhaseKind,
   type AvalonPublicCommand,
   type AvalonRoleId,
-  type AvalonState,
+  type AvalonView,
   type AvalonViewModel,
-  getAvalonNightParticipants,
+  getAvalonActingView,
   getAvalonOccupiedSeatCount,
   getAvalonUserSeat,
   getAvalonViewingParticipants,
-  getAvalonViewModel,
-  hasViewedNightStep,
   isAvalonPlayerCount,
-  isBotSeat,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
@@ -88,6 +85,7 @@ import {
 import { TESTIDS } from '@/testids';
 
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
+import { currentAvalonRound } from './avalonStatusContext';
 import {
   formatAvalonQuestLabel,
   resolveAssassinInstruction,
@@ -98,7 +96,7 @@ import {
 } from './policy/avalonInteractionPolicy';
 
 /** 「N 号 · 名字」座位称呼（与阶段组件原口径一致），名字读名册记录。 */
-function avalonSeatLabel(state: AvalonState, seat: number): string {
+function avalonSeatLabel(state: AvalonView, seat: number): string {
   const name = getAvalonProfileTarget(state, seat)?.rosterName ?? `座位${seat + 1}`;
   return `${seat + 1} 号 · ${name}`;
 }
@@ -107,8 +105,10 @@ function avalonSeatLabel(state: AvalonState, seat: number): string {
 const AVALON_EARLY_STRIKE_ACTION_KEY = 'earlyStrike';
 
 /** 为共享资料卡控件返回公开的席位身份。 */
-const getAvalonProfileTarget = (state: AvalonState, seat: number): RoomProfileTarget | null =>
-  getRoomProfileTarget(state.roster, seat);
+const getAvalonProfileTarget = (
+  state: Pick<AvalonView, 'roster'>,
+  seat: number,
+): RoomProfileTarget | null => getRoomProfileTarget(state.roster, seat);
 
 /**
  * 组队者与湖仙徽标的阶段门：两者只在白天流程中有职能（组队 / 投票 /
@@ -131,19 +131,16 @@ const AVALON_DAY_BADGE_PHASES: Readonly<Record<AvalonPhaseKind, boolean>> = {
 };
 
 function avalonSeatIndicators(
-  state: AvalonState,
+  state: AvalonView,
   seat: number,
   progressLabel: string | null,
 ): RoomSeatIndicators | null {
   const phase = state.phase;
-  if (phase.kind === 'lobby') return null;
-  const isDay = AVALON_DAY_BADGE_PHASES[phase.kind];
+  if (phase === 'lobby') return null;
+  const isDay = AVALON_DAY_BADGE_PHASES[phase];
   const isPicker = isDay && state.leaderSeat === seat;
-  const isTeamMember =
-    ((phase.kind === 'vote' || phase.kind === 'voteResult') &&
-      phase.proposedSeats.includes(seat)) ||
-    (phase.kind === 'quest' && phase.teamSeats.includes(seat));
-  const isPreselected = phase.kind === 'nominate' && phase.preselectedSeats.includes(seat);
+  const isTeamMember = state.proposedSeats?.includes(seat) || state.teamSeats?.includes(seat);
+  const isPreselected = state.preselectedSeats?.includes(seat);
   const markers: RoomSeatMarker[] = [];
   if (isPicker)
     markers.push({
@@ -180,7 +177,7 @@ function avalonNightRevealHighlight(
 
 /** 创建共享座位表数据源：含组队者 / 队员 / 湖仙状态徽标（不暴露角色）。 */
 export interface AvalonSeatSourceInput {
-  readonly state: AvalonState;
+  readonly state: AvalonView;
   readonly revision: number;
   readonly userId: string;
   readonly controlledSeat: number | null;
@@ -192,42 +189,33 @@ export const getAvalonSeatTapIntent = createRoomSeatTapIntentResolver(getAvalonP
 export function createAvalonSeatDataSource(input: AvalonSeatSourceInput): RoomSeatDataSource {
   const { state, revision, userId, controlledSeat } = input;
   // 夜晚已确认徽标只给当前步参与者看（私密确认不计数、不外泄给非参与者）。
-  const nightPhase = state.phase.kind === 'night' ? state.phase : null;
-  const ownSeat = getAvalonUserSeat(state, userId) ?? undefined;
-  const viewerSeat = controlledSeat ?? ownSeat;
-  const nightStep = nightPhase?.steps.current?.stepId ?? null;
-  const stepParticipants =
-    nightStep === null ? [] : getAvalonNightParticipants(state.roles, nightStep);
-  const viewerIsStepParticipant = viewerSeat !== undefined && stepParticipants.includes(viewerSeat);
   const nightView =
-    nightPhase !== null && viewerSeat !== undefined ? getAvalonViewModel(state, viewerSeat) : null;
+    state.phase === 'night' ? getAvalonActingView(state, controlledSeat ?? state.mySeat) : null;
   return createRoomSeatDataSource({
     seatCount: state.config.numberOfPlayers,
     revision,
     roster: state.roster,
     viewerUserId: userId,
     controlledSeat,
-    isLobby: state.phase.kind === 'lobby',
+    isLobby: state.phase === 'lobby',
     gameName: 'Avalon',
     resolveSecondaryLabel: (seat, player) => {
-      // 角色状态虽公开广播，bot 身份副标签仍只给房主显示（D6-Q1）。
       const botRole =
         state.hostUserId === userId && player?.occupant.kind === 'bot'
-          ? state.roles[seat]
+          ? state.bots.find((bot) => bot.mySeat === seat)?.myRole
           : undefined;
-      return botRole !== undefined ? getAvalonRoleDisplayName(botRole) : null;
+      return botRole != null ? getAvalonRoleDisplayName(botRole) : null;
     },
     // 逐座位已查看身份徽标（公开信息）：勾只属于查看阶段——对局开始
     // （begin 进夜晚）即清（展示契约 §3.3 徽标命题，与狼人杀口径一致）。
     resolveShowReadyBadge: (seat) =>
-      state.phase.kind === 'viewing' && state.roleViewedSeats.includes(seat),
+      state.phase === 'viewing' && !state.unviewedRoleSeats.includes(seat),
     resolveHighlight: (seat) =>
       seat !== controlledSeat && nightView !== null
         ? avalonNightRevealHighlight(nightView, seat)
         : undefined,
     resolveIndicators: (seat) => {
-      const nightConfirmed =
-        nightStep !== null && viewerIsStepParticipant && hasViewedNightStep(state, nightStep, seat);
+      const nightConfirmed = nightView?.nightConfirmedSeats.includes(seat);
       const progressLabel = nightConfirmed ? '已确认' : null;
       return avalonSeatIndicators(state, seat, progressLabel);
     },
@@ -245,14 +233,14 @@ const AVALON_NIGHT_STEP_LABELS: Readonly<Record<AvalonNightStep, string>> = {
  * （第x步/共y步 + 步名）。私密确认进度由逐座位徽标呈现（仅参与者
  * 可见），进度行不计数。非夜晚阶段为 null。
  */
-export function deriveAvalonBottomProgress(state: AvalonState): NightStepProgress | null {
-  const step = state.phase.kind === 'night' ? state.phase.steps.current?.stepId : undefined;
-  if (step === undefined) return null;
+export function deriveAvalonBottomProgress(state: AvalonView): NightStepProgress | null {
+  const step = state.nightStep;
+  if (step === null) return null;
   return resolveStepProgress(AVALON_NIGHT_STEPS, step, AVALON_NIGHT_STEP_LABELS);
 }
 
 /** 最新一次任务结算的结论句；尚无任务结算时为 null。 */
-function avalonLatestQuestConclusion(state: AvalonState): string | null {
+function avalonLatestQuestConclusion(state: AvalonView): string | null {
   for (let index = state.roundHistory.length - 1; index >= 0; index -= 1) {
     const record = state.roundHistory[index]!;
     if (record.quest === null) continue;
@@ -268,47 +256,44 @@ function avalonLatestQuestConclusion(state: AvalonState): string | null {
  * 对局摘要文案：最新结算结论优先，其次当前轮次状态句。仅在白天及终局
  * 返回摘要；大厅、身份查看和夜晚阶段不显示。只读公开信息，不含身份。
  */
-export function createAvalonHistorySummary(state: AvalonState): string | null {
+export function createAvalonHistorySummary(state: AvalonView): string | null {
   const phase = state.phase;
-  switch (phase.kind) {
+  switch (phase) {
     case 'lobby':
     case 'viewing':
     case 'night':
       return null;
     case 'ended':
-      return phase.winner === 'good' ? '本局结束 · 好人获胜' : '本局结束 · 坏人获胜';
+      return state.winner === 'good' ? '本局结束 · 好人获胜' : '本局结束 · 坏人获胜';
     case 'assassin':
       return avalonLatestQuestConclusion(state) ?? '刺杀阶段';
     case 'lady':
       return (
         avalonLatestQuestConclusion(state) ??
-        `${formatAvalonQuestLabel(phase.afterRound)} · 湖中仙女查验`
+        `${formatAvalonQuestLabel(currentAvalonRound(state).round)} · 湖中仙女查验`
       );
     case 'nominate':
     case 'vote':
     case 'voteResult':
     case 'quest': {
-      const round = phase.round;
-      const questLabel = formatAvalonQuestLabel(round);
-      const record = state.roundHistory.find((candidate) => candidate.round === round);
+      const record = currentAvalonRound(state);
+      const questLabel = formatAvalonQuestLabel(record.round);
       // 本轮已有提案结算（否决后回到组队、或通过后任务进行中）：
       // 最新结算就是这次投票结论。
-      const vote = record?.proposals.at(-1);
+      const vote = record.proposals.at(-1);
       if (vote !== undefined) {
         if (vote.automatic) return `${questLabel} · 队伍自动通过`;
         return `${questLabel} · ${vote.approved ? '队伍通过' : '提案被否决'}（赞成 ${vote.approveCount} · 反对 ${vote.rejectCount}）`;
       }
       // 本轮尚无提案结算时，最新结算是上一轮的任务结论。
-      if (record === undefined) {
-        const conclusion = avalonLatestQuestConclusion(state);
-        if (conclusion !== null) return conclusion;
-      }
-      if (phase.kind === 'nominate') {
-        const attempt = (record?.proposals.length ?? 0) + 1;
+      const conclusion = avalonLatestQuestConclusion(state);
+      if (conclusion !== null) return conclusion;
+      if (phase === 'nominate') {
+        const attempt = record.proposals.length + 1;
         return `${questLabel} · 第${attempt}次提案 · 组队者组队中`;
       }
-      if (phase.kind === 'vote') {
-        const attempt = (record?.proposals.length ?? 0) + 1;
+      if (phase === 'vote') {
+        const attempt = record.proposals.length + 1;
         return `${questLabel} · 第${attempt}次提案投票中`;
       }
       return `${questLabel} · 任务执行中`;
@@ -319,9 +304,8 @@ export function createAvalonHistorySummary(state: AvalonState): string | null {
 }
 
 /** 当前阶段，不以最近一次结算替代正在进行的操作。 */
-export function createAvalonCurrentStatus(state: AvalonState): string | null {
-  const phase = state.phase;
-  switch (phase.kind) {
+export function createAvalonCurrentStatus(state: AvalonView): string | null {
+  switch (state.phase) {
     case 'lobby':
     case 'viewing':
     case 'night':
@@ -341,7 +325,7 @@ export function createAvalonCurrentStatus(state: AvalonState): string | null {
     case 'assassin':
       return '刺杀阶段';
     case 'ended':
-      return phase.winner === 'good' ? '好人获胜' : '坏人获胜';
+      return state.winner === 'good' ? '好人获胜' : '坏人获胜';
   }
 }
 
@@ -385,7 +369,7 @@ export function isAvalonRoleId(roleId: string): roleId is AvalonRoleId {
 }
 
 export interface AvalonBottomActionsInput {
-  readonly state: AvalonState;
+  readonly state: AvalonView;
   readonly isLobby: boolean;
   readonly viewer: RoomViewer;
   /** The seat the viewer acts as (own or taken-over bot); null for a spectator. */
@@ -416,7 +400,7 @@ export interface AvalonRoundRecordInput {
 }
 
 /** 首条组队提案结算后，本局才有公开的对局记录。 */
-export function hasAvalonSettledRecord(state: AvalonState): boolean {
+export function hasAvalonSettledRecord(state: AvalonView): boolean {
   return state.roundHistory.some((round) => round.proposals.length > 0);
 }
 
@@ -437,8 +421,14 @@ const AVALON_VIEWED_NOUN = '身份';
  * Viewing progress for the begin gate and the host wait line: one
  * definition, so the line can never disagree with the gate.
  */
-function getAvalonViewingProgress(state: AvalonState): ViewingProgress {
-  return projectViewingProgress(getAvalonViewingParticipants(state), state.roleViewedSeats);
+function getAvalonViewingProgress(state: AvalonView): ViewingProgress {
+  const participants = getAvalonViewingParticipants(state);
+  return projectViewingProgress(
+    participants,
+    participants
+      .filter(({ seat }) => !state.unviewedRoleSeats.includes(seat))
+      .map(({ seat }) => seat),
+  );
 }
 
 function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerActionModel {
@@ -471,7 +461,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
     return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
   }
   // 查看身份：局内常驻（对齐狼人杀）。用 effectiveSeat：房主代打 bot 时也能看 bot 的身份。
-  const isViewingStep = state.phase.kind === 'viewing';
+  const isViewingStep = state.phase === 'viewing';
   const viewIdentityAction = resolveViewIdentityAction({
     isVisible: input.effectiveSeat !== null,
     label: VIEW_IDENTITY_LABEL,
@@ -488,24 +478,24 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         standing:
           isViewingStep &&
           input.effectiveSeat !== null &&
-          !state.roleViewedSeats.includes(input.effectiveSeat)
+          state.unviewedRoleSeats.includes(input.effectiveSeat)
             ? 'awaited'
             : 'available',
       }),
     );
   }
   const phase = state.phase;
-  if (phase.kind === 'viewing') {
+  if (phase === 'viewing') {
     // 查看阶段本人未看时提示去看（展示契约 self-hint 态，只走这一处出口）；
     // 房主看过后等全员，与开始门读同一份查看进度，全员看齐后让开始键自己说话。
-    if (input.effectiveSeat !== null && !state.roleViewedSeats.includes(input.effectiveSeat)) {
+    if (input.effectiveSeat !== null && state.unviewedRoleSeats.includes(input.effectiveSeat)) {
       message = '请点击「查看身份」';
     } else if (input.viewer.isHost) {
       message = buildViewingHostWaitMessage(getAvalonViewingProgress(state), AVALON_VIEWED_NOUN);
     }
     return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
   }
-  if (phase.kind === 'night') {
+  if (phase === 'night') {
     // 晚上：共享步骤机制的「查看{步骤名}」键（先问 → 内容 → 知道了）。
     // 播报期间共享层收起整个行动区、服务端拒绝提交，键只在播完后出现。
     if (input.effectiveSeat !== null) {
@@ -524,7 +514,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       group: null,
     };
   }
-  const vm = getAvalonViewModel(state, input.effectiveSeat);
+  const vm = getAvalonActingView(state, input.effectiveSeat);
   // 提前刺杀：刺客个人常驻动作（不属于房主管理），白天阶段与阶段主按钮并存。
   if (vm.canEarlyStrike) {
     secondary.push({
@@ -538,7 +528,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       testID: TESTIDS.avalonEarlyStrike,
     });
   }
-  switch (phase.kind) {
+  switch (phase) {
     case 'nominate': {
       const instruction = resolveNominateInstruction(vm, vm.mySeat);
       // 两段式组队（引擎规则）：按钮阶段由服务端预选记录驱动——
@@ -594,7 +584,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         });
       }
       message =
-        phase.deadlineAt !== null || instruction.canVote
+        state.deadlineAt !== null || instruction.canVote
           ? null
           : input.canTakeOverBots
             ? '长按机器人座位接管后投票。'
@@ -621,7 +611,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           testID: TESTIDS.avalonQuestOpen,
         });
       }
-      message = phase.deadlineAt !== null || instruction.isTeamMember ? null : '等待队员出牌…';
+      message = state.deadlineAt !== null || instruction.isTeamMember ? null : '等待队员出牌…';
       break;
     }
     case 'lady': {
@@ -684,7 +674,7 @@ export interface AvalonRoomShellModelInput extends Omit<
   | 'playerActions'
   | 'controlledSeat'
 > {
-  readonly state: AvalonState;
+  readonly state: AvalonView;
   readonly revision: number;
   readonly controlledSeat: number | null;
   readonly seatController: RoomSeatController;
@@ -709,7 +699,7 @@ export interface AvalonRoomShellModelInput extends Omit<
 }
 
 export interface AvalonHostManagementInput {
-  readonly state: AvalonState;
+  readonly state: AvalonView;
   readonly capabilities: Pick<
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
@@ -730,15 +720,15 @@ const AVALON_AUDIO_LOCK_EXEMPT_ACTION_KEYS: ReadonlySet<string> = new Set();
 function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAction {
   const { state } = input;
   return buildResetToLobbyAction({
-    category: state.phase.kind === 'ended' ? 'host' : 'danger',
-    confirmation: restartConfirmation(state.phase.kind === 'ended', {}),
+    category: state.phase === 'ended' ? 'host' : 'danger',
+    confirmation: restartConfirmation(state.phase === 'ended', {}),
     submit: (actionKey) =>
       input.submit(
         '重新开始',
         {
           type: 'avalon.game.restart',
           gameSequence: state.gameSequence,
-          wasEnded: state.phase.kind === 'ended',
+          wasEnded: state.phase === 'ended',
         },
         { actionKey },
       ),
@@ -748,14 +738,10 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
 function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction[] {
   const { state } = input;
   const actions: RoomHostAction[] = [];
-  if (state.phase.kind === 'lobby' || state.phase.kind === 'viewing')
+  if (state.phase === 'lobby' || state.phase === 'viewing')
     actions.push(buildMusicSettingsAction({ onPress: input.onMusicSettings }));
-  if (state.phase.kind === 'lobby' || state.phase.kind === 'ended') return actions;
-  if (
-    getAvalonViewingParticipants(state).some(
-      (participant) => participant.isBot && !state.roleViewedSeats.includes(participant.seat),
-    )
-  )
+  if (state.phase === 'lobby' || state.phase === 'ended') return actions;
+  if (state.bots.some((bot) => !bot.hasViewedRole))
     actions.push(
       buildMarkBotsViewedAction({
         viewedNoun: AVALON_VIEWED_NOUN,
@@ -767,13 +753,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
           ),
       }),
     );
-  const nightStep = state.phase.kind === 'night' ? state.phase.steps.current?.stepId : undefined;
-  if (
-    nightStep !== undefined &&
-    getAvalonNightParticipants(state.roles, nightStep).some(
-      (seat) => isBotSeat(state.roster, seat) && !hasViewedNightStep(state, nightStep, seat),
-    )
-  )
+  if (state.bots.some((bot) => bot.step !== null && !bot.nightConfirmed))
     actions.push(
       buildCommandHostAction(
         {
@@ -826,7 +806,7 @@ export function createAvalonHostManagement(
     roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
   if (capabilities.canClearSeats.isAllowed)
     roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
-  if (state.phase.kind === 'lobby') {
+  if (state.phase === 'lobby') {
     const occupiedSeatCount = getAvalonOccupiedSeatCount(state);
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
     const startDisabledReason = canStart
@@ -849,7 +829,7 @@ export function createAvalonHostManagement(
       actions: [assignAction, ...roomActions],
     });
   }
-  if (state.phase.kind === 'viewing') {
+  if (state.phase === 'viewing') {
     // 三段式中段：牌已发、对局未开始。全员查看齐后房主点「开始游戏」
     // 才进夜晚（引擎 begin 门同口径，这里先给禁用态与原因）。
     const progress = getAvalonViewingProgress(state);
@@ -878,13 +858,13 @@ export function createAvalonHostManagement(
     return applyLock({
       task: hostActionTask(HOST_ACTION_KEYS.startGame),
       pendingActionKeys:
-        hostSeat !== null && !state.roleViewedSeats.includes(hostSeat)
+        hostSeat !== null && state.unviewedRoleSeats.includes(hostSeat)
           ? []
           : [HOST_ACTION_KEYS.startGame],
       actions: [beginAction, ...roomActions],
     });
   }
-  if (state.phase.kind === 'ended') {
+  if (state.phase === 'ended') {
     return applyLock({
       task: hostMovesTask([{ actionKey: 'restart', standing: 'available' }]),
       pendingActionKeys: [],
@@ -913,11 +893,11 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
     gameType: 'avalon',
     isAudioPlaying: state.isAudioPlaying,
     seatSource,
-    phase: state.phase.kind,
+    phase: state.phase,
     // The step anchor: only the night phase carries a step (its three
     // confirmation steps, verbatim from the phase). Every other phase
     // kind is already the finest-grained state, so no step there.
-    step: state.phase.kind === 'night' ? (state.phase.steps.current?.stepId ?? null) : null,
+    step: state.nightStep,
     seatConfirmation: createRoomSeatConfirmationModel(input.seatController),
     profile: createRoomProfileCardModel({
       selection: input.profileSelection,

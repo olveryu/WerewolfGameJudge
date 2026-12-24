@@ -14,8 +14,12 @@ import type {
   AvalonPublicCommand,
   AvalonRoleId,
   AvalonState,
+  AvalonView,
 } from '@game-judge/game-engine/games/avalon/public';
-import { AVALON_BOARDS } from '@game-judge/game-engine/games/avalon/public';
+import {
+  AVALON_BOARDS,
+  projectAvalonStateForUser,
+} from '@game-judge/game-engine/games/avalon/public';
 import { NIGHT_END_AUDIO_KEY } from '@game-judge/game-engine/platform/audio';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, renderHook } from '@testing-library/react';
@@ -30,12 +34,17 @@ import { useAvalonAudioOrchestration } from '../useAvalonAudioOrchestration';
 
 const QUEUED_BATCH_ID = 1;
 
+function audioView(overrides: Partial<AvalonState>): AvalonView {
+  const state = buildAvalonTestState(overrides);
+  return projectAvalonStateForUser(state, state.hostUserId);
+}
+
 function queuedState(
   queue: readonly AudioEffect[],
   phase?: AvalonState['phase'],
   roles?: Record<number, AvalonRoleId>,
-): AvalonState {
-  return buildAvalonTestState({
+): AvalonView {
+  return audioView({
     ...(phase === undefined ? {} : { phase }),
     ...(roles === undefined ? {} : { roles }),
     pendingAudioEffects: queue,
@@ -58,11 +67,11 @@ function createFakeLink(
 ) {
   const initialState =
     mountedMidNarration === null
-      ? buildAvalonTestState({ audioBatchId: 0 })
+      ? audioView({ audioBatchId: 0 })
       : queuedState(queue, mountedMidNarration, roles);
   let revision = 1;
-  let settleAck: ((outcome: DispatchOutcome<AvalonState>) => void) | null = null;
-  const link = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
+  let settleAck: ((outcome: DispatchOutcome<AvalonView>) => void) | null = null;
+  const link = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
     readyLinkSnapshot(testIdentity('avalon'), createRoomSnapshot(initialState, revision)),
     () =>
       new Promise((resolve) => {
@@ -84,7 +93,7 @@ function createFakeLink(
       if (resolve === null) throw new Error('no ack in flight');
       settleAck = null;
       revision += 1;
-      const emptied = buildAvalonTestState({
+      const emptied = audioView({
         pendingAudioEffects: [],
         isAudioPlaying: false,
         audioBatchId: QUEUED_BATCH_ID,
@@ -265,7 +274,7 @@ describe('useAvalonAudioOrchestration ack reliability (AU-33)', () => {
   it('host re-entering a quiet night needs the gesture before a later batch plays', async () => {
     const queue: readonly AudioEffect[] = [{ audioKey: 'evil_reveal' }];
     const fake = createFakeLink(queue, FIRST_NIGHT_STEP);
-    const quietNight = buildAvalonTestState({
+    const quietNight = audioView({
       phase: FIRST_NIGHT_STEP,
       pendingAudioEffects: [],
       isAudioPlaying: false,

@@ -18,6 +18,7 @@ import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
 import { assertRoomKeyKind, pressKeySpec, pressRoomKey, testKeyGroup } from '@/test-utils/keyGroup';
 import {
   buildSecrethitlerPhaseStates,
+  secrethitlerTestScreen,
   sendSecrethitlerSeatCommand,
 } from '@/test-utils/secrethitlerState';
 import { alertStore, dismissAlert } from '@/utils/alert';
@@ -66,8 +67,7 @@ function fixture(phase: SecrethitlerState['phase']['kind']) {
 
 function props(state: SecrethitlerState, seat: number | null) {
   return {
-    state,
-    viewModel: getSecrethitlerViewModel(state, seat),
+    ...secrethitlerTestScreen(state, seat),
     controlledSeat: seat,
     submit: vi.fn(async () => true),
     closeAction: vi.fn(),
@@ -223,8 +223,7 @@ it('views first-night information through the shared confirmation and acknowledg
   const submit = vi.fn(async () => true);
   const { result } = renderHook(() =>
     useSecrethitlerNightInteraction({
-      state,
-      viewModel: getSecrethitlerViewModel(state, seat),
+      ...secrethitlerTestScreen(state, seat),
       userId: 'player',
       roomId: 'room',
       effectiveSeat: seat,
@@ -520,8 +519,7 @@ describe('first-night portrait for the host controlling a seat', () => {
     const seat = Number(seatKey);
     return renderHook(() =>
       useSecrethitlerNightInteraction({
-        state,
-        viewModel: getSecrethitlerViewModel(state, seat),
+        ...secrethitlerTestScreen(state, seat),
         userId: 'host',
         roomId: 'room',
         effectiveSeat: seat,

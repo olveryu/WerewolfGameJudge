@@ -1,14 +1,13 @@
 /** 秘密希特勒房间：全程保留共享座位表，公共身份配置可折叠。 */
 import './SecrethitlerRoomScreen.css';
 
-import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerOccupiedSeatCount,
   getSecrethitlerRoleCounts,
-  getSecrethitlerViewModel,
   type SecrethitlerPolicy,
-  type SecrethitlerState,
+  type SecrethitlerView,
   type SecrethitlerViewModel,
+  selectSecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -87,7 +86,7 @@ type SecrethitlerRoomScreenProps = GameRoomScreenProps<'secrethitler'> & {
   readonly session: SecrethitlerRoomSession;
   readonly audio: SecrethitlerAudioRuntime;
   /** 模块声明的本局复盘（defineClientGameModule 的 review）；房间只渲染这一份。 */
-  readonly review: RoomReviewContribution<SecrethitlerState>;
+  readonly review: RoomReviewContribution<SecrethitlerView>;
 };
 
 /** 使用平台入场生命周期处理直链、加入与重连。 */
@@ -224,9 +223,9 @@ function SecrethitlerRoomContent(
                   : {
                       ...screen,
                       state: actionState.content,
-                      viewModel: getSecrethitlerViewModel(
+                      viewModel: selectSecrethitlerViewModel(
                         actionState.content,
-                        screen.effectiveSeat,
+                        screen.controlledSeat,
                       ),
                     }
               }
@@ -259,9 +258,9 @@ export function SecrethitlerPublicResult({
   });
   const view = heldView.content;
   if (phase.kind !== 'publicResult' || view === null) return null;
-  const previous = phase.previous;
+  const previous = phase.previousKind;
   const voteResult = view.publicVoteResult;
-  if (previous.kind === 'voting' && voteResult === null)
+  if (previous === 'voting' && voteResult === null)
     throw new Error('Secret Hitler public vote result is missing from the view model');
   if (view.voteMode === 'public' && voteResult?.votes === null)
     throw new Error('Secret Hitler public ballots are missing from the view model');
@@ -284,7 +283,7 @@ export function SecrethitlerPublicResult({
       testId={TESTIDS.secrethitlerPublicResultDialog}
       actions={{ kind: 'auto', reason: 'The result advances to the next stage on its countdown.' }}
     >
-      {previous.kind === 'voting' && voteResult !== null && (
+      {previous === 'voting' && voteResult !== null && (
         <>
           <img
             crossOrigin="anonymous"
@@ -316,13 +315,13 @@ export function SecrethitlerPublicResult({
           )}
         </>
       )}
-      {previous.kind === 'legislativeChancellor' && phase.policy !== null && (
+      {previous === 'legislativeChancellor' && phase.policy !== null && (
         <>
           <PolicyResultImage policy={phase.policy} />
           <p className="secrethitler-result-summary">施行{policyLabel(phase.policy)}政策</p>
         </>
       )}
-      {previous.kind === 'vetoResponse' && (
+      {previous === 'vetoResponse' && (
         <p>
           总统<strong className="ink-focus">{phase.vetoApproved ? '同意' : '拒绝'}否决</strong>
         </p>
@@ -383,7 +382,7 @@ export function SecrethitlerInvestigationResult({
   const view = shown.content?.viewModel;
   const result = view?.myInvestigation;
   if (!shown.content || !view || result === null || result === undefined) return null;
-  const actionId = secrethitlerActionId(shown.content.state);
+  const { actionId } = shown.content.state;
   const acknowledge = commandSubmitKey(
     SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
     '确认调查结果',
@@ -442,7 +441,7 @@ export function SecrethitlerBoardInfo({
   state,
   embedded = false,
 }: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly embedded?: boolean;
 }) {
   const [previewRole, setPreviewRole] = useState<string | null>(null);
@@ -512,7 +511,7 @@ export function buildSecrethitlerBoardStatus({
   actionMessage,
   voteDialogOpen = false,
 }: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
   readonly actionMessage: string | null;
   readonly voteDialogOpen?: boolean;
@@ -542,7 +541,7 @@ export function buildSecrethitlerBoardStatus({
   };
 }
 
-function getMatchSummary(state: SecrethitlerState): string {
+function getMatchSummary(state: SecrethitlerView): string {
   const phase = state.phase;
   return phase.kind === 'ended'
     ? `${phase.winner === 'liberal' ? '自由派' : '法西斯阵营'}获胜`
@@ -560,7 +559,7 @@ export function SecrethitlerHistoryDialog({
 }: {
   readonly open: boolean;
   readonly onExitComplete: () => void;
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
   readonly mySeat: number | null;
   readonly onClose: () => void;

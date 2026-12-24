@@ -12,8 +12,10 @@ import {
   avalonEngine,
   type AvalonPublicCommand,
   type AvalonState,
+  type AvalonView,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -100,8 +102,9 @@ function nominateState(): AvalonState {
   return state;
 }
 
-function createFakeSession(state: AvalonState, userId: string) {
-  const session = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
+function createFakeSession(authority: AvalonState, userId: string) {
+  const state = projectAvalonStateForUser(authority, userId);
+  const session = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
     readyLinkSnapshot(testIdentity('avalon', { userId }), createRoomSnapshot(state, 1)),
     async () => successfulRoomCommand(state),
   );
@@ -240,7 +243,11 @@ describe('useAvalonRoomState nomination team pick', () => {
     const team = [0, 1];
     const old = result.current.teamPickKey('preselect', team);
     const next = { ...state, gameSequence: state.gameSequence + 1 };
-    act(() => session.publishRoom(createRoomSnapshot(next, 2)));
+    act(() =>
+      session.publishRoom(
+        createRoomSnapshot(projectAvalonStateForUser(next, mockAuth.currentUserId), 2),
+      ),
+    );
     expect(result.current.teamPickModal).toBeNull();
     await act(async () => {
       await old.action();
@@ -307,7 +314,7 @@ describe('useAvalonRoomState nomination team pick', () => {
     mockAuth.currentUserId = seatUserOf(state.leaderSeat);
     const { result, dispatch } = renderRoomState(state);
     dispatch.mockImplementationOnce(async () =>
-      rejectedRoomCommand<AvalonState>('avalon_team_size_invalid:2', 'command:propose'),
+      rejectedRoomCommand<AvalonView>('avalon_team_size_invalid:2', 'command:propose'),
     );
     act(() => {
       result.current.setTeamPickModal('final');

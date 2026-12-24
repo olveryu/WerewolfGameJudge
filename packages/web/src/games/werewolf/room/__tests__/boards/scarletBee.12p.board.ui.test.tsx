@@ -1,5 +1,4 @@
 import { sheriffCommand } from '@game-judge/game-engine/games/werewolf/public';
-import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, waitFor, within } from '@testing-library/react';
 
 import { getRequiredUiDialogTypes } from '@/games/werewolf/room/__tests__/harness/boardDialogCoverage';
@@ -8,6 +7,7 @@ import {
   mountBoardNightState,
   pressStepAction,
 } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { boardSnapshot } from '@/games/werewolf/room/__tests__/harness/boardTestUtils';
 import {
   createWerewolfRoomMock,
   mountWerewolfRoom,
@@ -146,7 +146,7 @@ describe('WerewolfRoomScreen UI: 猩红蜂舞', () => {
     expect(electionState.sheriffElection?.phase).not.toBe(state.sheriffElection?.phase);
     act(() =>
       mock.session.publishRoom(
-        createRoomSnapshot(
+        boardSnapshot(
           {
             ...electionState,
             roster: { ...electionState.roster, 7: { ...occupant, userId: TEST_USER_ID } },

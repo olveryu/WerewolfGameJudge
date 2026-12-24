@@ -34,6 +34,7 @@ import {
 } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { createSheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
 
 /** Ten seats: 1号 wolf, the rest villagers. */
@@ -82,7 +83,7 @@ function makeLocalState(
 
 function presentationOf(state: GameState) {
   const view = createSheriffElectionViewModel({
-    gameState: state,
+    gameState: werewolfSeatView(state, 0),
     effectiveSeat: 0,
     isHost: false,
   });
@@ -197,7 +198,7 @@ describe('sheriff presentation equivalence', () => {
       { kind: 'elected', sheriffSeat: 2 },
     );
     const view = createSheriffElectionViewModel({
-      gameState: state,
+      gameState: werewolfSeatView(state, 0),
       effectiveSeat: 0,
       isHost: false,
     });

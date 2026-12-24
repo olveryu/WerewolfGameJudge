@@ -12,11 +12,16 @@ import {
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
   isAvalonEvilRole,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 
-import { createAvalonHistorySummary } from '../avalonRoomAdapter';
+import { createAvalonHistorySummary as summarize } from '../avalonRoomAdapter';
+
+function createAvalonHistorySummary(state: AvalonState) {
+  return summarize(projectAvalonStateForUser(state, 'spectator'));
+}
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
 

@@ -4,6 +4,7 @@ import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 
 import { createSheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 const PLAYERS: GameState['players'] = {
@@ -45,7 +46,7 @@ describe('createSheriffElectionViewModel', () => {
     });
 
     const viewModel = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 0),
       effectiveSeat: 0,
       isHost: false,
     });
@@ -60,7 +61,7 @@ describe('createSheriffElectionViewModel', () => {
     });
 
     const unregisteredViewModel = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 2),
       effectiveSeat: 2,
       isHost: false,
     });
@@ -84,7 +85,7 @@ describe('createSheriffElectionViewModel', () => {
     });
 
     const viewModel = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 2),
       effectiveSeat: 2,
       isHost: false,
     });
@@ -111,7 +112,7 @@ describe('createSheriffElectionViewModel', () => {
     });
 
     const viewModel = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 2),
       effectiveSeat: 2,
       isHost: false,
     });
@@ -144,7 +145,7 @@ describe('createSheriffElectionViewModel', () => {
       });
 
       const viewModel = createSheriffElectionViewModel({
-        gameState,
+        gameState: werewolfSeatView(gameState, 0),
         effectiveSeat: 0,
         isHost: true,
       });
@@ -175,7 +176,7 @@ describe('createSheriffElectionViewModel', () => {
     });
 
     const viewModel = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 2),
       effectiveSeat: 2,
       isHost: false,
     });
@@ -217,7 +218,7 @@ describe('createSheriffElectionViewModel', () => {
     });
 
     const viewModel = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 0),
       effectiveSeat: 0,
       isHost: false,
     });
@@ -250,12 +251,12 @@ describe('createSheriffElectionViewModel', () => {
     });
 
     const losingCandidate = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 1),
       effectiveSeat: 1,
       isHost: false,
     });
     const tiedCandidate = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 2),
       effectiveSeat: 2,
       isHost: true,
     });
@@ -284,7 +285,7 @@ describe('createSheriffElectionViewModel', () => {
     });
 
     const viewModel = createSheriffElectionViewModel({
-      gameState,
+      gameState: werewolfSeatView(gameState, 3),
       effectiveSeat: 3,
       isHost: false,
     });

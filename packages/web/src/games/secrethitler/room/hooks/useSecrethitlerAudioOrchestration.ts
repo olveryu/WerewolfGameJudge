@@ -2,7 +2,7 @@ import type {
   AudioEffect,
   SecrethitlerCommand,
   SecrethitlerPhaseKind,
-  SecrethitlerState,
+  SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { useMemo } from 'react';
 
@@ -46,7 +46,7 @@ const SECRETHITLER_PHASE_BGM_LIFECYCLE = {
 } as const satisfies Record<SecrethitlerPhaseKind, RoomBgmLifecycle>;
 
 /** BGM lifecycle, shared with `useRoomBgmControl`; pending narration is always automatic. */
-export function resolveSecrethitlerBgmLifecycle(state: SecrethitlerState): RoomBgmLifecycle {
+export function resolveSecrethitlerBgmLifecycle(state: SecrethitlerView): RoomBgmLifecycle {
   return state.isAudioPlaying ? 'auto' : SECRETHITLER_PHASE_BGM_LIFECYCLE[state.phase.kind];
 }
 

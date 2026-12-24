@@ -8,9 +8,9 @@
  */
 
 import {
-  type GameState,
   GameStatus,
-  getWerewolfNightReview,
+  readWerewolfReview,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -18,11 +18,11 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { toWerewolfReviewDocument } from './toWerewolfReviewDocument';
 
 /** Whether the host has granted the review to at least one seated player. */
-export function isWerewolfReviewShared(state: GameState): boolean {
+export function isWerewolfReviewShared(state: WerewolfView): boolean {
   return (state.nightReviewAllowedSeats ?? []).some((seat) => state.roster[seat] !== undefined);
 }
 
-export const werewolfReview: RoomReviewContribution<GameState> = {
+export const werewolfReview: RoomReviewContribution<WerewolfView> = {
   resolve: ({ state, viewer, roomCode }) => {
     if (state.status !== GameStatus.Day && state.status !== GameStatus.Ended) {
       return { kind: 'notEnded' };
@@ -45,7 +45,7 @@ export const werewolfReview: RoomReviewContribution<GameState> = {
     return {
       kind: 'available',
       document: toWerewolfReviewDocument({
-        review: getWerewolfNightReview(state),
+        review: readWerewolfReview(state),
         roomCode,
         gameSequence: state.gameSequence,
       }),

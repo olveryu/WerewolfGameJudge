@@ -1,7 +1,7 @@
 import {
-  AVALON_STATE_CODEC,
+  AVALON_VIEW_CODEC,
   type AvalonPublicCommand,
-  type AvalonState,
+  type AvalonView,
 } from '@game-judge/game-engine/games/avalon/public';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { render, screen } from '@testing-library/react';
@@ -30,16 +30,16 @@ describe('defineClientGameModule', () => {
     function CustomConfigFlow({
       session,
     }: {
-      readonly session: RoomLink<AvalonState, AvalonPublicCommand>;
+      readonly session: RoomLink<AvalonView, AvalonPublicCommand>;
     }) {
       receivedSession = session;
       return <p>custom flow</p>;
     }
 
-    const createModule = defineClientGameModule<'avalon', AvalonState, AvalonPublicCommand>({
+    const createModule = defineClientGameModule<'avalon', AvalonView, AvalonPublicCommand>({
       gameType: 'avalon',
       home: avalonHome.mode,
-      stateCodec: AVALON_STATE_CODEC,
+      stateCodec: AVALON_VIEW_CODEC,
       navigation: avalonGameNavigation,
       RoomScreen: () => null,
       config: () => CustomConfigFlow,

@@ -2,7 +2,7 @@
  * useWerewolfRoomState — the Werewolf room, composed from the shared room
  * controllers plus the game's own night / day / host hooks.
  *
- * Order of truth: the ready session's `GameState` → the engine's
+ * Order of truth: the ready session's `WerewolfView` → the engine's
  * viewer-cropped `WerewolfViewModel` → the night interaction model →
  * the shell model. The screen renders what this hook returns and owns
  * nothing but screen-local toggles (skill preview, strategy sheet).
@@ -10,14 +10,13 @@
 
 import {
   type BoardNomination,
-  type GameState,
   GameStatus,
   getPlayerCount,
-  getWerewolfDaytimeAnnouncements,
   getWerewolfUserSeat,
-  getWerewolfViewModel,
-  readArmedDeadline,
+  readWerewolfView,
   type RoleId,
+  sheriffDecisionId,
+  type WerewolfView,
   type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
@@ -136,7 +135,7 @@ interface WerewolfBoardNominations {
 }
 
 export interface WerewolfRoomScreenState {
-  readonly state: GameState;
+  readonly state: WerewolfView;
   readonly viewModel: WerewolfViewModel;
   readonly shellModel: RoomShellModel;
   readonly roomCode: string;
@@ -167,13 +166,13 @@ export interface WerewolfRoomScreenState {
   readonly boardNominations: WerewolfBoardNominations;
 }
 
-const resolveWerewolfSeatTapIntent = createRoomSeatTapIntentResolver<GameState>((state, seat) =>
+const resolveWerewolfSeatTapIntent = createRoomSeatTapIntentResolver<WerewolfView>((state, seat) =>
   getRoomProfileTarget(state.roster, seat),
 );
 
-function buildLastNightInfo(state: GameState) {
+function buildLastNightInfo(state: WerewolfView) {
   const deaths = state.lastNightDeaths ?? [];
-  const announcements = getWerewolfDaytimeAnnouncements(state)
+  const announcements = state.display.announcements
     .filter((announcement) => announcement.timing === 'beforeSheriff')
     .map((announcement) => announcement.message);
   return {
@@ -188,7 +187,7 @@ function buildLastNightInfo(state: GameState) {
 export function useWerewolfRoomState(
   props: GameRoomScreenProps<'werewolf'> & {
     readonly session: WerewolfRoomSession;
-    readonly review: RoomReviewContribution<GameState>;
+    readonly review: RoomReviewContribution<WerewolfView>;
     readonly entryController: RoomEntryController;
     readonly audio: WerewolfAudioRuntime;
   },
@@ -215,7 +214,7 @@ export function useWerewolfRoomState(
   });
   const { controlledSeat, effectiveSeat } = bots;
   const viewModel = useMemo(
-    () => getWerewolfViewModel(state, { seat: effectiveSeat, isHost }),
+    () => readWerewolfView(state, { seat: effectiveSeat, isHost }),
     [effectiveSeat, isHost, state],
   );
 
@@ -273,9 +272,9 @@ export function useWerewolfRoomState(
   // the server settles the deadline (werewolf.settle.due); no client
   // sends expiry. isOverdue is the host self-rescue's shared decision:
   // deadline passed and the grace elapsed.
-  const armedDeadline = readArmedDeadline(state);
+  const { deadlineAt } = state.display;
   const { remainingSeconds, isOverdue } = useStageDeadline({
-    deadlineAt: armedDeadline?.deadlineAt ?? null,
+    deadlineAt,
   });
 
   // ── Night ──
@@ -313,7 +312,7 @@ export function useWerewolfRoomState(
     gameState: state,
     effectiveSeat,
     isHost,
-    deadlineAt: armedDeadline?.deadlineAt ?? null,
+    deadlineAt,
     submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
   });
   // 警长详情 is the election's record: it opens once a round has settled (design A8, §14.4).
@@ -326,9 +325,13 @@ export function useWerewolfRoomState(
       sheriffElectionPanel !== null && hasSheriffSettledRecord(sheriffElectionPanel),
   });
   const canSheriffVote = sheriffElectionPanel?.view.canVote === true;
+  const decisionId = state.sheriffElection
+    ? sheriffDecisionId(state)
+    : `${state.gameSequence}:${viewModel.step?.serial ?? 0}`;
   // The ballot closes with the vote (a reveal, a runoff's start); a later vote opens it afresh.
   const sheriffVote = useGatedPanel({
     isGateOpen: canSheriffVote,
+    decisionId: JSON.stringify([room.roomId, decisionId, user.id, effectiveSeat]),
     scope: { gameType: 'werewolf', phase: status },
     actionKey: SHERIFF_OPEN_VOTE_KEY,
     onClosedByGate: () =>
@@ -494,7 +497,7 @@ export function useWerewolfRoomState(
     },
     announcements:
       isHost && (status === GameStatus.Day || status === GameStatus.Ended)
-        ? getWerewolfDaytimeAnnouncements(state).filter(
+        ? state.display.announcements.filter(
             (announcement) => announcement.timing !== 'beforeSheriff',
           )
         : [],
@@ -504,12 +507,19 @@ export function useWerewolfRoomState(
   // A submitted vote (including abstention) remains editable but no longer awaits a response.
   const voted =
     effectiveSeat !== null && viewModel.stepSeatStatuses[effectiveSeat]?.kind === 'vote';
-  useRoomActionReadiness(shellModel, room.roomId, revision, voted ? null : night.readiness);
+  const interactionTask = useRoomActionReadiness(
+    shellModel,
+    room.roomId,
+    revision,
+    voted ? null : night.readiness,
+    decisionId,
+    ready.bindTask,
+  );
 
   return {
     state,
     viewModel,
-    shellModel,
+    shellModel: { ...shellModel, interactionTask },
     roomCode,
     userId: user.id,
     roomId: room.roomId,

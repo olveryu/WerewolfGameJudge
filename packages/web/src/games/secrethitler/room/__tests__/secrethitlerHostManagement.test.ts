@@ -1,4 +1,5 @@
 import {
+  projectSecrethitlerStateForUser,
   SECRETHITLER_PHASES,
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
@@ -22,7 +23,7 @@ const denied = { isAllowed: false, reason: null } as const;
 
 function model(state: SecrethitlerState) {
   return createSecrethitlerHostManagement({
-    state,
+    state: projectSecrethitlerStateForUser(state, 'host'),
     submit,
     onMusicSettings: music,
     capabilities: {

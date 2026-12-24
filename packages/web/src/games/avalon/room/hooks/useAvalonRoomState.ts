@@ -2,15 +2,14 @@
  * 组装共享房间控制器；阿瓦隆只负责阶段、机器人接管与开始游戏。
  */
 
-import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   type AvalonPublicCommand,
   type AvalonRoleId,
-  type AvalonState,
+  type AvalonView,
   type AvalonViewModel,
+  getAvalonActingView,
   getAvalonOccupiedSeatCount,
   getAvalonUserSeat,
-  getAvalonViewModel,
   isBotSeat,
 } from '@game-judge/game-engine/games/avalon/public';
 import {
@@ -87,7 +86,7 @@ import { type AvalonSeatPicking, useAvalonSeatPicking } from './useAvalonSeatPic
  * 领域推导全部在本 hook 内组装，Screen 只消费本接口渲染。
  */
 export interface AvalonRoomScreenState {
-  readonly state: AvalonState;
+  readonly state: AvalonView;
   readonly shellModel: RoomShellModel;
   /** 当前视角的阶段视图模型；大厅阶段为 null（原在 Screen 内推导，P-2b 下沉）。 */
   readonly viewModel: AvalonViewModel | null;
@@ -100,7 +99,7 @@ export interface AvalonRoomScreenState {
   readonly bgm: RoomBgmControlState;
   /** 房主重连后的播报续播门（平台 useRoomAudioResume）。 */
   readonly audioResume: RoomAudioResume;
-  readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
+  readonly submit: ReadyRoomSession<AvalonView, AvalonPublicCommand>['submit'];
   /** 组队选人弹窗开关：null 关闭，preselect / final 为两段 modal。 */
   readonly teamPickModal: AvalonTeamPickKind | null;
   readonly teamPickOpening: number;
@@ -151,16 +150,14 @@ export function useAvalonRoomState(
   props: GameRoomScreenProps<'avalon'> & {
     readonly session: AvalonRoomSession;
     /** 模块声明的复盘贡献：房间只渲染这一份复盘。 */
-    readonly review: RoomReviewContribution<AvalonState>;
+    readonly review: RoomReviewContribution<AvalonView>;
     readonly entryController: RoomEntryController;
     readonly audio: AvalonAudioRuntime;
   },
 ): AvalonRoomScreenState {
   const { session, room, entryController, audio } = props;
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getAvalonRoomCommandFailureMessage,
-  );
+  const { user, state, revision, bindTask, submit, commands, submitOperation } =
+    useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
   useWarmImages(avalonRoomImages(state.config), 'avalon room', 'current');
   const isHost = state.hostUserId === user.id;
   useEffect(() => {
@@ -191,7 +188,7 @@ export function useAvalonRoomState(
     roomId: room.roomId,
     roomCode: room.roomCode,
   });
-  const isLobby = state.phase.kind === 'lobby';
+  const isLobby = state.phase === 'lobby';
   const [rolePreviewId, setRolePreviewId] = useState<AvalonRoleId | null>(null);
   // 阶段弹窗开关（投票 / 出牌 / 湖仙确认）与提前刺杀选人模式：开关住在
   // hook，底部动作区的入口与 Screen 共用同一状态。
@@ -234,8 +231,8 @@ export function useAvalonRoomState(
     effectiveSeat,
     identityKey: isLobby ? null : state.gameSequence,
     hasViewed:
-      state.phase.kind === 'ended' ||
-      (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
+      state.phase === 'ended' ||
+      (effectiveSeat !== null && !state.unviewedRoleSeats.includes(effectiveSeat)),
     submitViewed: (actionKey) =>
       submit(
         '查看身份',
@@ -245,11 +242,11 @@ export function useAvalonRoomState(
   });
   // 组队选人 modal 开关：选人与确认都在 modal 里做（见 confirmTeamPick）。
   const [teamPickModal, setTeamPickModal] = useState<AvalonTeamPickKind | null>(null);
-  const actionId = avalonActionId(state);
+  const { actionId } = state;
   const teamStep =
-    state.phase.kind !== 'nominate'
+    state.preselectedSeats === null
       ? null
-      : state.phase.preselectedSeats.length === 0
+      : state.preselectedSeats.length === 0
         ? 'preselect'
         : 'final';
   const actionScope = `${actionId}:${effectiveSeat}:${teamStep}`;
@@ -261,19 +258,17 @@ export function useAvalonRoomState(
   // 同时排下 avalon.settle.due，Worker 到点以系统身份内部结算）；任何手机都不发 expire。
   // isOverdue 是房主自救的共享判定（D3 follow-up）：截止后宽限期已过、结算仍未到达。
   const phaseDeadlineAt =
-    state.phase.kind === 'voteResult' || state.phase.kind === 'questResult'
-      ? state.phase.deadlineAt
-      : null;
+    state.phase === 'voteResult' || state.phase === 'questResult' ? state.deadlineAt : null;
   const { remainingSeconds: phaseRemainingSeconds, isOverdue } = useStageDeadline({
     deadlineAt: phaseDeadlineAt,
   });
   const capabilities: RoomCapabilities = {
     ...setupCapabilities,
-    canShareRoom: createShareRoomCapability(isLobby || state.phase.kind === 'viewing', share.open),
+    canShareRoom: createShareRoomCapability(isLobby || state.phase === 'viewing', share.open),
     canTakeOverBots: bots.capability,
   };
   const viewModel = useMemo(
-    () => (isLobby ? null : getAvalonViewModel(state, effectiveSeat)),
+    () => (isLobby ? null : getAvalonActingView(state, effectiveSeat)),
     [effectiveSeat, isLobby, state],
   );
   const seatPicking = useAvalonSeatPicking({ viewModel, strikePickMode, setStrikePickMode });
@@ -290,7 +285,7 @@ export function useAvalonRoomState(
   const hasSettledRecord = !isLobby && hasAvalonSettledRecord(state);
   const history = useRoundRecordPanel({
     roomCode: room.roomCode,
-    scope: { gameType: 'avalon', phase: state.phase.kind },
+    scope: { gameType: 'avalon', phase: state.phase },
     actionKey: AVALON_HISTORY_KEY,
     label: '对局记录',
     hasSettledRecord,
@@ -390,10 +385,17 @@ export function useAvalonRoomState(
     buildHostManagement,
     releaseBot: bots.release,
   });
-  useRoomActionReadiness(shellModel, room.roomId, revision, nightInteraction.readiness);
+  const interactionTask = useRoomActionReadiness(
+    shellModel,
+    room.roomId,
+    revision,
+    nightInteraction.readiness,
+    actionId,
+    bindTask,
+  );
   return {
     state,
-    shellModel,
+    shellModel: { ...shellModel, interactionTask },
     viewModel,
     nightZone: {
       interaction: nightInteraction.interaction,

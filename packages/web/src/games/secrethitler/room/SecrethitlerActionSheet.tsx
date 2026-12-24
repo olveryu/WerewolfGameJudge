@@ -2,10 +2,7 @@ import type {
   SecrethitlerCommand,
   SecrethitlerVote,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import {
-  SECRETHITLER_POLICY_PEEK_COUNT,
-  secrethitlerActionId,
-} from '@game-judge/game-engine/games/secrethitler/public';
+import { SECRETHITLER_POLICY_PEEK_COUNT } from '@game-judge/game-engine/games/secrethitler/public';
 import type { ReactNode } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
@@ -58,7 +55,7 @@ export function SecrethitlerActionSheet({
     deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
     refreshIntervalMs: 100,
   });
-  const actionId = secrethitlerActionId(screen.state);
+  const { actionId } = screen.state;
   const { openingKey, isCurrentPicker } = usePickerLifetime(
     open && screen.state.phase.kind === 'election'
       ? secrethitlerActionScope(screen.state, view?.mySeat ?? null)

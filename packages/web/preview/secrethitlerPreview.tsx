@@ -1,4 +1,5 @@
 import {
+  projectSecrethitlerStateForUser,
   secrethitlerEngine,
   type SecrethitlerPhaseKind,
 } from '@game-judge/game-engine/games/secrethitler/public';
@@ -83,7 +84,7 @@ function PreviewRoutes({
         initialState: state,
         identity: { room, userId },
         engine: secrethitlerEngine,
-        project: (authorityState) => authorityState,
+        project: (authorityState) => projectSecrethitlerStateForUser(authorityState, userId),
       }),
     [state, userId],
   );

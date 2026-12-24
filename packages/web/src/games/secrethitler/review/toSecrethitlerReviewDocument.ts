@@ -1,7 +1,6 @@
-import {
-  getSecrethitlerViewModel,
-  type SecrethitlerState,
-  type SecrethitlerViewModel,
+import type {
+  SecrethitlerView,
+  SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
@@ -84,13 +83,13 @@ function historyBlocks(view: SecrethitlerViewModel): readonly ReviewBlock[] {
 
 /** Builds the ended round's public verdict, identities and complete public action facts. */
 export function toSecrethitlerReviewDocument(input: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly roomCode: string;
 }): RoomReviewDocument {
   const { state, roomCode } = input;
   if (state.phase.kind !== 'ended')
     throw new Error(`[FAIL-FAST] Secrethitler review built in phase ${state.phase.kind}`);
-  const view = getSecrethitlerViewModel(state, null);
+  const view = state.model;
   const winner = state.phase.winner;
   return {
     roundKey: `game-${state.gameSequence}`,
@@ -132,9 +131,9 @@ export function toSecrethitlerReviewDocument(input: {
                 seatTone: faction === 'liberal' ? 'good' : 'evil',
                 name: player.displayName,
                 role: getSecrethitlerIdentityName(player.identity),
-                status: `${won ? '获胜' : '落败'}${state.livingSeats.includes(player.seat) ? '' : ' · 已处决'}`,
+                status: `${won ? '获胜' : '落败'}${view.livingSeats.includes(player.seat) ? '' : ' · 已处决'}`,
                 statusTone: won ? 'highlight' : 'muted',
-                isOut: !state.livingSeats.includes(player.seat),
+                isOut: !view.livingSeats.includes(player.seat),
               };
             }),
           },

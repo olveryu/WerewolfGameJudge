@@ -5,6 +5,7 @@
  * - the MVP picker never survives a new deal.
  */
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
+import { projectWerewolfStateForUser } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 
@@ -33,6 +34,7 @@ function endedState(overrides: Partial<GameState> = {}): GameState {
     status: GameStatus.Ended,
     roleRevealRandomNonce: 'nonce-1',
     startingParticipants: [{ userId: 'u1', seat: 0 }],
+    players: { 0: { seat: 0, role: 'villager' } },
     roster: { 0: { seat: 0, userId: 'u1', profile: { displayName: '甲' } } },
     ...overrides,
   });
@@ -42,7 +44,12 @@ function renderFlow(state: GameState) {
   const submit = vi.fn<WerewolfSubmit>(async () => true);
   const audio = createAudio();
   const view = renderHook(
-    (props: { state: GameState }) => useWerewolfHostFlow({ state: props.state, submit, audio }),
+    (props: { state: GameState }) =>
+      useWerewolfHostFlow({
+        state: projectWerewolfStateForUser(props.state, props.state.hostUserId),
+        submit,
+        audio,
+      }),
     { initialProps: { state } },
   );
   return { ...view, submit, audio };

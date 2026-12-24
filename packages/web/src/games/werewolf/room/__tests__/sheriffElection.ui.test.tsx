@@ -2,7 +2,6 @@
 
 import type { SheriffElectionState } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus, sheriffDecisionId } from '@game-judge/game-engine/games/werewolf/public';
-import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 
 import {
@@ -15,6 +14,7 @@ import {
   recordAlerts,
   RoomScreenTestHarness,
 } from '@/games/werewolf/room/__tests__/harness';
+import { boardSnapshot } from '@/games/werewolf/room/__tests__/harness/boardTestUtils';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));
@@ -80,7 +80,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       next: { kind: 'final', result: { kind: 'elected', sheriffSeat: 0 } },
     };
     act(() =>
-      mock.session.publishRoom(createRoomSnapshot({ ...mock.state, sheriffElection: result }, 2)),
+      mock.session.publishRoom(boardSnapshot({ ...mock.state, sheriffElection: result }, 2)),
     );
     const dialog = await screen.findByRole('dialog', { name: '警长竞选结果' });
     expect(dialog).toHaveTextContent('当选警长');
@@ -91,7 +91,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(screen.getByRole('dialog', { name: '警长竞选结果' })).toBeInTheDocument();
     act(() =>
       mock.session.publishRoom(
-        createRoomSnapshot(
+        boardSnapshot(
           {
             ...mock.state,
             status: GameStatus.Ended,
@@ -273,7 +273,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
         );
         act(() =>
           mock.session.publishRoom(
-            createRoomSnapshot({ ...mock.state, lastNightInfoConfirmed: true }, 2),
+            boardSnapshot({ ...mock.state, lastNightInfoConfirmed: true }, 2),
           ),
         );
         const hostHand = within(screen.getByTestId(TESTIDS.roomActionZone));
@@ -448,9 +448,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       await harness.pressButton('查看');
       await harness.pressButton('知道了');
       act(() =>
-        mock.session.publishRoom(
-          createRoomSnapshot({ ...mock.state, lastNightInfoConfirmed: true }, 2),
-        ),
+        mock.session.publishRoom(boardSnapshot({ ...mock.state, lastNightInfoConfirmed: true }, 2)),
       );
       await click(screen.getByTestId(TESTIDS.shareReviewButton));
       const picker = await screen.findByTestId(TESTIDS.shareReviewModal);
