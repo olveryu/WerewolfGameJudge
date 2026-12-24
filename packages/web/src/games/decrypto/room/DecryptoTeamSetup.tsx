@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { pressSubmitKey, useKeyGroupContext } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
@@ -15,7 +16,6 @@ import { PlacedHeading } from '@/components/SectionHeading';
 import { Select } from '@/components/Select';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
-import IconSwapHorizontal from '~icons/ion/swap-horizontal';
 
 import { DECRYPTO_TEAM_NAMES as teamNames } from '../model/decryptoTask';
 import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
@@ -76,7 +76,7 @@ function TeamMember({
           <IconButton
             variant="plain"
             label={`将 ${seatLabel(player)} 移到另一队`}
-            icon={<IconSwapHorizontal aria-hidden />}
+            icon={<InkIcon name="swap" />}
             // A team at its minimum keeps the key focusable: its press says why it cannot move.
             {...(canMove ? { submit: move } : { onClick: () => setShowMoveNotice(true) })}
             aria-disabled={!canMove || undefined}

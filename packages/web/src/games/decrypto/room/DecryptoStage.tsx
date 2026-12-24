@@ -12,12 +12,12 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { ReadingRows } from '@/components/ReadingRows';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { TESTIDS } from '@/testids';
-import IconTrophy from '~icons/ion/trophy';
 
 import { decryptoCluesByNumber } from '../model/decryptoNotes';
 import {
@@ -204,7 +204,7 @@ function Ended({
     >
       <div className="decrypto-ended">
         <div className="decrypto-ended-card" data-tint={winner ?? undefined}>
-          <IconTrophy className="decrypto-ended-trophy" aria-hidden />
+          <InkIcon name="trophy" className="decrypto-ended-trophy" />
           <PlacedHeading className="decrypto-ended-headline" data-testid={TESTIDS.decryptoOutcome}>
             {task.sentence}
           </PlacedHeading>

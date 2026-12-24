@@ -20,8 +20,6 @@ import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { WholeTermsText } from '@/components/WholeTermsText';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import { TESTIDS } from '@/testids';
-import IconHourglassOutline from '~icons/ion/hourglass-outline';
-import IconPeopleOutline from '~icons/ion/people-outline';
 
 import {
   AVALON_INTERRUPTED_LABEL,
@@ -72,7 +70,7 @@ function AvalonQuestBanner({
   readonly ended: boolean;
 }) {
   const questLabel = formatAvalonQuestLabel(record.round);
-  let icon: ReactElement = <IconPeopleOutline aria-hidden />;
+  let icon: ReactElement = <InkIcon name="group" />;
   let title = `${questLabel} · 组队投票中`;
   let subtitle =
     record.currentProposal !== null
@@ -97,7 +95,7 @@ function AvalonQuestBanner({
     title = `${questLabel} · ${AVALON_INTERRUPTED_LABEL}`;
     subtitle = AVALON_INTERRUPTED_NOTE;
   } else if (record.questProgress !== null) {
-    icon = <IconHourglassOutline aria-hidden />;
+    icon = <InkIcon name="time" />;
     title = `${questLabel} · 任务执行中`;
     subtitle = `已出牌 ${record.questProgress.playedCount}/${record.questProgress.teamSize}`;
   }
@@ -179,7 +177,7 @@ export function AvalonRecordRound({
               data-testid={`${prefix}-current-proposal-${record.round}`}
             >
               <p className="avalon-current-proposal-header">
-                <IconHourglassOutline className="avalon-current-proposal-icon" aria-hidden />
+                <InkIcon name="time" className="avalon-current-proposal-icon" />
                 <span>
                   第{record.proposals.length + 1}次提案 · 进行中（已投 {currentProposal.castCount}/
                   {currentProposal.totalCount}）

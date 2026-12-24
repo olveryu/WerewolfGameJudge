@@ -10,7 +10,6 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import { InkIcon } from '@/components/InkIcon';
-import IconCreateOutline from '~icons/ion/create-outline';
 
 import { DECRYPTO_TEAM_NAMES, isDecryptoGuessDone } from '../model/decryptoTask';
 import type { DecryptoPlayingView } from './decryptoPlayingView';
@@ -110,7 +109,7 @@ export function DecryptoTeamCard({
               <span className="decrypto-team-card-member" aria-hidden>
                 {member.displayName}
               </span>
-              {isEncryptor && <IconCreateOutline aria-hidden />}
+              {isEncryptor && <InkIcon name="pen" />}
             </li>
           );
         })}

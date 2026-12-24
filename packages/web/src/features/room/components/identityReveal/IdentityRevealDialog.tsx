@@ -23,6 +23,7 @@ import { type AnimationEvent, type RefObject, useEffect, useId, useRef, useState
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
 import { useSubmitKey } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
@@ -31,7 +32,6 @@ import { decodedImage } from '@/platform/assets/preload';
 import { TESTIDS } from '@/testids';
 import { createCorsImage } from '@/utils/corsImage';
 import { assetLog, log } from '@/utils/logger';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
 import type { DescriptionField } from '../../model/DescriptionField';
 import { IdentitySkillBox } from './IdentitySkillBox';
@@ -764,7 +764,7 @@ function IntroKeys({
             onClick={onAskAI}
             data-testid={TESTIDS.roleIntroAskAIButton}
           >
-            <IconSparklesOutline aria-hidden />
+            <InkIcon name="spark" />
             AI 攻略
           </Button>
         </span>

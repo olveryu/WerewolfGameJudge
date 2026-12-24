@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router';
 import compass from '@/assets/journal/compass.svg';
 import flag from '@/assets/journal/flag.svg';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import {
@@ -45,8 +46,6 @@ import type { AvalonAudioRuntime } from '@/games/avalon/audio/AvalonAudioPlayer'
 import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
 import type { AvalonRoomSession } from '@/games/avalon/model/AvalonRoomSession';
 import { TESTIDS } from '@/testids';
-import IconMusicalNotes from '~icons/ion/musical-notes';
-import IconPause from '~icons/ion/pause';
 
 import { AvalonQuestPlan } from '../components/AvalonQuestPlan';
 import { toAvalonRoleIntro } from '../components/AvalonRoleCardAdapter';
@@ -398,9 +397,7 @@ function AvalonRoomContent(
           <IconButton
             active={screen.bgm.isBgmPlaying}
             label={screen.bgm.isBgmPlaying ? '暂停音乐' : '播放音乐'}
-            icon={
-              screen.bgm.isBgmPlaying ? <IconPause aria-hidden /> : <IconMusicalNotes aria-hidden />
-            }
+            icon={<InkIcon name={screen.bgm.isBgmPlaying ? 'pause' : 'treble'} />}
             onClick={screen.bgm.isBgmPlaying ? screen.bgm.stopBgm : screen.bgm.playBgm}
             data-testid={TESTIDS.bgmToggleButton}
           />

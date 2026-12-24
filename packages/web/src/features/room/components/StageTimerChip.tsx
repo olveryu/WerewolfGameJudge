@@ -2,14 +2,13 @@
 
 import './StageTimerChip.css';
 
+import { InkIcon } from '@/components/InkIcon';
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import {
   ROOM_STAGE_URGENT_SECONDS,
   type RoomStageTimerModel,
 } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
-import IconSyncOutline from '~icons/ion/sync-outline';
-import IconTimeOutline from '~icons/ion/time-outline';
 
 /** What the countdown shows and says: 不限时 untimed, 切换中 once the deadline passed. */
 function describeCountdown(remainingSeconds: number | null): {
@@ -47,7 +46,7 @@ export function StageTimerChip({
       aria-label={`${timer.label}${spoken}`}
       data-testid={TESTIDS.roomStageTimer}
     >
-      {remaining === 0 ? <IconSyncOutline aria-hidden /> : <IconTimeOutline aria-hidden />}
+      <InkIcon name={remaining === 0 ? 'loop' : 'time'} />
       <span aria-hidden>{shown}</span>
     </span>
   );

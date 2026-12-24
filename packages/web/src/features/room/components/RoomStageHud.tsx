@@ -36,7 +36,6 @@ import {
 } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
 import { log } from '@/utils/logger';
-import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
 import { SettlementTime } from './StageSettleCountdown';
@@ -262,7 +261,7 @@ function ControlledSeatChip({
       aria-label={`正在操控 ${model.seat + 1} 号位（${model.displayName}）`}
       data-testid={TESTIDS.controlledSeatBanner}
     >
-      <IconGameControllerOutline aria-hidden />
+      <InkIcon name="game" />
       {collapsible ? (
         <CompactText full={label} compact={String(model.seat + 1)} spoken={label} />
       ) : (

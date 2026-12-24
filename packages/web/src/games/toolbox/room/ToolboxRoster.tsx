@@ -6,7 +6,6 @@ import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
-import IconPersonRemoveOutline from '~icons/ion/person-remove-outline';
 
 export interface ToolboxRosterMember {
   readonly id: string;
@@ -69,7 +68,7 @@ export function ToolboxRoster({
                           size="sm"
                           variant="plain"
                           label={`移除 ${member.name} 的入座`}
-                          icon={<IconPersonRemoveOutline aria-hidden />}
+                          icon={<InkIcon name="remove" />}
                           submit={removeKey(member.id)}
                         />
                       </span>

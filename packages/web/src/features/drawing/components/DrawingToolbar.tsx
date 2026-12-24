@@ -9,27 +9,18 @@
 import './DrawingToolbar.css';
 
 import { ColorPicker, parseColor } from '@ark-ui/react/color-picker';
-import type { ComponentType, CSSProperties, SVGProps } from 'react';
+import type { CSSProperties } from 'react';
 import { useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { BottomSheet, SheetTitle } from '@/components/BottomSheet';
-import { InkIcon } from '@/components/InkIcon';
+import { InkIcon, type InkIconName } from '@/components/InkIcon';
 import { isSheetDocked } from '@/components/sheetSize';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 import { readWindowSize, useViewportWidth } from '@/theme/windowClass';
-import IconAdd from '~icons/ion/add';
-import IconBackspaceOutline from '~icons/ion/backspace-outline';
-import IconColorFillOutline from '~icons/ion/color-fill-outline';
-import IconEllipse from '~icons/ion/ellipse';
-import IconEllipseOutline from '~icons/ion/ellipse-outline';
-import IconRemoveOutline from '~icons/ion/remove-outline';
-import IconSquareOutline from '~icons/ion/square-outline';
 
 import type { DrawingTool } from '../model/drawing';
-
-type ToolbarIcon = ComponentType<SVGProps<SVGSVGElement>> | 'brush' | 'back' | 'next' | 'trash';
 
 /** One preset colour shown as a swatch. */
 export interface DrawingPaletteEntry {
@@ -58,15 +49,15 @@ export interface DrawingToolbarProps {
 
 const TOOL_OPTIONS = [
   { tool: 'brush', label: '画笔', icon: 'brush' },
-  { tool: 'eraser', label: '橡皮', icon: IconBackspaceOutline },
-  { tool: 'line', label: '直线', icon: IconRemoveOutline },
-  { tool: 'rectangle', label: '矩形', icon: IconSquareOutline },
-  { tool: 'ellipse', label: '椭圆', icon: IconEllipseOutline },
-  { tool: 'fill', label: '填充', icon: IconColorFillOutline },
+  { tool: 'eraser', label: '橡皮', icon: 'eraser' },
+  { tool: 'line', label: '直线', icon: 'line' },
+  { tool: 'rectangle', label: '矩形', icon: 'rectangle' },
+  { tool: 'ellipse', label: '椭圆', icon: 'ellipse' },
+  { tool: 'fill', label: '填充', icon: 'fill' },
 ] as const satisfies readonly {
   readonly tool: DrawingTool;
   readonly label: string;
-  readonly icon: ToolbarIcon;
+  readonly icon: InkIconName;
 }[];
 
 const RECENT_COLOR_COUNT = 5;
@@ -90,7 +81,7 @@ function isDarkColor(value: string): boolean {
 function ToolButton({
   label,
   caption,
-  icon: toolIcon,
+  icon,
   isSelected = false,
   disabled,
   testId,
@@ -98,13 +89,12 @@ function ToolButton({
 }: {
   readonly label: string;
   readonly caption: string;
-  readonly icon: ToolbarIcon;
+  readonly icon: InkIconName;
   readonly isSelected?: boolean;
   readonly disabled: boolean;
   readonly testId: string;
   readonly onClick: () => void;
 }) {
-  const ToolIcon = toolIcon;
   return (
     <button
       type="button"
@@ -118,11 +108,7 @@ function ToolButton({
       disabled={disabled}
       onClick={onClick}
     >
-      {typeof ToolIcon === 'string' ? (
-        <InkIcon name={ToolIcon} className="drawing-toolbar-icon" />
-      ) : (
-        <ToolIcon aria-hidden className="drawing-toolbar-icon" />
-      )}
+      <InkIcon name={icon} className="drawing-toolbar-icon" />
       <span className="drawing-toolbar-caption">{caption}</span>
     </button>
   );
@@ -284,7 +270,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
       <ToolButton
         label={`选择粗细，当前 ${props.strokeWidth} 像素`}
         caption="粗细"
-        icon={IconEllipse}
+        icon="weight"
         disabled={disabled}
         testId={TESTIDS.drawingToolbarWidthButton}
         onClick={() => setActivePanel('width')}
@@ -381,7 +367,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                       data-testid={TESTIDS.drawingToolbarCustomColorButton}
                       onClick={() => setIsColorPickerVisible(true)}
                     >
-                      <IconAdd aria-hidden />
+                      <InkIcon name="plus" />
                     </button>
                   </div>
                   {recentColors.length > 0 && (

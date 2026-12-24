@@ -4,7 +4,7 @@ import './GalleryRelayEntry.css';
 
 import type { ReactNode } from 'react';
 
-import IconPersonOutline from '~icons/ion/person-outline';
+import { InkIcon } from '@/components/InkIcon';
 
 /**
  * One relay step of a gallery chain: its step number in a dot on the chain's rail, the game's
@@ -54,7 +54,7 @@ export function GalleryRelayEntry({
       <div className="gallery-relay-entry-body">
         <div className="gallery-relay-entry-content">{content}</div>
         <p className="gallery-relay-entry-byline">
-          <IconPersonOutline aria-hidden />
+          <InkIcon name="profile" />
           <span className="gallery-relay-entry-author">{author}</span>
           {label !== undefined && <span className="gallery-relay-entry-label">{label}</span>}
         </p>

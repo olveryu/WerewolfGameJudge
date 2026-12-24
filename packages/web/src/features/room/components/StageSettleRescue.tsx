@@ -15,9 +15,9 @@
 import './StageSettleRescue.css';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
-import IconRefreshOutline from '~icons/ion/refresh-outline';
 
 interface StageSettleRescueProps {
   /** Remaining whole seconds; null without a deadline. */
@@ -56,7 +56,7 @@ export function StageSettleRescue({
             submit={retryKey}
             data-testid={TESTIDS.stageSettleRescueRetryButton}
           >
-            <IconRefreshOutline aria-hidden />
+            <InkIcon name="loop" />
             重新推进
           </Button>
         ) : (
