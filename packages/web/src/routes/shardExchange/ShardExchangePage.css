@@ -7,12 +7,20 @@
   background-image: var(--paper-texture);
 }
 
+.shard-exchange-gem {
+  width: var(--size-avatar-md);
+  aspect-ratio: 1;
+}
+
 .shard-exchange-balance {
+  margin: var(--space-small) var(--space-screen-h);
+  justify-content: center;
+  flex-wrap: wrap;
   display: flex;
   min-width: 0;
   overflow-wrap: anywhere;
   align-items: center;
-  gap: var(--space-micro);
+  gap: var(--space-small);
   padding: var(--space-tight) var(--space-small);
   border-radius: var(--radius-tight);
   background: var(--surface-card-texture) var(--color-warning-a12);
@@ -22,6 +30,12 @@
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+.shard-exchange-balance strong {
+  color: var(--color-pine);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
 }
 
 .shard-exchange-recovery {
@@ -101,6 +115,7 @@
 
 /* Positioned, so it paints over a still's artwork drawn past the preview's edge (a flair's bleed). */
 .shard-cell-name {
+  font-family: var(--font-family-print);
   position: relative;
   max-width: 100%;
   color: var(--color-text);
@@ -112,6 +127,7 @@
 }
 
 .shard-cell-owned {
+  margin-block-start: auto;
   display: flex;
   align-items: center;
   gap: var(--space-micro);

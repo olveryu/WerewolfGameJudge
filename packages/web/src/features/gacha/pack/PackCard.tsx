@@ -4,12 +4,20 @@
  */
 import type { Ref } from 'react';
 
+import common from '@/assets/journal/common.webp';
+import epic from '@/assets/journal/epic.webp';
+import legendary from '@/assets/journal/legendary.webp';
+import mythic from '@/assets/journal/mythic.webp';
+import rare from '@/assets/journal/rare.webp';
+import { InkWash } from '@/components/InkWash';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { REWARD_TYPE_LABELS } from '@/features/gacha/rewardTypeLabels';
 import type { GachaCard } from '@/features/gacha/services/gachaApi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 
 import { PackCardArt } from './PackCardArt';
+
+const cardPapers = { common, rare, epic, legendary, mythic };
 
 /** A card's spoken label: name, rarity and kind, 保底, and what it brought. */
 export function cardLabel(item: GachaCard, name: string): string {
@@ -40,6 +48,7 @@ export function PackCardFace({
       <div className="pack-card-tilt">
         <div className="pack-card-slab" />
         <div className="pack-card-face">
+          <InkWash src={cardPapers[item.rarity]} className="pack-card-paper" />
           <div className="pack-card-window">
             <div className="pack-card-pop" data-art={item.rewardType}>
               <PackCardArt

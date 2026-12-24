@@ -38,9 +38,9 @@ interface Paper {
 
 /** A sealed pack identifies its pool, never the rarity of the rewards inside. */
 export const PACK_PAPERS = {
-  normal: { stock: '#BCD1BE', ink: '#1B372B', wash: '#345641', moon: '#B04431' },
-  golden: { stock: '#25201D', ink: '#F4CD84', wash: '#D9AE68', moon: '#D9A651' },
-} as const satisfies Record<PackType, Paper & { wash: string; moon: string }>;
+  normal: { stock: '#E8E2C1', ink: '#122F30', wash: '#345641' },
+  golden: { stock: '#111920', ink: '#F4CD84', wash: '#D9AE68' },
+} as const satisfies Record<PackType, Paper & { wash: string }>;
 
 /** The pack opening's colours, by custom-property name after `--gacha-`. */
 const PACK_VARS: Readonly<Record<string, string>> = packVars();
@@ -85,7 +85,6 @@ function packVars(): Record<string, string> {
     vars[`pack-${pool}-stock`] = paper.stock;
     vars[`pack-${pool}-ink`] = paper.ink;
     vars[`pack-${pool}-wash`] = paper.wash;
-    vars[`pack-${pool}-moon`] = paper.moon;
   }
   for (const [tier, paper] of Object.entries(CARD_PAPERS)) {
     vars[`card-${tier}-stock`] = paper.stock;

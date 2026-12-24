@@ -15,7 +15,6 @@ import { Link, useParams } from 'react-router';
 
 import { InkIcon } from '@/components/InkIcon';
 import type { UserStats } from '@/features/account/services/accountApi';
-import IconTrophyOutline from '~icons/ion/trophy-outline';
 
 /** The XP progress bar of the profile card. */
 export function GrowthXpBar({ stats }: { stats: UserStats }) {
@@ -46,7 +45,7 @@ export function UnlocksEntry({ stats }: { stats: UserStats }) {
       data-press
       to={roomCode === undefined ? '/unlocks' : `/unlocks/${roomCode}`}
     >
-      <IconTrophyOutline aria-hidden className="settings-entry-icon" />
+      <InkIcon name="album" className="settings-entry-icon" />
       <span className="settings-entry-text">
         <span>{`${stats.gamesPlayed} 局 · 已解锁 ${unlockCount}/${TOTAL_UNLOCKABLE_COUNT}`}</span>
         <progress

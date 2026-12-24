@@ -1,11 +1,12 @@
 import './RateDisclosureModal.css';
 
 import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
-import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
   DAILY_COMPLETION_GOLDEN_PACKS,
   DAILY_LOGIN_NORMAL_PACKS,
   GAME_NORMAL_PACKS,
+  getItemRarity,
   getMvpGoldenPacks,
   GOLDEN_RATES,
   LEVEL_UP_GOLDEN_PACKS,
@@ -20,14 +21,23 @@ import {
 } from '@game-judge/game-engine/product/rewards';
 import { useId } from 'react';
 
+import calendar from '@/assets/journal/calendar.webp';
+import trophy from '@/assets/journal/cup.svg';
+import dice from '@/assets/journal/dice.svg';
+import gem from '@/assets/journal/gem.svg';
+import medal from '@/assets/journal/medal.webp';
+import { Avatar } from '@/components/avatar/Avatar';
+import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
+import { GameCover } from '@/components/GameCover';
 import { InfoSheet } from '@/components/InfoSheet';
 import { InkIcon } from '@/components/InkIcon';
-import { InkSketch } from '@/components/InkSketch';
+import { InkWash } from '@/components/InkWash';
 import { INLINE_SCROLLER_CLASS } from '@/components/inlineScroller';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
+import { cardBacks, sleeves } from '@/features/gacha/pack/PackBag';
 import { DAILY_TARGET_SOURCE_TEXT } from '@/features/gacha/packRewardCopy';
-import { gameDisplayName } from '@/games/catalog';
+import { gameDisplayName, gameModePresentation } from '@/games/catalog';
 
 /**
  * Which game needs how many finishes for its daily golden pack, from each production game's
@@ -35,15 +45,15 @@ import { gameDisplayName } from '@/games/catalog';
  * count), and games that settle on their own (werewolf) as having no daily target.
  */
 function dailyTargets() {
-  const byTarget = new Map<number, string[]>();
+  const byTarget = new Map<number, GameType[]>();
   const untargeted: string[] = [];
   for (const gameType of GAME_TYPES) {
     const { isProduction, rewards } = GAME_REGISTRY[gameType];
     if (!isProduction) continue;
     if (rewards.policy === 'flat') {
-      const names = byTarget.get(rewards.dailyCompletionTarget) ?? [];
-      names.push(gameDisplayName(gameType));
-      byTarget.set(rewards.dailyCompletionTarget, names);
+      const games = byTarget.get(rewards.dailyCompletionTarget) ?? [];
+      games.push(gameType);
+      byTarget.set(rewards.dailyCompletionTarget, games);
     } else if (rewards.policy === 'levelRoll') {
       untargeted.push(gameDisplayName(gameType));
     }
@@ -52,40 +62,12 @@ function dailyTargets() {
 }
 
 const targets = dailyTargets();
+const exampleRarity = getItemRarity('hunter');
 
 function PackLabel({ type, count }: { readonly type: PackType; readonly count?: number }) {
   return (
     <span className="rate-pack" data-pack={type}>
-      <svg
-        viewBox="0 0 64 84"
-        aria-hidden
-        stroke="var(--color-text)"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      >
-        <g transform="rotate(6 31 42)">
-          <path
-            fill="var(--color-background)"
-            d="M5 6 12 8 18 5 24 7 31 4 37 6 44 3 50 5 57 3 55 75 48 74 43 77 36 75 31 78 24 76 17 79 12 77 6 79Z"
-          />
-          <path
-            fill={type === 'golden' ? 'var(--color-text)' : 'currentColor'}
-            d="M6 16 56 13 55 66 6 69Z"
-          />
-          <path d="M8 11 53 8M10 73 52 70M12 10v5m6-5v4m6-5v5m6-5v4m6-5v5m6-6v6m6-5v4" />
-          <g
-            stroke={type === 'golden' ? 'var(--color-warning)' : 'var(--color-background)'}
-            fill="none"
-          >
-            <path d="M7 20 52 17 52 61 9 65Z" />
-            <circle cx="30" cy="38" r="15" />
-            <path
-              strokeWidth="3"
-              d="M15 46 22 34 26 38 32 27 44 44 31 41 23 46ZM20 51l17-2M30 56l11-2"
-            />
-          </g>
-        </g>
-      </svg>
+      <InkWash src={sleeves[type]} />
       {type === 'golden' ? '黄金卡包' : '普通卡包'}
       {count !== undefined && <strong> ×{count}</strong>}
     </span>
@@ -99,19 +81,19 @@ function PackSources() {
       <ul className="rate-list" aria-label="卡包获取">
         <li>
           <span>
-            <InkIcon name="flag" /> 每局结束
+            <InkWash src={dice} /> 每局结束
           </span>
           <PackLabel type="normal" count={GAME_NORMAL_PACKS} />
         </li>
         <li>
           <span>
-            <InkIcon name="sun" /> 每日登录
+            <InkWash src={calendar} /> 每日登录
           </span>
           <PackLabel type="normal" count={DAILY_LOGIN_NORMAL_PACKS} />
         </li>
         <li>
           <span>
-            <InkIcon name="medal" /> 升级
+            <InkWash src={medal} /> 升级
           </span>
           <PackLabel type="golden" count={LEVEL_UP_GOLDEN_PACKS} />
         </li>
@@ -122,13 +104,22 @@ function PackSources() {
           <PackLabel type="golden" count={DAILY_COMPLETION_GOLDEN_PACKS} />
         </div>
         <strong>{DAILY_TARGET_SOURCE_TEXT}</strong>
-        {targets.groups.map(([target, names]) => (
+        {targets.groups.map(([target, games]) => (
           <div key={target} className="rate-target">
             <span className="ink-number">{target} 局</span>
             <ul aria-label={`${target} 局`}>
-              {names.map((name) => (
-                <li key={name}>{name}</li>
-              ))}
+              {games.map((game) => {
+                const mode = gameModePresentation(game);
+                return (
+                  <li key={game}>
+                    <GameCover
+                      className="rate-game-cover"
+                      media={{ src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill }}
+                    />
+                    {gameDisplayName(game)}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
@@ -142,7 +133,7 @@ function PackSources() {
         <PackLabel type="golden" count={WELCOME_PACKS.goldenPacks} />
       </div>
       <div className="rate-honor">
-        <InkSketch motif="trophy" />
+        <InkWash src={trophy} />
         <div>
           <PlacedHeading className="rate-section-title">狼人杀 MVP</PlacedHeading>
           按开局时的真人玩家人数发放
@@ -190,6 +181,17 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
       <div className="rate-modal">
         <div className="ink-note rate-floor">
           <PlacedHeading className="rate-floor-title">每包 {PACK_SIZE} 张 · 包内保底</PlacedHeading>
+          <div className="rate-fan" aria-hidden>
+            {Array.from({ length: PACK_SIZE }, (_, index) => (
+              <span key={index}>
+                <InkWash src={cardBacks.normal} />
+                <b>{index === PACK_SIZE - 1 ? '↑' : '?'}</b>
+              </span>
+            ))}
+          </div>
+          <p>
+            若 {PACK_SIZE} 张都低于保底稀有度，才会将第 {PACK_SIZE} 张提升至保底档。
+          </p>
           <ul className="rate-list" aria-label="包内保底">
             {(['normal', 'golden'] as const).map((type) => (
               <li key={type}>
@@ -240,6 +242,13 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
           </table>
         </div>
 
+        <div className="rate-duplicate ink-note">
+          <Avatar userId="hunter" avatarUrl={makeBuiltinAvatarUrl('hunter')} size={40} />
+          示例：重复的{RARITY_VISUAL[exampleRarity].label}头像「猎人」
+          <InkIcon name="next" />
+          <InkWash src={gem} />
+          {SHARD_VALUES[exampleRarity]} 碎片
+        </div>
         <PackSources />
       </div>
     </InfoSheet>

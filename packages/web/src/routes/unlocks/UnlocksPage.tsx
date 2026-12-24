@@ -4,11 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, use, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
+import album from '@/assets/journal/album.webp';
+import tide from '@/assets/journal/sea.svg';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -116,9 +119,11 @@ function UnlockCell(props: ThumbProps) {
       >
         {item.unlocked && <RarityCellBg rarity={item.rarity} />}
         <UnlockThumb {...props} content={content} />
-        <span className="unlocks-cell-badge" data-locked={!item.unlocked} aria-hidden>
-          {item.unlocked ? <InkIcon name="check" /> : <InkIcon name="lock" />}
-        </span>
+        {!item.unlocked && (
+          <span className="unlocks-cell-badge" aria-hidden>
+            <InkIcon name="lock" />
+          </span>
+        )}
       </span>
       <span className="unlocks-cell-name" data-locked={!item.unlocked} aria-hidden>
         {tab === 'nameStyle' && item.unlocked ? (
@@ -142,7 +147,9 @@ function SummaryCard({
 }) {
   const { unlockedCount, totalCount, percent } = summarizeProgress(items);
   return (
-    <div className="unlocks-summary">
+    <div className="unlocks-summary ink-scene">
+      <InkWash src={tide} className="ink-landscape" />
+      <InkWash src={album} className="unlocks-album" />
       <div className="unlocks-summary-ring">
         <span>
           <span className="unlocks-summary-count">{unlockedCount}</span>
@@ -164,7 +171,9 @@ function SummaryCard({
           <span className="unlocks-summary-fill" style={{ width: `${percent}%` }} />
         </div>
         <p className="unlocks-summary-subtitle">
-          {isViewer ? `已收集 ${percent}%` : `已收集 ${percent}%，继续游玩解锁更多`}
+          {isViewer || unlockedCount === totalCount
+            ? `已收集 ${percent}%`
+            : `已收集 ${percent}%，继续游玩解锁更多`}
         </p>
       </div>
     </div>

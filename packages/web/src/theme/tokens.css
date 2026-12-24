@@ -148,6 +148,7 @@
   --size-pack-card-width: min(176px, 45vw);
   --size-pack-mini-width: 30px;
   --size-pack-stack-height: min(300px, 38svh, 80vw);
+  --size-pack-preview-height: min(53cqi, var(--size-pack-stack-height));
   --size-pack-perspective: 1400px;
   /* Keep the opening's keys above the bottom safe area. */
   --size-pack-key-inset: max(var(--space-large), 4.5svh, env(safe-area-inset-bottom));
@@ -342,7 +343,6 @@
     var(--color-primary-a6) 0 1.6em
   );
   --line-reading: 1.65;
-  --mountain-print: url('./mountain-print.svg?inline') center / 100% 100% no-repeat;
   --mountain-scroll: url('./mountain-scroll.svg?inline') left bottom / auto 100% repeat-x;
   --ink-frame: url('./ink-frame.svg?inline') center / 100% 100% no-repeat;
   --ink-square: url('./ink-square.svg?inline') center / 100% 100% no-repeat;

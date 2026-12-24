@@ -46,7 +46,8 @@ export function CosmeticTabList() {
   return (
     <TabList
       label="外观分类"
-      variant="segmented"
+      variant="underline"
+      layout="wrap"
       items={COSMETIC_TABS.map((tab) => ({
         value: tab.key,
         label: tab.label,

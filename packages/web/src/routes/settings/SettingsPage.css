@@ -131,14 +131,45 @@
 
 .settings-teaser-strip {
   display: flex;
+  justify-content: center;
+  width: 100%;
   align-items: center;
-  gap: var(--space-small);
+  padding-block: var(--space-medium);
 }
 
 .settings-teaser-item,
 .settings-teaser-lock {
-  width: var(--size-avatar-sm);
-  height: var(--size-avatar-sm);
+  width: min(16%, var(--size-avatar-lg));
+  aspect-ratio: 1;
+}
+
+.settings-teaser-item {
+  padding: var(--space-micro);
+  background: var(--surface-card-texture) var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  box-shadow: var(--surface-card-shadow);
+}
+
+.settings-teaser-item:first-child {
+  rotate: -10deg;
+}
+
+.settings-teaser-item:nth-child(2) {
+  rotate: -5deg;
+  translate: 0 calc(-1 * var(--space-tight));
+}
+
+.settings-teaser-item:nth-child(3) {
+  translate: 0 calc(-1 * var(--space-small));
+}
+
+.settings-teaser-item:nth-child(4) {
+  rotate: 5deg;
+  translate: 0 calc(-1 * var(--space-tight));
+}
+
+.settings-teaser-item:nth-child(5) {
+  rotate: 10deg;
 }
 
 /* Stands where an avatar would: the avatar's own outline. */

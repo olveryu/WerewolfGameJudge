@@ -5,9 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useParams } from 'react-router';
 
+import gramophone from '@/assets/journal/gram.svg';
+import score from '@/assets/journal/score.svg';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
@@ -30,10 +33,6 @@ import type { AudioPreviewPlayback, AudioService } from '@/services/infra/AudioS
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { createLogger } from '@/utils/logger';
-import IconMusicalNotes from '~icons/ion/musical-notes';
-import IconShuffle from '~icons/ion/shuffle';
-import IconVolumeHigh from '~icons/ion/volume-high';
-import IconVolumeLow from '~icons/ion/volume-low';
 
 const musicSettingsLog = createLogger('MusicSettings');
 const VOLUME_STEPS = 100;
@@ -84,7 +83,7 @@ function VolumeSlider({
     <div className="music-volume">
       <span className="music-volume-label">音量</span>
       <span className="music-volume-row">
-        <IconVolumeLow aria-hidden />
+        <InkIcon name="voice" />
         {/* eslint-disable-next-line react/forbid-elements -- native range slider primitive */}
         <input
           type="range"
@@ -100,7 +99,9 @@ function VolumeSlider({
           onKeyUp={onCommit}
           onBlur={onCommit}
         />
-        <IconVolumeHigh aria-hidden />
+        <span className="music-volume-value" aria-hidden>
+          {percent}%
+        </span>
       </span>
     </div>
   );
@@ -227,10 +228,10 @@ function BgmSection({
   const disabled = !settings.bgmEnabled;
   return (
     <section className="settings-card">
-      <div className="music-card-header">
-        <PlacedHeading className="settings-card-title">
-          <IconMusicalNotes aria-hidden className="music-title-icon" /> 背景音乐
-        </PlacedHeading>
+      <div className="music-card-header ink-scene">
+        <InkWash src={score} className="ink-landscape" />
+        <InkWash src={gramophone} className="music-gramophone" />
+        <PlacedHeading className="settings-card-title">背景音乐</PlacedHeading>
         <Switch
           checked={settings.bgmEnabled}
           aria-label="背景音乐"
@@ -250,7 +251,7 @@ function BgmSection({
               checked={settings.bgmTrack === 'random'}
               onChange={() => selectTrack('random')}
             />
-            <IconShuffle aria-hidden />
+            <InkIcon name="swap" />
             <span>随机播放</span>
           </label>
           <div className="music-track-list">
@@ -363,7 +364,7 @@ function GameAudioSection({
   return (
     <section className="settings-card">
       <PlacedHeading className="settings-card-title">
-        <IconVolumeHigh aria-hidden className="music-title-icon" /> 游戏音效
+        <InkIcon name="voice" className="music-title-icon" /> 游戏音效
       </PlacedHeading>
       <VolumeSlider
         label="游戏音效音量"

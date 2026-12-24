@@ -8,6 +8,9 @@ import './PackReveal.css';
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef } from 'react';
 
+import sky from '@/assets/journal/sky.webp';
+import sunset from '@/assets/journal/sunset.webp';
+import { InkWash } from '@/components/InkWash';
 import { applyPackPalette } from '@/features/gacha/gachaPalette';
 
 import { PackPrint, PackSkin } from './PackBag';
@@ -40,9 +43,10 @@ export function PackStack({
 }: {
   /** The top pack's look, held by the page (`useStackLook`): the opening shows the same bag. */
   readonly look: PackLook;
-  readonly count: number;
+  /** A welcome preview never represents inventory. */
+  readonly count: number | 'preview';
 }) {
-  if (!Number.isInteger(count) || count < 1) {
+  if (count !== 'preview' && (!Number.isInteger(count) || count < 1)) {
     throw new Error(`[FAIL-FAST] A pack stack holds at least one pack, got ${count}`);
   }
   const stageRef = useRef<HTMLDivElement>(null);
@@ -51,24 +55,31 @@ export function PackStack({
     applyPackPalette(stageRef.current);
     stageRef.current.style.setProperty('--pack-bag-clip', SEALED_PACK_CLIP);
   }, []);
-  const behind = Math.min(count - 1, BEHIND_MAX);
+  const behind = count === 'preview' ? 0 : Math.min(count - 1, BEHIND_MAX);
 
   return (
     <div className="pack-stack" aria-hidden>
-      <div ref={stageRef} className="pack-stage pack-stack-stage">
+      <div
+        ref={stageRef}
+        className="pack-stage pack-stack-stage"
+        data-preview={count === 'preview' || undefined}
+      >
+        {count !== 'preview' && (
+          <InkWash className="pack-scenery" src={look.packType === 'golden' ? sky : sunset} />
+        )}
         {Array.from({ length: behind }, (_, index) => behind - index).map((depth) => (
           <PackShape key={depth} look={look} depth={depth}>
             <div className="pack-bag">
-              <PackSkin />
+              <PackSkin type={look.packType} />
             </div>
           </PackShape>
         ))}
         <PackShape look={look} depth={0}>
           <div className="pack-bag">
-            <PackSkin />
+            <PackSkin type={look.packType} />
           </div>
           <PackPrint look={look} />
-          <span className="pack-stack-count">×{count}</span>
+          {count !== 'preview' && <span className="pack-stack-count">×{count}</span>}
         </PackShape>
       </div>
     </div>

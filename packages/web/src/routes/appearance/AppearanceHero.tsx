@@ -1,8 +1,11 @@
 /** The appearance page's hero previews and footer action. */
 import type { RefObject } from 'react';
 
+import tide from '@/assets/journal/sea.svg';
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
@@ -31,8 +34,34 @@ export function HeroPreview({
     avatarFrame: state.effectiveFrame ?? undefined,
     seatFlair: state.effectiveFlair ?? undefined,
   });
+  const comparing =
+    state.selected !== null ||
+    state.selectedFrame !== null ||
+    state.selectedFlair !== null ||
+    state.selectedNameStyle !== null;
   return (
-    <div className="appearance-hero" role="group" aria-label="形象预览">
+    <div className="appearance-hero ink-scene" role="group" aria-label="形象预览">
+      <InkWash src={tide} className="ink-landscape" />
+      {comparing && (
+        <>
+          <div className="appearance-hero-before" role="group" aria-label="已装备形象">
+            <div className="appearance-hero-avatar">
+              <ResidentAvatarTile
+                userId={userId}
+                avatarUrl={state.currentAvatarUrl}
+                residents={resolveResidentDecorations({
+                  avatarFrame: state.currentFrameId ?? undefined,
+                  seatFlair: state.currentFlairId ?? undefined,
+                })}
+                sceneHostRef={sceneHostRef}
+                scrollRootRef={scrollRootRef}
+              />
+            </div>
+            <NameStyleText styleId={state.currentNameStyleId}>{displayName}</NameStyleText>
+          </div>
+          <InkIcon name="next" className="appearance-hero-arrow" />
+        </>
+      )}
       <div className="appearance-hero-avatar">
         <ResidentAvatarTile
           userId={userId}
@@ -46,7 +75,9 @@ export function HeroPreview({
         <div className="appearance-hero-name">
           <NameStyleText styleId={state.effectiveNameStyle}>{displayName}</NameStyleText>
         </div>
-        <p className="appearance-hero-meta">当前框：{state.frameLabel}</p>
+        <p className="appearance-hero-meta">
+          {comparing ? '试戴中' : '当前框'}：{state.frameLabel}
+        </p>
         {state.readOnly && <p className="appearance-hero-muted">注册或绑定邮箱后可上传</p>}
       </div>
     </div>

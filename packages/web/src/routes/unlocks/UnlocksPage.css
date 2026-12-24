@@ -41,6 +41,7 @@
 
 .unlocks-summary {
   display: flex;
+  flex-wrap: wrap;
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-medium);
@@ -50,17 +51,26 @@
   background-image: var(--surface-panel-texture);
 }
 
+.unlocks-album {
+  width: min(20%, var(--size-avatar-lg));
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
 .unlocks-summary-ring {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-avatar-lg);
-  height: var(--size-avatar-lg);
-  box-sizing: content-box;
-  border: var(--border-width-thick) solid var(--color-seal);
-  border-radius: var(--radius-tight);
-  background: var(--color-background);
+  position: relative;
+  order: 1;
+  padding: var(--space-tight) var(--space-medium);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.unlocks-summary-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-seal);
+  mask: var(--ink-ring);
 }
 
 .unlocks-summary-count {
@@ -78,7 +88,7 @@
 
 .unlocks-summary-body {
   display: flex;
-  flex: 1;
+  flex: 1 1 8em;
   flex-direction: column;
   gap: var(--space-tight);
   min-width: 0;
@@ -198,23 +208,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--size-badge-md);
-  height: var(--size-badge-md);
+  width: var(--size-badge-sm);
+  height: var(--size-badge-sm);
   border-radius: var(--radius-tight);
-  background: var(--color-seal);
+  background: var(--color-text-muted);
   rotate: -5deg;
   color: var(--color-text-inverse);
   font-size: var(--font-secondary);
 }
 
-.unlocks-cell-badge[data-locked='true'] {
-  width: var(--size-badge-sm);
-  height: var(--size-badge-sm);
-  background: var(--color-text-muted);
-}
-
 /* Positioned, so it paints over a still's artwork drawn past the tile's edge (a flair's bleed). */
 .unlocks-cell-name {
+  font-family: var(--font-family-print);
   position: relative;
   max-width: 100%;
   color: var(--color-text);

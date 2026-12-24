@@ -7,9 +7,11 @@ import './ShardExchangePage.css';
 import { Suspense, use, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
+import gem from '@/assets/journal/gem.svg';
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -212,16 +214,18 @@ export function ShardExchangePage() {
   return (
     <KeyGroupProvider group={keys}>
       <div className="shard-exchange-page" data-testid={TESTIDS.shardExchangeScreen}>
-        <ScreenHeader title="碎片兑换" parentPath={gachaPath}>
+        <ScreenHeader title="碎片兑换" parentPath={gachaPath} />
+        {gachaStatus.data !== undefined && (
           <span
             className="shard-exchange-balance"
             role="img"
             aria-label={`碎片 ${shards.toLocaleString()}`}
           >
-            <InkIcon name="shard" />
-            <span aria-hidden>{shards.toLocaleString()}</span>
+            <InkWash src={gem} className="shard-exchange-gem" />
+            <span aria-hidden>我的碎片</span>
+            <strong aria-hidden>{shards.toLocaleString()}</strong>
           </span>
-        </ScreenHeader>
+        )}
 
         {pendingOperation !== null && (
           <div className="shard-exchange-recovery">

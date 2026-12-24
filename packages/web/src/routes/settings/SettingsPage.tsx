@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
+import pines from '@/assets/journal/pines.svg';
 import { toast } from '@/components/AppToaster';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
@@ -18,7 +19,7 @@ import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
-import { InkSketch } from '@/components/InkSketch';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
@@ -163,10 +164,27 @@ function GachaEntry() {
   return (
     <LinkEntry
       to={roomCode === undefined ? '/gacha' : `/gacha/${roomCode}`}
-      icon={<InkIcon name="gift" />}
+      icon={<InkIcon name="packet" />}
       label="卡包"
       trailing={badgeText !== null && <span className="settings-entry-badge">{badgeText}</span>}
     />
+  );
+}
+
+function PortraitFan({ locked }: { readonly locked: boolean }) {
+  return (
+    <div className="settings-teaser-strip" aria-hidden>
+      {SETTINGS_TEASER_AVATAR_URLS.map((url) => (
+        <span key={url} className="settings-teaser-item">
+          <Avatar userId={url} avatarUrl={url} size="fill" />
+        </span>
+      ))}
+      {locked && (
+        <span className={`settings-teaser-lock ${AVATAR_CONCENTRIC_CLASS}`}>
+          <InkIcon name="lock" />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -175,16 +193,7 @@ function AvatarTeaser() {
   const appearancePath = useAppearancePath();
   return (
     <div className="settings-teaser">
-      <div className="settings-teaser-strip" aria-hidden>
-        {SETTINGS_TEASER_AVATAR_URLS.map((url) => (
-          <span key={url} className="settings-teaser-item">
-            <Avatar userId={url} avatarUrl={url} size="fill" />
-          </span>
-        ))}
-        <span className={`settings-teaser-lock ${AVATAR_CONCENTRIC_CLASS}`}>
-          <InkIcon name="lock" />
-        </span>
-      </div>
+      <PortraitFan locked />
       <p className="ink-aside">{COLLECTION_PREVIEW_NOTICE}</p>
       <Link className="settings-teaser-link" to={appearancePath}>
         浏览全部头像 ›
@@ -412,7 +421,8 @@ function AccountSection({ user }: { user: User }) {
     <KeyGroupProvider group={keys}>
       <div className="settings-card" role="group" aria-label="个人资料">
         <ResidentSceneLayer hostRef={sceneHostRef} />
-        <div className="settings-profile">
+        <div className="settings-profile ink-scene">
+          <InkWash src={pines} className="ink-landscape" />
           <Link
             className={`settings-avatar ${AVATAR_CONCENTRIC_CLASS}`}
             data-framed={wearsFrame(residents)}
@@ -469,11 +479,12 @@ function AccountSection({ user }: { user: User }) {
           <PlacedHeading className="settings-card-title">
             <InkIcon name="palette" /> 形象与收藏
           </PlacedHeading>
+          {!user.isAnonymous && <PortraitFan locked={false} />}
           <div className="settings-list">
             {!user.isAnonymous && (
               <LinkEntry
                 to={appearancePath}
-                icon={<InkIcon name="shirt" />}
+                icon={<InkIcon name="mirror" />}
                 label="更换头像与装扮"
               />
             )}
@@ -593,7 +604,7 @@ function DisplaySection() {
       </PlacedHeading>
       <label className="settings-row">
         <span className="settings-dice">
-          <InkSketch motif="dice" />
+          <InkIcon name="dice" />
         </span>
         <span className="settings-row-text">
           <span>座位装饰</span>

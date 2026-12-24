@@ -91,14 +91,12 @@
   --pack-skin: var(--gacha-pack-normal-stock);
   --pack-ink: var(--gacha-pack-normal-ink);
   --pack-wash: var(--gacha-pack-normal-wash);
-  --pack-moon: var(--gacha-pack-normal-moon);
 }
 
 .pack[data-pack-type='golden'] {
   --pack-skin: var(--gacha-pack-golden-stock);
   --pack-ink: var(--gacha-pack-golden-ink);
   --pack-wash: var(--gacha-pack-golden-wash);
-  --pack-moon: var(--gacha-pack-golden-moon);
 }
 
 .pack-stage[data-stage] {
@@ -312,12 +310,29 @@
   stroke-width: 1.2;
 }
 
-.pack-print {
+.pack-print,
+.pack-card-paper,
+.pack-scenery {
   position: absolute;
-  inset: 30% 0 11%;
-  opacity: 0.35;
-  background-color: var(--pack-wash);
-  mask: var(--mountain-print);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pack-scenery {
+  object-fit: cover;
+  opacity: 0.25;
+  z-index: var(--layer-brush);
+}
+
+.pack-stack-stage .pack-scenery {
+  opacity: 1;
+}
+
+.pack-card-paper {
+  mask-image: linear-gradient(currentColor 36%, transparent 72%);
+  border-radius: inherit;
 }
 
 .pack-frame {
@@ -408,8 +423,7 @@
 .pack-variant {
   position: absolute;
   z-index: var(--layer-raised);
-  top: 17%;
-  writing-mode: vertical-rl;
+  font-family: var(--font-family-print);
   white-space: nowrap;
   letter-spacing: 0.08em;
   line-height: var(--line-pack-wordmark);
@@ -417,58 +431,46 @@
 }
 
 .pack-wordmark {
-  left: 12%;
-  font-size: min(var(--font-hero), calc(var(--pack-w) * 0.12));
+  writing-mode: vertical-rl;
+  top: 16%;
+  left: 8%;
+  padding: var(--space-tight) var(--space-micro);
+  background: var(--pack-skin);
+  border: var(--border-width) solid currentColor;
+  font-size: min(var(--font-heading), calc(var(--pack-w) * 0.085));
 }
 
 .pack-variant {
-  right: 12%;
-  font-size: min(var(--font-secondary), calc(var(--pack-w) * 0.1));
+  inset-inline: 20%;
+  bottom: 18%;
+  color: var(--gacha-pack-ivory);
+  text-align: center;
+  text-shadow: 0 0 var(--space-tight) var(--gacha-pack-black-a60);
+  font-size: min(var(--font-card-title), calc(var(--pack-w) * 0.085));
 }
 
 .pack-mascot {
   position: absolute;
-  left: 14%;
-  right: 6%;
-  bottom: 19%;
+  inset-inline: 10%;
+  bottom: 23%;
   aspect-ratio: 1;
-}
-
-.pack-moon {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.pack-moon-disc {
-  fill: var(--pack-moon);
-}
-
-.pack-moon-landscape {
-  fill: var(--pack-wash);
-  opacity: 0.55;
-}
-
-.pack-moon-brush {
-  stroke: var(--pack-wash);
-  opacity: 0.8;
 }
 
 .pack-portrait {
   position: absolute;
-  left: 10%;
+  left: 4%;
   bottom: 0;
-  width: 80%;
+  width: 92%;
+  mask-image: linear-gradient(currentColor 82%, transparent);
   aspect-ratio: 1;
   filter: drop-shadow(var(--shadow-pack-portrait) var(--gacha-pack-black-a60));
 }
 
 .pack-foot {
+  color: var(--gacha-pack-ivory);
   position: absolute;
   inset-inline: 13%;
-  bottom: calc(var(--pack-crimp) + 6%);
+  bottom: calc(var(--pack-crimp) + 2%);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -700,30 +702,6 @@
   opacity: 0.92;
 }
 
-.pack-card-window::before,
-.pack-card-window::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  background: var(--card-ink);
-}
-
-.pack-card-window::before {
-  inset: 0;
-  mask: var(--mountain-print);
-  opacity: 0.28;
-}
-
-.pack-card-window::after {
-  inset: 10% 0;
-  margin: auto;
-  height: 80%;
-  aspect-ratio: 1;
-  max-width: 100%;
-  border-radius: var(--radius-round);
-  opacity: 0.12;
-}
-
 .pack-card-window {
   position: relative;
   display: grid;
@@ -776,6 +754,7 @@
 }
 
 .pack-card-name {
+  font-family: var(--font-family-print);
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: center;
@@ -841,7 +820,6 @@
 .pack-portrait {
   --avatar-backdrop: transparent;
   display: grid;
-  width: 64%;
   aspect-ratio: 1;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
@@ -1282,6 +1260,11 @@
   grid-template-columns: minmax(0, 1fr);
   height: auto;
   padding-block: var(--space-large);
+}
+
+.pack-stack-stage[data-preview] {
+  --pack-h: var(--size-pack-preview-height);
+  background: transparent;
 }
 
 .pack-stacked {
