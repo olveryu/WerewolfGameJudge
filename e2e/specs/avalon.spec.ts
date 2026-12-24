@@ -84,12 +84,14 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
     fixture.pages.map((page) =>
       page.evaluateHandle(() => {
         const elements = new Set<HTMLMediaElement>();
+        // Only BGM routes a media element through Web Audio. Both music and narration can use
+        // blob URLs, so neither the URL scheme nor a filename extension identifies the track.
         // eslint-disable-next-line @typescript-eslint/unbound-method -- Forwarded below with its original receiver.
-        const originalPlay = HTMLMediaElement.prototype.play;
-        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-          // Vite emits BGM tracks as /assets/<track>-<hash>.m4a; no other audio is m4a.
-          if (new URL(this.src).pathname.endsWith('.m4a')) elements.add(this);
-          return originalPlay.call(this);
+        const createSource = AudioContext.prototype.createMediaElementSource;
+        AudioContext.prototype.createMediaElementSource = function (this: AudioContext, element) {
+          const source = createSource.call(this, element);
+          elements.add(element);
+          return source;
         };
         return elements;
       }),

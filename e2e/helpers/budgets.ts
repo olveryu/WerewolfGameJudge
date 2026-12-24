@@ -283,7 +283,7 @@ export const BACKGROUND_PAST_FAST_RESUME_MS = FAST_RESUME_MAX_HIDDEN_MS + 10_000
 export const ROOM_DIRECTORY_LOOKUP_MS = CLIENT_COMMAND_TIMEOUT_MS + UI_SETTLE_MS;
 
 /**
- * Background music really playing: the m4a fetched, decoded and advancing on a CI runner. Carried
+ * Background music really playing: the track fetched, decoded and advancing on a CI runner. Carried
  * over from the former Avalon spec's BGM polls; not measured.
  */
 export const BGM_PLAYBACK_START_MS = 30_000;
