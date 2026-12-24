@@ -11,10 +11,13 @@ import path from 'node:path';
 import type {
   GameState,
   RoleId,
+  SheriffAction,
   SheriffElectionState,
-  WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { getWerewolfNightReview } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  getWerewolfNightReview,
+  sheriffCommand,
+} from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { act, render, renderHook } from '@testing-library/react';
 import ts from 'typescript';
@@ -101,9 +104,10 @@ interface Move {
   readonly act: (game: EngineGame) => void;
 }
 
-const asSeat = (seat: number, command: WerewolfPublicCommand, title: string): Move => ({
+const asSeat = (seat: number, command: SheriffAction, title: string): Move => ({
   title,
-  act: (game) => game.dispatchAsSeatOrThrow(seat, command, title),
+  act: (game) =>
+    game.dispatchAsSeatOrThrow(seat, sheriffCommand(game.getGameState(), command), title),
 });
 const register = (seat: number): Move =>
   asSeat(seat, { type: 'werewolf.sheriff.register' }, `${formatSeat(seat)}报名`);
@@ -121,12 +125,19 @@ const vote = (seat: number, targetSeat: number | null): Move =>
   );
 const advance = (title: string): Move => ({
   title,
-  act: (game) => game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, title),
+  act: (game) =>
+    game.dispatchAsHostOrThrow(
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.advance' }),
+      title,
+    ),
 });
 const selfDestruct: Move = {
   title: '房主以自爆结束竞选',
   act: (game) =>
-    game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.endBySelfDestruct' }, 'self-destruct'),
+    game.dispatchAsHostOrThrow(
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.endBySelfDestruct' }),
+      'self-destruct',
+    ),
 };
 /** Let the armed countdown run out, as the server's timer does. */
 const countdownEnds = (title: string): Move => ({

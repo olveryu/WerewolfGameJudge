@@ -11,6 +11,7 @@ import type { WerewolfCommand } from '../../commands/types';
 import {
   GameStatus,
   type RoleId,
+  sheriffDecisionId,
   type WerewolfInternalCommand,
   type WerewolfPublicCommand,
 } from '../../public';
@@ -174,32 +175,38 @@ const PROBES = {
   'werewolf.game.begin': { seat: 0, build: () => ({ type: 'werewolf.game.begin' }), hold: 'held' },
   'werewolf.sheriff.register': {
     seat: 1,
-    build: () => ({ type: 'werewolf.sheriff.register' }),
+    build: (context) => {
+      const state = context.getGameState();
+      return {
+        type: 'werewolf.sheriff.register',
+        decisionId: state.sheriffElection ? sheriffDecisionId(state) : 'stale',
+      };
+    },
     hold: 'held',
   },
   'werewolf.sheriff.cancelRegistration': {
     seat: 1,
-    build: () => ({ type: 'werewolf.sheriff.cancelRegistration' }),
+    build: () => ({ type: 'werewolf.sheriff.cancelRegistration', decisionId: 'stale' }),
     hold: 'held',
   },
   'werewolf.sheriff.withdraw': {
     seat: 1,
-    build: () => ({ type: 'werewolf.sheriff.withdraw' }),
+    build: () => ({ type: 'werewolf.sheriff.withdraw', decisionId: 'stale' }),
     hold: 'held',
   },
   'werewolf.sheriff.vote': {
     seat: 1,
-    build: () => ({ type: 'werewolf.sheriff.vote', targetSeat: null }),
+    build: () => ({ type: 'werewolf.sheriff.vote', targetSeat: null, decisionId: 'stale' }),
     hold: 'held',
   },
   'werewolf.sheriff.advance': {
     seat: 0,
-    build: () => ({ type: 'werewolf.sheriff.advance' }),
+    build: () => ({ type: 'werewolf.sheriff.advance', decisionId: 'stale' }),
     hold: 'held',
   },
   'werewolf.sheriff.endBySelfDestruct': {
     seat: 0,
-    build: () => ({ type: 'werewolf.sheriff.endBySelfDestruct' }),
+    build: () => ({ type: 'werewolf.sheriff.endBySelfDestruct', decisionId: 'stale' }),
     hold: 'held',
   },
   // The host's ack is what ends the narration.

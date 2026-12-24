@@ -1,3 +1,4 @@
+import { sheriffCommand } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, waitFor, within } from '@testing-library/react';
 
@@ -129,15 +130,18 @@ describe('WerewolfRoomScreen UI: 猩红蜂舞', () => {
     }
     game.dispatchAsSeatOrThrow(
       0,
-      { type: 'werewolf.sheriff.register' },
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.register' }),
       'register first candidate',
     );
     game.dispatchAsSeatOrThrow(
       1,
-      { type: 'werewolf.sheriff.register' },
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.register' }),
       'register second candidate',
     );
-    game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, 'advance sheriff election');
+    game.dispatchAsHostOrThrow(
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.advance' }),
+      'advance sheriff election',
+    );
     const electionState = game.getGameState();
     expect(electionState.sheriffElection?.phase).not.toBe(state.sheriffElection?.phase);
     act(() =>

@@ -17,6 +17,7 @@ import {
   guardPhaseExpiry,
   type PhaseExpiryActorChannel,
 } from '../../../platform/room/phaseDeadline';
+import { sheriffDecisionSerial } from '../commands/sheriff';
 import type { WerewolfDeadlinePhase, WerewolfEffect } from '../effects/types';
 import { isNightStepId } from '../roles/nightStepOrder';
 import { runInlineProgression } from './inlineProgression';
@@ -32,6 +33,7 @@ export const REASON_DEADLINE_NOT_REACHED = 'deadline_not_reached' as const;
 /** The deadline currently armed on the state, if any. */
 export interface ArmedDeadline {
   readonly phase: WerewolfDeadlinePhase;
+  readonly phaseRevision: number;
   readonly deadlineAt: number;
 }
 
@@ -56,16 +58,22 @@ export function readArmedDeadline(state: GameState): ArmedDeadline | null {
     if (!isNightStepId(current.stepId)) {
       throw new Error(`[FAIL-FAST] Invalid active Werewolf step deadline ${current.stepId}`);
     }
-    return { phase: current.stepId, deadlineAt };
+    return { phase: current.stepId, phaseRevision: current.serial, deadlineAt };
   }
   if (state.status === GameStatus.Day) {
     const election = state.sheriffElection;
     if (election?.phase === 'firstVote' || election?.phase === 'runoffVote') {
       const deadlineAt = election.deadline;
-      return deadlineAt === undefined ? null : { phase: election.phase, deadlineAt };
+      return deadlineAt === undefined
+        ? null
+        : { phase: election.phase, phaseRevision: sheriffDecisionSerial(election), deadlineAt };
     }
     if (election?.phase === 'result') {
-      return { phase: 'sheriffResult', deadlineAt: election.deadline };
+      return {
+        phase: 'sheriffResult',
+        phaseRevision: sheriffDecisionSerial(election),
+        deadlineAt: election.deadline,
+      };
     }
   }
   return null;

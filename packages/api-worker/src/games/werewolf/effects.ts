@@ -64,6 +64,7 @@ export const werewolfEffectSchema: z.ZodType<WerewolfEffect> = z.discriminatedUn
     payload: z.strictObject({
       gameSequence: z.int().nonnegative(),
       phase: deadlinePhaseSchema,
+      phaseRevision: z.int().positive(),
       deadlineAt: z.int().nonnegative(),
     }),
   }),
@@ -102,6 +103,7 @@ const handleWerewolfSettleDueEffect = createSettleDueHandler<
       armed !== null &&
       state.gameSequence === payload.gameSequence &&
       armed.phase === payload.phase &&
+      armed.phaseRevision === payload.phaseRevision &&
       armed.deadlineAt === payload.deadlineAt
     );
   },

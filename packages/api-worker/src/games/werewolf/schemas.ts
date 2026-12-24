@@ -29,6 +29,7 @@ const ruleOverridesSchema = z.strictObject({
 });
 
 const seatSchema = z.coerce.number().int().min(0);
+const sheriffDecision = { decisionId: z.string().min(1).max(64) };
 
 export const werewolfCreateConfigSchema: z.ZodType<WerewolfConfig> = z
   .strictObject({
@@ -103,15 +104,16 @@ const publicCommandOptions = definePublicCommandOptions<WerewolfPublicCommand>()
   }),
   z.strictObject({ type: z.literal('werewolf.board.withdraw') }),
   z.strictObject({ type: z.literal('werewolf.game.begin') }),
-  z.strictObject({ type: z.literal('werewolf.sheriff.register') }),
-  z.strictObject({ type: z.literal('werewolf.sheriff.cancelRegistration') }),
-  z.strictObject({ type: z.literal('werewolf.sheriff.withdraw') }),
+  z.strictObject({ type: z.literal('werewolf.sheriff.register'), ...sheriffDecision }),
+  z.strictObject({ type: z.literal('werewolf.sheriff.cancelRegistration'), ...sheriffDecision }),
+  z.strictObject({ type: z.literal('werewolf.sheriff.withdraw'), ...sheriffDecision }),
   z.strictObject({
     type: z.literal('werewolf.sheriff.vote'),
+    ...sheriffDecision,
     targetSeat: seatSchema.nullable(),
   }),
-  z.strictObject({ type: z.literal('werewolf.sheriff.advance') }),
-  z.strictObject({ type: z.literal('werewolf.sheriff.endBySelfDestruct') }),
+  z.strictObject({ type: z.literal('werewolf.sheriff.advance'), ...sheriffDecision }),
+  z.strictObject({ type: z.literal('werewolf.sheriff.endBySelfDestruct'), ...sheriffDecision }),
   z.strictObject({
     type: z.literal('werewolf.audio.ack'),
     audioBatchId: z.number().int().nonnegative(),

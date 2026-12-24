@@ -1,7 +1,7 @@
 /** Screen-level coverage for the adaptive first-day sheriff-election composition. */
 
 import type { SheriffElectionState } from '@game-judge/game-engine/games/werewolf/public';
-import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
+import { GameStatus, sheriffDecisionId } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 
@@ -219,7 +219,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     await click(ballot.getByTestId(TESTIDS.sheriffCandidateButton(0)));
     await waitFor(() =>
       expect(mock.dispatch).toHaveBeenCalledWith(
-        { type: 'werewolf.sheriff.vote', targetSeat: 0 },
+        { type: 'werewolf.sheriff.vote', targetSeat: 0, decisionId: sheriffDecisionId(mock.state) },
         expect.anything(),
       ),
     );

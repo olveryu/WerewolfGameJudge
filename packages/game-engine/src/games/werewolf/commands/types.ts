@@ -7,6 +7,7 @@ import type {
 import type { RoomProfileUpdate, RoomSeatProfile } from '../../../platform/room/roster';
 import type { StepSubmission } from '../../../platform/steps';
 import type { GameRuleOverrides, RoleId } from '../domain/models';
+import type { SheriffCommand } from './sheriff';
 
 export type WerewolfSeatProfile = RoomSeatProfile;
 
@@ -56,12 +57,7 @@ type WerewolfGameCommand =
   | { readonly type: 'werewolf.board.upvote'; readonly targetUserId: string }
   | { readonly type: 'werewolf.board.withdraw' }
   | { readonly type: 'werewolf.game.begin' }
-  | { readonly type: 'werewolf.sheriff.register' }
-  | { readonly type: 'werewolf.sheriff.cancelRegistration' }
-  | { readonly type: 'werewolf.sheriff.withdraw' }
-  | { readonly type: 'werewolf.sheriff.vote'; readonly targetSeat: number | null }
-  | { readonly type: 'werewolf.sheriff.advance' }
-  | { readonly type: 'werewolf.sheriff.endBySelfDestruct' }
+  | SheriffCommand
   | { readonly type: 'werewolf.audio.ack'; readonly audioBatchId: number }
   | { readonly type: 'werewolf.phase.retrySettle' };
 

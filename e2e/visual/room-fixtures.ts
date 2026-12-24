@@ -41,6 +41,7 @@ import {
   getWerewolfViewModel,
   PRESET_TEMPLATES,
   type RoleId,
+  sheriffCommand,
   werewolfEngine,
 } from '../../packages/game-engine/src/games/werewolf/public';
 import { createEngineDriver } from '../../packages/game-engine/src/platform/engine/__tests__/engineDriver';
@@ -523,10 +524,17 @@ function finishWerewolfNarration(game: EngineGame): void {
 /** 2号 and 3号 run, the host closes registration and speeches: the first vote is open. */
 function openWerewolfSheriffFirstVote(game: EngineGame): void {
   for (const seat of [1, 2]) {
-    game.dispatchAsSeatOrThrow(seat, { type: 'werewolf.sheriff.register' }, `seat ${seat} runs`);
+    game.dispatchAsSeatOrThrow(
+      seat,
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.register' }),
+      `seat ${seat} runs`,
+    );
   }
   for (const title of ['end registration', 'end speeches']) {
-    game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, title);
+    game.dispatchAsHostOrThrow(
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.advance' }),
+      title,
+    );
     finishWerewolfNarration(game);
   }
   if (game.getGameState().sheriffElection?.phase !== 'firstVote') {
@@ -562,7 +570,7 @@ export function werewolfSheriffEndedFixture(): RoomFixture {
   for (const [seat, targetSeat] of ballots) {
     game.dispatchAsSeatOrThrow(
       seat,
-      { type: 'werewolf.sheriff.vote', targetSeat },
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.vote', targetSeat }),
       `seat ${seat} votes`,
     );
   }

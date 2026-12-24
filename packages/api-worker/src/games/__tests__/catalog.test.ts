@@ -111,13 +111,21 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
   'werewolf.board.upvote': { type: 'werewolf.board.upvote', targetUserId: 'user-1' },
   'werewolf.board.withdraw': { type: 'werewolf.board.withdraw' },
   'werewolf.game.begin': { type: 'werewolf.game.begin' },
-  'werewolf.sheriff.register': { type: 'werewolf.sheriff.register' },
-  'werewolf.sheriff.cancelRegistration': { type: 'werewolf.sheriff.cancelRegistration' },
-  'werewolf.sheriff.withdraw': { type: 'werewolf.sheriff.withdraw' },
-  'werewolf.sheriff.vote': { type: 'werewolf.sheriff.vote', targetSeat: null },
-  'werewolf.sheriff.advance': { type: 'werewolf.sheriff.advance' },
+  'werewolf.sheriff.register': { type: 'werewolf.sheriff.register', decisionId: '1:sheriff:1' },
+  'werewolf.sheriff.cancelRegistration': {
+    type: 'werewolf.sheriff.cancelRegistration',
+    decisionId: '1:sheriff:1',
+  },
+  'werewolf.sheriff.withdraw': { type: 'werewolf.sheriff.withdraw', decisionId: '1:sheriff:2' },
+  'werewolf.sheriff.vote': {
+    type: 'werewolf.sheriff.vote',
+    targetSeat: null,
+    decisionId: '1:sheriff:3',
+  },
+  'werewolf.sheriff.advance': { type: 'werewolf.sheriff.advance', decisionId: '1:sheriff:1' },
   'werewolf.sheriff.endBySelfDestruct': {
     type: 'werewolf.sheriff.endBySelfDestruct',
+    decisionId: '1:sheriff:2',
   },
   'werewolf.audio.ack': { type: 'werewolf.audio.ack', audioBatchId: 0 },
   'werewolf.phase.retrySettle': { type: 'werewolf.phase.retrySettle' },
@@ -392,12 +400,20 @@ describe('Worker game catalog', () => {
     expect(() =>
       werewolfPublicCommandSchema.parse({
         type: 'werewolf.sheriff.vote',
+        targetSeat: 0,
+      }),
+    ).toThrow();
+    expect(() =>
+      werewolfPublicCommandSchema.parse({
+        type: 'werewolf.sheriff.vote',
+        decisionId: '1:sheriff:3',
         targetSeat: -1,
       }),
     ).toThrow();
     expect(() =>
       werewolfPublicCommandSchema.parse({
         type: 'werewolf.sheriff.register',
+        decisionId: '1:sheriff:1',
         actorSeat: 2,
       }),
     ).toThrow();

@@ -63,7 +63,12 @@ export function runWerewolfNightProgression(
         throw new Error(`[FAIL-FAST] Invalid night deadline step ${night.slice.current.stepId}`);
       }
       effects.push(
-        werewolfSettleDueEffect(currentState, night.slice.current.stepId, stepEvent.deadlineMs),
+        werewolfSettleDueEffect(
+          currentState,
+          night.slice.current.stepId,
+          stepEvent.deadlineMs,
+          night.slice.current.serial,
+        ),
       );
     }
     if (stepEvent.type !== 'advanced') {

@@ -189,17 +189,11 @@ function settleEffectFor(
   state: GameState,
   overrides: Partial<WerewolfSettleDueEffect['payload']> = {},
 ): WerewolfEffect {
-  const phase =
-    state.nightState?.slice.current != null
-      ? state.nightState.slice.current.stepId
-      : state.sheriffElection?.phase === 'firstVote' ||
-          state.sheriffElection?.phase === 'runoffVote'
-        ? state.sheriffElection.phase
-        : null;
-  if (phase === null) throw new Error('Expected an armed deadline carrier');
+  const armed = readArmedDeadline(state);
+  if (armed === null) throw new Error('Expected an armed deadline carrier');
   return werewolfEffectSchema.parse({
     type: 'werewolf.settle.due',
-    payload: { gameSequence: state.gameSequence, phase, deadlineAt: DEADLINE_AT, ...overrides },
+    payload: { gameSequence: state.gameSequence, ...armed, ...overrides },
   });
 }
 
@@ -249,10 +243,11 @@ describe('Werewolf settle effect', () => {
     expect(settleEffectFor(armedWolfVoteState()).type).toBe('werewolf.settle.due');
     expect(settleEffectFor(sheriffVoteState()).type).toBe('werewolf.settle.due');
     const invalid = [
-      { gameSequence: 2, phase: 'notAStep', deadlineAt: DEADLINE_AT },
-      { gameSequence: -1, phase: 'wolfKill', deadlineAt: DEADLINE_AT },
-      { gameSequence: 2, phase: 'wolfKill', deadlineAt: DEADLINE_AT, extra: 1 },
-      { gameSequence: 2, phase: 'wolfKill' },
+      { gameSequence: 2, phase: 'wolfKill', deadlineAt: DEADLINE_AT },
+      { gameSequence: 2, phase: 'notAStep', phaseRevision: 1, deadlineAt: DEADLINE_AT },
+      { gameSequence: -1, phase: 'wolfKill', phaseRevision: 1, deadlineAt: DEADLINE_AT },
+      { gameSequence: 2, phase: 'wolfKill', phaseRevision: 1, deadlineAt: DEADLINE_AT, extra: 1 },
+      { gameSequence: 2, phase: 'wolfKill', phaseRevision: 1 },
     ];
     for (const payload of invalid) {
       expect(werewolfEffectSchema.safeParse({ type: 'werewolf.settle.due', payload }).success).toBe(
@@ -266,7 +261,7 @@ describe('Werewolf settle effect', () => {
     const effect = settleEffectFor(state);
     const businessContext = { originCommandId: 'vote-1', createdRevision: 10 };
     expect(werewolfWorkerModule.getEffectBusinessKey(effect, businessContext)).toBe(
-      `werewolf:settle:2:wolfKill:${DEADLINE_AT}`,
+      `werewolf:settle:2:wolfKill:${DEADLINE_AT}:${state.nightState?.slice.current?.serial}`,
     );
     expect(werewolfWorkerModule.getEffectDeliveryAt?.(effect, businessContext)).toBe(DEADLINE_AT);
     const ended: WerewolfEffect = {
@@ -287,7 +282,7 @@ describe('Werewolf settle effect', () => {
   it('keeps the original sheriff alarm through revisions and closes ballots before delivery', () => {
     const armed = sheriffVoteState();
     const onArmed = vi.fn();
-    const command = { type: 'werewolf.sheriff.vote', targetSeat: null } as const;
+    const command = sheriffCommand(armed, { type: 'werewolf.sheriff.vote', targetSeat: null });
     const changed = dispatchPublicFixture(armed, command, 'u2', DEADLINE_AT - 1, onArmed);
     expect(changed.sheriffElection).toMatchObject({ deadline: DEADLINE_AT, ballots: { 2: null } });
     expect(onArmed).not.toHaveBeenCalled();
@@ -375,7 +370,12 @@ describe('Werewolf settle effect', () => {
     const result = box.current;
     const resultEffect = werewolfEffectSchema.parse({
       type: 'werewolf.settle.due',
-      payload: { gameSequence: result.gameSequence, phase: 'sheriffResult', deadlineAt: 11000 },
+      payload: {
+        gameSequence: result.gameSequence,
+        phase: 'sheriffResult',
+        phaseRevision: 4,
+        deadlineAt: 11000,
+      },
     });
     const stale = settleContext(result, 11000);
     await handleWerewolfEffect(settleEffectFor(state), stale.context);
@@ -414,7 +414,7 @@ describe('Werewolf settle effect', () => {
       commandId: 'last-vote',
       actorUserId: 'u2',
       controlledSeat: null,
-      command: { type: 'werewolf.sheriff.vote', targetSeat: 0 },
+      command: sheriffCommand(initial, { type: 'werewolf.sheriff.vote', targetSeat: 0 }),
     });
     if (cast.kind !== 'decided' || cast.result.kind !== 'committed')
       throw new Error('Expected vote commit');
@@ -431,7 +431,7 @@ describe('Werewolf settle effect', () => {
         )
         .one();
       const payload = JSON.parse(effect.payload_json) as {
-        payload: { deadlineAt: number; phase: string; gameSequence: number };
+        payload: { deadlineAt: number; phase: string; gameSequence: number; phaseRevision: number };
       };
       payload.payload.deadlineAt = deadline;
       state.storage.sql.exec(
@@ -445,6 +445,7 @@ describe('Werewolf settle effect', () => {
       );
       expect(readArmedDeadline(werewolfWorkerModule.parseState(game))).toEqual({
         phase: payload.payload.phase,
+        phaseRevision: payload.payload.phaseRevision,
         deadlineAt: payload.payload.deadlineAt,
       });
       expect(werewolfWorkerModule.parseState(game).isAudioPlaying).toBe(false);
@@ -511,6 +512,7 @@ describe('Werewolf settle effect', () => {
     await checkSettleArming(state, effects[0], {
       gameSequence: state.gameSequence + 1,
       phase: 'seerCheck',
+      phaseRevision: 99,
       deadlineAt: DEADLINE_AT + 1,
     });
     // A deadline that was cleared (vote retracted) is stale too.

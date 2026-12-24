@@ -14,6 +14,7 @@
 
 import { createSeededRng, randomBool, randomIntInclusive } from '../../../../platform/random';
 import { decideSettleCountdownArm } from '../../../../platform/room/settleCountdown';
+import { sheriffDecisionSerial } from '../../commands/sheriff';
 import { werewolfSettleDueEffect } from '../../effects/settleDue';
 import type { WerewolfEffect } from '../../effects/types';
 import type {
@@ -316,7 +317,12 @@ export function startSheriffResult(
         deadline,
         next: { kind: 'final', result: action.payload.result },
       }),
-      effect: werewolfSettleDueEffect(state, 'sheriffResult', deadline),
+      effect: werewolfSettleDueEffect(
+        state,
+        'sheriffResult',
+        deadline,
+        sheriffDecisionSerial(election) + 1,
+      ),
     };
   }
   const next = action.payload.election;
@@ -335,7 +341,12 @@ export function startSheriffResult(
         speakingDirection: next.speakingDirection,
       },
     }),
-    effect: werewolfSettleDueEffect(state, 'sheriffResult', deadline),
+    effect: werewolfSettleDueEffect(
+      state,
+      'sheriffResult',
+      deadline,
+      sheriffDecisionSerial(election) + 1,
+    ),
   };
 }
 
@@ -485,7 +496,12 @@ export function handleCastSheriffVote(
       ],
       {
         effects: [
-          werewolfSettleDueEffect(context.state, tempElection.phase, timerAction.deadlineAt),
+          werewolfSettleDueEffect(
+            context.state,
+            tempElection.phase,
+            timerAction.deadlineAt,
+            sheriffDecisionSerial(tempElection),
+          ),
         ],
       },
     );
