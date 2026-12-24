@@ -91,6 +91,8 @@
 
 /* Step bar: circles joined by a line; done shows a tick, the current step is filled. */
 .decrypto-steps {
+  background:
+    var(--note-lines), linear-gradient(105deg, var(--color-team-a-paper), var(--color-team-b-paper));
   display: flex;
   margin: 0;
   padding: 0;
@@ -98,6 +100,7 @@
 }
 
 .decrypto-step {
+  flex-wrap: wrap;
   position: relative;
   display: flex;
   flex: 1;
@@ -121,6 +124,22 @@
   background: var(--color-text-muted);
   mask: var(--ink-rule);
   content: '';
+}
+
+.decrypto-step-art {
+  width: 100%;
+  height: var(--size-avatar-sm);
+  object-fit: contain;
+}
+
+.decrypto-stage-header[data-keyboard] .decrypto-step-art {
+  display: none;
+}
+
+@media (height <= 480px) {
+  .decrypto-step-art {
+    display: none;
+  }
 }
 
 .decrypto-step-mark {

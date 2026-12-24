@@ -147,5 +147,6 @@ export function buildDrawbluffFinalRanking({
     isSelf: seat === effectiveSeat,
     avatar: toRankingAvatar(seats, seat, 'drawbluff'),
     value: `${total} 分`,
+    points: total,
   }));
 }

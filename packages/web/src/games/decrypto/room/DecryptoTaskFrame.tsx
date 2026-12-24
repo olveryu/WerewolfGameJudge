@@ -9,10 +9,15 @@
 
 import { type ReactNode, useState } from 'react';
 
+import eye from '@/assets/journal/eye.webp';
+import lock from '@/assets/journal/lock.webp';
+import quill from '@/assets/journal/quill.webp';
+import shield from '@/assets/journal/shield.webp';
 import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
 import { IconButton } from '@/components/IconButton';
 import { InfoSheet } from '@/components/InfoSheet';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/RoomTaskFrame';
@@ -25,6 +30,13 @@ export const DECRYPTO_STAGE_MAX_WIDTH = 640;
 
 const STEP_STATUS_TEXT = { done: '已完成', current: '当前', upcoming: '未开始' } as const;
 
+const stepArt = new Map([
+  ['clues', quill],
+  ['decode', lock],
+  ['intercept', shield],
+  ['reveal', eye],
+]);
+
 function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[] }) {
   return (
     <ol
@@ -33,21 +45,25 @@ function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[
       aria-label="本轮步骤"
       data-testid={TESTIDS.decryptoSteps}
     >
-      {steps.map((step, index) => (
-        <li
-          key={step.key}
-          className="decrypto-step"
-          data-status={step.status}
-          data-testid={TESTIDS.decryptoStep(step.key)}
-          aria-current={step.status === 'current' ? 'step' : undefined}
-        >
-          <span className="decrypto-step-mark" aria-hidden="true">
-            {step.status === 'done' ? <InkIcon name="check" /> : index + 1}
-          </span>
-          <span className="decrypto-step-label">{step.label}</span>
-          <span className="visually-hidden">{STEP_STATUS_TEXT[step.status]}</span>
-        </li>
-      ))}
+      {steps.map((step, index) => {
+        const art = stepArt.get(step.key);
+        return (
+          <li
+            key={step.key}
+            className="decrypto-step"
+            data-status={step.status}
+            data-testid={TESTIDS.decryptoStep(step.key)}
+            aria-current={step.status === 'current' ? 'step' : undefined}
+          >
+            {art && <InkWash src={art} className="decrypto-step-art" />}
+            <span className="decrypto-step-mark" aria-hidden="true">
+              {step.status === 'done' ? <InkIcon name="check" /> : index + 1}
+            </span>
+            <span className="decrypto-step-label">{step.label}</span>
+            <span className="visually-hidden">{STEP_STATUS_TEXT[step.status]}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

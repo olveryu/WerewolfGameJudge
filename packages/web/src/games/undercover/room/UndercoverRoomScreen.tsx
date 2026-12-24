@@ -9,7 +9,9 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import eye from '@/assets/journal/eye.webp';
 import { GameRules } from '@/components/GameRules';
+import { InkWash } from '@/components/InkWash';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -172,6 +174,7 @@ function UndercoverRoomContent(
             {isPreGame && (
               <RoomGameSummary
                 title="谁是卧底"
+                illustration={<InkWash src={eye} />}
                 playerCount={state.config.numberOfPlayers}
                 settings={settings}
                 collapsed={state.phase === 'viewing'}

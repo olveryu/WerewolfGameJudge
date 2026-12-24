@@ -89,7 +89,28 @@
   box-shadow: inset 0 0 0 var(--border-width-thick) var(--color-primary);
 }
 
+.room-ranking-bar {
+  --rank-share: 0;
+  flex-basis: 100%;
+  height: var(--space-tight);
+  background: linear-gradient(
+    to right,
+    var(--color-pine) var(--rank-share),
+    transparent var(--rank-share)
+  );
+  mask: var(--ink-rule);
+}
+
+[aria-current='true'] > .room-ranking-bar {
+  background: linear-gradient(
+    to right,
+    var(--color-seal) var(--rank-share),
+    transparent var(--rank-share)
+  );
+}
+
 .room-ranking-rank {
+  font-family: var(--font-family-print);
   flex: none;
   min-inline-size: var(--size-icon-lg);
   color: var(--color-text-secondary);
@@ -199,6 +220,12 @@
   color: var(--color-text-inverse);
   box-shadow: var(--surface-card-shadow);
 }
+.room-ranking-champion > .ink-landscape {
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.35;
+}
+
 .room-ranking-champion::before {
   content: '';
   position: absolute;
@@ -236,9 +263,9 @@
   color: var(--color-warning);
   box-shadow: var(--surface-button-shadow-soft);
 }
-.room-ranking-champion-cup svg {
-  inline-size: var(--size-icon-sm);
-  block-size: var(--size-icon-sm);
+.room-ranking-champion-cup img {
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-lg);
 }
 .room-ranking-champion-text {
   position: relative;
@@ -260,7 +287,7 @@
 }
 .room-ranking-champion-name {
   overflow-wrap: anywhere;
-  font-family: var(--font-family-print);
+  font-family: var(--font-family-system);
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);

@@ -42,6 +42,8 @@ export interface GameAssistant<TState extends BaseGameState<string>, TContext> {
    * which games are pinned to it.
    */
   readonly quickQuestions: (state: TState, userId: string) => readonly string[];
+  /** Optional illustrations keyed by the same authored questions used by the submit keys. */
+  readonly questionArt?: ReadonlyMap<string, string>;
   /** The bubble pulses when this turns from false to true. */
   readonly shouldPulse: (state: TState) => boolean;
 }

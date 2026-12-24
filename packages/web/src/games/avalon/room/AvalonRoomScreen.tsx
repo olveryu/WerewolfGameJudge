@@ -11,7 +11,10 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import compass from '@/assets/journal/compass.svg';
+import flag from '@/assets/journal/flag.svg';
 import { IconButton } from '@/components/IconButton';
+import { InkWash } from '@/components/InkWash';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import {
   NO_INTRO_ACTIONS,
@@ -322,6 +325,12 @@ function AvalonRoomContent(
   const gameConfiguration = (
     <RoomGameSummary
       title="阿瓦隆"
+      illustration={
+        <>
+          <InkWash src={flag} />
+          <InkWash src={compass} className="ink-landscape" />
+        </>
+      }
       playerCount={config.numberOfPlayers}
       settings={settings}
       collapsed={screen.state.phase.kind === 'viewing'}

@@ -1,4 +1,6 @@
 .drawing-toolbar {
+  flex-wrap: wrap;
+  background: var(--note-paper);
   display: flex;
   gap: var(--space-tight);
 }
@@ -76,6 +78,8 @@
 }
 
 .drawing-toolbar-caption {
+  overflow-wrap: anywhere;
+  max-width: 100%;
   color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);

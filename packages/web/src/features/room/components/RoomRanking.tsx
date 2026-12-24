@@ -2,10 +2,12 @@ import './RoomRanking.css';
 
 import type { ReactNode } from 'react';
 
+import cup from '@/assets/journal/cup.svg';
+import sky from '@/assets/journal/sky.webp';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Badge } from '@/components/Badge';
-import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { TESTIDS } from '@/testids';
 
@@ -34,6 +36,8 @@ export interface RoomRankingRoundRow extends RoomRankingRowBase {
 /** Standings and final ranking: one value the game formats (「1040 分」「剩余 3 张」). */
 export interface RoomRankingRow extends RoomRankingRowBase {
   readonly value: string;
+  /** Comparable points only; penalties and remaining cards have no score bar. */
+  readonly points?: number;
   readonly delta?: never;
   readonly total?: never;
 }
@@ -56,6 +60,7 @@ type RoomRankingProps =
 interface RankingStrip {
   readonly row: RoomRankingRowBase;
   readonly numbers: ReactNode;
+  readonly share?: number;
 }
 
 function fail(kind: RoomRankingProps['kind'], problem: string): never {
@@ -78,7 +83,17 @@ function assertRankingContract(props: RoomRankingProps): void {
   if (first !== undefined && first.rank !== 1) {
     fail(props.kind, `rank ${first.rank} at seat ${first.seat} breaks order`);
   }
-  if (props.kind === 'round') {
+  if (props.kind !== 'round') {
+    const top = props.rows[0]?.points;
+    for (const { points, seat } of props.rows) {
+      if (
+        points !== undefined &&
+        (!Number.isFinite(points) || points < 0 || top === undefined || points > top)
+      ) {
+        fail(props.kind, `seat ${seat} points ${points} outside 0..${top}`);
+      }
+    }
+  } else {
     for (const row of props.rows) {
       if (row.delta < 0 || row.total < row.delta) {
         fail(props.kind, `seat ${row.seat} delta ${row.delta} total ${row.total}`);
@@ -108,11 +123,15 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
       }));
     }
     case 'standings':
-    case 'final':
+    case 'final': {
+      const top = props.rows[0]?.points;
       return props.rows.map((row) => ({
         row,
+        share:
+          top !== undefined && top > 0 && row.points !== undefined ? row.points / top : undefined,
         numbers: <span className="room-ranking-value">{row.value}</span>,
       }));
+    }
   }
 }
 
@@ -150,17 +169,18 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
   const isTie = champions.length > 1;
   return (
     <div
-      className="room-ranking-champion"
+      className="room-ranking-champion ink-scene"
       role="group"
       aria-label="冠军"
       data-testid={TESTIDS.roomRankingChampion}
     >
+      <InkWash src={sky} className="ink-landscape" />
       <span className="room-ranking-champion-faces">
         {champions.map(({ row }) => (
           <RankingAvatar key={row.seat} avatar={row.avatar} look="champion" />
         ))}
         <span className="room-ranking-champion-cup" aria-hidden="true">
-          <InkIcon name="trophy" />
+          <InkWash src={cup} />
         </span>
       </span>
       <span className="room-ranking-champion-text">
@@ -217,7 +237,7 @@ export function RoomRanking(props: RoomRankingProps) {
         </div>
         {/* role="list": WebKit drops list semantics from a list styled without markers; a screen reader then cannot count the ranks. */}
         <ol className="room-ranking-list" role="list">
-          {listed.map(({ row, numbers }) => (
+          {listed.map(({ row, numbers, share }) => (
             <li
               key={row.seat}
               className="room-ranking-row"
@@ -253,6 +273,13 @@ export function RoomRanking(props: RoomRankingProps) {
                 )}
               </span>
               {numbers}
+              {share !== undefined && (
+                <span
+                  className="room-ranking-bar"
+                  aria-hidden
+                  style={{ '--rank-share': `${share * 100}%` }}
+                />
+              )}
             </li>
           ))}
         </ol>

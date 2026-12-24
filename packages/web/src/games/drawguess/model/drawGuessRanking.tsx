@@ -123,6 +123,7 @@ export function toDrawGuessStandingsRows({
       isSelf: seat === effectiveSeat,
       avatar: toRankingAvatar(seats, seat, 'drawguess'),
       value: formatDrawGuessScore(total),
+      points: total,
     };
   });
 }
@@ -153,5 +154,6 @@ export function buildDrawGuessFinalRanking({
       />
     ),
     value: formatDrawGuessScore(total),
+    points: total,
   }));
 }

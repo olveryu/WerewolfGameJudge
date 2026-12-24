@@ -290,6 +290,22 @@
   }
 }
 
+.assistant-game-cover {
+  display: block;
+  width: min(100%, var(--size-avatar-xl));
+  margin: 0 auto var(--space-small);
+  aspect-ratio: 1;
+  object-fit: cover;
+  rotate: -4deg;
+  box-shadow: var(--surface-card-shadow);
+}
+
+.assistant-question-art {
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  object-fit: contain;
+}
+
 .assistant-empty {
   margin: 0;
   padding: var(--space-large);

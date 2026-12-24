@@ -4,9 +4,9 @@
  * A registered room primitive (eslint `BUTTON_PRIMITIVES`): the one floating action key that
  * follows the finger, so it owns its own round, pulsing look instead of a shared button sheet.
  */
+import { InkIcon } from '@/components/InkIcon';
 import type { BubbleDragHandlers } from '@/features/assistant/hooks/useBubbleDrag';
 import { TESTIDS } from '@/testids';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
 /** Renders the floating key; the drag gesture and the open click come from `useBubbleDrag`. */
 export function AssistantBubbleFab({ drag }: { readonly drag: BubbleDragHandlers }) {
@@ -25,7 +25,7 @@ export function AssistantBubbleFab({ drag }: { readonly drag: BubbleDragHandlers
       onClick={drag.handleClick}
       data-testid={TESTIDS.assistantBubble}
     >
-      <IconSparklesOutline className="assistant-bubble-icon" aria-hidden />
+      <InkIcon name="chat" className="assistant-bubble-icon" />
       <span className="assistant-bubble-label">小助手</span>
     </button>
   );

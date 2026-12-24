@@ -364,7 +364,6 @@
   --surface-header-texture:
     var(--paper-texture), linear-gradient(to top, var(--color-background), transparent);
   --surface-button-texture: var(--paper-texture);
-  --surface-drawing-texture: var(--paper-texture);
   /* A loading skeleton's fill and the lighter sweep across it: a little of the text colour mixed
      into the page (Modern Web Guidance `skeleton` §2; 12% is Home's approved sample). */
   --surface-skeleton-tone: color-mix(in oklab, var(--color-text) 12%, var(--color-background));

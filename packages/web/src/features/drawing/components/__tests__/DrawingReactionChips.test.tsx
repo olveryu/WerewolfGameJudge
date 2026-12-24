@@ -36,7 +36,12 @@ describe('DrawingReactionChips', () => {
 
     const chips = within(screen.getByRole('group', { name: '本轮互动' })).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
-    expect(chips.every((chip) => chip.querySelector('svg') !== null)).toBe(true);
+    const gifts = chips.map((chip) => within(chip).getByAltText(''));
+    expect(new Set(gifts.map((gift) => gift.getAttribute('src'))).size).toBe(3);
+    for (const gift of gifts) {
+      expect(gift).toHaveAttribute('aria-hidden', 'true');
+      expect(gift).toHaveAttribute('src', expect.stringMatching(/\.webp/));
+    }
     expect(chips[1]).toHaveAttribute('aria-pressed', 'true');
     expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
       '送鲜花',

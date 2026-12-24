@@ -29,7 +29,8 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-small);
-  border-inline-start: var(--border-width-thick) solid var(--color-seal);
+  border-inline-start: var(--border-width-thick) solid var(--color-pine);
+  box-shadow: var(--surface-panel-shadow);
   background: var(--color-surface);
   background-image: var(--note-lines), var(--surface-panel-texture);
 }

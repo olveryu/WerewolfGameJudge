@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 
-import { ActionArt } from '@/components/ActionArt';
+import paint from '@/assets/journal/paint.webp';
+import { InkWash } from '@/components/InkWash';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
@@ -138,7 +139,7 @@ export function PictionaryDrawingTask({
       gameType="pictionary"
       header={
         <RoomTaskHeading
-          icon={<ActionArt name="paint" />}
+          icon={<InkWash src={paint} />}
           title={previousEntry.kind === 'text' ? '把这句话画出来' : '上一棒未完成'}
           content={previousEntry.kind === 'text' ? previousEntry.text : '请自由发挥'}
         />

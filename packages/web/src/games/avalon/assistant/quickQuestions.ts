@@ -10,6 +10,12 @@ import type {
   AvalonRoleId,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import ballot from '@/assets/journal/ballot.webp';
+import book from '@/assets/journal/book.webp';
+import eye from '@/assets/journal/eye.webp';
+import flag from '@/assets/journal/flag.svg';
+import shield from '@/assets/journal/shield.webp';
+
 /** At most this many quick questions show. */
 export const AVALON_QUICK_QUESTION_COUNT = 6;
 
@@ -26,6 +32,26 @@ const AVALON_PHASE_QUESTIONS: Readonly<Record<AvalonPhaseKind, readonly string[]
   assassin: ['刺杀时好人做什么？', '怎么判断谁是梅林？'],
   ended: ['这局关键转折在哪？', '下局怎么打得更好？'],
 };
+
+const illustratedPhases: readonly [AvalonPhaseKind, string][] = [
+  ['lobby', book],
+  ['viewing', shield],
+  ['night', eye],
+  ['nominate', flag],
+  ['vote', ballot],
+  ['voteResult', ballot],
+  ['quest', flag],
+  ['questResult', flag],
+  ['lady', eye],
+  ['assassin', shield],
+  ['ended', book],
+];
+
+export const avalonQuestionArt = new Map(
+  illustratedPhases.flatMap(([phase, art]) =>
+    AVALON_PHASE_QUESTIONS[phase].map((question) => [question, art] as const),
+  ),
+);
 
 const AVALON_ROLE_QUESTIONS: Readonly<Record<AvalonRoleId, readonly string[]>> = {
   merlin: ['怎么暗示又不暴露？', '梅林怎么躲过刺杀？'],

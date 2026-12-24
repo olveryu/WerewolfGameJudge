@@ -13,6 +13,7 @@
 }
 
 .room-track-heading {
+  font-family: var(--font-family-print);
   display: flex;
   align-items: center;
   gap: var(--space-small);
@@ -68,6 +69,7 @@
 }
 
 .room-track-cell {
+  font-variant-numeric: tabular-nums;
   grid-area: 1 / 1;
   position: relative;
   display: grid;
@@ -105,7 +107,7 @@
 }
 
 .room-track-cell[data-state='success'] {
-  background: var(--color-primary);
+  background: var(--color-pine);
 }
 
 .room-track-cell[data-state='fail'] {

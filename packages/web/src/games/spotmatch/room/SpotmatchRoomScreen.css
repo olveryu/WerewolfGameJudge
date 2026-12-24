@@ -186,6 +186,8 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
   color: var(--color-text-secondary);
 }
 .spotmatch-pause-label {
+  font-family: var(--font-family-print);
+  background: var(--fold-wash);
   flex: 0 0 auto;
   border: var(--border-width) solid currentColor;
   border-radius: var(--radius-inset);

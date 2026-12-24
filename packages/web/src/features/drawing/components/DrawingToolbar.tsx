@@ -1,7 +1,7 @@
 /**
  * Shared drawing toolbar for Pictionary and draw-and-guess, so the two games cannot drift.
  *
- * Compact icon-only row: tool / colour / width / undo / redo (optional); every button keeps its
+ * Compact tool / colour / width / undo / redo (optional) row; every button keeps its
  * accessible name. Each opens a panel; the colour panel holds the preset swatches, recently used
  * colours and an HSV picker (Ark UI).
  */
@@ -20,20 +20,16 @@ import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 import { readWindowSize, useViewportWidth } from '@/theme/windowClass';
 import IconAdd from '~icons/ion/add';
-import IconArrowRedoOutline from '~icons/ion/arrow-redo-outline';
-import IconArrowUndoOutline from '~icons/ion/arrow-undo-outline';
 import IconBackspaceOutline from '~icons/ion/backspace-outline';
-import IconBrushOutline from '~icons/ion/brush-outline';
 import IconColorFillOutline from '~icons/ion/color-fill-outline';
 import IconEllipse from '~icons/ion/ellipse';
 import IconEllipseOutline from '~icons/ion/ellipse-outline';
 import IconRemoveOutline from '~icons/ion/remove-outline';
 import IconSquareOutline from '~icons/ion/square-outline';
-import IconTrashOutline from '~icons/ion/trash-outline';
 
 import type { DrawingTool } from '../model/drawing';
 
-type ToolbarIcon = ComponentType<SVGProps<SVGSVGElement>>;
+type ToolbarIcon = ComponentType<SVGProps<SVGSVGElement>> | 'brush' | 'back' | 'next' | 'trash';
 
 /** One preset colour shown as a swatch. */
 export interface DrawingPaletteEntry {
@@ -61,7 +57,7 @@ export interface DrawingToolbarProps {
 }
 
 const TOOL_OPTIONS = [
-  { tool: 'brush', label: '画笔', icon: IconBrushOutline },
+  { tool: 'brush', label: '画笔', icon: 'brush' },
   { tool: 'eraser', label: '橡皮', icon: IconBackspaceOutline },
   { tool: 'line', label: '直线', icon: IconRemoveOutline },
   { tool: 'rectangle', label: '矩形', icon: IconSquareOutline },
@@ -101,8 +97,7 @@ function ToolButton({
   onClick,
 }: {
   readonly label: string;
-  /** Visible text under the icon in the panels; null in the icon-only toolbar row. */
-  readonly caption: string | null;
+  readonly caption: string;
   readonly icon: ToolbarIcon;
   readonly isSelected?: boolean;
   readonly disabled: boolean;
@@ -123,8 +118,12 @@ function ToolButton({
       disabled={disabled}
       onClick={onClick}
     >
-      <ToolIcon aria-hidden className="drawing-toolbar-icon" />
-      {caption !== null && <span className="drawing-toolbar-caption">{caption}</span>}
+      {typeof ToolIcon === 'string' ? (
+        <InkIcon name={ToolIcon} className="drawing-toolbar-icon" />
+      ) : (
+        <ToolIcon aria-hidden className="drawing-toolbar-icon" />
+      )}
+      <span className="drawing-toolbar-caption">{caption}</span>
     </button>
   );
 }
@@ -259,7 +258,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
     <div className="drawing-toolbar">
       <ToolButton
         label={`选择工具，当前${selectedTool.label}`}
-        caption={null}
+        caption={selectedTool.label}
         icon={selectedTool.icon}
         disabled={disabled}
         testId={TESTIDS.drawingToolbarToolButton}
@@ -280,10 +279,11 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
           data-testid={TESTIDS.drawingToolbarColorButtonSwatch}
           style={{ backgroundColor: props.color }}
         />
+        <span className="drawing-toolbar-caption">{selectedSwatch?.name ?? '自定义'}</span>
       </button>
       <ToolButton
         label={`选择粗细，当前 ${props.strokeWidth} 像素`}
-        caption={null}
+        caption="粗细"
         icon={IconEllipse}
         disabled={disabled}
         testId={TESTIDS.drawingToolbarWidthButton}
@@ -291,8 +291,8 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
       />
       <ToolButton
         label="撤销"
-        caption={null}
-        icon={IconArrowUndoOutline}
+        caption="撤销"
+        icon="back"
         disabled={disabled || !props.canUndo}
         testId={TESTIDS.drawingToolbarUndoButton}
         onClick={props.onUndo}
@@ -300,8 +300,8 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
       {props.onRedo !== undefined && (
         <ToolButton
           label="重做"
-          caption={null}
-          icon={IconArrowRedoOutline}
+          caption="重做"
+          icon="next"
           disabled={disabled || !props.canRedo}
           testId={TESTIDS.drawingToolbarRedoButton}
           onClick={props.onRedo}
@@ -443,7 +443,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                 <ToolButton
                   label="清空画布"
                   caption="清空"
-                  icon={IconTrashOutline}
+                  icon="trash"
                   disabled={disabled || !props.canUndo}
                   testId={TESTIDS.drawingToolbarClearButton}
                   onClick={() => {

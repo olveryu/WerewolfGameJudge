@@ -1,5 +1,7 @@
 /* Both text rows share the column beside the stage icon. */
 .room-task-heading {
+  background: linear-gradient(105deg, var(--color-warning-a12), transparent 85%);
+  border-block-end: var(--border-width) solid var(--color-border-light);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   flex-shrink: 0;
@@ -14,7 +16,7 @@
   color: var(--color-seal);
 }
 
-.room-task-heading-icon svg {
+.room-task-heading-icon :is(svg, img) {
   inline-size: 100%;
   block-size: auto;
   aspect-ratio: 1;
@@ -45,6 +47,7 @@
 }
 
 .room-task-heading-description {
+  font-family: var(--font-family-system);
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);

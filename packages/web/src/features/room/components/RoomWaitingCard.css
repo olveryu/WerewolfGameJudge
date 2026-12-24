@@ -10,6 +10,8 @@
 /* Centered column; icon and title take the tone ink, the small text stays secondary.
    The icon heads the status group, so it sits as close to the title as the title to its detail. */
 .room-waiting-card {
+  background: var(--surface-panel-texture) var(--color-surface);
+  border-block: var(--border-width) solid var(--color-border-light);
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);

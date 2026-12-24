@@ -17,11 +17,3 @@
   flex: none;
   gap: var(--space-tight);
 }
-
-.drawing-reaction-chips svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
-}

@@ -6,16 +6,8 @@
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
-  background-color: var(--color-surface);
+  background-color: var(--color-text-inverse);
   box-shadow: var(--surface-drawing-shadow);
-}
-
-.drawing-canvas::after {
-  position: absolute;
-  inset: 0;
-  background-image: var(--surface-drawing-texture);
-  content: '';
-  pointer-events: none;
 }
 
 .drawing-canvas__layer {

@@ -14,7 +14,7 @@ import {
 
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 
-import { generateAvalonQuickQuestions } from './quickQuestions';
+import { avalonQuestionArt, generateAvalonQuickQuestions } from './quickQuestions';
 
 function buildContext(state: AvalonState, userId: string): AvalonAssistantContext {
   const seat = getAvalonUserSeat(state, userId);
@@ -24,6 +24,7 @@ function buildContext(state: AvalonState, userId: string): AvalonAssistantContex
 
 export const avalonAssistant: GameAssistant<AvalonState, AvalonAssistantContext> = {
   title: '阿瓦隆助手',
+  questionArt: avalonQuestionArt,
   greeting: '可以问我规则、组队和投票的思路等',
   isSeated: (state, userId) => getAvalonUserSeat(state, userId) !== null,
   buildContext,

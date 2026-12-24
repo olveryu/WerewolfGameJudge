@@ -12,10 +12,12 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import speech from '@/assets/journal/speech.webp';
 import { AppDialog } from '@/components/AppDialog';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
@@ -23,12 +25,9 @@ import { useAssistant } from '@/features/assistant/hooks/useAssistant';
 import { withShownReply } from '@/features/assistant/model/AssistantMessage';
 import { BUBBLE_SIZE } from '@/features/assistant/model/bubbleLayout';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
-import IconArrowDown from '~icons/ion/arrow-down';
-import IconArrowUp from '~icons/ion/arrow-up';
-import IconHandLeftOutline from '~icons/ion/hand-left-outline';
-import IconTrashOutline from '~icons/ion/trash-outline';
 
 import { AssistantBubbleFab } from './AssistantBubbleFab';
 import { MessageBubble } from './MessageBubble';
@@ -104,7 +103,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
     // Loading disables the key, so the spinner draws on the disabled face, not the primary fill.
     if (chat.isLoading) return <Spinner size="sm" inKey />;
     if (chat.cooldownRemaining > 0) return chat.cooldownRemaining;
-    return <IconArrowUp aria-hidden />;
+    return <InkIcon name="up" />;
   };
 
   return (
@@ -143,7 +142,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                   <div className="assistant-header-buttons">
                     <IconButton
                       label="清除聊天记录"
-                      icon={<IconTrashOutline aria-hidden />}
+                      icon={<InkIcon name="trash" />}
                       onClick={chat.handleClearHistory}
                     />
                     <IconButton label="关闭" icon={<InkIcon name="close" />} onClick={chat.close} />
@@ -161,7 +160,8 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                   >
                     {messages.length === 0 ? (
                       <p className="assistant-empty">
-                        <IconHandLeftOutline aria-hidden /> 你好！我是{assistant.title}
+                        <InkWash src={gameGuideCover(gameType)} className="assistant-game-cover" />
+                        你好！我是{assistant.title}
                         <br />
                         {assistant.greeting}
                       </p>
@@ -182,7 +182,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                       <IconButton
                         size="sm"
                         label="滚动到底部"
-                        icon={<IconArrowDown aria-hidden />}
+                        icon={<InkIcon name="down" />}
                         onClick={() =>
                           listRef.current?.scrollTo({
                             top: listRef.current.scrollHeight,
@@ -197,6 +197,10 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                 <div className="assistant-quick-questions">
                   {chat.contextQuestions.slice(0, MAX_QUICK_QUESTIONS).map((question) => (
                     <Chip key={question} submit={chat.keyOf(`quick:${question}`)}>
+                      <InkWash
+                        src={assistant.questionArt?.get(question) ?? speech}
+                        className="assistant-question-art"
+                      />
                       <span className="assistant-quick-question-text">{question}</span>
                     </Chip>
                   ))}
