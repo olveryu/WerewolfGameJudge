@@ -16,6 +16,7 @@
 import { ImageSource, Texture } from 'pixi.js';
 
 import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '@/config/networkRetry';
+import { decodedImage } from '@/platform/assets/preload';
 import type { ImageArtwork, SvgArtwork } from '@/scene/decoration';
 import { cacheFulfilledByKey } from '@/utils/cacheLoad';
 import { createCorsImage } from '@/utils/corsImage';
@@ -115,6 +116,8 @@ const decodeBundledImage: (src: string) => Promise<HTMLImageElement> =
   cacheFulfilledByKey(decodeWithRetry);
 
 async function decodeWithRetry(src: string): Promise<HTMLImageElement> {
+  const prepared = decodedImage(src);
+  if (prepared) return prepared;
   for (let attempt = 1; ; attempt += 1) {
     // A new element per attempt starts a new request instead of re-reading a failed one.
     const image = createCorsImage(src);

@@ -10,6 +10,13 @@ import {
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
 
+import { getBoardRolePortraits } from './roleAvatars';
+
+/** The artwork depends on the blank-card setting, never the viewer's word. */
+export function undercoverRoomImages(hasBlank: boolean): readonly string[] {
+  return [...getBoardRolePortraits(hasBlank), ...getBoardRevealArtUrls()];
+}
+
 /** Resolved at load, so a missing file throws on start-up. */
 const REVEAL_ART: RevealArt = {
   lineart: getRevealLineart('undercover', 'mystery'),
@@ -22,6 +29,6 @@ export function getRevealArt(): RevealArt {
 }
 
 /** The board's reveal art: the one figure and scene (a word card carries no portrait). */
-export function getBoardRevealArtUrls(): readonly string[] {
+function getBoardRevealArtUrls(): readonly string[] {
   return toRevealArtUrls([REVEAL_ART], []);
 }

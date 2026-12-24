@@ -13,6 +13,7 @@ import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { FOREHEAD_THEME_PICTURES } from './components/foreheadThemePictures';
 import { foreheadHome } from './home';
+import { getForeheadThemeArt } from './model/cardArt';
 import { countForeheadThemes } from './model/themes';
 import {
   foreheadGameNavigation,
@@ -29,6 +30,7 @@ export const defineForeheadConfig = (
 ) =>
   define({
     schema: FOREHEAD_CONFIG_SCHEMA,
+    roomImages: ({ themes }) => themes.flatMap(getForeheadThemeArt),
     parseRouteParams: parseForeheadConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
     getEditScope: (state) => state.gameSequence,

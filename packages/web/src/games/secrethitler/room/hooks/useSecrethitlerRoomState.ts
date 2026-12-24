@@ -13,7 +13,7 @@ import {
   type SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import type { KeyGroup } from '@/components/keyGroup';
 import {
@@ -50,10 +50,7 @@ import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
-import { getBoardRevealArtUrls } from '@/games/secrethitler/assets/revealArt';
-import { getBoardRolePortraits } from '@/games/secrethitler/assets/roleAvatars';
-import { SECRETHITLER_POLICY_IMAGES } from '@/games/secrethitler/assets/secrethitlerPolicyImages';
-import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitlerVoteImages';
+import { secrethitlerRoomImages } from '@/games/secrethitler/assets/revealArt';
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 import { useWarmImages } from '@/utils/useWarmImages';
@@ -76,13 +73,6 @@ import {
 import { useSecrethitlerNightInteraction } from './useSecrethitlerNightInteraction';
 
 const SECRETHITLER_AUDIO_LOCK_EXEMPT_ACTION_KEYS: ReadonlySet<string> = new Set();
-/** 进房间一次预加载的全部公开图片：立绘 + 开牌线稿与卡内背景 + 投票 4 张 + 法案牌 2 张。 */
-const SECRETHITLER_ROOM_IMAGES: readonly string[] = [
-  ...getBoardRolePortraits(),
-  ...getBoardRevealArtUrls(),
-  ...SECRETHITLER_VOTE_IMAGES,
-  ...SECRETHITLER_POLICY_IMAGES,
-];
 
 /**
  * 秘密希特勒房间 Screen 的显式契约：领域推导（视图模型、身份卡锚点）
@@ -140,8 +130,11 @@ export function useSecrethitlerRoomState(
     session,
     getSecrethitlerRoomCommandFailureMessage,
   );
-  useWarmImages(SECRETHITLER_ROOM_IMAGES, 'secrethitler room');
+  useWarmImages(secrethitlerRoomImages(), 'secrethitler room', 'current');
   const isHost = state.hostUserId === user.id;
+  useEffect(() => {
+    if (isHost) props.audio.preload();
+  }, [props.audio, isHost, props.room.roomCode]);
   const mySeat = getSecrethitlerUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
   const isLobby = state.phase.kind === 'lobby';

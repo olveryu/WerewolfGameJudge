@@ -33,6 +33,7 @@ const ConfigScreen = createGameConfigDefiner<'storyrelay', StoryRelayState, Stor
   gameConfigFrame(storyRelayHome.mode),
 )({
   schema: STORY_RELAY_CONFIG_SCHEMA,
+  roomImages: null,
   isFieldVisible: isRelayFieldVisible,
   parseRouteParams: parseStoryRelayConfigRouteParams,
   readConfig: (state) => (state.phase === 'lobby' ? state.config : null),

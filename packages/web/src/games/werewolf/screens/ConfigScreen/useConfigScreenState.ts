@@ -26,6 +26,7 @@ import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnap
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { getRememberedGameConfig } from '@/features/settings/rememberedGameConfigs';
+import { boardImages } from '@/games/werewolf/assets/boardImages';
 import type { RoleCardVariant } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
@@ -33,6 +34,7 @@ import { getWerewolfRoomCommandFailureMessage } from '@/games/werewolf/room/were
 import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import type { FactionTabItem } from './components/FactionTabs';
 import { FACTION_GROUPS, type FactionGroup, slotSelectionKey } from './configData';
@@ -184,6 +186,8 @@ export function useConfigScreenState({
     JSON.stringify([...selectionToRoles(draft.selection, draft.variantOverrides)].sort()),
   );
   const { selection, variantOverrides, selectedTemplate } = draft;
+  const draftRoles = selectionToRoles(selection, variantOverrides);
+  useWarmImages(validateTemplateRoles(draftRoles) ? [] : boardImages(draftRoles), 'werewolf draft');
   const keys = useKeyGroup('板子配置');
   const [rules, setRules] = useState<GameRuleOverrides>(() => readInitialRules(params, session));
 

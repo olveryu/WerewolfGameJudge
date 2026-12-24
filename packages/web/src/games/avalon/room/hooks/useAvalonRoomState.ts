@@ -13,7 +13,14 @@ import {
   getAvalonViewModel,
   isBotSeat,
 } from '@game-judge/game-engine/games/avalon/public';
-import { type Dispatch, type ReactNode, type SetStateAction, useMemo, useState } from 'react';
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import type { KeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
@@ -51,9 +58,7 @@ import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
-import { AVALON_VOTE_IMAGES } from '@/games/avalon/assets/avalonVoteImages';
-import { getBoardRevealArtUrls } from '@/games/avalon/assets/revealArt';
-import { getBoardRolePortraits } from '@/games/avalon/assets/roleAvatars';
+import { avalonRoomImages } from '@/games/avalon/assets/revealArt';
 import { type AvalonRoomSession } from '@/games/avalon/model/AvalonRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import { useWarmImages } from '@/utils/useWarmImages';
@@ -156,15 +161,11 @@ export function useAvalonRoomState(
     session,
     getAvalonRoomCommandFailureMessage,
   );
-  useWarmImages(
-    [
-      ...getBoardRolePortraits(state.config.numberOfPlayers),
-      ...getBoardRevealArtUrls(state.config.numberOfPlayers),
-      ...AVALON_VOTE_IMAGES,
-    ],
-    'avalon room',
-  );
+  useWarmImages(avalonRoomImages(state.config), 'avalon room', 'current');
   const isHost = state.hostUserId === user.id;
+  useEffect(() => {
+    if (isHost) audio.preload();
+  }, [audio, isHost, room.roomCode]);
   const bgm = useRoomBgmControl({
     audio,
     isHost,

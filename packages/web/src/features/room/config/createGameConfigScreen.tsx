@@ -21,6 +21,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import { ConfigResetButton } from './ConfigResetButton';
 import { GameConfigForm } from './GameConfigForm';
@@ -101,6 +102,7 @@ function createGameConfigScreen<
       params,
       ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
     });
+    useWarmImages(definition.roomImages?.(state.config) ?? [], 'room draft');
     const summaryText = summary(state.config);
     const keys = useKeyGroup('房间设置');
     const submitKey: SubmitKey = {

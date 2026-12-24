@@ -11,6 +11,10 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+//#cap identityViewing
+import { getBoardRevealArtUrls } from './assets/revealArt';
+//#end
+import { getBoardRolePortraits } from './assets/roleAvatars';
 //#cap audioOrchestration
 import { __GAME_PASCAL__AudioPlayer } from './audio/__GAME_CAMEL__AudioRuntime';
 //#end
@@ -30,6 +34,12 @@ export const define__GAME_PASCAL__Config = (
 ) =>
   define({
     schema: __GAME_UPPER___CONFIG_SCHEMA,
+//#cap identityViewing
+    roomImages: () => [...getBoardRolePortraits(), ...getBoardRevealArtUrls()],
+//#end
+//#cap !identityViewing
+    roomImages: getBoardRolePortraits,
+//#end
     flow: __GAME_UPPER___RULES.quickStart.flow,
     parseRouteParams: parse__GAME_PASCAL__ConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),

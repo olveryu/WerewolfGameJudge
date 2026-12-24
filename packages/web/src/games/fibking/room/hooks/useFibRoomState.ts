@@ -37,8 +37,7 @@ import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
-import { getBoardRevealArtUrls } from '@/games/fibking/assets/revealArt';
-import { FIBKING_ROLE_PORTRAITS } from '@/games/fibking/assets/roleAvatars';
+import { fibRoomImages } from '@/games/fibking/assets/revealArt';
 import type { FibRoomSession } from '@/games/fibking/model/FibRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import { useWarmImages } from '@/utils/useWarmImages';
@@ -108,7 +107,7 @@ export function useFibRoomState({
     session,
     getFibRoomCommandFailureMessage,
   );
-  useWarmImages([...FIBKING_ROLE_PORTRAITS, ...getBoardRevealArtUrls()], 'fibking room');
+  useWarmImages(fibRoomImages(), 'fibking room', 'current');
   const isHost = state.hostUserId === user.id;
   const mySeat = getFibUserSeat(state, user.id);
   const viewer = useMemo(

@@ -6,10 +6,12 @@ import {
   type AvalonPublicCommand,
   type AvalonState,
   getAvalonUserSeat,
+  isAvalonPlayerCount,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { avalonRoomImages } from './assets/revealArt';
 import { avalonAssistant } from './assistant/avalonAssistant';
 import { AvalonAudioPlayer } from './audio/AvalonAudioPlayer';
 import { avalonHome } from './home';
@@ -37,6 +39,8 @@ export const createAvalonClientModule = defineClientGameModule<
   config: (define) =>
     define({
       schema: AVALON_CONFIG_SCHEMA,
+      roomImages: (config) =>
+        isAvalonPlayerCount(config.numberOfPlayers) ? avalonRoomImages(config) : [],
       parseRouteParams: parseAvalonConfigRouteParams,
       readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'avalon.config.update', config }),

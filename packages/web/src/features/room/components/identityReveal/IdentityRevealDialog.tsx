@@ -27,6 +27,7 @@ import { useSubmitKey } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { SegmentedChoice } from '@/components/Tabs';
+import { decodedImage } from '@/platform/assets/preload';
 import { TESTIDS } from '@/testids';
 import { createCorsImage } from '@/utils/corsImage';
 import { assetLog, log } from '@/utils/logger';
@@ -628,7 +629,7 @@ function useRevealArtReady(
       images.push({ kind: 'portrait', assetId: portraitId, url: portraitUrl });
     }
     const decodes = images.map((image) => {
-      const probe = createCorsImage(image.url);
+      const probe = decodedImage(image.url) ?? createCorsImage(image.url);
       if (kind !== 'review' && !probe.complete) {
         revealLog.info(kind === 'first' ? '开牌等待图片解码' : '角色介绍等待图片解码', {
           gameType,
