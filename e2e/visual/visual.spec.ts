@@ -2000,6 +2000,10 @@ async function rowInSheet(
  * trigger opens. Leaves the last option picked.
  */
 async function expectSelectFitsEveryOption(trigger: Locator): Promise<void> {
+  await expect(trigger).toBeVisible();
+  await trigger.evaluate(async (element) => {
+    await element.ownerDocument.fonts.ready;
+  });
   const width = await laidOutWidth(trigger);
   expect(width, 'the drop-down must be laid out').toBeGreaterThan(0);
   const count = await selectOptionCount(trigger);
