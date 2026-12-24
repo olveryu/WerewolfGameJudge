@@ -62,6 +62,7 @@ For werewolf use the real board harness with `recordAlerts` and one mapped test 
 ## Components and CSS
 
 - Follow [Player art direction](../../docs/DESIGN.md#player-art-direction) for every player page, game and role. Use the shared header, rules, configuration and reading marks; check nested and empty states, not just the entry screen.
+- Choose the [illustration role](../../docs/DESIGN.md#three-illustration-roles) before adding artwork. Check [screen coverage](../../docs/DESIGN.md#screen-coverage) against actual content and controls, not a sample's inventory or player count.
 - Make primary text and control labels sufficient. Add supporting text only for essential rules, state, consequences, errors or accessibility. Render untrusted text through React escaping.
 - Use shared keys (`Button`, `ButtonLink`, `IconButton`, `Pressable`, `Chip`, `OptionRow`, `ChoiceCard`), `Disclosure`, shared fields and `Select`. Do not recreate controls with native elements or ARIA roles. Keep page-writing dependencies behind `PACKAGE_ADAPTERS` in `eslint.config.mjs`.
 - Use plain CSS, `theme/tokens.css` and `theme/colors.ts`. Choose purpose tokens for corners, layers and durations; use `theme/motion.ts` for script timing. Keep colour feedback and opt movement in under `prefers-reduced-motion: no-preference`.

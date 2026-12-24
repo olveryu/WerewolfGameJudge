@@ -34,11 +34,11 @@ typography:
     fontSize: '24px'
     lineHeight: '34px'
   body:
-    fontFamily: "'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, system-ui, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
     fontSize: '16px'
     lineHeight: '24px'
   secondary:
-    fontFamily: "'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, system-ui, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
     fontSize: '14px'
     lineHeight: '20px'
 rounded:
@@ -83,6 +83,42 @@ source of truth.
 **松墨与朱印** is one physical game set. The box, decks and dealt cards look printed;
 the instructions look like the owner's hand-annotated notebook. These are content roles,
 not alternate themes. A paper background alone does not establish a reading hierarchy.
+
+### Three illustration roles
+
+| Role                | Treatment                                                                                   | Boundaries                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Printed art         | Detailed ink paintings on boxes, identities, packs and collectables                         | Keep original portraits and cosmetic layers. Change the setting, not the character. Never apply a unifying filter.             |
+| Illustrated content | Brush contours and translucent colour on a specific object: horn, die, trophy, flag or tool | Use `ActionArt` for gestures and task diagrams. Show the action beside the object; don't substitute emoji or a repeated badge. |
+| Function            | Single-ink `InkIcon` silhouettes with pressure and tapered ends                             | Follow the control's ink. Keep a text or accessible name; avoid physical scrolls or miniature scenes in keys.                  |
+
+Warm fibrous paper, pine ink, restrained wash and vermilion seals connect the three.
+Keep faction, team, ballot, rarity and drawing colours true. Use a black brush key on
+paper and a vermilion key on a dark reveal. A thin brush annotation and a directional
+arrow distinguish open from closed without competing with the art.
+
+### Screen coverage
+
+- **Choose and seat:** keep key roles when folded, the full lineup and both actions
+  when open. Print wolf red, god violet, villager green and third-party ochre on
+  individual slips. The room's paper ends at the roster, above the seats. On a role
+  tile, put variants at upper left and the white check on a red seal at upper right.
+  Tap selects, hold opens details, change variant inside the introduction.
+- **Listen and collect:** show each track, mood and audition with the volume control.
+  Distinguish equipped, preview and pending changes. Fit collection circles to the full
+  fraction and keep price, balance, shortfall and ownership distinct.
+- **Open packs:** a red moon and plum branches for ordinary, gilded moon and pines for
+  golden. Centre the chosen cover portrait; it promises no drop. Check signed out,
+  empty, single, chain, reveal, rates and illustrated sources. Keep each new item or
+  duplicate payout next to its reward, not just in the total.
+- **Play:** check party size, captain and mission history together; keep private clues
+  separate from the team track. Keep the canvas white, colour samples accurate and
+  symbol targets clear. Give the winner emphasis without hiding the remaining ranks.
+- **Support:** distinguish waiting, offline and retry on the original launch art.
+  Keep diagnostics in system type with readable timestamps, source, filters and raw
+  details. Reserve red annotations for exceptions.
+
+### Shared presentation
 
 - Use `ScreenHeader` for pages. Home and `RoomShell` keep their layout but must use
   `page-header-surface`. A player panel uses `ink-divider` on the title **or** the tab
@@ -129,7 +165,7 @@ not alternate themes. A paper background alone does not establish a reading hier
   each role name with its own rule. On dark identity cards use the lifted reveal inks.
 - A landscape inside a fluid key or banner uses `--mountain-scroll` at natural proportions
   with a wash fading to both edges. Do not end its mask at a percentage of the text row.
-  Reserve `--mountain-print` for full-bleed bounded objects such as pack windows.
+  Pack windows use wordless print layers beneath live portrait and reward content.
 - Keep art away from hit targets, private information, drawings and vote colours.
   Don't put tape on every row. Keep the printed boxes, card depth and portrait artwork.
   Preserve the separate launch and WeChat login artwork.
@@ -192,7 +228,7 @@ isolated fixtures and live journeys separately; a passing layout check is not ar
 **松墨与朱印** uses ink brush strokes for primary actions and vermilion for small stamps,
 annotations and selection marks. On the dark reveal and pack stages, the primary key also uses seal ink.
 Keep the identity palette faction-neutral, including on previews and repeat views. Print the
-bag and reward windows with mountain silhouettes behind the art. Ivory surfaces sit on a warm paper
+bag and reward windows with painted landscapes behind the art. Ivory surfaces sit on a warm paper
 background; ink and warm greys establish hierarchy. Success, warning, error, info and
 faction colors retain their semantic meanings rather than serving as decoration.
 
@@ -268,8 +304,9 @@ download. The native progress bar reports bytes and milestones, not simulated pr
 
 ## Typography
 
-Use `--font-family-print` for headings, short labels and keys. Use `--font-family-system`
-for long explanations, messages and comparable figures; align numeric columns with
+Use `--font-family-print` for headings, role names, seat marks, seals and primary keys.
+Use `--font-family-system` for instructions, messages, prices, probabilities, progress
+and ordinary nicknames. Preserve equipped name styles. Align numeric columns with
 `font-variant-numeric: tabular-nums`. At the default root size, page and
 decision titles are 24px, board names 22px, regular actions 20px and role labels 18px.
 Use 16px for body copy and 14px for supporting text. Reserve smaller steps for compact
@@ -416,8 +453,8 @@ framing, and the surrounding paper stays quiet.
   Frame drawing tools and results, not the drawing surface or a symbol's hit target.
 - **Marks and records:** use pen strokes for stepper keys, settings entries, notices, waiting
   states and ballot marks. Keep the outcome ink on votes and the team ink on score slips.
-  Distinguish selected filters with an inner ink edge. The board index uses reversed print on
-  a brush stroke, with an inset outline in forced colours.
+  Distinguish selected filters with an inner ink edge. The board index uses a vermilion
+  ring around the whole label and count, with an inset outline in forced colours.
   On a split seat board the name can use part of the gap beside the avatar, leaving a clear
   gutter between neighbours.
 - **Pack art:** keep the dark stage, role portraits, tear motion and rarity effects. The pool
