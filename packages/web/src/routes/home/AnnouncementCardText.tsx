@@ -22,7 +22,7 @@ export function AnnouncementCardText({
       onClick={onOpen}
       data-testid={TESTIDS.homeAnnouncementButton}
       shape="tall"
-      icon={<InkSketch motif="letter" />}
+      icon={<InkSketch motif="letter" wash />}
       mark={unread && <span className="home-tile-dot" aria-hidden />}
       label={
         <>

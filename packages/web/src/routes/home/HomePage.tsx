@@ -80,6 +80,15 @@ function displayNameOf(user: User): string {
   return '用户';
 }
 
+function BrushArrow({ className }: { readonly className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 40 20" aria-hidden fill="currentColor">
+      <path d="M1 10Q16 8 34 8.5L26 2Q32 4 39 9L27 18Q29 14 34 10.5L5 12 8 11Z" />
+      <path d="M3 13L24 11.5 9 13Z" />
+    </svg>
+  );
+}
+
 /**
  * Home: create or join a room, return to the last room, party tools, card packs, announcements
  * and feedback, game guide, PWA install, and account.
@@ -284,7 +293,11 @@ export function HomePage() {
               <span className="home-recent-game">{mode.displayName}</span>
             </span>
             <span className="home-recent-chevron" aria-hidden>
-              {keys.lookOf('recent').busy ? <Spinner inKey /> : <InkIcon name="next" />}
+              {keys.lookOf('recent').busy ? (
+                <Spinner inKey />
+              ) : (
+                <BrushArrow className="home-recent-arrow" />
+              )}
             </span>
           </span>
         </Pressable>
@@ -385,17 +398,7 @@ export function HomePage() {
                 </span>
                 <span className="home-hero-band">
                   <span className="home-hero-title">创建房间</span>
-                  <svg
-                    className="home-hero-arrow"
-                    viewBox="0 0 40 20"
-                    aria-hidden
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.65"
-                    strokeLinecap="round"
-                  >
-                    <path d="M2 11L37 9L27 3M37 9L28 17M4 13L22 11" />
-                  </svg>
+                  <BrushArrow className="home-hero-arrow" />
                 </span>
                 <span className="home-hero-subtitle">
                   <span>推理 · 绘画 · 聚会</span>
@@ -416,7 +419,7 @@ export function HomePage() {
             <span className="home-join">
               <InkIcon name="gate" className="home-join-icon" />
               <span className="home-join-title">进入房间</span>
-              <InkIcon name="next" className="home-join-arrow" />
+              <BrushArrow className="home-join-arrow" />
             </span>
           </Pressable>
 
@@ -432,7 +435,7 @@ export function HomePage() {
                   disabled={authLoading}
                   data-testid={TESTIDS.homeCreateOption(option.gameType)}
                   shape="tall"
-                  icon={<InkSketch motif="dice" />}
+                  icon={<InkSketch motif="dice" wash />}
                   label={option.displayName}
                 />
               </li>
@@ -442,7 +445,7 @@ export function HomePage() {
                 to="/gacha"
                 data-testid={TESTIDS.homeGachaButton}
                 shape="tall"
-                icon={<InkSketch motif="pack" />}
+                icon={<InkSketch motif="pack" wash />}
                 mark={
                   user && (
                     <Suspense fallback={null}>

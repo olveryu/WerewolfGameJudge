@@ -16,6 +16,8 @@
   border-radius: calc(var(--avatar-corner-ratio) * 100%);
   object-fit: cover;
   background: var(--avatar-backdrop, var(--color-track));
+  -webkit-mask-image: var(--avatar-edge, none);
+  mask-image: var(--avatar-edge, none);
 }
 
 .avatar[data-fill='true'] {
