@@ -44,6 +44,8 @@ const mocks = vi.hoisted(() => ({
   signIn: { resolve: null as (() => void) | null },
 }));
 
+// The stand-in picker has no shelves. Entry warming is covered by pageEntryImages.contract.test.tsx.
+vi.mock('@/features/navigation/useWarmGamePicker', () => ({ useWarmGamePicker: () => {} }));
 // The appearance page's entry images are warmed through the query cache, which these tests leave out.
 vi.mock('@/features/product/appearanceEntryImages', () => ({ useWarmAppearancePage: () => {} }));
 vi.mock('@/contexts/AuthContext', () => ({
