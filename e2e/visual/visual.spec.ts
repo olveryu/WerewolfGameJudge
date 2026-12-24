@@ -123,8 +123,8 @@ import {
  * Anything drawn from random data is stabilised: the wolf-paw fallback avatar's
  * tint (seeded by the random anonymous user id, which room fixtures also bind to
  * the host seat) is pinned and toasts are hidden by the screenshot stylesheet;
- * the room title (random room code) and the settings email (a per-run address)
- * are masked; every avatar is otherwise compared as drawn. Screens whose
+ * the random room title is checked then drawn transparent, and the settings
+ * email is masked or transparent. Every avatar is otherwise compared as drawn. Screens whose
  * content is random in a real game (dealt roles, words, draws) are drawn from
  * fixed fixtures instead: the gacha result on its bench page, room screens from
  * engine-built states served over the room socket (`room-fixtures.ts`). Data
@@ -210,11 +210,21 @@ async function openEveryFold(scope: Locator): Promise<void> {
 }
 
 /**
- * Masks for values drawn from random data on an app page: the room title carries the code, the
- * settings email line a per-run address.
+ * Even fixture rooms rebind to the server's random code. Its brush digits vary in width, so a
+ * mask would itself move between captures. Check the real title before making its ink transparent.
  */
-function randomRegions(page: Page): Locator[] {
-  return [page.getByTestId(TESTIDS.roomHeaderTitle), page.getByTestId(TESTIDS.settingsEmail)];
+async function expectRoomTitleFits(page: Page): Promise<void> {
+  if (!(await page.getByTestId(TESTIDS.roomHeader).isVisible())) return;
+  const title = page.getByTestId(TESTIDS.roomHeaderTitle);
+  await expect(title).toBeVisible();
+  const roomCode = await extractRoomCode(page);
+  await expect(title).toHaveText(`房间 ${roomCode}`);
+  expect(new URL(page.url()).pathname).toBe(`/room/${roomCode}`);
+  await title.evaluate(async (element) => {
+    await element.ownerDocument.fonts.ready;
+  });
+  await expectNoInlineOverflow(title);
+  await expect(title).toBeInViewport({ ratio: 1 });
 }
 
 /** The one fixed image served for every game's protected drawing media in these fixtures. */
@@ -256,7 +266,7 @@ async function expectDrawingsDecoded(page: Page): Promise<void> {
 /** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
 
-/** Draws the random values `randomRegions` masks transparent instead (see the file). */
+/** Draws the per-run settings email transparent under an open sheet. */
 const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
 
 /** Pins the boot splash progress sheen, which `animations: 'disabled'` cannot reach (see the file). */
@@ -298,7 +308,7 @@ async function settleFiniteAnimations(page: Page): Promise<void> {
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
  * are.
- * `randomText`: how the values drawn from random data stay out of the comparison. `mask`
+ * `randomText`: how the per-run settings email stays out of the comparison. `mask`
  * (default) paints over them; `hide` draws them transparent, for a page with a sheet open, which a
  * mask, painted above everything, would cover where the value sits behind the sheet.
  */
@@ -328,9 +338,10 @@ async function expectPage(
   if (!frozen) {
     await settleFiniteAnimations(page);
   }
+  await expectRoomTitleFits(page);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: extent === 'page',
-    mask: [...(randomText === 'mask' ? randomRegions(page) : []), ...mask],
+    mask: [...(randomText === 'mask' ? [page.getByTestId(TESTIDS.settingsEmail)] : []), ...mask],
     stylePath:
       randomText === 'mask'
         ? APP_PAGE_SCREENSHOT_STYLE

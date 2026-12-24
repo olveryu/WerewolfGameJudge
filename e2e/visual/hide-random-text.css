@@ -1,12 +1,7 @@
 /*
- * A pick sheet's capture (`expectPage` with `randomText: 'hide'`): the values drawn from random
- * data (the room code in the room title, the per-run settings email) are drawn transparent
- * instead of masked, as a mask is painted above everything and would cover the sheet. Their boxes
- * stay, so the layout is the same on every run. The room title's text sits in a child that sets
- * its own colour, hence the descendant selector; `!important` beats the components' own colours.
+ * A pick sheet's capture (`expectPage` with `randomText: 'hide'`): draw the per-run settings
+ * email transparent instead of masking it, as a mask would cover the sheet above it.
  */
-[data-testid='room-header-title'],
-[data-testid='room-header-title'] *,
 [data-testid='settings-email'] {
   color: transparent !important;
 }
