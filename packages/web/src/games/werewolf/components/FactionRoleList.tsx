@@ -2,7 +2,7 @@
  * FactionRoleList — faction stat badges + per-faction FactionChip rows
  *
  * Shared presentation component, used by the board picker (expanded card) and board nomination.
- * Receives roles array, internally calls computeFactionStats / groupRolesByFaction,
+ * Receives roles array, internally calls computeFactionStats / createWerewolfBoardInfoSections,
  * renders the "狼N 神N 民N 特N" badge row + per-faction FactionChip rows.
  */
 import './faction.css';
@@ -10,12 +10,9 @@ import './FactionRoleList.css';
 
 import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 
-import type { BadgeTone } from '@/components/Badge';
 import { FactionChip } from '@/components/FactionChip';
-import {
-  computeFactionStats,
-  groupRolesByFaction,
-} from '@/games/werewolf/screens/ConfigScreen/configHelpers';
+import { createWerewolfBoardInfoSections } from '@/games/werewolf/boardRoles';
+import { computeFactionStats } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 
 interface FactionRoleListProps {
   readonly roles: readonly RoleId[];
@@ -23,7 +20,7 @@ interface FactionRoleListProps {
   readonly onRolePress?: (roleId: RoleId) => void;
   /** Whether to show faction stat badges row. Default: true */
   readonly showStats?: boolean;
-  readonly fill?: 'paper';
+  readonly fill?: 'brush';
 }
 
 /** The "狼N 神N 民N 特N" badge row; the third-party badge only when the board has one. */
@@ -55,13 +52,7 @@ export function FactionRoleList({
   showStats = true,
   fill,
 }: FactionRoleListProps) {
-  const { wolfItems, godItems, villagerItems, thirdItems } = groupRolesByFaction(roles);
-  const rows: readonly { label: string; tone: BadgeTone; items: typeof wolfItems }[] = [
-    { label: '狼人', tone: 'wolf', items: wolfItems },
-    { label: '神职', tone: 'god', items: godItems },
-    { label: '村民', tone: 'villager', items: villagerItems },
-    { label: '特殊', tone: 'third', items: thirdItems },
-  ];
+  const rows = createWerewolfBoardInfoSections(roles);
 
   return (
     <div>
@@ -70,8 +61,8 @@ export function FactionRoleList({
         {rows.map(
           (row) =>
             row.items.length > 0 && (
-              <div key={row.label} className="faction-role-row" data-faction={row.tone}>
-                <span className="faction-role-row-label">{row.label}</span>
+              <div key={row.title} className="faction-role-row" data-faction={row.tone}>
+                <span className="faction-role-row-label">{row.title}</span>
                 <div className="faction-role-row-chips">
                   {row.items.map((item) => (
                     <FactionChip

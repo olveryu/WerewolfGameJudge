@@ -26,11 +26,14 @@
   gap: var(--space-tight);
 }
 
-.faction-role-list[data-fill='paper'] .faction-role-row-label {
-  width: 3em;
+.faction-role-list[data-fill='brush'] .faction-role-row-label {
+  width: 2.4em;
   font-family: var(--font-family-print);
   color: var(--faction-text);
-  background-image: var(--fold-wash);
   font-size: var(--font-body);
   line-height: var(--line-body);
+}
+
+.faction-role-list[data-fill='brush'] .faction-role-row-chips {
+  gap: calc(var(--space-tight) + var(--space-micro));
 }

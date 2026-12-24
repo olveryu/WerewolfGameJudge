@@ -13,7 +13,7 @@ export function FactionChip({
   readonly label: string;
   readonly tone: BadgeTone;
   readonly size?: 'sm' | 'md';
-  readonly fill?: 'paper' | 'slip';
+  readonly fill?: 'paper' | 'slip' | 'brush';
   readonly onPress?: () => void;
   readonly showChevron?: boolean;
   readonly 'data-testid'?: string;

@@ -49,8 +49,8 @@ export function Badge({
    * sm = caption font (board lists), md = secondary font (room).
    */
   readonly size?: 'xs' | 'sm' | 'md';
-  /** `surface` for a filled banner, `paper` for an outlined label, `slip` for a compact wash. */
-  readonly fill?: 'surface' | 'paper' | 'slip';
+  /** `surface` for a banner, `paper` for an outline, `slip` and `brush` for compact and handwritten washes. */
+  readonly fill?: 'surface' | 'paper' | 'slip' | 'brush';
   /** When provided, the badge is a button. */
   readonly onPress?: () => void;
   readonly showChevron?: boolean;

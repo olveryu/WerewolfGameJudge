@@ -168,7 +168,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
       {onCustom !== null && (
         <footer className="board-picker-bottom">
           <Button variant="secondary" fullWidth onClick={onCustom}>
-            从零开始自定义配置
+            <InkIcon name="pen" /> 从零开始自定义配置
           </Button>
         </footer>
       )}

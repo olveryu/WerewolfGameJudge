@@ -47,6 +47,25 @@
   --faction-a30: var(--color-third-a30);
 }
 
+/* A single strip at the top of the expanded roster or the role picker. */
+.board-paper {
+  position: relative;
+  background: var(--paper-texture) var(--color-surface);
+  box-shadow: var(--surface-card-shadow);
+}
+
+.board-paper::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  inline-size: var(--size-avatar-lg);
+  block-size: calc(var(--space-small) + var(--space-micro));
+  transform: translate(-50%, -50%) rotate(-4deg);
+  background: var(--color-warning-a30);
+  pointer-events: none;
+}
+
 /* "狼N 神N 民N 特N" stat badges, shared by board cards and role lists. */
 .faction-stat-row {
   display: flex;

@@ -1,23 +1,32 @@
 .board-card {
   container-type: inline-size;
   margin: var(--space-medium);
-  padding: var(--space-tight);
+  padding-block: var(--space-tight);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
 .board-card[data-expanded='true'] {
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--surface-panel-texture), var(--color-surface);
-  box-shadow:
-    0 var(--space-tight) var(--color-border-light),
-    var(--surface-card-shadow);
+  border-bottom: none;
 }
 
 /* The head the fold's summary wraps: name and count, faction stats, key roles while folded. */
 .board-card-header {
   display: flex;
-  gap: var(--space-small);
+  gap: calc(var(--space-small) + var(--space-micro));
+  padding: calc(var(--space-tight) + var(--space-micro));
   align-items: center;
+}
+
+/* Extend the paper through the summary padding, stopping before the action keys. */
+.board-card-header.board-paper {
+  margin: calc(-1 * var(--space-small));
+  padding: calc(var(--space-medium) - var(--space-micro));
+}
+
+.board-card-header > .ink-landscape {
+  inset: var(--space-small);
+  width: calc(100% - 2 * var(--space-small));
+  height: calc(100% - 2 * var(--space-small));
 }
 
 .board-card-details {
@@ -57,16 +66,28 @@
 }
 
 .board-card-fold {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-tight);
+  gap: var(--space-micro);
   padding: var(--space-micro) var(--space-small);
   color: var(--color-pine);
-  background-image: var(--fold-wash);
   font-family: var(--font-family-print);
   font-synthesis: none;
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
+}
+
+.board-card-fold::before {
+  content: '';
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset: 51% var(--space-tight) 11%;
+  background: currentColor;
+  opacity: 0.14;
+  mask: var(--brush-mask);
+  rotate: -4deg;
 }
 
 .board-card[data-expanded='true'] .board-card-fold {
@@ -90,6 +111,7 @@
 /* One row (KeyRoleRow measures how many chips it holds); no padding, so its client width is its
    content box. */
 .board-card-key-roles {
+  margin-top: calc(var(--space-tight) + var(--space-micro));
   overflow: clip;
   position: relative;
   display: flex;
@@ -123,11 +145,14 @@
 }
 
 .board-card-expanded {
-  padding: 0 var(--space-small) var(--space-small);
+  position: relative;
+  padding: 0 calc(var(--space-small) + var(--space-micro)) var(--space-small);
+  background: var(--paper-texture) var(--color-surface);
+  box-shadow: 0 var(--space-tight) var(--space-small) var(--color-text-a3);
 }
 
 .board-card-divider {
-  margin: var(--space-small) 0 var(--space-medium);
+  margin: 0 0 var(--space-small);
   border: none;
   height: var(--border-width-highlight);
   mask: var(--ink-rule);
@@ -136,7 +161,7 @@
 
 .board-card-actions {
   display: grid;
-  gap: var(--space-small);
+  gap: calc(var(--space-small) + var(--space-tight));
   margin-top: var(--space-medium);
 }
 

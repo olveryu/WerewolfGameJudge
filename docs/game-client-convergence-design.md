@@ -376,7 +376,7 @@ type NightInteractionModel =
 | 夜间进度条：仅 `inStep` 显示；标签用 `displayAs` 与预言家编号                                                      | `werewolfRoomAdapter.ts:195-248`                                    | `deriveWerewolfBottomProgress(state)`                      |
 | 底栏：Ongoing 非行动者显示"等待 N 号行动"；Day 换警长 dock；Ended 换收尾堆叠布局；播报中参与者消息折叠为 null      | `werewolfRoomAdapter.ts:445-484`                                    | `createWerewolfBottomActions`                              |
 | 引导语：Unseated/Seated 等人坐满；Assigned 未看身份提示按钮、全看完消失、无座旁观者等待；Ready 等房主；host 无引导 | `werewolfGuideMessage.ts:18-46`                                     | 搬，输入 `viewModel`                                       |
-| 板子信息分狼 / 神 / 特殊 / 村民，普通村民合成 `村民 ×N`；点角色芯片开技能卡；Ongoing/Day/Ended 折叠                | `werewolfRoomAdapter.ts:551-564`、`WerewolfRoomScreen.tsx:233-243`  | `createWerewolfBoardInfoSections`                          |
+| 选板、提名、房间与配置详情按狼人 / 神职 / 村民 / 特殊分组，同角色合并计数（`平民×N`）；点角色芯片开技能卡          | `boardRoles.ts`、`WerewolfRoomScreen.tsx`、`FactionRoleList.tsx`    | `createWerewolfBoardInfoSections`                          |
 
 **主持台与白天流程**
 

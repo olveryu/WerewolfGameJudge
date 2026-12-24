@@ -27,6 +27,19 @@ async function factionFolds(): Promise<HTMLDetailsElement[]> {
     });
 }
 
+it('shows villagers before the special faction in the expanded piper roster', async () => {
+  renderPicker();
+  fireEvent.click(screen.getByTestId(TESTIDS.boardPickerCategoryTab('thirdParty')));
+  const header = screen.getByTestId(TESTIDS.boardCardHeader('吹笛者'));
+  fireEvent.click(header);
+  const card = header.closest('article');
+  if (!card) throw new Error('missing piper board');
+  const roster = within(card);
+  const villagers = await roster.findByRole('button', { name: '平民×3' });
+  const piper = roster.getByRole('button', { name: '吹笛者' });
+  expect(villagers.compareDocumentPosition(piper) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 describe('BoardPickerScreen role filter', () => {
   it('keeps an opened faction section open after the sheet closes and opens again', async () => {
     renderPicker();

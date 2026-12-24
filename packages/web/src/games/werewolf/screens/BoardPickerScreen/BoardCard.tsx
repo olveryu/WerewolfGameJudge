@@ -59,7 +59,7 @@ export function BoardCard({
         name={null}
         testId={TESTIDS.boardCardHeader(template.name)}
         header={(headOpen) => (
-          <span className="board-card-header ink-scene">
+          <span className={`board-card-header ink-scene${headOpen ? ' board-paper' : ''}`}>
             {headOpen && <InkWash src={pines} className="ink-landscape" />}
             {firstKeyRole && (
               <span className="board-card-art">
@@ -98,29 +98,26 @@ export function BoardCard({
             roles={template.roles}
             showStats={false}
             onRolePress={onRolePress}
-            fill="paper"
+            fill="brush"
           />
-          <div
-            className="board-card-actions"
-            data-layout={onSelect === undefined ? 'guide' : 'pair'}
+        </div>
+        <div className="board-card-actions" data-layout={onSelect === undefined ? 'guide' : 'pair'}>
+          <Button
+            variant={onSelect === undefined ? 'primary' : 'secondary'}
+            data-testid={TESTIDS.boardCardStrategyButton(template.name)}
+            onClick={() => onStrategyPress(template.name)}
           >
+            <InkIcon name="book" /> 查看攻略
+          </Button>
+          {onSelect !== undefined && (
             <Button
-              variant={onSelect === undefined ? 'primary' : 'secondary'}
-              data-testid={TESTIDS.boardCardStrategyButton(template.name)}
-              onClick={() => onStrategyPress(template.name)}
+              variant="primary"
+              data-testid={TESTIDS.boardCardSelectButton(template.name)}
+              onClick={() => onSelect(template.name)}
             >
-              查看攻略
+              以此为基础
             </Button>
-            {onSelect !== undefined && (
-              <Button
-                variant="primary"
-                data-testid={TESTIDS.boardCardSelectButton(template.name)}
-                onClick={() => onSelect(template.name)}
-              >
-                以此为基础
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       </Disclosure>
     </article>

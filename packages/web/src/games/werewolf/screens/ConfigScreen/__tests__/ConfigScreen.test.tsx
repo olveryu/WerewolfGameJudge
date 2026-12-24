@@ -121,6 +121,7 @@ describe('ConfigScreen rendering', () => {
 
     expect(screen.getByTestId(TESTIDS.configTemplatePill)).toHaveTextContent('预女猎白');
     expect(screen.getByText('12人')).toBeInTheDocument();
+    expect(screen.queryByText(/已选\s*12\s*人/)).not.toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.configFactionTab('Villager'))).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.configFactionTab('Wolf'))).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.configFactionTab('Special'))).toBeInTheDocument();

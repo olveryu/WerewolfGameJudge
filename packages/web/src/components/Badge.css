@@ -22,6 +22,7 @@
 .badge[data-tone='wolf'] {
   --badge-color: var(--color-wolf);
   --badge-wash: var(--color-wolf-a15);
+  --badge-brush: var(--color-wolf-a12);
   --badge-text: var(--color-wolf-text);
   --press-fill: var(--press-surface-hover-wolf-fill);
   --press-ink: var(--press-surface-hover-wolf-ink);
@@ -30,6 +31,7 @@
 .badge[data-tone='god'] {
   --badge-color: var(--color-god);
   --badge-wash: var(--color-god-a15);
+  --badge-brush: var(--color-god-a12);
   --badge-text: var(--color-god-text);
   --press-fill: var(--press-surface-hover-god-fill);
   --press-ink: var(--press-surface-hover-god-ink);
@@ -38,6 +40,7 @@
 .badge[data-tone='villager'] {
   --badge-color: var(--color-villager);
   --badge-wash: var(--color-villager-a15);
+  --badge-brush: var(--color-villager-a12);
   --badge-text: var(--color-villager-text);
   --press-fill: var(--press-surface-hover-villager-fill);
   --press-ink: var(--press-surface-hover-villager-ink);
@@ -46,6 +49,7 @@
 .badge[data-tone='third'] {
   --badge-color: var(--color-third);
   --badge-wash: var(--color-third-a15);
+  --badge-brush: var(--color-third-a12);
   --badge-text: var(--color-third-text);
   --press-fill: var(--press-surface-hover-third-fill);
   --press-ink: var(--press-surface-hover-third-ink);
@@ -235,7 +239,7 @@ button.badge {
   border-block-end-color: color-mix(in srgb, var(--badge-color) 46%, transparent);
 }
 
-.badge[data-fill='slip'] {
+.badge:is([data-fill='slip'], [data-fill='brush']) {
   --rest-fill: var(--badge-wash);
   --rest-shadow: none;
   --rest-texture: var(--paper-texture);
@@ -245,4 +249,13 @@ button.badge {
   font-family: var(--font-family-system);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
+}
+
+.badge[data-fill='brush'] {
+  --rest-fill: var(--badge-brush);
+  padding-inline: calc(var(--space-tight) + var(--space-micro));
+  font-family: var(--font-family-print);
+  font-size: calc((var(--font-secondary) + var(--font-body)) / 2);
+  font-weight: var(--weight-normal);
+  font-synthesis: none;
 }

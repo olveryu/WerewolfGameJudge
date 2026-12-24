@@ -9,25 +9,24 @@ import '@/features/room/config/GameConfigPage.css';
 import '@/games/werewolf/components/faction.css';
 import './ConfigScreen.css';
 
-import {
-  type Faction,
-  getRoleCard,
-  type RoleId,
-} from '@game-judge/game-engine/games/werewolf/public';
+import { Faction, getRoleCard, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { type ReactNode, useState } from 'react';
 
+import pines from '@/assets/journal/pines.svg';
 import { ActionArt } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
-import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { PanelDialog, PanelHeaderActions, PanelSubpage } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
+import { RolePortrait } from '@/components/RolePortrait';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
@@ -56,6 +55,7 @@ function BulkRoleStepper({
   const label = getRoleCard(roleId).displayName;
   return (
     <div className="config-stepper-row">
+      <RolePortrait image={getRolePortrait(roleId)} size="md" />
       <Stepper
         label={label}
         entry={{ kind: 'readonly', value: count }}
@@ -157,7 +157,9 @@ export function ConfigScreen({
           </span>
         </Pressable>
       </DraftFieldset>
-      <span className="config-player-count">{state.totalCount}人</span>
+      <span className="config-player-count" aria-live="polite" aria-atomic="true">
+        {state.totalCount}人
+      </span>
     </span>
   );
   const reset = (
@@ -183,27 +185,39 @@ export function ConfigScreen({
           <FactionTabs tabs={state.tabItems} />
         </div>
         <TabPanel value={state.activeTab} fill>
-          <div className="config-scroll">
+          <div className="config-scroll ink-scene">
+            {activeGroup.faction === Faction.Special && (
+              <InkWash src={pines} className="ink-landscape" />
+            )}
             {selectable.length > 0 && (
               <ul className="config-hint" aria-label="选角操作" role="list">
                 <li>
-                  <ActionArt name="tap" />
-                  <strong>点按</strong>选中或移除
+                  <strong>
+                    <ActionArt name="tap" />
+                    点按
+                  </strong>
+                  <span>选中或移除</span>
                 </li>
                 <li>
-                  <ActionArt name="hold" />
-                  <strong>长按</strong>查看介绍
+                  <strong>
+                    <ActionArt name="hold" />
+                    长按
+                  </strong>
+                  <span>查看介绍</span>
                 </li>
                 {hasVariants && (
                   <li>
-                    <ActionArt name="swap" />
-                    <strong>变体</strong>在介绍中切换
+                    <strong>
+                      <ActionArt name="swap" />
+                      变体
+                    </strong>
+                    <span>在介绍中切换</span>
                   </li>
                 )}
               </ul>
             )}
             <DraftFieldset legend="板子角色">
-              <div className="config-card-roles">
+              <div className="config-card-roles board-paper">
                 {activeGroup.sections.map((section) => {
                   const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
                   const bulkSlot = section.roles.find((slot) => slot.isBulk === true);
@@ -258,7 +272,6 @@ export function ConfigScreen({
       {settingsDialog !== undefined && !state.canEdit && (
         <p role="status">房间状态或权限已变化，不能保存设置。</p>
       )}
-      <GameSettingsSummary>已选 {state.totalCount} 人</GameSettingsSummary>
       <Button
         size="lg"
         fullWidth

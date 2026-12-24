@@ -99,6 +99,16 @@ arrow distinguish open from closed without competing with the art.
 
 ### Screen coverage
 
+On a phone, show each fact once. Prefer a short illustrated cue beside the task over a
+second introductory block. Keep the live werewolf player total alongside the board name
+in creation, nomination and room settings; the footer holds the action and any blocking
+reason, not another total. Reclaim repeated labels and space before reducing content.
+Within each faction, display matching presets in printed order and other lineups in the
+supplied order. This never changes the deal or the folded cover's key-role order.
+The expanded board's paper ends with the faction slips, above the guide and selection keys.
+In the role picker, mark selected portraits with a faction wash, an ink underline and a
+vermilion check at the upper right. Reserve the opposite corner for the variant mark.
+
 - **Choose and seat:** keep key roles when folded, the full lineup and both actions
   when open. Print wolf red, god violet, villager green and third-party ochre on
   individual slips. The room's paper ends at the roster, above the seats. On a role
