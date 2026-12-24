@@ -380,11 +380,11 @@ describe('leaving the detail after a delete or merge', () => {
     await user.click(screen.getByRole('button', { name: '删除' }));
     confirmLastAlert();
     expect(await screen.findByRole('alert')).toHaveTextContent('分类里还有内容，先合并到其他分类');
-    expect(warn).toHaveBeenCalledWith(
-      'submit key rejected; the group is free again',
-      expect.objectContaining({ key: 'delete' }),
-      expect.any(AdminApiError),
-    );
+    const durationMs: unknown = expect.any(Number);
+    expect(warn.mock.calls).toStrictEqual([
+      ['submit key rejected; the group is free again', { scope: '分类详情', durationMs }],
+    ]);
+    expect(screen.getByRole('button', { name: '删除' })).toBeEnabled();
     // The failed delete left no landing behind: a later removal from elsewhere is logged.
     vi.mocked(fetchWordCategories).mockResolvedValue([used, adult]);
     await act(() => client.invalidateQueries());
