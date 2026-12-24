@@ -73,7 +73,28 @@ const ADMIN_PANEL = {
   why: `PaperboardPanel.css .paperboard-panel; ink from ${BODY_INK}`,
 } as const;
 
+const PAGE_SHEET = {
+  ...IN_HEADER,
+  why: `BottomSheet.css page-height bottom sheet; ink from ${BODY_INK}`,
+} as const;
+const ASSISTANT_HEADER = {
+  ...IN_HEADER,
+  why: `Assistant.css .assistant-window; ink from ${BODY_INK}`,
+} as const;
+
 const PLACEMENTS: Readonly<Record<string, Placement>> = {
+  'components/BottomSheet.tsx IconButton#1': [PAGE_SHEET, IN_PANEL],
+  'components/PanelDialog.tsx IconButton#1': [PAGE_SHEET, IN_PANEL],
+  'features/assistant/components/AssistantWindow.tsx IconButton#1': [ASSISTANT_HEADER],
+  'features/assistant/components/AssistantWindow.tsx IconButton#2': [ASSISTANT_HEADER],
+  'routes/settings/MusicSettingsPage.tsx IconButton#1': [
+    { ...IN_PANEL, why: `SettingsPage.css .settings-card; ink from ${BODY_INK}` },
+    {
+      ground: '--color-warning-a13',
+      ink: '--color-text',
+      why: `MusicSettingsPage.css selected track's --note-paper; ink from ${BODY_INK}`,
+    },
+  ],
   'components/ScreenHeader.tsx IconButton#1': [
     IN_HEADER,
     { ...IN_HEADER, ground: '--color-surface', why: 'ScreenHeader.css admin header' },

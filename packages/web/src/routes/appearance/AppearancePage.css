@@ -182,6 +182,7 @@
   --press-ink: var(--press-surface-text-ink);
   --press-shadow: var(--surface-panel-shadow);
   --press-grey-muted: var(--press-surface-text-muted-grey);
+  --press-grey-secondary: var(--press-surface-text-secondary-grey);
   --press-depth: var(--space-tight);
   --press-hover-lift: var(--space-micro);
 }
@@ -258,7 +259,7 @@
 
 .appearance-cell-caption[data-locked='true'] {
   font: var(--font-secondary) / var(--line-secondary) var(--font-family-system);
-  color: var(--_press-muted-ink, var(--color-text-secondary));
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
 }
 
 .appearance-cell-equipped,
@@ -275,7 +276,7 @@
 
 .appearance-cell-lock {
   font-size: var(--size-icon-md);
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
 }
 
 .appearance-cell-check {

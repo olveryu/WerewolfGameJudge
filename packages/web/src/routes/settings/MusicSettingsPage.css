@@ -135,7 +135,7 @@
   flex: none;
   width: var(--size-icon-lg);
   aspect-ratio: 1;
-  color: var(--color-seal);
+  color: var(--_press-text-ink, var(--color-seal));
   font: var(--font-title) / var(--line-title) var(--font-family-print);
 }
 
@@ -156,7 +156,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  color: var(--color-seal);
+  color: var(--_press-text-ink, var(--color-seal));
 }
 
 .music-audition > span {

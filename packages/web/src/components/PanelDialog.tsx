@@ -491,6 +491,14 @@ function PlacedSubpage({
     back.focus();
   }, [element, isOnTop]);
   if (element === null) return null;
+  const backKey = {
+    ref: backRef,
+    label: '返回',
+    icon: <InkIcon name="back" />,
+    onClick: subpage.back,
+    disabled: isSubmitting,
+    'data-testid': TESTIDS.panelSubpageBack,
+  };
   // A subpage stacks directly under the panel's h1 title, wherever it was pushed from (a nested
   // subpage's React context is its opener's), so its own title is always an h2.
   return createPortal(
@@ -508,18 +516,11 @@ function PlacedSubpage({
               : 'panel-subpage-header ink-divider'
           }
         >
-          <IconButton
-            ref={backRef}
-            label="返回"
-            icon={<InkIcon name="back" />}
-            variant={pageTitle === 'centered' ? 'plain' : undefined}
-            size={pageTitle === 'centered' ? 'lg' : undefined}
-            onClick={subpage.back}
-            // Its own save in flight holds the step like the panel's close key (Escape is held by
-            // `closeUnlessUnsaved`).
-            disabled={isSubmitting}
-            data-testid={TESTIDS.panelSubpageBack}
-          />
+          {pageTitle === 'centered' ? (
+            <IconButton {...backKey} variant="plain" size="lg" />
+          ) : (
+            <IconButton {...backKey} />
+          )}
           <PlacedHeading
             className={pageTitle ? 'panel-subpage-title page-heading' : 'panel-subpage-title'}
           >
