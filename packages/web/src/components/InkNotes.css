@@ -1,3 +1,22 @@
+.ink-scene {
+  position: relative;
+  isolation: isolate;
+}
+
+.ink-scene > .ink-landscape {
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right bottom;
+  opacity: 0.54;
+  mask-image: linear-gradient(to right, transparent, currentColor);
+  pointer-events: none;
+}
+
 /* Fixed-width rules, not a stretched picture: the border never crosses long content. */
 .ink-card {
   min-inline-size: 0;

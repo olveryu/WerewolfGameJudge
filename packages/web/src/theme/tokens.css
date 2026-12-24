@@ -346,8 +346,21 @@
   --mountain-scroll: url('./mountain-scroll.svg?inline') left bottom / auto 100% repeat-x;
   --ink-frame: url('./ink-frame.svg?inline') center / 100% 100% no-repeat;
   --ink-square: url('./ink-square.svg?inline') center / 100% 100% no-repeat;
-  --surface-panel-texture: var(--paper-texture);
-  --surface-card-texture: var(--paper-texture);
+  --surface-panel-texture:
+    var(--paper-texture),
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--color-warning) 5%, transparent),
+      transparent 62%
+    );
+  --surface-card-texture:
+    var(--paper-texture), linear-gradient(165deg, transparent 52%, var(--color-primary-a3));
+  --fold-wash: linear-gradient(
+    176deg,
+    transparent 44%,
+    color-mix(in srgb, currentColor 13%, transparent) 46% 85%,
+    transparent 88%
+  );
   --surface-header-texture:
     var(--paper-texture), linear-gradient(to top, var(--color-background), transparent);
   --surface-button-texture: var(--paper-texture);

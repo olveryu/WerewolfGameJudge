@@ -90,7 +90,7 @@ function useSelectedTabInView(isScrolling: boolean, value: string | null) {
  * `underline`: tabs with a bar under the selected one (categories inside a card).
  * `layout`: `fill` shares the row between the tabs; `scroll` keeps each tab at its own width
  * (long names end in an ellipsis) and scrolls the row sideways, fading the edge that has more tabs
- * beyond it (`INLINE_SCROLLER_CLASS`).
+ * beyond it (`INLINE_SCROLLER_CLASS`); `wrap` moves whole tabs to the next line.
  *
  * Only the underline look scrolls. The fade is a mask on the scrolling element, and the segmented
  * track (its border and fill) is drawn on that same element, so a scrolling segmented list would
@@ -101,7 +101,7 @@ function useSelectedTabInView(isScrolling: boolean, value: string | null) {
  */
 export type TabListLook =
   | { readonly variant: 'segmented'; readonly layout?: 'fill' }
-  | { readonly variant: 'underline'; readonly layout?: 'fill' | 'scroll' };
+  | { readonly variant: 'underline'; readonly layout?: 'fill' | 'scroll' | 'wrap' };
 
 /** What a tab list shows: its accessible name and its tabs. */
 export interface TabListContent {

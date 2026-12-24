@@ -156,7 +156,16 @@
 
 .disclosure-state {
   flex: none;
-  color: var(--_press-primary-ink, var(--color-primary));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+  font-family: var(--font-family-print);
+  color: var(--_press-primary-ink, var(--color-pine));
+  background-image: var(--fold-wash);
+}
+
+.disclosure[open] > .disclosure-summary > .disclosure-state {
+  color: var(--_press-primary-ink, var(--color-seal));
 }
 
 /* The folded content keeps the column of what sits around the fold (a stats table above it lines

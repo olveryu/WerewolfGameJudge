@@ -104,6 +104,17 @@
 
 /* Scroll: the tabs share the row when they fit and keep their width (scrolling sideways, the list
    is an `inline-scroller`) when not. */
+.tab-list[data-layout='wrap'] {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tab-list[data-layout='wrap'] .tab {
+  flex: 0 1 auto;
+  min-width: var(--size-min-touch-target);
+  max-width: 100%;
+}
+
 .tab-list[data-layout='scroll'] .tab {
   flex: 1 0 auto;
   max-width: var(--size-tab-max-width);
