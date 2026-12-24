@@ -304,7 +304,12 @@ function parseSheriffRoundResult(value: unknown, path: string): SheriffElectionR
 
 function parseSheriffElection(value: unknown, path: string): SheriffElectionState {
   const raw = parseObject(value, path);
+  const decisionSerial = parseInteger(raw.decisionSerial, `${path}.decisionSerial`);
+  if (!Number.isSafeInteger(decisionSerial) || decisionSerial < 1) {
+    return fail(`${path}.decisionSerial`, 'a positive safe integer');
+  }
   const common = {
+    decisionSerial,
     registeredSeats: parseArray(raw.registeredSeats, `${path}.registeredSeats`, parseSeat),
     withdrawnSeats: parseArray(raw.withdrawnSeats, `${path}.withdrawnSeats`, parseSeat),
     completedRounds: parseArray(

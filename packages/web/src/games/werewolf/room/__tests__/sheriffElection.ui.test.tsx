@@ -45,6 +45,7 @@ function createDayRoomMock(
 
 const FIRST_VOTE: SheriffElectionState = {
   phase: 'firstVote',
+  decisionSerial: 3,
   registeredSeats: [0, 1],
   withdrawnSeats: [],
   completedRounds: [],
@@ -64,6 +65,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     fireEvent.change(notes, { target: { value: '测试草稿' } });
     const result: SheriffElectionState = {
       phase: 'result',
+      decisionSerial: 4,
       registeredSeats: [0, 1],
       withdrawnSeats: [],
       completedRounds: [
@@ -97,6 +99,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
             status: GameStatus.Ended,
             sheriffElection: {
               phase: 'completed',
+              decisionSerial: 8,
               registeredSeats: result.registeredSeats,
               withdrawnSeats: result.withdrawnSeats,
               completedRounds: result.completedRounds,
@@ -141,6 +144,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
         rules: { isSheriffElectionEnabled: true },
         sheriffElection: {
           phase: 'registration',
+          decisionSerial: 1,
           registeredSeats: [],
           withdrawnSeats: [],
           completedRounds: [],
@@ -181,6 +185,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     const screen = await mountWerewolfRoom(
       createDayRoomMock({
         phase: 'registration',
+        decisionSerial: 1,
         registeredSeats: [],
         withdrawnSeats: [],
         completedRounds: [],
@@ -217,10 +222,11 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     await click(screen.getByTestId(TESTIDS.sheriffOpenVoteButton));
     const ballot = within(await screen.findByTestId(TESTIDS.sheriffVoteDialog));
     await click(ballot.getByTestId(TESTIDS.sheriffCandidateButton(0)));
+    const taskId: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
     await waitFor(() =>
       expect(mock.dispatch).toHaveBeenCalledWith(
         { type: 'werewolf.sheriff.vote', targetSeat: 0, decisionId: sheriffDecisionId(mock.state) },
-        expect.anything(),
+        expect.objectContaining({ taskId }),
       ),
     );
   });
@@ -239,12 +245,14 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
   it.each([
     {
       phase: 'registration',
+      decisionSerial: 1,
       registeredSeats: [],
       withdrawnSeats: [],
       completedRounds: [],
     },
     {
       phase: 'candidateSpeech',
+      decisionSerial: 2,
       registeredSeats: [0, 1],
       withdrawnSeats: [],
       completedRounds: [],
@@ -435,6 +443,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
           status: GameStatus.Ended,
           sheriffElection: {
             phase: 'completed',
+            decisionSerial: 8,
             registeredSeats: [0, 1],
             withdrawnSeats: [],
             completedRounds: [],

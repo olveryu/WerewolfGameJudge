@@ -57,8 +57,12 @@ interface PictionaryRoomContentProps extends PictionaryRoomScreenProps {
 }
 
 function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomContentProps) {
-  const screen = usePictionaryRoomState({ ...props, entryController });
   const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = usePictionaryRoomState({
+    ...props,
+    entryController,
+    readingInformation: information !== null,
+  });
   const config = screen.state.config;
   const isLobby = screen.state.phase === 'lobby';
   const openGuide = () => setInformation('guide');

@@ -1,6 +1,7 @@
 /** Worker runtime module for DrawGuess (经典你画我猜). */
 
 import {
+  createDrawingDelta,
   DRAWGUESS_STATE_CODEC,
   drawGuessEngine,
   parseDrawGuessPublicStats,
@@ -21,6 +22,7 @@ export const drawGuessWorkerModule = defineWorkerGameModule({
   gameType: 'drawguess',
   engine: drawGuessEngine,
   stateCodec: DRAWGUESS_STATE_CODEC,
+  createDelta: createDrawingDelta,
   quietSuccessCommands: [
     'drawguess.stroke.add',
     'drawguess.stroke.undo',

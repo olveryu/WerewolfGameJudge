@@ -230,6 +230,7 @@ describe('FibKing generic GameRoom integration', () => {
     requireCommitted(
       await dispatch(stub, stub, 'fib-begin-round', {
         type: 'fibking.game.begin',
+        roundId: viewing.round.roundId,
       }),
     );
     const startedSnapshot = await stub.getSnapshot(roomIdentity(stub));

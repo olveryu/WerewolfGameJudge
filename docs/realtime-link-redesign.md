@@ -161,6 +161,13 @@ src/features/room/
 
 `RoomSnapshot` 的 `state` 由对应游戏的 `GameStateCodec` 解码。Worker 的 HTTP `POST /room/command` 是独立入口，也使用同一命令管线。
 
+**RD-D3：仅你画我猜启用两种不兼容的 WebSocket 变体。** 共享可读范围不变，不把本地隐藏当成网络保密。全量快照、HTTP、媒体、持久回执和命令格式不变。
+
+- 同一 `drawing` 的 `STATE_UPDATE` 用 `roomId, gameType, baseRevision, revision, commandType, delta` 代替快照，目标必须为基线加一。游戏严格校验局次、画轮、阶段版本、原笔数及变更内容，在已验证的权威状态上演化整笔新增、撤销、清空、猜词、提示、反应或资料变化，重新按当前身份投影。跨阶段发完整快照。
+- 相应 `COMMAND_RESULT` 和该游戏已提交的重放携带 `roomId, gameType, revision, commandId, outcome: committed, decision`，不含画布。只匹配当前 socket 的在途请求。已达该版本或更新版本时返回当前权威投影，回执先到时由原请求等广播，300ms 后仍缺版本则同步，不从本地笔画构造结果。重复请求不重复广播。
+- 新连接强制 `knownRevision: null`。缺基线或断档触发 `RESYNC`，复用原同步屏障和超时机制；只记最高已见版本，不排队缓存增量。同步期间再超前则继续追到该版本，返回比请求时已知版本更旧的快照是协议错误。绘画中前台连续 5 秒无版本变化，`CHECK_REVISION` 用普通 `SYNC` 检查末帧：正常答 `current`，缺失则返回完整快照。探测不转为 `syncing`，不推迟心跳，超时重连；边缘 `pong` 不代表画面已同步。
+- 旧客户端无法解析新变体。Worker、Web 和 WebView 需整组切换、清退旧连接并刷新缓存；画面分歧、串轮、重复应用或无法恢复时停止切换，整组回退并重新全量同步。无增量日志或存储迁移。
+
 ### 3.2 关闭码（`platform/realtime/closeCodes.ts`）
 
 | 码                                                | 名称                     | 发起方 | 客户端行为                                                                                                                                                           |
@@ -406,10 +413,10 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 ### 4.5 快照收敛（`RoomLink`）
 
-- `SYNC_RESULT` 必须对应本代正在等待的 `requestId`；`current` 只能确认发出该请求时的 `knownRevision`，且必须与目前持有的版本一致。屏障内的广播可以更新快照，但不能改变请求或代替应答。
+- `SYNC_RESULT` 必须对应本代正在等待的 `requestId`；`current` 只能确认发出该请求时的 `knownRevision`，全量模式还必须与目前持有的版本一致。增量模式允许确认期间已有更新到达，不回退到探测版本。屏障内的广播可以更新快照，但不能改变请求或代替应答。
 - 任何来源（`SYNC_RESULT.snapshot` / `STATE_UPDATE` / 命令 `committed`）的快照先校验 `gameType === identity.gameType`、`state.roomCode === identity.roomCode`、`state.hostUserId === identity.hostUserId`，不符即 `closed(protocol)`。
 - `revision < current` 忽略；`revision === current` 要求 canonical JSON 相同，否则 `closed(protocol)`；`revision > current` 替换。
-- 单 socket 内 `STATE_UPDATE.revision` 必须严格递增，否则 `CLOSE_SOCKET(1002)`；`SYNC_RESULT` 不受此约束。
+- 全量模式单 socket 内 `STATE_UPDATE.revision` 必须严格递增，否则 `CLOSE_SOCKET(1002)`；`SYNC_RESULT` 不受此约束。增量模式按上面的房间、连接代际和版本规则去重，忽略迟到版本，当前版本冲突为协议错误。
 
 ### 4.6 `CommandOutbox`
 
@@ -507,7 +514,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - `ctx.acceptWebSocket(ws, [\`user:${userId}\`])`+`ws.serializeAttachment({ userId, connectedAtMs })`（≤ 16 KB）。
 - `webSocketMessage`：只接受文本帧；解析失败（含不合规的 `COMMAND` 形状）→ `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
 - 命令：`COMMAND` 经同一命令管线处理，携带原 `commandId` 的 `COMMAND_RESULT` 只回给发送方。单连接已有 16 条命令在途时，新命令不进管线，返回 `throttled`（客户端 `undelivered: throttled`），不关闭连接。区别于升级限流 4004。
-- 广播：提交后由 `RoomGateway.broadcastState()` 广播快照。游戏模块提供用户投影时，Worker 对同步、命令结果和广播中的快照应用该投影。
+- 广播：提交后由 `RoomGateway.broadcastState()` 广播共享快照或 §3.1 的已提交变化。用户投影在客户端严格解码、合并后按本次连接身份派生，不由 Worker 逐人编码。
 - 投递：仅捕获单个 OPEN 连接的 `send()` 异常，记录错误并上报，关闭该连接（1011，重连同步），不计入成功投递，不中断其他接收方或改变已提交的决定。投影和编码的不变量错误仍然抛出。
 - 网关通过 `log.error` 单次上报。发送和分发异常保留原始堆栈，结构化日志使用 `errorMessage` 和已有的投递上下文，不为日志重新解码房间状态。非法帧只报错误类别，避免解析器把原文带入日志。
 - 半开清理：对 `isKeepaliveStale`（§4.4；最近一次 `getWebSocketAutoResponseTimestamp(ws)`，从未有过则取 `connectedAtMs`，距今超过 `KEEPALIVE_STALE_AFTER_MS`）为真的 socket 调用 `close(1001)`。有 OPEN socket 期间每 30 秒由 DO alarm 执行一次 `sweep()`（只关半开连接，不广播）；无 OPEN socket 时不续约。DO 的单一 alarm 由 `GameRoomRuntime.#scheduleAlarm()` 取 outbox 下一到期时间与下一次扫描时间的最小值。服务端发起的 `close()` 在对端应答前仍会出现在 `getWebSockets()` 中，所有遍历只看 `readyState === OPEN` 的 socket。

@@ -42,7 +42,13 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
-import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
+import {
+  stepOffer,
+  type TaskOffer,
+  taskSubmit,
+  useRoomTasks,
+  viewingTasks,
+} from '@/features/room/hooks/useRoomTasks';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
@@ -74,6 +80,13 @@ import {
 import { getAvalonRoomCommandFailureMessage } from '../avalonRoomCommandFailureMessage';
 import type { AvalonTeamPickKind } from '../components/AvalonTeamPickModal';
 import {
+  resolveAssassinInstruction,
+  resolveLadyInstruction,
+  resolveNominateInstruction,
+  resolveQuestInstruction,
+  resolveVoteInstruction,
+} from '../policy/avalonInteractionPolicy';
+import {
   avalonAudioLog,
   resolveAvalonBgmLifecycle,
   useAvalonAudioOrchestration,
@@ -86,6 +99,7 @@ import { type AvalonSeatPicking, useAvalonSeatPicking } from './useAvalonSeatPic
  * 领域推导全部在本 hook 内组装，Screen 只消费本接口渲染。
  */
 export interface AvalonRoomScreenState {
+  readonly isReading: boolean;
   readonly state: AvalonView;
   readonly shellModel: RoomShellModel;
   /** 当前视角的阶段视图模型；大厅阶段为 null（原在 Screen 内推导，P-2b 下沉）。 */
@@ -145,6 +159,69 @@ export interface AvalonRoomScreenState {
   readonly reviewOverlay: ReactNode;
 }
 
+function avalonDecision(
+  view: AvalonViewModel | null,
+  decision: string,
+  teamStep: AvalonTeamPickKind | null,
+): TaskOffer | null {
+  if (view === null) return null;
+  switch (view.phase) {
+    case 'nominate': {
+      if (!resolveNominateInstruction(view, view.mySeat).isLeader) return null;
+      if (!teamStep) throw new Error('[FAIL-FAST] Leader missing team step');
+      const preselect = teamStep === 'preselect';
+      return {
+        decision,
+        action: 'team',
+        step: teamStep,
+        entry: 'zone',
+        keys: [preselect ? 'preselectTeam' : 'proposeTeam'],
+        commands: [preselect ? 'avalon.team.preselect' : 'avalon.team.propose'],
+      };
+    }
+    case 'vote': {
+      const { canVote, myBallot } = resolveVoteInstruction(view);
+      return canVote
+        ? {
+            decision,
+            action: 'vote',
+            entry: 'zone',
+            keys: ['openVote'],
+            commands: ['avalon.team.vote'],
+            answered: myBallot !== null,
+          }
+        : null;
+    }
+    case 'quest': {
+      const { isTeamMember, myPlay } = resolveQuestInstruction(view);
+      return isTeamMember
+        ? {
+            decision,
+            action: 'quest',
+            entry: 'zone',
+            keys: ['openQuest'],
+            commands: ['avalon.quest.play'],
+            answered: myPlay !== null,
+          }
+        : null;
+    }
+    case 'lady': {
+      const instruction = resolveLadyInstruction(view);
+      if (instruction.kind === 'holderPick')
+        return { decision, action: 'lady', entry: 'seat', commands: ['avalon.lady.check'] };
+      return instruction.kind === 'result' && view.lady?.needsAcknowledge
+        ? { decision, action: 'ack', entry: 'result', commands: ['avalon.lady.acknowledge'] }
+        : null;
+    }
+    case 'assassin':
+      return resolveAssassinInstruction(view).kind === 'assassinPick'
+        ? { decision, action: 'accuse', entry: 'seat', commands: ['avalon.assassin.accuse'] }
+        : null;
+    default:
+      return null;
+  }
+}
+
 /** 把当前就绪 session 绑定到房间壳控制器与命令上。 */
 export function useAvalonRoomState(
   props: GameRoomScreenProps<'avalon'> & {
@@ -153,11 +230,18 @@ export function useAvalonRoomState(
     readonly review: RoomReviewContribution<AvalonView>;
     readonly entryController: RoomEntryController;
     readonly audio: AvalonAudioRuntime;
+    readonly readingInformation?: boolean;
   },
 ): AvalonRoomScreenState {
   const { session, room, entryController, audio } = props;
-  const { user, state, revision, bindTask, submit, commands, submitOperation } =
-    useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
+  const {
+    user,
+    state,
+    revision,
+    submit: dispatch,
+    commands,
+    submitOperation,
+  } = useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
   useWarmImages(avalonRoomImages(state.config), 'avalon room', 'current');
   const isHost = state.hostUserId === user.id;
   useEffect(() => {
@@ -226,20 +310,6 @@ export function useAvalonRoomState(
     configureGame: props.onOpenRoomSettings,
     shareRoom: share.open,
   });
-  // 身份查看协议：先询问再亮卡，阅读后确认并登记（接管时是被接管座位）。
-  const roleViewing = useRoleViewing({
-    effectiveSeat,
-    identityKey: isLobby ? null : state.gameSequence,
-    hasViewed:
-      state.phase === 'ended' ||
-      (effectiveSeat !== null && !state.unviewedRoleSeats.includes(effectiveSeat)),
-    submitViewed: (actionKey) =>
-      submit(
-        '查看身份',
-        { type: 'avalon.role.viewed', gameSequence: state.gameSequence },
-        { controlledSeat, actionKey, durable: true },
-      ),
-  });
   // 组队选人 modal 开关：选人与确认都在 modal 里做（见 confirmTeamPick）。
   const [teamPickModal, setTeamPickModal] = useState<AvalonTeamPickKind | null>(null);
   const { actionId } = state;
@@ -271,7 +341,78 @@ export function useAvalonRoomState(
     () => (isLobby ? null : getAvalonActingView(state, effectiveSeat)),
     [effectiveSeat, isLobby, state],
   );
-  const seatPicking = useAvalonSeatPicking({ viewModel, strikePickMode, setStrikePickMode });
+  const hasSettledRecord = !isLobby && hasAvalonSettledRecord(state);
+  const history = useRoundRecordPanel({
+    roomCode: room.roomCode,
+    scope: { gameType: 'avalon', phase: state.phase },
+    actionKey: AVALON_HISTORY_KEY,
+    label: '对局记录',
+    hasSettledRecord,
+  });
+  const isReading =
+    props.readingInformation === true ||
+    history.isOpen ||
+    rolePreviewId !== null ||
+    profile.selection !== null;
+  const audioGate = {
+    narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
+  };
+  const needsView = effectiveSeat !== null && state.unviewedRoleSeats.includes(effectiveSeat);
+  const interactionTasks = useRoomTasks(
+    {
+      roomId: room.roomId,
+      roomCode: room.roomCode,
+      gameType: state.gameType,
+      revision,
+      viewer,
+      controlledSeat,
+      commands,
+      connection: entryController.connection,
+      ...audioGate,
+      reading: isReading,
+    },
+    state.phase === 'viewing'
+      ? viewingTasks(
+          state.gameSequence,
+          needsView,
+          'viewRole',
+          'avalon.role.viewed',
+          isHost ? 'avalon.game.begin' : null,
+          state.unviewedRoleSeats.length === 0,
+        )
+      : [
+          stepOffer(state.gameSequence, viewModel?.step, 'avalon.step.submit'),
+          avalonDecision(viewModel, actionId, teamStep),
+          viewModel?.canEarlyStrike
+            ? {
+                decision: actionId,
+                action: 'earlyStrike',
+                entry: strikePickMode ? 'seat' : 'zone',
+                keys: ['earlyStrike'],
+                commands: ['avalon.assassin.earlyStrike'],
+                answered: true,
+              }
+            : null,
+        ],
+  );
+  const submit = taskSubmit(dispatch, interactionTasks);
+  const roleViewing = useRoleViewing({
+    effectiveSeat,
+    identityKey: isLobby ? null : state.gameSequence,
+    hasViewed: state.phase === 'ended' || (effectiveSeat !== null && !needsView),
+    submitViewed: (actionKey) =>
+      submit(
+        '查看身份',
+        { type: 'avalon.role.viewed', gameSequence: state.gameSequence },
+        { controlledSeat, actionKey, durable: true },
+      ),
+  });
+  const seatPicking = useAvalonSeatPicking({
+    viewModel,
+    strikePickMode,
+    setStrikePickMode,
+    interactionTasks,
+  });
   // A reconnect may skip directly to another occurrence of the same phase.
   if (previousScope !== actionScope) {
     setPreviousScope(actionScope);
@@ -282,14 +423,6 @@ export function useAvalonRoomState(
     setVoteModalOpen(false);
     setQuestModalOpen(false);
   }
-  const hasSettledRecord = !isLobby && hasAvalonSettledRecord(state);
-  const history = useRoundRecordPanel({
-    roomCode: room.roomCode,
-    scope: { gameType: 'avalon', phase: state.phase },
-    actionKey: AVALON_HISTORY_KEY,
-    label: '对局记录',
-    hasSettledRecord,
-  });
   // 夜间查看：共享步骤机制（键 → 先问 → 内容 → 知道了）。
   const nightInteraction = useAvalonNightInteraction({
     state,
@@ -299,9 +432,10 @@ export function useAvalonRoomState(
     effectiveSeat,
     controlledSeat,
     submit,
-    narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
+    ...audioGate,
+    isReadingRoomInformation: isReading,
     commands,
-    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
+    connection: entryController.connection,
   });
   // 对局中的座位点选（湖仙 / 刺杀选人）先于默认座位语义消费点按。
   const onSeatPress = createRoomSeatPressHandler({
@@ -385,17 +519,10 @@ export function useAvalonRoomState(
     buildHostManagement,
     releaseBot: bots.release,
   });
-  const interactionTask = useRoomActionReadiness(
-    shellModel,
-    room.roomId,
-    revision,
-    nightInteraction.readiness,
-    actionId,
-    bindTask,
-  );
   return {
     state,
-    shellModel: { ...shellModel, interactionTask },
+    isReading,
+    shellModel: { ...shellModel, interactionTasks },
     viewModel,
     nightZone: {
       interaction: nightInteraction.interaction,

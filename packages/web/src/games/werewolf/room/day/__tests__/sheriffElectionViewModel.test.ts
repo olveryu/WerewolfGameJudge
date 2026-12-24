@@ -39,6 +39,7 @@ describe('createSheriffElectionViewModel', () => {
     const gameState = createLocalState({
       sheriffElection: {
         phase: 'registration',
+        decisionSerial: 1,
         registeredSeats: [1, 0],
         withdrawnSeats: [],
         completedRounds: [],
@@ -76,6 +77,7 @@ describe('createSheriffElectionViewModel', () => {
     const gameState = createLocalState({
       sheriffElection: {
         phase: 'candidateSpeech',
+        decisionSerial: 2,
         registeredSeats: [1, 0],
         withdrawnSeats: [],
         completedRounds: [],
@@ -102,6 +104,7 @@ describe('createSheriffElectionViewModel', () => {
     const gameState = createLocalState({
       sheriffElection: {
         phase: 'firstVote',
+        decisionSerial: 3,
         registeredSeats: [0, 1],
         withdrawnSeats: [],
         completedRounds: [],
@@ -135,6 +138,7 @@ describe('createSheriffElectionViewModel', () => {
       const gameState = createLocalState({
         sheriffElection: {
           phase,
+          decisionSerial: phase === 'firstVote' ? 3 : 6,
           registeredSeats: [0, 1],
           withdrawnSeats: [],
           completedRounds: [],
@@ -159,6 +163,7 @@ describe('createSheriffElectionViewModel', () => {
       status: GameStatus.Ended,
       sheriffElection: {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [0, 1],
         withdrawnSeats: [],
         completedRounds: [
@@ -201,6 +206,7 @@ describe('createSheriffElectionViewModel', () => {
       status: GameStatus.Ended,
       sheriffElection: {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [3, 1],
         withdrawnSeats: [],
         completedRounds: [
@@ -241,6 +247,7 @@ describe('createSheriffElectionViewModel', () => {
     const gameState = createLocalState({
       sheriffElection: {
         phase: 'runoffSpeech',
+        decisionSerial: 5,
         registeredSeats: [0, 1, 2],
         withdrawnSeats: [],
         completedRounds: [],
@@ -275,6 +282,7 @@ describe('createSheriffElectionViewModel', () => {
     const gameState = createLocalState({
       sheriffElection: {
         phase: 'runoffSpeech',
+        decisionSerial: 5,
         registeredSeats: [0, 1, 2],
         withdrawnSeats: [2],
         completedRounds: [],

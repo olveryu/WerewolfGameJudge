@@ -22,7 +22,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import type { StageTaskContext } from '@/features/room/hooks/useRoomActionReadiness';
+import type { StageTaskContext } from '@/features/room/hooks/useRoomTasks';
 import {
   createViewProfilesCapability,
   type RoomCapabilities,
@@ -90,11 +90,14 @@ export function useForeheadRoomState(
     readonly session: ForeheadRoomSession;
     readonly review: RoomReviewContribution<ForeheadView>;
     readonly entryController: RoomEntryController;
+    readonly readingInformation?: boolean;
   },
 ): ForeheadRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, bindTask, submit, submitOperation, commands } =
-    useReadyRoomSession(session, getForeheadRoomCommandFailureMessage);
+  const { user, state, revision, submit, submitOperation, commands } = useReadyRoomSession(
+    session,
+    getForeheadRoomCommandFailureMessage,
+  );
   // 所选词库的图片一次全部预热，顺序固定为牌库顺序：请求不透露谁拿了哪张牌。
   useWarmImages(
     state.config.themes.flatMap((theme) => getForeheadThemeArt(theme)),
@@ -220,8 +223,8 @@ export function useForeheadRoomState(
     state,
     shellModel,
     roomId: room.roomId,
+    reading: props.readingInformation || profile.selection !== null,
     revision,
-    bindTask,
     stage,
     stageHud:
       stage === null

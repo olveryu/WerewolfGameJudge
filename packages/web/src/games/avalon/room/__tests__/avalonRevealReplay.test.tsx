@@ -25,6 +25,7 @@ import { act, fireEvent, render, type RenderResult, within } from '@testing-libr
 
 import { ZONE_CONFIRM_ARM_DELAY_MS } from '@/features/room/components/RoomActionZone';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
+import * as events from '@/platform/diagnostics/roomEvents';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { createFakeRoomLink, readyLinkSnapshot } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
@@ -283,6 +284,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -514,10 +516,39 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       }
       if (activeSeat === undefined) throw new Error('expected the active player');
 
+      const record = vi.spyOn(events, 'recordRoomEvent');
+      mockAuthUserId = 'spectator';
+      const spectator = render(
+        screenElement(createMutableSession(game.state, mockAuthUserId).session),
+        { wrapper: AvalonRoomTestProviders },
+      );
+      expect(record.mock.calls.some(([, event]) => event.type === 'room.action.ready')).toBe(false);
+      spectator.unmount();
       mockAuthUserId = seatUser(activeSeat);
       const { session } = createMutableSession(game.state, mockAuthUserId);
       const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 
+      const ready = record.mock.calls
+        .map(([, event]) => event)
+        .find((event) => event.type === 'room.action.ready');
+      if (!ready || !('taskId' in ready) || !ready.taskId) throw new Error('missing seat task');
+      const target = (activeSeat + 1) % 5;
+      fireEvent.click(view.getByTestId(TESTIDS.seatTilePressable(target)));
+      await act(() => vi.advanceTimersByTimeAsync(ZONE_CONFIRM_ARM_DELAY_MS));
+      fireEvent.click(view.getByTestId(TESTIDS.roomActionZoneConfirm));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(session.dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ seat: target }),
+        expect.objectContaining({ taskId: ready.taskId }),
+      );
+      const checkpoints = record.mock.calls.flatMap(([, event]) =>
+        event.type === 'room.interaction.checkpoint' && event.taskId === ready.taskId
+          ? [event.stage]
+          : [],
+      );
+      expect(checkpoints).toEqual(expect.arrayContaining(['mounted', 'confirm', 'armed']));
       const zone = within(view.getByTestId(TESTIDS.roomActionZone));
       expect(zone.getByRole('button', { name: '对局记录' })).toBeVisible();
       fireEvent.click(zone.getByRole('button', { name: '本局配置' }));
@@ -615,6 +646,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
   });
 
   it('defers the voting dialog until the guide is closed', async () => {
+    const record = vi.spyOn(events, 'recordRoomEvent');
     const game = midGameAfterFirstQuest();
     const { session, push } = createMutableSession(game.state, 'host');
     const { queryByTestId, getByTestId, getByRole } = render(screenElement(session), {
@@ -636,17 +668,27 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       type: 'avalon.team.propose',
       seats,
     });
+    record.mockClear();
     await pushState(push, game.state);
-
+    expect(record.mock.calls.some(([, event]) => event.type === 'room.action.ready')).toBe(false);
+    expect(
+      record.mock.calls.some(
+        ([, event]) => event.type === 'room.interaction.checkpoint' && event.stage === 'reading',
+      ),
+    ).toBe(true);
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
     expect(queryByTestId(TESTIDS.avalonVoteModal)).toBeNull();
     fireEvent.click(getByTestId(TESTIDS.roomDialogCloseButton));
     // Closing the guide releases the deferred dialog at once; run the presence frames.
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(getByTestId(TESTIDS.avalonVoteModal)).toBeVisible();
+    expect(
+      record.mock.calls.filter(([, event]) => event.type === 'room.action.ready'),
+    ).toHaveLength(1);
   });
 
   it('defers the quest dialog until the guide is closed', async () => {
+    const record = vi.spyOn(events, 'recordRoomEvent');
     const game = midGameAfterFirstQuest();
     const { session, push } = createMutableSession(game.state, 'host');
     const { queryByTestId, getByTestId, getByRole } = render(screenElement(session), {
@@ -656,14 +698,19 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       (await openMenu({ getByTestId })).getByTestId(TESTIDS.roomGuideButton('avalon')),
     );
     proposeAndSettleVote(game, 'approve');
+    record.mockClear();
     await pushState(push, game.state);
 
+    expect(record.mock.calls.some(([, event]) => event.type === 'room.action.ready')).toBe(false);
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
     expect(queryByTestId(TESTIDS.avalonQuestModal)).toBeNull();
     fireEvent.click(getByTestId(TESTIDS.roomDialogCloseButton));
     // Closing the guide releases the deferred dialog at once; run the presence frames.
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(getByTestId(TESTIDS.avalonQuestModal)).toBeVisible();
+    expect(
+      record.mock.calls.filter(([, event]) => event.type === 'room.action.ready'),
+    ).toHaveLength(1);
   });
 
   it('reveals vote and quest settlements after entry in snapshot order, each exactly once', async () => {

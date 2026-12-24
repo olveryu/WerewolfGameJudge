@@ -197,10 +197,15 @@ function commitFibRoundEnded(
   return commitFib(events, effects);
 }
 
-function decideRevealFibRound(state: FibState, context: CommandContext): FibDecision {
+function decideRevealFibRound(
+  state: FibState,
+  roundId: string,
+  context: CommandContext,
+): FibDecision {
   const hostRejection = requireHost<FibEvent, FibEffect>(context, state.hostUserId);
   if (hostRejection !== null) return hostRejection;
   if (state.phase !== 'ongoing') return reject(REASON_FIB_ROUND_NOT_ONGOING);
+  if (state.round.roundId !== roundId) return reject(REASON_FIB_ROUND_MISMATCH);
   return commitFibRoundEnded(state, context, []);
 }
 
@@ -209,10 +214,15 @@ function decideRevealFibRound(state: FibState, context: CommandContext): FibDeci
  * must be complete (every seat, bots included, has a view record);
  * play never opens on the last view record alone.
  */
-function decideBeginFibRound(state: FibState, context: CommandContext): FibDecision {
+function decideBeginFibRound(
+  state: FibState,
+  roundId: string,
+  context: CommandContext,
+): FibDecision {
   const hostRejection = requireHost<FibEvent, FibEffect>(context, state.hostUserId);
   if (hostRejection !== null) return hostRejection;
   if (state.phase !== 'viewing') return reject(REASON_FIB_ROUND_NOT_VIEWING);
+  if (state.round.roundId !== roundId) return reject(REASON_FIB_ROUND_MISMATCH);
   if (!haveAllViewed(getFibViewingParticipants(state), state.round.viewedSeats)) {
     return reject(REASON_FIB_NOT_ALL_VIEWED);
   }
@@ -225,10 +235,16 @@ function decideBeginFibRound(state: FibState, context: CommandContext): FibDecis
  * (hostReveal); naming the honest seat ends the round through the
  * same path as revealing the answer, a miss changes nothing else.
  */
-function decideGuessFibSeat(state: FibState, seat: number, context: CommandContext): FibDecision {
+function decideGuessFibSeat(
+  state: FibState,
+  command: Extract<FibCommand, { type: 'fibking.round.guess' }>,
+  context: CommandContext,
+): FibDecision {
   const hostRejection = requireHost<FibEvent, FibEffect>(context, state.hostUserId);
   if (hostRejection !== null) return hostRejection;
   if (state.phase !== 'ongoing') return reject(REASON_FIB_ROUND_NOT_ONGOING);
+  if (state.round.roundId !== command.roundId) return reject(REASON_FIB_ROUND_MISMATCH);
+  const { seat } = command;
   if (state.roster[seat] == null) return reject(REASON_NOT_SEATED);
   if (hasBeenRevealed(state.round.guesses, seat)) {
     return reject(REASON_FIB_ROUND_SEAT_ALREADY_GUESSED);
@@ -461,15 +477,15 @@ export function decideFibCommand(
     case 'fibking.roles.assign':
       return decideStartFibRound(state, context);
     case 'fibking.round.reveal':
-      return decideRevealFibRound(state, context);
+      return decideRevealFibRound(state, command.roundId, context);
     case 'fibking.role.viewed':
       return decideConfirmFibRoleView(state, command.roundId, context);
     case 'fibking.bots.markAllBotsViewed':
       return decideMarkAllBotsViewed(state, context);
     case 'fibking.game.begin':
-      return decideBeginFibRound(state, context);
+      return decideBeginFibRound(state, command.roundId, context);
     case 'fibking.round.guess':
-      return decideGuessFibSeat(state, command.seat, context);
+      return decideGuessFibSeat(state, command, context);
     case 'fibking.round.updatePreparationStage':
       return decideUpdateFibPreparationStage(state, command, context);
     case 'fibking.round.failPreparation':

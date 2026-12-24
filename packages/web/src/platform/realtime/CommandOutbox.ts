@@ -20,6 +20,7 @@
  * their action goes out by itself.
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import { RoomCommandProtocolError } from '@game-judge/game-engine/platform/protocol/commandResult';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import {
   controlledSeatSchema,
@@ -129,7 +130,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
         realtimeLog.info('duplicate durable command retired on restore');
         continue;
       }
-      this.#intents.set(key, this.#newIntent(prepared, record.label, true, true));
+      this.#intents.set(key, this.#newIntent(prepared, record.label, true, record.taskId, true));
     }
     this.#publishCount();
     this.#advance();
@@ -145,8 +146,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     let intent = this.#intents.get(key);
     if (intent === undefined) {
       const prepared = this.#prepare(command, options.controlledSeat, this.#options.newCommandId());
-      intent = this.#register(key, prepared, options.label, options.durable);
-      if (intent.diagnostics !== null) intent.diagnostics.taskId = options.taskId;
+      intent = this.#register(key, prepared, options.label, options.durable, options.taskId);
     } else if (intent.durable !== options.durable) {
       throw new Error('[FAIL-FAST] Durability changed for one pending intent');
     }
@@ -249,12 +249,13 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     prepared: PreparedCommand<object>,
     label: string,
     durable: boolean,
+    taskId: string | undefined,
     restored = false,
   ): PendingIntent<TState> {
     return {
       diagnostics: isFrequentCommand(prepared.command)
         ? null
-        : { startedAt: performance.now(), replay: restored },
+        : { startedAt: performance.now(), replay: restored, taskId },
       prepared,
       label,
       durable,
@@ -274,6 +275,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     prepared: PreparedCommand<object>,
     label: string,
     durable: boolean,
+    taskId: string | undefined,
   ): PendingIntent<TState> {
     if (durable) {
       const { identity, storage, now } = this.#options;
@@ -285,11 +287,12 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
         command: prepared.command,
         controlledSeat: prepared.controlledSeat,
         label,
+        ...(taskId === undefined ? {} : { taskId }),
         createdAtMs: now(),
       };
       storage.save(record);
     }
-    const intent = this.#newIntent(prepared, label, durable);
+    const intent = this.#newIntent(prepared, label, durable, taskId);
     this.#intents.set(key, intent);
     this.#publishCount();
     return intent;
@@ -382,12 +385,14 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       this.#recordSettlement(intent, null);
       intent.isInFlight = false;
       if (intent.waiters.length === 0) {
+        const reason = error instanceof RoomCommandProtocolError ? 'protocol' : 'unexpected';
+        const diagnostic = new Error(`Restored room command failed: ${reason}`);
         realtimeLog.error(
           'restored command failed',
-          { commandId: intent.prepared.commandId },
-          error,
+          { commandId: intent.prepared.commandId, taskId: intent.diagnostics?.taskId, reason },
+          diagnostic,
         );
-        this.#options.captureOutboxError(error);
+        this.#options.captureOutboxError(diagnostic);
       }
       for (const waiter of intent.waiters) waiter.reject(error);
       this.#forget(key, intent);
@@ -458,6 +463,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     if (intent.diagnostics === null) return;
     this.#options.record({
       type: 'room.command.settled',
+      taskId: intent.diagnostics.taskId,
       commandId: intent.prepared.commandId,
       ...(outcome?.kind === 'undelivered' ? { cause: outcome.cause } : {}),
       durationMs: Math.round(performance.now() - intent.diagnostics.startedAt),

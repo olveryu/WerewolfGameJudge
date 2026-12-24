@@ -42,7 +42,13 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
 import { useGatedPanel } from '@/features/room/hooks/useGatedPanel';
-import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
+import {
+  stepOffer,
+  type TaskOffer,
+  taskSubmit,
+  useRoomTasks,
+  viewingTasks,
+} from '@/features/room/hooks/useRoomTasks';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
@@ -63,9 +69,11 @@ import type {
   WerewolfRoomSession,
   WerewolfSubmit,
 } from '@/games/werewolf/model/WerewolfRoomSession';
+import { isWerewolfReviewShared } from '@/games/werewolf/review/werewolfReview';
 import { log } from '@/utils/logger';
 import { useWarmImages } from '@/utils/useWarmImages';
 
+import { PANEL_FLOW_ACTION_KEYS, resolvePanelFlowCurrentStep } from '../day/panelFlow';
 import {
   hasSheriffSettledRecord,
   SHERIFF_DETAILS_KEY,
@@ -94,6 +102,65 @@ import { type MvpSelection, useWerewolfHostFlow } from './useWerewolfHostFlow';
 import { useWerewolfNightInteraction } from './useWerewolfNightInteraction';
 
 const sheriffVoteLog = log.extend('SheriffVote');
+
+function handoffTasks(state: WerewolfView, isHost: boolean): TaskOffer[] {
+  if (!isHost || (state.status !== GameStatus.Day && state.status !== GameStatus.Ended)) return [];
+  const next = resolvePanelFlowCurrentStep({
+    roomStatus: state.status,
+    progress: { lastNightInfoConfirmed: state.lastNightInfoConfirmed === true },
+    reviewShared: isWerewolfReviewShared(state),
+  });
+  const tasks: TaskOffer[] = [];
+  if (next === 'lastNightInfo')
+    tasks.push({
+      decision: state.gameSequence,
+      action: 'lastNightInfo',
+      entry: 'zone',
+      host: true,
+      keys: [PANEL_FLOW_ACTION_KEYS.lastNightInfo],
+      commands: ['werewolf.lastNightInfo.confirm'],
+    });
+  tasks.push({
+    decision: state.gameSequence,
+    action: 'grantReview',
+    entry: 'zone',
+    host: true,
+    keys: [PANEL_FLOW_ACTION_KEYS.grantReview],
+    commands: ['werewolf.review.share'],
+    answered: next !== 'grantReview',
+  });
+  return tasks;
+}
+
+function electionTasks(
+  panel: SheriffElectionPanelModel | null,
+  decision: string,
+  isHost: boolean,
+): TaskOffer[] {
+  if (!panel) return [];
+  const { view } = panel;
+  const tasks: TaskOffer[] = [];
+  const add = (action: string, key: string, host: boolean, answered: boolean) =>
+    tasks.push({
+      decision,
+      action,
+      host,
+      answered,
+      entry: 'zone',
+      keys: [key],
+      commands: [`werewolf.sheriff.${action}`],
+    });
+  if (view.canVote)
+    add('vote', SHERIFF_OPEN_VOTE_KEY, false, view.myBallot?.kind !== 'notSubmitted');
+  if (view.canRegister) add('register', 'sheriff-register', false, true);
+  if (view.canCancelRegistration)
+    add('cancelRegistration', 'sheriff-cancel-registration', false, true);
+  if (view.canWithdraw) add('withdraw', 'sheriff-withdraw', false, true);
+  if (view.canAdvance) add('advance', 'sheriff-advance', true, false);
+  if (isHost && ['candidateSpeech', 'firstVote', 'runoffSpeech', 'runoffVote'].includes(view.phase))
+    add('endBySelfDestruct', 'sheriff-self-destruct', true, true);
+  return tasks;
+}
 
 /** Passive toasts for non-hosts, keyed by the host command that produced the revision. */
 const LAST_ACTION_TOASTS = {
@@ -196,7 +263,7 @@ export function useWerewolfRoomState(
   const { session, room, entryController, audio } = props;
   const roomCode = room.roomCode;
   const ready = useReadyRoomSession(session, getWerewolfRoomCommandFailureMessage);
-  const { user, state, revision, submit } = ready;
+  const { user, state, revision } = ready;
   useWarmImages(boardImages(state.templateRoles), 'werewolf room', 'current');
   const isHost = state.hostUserId === user.id;
   useEffect(() => {
@@ -277,6 +344,56 @@ export function useWerewolfRoomState(
     deadlineAt,
   });
 
+  const decisionId = state.sheriffElection
+    ? sheriffDecisionId(state)
+    : `${state.gameSequence}:${viewModel.step?.serial ?? 0}`;
+  const sheriffElectionPanel = useSheriffElection({
+    gameState: state,
+    effectiveSeat,
+    isHost,
+    deadlineAt,
+    submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
+  });
+  const sheriffDetails = useRoundRecordPanel({
+    roomCode: room.roomCode,
+    scope: { gameType: 'werewolf', phase: status },
+    actionKey: SHERIFF_DETAILS_KEY,
+    label: '警长详情',
+    hasSettledRecord:
+      sheriffElectionPanel !== null && hasSheriffSettledRecord(sheriffElectionPanel),
+  });
+  const reading = isReadingRoomInformation || sheriffDetails.isOpen || profile.selection !== null;
+  const voted =
+    effectiveSeat !== null && viewModel.stepSeatStatuses[effectiveSeat]?.kind === 'vote';
+  const interactionTasks = useRoomTasks(
+    {
+      roomId: room.roomId,
+      roomCode,
+      gameType: state.gameType,
+      revision,
+      viewer,
+      controlledSeat,
+      commands: ready.commands,
+      connection: entryController.connection,
+      reading,
+      narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
+    },
+    status === GameStatus.Assigned || status === GameStatus.Ready
+      ? viewingTasks(
+          state.gameSequence,
+          effectiveSeat !== null && !viewModel.viewedSeats.includes(effectiveSeat),
+          'viewRole',
+          'werewolf.role.viewed',
+          isHost && !state.rules?.isPlagueMode ? 'werewolf.game.begin' : null,
+          status === GameStatus.Ready,
+        )
+      : [
+          stepOffer(state.gameSequence, viewModel.step, 'werewolf.step.submit', voted),
+          ...electionTasks(sheriffElectionPanel, decisionId, isHost),
+          ...handoffTasks(state, isHost),
+        ],
+  );
+  const submit = taskSubmit(ready.submit, interactionTasks);
   // ── Night ──
   const nightState = useWerewolfNightInteraction({
     state,
@@ -287,9 +404,9 @@ export function useWerewolfRoomState(
     controlledSeat,
     submit,
     narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
-    isReadingRoomInformation,
+    isReadingRoomInformation: reading,
     commands: ready.commands,
-    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
+    connection: entryController.connection,
   });
   const night = nightState.interaction;
 
@@ -308,26 +425,7 @@ export function useWerewolfRoomState(
   });
 
   // ── Day: sheriff election ──
-  const sheriffElectionPanel = useSheriffElection({
-    gameState: state,
-    effectiveSeat,
-    isHost,
-    deadlineAt,
-    submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
-  });
-  // 警长详情 is the election's record: it opens once a round has settled (design A8, §14.4).
-  const sheriffDetails = useRoundRecordPanel({
-    roomCode: room.roomCode,
-    scope: { gameType: 'werewolf', phase: status },
-    actionKey: SHERIFF_DETAILS_KEY,
-    label: '警长详情',
-    hasSettledRecord:
-      sheriffElectionPanel !== null && hasSheriffSettledRecord(sheriffElectionPanel),
-  });
   const canSheriffVote = sheriffElectionPanel?.view.canVote === true;
-  const decisionId = state.sheriffElection
-    ? sheriffDecisionId(state)
-    : `${state.gameSequence}:${viewModel.step?.serial ?? 0}`;
   // The ballot closes with the vote (a reveal, a runoff's start); a later vote opens it afresh.
   const sheriffVote = useGatedPanel({
     isGateOpen: canSheriffVote,
@@ -508,22 +606,11 @@ export function useWerewolfRoomState(
     onAnnouncement: modals.showAnnouncement,
     onSelectMvp: hostFlow.openMvpSelection,
   });
-  // A submitted vote (including abstention) remains editable but no longer awaits a response.
-  const voted =
-    effectiveSeat !== null && viewModel.stepSeatStatuses[effectiveSeat]?.kind === 'vote';
-  const interactionTask = useRoomActionReadiness(
-    shellModel,
-    room.roomId,
-    revision,
-    voted ? null : night.readiness,
-    decisionId,
-    ready.bindTask,
-  );
 
   return {
     state,
     viewModel,
-    shellModel: { ...shellModel, interactionTask },
+    shellModel: { ...shellModel, interactionTasks },
     roomCode,
     userId: user.id,
     roomId: room.roomId,

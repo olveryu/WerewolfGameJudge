@@ -21,7 +21,7 @@ import { getPictionaryRoomCommandFailureMessage } from './pictionaryRoomCommandF
 
 /** A reservation alone never counts as a submission. The PNG receipt confirms the entry. */
 export async function submitPictionaryDrawing(
-  step: ReadyRoomStep<PictionaryPublicCommand>,
+  step: ReadyRoomStep<PictionaryPublicCommand, PictionaryState>,
   session: PictionaryRoomSession,
   state: PictionaryState,
   seat: number,

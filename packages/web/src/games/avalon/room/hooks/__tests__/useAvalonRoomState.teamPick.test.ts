@@ -232,7 +232,31 @@ describe('useAvalonRoomState nomination team pick', () => {
     act(() => {
       onPress();
     });
+
     expect(result.current.teamPickModal).toBe('final');
+  });
+
+  it('keeps the task across an unrelated revision but rotates on preselection within the same action', () => {
+    const state = nominateState();
+    mockAuth.currentUserId = seatUserOf(state.leaderSeat);
+    const { result, session } = renderRoomState(state);
+    const task = () => result.current.shellModel.interactionTasks!.find((item) => item.ready)!;
+    const initial = task();
+    const id = initial.begin();
+    expect(id).toBeTruthy();
+    const publish = (next: AvalonState, revision: number) =>
+      act(() =>
+        session.publishRoom(
+          createRoomSnapshot(projectAvalonStateForUser(next, mockAuth.currentUserId), revision),
+        ),
+      );
+    publish({ ...state }, 2);
+    expect(task().begin()).toBe(id);
+    const next = preselectState(state);
+    expect(avalonActionId(next)).toBe(avalonActionId(state));
+    publish(next, 3);
+    expect(initial.isCurrent()).toBe(false);
+    expect(task().begin()).not.toBe(id);
   });
 
   it('drops an old picker and never rebinds its previously displayed confirmation', async () => {

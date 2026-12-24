@@ -7,16 +7,22 @@
  * protocol errors that close the link.
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import type {
-  BaseGameState,
-  GameStateCodec,
-  RoomSnapshot,
+import {
+  type BaseGameState,
+  createRoomSnapshot,
+  type GameStateCodec,
+  type RoomSnapshot,
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import type { ServerFrame } from '@game-judge/game-engine/platform/realtime/protocol';
+import type {
+  DeltaFrame,
+  RevisionReceipt,
+  ServerFrame,
+} from '@game-judge/game-engine/platform/realtime/protocol';
 
 import type { PlatformEnvironment } from '@/platform/env/PlatformEnvironment';
 import type { ApiClient } from '@/platform/http/ApiClient';
 import { ApiError } from '@/platform/http/ApiError';
+import { realtimeLog } from '@/utils/logger';
 
 import { CommandOutbox } from './CommandOutbox';
 import { type CommandTransport, createWebSocketCommandTransport } from './commandTransport';
@@ -64,6 +70,11 @@ export function createRoomLease(): RoomLease {
 export interface RoomStateDecoder<TView extends BaseGameState<string>> {
   readonly gameType: TView['gameType'];
   parse(value: unknown, userId: string): TView;
+  readonly incremental?: {
+    watch(view: TView): boolean;
+    authority(view: TView): BaseGameState<string>;
+    decode(value: unknown, userId: string): (previous: TView) => TView | null;
+  };
 }
 
 /** Validate the wire state before deriving the local display model. */
@@ -73,21 +84,50 @@ export function roomViewDecoder<
 >(
   codec: GameStateCodec<TState>,
   project: (state: TState, userId: string) => TView,
+  incremental?: {
+    watch(view: TView): boolean;
+    decode(value: unknown): (previous: TState) => TState | null;
+  },
 ): RoomStateDecoder<TView> {
+  // The projection is deliberately lossy. Only its exact decoded source can be a delta baseline.
+  const sources = incremental ? new WeakMap<TView, TState>() : null;
+  const render = (state: TState, userId: string) => {
+    const view = project(state, userId);
+    if (
+      view.gameType !== state.gameType ||
+      view.roomCode !== state.roomCode ||
+      view.hostUserId !== state.hostUserId
+    ) {
+      throw new Error(`Room view identity mismatch for ${codec.gameType}`);
+    }
+    sources?.set(view, state);
+    return view;
+  };
   return {
     gameType: codec.gameType,
     parse(value, userId) {
-      const state = codec.parse(value);
-      const view = project(state, userId);
-      if (
-        view.gameType !== state.gameType ||
-        view.roomCode !== state.roomCode ||
-        view.hostUserId !== state.hostUserId
-      ) {
-        throw new Error(`Room view identity mismatch for ${codec.gameType}`);
-      }
-      return view;
+      return render(codec.parse(value), userId);
     },
+    incremental:
+      incremental && sources
+        ? {
+            watch: (view) => incremental.watch(view),
+            authority(view) {
+              const state = sources.get(view);
+              if (!state) throw new Error('[FAIL-FAST] Missing source for incremental view');
+              return state;
+            },
+            decode(value, userId) {
+              const apply = incremental.decode(value);
+              return (previous) => {
+                const base = sources.get(previous);
+                if (!base) return null;
+                const next = apply(base);
+                return next && render(next, userId);
+              };
+            },
+          }
+        : undefined,
   };
 }
 
@@ -167,6 +207,8 @@ function buildSnapshot<TState extends BaseGameState<string>>(
 }
 
 interface ActiveEpoch<TState extends BaseGameState<string>> {
+  baselineGeneration?: number;
+  lastDelta?: DeltaFrame;
   readonly epoch: number;
   readonly runtime: LinkRuntime<TState>;
   readonly outbox: CommandOutbox<TState>;
@@ -274,6 +316,7 @@ export class RoomLinkImpl<
     releaseLease: () => void,
   ): ActiveEpoch<TState> {
     const options = this.#options;
+    const stream = options.codec.incremental;
     const forEpoch = (): ActiveEpoch<TState> | null =>
       this.#active !== null && this.#active.epoch === epoch ? this.#active : null;
 
@@ -286,6 +329,13 @@ export class RoomLinkImpl<
       accessToken: () => readAccessToken(options.api),
       createSocket: options.createSocket,
       events: {
+        onIncremental: stream
+          ? (generation, frame) => {
+              const active = forEpoch();
+              if (active && active.runtime.context.socketGeneration === generation)
+                this.#incremental(active, generation, frame, stream);
+            }
+          : undefined,
         onOpen: (generation) => forEpoch()?.runtime.handleSocketOpen(generation),
         onClose: (generation, code) => forEpoch()?.runtime.handleSocketClose(generation, code),
         onFrame: (generation, frame) => forEpoch()?.runtime.handleFrame(generation, frame),
@@ -304,6 +354,9 @@ export class RoomLinkImpl<
       setTimeout: options.setTimeout,
       clearTimeout: options.clearTimeout,
       owner: {
+        watchRevision: stream
+          ? () => this.#fields.room !== null && stream.watch(this.#fields.room.state)
+          : undefined,
         onStatus: (status, context) => {
           const active = forEpoch();
           if (active !== null) this.#handleStatus(active, status, context);
@@ -332,7 +385,8 @@ export class RoomLinkImpl<
       clearTimeout: options.clearTimeout,
       onCommitted: (outcome) => {
         const active = forEpoch();
-        if (active !== null) this.#applySnapshot(active, outcome.snapshot, null);
+        if (active !== null && active.runtime.context.status.kind !== 'closed')
+          this.#applySnapshot(active, outcome.snapshot, null);
       },
       onPendingDurableCount: (count) => {
         if (forEpoch() === null || this.#fields.pendingDurableCount === count) return;
@@ -379,12 +433,67 @@ export class RoomLinkImpl<
     }
   }
 
+  #incremental(
+    active: ActiveEpoch<TState>,
+    generation: number,
+    frame: DeltaFrame | RevisionReceipt,
+    stream: NonNullable<RoomStateDecoder<TState>['incremental']>,
+  ): void {
+    const { room, identity } = this.#fields;
+    if (!identity) throw new Error('[FAIL-FAST] Incremental update without identity');
+    const { runtime, transport } = active;
+    if (frame.type === 'COMMAND_RESULT') {
+      const waiting = transport.receiveReceipt(frame, room);
+      runtime.handleIncremental(generation, waiting ? frame.revision : undefined, true);
+      return;
+    }
+    let next: TState | null = null;
+    try {
+      const apply = stream.decode(frame.delta, identity.userId);
+      if (room && frame.revision <= room.revision) {
+        if (
+          frame.revision === active.lastDelta?.revision &&
+          canonicalJson(frame) !== canonicalJson(active.lastDelta)
+        )
+          throw new Error('Conflicting incremental update');
+        return;
+      }
+      if (room && active.baselineGeneration === generation && frame.baseRevision === room.revision)
+        next = apply(room.state);
+    } catch {
+      // Decoder errors can contain private fields. Report the boundary, never the wire payload.
+      runtime.failProtocol(new Error(`Invalid incremental update at revision ${frame.revision}`));
+      return;
+    }
+    if (!next) {
+      if (!runtime.context.pendingSync)
+        realtimeLog.warn('room revision gap; requesting snapshot', {
+          revision: room?.revision,
+          target: frame.revision,
+        });
+      runtime.handleIncremental(generation, frame.revision);
+      return;
+    }
+    active.lastDelta = frame;
+    this.#applySnapshot(active, createRoomSnapshot(next, frame.revision), frame.commandType);
+    runtime.handleIncremental(generation);
+  }
+
   #handleFrame(active: ActiveEpoch<TState>, frame: ServerFrame<TState>): void {
     if (this.#active !== active) return;
     switch (frame.type) {
       case 'SYNC_RESULT':
         if (frame.outcome === 'snapshot') {
+          if (this.#options.codec.incremental)
+            active.baselineGeneration = active.runtime.context.socketGeneration;
           this.#applySnapshot(active, frame.snapshot, null);
+        } else if (
+          this.#options.codec.incremental &&
+          this.#fields.room &&
+          this.#fields.room.revision > frame.revision
+        ) {
+          // A probe confirmed its requested revision while newer broadcasts were already applied.
+          return;
         } else if (this.#fields.room === null || this.#fields.room.revision !== frame.revision) {
           active.runtime.failProtocol(
             new Error(
@@ -427,9 +536,16 @@ export class RoomLinkImpl<
     if (current.room !== null) {
       if (snapshot.revision < current.room.revision) return;
       if (snapshot.revision === current.room.revision) {
+        if (snapshot.state === current.room.state && commandType === null) return;
         // Own commands arrive twice at one revision (COMMAND_RESULT + broadcast); compare bytes then.
-        active.appliedFingerprint ??= canonicalJson(current.room);
-        if (canonicalJson(snapshot) !== active.appliedFingerprint) {
+        const stream = this.#options.codec.incremental;
+        active.appliedFingerprint ??= canonicalJson(
+          stream ? stream.authority(current.room.state) : current.room,
+        );
+        if (
+          canonicalJson(stream ? stream.authority(snapshot.state) : snapshot) !==
+          active.appliedFingerprint
+        ) {
           active.runtime.failProtocol(
             new Error(`Room revision ${snapshot.revision} changed its snapshot payload`),
           );
@@ -442,7 +558,10 @@ export class RoomLinkImpl<
     }
 
     active.appliedFingerprint = null;
+    if (active.lastDelta && active.lastDelta.revision !== snapshot.revision)
+      active.lastDelta = undefined;
     active.runtime.noteRevision(snapshot.revision);
+    if (this.#options.codec.incremental) active.transport.advance(snapshot);
     this.#update({
       room: snapshot,
       lastCommand: commandType === null ? null : { revision: snapshot.revision, type: commandType },

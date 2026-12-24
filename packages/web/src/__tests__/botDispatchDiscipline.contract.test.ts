@@ -178,20 +178,24 @@ describe('bot dispatch discipline — registration covers every game', () => {
 
 describe('bot dispatch discipline — every command goes through the platform submit', () => {
   it('both platform entries default to the uncontrolled identity', () => {
-    const shared = readSource('features/room/controllers/useReadyRoomSession.ts');
+    const shared = readSource('features/room/controllers/useReadyRoomSession.ts').replace(
+      /\s+/g,
+      ' ',
+    );
     // submit
     expect(shared).toMatch(
-      /const \{ controlledSeat = null, durable = false, \.\.\.presentation \} = options;/,
+      /const \{ controlledSeat = null, durable = false, taskId, \.\.\.presentation \} = options;/,
     );
     expect(shared).toMatch(
-      /session\.dispatch\(command, \{ controlledSeat, label, durable, taskId: task\.current \}\)/,
+      /session\.dispatch\(command, \{ controlledSeat, label, durable, taskId \}\)/,
     );
     // submitSequence: each step
+    expect(shared).toContain('const { taskId } = options;');
     expect(shared).toMatch(
-      /const \{ controlledSeat = null, durable = false, \.\.\.presentation \} = stepOptions;/,
+      /const \{ controlledSeat = null, durable = false, onCommitted, \.\.\.presentation \} = stepOptions;/,
     );
     expect(shared).toMatch(
-      /session\.dispatch\(command, \{ controlledSeat, label: stepLabel, durable, taskId \}\)/,
+      /session\.dispatch\(command, \{ controlledSeat, label: stepLabel, durable, taskId,? \}\)/,
     );
     // no third entry
     expect([...shared.matchAll(/session\.dispatch\(/g)]).toHaveLength(2);

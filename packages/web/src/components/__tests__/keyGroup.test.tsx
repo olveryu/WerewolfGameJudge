@@ -122,11 +122,7 @@ describe('key groups', () => {
     render(<Pair save={save} remove={() => Promise.resolve()} />);
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() =>
-      expect(warn).toHaveBeenCalledWith(
-        expect.any(String),
-        { scope: '测试组', durationMs },
-        failure,
-      ),
+      expect(warn).toHaveBeenCalledWith(expect.any(String), { scope: '测试组', durationMs }),
     );
     await waitFor(() => expect(screen.getByRole('button', { name: '删除' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
@@ -178,7 +174,7 @@ describe('key groups', () => {
     const press = bind.mock.calls[0]?.[0];
     if (press === undefined) throw new Error('Expected the idle handler');
     expect(() => act(() => press())).toThrow(failure);
-    expect(error).toHaveBeenCalledWith(expect.any(String), { scope: '测试组' }, failure);
+    expect(error).toHaveBeenCalledWith(expect.any(String), { scope: '测试组' });
     expect(screen.getByRole('button', { name: '删除' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '保存' })).not.toHaveAttribute('aria-busy');
   });
@@ -320,7 +316,7 @@ describe('key groups', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() =>
       render(<Button submit={submitKey('save', '保存', () => Promise.resolve())}>保存</Button>),
-    ).toThrow('[FAIL-FAST] submit key "保存" rendered outside a KeyGroupProvider');
+    ).toThrow('[FAIL-FAST] Submit key rendered outside a KeyGroupProvider');
     function Reader() {
       useKeyGroupContext('读者');
       return null;

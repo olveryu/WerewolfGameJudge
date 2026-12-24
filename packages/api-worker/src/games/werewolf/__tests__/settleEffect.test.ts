@@ -16,6 +16,7 @@ import {
   readArmedDeadline,
   REASON_DEADLINE_NOT_REACHED,
   REASON_PHASE_NOT_EXPIRABLE,
+  type SheriffAction,
   sheriffCommand,
   type WerewolfEffect,
   type WerewolfInternalCommand,
@@ -176,6 +177,7 @@ function sheriffVoteState(armed = true): GameState {
     ...completedNightState(),
     sheriffElection: {
       phase: 'firstVote',
+      decisionSerial: 3,
       registeredSeats: [0, 1],
       withdrawnSeats: [],
       completedRounds: [],
@@ -201,9 +203,14 @@ function settleEffectFor(
 
 /** Effect context whose dispatchInternal runs the real engine internal decide. */
 function settleContext(state: GameState, nowMs = DEADLINE_AT) {
-  const box: { current: GameState; commands: WerewolfInternalCommand[] } = {
+  const box: {
+    current: GameState;
+    commands: WerewolfInternalCommand[];
+    effects: WerewolfEffect[];
+  } = {
     current: state,
     commands: [],
+    effects: [],
   };
   const context: WorkerEffectContext<GameState, WerewolfInternalCommand> = {
     bindings: env,
@@ -226,6 +233,7 @@ function settleContext(state: GameState, nowMs = DEADLINE_AT) {
         return Promise.resolve({ kind: 'rejected', commandId, reason: decision.reason });
       }
       box.current = decision.state;
+      box.effects.push(...decision.effects);
       return Promise.resolve(
         createRoomCommandResult({
           kind: 'committed',
@@ -241,6 +249,95 @@ function settleContext(state: GameState, nowMs = DEADLINE_AT) {
 }
 
 describe('Werewolf settle effect', () => {
+  it.each([
+    ['empty', 0, 'noCandidates'],
+    ['single', 0, 'elected'],
+    ['speech-interrupt', 0, 'selfDestruct'],
+    ['vote-interrupt', 0, 'selfDestruct'],
+    ['runoff-withdraw', 1, 'elected'],
+    ['runoff-interrupt', 1, 'selfDestruct'],
+    ['first', 1, 'elected'],
+    ['tie', 2, 'runoffTie'],
+    ['runoff', 2, 'elected'],
+  ] as const)('delivers the emitted deadlines after reload: %s', async (path, rounds, outcome) => {
+    let state = completedNightState();
+    let now = DEADLINE_AT;
+    const pending: WerewolfEffect[] = [];
+    const seen = new Set<number>();
+    const act = (action: SheriffAction, userId = 'host') => {
+      state = dispatchPublicFixture(state, sheriffCommand(state, action), userId, now, (effect) =>
+        pending.push(effect),
+      );
+    };
+    const deliver = async (expected: string) => {
+      const effect = werewolfEffectSchema.parse(JSON.parse(JSON.stringify(pending.shift())));
+      if (effect.type !== 'werewolf.settle.due') throw new Error('Expected emitted deadline');
+      state = werewolfWorkerModule.parseState(JSON.parse(JSON.stringify(state)));
+      expect(readArmedDeadline(state)).toEqual({
+        phase: effect.payload.phase,
+        phaseRevision: effect.payload.phaseRevision,
+        deadlineAt: effect.payload.deadlineAt,
+      });
+      expect(seen.has(effect.payload.phaseRevision)).toBe(false);
+      seen.add(effect.payload.phaseRevision);
+      now = effect.payload.deadlineAt;
+      const stale = settleContext({ ...state, gameSequence: state.gameSequence + 1 }, now);
+      await handleWerewolfEffect(effect, stale.context);
+      expect(stale.box.commands).toHaveLength(0);
+      const current = settleContext(state, now);
+      await handleWerewolfEffect(effect, current.context);
+      expect(current.box.commands).toHaveLength(1);
+      state = current.box.current;
+      expect(state.sheriffElection?.phase).toBe(expected);
+      pending.push(...current.box.effects);
+      const duplicate = settleContext(state, now);
+      await handleWerewolfEffect(effect, duplicate.context);
+      expect(duplicate.box.commands).toHaveLength(0);
+    };
+    const advance = () => act({ type: 'werewolf.sheriff.advance' });
+    const interrupt = () => act({ type: 'werewolf.sheriff.endBySelfDestruct' });
+    const vote = async (tie: boolean) => {
+      const serial = state.sheriffElection?.decisionSerial;
+      for (const [user, targetSeat] of [
+        ['u2', 0],
+        ['u3', 1],
+        ['u4', 1],
+        ['u4', tie ? null : 0],
+      ] as const) {
+        act({ type: 'werewolf.sheriff.vote', targetSeat }, user);
+        expect(state.sheriffElection?.decisionSerial).toBe(serial);
+      }
+      await deliver('result');
+    };
+    if (path !== 'empty') act({ type: 'werewolf.sheriff.register' });
+    if (path !== 'empty' && path !== 'single') act({ type: 'werewolf.sheriff.register' }, 'u1');
+    advance();
+    if (path === 'speech-interrupt') interrupt();
+    else if (path !== 'empty') {
+      advance();
+      if (path === 'vote-interrupt') interrupt();
+      else if (path !== 'single') {
+        await vote(path !== 'first');
+        if (path !== 'first') {
+          await deliver('runoffSpeech');
+          if (path === 'runoff-withdraw') act({ type: 'werewolf.sheriff.withdraw' }, 'u1');
+          advance();
+          if (path === 'runoff-interrupt') interrupt();
+          else if (path !== 'runoff-withdraw') await vote(path === 'tie');
+        }
+      }
+    }
+    await deliver('completed');
+    expect(state.status).toBe(GameStatus.Ended);
+    expect(state.sheriffElection?.completedRounds).toHaveLength(rounds);
+    expect(state.sheriffElectionResult).toEqual(
+      outcome === 'elected'
+        ? { kind: 'elected', sheriffSeat: 0 }
+        : { kind: 'noSheriff', reason: outcome },
+    );
+    expect(pending.map((effect) => effect.type)).toEqual(['werewolf.game.ended']);
+  });
+
   it('validates the settle payload strictly', () => {
     expect(settleEffectFor(armedWolfVoteState()).type).toBe('werewolf.settle.due');
     expect(settleEffectFor(sheriffVoteState()).type).toBe('werewolf.settle.due');

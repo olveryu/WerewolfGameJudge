@@ -91,10 +91,10 @@ export function playFibkingTestRound(
     state = dispatchFibkingTestCommand(state, { type: 'fibking.role.viewed', roundId });
   }
   state = dispatchFibkingTestCommand(state, { type: 'fibking.bots.markAllBotsViewed' });
-  state = dispatchFibkingTestCommand(state, { type: 'fibking.game.begin' });
+  state = dispatchFibkingTestCommand(state, { type: 'fibking.game.begin', roundId });
   if (stage === 'ongoing') return state;
 
-  return dispatchFibkingTestCommand(state, { type: 'fibking.round.reveal' });
+  return dispatchFibkingTestCommand(state, { type: 'fibking.round.reveal', roundId });
 }
 
 export const FIBKING_REVIEW_ROUNDS: ReviewTestRounds<FibState> = {

@@ -108,6 +108,7 @@ export type RoomZoneInteraction = { readonly illustration?: ActionIllustration }
       readonly kind: 'confirm';
       /** Local only. Never send this identifier to diagnostics. */
       readonly openingKey?: string;
+      readonly ownerCommand?: string;
       readonly onCheckpoint?: (stage: 'confirm' | 'guarded' | 'armed') => void;
       readonly portrait: RolePortraitImage | null;
       /** The step the question belongs to; null when the question stands alone. */

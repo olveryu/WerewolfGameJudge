@@ -52,6 +52,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'registration',
+          decisionSerial: 1,
           registeredSeats: [1, 2],
           withdrawnSeats: [],
           completedRounds: [],
@@ -66,6 +67,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'result',
+          decisionSerial: 4,
           registeredSeats: [2, 5],
           withdrawnSeats: [],
           completedRounds: [FIRST_ROUND],
@@ -86,6 +88,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'candidateSpeech',
+          decisionSerial: 2,
           registeredSeats: [2, 5, 7],
           withdrawnSeats: [7],
           completedRounds: [],
@@ -112,6 +115,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'firstVote',
+          decisionSerial: 3,
           registeredSeats: [2, 5],
           withdrawnSeats: [],
           completedRounds: [],
@@ -141,6 +145,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'runoffSpeech',
+          decisionSerial: 5,
           registeredSeats: [2, 5, 9],
           withdrawnSeats: [9, 5],
           completedRounds: [FIRST_ROUND],
@@ -168,6 +173,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'runoffVote',
+          decisionSerial: 6,
           registeredSeats: [2, 5],
           withdrawnSeats: [],
           completedRounds: [FIRST_ROUND],
@@ -195,6 +201,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'completed',
+          decisionSerial: 8,
           registeredSeats: [2, 5],
           withdrawnSeats: [],
           completedRounds: [FIRST_ROUND],
@@ -217,6 +224,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'completed',
+          decisionSerial: 8,
           registeredSeats: [2, 5],
           withdrawnSeats: [],
           completedRounds: [FIRST_ROUND, RUNOFF_TIE_ROUND],
@@ -245,6 +253,7 @@ describe('sheriff section', () => {
       makeGameState({
         sheriffElection: {
           phase: 'completed',
+          decisionSerial: 8,
           registeredSeats: [],
           withdrawnSeats: [],
           completedRounds: [],
@@ -268,6 +277,7 @@ describe('sheriff section', () => {
         makeGameState({
           sheriffElection: {
             phase: 'completed',
+            decisionSerial: 8,
             registeredSeats: [2, 5],
             withdrawnSeats: [],
             completedRounds: [{ ...FIRST_ROUND, voteCounts: { 2: 3, 5: 2 } }],
@@ -284,6 +294,7 @@ describe('sheriff section', () => {
         makeGameState({
           sheriffElection: {
             phase: 'completed',
+            decisionSerial: 8,
             registeredSeats: [2, 5],
             withdrawnSeats: [],
             completedRounds: [{ ...FIRST_ROUND, abstainingSeats: [] }],
@@ -308,6 +319,7 @@ describe('sheriff section', () => {
         makeGameState({
           sheriffElection: {
             phase: 'completed',
+            decisionSerial: 8,
             registeredSeats: [],
             withdrawnSeats: [],
             completedRounds: [],

@@ -60,10 +60,10 @@ export function ForeheadRoomScreen(props: ForeheadRoomScreenProps) {
 function ForeheadRoomContent(
   props: ForeheadRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useForeheadRoomState(props);
+  const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useForeheadRoomState({ ...props, readingInformation: information !== null });
   const { config, phase } = screen.state;
   const isLobby = phase.kind === 'lobby';
-  const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   return (

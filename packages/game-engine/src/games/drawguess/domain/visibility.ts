@@ -30,7 +30,7 @@ export type DrawGuessView = Omit<DrawGuessState, 'usedWords' | 'phase'> & {
   readonly phase: Exclude<Phase, { kind: 'drawing' }> | DrawingView;
 };
 
-/** Neither the word history used for dealing nor any future initials are sent to guessers. */
+/** The local guesser view omits word history and future initials from the shared snapshot. */
 export function projectDrawGuessStateForUser(state: DrawGuessState, userId: string): DrawGuessView {
   const seat = getDrawGuessUserSeat(state, userId);
   const canRead = (target: number) =>

@@ -1,4 +1,4 @@
-import type { GameState, SheriffElectionState } from '../domain/protocol/types';
+import type { GameState } from '../domain/protocol/types';
 
 export type SheriffAction =
   | { readonly type: 'werewolf.sheriff.register' }
@@ -10,33 +10,13 @@ export type SheriffAction =
 
 export type SheriffCommand = SheriffAction & { readonly decisionId: string };
 
-/** Ordinal in the persisted election path. Only the result display occurs twice. */
-export function sheriffDecisionSerial(election: SheriffElectionState): number {
-  switch (election.phase) {
-    case 'registration':
-      return 1;
-    case 'candidateSpeech':
-      return 2;
-    case 'firstVote':
-      return 3;
-    case 'result':
-      return election.completedRounds.length === 1 ? 4 : 7;
-    case 'runoffSpeech':
-      return 5;
-    case 'runoffVote':
-      return 6;
-    case 'completed':
-      return 8;
-  }
-}
-
-/** Every input phase occurs once per election. Ballot changes never reopen a phase. */
+/** Ballot changes never reopen a decision. */
 export function sheriffDecisionId(
   state: Pick<GameState, 'gameSequence' | 'sheriffElection'>,
 ): string {
   const election = state.sheriffElection;
   if (!election) throw new Error('[FAIL-FAST] Sheriff action without an election');
-  return `${state.gameSequence}:sheriff:${sheriffDecisionSerial(election)}`;
+  return `${state.gameSequence}:sheriff:${election.decisionSerial}`;
 }
 
 /** Pin the action to the state that offered it, before submission or replay. */

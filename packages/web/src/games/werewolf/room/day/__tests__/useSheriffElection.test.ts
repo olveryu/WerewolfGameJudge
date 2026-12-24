@@ -32,6 +32,7 @@ function dayState(sheriffElection: GameState['sheriffElection']): GameState {
 
 const REGISTRATION: GameState['sheriffElection'] = {
   phase: 'registration',
+  decisionSerial: 1,
   registeredSeats: [],
   withdrawnSeats: [],
   completedRounds: [],
@@ -39,6 +40,7 @@ const REGISTRATION: GameState['sheriffElection'] = {
 
 const FIRST_VOTE: GameState['sheriffElection'] = {
   phase: 'firstVote',
+  decisionSerial: 3,
   registeredSeats: [0],
   withdrawnSeats: [],
   completedRounds: [],
@@ -155,6 +157,7 @@ describe('useSheriffElection', () => {
   it('advances the election and ends it by self-destruct through their commands', async () => {
     const state = dayState({
       phase: 'candidateSpeech',
+      decisionSerial: 2,
       registeredSeats: [0],
       withdrawnSeats: [],
       completedRounds: [],

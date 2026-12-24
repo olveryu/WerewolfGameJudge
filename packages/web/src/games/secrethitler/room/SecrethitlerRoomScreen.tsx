@@ -36,6 +36,8 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
+import { useMountedTasks } from '@/features/room/hooks/useRoomTasks';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import {
@@ -108,8 +110,8 @@ export function SecrethitlerRoomScreen(props: SecrethitlerRoomScreenProps) {
 function SecrethitlerRoomContent(
   props: SecrethitlerRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useSecrethitlerRoomState(props);
   const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useSecrethitlerRoomState({ ...props, readingInformation: information !== null });
   const isLobby = screen.state.phase.kind === 'lobby';
   const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
   const { historyVisible, showHistory } = screen;
@@ -117,6 +119,11 @@ function SecrethitlerRoomContent(
   const history = useOverlayContent(historyVisible || null);
   // The action surface leaves showing the room state it showed, even when the room has moved on.
   const actionState = useOverlayContent(screen.actionModalOpen ? screen.state : null);
+  useMountedTasks(
+    screen.viewModel?.myInvestigation != null
+      ? screen.shellModel.interactionTasks?.filter((task) => task.entry === 'result')
+      : undefined,
+  );
   const matchStatus =
     showHistory && screen.viewModel !== null
       ? buildSecrethitlerBoardStatus({
@@ -379,6 +386,9 @@ export function SecrethitlerInvestigationResult({
   const hasResult =
     live !== null && live.myInvestigation !== null && live.myInvestigation !== undefined;
   const shown = useOverlayContent(hasResult ? { ...screen, seats } : null);
+  const { isCurrentPicker } = usePickerLifetime(
+    hasResult ? secrethitlerActionScope(screen.state, live.mySeat) : null,
+  );
   const view = shown.content?.viewModel;
   const result = view?.myInvestigation;
   if (!shown.content || !view || result === null || result === undefined) return null;
@@ -387,11 +397,13 @@ export function SecrethitlerInvestigationResult({
     SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
     '确认调查结果',
     (actionKey) =>
-      screen.submit(
-        '确认调查结果',
-        { actionId, type: 'secrethitler.action.acknowledgeInvestigation' },
-        { controlledSeat: screen.controlledSeat, actionKey },
-      ),
+      !isCurrentPicker()
+        ? Promise.resolve(false)
+        : screen.submit(
+            '确认调查结果',
+            { actionId, type: 'secrethitler.action.acknowledgeInvestigation' },
+            { controlledSeat: screen.controlledSeat, actionKey },
+          ),
   );
   return (
     <DecisionDialog

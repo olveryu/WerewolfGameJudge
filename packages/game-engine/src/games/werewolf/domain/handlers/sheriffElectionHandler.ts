@@ -14,7 +14,6 @@
 
 import { createSeededRng, randomBool, randomIntInclusive } from '../../../../platform/random';
 import { decideSettleCountdownArm } from '../../../../platform/room/settleCountdown';
-import { sheriffDecisionSerial } from '../../commands/sheriff';
 import { werewolfSettleDueEffect } from '../../effects/settleDue';
 import type { WerewolfEffect } from '../../effects/types';
 import type {
@@ -131,6 +130,15 @@ function getSheriffSpeakingInstruction(
   return { speakingStartSeat, speakingDirection };
 }
 
+function openDecision(previous: SheriffElectionState) {
+  return {
+    decisionSerial: previous.decisionSerial + 1,
+    registeredSeats: previous.registeredSeats,
+    withdrawnSeats: previous.withdrawnSeats,
+    completedRounds: previous.completedRounds,
+  };
+}
+
 function createAdvanceAction(election: SheriffElectionState): AdvanceSheriffElectionAction {
   return { type: 'ADVANCE_SHERIFF_ELECTION', payload: { election } };
 }
@@ -200,9 +208,7 @@ function startFirstSheriffVote(
   }
   return createAdvanceAction({
     phase: 'firstVote',
-    registeredSeats: election.registeredSeats,
-    withdrawnSeats: election.withdrawnSeats,
-    completedRounds: election.completedRounds,
+    ...openDecision(election),
     candidateSeats: activeCandidateSeats,
     eligibleVoterSeats: getOccupiedSeats(state).filter(
       (seat) => !election.registeredSeats.includes(seat),
@@ -236,19 +242,26 @@ function advanceRunoffSpeech(
   );
   return createAdvanceAction({
     phase: 'runoffVote',
-    registeredSeats: election.registeredSeats,
-    withdrawnSeats: election.withdrawnSeats,
-    completedRounds: election.completedRounds,
+    ...openDecision(election),
     candidateSeats: activeCandidateSeats,
     eligibleVoterSeats,
     ballots: {},
   });
 }
 
+type ResultDisplay = Extract<SheriffElectionState, { phase: 'result' }>;
+type VoteOutcome =
+  | CompleteSheriffElectionAction
+  | {
+      readonly type: 'tie';
+      readonly completedRound: SheriffElectionRoundResult;
+      readonly next: Extract<ResultDisplay['next'], { kind: 'runoff' }>;
+    };
+
 function closeFirstVote(
   state: GameState,
   election: Extract<SheriffElectionState, { phase: 'firstVote' }>,
-): AdvanceSheriffElectionAction | CompleteSheriffElectionAction {
+): VoteOutcome {
   const completedRound = closeVotingRound(election);
   const leadingCandidateSeats = getLeadingCandidateSeats(completedRound);
   if (leadingCandidateSeats.length === 0) {
@@ -264,14 +277,11 @@ function closeFirstVote(
     createSheriffSpeakingOrder(state, leadingCandidateSeats),
     true,
   );
-  return createAdvanceAction({
-    phase: 'runoffSpeech',
-    registeredSeats: election.registeredSeats,
-    withdrawnSeats: election.withdrawnSeats,
-    completedRounds: [...election.completedRounds, completedRound],
-    candidateSeats: leadingCandidateSeats,
-    ...speakingInstruction,
-  });
+  return {
+    type: 'tie',
+    completedRound,
+    next: { kind: 'runoff', candidateSeats: leadingCandidateSeats, ...speakingInstruction },
+  };
 }
 
 /**
@@ -287,7 +297,7 @@ function closeFirstVote(
 export function closeSheriffVotingRound(
   state: GameState,
   election: VotingElectionState,
-): AdvanceSheriffElectionAction | CompleteSheriffElectionAction {
+): VoteOutcome {
   return election.phase === 'firstVote'
     ? closeFirstVote(state, election)
     : closeRunoffVote(election);
@@ -296,57 +306,24 @@ export function closeSheriffVotingRound(
 /** Publish a closed election outcome before applying its next phase. */
 export function startSheriffResult(
   state: GameState,
-  action: AdvanceSheriffElectionAction | CompleteSheriffElectionAction,
+  action: VoteOutcome,
   nowMs: number,
 ): { readonly action: AdvanceSheriffElectionAction; readonly effect: WerewolfEffect } {
   const election = state.sheriffElection;
   if (election === undefined) throw new Error('[FAIL-FAST] Sheriff result requires an election');
   const arm = decideSettleCountdownArm({ complete: true, armedDeadlineAt: null, nowMs });
   if (arm.type !== 'set') throw new Error('[FAIL-FAST] Failed to arm sheriff result countdown');
-  const deadline = arm.deadlineAt;
-  if (action.type === 'COMPLETE_SHERIFF_ELECTION') {
-    return {
-      action: createAdvanceAction({
-        phase: 'result',
-        registeredSeats: election.registeredSeats,
-        withdrawnSeats: election.withdrawnSeats,
-        completedRounds:
-          action.payload.completedRound === undefined
-            ? election.completedRounds
-            : [...election.completedRounds, action.payload.completedRound],
-        deadline,
-        next: { kind: 'final', result: action.payload.result },
-      }),
-      effect: werewolfSettleDueEffect(
-        state,
-        'sheriffResult',
-        deadline,
-        sheriffDecisionSerial(election) + 1,
-      ),
-    };
-  }
-  const next = action.payload.election;
-  if (next.phase !== 'runoffSpeech') throw new Error('[FAIL-FAST] Expected runoff after tied vote');
+  const round = action.type === 'tie' ? action.completedRound : action.payload.completedRound;
+  const result: ResultDisplay = {
+    ...openDecision(election),
+    phase: 'result',
+    completedRounds: round ? [...election.completedRounds, round] : election.completedRounds,
+    deadline: arm.deadlineAt,
+    next: action.type === 'tie' ? action.next : { kind: 'final', result: action.payload.result },
+  };
   return {
-    action: createAdvanceAction({
-      phase: 'result',
-      registeredSeats: next.registeredSeats,
-      withdrawnSeats: next.withdrawnSeats,
-      completedRounds: next.completedRounds,
-      deadline,
-      next: {
-        kind: 'runoff',
-        candidateSeats: next.candidateSeats,
-        speakingStartSeat: next.speakingStartSeat,
-        speakingDirection: next.speakingDirection,
-      },
-    }),
-    effect: werewolfSettleDueEffect(
-      state,
-      'sheriffResult',
-      deadline,
-      sheriffDecisionSerial(election) + 1,
-    ),
+    action: createAdvanceAction(result),
+    effect: werewolfSettleDueEffect(state, 'sheriffResult', result.deadline, result.decisionSerial),
   };
 }
 
@@ -357,9 +334,7 @@ export function finishSheriffResult(
   if (election.next.kind === 'final') return createCompleteAction(election.next.result);
   return createAdvanceAction({
     phase: 'runoffSpeech',
-    registeredSeats: election.registeredSeats,
-    withdrawnSeats: election.withdrawnSeats,
-    completedRounds: election.completedRounds,
+    ...openDecision(election),
     candidateSeats: election.next.candidateSeats,
     speakingStartSeat: election.next.speakingStartSeat,
     speakingDirection: election.next.speakingDirection,
@@ -500,7 +475,7 @@ export function handleCastSheriffVote(
             context.state,
             tempElection.phase,
             timerAction.deadlineAt,
-            sheriffDecisionSerial(tempElection),
+            tempElection.decisionSerial,
           ),
         ],
       },
@@ -533,9 +508,7 @@ export function handleAdvanceSheriffElection(
       );
       action = createAdvanceAction({
         phase: 'candidateSpeech',
-        registeredSeats: election.registeredSeats,
-        withdrawnSeats: election.withdrawnSeats,
-        completedRounds: election.completedRounds,
+        ...openDecision(election),
         ...speakingInstruction,
       });
       break;

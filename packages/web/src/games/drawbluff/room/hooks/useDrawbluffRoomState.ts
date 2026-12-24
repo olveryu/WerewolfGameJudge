@@ -23,7 +23,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
+import { taskSequence, taskSubmit, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -77,10 +77,11 @@ export function useDrawbluffRoomState(
     readonly session: DrawbluffRoomSession;
     readonly review: RoomReviewContribution<DrawbluffView>;
     readonly entryController: RoomEntryController;
+    readonly readingInformation?: boolean;
   },
 ): DrawbluffRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, bindTask, submit, submitSequence, submitOperation, commands } =
+  const { user, state, revision, submit, submitSequence, submitOperation, commands } =
     useReadyRoomSession(session, getDrawbluffRoomCommandFailureMessage);
   const isHost = state.hostUserId === user.id;
   const mySeat = getDrawbluffUserSeat(state, user.id);
@@ -188,14 +189,22 @@ export function useDrawbluffRoomState(
     match?.pictureIndex,
     match?.stage,
   ]);
-  useStageTask(
-    { shellModel, roomId: room.roomId, revision, bindTask },
+  const handIn = handInOffer(match, effectiveSeat, isHost);
+  const interactionTasks = useStageTask(
+    {
+      shellModel,
+      roomId: room.roomId,
+      revision,
+      reading: props.readingInformation || profile.selection !== null,
+    },
     decisionId,
-    awaitsHandIn(match, effectiveSeat, isHost) ? 'ready' : null,
+    handIn === null ? null : handIn.answered ? 'answered' : 'ready',
+    handIn ? [handIn.command] : [],
+    match?.stage === 'reveal',
   );
   return {
     state,
-    shellModel,
+    shellModel: { ...shellModel, interactionTasks },
     stageHud: createStageHud(state, shellModel, remainingSeconds),
     remainingSeconds,
     viewModel,
@@ -205,31 +214,44 @@ export function useDrawbluffRoomState(
     effectiveSeat,
     controlledSeat,
     isHost,
-    submit,
-    submitSequence,
+    submit: taskSubmit(submit, interactionTasks),
+    submitSequence: taskSequence(submitSequence, interactionTasks[0]),
     commands,
     session,
     reviewOverlay: review.overlay,
   };
 }
 
-function awaitsHandIn(match: DrawbluffView['match'], seat: number | null, isHost: boolean) {
-  if (match === null) return false;
-  if (match.stage === 'reveal') return isHost;
-  if (seat === null) return false;
+function handInOffer(
+  match: DrawbluffView['match'],
+  seat: number | null,
+  isHost: boolean,
+): { command: DrawbluffCommand['type']; answered: boolean } | null {
+  if (match === null) return null;
+  if (match.stage === 'reveal')
+    return isHost ? { command: 'drawbluff.picture.advance', answered: false } : null;
+  if (seat === null || !match.seats.includes(seat)) return null;
   switch (match.stage) {
     case 'wordSelect':
-      return !match.selectedWordSeats.includes(seat);
+      return match.selectedWordSeats.includes(seat)
+        ? null
+        : { command: 'drawbluff.word.choose', answered: false };
     case 'drawing':
-      return !match.submittedDrawingSeats.includes(seat);
+      return {
+        command: 'drawbluff.drawing.reserve',
+        answered: match.submittedDrawingSeats.includes(seat),
+      };
     case 'writing':
-      return (
-        match.currentPicture?.artistSeat !== seat && !match.submittedAnswerSeats.includes(seat)
-      );
     case 'voting':
-      return match.currentPicture?.artistSeat !== seat && !match.submittedVoteSeats.includes(seat);
+      if (match.currentPicture === null || match.currentPicture.artistSeat === seat) return null;
+      return match.stage === 'writing'
+        ? {
+            command: 'drawbluff.answer.submit',
+            answered: match.submittedAnswerSeats.includes(seat),
+          }
+        : { command: 'drawbluff.vote.submit', answered: match.submittedVoteSeats.includes(seat) };
     default:
-      return false;
+      return null;
   }
 }
 

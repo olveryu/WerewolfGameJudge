@@ -15,6 +15,7 @@ export function enterFirstDay(state: GameState): FirstDayEntry {
     status: GameStatus.Day,
     sheriffElection: {
       phase: 'registration',
+      decisionSerial: 1,
       registeredSeats: [],
       withdrawnSeats: [],
       completedRounds: [],

@@ -18,7 +18,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
+import { taskSubmit, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -70,11 +70,14 @@ export function useStoryRelayRoomState(
     readonly session: StoryRelayRoomSession;
     readonly review: RoomReviewContribution<StoryRelayState>;
     readonly entryController: RoomEntryController;
+    readonly readingInformation?: boolean;
   },
 ): StoryRelayRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, bindTask, submit, commands, submitOperation } =
-    useReadyRoomSession(session, getStoryRelayRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getStoryRelayRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getStoryRelayUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -171,18 +174,24 @@ export function useStoryRelayRoomState(
     buildHostManagement,
     releaseBot: bots.release,
   });
-  useStageTask(
-    { shellModel, roomId: room.roomId, revision, bindTask },
+  const interactionTasks = useStageTask(
+    {
+      shellModel,
+      roomId: room.roomId,
+      revision,
+      reading: props.readingInformation || profile.selection !== null,
+    },
     `${state.roundId}:${state.stepIndex}`,
-    state.phase === 'answering' &&
-      effectiveSeat !== null &&
-      !state.readySeats.includes(effectiveSeat)
-      ? 'ready'
+    state.phase === 'answering' && effectiveSeat !== null
+      ? state.readySeats.includes(effectiveSeat)
+        ? 'answered'
+        : 'ready'
       : null,
+    ['storyrelay.text.submit', 'storyrelay.task.empty.submit'],
   );
   return {
     state,
-    shellModel,
+    shellModel: { ...shellModel, interactionTasks },
     stageHud: createStoryRelayStageHud({
       state,
       remainingSeconds,
@@ -194,7 +203,7 @@ export function useStoryRelayRoomState(
     effectiveSeat,
     controlledSeat,
     isHost,
-    submit,
+    submit: taskSubmit(submit, interactionTasks),
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

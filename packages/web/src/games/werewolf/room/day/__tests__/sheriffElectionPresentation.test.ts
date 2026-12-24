@@ -327,6 +327,7 @@ describe('presentation adapters', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND],
@@ -349,6 +350,7 @@ describe('presentation adapters', () => {
   it('runoff speech: view and section produce the same rows', () => {
     const state = makeLocalState({
       phase: 'runoffSpeech',
+      decisionSerial: 5,
       registeredSeats: [2, 5, 9],
       withdrawnSeats: [9],
       completedRounds: [FIRST_ROUND],
@@ -372,6 +374,7 @@ describe('presentation adapters', () => {
   it('registration: view and section produce only the phase row', () => {
     const state = makeLocalState({
       phase: 'registration',
+      decisionSerial: 1,
       registeredSeats: [1, 2],
       withdrawnSeats: [],
       completedRounds: [],

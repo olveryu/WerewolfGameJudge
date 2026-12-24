@@ -60,6 +60,7 @@ export interface WorkerModuleCommittedDecision<
   readonly commandType: string;
   readonly state: TState;
   readonly hasStateEvents: boolean;
+  readonly delta?: object;
   readonly effects: readonly TEffect[];
   readonly broadcast: 'state' | 'none';
   readonly outcome: CommittedCommandOutcome;
@@ -153,6 +154,8 @@ export interface WorkerGameModuleDefinition<
   readonly gameType: TGameType;
   readonly engine: TEngine;
   readonly stateCodec: GameStateCodec<TState>;
+  /** Optional wire representation of a committed transition, never a storage representation. */
+  createDelta?(previous: TState, next: TState, events: readonly TEvent[]): object | undefined;
   /** Compare only progress markers. Never send phase names or step identifiers to logs. */
   hasPhaseChanged?(previous: TState, next: TState): boolean;
   readonly quietSuccessCommands?: readonly NoInfer<TPublicCommand['type']>[];
@@ -598,6 +601,9 @@ function buildWorkerGameModule<
       commandType: command.type,
       state: nextState,
       hasStateEvents,
+      delta: hasStateEvents
+        ? definition.createDelta?.(state, nextState, decision.events)
+        : undefined,
       effects: decision.effects,
       broadcast: decision.broadcast,
       outcome: decision.outcome,
@@ -723,6 +729,7 @@ export function registerWorkerGameModule<
     parseState: (value) => module.parseState(value),
     parseCommandResult: (value) => module.parseCommandResult(value),
     replaysCurrentState: module.replaysCurrentState,
+    supportsDelta: !!module.createDelta,
     decidePublic: (state, command, context) => module.decidePublic(state, command, context),
     decideInternal: (state, command, context) => module.decideInternal(state, command, context),
     getPublicUserStats: (userId, bindings) => module.getPublicUserStats(userId, bindings),

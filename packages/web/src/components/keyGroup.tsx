@@ -146,7 +146,7 @@ function startLogged(scope: string, submit: SubmitKey): Promise<void> {
   try {
     work = submit.action();
   } catch (error: unknown) {
-    keyGroupLog.error('submit key threw before starting its work', { scope }, error);
+    keyGroupLog.error('submit key threw before starting its work', { scope });
     throw error;
   }
   return work.then(
@@ -156,12 +156,11 @@ function startLogged(scope: string, submit: SubmitKey): Promise<void> {
         durationMs: Math.round(performance.now() - startedAt),
       });
     },
-    (error: unknown) => {
-      keyGroupLog.warn(
-        'submit key rejected; the group is free again',
-        { scope, durationMs: Math.round(performance.now() - startedAt) },
-        error,
-      );
+    () => {
+      keyGroupLog.warn('submit key rejected; the group is free again', {
+        scope,
+        durationMs: Math.round(performance.now() - startedAt),
+      });
     },
   );
 }
@@ -236,11 +235,8 @@ export function useSubmitKey(
   const group = use(KeyGroupContext);
   if (submit === undefined) return null;
   if (group === null) {
-    keyGroupLog.error('submit key rendered outside a key group', {
-      key: submit.key,
-      label: submit.label,
-    });
-    throw new Error(`[FAIL-FAST] submit key "${submit.label}" rendered outside a KeyGroupProvider`);
+    keyGroupLog.error('submit key rendered outside a key group');
+    throw new Error('[FAIL-FAST] Submit key rendered outside a KeyGroupProvider');
   }
   return resolveSubmitKey(group, submit, options);
 }

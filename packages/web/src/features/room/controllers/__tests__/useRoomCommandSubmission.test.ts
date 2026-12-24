@@ -222,7 +222,8 @@ describe('useRoomCommandSubmission', () => {
   });
 
   it('toastAndRethrow: a thrown transport error toasts and rethrows the same error', async () => {
-    const error = new Error('socket closed');
+    const error = new Error('private-target', { cause: new Error('private-skill') });
+    const logError = vi.spyOn(roomScreenLog, 'error');
     const operation = vi.fn(async (): Promise<DispatchOutcome<typeof state>> => {
       throw error;
     });
@@ -236,6 +237,13 @@ describe('useRoomCommandSubmission', () => {
         }),
       ).rejects.toBe(error);
     });
+    expect(logError).toHaveBeenCalledWith(
+      '[room.command] unexpected error',
+      {},
+      expect.objectContaining({ message: 'room.command failed' }),
+    );
+    expect(logError.mock.calls.at(-1)?.[2]).not.toHaveProperty('cause');
+    logError.mockRestore();
     expect(mockShowErrorToast).toHaveBeenCalledWith(
       '确认查验结果失败',
       '确认查验结果失败，请稍后重试',
@@ -412,7 +420,7 @@ describe('useRoomCommandSubmission', () => {
       expect(logError).toHaveBeenCalledWith(
         '[room.sequence] unexpected error',
         {},
-        expect.objectContaining({ message: 'upload rejected: too_large' }),
+        expect.objectContaining({ message: 'room.sequence failed' }),
       );
       expect(mockShowErrorToast).toHaveBeenCalledTimes(1);
       expect(mockShowErrorToast).toHaveBeenCalledWith('提交画作失败', '提交画作失败，请重试');

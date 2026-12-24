@@ -28,6 +28,8 @@ import {
   createCommandDecidedFrame,
   createCommandThrottledFrame,
   createCommandUnavailableFrame,
+  createDeltaFrame,
+  createRevisionReceipt,
   createStateUpdateFrame,
   createSyncCurrentFrame,
   createSyncSnapshotFrame,
@@ -295,7 +297,11 @@ export class RoomGateway {
       }
       this.#reply(
         socket,
-        JSON.stringify(createCommandDecidedFrame(frame.commandId, dispatch.result)),
+        JSON.stringify(
+          (dispatch.delta || dispatch.revisionReceipt) && dispatch.result.kind === 'committed'
+            ? createRevisionReceipt(roomId, dispatch.result)
+            : createCommandDecidedFrame(frame.commandId, dispatch.result),
+        ),
         resultContext,
       );
     } finally {
@@ -319,6 +325,7 @@ export class RoomGateway {
     snapshot: RoomSnapshot<BaseGameState<GameType>>,
     commandType: string | null,
     commandId?: string,
+    delta?: object,
   ): number {
     const sockets = this.#openSockets();
     if (sockets.length === 0) return 0;
@@ -335,7 +342,11 @@ export class RoomGateway {
     return this.#broadcast(
       sockets,
       context,
-      JSON.stringify(createStateUpdateFrame(snapshot, notification)),
+      JSON.stringify(
+        delta
+          ? createDeltaFrame(this.#ctx.id.toString(), snapshot, notification, delta)
+          : createStateUpdateFrame(snapshot, notification),
+      ),
     );
   }
 

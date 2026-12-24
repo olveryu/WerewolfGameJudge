@@ -16,13 +16,15 @@ import type { KeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
-import type { RoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
+import {
+  type RoomActionReadiness,
+  stepEligibility,
+  type TaskConnection,
+  taskGate,
+} from '@/features/room/hooks/useRoomTasks';
 import { type ScopedDraft, useScopedDraft } from '@/features/room/hooks/useScopedDraft';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
-import {
-  isNarrationSuspended,
-  type RoomNarrationState,
-} from '@/features/room/model/audioPlaybackLock';
+import { type RoomNarrationState } from '@/features/room/model/audioPlaybackLock';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -105,8 +107,7 @@ export interface UseStepInteractionInput {
    * are drawn; seat picking freezes while the group's work runs.
    */
   readonly commands: KeyGroup;
-  /** Durable commands replayed across connections still await the server: every step key waits. */
-  readonly hasPendingDurable: boolean;
+  readonly connection: TaskConnection;
   /** The game's one way from the role id the engine shows a step as to its portrait. */
   readonly resolvePortrait: (roleId: string) => RolePortraitImage;
   /** Only called with the actor's projection, never with a spectator's step. */
@@ -172,21 +173,24 @@ function stepGate({
   narration,
   isReadingRoomInformation,
   commands,
-  hasPendingDurable,
+  connection,
+  presentation,
 }: UseStepInteractionInput) {
-  const pause: 'resume' | 'narration' | 'reading' | null = isNarrationSuspended(narration)
-    ? narration.isResumeDue
-      ? 'resume'
-      : 'narration'
-    : isReadingRoomInformation
-      ? 'reading'
-      : null;
-  const hasPendingCommand = commands.holds('any') || hasPendingDurable;
+  const eligibility = stepEligibility(presentation);
+  const { pause, canSelect, blocked, awaitingLink } = taskGate({
+    narration,
+    reading: isReadingRoomInformation,
+    connection,
+    busy: commands.holds('any'),
+    disabled: eligibility?.disabled,
+  });
+  const hasPendingCommand = commands.holds('any') || awaitingLink;
   return {
-    pause,
+    readiness: presentation === null ? undefined : !eligibility ? null : (blocked ?? 'ready'),
     isSuspended: pause !== null,
-    isBlocked: pause !== null || hasPendingDurable,
-    isLocked: pause !== null || hasPendingCommand,
+    isBlocked: pause !== null || connection.pendingDurableCount > 0,
+    awaitingLink,
+    isLocked: !canSelect,
     hasPendingCommand,
   } as const;
 }
@@ -198,8 +202,9 @@ function stepGate({
  */
 export function useStepInteraction(input: UseStepInteractionInput): StepInteraction {
   const { presentation, draftIdentity, describeConfirmation, submit } = input;
-  const { commands, hasPendingDurable, resolvePortrait, progress = null } = input;
-  const { pause, isSuspended, isBlocked, isLocked, hasPendingCommand } = stepGate(input);
+  const { commands, connection, resolvePortrait, progress = null } = input;
+  const { readiness, isSuspended, isBlocked, isLocked, hasPendingCommand, awaitingLink } =
+    stepGate(input);
   const contextKey = JSON.stringify([
     draftIdentity.roomId,
     draftIdentity.userId,
@@ -208,13 +213,16 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     presentation?.isActor,
     presentation?.pendingResult != null,
   ]);
-  const { isCurrentPicker: isActive } = usePickerLifetime(
+  const { isCurrentPicker: canOpenView } = usePickerLifetime(
     presentation?.isActor && !isBlocked ? contextKey : null,
+  );
+  const { isCurrentPicker: isActive } = usePickerLifetime(
+    presentation?.isActor && !isBlocked && !awaitingLink ? contextKey : null,
   );
   const stepKey: StepKeyPress = (actionKey, label, send) => ({
     submit: commandSubmitKey(actionKey, label, send),
-    // A durable command awaiting the server was not started by this key: it holds every answer.
-    disabled: hasPendingDurable,
+    // Reconnection and durable replay hold answers, but local views need no network.
+    disabled: awaitingLink,
   });
   const cardPickerState = useStepCardPickerState(contextKey);
   const selectionDraft = useStepSelectionDraft(presentation, draftIdentity);
@@ -284,31 +292,23 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
   const requestAsk = ask.request;
   const handleActionPress = useCallback(
     (action: PresentedAction) => {
-      if (!isActive()) return;
+      if (!(action.kind === 'view' ? canOpenView() : isActive())) return;
       if (action.kind === 'pickCard') openCardPicker(action.key);
       else if (action.kind === 'pickSeats') setSelectionDraft({ actionKey: action.key, seats: [] });
       else requestAsk(action);
     },
-    [isActive, openCardPicker, requestAsk, setSelectionDraft],
+    [canOpenView, isActive, openCardPicker, requestAsk, setSelectionDraft],
   );
   const actions = projectActions({
     actionDrawing: input.actionDrawing,
     actions: listZoneActions(presentation, soleSeatAction),
     isSuspended,
-    hasPendingDurable,
+    hasPendingDurable: connection.pendingDurableCount > 0,
+    awaitingLink,
     onPress: handleActionPress,
   });
   return {
-    readiness: stepReadiness({
-      presentation,
-      resultNotice,
-      pause,
-      hasPendingDurable,
-      hasPendingCommand,
-      interaction,
-      actions,
-      seats: seatPicking.model,
-    }),
+    readiness,
     message: presentation?.message ?? null,
     progress,
     completionProgress: presentation?.progress ?? null,
@@ -320,7 +320,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
       presentation,
       portrait,
       state: cardPickerState,
-      isBlocked,
+      isBlocked: isBlocked || awaitingLink,
       describeConfirmation,
       submitSelection,
     }),
@@ -336,31 +336,6 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
           }))
         : null,
   };
-}
-
-function stepReadiness(input: {
-  readonly presentation: StepPresentation | null;
-  readonly resultNotice: RoomZoneInteraction | null;
-  readonly pause: ReturnType<typeof stepGate>['pause'];
-  readonly hasPendingDurable: boolean;
-  readonly hasPendingCommand: boolean;
-  readonly interaction: RoomZoneInteraction | null;
-  readonly actions: readonly RoomPlayerAction[];
-  readonly seats: StepInteraction['seatSelection'];
-}): StepInteraction['readiness'] {
-  const { presentation, interaction, actions, seats } = input;
-  if (presentation === null) return undefined;
-  if (!presentation.isActor) return null;
-  if (input.resultNotice === null && presentation.actions.length === 0) return null;
-  if (input.pause !== null) return input.pause;
-  if (input.hasPendingDurable) return 'pending';
-  if (interaction?.kind === 'confirm' && interaction.confirmKey.submit === undefined)
-    return 'ready';
-  if (interaction === null && actions.some((action) => action.press.kind === 'open'))
-    return 'ready';
-  if (input.hasPendingCommand) return 'busy';
-  if (interaction !== null || (seats !== null && seats.eligible.length > 0)) return 'ready';
-  return 'disabled';
 }
 
 function isAvailable(action: PresentedAction): boolean {
@@ -611,7 +586,8 @@ function useResultNotice(input: {
   // The result the server accepted an acknowledgement of: hidden until the next snapshot drops it.
   const [acknowledgedKey, setAcknowledgedKey] = useState<string | null>(null);
   const result = presentation?.pendingResult ?? null;
-  const resultKey = result === null ? null : `${contextKey}:${result.title}:${result.text}`;
+  const resultKey = result === null ? null : contextKey;
+  const { isCurrentPicker } = usePickerLifetime(resultKey);
   if (acknowledgedKey !== null && acknowledgedKey !== resultKey) setAcknowledgedKey(null);
   if (result === null || resultKey === null) return null;
   if (acknowledgedKey === resultKey) return null;
@@ -622,17 +598,18 @@ function useResultNotice(input: {
     title: result.title,
     text: result.text,
     verdict: result.verdict,
-    acknowledgeKey: stepKey(STEP_RESULT_ACK_ACTION_KEY, result.title, (actionKey) =>
-      submitSelection(actionKey).then(
+    acknowledgeKey: stepKey(STEP_RESULT_ACK_ACTION_KEY, result.title, async (actionKey) => {
+      if (!isCurrentPicker()) return;
+      await submitSelection(actionKey).then(
         (accepted) => {
-          if (accepted) setAcknowledgedKey(resultKey);
+          if (accepted && isCurrentPicker()) setAcknowledgedKey(resultKey);
         },
         () => {
           // Undelivered: the submission presented and logged it (toastAndRethrow); the notice
           // stays for a retry.
         },
-      ),
-    ),
+      );
+    }),
   };
 }
 
@@ -760,7 +737,7 @@ function useStepSubmission(input: {
       // Every caller is a step key, held while narration plays or any command is in flight, and
       // shown only while a step is presented.
       if (presentation === null) {
-        throw new Error(`[FAIL-FAST] Step action ${actionKey} submitted with no step presented`);
+        throw new Error('[FAIL-FAST] Step action submitted with no step presented');
       }
       if (!isActive()) return false;
       return submit({
@@ -905,6 +882,7 @@ function projectActions(input: {
   readonly actions: readonly PresentedAction[];
   readonly isSuspended: boolean;
   readonly hasPendingDurable: boolean;
+  readonly awaitingLink: boolean;
   readonly onPress: (action: PresentedAction) => void;
 }): readonly RoomPlayerAction[] {
   return input.actions.map((action) => {
@@ -914,7 +892,9 @@ function projectActions(input: {
       ? AUDIO_WAITING_LABEL
       : input.hasPendingDurable
         ? COMMAND_IN_FLIGHT_REASON
-        : unavailableReason;
+        : input.awaitingLink && action.kind !== 'view'
+          ? COPY.actionUnavailable
+          : unavailableReason;
     return {
       key: action.key,
       label: action.label,

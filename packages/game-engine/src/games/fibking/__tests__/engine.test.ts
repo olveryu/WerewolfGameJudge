@@ -153,14 +153,22 @@ function confirmAllRoleViews(state: FibState): FibState {
   if (getBotSeats(state.roster).length > 0) {
     marked = dispatch(marked, { type: 'fibking.bots.markAllBotsViewed' }, userContext('host'));
   }
-  return dispatch(marked, { type: 'fibking.game.begin' }, userContext('host'));
+  return dispatch(
+    marked,
+    { type: 'fibking.game.begin', roundId: marked.round!.roundId },
+    userContext('host'),
+  );
 }
 
 it('emits a completion reward roster only on the first host reveal', () => {
   const state = confirmAllRoleViews(
     completeRound(startPreparing(createFullLobby(4)), '云朵', '悬浮在空中的水滴或冰晶集合'),
   );
-  const decision = decideFibCommand(state, { type: 'fibking.round.reveal' }, userContext('host'));
+  const decision = decideFibCommand(
+    state,
+    { type: 'fibking.round.reveal', roundId: state.round!.roundId },
+    userContext('host'),
+  );
   expect(decision.kind).toBe('commit');
   if (decision.kind !== 'commit') throw new Error(decision.reason);
   const players = ['host', 'u1', 'u2', 'u3'].map((userId, seat) => ({
@@ -194,22 +202,83 @@ it('emits a completion reward roster only on the first host reveal', () => {
     },
   ]);
   const ended = applyDecision(state, decision);
-  expect(decideFibCommand(ended, { type: 'fibking.round.reveal' }, userContext('host')).kind).toBe(
-    'reject',
-  );
+  expect(
+    decideFibCommand(
+      ended,
+      { type: 'fibking.round.reveal', roundId: ended.round!.roundId },
+      userContext('host'),
+    ).kind,
+  ).toBe('reject');
 });
 
 it('does not emit completion for three humans', () => {
   const state = confirmAllRoleViews(
     completeRound(startPreparing(createFullLobby(3)), '云朵', '悬浮在空中的水滴或冰晶集合'),
   );
-  const decision = decideFibCommand(state, { type: 'fibking.round.reveal' }, userContext('host'));
+  const decision = decideFibCommand(
+    state,
+    { type: 'fibking.round.reveal', roundId: state.round!.roundId },
+    userContext('host'),
+  );
   if (decision.kind === 'reject') throw new Error(decision.reason);
   expect(decision.effects).toEqual([]);
   expect(applyDecision(state, decision).phase).toBe('ended');
 });
 
 describe('FibKing host guess flow', () => {
+  it('rejects first arrivals from the previous deal before any reveal or settlement', () => {
+    let lobby = createLobby();
+    for (const [seat, userId] of ['host', 'alice', 'bob', 'carol'].entries()) {
+      lobby = takeSeat(lobby, seat, userId);
+    }
+    const first = confirmAllRoleViews(
+      completeRound(startPreparing(lobby), '云朵', '悬浮在空中的水滴或冰晶集合'),
+    );
+    const roundId = first.round!.roundId;
+    const ended = dispatch(first, { type: 'fibking.round.reveal', roundId }, userContext('host'));
+    const reset = dispatch(
+      ended,
+      { type: 'fibking.game.restart', roundId, wasEnded: true },
+      userContext('host'),
+    );
+    const viewing = completeRound(
+      startPreparing(reset, 'second'),
+      '灯塔',
+      '建在岸边用于指引船只航行方向的高塔。',
+    );
+    const stale = { kind: 'reject', reason: REASON_FIB_ROUND_MISMATCH };
+    expect(
+      decideFibCommand(viewing, { type: 'fibking.game.begin', roundId }, userContext('host')),
+    ).toEqual(stale);
+    const current = confirmAllRoleViews(viewing);
+    expect(
+      decideFibCommand(current, { type: 'fibking.round.reveal', roundId }, userContext('host')),
+    ).toEqual(stale);
+    for (const seat of [0, 1, 2, 3]) {
+      expect(
+        decideFibCommand(
+          current,
+          { type: 'fibking.round.guess', seat, roundId },
+          userContext('host'),
+        ),
+      ).toEqual(stale);
+    }
+    const guess = { type: 'fibking.round.guess', roundId: current.round!.roundId } as const;
+    const missed = dispatch(current, { ...guess, seat: fibberSeat(current) }, userContext('host'));
+    expect(missed.phase).toBe('ongoing');
+    const found = { ...guess, seat: current.round!.roles.honestSeat };
+    const result = decideFibCommand(missed, found, userContext('host'));
+    if (result.kind !== 'commit') throw new Error(result.reason);
+    expect(result.events.map((event) => event.type)).toEqual([
+      'fibking.round.guessed',
+      'fibking.round.ended',
+    ]);
+    expect(result.effects.map((effect) => effect.type)).toEqual(['fibking.game.completed']);
+    expect(decideFibCommand(applyDecision(missed, result), found, userContext('host')).kind).toBe(
+      'reject',
+    );
+  });
+
   function dealtOngoing(humanCount = 1): FibState {
     return confirmAllRoleViews(
       completeRound(
@@ -234,10 +303,18 @@ describe('FibKing host guess flow', () => {
     if (ongoing.round === null) throw new Error('Expected an active round');
     const seat = fibberSeat(ongoing);
     expect(
-      decideFibCommand(ongoing, { type: 'fibking.round.guess', seat }, userContext('alice')),
+      decideFibCommand(
+        ongoing,
+        { type: 'fibking.round.guess', roundId: ongoing.round.roundId, seat },
+        userContext('alice'),
+      ),
     ).toEqual({ kind: 'reject', reason: REASON_NOT_HOST });
     expect(
-      decideFibCommand(ongoing, { type: 'fibking.round.guess', seat: 99 }, userContext('host')),
+      decideFibCommand(
+        ongoing,
+        { type: 'fibking.round.guess', roundId: ongoing.round.roundId, seat: 99 },
+        userContext('host'),
+      ),
     ).toEqual({ kind: 'reject', reason: REASON_NOT_SEATED });
 
     const viewing = completeRound(
@@ -246,7 +323,11 @@ describe('FibKing host guess flow', () => {
       '悬浮在空中的水滴或冰晶集合',
     );
     expect(
-      decideFibCommand(viewing, { type: 'fibking.round.guess', seat }, userContext('host')),
+      decideFibCommand(
+        viewing,
+        { type: 'fibking.round.guess', roundId: viewing.round!.roundId, seat },
+        userContext('host'),
+      ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_NOT_ONGOING });
   });
 
@@ -255,7 +336,7 @@ describe('FibKing host guess flow', () => {
     const seat = fibberSeat(ongoing);
     const decision = decideFibCommand(
       ongoing,
-      { type: 'fibking.round.guess', seat },
+      { type: 'fibking.round.guess', roundId: ongoing.round!.roundId, seat },
       userContext('host'),
     );
     if (decision.kind !== 'commit') throw new Error('Expected commit');
@@ -278,7 +359,11 @@ describe('FibKing host guess flow', () => {
     });
 
     expect(
-      decideFibCommand(next, { type: 'fibking.round.guess', seat }, userContext('host')),
+      decideFibCommand(
+        next,
+        { type: 'fibking.round.guess', roundId: next.round.roundId, seat },
+        userContext('host'),
+      ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_SEAT_ALREADY_GUESSED });
   });
 
@@ -290,12 +375,12 @@ describe('FibKing host guess flow', () => {
     const honestUserId = honestSeat === 0 ? 'host' : `u${honestSeat}`;
     const guessDecision = decideFibCommand(
       ongoing,
-      { type: 'fibking.round.guess', seat: honestSeat },
+      { type: 'fibking.round.guess', roundId: ongoing.round.roundId, seat: honestSeat },
       userContext('host'),
     );
     const revealDecision = decideFibCommand(
       ongoing,
-      { type: 'fibking.round.reveal' },
+      { type: 'fibking.round.reveal', roundId: ongoing.round.roundId },
       userContext('host'),
     );
     if (guessDecision.kind !== 'commit' || revealDecision.kind !== 'commit') {
@@ -339,7 +424,7 @@ describe('FibKing host guess flow', () => {
     expect(
       decideFibCommand(
         ended,
-        { type: 'fibking.round.guess', seat: honestSeat },
+        { type: 'fibking.round.guess', roundId: ended.round.roundId, seat: honestSeat },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_NOT_ONGOING });
@@ -350,10 +435,14 @@ describe('FibKing host guess flow', () => {
     if (state.round === null) throw new Error('Expected round');
     const missedSeat = fibberSeat(state);
     const { honestSeat } = state.round.roles;
-    state = dispatch(state, { type: 'fibking.round.guess', seat: missedSeat }, userContext('host'));
+    state = dispatch(
+      state,
+      { type: 'fibking.round.guess', roundId: state.round.roundId, seat: missedSeat },
+      userContext('host'),
+    );
     const decision = decideFibCommand(
       state,
-      { type: 'fibking.round.guess', seat: honestSeat },
+      { type: 'fibking.round.guess', roundId: state.round!.roundId, seat: honestSeat },
       userContext('host'),
     );
     if (decision.kind === 'reject') throw new Error(decision.reason);
@@ -440,7 +529,13 @@ it('keeps stored bytes through real phases and an eventless confirmation after r
   expect(duplicate).toMatchObject({ kind: 'commit', events: [], effects: [], broadcast: 'none' });
   expect(JSON.stringify(applyDecision(restored, duplicate))).toBe(JSON.stringify(confirmed));
   const active = reload(confirmAllRoleViews(restored));
-  reload(dispatch(active, { type: 'fibking.round.reveal' }, userContext('host')));
+  reload(
+    dispatch(
+      active,
+      { type: 'fibking.round.reveal', roundId: active.round!.roundId },
+      userContext('host'),
+    ),
+  );
 });
 
 describe('FibKing engine configuration and seating', () => {
@@ -890,7 +985,7 @@ describe('FibKing recoverable round workflow', () => {
     );
     state = dispatch(
       confirmAllRoleViews(state),
-      { type: 'fibking.round.reveal' },
+      { type: 'fibking.round.reveal', roundId: state.round!.roundId },
       userContext('host'),
     );
     if (state.phase !== 'ended') throw new Error('Expected ended state');
@@ -925,7 +1020,11 @@ describe('FibKing recoverable round workflow', () => {
     );
     const viewing = completeRound(preparing, '灯塔', '建在岸边用于指引船只航行方向的高塔。');
     const ongoing = confirmAllRoleViews(viewing);
-    const ended = dispatch(ongoing, { type: 'fibking.round.reveal' }, userContext('host'));
+    const ended = dispatch(
+      ongoing,
+      { type: 'fibking.round.reveal', roundId: ongoing.round!.roundId },
+      userContext('host'),
+    );
 
     for (const state of [preparing, failed, viewing, ongoing, ended]) {
       const command: FibCommand = {
@@ -988,7 +1087,7 @@ describe('FibKing recoverable round workflow', () => {
     const viewing = completeRound(preparing, '灯塔', '建在岸边用于指引船只航行方向的高塔。');
     const ended = dispatch(
       confirmAllRoleViews(viewing),
-      { type: 'fibking.round.reveal' },
+      { type: 'fibking.round.reveal', roundId: viewing.round!.roundId },
       userContext('host'),
     );
     expect(decideFibCommand(ended, command, userContext('host'))).toEqual({
@@ -1005,7 +1104,7 @@ describe('FibKing recoverable round workflow', () => {
     );
     state = dispatch(
       confirmAllRoleViews(state),
-      { type: 'fibking.round.reveal' },
+      { type: 'fibking.round.reveal', roundId: state.round!.roundId },
       userContext('host'),
     );
     if (state.phase !== 'ended') throw new Error('Expected ended state');
@@ -1131,7 +1230,11 @@ describe('FibKing recoverable round workflow', () => {
     const preparing = startPreparing(lobby);
     const viewing = completeRound(preparing, '山谷', '两座山之间低洼而狭长的地带或空间。');
     const ongoing = confirmAllRoleViews(viewing);
-    const ended = dispatch(ongoing, { type: 'fibking.round.reveal' }, userContext('host'));
+    const ended = dispatch(
+      ongoing,
+      { type: 'fibking.round.reveal', roundId: ongoing.round!.roundId },
+      userContext('host'),
+    );
 
     expect(getFibLifecycle(lobby)).toBe('setup');
     expect(getFibLifecycle(preparing)).toBe('ongoing');
@@ -1194,7 +1297,11 @@ describe('FibKing recoverable round workflow', () => {
       honestSeat: null,
     });
 
-    const ended = dispatch(ongoing, { type: 'fibking.round.reveal' }, userContext('host'));
+    const ended = dispatch(
+      ongoing,
+      { type: 'fibking.round.reveal', roundId: ongoing.round.roundId },
+      userContext('host'),
+    );
     expect(getFibRoundView(ended, null)).toMatchObject({
       phase: 'ended',
       viewerRole: null,

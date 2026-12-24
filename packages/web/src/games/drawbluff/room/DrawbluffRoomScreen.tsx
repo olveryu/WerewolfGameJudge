@@ -60,11 +60,11 @@ export function DrawbluffRoomScreen(props: DrawbluffRoomScreenProps) {
 function DrawbluffRoomContent(
   props: DrawbluffRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useDrawbluffRoomState(props);
+  const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useDrawbluffRoomState({ ...props, readingInformation: information !== null });
   const config = screen.state.config;
   const isLobby = screen.state.phase.kind === 'lobby';
   const settings = createDrawbluffRoomSummarySettings(config);
-  const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   return (

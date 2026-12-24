@@ -565,7 +565,7 @@ function renderNightInteraction(state: AvalonState, seat: number) {
       controlledSeat: null,
       submit,
       commands: testKeyGroup(),
-      hasPendingDurable: false,
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
       narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: false },
     }),
   );

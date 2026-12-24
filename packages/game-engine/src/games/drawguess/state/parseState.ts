@@ -59,7 +59,8 @@ function strokeColor(value: unknown, path: string): string {
   return value;
 }
 
-function stroke(value: unknown, path: string): DrawGuessStroke {
+/** Shared strict decoder for a complete stroke in snapshots and live updates. */
+export function parseDrawGuessStroke(value: unknown, path: string): DrawGuessStroke {
   const raw = parseObject(value, path);
   const base = {
     id: parseNonEmptyString(raw.id, `${path}.id`),
@@ -226,7 +227,7 @@ function phase(value: unknown, path: string): DrawGuessPhase {
           pinyinInitials: parseNonEmptyString(raw.pinyinInitials, `${path}.pinyinInitials`),
           revealOrder: parseArray(raw.revealOrder, `${path}.revealOrder`, parseInteger),
           revealedCount: parseInteger(raw.revealedCount, `${path}.revealedCount`),
-          strokes: parseArray(raw.strokes, `${path}.strokes`, stroke),
+          strokes: parseArray(raw.strokes, `${path}.strokes`, parseDrawGuessStroke),
           guessedSeats: parseArray(raw.guessedSeats, `${path}.guessedSeats`, parseSeat),
           guessLog: parseArray(raw.guessLog, `${path}.guessLog`, guessLogEntry),
           reactionsBySeat: reactionsBySeat(raw.reactionsBySeat, `${path}.reactionsBySeat`),
@@ -243,7 +244,7 @@ function phase(value: unknown, path: string): DrawGuessPhase {
           kind: 'roundEnd' as const,
           drawerSeat: parseSeat(raw.drawerSeat, `${path}.drawerSeat`),
           word: parseNonEmptyString(raw.word, `${path}.word`),
-          strokes: parseArray(raw.strokes, `${path}.strokes`, stroke),
+          strokes: parseArray(raw.strokes, `${path}.strokes`, parseDrawGuessStroke),
           guessedSeats: parseArray(raw.guessedSeats, `${path}.guessedSeats`, parseSeat),
           roundScores: scores(raw.roundScores, `${path}.roundScores`),
           drawerZeroed: parseBoolean(raw.drawerZeroed, `${path}.drawerZeroed`),

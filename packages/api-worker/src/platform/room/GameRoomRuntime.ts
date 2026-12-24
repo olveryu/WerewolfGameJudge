@@ -421,6 +421,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         result.snapshot,
         dispatch.commandType,
         context.commandId,
+        dispatch.delta,
       );
       if (!quietSuccess) {
         log.info('room state delivery', { ...context, roomId, delivered });

@@ -13,10 +13,11 @@
  */
 
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 
 import type { KeyGroup } from '@/components/keyGroup';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
+import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import type { DispatchOutcome, RoomLink } from '@/platform/realtime/types';
 
 import {
@@ -28,8 +29,6 @@ import {
 import { useRoomLinkSnapshot } from './useRoomLinkSnapshot';
 
 export interface ReadyRoomSession<TState extends BaseGameState<string>, TCommand extends object> {
-  /** Local correlation only; this is neither a command field nor a decision credential. */
-  readonly bindTask: (id: string | undefined) => void;
   readonly user: User;
   readonly state: TState;
   readonly revision: number;
@@ -64,27 +63,35 @@ export interface ReadyRoomSession<TState extends BaseGameState<string>, TCommand
    */
   readonly submitSequence: (
     label: string,
-    options: { readonly actionKey: string | null },
-    work: (step: ReadyRoomStep<TCommand>) => Promise<boolean>,
+    options: ReadySequenceOptions,
+    work: (step: ReadyRoomStep<TCommand, TState>) => Promise<boolean>,
   ) => Promise<boolean>;
 }
 
-export interface ReadyRoomSubmitOptions extends RoomCommandSubmitOptions {
+export interface ReadySequenceOptions {
+  readonly actionKey: string | null;
+  /** Opaque local correlation, captured by the initiating task, never a wire credential. */
+  readonly taskId?: string;
+}
+
+export interface ReadyRoomSubmitOptions extends RoomCommandSubmitOptions, ReadySequenceOptions {
   readonly controlledSeat?: number | null;
   readonly durable?: boolean;
 }
 
 /** Options of one command step inside `submitSequence`: the room presentation of a step plus the dispatch options. */
-export interface ReadyRoomStepOptions extends RoomCommandStepOptions {
+export interface ReadyRoomStepOptions<TState> extends RoomCommandStepOptions {
   readonly controlledSeat?: number | null;
   readonly durable?: boolean;
+  /** Capture this step's receipt, not a newer broadcast that may already have superseded it. */
+  readonly onCommitted?: (state: TState) => void;
 }
 
 /** Sends one public command of a `submitSequence`; resolves true only on a committed success, never rejects. */
-export type ReadyRoomStep<TCommand extends object> = (
+export type ReadyRoomStep<TCommand extends object, TState> = (
   label: string,
   command: TCommand,
-  options: ReadyRoomStepOptions,
+  options: ReadyRoomStepOptions<TState>,
 ) => Promise<boolean>;
 
 export function useReadyRoomSession<TState extends BaseGameState<string>, TCommand extends object>(
@@ -94,16 +101,12 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
   const { user } = useAuthContext();
   const snapshot = useRoomLinkSnapshot(session);
   const submission = useRoomCommandSubmission(getFailureMessage);
-  const task = useRef<string | undefined>(undefined);
-  const bindTask = useCallback((id: string | undefined) => {
-    task.current = id;
-  }, []);
   const submit = useCallback(
     (label: string, command: TCommand, options: ReadyRoomSubmitOptions) => {
-      const { controlledSeat = null, durable = false, ...presentation } = options;
+      const { controlledSeat = null, durable = false, taskId, ...presentation } = options;
       return submission.submit(
         label,
-        () => session.dispatch(command, { controlledSeat, label, durable, taskId: task.current }),
+        () => session.dispatch(command, { controlledSeat, label, durable, taskId }),
         presentation,
       );
     },
@@ -112,16 +115,30 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
   const submitSequence = useCallback(
     (
       label: string,
-      options: { readonly actionKey: string | null },
-      work: (step: ReadyRoomStep<TCommand>) => Promise<boolean>,
+      options: ReadySequenceOptions,
+      work: (step: ReadyRoomStep<TCommand, TState>) => Promise<boolean>,
     ) => {
-      const taskId = task.current;
+      const { taskId } = options;
       return submission.submitSequence(label, options, (step) =>
         work((stepLabel, command, stepOptions) => {
-          const { controlledSeat = null, durable = false, ...presentation } = stepOptions;
+          const {
+            controlledSeat = null,
+            durable = false,
+            onCommitted,
+            ...presentation
+          } = stepOptions;
           return step(
             stepLabel,
-            () => session.dispatch(command, { controlledSeat, label: stepLabel, durable, taskId }),
+            async () => {
+              const result = await session.dispatch(command, {
+                controlledSeat,
+                label: stepLabel,
+                durable,
+                taskId,
+              });
+              if (isSuccessfulRoomCommand(result)) onCommitted?.(result.snapshot.state);
+              return result;
+            },
             presentation,
           );
         }),
@@ -136,7 +153,6 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
     throw new Error(`[FAIL-FAST] Room session is not ready: ${snapshot.phase}`);
   }
   return {
-    bindTask,
     user,
     state: snapshot.room.state,
     revision: snapshot.room.revision,

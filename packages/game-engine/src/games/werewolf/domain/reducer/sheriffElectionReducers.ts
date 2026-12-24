@@ -99,7 +99,9 @@ export function handleAdvanceSheriffElection(
   state: GameState,
   action: AdvanceSheriffElectionAction,
 ): GameState {
-  requireSheriffElection(state);
+  if (action.payload.election.decisionSerial !== requireSheriffElection(state).decisionSerial + 1) {
+    throw new Error('[FAIL-FAST] Sheriff transition requires a fresh decision');
+  }
   return { ...state, sheriffElection: action.payload.election };
 }
 
@@ -117,6 +119,7 @@ export function handleCompleteSheriffElection(
     status: GameStatus.Ended,
     sheriffElection: {
       phase: 'completed',
+      decisionSerial: election.decisionSerial + 1,
       registeredSeats: election.registeredSeats,
       withdrawnSeats: election.withdrawnSeats,
       completedRounds,

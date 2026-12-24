@@ -22,7 +22,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
+import { taskSubmit, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -48,6 +48,7 @@ interface UseDrawGuessRoomStateParams {
   readonly onOpenUserSettings: () => void;
   readonly onOpenRoomSettings: () => void;
   readonly entryController: RoomEntryController;
+  readonly readingInformation?: boolean;
   readonly session: DrawGuessRoomSession;
   readonly review: RoomReviewContribution<DrawGuessView>;
 }
@@ -82,6 +83,7 @@ export interface DrawGuessRoomScreenState {
 
 /** 把当前就绪 session 绑定到房间壳控制器与命令上。 */
 export function useDrawGuessRoomState({
+  readingInformation,
   room,
   entryReason,
   onOpenUserSettings,
@@ -90,8 +92,10 @@ export function useDrawGuessRoomState({
   session,
   review: reviewContribution,
 }: UseDrawGuessRoomStateParams): DrawGuessRoomScreenState {
-  const { user, state, revision, bindTask, submit, commands, submitOperation } =
-    useReadyRoomSession(session, getDrawGuessRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getDrawGuessRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getDrawGuessUserSeat(state, user.id);
   const viewer = useMemo(
@@ -196,14 +200,20 @@ export function useDrawGuessRoomState({
     releaseBot: bots.release,
     review: review.entry,
   });
-  useStageTask(
-    { shellModel, roomId: room.roomId, revision, bindTask },
+  const interactionTasks = useStageTask(
+    {
+      shellModel,
+      roomId: room.roomId,
+      revision,
+      reading: readingInformation || profile.selection !== null,
+    },
     `${state.gameSequence}:${state.turnIndex}:${state.phase.kind}`,
     state.phase.kind === 'wordSelect' && viewModel.choices.length > 0 ? 'ready' : null,
+    ['drawguess.word.choose'],
   );
   return {
     state,
-    shellModel,
+    shellModel: { ...shellModel, interactionTasks },
     stageHud: createDrawGuessStageHud({
       state,
       viewModel,
@@ -222,7 +232,7 @@ export function useDrawGuessRoomState({
     effectiveSeat,
     controlledSeat,
     isHost,
-    submit,
+    submit: taskSubmit(submit, interactionTasks),
     session,
     reviewOverlay: review.overlay,
   };

@@ -19,6 +19,7 @@ export interface RuntimeCommittedDecision {
   readonly commandType: string;
   readonly state: BaseGameState<GameType>;
   readonly hasStateEvents: boolean;
+  readonly delta?: object;
   readonly effects: readonly GameEffect[];
   readonly broadcast: 'state' | 'none';
   readonly outcome: CommittedCommandOutcome;
@@ -81,6 +82,7 @@ export interface RuntimeWorkerGameModule {
   parseState(value: unknown): BaseGameState<GameType>;
   /** Attach current state to the recorded outcome without deciding the command again. */
   readonly replaysCurrentState?: boolean;
+  readonly supportsDelta?: boolean;
   parseCommandResult(value: unknown): RoomCommandResult<BaseGameState<GameType>>;
   decidePublic(state: unknown, command: unknown, context: CommandContext): RuntimeDecision;
   decideInternal(state: unknown, command: unknown, context: CommandContext): RuntimeDecision;

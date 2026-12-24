@@ -26,6 +26,8 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
+import { useMountedTasks } from '@/features/room/hooks/useRoomTasks';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { boardRevealProgress } from '@/features/room/model/RoomBoardStatus';
@@ -89,7 +91,8 @@ export function AvalonRoomScreen(props: AvalonRoomScreenProps) {
 function AvalonRoomContent(
   props: AvalonRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useAvalonRoomState(props);
+  const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useAvalonRoomState({ ...props, readingInformation: information !== null });
   const { actionId, phase, teamSeats, deadlineAt } = screen.state;
   const actionScope = `${actionId}:${screen.effectiveSeat}`;
   const rolePreview = useOverlayContent(screen.rolePreviewId);
@@ -102,8 +105,20 @@ function AvalonRoomContent(
   const teamPick = useOverlayContent(
     viewModel !== null && viewModel.phase === 'nominate' ? screen.teamPickModal : null,
   );
-  const [information, setInformation] = useState<RoomInformation>(null);
-  const isReading = information !== null || historyVisible || screen.rolePreviewId !== null;
+  const { isReading } = screen;
+  const tasks = screen.shellModel.interactionTasks;
+  const voteAvailable = tasks?.some(
+    (task) => task.commands.includes('avalon.team.vote') && task.canSelect,
+  );
+  const questAvailable = tasks?.some(
+    (task) => task.commands.includes('avalon.quest.play') && task.canSelect,
+  );
+  const voteOpening = usePickerLifetime(
+    screen.voteModalOpen && phase === 'vote' ? actionScope : null,
+  );
+  const questOpening = usePickerLifetime(
+    screen.questModalOpen && phase === 'quest' ? actionScope : null,
+  );
   const historySummary = createAvalonHistorySummary(screen.state);
   const currentStatus = createAvalonCurrentStatus(screen.state);
   // The one overdue-settle retry key, shared by the vote, quest and result dialogs.
@@ -171,7 +186,13 @@ function AvalonRoomContent(
   const { strikeConfirm, setStrikeConfirm, ladyCheckTarget, setLadyCheckTarget } =
     screen.seatPicking;
   const { setStrikePickMode } = screen;
+  const seatOpening = usePickerLifetime(
+    strikeConfirm || ladyCheckTarget !== null
+      ? JSON.stringify([actionScope, strikeConfirm?.mode, strikeConfirm?.seat, ladyCheckTarget])
+      : null,
+  );
   const closeStrike = () => {
+    if (!seatOpening.isCurrentPicker()) return;
     setStrikeConfirm(null);
     setStrikePickMode(false);
   };
@@ -182,41 +203,56 @@ function AvalonRoomContent(
       AVALON_ACTION_KEYS.strike(confirmation.mode),
       confirmation.mode === 'accuse' ? '指认' : '提前刺杀',
       (actionKey) =>
-        screen
-          .submit(
-            confirmation.mode === 'accuse' ? '指认' : '提前刺杀',
-            confirmation.mode === 'accuse'
-              ? { actionId, type: 'avalon.assassin.accuse', seat: confirmation.seat }
-              : { actionId, type: 'avalon.assassin.earlyStrike', seat: confirmation.seat },
-            {
-              controlledSeat: screen.controlledSeat,
-              actionKey,
-              transportFailure: 'toastAndRethrow',
-            },
-          )
-          .then(closeStrike, () => {
-            // Undelivered: already presented and logged; the question stays for a retry.
-          }),
+        !seatOpening.isCurrentPicker()
+          ? Promise.resolve(false)
+          : screen
+              .submit(
+                confirmation.mode === 'accuse' ? '指认' : '提前刺杀',
+                confirmation.mode === 'accuse'
+                  ? { actionId, type: 'avalon.assassin.accuse', seat: confirmation.seat }
+                  : { actionId, type: 'avalon.assassin.earlyStrike', seat: confirmation.seat },
+                {
+                  controlledSeat: screen.controlledSeat,
+                  actionKey,
+                  transportFailure: 'toastAndRethrow',
+                },
+              )
+              .then(closeStrike, () => {
+                // Undelivered: already presented and logged; the question stays for a retry.
+              }),
     );
   const ladyCheckKey = (seat: number) =>
     commandSubmitKey(AVALON_ACTION_KEYS.ladyCheck, '查验', (actionKey) =>
-      screen
-        .submit(
-          '查验',
-          { actionId, type: 'avalon.lady.check', seat },
-          { controlledSeat: screen.controlledSeat, actionKey, transportFailure: 'toastAndRethrow' },
-        )
-        .then(
-          () => setLadyCheckTarget(null),
-          () => {
-            // Undelivered: already presented and logged; the question stays for a retry.
-          },
-        ),
+      !seatOpening.isCurrentPicker()
+        ? Promise.resolve(false)
+        : screen
+            .submit(
+              '查验',
+              { actionId, type: 'avalon.lady.check', seat },
+              {
+                controlledSeat: screen.controlledSeat,
+                actionKey,
+                transportFailure: 'toastAndRethrow',
+              },
+            )
+            .then(
+              () => {
+                if (seatOpening.isCurrentPicker()) setLadyCheckTarget(null);
+              },
+              () => {
+                // Undelivered: already presented and logged; the question stays for a retry.
+              },
+            ),
     );
   const seatPickInteraction: RoomZoneInteraction | null =
     strikeConfirm !== null
       ? {
           kind: 'confirm',
+          openingKey: String(seatOpening.openingKey),
+          ownerCommand:
+            strikeConfirm.mode === 'earlyStrike'
+              ? 'avalon.assassin.earlyStrike'
+              : 'avalon.assassin.accuse',
           // The endgame strike, the lady and the early strike are not night steps.
           illustration: { drawing: 'sword' },
           portrait: null,
@@ -234,6 +270,8 @@ function AvalonRoomContent(
       : ladyCheckTarget !== null
         ? {
             kind: 'confirm',
+            openingKey: String(seatOpening.openingKey),
+            ownerCommand: 'avalon.lady.check',
             portrait: null,
             context: '湖中仙女',
             illustration: { drawing: 'lake' },
@@ -242,7 +280,9 @@ function AvalonRoomContent(
             tone: 'default',
             confirmLabel: '确认查验',
             confirmKey: { submit: ladyCheckKey(ladyCheckTarget) },
-            onCancel: () => setLadyCheckTarget(null),
+            onCancel: () => {
+              if (seatOpening.isCurrentPicker()) setLadyCheckTarget(null);
+            },
           }
         : screen.strikePickMode
           ? {
@@ -270,12 +310,12 @@ function AvalonRoomContent(
       voteAutoKeyRef.current = null;
       return;
     }
-    if (isReading || !resolveVoteInstruction(viewModel).canVote) return;
+    if (!voteAvailable || !resolveVoteInstruction(viewModel).canVote) return;
     if (voteAutoKeyRef.current !== voteRoundKey) {
       voteAutoKeyRef.current = voteRoundKey;
       setVoteModalOpen(true);
     }
-  }, [viewModel, voteRoundKey, setVoteModalOpen, isReading]);
+  }, [viewModel, voteRoundKey, setVoteModalOpen, voteAvailable]);
   const questAutoKeyRef = useRef<string | null>(null);
   const questRoundKey = actionScope;
   useEffect(() => {
@@ -288,12 +328,12 @@ function AvalonRoomContent(
       setQuestModalOpen(false);
       return;
     }
-    if (isReading) return;
+    if (!questAvailable) return;
     if (questAutoKeyRef.current !== questRoundKey) {
       questAutoKeyRef.current = questRoundKey;
       setQuestModalOpen(true);
     }
-  }, [viewModel, questRoundKey, setQuestModalOpen, isReading]);
+  }, [viewModel, questRoundKey, setQuestModalOpen, questAvailable]);
   const questResultEntry =
     viewModel?.phase === 'questResult' ? viewModel.questHistory.at(-1) : undefined;
   // 座位盘选人：提名（组队者点选切换服务端草稿）/ 湖仙（持有人点选→二次确认）/ 刺杀
@@ -303,6 +343,8 @@ function AvalonRoomContent(
   const ladyResultNeedsConfirmation =
     viewModel?.phase === 'lady' && viewModel.lady?.needsAcknowledge === true;
   const showLadyResult = ladyResult !== null && ladyResultNeedsConfirmation && !isReading;
+  const ladyOpening = usePickerLifetime(showLadyResult ? actionScope : null);
+  useMountedTasks(showLadyResult ? tasks?.filter((task) => task.entry === 'result') : undefined);
   // 晚上阶段：座位盘保持可见（对齐狼人杀），确认信息走弹窗。
   // 全程座位盘保持可见；阶段交互按落点总规则分布（盘上点选 / 弹窗 / 底部
   // 动作区），座位盘下方不放任何阶段 UI——与全平台各家一致。
@@ -431,15 +473,19 @@ function AvalonRoomContent(
                 isHost={screen.isHost}
                 voteKey={(vote) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.vote(vote), '投票', (actionKey) =>
-                    screen.submit(
-                      '投票',
-                      { actionId, type: 'avalon.team.vote', vote },
-                      { controlledSeat: screen.controlledSeat, actionKey },
-                    ),
+                    !voteOpening.isCurrentPicker()
+                      ? Promise.resolve(false)
+                      : screen.submit(
+                          '投票',
+                          { actionId, type: 'avalon.team.vote', vote },
+                          { controlledSeat: screen.controlledSeat, actionKey },
+                        ),
                   )
                 }
                 retryKey={retryKey}
-                onClose={() => setVoteModalOpen(false)}
+                onClose={() => {
+                  if (voteOpening.isCurrentPicker()) setVoteModalOpen(false);
+                }}
               />
               {teamPick.content !== null ? (
                 <AvalonTeamPickModal
@@ -459,15 +505,19 @@ function AvalonRoomContent(
                 isHost={screen.isHost}
                 playKey={(play) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.questPlay(play), '出牌', (actionKey) =>
-                    screen.submit(
-                      '出牌',
-                      { actionId, type: 'avalon.quest.play', play },
-                      { controlledSeat: screen.controlledSeat, actionKey },
-                    ),
+                    !questOpening.isCurrentPicker()
+                      ? Promise.resolve(false)
+                      : screen.submit(
+                          '出牌',
+                          { actionId, type: 'avalon.quest.play', play },
+                          { controlledSeat: screen.controlledSeat, actionKey },
+                        ),
                   )
                 }
                 retryKey={retryKey}
-                onClose={() => setQuestModalOpen(false)}
+                onClose={() => {
+                  if (questOpening.isCurrentPicker()) setQuestModalOpen(false);
+                }}
               />
               <AvalonLadyResultModal
                 key={`lady:${actionScope}`}
@@ -484,11 +534,13 @@ function AvalonRoomContent(
                   AVALON_ACTION_KEYS.ladyAcknowledge,
                   '确认查验结果',
                   (actionKey) =>
-                    screen.submit(
-                      '确认查验结果',
-                      { actionId, type: 'avalon.lady.acknowledge' },
-                      { controlledSeat: screen.controlledSeat, actionKey },
-                    ),
+                    !ladyOpening.isCurrentPicker()
+                      ? Promise.resolve(false)
+                      : screen.submit(
+                          '确认查验结果',
+                          { actionId, type: 'avalon.lady.acknowledge' },
+                          { controlledSeat: screen.controlledSeat, actionKey },
+                        ),
                 )}
               />
             </>

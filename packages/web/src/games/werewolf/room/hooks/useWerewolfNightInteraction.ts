@@ -81,7 +81,7 @@ export function useWerewolfNightInteraction(input: {
   readonly narration: UseStepInteractionInput['narration'];
   readonly isReadingRoomInformation: boolean;
   readonly commands: UseStepInteractionInput['commands'];
-  readonly hasPendingDurable: boolean;
+  readonly connection: UseStepInteractionInput['connection'];
 }) {
   const { state, viewModel, effectiveSeat } = input;
   const interaction = useStepInteraction({
@@ -123,7 +123,7 @@ export function useWerewolfNightInteraction(input: {
     narration: input.narration,
     isReadingRoomInformation: input.isReadingRoomInformation,
     commands: input.commands,
-    hasPendingDurable: input.hasPendingDurable,
+    connection: input.connection,
     progress: deriveWerewolfBottomProgress(state),
   });
   const isStepActor = viewModel.step?.isActor === true;

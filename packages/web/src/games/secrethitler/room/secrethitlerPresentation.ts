@@ -6,6 +6,80 @@ import type {
   SecrethitlerVoteMode,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
+import { stepOffer, type TaskOffer } from '@/features/room/hooks/useRoomTasks';
+
+/** The actor may owe an input even when there is no button (board powers and private results). */
+export function governmentTask(
+  state: SecrethitlerView,
+  view: SecrethitlerViewModel | null,
+): TaskOffer | null {
+  if (!view || view.mySeat === null) return null;
+  const { phase, actionId: decision } = state;
+  const seat = view.mySeat;
+  const zone = { decision, entry: 'zone', keys: ['game-action'] } as const;
+  switch (phase.kind) {
+    case 'night':
+      return stepOffer(state.gameSequence, view.step, 'secrethitler.step.submit');
+    case 'voting':
+      return view.livingSeats.includes(seat)
+        ? {
+            ...zone,
+            action: 'vote',
+            commands: ['secrethitler.government.castVote'],
+            answered: view.myVote !== null,
+          }
+        : null;
+    case 'legislativeChancellor':
+      return phase.chancellorSeat === seat
+        ? { ...zone, action: 'resolve', commands: ['secrethitler.policy.chancellorResolve'] }
+        : null;
+    case 'election': {
+      if (phase.presidentSeat !== seat) return null;
+      const step = phase.preselectedChancellorSeat === null ? 'preselect' : 'final';
+      return {
+        ...zone,
+        action: 'nominate',
+        step,
+        commands: [
+          step === 'preselect'
+            ? 'secrethitler.government.preselect'
+            : 'secrethitler.government.nominate',
+        ],
+      };
+    }
+    case 'legislativePresident':
+      return phase.presidentSeat === seat
+        ? { ...zone, action: 'discard', commands: ['secrethitler.policy.presidentDiscard'] }
+        : null;
+    case 'vetoResponse':
+      return phase.presidentSeat === seat
+        ? { ...zone, action: 'veto', commands: ['secrethitler.policy.vetoRespond'] }
+        : null;
+    case 'executive':
+      if (phase.presidentSeat !== seat) return null;
+      return phase.power === 'policyPeek'
+        ? { ...zone, action: phase.power, commands: ['secrethitler.action.acknowledgePolicyPeek'] }
+        : {
+            decision,
+            action: phase.power,
+            entry: 'seat',
+            commands: [`secrethitler.action.${phase.power}`],
+            disabled: phase.eligibleSeats.length === 0,
+          };
+    case 'investigationResult':
+      return phase.presidentSeat === seat && view.myInvestigation != null
+        ? {
+            decision,
+            action: 'investigationResult',
+            entry: 'result',
+            commands: ['secrethitler.action.acknowledgeInvestigation'],
+          }
+        : null;
+    default:
+      return null;
+  }
+}
+
 export const SECRETHITLER_PHASE_LABELS: Readonly<Record<SecrethitlerPhaseKind, string>> = {
   lobby: '等待入座',
   viewing: '查看身份',

@@ -178,6 +178,7 @@ function controlsFor(state: UndercoverState, viewerSeat: number | null): Underco
     markAllBotsViewed: vi.fn(),
     begin: vi.fn(),
     isSelecting: false,
+    openingKey: 'closed',
     selectedSeat: null,
     revealKey: {
       key: 'undercover-reveal',

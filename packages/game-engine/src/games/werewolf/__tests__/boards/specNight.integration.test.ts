@@ -78,6 +78,7 @@ describe('spec-driven night through production commands', () => {
     };
     const registration = {
       phase: 'registration',
+      decisionSerial: 1,
       registeredSeats: [1, 2],
       withdrawnSeats: [],
       completedRounds: [],

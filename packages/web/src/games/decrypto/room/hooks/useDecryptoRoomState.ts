@@ -22,7 +22,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import type { StageTaskContext } from '@/features/room/hooks/useRoomActionReadiness';
+import type { StageTaskContext } from '@/features/room/hooks/useRoomTasks';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -73,11 +73,14 @@ export function useDecryptoRoomState(
     readonly session: DecryptoRoomSession;
     readonly review: RoomReviewContribution<DecryptoView>;
     readonly entryController: RoomEntryController;
+    readonly readingInformation?: boolean;
   },
 ): DecryptoRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, bindTask, submit, submitOperation, commands } =
-    useReadyRoomSession(session, getDecryptoRoomCommandFailureMessage);
+  const { user, state, revision, submit, submitOperation, commands } = useReadyRoomSession(
+    session,
+    getDecryptoRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getDecryptoUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -183,9 +186,9 @@ export function useDecryptoRoomState(
   return {
     state: viewState,
     shellModel,
+    reading: props.readingInformation || profile.selection !== null,
     roomId: room.roomId,
     revision,
-    bindTask,
     viewModel,
     roomCode: room.roomCode,
     userId: user.id,

@@ -119,6 +119,7 @@ describe('useNotepad', () => {
       useNotepad(
         createRoom('room-1', 'round-a', {
           phase: 'registration',
+          decisionSerial: 1,
           registeredSeats: [0],
           withdrawnSeats: [],
           completedRounds: [],
@@ -136,6 +137,7 @@ describe('useNotepad', () => {
   it('projects published registrations and withdrawals with 1-based notepad seats', () => {
     const publishedElection: SheriffElectionState = {
       phase: 'candidateSpeech',
+      decisionSerial: 2,
       registeredSeats: [0, 1],
       withdrawnSeats: [1],
       completedRounds: [],
@@ -144,6 +146,7 @@ describe('useNotepad', () => {
     };
     const completedElection: SheriffElectionState = {
       phase: 'completed',
+      decisionSerial: 8,
       registeredSeats: [0, 1],
       withdrawnSeats: [1],
       completedRounds: [],

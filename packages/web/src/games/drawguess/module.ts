@@ -1,6 +1,7 @@
 /** DrawGuess client registration over shared session, navigation, and room infrastructure. */
 
 import {
+  decodeDrawingDelta,
   DRAWGUESS_CONFIG_SCHEMA,
   DRAWGUESS_STATE_CODEC,
   type DrawGuessPublicCommand,
@@ -31,7 +32,10 @@ export const createDrawGuessClientModule = defineClientGameModule<
 >({
   gameType: 'drawguess',
   home: drawGuessHome.mode,
-  stateCodec: roomViewDecoder(DRAWGUESS_STATE_CODEC, projectDrawGuessStateForUser),
+  stateCodec: roomViewDecoder(DRAWGUESS_STATE_CODEC, projectDrawGuessStateForUser, {
+    decode: decodeDrawingDelta,
+    watch: (view) => view.phase.kind === 'drawing',
+  }),
   navigation: drawGuessGameNavigation,
   RoomScreen: DrawGuessRoomScreen,
   config: (define) =>

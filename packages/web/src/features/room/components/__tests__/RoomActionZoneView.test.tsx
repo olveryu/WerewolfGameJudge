@@ -68,15 +68,29 @@ function Zone({
   flight = IDLE_KEY_GROUP_FLIGHT,
 }: {
   readonly model: RoomActionZoneModel;
-  readonly task?: Parameters<typeof useRoomActionZone>[2];
+  readonly task?: { scope: string; ready: boolean; report: () => void };
   readonly flight?: KeyGroupFlight;
 }) {
   const group = testKeyGroup(flight);
-  const { zone, pressKey } = useRoomActionZone(model, group, task);
+  const tasks = task
+    ? [
+        {
+          ...task,
+          entry: 'zone' as const,
+          zoneIds: ['player:推进'],
+          canSelect: task.ready,
+          commands: [],
+          begin: () => task.scope,
+          isCurrent: () => true,
+          canView: () => true,
+        },
+      ]
+    : [];
+  const { zone, pressKey } = useRoomActionZone(model, group, tasks);
   return (
     <KeyGroupProvider group={group}>
       <RoomActionZone
-        task={task}
+        tasks={tasks}
         seats={seatSource([seatViewModel(0), seatViewModel(1, { isBot: true }), seatViewModel(2)])}
         zone={zone}
         onKeyPress={pressKey}
@@ -251,6 +265,7 @@ describe('RoomActionZone', () => {
       'confirm',
       'guarded',
       'armed',
+      'mounted',
     ]);
   });
 

@@ -167,9 +167,9 @@ const VALID_FIB_PUBLIC_COMMAND_BY_TYPE = {
   'fibking.roles.assign': { type: 'fibking.roles.assign' },
   'fibking.role.viewed': { type: 'fibking.role.viewed', roundId: 'round-1' },
   'fibking.bots.markAllBotsViewed': { type: 'fibking.bots.markAllBotsViewed' },
-  'fibking.game.begin': { type: 'fibking.game.begin' },
-  'fibking.round.guess': { type: 'fibking.round.guess', seat: 0 },
-  'fibking.round.reveal': { type: 'fibking.round.reveal' },
+  'fibking.game.begin': { type: 'fibking.game.begin', roundId: 'round' },
+  'fibking.round.guess': { type: 'fibking.round.guess', seat: 0, roundId: 'round' },
+  'fibking.round.reveal': { type: 'fibking.round.reveal', roundId: 'round' },
 } as const satisfies {
   readonly [Type in FibPublicCommand['type']]: Extract<FibPublicCommand, { readonly type: Type }>;
 };
@@ -347,6 +347,11 @@ describe('Worker game catalog', () => {
   it('requires the round identity and completion boundary for FibKing restart', () => {
     for (const command of [
       { type: 'fibking.game.returnToLobby' },
+      { type: 'fibking.game.begin' },
+      { type: 'fibking.round.guess', seat: 0 },
+      { type: 'fibking.round.guess', seat: 0, roundId: '' },
+      { type: 'fibking.round.guess', seat: 0, roundId: 'current', extra: true },
+      { type: 'fibking.round.reveal' },
       { type: 'fibking.round.cancelPreparing' },
       { type: 'fibking.game.restart', roundId: '', wasEnded: false },
       { type: 'fibking.game.restart', roundId: 'round-1' },

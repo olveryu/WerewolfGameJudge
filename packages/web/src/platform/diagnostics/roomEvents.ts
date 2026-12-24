@@ -2,6 +2,13 @@ import type { LinkRoom, LinkStatus, WaitingCause } from '@/platform/realtime/typ
 import { writeRoomDiagnostic } from '@/utils/logger';
 
 type RoomContext = Pick<LinkRoom<string>, 'roomCode' | 'roomId' | 'gameType'>;
+export type RoomActionBlockReason =
+  | 'busy'
+  | 'disabled'
+  | 'narration'
+  | 'pending'
+  | WaitingCause
+  | Exclude<LinkStatus['kind'], 'live' | 'waiting'>;
 
 /** Media facts only. The room owns the batch identity. */
 export type PlaybackSignal =
@@ -28,6 +35,7 @@ type RoomEvent =
   | { type: 'room.command.sent' | 'room.command.replayed'; commandId: string; taskId?: string }
   | {
       type: 'room.command.settled';
+      taskId?: string;
       commandId: string;
       outcome:
         | 'success'
@@ -45,7 +53,7 @@ type RoomEvent =
       type: 'room.action.ready' | 'room.action.blocked';
       taskId?: string;
       revision: number;
-      reason?: 'busy' | 'disabled' | 'narration' | 'pending' | 'offline';
+      reason?: RoomActionBlockReason;
     }
   | {
       type: 'room.audio.started' | 'room.audio.completed' | 'room.audio.ackRequested';
@@ -90,6 +98,7 @@ export function recordRoomEvent(
         ...context,
         commandId: event.commandId,
         outcome: event.outcome,
+        taskId: event.taskId,
         cause: event.cause,
         revision: event.revision,
         durationMs: event.durationMs,

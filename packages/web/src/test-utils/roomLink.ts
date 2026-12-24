@@ -119,7 +119,7 @@ export interface LinkHarness {
   goLive(revision?: number): Promise<void>;
 }
 
-const openLinks = new Set<RoomLinkImpl<TestState, TestCommand>>();
+const openLinks = new Set<{ close(): void }>();
 
 /** Close every link created by `createLinkHarness`; call from afterEach so timers do not outlive tests. */
 export function closeAllLinks(): void {
@@ -132,14 +132,44 @@ export function createLinkHarness(options?: {
   readonly outboxStorage?: OutboxStorage;
   readonly environment?: FakeEnvironment;
 }): LinkHarness {
+  const harness = createGameLinkHarness<TestState, TestCommand>(
+    options?.codec ?? TEST_CODEC,
+    IDENTITY.userId,
+    options,
+  );
+  const { link, sockets } = harness;
+  return {
+    ...harness,
+    goLive: async (revision = 1) => {
+      const connected = link.connect(IDENTITY, new AbortController().signal);
+      await flush();
+      const socket = sockets.latest();
+      socket.serverOpen();
+      const sync = parseClientFrame(JSON.parse(socket.sent[0] ?? '{}'));
+      if (sync.type !== 'SYNC') throw new Error('Expected the first sent frame to be SYNC');
+      socket.serverSend({
+        type: 'SYNC_RESULT',
+        requestId: sync.requestId,
+        outcome: 'snapshot',
+        snapshot: snapshotAt(revision),
+      });
+      await connected;
+      socket.serverSend(KEEPALIVE_RESPONSE);
+    },
+  };
+}
+
+/** A real link and controlled socket for game-specific transport tests. */
+export function createGameLinkHarness<T extends BaseGameState<string>, C extends object>(
+  codec: RoomStateDecoder<T>,
+  userId: string,
+  options?: { readonly outboxStorage?: OutboxStorage; readonly environment?: FakeEnvironment },
+) {
   const env = options?.environment ?? createFakeEnvironment();
   const sockets = createSocketFactory();
   const { client, tokens, network } = createTestApiClient();
-  tokens.saveTokens(
-    createUnsignedAccessToken('host-user', Math.floor(Date.now() / 1000) + 3600),
-    'r',
-  );
-  tokens.setSession({ userId: 'host-user', initialUser: null });
+  tokens.saveTokens(createUnsignedAccessToken(userId, Math.floor(Date.now() / 1000) + 3600), 'r');
+  tokens.setSession({ userId, initialUser: null });
   const outboxStorage =
     options?.outboxStorage ??
     createOutboxStorage(createMemoryTokenStorage(), Date.now, (error) => {
@@ -150,8 +180,8 @@ export function createLinkHarness(options?: {
   const inboxWakes: InboxWakeReason[] = [];
   const heldLabels: string[][] = [];
   let commandCounter = 0;
-  const link = new RoomLinkImpl<TestState, TestCommand>({
-    codec: options?.codec ?? TEST_CODEC,
+  const link = new RoomLinkImpl<T, C>({
+    codec,
     api: client,
     lease: createRoomLease(),
     socketBaseUrl: 'wss://api.test',
@@ -185,24 +215,6 @@ export function createLinkHarness(options?: {
     outboxErrors,
     inboxWakes,
     heldLabels,
-    goLive: async (revision = 1) => {
-      const connected = link.connect(IDENTITY, new AbortController().signal);
-      await flush();
-      const socket = sockets.latest();
-      socket.serverOpen();
-      const sync = parseClientFrame(JSON.parse(socket.sent[0] ?? '{}'));
-      if (sync.type !== 'SYNC') throw new Error('Expected the first sent frame to be SYNC');
-      socket.serverSend({
-        type: 'SYNC_RESULT',
-        requestId: sync.requestId,
-        outcome: 'snapshot',
-        snapshot: snapshotAt(revision),
-      });
-      await connected;
-      // A live socket sends its first keepalive at once and the edge answers it; without the
-      // answer the harness socket would look dead to the link ten seconds into every test.
-      socket.serverSend(KEEPALIVE_RESPONSE);
-    },
   };
 }
 

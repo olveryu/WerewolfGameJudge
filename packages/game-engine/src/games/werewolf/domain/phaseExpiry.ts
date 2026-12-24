@@ -14,7 +14,6 @@
 
 import { type CommandContext, commit, type Decision, reject } from '../../../platform/engine';
 import { guardPhaseExpiry } from '../../../platform/room/phaseDeadline';
-import { sheriffDecisionSerial } from '../commands/sheriff';
 import type { WerewolfPublicCommand } from '../commands/types';
 import type { WerewolfDeadlinePhase, WerewolfEffect } from '../effects/types';
 import { isNightStepId } from '../roles/nightStepOrder';
@@ -64,12 +63,12 @@ export function readArmedDeadline(state: GameState): ArmedDeadline | null {
       const deadlineAt = election.deadline;
       return deadlineAt === undefined
         ? null
-        : { phase: election.phase, phaseRevision: sheriffDecisionSerial(election), deadlineAt };
+        : { phase: election.phase, phaseRevision: election.decisionSerial, deadlineAt };
     }
     if (election?.phase === 'result') {
       return {
         phase: 'sheriffResult',
-        phaseRevision: sheriffDecisionSerial(election),
+        phaseRevision: election.decisionSerial,
         deadlineAt: election.deadline,
       };
     }

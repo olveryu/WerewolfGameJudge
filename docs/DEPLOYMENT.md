@@ -111,15 +111,25 @@ Never join reused codes or assume that browser clocks agree.
    for checkpoints and `commandId` for a particular attempt and its replays.
    `room.sync.completed` describes an applied sync, not every broadcast. Compare
    revisions with subsequent `room.action.ready` or `room.action.blocked`. These
-   describe committed UI models for awaited controls, not visibility to a human.
-   Filter `event:room.interaction.checkpoint` directly in Logs for finer detail.
-   `mounted` means the action zone rendered, not that it was unobstructed. `confirm`
+   describe task eligibility, not visibility to a human. **玩家操作排查** in the same
+   panel includes `room.interaction.checkpoint` and its six interaction stages.
+   `mounted` means an entry rendered, not that it was unobstructed. `confirm`
    opens a confirmation, `guarded` records only the first tap during its 400 ms
    protection, and `armed` ends that protection. `reading` and `resume` distinguish
    reading from waiting for the host to restart audio. Join by the opaque `taskId`
    to the send, then by `commandId` to replays and settlement. A reload can lose
-   the local task reference; never infer a missed turn from a missing row. These
-   details stay outside the admin timeline's event filter.
+   the local task reference; never infer a missed turn from a missing row. Only
+   match within the same room instance and player. An ambiguous command stays
+   unlinked. The two-second timeline groups are display only, not correlations.
+   Inspect the last client checkpoint separately from the server decision. Offline
+   blocks and explicit delivery failures can flag a suspected obstruction; reading,
+   guard taps, rule refusals and silence cannot. Check loaded pages and source
+   errors before drawing conclusions. The **只看异常** filter retains the related
+   recovery steps in each matching task. `syncing` also occurs on a healthy
+   foreground return over the same socket. `connecting`, `hidden`, `backoff`,
+   `idle` and `closed` describe separate connection states. Only an explicit
+   `waiting` cause of `offline` produces a new offline action block; older
+   clients conflated non-live states. Cross-check older rows against link events.
    Narrated games distinguish batch preparation (`room.audio.started`) from the first
    clip starting (`room.audio.playbackStarted`), completion, acknowledgement request
    and confirmed success. `interrupted` means a deliberate background pause, not failure.
@@ -132,10 +142,36 @@ Never join reused codes or assume that browser clocks agree.
    replay from a new decision, `domainRejected` from success, and delivery to a socket
    from application by a browser. For abnormal closes use `roomCode = "1234" AND code = 1006`.
 
-All games share transport diagnostics. Action readiness covers narrated steps in
-Werewolf, Avalon and Secret Hitler, plus awaited room keys in those games, FibKing
-and Undercover. Custom drawing stages and optional controls are not an action
-readiness signal. High-frequency strokes, reactions, guesses and card claims aren't
+#### Coordinated room and diagnostics cutover
+
+The old strict admin decoder rejects new task IDs, `armed` checkpoints and new
+block reasons. The new decoder accepts older rows without task IDs. No dual
+protocol, feature switch, new telemetry or storage is assumed.
+
+1. **Before merge or release**, rehearse the [drain and recovery plan](room-decision-design.md#11-合并切换和恢复)
+   outside production. Stop affected creates and restarts, allow old games to finish,
+   then close admission and reconnects. Account for idle and reconnectable rooms,
+   queued commands, receipts, alarms and effects. Require verified drain or approved
+   disposition, not just zero active games. Close old admin tabs and block access to
+   room diagnostics **including the API** from already loaded pages. Site maintenance
+   alone leaves admin accessible. If these controls, drain or version checks cannot
+   be enforced, **do not merge or release**.
+2. Keep those restrictions throughout [CI](../.github/workflows/ci.yml):
+   `deploy-api-worker` first, then `deploy-frontend`. Publishing immutable assets
+   early is not a Web cutover. If either deployment fails or is skipped, stay closed.
+3. Verify the served Worker, HTML and assets match the candidate. Force a fresh
+   load of player and admin pages, including cached tabs and WeChat web-views.
+   With access restricted to verification clients, check new sessions, reconnect,
+   replay, old-page exclusion and diagnostics pagination with legacy rows, task IDs,
+   `armed` and link holds. Reopen only after the pair is verified.
+4. On failure close access again. Before new-format state is written, revert the
+   pair under the same restrictions, refresh caches and verify both clients.
+   After that boundary use a version that can read the new state or fix forward;
+   never force an old Worker to read it. Keep diagnostics restricted until the
+   restored decoder handles all rows returned by its Worker.
+
+All games share transport diagnostics. Readiness applies to declared room tasks,
+not to every optional control. High-frequency strokes, reactions, guesses and card claims aren't
 logged individually as ordinary successful commands. Missing evidence (offline client,
 expired data, filtering, quota or unsupported control) is **unknown**, not inactivity.
 
@@ -647,6 +683,10 @@ Production frontend deployment must use CI because URL rewriting, npm publicatio
 6. Open the merged Playwright report artifact or the GitHub Pages report for the run.
 
 ## Rollback
+
+For incompatible room or diagnostics changes, apply the
+[coordinated cutover boundaries](#coordinated-room-and-diagnostics-cutover)
+before using the individual rollback procedures below.
 
 ### Frontend
 

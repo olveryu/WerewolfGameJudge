@@ -30,6 +30,7 @@ export {
   parseDrawGuessPublicStats,
 } from './publicStats';
 export { DRAWGUESS_STATE_CODEC } from './state/codec';
+export { createDrawingDelta, decodeDrawingDelta } from './state/drawingDelta';
 export { parseDrawGuessState } from './state/parseState';
 export {
   DEFAULT_DRAWGUESS_CONFIG,

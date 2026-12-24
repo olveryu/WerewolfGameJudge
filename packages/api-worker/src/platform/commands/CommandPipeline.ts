@@ -43,6 +43,8 @@ export type CommandDispatch =
       readonly kind: 'decided';
       readonly diagnostic: CommandDiagnostic;
       readonly result: RoomCommandResult<RoomState>;
+      readonly delta?: object;
+      readonly revisionReceipt?: boolean;
       readonly isReplay: boolean;
       /** True when the authority must broadcast `result.snapshot` to the room. */
       readonly shouldBroadcast: boolean;
@@ -214,6 +216,7 @@ export class CommandPipeline {
         kind: 'decided',
         diagnostic: { ...diagnostic, revision: receipt.revision },
         result: replayResult(receipt.result, room, module),
+        revisionReceipt: module.supportsDelta && module.replaysCurrentState,
         isReplay: true,
         shouldBroadcast: false,
         commandType: null,
@@ -294,6 +297,7 @@ export class CommandPipeline {
       result,
       isReplay: false,
       shouldBroadcast: decision.broadcast === 'state',
+      delta: decision.delta,
       commandType: decision.commandType,
     };
   }

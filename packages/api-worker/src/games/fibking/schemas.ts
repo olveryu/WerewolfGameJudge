@@ -34,12 +34,13 @@ const publicCommandOptions = definePublicCommandOptions<FibPublicCommand>()([
   z.strictObject({ type: z.literal('fibking.roles.assign') }),
   z.strictObject({ type: z.literal('fibking.role.viewed'), roundId: z.string().min(1) }),
   z.strictObject({ type: z.literal('fibking.bots.markAllBotsViewed') }),
-  z.strictObject({ type: z.literal('fibking.game.begin') }),
+  z.strictObject({ type: z.literal('fibking.game.begin'), roundId: z.string().min(1) }),
   z.strictObject({
     type: z.literal('fibking.round.guess'),
+    roundId: z.string().min(1),
     seat: z.number().int().nonnegative(),
   }),
-  z.strictObject({ type: z.literal('fibking.round.reveal') }),
+  z.strictObject({ type: z.literal('fibking.round.reveal'), roundId: z.string().min(1) }),
 ]);
 
 export const fibPublicCommandSchema: z.ZodType<FibPublicCommand> = z.discriminatedUnion(

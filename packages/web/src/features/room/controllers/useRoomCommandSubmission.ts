@@ -142,12 +142,15 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
       const message = getFailureMessage(result);
       const title = `${label}失败`;
       if (result.kind === 'undelivered' || result.kind === 'unavailable') {
-        roomScreenLog.warn('room operation not delivered', { reason });
+        roomScreenLog.warn('room operation not delivered', { reason, commandId: result.commandId });
         presentRoomCommandFailure(title, result, message);
         if (rethrow) throw new RoomCommandUndeliveredError(reason);
         return false;
       }
-      roomScreenLog.warn('room operation rejected', { reason });
+      roomScreenLog.warn('room operation rejected', {
+        outcome: result.kind,
+        commandId: result.commandId,
+      });
       if (isRoomGoneFailure(result)) {
         presentRoomCommandFailure(title, result, message);
         return false;

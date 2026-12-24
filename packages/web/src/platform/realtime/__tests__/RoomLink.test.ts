@@ -629,9 +629,10 @@ describe('RoomLink commands', () => {
       await harness.goLive();
       const firstSocket = harness.sockets.latest();
       const record = captureRoomEvents();
+      const taskId = crypto.randomUUID();
       const decision = harness.link.dispatch(
         { type: 'test.increment', amount: 5 },
-        { controlledSeat: null, label: '持久', durable: true, taskId: 'opaque-task' },
+        { controlledSeat: null, label: '持久', durable: true, taskId },
       );
       await flush();
       expect(commandFrameSent(firstSocket).commandId).toBe('cmd-1');
@@ -666,10 +667,11 @@ describe('RoomLink commands', () => {
       expect(
         record.mock.calls.map(([, event]) => event).filter((event) => 'commandId' in event),
       ).toEqual([
-        { type: 'room.command.sent', commandId: 'cmd-1', taskId: 'opaque-task' },
-        { type: 'room.command.replayed', commandId: 'cmd-1', taskId: 'opaque-task' },
+        { type: 'room.command.sent', commandId: 'cmd-1', taskId },
+        { type: 'room.command.replayed', commandId: 'cmd-1', taskId },
         {
           type: 'room.command.settled',
+          taskId,
           commandId: 'cmd-1',
           outcome: 'success',
           revision: 2,
@@ -726,6 +728,39 @@ describe('RoomLink commands', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('reports a restored protocol failure by opaque identifiers without the original exception', async () => {
+    const harness = createLinkHarness();
+    const taskId = crypto.randomUUID();
+    harness.outboxStorage.save({
+      roomCode: '1234',
+      roomId: 'room-id-1234',
+      userId: 'host-user',
+      commandId: 'restored',
+      command: { type: 'test.increment', amount: 1 },
+      controlledSeat: null,
+      label: 'private-choice',
+      createdAtMs: Date.now(),
+      taskId,
+    });
+    const report = vi.spyOn(realtimeLog, 'error');
+    await harness.goLive();
+    await flush();
+    harness.sockets.latest().serverSend({
+      type: 'COMMAND_RESULT',
+      commandId: 'restored',
+      outcome: 'decided',
+      result: committedResult('private-mismatch', 2),
+    });
+    await flush();
+    expect(harness.outboxErrors).toEqual([new Error('Restored room command failed: protocol')]);
+    expect(report).toHaveBeenCalledWith(
+      'restored command failed',
+      { commandId: 'restored', taskId, reason: 'protocol' },
+      harness.outboxErrors[0],
+    );
+    expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
   });
 
   it('does not send or register a durable intent when its first save fails', async () => {
@@ -796,9 +831,10 @@ describe('RoomLink commands', () => {
       const record = captureRoomEvents();
       const first = createLinkHarness();
       await first.goLive();
+      const taskId = crypto.randomUUID();
       const pending = first.link.dispatch(
         { type: 'test.increment', amount: 9 },
-        { controlledSeat: null, label: '持久', durable: true },
+        { controlledSeat: null, label: '持久', durable: true, taskId },
       );
       await flush();
       const sent = commandFrameSent(first.sockets.latest());
@@ -829,6 +865,7 @@ describe('RoomLink commands', () => {
       expect(record).toHaveBeenCalledWith(expect.anything(), {
         type: 'room.command.replayed',
         commandId: sent.commandId,
+        taskId,
       });
       socket.serverSend({
         type: 'COMMAND_RESULT',

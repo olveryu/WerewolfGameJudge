@@ -24,8 +24,9 @@ export function useSecrethitlerNightInteraction(input: {
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<SecrethitlerView, SecrethitlerPublicCommand>['submit'];
   readonly narration: UseStepInteractionInput['narration'];
+  readonly isReadingRoomInformation?: boolean;
   readonly commands: UseStepInteractionInput['commands'];
-  readonly hasPendingDurable: boolean;
+  readonly connection: UseStepInteractionInput['connection'];
 }): StepInteraction {
   const { state, effectiveSeat } = input;
   return useStepInteraction({
@@ -51,7 +52,8 @@ export function useSecrethitlerNightInteraction(input: {
         },
       ),
     narration: input.narration,
+    isReadingRoomInformation: input.isReadingRoomInformation,
     commands: input.commands,
-    hasPendingDurable: input.hasPendingDurable,
+    connection: input.connection,
   });
 }

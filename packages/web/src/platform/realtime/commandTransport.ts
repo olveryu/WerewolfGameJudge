@@ -9,11 +9,18 @@
  * No retry here: delivery policy belongs to `CommandOutbox`. The result's command ID must
  * equal the request's; a mismatch is a protocol violation and rejects the send.
  */
-import { RoomCommandProtocolError } from '@game-judge/game-engine/platform/protocol/commandResult';
-import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import {
+  createRoomCommandResult,
+  RoomCommandProtocolError,
+} from '@game-judge/game-engine/platform/protocol/commandResult';
+import type {
+  BaseGameState,
+  RoomSnapshot,
+} from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import {
   type CommandResultFrame,
   createCommandFrame,
+  type RevisionReceipt,
 } from '@game-judge/game-engine/platform/realtime/protocol';
 
 import { API_TIMEOUT_MS } from '@/config/api';
@@ -39,6 +46,9 @@ export interface CommandTransport<TState extends BaseGameState<string>> {
   retainGeneration(generation: number | null): void;
   /** Route one COMMAND_RESULT frame to its waiting send. Unknown IDs are ignored. */
   deliver(frame: CommandResultFrame<TState>): void;
+  /** A compact decision waits on this same pending send until its version is available. */
+  receiveReceipt(frame: RevisionReceipt, snapshot: RoomSnapshot<TState> | null): boolean;
+  advance(snapshot: RoomSnapshot<TState>): void;
 }
 
 interface WebSocketCommandTransportTimers {
@@ -47,6 +57,7 @@ interface WebSocketCommandTransportTimers {
 }
 
 interface PendingSend<TState extends BaseGameState<string>> {
+  receipt?: RevisionReceipt;
   readonly generation: number;
   readonly signal: AbortSignal;
   readonly onAbort: () => void;
@@ -117,6 +128,37 @@ class WebSocketCommandTransport<
       if (pending.generation === generation) continue;
       this.#settle(commandId, { kind: 'undelivered', commandId, cause: 'network' });
     }
+  }
+
+  receiveReceipt(frame: RevisionReceipt, snapshot: RoomSnapshot<TState> | null): boolean {
+    const pending = this.#pending.get(frame.commandId);
+    if (!pending) return false;
+    pending.receipt = frame;
+    if (!snapshot || snapshot.revision < frame.revision) return true;
+    this.#finishReceipt(frame, snapshot);
+    return false;
+  }
+
+  advance(snapshot: RoomSnapshot<TState>): void {
+    for (const { receipt } of this.#pending.values()) {
+      if (receipt && receipt.revision <= snapshot.revision) this.#finishReceipt(receipt, snapshot);
+    }
+  }
+
+  #finishReceipt(receipt: RevisionReceipt, snapshot: RoomSnapshot<TState>): void {
+    const { commandId, decision } = receipt;
+    this.deliver({
+      type: 'COMMAND_RESULT',
+      commandId,
+      outcome: 'decided',
+      result: createRoomCommandResult({
+        kind: 'committed',
+        commandId,
+        outcome: decision,
+        revision: snapshot.revision,
+        state: snapshot.state,
+      }),
+    });
   }
 
   deliver(frame: CommandResultFrame<TState>): void {

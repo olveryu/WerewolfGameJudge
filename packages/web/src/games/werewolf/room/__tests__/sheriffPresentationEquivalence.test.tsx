@@ -105,6 +105,7 @@ const SCENARIOS: {
     name: 'registration',
     election: {
       phase: 'registration',
+      decisionSerial: 1,
       registeredSeats: [1, 2],
       withdrawnSeats: [],
       completedRounds: [],
@@ -114,6 +115,7 @@ const SCENARIOS: {
     name: 'candidate speech with a withdrawal',
     election: {
       phase: 'candidateSpeech',
+      decisionSerial: 2,
       registeredSeats: [2, 5, 9],
       withdrawnSeats: [9],
       // No closed round exists yet at this phase in a real election: the
@@ -129,6 +131,7 @@ const SCENARIOS: {
     name: 'open first vote',
     election: {
       phase: 'firstVote',
+      decisionSerial: 3,
       registeredSeats: [2, 5],
       withdrawnSeats: [],
       completedRounds: [],
@@ -141,6 +144,7 @@ const SCENARIOS: {
     name: 'runoff speech',
     election: {
       phase: 'runoffSpeech',
+      decisionSerial: 5,
       registeredSeats: [2, 5, 9],
       withdrawnSeats: [9],
       completedRounds: [FIRST_ROUND],
@@ -153,6 +157,7 @@ const SCENARIOS: {
     name: 'completed election, first-round win',
     election: {
       phase: 'completed',
+      decisionSerial: 8,
       registeredSeats: [2, 5],
       withdrawnSeats: [],
       completedRounds: [FIRST_ROUND],
@@ -163,6 +168,7 @@ const SCENARIOS: {
     name: 'completed election, runoff win',
     election: {
       phase: 'completed',
+      decisionSerial: 8,
       registeredSeats: [2, 5],
       withdrawnSeats: [],
       completedRounds: [FIRST_ROUND, RUNOFF_ROUND],
@@ -173,6 +179,7 @@ const SCENARIOS: {
     name: 'completed election, no sheriff',
     election: {
       phase: 'completed',
+      decisionSerial: 8,
       registeredSeats: [2, 5],
       withdrawnSeats: [],
       completedRounds: [FIRST_ROUND],
@@ -191,6 +198,7 @@ describe('sheriff presentation equivalence', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND, RUNOFF_ROUND],
@@ -262,6 +270,7 @@ describe('sheriff presentation equivalence', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND],
@@ -272,6 +281,7 @@ describe('sheriff presentation equivalence', () => {
     const mutated = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND],
@@ -300,6 +310,7 @@ describe('sheriff presentation equivalence', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND, RUNOFF_ROUND],
@@ -314,6 +325,7 @@ describe('sheriff presentation equivalence', () => {
     const reordered = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [RUNOFF_ROUND, FIRST_ROUND],

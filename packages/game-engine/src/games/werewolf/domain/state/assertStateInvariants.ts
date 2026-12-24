@@ -345,6 +345,9 @@ function assertSheriffElection(state: GameState): void {
     fail(`sheriffElection exists during ${state.status}`);
   }
 
+  if (!Number.isSafeInteger(election.decisionSerial) || election.decisionSerial < 1) {
+    fail('invalid sheriff decision serial');
+  }
   assertOccupiedSeats(state, election.registeredSeats, 'registered sheriff candidates');
   assertUniqueSeats(election.withdrawnSeats, 'withdrawn sheriff candidates');
   for (const seat of election.withdrawnSeats) {

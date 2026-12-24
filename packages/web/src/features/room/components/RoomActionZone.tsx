@@ -38,6 +38,7 @@ import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
+import { useMountedTasks } from '../hooks/useRoomTasks';
 import type { RoomInteractionTask } from '../model/RoomShellModel';
 import {
   AbilityStatus,
@@ -692,13 +693,13 @@ function ZoneInteraction({
 
 /** Renders the projected zone; nothing at all while the game asks nothing of the viewer. */
 export function RoomActionZone({
-  task,
+  tasks,
   seats,
   zone,
   onKeyPress,
   placement,
 }: {
-  readonly task?: RoomInteractionTask;
+  readonly tasks?: readonly RoomInteractionTask[];
   readonly seats: RoomSeatDataSource;
   readonly zone: RoomActionZoneModel;
   readonly onKeyPress: (key: RoomZonePressable) => void;
@@ -708,14 +709,21 @@ export function RoomActionZone({
    */
   readonly placement: 'dock' | 'side';
 }) {
-  const mountedScope = task?.ready && zone.kind !== 'absent' ? task.scope : null;
-  const reported = useRef<string | null>(null);
-  const mounted = useEffectEvent(() => task?.report('mounted'));
-  useEffect(() => {
-    if (reported.current === mountedScope) return;
-    reported.current = mountedScope;
-    if (mountedScope !== null) mounted();
-  }, [mountedScope]);
+  const entries =
+    zone.kind === 'absent'
+      ? []
+      : [
+          ...zone.lookups,
+          ...(zone.kind === 'choices' ? zone.sections.flatMap((section) => section.keys) : []),
+        ];
+  useMountedTasks(
+    tasks?.filter(
+      (task) =>
+        entries.some((key) => task.zoneIds.includes(key.id)) ||
+        (task.entry === 'step' &&
+          (zone.kind === 'interaction' || (zone.kind === 'choices' && zone.seatHint !== null))),
+    ),
+  );
   if (zone.kind === 'absent') return null;
   return (
     <div

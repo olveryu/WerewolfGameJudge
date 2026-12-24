@@ -57,12 +57,19 @@ export interface RoomControlledSeatModel {
 
 export interface RoomInteractionTask {
   readonly scope: string;
+  readonly entry: 'seat' | 'result' | 'step' | 'zone' | 'stage';
+  readonly zoneIds: readonly string[];
+  readonly commands: readonly string[];
   readonly ready: boolean;
+  readonly canSelect: boolean;
+  readonly canView: () => boolean;
+  readonly isCurrent: () => boolean;
+  readonly begin: () => string | null;
   readonly report: (stage: 'mounted' | 'confirm' | 'guarded' | 'armed') => void;
 }
 
 export interface RoomShellModel {
-  readonly interactionTask?: RoomInteractionTask;
+  readonly interactionTasks?: readonly RoomInteractionTask[];
   readonly roomCode: string;
   /**
    * The room's key group (`useReadyRoomSession` `commands`): `RoomShell` provides it to every

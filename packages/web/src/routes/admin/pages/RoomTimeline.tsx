@@ -34,6 +34,7 @@ import {
   type RoomTimeline,
   type TimelineRow,
 } from '@/features/admin/model/roomDiagnostics';
+import { inspectRoomTasks } from '@/features/admin/model/roomTaskHistory';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import {
   fetchRoomDiagnosticsPage,
@@ -263,7 +264,11 @@ function TimelineBody({
   const [beijing, setBeijing] = useState(false);
   const [player, setPlayer] = useState('all');
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const entries = buildEntries(timeline);
+  const selected = player === 'all' ? undefined : player;
+  const entries = buildEntries(timeline, selected);
+  const tasks = inspectRoomTasks(timeline, selected).filter(
+    (task) => !onlyAnomalies || task.anomaly,
+  );
   const anomalies = entries.filter((entry) => entry.anomaly).length;
   const sources = [
     ['client', timeline.client],
@@ -281,11 +286,7 @@ function TimelineBody({
     if (known === undefined) return `玩家 ${userId.slice(-6)}`;
     return known.displayName ?? '匿名玩家';
   };
-  const shown = entries.filter(
-    (entry) =>
-      (!onlyAnomalies || entry.anomaly) &&
-      (player === 'all' || entry.rows.some((row) => row.userId === player)),
-  );
+  const shown = entries.filter((entry) => !onlyAnomalies || entry.anomaly);
   const zone = beijing ? BEIJING : undefined;
   const format = timeFormat(zone);
   const failed = sources.flatMap(([source, reading]) =>
@@ -382,7 +383,7 @@ function TimelineBody({
             hue="error"
             data-testid={TESTIDS.adminRoomTimelineAnomaliesOnly}
             pressed={onlyAnomalies}
-            disabled={anomalies === 0}
+            disabled={!onlyAnomalies && anomalies === 0}
             onClick={() => setOnlyAnomalies(!onlyAnomalies)}
           >
             只看异常 {anomalies}
@@ -397,6 +398,14 @@ function TimelineBody({
             服务端
           </span>
         </div>
+        {tasks.length > 0 && (
+          <TaskHistory
+            tasks={tasks}
+            nameOf={nameOf}
+            format={format}
+            incomplete={failed.length > 0 || partial.length > 0}
+          />
+        )}
         {shown.length === 0 ? (
           <p className="admin-empty admin-timeline-empty">
             {entries.length === 0
@@ -481,10 +490,111 @@ function TimelineBody({
           </ol>
         )}
         <p className="admin-timeline-note">
-          「可以操作」不代表玩家已看到，「推送状态」不代表手机已同步。
+          挂载或可以操作不代表玩家已看到，推送不代表手机已同步。缺少实例、玩家或任务关联的记录只看时间线，不能据此判断卡死。
         </p>
       </div>
     </KeyGroupProvider>
+  );
+}
+
+function TaskHistory({
+  tasks,
+  nameOf,
+  format,
+  incomplete,
+}: {
+  readonly tasks: ReturnType<typeof inspectRoomTasks>;
+  readonly nameOf: (userId: string) => string;
+  readonly format: TimeFormat;
+  readonly incomplete: boolean;
+}) {
+  const suspects = tasks.filter((task) => task.suspect).length;
+  return (
+    <div className="admin-timeline-tasks" role="group" aria-label="玩家操作排查">
+      <strong>
+        玩家操作排查 · {tasks.length} 项{suspects > 0 ? ` · 疑似卡点 ${suspects} 项` : ''}
+      </strong>
+      <p className="admin-timeline-note">
+        {incomplete ? '日志尚不完整。' : ''}仅显示已读记录，不代表实时状态。两端时钟可能不同，按命令
+        ID 核对裁决。
+      </p>
+      {tasks.map((task) => {
+        const date = new Date(task.last.time);
+        return (
+          <div className="admin-timeline-task" key={task.key}>
+            <Disclosure
+              variant="header"
+              name={null}
+              testId={null}
+              defaultOpen={false}
+              header={() => (
+                <span className="admin-timeline-task-summary">
+                  <strong>
+                    <bdi>{nameOf(task.userId)}</bdi> · 任务 {task.taskId.slice(-8)}
+                  </strong>
+                  <span className="admin-timeline-note">
+                    实例 {task.roomId.slice(-8)} ·{' '}
+                    <time dateTime={date.toISOString()}>
+                      {format.day.format(date)} {format.time.format(date)}
+                    </time>
+                  </span>
+                  {task.gate && <span>{task.gate}</span>}
+                  <span>客户端最后记录：{task.lastHeadline}</span>
+                  {task.results.map((result) => (
+                    <span key={result.commandId} data-tone={result.suspect ? 'error' : undefined}>
+                      命令 {result.commandId.slice(-8)} · {result.text}
+                    </span>
+                  ))}
+                  {task.ambiguous && <span>命令归属不唯一，未关联服务端记录</span>}
+                </span>
+              )}
+            >
+              <p className="admin-timeline-note admin-timeline-mono">
+                玩家尾号 <bdi>{task.userId.slice(-6)}</bdi> · 房间实例 {task.roomId} · 任务 ID{' '}
+                {task.taskId}
+              </p>
+              <TaskEvidence label="操作与确认过程" rows={task.client} format={format} />
+              {task.server.length > 0 && (
+                <TaskEvidence label="关联的服务端记录" rows={task.server} format={format} />
+              )}
+            </Disclosure>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TaskEvidence({
+  rows,
+  label,
+  format,
+}: {
+  readonly rows: readonly TimelineRow[];
+  readonly label: string;
+  readonly format: TimeFormat;
+}) {
+  return (
+    <>
+      <strong>{label}</strong>
+      <ol aria-label={label}>
+        {rows.map((row) => {
+          const date = new Date(row.time);
+          return (
+            <li key={row.key}>
+              <time dateTime={date.toISOString()}>
+                {format.time.format(date)}.{String(date.getMilliseconds()).padStart(3, '0')}
+              </time>
+              {' · '}
+              {headline(row)}
+              {row.revision != null && ` · 版本 ${row.revision}`}
+              {row.cause && ` · ${causeName(row.cause)}`}
+              {row.commandId && <span className="admin-timeline-mono"> · {row.commandId}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 
@@ -529,6 +639,9 @@ function RowDetails({
         if (row.phase != null) facts.push(['连接阶段', phaseName(row.phase)]);
         if (row.cause != null) facts.push(['原因', causeName(row.cause)]);
         if (row.reason != null) facts.push(['受阻原因', blockReasonName(row.reason)]);
+        if (row.stage !== undefined) facts.push(['交互阶段', headline(row)]);
+        if (row.taskId !== undefined) facts.push(['任务 ID', row.taskId]);
+        if (row.roomId != null) facts.push(['房间实例', row.roomId]);
         if (row.outcome != null) facts.push(['结果', outcomeName(row.outcome)]);
         if (row.code !== undefined) facts.push(['关闭码', String(row.code)]);
         if (row.revision != null) facts.push(['版本', String(row.revision)]);

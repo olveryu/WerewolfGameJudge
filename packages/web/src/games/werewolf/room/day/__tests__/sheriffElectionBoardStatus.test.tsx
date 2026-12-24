@@ -131,6 +131,7 @@ describe('sheriff election board status registration secrecy', () => {
       rules: { isSheriffElectionEnabled: true },
       sheriffElection: {
         phase: 'registration',
+        decisionSerial: 1,
         registeredSeats: [1, 3, 5],
         withdrawnSeats: [],
         completedRounds: [],

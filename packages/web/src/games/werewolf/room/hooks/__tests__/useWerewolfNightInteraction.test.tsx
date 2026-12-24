@@ -46,7 +46,7 @@ function renderNight(step: StepPresentation, isAudioPlaying = false) {
       narration: { isAudioPlaying, isResumeDue: false },
       isReadingRoomInformation: false,
       commands: testKeyGroup(),
-      hasPendingDurable: false,
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
     }),
   );
 }
@@ -96,7 +96,7 @@ describe('Werewolf step portrait for the host controlling a seat', () => {
         narration: { isAudioPlaying: false, isResumeDue: false },
         isReadingRoomInformation: false,
         commands: testKeyGroup(),
-        hasPendingDurable: false,
+        connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
       }),
     );
   }

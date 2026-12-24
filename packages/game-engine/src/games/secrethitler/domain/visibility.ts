@@ -184,9 +184,8 @@ function getPublicVoteResult(state: SecrethitlerState): SecrethitlerViewModel['p
 }
 
 /**
- * Builds a viewer-cropped projection. Secret ballots, unrevealed legislative
- * hands, faction lists, investigation results and policy previews never cross
- * this boundary.
+ * Derives the local display from the shared snapshot. The viewer's role controls
+ * which ballots, hands, faction lists, investigation results and previews appear.
  */
 export function getSecrethitlerPersonalView(
   state: SecrethitlerState,

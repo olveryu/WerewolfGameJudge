@@ -20,6 +20,7 @@ import type { RoomNarrationState } from '@/features/room/model/audioPlaybackLock
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
+import type { LinkStatus } from '@/platform/realtime/types';
 import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -114,6 +115,7 @@ function renderStepInteraction(
     readonly isReadingRoomInformation?: boolean;
     readonly draftIdentity?: { readonly userId: string; readonly roomId: string };
     readonly hasPendingDurable?: boolean;
+    readonly status?: LinkStatus;
   } = {},
 ) {
   const submit = vi.fn<(submission: StepSubmission) => Promise<boolean>>().mockResolvedValue(true);
@@ -145,7 +147,10 @@ function renderStepInteraction(
           ? {}
           : { isReadingRoomInformation: options.isReadingRoomInformation }),
         commands: testKeyGroup(flight),
-        hasPendingDurable: options.hasPendingDurable ?? false,
+        connection: {
+          status: options.status ?? { kind: 'live' },
+          pendingDurableCount: options.hasPendingDurable ? 1 : 0,
+        },
         resolvePortrait: portraitOf,
       }),
     { initialProps: { currentPresentation: presentation, flight: IDLE_KEY_GROUP_FLIGHT } },
@@ -195,7 +200,7 @@ describe('useStepInteraction', () => {
           submit,
           narration: IDLE_NARRATION,
           commands: testKeyGroup(),
-          hasPendingDurable: false,
+          connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
           resolvePortrait: portraitOf,
         }),
       { initialProps: 'room:1:0' },
@@ -575,6 +580,32 @@ describe('useStepInteraction', () => {
     ).toBe('ready');
   });
 
+  it.each([
+    [{ kind: 'syncing' }, 'syncing'],
+    [{ kind: 'connecting', attempt: 2 }, 'connecting'],
+    [{ kind: 'waiting', cause: 'offline', attempt: 1, nextRetryAtMs: null }, 'offline'],
+    [{ kind: 'waiting', cause: 'hidden', attempt: 1, nextRetryAtMs: null }, 'hidden'],
+    [{ kind: 'waiting', cause: 'backoff', attempt: 1, nextRetryAtMs: 500 }, 'backoff'],
+  ] as const)('blocks result acknowledgement during %o with its real reason', (status, reason) => {
+    const { result } = renderStepInteraction([], {
+      status,
+      presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
+    });
+    expect(keyLook(interactionOf(result, 'notice').acknowledgeKey)).toBe('disabled');
+    expect(result.current.readiness).toBe(reason);
+  });
+
+  it('allows local reading but not action selection or acknowledgement during foreground sync', async () => {
+    const { result, submit } = renderStepInteraction([DIRECT, VIEW], {
+      status: { kind: 'syncing' },
+    });
+    expect(roomKeyState(result.current.actions[0])?.kind).toBe('blocked');
+    pressRoomAction(result.current.actions[1]);
+    await act(() => pressKey(interactionOf(result, 'confirm').confirmKey));
+    expect(keyLook(interactionOf(result, 'notice').acknowledgeKey)).toBe('disabled');
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it('holds the step keys while a durable command is still pending', () => {
     const { result } = renderStepInteraction([], {
       presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
@@ -635,7 +666,7 @@ describe('useStepInteraction step portrait', () => {
         submit: vi.fn().mockResolvedValue(true),
         narration: IDLE_NARRATION,
         commands: testKeyGroup(),
-        hasPendingDurable: false,
+        connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
         resolvePortrait: portraitOf,
       }),
     );
