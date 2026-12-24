@@ -102,6 +102,9 @@ Page({
             self.setData({ url: url })
           }, 100)
         }
+      },
+      fail: function () {
+        self.setData({ networkHint: '无法检测网络状态，请稍后重试', showRetry: true })
       }
     })
   },

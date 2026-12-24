@@ -67,8 +67,8 @@
   gap: var(--space-small);
   margin-inline: calc(var(--space-large) * -1);
   padding: var(--space-small) var(--space-large);
-  border-bottom: var(--border-width) solid var(--color-border-light);
-  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-pine);
+  background: var(--surface-panel-texture) var(--color-surface);
 }
 
 .admin-timeline-legend {
@@ -127,6 +127,7 @@
 }
 
 .admin-timeline-day {
+  border-inline-start: var(--border-width-highlight) solid var(--color-pine);
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -167,7 +168,7 @@
 }
 
 .admin-timeline-row[data-expanded='true'] {
-  --timeline-row-tint: var(--color-surface-hover);
+  --timeline-row-tint: var(--color-primary-a6);
 }
 
 .admin-timeline-row[data-anomaly='true'] {
@@ -190,6 +191,7 @@
 }
 
 .admin-timeline-time {
+  font-family: var(--font-family-mono);
   grid-area: time;
   color: var(--color-text-muted);
   font-size: var(--font-caption);

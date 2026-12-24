@@ -1,4 +1,5 @@
 .loading-screen {
+  background: var(--surface-panel-texture) var(--color-background);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -63,7 +64,8 @@
 }
 
 .loading-screen-error {
-  color: var(--color-error);
+  color: var(--color-error-text);
+  background: var(--fold-wash);
 }
 
 .loading-screen-actions {

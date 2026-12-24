@@ -56,6 +56,14 @@
   font-weight: var(--weight-medium);
 }
 
+.connection-bar[data-pending='true'] .connection-bar-text {
+  color: var(--color-pine);
+}
+
+.connection-bar[data-pending='true'] .connection-bar-text svg {
+  background: var(--color-pine);
+}
+
 .connection-bar-progress {
   position: absolute;
   right: 0;

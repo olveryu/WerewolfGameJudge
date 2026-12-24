@@ -1,7 +1,9 @@
 import './MaintenancePage.css';
 
+import pines from '@/assets/journal/pines.svg';
 import { Button } from '@/components/Button';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
@@ -48,7 +50,8 @@ export function MaintenancePage({
         <span className="maintenance-star maintenance-star-two" aria-hidden />
         <span className="maintenance-star maintenance-star-three" aria-hidden />
       </div>
-      <div className="maintenance-card">
+      <div className="maintenance-card ink-scene">
+        <InkWash src={pines} className="ink-landscape" />
         <span className="maintenance-eyebrow">中场休息 · 很快再见</span>
         <h1>系统维护中</h1>
         <p className="maintenance-description">{configuration.message}</p>

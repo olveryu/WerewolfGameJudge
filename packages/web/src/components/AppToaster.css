@@ -21,7 +21,7 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-tight) var(--radius-inset);
   border-inline-start: var(--border-width-highlight) solid var(--color-primary);
-  font-family: var(--font-family-print);
+  font-family: var(--font-family-system);
   background: var(--color-surface);
   background-image: var(--surface-card-texture);
   color: var(--color-text);

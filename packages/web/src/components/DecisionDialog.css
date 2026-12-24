@@ -75,6 +75,7 @@
 }
 
 .decision-dialog-subtitle {
+  font-family: var(--font-family-system);
   margin: calc(-1 * var(--space-small)) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--font-body);
