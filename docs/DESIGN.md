@@ -136,8 +136,15 @@ arrow distinguish open from closed without competing with the art.
   separate from the team track. Keep the canvas white, colour samples accurate and
   symbol targets clear. Give the winner emphasis without hiding the remaining ranks.
 - **Support:** distinguish waiting, offline and retry on the original launch art.
+  Keep the moon and wolf visible above the status, explanation and native retry key.
+  Show recovery only while entry is still pending, never on a delay.
+  Recovery and retry share one entry path. A later network event supersedes an earlier
+  check; neither a pending login nor a mounted web-view is restarted on reconnection.
   Keep diagnostics in system type with readable timestamps, source, filters and raw
-  details. Reserve red annotations for exceptions.
+  details. Pair each source count with its legend, and show the exception count on its
+  filter. Mark exceptions in words as well as in red.
+  Use the full phone page for diagnostics and the existing side panel on desktop.
+  Show the room number in the summary and use the selected time zone throughout.
 
 ### Shared presentation
 

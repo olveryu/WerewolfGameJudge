@@ -10,12 +10,14 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
 import { Disclosure } from '@/components/Disclosure';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
-import { PanelDialog, PanelDialogSelectBar } from '@/components/PanelDialog';
+import { PanelDialog } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
+import { OptionSelect } from '@/components/Select';
+import { isSheetDocked } from '@/components/sheetSize';
 import type { AdminRoomPlayer } from '@/features/admin/model/adminContracts';
 import {
   blockReasonName,
@@ -43,6 +45,7 @@ import {
 } from '@/features/admin/services/adminApi';
 import { gameDisplayName } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
+import { useViewportWidth } from '@/theme/windowClass';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 
@@ -158,6 +161,13 @@ function useSourcePages(target: RoomDiagnosisTarget, source: RoomLogSource, unti
   };
 }
 
+interface DiagnosisRoom {
+  readonly gameType: GameType;
+  readonly participantCount: number;
+  readonly createdAt: string;
+}
+
+/** Open the selected room's timeline as a phone page or a desktop detail panel. */
 export function RoomTimelinePanel({
   target,
   room,
@@ -167,11 +177,7 @@ export function RoomTimelinePanel({
 }: {
   readonly target: RoomDiagnosisTarget;
   /** The room row it was opened from; null when looked up by code (the room may be gone). */
-  readonly room: {
-    readonly gameType: GameType;
-    readonly participantCount: number;
-    readonly createdAt: string;
-  } | null;
+  readonly room: DiagnosisRoom | null;
   readonly open: boolean;
   readonly onClose: () => void;
   readonly onExitComplete: () => void;
@@ -186,18 +192,13 @@ export function RoomTimelinePanel({
     ),
     enabled: room !== null,
   });
-  const local = timeFormat(undefined);
-  const subtitle =
-    room === null
-      ? '近 7 天，可能包含同号的其他房间'
-      : `${gameDisplayName(room.gameType)} · ${room.participantCount} 人 · ${local.day.format(new Date(room.createdAt))} ${local.time.format(new Date(room.createdAt)).slice(0, 5)} 建房起`;
+  const phone = isSheetDocked(useViewportWidth());
   return (
     <PanelDialog
       open={open}
-      title={`#${target.roomCode} 房间诊断`}
-      subtitle={subtitle}
-      height="expandable"
-      presentation="side"
+      title="房间诊断"
+      height={phone ? 'page' : 'expandable'}
+      presentation={phone ? 'sheet' : 'side'}
       unsavedChanges={null}
       onClose={onClose}
       onExitComplete={onExitComplete}
@@ -210,6 +211,8 @@ export function RoomTimelinePanel({
           <AsyncBoundary query={server.boundary}>
             {(serverReading) => (
               <TimelineBody
+                room={room}
+                roomCode={target.roomCode}
                 timeline={{ client: clientReading, server: serverReading }}
                 earlierFailures={{
                   client: client.earlierFailure,
@@ -243,12 +246,16 @@ export function RoomTimelinePanel({
 }
 
 function TimelineBody({
+  room,
+  roomCode,
   timeline,
   earlierFailures,
   players,
   reread,
   readEarlier,
 }: {
+  readonly room: DiagnosisRoom | null;
+  readonly roomCode: string;
   readonly timeline: RoomTimeline;
   /** Per source, why its latest earlier page could not be read. */
   readonly earlierFailures: Readonly<Record<RoomLogSource, string | null>>;
@@ -288,6 +295,7 @@ function TimelineBody({
   );
   const zone = beijing ? BEIJING : undefined;
   const format = timeFormat(zone);
+  const created = room === null ? null : new Date(room.createdAt);
   const failed = sources.flatMap(([source, reading]) =>
     reading.status === 'ok' ? [] : [`${SOURCE_NAME[source]}日志${SOURCE_FAILURE[reading.status]}`],
   );
@@ -302,18 +310,56 @@ function TimelineBody({
   return (
     <KeyGroupProvider group={keys}>
       <div className="admin-timeline">
-        {userIds.length > 0 && (
-          <PanelDialogSelectBar
-            label="玩家"
-            name="诊断玩家"
-            value={player}
-            onChange={setPlayer}
-            options={[
-              { value: 'all', label: '全部玩家' },
-              ...userIds.map((userId) => ({ value: userId, label: nameOf(userId) })),
-            ]}
-          />
-        )}
+        <div className="admin-timeline-room">
+          <strong>
+            #{roomCode} · {room === null ? '按房号查询' : gameDisplayName(room.gameType)}
+          </strong>
+          {room !== null && <strong>{room.participantCount} 人</strong>}
+          <span>
+            {created === null
+              ? '近 7 天，可能包含同号的其他房间'
+              : `${format.day.format(created)} · ${format.time.format(created).slice(0, 5)} ${beijing ? '北京时间' : '本地时间'}建房`}
+          </span>
+        </div>
+        <search className="admin-timeline-filters" aria-label="筛选诊断记录">
+          {userIds.length > 0 && (
+            <div className="admin-timeline-player">
+              <OptionSelect
+                label="玩家"
+                name="诊断玩家"
+                value={player}
+                onChange={setPlayer}
+                options={[
+                  { value: 'all', label: '全部玩家' },
+                  ...userIds.map((userId) => ({ value: userId, label: nameOf(userId) })),
+                ]}
+              />
+            </div>
+          )}
+          <Pressable
+            data-testid={TESTIDS.adminRoomTimelineAnomaliesOnly}
+            aria-pressed={onlyAnomalies}
+            disabled={anomalies === 0 && !onlyAnomalies}
+            onClick={() => setOnlyAnomalies(!onlyAnomalies)}
+          >
+            <span className="admin-timeline-exceptions">
+              <span className={onlyAnomalies ? 'ink-circle' : undefined}>只看异常 {anomalies}</span>
+            </span>
+          </Pressable>
+        </search>
+        <div className="admin-timeline-legend">
+          {sources.map(([source, reading]) => (
+            <div className="admin-timeline-source" key={source}>
+              <span className="admin-timeline-dot" data-lane={source} aria-hidden />
+              <SourceStat label={SOURCE_NAME[source]} reading={reading} />
+            </div>
+          ))}
+          <Pressable aria-pressed={beijing} onClick={() => setBeijing(!beijing)}>
+            <span className="admin-timeline-zone">
+              <span className={beijing ? 'ink-circle' : undefined}>北京时间</span>
+            </span>
+          </Pressable>
+        </div>
         {failed.length > 0 && (
           <div
             role="alert"
@@ -341,12 +387,6 @@ function TimelineBody({
             </Button>
           </div>
         )}
-        <div className="admin-stats-grid admin-stats-compact">
-          {sources.map(([source, reading]) => (
-            <SourceStat key={source} label={SOURCE_NAME[source]} reading={reading} />
-          ))}
-          <StatTile label="异常" value={anomalies} tone={anomalies > 0 ? 'error' : undefined} />
-        </div>
         {partial.length > 0 && (
           <div className="admin-timeline-more" data-testid={TESTIDS.adminRoomTimelineMore}>
             <p
@@ -376,27 +416,6 @@ function TimelineBody({
             </Button>
           </div>
         )}
-        <div className="admin-timeline-filters">
-          <Chip
-            size="sm"
-            hue="error"
-            data-testid={TESTIDS.adminRoomTimelineAnomaliesOnly}
-            pressed={onlyAnomalies}
-            disabled={anomalies === 0}
-            onClick={() => setOnlyAnomalies(!onlyAnomalies)}
-          >
-            只看异常 {anomalies}
-          </Chip>
-          <Chip size="sm" pressed={beijing} onClick={() => setBeijing(!beijing)}>
-            北京时间
-          </Chip>
-          <span className="admin-timeline-legend" aria-hidden="true">
-            <span className="admin-timeline-dot" data-lane="client" />
-            客户端
-            <span className="admin-timeline-dot" data-lane="server" />
-            服务端
-          </span>
-        </div>
         {shown.length === 0 ? (
           <p className="admin-empty admin-timeline-empty">
             {entries.length === 0
@@ -435,6 +454,7 @@ function TimelineBody({
                   >
                     <Disclosure
                       variant="header"
+                      customMarker
                       name={null}
                       testId={TESTIDS.adminRoomTimelineToggle(entry.anomaly ? 'anomaly' : 'normal')}
                       open={expanded}
@@ -451,6 +471,12 @@ function TimelineBody({
                           />
                           <span className="admin-timeline-text">
                             <span className="admin-timeline-headline">
+                              <span className="visually-hidden">
+                                {SOURCE_NAME[shownRow.lane]} ·{' '}
+                              </span>
+                              {entry.anomaly && (
+                                <strong className="admin-timeline-anomaly">异常</strong>
+                              )}
                               {headline(shownRow)}
                               {entry.kind !== 'single' && (
                                 <span className="admin-timeline-count">
@@ -460,7 +486,7 @@ function TimelineBody({
                               )}
                             </span>
                             {who.length > 0 && (
-                              <span className="admin-timeline-who reading-tags">
+                              <span className="admin-timeline-who">
                                 {who.map((userId) => (
                                   <span key={userId}>
                                     <bdi>{nameOf(userId)}</bdi>
@@ -469,6 +495,7 @@ function TimelineBody({
                               </span>
                             )}
                           </span>
+                          <InkIcon name="down" className="admin-timeline-marker" />
                         </span>
                       )}
                     >

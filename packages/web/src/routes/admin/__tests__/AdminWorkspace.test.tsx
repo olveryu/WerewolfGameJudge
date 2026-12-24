@@ -1118,7 +1118,17 @@ describe('admin workspace', () => {
     );
     const view = mount('/admin/rooms');
     await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
-    const panel = await screen.findByRole('dialog', { name: '#1234 房间诊断' });
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
+    expect(await within(panel).findByText(/本地时间建房/)).toBeVisible();
+    expect(panel).toHaveTextContent('#1234');
+    await userEvent.click(within(panel).getByRole('button', { name: '北京时间' }));
+    const created = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(room.createdAt));
+    expect(within(panel).getByText(/北京时间建房/)).toHaveTextContent(created);
     expect(fetchRoomDiagnosticsPage).toHaveBeenCalledWith(
       { roomCode: '1234', roomId, since: room.createdAt },
       'client',
@@ -1128,11 +1138,16 @@ describe('admin workspace', () => {
     );
     // A rule refusal is ordinary play; only the 1006 counts.
     expect(await within(panel).findByRole('button', { name: /只看异常 1/ })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: '客户端：2+，查看完整数值' })).toBeVisible();
+    expect(within(panel).getByText('连接异常断开 1006')).toHaveTextContent(
+      /服务端.*异常.*连接异常断开 1006/,
+    );
     expect(within(panel).getAllByText('玩家 abcdef').length).toBeGreaterThan(0);
     expect(within(panel).getByText(/之前的还没读取/)).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole('button', { name: /加载更早/ }));
     expect(await within(panel).findByRole('button', { name: /只看异常 2/ })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: '客户端：3，查看完整数值' })).toBeVisible();
     expect(fetchRoomDiagnosticsPage).toHaveBeenLastCalledWith(
       { roomCode: '1234', roomId, since: room.createdAt },
       'client',
@@ -1223,7 +1238,7 @@ describe('admin workspace', () => {
     );
     const view = mount('/admin/rooms');
     await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
-    const panel = await screen.findByRole('dialog', { name: '#1234 房间诊断' });
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
     const more = await within(panel).findByTestId(TESTIDS.adminRoomTimelineMore);
 
     // A page without rows still pages on.
@@ -1285,7 +1300,9 @@ describe('admin workspace', () => {
     const field = await screen.findByLabelText('已删除的房间（近 7 天）');
     await userEvent.type(field, '9579');
     await userEvent.click(screen.getByRole('button', { name: '按房号查诊断' }));
-    const panel = await screen.findByRole('dialog', { name: '#9579 房间诊断' });
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
+    expect(await within(panel).findByText(/可能包含同号的其他房间/)).toBeVisible();
+    expect(panel).toHaveTextContent('#9579');
     expect(fetchRoomDiagnosticsPage).toHaveBeenCalledWith(
       { roomCode: '9579', roomId: null },
       'server',
@@ -1318,7 +1335,7 @@ describe('admin workspace', () => {
     }));
     const view = mount('/admin/rooms');
     await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
-    const panel = await screen.findByRole('dialog', { name: '#1234 房间诊断' });
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
     const alert = await within(panel).findByRole('alert');
     expect(alert).toHaveTextContent('客户端日志');
     expect(alert).toHaveTextContent('服务端日志查询超时');
