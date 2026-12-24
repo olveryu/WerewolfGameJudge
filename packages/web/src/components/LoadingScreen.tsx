@@ -49,6 +49,7 @@ export function LoadingScreen({
   return (
     <main
       className="loading-screen"
+      data-boot-pending={error === undefined ? '' : undefined}
       aria-busy={error === undefined}
       data-testid={TESTIDS.loadingScreen}
     >
