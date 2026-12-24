@@ -16,6 +16,7 @@ import { ReadingRows } from '@/components/ReadingRows';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
+import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
 import { TESTIDS } from '@/testids';
 import IconTrophy from '~icons/ion/trophy';
 
@@ -250,6 +251,18 @@ function GameStage({ screen }: { readonly screen: DecryptoRoomScreenState }) {
     isHost: screen.isHost,
   });
   const { work } = task;
+  const awaitsInput =
+    work.kind === 'clues' ||
+    work.kind === 'decode' ||
+    work.kind === 'intercept' ||
+    work.kind === 'tiebreakSubmit' ||
+    work.kind === 'tiebreakJudge' ||
+    (work.kind === 'result' && work.canContinue);
+  useStageTask(
+    screen,
+    `${screen.state.gameSequence}:${view.game.round}:${work.kind}:${'team' in work ? work.team : ''}`,
+    awaitsInput && !(screen.isTakeoverMissing && needsPrivateView(work)) ? 'ready' : null,
+  );
   if (screen.isTakeoverMissing && needsPrivateView(work))
     return <TakeoverStatus screen={screen} task={task} />;
   // A failed refresh keeps the last view (and any half-written answer) on screen, with a retry

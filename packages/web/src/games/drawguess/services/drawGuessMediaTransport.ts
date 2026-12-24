@@ -1,8 +1,8 @@
 /** DrawGuess drawing media transport (shared factory instance). */
 
 import {
-  DRAWGUESS_STATE_CODEC,
-  type DrawGuessState,
+  DRAWGUESS_VIEW_CODEC,
+  type DrawGuessView,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import {
@@ -10,9 +10,9 @@ import {
   type DrawingMediaTransport,
 } from '@/features/drawing/services/createDrawingMediaTransport';
 
-export const drawGuessMediaTransport: DrawingMediaTransport<DrawGuessState> =
+export const drawGuessMediaTransport: DrawingMediaTransport<DrawGuessView> =
   createDrawingMediaTransport({
     gameId: 'drawguess',
     gameName: 'DrawGuess',
-    stateCodec: DRAWGUESS_STATE_CODEC,
+    stateCodec: DRAWGUESS_VIEW_CODEC,
   });

@@ -112,6 +112,14 @@ Never join reused codes or assume that browser clocks agree.
    `room.sync.completed` describes an applied sync, not every broadcast. Compare
    revisions with subsequent `room.action.ready` or `room.action.blocked`. These
    describe committed UI models for awaited controls, not visibility to a human.
+   Filter `event:room.interaction.checkpoint` directly in Logs for finer detail.
+   `mounted` means the action zone rendered, not that it was unobstructed. `confirm`
+   opens a confirmation, `guarded` records only the first tap during its 400 ms
+   protection, and `armed` ends that protection. `reading` and `resume` distinguish
+   reading from waiting for the host to restart audio. Join by the opaque `taskId`
+   to the send, then by `commandId` to replays and settlement. A reload can lose
+   the local task reference; never infer a missed turn from a missing row. These
+   details stay outside the admin timeline's event filter.
    Narrated games distinguish batch preparation (`room.audio.started`) from the first
    clip starting (`room.audio.playbackStarted`), completion, acknowledgement request
    and confirmed success. `interrupted` means a deliberate background pause, not failure.

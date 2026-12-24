@@ -183,13 +183,15 @@ describe('bot dispatch discipline — every command goes through the platform su
     expect(shared).toMatch(
       /const \{ controlledSeat = null, durable = false, \.\.\.presentation \} = options;/,
     );
-    expect(shared).toMatch(/session\.dispatch\(command, \{ controlledSeat, label, durable \}\)/);
+    expect(shared).toMatch(
+      /session\.dispatch\(command, \{ controlledSeat, label, durable, taskId: task\.current \}\)/,
+    );
     // submitSequence: each step
     expect(shared).toMatch(
       /const \{ controlledSeat = null, durable = false, \.\.\.presentation \} = stepOptions;/,
     );
     expect(shared).toMatch(
-      /session\.dispatch\(command, \{ controlledSeat, label: stepLabel, durable \}\)/,
+      /session\.dispatch\(command, \{ controlledSeat, label: stepLabel, durable, taskId \}\)/,
     );
     // no third entry
     expect([...shared.matchAll(/session\.dispatch\(/g)]).toHaveLength(2);

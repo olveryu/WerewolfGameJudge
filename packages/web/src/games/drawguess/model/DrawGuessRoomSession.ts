@@ -4,9 +4,9 @@
 
 import type {
   DrawGuessCommand,
-  DrawGuessState,
+  DrawGuessView,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import type { RoomLink } from '@/platform/realtime/types';
 
-export type DrawGuessRoomSession = RoomLink<DrawGuessState, DrawGuessCommand>;
+export type DrawGuessRoomSession = RoomLink<DrawGuessView, DrawGuessCommand>;

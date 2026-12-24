@@ -69,10 +69,8 @@ export function useUndercoverRoomState({
   review: reviewContribution,
   entryController,
 }: UndercoverRoomScreenStateInput): UndercoverRoomScreenState {
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getUndercoverRoomCommandFailureMessage,
-  );
+  const { user, state, revision, bindTask, submit, commands, submitOperation } =
+    useReadyRoomSession(session, getUndercoverRoomCommandFailureMessage);
   useWarmImages(undercoverRoomImages(state.config.hasBlank), 'undercover room', 'current');
   const isHost = state.hostUserId === user.id;
   const mySeat = getUndercoverUserSeat(state, user.id);
@@ -175,10 +173,17 @@ export function useUndercoverRoomState({
     review: review.entry,
     release: bots.release,
   });
-  useRoomActionReadiness(shellModel, room.roomId, revision);
+  const interactionTask = useRoomActionReadiness(
+    shellModel,
+    room.roomId,
+    revision,
+    undefined,
+    state.round?.roundId,
+    bindTask,
+  );
   return {
     state,
-    shellModel,
+    shellModel: { ...shellModel, interactionTask },
     controls,
     isControlled: bots.controlledSeat !== null,
     roleCounts,

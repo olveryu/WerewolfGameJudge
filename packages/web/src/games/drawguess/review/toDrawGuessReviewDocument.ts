@@ -10,8 +10,8 @@
  */
 
 import {
-  type DrawGuessState,
   type DrawGuessTurnRecord,
+  type DrawGuessView,
   isBotOccupant,
   isBotSeat,
 } from '@game-judge/game-engine/games/drawguess/public';
@@ -55,7 +55,7 @@ export type DrawGuessDrawingLoader = (
   signal: AbortSignal,
 ) => Promise<ReviewImageLoadResult>;
 
-type EndedPhase = Extract<DrawGuessState['phase'], { readonly kind: 'ended' }>;
+type EndedPhase = Extract<DrawGuessView['phase'], { readonly kind: 'ended' }>;
 
 interface Standing {
   readonly seat: number;
@@ -67,7 +67,7 @@ interface Standing {
 }
 
 /** A seated player's display name; every seat of a finished game is occupied. */
-function seatName(state: DrawGuessState, seat: number): string {
+function seatName(state: DrawGuessView, seat: number): string {
   const occupant = state.roster[seat];
   if (occupant == null) {
     throw new Error(`[FAIL-FAST] DrawGuess review seat ${seat} is empty`);
@@ -75,7 +75,7 @@ function seatName(state: DrawGuessState, seat: number): string {
   return isBotOccupant(occupant) ? getBotDisplayName(seat) : occupant.profile.displayName;
 }
 
-function rankStandings(state: DrawGuessState, phase: EndedPhase): readonly Standing[] {
+function rankStandings(state: DrawGuessView, phase: EndedPhase): readonly Standing[] {
   const reactionCountsByDrawer = countDrawGuessReactionReceiptsByDrawer(state.turnHistory);
   const entries = Array.from({ length: state.config.numberOfPlayers }, (_, seat) => ({
     seat,
@@ -166,7 +166,7 @@ function turnFacts(turn: DrawGuessTurnRecord, drawerName: string): readonly Revi
 }
 
 function guessOrderSteps(
-  state: DrawGuessState,
+  state: DrawGuessView,
   turn: DrawGuessTurnRecord,
 ): readonly ReviewTimelineStep[] {
   return turn.guessedSeats.map((seat) => {
@@ -189,7 +189,7 @@ function guessOrderSteps(
 }
 
 function turnPage(
-  state: DrawGuessState,
+  state: DrawGuessView,
   turn: DrawGuessTurnRecord,
   loadDrawing: DrawGuessDrawingLoader,
 ): RoomReviewPage {
@@ -213,7 +213,7 @@ function turnPage(
 
 /** Builds the review of an ended DrawGuess game. */
 export function toDrawGuessReviewDocument(input: {
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
   readonly roomCode: string;
   readonly loadDrawing: DrawGuessDrawingLoader;
 }): RoomReviewDocument {

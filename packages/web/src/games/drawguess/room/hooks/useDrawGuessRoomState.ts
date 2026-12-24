@@ -4,7 +4,7 @@
 
 import {
   type DrawGuessCommand,
-  type DrawGuessState,
+  type DrawGuessView,
   type DrawGuessViewModel,
   getDrawGuessOccupiedSeatCount,
   getDrawGuessUserSeat,
@@ -22,6 +22,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -48,7 +49,7 @@ interface UseDrawGuessRoomStateParams {
   readonly onOpenRoomSettings: () => void;
   readonly entryController: RoomEntryController;
   readonly session: DrawGuessRoomSession;
-  readonly review: RoomReviewContribution<DrawGuessState>;
+  readonly review: RoomReviewContribution<DrawGuessView>;
 }
 
 /**
@@ -56,7 +57,7 @@ interface UseDrawGuessRoomStateParams {
  * Screen 只消费本接口渲染。
  */
 export interface DrawGuessRoomScreenState {
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
   readonly shellModel: RoomShellModel;
   /** 进行中阶段（选词 / 作画 / 结算）的信息条；大厅与终局不是舞台内容，为 null。 */
   readonly stageHud: RoomStageHudModel | null;
@@ -73,7 +74,7 @@ export interface DrawGuessRoomScreenState {
   readonly controlledSeat: number | null;
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
-  readonly submit: ReadyRoomSession<DrawGuessState, DrawGuessCommand>['submit'];
+  readonly submit: ReadyRoomSession<DrawGuessView, DrawGuessCommand>['submit'];
   readonly session: DrawGuessRoomSession;
   /** 本局复盘的对话框、导出舞台与分享进度，挂在房间的 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
@@ -89,10 +90,8 @@ export function useDrawGuessRoomState({
   session,
   review: reviewContribution,
 }: UseDrawGuessRoomStateParams): DrawGuessRoomScreenState {
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getDrawGuessRoomCommandFailureMessage,
-  );
+  const { user, state, revision, bindTask, submit, commands, submitOperation } =
+    useReadyRoomSession(session, getDrawGuessRoomCommandFailureMessage);
   const isHost = state.hostUserId === user.id;
   const mySeat = getDrawGuessUserSeat(state, user.id);
   const viewer = useMemo(
@@ -148,9 +147,8 @@ export function useDrawGuessRoomState({
     state.phase.kind === 'roundEnd'
       ? state.phase.deadlineAt
       : null;
-  // 拼音首字母揭示按秒推进：时钟来自截止 hook（有截止的阶段才每秒重渲染）。
-  const { remainingSeconds, nowMs, isOverdue } = useStageDeadline({ deadlineAt });
-  const viewModel = getDrawGuessViewModel(state, effectiveSeat, nowMs);
+  const { remainingSeconds, isOverdue } = useStageDeadline({ deadlineAt });
+  const viewModel = getDrawGuessViewModel(state, effectiveSeat);
   const capabilities: RoomCapabilities = {
     ...setupCapabilities,
     canTakeOverBots: bots.capability,
@@ -198,6 +196,11 @@ export function useDrawGuessRoomState({
     releaseBot: bots.release,
     review: review.entry,
   });
+  useStageTask(
+    { shellModel, roomId: room.roomId, revision, bindTask },
+    `${state.gameSequence}:${state.turnIndex}:${state.phase.kind}`,
+    state.phase.kind === 'wordSelect' && viewModel.choices.length > 0 ? 'ready' : null,
+  );
   return {
     state,
     shellModel,

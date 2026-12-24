@@ -1,7 +1,8 @@
-import type {
-  DrawGuessCommand,
-  DrawGuessState,
-  DrawGuessStroke,
+import {
+  type DrawGuessCommand,
+  type DrawGuessStroke,
+  type DrawGuessView,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, renderHook } from '@testing-library/react';
@@ -24,7 +25,8 @@ vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToas
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 
 const STROKE_FLUSH_MS = 300;
-const STATE = buildDrawGuessTestState();
+const lobby = buildDrawGuessTestState();
+const STATE = projectDrawGuessStateForUser(lobby, lobby.hostUserId);
 
 function brush(id: string): DrawingElement {
   return { id, kind: 'brush', color: '#000000', width: 5, points: [{ x: 1, y: 2 }] };
@@ -41,10 +43,10 @@ function authoritativeStroke(id: string): DrawGuessStroke {
   };
 }
 
-type Dispatch = (command: DrawGuessCommand) => Promise<DispatchOutcome<DrawGuessState>>;
+type Dispatch = (command: DrawGuessCommand) => Promise<DispatchOutcome<DrawGuessView>>;
 
 function renderSync(dispatch: Dispatch, authoritativeStrokes: readonly DrawGuessStroke[] = []) {
-  const link = createFakeRoomLink<DrawGuessState, DrawGuessCommand>(
+  const link = createFakeRoomLink<DrawGuessView, DrawGuessCommand>(
     readyLinkSnapshot(testIdentity('drawguess'), createRoomSnapshot(STATE, 1)),
     dispatch,
   );
@@ -81,7 +83,7 @@ describe('useDrawGuessStrokeSync', () => {
   });
 
   it('keeps an undelivered stroke queued and resends it on the next flush', async () => {
-    const outcomes = [undeliveredRoomCommand<DrawGuessState>(), successfulRoomCommand(STATE)];
+    const outcomes = [undeliveredRoomCommand<DrawGuessView>(), successfulRoomCommand(STATE)];
     const { link, hook } = renderSync(async () => {
       const next = outcomes.shift();
       if (next === undefined) throw new Error('unexpected dispatch');

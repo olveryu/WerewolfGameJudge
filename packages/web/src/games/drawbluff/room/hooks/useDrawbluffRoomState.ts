@@ -23,6 +23,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -79,7 +80,7 @@ export function useDrawbluffRoomState(
   },
 ): DrawbluffRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, submitSequence, submitOperation, commands } =
+  const { user, state, revision, bindTask, submit, submitSequence, submitOperation, commands } =
     useReadyRoomSession(session, getDrawbluffRoomCommandFailureMessage);
   const isHost = state.hostUserId === user.id;
   const mySeat = getDrawbluffUserSeat(state, user.id);
@@ -180,6 +181,18 @@ export function useDrawbluffRoomState(
     releaseBot: bots.release,
     review: review.entry,
   });
+  const match = state.match;
+  const decisionId = JSON.stringify([
+    state.gameSequence,
+    match?.round,
+    match?.pictureIndex,
+    match?.stage,
+  ]);
+  useStageTask(
+    { shellModel, roomId: room.roomId, revision, bindTask },
+    decisionId,
+    awaitsHandIn(match, effectiveSeat, isHost) ? 'ready' : null,
+  );
   return {
     state,
     shellModel,
@@ -198,6 +211,26 @@ export function useDrawbluffRoomState(
     session,
     reviewOverlay: review.overlay,
   };
+}
+
+function awaitsHandIn(match: DrawbluffView['match'], seat: number | null, isHost: boolean) {
+  if (match === null) return false;
+  if (match.stage === 'reveal') return isHost;
+  if (seat === null) return false;
+  switch (match.stage) {
+    case 'wordSelect':
+      return !match.selectedWordSeats.includes(seat);
+    case 'drawing':
+      return !match.submittedDrawingSeats.includes(seat);
+    case 'writing':
+      return (
+        match.currentPicture?.artistSeat !== seat && !match.submittedAnswerSeats.includes(seat)
+      );
+    case 'voting':
+      return match.currentPicture?.artistSeat !== seat && !match.submittedVoteSeats.includes(seat);
+    default:
+      return false;
+  }
 }
 
 function createStageHud(

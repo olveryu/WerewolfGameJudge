@@ -236,8 +236,8 @@ stateDiagram-v2
 
 ### 5.3 拼音首字母揭示计时
 
-- 揭示进度是 `drawing` 权威状态的派生值：`revealedCount = min(floor((nowMs - phaseStartAt) / 20000), wordLength - 1)`（至少留一个首字母不揭示）。
-- 服务端在每次 `guess.submit` 判定和快照裁剪时按当前 `nowMs` 计算；客户端显示层同样用本地时间的同一公式推导 tick 显示，不等待服务端推送。
+- `drawing` 保存已确认的 `revealedCount`。独立的 `drawguess.hint.due` 到期时按 `min(floor((nowMs - phaseStartAt) / 20000), wordLength - 1)` 补齐；下一次提示不得达到或超过回合截止。提示不改变 `phaseRevision`，原有结算闹钟和救场命令不依赖提示是否成功。
+- 服务端使用现有房间闹钟，到点提交提示进度并广播新版本。延迟唤醒时一次补齐已到期的字母；回合结束或缩短至下一提示之前时不再揭示。客户端只显示已下发的提示，断网不自行揭示，重连后按当前版本恢复。倒计时仍由客户端显示。
 - 暂停/重连不改变 `phaseStartAt`，揭示进度单调递增，不回退。
 
 ## 6. 权威数据模型
@@ -281,6 +281,7 @@ type DrawGuessPhase =
       readonly word: string; // 仅画手可见，见 §7 visibility
       readonly pinyinInitials: string; // 每字一段，出题时由 toPinyinInitials 现算；猜题者只能看到按进度揭示的展示串
       readonly revealOrder: readonly number[]; // 首字母揭示顺序（字符索引）
+      readonly revealedCount: number; // 服务端已确认的进度
       readonly strokes: readonly DrawGuessStroke[]; // 当前轮笔画
       readonly guessedSeats: readonly number[]; // 已猜中锁定席位（D5）
       readonly guessLog: ReadonlyArray<{
@@ -663,9 +664,9 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 ### 13.2 容量边界
 
 - 房间人数最多 12。
-- 单轮笔画上限 300 笔（约 180KB state），超限后 `stroke.add` 拒绝并提示画手"本轮笔画已达上限"（fail-fast，不静默丢笔）。
+- 每轮最多 300 笔，同时按加入整笔后的 UTF-8 JSON 字节计量，预留剩余猜词记录、比分、媒体预留和消息信封空间。任一上限触发时整笔拒绝，提示「本轮笔画已达上限」，不截断已有笔画。撤销和清空按实际释放的空间恢复额度。
 - 每局最多 24 幅终稿 PNG；按 2 MiB 硬上限计算，极端上限为 48 MiB。
-- WebSocket 广播的是含笔画 JSON 的全量状态，不含图片字节；单消息控制在 DO 1MB 上限内（300 笔上限即为此约束推导）。
+- WebSocket 单消息预算 1,000,000 字节，不含图片字节。猜题者只收到已揭示的提示，不收到未来字母、揭示顺序或他人猜中的原文。
 - 客户端结算页只解码当前 PNG，不预加载整局。
 
 ### 13.3 指标与日志

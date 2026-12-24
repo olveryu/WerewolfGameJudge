@@ -4,7 +4,7 @@
 
 import {
   type DrawGuessCommand,
-  type DrawGuessState,
+  type DrawGuessView,
   getDrawGuessOccupiedSeatCount,
 } from '@game-judge/game-engine/games/drawguess/public';
 
@@ -54,7 +54,7 @@ import {
 
 /** Public lobby timing and round settings, including fixed engine rules. */
 export function createDrawGuessRoomSummarySettings(
-  config: DrawGuessState['config'],
+  config: DrawGuessView['config'],
 ): readonly RoomGameSetting[] {
   return [
     { label: '每人轮数', value: `${config.roundsPerDrawer} 轮` },
@@ -67,14 +67,14 @@ export function createDrawGuessRoomSummarySettings(
 }
 
 /** 为共享资料卡控件返回公开的席位身份。 */
-const getDrawGuessProfileTarget = (state: DrawGuessState, seat: number): RoomProfileTarget | null =>
+const getDrawGuessProfileTarget = (state: DrawGuessView, seat: number): RoomProfileTarget | null =>
   getRoomProfileTarget(state.roster, seat);
 
 /**
  * The drawer is this step's only actor (primary, like Decrypto's clue giver); a guesser who got
  * it is done. Guessers still guessing carry no badge.
  */
-function drawGuessSeatStatusBadge(state: DrawGuessState, seat: number): RoomSeatStatusBadge | null {
+function drawGuessSeatStatusBadge(state: DrawGuessView, seat: number): RoomSeatStatusBadge | null {
   const phase = state.phase;
   if ((phase.kind === 'wordSelect' || phase.kind === 'drawing') && phase.drawerSeat === seat)
     return { label: '画手中', tone: 'primary' };
@@ -85,7 +85,7 @@ function drawGuessSeatStatusBadge(state: DrawGuessState, seat: number): RoomSeat
 
 /** 创建共享座位表数据源：含画手/已猜中状态徽标。 */
 export interface DrawGuessSeatSourceInput {
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
   readonly revision: number;
   readonly userId: string;
   readonly controlledSeat: number | null;
@@ -120,7 +120,7 @@ export interface DrawGuessRoomShellModelInput extends Omit<
   | 'playerActions'
   | 'controlledSeat'
 > {
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
   readonly revision: number;
   readonly controlledSeat: number | null;
   readonly seatController: RoomSeatController;
@@ -135,7 +135,7 @@ export interface DrawGuessRoomShellModelInput extends Omit<
 }
 
 export interface DrawGuessHostManagementInput {
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
   readonly capabilities: Pick<
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats'
@@ -214,7 +214,7 @@ export function createDrawGuessHostManagement(
 
 /** Ended: every viewer, the host included, opens the review from the lookup bar (docs/room-action-zone-design.md A23). */
 function createDrawGuessPlayerActions(
-  state: DrawGuessState,
+  state: DrawGuessView,
   review: RoomReviewEntry | null,
 ): readonly RoomPlayerAction[] {
   return state.phase.kind === 'ended'

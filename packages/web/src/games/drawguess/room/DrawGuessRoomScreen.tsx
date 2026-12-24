@@ -3,7 +3,7 @@
 import './components/DrawGuessStage.css';
 
 import {
-  type DrawGuessState,
+  type DrawGuessView,
   type DrawGuessViewModel,
   getDrawGuessOccupiedSeatCount,
 } from '@game-judge/game-engine/games/drawguess/public';
@@ -87,7 +87,7 @@ import {
 } from './hooks/useDrawGuessRoomState';
 import { drawGuessStrokeToElement, useDrawGuessStrokeSync } from './hooks/useDrawGuessStrokeSync';
 
-type DrawGuessPhase = DrawGuessState['phase'];
+type DrawGuessPhase = DrawGuessView['phase'];
 type DrawGuessWordSelectPhase = Extract<DrawGuessPhase, { readonly kind: 'wordSelect' }>;
 type DrawGuessDrawingPhase = Extract<DrawGuessPhase, { readonly kind: 'drawing' }>;
 type DrawGuessRoundEndPhase = Extract<DrawGuessPhase, { readonly kind: 'roundEnd' }>;
@@ -97,7 +97,7 @@ const PNG_UPLOAD_RETRY_MS = 5000;
 
 interface DrawGuessRoomScreenProps extends GameRoomScreenProps<'drawguess'> {
   readonly session: DrawGuessRoomSession;
-  readonly review: RoomReviewContribution<DrawGuessState>;
+  readonly review: RoomReviewContribution<DrawGuessView>;
 }
 
 /** Uses the platform entry lifecycle for direct links, joins and reconnects. */

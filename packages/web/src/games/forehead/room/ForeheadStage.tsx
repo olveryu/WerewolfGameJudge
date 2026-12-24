@@ -39,6 +39,8 @@ import type { ForeheadRoomScreenState } from './hooks/useForeheadRoomState';
 /** The widest the table grows, so a card stays a card on a foldable or a tablet. */
 const FOREHEAD_STAGE_MAX_WIDTH = 520;
 
+import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
+
 const ACTION_KEYS = {
   guess: 'forehead-guess',
   pass: 'forehead-pass',
@@ -419,6 +421,11 @@ function ForeheadGuessing({
   }, [isSubmitting]);
 
   const isTurnSettled = useSettledTurn(board.turnSequence, isMyTurn);
+  useStageTask(
+    screen,
+    `${gameSequence}:${board.turnSequence}`,
+    !isMyTurn ? null : isTurnSettled ? 'ready' : 'disabled',
+  );
   const isPicking = isMyTurn && pick !== null && pick.turnSequence === board.turnSequence;
   const isGuessable = (cardId: string) =>
     !panel.wrongIds.includes(cardId) && !marks.excludedIds.has(cardId);

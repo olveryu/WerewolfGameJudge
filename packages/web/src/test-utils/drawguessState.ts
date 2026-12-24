@@ -3,11 +3,13 @@
 import type {
   DrawGuessCommand,
   DrawGuessState,
+  DrawGuessView,
   DrawGuessWordChoice,
 } from '@game-judge/game-engine/games/drawguess/public';
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   drawGuessEngine,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
@@ -180,8 +182,12 @@ function runDrawGuessTestGame(
   return read();
 }
 
-export const DRAWGUESS_REVIEW_ROUNDS: ReviewTestRounds<DrawGuessState> = {
-  lobby: () => buildDrawGuessTestState(),
-  ended: () => playDrawGuessTestGame([{ guessers: [1], filesDrawing: true }]),
+export const DRAWGUESS_REVIEW_ROUNDS: ReviewTestRounds<DrawGuessView> = {
+  lobby: () => projectDrawGuessStateForUser(buildDrawGuessTestState(), HOST_USER_ID),
+  ended: () =>
+    projectDrawGuessStateForUser(
+      playDrawGuessTestGame([{ guessers: [1], filesDrawing: true }]),
+      HOST_USER_ID,
+    ),
   nextRound: (ended) => ({ ...ended, gameSequence: ended.gameSequence + 1 }),
 };

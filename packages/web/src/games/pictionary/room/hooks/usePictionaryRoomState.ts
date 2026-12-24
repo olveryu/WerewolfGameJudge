@@ -20,6 +20,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
@@ -95,7 +96,7 @@ export function usePictionaryRoomState({
   session,
   review: reviewContribution,
 }: UsePictionaryRoomScreenStateParams): PictionaryRoomScreenState {
-  const { user, state, revision, submit, submitSequence, commands, submitOperation } =
+  const { user, state, revision, bindTask, submit, submitSequence, commands, submitOperation } =
     useReadyRoomSession(session, getPictionaryRoomCommandFailureMessage);
   const isHost = state.hostUserId === user.id;
   const mySeat = getPictionaryUserSeat(state, user.id);
@@ -217,6 +218,15 @@ export function usePictionaryRoomState({
     }),
   });
 
+  useStageTask(
+    { shellModel, roomId: room.roomId, revision, bindTask },
+    `${state.roundId}:${state.stepIndex}`,
+    state.phase === 'answering' &&
+      effectiveSeat !== null &&
+      !state.readySeats.includes(effectiveSeat)
+      ? 'ready'
+      : null,
+  );
   return {
     shellModel,
     state,

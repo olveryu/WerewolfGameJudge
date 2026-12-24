@@ -157,7 +157,18 @@ vi.mock('../hooks/useDecryptoRoomState', () => ({
   useDecryptoRoomState: () => ({
     state: toDecryptoTestView(state),
     viewModel: getDecryptoViewModel(state, viewerSeat),
-    shellModel: null,
+    roomId: 'room-1234',
+    revision: state.phaseRevision,
+    shellModel: {
+      roomCode: '1234',
+      gameType: 'decrypto',
+      phase: state.phase.kind,
+      viewer: { userId: 'viewer', seat: viewerSeat, isHost },
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
+      commands: testKeyGroup(
+        commandInFlight ? { inFlight: true, pendingKey: 'other-command' } : IDLE_KEY_GROUP_FLIGHT,
+      ),
+    },
     reviewOverlay: null,
     remainingSeconds: null,
     isOverdue: false,

@@ -18,6 +18,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { useStageTask } from '@/features/room/hooks/useRoomActionReadiness';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -72,10 +73,8 @@ export function useStoryRelayRoomState(
   },
 ): StoryRelayRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getStoryRelayRoomCommandFailureMessage,
-  );
+  const { user, state, revision, bindTask, submit, commands, submitOperation } =
+    useReadyRoomSession(session, getStoryRelayRoomCommandFailureMessage);
   const isHost = state.hostUserId === user.id;
   const mySeat = getStoryRelayUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -172,6 +171,15 @@ export function useStoryRelayRoomState(
     buildHostManagement,
     releaseBot: bots.release,
   });
+  useStageTask(
+    { shellModel, roomId: room.roomId, revision, bindTask },
+    `${state.roundId}:${state.stepIndex}`,
+    state.phase === 'answering' &&
+      effectiveSeat !== null &&
+      !state.readySeats.includes(effectiveSeat)
+      ? 'ready'
+      : null,
+  );
   return {
     state,
     shellModel,

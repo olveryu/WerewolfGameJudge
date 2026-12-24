@@ -103,10 +103,8 @@ export function useFibRoomState({
   session,
   review: reviewContribution,
 }: UseFibRoomScreenStateParams): FibRoomScreenState {
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getFibRoomCommandFailureMessage,
-  );
+  const { user, state, revision, bindTask, submit, commands, submitOperation } =
+    useReadyRoomSession(session, getFibRoomCommandFailureMessage);
   useWarmImages(fibRoomImages(), 'fibking room', 'current');
   const isHost = state.hostUserId === user.id;
   const mySeat = getFibUserSeat(state, user.id);
@@ -354,10 +352,17 @@ export function useFibRoomState({
       gameName: 'FibKing',
     }),
   });
-  useRoomActionReadiness(shellModel, room.roomId, revision);
+  const interactionTask = useRoomActionReadiness(
+    shellModel,
+    room.roomId,
+    revision,
+    undefined,
+    state.round?.roundId,
+    bindTask,
+  );
 
   return {
-    shellModel,
+    shellModel: { ...shellModel, interactionTask },
     roundView,
     roleViewing,
     effectiveSeat,

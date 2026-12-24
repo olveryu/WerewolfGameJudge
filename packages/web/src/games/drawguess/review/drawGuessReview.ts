@@ -9,7 +9,7 @@
  * block the export; every other failure rejects so the reader can retry.
  */
 
-import type { DrawGuessState } from '@game-judge/game-engine/games/drawguess/public';
+import type { DrawGuessView } from '@game-judge/game-engine/games/drawguess/public';
 
 import type { ReviewImageLoadResult, RoomReviewContribution } from '@/features/room/review/types';
 import { ApiError } from '@/platform/http/ApiError';
@@ -46,7 +46,7 @@ export async function loadDrawGuessReviewDrawing(
 }
 
 /** The DrawGuess 本局复盘, declared once in the client module. */
-export const drawGuessReview: RoomReviewContribution<DrawGuessState> = {
+export const drawGuessReview: RoomReviewContribution<DrawGuessView> = {
   resolve: ({ state, roomCode }) => {
     if (state.phase.kind !== 'ended') return { kind: 'notEnded' };
     return {
