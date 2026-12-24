@@ -56,7 +56,6 @@ import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { homeLog } from '@/utils/logger';
 import { isMiniProgram, wxReLaunch } from '@/utils/miniProgram';
-import IconCloudOfflineOutline from '~icons/ion/cloud-offline-outline';
 
 import { AnnouncementCardStatus } from './AnnouncementCardStatus';
 import { AnnouncementCardText } from './AnnouncementCardText';
@@ -367,7 +366,7 @@ export function HomePage() {
         <div className="home-body">
           {!authLoading && !user && authError && (
             <div className="home-auth-error" role="alert">
-              <IconCloudOfflineOutline aria-hidden />
+              <InkIcon name="offline" />
               <span className="home-auth-error-text">
                 <strong>网络异常</strong>
                 <span>登录失败，请检查网络后重试</span>

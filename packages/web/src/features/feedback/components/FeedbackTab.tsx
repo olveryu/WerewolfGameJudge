@@ -35,10 +35,6 @@ import {
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { homeLog } from '@/utils/logger';
-import IconEllipsisHorizontalCircle from '~icons/ion/ellipsis-horizontal-circle';
-import IconSend from '~icons/ion/send';
-import IconShieldCheckmark from '~icons/ion/shield-checkmark';
-import IconSyncOutline from '~icons/ion/sync-outline';
 
 type FeedbackView = 'list' | 'compose' | 'detail';
 type FeedbackFilter = 'open' | 'all';
@@ -105,7 +101,7 @@ function SyncStatusRow({ syncStatus, syncKey }: SyncStatusRowProps) {
             : '远端结果待核对'}
       </span>
       <Button variant="text" size="sm" aria-label="核对反馈同步状态" submit={syncKey}>
-        <IconSyncOutline aria-hidden />
+        <InkIcon name="loop" />
         核对状态
       </Button>
     </div>
@@ -199,7 +195,7 @@ function FeedbackDetail({
           disabled={!isSynced}
           data-testid={TESTIDS.feedbackResolveButton}
         >
-          {isResolved ? <InkIcon name="check" /> : <IconEllipsisHorizontalCircle aria-hidden />}
+          {isResolved ? <InkIcon name="check" /> : <InkIcon name="time" />}
           {!isSynced
             ? '反馈已保存，远端待确认'
             : isResolved
@@ -223,7 +219,7 @@ function FeedbackDetail({
             <div className="feedback-letter-heading">
               {reply.isAdmin === 1 ? (
                 <span className="feedback-admin-label">
-                  <IconShieldCheckmark aria-hidden />
+                  <InkIcon name="shield" />
                   开发者
                 </span>
               ) : (
@@ -264,7 +260,7 @@ function FeedbackDetail({
         <IconButton
           variant="primary"
           label="发送追问"
-          icon={isSendingReply ? <Spinner inKey /> : <IconSend aria-hidden />}
+          icon={isSendingReply ? <Spinner inKey /> : <InkIcon name="send" />}
           submit={replyKey}
           disabled={replyText.trim().length === 0 || !isSynced}
           data-testid={TESTIDS.feedbackReplySendButton}
@@ -548,7 +544,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
             size="sm"
             submit={feedbackKey('retry', '重试加载反馈', () => historyQuery.refetch())}
           >
-            <IconSyncOutline aria-hidden />
+            <InkIcon name="loop" />
             重试
           </Button>
         </KeyGroupProvider>

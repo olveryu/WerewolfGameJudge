@@ -9,6 +9,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/components/Button';
 import { GameCover } from '@/components/GameCover';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import type { AdminRoom } from '@/features/admin/model/adminContracts';
@@ -22,8 +23,6 @@ import { enterKnownRoom } from '@/features/room/navigation/roomFlowNavigation';
 import { gameModePresentation } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
-import IconOpenOutline from '~icons/ion/open-outline';
-import IconPulseOutline from '~icons/ion/pulse-outline';
 
 import {
   AsyncBoundary,
@@ -126,7 +125,7 @@ export function RoomsPage() {
             label={`诊断房间 ${room.code}`}
             title="诊断"
             data-testid={TESTIDS.adminRoomDiagnose(room.code)}
-            icon={<IconPulseOutline aria-hidden />}
+            icon={<InkIcon name="pulse" />}
             onClick={() =>
               setDiagnosed({
                 target: { roomCode: room.code, roomId: room.id, since: room.createdAt },
@@ -139,7 +138,7 @@ export function RoomsPage() {
             size="sm"
             label={`进入房间 ${room.code}`}
             title="进入房间"
-            icon={<IconOpenOutline aria-hidden />}
+            icon={<InkIcon name="external" />}
             onClick={() => enterKnownRoom(navigate, { roomCode: room.code, roomId: room.id })}
           />
         </span>

@@ -2,12 +2,12 @@ import { useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { InkIcon } from '@/components/InkIcon';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { Select } from '@/components/Select';
 import { SegmentedChoice } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import IconAddOutline from '~icons/ion/add-outline';
 
 export interface SupplyAction {
   count: 1 | 10 | 100;
@@ -67,7 +67,7 @@ export function SupplyControls({
         disabled={unavailable || categories === null}
         aria-haspopup="dialog"
       >
-        <IconAddOutline aria-hidden />
+        <InkIcon name="plus" />
         {isBusy ? '正在触发…' : '补词'}
       </Button>
       {asked !== null && categories !== null && (

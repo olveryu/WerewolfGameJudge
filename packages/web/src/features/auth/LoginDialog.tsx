@@ -9,6 +9,7 @@ import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import { PlacedHeading } from '@/components/SectionHeading';
@@ -35,9 +36,6 @@ import { showErrorToast } from '@/utils/alertPresets';
 import { getUserFacingMessage } from '@/utils/errorUtils';
 import { authLog } from '@/utils/logger';
 import { isMiniProgram } from '@/utils/miniProgram';
-import IconMailOutline from '~icons/ion/mail-outline';
-import IconPersonOutline from '~icons/ion/person-outline';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
 const STRIP_COUNT = 5;
 const STRIP_AVATAR_URLS = pickHandDrawnAvatarUrls(STRIP_COUNT);
@@ -219,7 +217,7 @@ export function LoginOptions({
             aria-describedby={`${signUpCaptionId} ${signUpHintId}`}
             {...emailSignUpKey}
           >
-            <IconMailOutline aria-hidden />
+            <InkIcon name="mail" />
             {isGuest ? '绑定邮箱' : '邮箱注册'}
           </Button>
           <p className="login-method-caption">
@@ -227,7 +225,7 @@ export function LoginOptions({
               {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
             </span>
             <span id={signUpHintId} className="login-method-caption-hint">
-              <IconSparklesOutline aria-hidden /> 免验证，输入即注册
+              <InkIcon name="spark" /> 免验证，输入即注册
             </span>
           </p>
         </div>
@@ -239,7 +237,7 @@ export function LoginOptions({
             aria-describedby={signInCaptionId}
             {...emailSignInKey}
           >
-            <IconMailOutline aria-hidden />
+            <InkIcon name="mail" />
             邮箱登录
           </Button>
           <p id={signInCaptionId} className="login-method-caption">
@@ -261,7 +259,7 @@ export function LoginOptions({
                 '处理中'
               ) : (
                 <>
-                  <IconPersonOutline aria-hidden />
+                  <InkIcon name="profile" />
                   匿名登录
                 </>
               )}

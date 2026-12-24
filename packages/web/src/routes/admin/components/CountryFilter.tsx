@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchUserCountries } from '@/features/admin/services/adminApi';
-import IconChevronDown from '~icons/ion/chevron-down';
 
 import { AsyncBoundary } from './Primitives';
 
@@ -58,7 +58,7 @@ export function CountryFilter({
         onClick={() => setOpen(true)}
       >
         <span className="admin-filter-value">{countryLabel(value)}</span>
-        <IconChevronDown aria-hidden />
+        <InkIcon name="down" />
       </Button>
       <PickerSheet
         open={open}

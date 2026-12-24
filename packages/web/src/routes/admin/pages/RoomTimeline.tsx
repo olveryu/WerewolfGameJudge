@@ -13,6 +13,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Disclosure } from '@/components/Disclosure';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { PanelDialog, PanelDialogSelectBar } from '@/components/PanelDialog';
 import type { AdminRoomPlayer } from '@/features/admin/model/adminContracts';
@@ -44,7 +45,6 @@ import { gameDisplayName } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
-import IconCopyOutline from '~icons/ion/copy-outline';
 
 import { AsyncBoundary, StatTile } from '../components/Primitives';
 
@@ -567,7 +567,7 @@ function RowDetails({
                   size="sm"
                   variant="plain"
                   label="复制命令 ID"
-                  icon={<IconCopyOutline aria-hidden />}
+                  icon={<InkIcon name="copy" />}
                   submit={{
                     key: `copy-${row.key}`,
                     label: '复制命令 ID',

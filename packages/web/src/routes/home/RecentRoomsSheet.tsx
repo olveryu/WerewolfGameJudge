@@ -14,7 +14,6 @@ import {
 import { gameModePresentation } from '@/games/catalog';
 import type { GameModePresentation } from '@/games/model/GameHome';
 import { TESTIDS } from '@/testids';
-import IconCloudOfflineOutline from '~icons/ion/cloud-offline-outline';
 
 /** The same square game illustration on the home shortcut and in the room list. */
 export function RecentRoomCover({ mode }: { readonly mode: GameModePresentation }) {
@@ -114,7 +113,7 @@ function RecentRoomList({
       )}
       {allFailed && (
         <li className="recent-rooms-empty">
-          <IconCloudOfflineOutline aria-hidden />
+          <InkIcon name="offline" />
           <span>网络异常，请稍后重试</span>
         </li>
       )}

@@ -1,17 +1,17 @@
 import './OptionRow.css';
 
-import { type ComponentType, type ReactNode, type SVGProps } from 'react';
+import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 
 import { AppListbox, useListboxItemContext } from '@/components/AppListbox';
 import { GameCover } from '@/components/GameCover';
-import { InkIcon } from '@/components/InkIcon';
+import { InkIcon, type InkIconName } from '@/components/InkIcon';
 import type { OptionMedia, SelectOption } from '@/components/Select';
 
 interface OptionRowContent {
   readonly label: ReactNode;
   /** A leading icon (a page's icon in a navigation list). */
-  readonly icon?: ComponentType<SVGProps<SVGSVGElement>>;
+  readonly icon?: InkIconName;
   readonly count?: ReactNode;
   /** The check on the chosen row (default); a navigation bar marks its page by the tint alone. */
   readonly showCheck?: boolean;
@@ -57,11 +57,10 @@ function OptionRowBody({
   media,
   selected,
 }: OptionRowContent & { readonly selected: boolean }) {
-  const Icon = icon;
   return (
     <>
       {media !== undefined && <OptionRowMedia media={media} />}
-      {Icon !== undefined && <Icon aria-hidden className="option-row-icon" />}
+      {icon !== undefined && <InkIcon name={icon} className="option-row-icon" />}
       <span className="option-row-label">{label}</span>
       {count !== undefined && (
         <span className="option-row-count">

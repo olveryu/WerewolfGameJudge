@@ -2,9 +2,9 @@ import './ExpandableImage.css';
 
 import { type ReactNode, useState } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { MediaViewer } from '@/components/MediaViewer';
 import { Pressable } from '@/components/Pressable';
-import IconExpandOutline from '~icons/ion/expand-outline';
 
 /** Test ids of the press target, the fullscreen image and the viewer's close key. */
 export interface ExpandableImageTestIds {
@@ -48,7 +48,7 @@ export function ExpandableImage({
         <span className="expandable-image-face">{children}</span>
       </Pressable>
       <span className="expandable-image-badge" data-size={badge} aria-hidden>
-        <IconExpandOutline />
+        <InkIcon name="expand" />
       </span>
       <MediaViewer
         open={isOpen}
