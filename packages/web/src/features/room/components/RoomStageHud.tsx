@@ -269,6 +269,7 @@ function ControlledSeatChip({
       )}
       <Button
         variant="text"
+        size="sm"
         onClick={model.onRelease}
         aria-label="退出机器人接管"
         data-testid={TESTIDS.controlledSeatReleaseButton}
