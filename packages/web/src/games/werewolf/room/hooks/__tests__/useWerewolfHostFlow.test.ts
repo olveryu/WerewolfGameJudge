@@ -1,7 +1,7 @@
 /**
  * useWerewolfHostFlow — the host commands' durability and audio teardown:
  * - MVP selection is a one-shot per deal and goes out durable;
- * - restart stops narration and drops preloaded clips after a successful command;
+ * - restart stops narration and retains the unchanged public board after a successful command;
  * - the MVP picker never survives a new deal.
  */
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
@@ -25,7 +25,6 @@ function createAudio(): WerewolfAudioRuntime {
     ...createFakeBgm(),
     setBgmVolume: vi.fn(),
     setGameAudioVolume: vi.fn(),
-    clearPreloaded: vi.fn(),
   };
 }
 
@@ -152,7 +151,7 @@ describe('useWerewolfHostFlow', () => {
       });
       await act(async () => result.current.onHostControl('restart', HOST_ACTION_KEYS.restart));
       expect(audio.stopNarration).toHaveBeenCalledTimes(1);
-      expect(audio.clearPreloaded).toHaveBeenCalledTimes(1);
+      expect(audio.clearPreloaded).not.toHaveBeenCalled();
       expect(submit).toHaveBeenCalledWith(
         '重新开始',
         {

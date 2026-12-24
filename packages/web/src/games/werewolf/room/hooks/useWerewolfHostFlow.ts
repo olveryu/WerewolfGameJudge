@@ -3,8 +3,8 @@
  * confirm dialogs: deal, start, restart, bot shortcuts, MVP selection.
  *
  * Every command goes through the shared single-flight `submit`; the
- * dialogs only gate intent. A successful restart tears down the host's
- * narration and preloaded clips.
+ * dialogs only gate intent. A successful restart stops narration but
+ * keeps the public board's clips ready for the next deal.
  * Narration preparation belongs to the audio orchestration, not host commands.
  */
 
@@ -90,7 +90,6 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
       const succeeded = await submit(label, command, { actionKey });
       if (succeeded) {
         audio.stopNarration();
-        audio.clearPreloaded();
       }
     },
     [audio, submit],

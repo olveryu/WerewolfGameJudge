@@ -19,6 +19,8 @@ import type { Logger } from '@/utils/logger';
 
 /** Music and volume operations supplied by a game's AudioService adapter. */
 export interface RoomBgmPlaybackPort {
+  readonly prepareBgm: (urls: readonly string[]) => () => void;
+  readonly clearPreloaded: () => void;
   readonly startBgm: (urls: readonly string[]) => void;
   readonly stopBgm: () => void;
   readonly isBgmPlaying: () => boolean;
@@ -58,6 +60,14 @@ export function useRoomBgmControl({
   logger,
 }: RoomBgmControlOptions): RoomBgmControlState {
   const isBgmPlaying = useSyncExternalStore(audio.subscribeBgm, audio.isBgmPlaying);
+  const { bgmEnabled, bgmTrack } = useSyncExternalStore(
+    audioSettings.subscribe,
+    audioSettings.getSnapshot,
+  );
+  useEffect(() => {
+    if (!isHost || !bgmEnabled) return;
+    return audio.prepareBgm(resolveBgmTrackUrls(bgmTrack));
+  }, [audio, isHost, roomCode, bgmEnabled, bgmTrack]);
   const playBgm = useCallback(() => {
     const settings = audioSettings.getSnapshot();
     audio.setBgmVolume(settings.bgmVolume);
@@ -119,6 +129,7 @@ export function useRoomBgmControl({
         wasPlaying: audio.isBgmPlaying(),
       });
       audio.stopBgm();
+      audio.clearPreloaded();
     };
   }, [audio, isHost, logger, roomCode]);
 
