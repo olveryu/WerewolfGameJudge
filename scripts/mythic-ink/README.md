@@ -45,7 +45,7 @@ python3 scripts/mythic-ink/export.py    $W verify   # 只比对不写：按同�
 
 ## 头像
 
-头像的画风、prompt 和验收在 `docs/portrait-prompts.md`「卡包头像（神话，无对应角色）」一节。生成原图存 `assets/mythic/raw/<id>/avatar.webp`，再取景、抠图、派生：
+头像的画风、prompt 和验收在 `docs/portrait-prompts.md`「卡包头像（神话，无对应角色）」一节。画风标杆原图存 `assets/mythic/raw/moonWolfSire/avatar-style-reference.webp`，取景抠图后作为其余头像生成时唯一的参考图。生成原图存 `assets/mythic/raw/<id>/avatar.webp`，再取景、抠图、派生：
 
 ```sh
 python3 scripts/mythic-ink/cut_avatar.py moonWolfSire=assets/mythic/raw/moonWolfSire/avatar.webp …   # 统一取景 + 漫灌抠白底 → assets/avatars/raw/<id>.png
