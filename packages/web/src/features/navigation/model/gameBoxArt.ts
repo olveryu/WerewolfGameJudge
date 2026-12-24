@@ -1,9 +1,10 @@
 /**
  * The game picker's box pictures (scripts/game-box/README.md): one rendered board-game box per
- * game type (`GameModePresentation.boxArt`) and per entry box (`main`, `mini`), cut off its studio
- * background, each at the widths `scripts/game-box/export.py` writes, with the cut picture's size
+ * game type (`GameModePresentation.boxArt`) and per entry box (`main`, `mini`), printed with a
+ * paper spine and title by `scripts/game-box/export.py`, with the assembled picture's size
  * from the export's `sizes.json`, so a box keeps its place on its shelf before it loads.
  */
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { z } from 'zod';
 
 import exportedSizes from '@/assets/game-box/sizes.json';
@@ -12,6 +13,28 @@ const files = import.meta.glob<string>('../../../assets/game-box/*.webp', {
   eager: true,
   import: 'default',
 });
+
+const illustrations = import.meta.glob<string>('../../../assets/game-art/*.webp', {
+  eager: true,
+  import: 'default',
+});
+
+function illustration(file: string): string {
+  const url = illustrations[`../../../assets/game-art/${file}`];
+  if (url === undefined)
+    throw new Error(`[FAIL-FAST] Missing game illustration assets/game-art/${file}`);
+  return url;
+}
+
+/** A wordless panorama, shared by guide preloading and the guide itself. */
+export function gameGuideCover(id: GameType): string {
+  return illustration(`${id}.webp`);
+}
+
+/** A catalog entry uses the printed box on the shelf and a square detail in compact lists. */
+export function gameArtwork(id: GameType) {
+  return { boxArt: gameBoxArt(id), artUrl: illustration(`${id}-square.webp`) };
+}
 
 /** The widths each picture is exported at (px). */
 const GAME_BOX_ART_WIDTHS = [440, 880] as const;
@@ -25,7 +48,7 @@ export interface GameBoxArt {
   /** The smallest width, for a browser without `srcset`. */
   readonly src: string;
   readonly srcSet: string;
-  /** The cut picture's size (px): its proportions on the shelf. */
+  /** The assembled picture's size (px): its proportions on the shelf. */
   readonly width: number;
   readonly height: number;
 }

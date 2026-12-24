@@ -25,7 +25,7 @@ function describeCountdown(remainingSeconds: number | null): {
 /**
  * The one phase countdown: 不限时 when untimed, 切换中 at 0. Where it sits decides only its look:
  * the information bar's inline text (`hud`, one size down in the bar's two-row form
- * `hud-expanded`), whose final seconds turn red, or the gallery heading's pill, whose final seconds
+ * `hud-expanded`), whose final seconds turn red, or the gallery heading's timer, whose final seconds
  * stay calm. A `timer` role read on demand, never announced each second.
  */
 export function StageTimerChip({

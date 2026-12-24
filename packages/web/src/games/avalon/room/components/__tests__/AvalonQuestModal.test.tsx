@@ -102,6 +102,14 @@ describe('AvalonQuestModal', () => {
     expect(queryByTestId('avalon-quest-fail')).toBeNull();
   });
 
+  it('states the special threshold before a fourth-round choice', () => {
+    const { getByText } = renderModal({
+      playerCount: 7,
+      questResults: ['success', 'fail', 'success'],
+    });
+    expect(getByText('至少 2 张失败牌才失败')).toBeVisible();
+  });
+
   it('renders the quest artwork as decorative images', () => {
     const { getByTestId } = renderModal({ myRole: 'minion' });
     for (const testId of ['avalon-quest-success', 'avalon-quest-fail']) {
@@ -127,7 +135,7 @@ describe('AvalonQuestModal', () => {
     const { getByTestId } = renderModal({ myRole: 'minion', myPlay: 'fail' });
     const failBadge = getByTestId('avalon-quest-fail').querySelector('.choice-check');
     expect(failBadge).not.toBeNull();
-    expect(failBadge?.textContent).toBe('✓');
+    expect(failBadge?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(getByTestId('avalon-quest-success').querySelector('.choice-check')).toBeNull();
   });
 

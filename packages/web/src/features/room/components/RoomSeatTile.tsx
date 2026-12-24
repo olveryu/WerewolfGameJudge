@@ -10,6 +10,7 @@ import { memo, type RefObject, Suspense, useId, useRef } from 'react';
 
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
+import { InkIcon } from '@/components/InkIcon';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { getRoomOccupantAvatarSeed } from '@/features/room/model/RoomOccupant';
@@ -18,21 +19,24 @@ import {
   type RoomSeatIndicators,
   type RoomSeatViewModel,
 } from '@/features/room/model/RoomSeatDataSource';
+import { SEAT_ACTION_LABELS } from '@/features/room/model/RoomSeatTap';
 import { ROOM_ENTRANCE_EFFECT_SCALE } from '@/scene/entrance';
 import { type ResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
-import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 
 import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
 import { RoomSeatResidents } from './RoomSeatScene';
 
-function describeSeat(model: RoomSeatViewModel): string {
+function describeSeat(model: RoomSeatViewModel, actionLabel: string | null): string {
   const { seat, player, indicators } = model;
   const parts = [
     player === null
       ? `${formatRoomSeat(seat)}座位`
       : `${formatRoomSeat(seat)}座位 ${player.displayName}`,
+    actionLabel,
+    model.isHost ? '房主' : null,
+    model.highlight === 'controlled' ? '代控中' : null,
+    model.highlight === 'danger' ? '红框标记' : null,
     model.showLevel && player?.level !== undefined && model.secondaryLabel === null
       ? `等级 ${player.level}`
       : null,
@@ -47,11 +51,18 @@ function describeSeat(model: RoomSeatViewModel): string {
   return parts.filter(Boolean).join('，');
 }
 
-function SeatMarkers({ seat, indicators }: { seat: number; indicators: RoomSeatIndicators }) {
-  if (indicators.markers.length === 0) return null;
+function SeatMarkers({ model }: { model: RoomSeatViewModel }) {
+  const { seat, indicators, highlight } = model;
+  const controlled = highlight === 'controlled';
+  if (!controlled && !indicators?.markers.length) return null;
   return (
     <span className="seat-markers" aria-hidden>
-      {indicators.markers.map((marker) => (
+      {controlled && (
+        <span className="seat-status-badge seat-control-mark" data-tone="warning">
+          代控
+        </span>
+      )}
+      {indicators?.markers.map((marker) => (
         <span
           key={marker.key}
           className="seat-marker"
@@ -81,6 +92,7 @@ function SeatProgress({ seat, indicators }: { seat: number; indicators: RoomSeat
 
 interface RoomSeatTileProps {
   readonly model: RoomSeatViewModel;
+  readonly emptySeatAction: keyof typeof SEAT_ACTION_LABELS;
   /** The whole board is visually disabled (e.g. while a command is in flight). */
   readonly isBoardDisabled: boolean;
   readonly onPress: (seat: number, disabledReason?: string) => void;
@@ -96,6 +108,7 @@ interface RoomSeatTileProps {
 
 function RoomSeatTileComponent({
   model,
+  emptySeatAction,
   isBoardDisabled,
   onPress,
   onLongPress,
@@ -104,6 +117,10 @@ function RoomSeatTileComponent({
   onSceneFailure,
 }: RoomSeatTileProps) {
   const { seat, player, indicators, statusBadge } = model;
+  const actionLabel =
+    player === null && model.disabledReason === undefined && !isBoardDisabled
+      ? SEAT_ACTION_LABELS[emptySeatAction]
+      : null;
   const isBot = player?.occupant.kind === 'bot';
   const longPress = useLongPress(isBot && onLongPress !== null ? () => onLongPress(seat) : null);
   const isMySeat = model.isSelf && player !== null;
@@ -114,102 +131,117 @@ function RoomSeatTileComponent({
   const unavailableReason =
     model.isSelectionUnavailable === true ? model.disabledReason : undefined;
   const hasEntrance = residents !== null && residents.entranceId !== null;
+  const framed = wearsFrame(residents);
 
   return (
     <div className="seat-tile" data-testid={TESTIDS.seatTile(seat)}>
-      <button
-        ref={tileRef}
-        type="button"
-        className={`seat-tile-button ${AVATAR_CONCENTRIC_CLASS}`}
-        data-press="opacity"
-        data-testid={TESTIDS.seatTilePressable(seat)}
-        data-empty={player === null}
-        data-framed={wearsFrame(residents)}
-        data-highlight={model.highlight}
-        data-leads={indicators?.markers.some((marker) => marker.tone === 'lead') === true}
-        data-inert={isBoardDisabled || model.disabledReason !== undefined}
-        aria-label={describeSeat(model)}
-        aria-disabled={model.isSelectionUnavailable || undefined}
-        aria-describedby={unavailableReason === undefined ? undefined : unavailableReasonId}
-        aria-pressed={
-          indicators?.selection === undefined || indicators.selection === null
-            ? undefined
-            : indicators.selection.kind === 'selected'
-        }
-        onPointerDown={longPress.onPointerDown}
-        onPointerUp={longPress.onPointerUp}
-        onPointerLeave={longPress.onPointerLeave}
-        onPointerCancel={longPress.onPointerCancel}
-        onContextMenu={longPress.onContextMenu}
-        onClick={() => {
-          if (longPress.consumeLongPress() || model.isSelectionUnavailable) return;
-          onPress(seat, model.disabledReason);
-        }}
-      >
-        {player === null ? (
-          <span className="seat-empty-mark" aria-hidden>
-            +
-          </span>
-        ) : (
-          <span className="seat-avatar-stage" data-entrance={hasEntrance} aria-hidden>
-            {hasEntrance && <span ref={ghostHostRef} className="seat-avatar-ghosts" />}
-            <span ref={avatarRef} className="seat-avatar">
-              <Avatar
-                userId={getRoomOccupantAvatarSeed(player.occupant)}
-                avatarUrl={player.avatarUrl ?? null}
-                size="fill"
-              />
-            </span>
-          </span>
-        )}
-        {model.isStatusEmphasized && player !== null && (
-          <span className={`seat-status-emphasis ${AVATAR_CONCENTRIC_CLASS}`} aria-hidden />
-        )}
-        {model.showReadyBadge && player !== null && (
-          <span className="seat-ready-badge" aria-hidden>
-            <IconCheckmarkCircle />
-          </span>
-        )}
-        {indicators !== null && player !== null && (
-          <SeatMarkers seat={seat} indicators={indicators} />
-        )}
-        {statusBadge !== null && player !== null && (
-          <span
-            className="seat-status-badge"
-            data-tone={statusBadge.tone}
-            data-testid={TESTIDS.seatStatusBadge(seat)}
+      <div className="seat-art-space">
+        <div className="seat-face">
+          <button
+            ref={tileRef}
+            type="button"
+            className={`seat-tile-button ${AVATAR_CONCENTRIC_CLASS}`}
+            data-press="opacity"
+            data-testid={TESTIDS.seatTilePressable(seat)}
+            data-empty={player === null}
+            data-framed={wearsFrame(residents)}
+            data-highlight={model.highlight}
+            data-leads={indicators?.markers.some((marker) => marker.tone === 'lead') === true}
+            data-inert={isBoardDisabled || model.disabledReason !== undefined}
+            aria-label={describeSeat(model, actionLabel)}
+            aria-disabled={model.isSelectionUnavailable || undefined}
+            aria-describedby={unavailableReason === undefined ? undefined : unavailableReasonId}
+            aria-pressed={
+              indicators?.selection === undefined || indicators.selection === null
+                ? undefined
+                : indicators.selection.kind === 'selected'
+            }
+            onPointerDown={longPress.onPointerDown}
+            onPointerUp={longPress.onPointerUp}
+            onPointerLeave={longPress.onPointerLeave}
+            onPointerCancel={longPress.onPointerCancel}
+            onContextMenu={longPress.onContextMenu}
+            onClick={() => {
+              if (longPress.consumeLongPress() || model.isSelectionUnavailable) return;
+              onPress(seat, model.disabledReason);
+            }}
           >
-            {statusBadge.label}
+            {player === null ? (
+              <span className="seat-empty-mark" aria-hidden>
+                {actionLabel ?? '+'}
+              </span>
+            ) : (
+              <span className="seat-avatar-stage" data-entrance={hasEntrance} aria-hidden>
+                {hasEntrance && <span ref={ghostHostRef} className="seat-avatar-ghosts" />}
+                <span ref={avatarRef} className="seat-avatar">
+                  <Avatar
+                    userId={getRoomOccupantAvatarSeed(player.occupant)}
+                    avatarUrl={player.avatarUrl ?? null}
+                    size="fill"
+                  />
+                </span>
+              </span>
+            )}
+            {!framed && <span className="seat-ink-edge" aria-hidden />}
+            {model.isStatusEmphasized && player !== null && (
+              <span
+                className={
+                  framed ? `seat-status-emphasis ${AVATAR_CONCENTRIC_CLASS}` : 'seat-ink-emphasis'
+                }
+                aria-hidden
+              />
+            )}
+            {(model.showReadyBadge ||
+              model.highlight === 'selected' ||
+              indicators?.selection?.kind === 'selected') &&
+              player !== null && (
+                <span className="seat-ready-badge" aria-hidden>
+                  <InkIcon name="check" />
+                </span>
+              )}
+            {model.showLevel && player?.level !== undefined && model.secondaryLabel === null && (
+              <span className="seat-level-badge">
+                Lv.<span>{player.level}</span>
+              </span>
+            )}
+          </button>
+          <span
+            className="seat-number-badge"
+            data-mine={isMySeat}
+            data-testid={isMySeat ? TESTIDS.mySeatBadge : TESTIDS.seatNumberBadge(seat)}
+            aria-hidden
+          >
+            {seat + 1}
           </span>
-        )}
-        {model.showLevel && player?.level !== undefined && model.secondaryLabel === null && (
-          <span className="seat-level-badge">
-            Lv.<span>{player.level}</span>
-          </span>
-        )}
-      </button>
-      <span
-        className="seat-number-badge"
-        data-mine={isMySeat}
-        data-testid={isMySeat ? TESTIDS.mySeatBadge : TESTIDS.seatNumberBadge(seat)}
-        aria-hidden
-      >
-        {seat + 1}
-      </span>
-      {player === null ? (
-        <div className="seat-name-placeholder" />
-      ) : (
-        <>
+          {player !== null && (model.isHost || isMySeat) && (
+            <span className="seat-stamp" data-mine={isMySeat} aria-hidden>
+              {model.isHost ? '主' : '我'}
+            </span>
+          )}
+        </div>
+      </div>
+      {player !== null && (
+        <div className="seat-labels">
           <div
             className="seat-name-row"
             data-anonymous={player.isAnonymous}
             data-testid={TESTIDS.seatNameRow(seat)}
           >
-            {isBot && <IconChatbubbleEllipsesOutline className="seat-bot-icon" aria-hidden />}
+            {isBot && <InkIcon name="bot" className="seat-bot-icon" />}
             <span className="seat-name">
               <NameStyleText styleId={player.nameStyle}>{player.displayName}</NameStyleText>
             </span>
           </div>
+          <SeatMarkers model={model} />
+          {statusBadge !== null && (
+            <span
+              className="seat-status-badge"
+              data-tone={statusBadge.tone}
+              data-testid={TESTIDS.seatStatusBadge(seat)}
+            >
+              {statusBadge.label}
+            </span>
+          )}
           {indicators !== null && <SeatProgress seat={seat} indicators={indicators} />}
           {model.secondaryLabel !== null && (
             <div className="seat-secondary-label" data-testid={TESTIDS.seatSecondaryLabel(seat)}>
@@ -225,7 +257,7 @@ function RoomSeatTileComponent({
               {unavailableReason}
             </div>
           )}
-        </>
+        </div>
       )}
       {residents !== null && (
         <RoomSceneLayerBoundary part={`seat ${seat + 1}`} onFailure={onSceneFailure}>

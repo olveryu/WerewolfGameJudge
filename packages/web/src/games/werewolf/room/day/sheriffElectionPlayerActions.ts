@@ -82,6 +82,7 @@ function createCommandButton(
         };
   return {
     key: action.key,
+    drawing: action.key === SHERIFF_OPEN_VOTE_KEY ? 'ballot' : 'seal',
     label: action.label,
     // Election commands are the viewer's own seat actions.
     audience: 'participant' as const,

@@ -169,10 +169,10 @@ export function use__GAME_PASCAL__RoomState(
   // 房间图片预加载：立绘 + 本游戏其他房间图片同一份清单、一次调用
   // （共享 useWarmImages；只传公开板子上的图片，绝不读秘密分配）。
 //#cap identityViewing
-  useWarmImages([...getBoardRolePortraits(), ...getBoardRevealArtUrls()], '__GAME_ID__ room');
+  useWarmImages([...getBoardRolePortraits(), ...getBoardRevealArtUrls()], '__GAME_ID__ room', 'current');
 //#end
 //#cap !identityViewing
-  useWarmImages(getBoardRolePortraits(), '__GAME_ID__ room');
+  useWarmImages(getBoardRolePortraits(), '__GAME_ID__ room', 'current');
 //#end
   const isHost = state.hostUserId === user.id;
   const mySeat = get__GAME_PASCAL__UserSeat(state, user.id);

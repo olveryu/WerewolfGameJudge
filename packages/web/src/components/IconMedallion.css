@@ -1,16 +1,26 @@
-/* The icon anchor of an icon tile: a round tint behind one icon (IconMedallion.tsx). */
+/* A pen frame around the menu glyph; the tint still identifies its category. */
 .icon-medallion {
+  position: relative;
   display: flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   inline-size: var(--size-avatar-md);
   block-size: var(--size-avatar-md);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
   background: var(--color-primary-a12);
   /* Inside a pressed key (the room menu tile) the icon steps with its family (components/press.css). */
   color: var(--_press-primary-ink, var(--color-primary));
   font-size: var(--size-icon-lg);
+}
+
+.icon-medallion::after {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask: var(--ink-frame);
+  pointer-events: none;
+  content: '';
 }
 
 .icon-medallion[data-tone='category-round'] {
@@ -26,14 +36,4 @@
 .icon-medallion[data-tone='muted'] {
   background: var(--color-text-muted-a12);
   color: var(--_press-muted-ink, var(--color-text-muted));
-}
-
-.icon-medallion[data-quiet='true'] > svg {
-  /* Sized by its box: the icon compiler draws glyphs at 1.2em of the font size. */
-  width: var(--size-icon-md);
-  height: var(--size-icon-md);
-}
-
-.icon-medallion[data-quiet='true'][data-tone='primary'] {
-  background: var(--color-primary-a8-on-surface);
 }

@@ -6,6 +6,8 @@
 }
 
 .numpad-key {
+  position: relative;
+  font-variant-numeric: tabular-nums;
   --rest-fill: var(--color-background);
   --rest-ink: var(--color-text);
   --rest-shadow: var(--surface-button-shadow-light);
@@ -14,8 +16,8 @@
   --press-shadow: var(--surface-button-shadow-pressed);
   --press-depth: var(--space-micro);
   height: var(--size-button-lg);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-control);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-tight);
   background-image: var(--rest-texture, var(--surface-button-texture));
   font-size: var(--font-title);
   line-height: var(--line-title);
@@ -30,6 +32,15 @@
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
     color var(--_press-duration, var(--duration-fast)) ease-out;
+}
+
+.numpad-key::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-micro);
+  background: var(--color-text-secondary);
+  mask: var(--ink-frame);
+  pointer-events: none;
 }
 
 .numpad-key[data-special='true'] {

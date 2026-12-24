@@ -138,7 +138,7 @@ describe('toFibReviewDocument', () => {
   it('reviews a round 大聪明 closed by picking 老实人', () => {
     expect(toFibReviewDocument(INPUT)).toEqual({
       roundKey: 'fib-round:r1',
-      kicker: '💡 本局 · 终局',
+      kicker: '本局 · 终局',
       fileStem: 'fibking-4321',
       footer: '本局复盘由对局记录自动生成',
       pages: [

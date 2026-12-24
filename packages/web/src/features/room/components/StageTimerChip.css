@@ -27,7 +27,7 @@
   color: var(--color-error);
 }
 
-/* The gallery heading's pill; its final seconds stay calm (no urgent look). */
+/* The gallery heading's timer stays calm even in its final seconds. */
 .stage-timer[data-look='gallery'] {
   display: flex;
   flex-shrink: 0;
@@ -35,9 +35,12 @@
   justify-content: center;
   gap: var(--space-tight);
   min-width: calc(2 * var(--size-min-touch-target));
-  height: var(--size-min-touch-target);
-  border-radius: var(--radius-pill);
+  min-height: var(--size-min-touch-target);
+  padding-inline: var(--space-small);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;

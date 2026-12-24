@@ -7,6 +7,7 @@ import { type FormEvent, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { GameCover } from '@/components/GameCover';
 import { IconButton } from '@/components/IconButton';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -18,7 +19,7 @@ import {
   type RoomDiagnosisTarget,
 } from '@/features/admin/services/adminApi';
 import { enterKnownRoom } from '@/features/room/navigation/roomFlowNavigation';
-import { gameDisplayName } from '@/games/catalog';
+import { gameModePresentation } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import IconOpenOutline from '~icons/ion/open-outline';
@@ -91,17 +92,7 @@ export function RoomsPage() {
           游戏<span className="admin-room-narrow">与房主</span>
         </>
       ),
-      render: (room) => (
-        <span className="admin-room-summary">
-          <span className="admin-room-game">
-            {gameDisplayName(room.gameType)}
-            <span className="admin-room-narrow"> · {room.participantCount} 人</span>
-          </span>
-          <span className="admin-room-narrow">
-            <RoomHost room={room} />
-          </span>
-        </span>
-      ),
+      render: (room) => <RoomSummary room={room} />,
     },
     { key: 'count', label: '人数', numeric: true, render: (room) => room.participantCount },
     { key: 'host', label: '房主', render: (room) => <RoomHost room={room} /> },
@@ -192,7 +183,7 @@ export function RoomsPage() {
                         >
                           <Panel title={`#${room.code} · 参与者`}>
                             {room.status === 'failed' && (
-                              <p className="admin-error">
+                              <p className="ink-aside admin-error">
                                 已重试 {room.reconciliationAttemptCount} 次 ·{' '}
                                 {room.lastError ?? '无错误详情'}
                               </p>
@@ -257,6 +248,25 @@ export function RoomsPage() {
   );
 }
 
+function RoomSummary({ room }: { readonly room: AdminRoom }) {
+  const mode = gameModePresentation(room.gameType);
+  return (
+    <span className="admin-room-summary">
+      <GameCover
+        media={{ src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill }}
+        className="admin-room-cover"
+      />
+      <span className="admin-room-game">
+        {mode.displayName}
+        <span className="admin-room-narrow"> · {room.participantCount} 人</span>
+      </span>
+      <span className="admin-room-narrow">
+        <RoomHost room={room} />
+      </span>
+    </span>
+  );
+}
+
 /** The host's name, truncated to its cell; pressing it shows the whole name. */
 function RoomHost({ room }: { readonly room: AdminRoom }) {
   const identity = room.hostName ?? room.hostUserId;
@@ -294,10 +304,16 @@ function RoomCodeButton({
       data-testid={TESTIDS.adminRoomToggle(room.code)}
       onClick={() => onToggle(room)}
     >
-      <span className="admin-room-status-dot" data-status={room.status} aria-hidden="true" />
-      <span className="admin-mono admin-room-code">#{room.code}</span>
-      <span id={`admin-room-status-${room.id}`} className="visually-hidden">
-        {STATUS[room.status]}
+      <span className="admin-room-label">
+        <span className="admin-mono admin-room-code">#{room.code}</span>
+        <span
+          id={`admin-room-status-${room.id}`}
+          className="admin-room-status"
+          data-status={room.status}
+        >
+          <span className="admin-room-status-dot" aria-hidden="true" />
+          {STATUS[room.status]}
+        </span>
       </span>
     </Button>
   );

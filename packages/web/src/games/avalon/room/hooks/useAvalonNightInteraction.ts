@@ -39,6 +39,7 @@ export function useAvalonNightInteraction(input: {
       roomId: `${input.roomId}:${state.gameSequence}:${effectiveSeat ?? 'spectator'}`,
     },
     resolvePortrait: getRolePortrait,
+    illustrate: ({ stepId }) => ({ drawing: 'eye', uncertainPair: stepId === 'percivalReveal' }),
     describeConfirmation: (selection) => {
       if (effectiveSeat === null) throw new Error('[FAIL-FAST] Step confirmation without a seat');
       return describeAvalonStepConfirmation(state, effectiveSeat, selection);

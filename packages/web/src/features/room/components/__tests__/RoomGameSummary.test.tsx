@@ -39,6 +39,7 @@ describe('RoomGameSummary', () => {
 
   it('places the collapse control after the title and toggles from either control', async () => {
     const user = userEvent.setup();
+    const onRolePress = vi.fn();
     const { container } = render(
       <RoomGameSummary title="测试游戏" playerCount={9} collapsed={false}>
         <BoardInfoContent
@@ -49,7 +50,7 @@ describe('RoomGameSummary', () => {
               items: [{ roleId: 'seer', displayName: '预言家', count: 1 }],
             },
           ]}
-          onRolePress={vi.fn()}
+          onRolePress={onRolePress}
           footer={null}
         />
       </RoomGameSummary>,
@@ -62,14 +63,15 @@ describe('RoomGameSummary', () => {
       within(header)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['测试游戏（9人）', '']);
+    ).toEqual(['测试游戏（9人）', '收起']);
 
-    expect(screen.getByRole('button', { name: '预言家' })).toBeInTheDocument();
-    expect(screen.getByText('›')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '预言家' }));
+    expect(onRolePress).toHaveBeenCalledWith('seer');
     expect(container.querySelector('.board-info-footer')).toBeNull();
 
     expect(screen.getByRole('button', { name: '预言家' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '收起配置' }));
+    expect(screen.getByRole('button', { name: '展开配置' })).toHaveTextContent('展开');
     expect(screen.queryByRole('button', { name: '预言家' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '测试游戏（9人）' }));
     expect(screen.getByRole('button', { name: '收起配置' })).toHaveAttribute(

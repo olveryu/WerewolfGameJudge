@@ -13,6 +13,7 @@ function createPlayback(): Mocked<WerewolfAudioPlaybackPort> {
     preloadClips: vi.fn((_clips: readonly AudioClip[]) => undefined),
     stop: vi.fn(),
     startBgm: vi.fn(),
+    prepareBgm: vi.fn(),
     stopBgm: vi.fn(),
     isBgmPlaying: vi.fn(() => false),
     subscribeBgm: vi.fn(() => () => undefined),

@@ -114,7 +114,7 @@ function standingsPage(standings: readonly Standing[], isOnlyPage: boolean): Roo
       {
         kind: 'hero',
         headline: [
-          { kind: 'text', text: `第一名 ${leaders.map((leader) => leader.name).join('、')}` },
+          { kind: 'text', text: leaders.length > 1 ? `${leaders.length} 人并列第一` : '第一名' },
         ],
         tone: 'highlight',
         stamps,
@@ -225,7 +225,7 @@ export function toDrawGuessReviewDocument(input: {
   const turnPages = state.turnHistory.map((turn) => turnPage(state, turn, loadDrawing));
   return {
     roundKey: `game-${state.gameSequence}`,
-    kicker: `🎨 第 ${state.gameSequence} 局 · 终局`,
+    kicker: `第 ${state.gameSequence} 局 · 终局`,
     fileStem: `drawguess-${roomCode}-${state.gameSequence}`,
     footer: REVIEW_GENERATED_FOOTER,
     pages: [standingsPage(rankStandings(state, phase), turnPages.length === 0), ...turnPages],

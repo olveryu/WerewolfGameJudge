@@ -1,10 +1,25 @@
 .config-header-center {
   display: inline-flex;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: var(--space-small);
 }
 
+.config-template-key {
+  display: inline-flex;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  align-items: center;
+  gap: var(--space-tight);
+  min-height: var(--size-min-touch-target);
+  font-size: var(--font-card-title);
+}
+
 .config-player-count {
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
@@ -15,43 +30,43 @@
   flex-shrink: 0;
   margin: var(--space-small) var(--space-screen-h) 0;
   overflow: hidden;
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
 }
 
-/* Hint pill under the faction tabs: how to select, preview, and switch variants. */
+/* Instructions for selection, preview and variant switching. */
 .config-hint {
   display: flex;
+  flex-wrap: wrap;
+  list-style: none;
   flex-shrink: 0;
-  align-items: center;
+  align-items: start;
   justify-content: center;
   gap: var(--space-tight);
   margin: var(--space-small) var(--space-screen-h) 0;
-  padding: var(--space-small) var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-primary-a8);
-  color: var(--color-primary);
+  padding: var(--space-small) 0;
+  color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
   text-align: center;
 }
 
-.config-hint-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
-  border-radius: var(--radius-round);
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
-  font-size: var(--font-caption);
-  line-height: 1;
-  font-weight: var(--weight-bold);
+.config-hint li {
+  display: grid;
+  justify-items: center;
+  flex: 1 1 6em;
+  overflow-wrap: anywhere;
+  gap: var(--space-tight);
+}
+
+.config-hint svg {
+  inline-size: var(--size-avatar-md);
+  block-size: auto;
+  color: var(--color-primary-dark);
+}
+
+.config-hint strong {
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+  color: var(--color-text);
 }
 
 .config-scroll {
@@ -66,16 +81,6 @@
 .config-card-roles {
   margin: var(--space-medium) var(--space-screen-h) 0;
   padding-bottom: calc(var(--space-small) + var(--space-tight));
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--surface-panel-shadow);
-}
-
-.config-card-divider {
-  margin: 0 var(--space-medium);
-  border: none;
-  border-top: var(--border-width) solid var(--color-border);
 }
 
 .config-section {
@@ -83,38 +88,64 @@
 }
 
 .config-section-title {
-  margin: 0 var(--space-medium) var(--space-small);
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  font-family: var(--font-family-print);
+  margin: 0 0 var(--space-small);
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
   font-weight: var(--weight-semibold);
 }
 
+.config-section-title::after {
+  content: '';
+  flex: 1;
+  height: var(--space-tight);
+  background: var(--color-text-muted);
+  mask: var(--ink-rule);
+}
+
 .config-section-chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  /* Keep the four-column board at its design width. Let the label, not a device
+     breakpoint, decide when fewer roles fit. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(22%, 4.5rem)), 1fr));
   gap: var(--space-small);
-  padding: calc(var(--space-small) + var(--space-tight)) var(--space-medium);
+  row-gap: var(--space-large);
+  padding: var(--space-medium) var(--space-tight);
 }
 
 .config-role-chip {
-  flex: 1 1 28%;
-  max-width: 32%;
   position: relative;
 }
 
+.config-role-art {
+  width: 100%;
+  max-width: var(--size-button-lg);
+  pointer-events: none;
+}
+
 .config-role-chip-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tight);
+  height: 100%;
   width: 100%;
   min-height: var(--size-min-touch-target);
-  padding: var(--space-small) var(--space-tight);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
+  padding: var(--space-small) var(--border-width);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-tight);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-button-texture);
+  background-image: var(--surface-card-texture);
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   font-weight: var(--weight-medium);
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
@@ -140,20 +171,42 @@
 
 /* Picked: raised at rest; a press changes only the colour (it neither sinks nor swaps shadow). */
 .config-role-chip[data-selected='true'] .config-role-chip-body {
-  --rest-fill: var(--faction-a15);
-  --rest-ink: var(--faction-text);
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text);
   --rest-lift: calc(-1 * var(--space-micro));
-  --press-fill: var(--faction-a15-press-fill);
-  --press-ink: var(--faction-a15-press-ink);
+  --press-fill: var(--press-surface-text-fill);
+  --press-ink: var(--press-surface-text-ink);
   --press-shadow: initial;
   --press-depth: initial;
-  border-color: var(--faction-color);
+  --role-edge: var(--color-seal);
   font-weight: var(--weight-semibold);
 }
 
-/* Variant marker (option H): a swap-icon badge in the top-left corner, mirroring the
- * selection badge (same 24px circle, white face, faction-colored ring and icon). It is
- * a decorative indicator, so it never intercepts taps meant for the chip body. */
+.config-role-chip-body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--role-edge, var(--color-text-muted));
+  mask: var(--ink-frame);
+  pointer-events: none;
+}
+
+.config-role-stamp {
+  position: absolute;
+  top: calc(-1 * var(--space-small));
+  right: calc(-1 * var(--space-tight));
+  display: grid;
+  place-items: center;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  border-radius: var(--radius-tight);
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+  rotate: 6deg;
+  pointer-events: none;
+}
+
+/* Variant and selection marks can coexist on opposite corners. */
 .config-role-chip-variant-mark {
   position: absolute;
   top: calc(var(--space-small) * -1);
@@ -166,8 +219,9 @@
   height: var(--size-icon-lg);
   padding: 0;
   border: var(--border-width) solid var(--faction-color);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   color: var(--faction-color);
   font-size: var(--size-icon-sm);
   line-height: 1;

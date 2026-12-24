@@ -6,7 +6,6 @@
  */
 
 import {
-  AVALON_QUEST_SIZES,
   type AvalonLadyCheckRecordView,
   type AvalonPlay,
   type AvalonPlayerCount,
@@ -16,6 +15,8 @@ import {
   type AvalonVoteMode,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import { avalonQuestPlan } from '../questPlan';
+
 /** 组队投票模式：公投 / 暗投。 */
 export function formatAvalonVoteMode(voteMode: AvalonVoteMode): string {
   return voteMode === 'public' ? '公投' : '暗投';
@@ -23,7 +24,9 @@ export function formatAvalonVoteMode(voteMode: AvalonVoteMode): string {
 
 /** 五轮任务人数「3 / 4 / 4 / 5 / 5」。 */
 export function formatAvalonQuestSizes(playerCount: AvalonPlayerCount): string {
-  return AVALON_QUEST_SIZES[playerCount].join(' / ');
+  return avalonQuestPlan(playerCount)
+    .rounds.map(({ size }) => size)
+    .join(' / ');
 }
 
 /** 任务结论：成功 / 失败。 */

@@ -3,6 +3,7 @@ import './ToolboxIdentityPanel.css';
 
 import type { ToolboxIdentityConfig } from '@game-judge/game-engine/games/toolbox/public';
 
+import { ActionArt } from '@/components/ActionArt';
 import { InfoSheet } from '@/components/InfoSheet';
 import { TESTIDS } from '@/testids';
 
@@ -36,7 +37,10 @@ export function ToolboxIdentityViewDialog({
             );
           return (
             <li key={order}>
-              <strong data-testid={TESTIDS.toolboxHand}>{identity.name}</strong>
+              <ActionArt name="cards" />
+              <strong className="ink-underline" data-testid={TESTIDS.toolboxHand}>
+                {identity.name}
+              </strong>
               {identity.description !== '' && <p>{identity.description}</p>}
             </li>
           );

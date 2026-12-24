@@ -18,11 +18,13 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 import { useState } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { PanelDialog, PanelDialogTabBar } from '@/components/PanelDialog';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 
-import { formatAvalonQuestSizes, formatAvalonVoteMode } from '../avalonRecordCopy';
+import { AvalonQuestPlan } from '../../components/AvalonQuestPlan';
+import { formatAvalonVoteMode } from '../avalonRecordCopy';
 import { formatAvalonQuestLabel } from '../policy/avalonInteractionPolicy';
 import { AvalonRecordRound } from './AvalonRecordRound';
 import { AvalonRecordTrack } from './AvalonRecordTrack';
@@ -53,9 +55,9 @@ export function AvalonHistoryOverlay({
       : latestRecord.round;
   const successCount = viewModel.questResults.filter((result) => result === 'success').length;
   const failCount = viewModel.questResults.filter((result) => result === 'fail').length;
-  const questSizes = isAvalonPlayerCount(viewModel.playerCount)
-    ? formatAvalonQuestSizes(viewModel.playerCount)
-    : null;
+  if (!isAvalonPlayerCount(viewModel.playerCount)) {
+    throw new Error(`Unsupported Avalon player count: ${viewModel.playerCount}`);
+  }
   // 湖仙进行中只属于最后已结算轮的下一节：lady 阶段发生在该轮结算后。
   const latestSettledRound = rounds.filter((record) => record.quest !== null).at(-1)?.round;
   return (
@@ -81,8 +83,8 @@ export function AvalonHistoryOverlay({
         </div>
         <p className="avalon-history-config">
           投票{formatAvalonVoteMode(viewModel.voteMode)} · 最多组队 {viewModel.vetoLimit} 次
-          {questSizes !== null ? ` · 任务人数 ${questSizes}` : ''}
         </p>
+        <AvalonQuestPlan playerCount={viewModel.playerCount} showToken={false} />
         <AvalonRecordTrack
           rounds={rounds}
           questResults={viewModel.questResults}
@@ -91,7 +93,10 @@ export function AvalonHistoryOverlay({
           ended={ended}
         />
         {active === undefined ? (
-          <p className="room-record-empty">暂无对局记录。</p>
+          <p className="room-record-empty">
+            <InkIcon name="book" className="ink-empty-mark" />
+            暂无对局记录。
+          </p>
         ) : (
           <Tabs
             value={String(active.round)}

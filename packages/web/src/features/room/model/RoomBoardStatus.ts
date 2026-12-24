@@ -10,7 +10,9 @@ export type RoomTrackCellState = 'success' | 'fail' | 'current' | 'upcoming';
 /** A read-only rule explanation the shell opens when a track space is pressed. */
 export interface RoomTrackDetail {
   readonly title: string;
-  readonly body: string;
+  readonly focus: string;
+  readonly instructions: readonly string[];
+  readonly aside: string | null;
 }
 
 /** One round space of a public track, e.g. a mission or a policy slot. */
@@ -43,7 +45,12 @@ export type RoomTrack = {
   readonly heading: string;
   readonly accessibleLabel: string;
 } & (
-  | { readonly layout: 'cells'; readonly cells: readonly RoomTrackCell[] }
+  | {
+      readonly layout: 'cells';
+      /** An enacted policy counts for either side; only a round can succeed or fail. */
+      readonly settlement: 'outcome' | 'enactment';
+      readonly cells: readonly RoomTrackCell[];
+    }
   | { readonly layout: 'dots'; readonly dots: readonly RoomTrackDot[]; readonly summary: string }
 );
 

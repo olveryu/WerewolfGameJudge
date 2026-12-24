@@ -26,7 +26,7 @@ import {
 function factionOf(intro: ReturnType<typeof toWerewolfRoleIntro>): string | undefined {
   if (intro.face.kind !== 'role') throw new Error('Expected a role face');
   const row = intro.face.details[0];
-  return row?.kind === 'text' ? row.value : undefined;
+  return row?.kind === 'text' && typeof row.value === 'string' ? row.value : undefined;
 }
 
 describe('toWerewolfRoleIntro display identity', () => {

@@ -1,3 +1,4 @@
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import type { RoomArrangement } from '../../packages/web/src/features/room/hooks/useRoomLayout';
@@ -44,6 +45,33 @@ export class RoomPage {
   // ---------------------------------------------------------------------------
   // Waits
   // ---------------------------------------------------------------------------
+
+  /** A room guide fills the scrolling column even when its contents cannot size it. */
+  async expectGuideFits(gameType: GameType): Promise<void> {
+    const guide = this.page.getByTestId(TESTIDS.gameGuideScreenRoot(gameType));
+    const heading = guide.getByTestId(TESTIDS.gameGuideHeading);
+    await expect(guide).toBeVisible();
+    await expect(heading).toBeVisible();
+    const { available, width, overflow } = await guide.evaluate((root) => {
+      const column = root.parentElement;
+      if (!column) throw new Error('Room guide has no containing column');
+      const style = getComputedStyle(column);
+      return {
+        available:
+          column.clientWidth -
+          parseFloat(style.paddingInlineStart) -
+          parseFloat(style.paddingInlineEnd),
+        width: root.clientWidth,
+        overflow: column.scrollWidth - column.clientWidth,
+      };
+    });
+    // clientWidth excludes scrollbars and rounds to CSS pixels, unlike computed padding.
+    expect(available).toBeGreaterThan(0);
+    expect(Math.abs(width - available), `${gameType} guide vs. column`).toBeLessThanOrEqual(1);
+    expect(overflow, `${gameType} horizontal overflow`).toBeLessThanOrEqual(1);
+    const headingWidth = await heading.evaluate((element) => element.clientWidth);
+    expect(Math.abs(headingWidth - width), `${gameType} heading vs. guide`).toBeLessThanOrEqual(1);
+  }
 
   /**
    * The arrangement rendered for this window, read from the DOM (`data-arrangement`;

@@ -12,7 +12,7 @@ import {
   type WerewolfCampStats,
 } from '@game-judge/game-engine/games/werewolf/public';
 
-import IconInformationCircleOutline from '~icons/ion/information-circle-outline';
+import { InkIcon } from '@/components/InkIcon';
 
 export const CAMP_LABEL: Readonly<Record<keyof WerewolfCampStats['counts'], string>> = {
   wolf: '狼人',
@@ -53,7 +53,7 @@ export function CampDistributionBar({
         })
       )}
       <p className="camp-distribution-hint">
-        <IconInformationCircleOutline aria-hidden /> 仅统计两小时前结束的对局
+        <InkIcon name="info" /> 仅统计两小时前结束的对局
       </p>
     </div>
   );

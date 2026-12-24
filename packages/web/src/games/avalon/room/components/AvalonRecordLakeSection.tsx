@@ -56,7 +56,7 @@ export function AvalonRecordLakeSection({
           <SeatDot seat={completed.targetSeat} size="sm" />
           <span>{formatAvalonLadyHandover(completed)}</span>
         </p>
-        <p className="avalon-lake-note">查验结果只给当时持有人看，不进记录。</p>
+        <p className="ink-aside">查验结果只给当时持有人看，不进记录。</p>
       </section>
     );
   }

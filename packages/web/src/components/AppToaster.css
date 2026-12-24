@@ -19,8 +19,11 @@
   padding: var(--space-medium);
   padding-inline-end: calc(var(--size-min-touch-target) + var(--space-tight));
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  border-inline-start: var(--border-width-highlight) solid var(--color-primary);
+  font-family: var(--font-family-print);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   color: var(--color-text);
   box-shadow: var(--surface-panel-shadow), var(--shadow-md);
   font-size: var(--font-secondary);
@@ -43,6 +46,8 @@
 }
 
 .app-toaster .app-toast[data-styled='true'] .app-toast-description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   color: var(--color-text-secondary);
@@ -81,7 +86,7 @@
   width: var(--size-min-touch-target);
   height: var(--size-min-touch-target);
   border: 0;
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
   background: transparent;
   color: var(--color-text-secondary);
   transform: none;

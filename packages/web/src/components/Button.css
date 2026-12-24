@@ -14,8 +14,10 @@
   gap: var(--space-small);
   min-height: var(--size-button-md);
   padding: 0 var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
+  border: var(--border-width) solid;
+  border-color: var(--color-border-light);
   border-radius: var(--radius-control);
+  background-clip: var(--rest-clip, border-box);
   background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--rest-texture, none);
   color: var(--_press-ink, var(--rest-ink));
@@ -36,12 +38,19 @@
   width: 100%;
 }
 
+.button:not([data-variant^='stage-']),
+.button[data-brush] {
+  font-family: var(--font-family-key, var(--font-family-print));
+  font-synthesis: none;
+  border-radius: var(--radius-tight) var(--radius-inset);
+}
+
 .button[data-size='xs'] {
   gap: var(--space-micro);
   min-height: var(--size-button-sm);
   padding: 0 var(--space-tight);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .button[data-size='sm'] {
@@ -50,9 +59,20 @@
   font-size: var(--font-secondary);
 }
 
+.button:where([data-size='md'], [data-size='lg']):where(
+    :not([data-variant^='stage-'], [data-cell])
+  ) {
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  text-wrap: balance;
+}
+
 .button[data-size='lg'] {
   min-height: var(--size-button-lg);
   padding: 0 var(--space-large);
+}
+
+.button[data-size='lg']:is([data-variant^='stage-'], [data-cell]) {
   font-size: var(--font-subtitle);
 }
 
@@ -124,15 +144,39 @@
 }
 
 .button[data-variant='primary'],
+.button[data-variant='stage-primary'][data-brush='fill'],
 .button[data-variant='danger'] {
-  --rest-shadow: var(--surface-button-shadow-soft);
-  --press-shadow: var(--surface-button-pressed-offset) var(--tabletop-key-edge, var(--color-border));
+  --rest-shadow: none;
+  --press-shadow: none;
+  isolation: isolate;
+}
+
+/* Paint the ragged edges separately so focus and the touch target stay rectangular. */
+@media (forced-colors: none) {
+  .button[data-variant='primary'],
+  .button[data-variant='stage-primary'][data-brush='fill'],
+  .button[data-variant='danger'] {
+    --rest-clip: content-box;
+    border-color: transparent;
+  }
+
+  .button[data-variant='primary']::after,
+  .button[data-variant='stage-primary'][data-brush='fill']::after,
+  .button[data-variant='danger']::after {
+    content: '';
+    position: absolute;
+    inset: -9% -1%;
+    z-index: var(--layer-brush);
+    pointer-events: none;
+    background-color: inherit;
+    mask: var(--brush-mask);
+  }
 }
 
 /*
  * The keys on a dark full-screen stage. The stage root names their colours (`--stage-key-*`): the
  * card-pack stage, the identity card and the boot splash, which paints before the app publishes
- * `--color-*`. Secondary: the stage's type colour as a translucent veil. Primary: the stage's own
+ * `--color-*`. Secondary: paper or a translucent veil. Primary: the stage's own
  * filled key (the boot splash's refresh once loading has failed).
  */
 .button[data-variant='stage-secondary'] {
@@ -172,11 +216,12 @@
   --press-fill: var(--press-primary-fill);
   --press-ink: var(--press-primary-ink);
 
-  border-color: var(--color-primary-dark);
   --rest-texture: var(--surface-button-texture);
 }
 
 .icon-button[data-variant='primary'] {
+  border-radius: var(--radius-tight);
+  border-color: var(--color-primary-dark);
   --press-shadow: var(--surface-button-pressed-offset) var(--tabletop-key-edge, var(--color-border));
 }
 
@@ -189,8 +234,49 @@
   --press-grey-secondary: var(--press-secondary-secondary-grey);
   --press-shadow: var(--surface-button-shadow-pressed-recessed);
 
-  border-color: var(--color-border);
+  border-color: var(--color-text-muted);
   --rest-texture: var(--surface-button-texture);
+}
+
+@media (forced-colors: none) {
+  .button:is([data-variant='secondary'], [data-variant='outline']):not(
+      [aria-pressed],
+      [data-cell]
+    ) {
+    --rest-frame: '';
+    --rest-shadow: none;
+    --press-shadow: none;
+    --rest-fill: var(--color-surface);
+    --press-fill: var(--press-surface-text-fill);
+    --press-ink: var(--press-surface-text-ink);
+    --rest-texture: none;
+    border-color: transparent;
+  }
+
+  .button[data-brush] {
+    --rest-frame: '';
+    border-radius: var(--radius-tight);
+  }
+
+  .button[data-variant='danger-outline'],
+  .button[data-variant='soft'],
+  .button[data-variant='ghost'] {
+    --rest-frame: '';
+  }
+
+  .button[data-brush]:not([data-brush='fill'])::after,
+  .button[data-variant='soft']::after,
+  .button[data-variant='danger-outline']::after,
+  .button[data-variant='ghost']::after,
+  .button[data-variant='secondary']::after,
+  .button[data-variant='outline']::after {
+    content: var(--rest-frame, none);
+    position: absolute;
+    inset: calc(-1 * var(--border-width));
+    background: currentColor;
+    mask: var(--ink-frame);
+    pointer-events: none;
+  }
 }
 
 /* A pressed toggle (upvote): the secondary key tinted with the primary hue, dark primary ink. */
@@ -209,19 +295,18 @@
   --press-fill: var(--press-danger-fill);
   --press-ink: var(--press-danger-ink);
 
-  border-color: var(--color-error);
-  --rest-texture: var(--surface-button-texture);
+  border-color: transparent;
 }
 
 .button[data-variant='ghost'] {
   --rest-fill: var(--color-surface);
   --rest-ink: var(--color-primary);
-  --rest-shadow: var(--surface-button-shadow-light);
+  --rest-shadow: none;
   --press-fill: var(--press-surface-primary-fill);
   --press-ink: var(--press-surface-primary-ink);
   --press-shadow: var(--surface-button-shadow-pressed-recessed);
 
-  border-color: var(--color-border-light);
+  border-color: transparent;
   --rest-texture: var(--surface-button-texture);
 }
 
@@ -242,6 +327,7 @@
      text, no edge or lift, so it sits between the filled key and the secondary ones (its fill
      stays 1.2:1 apart from theirs, pinned in colors.test). */
   --rest-fill: var(--color-primary-container);
+  --rest-texture: var(--surface-card-texture);
   --rest-ink: var(--color-primary-dark);
   --rest-shadow: none;
   --press-fill: var(--press-soft-fill);
@@ -265,12 +351,12 @@
 .button[data-variant='danger-outline'] {
   --rest-fill: var(--color-surface);
   --rest-ink: var(--color-error);
-  --rest-shadow: var(--surface-button-shadow-light);
+  --rest-shadow: none;
   --press-fill: var(--press-surface-error-fill);
   --press-ink: var(--press-surface-error-ink);
   --press-shadow: var(--surface-button-shadow-pressed);
 
-  border-color: var(--color-error);
+  border-color: transparent;
   --rest-texture: var(--surface-button-texture);
 }
 
@@ -379,7 +465,7 @@
 
 /*
  * A cell key is one of a row of equal-width cells: the inline padding narrows so the label keeps
- * the cell's width. A dense cell sets caption text on one line beside its icon, with the tightest
+ * the cell's width. A dense cell sets secondary text beside its icon, with the tightest
  * padding, for the narrowest cells; when its cell sets `--cell-layout: stacked` the icon stands
  * over the label instead, as compact navigation-bar items do.
  */
@@ -391,9 +477,10 @@
 .button[data-cell='dense'] {
   gap: var(--space-micro);
   padding-inline: var(--space-tight);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  white-space: nowrap;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 @container style(--cell-layout: stacked) {
@@ -445,14 +532,6 @@
   font-size: var(--size-icon-lg);
 }
 
-.icon-button[data-active] {
-  --rest-fill: var(--color-primary-a15);
-  --rest-texture: none;
-  --rest-ink: var(--color-primary);
-  --press-fill: var(--press-primary-a15-fill);
-  --press-ink: var(--press-primary-a15-ink);
-}
-
 .icon-button[data-variant='plain'] {
   /* Transparent on whatever it sits on, in its parent's colour; under a mouse it takes the icon keys'
      surfaceHover (the hover rule above), so it presses 12% over that hover (clear-hoverable-inherit). */
@@ -467,6 +546,31 @@
 
   border: 0;
   border-radius: var(--radius-inset);
+}
+
+.icon-button[data-active] {
+  --rest-fill: var(--color-primary-a15);
+  --rest-texture: none;
+  --rest-ink: var(--color-primary);
+  --press-fill: var(--press-primary-a15-fill);
+  --press-ink: var(--press-primary-a15-ink);
+}
+
+.icon-button[data-variant='surface'] {
+  --rest-shadow: none;
+  border-radius: var(--radius-tight);
+  border-color: transparent;
+}
+
+.icon-button[data-variant='surface']::after,
+.icon-button[data-variant='primary']::after,
+.icon-button[data-ink-frame]::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-micro);
+  background: currentColor;
+  mask: var(--ink-square);
+  pointer-events: none;
 }
 
 .icon-button[data-variant='on-media'] {

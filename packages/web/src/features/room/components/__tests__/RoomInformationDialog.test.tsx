@@ -6,7 +6,7 @@ import { RoomInformationDialog } from '../RoomInformationDialog';
 
 describe('RoomInformationDialog', () => {
   it.each([
-    ['guide', '玩法', '规则内容'],
+    ['guide', '示例玩法', '规则内容'],
     ['configuration', '本局配置', '配置内容'],
   ] as const)(
     'renders %s with an accessible title and Escape dismissal',
@@ -16,19 +16,22 @@ describe('RoomInformationDialog', () => {
       const { rerender } = render(
         <RoomInformationDialog
           information={kind}
-          guideTitle="玩法"
+          gameTitle="示例"
+          playerCount={null}
           guide="规则内容"
           configuration="配置内容"
           onClose={onClose}
         />,
       );
       expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(content);
+      expect(screen.getByRole('dialog')).not.toHaveAccessibleDescription();
       await user.keyboard('{Escape}');
       await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
       rerender(
         <RoomInformationDialog
           information={null}
-          guideTitle="玩法"
+          gameTitle="示例"
+          playerCount={null}
           guide="规则内容"
           configuration="配置内容"
           onClose={onClose}
@@ -43,7 +46,8 @@ describe('RoomInformationDialog', () => {
     return (
       <RoomInformationDialog
         information={information}
-        guideTitle="玩法"
+        gameTitle="示例"
+        playerCount={8}
         guide="规则内容"
         configuration="配置内容"
         onClose={vi.fn()}
@@ -53,10 +57,13 @@ describe('RoomInformationDialog', () => {
 
   it('switches between the guide and the configuration in place', () => {
     const { rerender } = render(dialogFor('guide'));
-    expect(screen.getByRole('dialog', { name: '玩法' })).toHaveTextContent('规则内容');
+    expect(screen.getByRole('dialog', { name: '示例玩法' })).toHaveTextContent('规则内容');
+    expect(screen.getByRole('dialog')).not.toHaveAccessibleDescription();
     rerender(dialogFor('configuration'));
     expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveTextContent('配置内容');
-    expect(screen.queryByRole('dialog', { name: '玩法' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('示例（8人）');
+    rerender(dialogFor('guide'));
+    expect(screen.getByRole('dialog', { name: '示例玩法' })).not.toHaveAccessibleDescription();
   });
 
   it('keeps what it showed while it leaves, and shows the other one when reopened then', async () => {
@@ -75,7 +82,7 @@ describe('RoomInformationDialog', () => {
       return styles;
     });
     const { rerender } = render(dialogFor('guide'));
-    const surface = screen.getByRole('dialog', { name: '玩法' });
+    const surface = screen.getByRole('dialog', { name: '示例玩法' });
 
     rerender(dialogFor(null));
     await waitFor(() => expect(surface).toHaveAttribute('data-state', 'closed'));

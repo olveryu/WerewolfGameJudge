@@ -1,6 +1,6 @@
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { TESTIDS } from '@/testids';
-import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
 
 /** The current picture as the stage holds it: loading, loaded, gone from storage, or failed to load. */
 export type DrawbluffPictureState =
@@ -36,7 +36,7 @@ export function DrawbluffPictureFrame({
         <p role="status">正在加载画作…</p>
       ) : (
         <div role="alert" className="drawbluff-picture-problem">
-          <IconAlertCircleOutline aria-hidden />
+          <InkIcon name="alert" />
           <p>{picture.kind === 'expired' ? '画作已过期。' : '画作加载失败。'}</p>
           {picture.kind === 'failed' && (
             <Button

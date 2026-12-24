@@ -11,14 +11,15 @@
   gap: var(--space-small);
   padding: var(--space-small);
   border: none;
-  border-radius: var(--radius-control);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  border-radius: var(--radius-tight);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   font-weight: var(--weight-medium);
   text-align: start;
   text-decoration: none;
   cursor: pointer;
   background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, none);
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow, none));
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
@@ -45,14 +46,21 @@
 
 .option-row-count {
   color: var(--_press-muted-ink, var(--color-text-muted));
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
 }
 
 .option-row:is([aria-pressed='true'], [aria-selected='true'], [aria-current='page'])
   .option-row-count {
   color: var(--_press-primary-ink, var(--color-primary));
+}
+
+.option-row-check {
+  padding: var(--space-micro);
+  color: var(--color-text-inverse);
+  background: var(--color-seal);
+  rotate: -5deg;
 }
 
 .option-row svg {
@@ -99,8 +107,6 @@
   min-block-size: calc(var(--size-min-touch-target) + 2 * var(--space-tight));
   padding: var(--space-small) var(--space-medium);
   border-radius: 0;
-  font-size: var(--font-body);
-  line-height: var(--line-body);
 }
 
 /* The picked row a shade lighter than the default 10%: the sample's 8% on the card's paper. */
@@ -132,5 +138,18 @@
 @media (hover: hover) {
   .option-row:hover {
     --rest-fill: var(--color-surface-hover);
+  }
+}
+
+@container style(--density: compact) {
+  .option-row[aria-current='page'] {
+    --rest-fill: var(--color-pine);
+    --rest-ink: var(--color-text-inverse);
+    --rest-texture: var(--surface-button-texture);
+    --press-fill: var(--press-pine-fill);
+    --press-ink: var(--press-pine-ink);
+    border-radius: var(--radius-tight) var(--radius-inset);
+    text-decoration: underline;
+    text-underline-offset: var(--space-tight);
   }
 }

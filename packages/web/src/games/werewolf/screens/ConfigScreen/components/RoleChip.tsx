@@ -3,18 +3,22 @@
  * with variant alternatives wear the swap icon in the top-left corner. Tapping the chip
  * toggles the role on/off the board; long-pressing it opens its role info card.
  */
+import { getRoleCard, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { useEffect, useRef } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
+import { InkIcon } from '@/components/InkIcon';
+import { RolePortrait } from '@/components/RolePortrait';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import type { FactionColorKey } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
-import IconSwapHorizontalOutline from '~icons/ion/swap-horizontal-outline';
 
 /** Hold duration that turns a press into a long-press opening the role info card. */
 const LONG_PRESS_MS = 500;
 
 interface RoleChipProps {
   readonly id: string;
-  readonly label: string;
+  readonly roleId: RoleId;
   readonly selected: boolean;
   readonly onToggle: (id: string) => void;
   /** Faction color of the selected state. */
@@ -35,13 +39,14 @@ interface RoleChipProps {
  */
 export function RoleChip({
   id,
-  label,
+  roleId,
   selected,
   onToggle,
   faction,
   hasVariants = false,
   onInfoPress,
 }: RoleChipProps) {
+  const label = getRoleCard(roleId).displayName;
   const timerRef = useRef<number | null>(null);
   const longPressedRef = useRef(false);
 
@@ -63,6 +68,21 @@ export function RoleChip({
         data-testid={TESTIDS.configRoleChip(id)}
         aria-label={selected ? `移出${label}` : `加入${label}`}
         aria-pressed={selected}
+        aria-keyshortcuts={onInfoPress ? 'Shift+F10' : undefined}
+        aria-description={
+          onInfoPress
+            ? `长按或按 Shift+F10 查看介绍${hasVariants ? '，可切换变体' : ''}`
+            : undefined
+        }
+        onKeyDown={(event) => {
+          if (
+            onInfoPress &&
+            (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+          ) {
+            event.preventDefault();
+            if (!event.repeat) onInfoPress(id);
+          }
+        }}
         onPointerDown={(event) => {
           if (event.button !== undefined && event.button !== 0) return;
           longPressedRef.current = false;
@@ -85,11 +105,19 @@ export function RoleChip({
         }}
         onContextMenu={(event) => event.preventDefault()}
       >
-        {label}
+        <span className="config-role-art">
+          <RolePortrait image={getRolePortrait(roleId)} size="fill" loading="lazy" />
+        </span>
+        <span>{label}</span>
+        {selected && (
+          <span className="config-role-stamp" aria-hidden>
+            <InkIcon name="check" />
+          </span>
+        )}
       </button>
       {hasVariants && (
         <span className="config-role-chip-variant-mark" aria-hidden="true">
-          <IconSwapHorizontalOutline aria-hidden />
+          <ActionArt name="swap" />
         </span>
       )}
     </span>

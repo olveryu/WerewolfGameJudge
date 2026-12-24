@@ -202,6 +202,7 @@ describe('createPictionaryRoomShellModel', () => {
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({
       source: seatSource,
+      emptySeatAction: 'take',
       visuallyDisabled: false,
       onSeatPress,
       onBotSeatLongPress: null,

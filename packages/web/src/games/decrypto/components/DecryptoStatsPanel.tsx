@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameStatsPanel';
+import {
+  GameStatsNote,
+  GameStatsPanel,
+  GameStatsRow,
+  GameStatsWinRate,
+} from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
@@ -33,8 +38,7 @@ export function DecryptoStatsPanel({ userId, onGamesPlayedChange }: GameStatsPro
             <GameStatsRow label="完成局数" value={`${data.gamesPlayed}局`} />
           )}
           {onGamesPlayedChange === undefined && (
-            <GameStatsRow
-              label="胜率"
+            <GameStatsWinRate
               value={
                 data.gamesPlayed === 0
                   ? '—'

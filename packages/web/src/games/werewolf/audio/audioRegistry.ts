@@ -5,6 +5,7 @@
  */
 
 import {
+  getWerewolfBoardPortraitRoleIds,
   type RoleId,
   WEREWOLF_STEP_AUDIO_DECLARATIONS,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -103,16 +104,18 @@ export function getWerewolfPreloadAudio(roles: readonly RoleId[]): readonly Audi
     [NIGHT_AUDIO.key, NIGHT_AUDIO],
     [NIGHT_END_AUDIO.key, NIGHT_END_AUDIO],
   ]);
-  for (const role of roles) {
-    const firstStepAudio = FIRST_ROLE_AUDIO.get(role);
-    if (firstStepAudio === undefined) continue;
-    if (firstStepAudio.begin !== null) {
-      const begin = resolveWerewolfBeginningAudio(firstStepAudio.begin);
-      clips.set(`role_begin_${role}`, { key: `role_begin_${role}`, url: begin.url });
+  // Includes shared step owners (wolf vote even on a board with only special wolves).
+  const owners = new Set(getWerewolfBoardPortraitRoleIds(roles));
+  for (const step of WEREWOLF_STEP_AUDIO_DECLARATIONS) {
+    if (!owners.has(step.roleId)) continue;
+    const key = FIRST_ROLE_AUDIO.get(step.roleId) === step ? step.roleId : step.stepId;
+    if (step.begin !== null) {
+      const begin = resolveWerewolfBeginningAudio(step.begin);
+      clips.set(`role_begin_${key}`, { key: `role_begin_${key}`, url: begin.url });
     }
-    if (firstStepAudio.end !== null) {
-      const end = resolveWerewolfEndingAudio(firstStepAudio.end);
-      clips.set(`role_end_${role}`, { key: `role_end_${role}`, url: end.url });
+    if (step.end !== null) {
+      const end = resolveWerewolfEndingAudio(step.end);
+      clips.set(`role_end_${key}`, { key: `role_end_${key}`, url: end.url });
     }
   }
   return [...clips.values()];

@@ -11,15 +11,13 @@ import './SheriffElection.css';
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import { ActionArt } from '@/components/ActionArt';
 import { SeatDot } from '@/components/SeatDot';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import type { SheriffElectionPresentationRow } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { TESTIDS } from '@/testids';
-import IconShieldCheckmark from '~icons/ion/shield-checkmark';
-import IconShieldOutline from '~icons/ion/shield-outline';
-import IconTrophy from '~icons/ion/trophy';
 
 type SheriffRow<TKind extends SheriffElectionPresentationRow['kind']> = Extract<
   SheriffElectionPresentationRow,
@@ -36,7 +34,7 @@ export function SheriffElectionResultBanner({ row }: { readonly row: SheriffRow<
       data-testid={TESTIDS.sheriffElectionResult}
     >
       <span className="sheriff-result-medal" aria-hidden>
-        {isElected ? <IconShieldCheckmark /> : <IconShieldOutline />}
+        <ActionArt name={isElected ? 'seal' : 'ballot'} />
       </span>
       <div className="sheriff-result-text">
         <span className="sheriff-result-title">{row.bannerTitle}</span>
@@ -133,7 +131,10 @@ export function SheriffElectionVoteProgressRow({
   return (
     <>
       <div className="sheriff-vote-status">
-        <PlacedHeading className="sheriff-section-title">{title}</PlacedHeading>
+        <PlacedHeading className="sheriff-section-title">
+          <ActionArt name="ballot" />
+          {title}
+        </PlacedHeading>
         {remainingSeconds === null ? (
           <span className="sheriff-vote-progress" data-testid={TESTIDS.sheriffVoteProgress}>
             {row.text}
@@ -175,7 +176,7 @@ export function SheriffElectionCompletedRound({ row }: { readonly row: SheriffRo
           >
             <div className="sheriff-tally-row">
               <span className="sheriff-tally-name">{formatSeat(candidate.seat)}</span>
-              {candidate.isWinner && <IconTrophy className="sheriff-tally-trophy" aria-hidden />}
+              {candidate.isWinner && <ActionArt name="seal" className="sheriff-tally-trophy" />}
               <span className="sheriff-tally-track" aria-hidden>
                 {candidate.votes > 0 && (
                   <span className="sheriff-tally-fill" style={{ flexGrow: candidate.votes }} />

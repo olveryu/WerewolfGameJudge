@@ -41,6 +41,7 @@ import type {
 } from '@/features/room/review/types';
 
 import { getAvalonFactionDisplayName } from '../model/avalonRoleDisplay';
+import { avalonQuestPlan } from '../questPlan';
 import {
   AVALON_INTERRUPTED_LABEL,
   AVALON_INTERRUPTED_NOTE,
@@ -185,6 +186,7 @@ function configFacts(viewModel: AvalonViewModel, hasLady: boolean): readonly Rev
     { label: '投票', value: formatAvalonVoteMode(viewModel.voteMode) },
     { label: '最多组队', value: String(viewModel.vetoLimit) },
     { label: '任务人数', value: formatAvalonQuestSizes(playerCount) },
+    { label: '任务失败', value: avalonQuestPlan(playerCount).threshold },
     { label: '湖仙', value: hasLady ? '启用' : '不启用' },
     ...boardSections.map((section) => ({
       label: section.title,
@@ -327,7 +329,7 @@ export function toAvalonReviewDocument(input: {
   }
   return {
     roundKey: `game-${gameSequence}`,
-    kicker: `🏰 第 ${gameSequence} 局 · 终局`,
+    kicker: `第 ${gameSequence} 局 · 终局`,
     fileStem: `avalon-${roomCode}-${gameSequence}`,
     footer: REVIEW_GENERATED_FOOTER,
     pages: [{ key: 'ended', label: null, blocks }],

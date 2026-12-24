@@ -1,6 +1,13 @@
 /** Pure per-drawing scoring rules. A null author identifies the true answer. */
 
 export const DRAWBLUFF_ANSWER_MAX_LENGTH = 32;
+export const DRAWBLUFF_POINTS = {
+  correct: 1000,
+  artist: 1000,
+  bluff: 500,
+  streak: 250,
+  streakLimit: 1000,
+} as const;
 
 export interface DrawbluffScoringOption {
   readonly id: string;
@@ -102,12 +109,17 @@ export function scoreDrawbluffDrawing(input: {
       if (streak === undefined) throw new Error('Drawbluff scoring streak disappeared');
       const nextStreak = streak + 1;
       streaks[vote.seat] = nextStreak;
-      addSeatValue(gains, vote.seat, 1000 + Math.min((nextStreak - 1) * 250, 1000));
-      addSeatValue(gains, input.artistSeat, 1000);
+      addSeatValue(
+        gains,
+        vote.seat,
+        DRAWBLUFF_POINTS.correct +
+          Math.min((nextStreak - 1) * DRAWBLUFF_POINTS.streak, DRAWBLUFF_POINTS.streakLimit),
+      );
+      addSeatValue(gains, input.artistSeat, DRAWBLUFF_POINTS.artist);
       correctSeats.push(vote.seat);
     } else {
       streaks[vote.seat] = 0;
-      addSeatValue(gains, option.authorSeat, 500);
+      addSeatValue(gains, option.authorSeat, DRAWBLUFF_POINTS.bluff);
       addSeatValue(fooledBySeat, option.authorSeat, 1);
     }
   }

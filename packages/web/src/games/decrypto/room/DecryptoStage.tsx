@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { ReadingRows } from '@/components/ReadingRows';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
@@ -207,7 +208,7 @@ function Ended({
           <PlacedHeading className="decrypto-ended-headline" data-testid={TESTIDS.decryptoOutcome}>
             {task.sentence}
           </PlacedHeading>
-          {task.sub !== null && <p className="decrypto-task-sub">{task.sub}</p>}
+          <ReadingRows rows={task.work.facts} />
         </div>
         <DecryptoScoreTable game={view.game} />
         <NestedHeadings>

@@ -1,5 +1,6 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 import type { SubmitKey } from '@/components/keyPress';
+import type { ReadingFacts } from '@/components/ReadingRows';
 
 import type { RoomLookupSlot } from './roomLookupSlot';
 
@@ -42,6 +43,7 @@ export interface RoomActionConfirmation {
   readonly title: string;
   /** Only an extra consequence of confirming; omitted when there is none. */
   readonly body?: string;
+  readonly facts?: ReadingFacts;
   readonly tone?: 'default' | 'danger';
   /** Defaults to 「确定」, or to the action's label for a danger tone. */
   readonly confirmLabel?: string;
@@ -68,6 +70,7 @@ export function viewConfirmation(label: string, body?: string): RoomActionConfir
 }
 
 interface RoomActionBase {
+  readonly drawing?: ActionDrawing;
   readonly key: string;
   readonly label: string;
   readonly icon?: IoniconName;
@@ -129,3 +132,4 @@ export type RoomHostAction = RoomAction & {
    */
   readonly stageMenuRole?: 'abort' | 'skipTurn';
 };
+import type { ActionDrawing } from '@/components/ActionArt';

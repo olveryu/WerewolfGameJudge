@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
 import type { KeySpec } from '@/components/keyPress';
@@ -10,7 +11,6 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
 import { TESTIDS } from '@/testids';
-import IconSparkles from '~icons/ion/sparkles';
 
 import type { DrawbluffReactionScene } from './DrawbluffArtworkCard';
 import { DrawbluffPersonTag } from './DrawbluffPersonTag';
@@ -44,7 +44,7 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
   return (
     <RoomTaskFrame
       gameType="drawbluff"
-      header={<RoomTaskHeading icon={<IconSparkles />} title="答案揭晓" />}
+      header={<RoomTaskHeading icon={<ActionArt name="eye" />} title="答案揭晓" />}
       inset="wide"
       testId={TESTIDS.drawbluffReveal}
       footer={

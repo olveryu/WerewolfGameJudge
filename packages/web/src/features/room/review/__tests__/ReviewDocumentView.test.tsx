@@ -56,7 +56,7 @@ function renderPage(
 describe('ReviewDocumentView page chrome', () => {
   it('prints the kicker and footer on screen, without the image-only share title', () => {
     renderPage(reviewDocument());
-    expect(screen.getByText('🌙 第一夜 · 夜报')).toBeTruthy();
+    expect(screen.getByText('第一夜 · 夜报')).toBeTruthy();
     expect(screen.getByText('本局复盘由对局记录自动生成')).toBeTruthy();
     expect(screen.queryByText(SHARE_TITLE)).toBeNull();
   });

@@ -1,5 +1,3 @@
-import './Button.css';
-
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
@@ -12,10 +10,12 @@ type IconButtonProps = Omit<
     /** Accessible name; the icon itself is decorative. */
     label: string;
     icon: ReactNode;
+    /** Draw a square ink key around the icon, as on a numeric stepper. */
+    framed?: boolean;
     /** `sm` and `md` share the touch target; they differ in the icon size, `lg` a larger icon. */
     size?: 'sm' | 'md' | 'lg';
     /**
-     * `surface`: the raised round key. `plain`: no border, fill or shadow, the icon in the
+     * `surface`: the square ink-framed key. `plain`: no border, fill or shadow, the icon in the
      * surrounding text color. `on-media`: over photos and drawings (overlay fill, inverse icon).
      * `primary`: the filled primary key (Button's `primary` fill) for an icon-only main action
      * such as a composer's send; at most one per view, like any primary key.
@@ -31,6 +31,7 @@ type IconButtonProps = Omit<
 export function IconButton({
   label,
   icon,
+  framed,
   size = 'md',
   variant = 'surface',
   active = false,
@@ -60,6 +61,7 @@ export function IconButton({
       data-press
       data-size={size}
       data-variant={variant}
+      data-ink-frame={framed || undefined}
       data-active={active || undefined}
       aria-label={label}
       disabled={press.disabled}

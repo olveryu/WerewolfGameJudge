@@ -43,7 +43,7 @@
   flex-direction: column;
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
   box-shadow: var(--surface-drawing-shadow);
 }
@@ -149,8 +149,8 @@
   align-items: baseline;
   justify-content: space-between;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .drawbluff-composer-count {
@@ -191,8 +191,8 @@
 
 .drawbluff-choice-own {
   color: var(--_press-secondary-ink, var(--color-text-secondary));
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-normal);
 }
 
@@ -201,8 +201,9 @@
 .drawbluff-choice-list {
   margin: 0;
   padding: 0;
-  border-radius: var(--radius-card-nested);
+  border-inline-start: var(--border-width-thick) solid var(--color-seal);
   background: var(--color-surface);
+  background-image: var(--surface-panel-texture);
   list-style: none;
   overflow-wrap: anywhere;
 }
@@ -252,12 +253,9 @@
   block-size: var(--size-avatar-xs);
 }
 
-/* A name runs on one line and gives way with an ellipsis, as the shared ranking's names do. */
 .drawbluff-person-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /*
@@ -274,7 +272,7 @@
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
-  gap: calc(var(--space-medium) + var(--space-small));
+  gap: var(--space-medium);
   margin: 0;
   padding: var(--space-small) 0 0;
   list-style: none;
@@ -288,29 +286,25 @@
 }
 
 .drawbluff-fake-row:not([data-unpicked]) {
-  position: relative;
   gap: var(--space-small);
-  padding: var(--space-medium) var(--space-medium) var(--space-small);
+  padding: var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background-color: var(--color-surface);
   background-image: var(--surface-card-texture);
   box-shadow: var(--surface-card-shadow);
 }
 
 .drawbluff-liar-stamp {
-  position: absolute;
-  inset-block-start: calc(-1 * var(--space-medium));
-  inset-inline-start: var(--space-small);
   display: flex;
-  max-inline-size: 60%;
+  align-self: flex-start;
+  max-inline-size: 100%;
   padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-micro);
   border: var(--border-width-thick) solid var(--color-error);
   border-radius: var(--radius-inset);
-  background: var(--color-surface);
+  background: var(--surface-card-texture) var(--color-surface);
   box-shadow: var(--space-micro) var(--space-micro) 0 var(--color-error-a40);
   rotate: calc(var(--drawbluff-liar-tilt) * 1deg);
-  transform-origin: left bottom;
 }
 
 .drawbluff-liar-stamp .drawbluff-person {
@@ -329,7 +323,7 @@
 
 .drawbluff-fake-people {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
   gap: var(--space-tight);
   align-items: center;
   justify-content: start;
@@ -337,10 +331,10 @@
 
 .drawbluff-verb {
   color: var(--color-error-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .drawbluff-fooled {
@@ -369,8 +363,9 @@
 
 .drawbluff-fake-row[data-unpicked] {
   border: var(--border-width-thick) dashed var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface-hover);
+  background-image: var(--surface-card-texture);
 }
 
 /* Folded, the panel's own label padding lines the label up with the fakes' text. */
@@ -385,8 +380,8 @@
 
 .drawbluff-unpicked-label {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -415,6 +410,7 @@
 
 /* The answer's first line sits level with the author's avatar. */
 .drawbluff-unpicked-text {
+  font-family: var(--font-family-system);
   padding-block: calc((var(--size-avatar-xs) - 1lh) / 2);
   overflow-wrap: anywhere;
 }

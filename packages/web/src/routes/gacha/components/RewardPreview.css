@@ -12,10 +12,12 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-background);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  background-image: var(--surface-card-texture);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-border);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
   text-align: center;
 }

@@ -18,10 +18,9 @@
 
 /* Stage: the step wizard inside the shared RoomTaskFrame. */
 .decrypto-stage {
-  --team-accent: var(--color-primary);
-  --team-tint: var(--color-primary-a8);
-  --team-tint-on-surface: var(--color-primary-a8-on-surface);
-  --team-press-fill: var(--press-primary-a8-fill);
+  --team-accent: var(--color-team-a-ink);
+  --team-tint: var(--color-team-a-paper);
+  --team-press-fill: var(--press-team-a-fill);
   /* The team number is large text (3:1): its hue holds on every pressed fill (__tests__/press.contract.test.ts). */
   --press-tone-ink: var(--team-accent);
   display: flex;
@@ -52,7 +51,6 @@
 [data-tint='purple'] {
   --team-accent: var(--color-team-b-ink);
   --team-tint: var(--color-team-b-paper);
-  --team-tint-on-surface: var(--color-team-b-paper);
   --team-press-fill: var(--press-hand-host-fill);
   --press-tone-ink: var(--team-accent);
 }
@@ -61,8 +59,7 @@
 [data-tint='blue'] {
   --team-accent: var(--color-team-a-ink);
   --team-tint: var(--color-team-a-paper);
-  --team-tint-on-surface: var(--color-primary-a8-on-surface);
-  --team-press-fill: var(--press-primary-a8-fill);
+  --team-press-fill: var(--press-team-a-fill);
   /* The team number is large text (3:1): its hue holds on every pressed fill (__tests__/press.contract.test.ts). */
   --press-tone-ink: var(--team-accent);
 }
@@ -110,8 +107,8 @@
   min-width: 0;
   padding-block: var(--space-micro);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* One row (the samples' step bar): a short connector centred on the boundary between two steps. */
@@ -120,7 +117,9 @@
   top: 50%;
   left: -12%;
   width: 24%;
-  border-top: var(--border-width) solid var(--color-border);
+  height: var(--border-width-highlight);
+  background: var(--color-text-muted);
+  mask: var(--ink-rule);
   content: '';
 }
 
@@ -128,12 +127,13 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--font-body);
-  height: var(--font-body);
+  min-width: var(--font-body);
+  min-height: var(--font-body);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-round);
-  background: var(--color-surface);
-  font-size: var(--font-caption-small);
+  border-radius: var(--radius-tight);
+  background: var(--surface-card-texture) var(--color-surface);
+  font-size: var(--font-secondary);
+  line-height: var(--line-caption);
   font-weight: var(--weight-bold);
 }
 
@@ -148,32 +148,33 @@
 }
 
 .decrypto-step[data-status='current'] .decrypto-step-mark {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  border-color: var(--color-seal);
+  background: var(--color-seal);
   color: var(--color-text-inverse);
 }
 
-/* Task head: one flat row — the role capsule, the sentence with its secondary line, and 「?」. */
+/* Task head: the role tag, the sentence with its secondary line, and 「?」. */
 .decrypto-stage-shell .decrypto-task-head {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: var(--space-small);
   min-height: var(--size-button-md);
 }
 
-/* The role capsule: outlined in its team's ink, or in the secondary ink for a neutral role (观战). */
+/* The role tag keeps the team's ink, or secondary ink for a neutral role (观战). */
 .decrypto-stage-shell .decrypto-role {
-  flex: none;
+  max-inline-size: 100%;
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
   outline: var(--border-width) solid var(--color-text-secondary);
   outline-offset: calc(-1 * var(--border-width));
   background: var(--color-surface);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
-  line-height: var(--line-caption);
-  white-space: nowrap;
+  line-height: var(--line-secondary);
 }
 
 .decrypto-stage-shell .decrypto-role[data-team] {
@@ -184,12 +185,23 @@
 
 .decrypto-stage-shell .decrypto-task-text {
   display: grid;
-  flex: 1;
+  flex: 1 1 7em;
   gap: var(--space-micro);
   min-width: 0;
 }
 
+.decrypto-task-art {
+  flex: none;
+  inline-size: var(--size-avatar-md);
+  block-size: auto;
+}
+
+.decrypto-stage-header[data-keyboard] .decrypto-task-art {
+  display: none;
+}
+
 .decrypto-task-sentence {
+  font-family: var(--font-family-print);
   color: var(--color-text);
   font-size: var(--font-subtitle);
   font-weight: var(--weight-bold);
@@ -230,14 +242,15 @@
   margin: 0;
 }
 
-/* Number tile: a team-tinted square with the number (44px; sm 32px, xs 24px). */
+/* The square is a minimum: a larger numeral sets its own line box. */
 :is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-num-tile {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: var(--size-button-md);
-  height: var(--size-button-md);
-  border-radius: var(--radius-inset);
+  min-width: var(--size-button-md);
+  min-height: var(--size-button-md);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-tight);
   background: var(--team-tint);
   color: var(--team-accent);
   font-size: var(--font-title);
@@ -247,28 +260,29 @@
 }
 
 :is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-num-tile[data-size='sm'] {
-  width: var(--size-button-sm);
-  height: var(--size-button-sm);
+  min-width: var(--size-button-sm);
+  min-height: var(--size-button-sm);
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
 }
 
 :is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-num-tile[data-size='xs'] {
-  width: var(--size-avatar-xs);
-  height: var(--size-avatar-xs);
+  min-width: var(--size-avatar-xs);
+  min-height: var(--size-avatar-xs);
   border-radius: var(--radius-tight);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
-/* Small round number badge (tiebreak judging rows). */
+/* Number stamp for tiebreak judging. */
 .decrypto-number-badge {
   display: inline-grid;
   flex-shrink: 0;
   place-items: center;
-  width: var(--size-avatar-xs);
-  height: var(--size-avatar-xs);
-  border-radius: var(--radius-round);
+  min-width: var(--size-avatar-xs);
+  min-height: var(--size-avatar-xs);
+  border-radius: var(--radius-tight);
+  border: var(--border-width) solid var(--team-accent);
   background: var(--team-tint);
   color: var(--team-accent);
   font-size: var(--font-secondary);
@@ -298,9 +312,10 @@
   gap: var(--space-small);
   padding: var(--space-tight);
   border-inline-start: var(--border-width-thick) solid var(--team-accent);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  background-image: var(--surface-panel-texture);
+  box-shadow: var(--surface-panel-shadow);
 }
 
 .decrypto-stage-shell .decrypto-clue-line {
@@ -350,7 +365,7 @@
   gap: var(--space-tight);
   min-height: var(--size-min-touch-target);
   padding: 0 var(--space-small);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--font-secondary);
@@ -411,16 +426,16 @@
   gap: var(--space-tight);
   min-height: calc(var(--size-avatar-xs) + 2 * var(--space-tight));
   padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-panel-texture) var(--color-surface);
 }
 
 .decrypto-stage-shell :is(.decrypto-past-clue, .decrypto-past-clue-none) {
   display: inline-flex;
   align-items: center;
   min-height: var(--size-avatar-xs);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -467,17 +482,17 @@
 .decrypto-cell-order {
   flex: none;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .decrypto-cell {
   display: grid;
   place-items: center;
-  width: var(--size-button-md);
-  height: var(--size-button-md);
+  min-width: var(--size-button-md);
+  min-height: var(--size-button-md);
   border: var(--border-width) dashed var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   opacity: var(--rest-opacity);
@@ -539,8 +554,8 @@
 .decrypto-stage-shell .decrypto-note-count {
   margin-inline-end: auto;
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* The board: four columns of equal-height heads (subgrid), each over its past clues. */
@@ -575,8 +590,9 @@
   grid-row: span 2;
   grid-template-rows: subgrid;
   min-width: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--shadow-sm);
 }
 
@@ -586,8 +602,8 @@
   position: sticky;
   inset-block-start: 0;
   z-index: var(--layer-raised);
-  border-start-start-radius: var(--radius-control);
-  border-start-end-radius: var(--radius-control);
+  border-start-start-radius: var(--radius-tight);
+  border-start-end-radius: var(--radius-inset);
   background: var(--color-surface);
 }
 
@@ -608,8 +624,9 @@
    the team's hue deeper (--team-press-fill). */
 .decrypto-key {
   flex: 1;
-  border-start-start-radius: var(--radius-control);
-  border-start-end-radius: var(--radius-control);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background-image: var(--surface-card-texture);
   background-color: var(--_press-fill, var(--rest-fill));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
   opacity: var(--rest-opacity);
@@ -642,7 +659,7 @@
 :is(.decrypto-stage-shell, .decrypto-note-drawer)
   .decrypto-note-column:not(:has(.decrypto-note-clues, .decrypto-note-none))
   :is(.decrypto-note-head-slot, .decrypto-note-head, .decrypto-key) {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
 }
 
 :is(.decrypto-stage-shell, .decrypto-note-drawer)
@@ -685,8 +702,8 @@
   border-radius: var(--radius-tight);
   background: var(--color-background);
   color: var(--color-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
   overflow-wrap: anywhere;
   text-wrap: pretty;
@@ -696,14 +713,15 @@
   margin: 0;
   padding: var(--space-tight);
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 
 /* A number outside this round's code: a quiet column (no opacity, so text keeps AA). */
 :is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-column[data-idle] {
   background: var(--color-surface-hover);
+  background-image: var(--surface-card-texture);
   color: var(--color-text-secondary);
 }
 
@@ -759,9 +777,9 @@
 .decrypto-note-drawer .decrypto-note-section-title {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 /* Each round is its own light block on the drawer's surface: its number, the three clues with
@@ -779,15 +797,15 @@
   align-items: center;
   gap: var(--space-small);
   padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-background);
 }
 
 .decrypto-note-drawer .decrypto-round-label {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 .decrypto-note-drawer .decrypto-round-main {
@@ -815,8 +833,8 @@
 
 .decrypto-note-drawer .decrypto-round-codes {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -828,13 +846,13 @@
 
 .decrypto-note-drawer .decrypto-round-tag {
   padding: 0 var(--space-tight);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-error-a10);
   color: var(--color-error-text);
-  font-size: var(--font-caption-small);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
-  line-height: var(--line-caption-small);
-  white-space: nowrap;
+  line-height: var(--line-secondary);
+  overflow-wrap: anywhere;
 }
 
 /* Waiting: both teams' progress, one tinted chip each. */
@@ -854,8 +872,9 @@
   gap: var(--space-tight);
   min-width: 0;
   padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--team-tint);
+  background-image: var(--surface-card-texture);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
@@ -900,8 +919,9 @@
   min-width: 0;
   padding: var(--space-small);
   border-block-start: var(--border-width-thick) solid var(--team-accent);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--shadow-sm);
 }
 
@@ -986,14 +1006,16 @@
   gap: var(--space-small);
   padding: var(--space-small) var(--space-medium);
   border-left: var(--border-width-thick) solid var(--team-accent);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  background-image: var(--surface-card-texture);
+  box-shadow: var(--surface-card-shadow);
 }
 
 /* The card being revealed or judged: a full edge in its ink, drawn inside its own box (an outer
    ring would be clipped by the scrolling stage body). */
 .decrypto-team-result[data-active] {
+  background-image: var(--surface-card-texture);
   outline: var(--border-width-thick) solid var(--team-accent);
   outline-offset: calc(-1 * var(--border-width-thick));
 }
@@ -1028,9 +1050,9 @@
   align-items: center;
   gap: var(--space-tight);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 .decrypto-reveal-state[data-live] {
@@ -1051,12 +1073,13 @@
   align-items: center;
   gap: var(--space-micro);
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
+  border: var(--border-width) solid currentColor;
   background: var(--color-surface-hover);
   color: var(--_press-secondary-ink, var(--color-text-secondary));
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
   white-space: nowrap;
 }
 
@@ -1227,7 +1250,7 @@
 
 /* The row darkens when pressed; its marks and number sit on opaque grounds so they keep their contrast. */
 .decrypto-judge-row .decrypto-number-badge {
-  background: var(--team-tint-on-surface);
+  background: var(--team-tint);
 }
 
 .decrypto-judge-row .decrypto-mark[data-tone='right'] {
@@ -1262,8 +1285,8 @@
   justify-items: center;
   gap: var(--space-tight);
   padding: var(--space-large) var(--space-medium);
-  border-radius: var(--radius-card);
-  background: var(--team-tint);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-card-texture) var(--team-tint);
   text-align: center;
 }
 
@@ -1272,7 +1295,7 @@
 }
 
 .decrypto-ended-card:not([data-tint]) {
-  background: var(--color-surface);
+  background: var(--surface-card-texture) var(--color-surface);
 }
 
 .decrypto-stage-shell .decrypto-ended-trophy {
@@ -1315,8 +1338,9 @@
   min-width: 0;
   padding: var(--space-small);
   border-block-start: var(--border-width-thick) solid var(--team-accent);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--shadow-sm);
 }
 
@@ -1336,8 +1360,8 @@
 
 .decrypto-stage-shell .decrypto-score-tiebreak {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .decrypto-stage-shell .decrypto-ended-words {
@@ -1379,8 +1403,9 @@
   gap: var(--space-small);
   min-width: 0;
   padding: var(--space-tight);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--shadow-sm);
   font-size: var(--font-subtitle);
   font-weight: var(--weight-bold);
@@ -1401,8 +1426,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-micro);
-  padding: var(--space-micro) var(--space-tight);
-  border-radius: var(--radius-pill);
+  padding: var(--space-micro);
+  border-radius: var(--radius-tight) var(--radius-inset);
   color: var(--team-accent);
 }
 
@@ -1423,9 +1448,9 @@
 
 .decrypto-stage-shell .decrypto-meter-name {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 /* An empty slot is a filled track (no outline, so it never reads as 「口」 next to CJK). */
@@ -1465,25 +1490,24 @@
 .decrypto-team {
   --team-accent: var(--color-team-a-ink);
   --team-tint: var(--color-team-a-paper);
-  --team-tint-on-surface: var(--color-primary-a8-on-surface);
-  --team-press-fill: var(--press-primary-a8-fill);
+  --team-press-fill: var(--press-team-a-fill);
   /* The team number is large text (3:1): its hue holds on every pressed fill (__tests__/press.contract.test.ts). */
   --press-tone-ink: var(--team-accent);
   min-width: 0;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--team-tint);
   padding: var(--space-small);
 }
 .decrypto-team-purple {
   --team-accent: var(--color-team-b-ink);
   --team-tint: var(--color-team-b-paper);
-  --team-tint-on-surface: var(--color-team-b-paper);
   --team-press-fill: var(--press-hand-host-fill);
   --press-tone-ink: var(--team-accent);
 }
 .decrypto-team-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-tight);
@@ -1495,7 +1519,7 @@
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   font-weight: var(--weight-normal);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .decrypto-team-members {
   display: grid;
@@ -1517,11 +1541,12 @@
   align-items: center;
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-inset);
-  background: var(--color-surface);
+  background: var(--surface-card-texture) var(--color-surface);
 }
 .decrypto-player-row[data-selected] {
   border-color: var(--team-accent);
-  box-shadow: inset 0 0 0 var(--border-width) var(--team-accent);
+  outline: var(--border-width) solid var(--team-accent);
+  outline-offset: calc(-1 * var(--space-tight));
 }
 .decrypto-player-choice {
   display: flex;

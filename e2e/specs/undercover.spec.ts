@@ -125,6 +125,7 @@ for (const viewport of [
       });
       const roomUrl = hostPage.url();
       await hostRoom.clickRoomAction(TESTIDS.roomGuideButton('undercover'));
+      await hostRoom.expectGuideFits('undercover');
       await expect(hostPage.getByTestId(TESTIDS.gameGuideHeading)).toHaveText(
         '描述词语，找出不同的人',
       );

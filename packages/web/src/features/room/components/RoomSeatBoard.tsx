@@ -4,6 +4,7 @@ import './RoomSeatBoard.css';
 import { memo, Suspense, useRef, useState, useSyncExternalStore } from 'react';
 
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { useGroupHold } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
 import { useSeatDecorationsPreference } from '@/features/product/hooks/useSeatDecorationsPreference';
@@ -12,8 +13,6 @@ import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
-import IconChevronBack from '~icons/ion/chevron-back';
-import IconChevronForward from '~icons/ion/chevron-forward';
 
 import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
 import { RoomSeatSceneCanvas } from './RoomSeatScene';
@@ -52,7 +51,7 @@ function SeatPagination({
     <nav className="seat-pagination" aria-label="座位分页" data-testid={TESTIDS.roomSeatPagination}>
       <IconButton
         label="上一页座位"
-        icon={<IconChevronBack aria-hidden />}
+        icon={<InkIcon name="back" />}
         disabled={page === 1}
         onClick={() => onPageChange(page - 1)}
         data-testid={TESTIDS.roomSeatPreviousPage}
@@ -83,7 +82,7 @@ function SeatPagination({
       </form>
       <IconButton
         label="下一页座位"
-        icon={<IconChevronForward aria-hidden />}
+        icon={<InkIcon name="next" />}
         disabled={page === pageCount}
         onClick={() => onPageChange(page + 1)}
         data-testid={TESTIDS.roomSeatNextPage}
@@ -160,6 +159,7 @@ function RoomSeatBoardComponent({
           <RoomSeatTile
             key={seatModel.seat}
             model={seatModel}
+            emptySeatAction={model.emptySeatAction}
             isBoardDisabled={isBoardDisabled}
             onPress={model.onSeatPress}
             onLongPress={model.onBotSeatLongPress}

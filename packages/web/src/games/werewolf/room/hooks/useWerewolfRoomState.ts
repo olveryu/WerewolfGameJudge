@@ -23,7 +23,7 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 import { isBotOccupant, isBotSeat } from '@game-judge/game-engine/platform/room/seating/roster';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 
 import type { SubmitKey } from '@/components/keyPress';
 import {
@@ -58,8 +58,7 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
-import { getBoardRevealArtUrls } from '@/games/werewolf/assets/revealArt';
-import { getBoardRolePortraits } from '@/games/werewolf/assets/roleAvatars';
+import { boardImages } from '@/games/werewolf/assets/boardImages';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type {
   WerewolfRoomSession,
@@ -172,16 +171,18 @@ const resolveWerewolfSeatTapIntent = createRoomSeatTapIntentResolver<GameState>(
   getRoomProfileTarget(state.roster, seat),
 );
 
-function buildLastNightInfo(state: GameState): string {
+function buildLastNightInfo(state: GameState) {
   const deaths = state.lastNightDeaths ?? [];
-  const deathText =
-    deaths.length === 0
-      ? '昨夜平安夜'
-      : `昨夜死亡: ${deaths.map((seat) => formatSeat(seat)).join(', ')}`;
   const announcements = getWerewolfDaytimeAnnouncements(state)
     .filter((announcement) => announcement.timing === 'beforeSheriff')
     .map((announcement) => announcement.message);
-  return [deathText, ...announcements].join('\n');
+  return {
+    summary: deaths.length === 0 ? '昨夜平安夜' : `昨夜死亡 ${deaths.length} 人`,
+    facts: [
+      ...deaths.map((seat) => [formatSeat(seat), '昨夜死亡'] as const),
+      ...announcements.map((message, index) => [`公告 ${index + 1}`, message] as const),
+    ],
+  };
 }
 
 export function useWerewolfRoomState(
@@ -197,11 +198,11 @@ export function useWerewolfRoomState(
   const roomCode = room.roomCode;
   const ready = useReadyRoomSession(session, getWerewolfRoomCommandFailureMessage);
   const { user, state, revision, submit } = ready;
-  useWarmImages(
-    [...getBoardRolePortraits(state.templateRoles), ...getBoardRevealArtUrls(state.templateRoles)],
-    'werewolf room',
-  );
+  useWarmImages(boardImages(state.templateRoles), 'werewolf room', 'current');
   const isHost = state.hostUserId === user.id;
+  useEffect(() => {
+    if (isHost) audio.preload(state.templateRoles);
+  }, [audio, isHost, room.roomCode, state.templateRoles]);
   const mySeat = getWerewolfUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
   const status = state.status;

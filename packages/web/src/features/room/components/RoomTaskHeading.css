@@ -1,42 +1,42 @@
-/* A stage icon block, then the title and its one-line description; no frame, no tone. */
+/* Both text rows share the column beside the stage icon. */
 .room-task-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   flex-shrink: 0;
-  flex-direction: column;
-  gap: var(--space-small);
-}
-
-.room-task-heading-row {
-  display: flex;
   gap: var(--space-small);
   align-items: center;
 }
 
 .room-task-heading-icon {
   display: grid;
-  flex: 0 0 auto;
   place-items: center;
-  inline-size: var(--size-button-md);
-  block-size: var(--size-button-md);
-  border-radius: var(--radius-control);
-  background: var(--color-primary-a8);
-  color: var(--color-primary);
+  inline-size: var(--size-avatar-lg);
+  color: var(--color-seal);
 }
 
 .room-task-heading-icon svg {
-  inline-size: var(--size-icon-md);
-  block-size: var(--size-icon-md);
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+}
+
+@media (height <= 480px) {
+  .room-task-heading-icon {
+    inline-size: var(--size-avatar-md);
+  }
 }
 
 .room-task-heading-copy {
   display: flex;
-  flex: 1;
+  overflow-wrap: anywhere;
   flex-direction: column;
   gap: var(--space-micro);
   min-inline-size: 0;
 }
 
 .room-task-heading-title {
+  font-family: var(--font-family-print);
+  text-wrap: balance;
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-subtitle);
@@ -53,19 +53,18 @@
 
 /* With lead text the title steps down to a kicker: the content is the one largest line. */
 .room-task-heading[data-has-content] .room-task-heading-title {
+  font-family: var(--font-family-system);
   color: var(--color-text-secondary);
   font-size: var(--font-body);
   font-weight: var(--weight-semibold);
   line-height: var(--line-body);
 }
 
-/*
- * Starts where the title text starts (icon block plus the row gap). A long lead text scrolls inside
- * its own two lines so the task below keeps its height.
- */
+/* Keep the drawing surface available beside a long prompt. */
 .room-task-heading-content {
-  max-block-size: calc(2 * var(--font-heading) * var(--line-heading));
-  padding-inline-start: calc(var(--size-button-md) + var(--space-small));
+  font-family: var(--font-family-print);
+  grid-column: 2;
+  max-block-size: 2lh;
   overflow-y: auto;
   color: var(--color-text);
   font-size: var(--font-heading);

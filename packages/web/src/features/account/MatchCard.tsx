@@ -1,5 +1,6 @@
 import { Badge } from '@/components/Badge';
 import { GameCover } from '@/components/GameCover';
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait } from '@/components/RolePortrait';
 import type { OptionMedia } from '@/components/Select';
@@ -11,7 +12,6 @@ import {
   presentMatchSeat,
 } from '@/games/model/MatchResult';
 import { TESTIDS } from '@/testids';
-import IconChevronForward from '~icons/ion/chevron-forward';
 
 import { formatMatchDay, formatMatchTime } from './matchDate';
 
@@ -90,7 +90,7 @@ export function MatchCard({
               <br />
               {time}
             </time>
-            <IconChevronForward aria-hidden />
+            <InkIcon name="next" />
           </span>
         ) : (
           <span className="match-card-side">

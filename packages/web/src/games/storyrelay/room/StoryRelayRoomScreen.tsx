@@ -7,7 +7,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { GameRules } from '@/components/GameRules';
+import { GameRules, roomSettingsRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -129,13 +129,17 @@ function StoryRelayRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="轮流讲故事玩法"
-            guide={<GameRules doc={STORY_RELAY_RULES} placement="room" room={null} />}
+            gameTitle="轮流讲故事"
+            playerCount={config.numberOfPlayers}
+            guide={
+              <GameRules
+                doc={STORY_RELAY_RULES}
+                placement="room"
+                room={roomSettingsRules(settings)}
+              />
+            }
             configuration={
-              <>
-                <p>{`轮流讲故事（${config.numberOfPlayers}人）`}</p>
-                <RoomGameSettings settings={settings} />
-              </>
+              <RoomGameSettings settings={settings} flow={STORY_RELAY_RULES.quickStart.flow} />
             }
             onClose={() => setInformation(null)}
           />

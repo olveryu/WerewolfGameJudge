@@ -14,15 +14,17 @@ import {
   getRoleCard,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { Fragment, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { PanelDialog, PanelSubpage } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
@@ -31,7 +33,6 @@ import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSes
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
 import { TESTIDS } from '@/testids';
-import IconChevronDown from '~icons/ion/chevron-down';
 import IconTrashOutline from '~icons/ion/trash-outline';
 
 import { FactionTabs } from './components/FactionTabs';
@@ -135,19 +136,27 @@ export function ConfigScreen({
     keepNominationOpen: nominationDialog !== undefined,
   });
   const { activeGroup } = state;
+  const selectable = activeGroup.sections.filter(
+    (section) => !section.roles.some((slot) => slot.isBulk),
+  );
+  const hasVariants = selectable.some((section) =>
+    section.roles.some((slot) => slot.variants?.length),
+  );
 
   const templateControl = (
     <span className="config-header-center">
       {/* Picking a board replaces the draft's roles: it freezes with the draft. */}
       <DraftFieldset legend="板子">
-        <Chip
+        <Pressable
           onClick={state.pickBoard}
           data-testid={TESTIDS.configTemplatePill}
           aria-label={`选择板子：${state.selectedTemplateLabel}`}
         >
-          {state.selectedTemplateLabel}
-          <IconChevronDown aria-hidden />
-        </Chip>
+          <span className="config-template-key">
+            {state.selectedTemplateLabel}
+            <InkIcon name="down" />
+          </span>
+        </Pressable>
       </DraftFieldset>
       <span className="config-player-count">{state.totalCount}人</span>
     </span>
@@ -174,50 +183,56 @@ export function ConfigScreen({
         <div className="config-card-tabs">
           <FactionTabs tabs={state.tabItems} />
         </div>
-        <p className="config-hint">
-          <span className="config-hint-icon" aria-hidden="true">
-            i
-          </span>
-          点按选角色 · 长按看介绍 · 变体在卡里换
-        </p>
         <TabPanel value={state.activeTab} fill>
           <div className="config-scroll">
+            {selectable.length > 0 && (
+              <ul className="config-hint" aria-label="选角操作" role="list">
+                <li>
+                  <ActionArt name="tap" />
+                  <strong>点按</strong>选中或移除
+                </li>
+                <li>
+                  <ActionArt name="hold" />
+                  <strong>长按</strong>查看介绍
+                </li>
+                {hasVariants && (
+                  <li>
+                    <ActionArt name="swap" />
+                    <strong>变体</strong>在介绍中切换
+                  </li>
+                )}
+              </ul>
+            )}
             <DraftFieldset legend="板子角色">
               <div className="config-card-roles">
-                {activeGroup.sections.map((section, index) => {
+                {activeGroup.sections.map((section) => {
                   const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
                   const bulkSlot = section.roles.find((slot) => slot.isBulk === true);
-                  return (
-                    <Fragment key={section.title}>
-                      {index > 0 && <hr className="config-card-divider" />}
-                      {bulkSlot !== undefined ? (
-                        <BulkRoleStepper
-                          roleId={bulkSlot.roleId}
-                          count={state.getBulkCount(bulkSlot.roleId, bulkSlot.count ?? 1)}
-                          maxCount={bulkSlot.count ?? 1}
-                          onCountChange={state.handleBulkCountChange}
-                        />
-                      ) : (
-                        <Section title={section.title}>
-                          {section.roles
-                            .flatMap((slot) =>
-                              expandSlotToChipEntries(slot, state.variantOverrides),
-                            )
-                            .map((entry) => (
-                              <RoleChip
-                                key={entry.key}
-                                id={entry.key}
-                                label={entry.label}
-                                selected={state.selection[entry.key] === true}
-                                onToggle={state.toggleRole}
-                                faction={faction}
-                                hasVariants={entry.hasVariants}
-                                onInfoPress={state.handleChipInfoPress}
-                              />
-                            ))}
-                        </Section>
-                      )}
-                    </Fragment>
+                  return bulkSlot !== undefined ? (
+                    <BulkRoleStepper
+                      key={section.title}
+                      roleId={bulkSlot.roleId}
+                      count={state.getBulkCount(bulkSlot.roleId, bulkSlot.count ?? 1)}
+                      maxCount={bulkSlot.count ?? 1}
+                      onCountChange={state.handleBulkCountChange}
+                    />
+                  ) : (
+                    <Section key={section.title} title={section.title}>
+                      {section.roles
+                        .flatMap((slot) => expandSlotToChipEntries(slot, state.variantOverrides))
+                        .map((entry) => (
+                          <RoleChip
+                            key={entry.key}
+                            id={entry.key}
+                            roleId={entry.roleId}
+                            selected={state.selection[entry.key] === true}
+                            onToggle={state.toggleRole}
+                            faction={faction}
+                            hasVariants={entry.hasVariants}
+                            onInfoPress={state.handleChipInfoPress}
+                          />
+                        ))}
+                    </Section>
                   );
                 })}
               </div>

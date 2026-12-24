@@ -19,14 +19,13 @@ import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { computeFactionStats } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
-import IconCheckmarkCircleOutline from '~icons/ion/checkmark-circle-outline';
-import IconCloseCircleOutline from '~icons/ion/close-circle-outline';
 import IconThumbsUp from '~icons/ion/thumbs-up';
 import IconThumbsUpOutline from '~icons/ion/thumbs-up-outline';
 
@@ -88,7 +87,9 @@ function NominationCard({
       >
         <div className="nomination-roles">
           <FactionRoleList roles={roles} showStats={false} onRolePress={onRolePress} />
-          <p className="nomination-role-hint">点击角色名查看能力说明</p>
+          <p className="nomination-role-hint">
+            <InkIcon name="eye" /> 点击角色名查看能力说明
+          </p>
         </div>
       </Disclosure>
 
@@ -105,13 +106,13 @@ function NominationCard({
         </Button>
         {isMine && (
           <Button variant="danger-outline" size="sm" submit={withdrawKey} disabled={isReadOnly}>
-            <IconCloseCircleOutline aria-hidden />
+            <InkIcon name="close" />
             撤回
           </Button>
         )}
         {isHost && (
           <Button variant="secondary" size="sm" submit={adoptKey} disabled={isReadOnly}>
-            <IconCheckmarkCircleOutline aria-hidden />
+            <InkIcon name="check" />
             采纳
           </Button>
         )}
@@ -168,7 +169,10 @@ export function BoardNominationModal({
           </p>
         )}
         {entries.length === 0 && !isReadOnly ? (
-          <p className="nomination-empty">还没有人提建议</p>
+          <p className="nomination-empty">
+            <InkIcon name="pen" className="ink-empty-mark" />
+            还没有人提建议
+          </p>
         ) : (
           entries.map((nomination, index) => (
             <NominationCard

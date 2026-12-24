@@ -7,7 +7,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-small);
-  border-bottom: var(--border-width) solid var(--color-border-light);
+  border-bottom: var(--border-width) dashed var(--color-border);
 }
 .admin-category-entry {
   display: flex;
@@ -23,9 +23,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* A row's two counts each stay whole; a narrow row breaks only at the dot between them. */
+/* Prefer a break between counts; allow long figures to wrap within a narrow drawer. */
 .admin-category-count {
-  white-space: nowrap;
+  display: inline-block;
+  max-inline-size: 100%;
 }
 .admin-category-chevron {
   flex: none;
@@ -42,7 +43,7 @@
 .admin-category-searches-section {
   margin-block-start: var(--space-medium);
   padding-block-start: var(--space-medium);
-  border-top: var(--border-width) solid var(--color-border-light);
+  border-top: var(--border-width) dashed var(--color-border);
 }
 /*
  * Counts as a wrapping list with CSS dots. Each item draws its dot in the space before it; the
@@ -62,7 +63,8 @@
   list-style: none;
 }
 .admin-category-counts li {
-  white-space: nowrap;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .admin-category-counts li::before {
   content: '·' / '';

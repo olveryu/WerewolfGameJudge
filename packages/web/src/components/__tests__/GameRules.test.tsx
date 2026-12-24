@@ -18,7 +18,6 @@ const ROUND_GAME: GameRulesDoc = {
   title: '测试玩法',
   heading: '一句话标题',
   intro: '一句话讲清怎么玩。',
-  cover: '/art/cover.webp',
   facts: [{ label: '人数', value: '3–8 人' }],
   quickStart: {
     flow: {
@@ -32,14 +31,24 @@ const ROUND_GAME: GameRulesDoc = {
       loop: ['每人轮流当画手'],
     },
     perspectives: [
-      { title: '画手', art: 'brush-outline', rows: [['要做', '把词画出来']] },
-      { title: '猜词者', art: 'people-outline', rows: [['要做', '猜出词']] },
+      {
+        title: '画手',
+        art: 'brush-outline',
+        rows: [['action', '要做', { before: '把词', focus: '画出来' }]],
+      },
+      { title: '猜词者', art: 'people-outline', rows: [['goal', '目标', '猜出词']] },
     ],
   },
   sections: [
     {
       title: '一局怎么玩',
-      items: [{ icon: 'brush-outline', title: '作画', description: '画手把词画出来。' }],
+      items: [
+        {
+          icon: 'brush-outline',
+          title: '作画',
+          description: { before: '画手把', focus: '词', after: '画出来。' },
+        },
+      ],
     },
   ],
   notices: ['线下讨论不在应用里。'],
@@ -73,13 +82,21 @@ describe('GameRules', () => {
     expect(tab('快速上手')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: ROUND_GAME.intro })).toBeVisible();
     expect(screen.getByText('每人轮流当画手')).toBeVisible();
+    expect(screen.getByTestId(TESTIDS.gameRulesFlow)).toHaveTextContent('回到作画');
     expect(screen.getByRole('heading', { name: '画手' })).toBeVisible();
+    expect(screen.getByText('画出来', { selector: 'strong' }).closest('dd')).toHaveTextContent(
+      '把词画出来',
+    );
+    expect(screen.getByText('目标', { selector: 'dt' })).toBeVisible();
     expect(screen.getByRole('heading', { name: '一局怎么玩', hidden: true })).not.toBeVisible();
 
     await userEvent.setup().click(tab('完整规则'));
 
     expect(tab('完整规则')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: '一局怎么玩' })).toBeVisible();
+    expect(screen.getByText('词', { selector: 'strong' }).closest('p')).toHaveTextContent(
+      '画手把词画出来。',
+    );
     // A closed tab panel is hidden by zag's presence machine one animation frame later, not by
     // the click itself, so wait for it.
     await waitFor(() => expect(screen.getByText('每人轮流当画手')).not.toBeVisible());
@@ -116,7 +133,7 @@ describe('GameRules', () => {
     await waitForTabsStarted();
     expect(container.querySelector('img.game-rules-cover')).toHaveAttribute(
       'src',
-      '/art/cover.webp',
+      expect.stringContaining('game-art/pictionary.webp'),
     );
     unmount();
     const room = render(<GameRules doc={ROUND_GAME} placement="room" room={ROOM} />);
@@ -134,7 +151,7 @@ describe('GameRules', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith('规则页封面加载失败', {
       gameType: 'pictionary',
-      url: '/art/cover.webp',
+      url: cover.getAttribute('src'),
     });
   });
 });
@@ -174,7 +191,23 @@ describe('defineGameRules', () => {
       'row 「要做」 of 「画手」',
       {
         ...ROUND_GAME,
-        quickStart: { ...quickStart, perspectives: [{ ...seat, rows: [['要做', '']] }, ...seats] },
+        quickStart: {
+          ...quickStart,
+          perspectives: [{ ...seat, rows: [['action', '要做', '']] }, ...seats],
+        },
+      },
+    ],
+    [
+      'focus in row 「要做」 of 「画手」',
+      {
+        ...ROUND_GAME,
+        quickStart: {
+          ...quickStart,
+          perspectives: [
+            { ...seat, rows: [['action', '要做', { before: '把词', focus: ' ' }]] },
+            ...seats,
+          ],
+        },
       },
     ],
     [

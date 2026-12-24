@@ -35,6 +35,8 @@ export const createPictionaryClientModule = defineClientGameModule<
   config: (define) =>
     define({
       schema: PICTIONARY_CONFIG_SCHEMA,
+      roomImages: null,
+      flow: PICTIONARY_RULES.quickStart.flow,
       isFieldVisible: isRelayFieldVisible,
       parseRouteParams: parsePictionaryConfigRouteParams,
       readConfig: (state) => (state.phase === 'lobby' ? state.config : null),

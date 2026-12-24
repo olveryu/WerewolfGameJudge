@@ -1,4 +1,5 @@
 import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameStatsPanel';
+import { InkIcon } from '@/components/InkIcon';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { useStoryRelayPublicStats } from '../hooks/useStoryRelayPublicStats';
@@ -21,7 +22,11 @@ export function StoryRelayStatsPanel({ userId, onGamesPlayedChange }: GameStatsP
     >
       {data !== undefined && (
         <>
-          <GameStatsRow label="写下的段落" value={`${data.paragraphsSubmitted}段`} />
+          <GameStatsRow
+            illustration={<InkIcon name="book" />}
+            label="写下的段落"
+            value={`${data.paragraphsSubmitted}段`}
+          />
           <GameStatsNote>只记录已结算对局中的创作，不设胜负。</GameStatsNote>
         </>
       )}

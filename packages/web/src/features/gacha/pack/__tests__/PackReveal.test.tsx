@@ -192,6 +192,8 @@ describe('PackReveal', () => {
     const pity = cards.filter((card) => card.getAttribute('aria-label')?.includes('保底'));
     expect(pity).toHaveLength(1);
     expect(pity[0]?.getAttribute('aria-label')).toContain('稀有');
+    expect(pity[0]).toHaveTextContent('稀有');
+    expect(screen.getByText('碎片 +5')).toBeVisible();
     expect(
       cards.filter((card) => card.getAttribute('aria-label')?.includes('已拥有，碎片加 5')),
     ).toHaveLength(1);

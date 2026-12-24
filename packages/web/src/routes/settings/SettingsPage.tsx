@@ -17,6 +17,8 @@ import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
+import { InkSketch } from '@/components/InkSketch';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
@@ -72,23 +74,6 @@ import { handleError } from '@/utils/errorPipeline';
 import { getUserFacingMessage, isExpectedError, translateReasonCode } from '@/utils/errorUtils';
 import { createLogger } from '@/utils/logger';
 import { isMiniProgram } from '@/utils/miniProgram';
-import IconCameraOutline from '~icons/ion/camera-outline';
-import IconChevronForward from '~icons/ion/chevron-forward';
-import IconColorPaletteOutline from '~icons/ion/color-palette-outline';
-import IconCopyOutline from '~icons/ion/copy-outline';
-import IconGiftOutline from '~icons/ion/gift-outline';
-import IconInformationCircleOutline from '~icons/ion/information-circle-outline';
-import IconKeyOutline from '~icons/ion/key-outline';
-import IconLinkOutline from '~icons/ion/link-outline';
-import IconLockClosed from '~icons/ion/lock-closed';
-import IconLogOutOutline from '~icons/ion/log-out-outline';
-import IconMailOutline from '~icons/ion/mail-outline';
-import IconPencil from '~icons/ion/pencil';
-import IconPersonOutline from '~icons/ion/person-outline';
-import IconShirtOutline from '~icons/ion/shirt-outline';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
-import IconStatsChartOutline from '~icons/ion/stats-chart-outline';
-import IconSwapHorizontalOutline from '~icons/ion/swap-horizontal-outline';
 
 import { useWarmUnlocksPage } from '../unlocks/unlocksEntryImages';
 import { GrowthXpBar, UnlocksEntry } from './GrowthSection';
@@ -130,7 +115,9 @@ function EntryBody({ icon, label, hint, trailing }: EntryBodyProps) {
         {hint !== undefined && <span className="settings-entry-hint">{hint}</span>}
       </span>
       {trailing}
-      <IconChevronForward className="settings-entry-chevron" aria-hidden />
+      <span className="settings-entry-chevron">
+        <InkIcon name="next" />
+      </span>
     </>
   );
 }
@@ -176,7 +163,7 @@ function GachaEntry() {
   return (
     <LinkEntry
       to={roomCode === undefined ? '/gacha' : `/gacha/${roomCode}`}
-      icon={<IconGiftOutline aria-hidden />}
+      icon={<InkIcon name="gift" />}
       label="卡包"
       trailing={badgeText !== null && <span className="settings-entry-badge">{badgeText}</span>}
     />
@@ -195,10 +182,10 @@ function AvatarTeaser() {
           </span>
         ))}
         <span className={`settings-teaser-lock ${AVATAR_CONCENTRIC_CLASS}`}>
-          <IconLockClosed aria-hidden />
+          <InkIcon name="lock" />
         </span>
       </div>
-      <p className="settings-teaser-text">{COLLECTION_PREVIEW_NOTICE}</p>
+      <p className="ink-aside">{COLLECTION_PREVIEW_NOTICE}</p>
       <Link className="settings-teaser-link" to={appearancePath}>
         浏览全部头像 ›
       </Link>
@@ -440,7 +427,7 @@ function AccountSection({ user }: { user: User }) {
             />
             {!user.isAnonymous && (
               <span className="settings-avatar-badge">
-                <IconCameraOutline aria-hidden />
+                <InkIcon name="camera" />
               </span>
             )}
           </Link>
@@ -456,7 +443,7 @@ function AccountSection({ user }: { user: User }) {
                     ) : (
                       <NameStyleText styleId={user.nameStyle}>{user.displayName}</NameStyleText>
                     )}
-                    <IconPencil aria-hidden />
+                    <InkIcon name="pen" />
                   </span>
                 </Pressable>
                 {growthStats && <span className="settings-level">{`Lv.${growthStats.level}`}</span>}
@@ -480,13 +467,13 @@ function AccountSection({ user }: { user: User }) {
       {hasCollectionEntries && (
         <section className="settings-card">
           <PlacedHeading className="settings-card-title">
-            <IconColorPaletteOutline aria-hidden /> 形象与收藏
+            <InkIcon name="palette" /> 形象与收藏
           </PlacedHeading>
           <div className="settings-list">
             {!user.isAnonymous && (
               <LinkEntry
                 to={appearancePath}
-                icon={<IconShirtOutline aria-hidden />}
+                icon={<InkIcon name="shirt" />}
                 label="更换头像与装扮"
               />
             )}
@@ -502,7 +489,7 @@ function AccountSection({ user }: { user: User }) {
             userId={user.id}
             heading={
               <PlacedHeading className="settings-card-title">
-                <IconStatsChartOutline aria-hidden /> 战绩
+                <InkIcon name="stats" /> 战绩
               </PlacedHeading>
             }
           />
@@ -512,13 +499,13 @@ function AccountSection({ user }: { user: User }) {
       {hasAccountEntries && (
         <section className="settings-card">
           <PlacedHeading className="settings-card-title">
-            <IconPersonOutline aria-hidden /> 账户
+            <InkIcon name="profile" /> 账户
           </PlacedHeading>
           <div className="settings-list">
             {showMiniProgramBind && (
               <>
                 <ActionEntry
-                  icon={<IconLinkOutline aria-hidden />}
+                  icon={<InkIcon name="link" />}
                   label="绑定已有账号"
                   hint="输入之前注册的邮箱和密码，恢复昵称、头像等数据"
                   press={{
@@ -528,7 +515,7 @@ function AccountSection({ user }: { user: User }) {
                   }}
                 />
                 <ActionEntry
-                  icon={<IconMailOutline aria-hidden />}
+                  icon={<InkIcon name="mail" />}
                   label="注册新邮箱"
                   hint="绑定后可在网页端登录，数据不丢失"
                   press={{
@@ -541,7 +528,7 @@ function AccountSection({ user }: { user: User }) {
             )}
             {showBindEmail && (
               <ActionEntry
-                icon={<IconMailOutline aria-hidden />}
+                icon={<InkIcon name="mail" />}
                 label="绑定邮箱"
                 press={{
                   submit: accountKey('bindEmail', '绑定邮箱', () => bindEmail('绑定邮箱', '绑定')),
@@ -554,21 +541,21 @@ function AccountSection({ user }: { user: User }) {
                 <ChangePasswordForm onDone={() => setIsChangingPassword(false)} />
               ) : (
                 <ActionEntry
-                  icon={<IconKeyOutline aria-hidden />}
+                  icon={<InkIcon name="key" />}
                   label="修改密码"
                   press={{ onClick: () => setIsChangingPassword(true) }}
                 />
               ))}
             {showSwitchAccount && (
               <ActionEntry
-                icon={<IconSwapHorizontalOutline aria-hidden />}
+                icon={<InkIcon name="swap" />}
                 label="切换账号"
                 press={{ submit: switchAccountKey }}
               />
             )}
             {showLogOut && (
               <ActionEntry
-                icon={<IconLogOutOutline aria-hidden />}
+                icon={<InkIcon name="exit" />}
                 label="登出"
                 tone="danger"
                 press={{ submit: accountKey('logOut', '登出', logOut) }}
@@ -602,9 +589,12 @@ function DisplaySection() {
   return (
     <section className="settings-card">
       <PlacedHeading className="settings-card-title">
-        <IconSparklesOutline aria-hidden /> 显示
+        <InkIcon name="spark" /> 显示
       </PlacedHeading>
       <label className="settings-row">
+        <span className="settings-dice">
+          <InkSketch motif="dice" />
+        </span>
         <span className="settings-row-text">
           <span>座位装饰</span>
           <span className="settings-row-hint">房间内的座位光效、宠物与入座动画；关闭可省电</span>
@@ -619,7 +609,9 @@ function DisplaySection() {
       </label>
       <div className="settings-row">
         <span className="settings-row-text">
-          <span id={frameRateTitleId}>动画帧率</span>
+          <span id={frameRateTitleId}>
+            <InkIcon name="time" /> 动画帧率
+          </span>
           <span id={frameRateHintId} className="settings-row-hint">
             座位装饰和特效的帧率；30 帧更省电
           </span>
@@ -657,23 +649,29 @@ function AboutSection() {
     <KeyGroupProvider group={keys}>
       <section className="settings-card">
         <PlacedHeading className="settings-card-title">
-          <IconInformationCircleOutline aria-hidden /> 关于
+          <InkIcon name="info" /> 关于
         </PlacedHeading>
-        <div className="settings-row">
-          <span className="settings-row-hint">版本</span>
-          <span>{APP_VERSION}</span>
-        </div>
-        <div className="settings-row">
-          <span className="settings-row-hint">联系微信</span>
-          <span className="settings-copy">
-            {DEVELOPER_WECHAT_ID}
-            <IconButton
-              variant="plain"
-              label="复制微信号"
-              icon={<IconCopyOutline aria-hidden />}
-              submit={{ key: 'copy', label: '复制微信号', action: copyWechat }}
-            />
-          </span>
+        <div className="ink-card settings-about">
+          <div className="settings-row">
+            <span>
+              <InkIcon name="book" /> 版本
+            </span>
+            <span className="settings-version">{APP_VERSION}</span>
+          </div>
+          <div className="settings-row">
+            <span>
+              <InkIcon name="mail" /> 联系微信
+            </span>
+            <span className="settings-copy">
+              {DEVELOPER_WECHAT_ID}
+              <IconButton
+                variant="plain"
+                label="复制微信号"
+                icon={<InkIcon name="papers" />}
+                submit={{ key: 'copy', label: '复制微信号', action: copyWechat }}
+              />
+            </span>
+          </div>
         </div>
       </section>
     </KeyGroupProvider>
@@ -710,7 +708,7 @@ export function SettingsContent() {
         !loading && (
           <section className="settings-card">
             <PlacedHeading className="settings-card-title">
-              <IconPersonOutline aria-hidden /> 账户
+              <InkIcon name="profile" /> 账户
             </PlacedHeading>
             <LoginOptions
               emailSignUpKey={{ submit: emailLoginKey('emailSignUp', '邮箱注册') }}

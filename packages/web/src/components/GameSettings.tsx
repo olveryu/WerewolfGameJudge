@@ -3,6 +3,7 @@ import './GameSettings.css';
 
 import { type KeyboardEvent, type ReactNode, useId } from 'react';
 
+import { InkIcon, type InkIconName } from '@/components/InkIcon';
 import { Switch } from '@/components/Switch';
 
 /** A settings block (a field and its hint/issue lines), divided from the next by a rule. */
@@ -74,6 +75,7 @@ export function GameSettingsSwitch({
  */
 export function GameSettingsChoice<TValue extends string | number | null>({
   title,
+  icon,
   hint,
   options,
   value,
@@ -82,6 +84,7 @@ export function GameSettingsChoice<TValue extends string | number | null>({
   disabled,
 }: {
   readonly title: string;
+  readonly icon?: InkIconName;
   readonly hint: string | undefined;
   readonly options: readonly { readonly value: TValue; readonly label: string }[];
   readonly value: TValue;
@@ -112,6 +115,7 @@ export function GameSettingsChoice<TValue extends string | number | null>({
   return (
     <div className="game-settings-choice">
       <span id={titleId} className="game-settings-label">
+        {icon && <InkIcon name={icon} />}
         {title}
       </span>
       {hint !== undefined && <p className="game-settings-hint">{hint}</p>}
@@ -136,6 +140,9 @@ export function GameSettingsChoice<TValue extends string | number | null>({
               disabled={disabled}
               onClick={() => onChange(option.value)}
             >
+              <span className="game-settings-mark" aria-hidden>
+                {isChecked && <InkIcon name="check" />}
+              </span>
               {option.label}
             </button>
           );

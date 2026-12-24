@@ -5,11 +5,10 @@
 
 import { getForeheadCard } from '@game-judge/game-engine/games/forehead/public';
 
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { ForeheadCardArt } from '@/games/forehead/components/ForeheadCardArt';
 import { TESTIDS } from '@/testids';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconClose from '~icons/ion/close';
 
 import type { ForeheadCardPanel } from './foreheadStageModel';
 import type { ForeheadMarks } from './hooks/useForeheadMarks';
@@ -79,18 +78,18 @@ function CandidateContent({ cardId, look }: { readonly cardId: string; readonly 
       <span className="forehead-card-word">{getForeheadCard(cardId).name}</span>
       {look === 'wrong' && (
         <span className="forehead-card-mark" data-mark="wrong">
-          <IconClose aria-hidden />
+          <InkIcon name="close" />
           猜错
         </span>
       )}
       {look === 'picked' && (
         <span className="forehead-card-mark" data-mark="picked">
-          <IconCheckmark aria-hidden />
+          <InkIcon name="check" />
         </span>
       )}
       {look === 'own' && (
         <span className="forehead-card-mark" data-mark="own">
-          <IconCheckmark aria-hidden />
+          <InkIcon name="check" />
           猜中
         </span>
       )}

@@ -8,6 +8,9 @@
 .toolbox-roster-heading {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-small);
 }
 
 .toolbox-roster-title {
@@ -17,38 +20,54 @@
 }
 
 .toolbox-roster-group-title {
+  width: fit-content;
+  padding: var(--space-tight) var(--space-medium);
+  background: var(--color-text);
+  mask: var(--brush-mask);
   display: flex;
   align-items: baseline;
   gap: var(--space-small);
-  margin: 0;
-  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-small);
+  color: var(--color-text-inverse);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
-.toolbox-roster-group-title span {
-  color: var(--color-text-muted);
-  font-weight: var(--weight-normal);
+.toolbox-roster-host {
+  border: var(--border-width) solid currentColor;
+  padding-inline: var(--space-tight);
+  color: var(--color-seal);
+  rotate: -3deg;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .toolbox-roster ul {
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: 0;
   list-style: none;
+}
+
+.toolbox-roster-group[data-seated='false'] ul {
+  padding: 0;
 }
 
 .toolbox-roster li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-small);
   min-width: 0;
   min-height: var(--size-min-touch-target);
-  color: var(--color-error-text);
+  color: var(--color-text-secondary);
   font-size: var(--font-body);
   line-height: var(--line-body);
+}
+
+.toolbox-roster li + li {
+  border-block-start: var(--border-width) dashed var(--color-border);
 }
 
 .toolbox-roster-group[data-seated='true'] li {
@@ -56,7 +75,7 @@
 }
 
 .toolbox-roster-name {
-  flex: 1;
+  flex: 1 1 3em;
   min-width: 0;
   overflow-wrap: anywhere;
 }

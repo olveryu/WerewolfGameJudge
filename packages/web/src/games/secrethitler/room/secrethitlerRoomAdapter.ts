@@ -44,6 +44,7 @@ import {
   hostActionTask,
   hostMovesTask,
   projectViewingProgress,
+  restartConfirmation,
   seatShortageReason,
   viewedProgressReason,
   type ViewingProgress,
@@ -296,15 +297,7 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
   const { state } = input;
   return buildResetToLobbyAction({
     category: state.phase.kind === 'ended' ? 'host' : 'danger',
-    confirmation: {
-      title: '重新开始？',
-      body:
-        state.phase.kind === 'ended'
-          ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-          : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
-    },
+    confirmation: restartConfirmation(state.phase.kind === 'ended', {}),
     submit: (actionKey) =>
       input.submit(
         '重新开始',
@@ -414,6 +407,16 @@ export function createSecrethitlerRoomShellModel(
       ? null
       : {
           key: SECRETHITLER_GAME_ACTION_KEY,
+          drawing:
+            state.phase.kind === 'voting'
+              ? 'ballot'
+              : state.phase.kind === 'election'
+                ? 'seal'
+                : state.phase.kind === 'executive'
+                  ? 'lens'
+                  : state.phase.kind === 'vetoResponse'
+                    ? 'lock'
+                    : 'cards',
           label: instruction.action,
           testID: TESTIDS.secrethitlerGameAction,
           audience: 'participant',

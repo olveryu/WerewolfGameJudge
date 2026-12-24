@@ -9,6 +9,7 @@
  * hover, as a list row does.
  */
 span.select-trigger {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-tight);
@@ -22,7 +23,7 @@ span.select-trigger {
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
   --rest-fill: var(--color-surface);
   --rest-ink: var(--color-text);
-  --rest-shadow: var(--surface-inset-shadow);
+  --rest-shadow: none;
   --press-fill: var(--press-surface-text-fill);
   --press-ink: var(--press-surface-text-ink);
   --press-shadow: var(--surface-inset-shadow);
@@ -30,6 +31,21 @@ span.select-trigger {
   --press-grey-secondary: var(--press-surface-text-secondary-grey);
   --press-depth: var(--space-micro);
   --press-hover-lift: calc(0 * var(--press-depth));
+}
+
+@media (forced-colors: none) {
+  span.select-trigger {
+    border-color: transparent;
+  }
+
+  .select-trigger::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--border-width));
+    background: currentColor;
+    mask: var(--ink-frame);
+    pointer-events: none;
+  }
 }
 
 /* Unavailable (disabled, or frozen by its fieldset): the field skin's disabled look. */
@@ -44,8 +60,7 @@ span.select-trigger {
 /*
  * The shown value and, in a fitted trigger, every label laid out unseen in the same cell
  * (Select.tsx `SelectTrigger` `sizers`): the cell, and so the trigger, is as wide as the widest
- * label as drawn, in any engine and font. Narrower than that (the row shrinks it), the shown value
- * ends in an ellipsis.
+ * label as drawn. When the row shrinks, only the visible value needs to contribute height.
  */
 .select-trigger-values {
   display: grid;
@@ -57,15 +72,16 @@ span.select-trigger {
 .select-trigger-value {
   grid-area: 1 / 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
   text-align: start;
 }
 
 /* Held for its width only: not drawn, not in the accessibility tree. */
 .select-trigger-sizer {
   visibility: hidden;
+  block-size: 0;
+  overflow: clip;
 }
 
 /* Nothing picked yet: the placeholder, in the colour of every field's placeholder. */

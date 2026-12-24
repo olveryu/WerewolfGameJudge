@@ -30,7 +30,7 @@ function showSettleToast(result: AccountSettlementEvent): void {
     `+${result.xpEarned} 经验`,
     ...(result.normalPacksEarned > 0 ? [`+${result.normalPacksEarned} 普通卡包`] : []),
     ...(result.goldenPacksEarned > 0 ? [`+${result.goldenPacksEarned} 黄金卡包`] : []),
-  ].join(' · ');
+  ].join('\n');
   if (leveledUp) {
     toast.arrival('success', `升级 Lv.${result.newLevel}！`, {
       description,

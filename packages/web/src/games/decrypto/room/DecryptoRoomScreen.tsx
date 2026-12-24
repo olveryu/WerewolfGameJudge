@@ -9,7 +9,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { GameRules } from '@/components/GameRules';
+import { GameRules, roomSettingsRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -129,13 +129,13 @@ function DecryptoRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="解码战玩法"
-            guide={<GameRules doc={DECRYPTO_RULES} placement="room" room={null} />}
+            gameTitle="解码战"
+            playerCount={config.numberOfPlayers}
+            guide={
+              <GameRules doc={DECRYPTO_RULES} placement="room" room={roomSettingsRules(settings)} />
+            }
             configuration={
-              <>
-                <p>{`解码战（${config.numberOfPlayers}人）`}</p>
-                <RoomGameSettings settings={settings} />
-              </>
+              <RoomGameSettings settings={settings} flow={DECRYPTO_RULES.quickStart.flow} />
             }
             onClose={() => setInformation(null)}
           />

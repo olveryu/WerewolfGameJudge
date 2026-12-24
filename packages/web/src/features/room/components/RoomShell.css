@@ -39,26 +39,30 @@
 }
 
 .room-header-title {
+  font-family: var(--font-family-print);
+  font-variant-numeric: tabular-nums;
   min-width: 0;
   margin: 0;
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
   font-weight: var(--weight-bold);
 }
 
 /* The title text inside its Pressable (tap four times for admin). */
 .room-header-title-text {
-  overflow: hidden;
   min-width: 0;
   color: var(--color-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-align: center;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
 /* The room's content and its action zone share the space below the header. */
 .room-content {
+  container: room-content / size;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -155,7 +159,6 @@
      it (`--whole-unit-fit`), the empty flexible row taking what is left. */
   grid-template-rows: auto minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content);
   /* The grid's height is the room's, never its content's. */
-  container: room-content / size;
 }
 
 .room-content[data-arrangement='split'] > .room-board-column {
@@ -186,9 +189,8 @@
   border-end-end-radius: var(--radius-card);
 }
 
-/* A size container: the seat board sizes its tiles to the pane's height (RoomSeatBoard.css). */
+/* The seat grid shares the available height with its optional pagination. */
 .room-content[data-arrangement='split'] .room-board-seats {
-  container: room-seat-pane / size;
   display: flex;
   flex-direction: column;
   grid-row: 1 / -1;

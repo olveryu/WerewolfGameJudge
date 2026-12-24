@@ -131,6 +131,7 @@ function createParticipantToolActions(
   if (view.dice !== null)
     actions.push({
       key: TOOLBOX_ACTION_KEYS.openDice,
+      drawing: 'dice',
       testID: TESTIDS.toolboxOpenDice,
       label: '骰子',
       category: 'player',

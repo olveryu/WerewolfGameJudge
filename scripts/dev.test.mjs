@@ -45,7 +45,7 @@ it('stops the web server and fails when the Worker exits', async () => {
       // Answers only the two exact server commands of dev.mjs; any other call fails and names itself.
       `#!${process.execPath}
 const call = process.argv.slice(2).join(' ');
-if (/^--filter @game-judge\\/api-worker run dev --port \\d+ --ip 127\\.0\\.0\\.1 --inspector-port \\d+$/.test(call)) {
+if (/^--filter @game-judge\\/api-worker run dev --port \\d+ --ip 127\\.0\\.0\\.1 --inspector-port \\d+ --no-infer-origin-from-routes$/.test(call)) {
   console.log('WORKER_ARGS=' + call);
   setTimeout(() => process.exit(7), 1000);
 } else if (/^--filter @game-judge\\/web run dev --port \\d+ --strictPort$/.test(call)) {

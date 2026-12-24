@@ -33,7 +33,8 @@ it('renders the image and label, reports clicks, and shows the check badge only 
   );
   const selected = screen.getByTestId('vote-approve');
   expect(selected).toHaveAttribute('aria-pressed', 'true');
-  expect(selected.querySelector('.choice-check')?.textContent).toBe('✓');
+  expect(selected).toHaveAccessibleName('赞成');
+  expect(selected.querySelector('.choice-check svg')).toHaveAttribute('aria-hidden', 'true');
 });
 
 it('disables the card while another key of its group is in flight', () => {

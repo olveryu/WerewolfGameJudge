@@ -1,6 +1,6 @@
 /*
- * The identity reveal's skill box (IdentitySkillBox.tsx): one fixed height for every role, the
- * content scrolling inside it. The bottom fade and the hint follow the scroller's own scroll
+ * The identity reveal's skill box (IdentitySkillBox.tsx): only long descriptions scroll inside
+ * it. The bottom fade and the hint follow the scroller's own scroll
  * timeline (Modern Web Guidance「scrollability-affordance-hints」, Fades): when the content fits,
  * the timeline is inactive and neither shows; at the end of the content both are gone. The
  * scrollbar stays visible, so a WebView without scroll-driven animations still shows that the
@@ -17,13 +17,24 @@
 
 .identity-skill-box {
   position: relative;
-  block-size: var(--size-identity-reveal-skill-height);
+  flex: none;
+  min-inline-size: 0;
   overflow: hidden;
   margin-inline: var(--space-medium);
-  border: var(--border-width) solid color-mix(in srgb, var(--reveal-paper) 30%, transparent);
-  border-radius: var(--radius-inset);
-  background: color-mix(in srgb, var(--reveal-paper) 4%, transparent);
+  border: var(--border-width) solid var(--reveal-key-edge);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--paper-texture) var(--reveal-ink);
   timeline-scope: --identity-skill-scroll;
+}
+
+.identity-skill-box::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--space-small) auto;
+  height: var(--space-tight);
+  background: var(--reveal-muted);
+  mask: var(--ink-rule);
+  pointer-events: none;
 }
 
 /* This box's `overflow: hidden` would clip a ring drawn outside the scroller, so the ring is drawn
@@ -38,8 +49,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  block-size: 100%;
-  padding: var(--space-small) var(--space-medium) var(--space-small) var(--space-small);
+  max-block-size: max(var(--size-identity-reveal-skill-height), 6lh);
+  overflow-wrap: anywhere;
+  padding: var(--space-small) var(--space-medium);
   touch-action: pan-y;
   outline: none;
   /* The bottom fade is the shared block scroller's, over this box's own band; the named timeline
@@ -60,37 +72,27 @@
   align-items: center;
   gap: var(--space-tight);
   margin: 0;
-  color: var(--reveal-muted);
-  font-size: var(--font-caption);
+  color: var(--reveal-paper);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
   line-height: var(--line-caption);
   letter-spacing: 0.1em;
 }
 
 /* A plain section's leading bar; the 限制条件 tag and the 胜利条件 trophy take its place. */
-.identity-skill-bar {
-  inline-size: var(--border-width-highlight);
-  block-size: var(--size-icon-xs);
-  background: currentColor;
-}
-
-/* 限制条件: an outlined tag in the reveal's lifted warning colour. */
-.identity-skill-badge {
-  color: var(--reveal-warn-text);
-  padding-inline: var(--space-tight);
-  border: var(--border-width) solid currentColor;
-  border-radius: var(--radius-tight);
-}
-
-/* 胜利条件: the label keeps the grey; only the trophy takes the lifted success colour. */
-.identity-skill-trophy {
+.identity-skill-heading svg {
   flex: none;
-  inline-size: var(--size-icon-xs);
-  block-size: var(--size-icon-xs);
-  color: var(--reveal-win-icon);
+  inline-size: var(--size-icon-lg);
+  block-size: auto;
+}
+
+/* Use the raised ink on the dark identity panel rather than the seal ink on paper. */
+.identity-skill-heading .identity-skill-badge {
+  color: var(--reveal-warn-text);
 }
 
 .identity-skill-items {
+  font-family: var(--font-family-system);
   display: flex;
   flex-direction: column;
   gap: var(--space-micro);
@@ -104,16 +106,16 @@
   padding-inline-start: var(--size-identity-skill-indent-main);
 }
 
-/* The main section's items carry the v6 diamond; the detail sections' a small dot. */
+/* Keep the action tick aligned with the first line, including at large text sizes. */
 .identity-skill-section[data-rank='main'] .identity-skill-items > li::before {
   content: '';
   position: absolute;
-  inset-block-start: 0.66em;
+  inset-block-start: 0.25em;
   inset-inline-start: var(--size-hairline);
   inline-size: var(--size-identity-skill-bullet-main);
   block-size: var(--size-identity-skill-bullet-main);
-  background: var(--reveal-paper);
-  transform: rotate(45deg);
+  background: var(--reveal-warn-text);
+  mask: var(--ink-tick);
 }
 
 .identity-skill-section[data-rank='detail'] .identity-skill-items > li {
@@ -173,7 +175,7 @@
   display: block;
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid color-mix(in srgb, var(--reveal-paper) 30%, transparent);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
   background: var(--reveal-ink);
   color: var(--reveal-muted);
   font-size: var(--font-caption);

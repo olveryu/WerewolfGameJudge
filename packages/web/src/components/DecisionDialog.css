@@ -2,8 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
-  width: 100%;
-  min-width: var(--size-modal-min-width);
+  inline-size: 100%;
+  min-inline-size: 0;
   max-width: var(--size-max-content-width);
   max-height: 100%;
   overflow-y: auto;
@@ -11,12 +11,17 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
+  background-image: var(--surface-panel-texture);
   box-shadow: var(--surface-panel-shadow), var(--shadow-md);
 }
 
 /* The keys stay in view when the card is taller than the window: the card is the one scroller
  * and its last row is pinned to the bottom edge (pinnedEndRow.css). */
 .decision-dialog:not([data-density='flush']) {
+  border-color: var(--color-text-muted);
+  border-radius: var(--radius-tight);
+  outline: var(--border-width) solid var(--color-border);
+  outline-offset: calc(-1 * var(--space-small));
   --pinned-end-inset: var(--space-large);
 }
 
@@ -35,7 +40,6 @@
 /* A card drawing to the dialog's edges: it pads and scrolls its own content. */
 .decision-dialog[data-density='flush'] {
   gap: 0;
-  min-width: 0;
   max-width: var(--size-profile-card-width);
   overflow: hidden;
   padding: 0;
@@ -59,18 +63,22 @@
 }
 
 .decision-dialog-title {
+  font-family: var(--font-family-print);
+  font-synthesis: none;
   margin: 0;
-  font-size: var(--font-title);
-  line-height: var(--line-title);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
   font-weight: var(--weight-bold);
   text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .decision-dialog-subtitle {
   margin: calc(-1 * var(--space-small)) 0 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   text-align: center;
   white-space: pre-line;
   overflow-wrap: anywhere;

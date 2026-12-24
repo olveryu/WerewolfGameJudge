@@ -13,8 +13,8 @@ import {
 } from '@game-judge/game-engine/product/rewards';
 import { Link, useParams } from 'react-router';
 
+import { InkIcon } from '@/components/InkIcon';
 import type { UserStats } from '@/features/account/services/accountApi';
-import IconChevronForward from '~icons/ion/chevron-forward';
 import IconTrophyOutline from '~icons/ion/trophy-outline';
 
 /** The XP progress bar of the profile card. */
@@ -56,7 +56,9 @@ export function UnlocksEntry({ stats }: { stats: UserStats }) {
           value={unlockCount}
         />
       </span>
-      <IconChevronForward aria-hidden className="settings-entry-chevron" />
+      <span className="settings-entry-chevron">
+        <InkIcon name="next" />
+      </span>
     </Link>
   );
 }

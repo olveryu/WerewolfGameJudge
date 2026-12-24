@@ -51,9 +51,9 @@ export function ForeheadTools({
         testId={TESTIDS.foreheadToolsSheet}
       >
         <div className="forehead-tools">
-          <p className="forehead-tools-note">
+          <p className="ink-aside">
             {markedCount === 0
-              ? '还没有手动排除的牌。排除只在这台设备上显示，不加 💩。'
+              ? '还没有手动排除的牌。排除只在这台设备上显示，不加罚签。'
               : `已手动排除 ${markedCount} 张。猜错的牌不会恢复。`}
           </p>
           <Button

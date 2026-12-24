@@ -1,3 +1,4 @@
+import { ActionArt } from '@/components/ActionArt';
 import { useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
@@ -17,7 +18,6 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { TESTIDS } from '@/testids';
-import IconBrushOutline from '~icons/ion/brush-outline';
 
 export interface DrawbluffDrawingTaskProps {
   readonly prompt: string;
@@ -67,7 +67,11 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
     <RoomTaskFrame
       gameType="drawbluff"
       header={
-        <RoomTaskHeading icon={<IconBrushOutline />} title="画出你的题目" content={props.prompt} />
+        <RoomTaskHeading
+          icon={<ActionArt name="paint" />}
+          title="画出你的题目"
+          content={props.prompt}
+        />
       }
       inset="wide"
       testId={TESTIDS.drawbluffDrawingTask}

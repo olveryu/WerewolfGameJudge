@@ -3,6 +3,7 @@ import './GamePickerPage.css';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { gamePickerTierPath } from '@/features/navigation/model/gamePaths';
 import {
   GAME_PICKER_TITLE,
@@ -13,7 +14,7 @@ import { useWarmGamePickerTiers } from '@/features/navigation/useWarmGamePicker'
 import { TESTIDS } from '@/testids';
 
 import { GameBox } from './GameBox';
-import { GameCabinet, GameShelf, GameShelfLabel } from './GameCabinet';
+import { GameCabinet, GameShelf } from './GameCabinet';
 
 /**
  * The game picker's entry page (`/games?purpose=`), opened from Home to create a room or to read a
@@ -31,21 +32,19 @@ export function GamePickerPage() {
     <main className="picker picker-fill" data-testid={TESTIDS.gamePickerEntryPage}>
       <ScreenHeader title={GAME_PICKER_TITLE[purpose]} />
       <div className="picker-body">
+        <PlacedHeading className="picker-heading">游戏柜</PlacedHeading>
         <GameCabinet fill>
           <GameShelf columns={1} items={gamePickerEntries(purpose)} itemKey={(entry) => entry.tier}>
             {(entry, index) => (
-              <>
-                <GameBox
-                  size="entry"
-                  name={entry.label}
-                  count={entry.count}
-                  image={entry.art}
-                  priority={index === 0}
-                  testId={TESTIDS.gamePickerEntryBox(entry.tier)}
-                  onSelect={() => void navigate(gamePickerTierPath(purpose, entry.tier))}
-                />
-                <GameShelfLabel>{`${entry.count} 款`}</GameShelfLabel>
-              </>
+              <GameBox
+                size="entry"
+                name={entry.label}
+                count={entry.count}
+                image={entry.art}
+                priority={index === 0}
+                testId={TESTIDS.gamePickerEntryBox(entry.tier)}
+                onSelect={() => void navigate(gamePickerTierPath(purpose, entry.tier))}
+              />
             )}
           </GameShelf>
         </GameCabinet>

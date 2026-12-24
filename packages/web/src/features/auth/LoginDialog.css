@@ -20,8 +20,9 @@
   align-items: center;
   gap: var(--space-small);
   padding: var(--space-medium);
-  border-radius: var(--radius-card-nested);
+  border-block: var(--border-width) solid var(--color-border);
   background: var(--color-background);
+  background-image: var(--paper-texture);
 }
 
 /* One column per portrait, each at most --size-avatar-lg: the row is its portraits' size when the
@@ -40,14 +41,6 @@
   aspect-ratio: 1;
 }
 
-.login-strip-text {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  text-align: center;
-}
-
 /* A login method: its key, then the key's own caption right under it (described-by). */
 .login-method {
   display: flex;
@@ -61,8 +54,8 @@
   align-items: center;
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 

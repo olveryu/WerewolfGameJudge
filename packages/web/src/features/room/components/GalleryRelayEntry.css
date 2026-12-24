@@ -1,7 +1,8 @@
 /* The dot column (with the rail below the dot) beside the entry's content and byline. */
 .gallery-relay-entry {
   display: grid;
-  grid-template-columns: var(--size-avatar-sm) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   column-gap: var(--space-small);
   align-items: start;
 }
@@ -10,35 +11,31 @@
   position: relative;
   display: grid;
   place-items: center;
-  inline-size: var(--size-avatar-sm);
-  block-size: var(--size-avatar-sm);
-  border-radius: var(--radius-round);
-  background: var(--color-primary-a8);
-  color: var(--color-primary);
+  min-inline-size: var(--size-avatar-sm);
+  min-block-size: var(--size-avatar-sm);
+  border-radius: var(--radius-tight);
+  border: var(--border-width) solid currentColor;
+  background: var(--surface-card-texture) var(--color-surface);
+  color: var(--color-seal);
+  rotate: -3deg;
   font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
   line-height: var(--line-secondary);
 }
 
 /* The rail: from below this dot, across the entry and the list gap, to above the next dot. */
-.gallery-relay-entry:not([data-last]) {
-  position: relative;
-}
-
 .gallery-relay-entry:not([data-last])::after {
-  position: absolute;
-  inset-block-start: calc(var(--size-avatar-sm) + var(--space-tight));
-  inset-inline-start: calc((var(--size-avatar-sm) - var(--space-micro)) / 2);
+  grid-area: 2 / 1;
+  place-self: stretch center;
+  margin-block: var(--space-tight) calc(var(--space-tight) - var(--gallery-album-gap));
   inline-size: var(--space-micro);
-  block-size: calc(
-    100% - var(--size-avatar-sm) - 2 * var(--space-tight) + var(--gallery-album-gap)
-  );
-  border-radius: var(--radius-pill);
-  background: var(--color-border);
+  mask: var(--brush-mask);
+  background: var(--color-primary-a40);
   content: '';
 }
 
 .gallery-relay-entry-body {
+  grid-area: 1 / 2 / -1;
   display: flex;
   flex-direction: column;
   gap: var(--space-tight);
@@ -47,6 +44,7 @@
 
 .gallery-relay-entry-byline {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-tight);
   align-items: center;
   min-block-size: var(--size-avatar-xs);
@@ -73,9 +71,9 @@
   flex-shrink: 0;
   margin-inline-start: auto;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-normal);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 .gallery-relay-entry[data-current] .gallery-relay-entry-dot {

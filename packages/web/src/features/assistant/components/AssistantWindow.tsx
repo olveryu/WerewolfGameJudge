@@ -5,6 +5,7 @@
  * Logic lives in useAssistant; this file renders only.
  */
 import './Assistant.css';
+import '@/components/HeaderSurface.css';
 
 import { ASSISTANT_MAX_CHAT_TEXT_LENGTH } from '@game-judge/game-engine/platform/assistant';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
@@ -14,6 +15,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AppDialog } from '@/components/AppDialog';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
@@ -25,7 +27,6 @@ import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
 import IconArrowDown from '~icons/ion/arrow-down';
 import IconArrowUp from '~icons/ion/arrow-up';
-import IconClose from '~icons/ion/close';
 import IconHandLeftOutline from '~icons/ion/hand-left-outline';
 import IconTrashOutline from '~icons/ion/trash-outline';
 
@@ -137,7 +138,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
               style={{ '--assistant-keyboard-height': `${chat.keyboardHeight}px` }}
             >
               <AppDialog.Content className="assistant-window" data-testid={TESTIDS.assistantWindow}>
-                <header className="assistant-header">
+                <header className="assistant-header ink-divider">
                   <AppDialog.Title className="assistant-title">{assistant.title}</AppDialog.Title>
                   <div className="assistant-header-buttons">
                     <IconButton
@@ -145,11 +146,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                       icon={<IconTrashOutline aria-hidden />}
                       onClick={chat.handleClearHistory}
                     />
-                    <IconButton
-                      label="关闭"
-                      icon={<IconClose aria-hidden />}
-                      onClick={chat.close}
-                    />
+                    <IconButton label="关闭" icon={<InkIcon name="close" />} onClick={chat.close} />
                   </div>
                 </header>
 

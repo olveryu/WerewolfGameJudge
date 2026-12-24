@@ -15,8 +15,9 @@
   min-width: 0;
   padding: var(--space-small) var(--space-micro);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-background);
+  background-image: var(--surface-card-texture);
 }
 
 .profile-equip-slot[data-rarity='legendary'],
@@ -46,14 +47,13 @@
 }
 
 .profile-equip-name {
-  overflow: hidden;
   max-width: 100%;
   color: var(--color-text);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .profile-equip-name[data-empty='true'] {
@@ -63,8 +63,8 @@
 
 .profile-equip-type {
   color: var(--color-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .profile-equip-rarity {
@@ -72,8 +72,8 @@
   align-items: center;
   gap: var(--space-micro);
   color: var(--rarity-color);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 

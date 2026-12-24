@@ -264,9 +264,7 @@ export function ToolboxDiceDialog({
           {CUP_STATUS[presentation]}
         </p>
         {dice.isSoundUnavailable && <p role="status">音效不可用，仍可继续摇骰。</p>}
-        {presentation === 'open' && (
-          <p className="toolbox-dice-hint">点击骰子固定点数，再摇时保留</p>
-        )}
+        {presentation === 'open' && <p className="ink-aside">点击骰子固定点数，再摇时保留</p>}
         <GameSettingsSection>
           <Stepper
             label="骰子数量"

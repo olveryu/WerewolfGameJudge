@@ -3,11 +3,11 @@ import './Select.css';
 
 import { type ComponentType, type Ref, type SVGProps, useId, useRef, useState } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { OptionList } from '@/components/OptionList';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { TESTIDS } from '@/testids';
-import IconChevronDown from '~icons/ion/chevron-down';
 
 /** One value a `Select` offers, the label it is shown by and an optional leading picture. */
 export interface SelectOption<V extends string> {
@@ -147,10 +147,10 @@ function SelectTrigger({
             </span>
           ))}
         </span>
-        <IconChevronDown
-          aria-hidden
+        <InkIcon
+          name="down"
           className="select-trigger-icon"
-          data-testid={testId === undefined ? undefined : TESTIDS.selectChevron(testId)}
+          testId={testId === undefined ? undefined : TESTIDS.selectChevron(testId)}
         />
       </span>
     </Pressable>

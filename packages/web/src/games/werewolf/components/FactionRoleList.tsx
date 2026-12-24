@@ -23,8 +23,7 @@ interface FactionRoleListProps {
   readonly onRolePress?: (roleId: RoleId) => void;
   /** Whether to show faction stat badges row. Default: true */
   readonly showStats?: boolean;
-  /** Whether role chips show the › affordance (tappable for the role detail). Default: false */
-  readonly showChevrons?: boolean;
+  readonly fill?: 'paper';
 }
 
 /** The "狼N 神N 民N 特N" badge row; the third-party badge only when the board has one. */
@@ -54,7 +53,7 @@ export function FactionRoleList({
   roles,
   onRolePress,
   showStats = true,
-  showChevrons = false,
+  fill,
 }: FactionRoleListProps) {
   const { wolfItems, godItems, villagerItems, thirdItems } = groupRolesByFaction(roles);
   const rows: readonly { label: string; tone: BadgeTone; items: typeof wolfItems }[] = [
@@ -67,7 +66,7 @@ export function FactionRoleList({
   return (
     <div>
       {showStats && <FactionStatBadges roles={roles} />}
-      <div className="faction-role-list">
+      <div className="faction-role-list" data-fill={fill}>
         {rows.map(
           (row) =>
             row.items.length > 0 && (
@@ -85,7 +84,7 @@ export function FactionRoleList({
                       onPress={
                         onRolePress === undefined ? undefined : () => onRolePress(item.roleId)
                       }
-                      showChevron={showChevrons}
+                      fill={fill}
                     />
                   ))}
                 </div>

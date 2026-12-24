@@ -1,44 +1,28 @@
-import {
-  getHomeHeroArt,
-  HOME_HERO_IDS,
-  isHomeHeroId,
-  pickHomeHero,
-} from '@/features/home/model/homeHero';
+import { pickHomeHero } from '@/features/home/model/homeHero';
+import { GAME_ROLE_PORTRAITS } from '@/games/catalog';
 
 describe('homeHero', () => {
-  it('serves every picture at three widths', () => {
-    for (const id of HOME_HERO_IDS) {
-      const art = getHomeHeroArt(id);
-      expect(art.srcSet.split(', ').map((entry) => entry.split(' ')[1])).toEqual([
-        '960w',
-        '1440w',
-        '1920w',
-      ]);
-      expect(art.srcSet.startsWith(`${art.src} `)).toBe(true);
-    }
-  });
-
-  it('picks uniformly over all pictures when none was shown', () => {
-    expect(pickHomeHero(() => 0, undefined)).toBe('r01');
-    expect(pickHomeHero(() => 0.999, undefined)).toBe('r10');
-  });
-
-  it('never repeats the picture shown last', () => {
-    expect(pickHomeHero(() => 0, 'r01')).toBe('r02');
-    expect(pickHomeHero(() => 0.999, 'r10')).toBe('r09');
-    const picks = new Set(
-      Array.from({ length: 9 }, (_, index) => pickHomeHero(() => index / 9, 'r05')),
+  it('can show each production portrait, with a distinct identity across games', () => {
+    const count = GAME_ROLE_PORTRAITS.length;
+    const draws = GAME_ROLE_PORTRAITS.map((_, index) =>
+      pickHomeHero(() => (index + 0.5) / count, undefined),
     );
-    expect(picks.size).toBe(9);
-    expect(picks.has('r05')).toBe(false);
+    expect(new Set(draws.map(({ id }) => id)).size).toBe(count);
+    expect(draws.map(({ image }) => image)).toEqual(GAME_ROLE_PORTRAITS.map(({ image }) => image));
+  });
+
+  it('leaves every other portrait available after a reload', () => {
+    const previous = pickHomeHero(() => 0.5, undefined);
+    const count = GAME_ROLE_PORTRAITS.length - 1;
+    const ids = Array.from(
+      { length: count },
+      (_, i) => pickHomeHero(() => (i + 0.5) / count, previous.id).id,
+    );
+    expect(new Set(ids).size).toBe(count);
+    expect(ids).not.toContain(previous.id);
   });
 
   it('fails fast on a random source outside [0, 1)', () => {
     expect(() => pickHomeHero(() => 1, undefined)).toThrow('[FAIL-FAST]');
-  });
-
-  it('recognises only listed ids', () => {
-    expect(isHomeHeroId('r03')).toBe(true);
-    expect(isHomeHeroId('r11')).toBe(false);
   });
 });

@@ -90,7 +90,7 @@ export class AudioService {
   #isGameAudioActive(): boolean {
     return (
       this.#foreground?.owner === this.#gameOwner ||
-      (this.#bgmOwner === this.#gameOwner && this.#bgm.isPlaying())
+      (this.#bgmOwner === this.#gameOwner && this.#bgm.isActive())
     );
   }
 
@@ -117,7 +117,7 @@ export class AudioService {
   /** Starts buffering `clips` so their first play does not wait on the network. */
   preloadClips(clips: readonly AudioClip[]): void {
     audioLog.debug('preloadClips', { count: clips.length });
-    for (const clip of clips) this.#strategy.preloadFile(clip.key, clip.url);
+    this.#strategy.preload(clips.map((clip) => clip.url));
   }
 
   /** Releases the preloaded clips. */
@@ -128,6 +128,11 @@ export class AudioService {
   /** Foreground game audio volume (0.0–1.0). */
   setGameAudioVolume(volume: number): void {
     this.#strategy.setVolume(volume);
+  }
+
+  /** Reserve the next host playlist without touching either gesture-authorized element. */
+  prepareBgm(urls: readonly string[]): () => void {
+    return this.#bgm.prepare(urls);
   }
 
   /** Starts background music: one URL loops, several play as a shuffled playlist. No-op while playing. */

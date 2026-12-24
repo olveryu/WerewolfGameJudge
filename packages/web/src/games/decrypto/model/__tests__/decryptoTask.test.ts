@@ -402,29 +402,39 @@ it('says who won and how once the match settles, for every way a match ends', ()
     expect(task.steps).toBeNull();
     expect(task.sentence, String(state.gameSequence)).toMatch(/获胜/);
   }
-  expect([endedTask('tiebreak').sentence, endedTask('tiebreak').sub]).toEqual([
+  function result(match: keyof typeof SCRIPTS) {
+    const { sentence, work } = endedTask(match);
+    if (work.kind !== 'ended') throw new Error(`Expected ${match} to end`);
+    return [sentence, work.facts];
+  }
+  expect(result('tiebreak')).toEqual([
     '蓝队获胜',
-    '比分持平，加赛蓝队猜对 2 个，紫队 1 个',
+    [
+      ['判定', '比分持平，进入加赛'],
+      ['蓝队', '猜对 2 个'],
+      ['紫队', '猜对 1 个'],
+    ],
   ]);
-  expect([endedTask('interceptions').sentence, endedTask('interceptions').sub]).toEqual([
-    '蓝队获胜',
-    '蓝队拦截满 2 次',
-  ]);
-  expect([endedTask('miscommunications').sentence, endedTask('miscommunications').sub]).toEqual([
+  expect(result('interceptions')).toEqual(['蓝队获胜', [['蓝队拦截', '满 2 次']]]);
+  expect(result('miscommunications')).toEqual(['紫队获胜', [['蓝队误解', '满 2 次']]]);
+  expect(result('directLevelMargin')).toEqual(['紫队获胜', [['蓝队误解', '满 2 次']]]);
+  expect(result('pointsDecided')).toEqual([
     '紫队获胜',
-    '蓝队误解满 2 次',
+    [
+      ['蓝队拦截', '满 2 次'],
+      ['紫队拦截', '满 2 次'],
+      ['判定', '按拦截数减误解数'],
+      ['蓝队', '1 分'],
+      ['紫队', '2 分'],
+    ],
   ]);
-  expect([endedTask('directLevelMargin').sentence, endedTask('directLevelMargin').sub]).toEqual([
-    '紫队获胜',
-    '蓝队误解满 2 次',
-  ]);
-  expect([endedTask('pointsDecided').sentence, endedTask('pointsDecided').sub]).toEqual([
-    '紫队获胜',
-    '蓝队拦截满 2 次，紫队拦截满 2 次；按拦截数减误解数：蓝队 1，紫队 2',
-  ]);
-  expect([endedTask('eightRounds').sentence, endedTask('eightRounds').sub]).toEqual([
+  expect(result('eightRounds')).toEqual([
     '平局：双方共同获胜',
-    '比分持平，加赛两队都猜对 2 个',
+    [
+      ['判定', '比分持平，进入加赛'],
+      ['蓝队', '猜对 2 个'],
+      ['紫队', '猜对 2 个'],
+    ],
   ]);
 });
 
@@ -518,14 +528,14 @@ function expectedCell(
           role: seated,
           sentence: '按顺序给每个词写提示',
           sub: null,
-          help: '每条提示对应密码里一个号码的词。提示要让队友想到，又别让对方看出是哪个词。',
+          help: ['每条提示对应密码里一个号码的词。', '提示要让队友想到，又别让对方看出是哪个词。'],
           work: 'clues',
         };
       return {
         role: seated,
         sentence: `等${encryptorName(team)}写线索`,
         sub: null,
-        help: '出题人会按密码顺序给 3 条提示，你们再根据提示猜出 3 个号码。',
+        help: ['出题人会按密码顺序给 3 条提示。', '你们再根据提示猜出 3 个号码。'],
         work: 'waiting',
       };
     }
@@ -557,14 +567,21 @@ function expectedCell(
           role: seated,
           sentence: '猜我方密码',
           sub: '点一格，再按号码',
-          help: '每条线索对应我方一个词。按顺序选出 3 个号码；全队商量好再交，只能交一次。',
+          help: [
+            '每条线索对应我方一个词。',
+            '按顺序选出 3 个号码。',
+            '全队商量好再交，只能交一次。',
+          ],
           work: 'decode',
         };
       return {
         role: { label: `拦截${TEAM_NAME[opponent]}`, team: opponent },
         sentence: `猜${TEAM_NAME[opponent]}的密码`,
         sub: `${TEAM_NAME[opponent]}${guessDone(opponent) ? '已交' : '还没交'}`,
-        help: `每一列是${TEAM_NAME[opponent]}这个号码以前的线索；3 个号码全猜中，我方记 1 次拦截。`,
+        help: [
+          `每一列是${TEAM_NAME[opponent]}这个号码以前的线索。`,
+          '3 个号码全猜中，我方记 1 次拦截。',
+        ],
         work: 'intercept',
       };
     }

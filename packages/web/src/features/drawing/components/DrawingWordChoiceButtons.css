@@ -1,0 +1,14 @@
+.drawing-word-hand {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5em), 1fr));
+  inline-size: 100%;
+  gap: var(--space-small);
+  align-items: stretch;
+  padding-block: var(--space-tight);
+  overflow-wrap: anywhere;
+}
+
+.drawing-word-slip {
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+  text-wrap: balance;
+}

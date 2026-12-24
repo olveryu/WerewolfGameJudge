@@ -5,7 +5,7 @@
  * Back returning to the entry page. An unknown tier
  * fails fast in its parser (gamePicker.test.ts).
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 
@@ -63,6 +63,7 @@ describe('GameTierPage', () => {
     expect(boxOrder()).toHaveLength(9);
     expect(boxOrder()).not.toContain('toolbox');
     await userEvent.click(screen.getByRole('button', { name: '猜猜我是谁' }));
+    await userEvent.click(await screen.findByRole('link', { name: '选择' }));
     expect(screen.getByTestId('location')).toHaveTextContent('/game/forehead/config/create');
   });
 
@@ -131,8 +132,20 @@ describe('GameTierPage', () => {
     renderShelf('/games/main?purpose=create');
 
     await userEvent.click(screen.getByTestId(TESTIDS.gameModePickerOption('werewolf')));
+    const actions = within(await screen.findByRole('dialog', { name: '狼人杀' }));
+    await userEvent.click(actions.getByRole('link', { name: '选择' }));
 
     expect(screen.getByTestId('location')).toHaveTextContent('/game/werewolf/config/create');
+  });
+
+  it('opens gameplay for the current box rather than a previously dismissed choice', async () => {
+    renderShelf('/games/main?purpose=create');
+    await userEvent.click(screen.getByRole('button', { name: '狼人杀' }));
+    await userEvent.click(await screen.findByRole('button', { name: '关闭' }));
+    await userEvent.click(await screen.findByRole('button', { name: '阿瓦隆' }));
+    const actions = within(await screen.findByRole('dialog', { name: '阿瓦隆' }));
+    await userEvent.click(actions.getByRole('link', { name: '玩法' }));
+    expect(await screen.findByTestId('location')).toHaveTextContent('/game/avalon/guide');
   });
 
   it('opens the guide of the chosen game, party tools included', async () => {

@@ -200,7 +200,11 @@ Direction A of the approved sample sheet, in the app theme:
   pool with no packs shows its empty state in the same place. The page holds each pool's front
   pack look (`useStackLook`) and keeps it warmed while the pool holds packs. The front pack opens
   in that look; only once its open request is confirmed does the stack draw the next pack a fresh
-  look, so a failed open leaves the stack as it was.
+  look, so a failed open leaves the stack as it was. Only the role portrait varies: the normal
+  sleeve is bamboo green with a vermilion moon, the golden sleeve charcoal with a gold moon.
+  The tear strip uses the same paper. The spread and summary use wheat, celadon, aubergine,
+  vermilion and black-gold stock in ascending rarity order. Paper never recolours the reward;
+  each full card also prints the rarity and its new or duplicate result.
 - Keys in one row, same component and size: 「开 1 包」 (primary) and, with two or more packs,
   「连开 n 包」 (secondary).
 - The shard row (→ `/shard-exchange`), the source line 「每局 +1 包 · 每日登录 +1 包 · 升级 +1
@@ -220,6 +224,9 @@ next pack's portrait while one is on screen.
 
 - The pack appears at once and is torn by a drag along its top, a tap, or Enter / Space; it waits
   torn until the server confirms, then deals the five cards. **Nothing skips the opening.**
+- On the pine-ink stage each card has a visible layered paper edge, a vertical rarity seal and
+  a separate pity mark when triggered. The name is printed above a rule; reward type and
+  「新获得」 or the duplicate shard payout wrap below it. The summary uses the same card papers.
 - Landed keys: a single pack → 「收下」; packs remaining → 「下一包 · 剩 n」 and 「先收下，剩下的以后
   开」; the last pack of a run → 「查看汇总」. A run shows its dots and 「第 i / n 包」.
 - Closing a confirmed pack ends the run; before confirmation the pack stays.
@@ -236,8 +243,11 @@ shards }` (taking the rest later reports `opened < planned`).
 
 ### 7.5 Rate disclosure (`routes/gacha/components/RateDisclosureModal.tsx`)
 
-「每局 1 包 · 每包 5 张 · 至少 1 张稀有以上」, the two rate tables, the shard table, the pack sources
-and the floor rule — every number read from the engine constants.
+One note lists the pack size and a separate guaranteed rarity for each pack. A four-column
+table compares both per-card rates and duplicate shards by rarity. The illustrated source list
+pairs each condition with its pack type and quantity. Group games by daily target and name
+exclusions. Show both welcome packs together and separate, non-additive MVP totals by starting human count. Pack sizes,
+floors, rates and rewards come from the engine.
 
 ### 7.6 Pending operations
 

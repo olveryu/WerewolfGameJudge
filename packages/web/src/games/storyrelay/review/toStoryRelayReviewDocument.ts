@@ -56,7 +56,7 @@ export function toStoryRelayReviewDocument(input: {
   }
   return {
     roundKey: `round-${state.roundNumber}`,
-    kicker: `📖 第 ${state.roundNumber} 轮 · 故事`,
+    kicker: `第 ${state.roundNumber} 轮 · 故事`,
     fileStem: `storyrelay-${roomCode}-${state.roundNumber}`,
     footer: REVIEW_GENERATED_FOOTER,
     pages: getStoryRelayVisibleStories(state).flatMap((chain, storyIndex) =>

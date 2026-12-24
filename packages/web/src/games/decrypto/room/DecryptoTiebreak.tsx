@@ -13,13 +13,12 @@ import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
-import IconCloseCircle from '~icons/ion/close-circle';
 
 import { decryptoCluesByNumber } from '../model/decryptoNotes';
 import {
@@ -140,7 +139,7 @@ export function DecryptoTiebreakSubmit({
 function JudgeMark({ correct }: { readonly correct: boolean }) {
   return (
     <span className="decrypto-mark" data-tone={correct ? 'right' : 'wrong'}>
-      {correct ? <IconCheckmarkCircle aria-hidden /> : <IconCloseCircle aria-hidden />}
+      {correct ? <InkIcon name="check" /> : <InkIcon name="close" />}
       {correct ? '对' : '错'}
     </span>
   );

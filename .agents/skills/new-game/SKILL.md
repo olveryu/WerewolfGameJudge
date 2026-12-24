@@ -31,6 +31,8 @@ After generation, extend the real preview registered in `previewGames` via `crea
 
 ## 2. Generate once
 
+Keep the shared guide and configuration surfaces in the generated room. Check [player art direction](../../../docs/DESIGN.md#player-art-direction) in both guide entries, configuration, overlays and empty states before sign-off.
+
 Use the [feature and report guide](references/capabilities-and-report.md). Choose all eight fields explicitly; the generator derives capabilities and behavior tests. Example profile, not defaults:
 
 ```sh

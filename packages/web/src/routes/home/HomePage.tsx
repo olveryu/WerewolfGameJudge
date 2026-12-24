@@ -5,16 +5,17 @@ import '@/components/HeaderSurface.css';
 import { Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { AppIcon } from '@/components/AppIcon';
 import { toast } from '@/components/AppToaster';
 import { ACCOUNT_ENTRY_CLASS, AccountAvatar } from '@/components/avatar/AccountAvatar';
 import { Button } from '@/components/Button';
-import { GameCover } from '@/components/GameCover';
 import { IconButton } from '@/components/IconButton';
 import { IconTile } from '@/components/IconTile';
+import { InkIcon } from '@/components/InkIcon';
+import { InkSketch } from '@/components/InkSketch';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
+import { RolePortrait } from '@/components/RolePortrait';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { ANNOUNCEMENTS } from '@/config/announcements';
@@ -23,7 +24,6 @@ import { useAuthContext, type User } from '@/contexts/AuthContext';
 import { useServices } from '@/contexts/ServiceContext';
 import { requestLogin } from '@/features/auth/loginRequests';
 import { useWarmGachaPage } from '@/features/gacha/pack/useWarmGachaPage';
-import { getHomeHeroArt, HOME_HERO_SIZE } from '@/features/home/model/homeHero';
 import {
   hasSeenAnnouncement,
   markAnnouncementSeen,
@@ -56,12 +56,7 @@ import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { homeLog } from '@/utils/logger';
 import { isMiniProgram, wxReLaunch } from '@/utils/miniProgram';
-import IconBookOutline from '~icons/ion/book-outline';
-import IconChevronForward from '~icons/ion/chevron-forward';
 import IconCloudOfflineOutline from '~icons/ion/cloud-offline-outline';
-import IconGiftOutline from '~icons/ion/gift-outline';
-import IconLogInOutline from '~icons/ion/log-in-outline';
-import IconTimeOutline from '~icons/ion/time-outline';
 
 import { AnnouncementCardStatus } from './AnnouncementCardStatus';
 import { AnnouncementCardText } from './AnnouncementCardText';
@@ -69,21 +64,12 @@ import { AnnouncementModal } from './AnnouncementModal';
 import { InstallMenuItem } from './InstallMenuItem';
 import { JoinRoomDialog } from './JoinRoomDialog';
 import { PackBadge } from './PackBadge';
-import { RecentRoomsSheet } from './RecentRoomsSheet';
+import { RecentRoomCover, RecentRoomsSheet } from './RecentRoomsSheet';
 
 const ADMIN_TAP_COUNT = 5;
 const ADMIN_TAP_WINDOW_MS = 3000;
-/** The older rooms whose covers fan out on the 「全部 N」 key. */
-const RECENT_FAN_LIMIT = 2;
 /** Home opens the game picker to create a room and to read a game's guide. */
 const HOME_PICKER_PURPOSES: readonly GamePickerPurpose[] = ['create', 'guide'];
-/**
- * The picture's rendered width under `object-fit: cover`: the card's width, or the art's height ×
- * 3:2 where a tall screen gives the card more height than width / 1.5. The width is the column less
- * its padding and the card border; the height is the viewport less the tiers around the art, 545px
- * at every phone width (the top bar, the title band, the join and recent rows, the tiles, the footer).
- */
-const HOME_HERO_SIZES = 'max(min(100vw, 960px) - 42px, (100dvh - 545px) * 1.5)';
 /** The home keys that wait for sign-in: one at a time (useKeyGroup). */
 type HomeKey = 'create' | `create:${string}` | 'join' | 'recent' | 'recent:all';
 
@@ -92,17 +78,6 @@ function displayNameOf(user: User): string {
   if (user.displayName) return user.displayName;
   if (user.email) return user.email.replace(/@.*$/, '');
   return '用户';
-}
-
-/** A recent room's game cover. */
-function RecentRoomCover({ room, className }: { room: RecentRoomIdentity; className: string }) {
-  const mode = gameModePresentation(room.gameType);
-  return (
-    <GameCover
-      media={{ src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill }}
-      className={className}
-    />
-  );
 }
 
 /**
@@ -164,9 +139,9 @@ export function HomePage() {
   };
 
   // This opening's create-card picture, final from the first frame; coming back to Home keeps it.
-  const hero = getHomeHeroArt(homeHeroOfThisLoad(Math.random));
+  const [hero] = useState(() => homeHeroOfThisLoad(Math.random));
   // Recorded once Home has been shown, so the next opening shows another one.
-  useEffect(() => rememberHomeHero(hero.id), [hero.id]);
+  useEffect(() => rememberHomeHero(hero), [hero]);
   // The pages Home pushes most open on images of their own: warmed here so the push does not
   // wait on them (docs/DESIGN.md「Images on a first visit」).
   useWarmGamePicker(HOME_PICKER_PURPOSES);
@@ -274,7 +249,7 @@ export function HomePage() {
     recentRow = (
       <div className="card-face home-recent" data-empty data-testid={TESTIDS.homeRecentEmpty}>
         <span className="home-recent-cover home-recent-empty-medal">
-          <IconTimeOutline aria-hidden />
+          <InkIcon name="time" />
         </span>
         <span className="home-recent-text">
           <span className="home-recent-title">最近房间</span>
@@ -284,6 +259,7 @@ export function HomePage() {
     );
   } else {
     const ownerUserId = user.id;
+    const mode = gameModePresentation(lastRoom.gameType);
     const returnKey = authKey('recent', `回到 ${lastRoom.roomCode}`, () =>
       returnToRoom(ownerUserId, lastRoom),
     );
@@ -300,17 +276,15 @@ export function HomePage() {
           data-testid={TESTIDS.homeReturnLastGameButton}
         >
           <span className="card-face home-recent">
-            <RecentRoomCover room={lastRoom} className="home-recent-cover" />
+            <RecentRoomCover mode={mode} />
             <span className="home-recent-text">
               <span className="home-recent-title">
                 回到 <span className="home-recent-code">{lastRoom.roomCode}</span>
               </span>
-              <span className="home-recent-game">
-                {gameModePresentation(lastRoom.gameType).displayName}
-              </span>
+              <span className="home-recent-game">{mode.displayName}</span>
             </span>
             <span className="home-recent-chevron" aria-hidden>
-              {keys.lookOf('recent').busy ? <Spinner inKey /> : <IconChevronForward />}
+              {keys.lookOf('recent').busy ? <Spinner inKey /> : <InkIcon name="next" />}
             </span>
           </span>
         </Pressable>
@@ -323,15 +297,7 @@ export function HomePage() {
             data-testid={TESTIDS.homeRecentAllButton}
           >
             <span className="card-face home-recent-all">
-              <span className="home-recent-fan">
-                {olderRooms.slice(0, RECENT_FAN_LIMIT).map((room) => (
-                  <RecentRoomCover
-                    key={room.roomId}
-                    room={room}
-                    className="home-recent-fan-cover"
-                  />
-                ))}
-              </span>
+              <InkIcon name="papers" />
               <span className="home-recent-all-label">{`全部 ${recentRooms.length}`}</span>
             </span>
           </Pressable>
@@ -352,16 +318,14 @@ export function HomePage() {
         <header className="home-top-bar page-header-surface">
           <h1 className="home-title" id="home-title">
             <Pressable onClick={tapTitle}>
-              <span className="home-brand">
-                <AppIcon className="home-brand-mark" />
-                <span>狼人面杀电子裁判助手</span>
-              </span>
+              <span className="home-brand">狼人面杀电子裁判助手</span>
             </Pressable>
           </h1>
           <div className="home-top-actions">
             <IconButton
               label="游戏图鉴"
-              icon={<IconBookOutline aria-hidden />}
+              variant="plain"
+              icon={<InkIcon name="book" />}
               data-testid={TESTIDS.homeGuideButton}
               onClick={openGuide}
             />
@@ -411,30 +375,31 @@ export function HomePage() {
             >
               <span className="home-hero">
                 <span className="home-hero-art">
-                  <img
-                    crossOrigin="anonymous"
-                    src={hero.src}
-                    srcSet={hero.srcSet}
-                    sizes={HOME_HERO_SIZES}
-                    width={HOME_HERO_SIZE.width}
-                    height={HOME_HERO_SIZE.height}
-                    fetchPriority="high"
-                    alt=""
+                  <span
+                    className="home-hero-portrait"
                     data-hero={hero.id}
                     data-testid={TESTIDS.homeHeroImage}
-                    onError={() => homeLog.error('Home hero failed to load', { hero: hero.id })}
-                  />
+                  >
+                    <RolePortrait image={hero.image} size="fill" fetchPriority="high" />
+                  </span>
                 </span>
                 <span className="home-hero-band">
-                  <span>
-                    <span className="home-hero-title">创建房间</span>
-                    <span className="home-hero-subtitle">
-                      {`${GAME_CREATE_OPTIONS.length} 款游戏 · 点开挑一款`}
-                    </span>
-                  </span>
-                  <span className="home-hero-arrow" aria-hidden>
-                    <IconChevronForward />
-                  </span>
+                  <span className="home-hero-title">创建房间</span>
+                  <svg
+                    className="home-hero-arrow"
+                    viewBox="0 0 40 20"
+                    aria-hidden
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.65"
+                    strokeLinecap="round"
+                  >
+                    <path d="M2 11L37 9L27 3M37 9L28 17M4 13L22 11" />
+                  </svg>
+                </span>
+                <span className="home-hero-subtitle">
+                  <span>推理 · 绘画 · 聚会</span>
+                  <span className="home-game-count">{`${GAME_CREATE_OPTIONS.length} 款游戏`}</span>
                 </span>
               </span>
             </Pressable>
@@ -449,14 +414,9 @@ export function HomePage() {
             data-testid={TESTIDS.homeEnterRoomButton}
           >
             <span className="home-join">
-              <IconLogInOutline className="home-join-icon" aria-hidden />
+              <InkIcon name="gate" className="home-join-icon" />
               <span className="home-join-title">进入房间</span>
-              <span className="home-join-code" aria-hidden>
-                <span />
-                <span />
-                <span />
-                <span />
-              </span>
+              <InkIcon name="next" className="home-join-arrow" />
             </span>
           </Pressable>
 
@@ -472,7 +432,7 @@ export function HomePage() {
                   disabled={authLoading}
                   data-testid={TESTIDS.homeCreateOption(option.gameType)}
                   shape="tall"
-                  icon={<option.Icon aria-hidden />}
+                  icon={<InkSketch motif="dice" />}
                   label={option.displayName}
                 />
               </li>
@@ -482,7 +442,7 @@ export function HomePage() {
                 to="/gacha"
                 data-testid={TESTIDS.homeGachaButton}
                 shape="tall"
-                icon={<IconGiftOutline aria-hidden />}
+                icon={<InkSketch motif="pack" />}
                 mark={
                   user && (
                     <Suspense fallback={null}>

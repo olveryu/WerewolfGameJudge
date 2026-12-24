@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { ActionArt } from '@/components/ActionArt';
 import { GameRules } from '@/components/GameRules';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
@@ -63,7 +64,6 @@ import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
-import IconTrophy from '~icons/ion/trophy';
 
 import {
   buildDrawGuessFinalRanking,
@@ -194,13 +194,11 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="你画我猜玩法"
+            gameTitle="你画我猜"
+            playerCount={config.numberOfPlayers}
             guide={<GameRules doc={DRAWGUESS_RULES} placement="room" room={null} />}
             configuration={
-              <>
-                <p>{`你画我猜（${config.numberOfPlayers}人）`}</p>
-                <RoomGameSettings settings={settings} />
-              </>
+              <RoomGameSettings settings={settings} flow={DRAWGUESS_RULES.quickStart.flow} />
             }
             onClose={() => setInformation(null)}
           />
@@ -331,6 +329,7 @@ function DrawGuessWordSelectView({
             className="drawguess-section-title"
             data-testid={TESTIDS.drawGuessWordSelectTitle}
           >
+            <ActionArt name="cards" />
             请选择本轮题目（{phase.choices.length} 选 1）
           </PlacedHeading>
           {viewModel.choices.length === 0 ? (
@@ -342,7 +341,7 @@ function DrawGuessWordSelectView({
               testId={TESTIDS.drawGuessWordChoice}
             />
           )}
-          <p className="drawguess-hint">作画不许写字、写数字。</p>
+          <p className="ink-aside">作画不许写字、写数字。</p>
         </section>
       ) : (
         <section className="drawguess-section">
@@ -350,6 +349,7 @@ function DrawGuessWordSelectView({
             className="drawguess-section-title"
             data-testid={TESTIDS.drawGuessWordSelectTitle}
           >
+            <ActionArt name="sand" />
             {drawerName} 正在选词…
           </PlacedHeading>
           <p className="drawguess-hint">选词结束后开始作画，请准备猜词。</p>
@@ -374,6 +374,7 @@ function DrawGuessGuessAside({
   return (
     <aside className="drawguess-guess-aside" aria-labelledby={titleId}>
       <PlacedHeading id={titleId} className="drawguess-guess-aside-title">
+        <ActionArt name="speech" />
         猜词记录
       </PlacedHeading>
       <DrawGuessGuessLog messages={messages} viewerSeat={viewerSeat} />
@@ -788,7 +789,7 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
   return (
     <DrawGuessStageColumn
       look="result"
-      header={<RoomTaskHeading icon={<IconTrophy />} title="本局结束" />}
+      header={<RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />}
     >
       <NestedHeadings>
         <RoomRanking

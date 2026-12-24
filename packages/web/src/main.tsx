@@ -13,6 +13,7 @@ import { queryClient } from '@/app/queryClient';
 import { router } from '@/app/router';
 import { reportBootProgress } from '@/boot/bootProgress';
 import { dismissBootSplash } from '@/boot/dismissBootSplash';
+import { prepareFirstScreen } from '@/boot/firstScreen';
 import { reportLoadTiming } from '@/boot/loadTiming';
 import { capturePwaInstallPrompt } from '@/boot/pwaInstallPrompt';
 import { resolveRuntimeEnvironment } from '@/boot/runtimeEnvironment';
@@ -24,6 +25,7 @@ import { startAdminMockWorker } from '@/mocks/adminMock/browser';
 import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
 import { log, reactRootErrorCallbacks } from '@/utils/logger';
+import { withTimeout } from '@/utils/withTimeout';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -36,21 +38,6 @@ applyAvatarShapeTokens(document.documentElement);
 applyMotionTokens(document.documentElement);
 installStaleTabReload();
 capturePwaInstallPrompt();
-
-/** The router renders its first route once the matched lazy route modules have loaded. */
-function dismissBootSplashOnceRouted(): void {
-  if (router.state.initialized) {
-    reportBootProgress('app-ready');
-    requestAnimationFrame(dismissBootSplash);
-    return;
-  }
-  const unsubscribe = router.subscribe((state) => {
-    if (!state.initialized) return;
-    unsubscribe();
-    reportBootProgress('app-ready');
-    requestAnimationFrame(dismissBootSplash);
-  });
-}
 
 // Each callback records the thrown value before Sentry extends its cause chain, so an error
 // boundary that logs the error logs it as thrown.
@@ -86,15 +73,16 @@ async function startApplication(): Promise<void> {
     </StrictMode>,
   );
   performance.mark('app:registered');
-  if (environment === 'wechatBrowser') {
-    requestAnimationFrame(() => {
-      reportBootProgress('app-ready');
-      dismissBootSplash();
-    });
-  } else {
-    dismissBootSplashOnceRouted();
-  }
   window.setTimeout(reportLoadTiming, 0);
+  try {
+    await withTimeout(prepareFirstScreen(appRoot), 15000, 'first screen');
+    reportBootProgress('app-ready');
+  } catch (error) {
+    // Keep the actual route and its recovery controls usable; never report a false 100%.
+    log.extend('Boot').warn('First screen preparation failed', {}, error);
+  } finally {
+    requestAnimationFrame(dismissBootSplash);
+  }
 }
 
 void startApplication();

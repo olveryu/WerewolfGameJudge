@@ -6,6 +6,7 @@
 import './Encyclopedia.css';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { SectionHeading } from '@/components/SectionHeading';
@@ -19,7 +20,6 @@ import {
   RoleIntroDialog,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { TESTIDS } from '@/testids';
-import IconSearch from '~icons/ion/search';
 
 import { EncyclopediaRoleListItem } from './EncyclopediaRoleListItem';
 import type { EncyclopediaRoleEntry, EncyclopediaRoleSource } from './encyclopediaSource';
@@ -143,7 +143,7 @@ export function EncyclopediaRolesContent({
         </div>
       ) : (
         <div className="encyclopedia-empty">
-          <IconSearch className="encyclopedia-empty-icon" aria-hidden />
+          <InkIcon name="book" className="ink-empty-mark" />
           <p className="encyclopedia-empty-text">没有找到匹配的角色</p>
           <p className="encyclopedia-empty-hint">试试调整筛选条件</p>
         </div>
@@ -162,7 +162,7 @@ export function EncyclopediaRolesContent({
   );
 }
 
-function textDetail(label: string, value: string): RevealTextDetail {
+function textDetail(label: string, value: RevealTextDetail['value']): RevealTextDetail {
   return { kind: 'text', label, value, valueTestId: null, emphasis: 'plain' };
 }
 
@@ -172,7 +172,14 @@ function entryDetails(entry: EncyclopediaRoleEntry): readonly RevealTextDetail[]
   return [
     textDetail('阵营', entry.factionLabel),
     ...(entry.subtitle === undefined ? [] : [textDetail('英文名', entry.subtitle)]),
-    ...(tags.length === 0 ? [] : [textDetail('能力', tags.map((tag) => tag.label).join(' · '))]),
+    ...(tags.length === 0
+      ? []
+      : [
+          textDetail(
+            '能力',
+            tags.map((tag) => tag.label),
+          ),
+        ]),
   ];
 }
 

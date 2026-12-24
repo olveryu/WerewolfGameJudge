@@ -5,8 +5,8 @@ import { NavLink } from 'react-router';
 
 import { AppListbox, useListboxItemContext } from '@/components/AppListbox';
 import { GameCover } from '@/components/GameCover';
+import { InkIcon } from '@/components/InkIcon';
 import type { OptionMedia, SelectOption } from '@/components/Select';
-import IconCheckmark from '~icons/ion/checkmark';
 
 interface OptionRowContent {
   readonly label: ReactNode;
@@ -71,9 +71,7 @@ function OptionRowBody({
           <span className="visually-hidden">）</span>
         </span>
       )}
-      {showCheck !== false && selected && (
-        <IconCheckmark aria-hidden className="option-row-check" />
-      )}
+      {showCheck !== false && selected && <InkIcon name="check" className="option-row-check" />}
     </>
   );
 }

@@ -10,6 +10,7 @@
 /* The previous passage's text, and a gallery entry's (regular body size). */
 .storyrelay-text,
 .storyrelay-entry-text {
+  font-family: var(--font-family-system);
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-body);
@@ -20,7 +21,7 @@
 
 /* The previous passage (the shared Disclosure, panel variant) framed as a panel: open by default
    up to 45% of the task body, scrolling past it; collapsed to its label row and last lines. A
-   tinted ground with no border or shadow keeps it below the editor. The fold insets its row and
+   paper ground with a margin rule keeps it below the editor. The fold insets its row and
    content by a small space, so the frame adds the rest. */
 .storyrelay-previous {
   flex: 0 1 auto;
@@ -28,8 +29,9 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-small);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface-hover);
+  border-inline-start: var(--border-width-thick) solid var(--color-seal);
+  background: var(--color-surface);
+  background-image: var(--note-lines), var(--surface-panel-texture);
 }
 
 /* The fold leaves its content at the column edge; here the passage lines up with the label row
@@ -50,8 +52,8 @@
 .storyrelay-editor-count {
   align-self: flex-end;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   pointer-events: none;
 }
 

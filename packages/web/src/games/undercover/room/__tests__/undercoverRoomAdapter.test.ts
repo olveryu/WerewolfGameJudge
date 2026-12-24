@@ -868,7 +868,12 @@ describe('createUndercoverHostManagement task body', () => {
     assertRoomKeyKind(restart, 'ready');
     expect(restart.confirmation).toEqual({
       title: '重新开始？',
-      body: expect.stringContaining('本局已结算') as unknown,
+      body: '之后可能无法查看复盘。',
+      facts: [
+        ['清除', '本局进度'],
+        ['保留', '座位、配置和已用词记录'],
+        ['结算', '本局已结算，奖励不会撤销。'],
+      ],
       tone: 'danger',
       confirmLabel: '重新开始',
     });

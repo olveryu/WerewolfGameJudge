@@ -36,6 +36,7 @@ export function useSecrethitlerNightInteraction(input: {
       roomId: `${input.roomId}:${state.gameSequence}:${effectiveSeat ?? 'spectator'}`,
     },
     resolvePortrait: getRolePortrait,
+    illustrate: () => ({ drawing: 'lens' }),
     describeConfirmation: (selection) => {
       if (effectiveSeat === null)
         throw new Error('[FAIL-FAST] Secret Hitler step confirmation without a seat');

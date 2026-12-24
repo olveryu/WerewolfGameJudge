@@ -1,5 +1,6 @@
 .wechat-entry-hint {
   margin: 0;
-  font-size: var(--font-caption);
-  opacity: 0.5;
+  font-size: var(--font-body);
+  color: var(--boot-splash-ink-muted);
+  text-align: center;
 }

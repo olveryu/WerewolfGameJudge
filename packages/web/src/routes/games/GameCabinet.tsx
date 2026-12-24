@@ -5,10 +5,7 @@ import type { ReactNode } from 'react';
 import type { GameShelfColumns } from '@/features/navigation/model/gamePicker';
 
 /**
- * The game picker's cabinet: a lacquered shelf unit with a crown, side panels, one bay per shelf
- * (its back panel shaded inside) on a board, and a plinth. `fill` stretches it over what the first
- * screen leaves (the entry page), sharing the height between its shelves. Its parts are decoration;
- * the boxes on its shelves are the page's content.
+ * Game boxes on paper shelves. `fill` shares the entry page's remaining height between rows.
  */
 export function GameCabinet({
   fill = false,
@@ -19,9 +16,7 @@ export function GameCabinet({
 }) {
   return (
     <div className="game-cabinet" data-fill={fill || undefined}>
-      <div className="game-cabinet-crown" aria-hidden="true" />
       <div className="game-cabinet-body">{children}</div>
-      <div className="game-cabinet-plinth" aria-hidden="true" />
     </div>
   );
 }
@@ -52,17 +47,5 @@ export function GameShelf<TItem>({
         ))}
       </div>
     </div>
-  );
-}
-
-/**
- * Text printed on the board a slot's box stands on (an entry shelf's count). Decoration: the box's
- * key says it in its own name.
- */
-export function GameShelfLabel({ children }: { readonly children: ReactNode }) {
-  return (
-    <span className="game-cabinet-label" aria-hidden="true">
-      {children}
-    </span>
   );
 }

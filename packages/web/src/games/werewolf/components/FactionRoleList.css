@@ -14,8 +14,8 @@
   flex-shrink: 0;
   width: calc(var(--size-button-sm) + var(--space-tight));
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
 }
 
@@ -24,4 +24,9 @@
   flex: 1;
   flex-wrap: wrap;
   gap: var(--space-tight);
+}
+
+.faction-role-list[data-fill='paper'] .faction-role-row-label {
+  font-size: var(--font-body);
+  line-height: var(--line-body);
 }

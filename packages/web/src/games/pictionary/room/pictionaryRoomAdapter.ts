@@ -22,6 +22,7 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMovesTask,
+  restartConfirmation,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -133,14 +134,7 @@ export function createPictionaryHostManagement(
     (input.state.phase === 'transition' && !input.state.revealSettlementPending);
   const restart = buildResetToLobbyAction({
     category: isComplete ? 'host' : 'danger',
-    confirmation: {
-      title: '重新开始？',
-      body: isComplete
-        ? '保留座位和配置，清除本局作品并回到准备。本局已结算，请先保存需要保留的内容；之后可能无法查看复盘。'
-        : '保留座位和配置，清除本局作品并回到准备。本局中止，不结算完成奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
-    },
+    confirmation: restartConfirmation(isComplete, { clear: '本局作品', save: true }),
     submit: input.restartRound,
   });
   if (input.state.phase === 'ended') {

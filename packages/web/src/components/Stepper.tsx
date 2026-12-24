@@ -1,9 +1,8 @@
 import './Stepper.css';
 
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import type { KeySpec } from '@/components/keyPress';
-import IconAdd from '~icons/ion/add';
-import IconRemove from '~icons/ion/remove';
 
 /**
  * The count of a stepper: a numeric text field the user may also type into, or a read-only
@@ -52,7 +51,9 @@ export function Stepper({
       <span className="stepper">
         <IconButton
           label={decrementLabel}
-          icon={<IconRemove aria-hidden />}
+          framed
+          icon={<InkIcon name="minus" />}
+          variant="plain"
           {...decrementKey}
           data-testid={decrementTestId}
         />
@@ -74,7 +75,9 @@ export function Stepper({
         )}
         <IconButton
           label={incrementLabel}
-          icon={<IconAdd aria-hidden />}
+          framed
+          icon={<InkIcon name="plus" />}
+          variant="plain"
           {...incrementKey}
           data-testid={incrementTestId}
         />

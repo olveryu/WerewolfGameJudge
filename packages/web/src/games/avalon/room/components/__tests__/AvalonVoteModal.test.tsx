@@ -124,7 +124,7 @@ describe('AvalonVoteModal', () => {
     const { getByTestId } = renderModal({ myBallot: 'approve' });
     const approveBadge = getByTestId('avalon-vote-approve').querySelector('.choice-check');
     expect(approveBadge).not.toBeNull();
-    expect(approveBadge?.textContent).toBe('✓');
+    expect(approveBadge?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(getByTestId('avalon-vote-reject').querySelector('.choice-check')).toBeNull();
   });
 

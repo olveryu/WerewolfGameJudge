@@ -16,7 +16,7 @@ export const DRAWGUESS_DRAWER_ZEROED_NOTE = `${DRAWGUESS_DRAWER_ZEROED_TITLE}：
 export function DrawGuessDrawerZeroedNote({ visible }: { readonly visible: boolean }) {
   if (!visible) return null;
   return (
-    <p className="drawguess-hint" data-testid={TESTIDS.drawGuessDrawerZeroedNote}>
+    <p className="ink-aside" data-testid={TESTIDS.drawGuessDrawerZeroedNote}>
       {DRAWGUESS_DRAWER_ZEROED_NOTE}
     </p>
   );

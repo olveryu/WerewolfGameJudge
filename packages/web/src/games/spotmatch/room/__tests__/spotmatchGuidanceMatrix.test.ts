@@ -234,10 +234,12 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
       assertRoomKeyKind(restart, 'ready');
       expect(restart.confirmation).toEqual({
         title: '重新开始？',
-        body:
-          phase === 'ended'
-            ? '保留座位和配置，清除本局结果并回到准备。已结算的战绩和奖励保留；之后可能无法查看复盘。'
-            : '保留座位和配置，清除本局牌面与进度并回到准备。本局中止，不结算战绩与奖励。',
+        body: phase === 'ended' ? '之后可能无法查看复盘。' : '本局中止，回到准备。',
+        facts: [
+          ['清除', phase === 'ended' ? '本局结果' : '本局牌面与进度'],
+          ['保留', '座位和配置'],
+          ['结算', phase === 'ended' ? '已结算的战绩和奖励保留。' : '不结算战绩与奖励。'],
+        ],
         tone: 'danger',
         confirmLabel: '重新开始',
       });

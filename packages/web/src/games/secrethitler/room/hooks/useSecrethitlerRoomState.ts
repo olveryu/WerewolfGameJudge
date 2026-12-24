@@ -13,7 +13,7 @@ import {
   type SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import type { KeyGroup } from '@/components/keyGroup';
 import {
@@ -50,10 +50,7 @@ import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
-import { getBoardRevealArtUrls } from '@/games/secrethitler/assets/revealArt';
-import { getBoardRolePortraits } from '@/games/secrethitler/assets/roleAvatars';
-import { SECRETHITLER_POLICY_IMAGES } from '@/games/secrethitler/assets/secrethitlerPolicyImages';
-import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitlerVoteImages';
+import { secrethitlerRoomImages } from '@/games/secrethitler/assets/revealArt';
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 import { useWarmImages } from '@/utils/useWarmImages';
@@ -76,13 +73,6 @@ import {
 import { useSecrethitlerNightInteraction } from './useSecrethitlerNightInteraction';
 
 const SECRETHITLER_AUDIO_LOCK_EXEMPT_ACTION_KEYS: ReadonlySet<string> = new Set();
-/** 进房间一次预加载的全部公开图片：立绘 + 开牌线稿与卡内背景 + 投票 4 张 + 法案牌 2 张。 */
-const SECRETHITLER_ROOM_IMAGES: readonly string[] = [
-  ...getBoardRolePortraits(),
-  ...getBoardRevealArtUrls(),
-  ...SECRETHITLER_VOTE_IMAGES,
-  ...SECRETHITLER_POLICY_IMAGES,
-];
 
 /**
  * 秘密希特勒房间 Screen 的显式契约：领域推导（视图模型、身份卡锚点）
@@ -140,8 +130,11 @@ export function useSecrethitlerRoomState(
     session,
     getSecrethitlerRoomCommandFailureMessage,
   );
-  useWarmImages(SECRETHITLER_ROOM_IMAGES, 'secrethitler room');
+  useWarmImages(secrethitlerRoomImages(), 'secrethitler room', 'current');
   const isHost = state.hostUserId === user.id;
+  useEffect(() => {
+    if (isHost) props.audio.preload();
+  }, [props.audio, isHost, props.room.roomCode]);
   const mySeat = getSecrethitlerUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
   const isLobby = state.phase.kind === 'lobby';
@@ -300,7 +293,7 @@ export function useSecrethitlerRoomState(
     viewModel,
     zone: {
       interaction: nightInteraction.interaction ?? privateActions.zone.interaction,
-      heading: resolveZoneHeading(nightInteraction.heading, privateActions.zone.title),
+      heading: nightInteraction.heading ?? privateActions.zone.heading,
       seatHint: nightInteraction.seatHint ?? privateActions.zone.seatHint,
     },
     roomCode: room.roomCode,
@@ -357,6 +350,21 @@ function useSecrethitlerPrivateActions(
   // A targeted power must be used, so the president's seats are pickable as soon as it is theirs.
   const isSelecting =
     targetAction !== null && phase.kind === 'executive' && phase.presidentSeat === effectiveSeat;
+  const heading: RoomStepHeading | null =
+    !isSelecting || targetAction === null
+      ? null
+      : {
+          title: SECRETHITLER_POWER_COPY[targetAction],
+          portrait: null,
+          illustration: {
+            drawing:
+              targetAction === 'investigate'
+                ? 'lens'
+                : targetAction === 'specialElection'
+                  ? 'seal'
+                  : 'sword',
+          },
+        };
   // The question is anchored to the action: a changed action drops it instead of answering late.
   const confirmation = useZoneConfirmation(currentActionKey);
   const view = getSecrethitlerViewModel(state, effectiveSeat);
@@ -429,8 +437,11 @@ function useSecrethitlerPrivateActions(
         dismissedVoteKey !== currentActionKey),
     isSelecting,
     zone: {
-      interaction: confirmation.interaction,
-      title: isSelecting && targetAction !== null ? SECRETHITLER_POWER_COPY[targetAction] : null,
+      interaction:
+        confirmation.interaction === null
+          ? null
+          : { ...confirmation.interaction, illustration: heading?.illustration },
+      heading,
       seatHint: isSelecting && targetAction !== null ? TARGET_SEAT_HINT[targetAction] : null,
     },
     handleSeatTap: seatPicking.handleSeatTap,
@@ -440,16 +451,4 @@ function useSecrethitlerPrivateActions(
       setActionKey((current) => (current === currentActionKey ? null : current));
     },
   };
-}
-
-/**
- * The zone's heading: the night step's, or a day power's title. A day power is not a role's
- * step, so it is headed without a portrait.
- */
-function resolveZoneHeading(
-  nightHeading: RoomStepHeading | null,
-  powerTitle: string | null,
-): RoomStepHeading | null {
-  if (nightHeading !== null) return nightHeading;
-  return powerTitle === null ? null : { title: powerTitle, portrait: null };
 }

@@ -61,6 +61,7 @@ function runMenuRow(row: RoomMenuRow, onPress: () => void, askScoped: AskScoped)
   const question = {
     label: row.confirmation.title,
     body: row.confirmation.body,
+    facts: row.confirmation.facts,
     tone: row.confirmation.tone,
     confirmText: row.confirmation.confirmLabel,
     onConfirm: onPress,

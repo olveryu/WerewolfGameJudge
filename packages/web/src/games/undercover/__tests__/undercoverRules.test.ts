@@ -24,7 +24,7 @@ describe('UNDERCOVER_RULES', () => {
       low = tier.maxPlayers + 1;
     }
     expect(texts).toContain(
-      `${tierParts.join('，')}。启用白板至少需要 ${UNDERCOVER_BLANK_MIN_PLAYERS} 人，白板替换一名平民。`,
+      `${tierParts.join('')}启用白板至少需要 ${UNDERCOVER_BLANK_MIN_PLAYERS} 人，白板替换一名平民。`,
     );
     expect(texts).toContain(
       `白板存活且场上只剩 ${UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS} 人时，白板独赢。白板仍在且超过 ${UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS} 人时，继续游戏。`,

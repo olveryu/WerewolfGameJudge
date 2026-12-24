@@ -17,6 +17,7 @@ import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -35,8 +36,6 @@ import {
 } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
 import { log } from '@/utils/logger';
-import IconChevronForward from '~icons/ion/chevron-forward';
-import IconClose from '~icons/ion/close';
 import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
@@ -171,12 +170,12 @@ function StageEntryChip({
         {variant === 'icon' ? (
           <span className="room-stage-entry-tail" aria-hidden>
             {label}
-            <IconChevronForward aria-hidden />
+            <InkIcon name="next" />
           </span>
         ) : (
           <>
             {label}
-            <IconChevronForward aria-hidden />
+            <InkIcon name="next" />
           </>
         )}
       </span>
@@ -386,7 +385,7 @@ export function RosterSheet({
         <SheetTitle className="room-stage-roster-title">{roster.title}</SheetTitle>
         <IconButton
           label={`关闭${roster.title}`}
-          icon={<IconClose aria-hidden />}
+          icon={<InkIcon name="close" />}
           onClick={onClose}
         />
       </header>

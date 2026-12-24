@@ -8,14 +8,33 @@
 }
 
 .toolbox-draw-cards li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-small);
+  align-items: center;
   padding: var(--space-medium);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface-hover);
+  background-image: var(--surface-card-texture);
   overflow-wrap: anywhere;
 }
 
+.toolbox-draw-cards svg {
+  inline-size: var(--size-avatar-md);
+  block-size: auto;
+}
+
+.toolbox-draw-cards strong {
+  font-family: var(--font-family-print);
+  display: block;
+  font-size: var(--font-subtitle);
+}
+
 .toolbox-draw-cards p {
+  grid-column: 1 / -1;
+  font-family: var(--font-family-system);
+  line-height: var(--line-reading);
   margin-top: var(--space-small);
   white-space: pre-wrap;
 }

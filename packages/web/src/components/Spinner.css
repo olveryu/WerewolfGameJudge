@@ -30,6 +30,10 @@
   background: none;
 }
 
+.spinner[data-tone='default'] {
+  border-inline-end-color: var(--color-seal);
+}
+
 .spinner[data-size='sm'] {
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);

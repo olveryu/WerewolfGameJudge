@@ -194,7 +194,7 @@ describe('createStoryRelayHostManagement', () => {
     if (roomKeyState(action).kind !== 'ready') throw new Error('expected an enabled restart');
     submit.mockClear();
     expect(action.confirmation).toMatchObject({ tone: 'danger', confirmLabel: '重新开始' });
-    expect(action.confirmation?.body).toContain('不结算完成奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
@@ -227,7 +227,7 @@ describe('createStoryRelayHostManagement', () => {
     expect(game.state.completedAt).not.toBeNull();
     const action = build(game.state, false).actions[0];
     assertRoomKeyKind(action, 'ready');
-    expect(action.confirmation?.body).toContain('不结算完成奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
   });
 
   it('allows restart during the already-settled gallery', () => {
@@ -240,7 +240,7 @@ describe('createStoryRelayHostManagement', () => {
     expect(model.task).toBeNull();
     const action = model.actions[0];
     assertRoomKeyKind(action, 'ready');
-    expect(action.confirmation?.body).toContain('本局已结算');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '本局已结算，奖励不会撤销。']);
   });
 
   it('pins the ended terminal on the shared builders', () => {

@@ -14,7 +14,7 @@ export {
 } from './domain/decision';
 export { DRAWBLUFF_WORD_CHOICE_COUNT, type DrawbluffMedia } from './domain/match';
 export type { DrawbluffMatchView } from './domain/matchView';
-export { DRAWBLUFF_ANSWER_MAX_LENGTH } from './domain/rules';
+export { DRAWBLUFF_ANSWER_MAX_LENGTH, DRAWBLUFF_POINTS } from './domain/rules';
 export {
   type DrawbluffSeatView,
   type DrawbluffViewModel,
@@ -43,6 +43,7 @@ export {
   DRAWBLUFF_MAX_PLAYERS,
   DRAWBLUFF_MIN_PLAYERS,
   DRAWBLUFF_PHASES,
+  DRAWBLUFF_ROUNDS,
   type DrawbluffConfig,
   type DrawbluffHumanSeat,
   type DrawbluffPhase,

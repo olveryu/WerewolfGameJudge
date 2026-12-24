@@ -7,12 +7,18 @@
   margin: var(--space-xxlarge) auto;
   padding: var(--space-large);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--surface-panel-shadow);
 }
 
 .route-error h1,
+.route-error h1 {
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+}
+
 .route-error p {
   margin: 0;
 }

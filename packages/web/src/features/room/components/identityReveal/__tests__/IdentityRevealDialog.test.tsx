@@ -268,7 +268,8 @@ describe('first entrance', () => {
     await waitForReady();
     const deck = document.querySelector('.identity-reveal-deck');
     const card = document.querySelector('.identity-reveal-card');
-    expect(deck?.parentElement).toHaveClass('identity-reveal-top');
+    expect(deck?.parentElement).toHaveClass('identity-reveal-pile');
+    expect(deck?.parentElement?.parentElement).toHaveClass('identity-reveal-top');
     expect(card?.parentElement).toBe(deck?.parentElement);
     expect(deck?.nextElementSibling).toBe(card);
   });
@@ -776,13 +777,13 @@ describe('intro entrance (a role introduction)', () => {
       'the config board key without a chat',
       { kind: 'board', onAskAI: null, selected: true, onToggle: vi.fn() },
       ['关闭', '移出板子'],
-      ['stage-secondary', 'primary'],
+      ['stage-secondary', 'stage-primary'],
     ],
     [
       'the config board key with a chat',
       { kind: 'board', onAskAI: vi.fn(), selected: false, onToggle: vi.fn() },
       ['关闭', 'AI 攻略', '加入板子'],
-      ['stage-secondary', 'stage-secondary', 'primary'],
+      ['stage-secondary', 'stage-secondary', 'stage-primary'],
     ],
   ])(
     '%s: 关闭 first, outlined; the board key the one filled key',

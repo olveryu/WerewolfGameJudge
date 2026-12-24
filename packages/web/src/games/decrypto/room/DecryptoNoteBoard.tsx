@@ -19,13 +19,13 @@ import { type ReactNode, useState } from 'react';
 import { BLOCK_SCROLLER_CLASS } from '@/components/blockScroller';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
 import { PanelDialog, PanelDialogTabBar } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { SegmentedChoice, TabPanel, Tabs } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
-import IconChevronForward from '~icons/ion/chevron-forward';
 
 import {
   countDecryptoPastClues,
@@ -448,7 +448,7 @@ function DrawerKey({ label, onPress }: { readonly label: string; readonly onPres
       data-testid={TESTIDS.decryptoNoteDrawerKey}
     >
       {label}
-      <IconChevronForward aria-hidden />
+      <InkIcon name="next" />
     </Button>
   );
 }

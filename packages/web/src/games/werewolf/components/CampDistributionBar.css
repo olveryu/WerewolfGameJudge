@@ -10,25 +10,22 @@
 }
 
 .camp-distribution-label {
-  flex-shrink: 0;
-  width: 64px;
-  overflow: hidden;
+  flex: 0 1 4.5em;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  white-space: nowrap;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .camp-distribution[data-compact='true'] .camp-distribution-label {
-  width: 56px;
+  flex-basis: 4em;
 }
 
 .camp-distribution-track {
-  flex: 1;
+  flex: 1 0 1em;
   height: 6px;
   margin: 0 var(--space-small);
   overflow: hidden;
-  border-radius: var(--radius-pill);
+  mask: var(--brush-mask);
   background: var(--color-text-muted-a12);
 }
 
@@ -41,10 +38,10 @@
 
 .camp-distribution-percent {
   flex-shrink: 0;
-  width: 36px;
+  min-width: 3em;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
   text-align: right;
 }
@@ -53,10 +50,13 @@
 .camp-distribution-hint {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .camp-distribution-hint {
   margin-top: var(--space-tight);
+  width: fit-content;
+  background: var(--note-highlight);
+  color: var(--color-text-secondary);
 }

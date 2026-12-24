@@ -8,6 +8,9 @@
 .game-config-body {
   flex: 1;
   min-height: 0;
+  width: min(100%, var(--size-max-content-width));
+  align-self: center;
+  box-sizing: border-box;
   padding: var(--space-small) var(--space-screen-h) var(--space-large);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -15,8 +18,13 @@
 
 .game-config-footer {
   flex-shrink: 0;
-  padding: var(--space-medium) var(--space-screen-h)
+  padding: var(--space-medium)
+    max(
+      var(--space-screen-h),
+      calc((100% - var(--size-max-content-width)) / 2 + var(--space-screen-h))
+    )
     max(var(--space-medium), env(safe-area-inset-bottom));
-  border-top: var(--border-width) solid var(--color-border);
+  border-top: var(--border-width-highlight) double var(--color-border);
   background: var(--color-surface);
+  background-image: var(--paper-texture);
 }

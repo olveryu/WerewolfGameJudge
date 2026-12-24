@@ -3,24 +3,33 @@
 .sheriff-panel {
   padding: var(--space-large);
   background: var(--color-surface);
+  background-image: var(--surface-panel-texture);
 }
 
 .sheriff-records {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: var(--space-small);
   margin-top: var(--space-medium);
 }
 
 .sheriff-record-row {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   align-items: flex-start;
   gap: var(--space-small);
 }
 
+@supports (grid-template-columns: subgrid) {
+  .sheriff-record-row {
+    grid-template-columns: subgrid;
+  }
+}
+
 .sheriff-record-label {
-  flex-shrink: 0;
-  width: var(--size-avatar-md);
+  width: fit-content;
+  background: var(--note-highlight);
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -28,14 +37,10 @@
 }
 
 .sheriff-record-value {
-  flex: 1;
+  overflow-wrap: anywhere;
   color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-}
-
-.sheriff-record-column {
-  flex: 1;
 }
 
 .sheriff-record-empty {
@@ -54,8 +59,8 @@
 .sheriff-withdrawn-note {
   margin: var(--space-tight) 0 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .sheriff-result {
@@ -64,7 +69,7 @@
   gap: var(--space-small);
   margin-top: var(--space-medium);
   padding: var(--space-medium);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-warning-a12);
 }
 
@@ -79,7 +84,7 @@
   justify-content: center;
   width: var(--size-avatar-md);
   height: var(--size-avatar-md);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
   background: var(--color-warning);
   color: var(--color-text-inverse);
   font-size: var(--size-icon-lg);
@@ -106,19 +111,21 @@
 
 .sheriff-result-subtitle {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .sheriff-divider {
-  height: var(--border-width);
+  mask: var(--ink-rule);
+  height: var(--border-width-thick);
   margin: var(--space-medium) 0;
   border: none;
-  background: var(--color-border);
+  background: var(--color-primary-a40);
 }
 
 .sheriff-vote-status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-small);
@@ -134,8 +141,8 @@
 
 .sheriff-vote-progress {
   color: var(--color-primary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .sheriff-vote-pending {
@@ -171,7 +178,7 @@
   min-height: var(--size-button-md);
   padding: 0 var(--space-small);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--rest-texture, none);
   color: var(--_press-ink, var(--rest-ink));
@@ -238,7 +245,7 @@
 .sheriff-tally-card {
   padding: var(--space-tight) var(--space-medium);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
 }
 
 .sheriff-tally-group {
@@ -276,17 +283,16 @@
 }
 
 .sheriff-tally-track {
+  mask: var(--brush-mask);
   display: flex;
   flex: 1;
   height: var(--size-badge-dot);
   overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--color-background);
+  background: var(--color-track-light);
 }
 
 .sheriff-tally-fill {
   height: 100%;
-  border-radius: var(--radius-pill);
   background: var(--color-primary);
 }
 
@@ -316,7 +322,7 @@
   align-items: center;
   padding: var(--space-micro);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
 }
 
@@ -331,6 +337,6 @@
 .sheriff-abstain-label,
 .sheriff-empty-ballots {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }

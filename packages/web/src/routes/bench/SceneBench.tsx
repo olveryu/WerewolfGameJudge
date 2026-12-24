@@ -189,6 +189,7 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
   };
   const model: RoomSeatBoardModel = {
     source: { count: 1, revision: 1, getSeat: () => seat },
+    emptySeatAction: 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
     onBotSeatLongPress: null,

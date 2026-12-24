@@ -30,6 +30,7 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMovesTask,
+  restartConfirmation,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
@@ -195,14 +196,7 @@ function buildDecryptoRestartAction(input: DecryptoHostManagementInput): RoomHos
   const wasEnded = state.phase.kind === 'ended';
   return buildResetToLobbyAction({
     category: wasEnded ? 'host' : 'danger',
-    confirmation: {
-      title: '重新开始？',
-      body: wasEnded
-        ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-        : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
-    },
+    confirmation: restartConfirmation(wasEnded, {}),
     submit: (actionKey) =>
       input.submit(
         '重新开始',

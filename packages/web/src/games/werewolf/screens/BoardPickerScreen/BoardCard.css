@@ -1,54 +1,98 @@
 .board-card {
-  margin: 0 var(--space-screen-h) var(--space-small);
-  padding: var(--space-small);
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
+  container-type: inline-size;
+  margin: var(--space-medium);
+  padding: var(--space-tight);
+  border: var(--border-width) solid var(--color-text-muted);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-panel-texture), var(--color-surface);
+  box-shadow:
+    0 var(--space-tight) var(--color-border-light),
+    var(--surface-card-shadow);
 }
 
-/* The open card is outlined in the accent. */
 .board-card[data-expanded='true'] {
-  border-color: var(--color-primary);
+  border-color: var(--color-seal);
 }
 
 /* The head the fold's summary wraps: name and count, faction stats, key roles while folded. */
 .board-card-header {
-  display: block;
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+}
+
+.board-card-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.board-card-art {
+  flex: none;
+  width: clamp(var(--size-avatar-md), 24cqi, var(--size-avatar-xl));
+  pointer-events: none;
+}
+
+@container (max-width: 20rem) {
+  .board-card-art {
+    width: var(--size-avatar-md);
+  }
 }
 
 .board-card-title-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
   align-items: center;
   margin-bottom: var(--space-small);
 }
 
 .board-card-title {
-  flex: 1;
-  overflow: hidden;
+  font-family: var(--font-family-print);
+  font-synthesis: none;
+  flex: 1 1 5em;
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  font-size: var(--font-card-title);
+  line-height: var(--line-title);
   font-weight: var(--weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.board-card-players {
-  margin-left: var(--space-small);
+.board-card-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-medium);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  border: var(--border-width) solid currentColor;
+  font-family: var(--font-family-print);
+  font-synthesis: none;
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+}
+
+.board-card[data-expanded='true'] .board-card-fold {
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+}
+
+.board-card[data-expanded='true'] .board-card-fold > svg {
+  rotate: 180deg;
+}
+
+.board-card-stats {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* One row (KeyRoleRow measures how many chips it holds); no padding, so its client width is its
    content box. */
 .board-card-key-roles {
+  overflow: clip;
   position: relative;
   display: flex;
   align-items: center;
@@ -69,21 +113,14 @@
 
 .board-card-key-role {
   flex: none;
-  padding: var(--space-micro) var(--space-small);
-  border: var(--border-width) solid var(--faction-a30);
-  border-radius: var(--radius-pill);
-  background: var(--faction-a6);
-  color: var(--faction-color);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
 
 .board-card-key-role-more {
   flex: none;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
 }
 
@@ -94,7 +131,9 @@
 .board-card-divider {
   margin: var(--space-small) 0 var(--space-medium);
   border: none;
-  border-top: var(--border-width) solid var(--color-border);
+  height: var(--border-width-highlight);
+  mask: var(--ink-rule);
+  background: var(--color-primary-a40);
 }
 
 .board-card-actions {
@@ -103,9 +142,18 @@
   margin-top: var(--space-medium);
 }
 
-/* The guide at its own width, the primary action filling the rest. */
 .board-card-actions[data-layout='pair'] {
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (max-width: 18rem) {
+  .board-card-expanded {
+    padding-inline: var(--space-tight);
+  }
+
+  .board-card-actions[data-layout='pair'] {
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  }
 }
 
 /* The guide link alone stays at its own width in the middle. */

@@ -48,7 +48,7 @@ const call = args.join(' ');
 // Answers only the exact commands of setup-local-dev.mjs and dev.mjs; any other call fails and names itself.
 const command = /^run db:(migrate|seed):local$/.test(call)
   ? args[1]
-  : /^--filter @game-judge\\/api-worker run dev --port \\d+ --ip 127\\.0\\.0\\.1 --inspector-port \\d+$/.test(call)
+  : /^--filter @game-judge\\/api-worker run dev --port \\d+ --ip 127\\.0\\.0\\.1 --inspector-port \\d+ --no-infer-origin-from-routes$/.test(call)
     ? 'worker'
     : /^--filter @game-judge\\/web run dev --port \\d+ --strictPort$/.test(call)
       ? 'web'
@@ -206,6 +206,7 @@ it(
         '127.0.0.1',
         '--inspector-port',
         String(inspectorPort),
+        '--no-infer-origin-from-routes',
       ]);
       expect(web.args).toEqual([
         '--filter',

@@ -1,33 +1,36 @@
 .notepad-public {
   flex-shrink: 0;
   padding: var(--space-small) 0 var(--space-tight);
-  border-top: var(--border-width) solid var(--color-border);
+  background-image: var(--note-lines);
 }
 
 .notepad-public-label {
   display: flex;
+  font-family: var(--font-family-print);
   align-items: center;
   gap: var(--space-tight);
   margin: 0 0 var(--space-tight);
-  color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  color: var(--color-seal);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   font-weight: var(--weight-semibold);
 }
 
 .notepad-public-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-small);
 }
 
 .notepad-legend {
   display: flex;
+  flex-wrap: wrap;
   flex-shrink: 0;
   justify-content: center;
   gap: var(--space-medium);
   padding: var(--space-small);
   border-top: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--surface-panel-texture) var(--color-surface);
 }
 
 .notepad-legend-item {
@@ -35,14 +38,14 @@
   align-items: center;
   gap: var(--space-tight);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .notepad-legend-dot {
   width: var(--space-small);
   height: var(--space-small);
-  border-radius: var(--radius-round);
+  mask: var(--brush-mask);
   background: var(--faction-color);
 }
 

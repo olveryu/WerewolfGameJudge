@@ -184,6 +184,8 @@ export function createPreviewRoomLink<
 
 /** Preview audio never plays media or contacts an external service. */
 export const previewAudio: SecrethitlerAudioRuntime = {
+  prepareBgm: () => () => undefined,
+  clearPreloaded: () => undefined,
   playEffect: async () => undefined,
   preload: () => undefined,
   stopNarration: () => undefined,

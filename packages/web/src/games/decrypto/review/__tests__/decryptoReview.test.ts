@@ -40,8 +40,14 @@ describe('toDecryptoReviewDocument', () => {
       expect.objectContaining({
         kind: 'facts',
         items: [
-          { label: '蓝队关键词', value: '苹果 · 桥梁 · 火山 · 钢琴' },
-          { label: '紫队关键词', value: '月亮 · 雨伞 · 沙漠 · 冰箱' },
+          ...['苹果', '桥梁', '火山', '钢琴'].map((value, i) => ({
+            label: `蓝队关键词 ${i + 1}`,
+            value,
+          })),
+          ...['月亮', '雨伞', '沙漠', '冰箱'].map((value, i) => ({
+            label: `紫队关键词 ${i + 1}`,
+            value,
+          })),
         ],
       }),
     );

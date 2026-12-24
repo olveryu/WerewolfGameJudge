@@ -18,12 +18,12 @@ const ROWS = [
 
 type NumPadKey = (typeof ROWS)[number][number];
 
-const SPECIAL_LABELS: Partial<Record<NumPadKey, { text: string; label: string }>> = {
-  clear: { text: 'C', label: '清除' },
+const SPECIAL_LABELS: Partial<Record<NumPadKey, { text: string; label?: string }>> = {
+  clear: { text: '清空' },
   del: { text: '⌫', label: '退格' },
 };
 
-/** Numeric keypad for room codes; digits append up to `maxLength`, C clears, ⌫ deletes. */
+/** Numeric keypad for room codes; digits append up to `maxLength`, 清空 clears, ⌫ deletes. */
 export function NumPad({ value, onValueChange, maxLength, disabled = false }: NumPadProps) {
   const press = (key: NumPadKey) => {
     if (key === 'clear') onValueChange('');
@@ -43,7 +43,7 @@ export function NumPad({ value, onValueChange, maxLength, disabled = false }: Nu
             data-press
             data-special={special !== undefined}
             disabled={disabled}
-            aria-label={special?.label ?? `数字${key}`}
+            aria-label={special ? special.label : `数字${key}`}
             data-testid={TESTIDS.numpadKey(key)}
             onClick={() => press(key)}
           >

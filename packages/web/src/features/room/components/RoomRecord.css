@@ -11,11 +11,14 @@
   gap: var(--space-small);
   padding: var(--space-small);
   border: var(--border-width-thick) solid var(--color-primary);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
 }
 
 .room-record-empty {
+  text-align: center;
+  background: var(--note-lines);
   margin: 0;
   padding: var(--space-small);
   color: var(--color-text-secondary);

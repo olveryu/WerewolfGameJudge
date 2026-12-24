@@ -5,7 +5,13 @@
  */
 import './AvalonStageModal.css';
 
-import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
+import {
+  type AvalonPlay,
+  type AvalonViewModel,
+  getAvalonFailsNeeded,
+  isAvalonPlayerCount,
+  isAvalonQuestRound,
+} from '@game-judge/game-engine/games/avalon/public';
 
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
@@ -21,6 +27,7 @@ import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
 import { formatAvalonSeatName } from '../../model/avalonSeatName';
+import { questFailureText } from '../../questPlan';
 import { formatAvalonRoundLabel, resolveQuestInstruction } from '../policy/avalonInteractionPolicy';
 
 const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
@@ -58,6 +65,10 @@ export function AvalonQuestModal({
   const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
   const view = shown.content;
+  const round = view.questResults.length + 1;
+  if (!isAvalonPlayerCount(view.playerCount) || !isAvalonQuestRound(round)) {
+    throw new Error(`Invalid Avalon mission: ${view.playerCount} players, round ${round}`);
+  }
   const instruction = resolveQuestInstruction(view);
   const teamSeats = view.teamSeats ?? [];
   const card = (play: AvalonPlay): SubmitKey => ({
@@ -70,7 +81,7 @@ export function AvalonQuestModal({
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       onClose={onClose}
-      title={`${formatAvalonRoundLabel(view.questResults.length + 1)} · 任务执行`}
+      title={`${formatAvalonRoundLabel(round)} · 任务执行`}
       testId={TESTIDS.avalonQuestModal}
       requireConfirmation={instruction.isTeamMember && instruction.myPlay === null}
       actions={
@@ -94,8 +105,14 @@ export function AvalonQuestModal({
         context={
           <>
             {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
+            <strong className="ink-focus">
+              {questFailureText(getAvalonFailsNeeded(view.playerCount, round))}
+            </strong>
             <div className="avalon-stage-team">
-              <span className="avalon-stage-team-title">本轮队员</span>
+              <span className="avalon-stage-team-title">
+                <ActionArt name="shield" />
+                本轮队员
+              </span>
               {teamSeats.map((seat) => (
                 <span key={seat} className="avalon-stage-team-member">
                   {formatAvalonSeatName(view, seat)}
@@ -157,3 +174,4 @@ export function AvalonQuestModal({
     </DecisionDialog>
   );
 }
+import { ActionArt } from '@/components/ActionArt';

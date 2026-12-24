@@ -68,8 +68,8 @@ it('derives the total, the average and the win rate from the recorded counts', (
   expect(valueOf('胜率')).toContain('33.3%');
   expect(valueOf('提问')).toContain('5次');
   expect(valueOf('猜错')).toContain('2次');
-  expect(valueOf('累计 💩')).toContain('7枚');
-  expect(valueOf('平均每局 💩')).toContain('2.3枚／局');
+  expect(valueOf('累计罚签')).toContain('7枚');
+  expect(valueOf('平均每局罚签')).toContain('2.3枚／局');
 });
 
 it('leaves the game count to a profile that already shows it', () => {
@@ -92,6 +92,6 @@ it('presents a match-history seat by its card, how it finished and what it cost'
   ).toMatchObject({
     headline: card?.name,
     outcome: 'win',
-    facts: ['第 1 名', '累计 3 💩', '提问 2 次', '猜错 1 次'],
+    facts: ['第 1 名', '累计 3 枚罚签', '提问 2 次', '猜错 1 次'],
   });
 });

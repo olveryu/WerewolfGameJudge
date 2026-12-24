@@ -11,6 +11,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { FactionChip } from '@/components/FactionChip';
 import {
   FACTION_COLOR_MAP,
   type TemplateRoleItem,
@@ -38,8 +39,8 @@ function restCountsOf(chipCount: number, specialCount: number): number[] {
 
 function KeyRoleChip({ item }: { readonly item: TemplateRoleItem }) {
   return (
-    <span className="board-card-key-role" data-faction={FACTION_COLOR_MAP[item.faction]}>
-      {item.displayName}
+    <span className="board-card-key-role">
+      <FactionChip label={item.displayName} tone={FACTION_COLOR_MAP[item.faction]} fill="paper" />
     </span>
   );
 }

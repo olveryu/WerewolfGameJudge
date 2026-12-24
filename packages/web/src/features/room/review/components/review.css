@@ -1,5 +1,5 @@
 /*
- * Review report: the white "verdict ticket". Each tone resolves to one running-text color, one
+ * Review report: the ivory "verdict ticket". Each tone resolves to one running-text color, one
  * swatch (medal / tag fill, border, label) and one accent (rails, dots, stamp borders).
  */
 
@@ -55,7 +55,7 @@
 [data-tone='teamA'] {
   --tone-text: var(--color-team-a-ink);
   --tone-swatch-bg: var(--color-team-a-paper);
-  --tone-swatch-border: var(--color-primary-a25);
+  --tone-swatch-border: var(--color-team-a-ink);
   --tone-swatch-text: var(--color-team-a-ink);
   --tone-accent: var(--color-team-a-ink);
 }
@@ -90,9 +90,20 @@
   margin: 0;
 }
 
+.review-print-page {
+  width: var(--review-print-width);
+}
+
 .review-page[data-mode='export'] {
   overflow: hidden;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  border: var(--border-width) solid var(--report-divider);
+}
+
+/* The print budget counts full-width glyphs, not indivisible runs of Latin text. */
+.review-page[data-mode='export'] :is(.review-caption, .review-section-title, .review-paragraph) {
+  line-break: anywhere;
+  overflow-wrap: anywhere;
 }
 
 .review-chrome {
@@ -103,7 +114,7 @@
 
 .review-accent-bar {
   height: var(--space-small);
-  background: var(--color-primary);
+  background: linear-gradient(to right, var(--color-seal) 15%, var(--color-primary) 15%);
 }
 
 .review-masthead {
@@ -115,6 +126,10 @@
 }
 
 .review-kicker {
+  padding: var(--space-micro) var(--space-small);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-tight);
+  color: var(--color-seal);
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-bold);
@@ -123,8 +138,8 @@
 .review-masthead-title,
 .review-page-label {
   color: var(--report-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .review-masthead-title {
@@ -144,8 +159,8 @@
 
 .review-footer {
   color: var(--report-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 
@@ -169,12 +184,15 @@
 }
 
 .review-medal[data-size='stamp'] {
+  border-radius: var(--radius-tight);
+  border: var(--border-width-highlight) double currentColor;
   width: var(--size-min-touch-target);
   height: var(--size-min-touch-target);
   font-size: var(--font-title);
 }
 
 .review-medal[data-size='roster'] {
+  font-size: var(--font-secondary);
   width: calc(var(--size-icon-lg) + var(--space-micro));
   height: calc(var(--size-icon-lg) + var(--space-micro));
 }
@@ -191,14 +209,15 @@
 }
 
 .review-tag {
-  flex-shrink: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid var(--tone-swatch-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
   background: var(--tone-swatch-bg);
   color: var(--tone-swatch-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
 }
 
@@ -227,6 +246,7 @@
 }
 
 .review-headline {
+  font-family: var(--font-family-print);
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);
@@ -250,11 +270,13 @@
   gap: var(--space-small);
   padding: var(--space-small);
   border: var(--border-width-thick) solid var(--tone-accent);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
 }
 
 .review-stamp-body {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .review-stamp-title {
@@ -265,15 +287,15 @@
 
 .review-stamp-caption {
   margin-top: var(--space-micro);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
 }
 
 .review-stamp-note {
   color: var(--report-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .review-byline {
@@ -306,8 +328,8 @@
 
 .review-stat-label {
   color: var(--report-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .review-section {
@@ -317,8 +339,9 @@
 }
 
 .review-section-title {
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-family: var(--font-family-print);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   font-weight: var(--weight-bold);
   letter-spacing: var(--space-micro);
 }
@@ -368,8 +391,8 @@
 
 .review-caption {
   color: var(--report-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .review-paragraph {
@@ -432,8 +455,8 @@
 
 .review-footnote {
   color: var(--report-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* Roster */
@@ -460,12 +483,10 @@
 }
 
 .review-roster-primary {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .review-roster-row > .review-roster-primary {
@@ -479,13 +500,13 @@
 
 .review-roster-role {
   color: var(--report-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .review-roster-status {
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
 }
 
@@ -561,11 +582,11 @@
   min-width: var(--space-large);
   padding: 0 var(--space-tight);
   border: var(--border-width) solid var(--tone-swatch-border);
-  border-radius: var(--radius-inset);
+  border-radius: var(--radius-tight);
   background: var(--tone-swatch-bg);
   color: var(--tone-swatch-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 
@@ -576,16 +597,14 @@
 
 .review-score-name {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .review-score-detail {
   display: block;
   color: var(--report-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-normal);
 }
 
@@ -617,6 +636,7 @@
 /* Export stage: mounted offscreen while a capture runs. */
 
 .review-export-stage {
+  --review-print-width: initial;
   position: fixed;
   top: 0;
   left: -10000px;

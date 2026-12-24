@@ -207,7 +207,7 @@ export function LoginOptions({
               </span>
             ))}
           </div>
-          <p className="login-strip-text">{COLLECTION_PREVIEW_NOTICE}</p>
+          <p className="ink-aside">{COLLECTION_PREVIEW_NOTICE}</p>
           <Button variant="text" size="sm" onClick={onBrowseAvatars}>
             浏览全部头像 ›
           </Button>

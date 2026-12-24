@@ -35,6 +35,7 @@ import {
   HOST_ACTION_KEYS,
   hostActionTask,
   hostMovesTask,
+  restartConfirmation,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
@@ -235,7 +236,7 @@ function buildForeheadSkipAction(
   return buildSkipTurnAction({
     confirmation: {
       title: `跳过 ${currentSeat + 1} 号本回合？`,
-      body: '本回合已记的 1 💩 保留，下圈仍可行动。',
+      body: '保留本回合已记的 1 枚罚签，下圈仍可行动。',
       confirmLabel: '跳过',
       subject: `${gameSequence}:${turnSequence}`,
     },
@@ -258,15 +259,10 @@ function buildForeheadRestartAction(
     // Mid-round a reset aborts the round (red entry); after the round it is the next step.
     category: wasEnded ? 'host' : 'danger',
     // The action declares its confirmation; the surface presenting it (action zone or menu) asks.
-    confirmation: {
-      title: '重新开始？',
-      body: wasEnded
-        ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-        : '保留座位和配置，清除本局并回到准备。本局不会计入战绩和奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
+    confirmation: restartConfirmation(wasEnded, {
+      noRecord: true,
       subject: `${gameSequence}:${expectedPhase}`,
-    },
+    }),
     submit: (actionKey) =>
       input.submit(
         '重新开始',

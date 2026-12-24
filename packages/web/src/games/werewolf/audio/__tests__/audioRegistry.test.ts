@@ -56,4 +56,10 @@ describe('Werewolf audio registry', () => {
       'role_end_wolf',
     ]);
   });
+
+  it('includes later cues and the shared attack even without a plain wolf', () => {
+    const urls = getWerewolfPreloadAudio(['piper', 'wolfKing']).map(({ url }) => url);
+    expect(urls).toContain(resolveWerewolfBeginningAudio('piperHypnotizedReveal').url);
+    expect(urls).toContain(resolveWerewolfBeginningAudio('wolf').url);
+  });
 });

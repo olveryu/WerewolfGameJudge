@@ -10,7 +10,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { GameRules } from '@/components/GameRules';
+import { GameRules, roomSettingsRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -30,10 +30,11 @@ import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import type { SpotmatchRoomSession } from '@/games/spotmatch/model/SpotmatchRoomSession';
+import { prepareImages } from '@/platform/assets/preload';
 import { TESTIDS } from '@/testids';
-import { createCorsImage } from '@/utils/corsImage';
 import { assetLog } from '@/utils/logger';
 
+import { SpotmatchExample } from '../components/SpotmatchExample';
 import { SpotmatchStatsPanel } from '../components/SpotmatchStatsPanel';
 import { SPOTMATCH_SYMBOLS } from '../model/symbols';
 import { SPOTMATCH_RULES } from '../rules';
@@ -84,21 +85,32 @@ function SpotmatchRoomContent(
   const [information, setInformation] = useState<RoomInformation>(null);
   useEffect(() => {
     let active = true;
-    void Promise.all(
-      SPOTMATCH_SYMBOLS.map(async (symbol) => {
-        await createCorsImage(symbol.url).decode();
-      }),
-    ).then(
-      () => {
-        if (active) setAssetsReady(true);
-      },
-      (error: unknown) => {
-        assetLog.error('Spotmatch symbol images failed to decode', {}, error);
-        if (active) setAssetError(true);
-      },
+    const symbols = prepareImages(
+      SPOTMATCH_SYMBOLS.map((symbol) => symbol.url),
+      'spotmatch room',
+      'current',
     );
+    function checkSymbols() {
+      void symbols.ready().then(
+        () => {
+          if (active) {
+            setAssetError(false);
+            setAssetsReady(true);
+          }
+        },
+        (error: unknown) => {
+          if (!active) return;
+          assetLog.error('Spotmatch symbol images failed to decode', {}, error);
+          setAssetError(true);
+        },
+      );
+    }
+    checkSymbols();
+    window.addEventListener('online', checkSymbols);
     return () => {
+      window.removeEventListener('online', checkSymbols);
       active = false;
+      symbols.release();
     };
   }, []);
   const config = screen.state.config;
@@ -183,11 +195,18 @@ function SpotmatchRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="一眼成对玩法"
-            guide={<GameRules doc={SPOTMATCH_RULES} placement="room" room={null} />}
+            gameTitle="一眼成对"
+            playerCount={config.numberOfPlayers}
+            guide={
+              <GameRules
+                doc={SPOTMATCH_RULES}
+                placement="room"
+                room={roomSettingsRules(settings)}
+              />
+            }
             configuration={
               <>
-                <p>{`一眼成对（${config.numberOfPlayers}人）`}</p>
+                <SpotmatchExample />
                 <RoomGameSettings settings={settings} />
               </>
             }

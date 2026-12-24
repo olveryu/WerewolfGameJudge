@@ -27,6 +27,8 @@ export const defineDrawbluffConfig = (
 ) =>
   define({
     schema: DRAWBLUFF_CONFIG_SCHEMA,
+    roomImages: null,
+    flow: DRAWBLUFF_RULES.quickStart.flow,
     parseRouteParams: parseDrawbluffConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
     buildUpdateCommand: (config) => ({ type: 'drawbluff.config.update', config }),

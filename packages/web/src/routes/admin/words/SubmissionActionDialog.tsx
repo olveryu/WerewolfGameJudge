@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
+import { type ReadingFacts, ReadingRows } from '@/components/ReadingRows';
 import { TextArea } from '@/components/TextArea';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 
@@ -22,6 +23,39 @@ const SUBMISSION_ACTION_LABELS = {
   unendorse: '撤回批准',
   unpublish: '下架词条',
 } as const;
+
+const ACTION_EFFECTS = {
+  review: [
+    [
+      '审核方式',
+      '按分类分组调用现有独立审核器，不受应用模型或资料检索额度限制。供应商限制和内容校验不变。',
+    ],
+    ['费用', '调用仍记账且可能产生费用。'],
+    ['下一步', '审核不会自动发布；服务故障可能使部分候选失败，请刷新查看。'],
+  ],
+  publish: [
+    ['立即生效', '这些词条将进入游戏可抽词库。'],
+    ['范围', '只发布本次确认所绑定的内容与修订，操作会留下记录。'],
+  ],
+  approve: [
+    ['人工决定', '由你确认这些材料可以使用，不依赖模型或独立资料检索成功，不调用外部服务。'],
+    ['保留', '保留原审核结果并记录人工决定。'],
+    ['下一步', '通过后仍须单独确认发布。'],
+  ],
+  endorse: [
+    ['本次操作', '只表示你看过并同意送审，不调用模型，不改变原审核结论。'],
+    ['下一步', '之后仍需启动独立审核，通过后单独确认发布。'],
+  ],
+  unendorse: [
+    ['本次操作', '只把已批准的词条退回待批准队列，不调用模型，不改变原审核结论。'],
+    ['下一步', '之后仍可重新批准进入审核。'],
+  ],
+  unpublish: [
+    ['影响', '停止抽取。'],
+    ['保留', '不删除词条、稳定编号、来源和账号已见历史。'],
+  ],
+  dismiss: [['影响', '关闭这些候选，不会修改任何线上词语。']],
+} satisfies Record<WordSubmissionAction['action'], ReadingFacts>;
 /** The dialog only binds the action payload (id + content hash + revision) and the title. */
 export interface SubmissionConfirmationItem {
   readonly id: string;
@@ -121,21 +155,7 @@ export function SubmissionActionDialog({
           className="admin-submission-form"
           onSubmit={keys.form(confirmKey).onSubmit}
         >
-          <p>
-            {confirmation.action === 'review'
-              ? '按分类分组调用现有独立审核器，不受应用模型或资料检索额度限制，调用仍记账且可能产生费用。供应商限制和内容校验不变，审核不会自动发布；服务故障可能使部分候选失败，请刷新查看。'
-              : confirmation.action === 'publish'
-                ? '这些词条将进入游戏可抽词库。只发布本次确认所绑定的内容与修订，操作会留下记录。'
-                : confirmation.action === 'approve'
-                  ? '由你确认这些材料可以使用，不依赖模型或独立资料检索成功，不调用外部服务。保留原审核结果并记录人工决定；通过后仍须单独确认发布。'
-                  : confirmation.action === 'endorse'
-                    ? '只表示你看过并同意送审，不调用模型，不改变原审核结论；之后仍需启动独立审核，通过后单独确认发布。'
-                    : confirmation.action === 'unendorse'
-                      ? '只把已批准的词条退回待批准队列，不调用模型，不改变原审核结论；之后仍可重新批准进入审核。'
-                      : confirmation.action === 'unpublish'
-                        ? '停止抽取，不删除词条、稳定编号、来源和账号已见历史。'
-                        : '关闭这些候选，不会修改任何线上词语。'}
-          </p>
+          <ReadingRows rows={ACTION_EFFECTS[confirmation.action]} />
           {multiBatch && (
             <p className="admin-submission-note">
               所选条目分属多个批次，将按批次分别确认；本次确认只针对当前批次的词条。
