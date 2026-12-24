@@ -1,7 +1,9 @@
 /*
- * A pick sheet's capture (`expectPage` with `randomText: 'hide'`): draw the per-run settings
- * email transparent instead of masking it, as a mask would cover the sheet above it.
+ * Live journeys only: a mask over the variable-width brush digits would move, and one over
+ * the settings email would cover an open sheet. Fixed room scenes never use this stylesheet.
  */
+[data-testid='room-header-title'],
+[data-testid='room-header-title'] *,
 [data-testid='settings-email'] {
   color: transparent !important;
 }

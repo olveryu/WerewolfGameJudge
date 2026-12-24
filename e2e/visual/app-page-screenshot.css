@@ -17,14 +17,7 @@
  *   `auto`.
  * - Toasts (sonner's toaster) are transient notices timed against the run, such as one raised by
  *   an earlier step; whether one is still on screen at the capture is timing.
- * - Room codes: a rectangular mask would change width with the random brush digits. Preserve
- *   layout and the surface behind the title, including anything painted over it by a dialog.
  */
-[data-testid='room-header-title'],
-[data-testid='room-header-title'] * {
-  color: transparent !important;
-}
-
 .avatar-fallback-mark {
   /* Any fixed colour works; this one is taken from the tint palette. */
   --avatar-tint: #2c3e50 !important;

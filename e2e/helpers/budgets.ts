@@ -167,6 +167,9 @@ export const OUTSIDE_PRESS_RETRY_MS = 1_000;
 /** A review pre-captures its pages (html-to-image in the browser) before its share controls enable. */
 export const REVIEW_CAPTURE_TIMEOUT_MS = 30_000;
 
+/** One offline pass over all PNGs, including writing every diff on a full theme change. */
+export const VISUAL_COMPARISON_TIMEOUT_MS = 5 * 60_000;
+
 /** A captured review PNG is uploaded to `/share` (HTTP) before the mini-program preview opens. */
 export const REVIEW_UPLOAD_TIMEOUT_MS = 20_000;
 

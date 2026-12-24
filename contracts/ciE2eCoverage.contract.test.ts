@@ -896,9 +896,9 @@ describe('CI Playwright shard coverage', () => {
         suite: 'visual',
         'build-web': false,
         'web-artifact': '${{ needs.build-visual.outputs.artifact }}',
-        'update-snapshots': '${{ inputs.update }}',
       },
     });
+    expect(visualJob.with).not.toHaveProperty('specs');
     const producer = requireJob(visual.jobs, 'build-visual', 'e2e-visual.yml');
     expect(producer).toMatchObject({
       outputs: { artifact: '${{ steps.dist.outputs.name }}' },
@@ -918,6 +918,28 @@ describe('CI Playwright shard coverage', () => {
       'build-web': false,
       'web-artifact': '${{ needs.build-web.outputs.artifact }}',
     });
+  });
+
+  it('publishes complete candidates before the required PR comparison, even on visual drift', () => {
+    const baselines = z
+      .object({
+        needs: z.literal('visual'),
+        if: z.undefined().optional(),
+        steps: z.array(
+          z.object({
+            id: z.string().optional(),
+            if: z.string().optional(),
+            with: z.object({ name: z.string().optional() }).optional(),
+          }),
+        ),
+      })
+      .parse(visual.jobs.baselines);
+    const upload = baselines.steps.findIndex((step) => step.with?.name === 'visual-baselines');
+    const comparison = baselines.steps.findIndex((step) => step.id === 'compare');
+    expect(upload).toBeGreaterThanOrEqual(0);
+    expect(baselines.steps[upload]?.if).toBeUndefined();
+    expect(comparison).toBeGreaterThan(upload);
+    expect(baselines.steps[comparison]?.if).toBe('${{ !inputs.update }}');
   });
 
   it('accepts only the matching producer attempt or a standalone functional build', () => {
