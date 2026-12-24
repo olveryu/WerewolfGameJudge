@@ -20,7 +20,9 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import wolfMoon from '@/assets/journal/wolfMoon.svg';
 import { IconButton } from '@/components/IconButton';
+import { InkWash } from '@/components/InkWash';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -292,6 +294,7 @@ function WerewolfRoomContent(
             {!useConfigurationDialog && (
               <RoomGameSummary
                 title="狼人杀"
+                illustration={<InkWash src={wolfMoon} />}
                 playerCount={seatCount}
                 collapsed={status === GameStatus.Assigned || status === GameStatus.Ready}
               >

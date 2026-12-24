@@ -21,6 +21,7 @@
 
 .badge[data-tone='wolf'] {
   --badge-color: var(--color-wolf);
+  --badge-wash: var(--color-wolf-a15);
   --badge-text: var(--color-wolf-text);
   --press-fill: var(--press-surface-hover-wolf-fill);
   --press-ink: var(--press-surface-hover-wolf-ink);
@@ -28,6 +29,7 @@
 
 .badge[data-tone='god'] {
   --badge-color: var(--color-god);
+  --badge-wash: var(--color-god-a15);
   --badge-text: var(--color-god-text);
   --press-fill: var(--press-surface-hover-god-fill);
   --press-ink: var(--press-surface-hover-god-ink);
@@ -35,6 +37,7 @@
 
 .badge[data-tone='villager'] {
   --badge-color: var(--color-villager);
+  --badge-wash: var(--color-villager-a15);
   --badge-text: var(--color-villager-text);
   --press-fill: var(--press-surface-hover-villager-fill);
   --press-ink: var(--press-surface-hover-villager-ink);
@@ -42,6 +45,7 @@
 
 .badge[data-tone='third'] {
   --badge-color: var(--color-third);
+  --badge-wash: var(--color-third-a15);
   --badge-text: var(--color-third-text);
   --press-fill: var(--press-surface-hover-third-fill);
   --press-ink: var(--press-surface-hover-third-ink);
@@ -193,9 +197,17 @@ button.badge {
   opacity: var(--opacity-disabled);
 }
 
-.badge[data-fill='paper'] {
+.badge[data-fill='paper']:not(
+    [data-tone='wolf'],
+    [data-tone='god'],
+    [data-tone='third'],
+    [data-tone='villager']
+  ) {
   --badge-color: var(--color-border);
   --badge-text: var(--color-text);
+}
+
+.badge[data-fill='paper'] {
   --rest-fill: var(--color-surface-hover);
   --rest-shadow: none;
   --rest-texture: none;
@@ -208,4 +220,17 @@ button.badge {
   font-weight: var(--weight-normal);
   line-height: var(--line-secondary);
   font-synthesis: none;
+}
+
+.badge[data-fill='paper']:is(
+    [data-tone='wolf'],
+    [data-tone='god'],
+    [data-tone='third'],
+    [data-tone='villager']
+  ) {
+  --rest-ink: var(--badge-text);
+  --rest-fill: var(--badge-wash);
+  --rest-texture: var(--paper-texture);
+  border-color: transparent;
+  border-block-end-color: color-mix(in srgb, var(--badge-color) 46%, transparent);
 }

@@ -68,6 +68,7 @@
 }
 
 .identity-skill-heading {
+  font-family: var(--font-family-print);
   display: flex;
   align-items: center;
   gap: var(--space-tight);

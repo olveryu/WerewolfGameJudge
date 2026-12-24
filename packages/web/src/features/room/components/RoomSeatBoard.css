@@ -435,6 +435,7 @@
 }
 
 .seat-number-badge {
+  font-family: var(--font-family-print);
   position: absolute;
   top: calc(-1 * var(--space-tight));
   left: var(--space-micro);
@@ -493,6 +494,7 @@
 }
 
 .seat-name-row {
+  font-family: var(--font-family-system);
   display: flex;
   align-items: center;
   justify-content: center;

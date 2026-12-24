@@ -27,6 +27,10 @@
 }
 
 .faction-role-list[data-fill='paper'] .faction-role-row-label {
+  width: 3em;
+  font-family: var(--font-family-print);
+  color: var(--faction-text);
+  background-image: var(--fold-wash);
   font-size: var(--font-body);
   line-height: var(--line-body);
 }

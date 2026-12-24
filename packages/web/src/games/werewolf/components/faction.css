@@ -57,7 +57,7 @@
 
 .board-card-details .faction-stat-badge {
   padding: 0;
-  color: var(--color-text-secondary);
+  color: var(--faction-text);
   background: transparent;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);

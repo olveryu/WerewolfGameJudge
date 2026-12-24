@@ -2,16 +2,15 @@
   container-type: inline-size;
   margin: var(--space-medium);
   padding: var(--space-tight);
-  border: var(--border-width) solid var(--color-text-muted);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.board-card[data-expanded='true'] {
   border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--surface-panel-texture), var(--color-surface);
   box-shadow:
     0 var(--space-tight) var(--color-border-light),
     var(--surface-card-shadow);
-}
-
-.board-card[data-expanded='true'] {
-  border-color: var(--color-seal);
 }
 
 /* The head the fold's summary wraps: name and count, faction stats, key roles while folded. */
@@ -62,8 +61,8 @@
   align-items: center;
   gap: var(--space-tight);
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  border: var(--border-width) solid currentColor;
+  color: var(--color-pine);
+  background-image: var(--fold-wash);
   font-family: var(--font-family-print);
   font-synthesis: none;
   font-size: var(--font-subtitle);
@@ -71,8 +70,7 @@
 }
 
 .board-card[data-expanded='true'] .board-card-fold {
-  background: var(--color-seal);
-  color: var(--color-text-inverse);
+  color: var(--color-seal);
 }
 
 .board-card[data-expanded='true'] .board-card-fold > svg {

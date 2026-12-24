@@ -1,18 +1,13 @@
 .room-game-summary {
   position: relative;
   margin-bottom: var(--space-medium);
-  padding-block: var(--space-tight) var(--space-medium);
+  padding: var(--space-small) var(--space-medium);
 }
 
-.room-game-summary::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: var(--border-width-highlight);
-  background: var(--color-text-muted);
-  mask: var(--ink-rule);
-  pointer-events: none;
+.room-game-summary-row > img:not(.ink-landscape) {
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+  object-fit: contain;
 }
 
 .room-game-summary-row {
@@ -23,6 +18,7 @@
 }
 
 .room-game-summary-title {
+  font-family: var(--font-family-print);
   flex: 1 1 7em;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -112,7 +108,7 @@
 
 .room-game-summary-setting dd {
   font-weight: var(--weight-semibold);
-  font-family: var(--font-family-print);
+  font-family: var(--font-family-system);
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
   font-variant-numeric: tabular-nums;
@@ -134,6 +130,8 @@
 }
 
 .room-game-summary-chevron {
+  font-family: var(--font-family-print);
+  background-image: var(--fold-wash);
   display: inline-flex;
   gap: var(--space-tight);
   font-size: var(--font-subtitle);

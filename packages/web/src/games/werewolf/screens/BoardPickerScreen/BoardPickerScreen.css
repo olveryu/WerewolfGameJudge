@@ -73,16 +73,16 @@
 }
 
 [aria-pressed='true'] > .board-picker-index {
-  color: var(--color-text-inverse);
+  color: var(--color-seal);
 }
 
 [aria-pressed='true'] > .board-picker-index::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: var(--space-tight) 0;
   z-index: var(--layer-brush);
-  background: var(--color-primary);
-  mask: var(--brush-mask);
+  background: currentColor;
+  mask: var(--ink-ring);
 }
 
 @media (forced-colors: active) {

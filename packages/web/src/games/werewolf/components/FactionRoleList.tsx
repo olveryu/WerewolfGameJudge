@@ -70,7 +70,7 @@ export function FactionRoleList({
         {rows.map(
           (row) =>
             row.items.length > 0 && (
-              <div key={row.label} className="faction-role-row">
+              <div key={row.label} className="faction-role-row" data-faction={row.tone}>
                 <span className="faction-role-row-label">{row.label}</span>
                 <div className="faction-role-row-chips">
                   {row.items.map((item) => (

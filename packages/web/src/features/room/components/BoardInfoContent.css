@@ -13,8 +13,8 @@
 .board-info-category-label {
   flex-shrink: 0;
   max-inline-size: 42%;
-  color: var(--color-text);
-  background: var(--note-highlight);
+  color: var(--faction-text, var(--color-text));
+  background: var(--fold-wash);
   font-family: var(--font-family-print);
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -22,6 +22,7 @@
 }
 
 .board-info-chips {
+  min-width: 0;
   display: flex;
   flex: 1;
   flex-wrap: wrap;

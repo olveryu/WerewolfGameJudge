@@ -13,9 +13,11 @@ import {
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import pines from '@/assets/journal/pines.svg';
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { RolePortrait } from '@/components/RolePortrait';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { FactionRoleList, FactionStatBadges } from '@/games/werewolf/components/FactionRoleList';
@@ -57,7 +59,8 @@ export function BoardCard({
         name={null}
         testId={TESTIDS.boardCardHeader(template.name)}
         header={(headOpen) => (
-          <span className="board-card-header">
+          <span className="board-card-header ink-scene">
+            {headOpen && <InkWash src={pines} className="ink-landscape" />}
             {firstKeyRole && (
               <span className="board-card-art">
                 <RolePortrait

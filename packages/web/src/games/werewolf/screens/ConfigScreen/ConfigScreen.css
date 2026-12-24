@@ -34,6 +34,8 @@
 
 /* Instructions for selection, preview and variant switching. */
 .config-hint {
+  border-block: var(--border-width) solid var(--color-border-light);
+  background: linear-gradient(to right, transparent, var(--color-warning-a12), transparent);
   display: flex;
   flex-wrap: wrap;
   list-style: none;
@@ -80,7 +82,9 @@
 
 .config-card-roles {
   margin: var(--space-medium) var(--space-screen-h) 0;
-  padding-bottom: calc(var(--space-small) + var(--space-tight));
+  padding: var(--space-small);
+  background: var(--surface-panel-texture) var(--color-surface);
+  box-shadow: var(--surface-card-shadow);
 }
 
 .config-section {
@@ -128,6 +132,7 @@
 }
 
 .config-role-chip-body {
+  font-family: var(--font-family-print);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -170,15 +175,20 @@
 }
 
 /* Picked: raised at rest; a press changes only the colour (it neither sinks nor swaps shadow). */
+.config-role-chip .config-role-chip-body {
+  border-block-end: var(--border-width-thick) solid transparent;
+}
+
 .config-role-chip[data-selected='true'] .config-role-chip-body {
-  --rest-fill: var(--color-surface);
-  --rest-ink: var(--color-text);
+  --rest-fill: var(--faction-a15);
+  --rest-ink: var(--faction-text);
   --rest-lift: calc(-1 * var(--space-micro));
-  --press-fill: var(--press-surface-text-fill);
-  --press-ink: var(--press-surface-text-ink);
+  --press-fill: var(--faction-a15-press-fill);
+  --press-ink: var(--faction-a15-press-ink);
   --press-shadow: initial;
   --press-depth: initial;
-  --role-edge: var(--color-seal);
+  --role-edge: var(--faction-color);
+  border-block-end-color: var(--faction-color);
   font-weight: var(--weight-semibold);
 }
 

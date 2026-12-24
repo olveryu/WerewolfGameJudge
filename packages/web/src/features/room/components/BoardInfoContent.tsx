@@ -24,7 +24,7 @@ export function BoardInfoContent({
       {sections.map(
         (section) =>
           section.items.length > 0 && (
-            <div key={section.title} className="board-info-category">
+            <div key={section.title} className="board-info-category" data-faction={section.tone}>
               <span className="board-info-category-label">{section.title}：</span>
               <div className="board-info-chips">
                 {section.items.map((item) => (

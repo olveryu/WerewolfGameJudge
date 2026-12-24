@@ -1,5 +1,6 @@
 /** One collapsible public configuration card for every game's room. */
 import './RoomGameSummary.css';
+import '@/components/PaperboardPanel.css';
 
 import { type ReactNode, useId, useState } from 'react';
 
@@ -13,6 +14,7 @@ import { TESTIDS } from '@/testids';
 /** Games supply public content and intents, never another header or configuration frame. */
 export function RoomGameSummary({
   title,
+  illustration,
   playerCount,
   settings = [],
   collapsed = false,
@@ -21,6 +23,7 @@ export function RoomGameSummary({
 }: {
   /** Game name only; the shared card formats the player count. */
   readonly title: string;
+  readonly illustration?: ReactNode;
   readonly playerCount: number;
   /** Public settings only; introductions belong in the guide. */
   readonly settings?: readonly RoomGameSetting[];
@@ -36,8 +39,9 @@ export function RoomGameSummary({
   const toggle = () => setUserCollapsed(!isCollapsed);
   const gameTitle = formatRoomGameTitle(title, playerCount);
   return (
-    <section className="room-game-summary" data-testid={testId}>
-      <div className="room-game-summary-row">
+    <section className="room-game-summary paperboard-panel" data-testid={testId}>
+      <div className="room-game-summary-row ink-scene">
+        {illustration}
         <PlacedHeading
           className="room-game-summary-title"
           data-testid={TESTIDS.roomGameSummaryTitle}

@@ -28,6 +28,7 @@
 }
 
 .sheriff-record-label {
+  font-family: var(--font-family-print);
   width: fit-content;
   background: var(--note-highlight);
   color: var(--color-text-secondary);
@@ -103,6 +104,7 @@
 }
 
 .sheriff-result-title {
+  font-family: var(--font-family-print);
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
