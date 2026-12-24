@@ -26,6 +26,32 @@ function roundRow(seat: number, rank: number, delta: number, total: number): Roo
 }
 
 describe('RoomRanking', () => {
+  it('scales against the extracted champion and never infers points from a label', () => {
+    const { container, rerender } = render(
+      <RoomRanking
+        kind="final"
+        title="排名"
+        rows={[
+          { ...finalRow(0, 1, 120), points: 120 },
+          { ...finalRow(1, 2, 30), points: 30 },
+        ]}
+      />,
+    );
+    expect(
+      container
+        .querySelector<HTMLElement>('.room-ranking-bar')
+        ?.style.getPropertyValue('--rank-share'),
+    ).toBe('25%');
+    rerender(
+      <RoomRanking kind="final" title="排名" rows={[finalRow(0, 1, 120), finalRow(1, 2, 30)]} />,
+    );
+    expect(container.querySelector('.room-ranking-bar')).toBeNull();
+    rerender(
+      <RoomRanking kind="final" title="排名" rows={[{ ...finalRow(0, 1, 0), points: 0 }]} />,
+    );
+    expect(container.querySelector('.room-ranking-bar')).toBeNull();
+  });
+
   it('keeps list semantics, names each rank and marks the viewer with 「你」', () => {
     render(
       <RoomRanking

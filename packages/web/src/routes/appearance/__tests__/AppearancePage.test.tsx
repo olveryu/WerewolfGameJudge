@@ -127,9 +127,12 @@ describe('AppearancePage', () => {
       'true',
     );
     await userEvent.click(screen.getByRole('tab', { name: '名字' }));
+    expect(screen.queryByRole('group', { name: '已装备形象' })).not.toBeInTheDocument();
     await userEvent.click(
       screen.getByRole('button', { name: NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE] }),
     );
+    expect(screen.getByRole('group', { name: '已装备形象' })).toBeInTheDocument();
+    expect(screen.getByText(/试戴中/)).toBeInTheDocument();
     expect(screen.getByText('已选')).toBeInTheDocument();
     expect(screen.getByText('有未保存的更改')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '确认使用' }));

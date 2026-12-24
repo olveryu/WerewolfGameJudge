@@ -86,6 +86,13 @@ beforeEach(() => {
 });
 
 describe('UnlocksPage', () => {
+  it('does not prompt players to earn more in a completed category', async () => {
+    mocks.stats.data = { unlockedItems: [...AVATAR_IDS] };
+    await renderAt('/unlocks');
+    expect(await screen.findByText('已收集 100%')).toBeInTheDocument();
+    expect(screen.queryByText(/继续游玩解锁更多/)).not.toBeInTheDocument();
+  });
+
   it('shows the own collection by category and resets the rarity filter on a tab change', async () => {
     mocks.stats.data = { unlockedItems: [UNLOCKED_NAME_STYLE] };
     await renderAt('/unlocks');

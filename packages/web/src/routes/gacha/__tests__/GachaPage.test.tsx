@@ -143,6 +143,17 @@ async function tearAndLand() {
 }
 
 describe('GachaPage login', () => {
+  it('lets visitors read the guarantee and duplicate example without offering inventory actions', async () => {
+    auth.user = null;
+    setQuery(undefined, false);
+    render(page());
+    expect(screen.queryByRole('button', { name: '开 1 包' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '概率公示' }));
+    expect(await screen.findByText(/第 5 张提升至保底档/)).toBeInTheDocument();
+    expect(screen.getByText(/重复的史诗头像「猎人」/)).toHaveTextContent('50 碎片');
+    expect(openPack).not.toHaveBeenCalled();
+  });
+
   it('asks a signed-out player to log in without offering 匿名登录', async () => {
     auth.user = null;
     setQuery(undefined, false);
