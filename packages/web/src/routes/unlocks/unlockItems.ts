@@ -108,5 +108,10 @@ export function summarizeProgress(items: readonly UnlockItem[]): {
 } {
   const unlockedCount = items.filter((item) => item.unlocked).length;
   const totalCount = items.length;
-  return { unlockedCount, totalCount, percent: Math.round((unlockedCount / totalCount) * 100) };
+  if (totalCount === 0) throw new Error('[FAIL-FAST] Empty unlock category');
+  const percent =
+    unlockedCount === totalCount
+      ? 100
+      : Math.min(99, Math.round((unlockedCount / totalCount) * 100));
+  return { unlockedCount, totalCount, percent };
 }

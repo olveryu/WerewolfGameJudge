@@ -86,10 +86,18 @@ beforeEach(() => {
 });
 
 describe('UnlocksPage', () => {
+  it('reserves 100% for a complete collection even when only one portrait is missing', async () => {
+    const missing = AVATAR_IDS.find((id) => !FREE_AVATAR_IDS.has(id));
+    mocks.stats.data = { unlockedItems: AVATAR_IDS.filter((id) => id !== missing) };
+    await renderAt('/unlocks');
+    expect(await screen.findByText('已收集 · 99%')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: '收集进度' })).toHaveAttribute('value', '99');
+  });
+
   it('does not prompt players to earn more in a completed category', async () => {
     mocks.stats.data = { unlockedItems: [...AVATAR_IDS] };
     await renderAt('/unlocks');
-    expect(await screen.findByText('已收集 100%')).toBeInTheDocument();
+    expect(await screen.findByText('本类已集齐 · 100%')).toBeInTheDocument();
     expect(screen.queryByText(/继续游玩解锁更多/)).not.toBeInTheDocument();
   });
 
@@ -99,12 +107,11 @@ describe('UnlocksPage', () => {
 
     expect(await screen.findByRole('heading', { name: '解锁一览' })).toBeInTheDocument();
     const avatarPercent = percentOf(FREE_AVATAR_IDS.size, AVATAR_IDS.length);
-    expect(
-      await screen.findByText(`已收集 ${avatarPercent}%，继续游玩解锁更多`),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(`已收集 · ${avatarPercent}%`)).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(AVATAR_IDS.length);
 
     await pickSelectOption(screen, '稀有度', '史诗');
+    expect(screen.getByText(`${FREE_AVATAR_IDS.size}/${AVATAR_IDS.length}`)).toBeVisible();
     await userEvent.click(screen.getByRole('tab', { name: '名字' }));
 
     expect(selectedText(screen, '稀有度')).toBe('全部');
@@ -115,7 +122,7 @@ describe('UnlocksPage', () => {
     expect(within(grid).getAllByRole('listitem', { name: '未解锁' })).toHaveLength(
       NAME_STYLE_IDS.length - 1,
     );
-    expect(screen.getByText(`/${NAME_STYLE_IDS.length}`)).toBeInTheDocument();
+    expect(screen.getByText(`1/${NAME_STYLE_IDS.length}`)).toBeInTheDocument();
   });
 
   it('shows guests only the free items, ignoring any cached stats', async () => {
@@ -126,6 +133,9 @@ describe('UnlocksPage', () => {
     await userEvent.click(await screen.findByRole('tab', { name: '名字' }));
 
     expect(screen.getAllByRole('listitem', { name: '未解锁' })).toHaveLength(NAME_STYLE_IDS.length);
+    const lockedName = NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE];
+    if (!lockedName) throw new Error('Missing name style fixture');
+    expect(screen.queryByText(lockedName)).not.toBeInTheDocument();
   });
 
   it("shows another player's collection and returns to the room", async () => {
@@ -135,7 +145,7 @@ describe('UnlocksPage', () => {
     expect(await screen.findByRole('heading', { name: '狼王的收藏' })).toBeInTheDocument();
     expect(mocks.fetchUserUnlocks).toHaveBeenCalledWith('user-2', expect.any(AbortSignal));
     const avatarPercent = percentOf(FREE_AVATAR_IDS.size, AVATAR_IDS.length);
-    expect(await screen.findByText(`已收集 ${avatarPercent}%`)).toBeInTheDocument();
+    expect(await screen.findByText(`已收集 · ${avatarPercent}%`)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: '返回' }));
     expect(router.state.location.pathname).toBe('/room/1234');
@@ -149,6 +159,7 @@ describe('UnlocksPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('加载失败');
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'TA的收藏' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: '收藏进度' })).toBeInTheDocument();
+    expect(screen.getByText('TA 的藏册')).toBeVisible();
   });
 });

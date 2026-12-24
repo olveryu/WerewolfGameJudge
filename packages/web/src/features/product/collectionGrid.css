@@ -22,8 +22,3 @@
   );
   gap: var(--collection-grid-gap);
 }
-
-/* Cells with a caption under the art take the wider gap. */
-.collection-grid[data-spacing='captioned'] {
-  --collection-grid-gap: var(--space-medium);
-}

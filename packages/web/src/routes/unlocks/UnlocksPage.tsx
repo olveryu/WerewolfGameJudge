@@ -28,7 +28,6 @@ import {
   CosmeticTabList,
   parseCosmeticTab,
   type RarityFilter,
-  RarityFilterBar,
   REWARD_TYPE_OF_COSMETIC_TAB,
 } from '@/features/product/components/CosmeticTabs';
 import {
@@ -89,7 +88,7 @@ function UnlockThumb({ item, index, content }: ThumbProps & { readonly content: 
     case 'text':
       return (
         <span className="unlocks-thumb unlocks-thumb-text" data-locked={!item.unlocked}>
-          <NameStyleText styleId={item.id}>{item.displayName}</NameStyleText>
+          {item.unlocked ? <NameStyleText styleId={item.id}>松月</NameStyleText> : '墨'}
         </span>
       );
     case 'still':
@@ -115,13 +114,12 @@ function UnlockCell(props: ThumbProps) {
       aria-label={item.unlocked ? item.displayName : '未解锁'}
       aria-description={item.unlocked ? RARITY_VISUAL[item.rarity].label : undefined}
     >
-      <span className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}>
+      <span
+        className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
+        data-kind={content.kind}
+        aria-hidden
+      >
         <UnlockThumb {...props} content={content} />
-        {!item.unlocked && (
-          <span className="unlocks-cell-badge" aria-hidden>
-            <InkIcon name="lock" />
-          </span>
-        )}
       </span>
       <span
         className="unlocks-cell-name"
@@ -134,7 +132,10 @@ function UnlockCell(props: ThumbProps) {
         ) : item.unlocked ? (
           item.displayName
         ) : (
-          '???'
+          <>
+            <InkIcon name="lock" />
+            未解锁
+          </>
         )}
       </span>
     </li>
@@ -153,31 +154,18 @@ function SummaryCard({
     <div className="unlocks-summary ink-scene">
       <InkWash src={tide} className="ink-landscape" />
       <InkWash src={album} className="unlocks-album" />
-      <div className="unlocks-summary-ring">
-        <span>
-          <span className="unlocks-summary-count">{unlockedCount}</span>
-          <span className="unlocks-summary-total">/{totalCount}</span>
-        </span>
-      </div>
       <div className="unlocks-summary-body">
-        <PlacedHeading className="unlocks-summary-title">
-          {isViewer ? 'TA的收藏' : '收藏进度'}
-        </PlacedHeading>
-        <div
-          className="unlocks-summary-bar"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-label="收集进度"
-        >
-          <span className="unlocks-summary-fill" style={{ width: `${percent}%` }} />
-        </div>
+        <span className="unlocks-summary-owner">{isViewer ? 'TA 的藏册' : '我的藏册'}</span>
+        <PlacedHeading className="unlocks-summary-title">收藏进度</PlacedHeading>
         <p className="unlocks-summary-subtitle">
-          {isViewer || unlockedCount === totalCount
-            ? `已收集 ${percent}%`
-            : `已收集 ${percent}%，继续游玩解锁更多`}
+          {unlockedCount === totalCount ? '本类已集齐' : '已收集'} · {percent}%
         </p>
+      </div>
+      <div className="unlocks-summary-meter">
+        <progress className="unlocks-summary-bar" max={100} value={percent} aria-label="收集进度" />
+        <span className="unlocks-summary-ring">
+          {unlockedCount}/{totalCount}
+        </span>
       </div>
     </div>
   );
@@ -204,10 +192,9 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
       <div className="unlocks-scroll">
         <Tabs value={activeTab} onValueChange={(value) => changeTab(parseCosmeticTab(value))}>
           <SummaryCard items={items} isViewer={isViewer} />
-          <CosmeticTabList />
-          <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
+          <CosmeticTabList activeTab={activeTab} value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
-            <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`} data-spacing="captioned">
+            <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`}>
               {filterUnlockItems(items, rarityFilter).map((item, index) => (
                 <UnlockCell key={item.id} item={item} tab={activeTab} index={index} />
               ))}

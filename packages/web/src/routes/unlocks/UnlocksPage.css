@@ -17,7 +17,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-medium);
+  gap: 0;
   min-height: 0;
   padding: var(--space-medium) var(--space-screen-h) var(--space-xxlarge);
   overflow-y: auto;
@@ -40,27 +40,39 @@
 }
 
 .unlocks-summary {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: min(30%, 6.25rem) minmax(0, 1fr);
   flex-shrink: 0;
   align-items: center;
-  gap: var(--space-medium);
-  padding: var(--space-medium);
-  border-block: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
-  background-image: var(--surface-panel-texture);
+  gap: var(--space-small);
+  padding-block: var(--space-small);
+  background: var(--color-text-inverse-a20);
+}
+
+.unlocks-summary > .ink-landscape {
+  object-fit: cover;
+  opacity: 0.78;
 }
 
 .unlocks-album {
-  width: min(20%, var(--size-avatar-lg));
+  inline-size: 100%;
   aspect-ratio: 1;
   object-fit: contain;
 }
 
+.unlocks-summary-meter {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+}
+
 .unlocks-summary-ring {
   position: relative;
-  order: 1;
-  padding: var(--space-tight) var(--space-medium);
+  padding: var(--space-tight) var(--space-small);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-semibold);
+  color: var(--color-seal);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -73,22 +85,15 @@
   mask: var(--ink-ring);
 }
 
-.unlocks-summary-count {
-  color: var(--color-primary);
-  font-size: var(--font-title);
-  line-height: var(--line-title);
-  font-weight: var(--weight-bold);
-}
-
-.unlocks-summary-total {
-  color: var(--color-text-muted);
+.unlocks-summary-owner {
+  color: var(--color-seal);
+  letter-spacing: 0.12em;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
 
 .unlocks-summary-body {
   display: flex;
-  flex: 1 1 8em;
   flex-direction: column;
   gap: var(--space-tight);
   min-width: 0;
@@ -96,30 +101,35 @@
 
 .unlocks-summary-title {
   margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-title);
-  line-height: var(--line-title);
-  font-weight: var(--weight-semibold);
+  color: var(--color-pine);
+  font: var(--font-heading) / var(--line-heading) var(--font-family-print);
 }
 
 .unlocks-summary-bar {
+  appearance: none;
+  min-width: 0;
+  flex: 1;
+  border: 0 solid;
   mask: var(--brush-mask);
-  height: var(--space-small);
-  overflow: hidden;
-  border-radius: var(--radius-round);
-  background: var(--color-primary-a8);
+  height: calc(var(--space-small) + var(--space-micro));
+  background: var(--color-primary-a10);
 }
 
-.unlocks-summary-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-round);
-  background: var(--color-primary-light);
+.unlocks-summary-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.unlocks-summary-bar::-webkit-progress-value {
+  background: var(--color-pine);
+}
+
+.unlocks-summary-bar::-moz-progress-bar {
+  background: var(--color-pine);
 }
 
 .unlocks-summary-subtitle {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
@@ -136,8 +146,8 @@
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
-  padding-block: var(--space-small);
-  border-bottom: var(--border-width) solid var(--color-border);
+  padding-block: var(--space-tight) calc(var(--space-small) + var(--space-tight));
+  border-bottom: var(--border-width) solid var(--color-border-light);
 }
 
 .unlocks-cell-frame {
@@ -148,20 +158,24 @@
   width: 100%;
   max-width: 100%;
   aspect-ratio: 1;
-  padding: var(--space-small);
+  padding: 0;
   box-sizing: border-box;
   border: 0;
   background: transparent;
 }
 
-/* A text or icon preview is a card. */
-.unlocks-cell-frame:not(.avatar-concentric) {
-  border-radius: var(--radius-tight);
+/* Leave room for the frame and flair artwork that extends past its tile. */
+.unlocks-cell-frame[data-kind='still'] {
+  padding: var(--space-medium);
 }
 
 /* An avatar preview (bare, or framed) takes the shared concentric corners: its inset is the padding. */
 .unlocks-cell-frame.avatar-concentric {
-  --avatar-inset: var(--space-small);
+  --avatar-inset: initial;
+}
+
+.unlocks-cell-frame.avatar-concentric[data-kind='still'] {
+  --avatar-inset: var(--space-medium);
 }
 
 .unlocks-thumb {
@@ -173,36 +187,17 @@
   height: 100%;
 }
 
-/* The previous client dimmed a locked cell to 0.5 and its thumbnail to 0.4 within it. */
 .unlocks-thumb[data-locked='true'] {
-  opacity: 0.2;
+  filter: grayscale(1) brightness(0.45);
+  opacity: 0.18;
 }
 
 .unlocks-thumb-text {
-  border-radius: var(--radius-tight);
-  background: var(--color-surface);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
   text-align: center;
   overflow-wrap: anywhere;
-}
-
-.unlocks-cell-badge {
-  position: absolute;
-  right: calc(-1 * var(--border-width));
-  bottom: calc(-1 * var(--border-width));
-  z-index: var(--layer-badge);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-badge-sm);
-  height: var(--size-badge-sm);
-  border-radius: var(--radius-tight);
-  background: var(--color-text-muted);
-  rotate: -5deg;
-  color: var(--color-text-inverse);
-  font-size: var(--font-secondary);
 }
 
 /* Positioned, so it paints over a still's artwork drawn past the tile's edge (a flair's bleed). */
@@ -211,13 +206,16 @@
   position: relative;
   max-width: 100%;
   color: var(--rarity-color, var(--color-text));
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .unlocks-cell-name[data-locked='true'] {
-  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--color-text-secondary);
+  font: var(--font-secondary) / var(--line-secondary) var(--font-family-system);
 }

@@ -5,9 +5,13 @@
 import { render, screen } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 
+import { getBakedRewardStillUrl } from '@/features/product/stills/rewardStills';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
+import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 
 import { ResidentAvatarTile } from '../ResidentPreview';
+
+vi.mock('@/scene/usePrefersReducedMotion', () => ({ usePrefersReducedMotion: vi.fn(() => false) }));
 
 // The decorations need the scene stage; their own tests cover it. Here they only mark the spot.
 vi.mock('@/features/room/components/RoomSeatScene', () => ({
@@ -35,6 +39,7 @@ class FullyVisibleObserver {
 }
 
 beforeEach(() => {
+  vi.mocked(usePrefersReducedMotion).mockReturnValue(false);
   vi.stubGlobal('IntersectionObserver', FullyVisibleObserver);
   return () => vi.unstubAllGlobals();
 });
@@ -54,6 +59,17 @@ function renderTile(wrapDecorations?: (decorations: ReactNode) => ReactNode) {
 it('mounts the decorations unwrapped when the caller passes no wrapper', () => {
   renderTile();
   expect(screen.getByTestId('tile-decorations')).toBeInTheDocument();
+});
+
+it('keeps a static frame around the avatar without mounting the animated scene in reduced motion', () => {
+  vi.mocked(usePrefersReducedMotion).mockReturnValue(true);
+  renderTile();
+  expect(screen.queryByTestId('tile-decorations')).not.toBeInTheDocument();
+  expect(screen.getByRole('img', { name: '头像' })).toBeVisible();
+  expect(screen.getByRole('presentation')).toHaveAttribute(
+    'src',
+    getBakedRewardStillUrl('frame', 'wolfFang'),
+  );
 });
 
 it('puts the decorations, and not the avatar, inside the caller wrapper', () => {

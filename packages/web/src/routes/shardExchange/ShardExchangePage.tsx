@@ -33,7 +33,6 @@ import {
   CosmeticTabList,
   parseCosmeticTab,
   type RarityFilter,
-  RarityFilterBar,
 } from '@/features/product/components/CosmeticTabs';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
@@ -46,7 +45,7 @@ import { gachaLog } from '@/utils/logger';
 import { RewardPreview } from '../gacha/components/RewardPreview';
 import { buildExchangeItems, type ExchangeItem } from './exchangeItems';
 
-const PREVIEW_SIZE = 72;
+const PREVIEW_SIZE = 88;
 function logExchangeFailure(label: string, error: unknown): void {
   if (isExpectedError(error)) gachaLog.warn(`${label} rejected`, {}, error);
   else gachaLog.error(`${label} failed`, {}, error);
@@ -125,35 +124,40 @@ function ExchangeGrid({ shards, unlockedItems, exchangeKey }: ExchangeGridProps)
   return (
     <div className="shard-exchange-body">
       <div className="shard-exchange-scroll">
-        <div className="shard-exchange-balance ink-scene">
-          <InkWash src={tide} className="ink-landscape" />
-          <InkWash src={gem} className="shard-exchange-gem" />
-          <div>
-            我的碎片
-            <strong role="img" aria-label={`碎片 ${shards.toLocaleString()}`}>
-              {shards.toLocaleString()} 碎片
-            </strong>
-            重复获得的藏品会转为碎片
+        <div className="shard-exchange-content">
+          <div className="shard-exchange-balance ink-scene">
+            <InkWash src={tide} className="ink-landscape" />
+            <InkWash src={gem} className="shard-exchange-gem" />
+            <div>
+              我的碎片
+              <strong role="img" aria-label={`碎片 ${shards.toLocaleString()}`}>
+                {shards.toLocaleString()} 碎片
+              </strong>
+              重复获得的藏品会转为碎片
+            </div>
           </div>
+          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parseCosmeticTab(value))}>
+            <CosmeticTabList
+              activeTab={activeTab}
+              value={rarityFilter}
+              onChange={setRarityFilter}
+            />
+            <TabPanel value={activeTab}>
+              <ul className="shard-exchange-grid" data-testid={TESTIDS.shardExchangeGrid}>
+                {items.map((item, index) => (
+                  <ExchangeCell
+                    key={`${item.type}-${item.id}`}
+                    item={item}
+                    shards={shards}
+                    productUi={productUi}
+                    exchangeKey={exchangeKey}
+                    index={index}
+                  />
+                ))}
+              </ul>
+            </TabPanel>
+          </Tabs>
         </div>
-        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parseCosmeticTab(value))}>
-          <CosmeticTabList />
-          <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
-          <TabPanel value={activeTab}>
-            <ul className="shard-exchange-grid" data-testid={TESTIDS.shardExchangeGrid}>
-              {items.map((item, index) => (
-                <ExchangeCell
-                  key={`${item.type}-${item.id}`}
-                  item={item}
-                  shards={shards}
-                  productUi={productUi}
-                  exchangeKey={exchangeKey}
-                  index={index}
-                />
-              ))}
-            </ul>
-          </TabPanel>
-        </Tabs>
       </div>
     </div>
   );

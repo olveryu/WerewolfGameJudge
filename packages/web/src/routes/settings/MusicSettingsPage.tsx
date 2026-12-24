@@ -127,7 +127,12 @@ function TrackRow({
         data-press
         data-testid={TESTIDS.musicBgmTrack(track.id)}
       >
-        <Radio name="bgm-track" checked={isSelected} onChange={onSelect} />
+        <span className="visually-hidden">
+          <Radio name="bgm-track" checked={isSelected} onChange={onSelect} />
+        </span>
+        <span className="music-track-number" aria-hidden>
+          {isSelected && <InkIcon name="check" />}
+        </span>
         <span className="music-track-info">
           <span className="music-track-label">{track.label}</span>
           <span className="music-track-meta">
@@ -139,9 +144,15 @@ function TrackRow({
       {isPreviewing && <EqualizerBars />}
       <IconButton
         size="lg"
+        variant="plain"
         active={isPreviewing}
         label={isPreviewing ? `停止试听 ${track.label}` : `试听 ${track.label}`}
-        icon={<InkIcon name={isPreviewing ? 'stop' : 'play'} />}
+        icon={
+          <span className="music-audition">
+            <InkIcon name={isPreviewing ? 'stop' : 'play'} />
+            <span>{isPreviewing ? '停止' : '试听'}</span>
+          </span>
+        }
         onClick={onPreviewToggle}
       />
     </div>
@@ -231,16 +242,15 @@ function BgmSection({
       <div className="music-card-header ink-scene">
         <InkWash src={score} className="ink-landscape" />
         <InkWash src={gramophone} className="music-gramophone" />
-        <PlacedHeading className="settings-card-title">背景音乐</PlacedHeading>
+        <PlacedHeading className="music-heading">背景音乐</PlacedHeading>
         <Switch
+          variant="seal"
           checked={settings.bgmEnabled}
           aria-label="背景音乐"
           data-testid={TESTIDS.musicBgmSwitch}
           onChange={(event) => toggleBgm(event.target.checked)}
         />
-      </div>
-      <div className="music-bgm-body" data-disabled={disabled || undefined}>
-        <fieldset className="music-track-fieldset" disabled={disabled} aria-label="曲目">
+        <div className="music-mode">
           <label
             className="music-random"
             data-press
@@ -248,12 +258,20 @@ function BgmSection({
           >
             <Radio
               name="bgm-track"
+              disabled={disabled}
               checked={settings.bgmTrack === 'random'}
               onChange={() => selectTrack('random')}
             />
             <InkIcon name="swap" />
             <span>随机播放</span>
           </label>
+          <span className="music-mode-summary">
+            {settings.bgmTrack === 'random' ? '已选随机' : '已选单曲'} · 共 {BGM_TRACKS.length} 首
+          </span>
+        </div>
+      </div>
+      <div className="music-bgm-body">
+        <fieldset className="music-track-fieldset" disabled={disabled} aria-label="曲目">
           <div className="music-track-list">
             {BGM_TRACKS.map((track) => (
               <TrackRow
@@ -267,19 +285,6 @@ function BgmSection({
             ))}
           </div>
         </fieldset>
-        {previewingTrack !== null && (
-          <div className="music-now-playing">
-            <EqualizerBars />
-            <span className="music-now-playing-label">{previewingTrack.label}</span>
-            <IconButton
-              size="lg"
-              active
-              label="停止试听"
-              icon={<InkIcon name="stop" />}
-              onClick={stopPreview}
-            />
-          </div>
-        )}
         <VolumeSlider
           label="背景音乐音量"
           value={volumeDraft ?? settings.bgmVolume}
@@ -433,7 +438,7 @@ export function MusicSettingsContent() {
     );
   }
   return (
-    <div className="settings-content">
+    <div className="settings-content settings-sheet music-sheet">
       <BgmSection audioService={audio.data.audioService} preview={audio.data.preview} />
       <GameAudioSection audioService={audio.data.audioService} previews={audio.data.previews} />
     </div>

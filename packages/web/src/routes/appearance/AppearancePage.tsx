@@ -19,11 +19,7 @@ import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
 import { useUpdateProfile, useUploadAvatar } from '@/features/account/accountMutations';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
-import {
-  CosmeticTabList,
-  parseCosmeticTab,
-  RarityFilterBar,
-} from '@/features/product/components/CosmeticTabs';
+import { CosmeticTabList, parseCosmeticTab } from '@/features/product/components/CosmeticTabs';
 import { ResidentSceneLayer } from '@/features/product/components/ResidentPreview';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
@@ -166,8 +162,11 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
                 scrollRootRef={scrollRootRef}
               />
               {state.readOnly && <AppearanceBenefits hasUser={user !== null} />}
-              <CosmeticTabList />
-              <RarityFilterBar value={state.rarityFilter} onChange={state.setRarityFilter} />
+              <CosmeticTabList
+                activeTab={state.activeTab}
+                value={state.rarityFilter}
+                onChange={state.setRarityFilter}
+              />
             </div>
             <TabPanel value={state.activeTab} fill>
               <div className="appearance-panel" data-testid={TESTIDS.appearancePanel}>

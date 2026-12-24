@@ -98,6 +98,24 @@
   opacity: 0;
 }
 
+.switch-stamp[data-variant='seal'] {
+  min-width: 3.5rem;
+  white-space: nowrap;
+}
+
+@media (forced-colors: none) {
+  .switch-stamp[data-variant='seal']:has(:checked)::before {
+    background: var(--color-seal);
+    mask: var(--brush-mask);
+  }
+
+  .switch-stamp[data-variant='seal'] .switch:checked + span {
+    position: relative;
+    pointer-events: none;
+    color: var(--color-text-inverse);
+  }
+}
+
 .switch-stamp:has(:focus-visible) {
   outline: var(--border-width-thick) solid currentColor;
 }

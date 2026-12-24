@@ -109,9 +109,15 @@ arrow distinguish open from closed without competing with the art.
   and games played on their respective entries. Open 我的战绩 as a page (a subpage within the
   room settings panel), not inline. Only standalone settings adds 音乐设置; in a room the existing
   host and phase rules still own it. Show each track, mood and audition with the volume control.
-  Distinguish equipped, preview and pending changes. Fit collection circles to the full
-  fraction. Ring selected categories and their counts together. Keep a single live
-  preview above the picker and only the confirm action below. Pets use the same
+  Keep selection independent of audition: the check marks the chosen track, the stop
+  key the one playing. Collection, exchange and appearance share a ringed category
+  row and a section label opposite the rarity picker. The album fraction and progress
+  use the entire category regardless of filter; reserve 100% for a complete category.
+  Keep locked names out of both thumbnails and captions. Preserve the static avatar
+  frame when reduced motion disables the live scene. Keep a single live
+  preview above the picker and only the confirm action below. Across all six pickers,
+  put the equipped seal at the upper left and a pending circled check or lock at
+  the upper right. Keep only the caption below the art. Pets use the same
   confirmation as other equipment; a locked pet can be inspected but never replaces
   the draft. Keep collection art free of coloured tiles and glows. Put rarity ink
   on the label. Exchange rows pair each

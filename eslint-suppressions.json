@@ -40,11 +40,6 @@
       "count": 6
     }
   },
-  "packages/web/src/features/product/components/RarityCellBg.tsx": {
-    "no-restricted-syntax": {
-      "count": 5
-    }
-  },
   "packages/web/src/features/room/components/ProfileEquipmentShowcase.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -102,11 +97,6 @@
   },
   "packages/web/src/platform/realtime/RoomLinkFactory.ts": {
     "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/routes/unlocks/UnlocksPage.tsx": {
-    "no-restricted-syntax": {
       "count": 1
     }
   },

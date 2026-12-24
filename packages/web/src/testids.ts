@@ -139,7 +139,7 @@ export const TESTIDS = {
   shardExchangeScreen: 'shard-exchange-screen',
   /** The shard page's item grid, drawn once the product UI loads. */
   shardExchangeGrid: 'shard-exchange-grid',
-  /** The rarity drop-down (RarityFilterBar) of the appearance, unlocks and shard pages. */
+  /** The shared rarity drop-down of the appearance, unlocks and shard pages. */
   raritySelect: 'rarity-select',
 
   configScreenRoot: 'config-screen-root',

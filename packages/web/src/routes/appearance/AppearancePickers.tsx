@@ -63,12 +63,7 @@ interface PickerCellProps {
   readonly unlocked: boolean;
   readonly rarity: Rarity | null;
   readonly isSelected: boolean;
-  /** The equipped item while nothing is selected. */
-  readonly showActive: boolean;
-  /** A check badge on the equipped item. */
-  readonly showCheck?: boolean;
-  /** Leaves room around the thumbnail for artwork drawn past its edge (avatar frames). */
-  readonly inset?: boolean;
+  readonly isEquipped: boolean;
   readonly onPress: () => void;
   readonly onLongPress?: () => void;
   readonly testId?: string;
@@ -80,15 +75,19 @@ function PickerCell({
   unlocked,
   rarity,
   isSelected,
-  showActive,
-  showCheck = false,
-  inset = false,
+  isEquipped,
   onPress,
   onLongPress,
   testId,
   children,
 }: PickerCellProps) {
   const longPress = useLongPress(onLongPress);
+  const rarityLabel = unlocked && rarity !== null ? RARITY_VISUAL[rarity].label : undefined;
+  const description = isEquipped
+    ? rarityLabel
+      ? `已装备，${rarityLabel}`
+      : '已装备'
+    : rarityLabel;
   // The face's class is spelled out in the JSX, not taken from a constant: the press lock reads a
   // face's class from the JSX literal (PRESS_SELECTORS, components/pressSelectors.mjs).
   return (
@@ -97,7 +96,7 @@ function PickerCell({
       {...longPress.handlers}
       fullWidth
       aria-label={label}
-      aria-description={unlocked && rarity !== null ? RARITY_VISUAL[rarity].label : undefined}
+      aria-description={description}
       aria-pressed={isSelected}
       data-testid={testId}
       onClick={() => {
@@ -106,30 +105,29 @@ function PickerCell({
     >
       <span
         className="appearance-cell"
-        data-active={showActive}
         style={{
           '--rarity-color': unlocked && rarity !== null ? RARITY_VISUAL[rarity].color : undefined,
         }}
       >
-        <span className="appearance-cell-thumb" data-inset={inset} data-locked={!unlocked}>
+        <span className="appearance-cell-thumb" data-locked={!unlocked}>
           {children}
         </span>
         <span className="appearance-cell-caption" data-locked={!unlocked}>
-          {unlocked ? label : '???'}
+          {unlocked ? label : '未解锁'}
         </span>
         {!unlocked && (
-          <span className="appearance-cell-lock">
+          <span className="appearance-cell-lock" aria-hidden>
             <InkIcon name="lock" />
           </span>
         )}
-        {(isSelected || showCheck) && (
-          <span
-            className="appearance-cell-check"
-            data-state={isSelected ? 'selected' : 'active'}
-            aria-hidden
-          >
-            {isSelected && <InkIcon name="check" />}
-            <span>{isSelected ? '已选' : '已装备'}</span>
+        {isEquipped && (
+          <span className="appearance-cell-equipped" aria-hidden>
+            已装备
+          </span>
+        )}
+        {isSelected && (
+          <span className="appearance-cell-check" aria-hidden>
+            <InkIcon name="check" />
           </span>
         )}
       </span>
@@ -199,8 +197,7 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
           unlocked
           rarity={null}
           isSelected={state.selected === 'default'}
-          showActive={false}
-          showCheck={state.isDefaultActive && state.selected !== 'default'}
+          isEquipped={state.isDefaultActive}
           onPress={() => state.handleSelectAvatar('default')}
         >
           <Avatar userId={userId} avatarUrl={null} size="fill" />
@@ -215,8 +212,7 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
           unlocked
           rarity={null}
           isSelected={state.selected === 'custom'}
-          showActive={false}
-          showCheck={state.isCustomActive && state.selected !== 'custom'}
+          isEquipped={state.isCustomActive}
           onPress={() => state.handleSelectAvatar('custom')}
         >
           <Avatar
@@ -238,8 +234,7 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
         unlocked={unlocked}
         rarity={getItemRarity(avatarId)}
         isSelected={isSelected}
-        showActive={false}
-        showCheck={avatarId === state.currentAvatarId && !isSelected && unlocked}
+        isEquipped={avatarId === state.currentAvatarId && unlocked}
         onPress={() => state.handleSelectAvatar(avatarId)}
         onLongPress={() => state.setPreviewAvatarId(avatarId)}
       >
@@ -279,9 +274,7 @@ function StillGrid({
       unlocked={item.unlocked}
       rarity={item.rarity}
       isSelected={selection === item.id}
-      showActive={item.isActive && selection === null}
-      showCheck={item.isActive && selection !== item.id}
-      inset
+      isEquipped={item.isActive}
       testId={TESTIDS.appearanceStillCell(item.id)}
       onPress={() => onSelect(item.id)}
     >
@@ -308,15 +301,14 @@ function NameStyleGrid({ state }: Pick<PickerPanelProps, 'state'>) {
       unlocked={item.unlocked}
       rarity={item.rarity}
       isSelected={state.selectedNameStyle === item.id}
-      showActive={item.isActive && state.selectedNameStyle === null}
-      showCheck={item.isActive && state.selectedNameStyle !== item.id}
+      isEquipped={item.isActive}
       onPress={() => state.handleSelectNameStyle(item.id)}
     >
       {item.id === 'none' ? (
         <NoneThumb />
       ) : (
         <span className="appearance-cell-name-style">
-          <NameStyleText styleId={item.id}>{item.name}</NameStyleText>
+          {item.unlocked ? <NameStyleText styleId={item.id}>松月</NameStyleText> : '墨'}
         </span>
       )}
     </PickerCell>
@@ -331,8 +323,7 @@ function PetGrid({ state }: Pick<PickerPanelProps, 'state'>) {
       unlocked={item.unlocked}
       rarity={item.rarity}
       isSelected={state.selectedPet === item.id}
-      showActive={item.isActive && state.selectedPet === null}
-      showCheck={item.isActive && state.selectedPet !== item.id}
+      isEquipped={item.isActive}
       onPress={() => state.handleSelectPet(item.id)}
     >
       {item.id === 'none' ? (

@@ -161,3 +161,22 @@ span.select-trigger[data-cover] {
   font-size: var(--font-body);
   line-height: var(--line-body);
 }
+
+.select-row[data-section] {
+  gap: var(--space-small);
+  margin-block-start: var(--space-small);
+}
+
+.select-row-section {
+  margin-inline-end: auto;
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+}
+
+.select-row[data-section] .select-trigger {
+  --rest-fill: transparent;
+  padding-inline: var(--space-tight);
+}
+
+.select-row[data-section] .select-trigger::after {
+  content: none;
+}

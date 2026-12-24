@@ -8,7 +8,8 @@
 }
 
 .shard-exchange-gem {
-  width: var(--size-avatar-xl);
+  width: min(28%, 5.75rem);
+  flex: none;
   aspect-ratio: 1;
 }
 
@@ -18,21 +19,21 @@
   min-width: 0;
   overflow-wrap: anywhere;
   align-items: center;
-  gap: var(--space-small);
-  padding: var(--space-medium) var(--space-small);
-  background: var(--surface-panel-texture) var(--color-warning-a12);
+  gap: calc(var(--space-small) + var(--space-tight));
+  min-block-size: 8.75rem;
+  padding: var(--space-small);
+  background: var(--color-text-inverse-a20);
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
 .shard-exchange-balance strong {
   display: block;
   color: var(--color-pine);
-  font-size: var(--font-title);
-  line-height: var(--line-title);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
 }
 
 .shard-exchange-recovery {
@@ -60,24 +61,27 @@
 }
 
 .shard-exchange-scroll {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: var(--space-small);
   min-height: 0;
-  padding: var(--space-small) var(--space-screen-h)
+  padding: var(--space-medium) var(--space-screen-h)
     calc(var(--space-large) + env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.shard-exchange-scroll > * {
+.shard-exchange-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-micro);
   width: 100%;
   max-width: var(--size-max-content-width);
   margin-inline: auto;
 }
 
 .shard-exchange-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  column-gap: var(--space-medium);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -89,7 +93,7 @@
   align-items: center;
   gap: var(--space-medium);
   min-width: 0;
-  padding: var(--space-medium) var(--space-small);
+  padding: var(--space-medium) var(--space-tight);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
@@ -120,8 +124,6 @@
   color: var(--rarity-color);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  border-inline-start: var(--border-width-highlight) solid currentColor;
-  padding-inline-start: var(--space-tight);
 }
 
 /* Positioned, so it paints over a still's artwork drawn past the preview's edge (a flair's bleed). */
@@ -130,9 +132,8 @@
   position: relative;
   max-width: 100%;
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
   overflow-wrap: anywhere;
 }
 
@@ -152,8 +153,7 @@
 .shard-cell-deficit {
   margin-inline-start: auto;
   overflow-wrap: anywhere;
-  /* How many more shards it takes is a balance fact, not an error. */
-  color: var(--color-text-secondary);
+  color: var(--color-seal);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }

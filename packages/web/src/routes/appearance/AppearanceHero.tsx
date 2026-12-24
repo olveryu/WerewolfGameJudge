@@ -37,7 +37,7 @@ export function HeroPreview({
   const showPet = state.activeTab === 'effect';
   const status = !state.heroPetUnlocked
     ? '未解锁 · 仅预览'
-    : state.hasSelection
+    : state.isTryingOn
       ? '试戴中'
       : '当前装扮';
   return (
@@ -57,7 +57,8 @@ export function HeroPreview({
           <NameStyleText styleId={state.effectiveNameStyle}>{displayName}</NameStyleText>
         </div>
         <p className="appearance-hero-meta" aria-live="polite">
-          {status} · {showPet ? state.heroPetPresentation.label : state.frameLabel}
+          {status}
+          <span className="appearance-hero-item">{state.previewLabel}</span>
           {showPet && state.heroPetRarity !== null && (
             <span
               className="appearance-hero-rarity"

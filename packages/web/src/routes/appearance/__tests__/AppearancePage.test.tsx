@@ -127,7 +127,30 @@ describe('AppearancePage', () => {
     await renderAt('/appearance');
     const grid = within(screen.getByTestId(TESTIDS.appearancePanel));
     expect(grid.getByRole('button', { name: '女巫' })).toHaveTextContent('女巫');
-    expect(grid.getAllByRole('button', { name: '未解锁头像' })[0]).toHaveTextContent('???');
+    expect(grid.getAllByRole('button', { name: '未解锁头像' })[0]).toHaveTextContent('未解锁');
+  });
+
+  it('reverts the current category without saving it or dropping changes in another', async () => {
+    mocks.stats.data = { unlockedItems: ['witch', 'coralTide', UNLOCKED_NAME_STYLE] };
+    await renderAt('/appearance');
+    await userEvent.click(screen.getByRole('button', { name: '女巫' }));
+    const hero = screen.getByRole('group', { name: '形象预览' });
+    expect(hero).toHaveTextContent('试戴中女巫');
+    await userEvent.click(screen.getByRole('button', { name: '默认头像' }));
+    expect(screen.getByRole('button', { name: '未做更改' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('tab', { name: '名字' }));
+    const name = NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE];
+    await userEvent.click(screen.getByRole('button', { name }));
+    expect(hero).toHaveTextContent(`试戴中${name}`);
+    await userEvent.click(screen.getByRole('tab', { name: '框' }));
+    await userEvent.click(screen.getByRole('button', { name: '潮生珊瑚' }));
+    await userEvent.click(screen.getByRole('button', { name: '无' }));
+    expect(hero).toHaveTextContent('当前装扮无框');
+    await userEvent.click(screen.getByRole('button', { name: '确认使用' }));
+    expect(mocks.updateProfile).toHaveBeenCalledExactlyOnceWith({ nameStyle: UNLOCKED_NAME_STYLE });
   });
 
   it('keeps a locked preview out of the draft and confirms a pet and name together', async () => {
@@ -197,7 +220,12 @@ describe('AppearancePage', () => {
     );
     expect(screen.queryByRole('group', { name: '已装备形象' })).not.toBeInTheDocument();
     expect(screen.getByText(/试戴中/)).toBeInTheDocument();
-    expect(screen.getByText('已选')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE], pressed: true }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: '无', pressed: false })).toHaveAccessibleDescription(
+      '已装备',
+    );
     await userEvent.click(screen.getByRole('button', { name: '确认使用' }));
 
     expect(mocks.updateProfile).toHaveBeenCalledWith({ nameStyle: UNLOCKED_NAME_STYLE });
