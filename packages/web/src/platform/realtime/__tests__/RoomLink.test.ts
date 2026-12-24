@@ -10,6 +10,7 @@ import { z } from 'zod';
 import * as roomEvents from '@/platform/diagnostics/roomEvents';
 import { COMMAND_SEND_WINDOW_MS } from '@/platform/realtime/CommandOutbox';
 import { createOutboxStorage, type OutboxStorage } from '@/platform/realtime/outboxStorage';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 import type { FakeWebSocket } from '@/test-utils/fakeWebSocket';
 import {
   createMemoryTokenStorage,
@@ -23,6 +24,7 @@ import {
   IDENTITY,
   settle,
   snapshotAt,
+  TEST_CODEC,
   testState,
 } from '@/test-utils/roomLink';
 import { realtimeLog } from '@/utils/logger';
@@ -97,6 +99,35 @@ function answerSync(socket: FakeWebSocket, revision: number, outcome: 'current' 
 function captureRoomEvents() {
   return vi.spyOn(roomEvents, 'recordRoomEvent').mockImplementation(() => undefined);
 }
+
+it('derives sync, broadcasts and receipts from shared state using the active identity', async () => {
+  const { link, sockets, goLive } = createLinkHarness({
+    codec: roomViewDecoder(TEST_CODEC, (state, userId) => ({
+      ...state,
+      counter: userId === state.hostUserId ? state.counter * 10 : 0,
+    })),
+  });
+  await goLive();
+  expect(link.getSnapshot().room?.state.counter).toBe(10);
+  const socket = sockets.latest();
+  socket.serverSend({ type: 'STATE_UPDATE', commandType: null, snapshot: snapshotAt(2) });
+  expect(link.getSnapshot().room?.state.counter).toBe(20);
+  const pending = link.dispatch(
+    { type: 'test.increment', amount: 1 },
+    { controlledSeat: null, label: 'increment', durable: false },
+  );
+  answerCommitted(socket, 3);
+  await pending;
+  expect(link.getSnapshot().room?.state.counter).toBe(30);
+  link.close();
+  const connected = link.connect({ ...IDENTITY, userId: 'observer' }, new AbortController().signal);
+  await flush();
+  const next = sockets.latest();
+  next.serverOpen();
+  answerSync(next, 3, 'snapshot');
+  await connected;
+  expect(link.getSnapshot().room?.state.counter).toBe(0);
+});
 
 describe('RoomLink diagnostics', () => {
   const context = { roomCode: '1234', roomId: 'room-id-1234', gameType: 'werewolf' };

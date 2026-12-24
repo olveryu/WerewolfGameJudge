@@ -3,12 +3,14 @@
 import {
   GameStatus,
   getWerewolfUserSeat,
-  WEREWOLF_VIEW_CODEC,
+  projectWerewolfStateForUser,
+  WEREWOLF_STATE_CODEC,
   type WerewolfPublicCommand,
   type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { werewolfAssistant } from './assistant/werewolfAssistant';
 import { WerewolfAudioPlayer } from './audio/WerewolfAudioPlayer';
@@ -27,7 +29,7 @@ export const createWerewolfClientModule = defineClientGameModule<
 >({
   gameType: 'werewolf',
   home: werewolfHome.mode,
-  stateCodec: WEREWOLF_VIEW_CODEC,
+  stateCodec: roomViewDecoder(WEREWOLF_STATE_CODEC, projectWerewolfStateForUser),
   navigation: werewolfGameNavigation,
   RoomScreen: WerewolfRoomScreen,
   // Werewolf's board picker → role config → rules is its own flow, not the schema-driven form.

@@ -147,6 +147,5 @@ export {
   projectWerewolfStateForUser,
   readWerewolfReview,
   readWerewolfView,
-  WEREWOLF_VIEW_CODEC,
   type WerewolfView,
 } from './state/view';

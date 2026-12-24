@@ -92,12 +92,7 @@ function replayResult(
   room: StoredRoomRow,
   module: RuntimeWorkerGameModule,
 ): RoomCommandResult<RoomState> {
-  const { snapshotDelivery } = module;
-  if (
-    recorded.kind !== 'committed' ||
-    snapshotDelivery.kind === 'shared' ||
-    snapshotDelivery.replaysCurrentState !== true
-  ) {
+  if (recorded.kind !== 'committed' || !module.replaysCurrentState) {
     return recorded;
   }
   return createRoomCommandResult<RoomState>({

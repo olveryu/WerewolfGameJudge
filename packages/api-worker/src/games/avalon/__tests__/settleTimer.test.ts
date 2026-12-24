@@ -7,13 +7,13 @@
  * client timeout path and repeated alarms settle exactly once.
  */
 
-import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_STATE_CODEC,
-  AVALON_VIEW_CODEC,
+  avalonActionId,
   type AvalonPublicCommand,
   type AvalonState,
   getAvalonNightParticipants,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
@@ -288,7 +288,9 @@ describe('Avalon scheduled settle (Durable Object)', () => {
     } as const);
     const approve = Object.freeze({ ...reject, vote: 'approve' } as const);
     const original = requireCommitted(await dispatch(stub, HOST, reject, 'original'));
-    expect(AVALON_VIEW_CODEC.parse(original.state)).toMatchObject({
+    const originalState = AVALON_STATE_CODEC.parse(original.state);
+    expect(originalState.phase).toMatchObject({ kind: 'vote', ballots: { 0: 'reject' } });
+    expect(projectAvalonStateForUser(originalState, HOST)).toMatchObject({
       mySeat: 0,
       myBallot: 'reject',
       ballots: null,
@@ -306,8 +308,8 @@ describe('Avalon scheduled settle (Durable Object)', () => {
     const replay = await dispatch(stub, HOST, reject, 'original');
     expect(replay).toMatchObject({ kind: 'decided', isReplay: true });
     const current = requireCommitted(replay);
-    expect(current.revision).toBe(before?.revision);
-    expect(AVALON_VIEW_CODEC.parse(current.state)).toMatchObject({
+    expect(current).toEqual(before);
+    expect(projectAvalonStateForUser(AVALON_STATE_CODEC.parse(current.state), HOST)).toMatchObject({
       phase: 'vote',
       proposedSeats: [1, 2],
       myBallot: null,

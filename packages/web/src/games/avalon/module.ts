@@ -2,14 +2,16 @@
 
 import {
   AVALON_CONFIG_SCHEMA,
-  AVALON_VIEW_CODEC,
+  AVALON_STATE_CODEC,
   type AvalonPublicCommand,
   type AvalonView,
   getAvalonUserSeat,
   isAvalonPlayerCount,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { avalonRoomImages } from './assets/revealArt';
 import { avalonAssistant } from './assistant/avalonAssistant';
@@ -33,7 +35,7 @@ export const createAvalonClientModule = defineClientGameModule<
 >({
   gameType: 'avalon',
   home: avalonHome.mode,
-  stateCodec: AVALON_VIEW_CODEC,
+  stateCodec: roomViewDecoder(AVALON_STATE_CODEC, projectAvalonStateForUser),
   navigation: avalonGameNavigation,
   RoomScreen: AvalonRoomScreen,
   config: (define) =>

@@ -47,4 +47,3 @@ export type {
   StepVerdict,
   StepViewContent,
 } from './types';
-export { stepPresentationSchema } from './viewSchema';

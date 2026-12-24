@@ -22,7 +22,7 @@ export {
   type StoryRelayPublicStats,
   storyRelayPublicStatsSchema,
 } from './publicStats';
-export { STORY_RELAY_STATE_CODEC, STORY_RELAY_VIEW_CODEC } from './state/codec';
+export { STORY_RELAY_STATE_CODEC } from './state/codec';
 export { parseStoryRelayState } from './state/parseState';
 export {
   DEFAULT_STORY_RELAY_CONFIG,

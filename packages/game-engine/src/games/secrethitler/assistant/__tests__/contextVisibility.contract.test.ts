@@ -25,7 +25,6 @@ import {
   type SecrethitlerTestGame,
 } from '../../__tests__/secrethitlerDriver';
 import { secrethitlerActionId } from '../../commands/actionId';
-import { SECRETHITLER_VIEW_CODEC } from '../../state/codec';
 import type { SecrethitlerState } from '../../state/types';
 import { SECRETHITLER_PHASES } from '../../state/types';
 import { projectSecrethitlerStateForUser } from '../../state/view';
@@ -205,8 +204,7 @@ function expectedSecrets(state: SecrethitlerState, seat: number): Secrets {
 }
 
 function contextOf(state: SecrethitlerState, seat: number): SecrethitlerAssistantContext {
-  const projected = projectSecrethitlerStateForUser(state, seat === 0 ? 'host' : `u${seat}`);
-  const view = SECRETHITLER_VIEW_CODEC.parse(JSON.parse(JSON.stringify(projected)));
+  const view = projectSecrethitlerStateForUser(state, seat === 0 ? 'host' : `u${seat}`);
   return secrethitlerAssistantContextSchema.parse(buildSecrethitlerAssistantContext(view.model));
 }
 

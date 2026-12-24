@@ -22,7 +22,8 @@ import {
 import { getDrawGuessViewModel, projectDrawGuessStateForUser } from '../domain/visibility';
 import { drawGuessEngine } from '../engine';
 import { drawGuessCompletionPayloadSchema } from '../publicStats';
-import { DRAWGUESS_VIEW_CODEC, parseDrawGuessState } from '../state/parseState';
+import { DRAWGUESS_STATE_CODEC } from '../state/codec';
+import { parseDrawGuessState } from '../state/parseState';
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   DRAWGUESS_WORD_CHOICE_COUNT,
@@ -407,16 +408,15 @@ describe('DrawGuess engine', () => {
       kind: 'reject',
       reason: DRAWGUESS_REASONS.strokeLimit,
     });
-    const viewer = projectDrawGuessStateForUser(session.state, 'u1');
     const raw = JSON.stringify({
       type: 'STATE_UPDATE',
       commandType: null,
-      snapshot: { gameType: 'drawguess', revision: 7, state: viewer },
+      snapshot: { gameType: 'drawguess', revision: 7, state: session.state },
     });
     expect(new TextEncoder().encode(raw).byteLength).toBeLessThanOrEqual(1_000_000);
-    const frame = parseServerFrame(JSON.parse(raw), DRAWGUESS_VIEW_CODEC);
+    const frame = parseServerFrame(JSON.parse(raw), DRAWGUESS_STATE_CODEC);
     if (frame.type !== 'STATE_UPDATE') throw new Error('Expected broadcast');
-    expect(frame.snapshot.state.phase).toMatchObject({
+    expect(projectDrawGuessStateForUser(frame.snapshot.state, 'u1').phase).toMatchObject({
       kind: 'drawing',
       word: null,
       strokes: [stroke],
@@ -748,9 +748,9 @@ describe('DrawGuess engine', () => {
     const revision = session.state.phaseRevision;
     const intervalMs = session.state.config.hintRevealIntervalSeconds * 1000;
     const hiddenInitials = () => {
-      const wire = JSON.stringify(projectDrawGuessStateForUser(session.state, 'u1'));
-      expect(wire).not.toMatch(/大熊猫|pinyinInitials|usedWords|revealOrder/);
-      const view = DRAWGUESS_VIEW_CODEC.parse(JSON.parse(wire));
+      const shared = parseDrawGuessState(JSON.parse(JSON.stringify(session.state)));
+      const view = projectDrawGuessStateForUser(shared, 'u1');
+      expect(JSON.stringify(view)).not.toMatch(/大熊猫|pinyinInitials|usedWords|revealOrder/);
       return getDrawGuessViewModel(view, 1)
         .hintText?.split(' ')
         .filter((part) => part === '_').length;
@@ -788,7 +788,6 @@ describe('DrawGuess engine', () => {
     expect(wire).not.toContain('大熊猫');
     expect(wire).toContain('"text":null');
     expect(JSON.stringify(projectDrawGuessStateForUser(session.state, 'u1'))).toContain('大熊猫');
-    expect(() => DRAWGUESS_VIEW_CODEC.parse(session.state)).toThrow();
     expect(() => parseDrawGuessState(JSON.parse(wire))).toThrow();
   });
 

@@ -1,14 +1,14 @@
 import {
   DEFAULT_DRAWBLUFF_CONFIG,
   DRAWBLUFF_STATE_CODEC,
-  DRAWBLUFF_VIEW_CODEC,
   DRAWBLUFF_WORD_CHOICE_COUNT,
   type DrawbluffPublicCommand,
   projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
+import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { PNG } from 'pngjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { openRoomViewer } from '../../../../test/roomViewer';
@@ -17,7 +17,6 @@ import { TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, DispatchUserRoomCommand } from '../../../platform/room/types';
 import { drawbluffEffectSchema } from '../effects';
-import { drawbluffWorkerModule } from '../module';
 
 const creationId = 'drawbluff-media-test';
 const PLAYER_COUNT = 4;
@@ -58,14 +57,14 @@ async function send(
   command: DrawbluffPublicCommand,
   controlledSeat: number | null = null,
 ) {
-  return DRAWBLUFF_VIEW_CODEC.parse(
+  return DRAWBLUFF_STATE_CODEC.parse(
     success(await stub(room).dispatchUserCommand(userCommand(room, user, command, controlledSeat))),
   );
 }
 
 /**
  * Exactly one round of choices for every seat. Each word is a distinct letter so no word is a
- * substring of another and the receipt privacy checks below can match plain text.
+ * substring of another and the projected view checks below can match plain text.
  */
 async function seedWordInventory() {
   await env.DB.batch(
@@ -163,12 +162,13 @@ async function reserve(
   gameSequence: number,
   seat: number | null = null,
 ) {
-  const view = await send(
+  const state = await send(
     room,
     user,
     { type: 'drawbluff.drawing.reserve', gameSequence, round: 1 },
     seat,
   );
+  const view = projectDrawbluffStateForUser(state, user.user.id);
   const artistSeat = seat ?? (user.user.id === view.hostUserId ? 0 : 1);
   const reservation = view.match?.privatePictures.find(
     (picture) => picture.artistSeat === artistSeat,
@@ -204,27 +204,17 @@ function read(room: Room, user: Session, entryId: string) {
   );
 }
 
-async function expectViewerReceipt(
-  room: Room,
-  viewer: Session,
-  submissionId: string,
-  response: Response,
-) {
+async function expectSharedReceipt(room: Room, submissionId: string, response: Response) {
   expect(response.status).toBe(200);
   const snapshot = await stub(room).getSnapshot({ ...room, creationId });
   if (snapshot === null) throw new Error('Drawbluff test room is missing');
-  const receipt = await response.json();
+  const receipt = parseRoomCommandResult(await response.json(), DRAWBLUFF_STATE_CODEC);
+  if (receipt.kind !== 'committed') throw new Error(receipt.reason);
   expect(receipt).toEqual({
     commandId: `drawbluff-media-commit:${submissionId}`,
     kind: 'committed',
     outcome: { kind: 'success' },
-    snapshot: {
-      ...snapshot,
-      state: projectDrawbluffStateForUser(
-        DRAWBLUFF_STATE_CODEC.parse(snapshot.state),
-        viewer.user.id,
-      ),
-    },
+    snapshot,
   });
   return receipt;
 }
@@ -317,10 +307,10 @@ describe('Drawbluff media privacy', () => {
     });
   });
 
-  it('delivers the same private drawing by sync, update, WS decision and HTTP upload', async () => {
+  it('shares the full deal by sync, update, WS decision and HTTP upload', async () => {
     const { room, host, player, gameSequence, prompts } = await startRoom();
-    const viewer = await openRoomViewer(room, player.access_token, DRAWBLUFF_VIEW_CODEC);
-    const other = await openRoomViewer(room, host.access_token, DRAWBLUFF_VIEW_CODEC);
+    const viewer = await openRoomViewer(room, player.access_token, DRAWBLUFF_STATE_CODEC);
+    const other = await openRoomViewer(room, host.access_token, DRAWBLUFF_STATE_CODEC);
     try {
       const command = { type: 'drawbluff.drawing.reserve', gameSequence, round: 1 };
       viewer.send('reserve', command);
@@ -330,20 +320,23 @@ describe('Drawbluff media privacy', () => {
       if (receipt.kind !== 'committed') throw new Error(receipt.reason);
       expect(receipt.snapshot).toEqual(reserved);
       expect(await viewer.sync()).toEqual(reserved);
-      const hostView = await other.update();
-      expect(hostView.revision).toBe(reserved.revision);
-      expect(await other.sync()).toEqual(hostView);
+      expect(await other.update()).toEqual(reserved);
+      expect(await other.sync()).toEqual(reserved);
+      expect(reserved).toEqual(await stub(room).getSnapshot({ ...room, creationId }));
+      const hostView = projectDrawbluffStateForUser(reserved.state, host.user.id);
+      const playerView = projectDrawbluffStateForUser(reserved.state, player.user.id);
       expect(JSON.stringify(hostView)).toContain(promptOf(prompts, 0));
       expect(JSON.stringify(hostView)).not.toContain(promptOf(prompts, 1));
-      expect(JSON.stringify(reserved)).toContain(promptOf(prompts, 1));
-      expect(JSON.stringify(reserved)).not.toContain(promptOf(prompts, 0));
-      const reservation = reserved.state.match?.privatePictures.find(
+      expect(JSON.stringify(playerView)).toContain(promptOf(prompts, 1));
+      expect(JSON.stringify(playerView)).not.toContain(promptOf(prompts, 0));
+      const reservation = playerView.match?.privatePictures.find(
         (p) => p.artistSeat === 1,
       )?.reservation;
       if (!reservation) throw new Error('Expected own drawing reservation');
       const response = await upload(room, player, reservation.submissionId, 1);
       expect(response.status).toBe(200);
       const updated = await viewer.update();
+      expect(await other.update()).toEqual(updated);
       expect(updated.revision).toBe(reserved.revision + 1);
       expect(await response.json()).toEqual({
         commandId: `drawbluff-media-commit:${reservation.submissionId}`,
@@ -361,15 +354,17 @@ describe('Drawbluff media privacy', () => {
     }
   });
 
-  it('projects upload receipts and keeps unfinished drawings private', async () => {
+  it('returns full upload receipts but restricts reads of unfinished drawings', async () => {
     const { room, host, player, gameSequence, prompts } = await startRoom();
     const reservation = await reserve(room, player, gameSequence);
     const blank = await upload(room, player, reservation.submissionId, 255);
     expect(blank.status).toBe(400);
     expect(await blank.text()).toContain('不能提交空白画作');
     const response = await upload(room, player, reservation.submissionId, 1);
-    const receipt = await expectViewerReceipt(room, player, reservation.submissionId, response);
-    const serialized = JSON.stringify(receipt);
+    const receipt = await expectSharedReceipt(room, reservation.submissionId, response);
+    const serialized = JSON.stringify(
+      projectDrawbluffStateForUser(receipt.snapshot.state, player.user.id),
+    );
     expect(serialized).toContain(promptOf(prompts, 1));
     for (const seat of [0, 2, 3]) {
       expect(serialized).not.toContain(promptOf(prompts, seat));
@@ -377,7 +372,7 @@ describe('Drawbluff media privacy', () => {
     expect(serialized).not.toContain('objectKey');
     const bot = await reserve(room, host, gameSequence, 2);
     const controlled = await upload(room, host, bot.submissionId, 2, 2);
-    await expectViewerReceipt(room, host, bot.submissionId, controlled);
+    await expectSharedReceipt(room, bot.submissionId, controlled);
     const replay = await upload(room, player, reservation.submissionId, 1);
     expect(replay.status).toBe(200);
     expect(await replay.json()).toEqual(receipt);
@@ -386,27 +381,13 @@ describe('Drawbluff media privacy', () => {
     expect((await read(room, host, reservation.entryId)).status).toBe(404);
   });
 
-  it('fails closed on malformed or mismatched module views without losing the committed receipt', async () => {
-    const { room, player, gameSequence } = await startRoom();
+  it('does not authorize uploading for another player with a shared reservation id', async () => {
+    const { room, host, player, gameSequence } = await startRoom();
     const { submissionId } = await reserve(room, player, gameSequence);
-    const put = () => upload(room, player, submissionId, 1);
-    const delivery = drawbluffWorkerModule.snapshotDelivery;
-    if (delivery.kind !== 'perViewer') throw new Error('Expected private Drawbluff views');
-    const project = vi.spyOn(delivery, 'projectStateForUser');
-    try {
-      for (const invalid of [{ match: null }, { roomCode: 'other' }, { hostUserId: 'other' }]) {
-        project.mockImplementationOnce((state, userId) => ({
-          ...projectDrawbluffStateForUser(state, userId),
-          ...invalid,
-        }));
-        const response = await put();
-        expect(response.status).toBe(500);
-        expect(await response.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
-      }
-    } finally {
-      project.mockRestore();
-    }
-    await expectViewerReceipt(room, player, submissionId, await put());
+    expect((await upload(room, host, submissionId, 2)).status).toBe(409);
+    expect((await upload(room, host, submissionId, 2, 1)).status).toBe(403);
+    expect((await upload(room, player, submissionId, 2, 2)).status).toBe(403);
+    await expectSharedReceipt(room, submissionId, await upload(room, player, submissionId, 1));
   });
 
   it('keeps the confirmed artwork until replacement, then settles offline on the first deadline', async () => {

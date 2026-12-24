@@ -61,7 +61,7 @@ export function isSameToolboxIdentityConfig(
   );
 }
 
-export function assertToolboxDiceCup(cup: ToolboxDiceCup, path: string): void {
+function assertToolboxDiceCup(cup: ToolboxDiceCup, path: string): void {
   invariant(
     Number.isSafeInteger(cup.targetCount) &&
       cup.targetCount >= TOOLBOX_DICE_MIN_COUNT &&

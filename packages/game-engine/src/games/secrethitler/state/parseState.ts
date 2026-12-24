@@ -220,10 +220,7 @@ function history(value: unknown, path: string): SecrethitlerState['history'] {
   return finishObject(raw, { governments, policies: policiesHistory, actions }, path);
 }
 
-export function lastPublicResult(
-  value: unknown,
-  path: string,
-): SecrethitlerState['lastPublicResult'] {
+function lastPublicResult(value: unknown, path: string): SecrethitlerState['lastPublicResult'] {
   if (value === null) return null;
   const raw = parseObject(value, path);
   const kind = parseChoice(raw.kind, `${path}.kind`, ['government', 'policy', 'veto', 'action']);

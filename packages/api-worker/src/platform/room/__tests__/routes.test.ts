@@ -1,10 +1,7 @@
 /** Generic room HTTP authentication, saga creation, command, and deletion contracts. */
 
 import { parseToolboxState } from '@game-judge/game-engine/games/toolbox/public';
-import {
-  WEREWOLF_STATE_CODEC,
-  WEREWOLF_VIEW_CODEC,
-} from '@game-judge/game-engine/games/werewolf/public';
+import { WEREWOLF_STATE_CODEC } from '@game-judge/game-engine/games/werewolf/public';
 import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import {
   REASON_COMMAND_ID_CONFLICT,
@@ -349,7 +346,7 @@ describe('POST /room/command', () => {
     const socketResult = new Promise<unknown>((resolve) => {
       webSocket.addEventListener('message', ({ data }) => {
         if (typeof data !== 'string') throw new Error('Expected text');
-        const frame = parseServerFrame(JSON.parse(data), WEREWOLF_VIEW_CODEC);
+        const frame = parseServerFrame(JSON.parse(data), WEREWOLF_STATE_CODEC);
         if (frame.type === 'STATE_UPDATE') updates.push(frame);
         if (frame.type === 'COMMAND_RESULT' && frame.outcome === 'decided') resolve(frame.result);
       });
@@ -412,7 +409,7 @@ describe('POST /room/command', () => {
 
     const response = await postJson('/room/command', command, player.access_token);
     expect(response.status).toBe(200);
-    const result = parseRoomCommandResult(await response.json(), WEREWOLF_VIEW_CODEC);
+    const result = parseRoomCommandResult(await response.json(), WEREWOLF_STATE_CODEC);
     expect(result.kind).toBe('committed');
     if (result.kind !== 'committed') throw new Error(result.reason);
     expect(result.snapshot.state.roster[1]).toMatchObject({ userId: player.user.id });
@@ -462,7 +459,7 @@ describe('POST /room/command', () => {
       { ...command, command: { type: 'room.seat.leave' } },
       auth.access_token,
     );
-    const conflictResult = parseRoomCommandResult(await conflict.json(), WEREWOLF_VIEW_CODEC);
+    const conflictResult = parseRoomCommandResult(await conflict.json(), WEREWOLF_STATE_CODEC);
     expect(conflictResult).toEqual({
       kind: 'rejected',
       commandId: 'stable-command',

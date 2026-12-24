@@ -1,4 +1,4 @@
-/** DrawGuess per-seat view model: the answer never leaves the server for guessers. */
+/** DrawGuess per-seat display: hide the answer and unrevealed hints from guessers. */
 
 import { getBotDisplayName } from '../../../platform/room/getBotDisplayName';
 import { buildSeatIdentityView, getSeatDisplayName } from '../../../platform/room/seatIdentity';

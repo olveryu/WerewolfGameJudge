@@ -2,10 +2,8 @@
 
 import {
   FOREHEAD_STATE_CODEC,
-  FOREHEAD_VIEW_CODEC,
   foreheadEngine,
   parseForeheadPublicStats,
-  projectForeheadStateForUser,
 } from '@game-judge/game-engine/games/forehead/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
@@ -21,13 +19,7 @@ export const foreheadWorkerModule = defineWorkerGameModule({
   gameType: 'forehead',
   engine: foreheadEngine,
   stateCodec: FOREHEAD_STATE_CODEC,
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: FOREHEAD_VIEW_CODEC,
-    projectStateForUser: projectForeheadStateForUser,
-    // A removed player loses sight of the cards, on an old receipt too.
-    replaysCurrentState: true,
-  },
+  replaysCurrentState: true,
   createConfigSchema: foreheadCreateConfigSchema,
   publicCommandSchema: foreheadPublicCommandSchema,
   internalCommandSchema: foreheadInternalCommandSchema,

@@ -9,15 +9,13 @@
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   DRAWGUESS_STATE_CODEC,
-  DRAWGUESS_VIEW_CODEC,
   type DrawGuessInternalCommand,
   type DrawGuessPublicCommand,
   type DrawGuessState,
-  type DrawGuessView,
   type DrawGuessWordChoice,
-  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -50,7 +48,7 @@ interface FiledDrawing {
 interface FinishedGame {
   readonly host: Session;
   readonly room: RoomIdentity;
-  readonly state: DrawGuessView;
+  readonly state: DrawGuessState;
   readonly drawings: readonly FiledDrawing[];
 }
 
@@ -91,9 +89,9 @@ async function send(
   actorUserId: string,
   command: DrawGuessPublicCommand,
   controlledSeat: number | null = null,
-): Promise<DrawGuessView> {
+): Promise<DrawGuessState> {
   commandSequence += 1;
-  return DRAWGUESS_VIEW_CODEC.parse(
+  return DRAWGUESS_STATE_CODEC.parse(
     committedState(
       await roomStub(room).dispatchUserCommand({
         ...room,
@@ -139,7 +137,7 @@ function expirePhase(phase: DrawGuessState['phase'], deadlineAt: number): DrawGu
 }
 
 /** Moves the stored phase deadline into the past, then lets the host re-drive its settle. */
-async function settleCurrentPhase(room: RoomIdentity, host: Session): Promise<DrawGuessView> {
+async function settleCurrentPhase(room: RoomIdentity, host: Session): Promise<DrawGuessState> {
   await runInDurableObject(roomStub(room), async (_instance: GameRoomRuntime, durableState) => {
     const sql = durableState.storage.sql;
     const row = sql
@@ -195,7 +193,8 @@ async function fileDrawing(
     },
   );
   expect(response.status).toBe(200);
-  const receipt = await response.json<{ snapshot: unknown }>();
+  const receipt = parseRoomCommandResult(await response.json(), DRAWGUESS_STATE_CODEC);
+  if (receipt.kind !== 'committed') throw new Error(receipt.reason);
   return { turnIndex, entryId, bytes, snapshot: receipt.snapshot };
 }
 
@@ -211,7 +210,7 @@ async function readDrawing(room: RoomIdentity, token: string, entryId: string) {
 interface StartedGame {
   readonly host: Session;
   readonly room: RoomIdentity;
-  readonly state: DrawGuessView;
+  readonly state: DrawGuessState;
 }
 
 /** A four-seat room (host plus three host-controlled bots) whose game has just begun. */
@@ -232,7 +231,7 @@ async function startGame(): Promise<StartedGame> {
 async function playToRoundEnd(
   game: StartedGame,
   turnIndex: number,
-): Promise<{ readonly state: DrawGuessView; readonly controlledSeat: number | null }> {
+): Promise<{ readonly state: DrawGuessState; readonly controlledSeat: number | null }> {
   const dealt = await sendInternal(game.room, {
     type: 'drawguess.words.dealt',
     gameSequence: game.state.gameSequence,
@@ -352,10 +351,7 @@ describe('DrawGuess roundEnd media reads', () => {
     const filed = await roomStub(game.room).getSnapshot({ ...game.room, creationId: CREATION_ID });
     if (filed === null) throw new Error('Expected the room snapshot');
     const filedState = DRAWGUESS_STATE_CODEC.parse(filed.state);
-    expect(drawing.snapshot).toEqual({
-      ...filed,
-      state: projectDrawGuessStateForUser(filedState, game.host.user.id),
-    });
+    expect(drawing.snapshot).toEqual(filed);
     if (filedState.phase.kind !== 'roundEnd' || filedState.phase.pngEntry === null) {
       throw new Error('Expected a filed roundEnd drawing');
     }

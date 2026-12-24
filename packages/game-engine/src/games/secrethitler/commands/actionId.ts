@@ -9,7 +9,7 @@ export function secrethitlerActionId(state: SecrethitlerState): string {
   );
 }
 
-export function formatSecrethitlerActionId(
+function formatSecrethitlerActionId(
   gameSequence: number,
   phase: { readonly kind: SecrethitlerPhaseKind; readonly vetoRejected?: boolean },
   governmentCount: number,

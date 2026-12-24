@@ -156,16 +156,7 @@ export interface WorkerGameModuleDefinition<
   /** Compare only progress markers. Never send phase names or step identifiers to logs. */
   hasPhaseChanged?(previous: TState, next: TState): boolean;
   readonly quietSuccessCommands?: readonly NoInfer<TPublicCommand['type']>[];
-  readonly snapshotDelivery:
-    | { readonly kind: 'shared'; readonly projectStateForUser?: never; readonly viewCodec?: never }
-    | {
-        readonly kind: 'perViewer';
-        readonly projectStateForUser: (state: TState, userId: string) => BaseGameState<TGameType>;
-        /** Only needed when the wire view differs from authoritative state. */
-        readonly viewCodec?: GameStateCodec<BaseGameState<TGameType>>;
-        /** See `RuntimeWorkerGameModule.snapshotDelivery`. */
-        readonly replaysCurrentState?: boolean;
-      };
+  readonly replaysCurrentState?: boolean;
   readonly createConfigSchema: ZodType<TConfig>;
   readonly publicCommandSchema: ZodType<TPublicCommand>;
   readonly internalCommandSchema: ZodType<TInternalCommand>;
@@ -552,11 +543,6 @@ function buildWorkerGameModule<
     }
   };
 
-  const delivery = definition.snapshotDelivery;
-  if (delivery.viewCodec !== undefined && delivery.viewCodec.gameType !== definition.gameType) {
-    throw new Error(`Game module ${definition.gameType} declares a view codec for another game`);
-  }
-
   const parseState = (value: unknown): TState => {
     const state = engine.normalize(definition.stateCodec.parse(value));
     assertStateIdentity(state);
@@ -730,35 +716,13 @@ export function registerWorkerGameModule<
     TPublicUserStats
   >,
 ) {
-  const delivery = module.snapshotDelivery;
   const runtimeModule: RuntimeWorkerGameModule = {
     gameType: module.gameType,
     parseCreateConfig: (config) => module.parseCreateConfig(config),
     createInitialState: (config, context) => module.createInitialState(config, context),
     parseState: (value) => module.parseState(value),
     parseCommandResult: (value) => module.parseCommandResult(value),
-    snapshotDelivery:
-      delivery.kind === 'shared'
-        ? delivery
-        : {
-            kind: 'perViewer',
-            replaysCurrentState: delivery.replaysCurrentState,
-            prepare(value) {
-              const state = module.parseState(value);
-              const codec = delivery.viewCodec ?? module.stateCodec;
-              return (userId) => {
-                const view = codec.parse(delivery.projectStateForUser(state, userId));
-                if (
-                  view.gameType !== state.gameType ||
-                  view.roomCode !== state.roomCode ||
-                  view.hostUserId !== state.hostUserId
-                ) {
-                  throw new Error(`Game module ${module.gameType} produced a mismatched view`);
-                }
-                return view;
-              };
-            },
-          },
+    replaysCurrentState: module.replaysCurrentState,
     decidePublic: (state, command, context) => module.decidePublic(state, command, context),
     decideInternal: (state, command, context) => module.decideInternal(state, command, context),
     getPublicUserStats: (userId, bindings) => module.getPublicUserStats(userId, bindings),

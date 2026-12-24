@@ -14,7 +14,7 @@ import {
   type PlatformEnvironment,
 } from '@/platform/env/PlatformEnvironment';
 import { createOutboxStorage, type OutboxStorage } from '@/platform/realtime/outboxStorage';
-import { createRoomLease, RoomLinkImpl } from '@/platform/realtime/RoomLink';
+import { createRoomLease, RoomLinkImpl, type RoomStateDecoder } from '@/platform/realtime/RoomLink';
 import type { InboxWakeReason, RoomIdentity } from '@/platform/realtime/types';
 import { createSocketFactory } from '@/test-utils/fakeWebSocket';
 import {
@@ -128,6 +128,7 @@ export function closeAllLinks(): void {
 }
 
 export function createLinkHarness(options?: {
+  readonly codec?: RoomStateDecoder<TestState>;
   readonly outboxStorage?: OutboxStorage;
   readonly environment?: FakeEnvironment;
 }): LinkHarness {
@@ -150,7 +151,7 @@ export function createLinkHarness(options?: {
   const heldLabels: string[][] = [];
   let commandCounter = 0;
   const link = new RoomLinkImpl<TestState, TestCommand>({
-    codec: TEST_CODEC,
+    codec: options?.codec ?? TEST_CODEC,
     api: client,
     lease: createRoomLease(),
     socketBaseUrl: 'wss://api.test',

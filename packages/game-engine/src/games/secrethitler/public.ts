@@ -47,9 +47,8 @@ export {
   secrethitlerCompletionPayloadSchema,
   type SecrethitlerPublicStats,
 } from './publicStats';
-export { SECRETHITLER_STATE_CODEC, SECRETHITLER_VIEW_CODEC } from './state/codec';
+export { SECRETHITLER_STATE_CODEC } from './state/codec';
 export { parseSecrethitlerState } from './state/parseState';
-export { parseSecrethitlerView } from './state/parseView';
 export {
   DEFAULT_SECRETHITLER_CONFIG,
   getSecrethitlerOccupiedSeatCount,

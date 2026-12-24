@@ -2,14 +2,16 @@
 
 import {
   DRAWGUESS_CONFIG_SCHEMA,
-  DRAWGUESS_VIEW_CODEC,
+  DRAWGUESS_STATE_CODEC,
   type DrawGuessPublicCommand,
   type DrawGuessView,
   getDrawGuessUserSeat,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { drawGuessHome } from './home';
 import {
@@ -29,7 +31,7 @@ export const createDrawGuessClientModule = defineClientGameModule<
 >({
   gameType: 'drawguess',
   home: drawGuessHome.mode,
-  stateCodec: DRAWGUESS_VIEW_CODEC,
+  stateCodec: roomViewDecoder(DRAWGUESS_STATE_CODEC, projectDrawGuessStateForUser),
   navigation: drawGuessGameNavigation,
   RoomScreen: DrawGuessRoomScreen,
   config: (define) =>

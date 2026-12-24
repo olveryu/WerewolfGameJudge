@@ -5,16 +5,15 @@
 
 import type { DrawbluffView } from '@game-judge/game-engine/games/drawbluff/public';
 
-import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { ApiError } from '@/platform/http/ApiError';
 
-import { drawbluffMedia } from '../services/drawbluffMedia';
+import { type DrawbluffMedia, drawbluffMedia } from '../services/drawbluffMedia';
 import { toDrawbluffReviewDocument } from './toDrawbluffReviewDocument';
 
 /** The Drawbluff review: available to every viewer once the game ended. */
 export function createDrawbluffReview(
-  media: DrawingMediaTransport<DrawbluffView>,
+  media: DrawbluffMedia,
 ): RoomReviewContribution<DrawbluffView> {
   return {
     resolve: ({ state, roomCode }) =>

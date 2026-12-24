@@ -29,7 +29,7 @@ export {
   type DecryptoPublicStats,
   parseDecryptoPublicStats,
 } from './publicStats';
-export { DECRYPTO_STATE_CODEC, DECRYPTO_VIEW_CODEC } from './state/codec';
+export { DECRYPTO_STATE_CODEC } from './state/codec';
 export { parseDecryptoState } from './state/parseState';
 export {
   DECRYPTO_CODE_LENGTH,

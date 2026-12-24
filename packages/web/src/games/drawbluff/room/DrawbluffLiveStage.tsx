@@ -1,9 +1,6 @@
 import './stage/drawbluffStage.css';
 
-import {
-  DRAWBLUFF_REASONS,
-  type DrawbluffView,
-} from '@game-judge/game-engine/games/drawbluff/public';
+import { DRAWBLUFF_REASONS } from '@game-judge/game-engine/games/drawbluff/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 
@@ -24,7 +21,6 @@ import {
   type SeatDrawing,
   useSeatDrawingDraft,
 } from '@/features/drawing/model/useSeatDrawingDraft';
-import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
@@ -41,6 +37,7 @@ import {
 } from '../model/drawbluffOwnSubmissions';
 import { buildDrawbluffFinalRanking, buildDrawbluffRoundRanking } from '../model/drawbluffRanking';
 import { requireSeatPlayer } from '../model/drawbluffSeats';
+import type { DrawbluffMedia } from '../services/drawbluffMedia';
 import { drawbluffRenderer } from '../services/drawbluffMedia';
 import type { DrawbluffRoomScreenState } from './hooks/useDrawbluffRoomState';
 import { DrawbluffAnswerTask, type DrawbluffArtwork } from './stage/DrawbluffAnswerTask';
@@ -72,7 +69,7 @@ export function DrawbluffRoundStage({
   media,
 }: {
   readonly screen: DrawbluffRoomScreenState;
-  readonly media: DrawingMediaTransport<DrawbluffView>;
+  readonly media: DrawbluffMedia;
 }) {
   const [inputs] = useState(() => new Map<number | null, SeatDrawing>());
   const [answers] = useState(() => new Map<string, string>());
@@ -100,7 +97,7 @@ function DrawbluffLiveStage({
   setPicture,
 }: {
   readonly screen: DrawbluffRoomScreenState;
-  readonly media: DrawingMediaTransport<DrawbluffView>;
+  readonly media: DrawbluffMedia;
   readonly inputs: Map<number | null, SeatDrawing>;
   readonly answers: Map<string, string>;
   readonly picture: Picture | null;

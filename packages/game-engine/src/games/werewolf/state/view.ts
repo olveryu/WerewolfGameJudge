@@ -1,104 +1,46 @@
-import { z } from 'zod';
-
-import type { GameStateCodec } from '../../../platform/protocol/roomSnapshot';
-import { finishObject, parseObject } from '../../../platform/protocol/runtimeDecoder';
 import { isBotSeat } from '../../../platform/room/seating';
-import { stepPresentationSchema } from '../../../platform/steps';
 import { GameStatus } from '../domain/models/GameStatus';
 import { readArmedDeadline, retryDecisionId } from '../domain/phaseExpiry';
 import { getWerewolfUserSeat } from '../domain/playerHelpers';
 import type { GameState, SheriffElectionState } from '../domain/protocol/types';
 import { getWerewolfNightReview, type WerewolfNightReview } from '../domain/review/nightReview';
-import { getSheriffVoteProgress } from '../domain/review/sheriffElectionRecord';
+import {
+  getSheriffVoteProgress,
+  type SheriffVoteProgress,
+} from '../domain/review/sheriffElectionRecord';
 import { deriveSheriffSection } from '../domain/review/sheriffSection';
-import { getWerewolfNightProgress, projectWerewolfStep } from '../domain/stepProjection';
+import {
+  getWerewolfNightProgress,
+  projectWerewolfStep,
+  type WerewolfNightProgress,
+  type WerewolfStepView,
+} from '../domain/stepProjection';
 import { buildWerewolfViewModel, type WerewolfViewer } from '../domain/visibility';
-import { isValidRoleId } from '../roles/catalog';
-import { getWerewolfDaytimeAnnouncements } from '../roles/daytimeAnnouncements';
-import { deathCause } from '../roles/nightState';
-import { getWerewolfPersonalDaytimeViews } from '../roles/personalDaytimeViews';
-import { parseWerewolfRoomFields } from './parseState';
+import {
+  getWerewolfDaytimeAnnouncements,
+  type WerewolfDaytimeAnnouncement,
+} from '../roles/daytimeAnnouncements';
+import {
+  getWerewolfPersonalDaytimeViews,
+  type WerewolfPersonalDaytimeView,
+} from '../roles/personalDaytimeViews';
 
-const seat = z.int().nonnegative();
-const text = z.string();
-const role = text.refine(isValidRoleId);
-const perspective = z.strictObject({
-  seat: seat.nullable(),
-  step: stepPresentationSchema.nullable(),
-  wolfPackSeats: z.array(seat).readonly().nullable(),
-  seatStatuses: z.record(
-    text.regex(/^(0|[1-9]\d*)$/),
-    z.discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('ready') }),
-      z.strictObject({ kind: z.literal('vote'), label: text }),
-    ]),
-  ),
-  canAcknowledgeBots: z.boolean(),
-  progressKind: z.enum(['vote', 'confirmation']).nullable(),
-  personalDaytimeViews: z.array(
-    z.strictObject({ key: text, label: text, prompt: text, title: text, text }),
-  ),
-});
-const report: z.ZodType<Omit<WerewolfNightReview, 'sheriff'>> = z.strictObject({
-  bottomCards: z.array(role),
-  lines: z.array(
-    z.discriminatedUnion('kind', [
-      z.strictObject({
-        kind: z.literal('action'),
-        stepId: text,
-        seat,
-        roleId: role,
-        subject: text,
-        phrase: text,
-        result: text.nullable(),
-      }),
-      z.strictObject({ kind: z.literal('explanation'), stepId: text.nullable(), text }),
-    ]),
-  ),
-  identities: z.array(
-    z.strictObject({
-      seat,
-      roleId: role.nullable(),
-      isEmptySeat: z.boolean(),
-      isAlive: z.boolean(),
-    }),
-  ),
-  deaths: z.array(
-    z.strictObject({
-      seat,
-      reason: deathCause.nullable(),
-      note: z
-        .discriminatedUnion('kind', [
-          z.strictObject({ kind: z.literal('wolfVotes'), votes: seat }),
-          z.strictObject({ kind: z.literal('poisonedBy'), actorRoleId: role }),
-        ])
-        .nullable(),
-    }),
-  ),
-});
-const display = z.strictObject({
-  perspectives: z.array(perspective).min(1),
-  progress: z.strictObject({ current: seat, total: seat, label: text }).nullable(),
-  deadlineAt: z.int().nonnegative().nullable(),
-  retryDecisionId: text.min(1).max(64).optional(),
-  announcements: z.array(
-    z.strictObject({
-      key: text,
-      title: text,
-      timing: z.enum(['beforeSheriff', 'daySpeech', 'exileVote']),
-      timingLabel: text,
-      message: text,
-    }),
-  ),
-  voteProgress: z
-    .strictObject({ submittedCount: seat, eligibleCount: seat, pendingSeats: z.array(seat) })
-    .nullable(),
-  report: report.nullable(),
-});
+interface SeatPerspective extends WerewolfStepView {
+  readonly seat: number | null;
+  readonly personalDaytimeViews: readonly WerewolfPersonalDaytimeView[];
+}
 
-/** One authenticated viewer's snapshot. The night plan and resolution never cross the wire. */
+/** The display model is derived locally, not another wire format. */
 export type WerewolfView = Omit<GameState, 'nightState' | 'deathReasons' | 'bottomCards'> & {
-  readonly display: z.infer<typeof display>;
+  readonly display: {
+    readonly perspectives: readonly SeatPerspective[];
+    readonly progress: WerewolfNightProgress | null;
+    readonly deadlineAt: number | null;
+    readonly retryDecisionId?: string;
+    readonly announcements: readonly WerewolfDaytimeAnnouncement[];
+    readonly voteProgress: SheriffVoteProgress | null;
+    readonly report: Omit<WerewolfNightReview, 'sheriff'> | null;
+  };
 };
 
 function electionFor(election: SheriffElectionState | undefined, visible: ReadonlySet<number>) {
@@ -133,7 +75,7 @@ function reviewFor(state: GameState, isHost: boolean, mySeat: number | null) {
   return review;
 }
 
-/** Crop private facts before returning any sync, broadcast or command result. */
+/** Derive only the facts used by this viewer’s room UI. */
 export function projectWerewolfStateForUser(state: GameState, userId: string): WerewolfView {
   const isHost = state.hostUserId === userId;
   const mySeat = getWerewolfUserSeat(state, userId);
@@ -152,7 +94,7 @@ export function projectWerewolfStateForUser(state: GameState, userId: string): W
   const perspectives = seats.map((seat) => ({
     seat,
     ...projectWerewolfStep(state, seat, isHost),
-    personalDaytimeViews: [...getWerewolfPersonalDaytimeViews(state, seat)],
+    personalDaytimeViews: getWerewolfPersonalDaytimeViews(state, seat),
   }));
   const election = state.sheriffElection;
   const armed = readArmedDeadline(state);
@@ -202,15 +144,13 @@ export function projectWerewolfStateForUser(state: GameState, userId: string): W
             (entry) => isHost || entry.timing === 'beforeSheriff',
           )
         : [],
-      voteProgress: voteProgress
-        ? { ...voteProgress, pendingSeats: [...voteProgress.pendingSeats] }
-        : null,
+      voteProgress: voteProgress ?? null,
       report: reviewFor(state, isHost, mySeat),
     },
   };
 }
 
-/** Select an existing projection; never recalculate private decisions in the browser. */
+/** Select a seat from the local projection. */
 export function readWerewolfView(state: WerewolfView, viewer: WerewolfViewer) {
   const selected = state.display.perspectives.find((entry) => entry.seat === viewer.seat);
   if (!selected) throw new Error('[FAIL-FAST] Missing werewolf viewer presentation');
@@ -223,30 +163,3 @@ export function readWerewolfReview(state: WerewolfView): WerewolfNightReview {
   const sheriff = deriveSheriffSection(state, state.display.voteProgress);
   return { ...state.display.report, ...(sheriff === undefined ? {} : { sheriff }) };
 }
-
-export const WEREWOLF_VIEW_CODEC = {
-  gameType: 'werewolf',
-  parse(value: unknown): WerewolfView {
-    const raw = parseObject(value, 'WerewolfView');
-    const parsed = finishObject(
-      raw,
-      { ...parseWerewolfRoomFields(raw), display: display.parse(raw.display) },
-      'WerewolfView',
-    );
-    const visible = new Set(parsed.display.perspectives.map((view) => view.seat));
-    const election = parsed.sheriffElection;
-    if (
-      (election?.phase === 'registration' &&
-        election.registeredSeats.some((seat) => !visible.has(seat))) ||
-      ((election?.phase === 'firstVote' || election?.phase === 'runoffVote') &&
-        Object.keys(election.ballots).some((seat) => !visible.has(Number(seat)))) ||
-      visible.size !== parsed.display.perspectives.length ||
-      Object.values(parsed.players).some(
-        (player) => player?.role != null && !visible.has(player.seat),
-      )
-    ) {
-      throw new Error('[FAIL-FAST] Invalid werewolf viewer seats');
-    }
-    return parsed;
-  },
-} satisfies GameStateCodec<WerewolfView>;

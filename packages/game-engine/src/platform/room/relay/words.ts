@@ -110,31 +110,13 @@ export function relayDealRejection(
   return null;
 }
 
-export function assertRelayWords(
-  state: RelayWordState & { readonly stepIndex: number },
-  accepts: (word: string) => boolean,
-  isView: boolean,
-): void {
+export function assertRelayWords(state: RelayWordState, accepts: (word: string) => boolean): void {
   const { wordSource, numberOfPlayers } = state.config;
   if (state.dealFailed && state.phase !== 'lobby') throw new Error('Stale relay deal failure');
   if (state.phase === 'dealing' && (wordSource === 'free' || !state.roundId))
     throw new Error('Relay deal requires a word bank and round identity');
   const needsWords = state.phase !== 'lobby' && state.phase !== 'dealing' && wordSource !== 'free';
-  if (isView && needsWords && state.stepIndex === 0 && state.phase !== 'transition') {
-    const visible = state.promptWords.filter((word) => word !== '');
-    if (
-      state.promptWords.length !== numberOfPlayers * DRAWING_WORD_CHOICE_COUNT ||
-      !validWords(visible, accepts)
-    )
-      throw new Error('Invalid private relay prompts');
-    for (let seat = 0; seat < numberOfPlayers; seat++) {
-      const length = relayPromptChoices(state, seat, 0).length;
-      if (length !== 0 && length !== DRAWING_WORD_CHOICE_COUNT)
-        throw new Error('Incomplete private relay prompts');
-    }
-    return;
-  }
-  const expected = needsWords && !isView ? numberOfPlayers * DRAWING_WORD_CHOICE_COUNT : 0;
+  const expected = needsWords ? numberOfPlayers * DRAWING_WORD_CHOICE_COUNT : 0;
   if (state.promptWords.length !== expected || !validWords(state.promptWords, accepts))
     throw new Error('Invalid relay prompt words');
 }
@@ -145,7 +127,7 @@ export function relayPromptChoices(state: RelayWordState, seat: number, stepInde
   return state.promptWords.slice(start, start + DRAWING_WORD_CHOICE_COUNT).filter(Boolean);
 }
 
-/** Keep entry counts for progress, but never broadcast another seat's unrevealed work. */
+/** Keep progress counts without displaying another seat's unrevealed work. */
 export function projectRelayWork<TEntry>(
   state: RelayWordState & {
     readonly roster: RosterMap<SeatOccupant>;

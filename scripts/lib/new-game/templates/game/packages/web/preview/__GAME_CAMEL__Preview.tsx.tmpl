@@ -152,7 +152,7 @@ function __GAME_PASCAL__PreviewScreen({
         initialState: readScenario(phase),
         identity: { room, userId: viewer },
         engine: __GAME_CAMEL__Engine,
-        // The worker broadcasts this game's state unprojected; mirror projectStateForUser once it has one.
+        // Mirror the client module's local display projection here if one is needed.
         project: (state) => state,
       }),
     [phase, viewer],

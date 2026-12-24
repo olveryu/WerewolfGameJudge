@@ -1,12 +1,14 @@
-import { AVALON_STATE_CODEC, AVALON_VIEW_CODEC } from '../state/codec';
+import { AVALON_STATE_CODEC } from '../state/codec';
 import type { AvalonState } from '../state/types';
 import { projectAvalonStateForUser } from '../state/view';
 import { game } from './avalonGameDriver';
 import { viewNight } from './avalonNightDriver';
 
 function read(state: AvalonState, userId: string) {
-  const view = projectAvalonStateForUser(state, userId);
-  return AVALON_VIEW_CODEC.parse(JSON.parse(JSON.stringify(view)));
+  return projectAvalonStateForUser(
+    AVALON_STATE_CODEC.parse(JSON.parse(JSON.stringify(state))),
+    userId,
+  );
 }
 
 it('keeps the host and spectators out of private night confirmations and rejects mixed snapshots', () => {
@@ -26,15 +28,10 @@ it('keeps the host and spectators out of private night confirmations and rejects
     expect(view.myRole).toBe(id === 'watcher' ? null : table.state.roles[view.mySeat ?? 0]);
     if (id !== 'host' || !table.evilSeats().includes(0)) {
       expect(view).toMatchObject({ step: null, evilPeers: null, nightConfirmedSeats: [] });
-      expect(() => AVALON_VIEW_CODEC.parse({ ...view, step: actor.step })).toThrow();
     }
   }
-  expect(() => AVALON_VIEW_CODEC.parse(table.state)).toThrow();
   expect(() => AVALON_STATE_CODEC.parse(actor)).toThrow();
-  expect(() => AVALON_VIEW_CODEC.parse({ ...actor, roles: table.state.roles })).toThrow();
-  expect(() =>
-    AVALON_VIEW_CODEC.parse({ ...actor, step: { ...actor.step, records: {} } }),
-  ).toThrow();
+  expect(actor.step).not.toHaveProperty('records');
 });
 
 it.each(['public', 'secret'] as const)(
@@ -68,11 +65,6 @@ it.each(['public', 'secret'] as const)(
     const revealed = voteMode === 'public' ? table.state.questHistory[0]?.ballots : null;
     expect(ended.questHistory[0]?.ballots).toEqual(revealed);
     expect(ended.roundHistory[0]?.proposals[0]?.ballots).toEqual(revealed);
-    if (voteMode === 'secret') {
-      expect(() =>
-        AVALON_VIEW_CODEC.parse({ ...ended, questHistory: table.state.questHistory }),
-      ).toThrow();
-    }
   },
 );
 
@@ -92,7 +84,6 @@ it('restores the current nomination only and never invents ballots for automatic
     table.settleVote();
     const next = read(table.state, table.leaderUser());
     expect(next.actionId).not.toBe(actionId);
-    expect(() => AVALON_VIEW_CODEC.parse({ ...next, actionId })).toThrow();
     expect(next.preselectedSeats).toEqual([]);
     expect(next.roundHistory[0]?.proposals.at(-1)?.teamSeats).toEqual([2, 3]);
   }

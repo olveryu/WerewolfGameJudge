@@ -56,7 +56,7 @@ export {
   avalonPublicStatsSchema,
   parseAvalonPublicStats,
 } from './publicStats';
-export { AVALON_STATE_CODEC, AVALON_VIEW_CODEC } from './state/codec';
+export { AVALON_STATE_CODEC } from './state/codec';
 export { parseAvalonState } from './state/parseState';
 export { getAvalonRoleDisplayName } from './state/roleNames';
 export {
@@ -118,9 +118,4 @@ export {
   isValidAvalonConfig,
   parseAvalonRoleId,
 } from './state/types';
-export {
-  type AvalonView,
-  getAvalonActingView,
-  parseAvalonView,
-  projectAvalonStateForUser,
-} from './state/view';
+export { type AvalonView, getAvalonActingView, projectAvalonStateForUser } from './state/view';

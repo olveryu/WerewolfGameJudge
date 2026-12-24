@@ -96,7 +96,7 @@ const deathEffect = z.discriminatedUnion('kind', [
     scope: z.strictObject({ cause: attackCause, target: seat }),
   }),
 ]);
-export const deathCause = z.union([attackCause, linkCause, z.literal('reflection')]);
+const deathCause = z.union([attackCause, linkCause, z.literal('reflection')]);
 const resolution = z.strictObject({
   deaths: z.array(seat),
   causes: z.record(seatKey, z.array(deathCause).min(1)),

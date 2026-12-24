@@ -248,6 +248,9 @@ describe('Pictionary current persisted relay state', () => {
     expect(uploaded.status).toBe(200);
     const result = parseRoomCommandResult(await uploaded.json(), PICTIONARY_STATE_CODEC);
     if (result.kind !== 'committed') throw new Error(result.reason);
+    expect(result.snapshot).toEqual(
+      await stub.getSnapshot({ ...room, creationId: 'pictionary-media-bot-control' }),
+    );
     expect(result.snapshot.state.chains.flatMap((chain) => chain.entries)).toContainEqual(
       expect.objectContaining({ kind: 'drawing', authorSeat: 0, id: reservation.entryId }),
     );

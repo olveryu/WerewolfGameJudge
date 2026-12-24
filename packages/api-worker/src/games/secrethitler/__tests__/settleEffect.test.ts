@@ -1,8 +1,9 @@
-import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerNightParticipants,
+  projectSecrethitlerStateForUser,
   SECRETHITLER_NIGHT_VIEW_ACTION_KEY,
-  SECRETHITLER_VIEW_CODEC,
+  SECRETHITLER_STATE_CODEC,
+  secrethitlerActionId,
   type SecrethitlerEffect,
   type SecrethitlerInternalCommand,
   type SecrethitlerPublicCommand,
@@ -12,6 +13,8 @@ import { createRoomCommandResult } from '@game-judge/game-engine/platform/protoc
 import { env } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import { checkSettleArming } from '../../../../test/settleArming';
 import type { WorkerEffectContext } from '../../../platform/gameModules/workerModule';
 import { handleSecrethitlerEffect, secrethitlerEffectSchema } from '../effects';
@@ -102,18 +105,48 @@ function armedVote() {
   return { state, effect: armed[0] };
 }
 
-it('projects the current vote independently for host and spectator, including on replay', () => {
-  const { state } = armedVote();
-  const delivery = secrethitlerWorkerModule.snapshotDelivery;
-  if (delivery.kind !== 'perViewer') throw new Error('Expected viewer delivery');
-  expect(delivery.replaysCurrentState).toBe(true);
-  const read = (userId: string) =>
-    SECRETHITLER_VIEW_CODEC.parse(delivery.projectStateForUser(state, userId));
-  expect(read('host').model.myVote).toBe('ja');
-  const spectator = read('spectator');
+it('derives distinct host and spectator views from the same voting state', () => {
+  const state = SECRETHITLER_STATE_CODEC.parse(armedVote().state);
+  expect(projectSecrethitlerStateForUser(state, 'host').model.myVote).toBe('ja');
+  const spectator = projectSecrethitlerStateForUser(state, 'spectator');
   expect(spectator.controlled).toEqual([]);
   expect(spectator.model.myVote).toBeNull();
   expect(spectator.phase).not.toHaveProperty('votes');
+});
+
+it('replays a lobby command with the current deal', async ({ onTestFinished }) => {
+  onTestFinished(deleteCurrentRoomAlarms);
+  const stub = env.GAME_ROOM.get(env.GAME_ROOM.newUniqueId());
+  const identity = { roomId: stub.id.toString(), roomCode: '6732', creationId: 'sh-replay' };
+  const hostUserId = 'sh-host';
+  await env.DB.prepare('INSERT INTO users (id) VALUES (?)').bind(hostUserId).run();
+  await initializeTestRoom(stub, {
+    ...identity,
+    gameType: 'secrethitler',
+    hostUserId,
+    config: { numberOfPlayers: 5, voteMode: 'public' },
+  });
+  const send = (command: SecrethitlerPublicCommand) =>
+    stub.dispatchUserCommand({
+      ...identity,
+      commandId: command.type,
+      command,
+      actorUserId: hostUserId,
+      controlledSeat: null,
+    });
+  const take = { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } } as const;
+  await send(take);
+  await send({ type: 'room.seat.fillBots' });
+  const deal = await send({ type: 'secrethitler.roles.assign' });
+  if (deal.kind !== 'decided' || deal.result.kind !== 'committed') throw new Error('Deal failed');
+  expect(deal.result.snapshot).toEqual(await stub.getSnapshot(identity));
+  const replay = await send(take);
+  if (replay.kind !== 'decided' || replay.result.kind !== 'committed') {
+    throw new Error('Missing replay');
+  }
+  expect(replay.isReplay).toBe(true);
+  expect(replay.result.snapshot).toEqual(deal.result.snapshot);
+  expect(SECRETHITLER_STATE_CODEC.parse(replay.result.snapshot.state).phase.kind).toBe('viewing');
 });
 
 function settleContext(state: SecrethitlerState, nowMs: number) {

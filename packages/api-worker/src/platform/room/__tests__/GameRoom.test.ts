@@ -3,7 +3,6 @@
 import { DEFAULT_SPOTMATCH_CONFIG } from '@game-judge/game-engine/games/spotmatch/public';
 import {
   WEREWOLF_STATE_CODEC,
-  WEREWOLF_VIEW_CODEC,
   type WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
@@ -104,7 +103,7 @@ function requireCommitted(result: DispatchRoomResult) {
       ...result.result,
       snapshot: {
         ...result.result.snapshot,
-        state: WEREWOLF_VIEW_CODEC.parse(result.result.snapshot.state),
+        state: WEREWOLF_STATE_CODEC.parse(result.result.snapshot.state),
       },
     },
   };
@@ -592,7 +591,7 @@ describe('GameRoom command receipts', () => {
     expect(late.isReplay).toBe(true);
     expect(late.result.commandId).toBe(request.commandId);
     expect(late.result.snapshot).toEqual(left.result.snapshot);
-    expect(late.result.snapshot.state.display.perspectives.map(({ seat }) => seat)).toEqual([null]);
+    expect(late.result.snapshot.state.roster).not.toHaveProperty('0');
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(3);
     await runInDurableObject(stub, (_instance, state) => {
       expect(
@@ -980,7 +979,7 @@ describe('GameRoom command receipts', () => {
     },
   );
 
-  it('delivers separate seated and observer projections at the command revision', async () => {
+  it('delivers the same committed snapshot to the seated player and observer', async () => {
     const stub = getStub();
     await initialize(stub);
     await runInDurableObject(stub, async (instance: GameRoom, state) => {
@@ -1004,18 +1003,8 @@ describe('GameRoom command receipts', () => {
             snapshot: receipt.result.snapshot,
           },
         ]);
-        expect(
-          receipt.result.snapshot.state.display.perspectives.map((entry) => entry.seat),
-        ).toEqual([0]);
-        expect(player.messages).toHaveLength(1);
-        expect(parseServerFrame(player.messages[0], WEREWOLF_VIEW_CODEC)).toMatchObject({
-          type: 'STATE_UPDATE',
-          commandType: null,
-          snapshot: {
-            revision: receipt.result.snapshot.revision,
-            state: { display: { perspectives: [{ seat: null }] } },
-          },
-        });
+        expect(player.messages).toEqual(host.messages);
+        expect(receipt.result.snapshot.state.roster[0]).toMatchObject({ userId: 'host-1' });
       } finally {
         host.client.close();
         player.client.close();
@@ -1051,7 +1040,7 @@ describe('GameRoom command receipts', () => {
         JSON.stringify(createSyncFrame('sync-request-1', null)),
       );
       await settle();
-      const frame = parseServerFrame(socket.messages.at(-1), WEREWOLF_VIEW_CODEC);
+      const frame = parseServerFrame(socket.messages.at(-1), WEREWOLF_STATE_CODEC);
       expect(frame).toMatchObject({
         type: 'SYNC_RESULT',
         requestId: 'sync-request-1',
@@ -1073,7 +1062,7 @@ describe('GameRoom command receipts', () => {
         JSON.stringify(createSyncFrame('sync-request-2', 1)),
       );
       await settle();
-      expect(parseServerFrame(socket.messages.at(-1), WEREWOLF_VIEW_CODEC)).toEqual({
+      expect(parseServerFrame(socket.messages.at(-1), WEREWOLF_STATE_CODEC)).toEqual({
         type: 'SYNC_RESULT',
         requestId: 'sync-request-2',
         outcome: 'current',
@@ -1145,7 +1134,7 @@ describe('GameRoom command receipts', () => {
 
     socket.send(JSON.stringify(createSyncFrame('account-independent-sync', null)));
     await received(1);
-    const parsed = frames.map((frame) => parseServerFrame(frame, WEREWOLF_VIEW_CODEC));
+    const parsed = frames.map((frame) => parseServerFrame(frame, WEREWOLF_STATE_CODEC));
     expect(parsed[0]).toMatchObject({
       type: 'SYNC_RESULT',
       requestId: 'account-independent-sync',

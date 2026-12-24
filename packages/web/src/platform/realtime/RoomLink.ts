@@ -2,7 +2,7 @@
  * RoomLink — one room, one identity, one epoch at a time.
  *
  * Composes `LinkRuntime` (socket + status) and `CommandOutbox` (commands) and owns the
- * authoritative room snapshot. Every inbound snapshot — sync result, broadcast or committed
+ * current viewer's room snapshot. Every inbound snapshot — sync result, broadcast or committed
  * command — converges through one revision rule. Identity mismatches and revision conflicts are
  * protocol errors that close the link.
  */
@@ -60,8 +60,39 @@ export function createRoomLease(): RoomLease {
   };
 }
 
+/** Decode the shared state for the identity bound to one connection epoch. */
+export interface RoomStateDecoder<TView extends BaseGameState<string>> {
+  readonly gameType: TView['gameType'];
+  parse(value: unknown, userId: string): TView;
+}
+
+/** Validate the wire state before deriving the local display model. */
+export function roomViewDecoder<
+  TState extends BaseGameState<string>,
+  TView extends BaseGameState<TState['gameType']>,
+>(
+  codec: GameStateCodec<TState>,
+  project: (state: TState, userId: string) => TView,
+): RoomStateDecoder<TView> {
+  return {
+    gameType: codec.gameType,
+    parse(value, userId) {
+      const state = codec.parse(value);
+      const view = project(state, userId);
+      if (
+        view.gameType !== state.gameType ||
+        view.roomCode !== state.roomCode ||
+        view.hostUserId !== state.hostUserId
+      ) {
+        throw new Error(`Room view identity mismatch for ${codec.gameType}`);
+      }
+      return view;
+    },
+  };
+}
+
 export interface RoomLinkOptions<TState extends BaseGameState<string>> {
-  readonly codec: GameStateCodec<TState>;
+  readonly codec: RoomStateDecoder<TState>;
   readonly api: ApiClient;
   readonly lease: RoomLease;
   readonly socketBaseUrl: string;
@@ -248,7 +279,10 @@ export class RoomLinkImpl<
 
     const channel = new SocketChannel<TState>({
       baseUrl: options.socketBaseUrl,
-      codec: options.codec,
+      codec: {
+        gameType: options.codec.gameType,
+        parse: (value) => options.codec.parse(value, identity.userId),
+      },
       accessToken: () => readAccessToken(options.api),
       createSocket: options.createSocket,
       events: {

@@ -169,7 +169,7 @@ function assertRound(state: PictionaryState): void {
   });
 }
 
-export function normalizePictionaryState(state: PictionaryState, isView = false): PictionaryState {
+export function normalizePictionaryState(state: PictionaryState): PictionaryState {
   if (state.gameType !== PICTIONARY_GAME_TYPE) {
     throw new Error(`Pictionary gameType must be ${PICTIONARY_GAME_TYPE}`);
   }
@@ -184,7 +184,7 @@ export function normalizePictionaryState(state: PictionaryState, isView = false)
   }
   assertSafeTimestamp(state.deadlineAt, 'Pictionary deadlineAt');
   assertSeats(state);
-  assertRelayWords(state, isValidPictionaryText, isView);
+  assertRelayWords(state, isValidPictionaryText);
   if (
     state.revealSettlementPending &&
     state.phase !== 'answering' &&

@@ -2,9 +2,7 @@
 
 import {
   parseSecrethitlerPublicStats,
-  projectSecrethitlerStateForUser,
   SECRETHITLER_STATE_CODEC,
-  SECRETHITLER_VIEW_CODEC,
   secrethitlerEngine,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
@@ -23,12 +21,7 @@ export const secrethitlerWorkerModule = defineWorkerGameModule({
   gameType: 'secrethitler',
   engine: secrethitlerEngine,
   stateCodec: SECRETHITLER_STATE_CODEC,
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: SECRETHITLER_VIEW_CODEC,
-    projectStateForUser: projectSecrethitlerStateForUser,
-    replaysCurrentState: true,
-  },
+  replaysCurrentState: true,
   createConfigSchema: secrethitlerCreateConfigSchema,
   publicCommandSchema: secrethitlerPublicCommandSchema,
   internalCommandSchema: secrethitlerInternalCommandSchema,

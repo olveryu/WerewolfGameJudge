@@ -2,7 +2,6 @@
 
 import {
   parseSpotmatchPublicStats,
-  projectSpotmatchStateForUser,
   SPOTMATCH_STATE_CODEC,
   spotmatchEngine,
 } from '@game-judge/game-engine/games/spotmatch/public';
@@ -21,7 +20,6 @@ export const spotmatchWorkerModule = defineWorkerGameModule({
   engine: spotmatchEngine,
   stateCodec: SPOTMATCH_STATE_CODEC,
   quietSuccessCommands: ['spotmatch.card.claim'],
-  snapshotDelivery: { kind: 'perViewer', projectStateForUser: projectSpotmatchStateForUser },
   createConfigSchema: spotmatchCreateConfigSchema,
   publicCommandSchema: spotmatchPublicCommandSchema,
   internalCommandSchema: spotmatchInternalCommandSchema,

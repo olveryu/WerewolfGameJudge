@@ -97,7 +97,6 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       resolveGameModule: this.#gameModuleResolver,
     });
     this.#gateway = new RoomGateway(ctx, env, {
-      resolveGameModule: this.#gameModuleResolver,
       readSnapshot: () => (this.#isStorageDeleted ? null : this.#roomState.readSnapshot()),
       readRoomIdentity: () => {
         if (this.#isStorageDeleted) return null;
@@ -158,7 +157,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     if (command.actorUserId.length === 0) {
       throw new Error('dispatchUserCommand.actorUserId must be non-empty');
     }
-    const dispatch = toRpcResult(
+    return toRpcResult(
       await this.#dispatchExternal(command, {
         roomCode: command.roomCode,
         commandId: command.commandId,
@@ -167,14 +166,6 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         command: command.command,
       }),
     );
-    if (dispatch.kind !== 'decided' || dispatch.result.kind !== 'committed') return dispatch;
-    return {
-      ...dispatch,
-      result: {
-        ...dispatch.result,
-        snapshot: this.#gateway.projectSnapshot(dispatch.result.snapshot, command.actorUserId),
-      },
-    };
   }
 
   async dispatchInternalCommand(command: DispatchInternalRoomCommand): Promise<DispatchRoomResult> {

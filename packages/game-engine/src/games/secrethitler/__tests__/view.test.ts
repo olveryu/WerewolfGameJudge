@@ -1,19 +1,17 @@
 import { secrethitlerActionId } from '../commands/actionId';
-import { SECRETHITLER_STATE_CODEC, SECRETHITLER_VIEW_CODEC } from '../state/codec';
+import { SECRETHITLER_STATE_CODEC } from '../state/codec';
 import type { SecrethitlerState } from '../state/types';
 import { projectSecrethitlerStateForUser } from '../state/view';
 import { confirmResult, eligibleChancellors, enterElection, game } from './secrethitlerDriver';
 
 function read(state: SecrethitlerState, userId: string) {
-  const view = projectSecrethitlerStateForUser(state, userId);
-  const wire = JSON.stringify(view);
-  expect(JSON.stringify(projectSecrethitlerStateForUser(state, userId))).toBe(wire);
-  const parsed = SECRETHITLER_VIEW_CODEC.parse(JSON.parse(wire));
-  expect(parsed).toEqual(view);
-  return parsed;
+  const shared = SECRETHITLER_STATE_CODEC.parse(JSON.parse(JSON.stringify(state)));
+  const view = projectSecrethitlerStateForUser(shared, userId);
+  expect(view).toEqual(projectSecrethitlerStateForUser(state, userId));
+  return view;
 }
 
-it('keeps authority, private panels and unrevealed identities out of other users’ snapshots', () => {
+it('keeps private panels and unrevealed identities out of other users’ display models', () => {
   const current = game(5);
   current.send({ type: 'secrethitler.roles.assign' });
   const { state } = current.session;
@@ -24,15 +22,9 @@ it('keeps authority, private panels and unrevealed identities out of other users
   expect(host.controlled).toEqual([]);
   expect(host.model.seats.every(({ identity }) => identity === null)).toBe(true);
   expect(() => SECRETHITLER_STATE_CODEC.parse(host)).toThrow();
-  for (const malformed of [
-    state,
-    { ...host, policyDeck: [] },
-    { ...host, phase: { ...host.phase, hand: [] } },
-    { ...host, model: { ...host.model, myHand: ['fascist', 'liberal'] } },
-    { ...spectator, model: host.model },
-    { ...spectator, controlled: [host.model] },
-  ])
-    expect(() => SECRETHITLER_VIEW_CODEC.parse(malformed)).toThrow();
+  expect(host).not.toHaveProperty('policyDeck');
+  expect(host.phase).not.toHaveProperty('hand');
+  expect(spectator.controlled).toEqual([]);
 });
 
 it.each(['public', 'secret'] as const)(
@@ -80,11 +72,5 @@ it.each(['public', 'secret'] as const)(
     const government = next.model.history.governments[0];
     expect(government?.votes === null).toBe(voteMode === 'secret');
     expect(government?.voteCounts).toEqual({ ja: 1, nein: 4 });
-    if (voteMode === 'secret') {
-      const history = { ...next.model.history, governments: [{ ...government, votes: [] }] };
-      expect(() =>
-        SECRETHITLER_VIEW_CODEC.parse({ ...next, model: { ...next.model, history } }),
-      ).toThrow();
-    }
   },
 );

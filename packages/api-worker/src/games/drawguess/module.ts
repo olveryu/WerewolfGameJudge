@@ -2,10 +2,8 @@
 
 import {
   DRAWGUESS_STATE_CODEC,
-  DRAWGUESS_VIEW_CODEC,
   drawGuessEngine,
   parseDrawGuessPublicStats,
-  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
@@ -30,12 +28,7 @@ export const drawGuessWorkerModule = defineWorkerGameModule({
     'drawguess.guess.submit',
     'drawguess.reaction.send',
   ],
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: DRAWGUESS_VIEW_CODEC,
-    projectStateForUser: projectDrawGuessStateForUser,
-    replaysCurrentState: true,
-  },
+  replaysCurrentState: true,
   createConfigSchema: drawGuessCreateConfigSchema,
   publicCommandSchema: drawGuessPublicCommandSchema,
   internalCommandSchema: drawGuessInternalCommandSchema,

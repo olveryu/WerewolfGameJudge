@@ -10,10 +10,7 @@ import type {
 } from '@game-judge/game-engine/platform/engine';
 import type { RoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import type {
-  BaseGameState,
-  RoomSnapshot,
-} from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 
 import type { Env } from '../../env';
 
@@ -82,18 +79,8 @@ export interface RuntimeWorkerGameModule {
   parseCreateConfig(config: unknown): RuntimeConfigResult;
   createInitialState(config: unknown, context: CreateGameContext): RuntimeCreateResult;
   parseState(value: unknown): BaseGameState<GameType>;
-  readonly snapshotDelivery:
-    | { readonly kind: 'shared' }
-    | {
-        readonly kind: 'perViewer';
-        /**
-         * A repeated command answers with the room as it is now instead of the recorded snapshot,
-         * for a game that takes private information back during a round: the recorded one would be
-         * projected by the rights its viewer held then.
-         */
-        readonly replaysCurrentState?: boolean;
-        prepare(state: BaseGameState<GameType>): (userId: string) => BaseGameState<GameType>;
-      };
+  /** Attach current state to the recorded outcome without deciding the command again. */
+  readonly replaysCurrentState?: boolean;
   parseCommandResult(value: unknown): RoomCommandResult<BaseGameState<GameType>>;
   decidePublic(state: unknown, command: unknown, context: CommandContext): RuntimeDecision;
   decideInternal(state: unknown, command: unknown, context: CommandContext): RuntimeDecision;
@@ -111,13 +98,3 @@ export interface RuntimeWorkerGameModule {
 }
 
 export type WorkerGameModuleResolver = (gameType: GameType) => RuntimeWorkerGameModule;
-
-export function projectSnapshotForUser(
-  delivery: RuntimeWorkerGameModule['snapshotDelivery'],
-  snapshot: RoomSnapshot<BaseGameState<GameType>>,
-  userId: string,
-) {
-  return delivery.kind === 'shared'
-    ? snapshot
-    : { ...snapshot, state: delivery.prepare(snapshot.state)(userId) };
-}

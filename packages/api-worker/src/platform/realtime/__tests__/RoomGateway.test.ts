@@ -3,7 +3,6 @@
 import {
   type GameTemplate,
   WEREWOLF_STATE_CODEC,
-  WEREWOLF_VIEW_CODEC,
   werewolfEngine,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
@@ -19,7 +18,6 @@ import * as Sentry from '@sentry/cloudflare';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../../../env';
-import { getWorkerGameModule } from '../../../games/catalog';
 import type { CommandDispatch } from '../../commands/CommandPipeline';
 import type { DispatchRoomCommand, RoomInstanceIdentity } from '../../room/types';
 import { MAX_PENDING_COMMANDS_PER_SOCKET, RoomGateway, type RoomGatewayDeps } from '../RoomGateway';
@@ -119,7 +117,6 @@ function createGateway(
     CF_VERSION_METADATA: { id: 'test-deployment' },
   } as unknown as Env;
   const deps: RoomGatewayDeps = {
-    resolveGameModule: getWorkerGameModule,
     readSnapshot: () => null,
     readRoomIdentity: () => IDENTITY,
     dispatchCommand: async (request) => {
@@ -168,7 +165,7 @@ describe('RoomGateway COMMAND', () => {
     );
 
     await waitFor('COMMAND_RESULT', () => sender.messages.length === 1);
-    expect(parseServerFrame(JSON.parse(sender.messages[0]), WEREWOLF_VIEW_CODEC)).toMatchObject({
+    expect(parseServerFrame(JSON.parse(sender.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject({
       type: 'COMMAND_RESULT',
       commandId: 'cmd-1',
       outcome: 'decided',
@@ -202,7 +199,7 @@ describe('RoomGateway COMMAND', () => {
     );
 
     await waitFor('COMMAND_RESULT', () => socket.messages.length === 1);
-    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_VIEW_CODEC)).toEqual({
+    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_STATE_CODEC)).toEqual({
       type: 'COMMAND_RESULT',
       commandId: 'cmd-1',
       outcome: 'unavailable',
@@ -224,7 +221,7 @@ describe('RoomGateway COMMAND', () => {
     );
 
     await waitFor('COMMAND_RESULT', () => socket.messages.length === 1);
-    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_VIEW_CODEC)).toEqual({
+    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_STATE_CODEC)).toEqual({
       type: 'COMMAND_RESULT',
       commandId: 'cmd-1',
       outcome: 'unavailable',
@@ -321,7 +318,7 @@ describe('RoomGateway COMMAND', () => {
     );
 
     await waitFor('throttled result', () => socket.messages.length === 1);
-    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_VIEW_CODEC)).toEqual({
+    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_STATE_CODEC)).toEqual({
       type: 'COMMAND_RESULT',
       commandId: `cmd-${MAX_PENDING_COMMANDS_PER_SOCKET + 1}`,
       outcome: 'throttled',
@@ -361,7 +358,7 @@ describe('RoomGateway SYNC regression', () => {
 
     await waitFor('COMMAND_RESULT', () => socket.messages.length === 1);
     expect(socket.closes).toEqual([]);
-    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_VIEW_CODEC)).toMatchObject({
+    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject({
       type: 'COMMAND_RESULT',
       outcome: 'unavailable',
     });
@@ -378,13 +375,13 @@ describe('RoomGateway SYNC regression', () => {
     await gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-2', 4)));
 
     await waitFor('SYNC_RESULTs', () => socket.messages.length === 2);
-    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_VIEW_CODEC)).toMatchObject({
+    expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject({
       type: 'SYNC_RESULT',
       requestId: 'sync-1',
       outcome: 'snapshot',
       snapshot: { revision: 4 },
     });
-    expect(parseServerFrame(JSON.parse(socket.messages[1]), WEREWOLF_VIEW_CODEC)).toEqual({
+    expect(parseServerFrame(JSON.parse(socket.messages[1]), WEREWOLF_STATE_CODEC)).toEqual({
       type: 'SYNC_RESULT',
       requestId: 'sync-2',
       outcome: 'current',
@@ -410,7 +407,7 @@ it('keeps public seat notifications without naming private actions in broadcasts
     gateway.broadcastState(createRoomSnapshot(createState(), 6), 'werewolf.sheriff.vote');
     await waitFor('two updates', () => socket.messages.length === 2);
     expect(
-      socket.messages.map((message) => parseServerFrame(JSON.parse(message), WEREWOLF_VIEW_CODEC)),
+      socket.messages.map((message) => parseServerFrame(JSON.parse(message), WEREWOLF_STATE_CODEC)),
     ).toMatchObject([
       { type: 'STATE_UPDATE', commandType: 'room.seat.kick' },
       { type: 'STATE_UPDATE', commandType: null },
@@ -423,9 +420,7 @@ it('keeps public seat notifications without naming private actions in broadcasts
 it('counts shared payload bytes for every open recipient in one traffic record', async () => {
   const a = createSocketPair();
   const b = createSocketPair();
-  const { gateway, traffic } = createGateway([a.server, b.server], {
-    resolveGameModule: () => ({ snapshotDelivery: { kind: 'shared' } }),
-  });
+  const { gateway, traffic } = createGateway([a.server, b.server]);
   await gateway.accept(a.server, 'user-a', 1000);
   await gateway.accept(b.server, 'user-b', 1000);
   gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
@@ -500,9 +495,11 @@ describe('RoomGateway delivery and failure reporting', () => {
 
     gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
     await waitFor('bystander STATE_UPDATE', () => bystander.messages.length === 1);
-    expect(parseServerFrame(JSON.parse(bystander.messages[0]), WEREWOLF_VIEW_CODEC)).toMatchObject({
-      type: 'STATE_UPDATE',
-    });
+    expect(parseServerFrame(JSON.parse(bystander.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject(
+      {
+        type: 'STATE_UPDATE',
+      },
+    );
   });
 
   it('reports a failed reply and closes the open socket for resync without counting delivery', async () => {
@@ -571,62 +568,39 @@ describe('RoomGateway delivery and failure reporting', () => {
     expect(JSON.stringify(errors.mock.calls)).not.toMatch(/private-name|user-a|cmd-1|room\.seat/);
   });
 
-  it('does not classify projection or encoding errors as socket failures', async () => {
+  it('does not classify encoding errors as socket failures', async () => {
     const socket = createSocketPair();
-    const { gateway } = createGateway([socket.server], {
-      resolveGameModule: () => ({
-        snapshotDelivery: {
-          kind: 'perViewer',
-          prepare: () => () => {
-            throw new Error('invalid projection');
-          },
-        },
-      }),
-    });
+    const { gateway } = createGateway([socket.server]);
     await gateway.accept(socket.server, 'user-a', 1000);
     const snapshot = createRoomSnapshot(createState(), 5);
-    expect(() => gateway.broadcastState(snapshot, null)).toThrow('invalid projection');
-    const shared = createGateway([socket.server]);
-    expect(() => shared.gateway.broadcastState(snapshot, '')).toThrow(/StateUpdateFrame/);
+    expect(() => gateway.broadcastState(snapshot, '')).toThrow(/StateUpdateFrame/);
     expect(socket.server.readyState).toBe(WebSocket.OPEN);
     socket.client.close();
   });
 
-  it.each(['shared', 'perViewer'] as const)(
-    'continues %s delivery after a recipient fails',
-    async (kind) => {
-      const failed = createSocketPair();
-      const healthy = createSocketPair();
-      const { gateway, traffic } = createGateway([failed.server, healthy.server], {
-        resolveGameModule: () => ({
-          snapshotDelivery:
-            kind === 'shared' ? { kind } : { kind, prepare: (state) => () => state },
-        }),
-      });
-      await gateway.accept(failed.server, 'user-a', 1000);
-      await gateway.accept(healthy.server, 'user-b', 1000);
-      vi.spyOn(failed.server, 'send').mockImplementation(() => {
-        throw new TypeError('send failed');
-      });
-      expect(gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take')).toBe(
-        1,
-      );
-      await waitFor(
-        'remaining recipient',
-        () => healthy.messages.length === 1 && failed.closes.length === 1,
-      );
-      expect(failed.closes[0]?.code).toBe(1011);
-      expect(parseServerFrame(JSON.parse(healthy.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject(
-        {
-          type: 'STATE_UPDATE',
-          snapshot: { revision: 5 },
-        },
-      );
-      const bytes = new TextEncoder().encode(healthy.messages[0]).byteLength;
-      expect(traffic).toEqual([expect.objectContaining({ doubles: [bytes, 1, bytes] })]);
-      healthy.client.close();
-    },
-  );
+  it('continues shared delivery after a recipient fails', async () => {
+    const failed = createSocketPair();
+    const healthy = createSocketPair();
+    const { gateway, traffic } = createGateway([failed.server, healthy.server]);
+    await gateway.accept(failed.server, 'user-a', 1000);
+    await gateway.accept(healthy.server, 'user-b', 1000);
+    vi.spyOn(failed.server, 'send').mockImplementation(() => {
+      throw new TypeError('send failed');
+    });
+    expect(gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take')).toBe(1);
+    await waitFor(
+      'remaining recipient',
+      () => healthy.messages.length === 1 && failed.closes.length === 1,
+    );
+    expect(failed.closes[0]?.code).toBe(1011);
+    expect(parseServerFrame(JSON.parse(healthy.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject({
+      type: 'STATE_UPDATE',
+      snapshot: { revision: 5 },
+    });
+    const bytes = new TextEncoder().encode(healthy.messages[0]).byteLength;
+    expect(traffic).toEqual([expect.objectContaining({ doubles: [bytes, 1, bytes] })]);
+    healthy.client.close();
+  });
 });
 
 describe('RoomGateway peer Close frame', () => {

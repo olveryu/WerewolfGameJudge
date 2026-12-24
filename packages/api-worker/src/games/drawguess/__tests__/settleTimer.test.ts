@@ -11,11 +11,11 @@
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   DRAWGUESS_STATE_CODEC,
-  DRAWGUESS_VIEW_CODEC,
   type DrawGuessInternalCommand,
   type DrawGuessPublicCommand,
   type DrawGuessState,
   type DrawGuessWordChoice,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { runInDurableObject, SELF } from 'cloudflare:test';
@@ -361,12 +361,14 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
       }),
     });
     expect(response.status).toBe(200);
-    const result = parseRoomCommandResult(await response.json(), DRAWGUESS_VIEW_CODEC);
-    expect(result.kind).toBe('committed');
-    if (result.kind === 'committed')
-      expect(result.snapshot.state.phase).toMatchObject({ kind: 'drawing', word: null });
+    const result = parseRoomCommandResult(await response.json(), DRAWGUESS_STATE_CODEC);
+    if (result.kind !== 'committed') throw new Error(result.reason);
     const updated = await readState(stub);
     if (updated.phase.kind !== 'drawing') throw new Error('Expected drawing phase');
+    expect(result.snapshot.state).toEqual(updated);
+    expect(updated.phase.word).toBe(CHOICES[0].word);
+    const sender = projectDrawGuessStateForUser(result.snapshot.state, seatUser(senderSeat));
+    expect(sender.phase).toMatchObject({ kind: 'drawing', word: null });
     expect(updated.phase.reactionsBySeat[senderSeat]).toBe('flower');
     expect(JSON.stringify(info.mock.calls)).not.toMatch(/room command decided|room state delivery/);
   });

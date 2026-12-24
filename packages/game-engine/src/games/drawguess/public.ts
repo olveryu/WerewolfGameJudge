@@ -30,7 +30,7 @@ export {
   parseDrawGuessPublicStats,
 } from './publicStats';
 export { DRAWGUESS_STATE_CODEC } from './state/codec';
-export { DRAWGUESS_VIEW_CODEC, parseDrawGuessState } from './state/parseState';
+export { parseDrawGuessState } from './state/parseState';
 export {
   DEFAULT_DRAWGUESS_CONFIG,
   DRAWGUESS_ALL_GUESSED_REMAINING_SECONDS,

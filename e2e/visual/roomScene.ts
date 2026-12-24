@@ -26,7 +26,7 @@ export function isRoomScene(page: Page): boolean {
   return scenes.has(page);
 }
 
-/** Rebind the projected viewer in both roster values and user-keyed records. */
+/** Bind the signed-in viewer throughout the shared state, including user-keyed records. */
 function bindViewer(value: unknown, viewer: string, userId: string): unknown {
   if (value === viewer) return userId;
   if (Array.isArray(value)) return value.map((item) => bindViewer(item, viewer, userId));

@@ -1,8 +1,9 @@
 /** 秘密希特勒 client module, on the shared room infrastructure. */
 import {
   getSecrethitlerUserSeat,
+  projectSecrethitlerStateForUser,
   SECRETHITLER_CONFIG_SCHEMA,
-  SECRETHITLER_VIEW_CODEC,
+  SECRETHITLER_STATE_CODEC,
   type SecrethitlerCommand,
   type SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
@@ -10,6 +11,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { secrethitlerRoomImages } from './assets/revealArt';
 import { secrethitlerAssistant } from './assistant/secrethitlerAssistant';
@@ -48,7 +50,7 @@ export const createSecrethitlerClientModule = defineClientGameModule<
 >({
   gameType: 'secrethitler',
   home: secrethitlerHome.mode,
-  stateCodec: SECRETHITLER_VIEW_CODEC,
+  stateCodec: roomViewDecoder(SECRETHITLER_STATE_CODEC, projectSecrethitlerStateForUser),
   navigation: secrethitlerGameNavigation,
   RoomScreen: SecrethitlerRoomScreen,
   config: defineSecrethitlerConfig,

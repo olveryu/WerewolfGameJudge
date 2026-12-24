@@ -15,7 +15,6 @@ import {
   parseString,
 } from '../../../platform/protocol/runtimeDecoder';
 import { parseRoomRoster } from '../../../platform/room/roster';
-import type { DrawGuessView } from '../domain/visibility';
 import { normalizeDrawGuessState } from './normalize';
 import {
   DRAWGUESS_CONFIG_SCHEMA,
@@ -299,66 +298,7 @@ function turnRecord(value: unknown, path: string): DrawGuessTurnRecord {
   );
 }
 
-/** A wire drawing contains the public hint, never the unrevealed initials. */
-function viewPhase(value: unknown, path: string): DrawGuessView['phase'] {
-  const raw = parseObject(value, path);
-  if (raw.kind !== 'drawing') {
-    const visible = phase(raw, path);
-    if (visible.kind === 'drawing') return failDecode(path, 'a public phase');
-    return visible;
-  }
-  const word = parseNullable(raw.word, `${path}.word`, parseNonEmptyString);
-  const wordLength = parseInteger(raw.wordLength, `${path}.wordLength`);
-  const hintText = parseNonEmptyString(raw.hintText, `${path}.hintText`);
-  const initials = hintText.split(' ');
-  if (
-    wordLength < 1 ||
-    wordLength > 8 ||
-    (word !== null && word.length !== wordLength) ||
-    initials.length !== wordLength ||
-    !initials.includes('_') ||
-    initials.some((part) => !/^(_|[a-z]+)$/.test(part))
-  )
-    return failDecode(path, 'a cropped drawing hint or answer');
-  return finishObject(
-    raw,
-    {
-      kind: 'drawing' as const,
-      word,
-      wordLength,
-      hintText,
-      drawerSeat: parseSeat(raw.drawerSeat, `${path}.drawerSeat`),
-      strokes: parseArray(raw.strokes, `${path}.strokes`, stroke),
-      guessedSeats: parseArray(raw.guessedSeats, `${path}.guessedSeats`, parseSeat),
-      guessLog: parseArray(raw.guessLog, `${path}.guessLog`, (entry, p) => {
-        const item = parseObject(entry, p);
-        if (item.text !== null) return guessLogEntry(item, p);
-        if (item.correct !== true) return failDecode(p, 'a hidden correct guess');
-        return finishObject(
-          item,
-          {
-            text: null,
-            seat: parseSeat(item.seat, `${p}.seat`),
-            correct: true,
-            at: parseInteger(item.at, `${p}.at`),
-          },
-          p,
-        );
-      }),
-      reactionsBySeat: reactionsBySeat(raw.reactionsBySeat, `${path}.reactionsBySeat`),
-      turnScores: scores(raw.turnScores, `${path}.turnScores`),
-      phaseStartAt: parseInteger(raw.phaseStartAt, `${path}.phaseStartAt`),
-      deadlineAt: parseInteger(raw.deadlineAt, `${path}.deadlineAt`),
-    },
-    path,
-  );
-}
-
-function commonFields<T extends DrawGuessView['phase'] | DrawGuessPhase>(
-  raw: Record<string, unknown>,
-  path: string,
-  parsedPhase: T,
-) {
+function commonFields(raw: Record<string, unknown>, path: string, parsedPhase: DrawGuessPhase) {
   return {
     gameType: parseChoice(raw.gameType, `${path}.gameType`, [DRAWGUESS_GAME_TYPE] as const),
     roomCode: parseNonEmptyString(raw.roomCode, `${path}.roomCode`),
@@ -379,22 +319,6 @@ function historyFields(raw: Record<string, unknown>, path: string) {
     turnHistory: parseArray(raw.turnHistory, `${path}.turnHistory`, turnRecord),
   };
 }
-
-export const DRAWGUESS_VIEW_CODEC = {
-  gameType: DRAWGUESS_GAME_TYPE,
-  parse(value: unknown): DrawGuessView {
-    const raw = parseObject(value, 'DrawGuessView');
-    const path = 'DrawGuessView';
-    return finishObject(
-      raw,
-      {
-        ...commonFields(raw, path, viewPhase(raw.phase, `${path}.phase`)),
-        ...historyFields(raw, path),
-      },
-      path,
-    );
-  },
-};
 
 /** Restores the complete authoritative state and rejects unknown or malformed fields.
  * @throws If the state identity, shape or domain invariants are invalid.

@@ -1,8 +1,8 @@
 import {
   DECRYPTO_STATE_CODEC,
-  DECRYPTO_VIEW_CODEC,
   type DecryptoPublicCommand,
   DEFAULT_DECRYPTO_CONFIG,
+  projectDecryptoStateForUser,
 } from '@game-judge/game-engine/games/decrypto/public';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { afterEach, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 
 afterEach(deleteCurrentRoomAlarms);
 
-it('keeps each encryptor’s keywords and code private across broadcast, decision and resync', async () => {
+it('shares the deal on broadcast, decision and resync, then filters it for each encryptor', async () => {
   const players: Awaited<ReturnType<typeof createAnonymousSession>>[] = [];
   for (let seat = 0; seat < 4; seat++) players.push(await createAnonymousSession());
   const host = players[0].user.id;
@@ -61,9 +61,11 @@ it('keeps each encryptor’s keywords and code private across broadcast, decisio
   const { blue, purple } = game.encryptors;
   if (blue === null || purple === null || game.keywords === null)
     throw new Error('Missing private deal');
-  const sender = await openRoomViewer(room, players[blue].access_token, DECRYPTO_VIEW_CODEC);
-  const opponent = await openRoomViewer(room, players[purple].access_token, DECRYPTO_VIEW_CODEC);
+  const sender = await openRoomViewer(room, players[blue].access_token, DECRYPTO_STATE_CODEC);
+  const opponent = await openRoomViewer(room, players[purple].access_token, DECRYPTO_STATE_CODEC);
   try {
+    expect(await sender.sync()).toEqual(authority);
+    expect(await opponent.sync()).toEqual(authority);
     sender.send('clues', {
       type: 'decrypto.clues.submit',
       gameSequence: state.gameSequence,
@@ -76,20 +78,20 @@ it('keeps each encryptor’s keywords and code private across broadcast, decisio
     if (receipt.kind !== 'committed') throw new Error(receipt.reason);
     expect(receipt.snapshot).toEqual(update);
     expect(await sender.sync()).toEqual(update);
-    expect(await sender.sync()).toEqual(update);
     expect(await opponent.sync()).toEqual(other);
-    expect(other.revision).toBe(update.revision);
+    expect(other).toEqual(update);
     const current = await stub.getSnapshot(room);
-    expect(current?.revision).toBe(update.revision);
-    const full = DECRYPTO_STATE_CODEC.parse(current?.state);
+    expect(update).toEqual(current);
+    const full = update.state;
     if (full.phase.kind !== 'playing') throw new Error('Missing authority');
     expect(full.phase.game.keywords).toEqual(game.keywords);
-    for (const [view, own, hidden] of [
-      [update, 'blue', 'purple'],
-      [other, 'purple', 'blue'],
+    for (const [seat, own, hidden] of [
+      [blue, 'blue', 'purple'],
+      [purple, 'purple', 'blue'],
     ] as const) {
-      if (view.state.phase.kind !== 'playing') throw new Error('Missing playing view');
-      const visible = view.state.phase.game;
+      const view = projectDecryptoStateForUser(full, players[seat].user.id);
+      if (view.phase.kind !== 'playing') throw new Error('Missing playing view');
+      const visible = view.phase.game;
       expect(visible.keywords?.[own]).toEqual(game.keywords[own]);
       expect(visible.codes[own]).toEqual(game.codes[own]);
       expect(visible.codes[hidden]).toEqual([1, 1, 1]);

@@ -442,7 +442,7 @@ function parseSheriffElectionResult(value: unknown, path: string): SheriffElecti
   return fail(`${path}.kind`, 'elected or noSheriff');
 }
 
-export function parseWerewolfRoomFields(raw: Record<string, unknown>) {
+function parseWerewolfRoomFields(raw: Record<string, unknown>) {
   return {
     gameType: (() => {
       if (raw.gameType !== WEREWOLF_GAME_TYPE) {

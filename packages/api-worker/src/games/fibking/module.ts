@@ -15,7 +15,6 @@ export const fibWorkerModule = defineWorkerGameModule({
   gameType: 'fibking',
   engine: fibEngine,
   stateCodec: FIB_STATE_CODEC,
-  snapshotDelivery: { kind: 'shared' },
   createConfigSchema: fibCreateConfigSchema,
   publicCommandSchema: fibPublicCommandSchema,
   internalCommandSchema: fibInternalCommandSchema,
