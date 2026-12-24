@@ -88,6 +88,7 @@ function useSelectedTabInView(isScrolling: boolean, value: string | null) {
 /**
  * How a tab list looks. `segmented`: a pill track whose selected tab is raised (page sections).
  * `underline`: tabs with a bar under the selected one (categories inside a card).
+ * `seal`: collection categories with a vermilion ring around the label and count.
  * `layout`: `fill` shares the row between the tabs; `scroll` keeps each tab at its own width
  * (long names end in an ellipsis) and scrolls the row sideways, fading the edge that has more tabs
  * beyond it (`INLINE_SCROLLER_CLASS`); `wrap` moves whole tabs to the next line.
@@ -101,7 +102,8 @@ function useSelectedTabInView(isScrolling: boolean, value: string | null) {
  */
 export type TabListLook =
   | { readonly variant: 'segmented'; readonly layout?: 'fill' }
-  | { readonly variant: 'underline'; readonly layout?: 'fill' | 'scroll' | 'wrap' };
+  | { readonly variant: 'underline'; readonly layout?: 'fill' | 'scroll' }
+  | { readonly variant: 'seal'; readonly layout: 'wrap' };
 
 /** What a tab list shows: its accessible name and its tabs. */
 export interface TabListContent {
@@ -176,7 +178,7 @@ export function TabList({
       {/* Under reduced motion it moves in --duration-instant: a zero-length transition fires no
           transitionend, so zag keeps will-change until the next switch — a layout property's
           will-change builds no layer, nothing visible (Tabs.css .tab-indicator). */}
-      <ArkTabs.Indicator className="tab-indicator" />
+      {variant !== 'seal' && <ArkTabs.Indicator className="tab-indicator" />}
     </ArkTabs.List>
   );
 }

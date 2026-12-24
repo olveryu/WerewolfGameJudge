@@ -6,7 +6,7 @@
  */
 import './SeatDot.css';
 
-import IconFlag from '~icons/ion/flag';
+import { InkIcon } from '@/components/InkIcon';
 
 interface SeatDotProps {
   /** 0-based seat index; the dot renders seat + 1. */
@@ -46,7 +46,7 @@ export function SeatDot({
       <span aria-hidden>{seat + 1}</span>
       {emphasis === 'leader' && (
         <span className="seat-dot-leader-marker" aria-hidden>
-          <IconFlag />
+          <InkIcon name="flag" />
         </span>
       )}
     </span>
