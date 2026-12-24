@@ -4,6 +4,8 @@ import {
   describeStepConfirmation,
   presentStep,
   renderCopy,
+  STEP_COPY,
+  STEP_SKIP_ACTION_KEY,
   type StepPresentation,
   type StepSubmission,
 } from '../../../platform/steps';
@@ -156,4 +158,36 @@ export function describeWerewolfStepConfirmation(
     throw new Error('[FAIL-FAST] Cannot describe an inactive night step');
   }
   return describeStepConfirmation(createWerewolfStepRuntime(null), state, viewerSeat, selection);
+}
+
+/** Render a choice from public options and the role's pure phrase, without the night runtime. */
+export function describeWerewolfViewConfirmation(
+  step: StepPresentation | null,
+  selection: Pick<StepSubmission, 'actionKey' | 'seats' | 'cardIndex'>,
+): ReturnType<typeof describeStepConfirmation> {
+  const shown = step?.actions.find((action) => action.key === selection.actionKey);
+  if (!step || !shown || shown.availability.kind !== 'available')
+    throw new Error('[FAIL-FAST] Missing offered action');
+  const action = WEREWOLF_STEP_DEFINITIONS[step.stepId]?.actions.find(
+    (entry) => entry.key === shown.key,
+  );
+  let phrase = shown.label;
+  if (shown.key !== STEP_SKIP_ACTION_KEY) {
+    if (!action || action.kind !== shown.kind) throw new Error('[FAIL-FAST] Unregistered action');
+    if (action.kind === 'pickSeats') {
+      const seats = selection.seats ?? [];
+      phrase =
+        action.phrase?.(seats) ??
+        `${action.name}${seats.map(formatSeat).join(STEP_COPY.seatListSeparator)}`;
+    } else if (action.kind === 'pickCard' && shown.kind === 'pickCard') {
+      const card = shown.cards.find((entry) => entry.index === selection.cardIndex);
+      if (!card) throw new Error('[FAIL-FAST] Missing offered card');
+      phrase = action.phrase(card);
+    }
+  }
+  return {
+    title: renderCopy(STEP_COPY.confirmationTitle, { phrase }),
+    body: null,
+    tone: action?.kind === 'direct' ? (action.tone ?? 'default') : 'default',
+  };
 }

@@ -64,6 +64,15 @@ export const MAX_PENDING_COMMANDS_PER_SOCKET = 16;
 
 const log = createLogger('RoomGateway');
 
+/** Only public notifications need to name the action that caused an update. */
+const PUBLIC_NOTIFICATIONS = new Set([
+  'room.seat.kick',
+  'room.seat.clear',
+  'werewolf.roles.assign',
+  'werewolf.game.begin',
+  'werewolf.game.restart',
+]);
+
 /** Reported by the runtime for a connection lost without a Close frame. */
 const ABNORMAL_CLOSURE_CODE = 1006;
 /** Codes Workers rejects in `close()`: reserved for local conditions, never sent in a frame. */
@@ -331,6 +340,9 @@ export class RoomGateway {
   ): number {
     const sockets = this.#openSockets();
     if (sockets.length === 0) return 0;
+    if (commandType === '') throw new Error('StateUpdateFrame requires a non-empty command type');
+    const notification =
+      commandType !== null && PUBLIC_NOTIFICATIONS.has(commandType) ? commandType : null;
     const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
     const context: DeliveryContext = {
       messageType: 'STATE_UPDATE',
@@ -343,14 +355,14 @@ export class RoomGateway {
       return this.#broadcast(
         sockets,
         context,
-        JSON.stringify(createStateUpdateFrame(snapshot, commandType)),
+        JSON.stringify(createStateUpdateFrame(snapshot, notification)),
       );
     }
     const project = snapshotDelivery.prepare(snapshot.state);
     let delivered = 0;
     for (const socket of sockets) {
       const projected = { ...snapshot, state: project(readAttachment(socket).userId) };
-      const message = JSON.stringify(createStateUpdateFrame(projected, commandType));
+      const message = JSON.stringify(createStateUpdateFrame(projected, notification));
       if (this.#reply(socket, message, context)) delivered += 1;
     }
     return delivered;

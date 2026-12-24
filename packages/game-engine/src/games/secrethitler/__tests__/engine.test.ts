@@ -8,7 +8,9 @@ import { SECRETHITLER_REASONS } from '../domain/decision';
 import { getSecrethitlerNightParticipants } from '../domain/rules';
 import { getSecrethitlerViewModel } from '../domain/visibility';
 import { secrethitlerEngine } from '../engine';
+import { SECRETHITLER_VIEW_CODEC } from '../state/codec';
 import { parseSecrethitlerState } from '../state/parseState';
+import { projectSecrethitlerStateForUser } from '../state/view';
 import {
   acknowledgeAudio,
   assignAndViewAll,
@@ -1416,7 +1418,13 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     const chancellor = currentPhase(current);
     if (chancellor.kind !== 'legislativeChancellor') throw new Error('Expected hand');
     const chancellorActor = current.actorForSeat(chancellor.chancellorSeat);
-    const beforeVetoId = secrethitlerActionId(current.session.state);
+    const chancellorView = () =>
+      SECRETHITLER_VIEW_CODEC.parse(
+        projectSecrethitlerStateForUser(current.session.state, chancellorActor.userId),
+      );
+    const original = chancellorView();
+    const beforeVetoId = original.actionId;
+    expect(original.model.canRequestVeto).toBe(true);
     current.send(
       {
         actionId: secrethitlerActionId(current.session.state),
@@ -1439,6 +1447,15 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     );
     confirmResult(current);
     const afterVeto = currentPhase(current);
+    const resumed = chancellorView();
+    expect(resumed.actionId).not.toBe(beforeVetoId);
+    expect(resumed.model).toMatchObject({
+      myHand: original.model.myHand,
+      presidentSeat: original.model.presidentSeat,
+      chancellorSeat: original.model.chancellorSeat,
+      canRequestVeto: false,
+    });
+    expect(() => SECRETHITLER_VIEW_CODEC.parse({ ...resumed, actionId: beforeVetoId })).toThrow();
     expect(current.session.state.lastPublicResult).toEqual({ kind: 'veto', approved: false });
     expect(afterVeto.kind).toBe('legislativeChancellor');
     expect(

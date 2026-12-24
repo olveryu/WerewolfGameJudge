@@ -286,24 +286,26 @@ export type SecrethitlerGameplayPatch = Pick<
   | 'lastPublicResult'
 >;
 
+type SecrethitlerTable = Pick<SecrethitlerState, 'roster' | 'config'>;
+
 /** Returns the seat held by a user, or null when they hold no seat. */
-export function getSecrethitlerUserSeat(state: SecrethitlerState, userId: string): number | null {
+export function getSecrethitlerUserSeat(state: SecrethitlerTable, userId: string): number | null {
   return findRosterSeatByUserId(state.roster, state.config.numberOfPlayers, userId);
 }
 
 /** Counts occupied seats (real humans plus bots). */
-export function getSecrethitlerOccupiedSeatCount(state: SecrethitlerState): number {
+export function getSecrethitlerOccupiedSeatCount(state: SecrethitlerTable): number {
   return countOccupiedSeats(state.roster);
 }
 
 /** Seat is playable: occupied by a real human or a bot. */
-export function isSecrethitlerOccupiedSeat(state: SecrethitlerState, seat: number): boolean {
+export function isSecrethitlerOccupiedSeat(state: SecrethitlerTable, seat: number): boolean {
   return state.roster[seat] != null;
 }
 
 /** Identity Viewing Protocol participants: every occupied seat with its bot flag. */
 export function getSecrethitlerViewingParticipants(
-  state: SecrethitlerState,
+  state: SecrethitlerTable,
 ): readonly IdentityViewingParticipant[] {
   return buildRosterViewingParticipants(state.roster, state.config.numberOfPlayers);
 }

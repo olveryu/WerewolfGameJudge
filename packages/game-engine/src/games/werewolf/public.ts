@@ -104,6 +104,7 @@ export {
   getWerewolfNightProgress,
   type WerewolfNightProgress,
 } from './domain/stepProjection';
+export { describeWerewolfViewConfirmation } from './domain/stepProjection';
 export {
   getWerewolfViewModel,
   type WerewolfSeatView,
@@ -142,3 +143,10 @@ export { isNightStepId, NIGHT_STEP_ORDER, type NightStepId } from './roles/night
 export type { WerewolfPersonalDaytimeView } from './roles/personalDaytimeViews';
 export { WEREWOLF_STATE_CODEC } from './state/codec';
 export { parseWerewolfState } from './state/parseState';
+export {
+  projectWerewolfStateForUser,
+  readWerewolfReview,
+  readWerewolfView,
+  WEREWOLF_VIEW_CODEC,
+  type WerewolfView,
+} from './state/view';

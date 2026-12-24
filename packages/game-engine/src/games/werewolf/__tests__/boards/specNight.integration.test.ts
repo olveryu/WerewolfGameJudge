@@ -6,7 +6,10 @@ import {
   getWerewolfNightReview,
   getWerewolfViewModel,
   parseWerewolfState,
+  projectWerewolfStateForUser,
+  readWerewolfView,
   type RoleId,
+  WEREWOLF_VIEW_CODEC,
   werewolfEngine,
 } from '@game-judge/game-engine/games/werewolf/public';
 import {
@@ -20,6 +23,74 @@ import { createGame } from './gameFactory';
 import { currentStep, driveNight, executeStepsUntil, presentation, submit } from './nightDriver';
 
 describe('spec-driven night through production commands', () => {
+  it('round-trips each private night perspective without shipping the deal or vote records', () => {
+    const game = createGame('预女猎白');
+    const wolf = game.findSeatByRole('wolf');
+    const target = game.findSeatByRole('villager');
+    submit(game, wolf, { actionKey: 'wolfKill', seats: [target] });
+    const state = game.getGameState();
+    for (const seat of [wolf, target, 0, null]) {
+      const userId = seat === null ? 'observer' : seat === 0 ? state.hostUserId : `player_${seat}`;
+      const viewer = { seat, isHost: userId === state.hostUserId };
+      const raw: unknown = JSON.parse(JSON.stringify(projectWerewolfStateForUser(state, userId)));
+      const view = WEREWOLF_VIEW_CODEC.parse(raw);
+      expect(readWerewolfView(view, viewer)).toEqual(getWerewolfViewModel(state, viewer));
+      expect(
+        Object.values(view.players)
+          .filter((player) => player?.role)
+          .map((player) => player?.seat),
+      ).toEqual(seat === null ? [] : [seat]);
+      expect(view.display.report).toBeNull();
+      expect(view).not.toHaveProperty('nightState');
+      expect(() => WEREWOLF_VIEW_CODEC.parse({ ...view, nightState: state.nightState })).toThrow();
+    }
+  });
+
+  it('only releases an authorized report, and never leaks registration or open ballots', () => {
+    const game = createGame('预女猎白');
+    driveNight(game, {});
+    const state = {
+      ...game.getGameState(),
+      status: GameStatus.Day,
+      lastNightInfoConfirmed: true,
+      nightReviewAllowedSeats: [1],
+    };
+    const registration = {
+      phase: 'registration',
+      registeredSeats: [1, 2],
+      withdrawnSeats: [],
+      completedRounds: [],
+    } as const;
+    const registered = { ...state, sheriffElection: registration };
+    const project = (userId: string) =>
+      WEREWOLF_VIEW_CODEC.parse(
+        JSON.parse(JSON.stringify(projectWerewolfStateForUser(registered, userId))),
+      );
+    expect(project(state.hostUserId).sheriffElection?.registeredSeats).toEqual([]);
+    expect(project('player_1').sheriffElection?.registeredSeats).toEqual([1]);
+    expect(project('player_1').display.report?.identities).toHaveLength(12);
+    expect(project('player_2').display.report).toBeNull();
+    expect(project('observer').display.report?.identities).toHaveLength(12);
+    const voting = {
+      ...state,
+      sheriffElection: {
+        ...registration,
+        phase: 'firstVote',
+        candidateSeats: [1, 2],
+        eligibleVoterSeats: [0, 3, 4],
+        ballots: { 0: 2, 3: null },
+      },
+    } as const;
+    const host = projectWerewolfStateForUser(voting, state.hostUserId);
+    expect(host.sheriffElection?.phase === 'firstVote' && host.sheriffElection.ballots).toEqual({
+      0: 2,
+    });
+    expect(host.display.voteProgress).toEqual({
+      submittedCount: 2,
+      eligibleCount: 3,
+      pendingSeats: [4],
+    });
+  });
   it.each([
     { humans: 5, bots: 0, practice: true },
     { humans: 6, bots: 0, practice: false },

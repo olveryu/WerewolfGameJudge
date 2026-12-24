@@ -3,6 +3,7 @@
 import { DEFAULT_SPOTMATCH_CONFIG } from '@game-judge/game-engine/games/spotmatch/public';
 import {
   WEREWOLF_STATE_CODEC,
+  WEREWOLF_VIEW_CODEC,
   type WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
@@ -103,7 +104,7 @@ function requireCommitted(result: DispatchRoomResult) {
       ...result.result,
       snapshot: {
         ...result.result.snapshot,
-        state: WEREWOLF_STATE_CODEC.parse(result.result.snapshot.state),
+        state: WEREWOLF_VIEW_CODEC.parse(result.result.snapshot.state),
       },
     },
   };
@@ -954,13 +955,12 @@ describe('GameRoom command receipts', () => {
     },
   );
 
-  it('serializes one shared update for two viewers through the composed room', async () => {
+  it('delivers separate seated and observer projections at the command revision', async () => {
     const stub = getStub();
     await initialize(stub);
     await runInDurableObject(stub, async (instance: GameRoom, state) => {
       const host = acceptTestSocket(state, 'host-1');
       const player = acceptTestSocket(state, 'player-1');
-      const stringify = vi.spyOn(JSON, 'stringify');
       try {
         const receipt = requireCommitted(
           await instance.dispatchUserCommand({
@@ -971,25 +971,27 @@ describe('GameRoom command receipts', () => {
             command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
           }),
         );
-        const updates = stringify.mock.calls.filter(
-          ([frame]: [unknown, ...unknown[]]) =>
-            typeof frame === 'object' &&
-            frame !== null &&
-            'type' in frame &&
-            frame.type === 'STATE_UPDATE',
-        );
-        expect(updates).toHaveLength(1);
         await settle();
         expect(host.messages).toEqual([
           {
             type: 'STATE_UPDATE',
-            commandType: 'room.seat.take',
+            commandType: null,
             snapshot: receipt.result.snapshot,
           },
         ]);
-        expect(player.messages).toEqual(host.messages);
+        expect(
+          receipt.result.snapshot.state.display.perspectives.map((entry) => entry.seat),
+        ).toEqual([0]);
+        expect(player.messages).toHaveLength(1);
+        expect(parseServerFrame(player.messages[0], WEREWOLF_VIEW_CODEC)).toMatchObject({
+          type: 'STATE_UPDATE',
+          commandType: null,
+          snapshot: {
+            revision: receipt.result.snapshot.revision,
+            state: { display: { perspectives: [{ seat: null }] } },
+          },
+        });
       } finally {
-        stringify.mockRestore();
         host.client.close();
         player.client.close();
       }
@@ -1024,7 +1026,7 @@ describe('GameRoom command receipts', () => {
         JSON.stringify(createSyncFrame('sync-request-1', null)),
       );
       await settle();
-      const frame = parseServerFrame(socket.messages.at(-1), WEREWOLF_STATE_CODEC);
+      const frame = parseServerFrame(socket.messages.at(-1), WEREWOLF_VIEW_CODEC);
       expect(frame).toMatchObject({
         type: 'SYNC_RESULT',
         requestId: 'sync-request-1',
@@ -1046,7 +1048,7 @@ describe('GameRoom command receipts', () => {
         JSON.stringify(createSyncFrame('sync-request-2', 1)),
       );
       await settle();
-      expect(parseServerFrame(socket.messages.at(-1), WEREWOLF_STATE_CODEC)).toEqual({
+      expect(parseServerFrame(socket.messages.at(-1), WEREWOLF_VIEW_CODEC)).toEqual({
         type: 'SYNC_RESULT',
         requestId: 'sync-request-2',
         outcome: 'current',
@@ -1118,7 +1120,7 @@ describe('GameRoom command receipts', () => {
 
     socket.send(JSON.stringify(createSyncFrame('account-independent-sync', null)));
     await received(1);
-    const parsed = frames.map((frame) => parseServerFrame(frame, WEREWOLF_STATE_CODEC));
+    const parsed = frames.map((frame) => parseServerFrame(frame, WEREWOLF_VIEW_CODEC));
     expect(parsed[0]).toMatchObject({
       type: 'SYNC_RESULT',
       requestId: 'account-independent-sync',

@@ -2,6 +2,7 @@ import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler
 import {
   getSecrethitlerNightParticipants,
   SECRETHITLER_NIGHT_VIEW_ACTION_KEY,
+  SECRETHITLER_VIEW_CODEC,
   type SecrethitlerEffect,
   type SecrethitlerInternalCommand,
   type SecrethitlerPublicCommand,
@@ -100,6 +101,20 @@ function armedVote() {
   expect(armed).toHaveLength(1);
   return { state, effect: armed[0] };
 }
+
+it('projects the current vote independently for host and spectator, including on replay', () => {
+  const { state } = armedVote();
+  const delivery = secrethitlerWorkerModule.snapshotDelivery;
+  if (delivery.kind !== 'perViewer') throw new Error('Expected viewer delivery');
+  expect(delivery.replaysCurrentState).toBe(true);
+  const read = (userId: string) =>
+    SECRETHITLER_VIEW_CODEC.parse(delivery.projectStateForUser(state, userId));
+  expect(read('host').model.myVote).toBe('ja');
+  const spectator = read('spectator');
+  expect(spectator.controlled).toEqual([]);
+  expect(spectator.model.myVote).toBeNull();
+  expect(spectator.phase).not.toHaveProperty('votes');
+});
 
 function settleContext(state: SecrethitlerState, nowMs: number) {
   const box = { state, commands: [] as SecrethitlerInternalCommand[] };

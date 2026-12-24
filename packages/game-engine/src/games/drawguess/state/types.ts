@@ -185,6 +185,7 @@ export type DrawGuessPhase =
       readonly pinyinInitials: string;
       /** 首字母揭示顺序（字符索引），由 randomSeed 生成。 */
       readonly revealOrder: readonly number[];
+      readonly revealedCount: number;
       readonly strokes: readonly DrawGuessStroke[];
       /** 已猜中锁定的席位（D5）。 */
       readonly guessedSeats: readonly number[];
@@ -269,7 +270,10 @@ export function isValidDrawGuessConfig(config: DrawGuessConfig): boolean {
 }
 
 /** Returns the seat held by a user, or null when they hold no seat. */
-export function getDrawGuessUserSeat(state: DrawGuessState, userId: string): number | null {
+export function getDrawGuessUserSeat(
+  state: Pick<DrawGuessState, 'roster' | 'config'>,
+  userId: string,
+): number | null {
   return findRosterSeatByUserId(state.roster, state.config.numberOfPlayers, userId);
 }
 
@@ -286,11 +290,13 @@ export function getDrawGuessParticipantUserIds(state: DrawGuessState): readonly 
 }
 
 /** Counts every occupied seat (real humans plus bots). */
-export function getDrawGuessOccupiedSeatCount(state: DrawGuessState): number {
+export function getDrawGuessOccupiedSeatCount(state: Pick<DrawGuessState, 'roster'>): number {
   return countOccupiedSeats(state.roster);
 }
 
 /** Total turns in a game: every drawer (including implicit bots) draws roundsPerDrawer times. */
-export function getDrawGuessTotalTurns(state: DrawGuessState): number {
+export function getDrawGuessTotalTurns(
+  state: Pick<DrawGuessState, 'drawerQueue' | 'config'>,
+): number {
   return state.drawerQueue.length * state.config.roundsPerDrawer;
 }

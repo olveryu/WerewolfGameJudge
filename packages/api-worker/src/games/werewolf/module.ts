@@ -2,7 +2,9 @@
 
 import {
   parseWerewolfPublicStats,
+  projectWerewolfStateForUser,
   WEREWOLF_STATE_CODEC,
+  WEREWOLF_VIEW_CODEC,
   werewolfEngine,
 } from '@game-judge/game-engine/games/werewolf/public';
 
@@ -25,7 +27,12 @@ export const werewolfWorkerModule = defineWorkerGameModule({
     previous.status !== next.status ||
     previous.nightState?.slice.current?.serial !== next.nightState?.slice.current?.serial ||
     previous.sheriffElection?.phase !== next.sheriffElection?.phase,
-  snapshotDelivery: { kind: 'shared' },
+  snapshotDelivery: {
+    kind: 'perViewer',
+    projectStateForUser: projectWerewolfStateForUser,
+    viewCodec: WEREWOLF_VIEW_CODEC,
+    replaysCurrentState: true,
+  },
   createConfigSchema: werewolfCreateConfigSchema,
   publicCommandSchema: werewolfPublicCommandSchema,
   internalCommandSchema: werewolfInternalCommandSchema,

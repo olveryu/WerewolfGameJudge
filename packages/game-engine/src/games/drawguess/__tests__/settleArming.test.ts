@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { createEngineSession } from '../../../platform/engine/__tests__/engineSession';
 import type { DrawGuessCommand, DrawGuessPublicCommand } from '../commands/types';
 import type { DrawGuessEffect } from '../domain/decision';
-import { drawGuessEngine } from '../engine';
+import { drawGuessEngine, drawGuessHintDeadline } from '../engine';
 import { parseDrawGuessState } from '../state/parseState';
 import {
   DEFAULT_DRAWGUESS_CONFIG,
@@ -135,6 +135,23 @@ function expectNoSettle(effects: readonly DrawGuessEffect[]): void {
 }
 
 describe('DrawGuess settle arming', () => {
+  it('keeps the hint alarm independent of settlement and retires it when everyone has guessed', () => {
+    const game = createGame();
+    game.startGame();
+    const chosen = game.chooseFirstWord();
+    const hint = chosen.effects.find((effect) => effect.type === 'drawguess.hint.due');
+    expect(hint?.payload).toEqual({
+      ...pinOf(game.state),
+      deadlineAt: game.session.now() + 20_000,
+    });
+    game.guess(1, CHOICES[0]!.word);
+    expect(drawGuessHintDeadline(game.state)).toBe(hint?.payload.deadlineAt);
+    game.guess(2, CHOICES[0]!.word);
+    game.guess(3, CHOICES[0]!.word);
+    expect(drawGuessHintDeadline(game.state)).toBeNull();
+    game.settleNow();
+    expect(drawGuessHintDeadline(game.state)).toBeNull();
+  });
   it('arms no settle on game begin; dealWords arms wordSelect', () => {
     const game = createGame();
     const { begun, dealt } = game.startGame();

@@ -9,10 +9,13 @@
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   DRAWGUESS_STATE_CODEC,
+  DRAWGUESS_VIEW_CODEC,
   type DrawGuessInternalCommand,
   type DrawGuessPublicCommand,
   type DrawGuessState,
+  type DrawGuessView,
   type DrawGuessWordChoice,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
@@ -47,7 +50,7 @@ interface FiledDrawing {
 interface FinishedGame {
   readonly host: Session;
   readonly room: RoomIdentity;
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
   readonly drawings: readonly FiledDrawing[];
 }
 
@@ -72,7 +75,7 @@ async function createDrawGuessRoom(token: string): Promise<RoomIdentity> {
   return body.room;
 }
 
-function committedState(result: DispatchRoomResult): DrawGuessState {
+function committedState(result: DispatchRoomResult) {
   if (result.kind !== 'decided') throw new Error(`Room unavailable: ${result.reason}`);
   if (result.result.kind !== 'committed') {
     throw new Error(`Command rejected: ${result.result.reason}`);
@@ -80,7 +83,7 @@ function committedState(result: DispatchRoomResult): DrawGuessState {
   if (result.result.outcome.kind !== 'success') {
     throw new Error(`Command outcome rejected: ${result.result.outcome.reason}`);
   }
-  return DRAWGUESS_STATE_CODEC.parse(result.result.snapshot.state);
+  return result.result.snapshot.state;
 }
 
 async function send(
@@ -88,17 +91,19 @@ async function send(
   actorUserId: string,
   command: DrawGuessPublicCommand,
   controlledSeat: number | null = null,
-): Promise<DrawGuessState> {
+): Promise<DrawGuessView> {
   commandSequence += 1;
-  return committedState(
-    await roomStub(room).dispatchUserCommand({
-      ...room,
-      creationId: CREATION_ID,
-      commandId: `drawguess-media-test:${commandSequence}`,
-      actorUserId,
-      controlledSeat,
-      command,
-    }),
+  return DRAWGUESS_VIEW_CODEC.parse(
+    committedState(
+      await roomStub(room).dispatchUserCommand({
+        ...room,
+        creationId: CREATION_ID,
+        commandId: `drawguess-media-test:${commandSequence}`,
+        actorUserId,
+        controlledSeat,
+        command,
+      }),
+    ),
   );
 }
 
@@ -107,14 +112,16 @@ async function sendInternal(
   command: DrawGuessInternalCommand,
 ): Promise<DrawGuessState> {
   commandSequence += 1;
-  return committedState(
-    await roomStub(room).dispatchInternalCommand({
-      ...room,
-      creationId: CREATION_ID,
-      commandId: `drawguess-media-test:${commandSequence}`,
-      systemActorId: 'drawguess-media-test',
-      command,
-    }),
+  return DRAWGUESS_STATE_CODEC.parse(
+    committedState(
+      await roomStub(room).dispatchInternalCommand({
+        ...room,
+        creationId: CREATION_ID,
+        commandId: `drawguess-media-test:${commandSequence}`,
+        systemActorId: 'drawguess-media-test',
+        command,
+      }),
+    ),
   );
 }
 
@@ -132,7 +139,7 @@ function expirePhase(phase: DrawGuessState['phase'], deadlineAt: number): DrawGu
 }
 
 /** Moves the stored phase deadline into the past, then lets the host re-drive its settle. */
-async function settleCurrentPhase(room: RoomIdentity, host: Session): Promise<DrawGuessState> {
+async function settleCurrentPhase(room: RoomIdentity, host: Session): Promise<DrawGuessView> {
   await runInDurableObject(roomStub(room), async (_instance: GameRoomRuntime, durableState) => {
     const sql = durableState.storage.sql;
     const row = sql
@@ -204,7 +211,7 @@ async function readDrawing(room: RoomIdentity, token: string, entryId: string) {
 interface StartedGame {
   readonly host: Session;
   readonly room: RoomIdentity;
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
 }
 
 /** A four-seat room (host plus three host-controlled bots) whose game has just begun. */
@@ -225,7 +232,7 @@ async function startGame(): Promise<StartedGame> {
 async function playToRoundEnd(
   game: StartedGame,
   turnIndex: number,
-): Promise<{ readonly state: DrawGuessState; readonly controlledSeat: number | null }> {
+): Promise<{ readonly state: DrawGuessView; readonly controlledSeat: number | null }> {
   const dealt = await sendInternal(game.room, {
     type: 'drawguess.words.dealt',
     gameSequence: game.state.gameSequence,
@@ -344,8 +351,11 @@ describe('DrawGuess roundEnd media reads', () => {
     const drawing = await fileDrawing(game.room, game.host, controlledSeat, 0);
     const filed = await roomStub(game.room).getSnapshot({ ...game.room, creationId: CREATION_ID });
     if (filed === null) throw new Error('Expected the room snapshot');
-    expect(drawing.snapshot).toEqual(filed);
     const filedState = DRAWGUESS_STATE_CODEC.parse(filed.state);
+    expect(drawing.snapshot).toEqual({
+      ...filed,
+      state: projectDrawGuessStateForUser(filedState, game.host.user.id),
+    });
     if (filedState.phase.kind !== 'roundEnd' || filedState.phase.pngEntry === null) {
       throw new Error('Expected a filed roundEnd drawing');
     }

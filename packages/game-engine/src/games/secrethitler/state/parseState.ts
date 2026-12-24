@@ -1,4 +1,4 @@
-/** Strict Secrethitler persistence and transport codec. */
+/** Strict authoritative Secrethitler persistence codec. */
 
 import { type AudioEffect, parseAudioBatchId } from '../../../platform/audio';
 import { parseConfig } from '../../../platform/config/parseConfig';
@@ -220,7 +220,10 @@ function history(value: unknown, path: string): SecrethitlerState['history'] {
   return finishObject(raw, { governments, policies: policiesHistory, actions }, path);
 }
 
-function lastPublicResult(value: unknown, path: string): SecrethitlerState['lastPublicResult'] {
+export function lastPublicResult(
+  value: unknown,
+  path: string,
+): SecrethitlerState['lastPublicResult'] {
   if (value === null) return null;
   const raw = parseObject(value, path);
   const kind = parseChoice(raw.kind, `${path}.kind`, ['government', 'policy', 'veto', 'action']);

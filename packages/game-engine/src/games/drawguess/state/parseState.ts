@@ -15,6 +15,7 @@ import {
   parseString,
 } from '../../../platform/protocol/runtimeDecoder';
 import { parseRoomRoster } from '../../../platform/room/roster';
+import type { DrawGuessView } from '../domain/visibility';
 import { normalizeDrawGuessState } from './normalize';
 import {
   DRAWGUESS_CONFIG_SCHEMA,
@@ -225,6 +226,7 @@ function phase(value: unknown, path: string): DrawGuessPhase {
           word: parseNonEmptyString(raw.word, `${path}.word`),
           pinyinInitials: parseNonEmptyString(raw.pinyinInitials, `${path}.pinyinInitials`),
           revealOrder: parseArray(raw.revealOrder, `${path}.revealOrder`, parseInteger),
+          revealedCount: parseInteger(raw.revealedCount, `${path}.revealedCount`),
           strokes: parseArray(raw.strokes, `${path}.strokes`, stroke),
           guessedSeats: parseArray(raw.guessedSeats, `${path}.guessedSeats`, parseSeat),
           guessLog: parseArray(raw.guessLog, `${path}.guessLog`, guessLogEntry),
@@ -297,6 +299,103 @@ function turnRecord(value: unknown, path: string): DrawGuessTurnRecord {
   );
 }
 
+/** A wire drawing contains the public hint, never the unrevealed initials. */
+function viewPhase(value: unknown, path: string): DrawGuessView['phase'] {
+  const raw = parseObject(value, path);
+  if (raw.kind !== 'drawing') {
+    const visible = phase(raw, path);
+    if (visible.kind === 'drawing') return failDecode(path, 'a public phase');
+    return visible;
+  }
+  const word = parseNullable(raw.word, `${path}.word`, parseNonEmptyString);
+  const wordLength = parseInteger(raw.wordLength, `${path}.wordLength`);
+  const hintText = parseNonEmptyString(raw.hintText, `${path}.hintText`);
+  const initials = hintText.split(' ');
+  if (
+    wordLength < 1 ||
+    wordLength > 8 ||
+    (word !== null && word.length !== wordLength) ||
+    initials.length !== wordLength ||
+    !initials.includes('_') ||
+    initials.some((part) => !/^(_|[a-z]+)$/.test(part))
+  )
+    return failDecode(path, 'a cropped drawing hint or answer');
+  return finishObject(
+    raw,
+    {
+      kind: 'drawing' as const,
+      word,
+      wordLength,
+      hintText,
+      drawerSeat: parseSeat(raw.drawerSeat, `${path}.drawerSeat`),
+      strokes: parseArray(raw.strokes, `${path}.strokes`, stroke),
+      guessedSeats: parseArray(raw.guessedSeats, `${path}.guessedSeats`, parseSeat),
+      guessLog: parseArray(raw.guessLog, `${path}.guessLog`, (entry, p) => {
+        const item = parseObject(entry, p);
+        if (item.text !== null) return guessLogEntry(item, p);
+        if (item.correct !== true) return failDecode(p, 'a hidden correct guess');
+        return finishObject(
+          item,
+          {
+            text: null,
+            seat: parseSeat(item.seat, `${p}.seat`),
+            correct: true,
+            at: parseInteger(item.at, `${p}.at`),
+          },
+          p,
+        );
+      }),
+      reactionsBySeat: reactionsBySeat(raw.reactionsBySeat, `${path}.reactionsBySeat`),
+      turnScores: scores(raw.turnScores, `${path}.turnScores`),
+      phaseStartAt: parseInteger(raw.phaseStartAt, `${path}.phaseStartAt`),
+      deadlineAt: parseInteger(raw.deadlineAt, `${path}.deadlineAt`),
+    },
+    path,
+  );
+}
+
+function commonFields<T extends DrawGuessView['phase'] | DrawGuessPhase>(
+  raw: Record<string, unknown>,
+  path: string,
+  parsedPhase: T,
+) {
+  return {
+    gameType: parseChoice(raw.gameType, `${path}.gameType`, [DRAWGUESS_GAME_TYPE] as const),
+    roomCode: parseNonEmptyString(raw.roomCode, `${path}.roomCode`),
+    hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
+    phase: parsedPhase,
+    phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
+    config: parseConfig(DRAWGUESS_CONFIG_SCHEMA, raw.config, `${path}.config`),
+    roster: parseRoomRoster(raw.roster, `${path}.roster`),
+    drawerQueue: parseArray(raw.drawerQueue, `${path}.drawerQueue`, parseSeat),
+    turnIndex: parseInteger(raw.turnIndex, `${path}.turnIndex`),
+    scores: scores(raw.scores, `${path}.scores`),
+  };
+}
+
+function historyFields(raw: Record<string, unknown>, path: string) {
+  return {
+    gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
+    turnHistory: parseArray(raw.turnHistory, `${path}.turnHistory`, turnRecord),
+  };
+}
+
+export const DRAWGUESS_VIEW_CODEC = {
+  gameType: DRAWGUESS_GAME_TYPE,
+  parse(value: unknown): DrawGuessView {
+    const raw = parseObject(value, 'DrawGuessView');
+    const path = 'DrawGuessView';
+    return finishObject(
+      raw,
+      {
+        ...commonFields(raw, path, viewPhase(raw.phase, `${path}.phase`)),
+        ...historyFields(raw, path),
+      },
+      path,
+    );
+  },
+};
+
 /** Restores the complete authoritative state and rejects unknown or malformed fields.
  * @throws If the state identity, shape or domain invariants are invalid.
  */
@@ -307,19 +406,9 @@ export function parseDrawGuessState(value: unknown): DrawGuessState {
     finishObject(
       raw,
       {
-        gameType: parseChoice(raw.gameType, `${path}.gameType`, [DRAWGUESS_GAME_TYPE]),
-        roomCode: parseNonEmptyString(raw.roomCode, `${path}.roomCode`),
-        hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
-        phase: phase(raw.phase, `${path}.phase`),
-        phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseConfig(DRAWGUESS_CONFIG_SCHEMA, raw.config, `${path}.config`),
-        roster: parseRoomRoster(raw.roster, `${path}.roster`),
-        drawerQueue: parseArray(raw.drawerQueue, `${path}.drawerQueue`, parseSeat),
-        turnIndex: parseInteger(raw.turnIndex, `${path}.turnIndex`),
-        scores: scores(raw.scores, `${path}.scores`),
+        ...commonFields(raw, path, phase(raw.phase, `${path}.phase`)),
         usedWords: parseArray(raw.usedWords, `${path}.usedWords`, parseString),
-        gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
-        turnHistory: parseArray(raw.turnHistory, `${path}.turnHistory`, turnRecord),
+        ...historyFields(raw, path),
       },
       path,
     ),

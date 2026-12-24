@@ -4,6 +4,7 @@ import {
   DRAWGUESS_REASONS,
   drawGuessCompletionPayloadSchema,
   type DrawGuessEffect,
+  drawGuessHintDeadline,
   type DrawGuessInternalCommand,
   type DrawGuessState,
   expiringPhaseDeadlineAt,
@@ -58,6 +59,7 @@ export const drawGuessEffectSchema: z.ZodType<DrawGuessEffect> = z.union([
   recordSeenWordEffectSchema,
   gameCompletedEffectSchema,
   settleDueEffectSchema,
+  settleDueEffectSchema.extend({ type: z.literal('drawguess.hint.due') }),
 ]);
 
 type DrawGuessSettleDueEffect = Extract<DrawGuessEffect, { type: 'drawguess.settle.due' }>;
@@ -100,6 +102,22 @@ const handleDrawGuessSettleDueEffect = createSettleDueHandler<
     state.phaseRevision === payload.phaseRevision &&
     state.turnIndex === payload.turnIndex &&
     expiringPhaseDeadlineAt(state) === payload.deadlineAt,
+});
+
+const handleHint = createSettleDueHandler<
+  DrawGuessState,
+  DrawGuessSettleDueEffect['payload'],
+  DrawGuessInternalCommand
+>({
+  namespace: 'drawguess:hint',
+  label: 'DrawGuess hint',
+  command: { type: 'drawguess.hint.reveal' },
+  supersededReasons: SUPERSEDED_SETTLE_REASONS,
+  isCurrent: (state, pin) =>
+    state.gameSequence === pin.gameSequence &&
+    state.turnIndex === pin.turnIndex &&
+    state.phaseRevision === pin.phaseRevision &&
+    drawGuessHintDeadline(state) === pin.deadlineAt,
 });
 
 const SUPERSEDED_DEAL_REASONS: readonly string[] = [
@@ -163,6 +181,9 @@ export async function handleDrawGuessEffect(
         context,
         'stats' in effect.payload ? drawGuessStatsSettlement(effect.payload.stats) : undefined,
       );
+      return;
+    case 'drawguess.hint.due':
+      await handleHint(effect, context);
       return;
     case 'drawguess.settle.due':
       await handleDrawGuessSettleDueEffect(effect, context);

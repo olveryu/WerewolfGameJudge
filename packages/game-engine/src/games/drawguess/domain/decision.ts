@@ -80,6 +80,7 @@ export type DrawGuessEvent =
       readonly turnIndex: number;
       readonly stroke: DrawGuessStroke;
     }
+  | { readonly type: 'drawguess.hint.revealed'; readonly count: number }
   | { readonly type: 'drawguess.stroke.undone'; readonly turnIndex: number }
   | { readonly type: 'drawguess.strokes.cleared'; readonly turnIndex: number }
   | {
@@ -127,6 +128,7 @@ export type DrawGuessEvent =
   | { readonly type: 'drawguess.game.returnedToLobby' };
 
 export type DrawGuessEffect =
+  | { readonly type: 'drawguess.hint.due'; readonly payload: DrawGuessSettleDueEffect['payload'] }
   | { readonly type: 'drawguess.words.deal'; readonly payload: { readonly turnIndex: number } }
   | DrawGuessRecordSeenWordEffect
   | {

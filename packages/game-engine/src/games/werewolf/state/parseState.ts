@@ -442,9 +442,8 @@ function parseSheriffElectionResult(value: unknown, path: string): SheriffElecti
   return fail(`${path}.kind`, 'elected or noSheriff');
 }
 
-export function parseWerewolfState(value: unknown): GameState {
-  const raw = parseObject(value, 'GameState');
-  const parsed = {
+export function parseWerewolfRoomFields(raw: Record<string, unknown>) {
+  return {
     gameType: (() => {
       if (raw.gameType !== WEREWOLF_GAME_TYPE) {
         return fail('GameState.gameType', WEREWOLF_GAME_TYPE);
@@ -476,7 +475,6 @@ export function parseWerewolfState(value: unknown): GameState {
         }),
     ),
     roster: parseSeatRoster(raw.roster, 'GameState.roster'),
-    nightState: parseNullable(raw.nightState, 'GameState.nightState', parseWerewolfNightState),
     isAudioPlaying: parseBoolean(raw.isAudioPlaying, 'GameState.isAudioPlaying'),
     audioBatchId: parseAudioBatchId(raw.audioBatchId, 'GameState.audioBatchId'),
     gameSequence: parseGameSequence(raw.gameSequence, 'GameState.gameSequence'),
@@ -493,7 +491,6 @@ export function parseWerewolfState(value: unknown): GameState {
       'GameState.lastNightInfoConfirmed',
       parseBoolean,
     ),
-    deathReasons: parseOptional(raw.deathReasons, 'GameState.deathReasons', parseDeathReasons),
     sheriffElection: parseOptional(
       raw.sheriffElection,
       'GameState.sheriffElection',
@@ -519,12 +516,21 @@ export function parseWerewolfState(value: unknown): GameState {
       'GameState.nightReviewAllowedSeats',
       (seats, p) => parseArray(seats, p, parseSeat),
     ),
-    bottomCards: parseOptional(raw.bottomCards, 'GameState.bottomCards', parseRoleIds),
     boardNominations: parseOptional(
       raw.boardNominations,
       'GameState.boardNominations',
       parseBoardNominations,
     ),
+  };
+}
+
+export function parseWerewolfState(value: unknown): GameState {
+  const raw = parseObject(value, 'GameState');
+  const parsed = {
+    ...parseWerewolfRoomFields(raw),
+    nightState: parseNullable(raw.nightState, 'GameState.nightState', parseWerewolfNightState),
+    deathReasons: parseOptional(raw.deathReasons, 'GameState.deathReasons', parseDeathReasons),
+    bottomCards: parseOptional(raw.bottomCards, 'GameState.bottomCards', parseRoleIds),
   } satisfies Complete<GameState>;
 
   finishObject(raw, parsed, 'GameState');

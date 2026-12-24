@@ -10,6 +10,7 @@
 import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_STATE_CODEC,
+  AVALON_VIEW_CODEC,
   type AvalonPublicCommand,
   type AvalonState,
   getAvalonNightParticipants,
@@ -79,7 +80,7 @@ async function dispatch(
   });
 }
 
-function requireCommitted(result: DispatchRoomResult): void {
+function requireCommitted(result: DispatchRoomResult) {
   if (result.kind !== 'decided') {
     throw new Error(`Expected decided command, received ${result.reason}`);
   }
@@ -89,6 +90,7 @@ function requireCommitted(result: DispatchRoomResult): void {
   if (result.result.outcome.kind !== 'success') {
     throw new Error(`Expected success outcome, received ${result.result.outcome.reason}`);
   }
+  return result.result.snapshot;
 }
 
 async function send(
@@ -285,7 +287,12 @@ describe('Avalon scheduled settle (Durable Object)', () => {
       actionId: avalonActionId(first),
     } as const);
     const approve = Object.freeze({ ...reject, vote: 'approve' } as const);
-    requireCommitted(await dispatch(stub, HOST, reject, 'original'));
+    const original = requireCommitted(await dispatch(stub, HOST, reject, 'original'));
+    expect(AVALON_VIEW_CODEC.parse(original.state)).toMatchObject({
+      mySeat: 0,
+      myBallot: 'reject',
+      ballots: null,
+    });
     for (const seat of [1, 2]) await send(stub, seatUser(seat), reject);
     await fastForwardArmedCountdown(stub, 'vote', Date.now() - 1000);
     await fireAlarm(stub);
@@ -296,10 +303,15 @@ describe('Avalon scheduled settle (Durable Object)', () => {
     await send(stub, seatUser(next.leaderSeat), { type: 'avalon.team.preselect', ...proposal });
     await send(stub, seatUser(next.leaderSeat), { type: 'avalon.team.propose', ...proposal });
     const before = await stub.getSnapshot(roomIdentity(stub));
-    expect(await dispatch(stub, HOST, reject, 'original')).toMatchObject({
-      kind: 'decided',
-      isReplay: true,
-      result: { kind: 'committed' },
+    const replay = await dispatch(stub, HOST, reject, 'original');
+    expect(replay).toMatchObject({ kind: 'decided', isReplay: true });
+    const current = requireCommitted(replay);
+    expect(current.revision).toBe(before?.revision);
+    expect(AVALON_VIEW_CODEC.parse(current.state)).toMatchObject({
+      phase: 'vote',
+      proposedSeats: [1, 2],
+      myBallot: null,
+      ballots: null,
     });
     expect(await dispatch(stub, HOST, approve, 'delayed')).toMatchObject({
       kind: 'decided',

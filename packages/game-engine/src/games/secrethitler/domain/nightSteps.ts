@@ -91,7 +91,10 @@ function renderRecognition(context: SecrethitlerNightStepContext) {
     .join(COPY.seatSeparator);
   return {
     text: list.length === 0 ? COPY.privacyNotice : `${COPY.privacyNotice}\n${list}`,
-    recognition: { notice: COPY.privacyNotice, people },
+    recognition: {
+      notice: COPY.privacyNotice,
+      people: people.map(({ seat, identity }) => ({ seat, identity })),
+    },
   };
 }
 

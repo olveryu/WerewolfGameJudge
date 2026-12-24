@@ -7,6 +7,7 @@ import {
   REASON_SYSTEM_ACTOR_REQUIRED,
   REASON_USER_ACTOR_REQUIRED,
 } from '../../../platform/protocol/reasons';
+import { parseServerFrame } from '../../../platform/realtime/protocol';
 import { isBotSeat } from '../../../platform/room/seating';
 import type { DrawGuessCommand, DrawGuessPublicCommand } from '../commands/types';
 import { DRAWGUESS_REASONS } from '../domain/decision';
@@ -18,10 +19,10 @@ import {
   isCorrectGuess,
   normalizeGuessText,
 } from '../domain/rules';
-import { getDrawGuessViewModel } from '../domain/visibility';
+import { getDrawGuessViewModel, projectDrawGuessStateForUser } from '../domain/visibility';
 import { drawGuessEngine } from '../engine';
 import { drawGuessCompletionPayloadSchema } from '../publicStats';
-import { parseDrawGuessState } from '../state/parseState';
+import { DRAWGUESS_VIEW_CODEC, parseDrawGuessState } from '../state/parseState';
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   DRAWGUESS_WORD_CHOICE_COUNT,
@@ -172,7 +173,7 @@ describe('DrawGuess engine', () => {
       kind: 'drawing',
       reactionsBySeat: { 1: 'flower' },
     });
-    expect(getDrawGuessViewModel(session.state, 2, session.nowMs).reactionsBySeat).toEqual({
+    expect(getDrawGuessViewModel(session.state, 2).reactionsBySeat).toEqual({
       1: 'flower',
     });
     expect(session.state.phaseRevision).toBe(beforeRevision);
@@ -381,6 +382,51 @@ describe('DrawGuess engine', () => {
       },
     );
     expect(decision.kind).toBe('reject');
+  });
+
+  it('rejects a whole oversized stroke without losing ink and frees the budget on undo', () => {
+    const session = game(20, 20);
+    session.startGame();
+    session.chooseFirstWord(0);
+    const revision = session.revision();
+    const stroke = {
+      ...testStroke('长笔画', 0),
+      kind: 'brush' as const,
+      points: Array.from({ length: 14000 }, (_, index) => ({
+        x: index / 14000,
+        y: 1 - index / 14000,
+      })),
+    };
+    session.send({ type: 'drawguess.stroke.add', stroke, ...revision });
+    expect(
+      session.decide(
+        { type: 'drawguess.stroke.add', stroke: { ...stroke, id: '第二笔' }, ...revision },
+        'host',
+      ),
+    ).toEqual({
+      kind: 'reject',
+      reason: DRAWGUESS_REASONS.strokeLimit,
+    });
+    const viewer = projectDrawGuessStateForUser(session.state, 'u1');
+    const raw = JSON.stringify({
+      type: 'STATE_UPDATE',
+      commandType: null,
+      snapshot: { gameType: 'drawguess', revision: 7, state: viewer },
+    });
+    expect(new TextEncoder().encode(raw).byteLength).toBeLessThanOrEqual(1_000_000);
+    const frame = parseServerFrame(JSON.parse(raw), DRAWGUESS_VIEW_CODEC);
+    if (frame.type !== 'STATE_UPDATE') throw new Error('Expected broadcast');
+    expect(frame.snapshot.state.phase).toMatchObject({
+      kind: 'drawing',
+      word: null,
+      strokes: [stroke],
+    });
+    session.send({ type: 'drawguess.stroke.undo', ...revision });
+    session.send({
+      type: 'drawguess.stroke.add',
+      stroke: { ...stroke, id: '第二笔' },
+      ...revision,
+    });
   });
 
   it('undo removes the last stroke and clear empties the canvas', () => {
@@ -684,12 +730,12 @@ describe('DrawGuess engine', () => {
     const session = game();
     session.startGame();
     session.chooseFirstWord(0);
-    const guesserView = getDrawGuessViewModel(session.state, 1, session.nowMs);
+    const guesserView = getDrawGuessViewModel(session.state, 1);
     expect(guesserView.word).toBeNull();
     expect(guesserView.choices).toEqual([]);
     expect(guesserView.hintText).toBe('_ _ _');
     expect(guesserView.wordLength).toBe(3);
-    const drawerView = getDrawGuessViewModel(session.state, 0, session.nowMs);
+    const drawerView = getDrawGuessViewModel(session.state, 0);
     expect(drawerView.word).toBe('大熊猫');
     expect(drawerView.hintText).toBeNull();
   });
@@ -699,16 +745,51 @@ describe('DrawGuess engine', () => {
     session.startGame();
     session.chooseFirstWord(0);
     if (session.state.phase.kind !== 'drawing') throw new Error('phase');
-    const { phaseStartAt } = session.state.phase;
+    const revision = session.state.phaseRevision;
     const intervalMs = session.state.config.hintRevealIntervalSeconds * 1000;
-    const hiddenInitialsAt = (nowMs: number) =>
-      (getDrawGuessViewModel(session.state, 1, nowMs).hintText ?? '')
-        .split(' ')
+    const hiddenInitials = () => {
+      const wire = JSON.stringify(projectDrawGuessStateForUser(session.state, 'u1'));
+      expect(wire).not.toMatch(/大熊猫|pinyinInitials|usedWords|revealOrder/);
+      const view = DRAWGUESS_VIEW_CODEC.parse(JSON.parse(wire));
+      return getDrawGuessViewModel(view, 1)
+        .hintText?.split(' ')
         .filter((part) => part === '_').length;
-    expect(hiddenInitialsAt(phaseStartAt)).toBe(3);
-    expect(hiddenInitialsAt(phaseStartAt + intervalMs)).toBe(2);
-    expect(hiddenInitialsAt(phaseStartAt + 2 * intervalMs)).toBe(1);
-    expect(hiddenInitialsAt(phaseStartAt + 10 * intervalMs)).toBe(1);
+    };
+    expect(hiddenInitials()).toBe(3);
+    session.advanceTime(intervalMs - 1);
+    expect(
+      session.decideAs({ type: 'drawguess.hint.reveal' }, session.systemContext('early')),
+    ).toEqual({
+      kind: 'reject',
+      reason: DRAWGUESS_REASONS.deadline,
+    });
+    session.advanceTime(1);
+    expect(hiddenInitials()).toBe(3);
+    session.sendInternal({ type: 'drawguess.hint.reveal' });
+    expect(hiddenInitials()).toBe(2);
+    expect(
+      session.decideAs({ type: 'drawguess.hint.reveal' }, session.systemContext('duplicate')).kind,
+    ).toBe('reject');
+    session.advanceTime(2 * intervalMs);
+    session.sendInternal({ type: 'drawguess.hint.reveal' });
+    expect(hiddenInitials()).toBe(1);
+    expect(session.state.phaseRevision).toBe(revision);
+  });
+
+  it('catches up missed hints in one decision without exposing the answer or rescheduling beyond a shortened deadline', () => {
+    const session = game();
+    session.startGame();
+    session.chooseFirstWord(0);
+    session.advanceTime(41_000);
+    session.sendInternal({ type: 'drawguess.hint.reveal' });
+    expect(session.state.phase).toMatchObject({ kind: 'drawing', revealedCount: 2 });
+    session.guess(1, '大熊猫');
+    const wire = JSON.stringify(projectDrawGuessStateForUser(session.state, 'u2'));
+    expect(wire).not.toContain('大熊猫');
+    expect(wire).toContain('"text":null');
+    expect(JSON.stringify(projectDrawGuessStateForUser(session.state, 'u1'))).toContain('大熊猫');
+    expect(() => DRAWGUESS_VIEW_CODEC.parse(session.state)).toThrow();
+    expect(() => parseDrawGuessState(JSON.parse(wire))).toThrow();
   });
 
   it('never reveals the initial of a one-character word', () => {
@@ -720,26 +801,26 @@ describe('DrawGuess engine', () => {
     session.startGame();
     session.chooseFirstWord(0);
     session.guess(1, '大熊猫');
-    const other = getDrawGuessViewModel(session.state, 2, session.nowMs);
+    const other = getDrawGuessViewModel(session.state, 2);
     const message = other.messages.find((m) => m.seat === 1);
     expect(message?.correct).toBe(true);
     expect(message?.text).toBeNull();
-    const drawer = getDrawGuessViewModel(session.state, 0, session.nowMs);
+    const drawer = getDrawGuessViewModel(session.state, 0);
     expect(drawer.messages.find((m) => m.seat === 1)?.text).toBe('大熊猫');
   });
 
   it('exposes the current turn scores in the view model', () => {
     const session = game();
     session.startGame();
-    const wordSelectView = getDrawGuessViewModel(session.state, 1, session.nowMs);
+    const wordSelectView = getDrawGuessViewModel(session.state, 1);
     expect(wordSelectView.turnScores).toEqual({});
     session.chooseFirstWord(0);
     session.guess(1, '大熊猫');
-    const drawingView = getDrawGuessViewModel(session.state, 1, session.nowMs);
+    const drawingView = getDrawGuessViewModel(session.state, 1);
     expect(drawingView.turnScores).toEqual({ 0: 100, 1: 200 });
     session.settleExpired();
     expect(session.state.phase.kind).toBe('roundEnd');
-    const roundEndView = getDrawGuessViewModel(session.state, 1, session.nowMs);
+    const roundEndView = getDrawGuessViewModel(session.state, 1);
     expect(roundEndView.turnScores).toEqual(roundEndView.roundScores);
     expect(roundEndView.turnScores).toEqual({ 0: 100, 1: 200 });
   });
@@ -771,7 +852,7 @@ describe('DrawGuess engine', () => {
       3: 200,
       4: 200,
     });
-    expect(getDrawGuessViewModel(session.state, 1, session.nowMs).drawerZeroed).toBe(false);
+    expect(getDrawGuessViewModel(session.state, 1).drawerZeroed).toBe(false);
   });
 
   it('zeroes only the drawer round gain when every guesser guesses', () => {
@@ -784,7 +865,7 @@ describe('DrawGuess engine', () => {
     }
     session.startGame();
     session.chooseFirstWord(0);
-    expect(getDrawGuessViewModel(session.state, 1, session.nowMs).drawerZeroed).toBe(false);
+    expect(getDrawGuessViewModel(session.state, 1).drawerZeroed).toBe(false);
     session.guess(1, '大熊猫');
     session.guess(2, '大熊猫');
     session.guess(3, '大熊猫');
@@ -805,7 +886,7 @@ describe('DrawGuess engine', () => {
     });
     expect(session.state.scores[0]).toBe(0);
     expect(session.state.scores[5]).toBe(200);
-    expect(getDrawGuessViewModel(session.state, 1, session.nowMs).drawerZeroed).toBe(true);
+    expect(getDrawGuessViewModel(session.state, 1).drawerZeroed).toBe(true);
   });
 
   it('pays the drawer half of a slow first guess and a flat gain after that', () => {
@@ -1489,9 +1570,7 @@ describe('DrawGuess turn history', () => {
     const history = session.state.turnHistory;
     expect(history.map((turn) => turn.word)).toEqual(['大熊猫']);
     for (const viewerSeat of [1, 2, null]) {
-      expect(getDrawGuessViewModel(session.state, viewerSeat, session.nowMs).turnHistory).toEqual(
-        history,
-      );
+      expect(getDrawGuessViewModel(session.state, viewerSeat).turnHistory).toEqual(history);
     }
   });
 
@@ -1510,9 +1589,7 @@ describe('DrawGuess turn history', () => {
     expect(lastTurn?.entryId).toMatch(/^drawguess-entry:/);
     expect(lastTurn?.pngEntry?.objectKey).toBe('drawguess/history/turn-7.png');
     for (const viewerSeat of [0, 3, null]) {
-      expect(getDrawGuessViewModel(session.state, viewerSeat, session.nowMs).turnHistory).toEqual(
-        history,
-      );
+      expect(getDrawGuessViewModel(session.state, viewerSeat).turnHistory).toEqual(history);
     }
   });
 

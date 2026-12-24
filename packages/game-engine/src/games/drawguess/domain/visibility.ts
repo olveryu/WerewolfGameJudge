@@ -9,7 +9,54 @@ import type {
   DrawGuessState,
   DrawGuessTurnRecord,
 } from '../state/types';
-import { buildHintText, computeRevealedCount } from './rules';
+import { getDrawGuessUserSeat } from '../state/types';
+import { buildHintText } from './rules';
+
+type Phase = DrawGuessState['phase'];
+type Drawing = Extract<Phase, { kind: 'drawing' }>;
+type DrawingView = Omit<
+  Drawing,
+  'word' | 'guessLog' | 'revealOrder' | 'revealedCount' | 'pinyinInitials'
+> & {
+  readonly word: string | null;
+  readonly hintText: string;
+  readonly wordLength: number;
+  readonly guessLog: readonly (Omit<Drawing['guessLog'][number], 'text'> & {
+    readonly text: string | null;
+  })[];
+};
+
+export type DrawGuessView = Omit<DrawGuessState, 'usedWords' | 'phase'> & {
+  readonly phase: Exclude<Phase, { kind: 'drawing' }> | DrawingView;
+};
+
+/** Neither the word history used for dealing nor any future initials are sent to guessers. */
+export function projectDrawGuessStateForUser(state: DrawGuessState, userId: string): DrawGuessView {
+  const seat = getDrawGuessUserSeat(state, userId);
+  const canRead = (target: number) =>
+    seat === target || (state.hostUserId === userId && isBotSeat(state.roster, target));
+  const { usedWords: _usedWords, phase, ...base } = state;
+  if (phase.kind === 'wordSelect')
+    return {
+      ...base,
+      phase: { ...phase, choices: canRead(phase.drawerSeat) ? phase.choices : [] },
+    };
+  if (phase.kind !== 'drawing') return { ...base, phase };
+  const { word, guessLog, pinyinInitials, revealOrder, revealedCount, ...publicDrawing } = phase;
+  const drawer = canRead(phase.drawerSeat);
+  return {
+    ...base,
+    phase: {
+      ...publicDrawing,
+      word: drawer ? word : null,
+      wordLength: word.length,
+      hintText: buildHintText(pinyinInitials, revealOrder, revealedCount),
+      guessLog: guessLog.map((entry) =>
+        entry.correct && !drawer && !canRead(entry.seat) ? { ...entry, text: null } : entry,
+      ),
+    },
+  };
+}
 
 export interface DrawGuessSeatView {
   readonly seat: number;
@@ -55,7 +102,10 @@ export interface DrawGuessViewModel {
   readonly reactionsBySeat: Readonly<Record<number, DrawGuessReaction>>;
 }
 
-function buildSeatViews(state: DrawGuessState, drawerSeat: number | null): DrawGuessSeatView[] {
+function buildSeatViews(
+  state: DrawGuessState | DrawGuessView,
+  drawerSeat: number | null,
+): DrawGuessSeatView[] {
   const views: DrawGuessSeatView[] = [];
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     const isReal = state.roster[seat] != null && !isBotOccupant(state.roster[seat]);
@@ -73,7 +123,7 @@ function buildSeatViews(state: DrawGuessState, drawerSeat: number | null): DrawG
 }
 
 function guessMessages(
-  state: DrawGuessState,
+  state: DrawGuessState | DrawGuessView,
   viewerSeat: number | null,
   isDrawer: boolean,
 ): DrawGuessGuessMessage[] {
@@ -90,12 +140,10 @@ function guessMessages(
 /**
  * Builds the cropped view model for one viewer.
  * @param viewerSeat Seat of the viewer; null for spectators without a seat.
- * @param nowMs Client/server time used to derive the hint reveal progress.
  */
 export function getDrawGuessViewModel(
-  state: DrawGuessState,
+  state: DrawGuessState | DrawGuessView,
   viewerSeat: number | null,
-  nowMs: number,
 ): DrawGuessViewModel {
   const phase = state.phase;
   const drawerSeat =
@@ -115,17 +163,14 @@ export function getDrawGuessViewModel(
     if (isDrawer) choices = phase.choices.map((choice) => choice.word);
   } else if (phase.kind === 'drawing') {
     deadlineAt = phase.deadlineAt;
-    wordLength = phase.word.length;
+    wordLength = 'wordLength' in phase ? phase.wordLength : phase.word.length;
     if (isDrawer) {
       word = phase.word;
     } else {
-      const revealedCount = computeRevealedCount(
-        phase.phaseStartAt,
-        nowMs,
-        state.config.hintRevealIntervalSeconds,
-        phase.word.length,
-      );
-      hintText = buildHintText(phase.pinyinInitials, phase.revealOrder, revealedCount);
+      hintText =
+        'hintText' in phase
+          ? phase.hintText
+          : buildHintText(phase.pinyinInitials, phase.revealOrder, phase.revealedCount);
     }
   } else if (phase.kind === 'roundEnd') {
     deadlineAt = phase.deadlineAt;

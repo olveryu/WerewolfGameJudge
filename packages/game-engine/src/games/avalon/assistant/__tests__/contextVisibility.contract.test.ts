@@ -14,8 +14,9 @@
  */
 
 import { type AvalonTestGame, game } from '../../__tests__/avalonGameDriver';
-import { getAvalonViewModel } from '../../domain/visibility';
+import { AVALON_VIEW_CODEC } from '../../state/codec';
 import type { AvalonNightStep, AvalonRoleId, AvalonState } from '../../state/types';
+import { projectAvalonStateForUser } from '../../state/view';
 import {
   type AvalonAssistantContext,
   avalonAssistantContextSchema,
@@ -121,8 +122,9 @@ function expectedSight(state: AvalonState, seat: number): Sight {
 }
 
 function contextOf(state: AvalonState, seat: number): AvalonAssistantContext {
+  const view = projectAvalonStateForUser(state, seat === 0 ? 'host' : `u${seat}`);
   return avalonAssistantContextSchema.parse(
-    buildAvalonAssistantContext(getAvalonViewModel(state, seat)),
+    buildAvalonAssistantContext(AVALON_VIEW_CODEC.parse(JSON.parse(JSON.stringify(view)))),
   );
 }
 

@@ -56,6 +56,7 @@ export type DrawGuessPublicCommand =
 
 /** Server-originated commands: word dealing (D1), media commit (R2), and scheduled phase settlement. */
 export type DrawGuessInternalCommand =
+  | { readonly type: 'drawguess.hint.reveal' }
   | {
       readonly type: 'drawguess.words.dealt';
       /** Pins the word delivery to the game that requested it. */

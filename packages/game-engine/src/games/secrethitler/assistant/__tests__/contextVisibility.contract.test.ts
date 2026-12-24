@@ -25,9 +25,10 @@ import {
   type SecrethitlerTestGame,
 } from '../../__tests__/secrethitlerDriver';
 import { secrethitlerActionId } from '../../commands/actionId';
-import { getSecrethitlerViewModel } from '../../domain/visibility';
+import { SECRETHITLER_VIEW_CODEC } from '../../state/codec';
 import type { SecrethitlerState } from '../../state/types';
 import { SECRETHITLER_PHASES } from '../../state/types';
+import { projectSecrethitlerStateForUser } from '../../state/view';
 import {
   buildSecrethitlerAssistantContext,
   type SecrethitlerAssistantContext,
@@ -204,9 +205,9 @@ function expectedSecrets(state: SecrethitlerState, seat: number): Secrets {
 }
 
 function contextOf(state: SecrethitlerState, seat: number): SecrethitlerAssistantContext {
-  return secrethitlerAssistantContextSchema.parse(
-    buildSecrethitlerAssistantContext(getSecrethitlerViewModel(state, seat)),
-  );
+  const projected = projectSecrethitlerStateForUser(state, seat === 0 ? 'host' : `u${seat}`);
+  const view = SECRETHITLER_VIEW_CODEC.parse(JSON.parse(JSON.stringify(projected)));
+  return secrethitlerAssistantContextSchema.parse(buildSecrethitlerAssistantContext(view.model));
 }
 
 function hitlerAtNight(played: readonly SecrethitlerState[]) {
@@ -229,8 +230,8 @@ describe('Secret Hitler assistant context visibility', () => {
     expect(games.large[0]?.config.numberOfPlayers).toBe(PLAYERS);
   });
 
-  it('gives each seat exactly the secrets the rules allow, in every played state', () => {
-    for (const state of states) {
+  it.each(SECRETHITLER_PHASES)('gives each seat exactly the secrets allowed during %s', (phase) => {
+    for (const state of states.filter((candidate) => candidate.phase.kind === phase)) {
       for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
         const { myIdentity, knownFascists, myHand, policyPreview, myInvestigation } = contextOf(
           state,
@@ -250,7 +251,7 @@ describe('Secret Hitler assistant context visibility', () => {
 
   it('uses the configured board size for an assistant in a partially occupied lobby', () => {
     const partial = game(5, 1, 'underfilled-assistant', false);
-    const viewModel = getSecrethitlerViewModel(partial.session.state, 0);
+    const viewModel = projectSecrethitlerStateForUser(partial.session.state, 'host').model;
 
     expect(viewModel.seats).toHaveLength(1);
     expect(buildSecrethitlerAssistantContext(viewModel).playerCount).toBe(5);

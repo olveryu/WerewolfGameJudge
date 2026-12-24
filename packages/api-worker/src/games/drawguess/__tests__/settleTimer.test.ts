@@ -11,6 +11,7 @@
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   DRAWGUESS_STATE_CODEC,
+  DRAWGUESS_VIEW_CODEC,
   type DrawGuessInternalCommand,
   type DrawGuessPublicCommand,
   type DrawGuessState,
@@ -360,8 +361,10 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
       }),
     });
     expect(response.status).toBe(200);
-    const result = parseRoomCommandResult(await response.json(), DRAWGUESS_STATE_CODEC);
+    const result = parseRoomCommandResult(await response.json(), DRAWGUESS_VIEW_CODEC);
     expect(result.kind).toBe('committed');
+    if (result.kind === 'committed')
+      expect(result.snapshot.state.phase).toMatchObject({ kind: 'drawing', word: null });
     const updated = await readState(stub);
     if (updated.phase.kind !== 'drawing') throw new Error('Expected drawing phase');
     expect(updated.phase.reactionsBySeat[senderSeat]).toBe('flower');

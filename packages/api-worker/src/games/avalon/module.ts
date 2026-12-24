@@ -2,8 +2,10 @@
 
 import {
   AVALON_STATE_CODEC,
+  AVALON_VIEW_CODEC,
   avalonEngine,
   parseAvalonPublicStats,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
@@ -21,7 +23,12 @@ export const avalonWorkerModule = defineWorkerGameModule({
   gameType: 'avalon',
   engine: avalonEngine,
   stateCodec: AVALON_STATE_CODEC,
-  snapshotDelivery: { kind: 'shared' },
+  snapshotDelivery: {
+    kind: 'perViewer',
+    viewCodec: AVALON_VIEW_CODEC,
+    projectStateForUser: projectAvalonStateForUser,
+    replaysCurrentState: true,
+  },
   createConfigSchema: avalonCreateConfigSchema,
   publicCommandSchema: avalonPublicCommandSchema,
   internalCommandSchema: avalonInternalCommandSchema,

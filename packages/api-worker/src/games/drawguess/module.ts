@@ -2,8 +2,10 @@
 
 import {
   DRAWGUESS_STATE_CODEC,
+  DRAWGUESS_VIEW_CODEC,
   drawGuessEngine,
   parseDrawGuessPublicStats,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
@@ -28,7 +30,12 @@ export const drawGuessWorkerModule = defineWorkerGameModule({
     'drawguess.guess.submit',
     'drawguess.reaction.send',
   ],
-  snapshotDelivery: { kind: 'shared' },
+  snapshotDelivery: {
+    kind: 'perViewer',
+    viewCodec: DRAWGUESS_VIEW_CODEC,
+    projectStateForUser: projectDrawGuessStateForUser,
+    replaysCurrentState: true,
+  },
   createConfigSchema: drawGuessCreateConfigSchema,
   publicCommandSchema: drawGuessPublicCommandSchema,
   internalCommandSchema: drawGuessInternalCommandSchema,
@@ -43,6 +50,8 @@ export const drawGuessWorkerModule = defineWorkerGameModule({
   ],
   getEffectBusinessKey: (effect, context) => {
     switch (effect.type) {
+      case 'drawguess.hint.due':
+        return settleDueBusinessKey('drawguess:hint', effect.payload);
       case 'drawguess.settle.due':
         return settleDueBusinessKey('drawguess:settle', effect.payload);
       case 'drawguess.words.deal':
@@ -53,10 +62,9 @@ export const drawGuessWorkerModule = defineWorkerGameModule({
         return `drawguess:game-completed:${context.createdRevision}:${effect.payload.roundId}`;
     }
   },
-  // The settle effect is the room's wake-up for the armed phase
-  // deadline: park it in the outbox until its deadline. Every other
-  // effect keeps the existing immediate delivery.
   getEffectDeliveryAt: (effect) =>
-    effect.type === 'drawguess.settle.due' ? settleDueDeliveryAt(effect.payload) : null,
+    effect.type === 'drawguess.settle.due' || effect.type === 'drawguess.hint.due'
+      ? settleDueDeliveryAt(effect.payload)
+      : null,
   handleEffect: handleDrawGuessEffect,
 });
