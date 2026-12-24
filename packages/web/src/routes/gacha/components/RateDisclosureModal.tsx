@@ -106,7 +106,7 @@ function PackSources() {
         <strong>{DAILY_TARGET_SOURCE_TEXT}</strong>
         {targets.groups.map(([target, games]) => (
           <div key={target} className="rate-target">
-            <span className="ink-number">{target} 局</span>
+            <span className="rate-goal ink-circle">{target} 局</span>
             <ul aria-label={`${target} 局`}>
               {games.map((game) => {
                 const mode = gameModePresentation(game);
@@ -243,11 +243,15 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
         </div>
 
         <div className="rate-duplicate ink-note">
-          <Avatar userId="hunter" avatarUrl={makeBuiltinAvatarUrl('hunter')} size={40} />
-          示例：重复的{RARITY_VISUAL[exampleRarity].label}头像「猎人」
-          <InkIcon name="next" />
-          <InkWash src={gem} />
-          {SHARD_VALUES[exampleRarity]} 碎片
+          <div className="rate-conversion" aria-hidden>
+            <span className="rate-example-art">
+              <Avatar userId="hunter" avatarUrl={makeBuiltinAvatarUrl('hunter')} size={64} />
+            </span>
+            <InkIcon name="next" />
+            <InkWash src={gem} />+{SHARD_VALUES[exampleRarity]} 碎片
+          </div>
+          重复的{RARITY_VISUAL[exampleRarity].label}头像「猎人」会转为 {SHARD_VALUES[exampleRarity]}{' '}
+          碎片。
         </div>
         <PackSources />
       </div>

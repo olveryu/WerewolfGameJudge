@@ -56,7 +56,7 @@
   --font-family-print:
     'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, var(--font-family-system);
   --font-pack-card-name: clamp(1.0625rem, calc(var(--size-pack-card-width) * 0.14), 1.375rem);
-  --line-pack-card-name: calc(26 / 20);
+  --line-pack-card-name: calc(23 / 20);
   /* The pack wordmark's line box is its own glyph height (the size is fitted to the bag). */
   --line-pack-wordmark: 1;
 
@@ -147,8 +147,9 @@
   --size-pack-height: min(420px, 56svh, 118vw);
   --size-pack-card-width: min(176px, 45vw, max(9rem, 21cqh));
   --size-pack-mini-width: 30px;
-  --size-pack-stack-height: min(300px, 38svh, 80vw);
-  --size-pack-preview-height: min(53cqi, var(--size-pack-stack-height));
+  --size-pack-fan-back: min(21cqi, var(--size-avatar-xl));
+  --size-pack-stack-height: min(336px, 40svh, 96cqi);
+  --size-pack-preview-height: min(264px, 79cqi);
   --size-pack-perspective: 1400px;
   /* Keep the opening's keys above the bottom safe area. */
   --size-pack-key-inset: max(var(--space-large), 4.5svh, env(safe-area-inset-bottom));

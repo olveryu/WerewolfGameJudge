@@ -7,7 +7,9 @@
 import './GachaPage.css';
 
 import {
+  DAILY_LOGIN_NORMAL_PACKS,
   type GachaStatus,
+  GAME_NORMAL_PACKS,
   PACK_FLOOR,
   PACK_SIZE,
   type PackType,
@@ -17,9 +19,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, use, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
+import calendar from '@/assets/journal/calendar.webp';
 import cup from '@/assets/journal/cup.svg';
 import dice from '@/assets/journal/dice.svg';
 import gem from '@/assets/journal/gem.svg';
+import medal from '@/assets/journal/medal.webp';
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
@@ -36,7 +40,7 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { userStatsOptions } from '@/features/account/queries/accountQueryOptions';
 import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
 import { requestLogin } from '@/features/auth/loginRequests';
-import { cardBacks } from '@/features/gacha/pack/PackBag';
+import { cardBacks, sleeves } from '@/features/gacha/pack/PackBag';
 import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import { PackStack } from '@/features/gacha/pack/PackStack';
 import { PackSummary } from '@/features/gacha/pack/PackSummary';
@@ -69,6 +73,46 @@ function parsePackTab(value: string): PackType {
 }
 
 const PACK_TYPES: readonly PackType[] = ['normal', 'golden'];
+
+function EmptyPool({ type }: { readonly type: PackType }) {
+  return (
+    <div className="gacha-empty" data-testid={TESTIDS.gachaEmpty}>
+      <CardFan type={type} />
+      <p className="gacha-empty-title">暂无{PACK_NAMES[type]}</p>
+      <div className="gacha-ways">
+        <div>
+          <InkWash src={dice} />
+          <span>
+            <strong>每局结束</strong>普通卡包 ×{GAME_NORMAL_PACKS}
+          </span>
+        </div>
+        <div>
+          <InkWash src={calendar} />
+          <span>
+            <strong>每日登录</strong>普通卡包 ×{DAILY_LOGIN_NORMAL_PACKS}
+          </span>
+        </div>
+      </div>
+      <div className="gacha-source ink-aside">
+        <InkWash src={cup} />
+        <div>
+          <strong>{PACK_NAMES.golden}</strong>
+          <p className="gacha-empty-hint">{PACK_HOW_TO_GET_TEXT.golden}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CardFan({ type }: { readonly type: PackType }) {
+  return (
+    <span className="gacha-card-fan" aria-hidden>
+      {Array.from({ length: PACK_SIZE }, (_, index) => (
+        <InkWash key={index} src={cardBacks[type]} />
+      ))}
+    </span>
+  );
+}
 
 /**
  * The pools a pack can be opened from: those holding packs, and the pool of an open waiting to be
@@ -319,12 +363,27 @@ function GachaSession() {
                     <PackStack key={type} look={stackLook.lookOf(type)} count="preview" />
                   ))}
                 </div>
-                <p className="gacha-status-message">
-                  新账号初见礼 · 普通卡包 ×{WELCOME_PACKS.normalPacks} · 黄金卡包 ×
-                  {WELCOME_PACKS.goldenPacks}
+                <p className="gacha-welcome-title">
+                  {isGuest ? '绑定邮箱，开启你的收藏' : '登录后，开启你的收藏'}
                 </p>
+                <div className="gacha-gift ink-note">
+                  <strong>
+                    <InkWash src={medal} />
+                    新账号初见礼
+                  </strong>
+                  <span>
+                    <InkWash src={sleeves.normal} />
+                    普通卡包 ×{WELCOME_PACKS.normalPacks}
+                  </span>
+                  <span>
+                    <InkWash src={sleeves.golden} />
+                    黄金卡包 ×{WELCOME_PACKS.goldenPacks}
+                  </span>
+                </div>
                 {isGuest && <p className="gacha-status-message">{GUEST_GROWTH_NOTICE}</p>}
                 <Button
+                  fullWidth
+                  size="lg"
                   submit={gachaKey('login', '登录开卡包', () => requestPackLogin(isGuest))}
                   data-testid={TESTIDS.gachaLoginButton}
                 >
@@ -410,26 +469,15 @@ function GachaSession() {
                   <>
                     <PackStack look={stackLook.lookOf(activeTab)} count={count} />
                     <div className="gacha-guarantee">
-                      <span className="gacha-card-fan" aria-hidden>
-                        {Array.from({ length: PACK_SIZE }, (_, index) => (
-                          <InkWash key={index} src={cardBacks[activeTab]} />
-                        ))}
-                      </span>
+                      <CardFan type={activeTab} />
                       <span>
-                        一封 {PACK_SIZE} 张 · 至少 1 张
+                        <b>一封 {PACK_SIZE} 张</b>至少 1 张
                         <strong>{RARITY_VISUAL[PACK_FLOOR[activeTab]].label}以上</strong>
                       </span>
                     </div>
                   </>
                 ) : (
-                  <div className="gacha-empty" data-testid={TESTIDS.gachaEmpty}>
-                    <div className="gacha-sketch">
-                      <InkWash src={cardBacks[activeTab]} />
-                    </div>
-                    <p className="gacha-empty-title">暂无{PACK_NAMES[activeTab]}</p>
-                    <InkWash src={activeTab === 'normal' ? dice : cup} />
-                    <p className="gacha-empty-hint">{PACK_HOW_TO_GET_TEXT[activeTab]}</p>
-                  </div>
+                  <EmptyPool type={activeTab} />
                 )}
                 <div className="gacha-actions">
                   {view.phase === 'dismissed' && (
@@ -457,8 +505,8 @@ function GachaSession() {
                   >
                     <span className="gacha-shard-info">
                       <InkWash src={gem} className="gacha-shard-icon" />
-                      <span className="gacha-shard-count">{status.shards.toLocaleString()}</span>
                       <span className="gacha-shard-label">碎片</span>
+                      <span className="gacha-shard-count">{status.shards.toLocaleString()}</span>
                     </span>
                     <span className="gacha-shard-hint">
                       兑换
@@ -466,15 +514,19 @@ function GachaSession() {
                     </span>
                   </Link>
                   <div className="gacha-meta">
-                    {count > 0 && (
+                    {count > 0 ? (
                       <>
                         <InkWash src={activeTab === 'normal' ? dice : cup} />
                         <span className="gacha-meta-hint">{PACK_HOW_TO_GET_TEXT[activeTab]}</span>
                       </>
+                    ) : (
+                      <span className="gacha-meta-hint">查看各类卡包获取条件</span>
                     )}
                     <Button variant="text" size="sm" onClick={() => setShowRates(true)}>
-                      概率公示
-                      <InkIcon name="next" />
+                      <span className="gacha-rates">
+                        概率公示
+                        <InkIcon name="next" />
+                      </span>
                     </Button>
                   </div>
                 </div>

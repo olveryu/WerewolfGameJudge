@@ -126,7 +126,12 @@ arrow distinguish open from closed without competing with the art.
   golden. Centre the chosen cover portrait; its fade never applies to reward art.
   Show the guarantee beside a fan of card backs, not sample drops. Check signed out,
   empty, single, chain, reveal, rates and illustrated sources. Keep each new item or
-  duplicate payout next to its reward, not just in the total.
+  duplicate payout next to its reward, not just in the total. The tilted shelf and
+  tear use the same print. A welcome pair shows no inventory; distinguish sign-in
+  from guest binding. Separate daily login from game rewards in the empty state.
+  Keep the single-pack type and five-card totals together on the dark stage.
+  In the disclosure, show a worked duplicate conversion and group illustrated
+  games by their registered daily targets.
 - **Play:** check party size, captain and mission history together; keep private clues
   separate from the team track. Keep the canvas white, colour samples accurate and
   symbol targets clear. Give the winner emphasis without hiding the remaining ranks.
