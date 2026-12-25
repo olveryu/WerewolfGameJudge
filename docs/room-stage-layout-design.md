@@ -132,7 +132,7 @@ context 伸缩（`min-width: 0`），尾组不收缩。`RoomStageHud` 在挂载�
 | 1    | 名单键只剩人形图标                                                   |
 | 2    | 接管 chip 只剩图标与座位号                                           |
 | 3    | 第一行间距收紧（接管 chip 与名单键之间除外，见下）                   |
-| 4    | 带 `compact` 的 chip 换成短文案                                      |
+| 4    | 带 `compact` 的 chip 换成短文案，解码战收起装饰队旗，保留队名和比分  |
 | 5    | 尾组折到第二行，左对齐（选择器 `[data-roster-placement='primary']`） |
 
 接管 chip 里的「退出」使用与行内操作一致的 `sm` 文字键，触屏热区仍为至少 44×44px。与名单键之间始终保留 `--space-small`，

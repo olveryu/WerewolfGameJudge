@@ -159,7 +159,7 @@
 }
 
 /* Reserve three fields, a board head and the pinned action before adding step artwork. */
-@container decrypto-task (block-size < 33rem) {
+@container decrypto-task (block-size < 36rem) {
   .decrypto-steps .decrypto-step-art,
   .decrypto-steps .decrypto-step::before,
   .decrypto-task-head :is(.decrypto-task-art, .decrypto-private-code) {
@@ -168,7 +168,8 @@
 }
 
 @container decrypto-task (block-size < 30rem) {
-  .decrypto-stage-header .decrypto-steps {
+  .decrypto-stage-header .decrypto-steps,
+  .decrypto-footer-note {
     display: none;
   }
 
@@ -179,17 +180,35 @@
   .decrypto-stage-body:not([data-keyboard]) {
     gap: var(--space-tight);
   }
+
+  .decrypto-stage-header {
+    gap: 0;
+  }
 }
 
 /* At large text sizes, keep the task, help, inputs and history ahead of secondary labels. */
 @container decrypto-task (block-size < 24rem) {
-  .decrypto-footer-note,
   .decrypto-stage-shell :is(.decrypto-role, .decrypto-note-count) {
     display: none;
   }
 
   .decrypto-stage-shell .decrypto-note-title {
     margin-inline-end: auto;
+  }
+
+  .decrypto-help-label,
+  .decrypto-cell-order,
+  .decrypto-cell-row .decrypto-arrow {
+    display: none;
+  }
+
+  .decrypto-stage-header .decrypto-task-sentence,
+  .decrypto-stage-body .decrypto-cell {
+    font-size: var(--font-body);
+  }
+
+  .decrypto-stage-header .decrypto-private {
+    font-size: var(--font-secondary);
   }
 }
 
@@ -297,7 +316,7 @@
 @container decrypto-task (block-size < 36rem) {
   .decrypto-stage-header .decrypto-task-head {
     min-height: auto;
-    padding-block: var(--space-tight);
+    padding-block: 0;
   }
 
   .decrypto-stage-header .decrypto-task-sub {
@@ -381,11 +400,7 @@
 }
 
 .decrypto-stage-body:not([data-keyboard]) > .decrypto-clue-cards[data-kind='tiebreak'] {
-  flex: 1 1 0;
-  min-block-size: 0;
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  max-block-size: 21rem;
-  gap: var(--space-small);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .decrypto-clue-card[data-kind='tiebreak'],
@@ -397,47 +412,8 @@
   background: var(--surface-panel-texture) var(--color-surface);
 }
 
-.decrypto-clue-card[data-kind='tiebreak'] {
-  block-size: 100%;
-  padding-inline: var(--space-small);
-}
-
-.decrypto-extra-history {
-  align-self: stretch;
+.decrypto-clue-card[data-kind='tiebreak'] .decrypto-clue-input {
   flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-  align-content: center;
-}
-
-.decrypto-extra-history small {
-  display: block;
-  font-size: var(--font-secondary);
-  color: var(--color-text-secondary);
-}
-
-.decrypto-stage-body[data-keyboard] .decrypto-extra-history {
-  display: none;
-}
-
-/* Fit four editable fields without putting them inside a keyboard scroller. */
-@container decrypto-task (block-size < 26rem) {
-  .decrypto-stage-body:not([data-keyboard]) > .decrypto-clue-cards[data-kind='tiebreak'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
-
-  .decrypto-stage-body:not([data-keyboard]) .decrypto-clue-card[data-kind='tiebreak'] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    padding: var(--space-tight);
-  }
-
-  .decrypto-clue-card[data-kind='tiebreak'] .decrypto-clue-input {
-    grid-column: 1 / -1;
-  }
 }
 
 .decrypto-stage-shell .decrypto-clue-card {
@@ -505,12 +481,30 @@
   border-radius: 0;
 }
 
+/* Preserve the controls' hit areas and let the record use the remaining height. */
+@container decrypto-task (block-size < 36rem) {
+  .decrypto-stage-shell .decrypto-clue-cards,
+  .decrypto-stage-shell .decrypto-cells {
+    gap: var(--space-micro);
+  }
+
+  .decrypto-stage-shell :is(.decrypto-clue-card, .decrypto-cell-row) {
+    padding-block: 0;
+  }
+}
+
 /* Short, wide work areas can keep the editable rows beside the scrolling record. */
 @container decrypto-task (inline-size >= 36rem) and (block-size < 30rem) {
-  .decrypto-stage-body:not([data-keyboard]):has(
-      .decrypto-clue-cards[data-kind='clue'],
-      .decrypto-cells
-    ) {
+  .decrypto-stage-header:not([data-keyboard]):has(.decrypto-private) {
+    grid-template-columns: 1fr auto;
+    column-gap: var(--space-medium);
+  }
+
+  .decrypto-stage-header .decrypto-takeover-retry {
+    grid-column: 1 / -1;
+  }
+
+  .decrypto-stage-body:not([data-keyboard]):has(.decrypto-clue-cards, .decrypto-cells) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto minmax(0, 1fr);
@@ -520,15 +514,6 @@
   .decrypto-stage-body:not([data-keyboard]) > :is(.decrypto-clue-cards, fieldset) {
     grid-row: 1 / -1;
     align-self: start;
-  }
-
-  .decrypto-stage-shell .decrypto-clue-cards,
-  .decrypto-stage-shell .decrypto-cells {
-    gap: var(--space-micro);
-  }
-
-  .decrypto-stage-shell :is(.decrypto-clue-card, .decrypto-cell-row) {
-    padding-block: 0;
   }
 }
 
@@ -653,6 +638,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@container decrypto-task (block-size < 24rem) {
+  .decrypto-stage-shell .decrypto-cells {
+    gap: 0;
+  }
 }
 
 .decrypto-cell-row {
@@ -1641,7 +1632,11 @@
   block-size: var(--size-avatar-xs);
 }
 
-/* Leave the round, roster and exit-takeover key intact before dropping the flags. */
+/* A takeover can exhaust the row even when the shell is wide enough for flags. */
+.decrypto-stage-hud :is([data-fit='4'], [data-fit='5']) .decrypto-hud-team-name > :first-child {
+  display: none;
+}
+
 @container decrypto-hud (inline-size < 21rem) {
   .decrypto-hud-team-name > :first-child {
     display: none;

@@ -43,3 +43,10 @@
   font-size: var(--font-secondary);
   text-align: center;
 }
+
+/* In the two-column layout, keep the hint with the cards without shrinking either choice. */
+@media (height < 480px) {
+  .choice-dialog-answer:has(> .avalon-stage-hint) {
+    gap: var(--space-small);
+  }
+}

@@ -94,8 +94,13 @@ function DecryptoHelp({
   return (
     <>
       {example ? (
-        <Button variant="text" aria-haspopup="dialog" onClick={() => setIsOpen(true)}>
-          玩法提示 <InkIcon name="question" />
+        <Button
+          variant="text"
+          aria-label="玩法提示"
+          aria-haspopup="dialog"
+          onClick={() => setIsOpen(true)}
+        >
+          <span className="decrypto-help-label">玩法提示</span> <InkIcon name="question" />
         </Button>
       ) : (
         <IconButton

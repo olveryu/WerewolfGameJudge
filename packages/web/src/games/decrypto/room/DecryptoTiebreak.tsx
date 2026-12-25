@@ -33,6 +33,7 @@ import {
 } from '../model/decryptoTask';
 import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { type DecryptoClueCardModel, DecryptoClueCards } from './DecryptoClueCards';
+import { decryptoNoteColumnRef, DecryptoNoteSection } from './DecryptoNoteBoard';
 import type { DecryptoPlayingView } from './decryptoPlayingView';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
@@ -74,6 +75,7 @@ export function DecryptoTiebreakSubmit({
 }) {
   const [guesses, setGuesses] = useState<Four<string>>(['', '', '', '']);
   const fieldId = useId();
+  const boardId = useId();
   const { game } = view;
   const opponent = otherTeam(team);
   const pastClues = decryptoCluesByNumber(game.history[opponent]);
@@ -85,7 +87,7 @@ export function DecryptoTiebreakSubmit({
     index,
     inputId: `${fieldId}-${index}`,
     value: guesses[index],
-    pastCluesId: `${fieldId}-history-${index}`,
+    pastCluesId: decryptoNoteColumnRef(pastClues, boardId, DECRYPTO_CODES[index]),
   }));
   const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.tiebreakSubmit, '提交加赛答案', (actionKey) =>
     screen.submit(
@@ -125,6 +127,13 @@ export function DecryptoTiebreakSubmit({
         cards={cards}
         pastClues={pastClues}
         onChange={(index, value) => setGuesses((current) => withItem(current, index, value))}
+      />
+      <DecryptoNoteSection
+        viewer={{ game, keywords: view.keywords, myTeam: screen.viewModel.myTeam }}
+        team={opponent}
+        clues={pastClues}
+        heads={{ kind: 'labels' }}
+        idPrefix={boardId}
       />
     </DecryptoTaskFrame>
   );

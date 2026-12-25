@@ -1126,14 +1126,15 @@ describe('past-clue record board', () => {
       const fields = [0, 1, 2, 3].map((index) =>
         screen.getByTestId(TESTIDS.decryptoTiebreakInput(index)),
       );
+      const board = screen.getByTestId(TESTIDS.decryptoNoteBoard('purple'));
+      expectBoardOutsideFieldsets(board);
       for (const [index, field] of fields.entries()) {
         expect(field).toHaveAccessibleName(`紫队 ${index + 1} 号词`);
         expect(
           field.closest('.decrypto-clue-card')?.querySelector('.decrypto-num-tile'),
         ).toHaveAttribute('data-team', 'purple');
         const [target] = describedBy(field);
-        expect(target?.closest('.decrypto-clue-card')).toBe(field.closest('.decrypto-clue-card'));
-        expect(target).toHaveTextContent('以往线索');
+        expect(target?.closest('.decrypto-note-column')).toBe(column(board, index + 1));
       }
       act(() => fields[0]?.focus());
       const parts = keyboardParts();

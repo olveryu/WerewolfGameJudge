@@ -1,6 +1,6 @@
 /**
  * The one card group of typed answers: the encryptor's three clues (rows) and the tiebreak's four
- * word guesses (with each number's history). Each card is a compact row — number tile, the word for a clue card,
+ * word guesses (a grid). Each card is a compact row — number tile, the word for a clue card,
  * the field. While the keyboard is up only the card being written is drawn, followed by that
  * number's past clues in one row and a switcher for the other cards; the fields stay in DOM order
  * and focusable throughout, so focus order never moves.
@@ -77,7 +77,6 @@ function isPlainEnter(event: KeyboardEvent<HTMLInputElement>): boolean {
 
 function DecryptoClueCard({
   card,
-  history,
   invalid,
   isLast,
   inputRef,
@@ -86,7 +85,6 @@ function DecryptoClueCard({
   onChange,
 }: {
   readonly card: DecryptoClueCardModel;
-  readonly history: DecryptoCluesByNumber[DecryptoCodeNumber];
   readonly invalid: boolean;
   readonly isLast: boolean;
   readonly inputRef: (element: HTMLInputElement | null) => void;
@@ -106,12 +104,6 @@ function DecryptoClueCard({
         {card.number}
       </span>
       {text.line !== null && <span className="decrypto-clue-line">{text.line}</span>}
-      {card.kind === 'tiebreak' && (
-        <span className="decrypto-extra-history" id={card.pastCluesId ?? undefined}>
-          <small>以往线索</small>
-          {history.map(({ clue }) => clue).join(' · ') || '—'}
-        </span>
-      )}
       <span className="decrypto-clue-input">
         <TextField
           ref={inputRef}
@@ -178,7 +170,6 @@ export function DecryptoClueCards({
           >
             <DecryptoClueCard
               card={card}
-              history={pastClues[card.number]}
               invalid={showMissing && card.value.trim() === ''}
               isLast={index === cards.length - 1}
               inputRef={(element) => {
