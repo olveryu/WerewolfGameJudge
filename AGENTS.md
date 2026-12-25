@@ -23,6 +23,9 @@ Open the matching `.agents/skills/<name>/SKILL.md` for a workflow:
 - Staged engineering or architecture audit → [engineering-audit](.agents/skills/engineering-audit/SKILL.md). Resume from the project ledger, not a chat summary.
 - Checks, commit or push → `quality-commit`, only through the requested step. Minor release → `minor-release`.
 - Browser platform work → `modern-web-guidance`. Use [the docs index](docs/README.md) to locate the relevant design, not as a reading list.
+- New UI, shared components, redesign or visual acceptance → [ui-design](.agents/skills/ui-design/SKILL.md). Scale the workflow to the change.
+
+For substantial independent workstreams in any domain, use [parallel-orchestration](.agents/skills/parallel-orchestration/SKILL.md) from this checkout, not a second personal copy. It coordinates work only: domain rules still control sequencing, evidence and approvals. Keep a single investigation together.
 
 ## Product boundaries
 

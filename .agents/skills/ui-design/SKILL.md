@@ -1,0 +1,103 @@
+---
+name: ui-design
+description: Design, implement or verify new and existing UI, including 新游戏界面、页面设计、弹窗、公共组件、界面重构、逐屏实拍验收 and 按狼人杀流程改版. Scale down for minor copy or spacing changes. Not for initial bug diagnosis or routine baseline maintenance.
+---
+
+# Design and verify UI
+
+Start with the [Web rules](../../../packages/web/AGENTS.md) and
+[design conventions](../../../docs/DESIGN.md#reuse-in-game-mockups). Use `modern-web-guidance`
+for browser-platform work. Identify the requested stage and last explicit approval before
+opening a browser, editing or running comparisons. Stop at the requested stage. A request
+for mockups does not approve implementation. A passing screenshot does not approve a design.
+
+## Choose the scope
+
+Identify the user's goal, who can act, the information they need and the expected result.
+Compare the closest existing surface and reuse its controls, interactions and accessibility
+patterns. Scale the work, not the approval requirements:
+
+- **New game or flow:** start from confirmed requirements and map entry, configuration,
+  interaction and outcome where applicable. For games follow the
+  [offline preview contract](../../../docs/game-ui-mock-design.md) alongside `new-game`.
+  Use realistic fictional data and distinguish proposed behavior from confirmed rules.
+  There is no requirement for a before screenshot of a screen that does not exist.
+- **Redesign:** inventory current behavior, establish comparable before states and identify
+  what is intended to change. Use the full workflow below for multi-screen work.
+- **Page, feature or dialog:** focus on the entry point, local states, actions and return
+  path. Show the proposed treatment in its parent context. Check cancellation, focus and
+  errors where applicable. Use a short checklist instead of a full manifest.
+- **Shared component:** identify consumers, compare variants in representative hosts and
+  verify existing defaults alongside new states. Include long labels and constrained space.
+- **Minor copy or spacing:** if the design is settled, use existing tokens and controls,
+  check affected states and follow applicable copy and visual gates. Skip the full inventory,
+  alternative mockups and comparison book. Escalate if behavior or shared defaults change.
+- **Reported defect:** use `debug-issue` first. Apply the relevant scope only after approval
+  to fix the diagnosed problem.
+
+## Inventory real states
+
+1. Trace available entry points, state projections and tests, or use the agreed flow for new UI. Include populated
+   secondary views, open sections, overlays, selection, waiting, disabled and result states
+   that change what a viewer can see or do. Do not infer coverage from a list of routes.
+2. Keep a session manifest with one stable key per state. Record viewer and permissions,
+   phase, fixture and player composition, content, selection, scroll and overlay state,
+   viewport, design revision, production owner, evidence paths and disposition.
+   Never copy secrets or private production data into fixtures.
+3. Map each surface to an existing component, justified extension or game-specific need.
+   Identify shared consumers before dividing work. For substantial independent workstreams,
+   use [parallel-orchestration](../parallel-orchestration/SKILL.md) when permitted. Otherwise keep one writer per
+   shared file and integrate changes in dependency order. The workflow also works solo.
+
+## Establish the design
+
+For new designs, compare proposed component treatments in context, then present realistic
+mockups for approval before product implementation. For existing UI use approved captures
+or, with permission, capture actual local interactions. Keep comparable content
+and state between iterations. Label static DOM replays and mockups as proposals, not evidence
+of working interactions. Show the complete requested set and distinguish proposed changes
+from existing behavior. If approval is missing or contradictory, stop for a decision.
+
+Preserve the approved originals and identify their revision. Record later approved exceptions
+by state without rewriting history. On resume check the recorded scope against the current
+implementation and latest decisions. Mark affected evidence stale after shared changes.
+
+## Implement the approved batch
+
+Apply the [design intent rule](../../../docs/DESIGN.md#reuse-in-game-mockups) before adding
+a variant or changing an interaction. For example, a standard dialog may be visibly taller
+than the mockup because it keeps required guidance and accessible controls. Keep it if the
+hierarchy and actions still work. If it hides a required action, address that failure rather
+than matching the mockup height. Explain the trade-off and seek approval before revising
+an agreed design decision.
+
+Review the batch for screenshot-only props, forced line breaks, offset overrides and duplicated
+controls. Preserve necessary adaptations for real content, accessibility and safe areas.
+Finish implementation before running nonvisual checks. Follow the
+[repository checks](../../../AGENTS.md#verify-and-report) for the affected scope.
+
+## Verify the result
+
+Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) in order. At each
+unapproved gate report pending work and stop. For authorized browser acceptance:
+
+1. Match the expected state before comparing images. A spectator and an authorized player are not
+   interchangeable even if the dialogs look alike. Recapture mismatched states rather than
+   changing the UI. Preserve raw images and record actual dimensions.
+2. Compare every requested state side by side. Use overlays or differences to locate drift,
+   not as an automatic verdict. Do not scale away mismatches. Inspect the end of long exports
+   and distinguish missing content from an acceptable change in height.
+3. Check actual actions, focus return, scrolling, text clipping and touch reachability without
+   forced interaction. Finish with the required viewport and enlarged-text pass. A screenshot
+   alone does not prove that an action works or that a restricted action is unavailable.
+4. Classify each difference as a defect, approved exception, acceptable system variation or
+   unresolved decision. Return defects with expected and observed evidence. Repair within
+   scope and recheck affected states and shared consumers. Never relax assertions to pass.
+5. For a capture set, reconcile expected and observed keys, rejecting duplicate, missing or stale captures.
+   Review the evidence independently of completion messages. Report coverage, remaining
+   differences, failed and unrun checks, and links to evidence. Keep original evidence when
+   replacing a single state in the report.
+
+Formal comparisons and baseline updates are separate approvals under the
+[screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Do not treat browser acceptance
+as authorization for either step or for publishing changes.

@@ -7,12 +7,32 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  background: linear-gradient(to right, var(--color-warning-a12), transparent);
+  padding: var(--space-small);
   gap: var(--space-small);
 }
 
 .avalon-quest-heading strong {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
   font-size: var(--font-subtitle);
+}
+
+.avalon-quest-heading img {
+  inline-size: var(--size-avatar-md);
+}
+
+.avalon-quest-size {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--size-button-sm);
+  aspect-ratio: 1;
+  background: var(--surface-card-texture) var(--color-surface);
+  border: var(--border-width) solid var(--field-border);
+  rotate: -3deg;
+  font-family: var(--font-family-system);
 }
 
 .avalon-quest-rounds {

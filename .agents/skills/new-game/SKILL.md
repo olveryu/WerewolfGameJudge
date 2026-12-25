@@ -29,6 +29,8 @@ Confirm the mock before promotion. Reuse its components, action flow, titles and
 
 After generation, extend the real preview registered in `previewGames` via `createPreviewRoomLink`, engine scenarios and per-user projections. Remove mock copies and compare against confirmed screenshots. Preview evidence does not replace behavior tests.
 
+Use [UI design](../ui-design/SKILL.md) from the first mock through [visual acceptance](../ui-design/SKILL.md#verify-the-result). Keep generation, registration and release decisions in this workflow.
+
 ## 2. Generate once
 
 Keep the shared guide and configuration surfaces in the generated room. Check [player art direction](../../../docs/DESIGN.md#player-art-direction) in both guide entries, configuration, overlays and empty states before sign-off.

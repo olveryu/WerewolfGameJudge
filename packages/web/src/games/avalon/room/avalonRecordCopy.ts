@@ -6,27 +6,39 @@
  */
 
 import {
+  AVALON_QUEST_ROUNDS,
   type AvalonLadyCheckRecordView,
   type AvalonPlay,
-  type AvalonPlayerCount,
   type AvalonProposalRecordView,
   type AvalonQuestRecord,
   type AvalonRoundRecordView,
+  type AvalonViewModel,
   type AvalonVoteMode,
 } from '@game-judge/game-engine/games/avalon/public';
 
-import { avalonQuestPlan } from '../questPlan';
+import eye from '@/assets/journal/eye.webp';
+import lock from '@/assets/journal/lock.webp';
+import shield from '@/assets/journal/shield.webp';
+import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
+import type {
+  ReviewDecision,
+  ReviewParticipant,
+  ReviewTrailItem,
+  ReviewTransfer,
+} from '@/features/room/review/types';
+import { formatChineseNumeral } from '@/utils/formatChineseNumeral';
+
+import {
+  avalonVoteApproveImage,
+  avalonVoteFailImage,
+  avalonVoteRejectImage,
+  avalonVoteSuccessImage,
+} from '../assets/avalonVoteImages';
+import { formatAvalonQuestLabel } from './policy/avalonInteractionPolicy';
 
 /** 组队投票模式：公投 / 暗投。 */
 export function formatAvalonVoteMode(voteMode: AvalonVoteMode): string {
   return voteMode === 'public' ? '公投' : '暗投';
-}
-
-/** 五轮任务人数「3 / 4 / 4 / 5 / 5」。 */
-export function formatAvalonQuestSizes(playerCount: AvalonPlayerCount): string {
-  return avalonQuestPlan(playerCount)
-    .rounds.map(({ size }) => size)
-    .join(' / ');
 }
 
 /** 任务结论：成功 / 失败。 */
@@ -41,16 +53,27 @@ export const AVALON_QUEST_CARD_LABELS: Readonly<Record<AvalonPlay, string>> = {
   fail: '失败牌',
 };
 
-/** 提案票数「赞成 4 · 反对 1」，有弃权时追加「 · 弃权 N」。 */
-export function formatAvalonVoteTally(
-  proposal: Pick<
-    AvalonProposalRecordView,
-    'approveCount' | 'rejectCount' | 'abstainCount' | 'automatic'
-  >,
-): string {
-  if (proposal.automatic) return '自动通过（未投票）';
-  const abstain = proposal.abstainCount > 0 ? ` · 弃权 ${proposal.abstainCount}` : '';
-  return `赞成 ${proposal.approveCount} · 反对 ${proposal.rejectCount}${abstain}`;
+/** The live record never infers sides. Only the ended projection supplies revealed roles. */
+export function avalonDecision(
+  proposal: AvalonProposalRecordView,
+  participant: (seat: number) => ReviewParticipant,
+): ReviewDecision {
+  return {
+    author: participant(proposal.leaderSeat),
+    label: '队长',
+    members: proposal.teamSeats.map(participant),
+    result: {
+      text: proposal.automatic ? '自动通过' : proposal.approved ? '通过' : '否决',
+      tone: proposal.approved ? 'good' : 'evil',
+    },
+    counts: proposal.automatic
+      ? []
+      : [
+          { text: `赞成 ${proposal.approveCount}`, illustration: avalonVoteApproveImage },
+          { text: `反对 ${proposal.rejectCount}`, illustration: avalonVoteRejectImage },
+          ...(proposal.abstainCount > 0 ? [{ text: `弃权 ${proposal.abstainCount}` }] : []),
+        ],
+  };
 }
 
 /** 否决终局轮的结论：组队失败。 */
@@ -67,14 +90,60 @@ export const AVALON_INTERRUPTED_LABEL = '未完成';
 /** 未完成轮的说明：否决终局另有结论，走到这里的只能是提前刺杀。 */
 export const AVALON_INTERRUPTED_NOTE = '提前刺杀打断，无结算结果';
 
-/** 已完成查验的公开句「2 号查验了 4 号」：查验结果不在句中。 */
-export function formatAvalonLadyCheck(check: AvalonLadyCheckRecordView): string {
-  return `${check.holderSeat + 1} 号查验了 ${check.targetSeat + 1} 号`;
+export function avalonRecordTrail(
+  view: Pick<AvalonViewModel, 'roundHistory' | 'questResults' | 'phase'>,
+): readonly ReviewTrailItem[] {
+  const ended = view.phase === 'ended';
+  return AVALON_QUEST_ROUNDS.map((round) => {
+    const label = formatAvalonQuestLabel(round);
+    const record = view.roundHistory.find((candidate) => candidate.round === round);
+    const result = record?.quest?.result ?? view.questResults[round - 1];
+    if (result === 'success' || result === 'fail' || record?.vetoEnded) {
+      const success = result === 'success';
+      return {
+        label,
+        status: success ? AVALON_QUEST_RESULT_LABELS.success : AVALON_QUEST_RESULT_LABELS.fail,
+        illustration: success ? avalonVoteSuccessImage : avalonVoteFailImage,
+        marker: '',
+      };
+    }
+    const status = record
+      ? ended
+        ? AVALON_INTERRUPTED_LABEL
+        : '进行中'
+      : ended
+        ? '未开始（提前结束）'
+        : '未开始';
+    return { label, status, illustration: null, marker: record ? (ended ? '止' : '…') : '—' };
+  });
 }
 
-/** 查验后的 token 移交「→ 新持有人 4 号」：新持有人即被查验者。 */
-export function formatAvalonLadyHandover(check: AvalonLadyCheckRecordView): string {
-  return `→ 新持有人 ${check.targetSeat + 1} 号`;
+/** Only the final report supplies a faction. Never infer it from seats in the history overlay. */
+export function avalonLadyTransfer(
+  check: AvalonLadyCheckRecordView,
+  seats: AvalonViewModel['seats'],
+  avatarForSeat: (seat: number) => RoomRankingAvatar,
+  faction: string | null,
+): ReviewTransfer {
+  function player(seat: number, label: string) {
+    const entry = seats.find((item) => item.seat === seat);
+    if (!entry) throw new Error(`[FAIL-FAST] Missing Avalon lady participant at seat ${seat}`);
+    return { seat, name: entry.displayName, avatar: avatarForSeat(seat), label };
+  }
+  const action = `${check.holderSeat + 1} 号查验了 ${check.targetSeat + 1} 号`;
+  return {
+    heading: '湖仙查验',
+    timing: `第${formatChineseNumeral(check.afterRound)}轮后`,
+    from: player(check.holderSeat, '原持有人'),
+    to: player(check.targetSeat, '新持有人'),
+    illustration: eye,
+    action: '查验并移交',
+    summary: faction === null ? action : `${action}（${faction}）`,
+    footer:
+      faction === null
+        ? { illustration: lock, label: '查验结果仅当时的持有人可见', result: null }
+        : { illustration: shield, label: '查验结果', result: `${faction}阵营` },
+  };
 }
 
 /**

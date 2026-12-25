@@ -15,7 +15,7 @@ import { GameRules } from '@/components/GameRules';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
-import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
+import { DrawingFit } from '@/features/drawing/components/DrawingFit';
 import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
@@ -465,8 +465,8 @@ function DrawGuessDrawingView({
         />
       }
       entry={<DrawGuessGuessPeek messages={viewModel.messages} viewerSeat={effectiveSeat} />}
-      footer={(entry) => (
-        <div className="drawguess-task-footer">
+      tools={(entry) => (
+        <>
           <DrawGuessReactionPicker
             drawerSeat={phase.drawerSeat}
             reactionsBySeat={viewModel.reactionsBySeat}
@@ -507,43 +507,42 @@ function DrawGuessDrawingView({
                 })
               }
             />
-          ) : (
-            <DrawGuessGuessComposer
-              draft={draft}
-              onDraftChange={setDraft}
-              isLocked={isLocked}
-              canGuess={canGuess}
-              onSubmitGuess={submitGuess}
-            />
-          )}
-        </div>
+          ) : null}
+        </>
       )}
+      footer={
+        isDrawer ? null : (
+          <DrawGuessGuessComposer
+            draft={draft}
+            onDraftChange={setDraft}
+            isLocked={isLocked}
+            canGuess={canGuess}
+            onSubmitGuess={submitGuess}
+          />
+        )
+      }
     >
-      <div className="drawguess-drawing-body">
-        <div className={`drawguess-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>
-          <div className={`drawguess-canvas-fit ${DRAWING_FIT_CLASS}`}>
-            <DrawingCanvas
-              elements={sync.elements}
-              tool={tool}
-              color={color}
-              strokeWidth={strokeWidth}
-              isEnabled={canDraw}
-              // The canvas draws the in-progress element on its own overlay layer.
-              onElementChange={() => undefined}
-              onElementComplete={sync.onElementComplete}
-              onFill={(point) => sync.onFill(point, color)}
-              painter={drawGuessDrawingPainter}
-              testId={TESTIDS.drawGuessDrawingCanvas}
-              ariaLabel="绘画画布"
-            />
-            <DrawingReactionEffects
-              reactionsBySeat={viewModel.reactionsBySeat}
-              seats={viewModel.seats}
-            />
-            <DrawGuessCorrectToast messages={viewModel.messages} viewerSeat={effectiveSeat} />
-          </div>
-        </div>
-      </div>
+      <DrawingFit>
+        <DrawingCanvas
+          elements={sync.elements}
+          tool={tool}
+          color={color}
+          strokeWidth={strokeWidth}
+          isEnabled={canDraw}
+          // The canvas draws the in-progress element on its own overlay layer.
+          onElementChange={() => undefined}
+          onElementComplete={sync.onElementComplete}
+          onFill={(point) => sync.onFill(point, color)}
+          painter={drawGuessDrawingPainter}
+          testId={TESTIDS.drawGuessDrawingCanvas}
+          ariaLabel="绘画画布"
+        />
+        <DrawingReactionEffects
+          reactionsBySeat={viewModel.reactionsBySeat}
+          seats={viewModel.seats}
+        />
+        <DrawGuessCorrectToast messages={viewModel.messages} viewerSeat={effectiveSeat} />
+      </DrawingFit>
     </RoomTaskFrame>
   );
 }

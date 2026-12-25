@@ -87,8 +87,35 @@
   padding: var(--space-small) var(--space-medium) 0;
 }
 
+.room-resume-art {
+  display: block;
+  inline-size: calc(var(--size-avatar-lg) + var(--space-tight) + var(--space-micro));
+  block-size: auto;
+  flex: none;
+  margin-inline: auto;
+}
+
 .room-board-seats {
   padding: var(--space-medium) var(--space-medium) var(--space-xlarge);
+}
+
+/* Let the board use what remains after the real status and action heights. */
+.room-board-column[data-fit-seats] > .room-board-information {
+  flex: none;
+  padding-block-start: var(--space-small);
+  gap: var(--space-tight);
+}
+
+.room-board-column[data-fit-seats] > .room-board-seats {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  padding-block: var(--space-small);
+}
+
+.room-board-column[data-fit-seats] .room-progress {
+  margin: 0;
+  padding-block-start: var(--space-tight);
 }
 
 /* Workspace content has no status bar above it: the message and progress sit over the zone. */
@@ -97,6 +124,7 @@
   padding: var(--space-small) var(--space-medium) 0;
 }
 
+.room-context-header:empty,
 .room-bottom-status:empty {
   display: none;
 }

@@ -10,6 +10,7 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import ballot from '@/assets/journal/ballot.webp';
 import compass from '@/assets/journal/compass.svg';
 import flag from '@/assets/journal/flag.svg';
 import { IconButton } from '@/components/IconButton';
@@ -52,11 +53,15 @@ import { AvalonQuestPlan } from '../components/AvalonQuestPlan';
 import { toAvalonRoleIntro } from '../components/AvalonRoleCardAdapter';
 import { AvalonGuide } from '../screens/AvalonGuideScreen';
 import { AVALON_ACTION_KEYS } from './avalonActionKeys';
-import { buildAvalonBoardStatus } from './avalonBoardStatus';
+import { avalonBrief, buildAvalonBoardStatus } from './avalonBoardStatus';
 import { formatAvalonVoteMode } from './avalonRecordCopy';
-import { createAvalonCurrentStatus, createAvalonHistorySummary } from './avalonRoomAdapter';
+import {
+  createAvalonCurrentStatus,
+  createAvalonHistorySummary,
+  hasAvalonSettledRecord,
+} from './avalonRoomAdapter';
 import { buildAvalonRoomTracks } from './avalonRoomTracks';
-import { createAvalonStatusContext } from './avalonStatusContext';
+import { AVALON_PHASE_LABELS, createAvalonStatusContext } from './avalonStatusContext';
 import { AvalonBoardInfoContent } from './components/AvalonBoardInfoContent';
 import { AvalonHistoryOverlay } from './components/AvalonHistoryOverlay';
 import { AvalonIdentityReveal } from './components/AvalonIdentityReveal';
@@ -102,6 +107,7 @@ function AvalonRoomContent(
   const isLobby = phase === 'lobby';
   const isPreGame = isLobby || phase === 'viewing';
   const viewModel = screen.viewModel;
+  const seatSource = screen.shellModel.seats.source;
   const { historyVisible } = screen;
   const history = useOverlayContent(historyVisible ? viewModel : null);
   const teamPick = useOverlayContent(
@@ -141,45 +147,57 @@ function AvalonRoomContent(
   const isVotePending = phase === 'vote' && historyPendingSeats !== null;
   const isVoting = isVotePending && historyPendingSeats.length > 0;
   const isQuest = phase === 'quest' && historyPendingSeats !== null && teamSeats !== null;
+  const hasRecord = hasAvalonSettledRecord(screen.state);
+  const earlyStrike = screen.strikePickMode;
+  const specialAction = earlyStrike || phase === 'lady' || phase === 'assassin';
   const historyStatus =
     historySummary === null || currentStatus === null || viewModel === null
       ? null
       : buildAvalonBoardStatus({
-          tracks: buildAvalonRoomTracks(viewModel),
+          tracks: buildAvalonRoomTracks(viewModel, seatSource, earlyStrike),
           latestResult:
-            phase !== 'ended' &&
-            (screen.state.roundHistory.some((round) => round.proposals.length > 0) ||
-              screen.state.questHistory.length > 0)
-              ? historySummary
-              : null,
-          pendingSeats: historyPendingSeats,
+            phase === 'ended'
+              ? hasRecord
+                ? '逐轮票型见「对局记录」 · 身份见「本局复盘」'
+                : '身份见「本局复盘」'
+              : specialAction
+                ? null
+                : hasRecord || screen.state.questHistory.length > 0
+                  ? historySummary
+                  : null,
+          pendingSeats: earlyStrike ? null : historyPendingSeats,
           pendingLabel: historyPendingLabel,
           compact: {
             context:
-              isVotePending && statusContext !== null
-                ? `${statusContext}投票${isVoting ? '中' : ''}`
-                : isQuest && statusContext !== null
-                  ? `${statusContext} · 任务执行中`
-                  : statusContext === null
-                    ? currentStatus
-                    : `${statusContext} · ${currentStatus}`,
-            message:
+              phase === 'nominate' ||
+              (isVotePending && viewModel.mySeat !== null && viewModel.myBallot === null)
+                ? statusContext
+                : statusContext === null
+                  ? currentStatus
+                  : `${statusContext} · ${currentStatus}`,
+            ...avalonBrief(
+              viewModel,
               screen.shellModel.playerActions.message === currentStatus
                 ? null
                 : screen.shellModel.playerActions.message,
-            progress: isVotePending
-              ? boardRevealProgress(
-                  `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`,
-                  deadlineAt,
-                  screen.voteModalOpen,
-                )
-              : isQuest
+              earlyStrike,
+              screen.seatPicking.strikeConfirm?.seat ?? null,
+            ),
+            progress: earlyStrike
+              ? null
+              : isVotePending
                 ? boardRevealProgress(
-                    `已出牌 ${teamSeats.length - historyPendingSeats.length}/${teamSeats.length}`,
+                    `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`,
                     deadlineAt,
-                    screen.questModalOpen,
+                    screen.voteModalOpen,
                   )
-                : null,
+                : isQuest
+                  ? boardRevealProgress(
+                      `已出牌 ${teamSeats.length - historyPendingSeats.length}/${teamSeats.length}`,
+                      deadlineAt,
+                      screen.questModalOpen,
+                    )
+                  : null,
             isVoting,
           },
         });
@@ -352,8 +370,8 @@ function AvalonRoomContent(
   // 动作区），座位盘下方不放任何阶段 UI——与全平台各家一致。
   const isNight = viewModel !== null && viewModel.phase === 'night';
   const settings = [
-    { label: '投票方式', value: formatAvalonVoteMode(config.voteMode) },
-    { label: '最多组队', value: `${config.vetoLimit} 次` },
+    { label: '投票方式', value: formatAvalonVoteMode(config.voteMode), illustration: ballot },
+    { label: '最多组队', value: `${config.vetoLimit} 次`, illustration: flag },
   ];
   const board = (
     <AvalonBoardInfoContent
@@ -380,15 +398,7 @@ function AvalonRoomContent(
   return (
     <RoomShell
       model={screen.shellModel}
-      phaseLabel={
-        isLobby
-          ? '待开局'
-          : isPreGame
-            ? '已发牌'
-            : phase === 'night'
-              ? '夜晚'
-              : (statusContext ?? '游戏进行中')
-      }
+      phaseLabel={statusContext ?? AVALON_PHASE_LABELS[phase]}
       round={
         isLobby
           ? roomLobby({
@@ -466,6 +476,7 @@ function AvalonRoomContent(
             <>
               {history.content !== null && (
                 <AvalonHistoryOverlay
+                  seatSource={seatSource}
                   open={history.open}
                   onExitComplete={history.onExitComplete}
                   viewModel={history.content}
@@ -473,6 +484,7 @@ function AvalonRoomContent(
                 />
               )}
               <AvalonVoteModal
+                seatSource={seatSource}
                 key={`vote:${actionScope}`}
                 viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
                 deadlineAt={phase === 'vote' ? deadlineAt : null}
@@ -495,6 +507,7 @@ function AvalonRoomContent(
               />
               {teamPick.content !== null ? (
                 <AvalonTeamPickModal
+                  seatSource={seatSource}
                   key={`team:${actionScope}:${teamPick.content}:${screen.teamPickOpening}`}
                   open={teamPick.open}
                   onExitComplete={teamPick.onExitComplete}
@@ -505,6 +518,7 @@ function AvalonRoomContent(
                 />
               ) : null}
               <AvalonQuestModal
+                seatSource={seatSource}
                 key={`quest:${actionScope}`}
                 viewModel={screen.questModalOpen && viewModel.phase === 'quest' ? viewModel : null}
                 deadlineAt={phase === 'quest' ? deadlineAt : null}
@@ -531,7 +545,7 @@ function AvalonRoomContent(
                   showLadyResult && ladyResult !== null
                     ? {
                         targetSeat: ladyResult.targetSeat,
-                        seats: screen.shellModel.seats.source,
+                        seats: seatSource,
                         faction: ladyResult.faction,
                       }
                     : null
@@ -574,6 +588,7 @@ function AvalonRoomContent(
             />
           )}
           <AvalonVoteResultPanel
+            seatSource={seatSource}
             result={
               viewModel !== null &&
               phase === 'voteResult' &&

@@ -311,6 +311,19 @@ it('shows only the current player’s three private word choices', () => {
   expect(screen.queryByText('第1轮题目1')).not.toBeInTheDocument();
 });
 
+it('keeps the full long prompt as the choice name without its decorative seal', () => {
+  const prompt = '穿着黄色雨衣的小企鹅在下雪的夜晚撑着一把红色雨伞等最后一班公交车';
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'wordSelect',
+    { promptFor: ({ seat }) => (seat === 0 ? prompt : `候选题${seat}`) },
+  );
+  renderRoom();
+  const choice = screen.getByRole('button', { name: prompt });
+  expect(choice.textContent).toBe(prompt);
+  expect(screen.queryByText('候选题1')).not.toBeInTheDocument();
+});
+
 it('confirms the chosen word on the waiting card instead of the choice', () => {
   state = playDrawbluffTestGameToStage(
     startDrawbluffTestGame(buildDrawbluffTestLobby()),

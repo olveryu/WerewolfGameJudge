@@ -188,6 +188,7 @@ function RoomSeatTileComponent({
               </span>
             )}
             {!framed && <span className="seat-ink-edge" aria-hidden />}
+            {model.selectionMark === 'seal' && <span className="seat-target-seal" aria-hidden />}
             {model.isStatusEmphasized && player !== null && (
               <span
                 className={
@@ -254,13 +255,9 @@ function RoomSeatTileComponent({
             </div>
           )}
           {unavailableReason !== undefined && (
-            <div
-              id={unavailableReasonId}
-              className="seat-selection-reason"
-              data-testid={TESTIDS.seatSelectionReason(seat)}
-            >
+            <span hidden id={unavailableReasonId} data-testid={TESTIDS.seatSelectionReason(seat)}>
               {unavailableReason}
-            </div>
+            </span>
           )}
         </div>
       )}

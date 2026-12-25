@@ -67,7 +67,9 @@ export interface StepCardPickerModel {
   /** Only the step's actor opens the picker, so it always has the step's portrait. */
   readonly portrait: RolePortraitImage;
   readonly hint: string | null;
-  readonly cards: CardAction['cards'];
+  readonly cards: readonly (CardAction['cards'][number] & {
+    readonly portrait?: RolePortraitImage | null;
+  })[];
   readonly selectedIndex: number | null;
   readonly onSelect: (cardIndex: number) => void;
   readonly onClose: () => void;
@@ -108,8 +110,8 @@ export interface UseStepInteractionInput {
    */
   readonly commands: KeyGroup;
   readonly connection: TaskConnection;
-  /** The game's one way from the role id the engine shows a step as to its portrait. */
-  readonly resolvePortrait: (roleId: string) => RolePortraitImage;
+  /** A shared reveal may omit the owner's portrait; a card picker still requires one. */
+  readonly resolvePortrait: (roleId: string) => RolePortraitImage | null;
   /** Only called with the actor's projection, never with a spectator's step. */
   readonly illustrate?: (
     step: Extract<StepPresentation, { isActor: true }>,
@@ -319,6 +321,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     cardPicker: buildCardPickerModel({
       presentation,
       portrait,
+      resolvePortrait,
       state: cardPickerState,
       isBlocked: isBlocked || awaitingLink,
       describeConfirmation,
@@ -679,6 +682,7 @@ function useStepCardPickerState(contextKey: string): StepCardPickerState {
 }
 
 function buildCardPickerModel(input: {
+  readonly resolvePortrait: UseStepInteractionInput['resolvePortrait'];
   readonly presentation: StepPresentation | null;
   readonly portrait: RolePortraitImage | null;
   readonly state: StepCardPickerState;
@@ -705,7 +709,11 @@ function buildCardPickerModel(input: {
     title: action.label,
     portrait: input.portrait,
     hint: action.hint,
-    cards: action.cards,
+    cards: action.cards.map((card) => ({
+      ...card,
+      portrait:
+        card.portraitRoleId === undefined ? null : input.resolvePortrait(card.portraitRoleId),
+    })),
     selectedIndex: cardIndex,
     onSelect: state.select,
     onClose: state.close,

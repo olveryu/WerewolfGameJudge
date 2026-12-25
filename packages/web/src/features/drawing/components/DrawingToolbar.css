@@ -3,6 +3,16 @@
   background: var(--note-paper);
   display: flex;
   gap: var(--space-tight);
+  padding-block: var(--drawing-tools-inset, var(--space-tight));
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+/* Size the strip for its two-character captions, not the larger inherited button font. */
+.drawing-toolbar > .drawing-toolbar-button {
+  min-inline-size: max(
+    var(--size-min-touch-target),
+    calc(2 * var(--font-secondary) + 2 * var(--space-tight))
+  );
 }
 
 .drawing-toolbar-button {
@@ -47,8 +57,9 @@
   content: '';
   position: absolute;
   inset: 0;
-  max-width: var(--size-avatar-xl);
+  max-inline-size: var(--size-avatar-lg);
   margin-inline: auto;
+  inset-block: calc(-1 * var(--space-tight));
   background: currentColor;
   mask: var(--ink-ring);
   pointer-events: none;

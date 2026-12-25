@@ -112,6 +112,16 @@
   font-family: var(--font-family-system);
 }
 
+.room-game-summary-setting dt:has(img) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.room-game-summary-setting dt img {
+  inline-size: var(--size-icon-lg);
+}
+
 .room-game-summary-setting dd {
   font-weight: var(--weight-semibold);
   font-family: var(--font-family-system);
@@ -174,8 +184,7 @@
 .room-game-summary[data-layout='lineup'] {
   padding: 0 calc(var(--space-tight) + var(--space-micro));
   background: transparent;
-  border-block-start: none;
-  border-block-end-color: var(--color-border);
+  border-block: none;
 }
 
 .room-game-summary[data-layout='lineup'] .room-game-summary-title {

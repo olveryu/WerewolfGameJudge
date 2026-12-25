@@ -11,8 +11,8 @@
   container-type: inline-size;
 }
 
-.room-task-frame[data-body='canvas'][data-arrangement='column'] {
-  max-inline-size: var(--size-room-canvas-column);
+.room-task-viewport-inner:has(> [data-body='canvas']) {
+  container: drawing-task / size;
 }
 
 .room-task-frame {
@@ -54,6 +54,56 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
+.room-task-frame-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+/* Fit the paper first. Share surplus above the prompt and after the tools, never
+   inside the drawing group. Only the paper yields height to a keyboard or a long prompt. */
+.room-task-frame[data-body='canvas'][data-arrangement='column'] {
+  max-inline-size: var(--size-room-canvas-column);
+  gap: 0;
+}
+
+.room-task-frame[data-body='canvas'][data-arrangement='column'] > .room-task-frame-header,
+.room-task-frame[data-body='canvas'][data-arrangement='column'] > .room-task-frame-footer {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.room-task-frame[data-body='canvas'][data-arrangement='column'] > .room-task-frame-header {
+  justify-content: flex-end;
+}
+
+.room-task-frame[data-body='canvas'][data-arrangement='column'] > .room-task-frame-body {
+  flex: 0 1 auto;
+}
+
+.room-task-frame[data-body='canvas'][data-arrangement='column'] > .room-task-frame-footer {
+  border-block-start: none;
+  padding-block-start: 0;
+  gap: var(--space-small);
+}
+
+.room-task-frame[data-arrangement='column'] .room-task-frame-tools {
+  margin-block-end: auto;
+}
+
+/* A full sheet plus room for the prompt, tools and key at the reader's text size. */
+@container drawing-task (aspect-ratio < 3/4) and (block-size >= 34rem) {
+  .room-task-frame[data-arrangement='column'] {
+    padding-block-end: var(--space-xlarge);
+    --drawing-tools-inset: var(--space-medium);
+    --drawing-prompt-inset: var(--space-medium);
+    --drawing-prompt-art: var(--size-icon-tile-tall-min);
+    --drawing-prompt-gap: var(--space-medium);
+    --drawing-prompt-lines: 5;
+  }
+}
+
 /*
  * A split canvas task (RoomTaskFrame.tsx): the canvas body spans the frame's
  * height on the inline-start side; the heading, the aside and the footer stack in the side
@@ -62,7 +112,7 @@
 .room-task-frame[data-arrangement='split'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--size-room-side-column);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, max-content) minmax(0, 1fr) auto;
   grid-template-areas:
     'body header'
     'body aside'
@@ -77,7 +127,7 @@
   display: flex;
   flex-direction: column;
   grid-area: header;
-  padding-block-end: var(--space-small);
+  overflow-y: auto;
 }
 
 .room-task-frame[data-arrangement='split'] > .room-task-frame-header:empty {

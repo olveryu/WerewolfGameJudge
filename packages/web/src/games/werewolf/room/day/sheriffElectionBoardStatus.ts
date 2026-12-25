@@ -48,7 +48,8 @@ export function buildSheriffElectionBoardStatus(
         ? getSheriffWaitingMessage(model)
         : view.phaseTitle;
   return {
-    context: `${phaseLabel} · 警长竞选 · ${phase}${isVoting ? '中' : ''}`,
+    ...(isVoting && { contextHeading: `${phaseLabel} · 警长竞选` }),
+    context: isVoting ? `${phase}中` : `${phaseLabel} · 警长竞选 · ${phase}`,
     contextTestId: TESTIDS.sheriffElectionHudPhase,
     message: view.finalResult !== null || progress !== null ? null : getHudSummary(model, isHost),
     progress:

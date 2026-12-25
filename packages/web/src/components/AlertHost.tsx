@@ -72,6 +72,7 @@ export function AlertHost() {
       contentKey={content?.generation}
       testIds={alert === null ? CLOSING_ALERT_TEST_IDS : ALERT_TEST_IDS}
     >
+      {content?.detail}
       {content?.facts && content.facts.length > 0 && (
         <ReadingRows
           rows={content.facts}

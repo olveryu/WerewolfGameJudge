@@ -289,5 +289,11 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
   width: 100%;
   max-width: var(--size-max-content-width);
   margin-inline: auto;
-  padding: var(--space-small) var(--space-medium) 0;
+  padding-block-start: var(--space-small);
+  /* Keep the ranking banner's 17.5rem content column plus both padded edges on one line. */
+  padding-inline: clamp(
+    var(--space-tight),
+    50% - 8.75rem - var(--space-small) - var(--space-tight),
+    var(--space-medium)
+  );
 }

@@ -6,6 +6,7 @@ import { ADULT_WORDS_FIELD } from '@game-judge/game-engine/platform/config/confi
 
 /** One public setting as shown in the room summary and the in-game configuration. */
 export interface RoomGameSetting {
+  readonly illustration?: string;
   readonly label: string;
   readonly value: string;
 }

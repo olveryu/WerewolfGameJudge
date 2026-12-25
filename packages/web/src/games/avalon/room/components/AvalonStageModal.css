@@ -1,25 +1,45 @@
-.avalon-stage-team {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
+.avalon-stage-team,
+.avalon-history-header {
+  background: linear-gradient(110deg, var(--color-warning-a12), var(--color-primary-a6));
+  border-block: var(--border-width) dashed color-mix(in srgb, var(--color-border) 55%, transparent);
 }
 
 .avalon-stage-team-title {
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  color: var(--color-seal);
+  font-family: var(--font-family-print);
+  font-size: calc((var(--font-body) + var(--font-subtitle)) / 2);
+  font-weight: var(--weight-normal);
+  font-synthesis: none;
+  line-height: normal;
+}
+
+.avalon-stage-team {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--space-tight) + var(--border-width));
+  padding-block: var(--space-small);
+  text-align: center;
+}
+
+.avalon-stage-team-title {
+  grid-column: 1 / -1;
 }
 
 .avalon-stage-team-member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--space-tight);
+  overflow-wrap: anywhere;
   color: var(--color-text);
-  font-size: var(--font-body);
+  font-size: var(--font-secondary);
   line-height: var(--line-body);
 }
 
 .avalon-stage-hint {
+  line-height: var(--line-body);
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
   text-align: center;
 }

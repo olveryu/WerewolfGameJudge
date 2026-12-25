@@ -1,23 +1,32 @@
-/*
- * The entry and the compact chips share one row while the entry keeps its least width (two short
- * guesses still readable, about seven characters each); in a narrower box the chips wrap to a
- * second row at its end instead of squeezing the entry to a name and an ellipsis.
- */
+/* A full line for recent guesses, then three illustrated gifts against the drawing paper. */
 .drawing-reaction-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-small);
-  padding-inline-end: var(--space-small);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-surface);
-  background-image: var(--surface-card-texture);
+  justify-content: center;
+  padding: 0 var(--space-small) var(--space-small);
+  border-block-end: var(--border-width) solid var(--color-border);
+  background: var(--note-paper);
+  --reaction-row-grow: 1;
+  --reaction-row-art: var(--size-avatar-md);
 }
 
 .drawing-reaction-entry {
   display: flex;
-  flex: 1 1 11rem;
+  flex: 1 1 100%;
   min-width: 0;
+}
+
+/* When the canvas needs the height, share the line only if the peek stays readable. */
+@container drawing-task (block-size < 34rem) {
+  .drawing-reaction-row {
+    justify-content: flex-end;
+    padding-block-end: 0;
+    --reaction-row-grow: 0;
+    --reaction-row-art: var(--size-icon-xl);
+  }
+
+  .drawing-reaction-entry {
+    flex-basis: 11rem;
+  }
 }

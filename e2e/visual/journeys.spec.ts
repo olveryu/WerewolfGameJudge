@@ -186,14 +186,14 @@ test.describe('Visual — signed-in pages', () => {
 
     // A werewolf list (no outcome: the date and a chevron, no recent form) with a next page, and
     // a 12-seat table: four wolves, four gods, three villagers (each block without an orphan
-    // seat) and a third-party seat; long and missing names, the viewer outlined with 「我」.
+    // seat) and a third-party seat; long and missing names, the viewer's seat in red.
     test('match history, werewolf list and 12-seat table', async ({ app }) => {
       const { page } = app;
       await routeWerewolfHistory(page);
       await openMatchHistory(page, 'werewolf');
       await expect(page.getByTestId(TESTIDS.matchHistoryEntry('45'))).toContainText('练习局');
       await page.mouse.move(0, 0);
-      await expectPage(page, 'match-history-list', { avatars: true });
+      await expectPage(page, 'match-history-list');
       await page.getByTestId(TESTIDS.matchHistoryEntry('50')).click();
       const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
       await expect(detail).toContainText('匿名玩家');
@@ -236,7 +236,6 @@ test.describe('Visual — signed-in pages', () => {
         page,
         'match-history-avalon-list-pressed',
         `[data-press][data-testid="${TESTIDS.matchHistoryEntry('99')}"]`,
-        { avatars: true },
       );
       await page.mouse.move(0, 0);
     });
@@ -283,7 +282,7 @@ test.describe('Visual — signed-in pages', () => {
       await openMatchHistory(page, 'decrypto');
       await expect(page.getByTestId(TESTIDS.matchHistoryEntry('10'))).toBeVisible();
       await page.mouse.move(0, 0);
-      await expectPage(page, 'match-history-decrypto-list', { avatars: true });
+      await expectPage(page, 'match-history-decrypto-list');
       await page.getByTestId(TESTIDS.matchHistoryEntry('9')).click();
       await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('平局');
       await expectPage(page, 'match-history-decrypto-detail', {
@@ -389,7 +388,7 @@ test.describe('Visual — signed-in pages', () => {
         await pickStatsGame(page, gameType);
         await expect(page.getByTestId(TESTIDS.matchHistoryEntry('20'))).toBeVisible();
         await page.mouse.move(0, 0);
-        await expectPage(page, `match-history-${gameType}-list`, { avatars: true });
+        await expectPage(page, `match-history-${gameType}-list`);
       }
     });
 
@@ -399,7 +398,7 @@ test.describe('Visual — signed-in pages', () => {
       await routeMatchHistory(page, 'werewolf', [], []);
       await openMatchHistory(page, 'werewolf');
       await expect(page.getByTestId(TESTIDS.matchHistoryEmpty)).toHaveText('还没有狼人杀对局');
-      await expectPage(page, 'match-history-empty', { avatars: true });
+      await expectPage(page, 'match-history-empty');
     });
   });
 
@@ -834,7 +833,7 @@ test.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-iphone'
     // WebKit has no forced :active (holdPressed drives Chromium's DevTools protocol): the list
     // is captured at rest while the next page loads.
     await page.mouse.move(0, 0);
-    await expectPage(page, 'match-history-avalon-list-loading-webkit-iphone', { avatars: true });
+    await expectPage(page, 'match-history-avalon-list-loading-webkit-iphone');
     secondPage.resolve();
     await page.getByTestId(TESTIDS.matchHistoryEntry('100')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('好人获胜');
@@ -851,7 +850,7 @@ test.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-iphone'
     await openMatchHistory(page, 'werewolf');
     await expect(page.getByTestId(TESTIDS.matchHistoryEntry('50'))).toContainText('预言家');
     await page.mouse.move(0, 0);
-    await expectPage(page, 'match-history-list-webkit-iphone', { avatars: true });
+    await expectPage(page, 'match-history-list-webkit-iphone');
     await page.getByTestId(TESTIDS.matchHistoryEntry('50')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('匿名玩家');
     await expectPage(page, 'match-history-detail-webkit-iphone', {
@@ -873,7 +872,7 @@ test.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-iphone'
     await openMatchHistory(page, 'decrypto');
     await expect(page.getByTestId(TESTIDS.matchHistoryEntry('10'))).toBeVisible();
     await page.mouse.move(0, 0);
-    await expectPage(page, 'match-history-decrypto-list-webkit-iphone', { avatars: true });
+    await expectPage(page, 'match-history-decrypto-list-webkit-iphone');
     await page.getByTestId(TESTIDS.matchHistoryEntry('9')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('平局');
     await expectPage(page, 'match-history-decrypto-detail-webkit-iphone', {

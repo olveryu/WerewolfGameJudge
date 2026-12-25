@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 
+import { getRolePortrait } from '../../assets/roleAvatars';
 import { createAvalonBoardInfoSections, isAvalonRoleId } from '../avalonRoomAdapter';
 
 /** Avalon board composition for the room header; renders nothing off the board table. */
@@ -29,5 +30,12 @@ export function AvalonBoardInfoContent({
     onRolePress(roleId);
   };
 
-  return <BoardInfoContent sections={sections} onRolePress={handleRolePress} footer={null} />;
+  return (
+    <BoardInfoContent
+      sections={sections}
+      getPortrait={getRolePortrait}
+      onRolePress={handleRolePress}
+      footer={null}
+    />
+  );
 }

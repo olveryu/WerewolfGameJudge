@@ -7,8 +7,11 @@
  */
 import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 
+import flag from '@/assets/journal/flag.svg';
 import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
+import { publicSeatPortrait } from '@/features/room/model/RoomBoardStatus';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
 import { formatAvalonSeatName } from '../../model/avalonSeatName';
@@ -20,6 +23,7 @@ export function AvalonTeamPickModal({
   open,
   onExitComplete,
   viewModel,
+  seatSource,
   kind,
   confirmKey,
   onClose,
@@ -28,6 +32,7 @@ export function AvalonTeamPickModal({
   /** After the exit has played (`useOverlayContent`). */
   readonly onExitComplete?: () => void;
   readonly viewModel: AvalonViewModel;
+  readonly seatSource: RoomSeatDataSource;
   readonly kind: AvalonTeamPickKind;
   /** The confirm key for this picker's kind and the picked seats; the sheet closes as it runs. */
   readonly confirmKey: (kind: AvalonTeamPickKind, seats: readonly number[]) => SubmitKey;
@@ -49,12 +54,16 @@ export function AvalonTeamPickModal({
       open={open}
       onExitComplete={onExitComplete}
       title={title}
+      titleIllustration={flag}
       hint={hint}
       mode={{ kind: 'exact', size: requiredSize }}
       initialSelection={kind === 'final' ? preselected : []}
-      players={viewModel.seats.map(({ seat }) => ({
+      players={viewModel.seats.map(({ seat, displayName }) => ({
         seat,
+        displayName,
+        tagIllustration: flag,
         label: formatAvalonSeatName(viewModel, seat),
+        portrait: publicSeatPortrait(seatSource, seat),
         tag: seat === viewModel.leaderSeat ? '队长' : null,
         isPreselected: kind === 'final' && preselected.includes(seat),
         disabledReason: null,

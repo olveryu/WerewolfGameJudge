@@ -27,7 +27,7 @@ import {
   writeAssistantMessages,
 } from '@/services/assistant/assistantMessageStore';
 import { idleLinkSnapshot, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 import { showDestructiveAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 vi.mock('@/utils/alertPresets', () => ({
@@ -140,10 +140,13 @@ describe('useAssistantMessages', () => {
     ]);
     const source = {
       getSnapshot: () =>
-        readyLinkSnapshot<GameState>(
+        readyLinkSnapshot<WerewolfView>(
           testIdentity('werewolf', { userId: USER, roomId: OWNER.roomId }),
           createRoomSnapshot(
-            buildWerewolfTestState({ templateRoles: ['seer', 'wolf'], roster: {}, players: {} }),
+            buildWerewolfTestView(
+              { templateRoles: ['seer', 'wolf'], roster: {}, players: {} },
+              USER,
+            ),
             1,
           ),
         ),

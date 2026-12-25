@@ -18,8 +18,7 @@ import { generateAvalonQuickQuestions } from './quickQuestions';
 
 function buildContext(state: AvalonView, userId: string): AvalonAssistantContext {
   const seat = getAvalonUserSeat(state, userId);
-  if (seat === null || seat !== state.mySeat)
-    throw new Error('[FAIL-FAST] Avalon assistant context needs a seat');
+  if (seat !== state.mySeat) throw new Error('[FAIL-FAST] Avalon assistant viewer mismatch');
   return buildAvalonAssistantContext(state);
 }
 

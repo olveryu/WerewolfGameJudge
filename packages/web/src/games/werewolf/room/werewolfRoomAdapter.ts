@@ -240,6 +240,7 @@ export function createWerewolfSeatDataSource(input: WerewolfSeatSourceInput): Ro
           getSheriffSeatStatusBadge(input.sheriffElectionView, seat) ??
           (stepStatus?.kind === 'vote' ? { label: stepStatus.label, tone: 'danger' } : null),
         isSelectionUnavailable: selection != null && !isEligible,
+        selectionMark: isSelected ? 'seal' : undefined,
         indicators:
           isSelected || isEligible
             ? {
@@ -332,7 +333,7 @@ export function createWerewolfStepActionList(input: {
           actions: roleAction,
           group: {
             key: `${viewModel.step?.stepId ?? 'inactive'}:${viewModel.step?.serial ?? 0}`,
-            label: viewModel.step?.title ?? '本步行动',
+            label: step.heading?.title ?? '本步行动',
             audience: 'participant',
             isPending,
             // After the vote the group stays to revise, but the game waits on no one here.

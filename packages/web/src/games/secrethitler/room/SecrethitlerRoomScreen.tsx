@@ -85,7 +85,7 @@ import {
   SECRETHITLER_PHASE_LABELS,
   secrethitlerSeatLabel,
 } from './secrethitlerPresentation';
-import { buildSecrethitlerRoomTracks, getSecrethitlerLatestResult } from './secrethitlerRoomTracks';
+import { getSecrethitlerLatestResult, liveGovernmentTracks } from './secrethitlerRoomTracks';
 
 type SecrethitlerRoomScreenProps = GameRoomScreenProps<'secrethitler'> & {
   readonly session: SecrethitlerRoomSession;
@@ -130,6 +130,7 @@ function SecrethitlerRoomContent(
   const matchStatus =
     showHistory && screen.viewModel !== null
       ? buildSecrethitlerBoardStatus({
+          source: screen.shellModel.seats.source,
           state: screen.state,
           view: screen.viewModel,
           actionMessage: screen.shellModel.playerActions.message,
@@ -522,6 +523,7 @@ export function SecrethitlerBoardInfo({
 /** Public submission status and interactive policy tracks for the room's one status bar. */
 export function buildSecrethitlerBoardStatus({
   state,
+  source,
   view,
   actionMessage,
   voteDialogOpen = false,
@@ -529,6 +531,7 @@ export function buildSecrethitlerBoardStatus({
   readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
   readonly actionMessage: string | null;
+  readonly source: RoomSeatDataSource;
   readonly voteDialogOpen?: boolean;
 }): RoomBoardStatusModel {
   const phase = state.phase;
@@ -550,7 +553,7 @@ export function buildSecrethitlerBoardStatus({
         : null,
     pendingSeats: isVoting && pending !== null ? { seats: pending, label: '未投票' } : null,
     icon: isVoting ? 'checkbox-outline' : 'time-outline',
-    tracks: buildSecrethitlerRoomTracks(state, view),
+    tracks: liveGovernmentTracks(state, view, source),
     footnote: getSecrethitlerLatestResult(state),
     footnoteTestId: TESTIDS.secrethitlerLatestResult,
   };

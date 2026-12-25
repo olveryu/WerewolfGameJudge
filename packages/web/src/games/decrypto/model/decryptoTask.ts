@@ -134,14 +134,12 @@ export interface DecryptoTaskInput {
   readonly isHost: boolean;
 }
 
-export function sameDecryptoCode(left: DecryptoCode | null, right: DecryptoCode | null): boolean {
-  return (
-    left !== null &&
-    right !== null &&
-    left[0] === right[0] &&
-    left[1] === right[1] &&
-    left[2] === right[2]
-  );
+export const DECRYPTO_DIGIT_INDEXES = [0, 1, 2] as const;
+
+/** Compare only disclosed values, in clue order, for both the reveal and settled history. */
+export function compareDecryptoGuess(guess: DecryptoCode, code: DecryptoCode) {
+  const wrong = [guess[0] !== code[0], guess[1] !== code[1], guess[2] !== code[2]] as const;
+  return { guess, wrong, correct: !wrong.some(Boolean) };
 }
 
 /** The latest revealed round of one team, when it belongs to the current round. */
@@ -150,17 +148,11 @@ function latestDecryptoEntry(game: DecryptoGame, team: DecryptoTeam): DecryptoHi
   return entry !== undefined && entry.round === game.round ? entry : null;
 }
 
-/** What one team's revealed round scored: a miscommunication for it, an interception against it. */
-export interface DecryptoRoundMarks {
-  readonly decodedRight: boolean;
-  /** The opposing team intercepted this team's code (never in round 1). */
-  readonly intercepted: boolean;
-}
-
-export function getDecryptoRoundMarks(entry: DecryptoHistoryEntry): DecryptoRoundMarks {
+/** The opposing guess is absent in round one, not a failed interception. */
+export function getDecryptoRoundMarks(entry: DecryptoHistoryEntry) {
   return {
-    decodedRight: sameDecryptoCode(entry.decode, entry.code),
-    intercepted: sameDecryptoCode(entry.intercept, entry.code),
+    decode: compareDecryptoGuess(entry.decode, entry.code),
+    intercept: entry.intercept === null ? null : compareDecryptoGuess(entry.intercept, entry.code),
   };
 }
 
@@ -172,14 +164,14 @@ function summarizeDecryptoRound(game: DecryptoGame): string {
     const entry = latestDecryptoEntry(game, team);
     if (entry === null) continue;
     const marks = getDecryptoRoundMarks(entry);
-    if (!marks.decodedRight) misses += 1;
-    if (marks.intercepted) parts.push(`${DECRYPTO_TEAM_NAMES[otherTeam(team)]}拦截成功 +1`);
+    if (!marks.decode.correct) misses += 1;
+    if (marks.intercept?.correct) parts.push(`${DECRYPTO_TEAM_NAMES[otherTeam(team)]}拦截成功 +1`);
   }
   if (misses === 2) parts.unshift('两队都没解对，各记 1 次误解');
   else
     for (const team of DECRYPTO_TEAMS) {
       const entry = latestDecryptoEntry(game, team);
-      if (entry !== null && !getDecryptoRoundMarks(entry).decodedRight)
+      if (entry !== null && !getDecryptoRoundMarks(entry).decode.correct)
         parts.unshift(`${DECRYPTO_TEAM_NAMES[team]}没解对，记 1 次误解`);
     }
   if (parts.length > 0) return parts.join('，');

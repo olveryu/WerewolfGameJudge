@@ -21,3 +21,13 @@
 .room-stage-panel[data-density='compact'] {
   padding: 0 var(--space-small);
 }
+.room-stage-panel[data-density='ruled'] {
+  padding: 0;
+}
+.room-stage-panel[data-density='ruled']::after {
+  content: '';
+  display: block;
+  block-size: var(--border-width-thick);
+  background: var(--color-primary-dark);
+  mask: var(--ink-rule);
+}

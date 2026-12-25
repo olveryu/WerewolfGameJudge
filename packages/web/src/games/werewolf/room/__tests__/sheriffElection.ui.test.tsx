@@ -177,7 +177,13 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     const screen = await mountWerewolfRoom(mock);
     expect(screen.queryByText('等待投票完成')).not.toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toHaveTextContent('已投 0/2');
-    expect(screen.getByTestId(TESTIDS.sheriffHudPendingSeats)).toHaveTextContent('未投票：3号 4号');
+    const pending = screen.getByTestId(TESTIDS.sheriffHudPendingSeats);
+    expect(pending).toHaveTextContent('未投票：');
+    expect(
+      within(pending)
+        .getAllByLabelText(/号$/)
+        .map((seat) => seat.getAttribute('aria-label')),
+    ).toEqual(['3号', '4号']);
     expect(screen.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
   });
 
@@ -290,7 +296,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
         const [firstSeat] = within(picker).getAllByRole('checkbox');
         if (firstSeat === undefined) throw new Error('Expected a player to authorize');
         await click(firstSeat);
-        await click(within(picker).getByRole('button', { name: '确认（1人）' }));
+        await click(within(picker).getByRole('button', { name: '确认' }));
         await waitFor(() =>
           expect(mock.dispatch).toHaveBeenCalledWith(
             {
@@ -470,7 +476,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       const [firstPlayerSeat] = playerSeats;
       if (firstPlayerSeat === undefined) throw new Error('Expected a player seat to authorize');
       await click(firstPlayerSeat);
-      await click(within(picker).getByRole('button', { name: '确认（1人）' }));
+      await click(within(picker).getByRole('button', { name: '确认' }));
       await waitFor(() =>
         expect(mock.dispatch).toHaveBeenCalledWith(
           {

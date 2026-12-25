@@ -12,10 +12,13 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { Disclosure } from '@/components/Disclosure';
 import { DraftFieldset } from '@/components/DraftFieldset';
-import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { Pressable } from '@/components/Pressable';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
+import { JournalVerdict } from '@/features/room/components/JournalVerdict';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -23,13 +26,13 @@ import { showNoticeToast } from '@/utils/alertPresets';
 import { decryptoCluesByNumber } from '../model/decryptoNotes';
 import {
   DECRYPTO_TEAM_NAMES,
+  DECRYPTO_TEAM_TONES,
   decryptoKeywordFor,
   type DecryptoTask,
   otherTeam,
 } from '../model/decryptoTask';
 import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { type DecryptoClueCardModel, DecryptoClueCards } from './DecryptoClueCards';
-import { decryptoNoteColumnRef, DecryptoNoteSection } from './DecryptoNoteBoard';
 import type { DecryptoPlayingView } from './decryptoPlayingView';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
@@ -71,7 +74,6 @@ export function DecryptoTiebreakSubmit({
 }) {
   const [guesses, setGuesses] = useState<Four<string>>(['', '', '', '']);
   const fieldId = useId();
-  const boardId = useId();
   const { game } = view;
   const opponent = otherTeam(team);
   const pastClues = decryptoCluesByNumber(game.history[opponent]);
@@ -83,7 +85,7 @@ export function DecryptoTiebreakSubmit({
     index,
     inputId: `${fieldId}-${index}`,
     value: guesses[index],
-    pastCluesId: decryptoNoteColumnRef(pastClues, boardId, DECRYPTO_CODES[index]),
+    pastCluesId: `${fieldId}-history-${index}`,
   }));
   const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.tiebreakSubmit, '提交加赛答案', (actionKey) =>
     screen.submit(
@@ -121,27 +123,21 @@ export function DecryptoTiebreakSubmit({
     >
       <DecryptoClueCards
         cards={cards}
-        layout="grid"
         pastClues={pastClues}
         onChange={(index, value) => setGuesses((current) => withItem(current, index, value))}
-      />
-      <DecryptoNoteSection
-        viewer={{ game, keywords: view.keywords, myTeam: screen.viewModel.myTeam }}
-        team={opponent}
-        clues={pastClues}
-        heads={{ kind: 'labels' }}
-        idPrefix={boardId}
       />
     </DecryptoTaskFrame>
   );
 }
 
-function JudgeMark({ correct }: { readonly correct: boolean }) {
+function JudgeColumns() {
   return (
-    <span className="decrypto-mark" data-tone={correct ? 'right' : 'wrong'}>
-      {correct ? <InkIcon name="check" /> : <InkIcon name="close" />}
-      {correct ? '对' : '错'}
-    </span>
+    <div className="decrypto-judge-columns" aria-hidden>
+      <span>号码</span>
+      <span>猜测词</span>
+      <span>正确词</span>
+      <span>判定</span>
+    </div>
   );
 }
 
@@ -186,6 +182,7 @@ export function DecryptoTiebreakJudge({
     >
       {/* The marks edit what the judgement key sends: frozen while any command runs. */}
       <DraftFieldset legend="加赛判定">
+        <JudgeColumns />
         <ol
           role="list"
           className="decrypto-judge-list"
@@ -205,15 +202,14 @@ export function DecryptoTiebreakJudge({
                   data-testid={TESTIDS.decryptoJudgement(index)}
                   onClick={() => setCorrect(withItem(correct, index, !correct[index]))}
                 >
-                  <span className="decrypto-judge-row" data-team={target}>
-                    <span className="decrypto-number-badge" data-team={target}>
-                      {index + 1}
-                    </span>
-                    <span className="decrypto-judge-words">
-                      <strong>{guesses[index]}</strong>
-                      <span>正确词：{word}</span>
-                    </span>
-                    <JudgeMark correct={correct[index]} />
+                  <span className="decrypto-judge-row" data-team={team}>
+                    <JournalVerdict
+                      number={index + 1}
+                      tone={DECRYPTO_TEAM_TONES[team]}
+                      guess={guesses[index]}
+                      word={word}
+                      mark={correct[index]}
+                    />
                   </span>
                 </Pressable>
               </li>
@@ -241,21 +237,18 @@ function PublicTeamAnswers({
   const judgement = game.tiebreakJudgements[team];
   return (
     <article
-      className="decrypto-team-result"
+      className="decrypto-public-team"
       data-team={team}
       data-active={team === judging || undefined}
       data-dim={team !== judging || undefined}
     >
-      <header className="decrypto-team-result-head">
-        <PlacedHeading className="decrypto-team-result-title">
+      <header className={team === judging ? 'visually-hidden' : 'decrypto-public-head'}>
+        <PlacedHeading>
           {DECRYPTO_TEAM_NAMES[team]}猜{DECRYPTO_TEAM_NAMES[target]}
         </PlacedHeading>
-        {judgement !== null && (
-          <span className="decrypto-mark" data-tone="neutral">
-            判对 {judgement.filter(Boolean).length} 个
-          </span>
-        )}
+        {judgement !== null && <span>判对 {judgement.filter(Boolean).length} 个</span>}
       </header>
+      <JudgeColumns />
       <ol role="list" className="decrypto-judge-list">
         {WORD_INDEXES.map((index) => {
           const mark = judgement === null ? null : judgement[index];
@@ -263,18 +256,13 @@ function PublicTeamAnswers({
             throw new Error(`[FAIL-FAST] Decrypto ${team} tiebreak judgement ${index} missing`);
           return (
             <li key={index}>
-              <span className="decrypto-judge-row" data-static>
-                <span className="decrypto-number-badge" data-team={target}>
-                  {index + 1}
-                </span>
-                <span className="decrypto-judge-words">
-                  <strong>{guesses[index]}</strong>
-                  <span>
-                    正确词：{decryptoKeywordFor(view.keywords[target], DECRYPTO_CODES[index])}
-                  </span>
-                </span>
-                {mark !== null && <JudgeMark correct={mark} />}
-              </span>
+              <JournalVerdict
+                number={index + 1}
+                tone={DECRYPTO_TEAM_TONES[team]}
+                guess={guesses[index]}
+                word={decryptoKeywordFor(view.keywords[target], DECRYPTO_CODES[index])}
+                mark={mark}
+              />
             </li>
           );
         })}
@@ -294,12 +282,22 @@ export function DecryptoTiebreakPublic({
   if (task.work.kind !== 'tiebreakPublic')
     throw new Error(`[FAIL-FAST] Decrypto public judging rendered for ${task.work.kind}`);
   const judging = task.work.team;
+  const other = otherTeam(judging);
   return (
     <DecryptoTaskFrame task={task} scroll="body" footer={null}>
+      <InkWash src={gameGuideCover('decrypto')} className="decrypto-landscape" />
       <NestedHeadings>
-        <div className="decrypto-results" data-testid={TESTIDS.decryptoPublicJudgement}>
-          <PublicTeamAnswers view={view} team="blue" judging={judging} />
-          <PublicTeamAnswers view={view} team="purple" judging={judging} />
+        <div className="decrypto-public-answers" data-testid={TESTIDS.decryptoPublicJudgement}>
+          <PublicTeamAnswers view={view} team={judging} judging={judging} />
+          <Disclosure
+            key={other}
+            variant="link"
+            tone={DECRYPTO_TEAM_TONES[other]}
+            label={`查看${DECRYPTO_TEAM_NAMES[other]}答案`}
+            defaultOpen={false}
+          >
+            <PublicTeamAnswers view={view} team={other} judging={judging} />
+          </Disclosure>
         </div>
       </NestedHeadings>
     </DecryptoTaskFrame>

@@ -3,8 +3,9 @@
   flex-direction: column;
   gap: var(--space-medium);
   min-height: 0;
-  padding: 0 var(--space-large) var(--space-large);
+  padding: 0 var(--space-large) var(--space-medium);
   overflow-y: auto;
+  background-color: color-mix(in srgb, var(--color-background), var(--color-card));
 }
 
 .step-card-picker-head {
@@ -35,8 +36,8 @@
 }
 
 .step-card-picker-options {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: var(--space-small);
 }
 
@@ -45,12 +46,20 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-micro);
+  align-items: center;
+  align-self: stretch;
+  gap: calc(var(--space-small) - var(--space-micro) / 2);
   min-height: var(--size-min-touch-target);
-  padding: var(--space-medium);
+  padding: calc(var(--space-small) + var(--space-tight)) var(--space-small);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-tight) var(--radius-inset);
-  background-image: var(--surface-card-texture);
+  background-image:
+    linear-gradient(
+      178deg,
+      color-mix(in srgb, var(--color-border-light) 20%, transparent),
+      color-mix(in srgb, var(--color-border) 32%, transparent)
+    ),
+    var(--surface-card-texture);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -89,13 +98,20 @@
   color: var(--_press-muted-ink, var(--color-text-muted));
 }
 
+.step-card-picker-art {
+  display: grid;
+  align-items: center;
+  width: min(100%, 7.1875rem);
+  aspect-ratio: 115 / 142;
+}
+
 .step-card-picker-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-tight);
   overflow-wrap: anywhere;
-  font-size: var(--font-body);
+  font-size: calc((var(--font-subtitle) + var(--font-title)) / 2);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
 }

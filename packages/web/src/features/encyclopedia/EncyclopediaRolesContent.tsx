@@ -9,7 +9,7 @@ import { Button } from '@/components/Button';
 import { InkIcon } from '@/components/InkIcon';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
-import { SectionHeading } from '@/components/SectionHeading';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { LabeledSelect } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -127,7 +127,9 @@ export function EncyclopediaRolesContent({
           {state.sections.map((section) => (
             <section key={section.key}>
               <div className="encyclopedia-section-head">
-                <SectionHeading tier="group">{section.title}</SectionHeading>
+                <PlacedHeading className="ink-section-title encyclopedia-section-title">
+                  {section.title}
+                </PlacedHeading>
               </div>
               <div className="encyclopedia-grid">
                 {section.entries.map((entry) => (

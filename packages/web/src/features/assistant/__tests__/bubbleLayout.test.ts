@@ -16,10 +16,10 @@ const phone: ScreenBounds = {
 };
 
 describe('assistant bubble layout', () => {
-  it('starts in the upper right, clear of the bottom lookup keys', () => {
+  it('starts at the bottom right inside the safe area', () => {
     expect(getDefaultPosition(phone)).toEqual({
       x: 390 - BUBBLE_SIZE - BUBBLE_MARGIN,
-      y: 47 + 2 * BUBBLE_SIZE,
+      y: 844 - 34 - BUBBLE_SIZE - BUBBLE_MARGIN,
     });
   });
 

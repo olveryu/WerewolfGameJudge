@@ -12,3 +12,99 @@
   font: var(--font-title) / var(--line-title) var(--font-family-print);
   text-wrap: balance;
 }
+
+.drawing-word-hand[data-slips] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-screen-h);
+  padding-block: var(--space-small);
+}
+
+.drawing-word-ticket {
+  --slip-ink: var(--color-seal);
+  background:
+    var(--paper-texture),
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--slip-ink) 12%, transparent),
+      transparent 64%,
+      color-mix(in srgb, var(--slip-ink) 12%, transparent)
+    );
+  position: relative;
+  width: 100%;
+  align-items: center;
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) 1.8em;
+  min-height: calc(var(--size-avatar-xl) + var(--space-large));
+  padding: var(--space-screen-h) var(--space-medium);
+  gap: calc(var(--space-small) + var(--space-tight));
+  text-align: start;
+}
+
+.drawing-word-hand > :nth-child(3n + 2) .drawing-word-ticket {
+  --slip-ink: var(--color-success-text);
+}
+
+.drawing-word-hand > :nth-child(3n) .drawing-word-ticket {
+  --slip-ink: var(--color-team-a-ink);
+}
+
+.drawing-word-hand[data-slips] .drawing-word-slip {
+  font-weight: var(--weight-bold);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.drawing-word-ticket::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight);
+  border: var(--border-width) solid var(--slip-ink);
+  pointer-events: none;
+}
+
+.drawing-word-number,
+.drawing-word-pick {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-weight: var(--weight-bold);
+}
+
+.drawing-word-number::after,
+.drawing-word-pick::after {
+  content: attr(data-label);
+}
+
+.drawing-word-number {
+  background: var(--slip-ink);
+  mask: var(--brush-mask);
+  color: var(--color-text-inverse);
+  rotate: -4deg;
+}
+
+.drawing-word-pick {
+  position: relative;
+  color: inherit;
+  font-size: var(--font-body);
+}
+
+.drawing-word-pick::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask: var(--ink-ring);
+}
+
+.drawing-word-ticket::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-small)) auto auto calc(var(--space-medium) + 1em);
+  translate: -50% 0;
+  width: calc(var(--space-small) + var(--space-micro));
+  height: var(--space-large);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  background: var(--slip-ink);
+  mask: none;
+  pointer-events: none;
+}

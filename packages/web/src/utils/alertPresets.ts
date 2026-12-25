@@ -11,7 +11,13 @@ import type { ActionDrawing } from '@/components/ActionArt';
 import { toast } from '@/components/AppToaster';
 import type { ReadingFacts } from '@/components/ReadingRows';
 
-import { ACKNOWLEDGE_KEYS, CANCEL_KEY, showAlert, showAlertWithGeneration } from './alert';
+import {
+  ACKNOWLEDGE_KEYS,
+  type AlertConfig,
+  CANCEL_KEY,
+  showAlert,
+  showAlertWithGeneration,
+} from './alert';
 
 /** Error toast titled `title`, with `message` (default 请稍后重试) under it. */
 export function showErrorToast(title: string, message?: string): void {
@@ -42,7 +48,12 @@ export function showDismissAlert(
   title: string,
   message:
     | string
-    | { readonly summary: string; readonly facts?: ReadingFacts; readonly drawing?: ActionDrawing },
+    | {
+        readonly summary: string;
+        readonly facts?: ReadingFacts;
+        readonly drawing?: ActionDrawing;
+        readonly detail?: AlertConfig['detail'];
+      },
   onDismiss?: () => void,
   onShown?: (generation: number | null) => void,
 ): void {
@@ -53,7 +64,14 @@ export function showDismissAlert(
   const generation =
     typeof message === 'string'
       ? showAlertWithGeneration(title, message, keys)
-      : showAlertWithGeneration(title, message.summary, keys, message.facts, message.drawing);
+      : showAlertWithGeneration(
+          title,
+          message.summary,
+          keys,
+          message.facts,
+          message.drawing,
+          message.detail,
+        );
   onShown?.(generation);
 }
 

@@ -655,7 +655,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const onPreselectTeamPress = vi.fn();
     const onProposeTeamPress = vi.fn();
     const empty = shellFor(running, leader, { onPreselectTeamPress, onProposeTeamPress });
-    expect(empty.message).toBe('请点击「预选队伍」。需要 2 名队员，确认后全房可见');
+    expect(empty.message).toBe('请选择 2 名队员');
     // 未预选时主按钮是「预选队伍」，只负责打开 modal（满员门在 modal
     // 确认按钮上），草稿为空也不禁用；最终队伍按钮在预选回声到之前不存在。
     const preselect = findStageAction(empty, 'preselectTeam');
@@ -679,7 +679,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
       seatUser(leader),
     );
     const preselected = shellFor(running, leader, { onPreselectTeamPress, onProposeTeamPress });
-    expect(preselected.message).toBe('请点击「最终队伍」。可调整预选的队伍');
+    expect(preselected.message).toBe('请确认最终队伍');
     expect(findStageAction(preselected, 'preselectTeam')).toBeUndefined();
     const final = findStageAction(preselected, 'proposeTeam');
     expect(final).toMatchObject({
@@ -697,7 +697,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const leader = running.state.leaderSeat;
     const other = (leader + 1) % 5;
     const bottom = shellFor(running, other);
-    expect(bottom.message).toBe(`等待组队者组队（${leader + 1} 号座位），本轮需要 2 名队员。`);
+    expect(bottom.message).toBe('等待队长预选');
     expect(findStageAction(bottom, 'proposeTeam')).toBeUndefined();
     expect(findStageAction(bottom, 'preselectTeam')).toBeUndefined();
     // 预选后非组队者只收到状态宣告，仍无操作按钮。
@@ -710,7 +710,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
       seatUser(leader),
     );
     const afterPreselect = shellFor(running, other);
-    expect(afterPreselect.message).toBe('队长已预选，正在定最终队伍。');
+    expect(afterPreselect.message).toBe('等待队长确认最终队伍');
     expect(findStageAction(afterPreselect, 'proposeTeam')).toBeUndefined();
     expect(findStageAction(afterPreselect, 'preselectTeam')).toBeUndefined();
   });

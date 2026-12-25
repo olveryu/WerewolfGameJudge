@@ -6,6 +6,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 
 import { AVALON_ACTION_KEYS } from '../../avalonActionKeys';
@@ -78,6 +79,18 @@ function renderModal(
       : { inFlight: true, pendingKey: pendingActionKey };
   const utils = render(
     <AvalonVoteModal
+      seatSource={seatSource(
+        [0, 1, 2].map((seat) =>
+          seatViewModel(seat, {
+            player: {
+              occupant: { kind: 'human', userId: `user-${seat}` },
+              avatarUrl: `https://example.test/${seat}.png`,
+              displayName: `玩家${seat + 1}`,
+              isAnonymous: false,
+            },
+          }),
+        ),
+      )}
       viewModel={voteViewModel(overrides)}
       deadlineAt={remainingSeconds === null ? null : Date.now() + 1000 * remainingSeconds}
       isHost={isHost}
@@ -97,6 +110,10 @@ describe('AvalonVoteModal', () => {
     const { getByTestId, getByText } = renderModal();
     expect(getByText('1 号 · 玩家1')).toBeTruthy();
     expect(getByText('2 号 · 玩家2')).toBeTruthy();
+    expect(getByTestId(TESTIDS.avalonVoteTeam(1)).querySelector('img')).toHaveAttribute(
+      'src',
+      'https://example.test/1.png',
+    );
     expect(getByTestId('avalon-vote-approve')).toBeTruthy();
     expect(getByTestId('avalon-vote-reject')).toBeTruthy();
   });

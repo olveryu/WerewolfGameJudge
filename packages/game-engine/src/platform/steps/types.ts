@@ -43,6 +43,7 @@ export interface SeatOption {
 }
 
 export interface CardOption {
+  readonly portraitRoleId?: string;
   readonly index: number;
   readonly label: string;
   readonly unavailableReason: string | null;
@@ -131,6 +132,8 @@ interface StepPresentationBase {
   readonly serial: number;
   readonly title: string;
   readonly message: string | null;
+  /** Actor-only context to retain when the client replaces the generated prompt with a seat gesture. */
+  readonly actionHints?: readonly string[];
   readonly actions: readonly PresentedAction[];
   readonly pendingResult: StepResultContent | null;
   readonly progress: { readonly done: number; readonly total: number } | null;

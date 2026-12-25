@@ -240,8 +240,8 @@ describe('Werewolf room configuration', () => {
 
   it('stands the identity card and the configuration in the lookup bar beside the seat pick', async () => {
     const view = await mountWerewolfRoom(createWerewolfRoomMockFromState(seerState, 1));
-    const zone = within(view.getByTestId(TESTIDS.roomActionZone));
-    expect(zone.getByText(/^点座位查验/)).toBeVisible();
+    expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('预言家行动');
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent('点选座位查验');
     const lookups = within(view.getByTestId(TESTIDS.roomActionZoneLookups));
     expect(lookups.getAllByRole('button').map((key) => key.textContent)).toEqual([
       '查看身份',

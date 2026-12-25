@@ -1,6 +1,6 @@
 /** Presentational tests for the sheriff ballot (警长投票弹窗). */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import { SheriffVoteDialog } from '@/games/werewolf/room/components/SheriffVoteDialog';
@@ -23,7 +23,7 @@ function renderBallot(
 }
 
 describe('SheriffVoteDialog', () => {
-  it('renders open-vote progress and reports candidate or abstain intent', () => {
+  it('keeps progress in the HUD and reports candidate or abstain intent', () => {
     const model = createModel({
       phase: 'firstVote',
       phaseTitle: '首轮投票',
@@ -42,14 +42,11 @@ describe('SheriffVoteDialog', () => {
     });
     renderBallot(model);
 
-    expect(screen.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveTextContent('1/2 已提交');
-    const pendingRow = screen.getByTestId(TESTIDS.sheriffVoteProgressPendingSeats);
-    expect(
-      within(pendingRow).getByTestId('sheriff-vote-progress-pending-seats-seat-1'),
-    ).toBeInTheDocument();
-    expect(
-      within(pendingRow).queryByTestId('sheriff-vote-progress-pending-seats-seat-0'),
-    ).toBeNull();
+    expect(screen.getByRole('heading', { name: '选择候选人' })).toBeVisible();
+    expect(screen.queryByRole('timer')).toBeNull();
+    expect(screen.queryByText(/已投|已提交|未投票/)).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.sheriffVoteProgress)).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.sheriffVoteProgressPendingSeats)).toBeNull();
     const selected = screen.getByTestId(TESTIDS.sheriffCandidateButton(1));
     expect(selected).toBeEnabled();
     expect(selected).toBeChecked();
@@ -71,11 +68,14 @@ describe('SheriffVoteDialog', () => {
     );
   });
 
-  it('replaces progress with the reveal countdown', () => {
+  it.each([
+    ['firstVote', '首轮投票'],
+    ['runoffVote', '平票投票'],
+  ] as const)('replaces the prompt but keeps the ballot editable in %s', (phase, phaseTitle) => {
     const model = createModel(
       {
-        phase: 'firstVote',
-        phaseTitle: '首轮投票',
+        phase,
+        phaseTitle,
         candidateRecords: {
           registeredSeats: [0, 1],
           withdrawnSeats: [],
@@ -83,14 +83,21 @@ describe('SheriffVoteDialog', () => {
         },
         voteProgress: { submittedCount: 2, eligibleCount: 2, pendingSeats: [] },
         myBallot: { kind: 'candidate', seat: 1 },
-        canVote: false,
-        candidateOptions: [],
+        canVote: true,
+        candidateOptions: [
+          { seat: 0, isSelected: false },
+          { seat: 1, isSelected: true },
+        ],
       },
       Date.now() + 5000,
     );
     renderBallot(model);
 
     expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+    expect(screen.queryByText(/选择候选人|已投|已提交|未投票/)).toBeNull();
+    expect(screen.getByTestId(TESTIDS.sheriffCandidateButton(1))).toBeChecked();
+    fireEvent.click(screen.getByTestId(TESTIDS.sheriffCandidateButton(0)));
+    expect(model.vote).toHaveBeenCalledWith(0, sheriffActionKey({ kind: 'vote', targetSeat: 0 }));
     expect(screen.queryByTestId(TESTIDS.sheriffVoteProgress)).toBeNull();
     expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();
     expect(screen.queryByTestId(TESTIDS.sheriffVoteProgressPendingSeats)).toBeNull();
@@ -116,6 +123,7 @@ describe('SheriffVoteDialog', () => {
     renderBallot(model);
 
     expect(screen.getByRole('timer')).toHaveTextContent('揭晓中…');
+    expect(screen.queryByText('选择候选人')).toBeNull();
     expect(screen.getByTestId(TESTIDS.sheriffAbstainButton)).toBeDisabled();
     expect(screen.queryByTestId(TESTIDS.sheriffVoteProgress)).toBeNull();
     expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();

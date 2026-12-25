@@ -33,6 +33,7 @@ import type { WerewolfHostControlAction } from '../createWerewolfHostManagement'
 import { WEREWOLF_ACTION_KEYS } from '../werewolfActionKeys';
 
 interface MvpParticipant {
+  readonly avatarUrl?: string | null;
   readonly userId: string;
   readonly seat: number;
   readonly displayName: string;
@@ -175,6 +176,7 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
         return {
           ...participant,
           displayName: isStillSeated ? occupant.profile.displayName : '',
+          avatarUrl: isStillSeated ? occupant.profile.avatarUrl : null,
           hasLeft: !isStillSeated,
         };
       }),

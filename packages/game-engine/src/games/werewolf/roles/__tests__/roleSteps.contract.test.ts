@@ -842,6 +842,9 @@ describe('werewolf role definitions', () => {
     const context = createRuntime(role, state).createContext(state, EMPTY_FACTS, 1, { bySeat: {} });
 
     const cards = action.cards(context);
+    expect(cards.map((card) => card.portraitRoleId)).toEqual(
+      context.bottomCardsOf(1, 'thief').map((card) => card.roleId),
+    );
     expect(cards[0]?.unavailableReason).not.toBeNull();
     expect(cards[1]?.unavailableReason).toBeNull();
     expect(action.resolve(context, 1)).toMatchObject({

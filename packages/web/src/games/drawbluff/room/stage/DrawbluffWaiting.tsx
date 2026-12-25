@@ -7,8 +7,13 @@
 import type { DrawbluffMatchView } from '@game-judge/game-engine/games/drawbluff/public';
 import type { ReactNode } from 'react';
 
+import landscape from '@/assets/game-art/drawbluff.webp';
+import book from '@/assets/journal/book.webp';
+import paint from '@/assets/journal/paint.webp';
+import quill from '@/assets/journal/quill.webp';
 import { ActionArt } from '@/components/ActionArt';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import { TESTIDS } from '@/testids';
@@ -79,6 +84,24 @@ function card(state: DrawbluffWaitingState): WaitingCard {
   }
 }
 
+function WaitingArtwork({ state }: { readonly state: DrawbluffWaitingState }) {
+  const drawing = state.kind === 'drawn' || state.kind === 'spectatingDrawing';
+  const failed = state.kind === 'dealFailed';
+  return (
+    <div className="drawbluff-still" aria-hidden data-failed={failed}>
+      <InkWash src={landscape} className="drawbluff-landscape" />
+      <div className="drawbluff-fan">
+        {drawing ? (
+          <InkWash src={paint} className="drawbluff-paints" />
+        ) : (
+          ['一', '二', '三'].map((label) => <span key={label}>{label}</span>)
+        )}
+      </div>
+      <InkWash src={failed || state.kind === 'dealing' ? book : quill} className="drawbluff-prop" />
+    </div>
+  );
+}
+
 export function DrawbluffWaiting({
   state,
   footer = null,
@@ -96,6 +119,7 @@ export function DrawbluffWaiting({
     >
       <RoomWaitingCard
         variant="card"
+        artwork={<WaitingArtwork state={state} />}
         {...card(state)}
         keepOnline={false}
         testId={TESTIDS.drawbluffWaitingCard}

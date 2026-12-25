@@ -36,7 +36,7 @@ function bannerTitle(table: MatchTableResult | null): string | null {
 
 /**
  * One seat of the table, like the room's seat (docs/DESIGN.md「历史对局」): the avatar with its
- * seat number, the viewer's 「我」 and the role's art on its corner, the full name and the role in
+ * seat number (red for the viewer) and the role's art on its corner, the full name and the role in
  * its side's ink. The player whose history is open is outlined.
  */
 function MatchTile({

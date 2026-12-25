@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
 import {
   BottomSheet,
   type SheetCloseVia,
@@ -167,6 +168,7 @@ export function useDeclareUnsavedChanges(label: string, unsavedChanges: UnsavedC
 export function PanelDialog({
   open,
   title,
+  titleIllustration,
   subtitle,
   titleTestId,
   testId,
@@ -181,9 +183,12 @@ export function PanelDialog({
   presentation = 'sheet',
   children,
   footer,
+  footerInset,
 }: {
   readonly open: boolean;
   readonly title: string;
+  /** Decorative image before the heading; the title alone still names the panel. */
+  readonly titleIllustration?: ActionDrawing;
   /** One line under the title, the panel's accessible description. */
   readonly subtitle?: string;
   readonly titleTestId?: string;
@@ -192,6 +197,8 @@ export function PanelDialog({
   readonly pageTitle?: boolean;
   /** Children print edge to edge (a full-bleed page) instead of inside the padded column. */
   readonly isContentFlush?: boolean;
+  /** Remove top and side insets, retaining the standard bottom spacing and safe area. */
+  readonly footerInset?: 'flush';
   readonly height: SheetHeight;
   /** The panel's own form (see above); `null`: nothing of the panel's own is lost on close. */
   readonly unsavedChanges: UnsavedChanges | null;
@@ -271,7 +278,12 @@ export function PanelDialog({
       cardMaxWidth={PANEL_CARD_MAX_WIDTH}
       header={{
         actions: (
-          <div className="header-actions" ref={(element) => slots.actions.attach(element)} />
+          <>
+            {titleIllustration !== undefined && (
+              <ActionArt name={titleIllustration} className="panel-dialog-title-illustration" />
+            )}
+            <div className="header-actions" ref={(element) => slots.actions.attach(element)} />
+          </>
         ),
         pageTitle,
         description: subtitle ?? null,
@@ -287,7 +299,13 @@ export function PanelDialog({
       }
       subpageSlotRef={(element) => host.subpages.slot.attach(element)}
       bodyFlush={isContentFlush}
-      footer={footer === null ? null : <footer className="panel-dialog-footer">{footer}</footer>}
+      footer={
+        footer === null ? null : (
+          <footer className="panel-dialog-footer" data-inset={footerInset}>
+            {footer}
+          </footer>
+        )
+      }
       guarded={holdsClose(combined)}
       held={combined.isSubmitting}
     >

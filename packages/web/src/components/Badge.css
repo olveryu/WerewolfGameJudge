@@ -226,6 +226,31 @@ button.badge {
   font-synthesis: none;
 }
 
+.badge[data-fill='brush']:has(.badge-chevron) {
+  --rest-fill: var(--badge-text);
+  --rest-ink: var(--color-text-inverse);
+  font-family: var(--font-family-system);
+  font-weight: var(--weight-semibold);
+  min-block-size: var(--size-button-sm);
+  padding-inline: var(--space-small);
+  clip-path: polygon(
+    0 7%,
+    36% 1%,
+    99% 4%,
+    96% 20%,
+    100% 80%,
+    97% 97%,
+    40% 100%,
+    0 94%,
+    3% 54%,
+    0 16%
+  );
+}
+
+.badge[data-fill='brush'] .badge-chevron {
+  opacity: 1;
+}
+
 .badge[data-fill='paper']:is(
     [data-tone='wolf'],
     [data-tone='god'],

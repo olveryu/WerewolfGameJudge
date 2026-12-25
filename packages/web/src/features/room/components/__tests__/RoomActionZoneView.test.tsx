@@ -209,6 +209,27 @@ describe('RoomActionZone', () => {
     expect(press).not.toHaveBeenCalled();
   });
 
+  it('shows the declared scene only while its inline question is open', () => {
+    const scene = {
+      drawing: 'claw',
+      context: '竞选 · 结束',
+      landscape: 'sky.webp',
+      emblem: 'badge.svg',
+      consequence: { lead: '确认后，', emphasis: '竞选立即结束。' },
+    } as const;
+    const confirmation = { title: '结束？', body: '确认后，竞选立即结束。', scene };
+    render(<Zone model={choices([zoneKey('结束', { confirmation })])} />);
+    fireEvent.click(screen.getByRole('button', { name: '结束' }));
+    expect(screen.getByText(scene.context)).toBeVisible();
+    expect(screen.getByRole('heading', { name: '结束？' })).toBeVisible();
+    const hint = screen.getByTestId(TESTIDS.roomActionZonePromptMessage);
+    expect(hint.textContent).toBe(confirmation.body);
+    expect(hint.querySelector('strong')).toHaveTextContent(scene.consequence.emphasis);
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByText(scene.context)).toBeNull();
+    expect(press).not.toHaveBeenCalled();
+  });
+
   it('asks a declared confirmation in place and ignores the confirm key until it is armed', () => {
     render(
       <Zone

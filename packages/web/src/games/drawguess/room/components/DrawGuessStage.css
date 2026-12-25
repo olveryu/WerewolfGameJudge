@@ -75,38 +75,6 @@
 }
 
 /* ── Drawing task ── */
-.drawguess-task-footer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
-}
-
-/* The canvas fills the body; the peek strip and the footer sit below it. */
-.drawguess-drawing-body {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: var(--space-small);
-  min-height: 0;
-}
-
-/* The canvas takes every pixel the strip and footer leave. */
-.drawguess-canvas-media {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 120px;
-  padding: var(--space-small);
-  overflow: hidden;
-}
-
-/* The canonical 4:3 canvas, fitted into the media box by drawingFit.css. */
-.drawguess-canvas-fit {
-  position: relative;
-}
-
 .drawguess-correct-toast {
   position: absolute;
   top: var(--space-small);

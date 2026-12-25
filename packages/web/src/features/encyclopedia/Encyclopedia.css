@@ -125,6 +125,7 @@
 
 /* Role grid */
 .encyclopedia-list {
+  container: role-list / inline-size;
   flex: 1;
   min-height: 0;
   padding-bottom: max(var(--space-xlarge), env(safe-area-inset-bottom));
@@ -134,14 +135,28 @@
 }
 
 .encyclopedia-section-head {
-  padding: var(--space-small) var(--space-screen-h);
+  display: flex;
+  padding: calc(var(--space-small) + var(--space-tight)) var(--space-screen-h) var(--space-small);
+}
+
+.encyclopedia-section-title {
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-subtitle);
 }
 
 .encyclopedia-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
-  gap: var(--space-small);
-  padding: var(--space-small) var(--space-screen-h);
+  gap: calc(var(--space-small) + var(--border-width));
+  padding: calc(var(--space-small) + var(--space-micro)) var(--space-screen-h) var(--space-small);
+}
+
+/* Three portrait slots in both phone entry points; retain intrinsic sizing outside that range. */
+@container role-list (20rem <= inline-size < 34rem) {
+  .encyclopedia-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* The card face inside its Pressable: it fills the grid cell. */
@@ -152,11 +167,10 @@
   align-items: center;
   align-self: stretch;
   min-width: 0;
-  position: relative;
   padding: var(--space-small) 0 var(--space-medium);
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-tight);
-  background-image: var(--surface-card-texture);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--border-width);
+  background-image: linear-gradient(var(--color-surface), transparent);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -165,41 +179,26 @@
     translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
-  --rest-fill: var(--color-surface);
+  --rest-fill: var(--color-surface-hover);
   --rest-ink: var(--color-text);
-  --rest-shadow: var(--surface-card-shadow);
+  --rest-shadow: 0 var(--space-micro) var(--space-tight) var(--color-text-secondary-a12);
   --press-fill: var(--press-surface-text-fill);
   --press-ink: var(--press-surface-text-ink);
   --press-shadow: var(--surface-panel-shadow);
   --press-depth: var(--space-micro);
 }
 
-.encyclopedia-role-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--color-text-muted);
-  mask: var(--ink-frame);
-  pointer-events: none;
-}
-
-.encyclopedia-role-accent {
-  width: 60%;
-  height: var(--space-tight);
-  mask: var(--brush-mask);
-  background: var(--key-color);
-}
-
 .encyclopedia-role-badge-slot {
   display: flex;
   justify-content: center;
-  width: 72%;
+  width: min(100%, calc(var(--size-avatar-xl) + var(--space-tight)));
   margin-top: var(--space-tight);
 }
 
 .encyclopedia-role-name {
   max-width: 100%;
-  margin-top: var(--space-tight);
+  margin-top: calc(var(--space-small) - var(--border-width));
+  margin-bottom: var(--border-width);
   padding: 0 var(--space-small);
   color: var(--color-text);
   font-size: var(--font-title);
@@ -214,8 +213,8 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-tight);
-  margin-top: var(--space-tight);
-  padding: 0 var(--space-small);
+  margin-top: calc(var(--space-tight) + var(--space-micro));
+  padding: 0 var(--space-tight);
 }
 
 .encyclopedia-tag {

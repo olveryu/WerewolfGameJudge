@@ -13,17 +13,23 @@ import eye from '@/assets/journal/eye.webp';
 import lock from '@/assets/journal/lock.webp';
 import quill from '@/assets/journal/quill.webp';
 import shield from '@/assets/journal/shield.webp';
-import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
+import speech from '@/assets/journal/speech.webp';
+import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { InfoSheet } from '@/components/InfoSheet';
 import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/RoomTaskFrame';
 import { TESTIDS } from '@/testids';
 
-import type { DecryptoTask, DecryptoTaskStep } from '../model/decryptoTask';
+import {
+  DECRYPTO_TEAM_NAMES,
+  type DecryptoTask,
+  type DecryptoTaskStep,
+} from '../model/decryptoTask';
 
 /** The stage column cap: three clue rows and four number keys stay readable without stretching. */
 export const DECRYPTO_STAGE_MAX_WIDTH = 640;
@@ -42,24 +48,31 @@ function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[
     <ol
       role="list"
       className="decrypto-steps"
+      data-judging={steps[0]?.key === 'judge-blue' || undefined}
       aria-label="本轮步骤"
       data-testid={TESTIDS.decryptoSteps}
     >
-      {steps.map((step, index) => {
+      {steps.map((step) => {
         const art = stepArt.get(step.key);
         return (
           <li
             key={step.key}
             className="decrypto-step"
             data-status={step.status}
+            data-team={
+              step.key === 'judge-blue'
+                ? 'blue'
+                : step.key === 'judge-purple'
+                  ? 'purple'
+                  : undefined
+            }
             data-testid={TESTIDS.decryptoStep(step.key)}
             aria-current={step.status === 'current' ? 'step' : undefined}
           >
             {art && <InkWash src={art} className="decrypto-step-art" />}
-            <span className="decrypto-step-mark" aria-hidden="true">
-              {step.status === 'done' ? <InkIcon name="check" /> : index + 1}
+            <span className={step.status === 'current' ? 'decrypto-ring' : 'decrypto-step-label'}>
+              {step.label}
             </span>
-            <span className="decrypto-step-label">{step.label}</span>
             <span className="visually-hidden">{STEP_STATUS_TEXT[step.status]}</span>
           </li>
         );
@@ -69,18 +82,30 @@ function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[
 }
 
 /** The head's 「?」: the step's rules aside in a glance sheet. */
-function DecryptoHelp({ help }: { readonly help: readonly string[] }) {
+function DecryptoHelp({
+  help,
+  example = false,
+}: {
+  readonly help: readonly string[];
+  readonly example?: boolean;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const sheet = useOverlayContent(isOpen ? help : null);
   return (
     <>
-      <IconButton
-        label="玩法提示"
-        variant="plain"
-        icon={<InkIcon name="question" />}
-        aria-haspopup="dialog"
-        onClick={() => setIsOpen(true)}
-      />
+      {example ? (
+        <Button variant="text" aria-haspopup="dialog" onClick={() => setIsOpen(true)}>
+          玩法提示 <InkIcon name="question" />
+        </Button>
+      ) : (
+        <IconButton
+          label="玩法提示"
+          variant="plain"
+          icon={<InkIcon name="question" />}
+          aria-haspopup="dialog"
+          onClick={() => setIsOpen(true)}
+        />
+      )}
       {sheet.content !== null && (
         <InfoSheet
           open={sheet.open}
@@ -89,6 +114,20 @@ function DecryptoHelp({ help }: { readonly help: readonly string[] }) {
           header={{ description: null, closeLabel: '关闭玩法提示' }}
           onClose={() => setIsOpen(false)}
         >
+          {example && (
+            <div className="decrypto-example" data-team="blue">
+              <strong>
+                <InkWash src={quill} className="decrypto-pen" />
+                示例 · 看号码写提示
+              </strong>
+              <div>
+                <span className="decrypto-ticket">2</span>
+                <strong>雨伞</strong>
+                <InkIcon name="next" className="decrypto-arrow" />
+                <span className="decrypto-example-field">挡雨</span>
+              </div>
+            </div>
+          )}
           <ol className="ink-steps">
             {sheet.content.map((line) => (
               <li key={line}>{line}</li>
@@ -100,55 +139,93 @@ function DecryptoHelp({ help }: { readonly help: readonly string[] }) {
   );
 }
 
-const TASK_DRAWINGS: Record<DecryptoTask['work']['kind'], ActionDrawing> = {
-  clues: 'quill',
-  decode: 'lock',
-  intercept: 'lens',
-  waiting: 'sand',
-  reveal: 'eye',
-  result: 'book',
-  tiebreakSubmit: 'quill',
-  tiebreakJudge: 'ballot',
-  tiebreakPublic: 'eye',
-  ended: 'seal',
+const TASK_DRAWINGS: Record<DecryptoTask['work']['kind'], string> = {
+  clues: quill,
+  decode: lock,
+  intercept: shield,
+  waiting: speech,
+  reveal: eye,
+  result: eye,
+  tiebreakSubmit: quill,
+  tiebreakJudge: quill,
+  tiebreakPublic: quill,
+  ended: lock,
 };
 
-/** The viewer's role, the task with its secondary line, and 「?」. */
-function DecryptoTaskHead({ task }: { readonly task: DecryptoTask }) {
+interface TaskHeaderProps {
+  readonly task: DecryptoTask;
+  readonly code?: readonly number[];
+  readonly waitingArt?: string;
+}
+
+function DecryptoTaskHead({ task, code, waitingArt }: TaskHeaderProps) {
+  const { work, role } = task;
+  const writing = work.kind === 'clues';
+  const judging = work.kind === 'tiebreakJudge' || work.kind === 'tiebreakPublic';
+  const team = judging ? work.team : role?.team;
+  const [instruction, comparison] = judging ? task.sentence.split('：') : [];
+  const label = writing
+    ? `出题人 · ${DECRYPTO_TEAM_NAMES[work.team]}`
+    : judging
+      ? instruction
+      : work.kind === 'tiebreakSubmit'
+        ? '比分持平 · 加赛'
+        : role?.label;
+  const detail = writing
+    ? '每个词写一条线索'
+    : work.kind === 'tiebreakSubmit'
+      ? task.sub?.replace('比分持平 · ', '')
+      : task.sub;
   return (
-    <section className="decrypto-task-head" aria-live="polite">
-      <ActionArt name={TASK_DRAWINGS[task.work.kind]} className="decrypto-task-art" />
-      {task.role !== null && (
-        <span className="decrypto-role" data-team={task.role.team ?? undefined}>
-          {task.role.label}
-        </span>
+    <>
+      <section className="decrypto-task-head" data-team={team ?? undefined} aria-live="polite">
+        <InkWash src={gameGuideCover('decrypto')} className="decrypto-watermark" />
+        {writing && code ? (
+          <span className="decrypto-private-code" aria-hidden>
+            {code.map((digit) => (
+              <span className="decrypto-ticket" key={digit}>
+                {digit}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <InkWash src={waitingArt ?? TASK_DRAWINGS[work.kind]} className="decrypto-task-art" />
+        )}
+        <div className="decrypto-task-text">
+          {label && <span className="decrypto-role">{label}</span>}
+          <PlacedHeading
+            className="decrypto-task-sentence"
+            data-testid={TESTIDS.decryptoTaskSentence}
+          >
+            {comparison ?? task.sentence}
+          </PlacedHeading>
+          {detail && <p className="decrypto-task-sub">{detail}</p>}
+        </div>
+        {!writing && task.help !== null && <DecryptoHelp help={task.help} />}
+      </section>
+      {writing && (
+        <div className="decrypto-private">
+          <span className="decrypto-ring">密码仅你可见</span>
+          {task.help !== null && <DecryptoHelp help={task.help} example />}
+        </div>
       )}
-      <div className="decrypto-task-text">
-        <PlacedHeading
-          className="decrypto-task-sentence"
-          data-testid={TESTIDS.decryptoTaskSentence}
-        >
-          {task.sentence}
-        </PlacedHeading>
-        {task.sub !== null && <p className="decrypto-task-sub">{task.sub}</p>}
-      </div>
-      {task.help !== null && <DecryptoHelp help={task.help} />}
-    </section>
+    </>
   );
 }
 
 function DecryptoStageHeader({
   task,
   notice,
-}: {
-  readonly task: DecryptoTask;
+  code,
+  waitingArt,
+}: TaskHeaderProps & {
   readonly notice: ReactNode;
 }) {
   const isKeyboardOpen = useRoomTaskKeyboard();
   return (
     <div className="decrypto-stage-header" data-keyboard={isKeyboardOpen || undefined}>
       {task.steps !== null && <DecryptoStepBar steps={task.steps} />}
-      <DecryptoTaskHead task={task} />
+      <DecryptoTaskHead task={task} code={code} waitingArt={waitingArt} />
       {notice}
     </div>
   );
@@ -185,8 +262,9 @@ export function DecryptoTaskFrame({
   footer,
   scroll,
   notice = null,
-}: {
-  readonly task: DecryptoTask;
+  code,
+  waitingArt,
+}: TaskHeaderProps & {
   readonly children: ReactNode;
   readonly footer: ReactNode;
   readonly scroll: 'body' | 'board';
@@ -196,6 +274,7 @@ export function DecryptoTaskFrame({
   return (
     <div
       className="decrypto-stage"
+      data-scroll={scroll}
       data-testid={TESTIDS.decryptoStage}
       role="group"
       aria-label="解码战舞台"
@@ -204,7 +283,9 @@ export function DecryptoTaskFrame({
         gameType="decrypto"
         maxWidth={DECRYPTO_STAGE_MAX_WIDTH}
         inset="wide"
-        header={<DecryptoStageHeader task={task} notice={notice} />}
+        header={
+          <DecryptoStageHeader task={task} notice={notice} code={code} waitingArt={waitingArt} />
+        }
         footer={footer}
       >
         <DecryptoStageBody scroll={scroll}>{children}</DecryptoStageBody>
@@ -213,7 +294,7 @@ export function DecryptoTaskFrame({
   );
 }
 
-/** The footer note above the primary key (hidden while the keyboard is up), and the key itself. */
+/** Keep the key above its note, including when the keyboard hides the note. */
 export function DecryptoFooter({
   note,
   children,
@@ -224,8 +305,8 @@ export function DecryptoFooter({
   const isKeyboardOpen = useRoomTaskKeyboard();
   return (
     <div className="decrypto-footer" data-keyboard={isKeyboardOpen || undefined}>
-      {note !== null && <p className="decrypto-footer-note">{note}</p>}
       {children}
+      {note !== null && <p className="decrypto-footer-note">{note}</p>}
     </div>
   );
 }

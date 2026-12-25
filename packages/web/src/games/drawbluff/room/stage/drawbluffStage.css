@@ -5,54 +5,152 @@
  * One length from the approved samples is not a natural token combination, so it is a unitless
  * scale over --size-avatar-xl (80px): the picture's minimum height (1.5 → 120px).
  */
-.drawbluff-canvas-area,
+.drawbluff-selection {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-large) var(--space-tight) var(--space-small);
+}
+
+.drawbluff-selection-note {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin: var(--space-medium) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+}
+
+.drawbluff-selection-note::before {
+  content: '';
+}
+.drawbluff-selection-note img {
+  width: min(100%, 118px);
+  justify-self: end;
+  rotate: 8deg;
+}
+
+.drawbluff-still {
+  position: relative;
+  width: 100%;
+  height: clamp(10rem, 39svh, 22rem);
+  isolation: isolate;
+}
+
+.drawbluff-landscape {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask: var(--brush-mask);
+  opacity: 0.75;
+}
+
+.drawbluff-fan {
+  position: absolute;
+  inset: 14% 20% 15% 8%;
+  display: flex;
+  justify-content: center;
+  rotate: -6deg;
+}
+
+.drawbluff-fan span {
+  width: 28%;
+  margin-inline: calc(-1 * var(--space-small));
+  padding-block: var(--space-medium);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--space-tight));
+  background: var(--paper-texture) var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-success-text);
+  font-size: var(--font-heading);
+  transform-origin: bottom;
+}
+
+.drawbluff-fan span:first-child {
+  rotate: -16deg;
+  color: var(--color-seal);
+}
+.drawbluff-fan span:last-child {
+  rotate: 18deg;
+  color: var(--color-team-a-ink);
+}
+.drawbluff-still[data-failed='true'] .drawbluff-fan {
+  opacity: 0.45;
+}
+.drawbluff-paints {
+  width: 100%;
+  object-fit: contain;
+}
+.drawbluff-prop {
+  position: absolute;
+  inset: auto 4% -5% auto;
+  width: 35%;
+  height: 62%;
+  object-fit: contain;
+}
+
 .drawbluff-artwork-card,
 .drawbluff-reveal-scroll,
 .drawbluff-ended {
   --drawbluff-artwork-min-scale: 1.5;
 }
 
-.drawbluff-canvas-area {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-small);
-  min-height: 0;
-}
-
-/* The canvas box (drawingFit.css): the canvas's 4:3 at the area's width while the body has the
-   room; in a short body the box shrinks and the drawing fits its
-   height, still 4:3, on the start edge the prompt above and the toolbar below line up on. In the
-   split arrangement the canvas stands alone in its pane and is centred in it. */
-.drawbluff-canvas-media {
-  display: flex;
-  flex: 0 1 auto;
-  justify-content: center;
-  inline-size: 100%;
-  aspect-ratio: 4 / 3;
-  min-block-size: 0;
-}
-
-/* The picture card: who drew it on top, then the picture. Its basis is its minimum (the picture is
-   absolutely placed, so only the frame's min size counts); it grows into whatever room the body
-   has left and never shrinks below that, so a long vote list scrolls only once the picture is at
-   its minimum. Border and shadow sit on the card, not the image. */
+/* Keep the mount proportional to the work. On a short stage the frame yields to the caption. */
 .drawbluff-artwork-card {
   display: flex;
-  flex: 1 0 auto;
+  flex: 0 1 auto;
   flex-direction: column;
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-surface);
+  gap: var(--space-small);
+  min-inline-size: 0;
+  padding: var(--space-small);
+  background: var(--color-text-inverse);
+  outline: var(--border-width) solid var(--color-border);
+  outline-offset: calc(-1 * var(--space-tight));
   box-shadow: var(--surface-drawing-shadow);
 }
 
 /* The reaction effects canvas is absolutely positioned over the frame. */
 .drawbluff-artwork-frame {
+  background: var(--color-text-inverse);
   position: relative;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
   min-block-size: calc(var(--size-avatar-xl) * var(--drawbluff-artwork-min-scale));
+}
+
+.drawbluff-artwork-card[data-layout='vote'] .drawbluff-artwork-frame::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-tight));
+  border: var(--border-width-thick) solid var(--color-text-muted);
+  mask:
+    conic-gradient(at var(--space-medium) var(--space-medium), transparent 25%, currentColor 0) 0
+      0 / 51% 51% no-repeat,
+    conic-gradient(
+        at calc(100% - var(--space-medium)) calc(100% - var(--space-medium)),
+        currentColor 75%,
+        transparent 0
+      )
+      100% 100% / 51% 51% no-repeat;
+  pointer-events: none;
+}
+
+.drawbluff-answer-paper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.drawbluff-artwork-card[data-layout='answer'] {
+  flex: 1 0 auto;
+  gap: 0;
+}
+
+.drawbluff-artwork-card[data-layout='answer'] .drawbluff-artwork-frame {
+  flex: 1;
+  aspect-ratio: auto;
 }
 
 .drawbluff-picture {
@@ -120,8 +218,11 @@
   height: var(--size-icon-md);
 }
 
-/* Answer composer (footer): error above the field, then the label row, then field + 提交. */
 .drawbluff-composer {
+  padding: var(--space-small);
+  background: var(--note-paper);
+  border-inline-start: var(--border-width-thick) solid var(--color-seal);
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-tight);
@@ -182,6 +283,38 @@
   grid-column: 1 / -1;
 }
 
+.drawbluff-ticket {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  min-inline-size: 1.8em;
+  aspect-ratio: 1;
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-bold);
+}
+
+.drawbluff-ticket::after {
+  content: attr(data-number);
+}
+
+.drawbluff-ticket::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask: var(--ink-ring);
+}
+
+.drawbluff-choice-cell {
+  display: grid;
+}
+
+.drawbluff-choice-cell [aria-pressed='true'] .drawbluff-ticket::before {
+  background: var(--color-seal);
+  scale: 1.2;
+}
+
 /* 「你写的」sits on its own line under the answer. */
 .drawbluff-choice-label {
   display: inline-flex;
@@ -209,6 +342,9 @@
 }
 
 .drawbluff-choice-list > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
   padding: var(--space-tight) var(--space-medium);
   border-block-end: var(--border-width) solid var(--color-border-light);
   color: var(--color-text);
@@ -259,16 +395,11 @@
 }
 
 /*
- * The fakes as paper slips. A picked fake: its author a red stamp on the slip's top edge, the
- * answer, then 骗到 and the fooled players' name tags, which wrap in their own column only. The
+ * A picked fake lists its author and fooled players on the same column tracks. The
  * unpicked fakes share one dashed box, one per line: the answer, the author at the top of a column
  * that every line shares (subgrid).
  */
 .drawbluff-fake-list {
-  /* Tilts in degrees: the author stamp, and the fooled name tags (alternating either way). */
-  --drawbluff-liar-tilt: -3;
-  --drawbluff-fooled-tilt: 3;
-
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
@@ -288,31 +419,21 @@
 .drawbluff-fake-row:not([data-unpicked]) {
   gap: var(--space-small);
   padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background-color: var(--color-surface);
-  background-image: var(--surface-card-texture);
+  border-inline-start: var(--border-width-thick) solid var(--color-seal);
+  background: var(--paper-texture) color-mix(in srgb, var(--color-seal) 7%, var(--color-surface));
   box-shadow: var(--surface-card-shadow);
 }
 
-.drawbluff-liar-stamp {
-  display: flex;
-  align-self: flex-start;
-  max-inline-size: 100%;
-  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-micro);
-  border: var(--border-width-thick) solid var(--color-error);
-  border-radius: var(--radius-inset);
-  background: var(--surface-card-texture) var(--color-surface);
-  box-shadow: var(--space-micro) var(--space-micro) 0 var(--color-error-a40);
-  rotate: calc(var(--drawbluff-liar-tilt) * 1deg);
-}
-
-.drawbluff-liar-stamp .drawbluff-person {
+.drawbluff-fake-people strong {
   color: var(--color-error-text);
-  font-weight: var(--weight-bold);
+  font-size: var(--font-secondary);
 }
 
 .drawbluff-fake-text {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-tight);
   color: var(--color-text);
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
@@ -323,7 +444,7 @@
 
 .drawbluff-fake-people {
   display: grid;
-  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
   gap: var(--space-tight);
   align-items: center;
   justify-content: start;
@@ -338,27 +459,11 @@
 }
 
 .drawbluff-fooled {
+  grid-column: 2 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-tight) var(--space-small);
   min-width: 0;
-}
-
-.drawbluff-fooled .drawbluff-person {
-  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-micro);
-  border: var(--border-width-thick) solid var(--color-primary-dark);
-  border-radius: var(--radius-tight);
-  background: var(--color-surface);
-  box-shadow: var(--space-micro) var(--space-micro) 0 var(--color-primary-dark);
-  font-weight: var(--weight-semibold);
-}
-
-.drawbluff-fooled .drawbluff-person:nth-child(odd) {
-  rotate: calc(-1deg * var(--drawbluff-fooled-tilt));
-}
-
-.drawbluff-fooled .drawbluff-person:nth-child(even) {
-  rotate: calc(1deg * var(--drawbluff-fooled-tilt));
 }
 
 .drawbluff-fake-row[data-unpicked] {
@@ -420,7 +525,22 @@
   font-weight: var(--weight-normal);
 }
 
-/* Ended: a plain section in the workspace scroll container. */
+.drawbluff-cover {
+  display: grid;
+  align-items: center;
+  isolation: isolate;
+  min-block-size: calc(var(--size-avatar-xl) * 1.5);
+  position: relative;
+}
+
+.drawbluff-cover .drawbluff-landscape {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  object-position: right center;
+  mask-image: linear-gradient(to right, transparent 25%, currentColor 72%);
+}
+
 /* Laid out as the other ranking games' results: the task frame's inset and spacing. */
 .drawbluff-ended {
   display: flex;

@@ -21,6 +21,7 @@ import { useMountedTasks } from '@/features/room/hooks/useRoomTasks';
 import { useRoomWholeUnitFit } from '@/features/room/hooks/useRoomWholeUnitFit';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
+import type { RoomBoardStatusInput } from '@/features/room/model/resolveRoomBoardStatus';
 import {
   buildRoomActionZone,
   listRoomZoneKeyIds,
@@ -49,7 +50,7 @@ import { TESTIDS } from '@/testids';
 
 import { PlayerProfileCard } from './PlayerProfileCard';
 import { RoomActionStatus } from './RoomActionStatus';
-import { RoomActionZone } from './RoomActionZone';
+import { RoomActionZone, type RoomWaitingMessage } from './RoomActionZone';
 import { RoomMenuSheet } from './RoomMenuSheet';
 import { RoomSeatBoard } from './RoomSeatBoard';
 import { RoomShareDialog } from './RoomShareDialog';
@@ -66,6 +67,7 @@ type RoomShellContent =
        * Data only: the shell renders the bar, so a game cannot add another.
        */
       readonly boardStatus?: RoomBoardStatusModel | null;
+      readonly statusScene?: RoomBoardStatusInput['scene'];
       /** The current actor's step countdown, shown in the prompt instead of a tally. */
       readonly stepDeadlineAt?: number | null;
       /** The shell's status icon, used when the game's status sets none. */
@@ -175,6 +177,7 @@ export function RoomShell({
   directory,
   zoneInteraction = null,
   seatHint = null,
+  waitingMessage,
   stepHeading,
   phaseLabel = null,
   round,
@@ -189,6 +192,7 @@ export function RoomShell({
   readonly zoneInteraction?: RoomZoneInteraction | null;
   /** What the seats do while they take the tap directly. */
   readonly seatHint?: string | null;
+  readonly waitingMessage?: RoomWaitingMessage | null;
   /**
    * The viewer's current step: it titles their ungrouped actions and carries the role it is
    * shown as. Null in a game without shared steps, or between steps.
@@ -330,7 +334,12 @@ export function RoomShell({
   // reads the room's group from here.
   return (
     <KeyGroupProvider group={model.commands}>
-      <div className="room-shell" data-testid={TESTIDS.roomScreenRoot}>
+      <div
+        className="room-shell"
+        data-game={model.gameType}
+        data-assistant={assistantAvailable || undefined}
+        data-testid={TESTIDS.roomScreenRoot}
+      >
         <header
           className="room-header page-header-band page-header-surface"
           data-testid={TESTIDS.roomHeader}
@@ -382,7 +391,15 @@ export function RoomShell({
           data-testid={TESTIDS.roomContent}
         >
           {content.kind === 'seats' ? (
-            <div className="room-board-column">
+            <div
+              className="room-board-column"
+              data-fit-seats={
+                (arrangement === 'column' &&
+                  (content.statusScene !== undefined ||
+                    content.boardStatus?.paper?.kind === 'brief')) ||
+                undefined
+              }
+            >
               {(masthead || content.contextHeader !== null) && (
                 <div className="room-context-header">
                   {masthead && (
@@ -438,6 +455,7 @@ export function RoomShell({
                         seatCall !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
                       icon: masthead ? null : (content.statusIcon ?? null),
                       gameStatus: content.boardStatus ?? null,
+                      scene: content.statusScene,
                       notices: content.statusNotices ?? [],
                     }}
                   />
@@ -459,6 +477,8 @@ export function RoomShell({
             </div>
           )}
           <RoomActionZone
+            waitingMessage={waitingMessage}
+            scene={content.kind === 'seats' && content.statusScene !== undefined}
             tasks={model.interactionTasks}
             seats={model.seats.source}
             zone={zone}

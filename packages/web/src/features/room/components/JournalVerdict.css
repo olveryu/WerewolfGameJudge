@@ -1,0 +1,63 @@
+.journal-verdict-row {
+  --verdict-ink: var(--color-team-a-ink);
+  --verdict-paper: var(--color-team-a-paper);
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1.15fr) var(--size-icon-xl) minmax(0, 1fr) 2.5em;
+  justify-items: start;
+  align-items: center;
+  gap: var(--space-tight);
+  width: 100%;
+  font-size: var(--font-body);
+  overflow-wrap: anywhere;
+  min-height: var(--size-min-touch-target);
+  padding-block: var(--space-tight);
+  border-block-end: var(--border-width) dashed var(--color-border);
+}
+
+.journal-verdict-row[data-tone='teamB'] {
+  --verdict-ink: var(--color-team-b-ink);
+  --verdict-paper: var(--color-team-b-paper);
+}
+
+.journal-verdict-row > svg {
+  width: var(--size-icon-xl);
+  height: var(--size-icon-xl);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+}
+
+.journal-verdict-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--size-avatar-xs);
+  min-height: var(--size-avatar-xs);
+  border-radius: var(--radius-round);
+  border: var(--border-width) solid var(--verdict-ink);
+  background: var(--verdict-paper);
+  color: var(--verdict-ink);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-bold);
+}
+
+.journal-verdict-pending {
+  padding: var(--space-micro);
+  color: var(--verdict-ink);
+  background: var(--verdict-paper);
+}
+
+.journal-verdict-mark {
+  display: grid;
+  place-items: center;
+  min-width: var(--size-avatar-sm);
+  min-height: var(--size-avatar-sm);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-inset);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--space-tight));
+  color: var(--color-seal);
+  font-size: var(--font-subtitle);
+  transform: rotate(-7deg);
+}
+
+.journal-verdict-mark[data-correct='true'] {
+  color: var(--color-success-text);
+}

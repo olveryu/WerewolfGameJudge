@@ -27,13 +27,28 @@ export function ReviewDocumentView(props: ReviewDocumentViewProps) {
     throw new Error(`[FAIL-FAST] Review ${document.fileStem} has no page ${pageIndex}`);
   }
   const isExport = props.mode === 'export';
+  const journalHero = document.presentation === 'journal' && page.blocks[0]?.kind === 'hero';
   return (
-    <article className="review-page" data-mode={props.mode}>
+    <article
+      className="review-page"
+      data-mode={props.mode}
+      data-presentation={document.presentation}
+      data-night-report={document.nightReport?.layout}
+    >
       <div className="review-chrome">
-        <div className="review-accent-bar" />
+        {document.presentation !== 'journal' && <div className="review-accent-bar" />}
         <div className="review-masthead">
-          <p className="review-kicker">{document.kicker}</p>
-          {props.mode === 'export' && <p className="review-masthead-title">{props.shareTitle}</p>}
+          {document.nightReport ? (
+            <div className="review-night-masthead">
+              <strong>{document.kicker}</strong>
+              <span>{document.nightReport.room}</span>
+            </div>
+          ) : (
+            !journalHero && <p className="review-kicker">{document.kicker}</p>
+          )}
+          {props.mode === 'export' && !document.nightReport && (
+            <p className="review-masthead-title">{props.shareTitle}</p>
+          )}
         </div>
         {isExport && page.label !== null && (
           <p className="review-page-label">
@@ -43,7 +58,15 @@ export function ReviewDocumentView(props: ReviewDocumentViewProps) {
       </div>
       <div className="review-body">
         {page.blocks.map((block, index) => (
-          <ReviewBlockView key={index} block={block} blockId={`${page.key}/${index}`} />
+          <ReviewBlockView
+            key={index}
+            block={block}
+            blockId={`${page.key}/${index}`}
+            illustrated={document.presentation === 'journal'}
+            kicker={
+              journalHero && index === 0 ? (document.nightReport?.table ?? document.kicker) : null
+            }
+          />
         ))}
         <p className="review-footer">{document.footer}</p>
       </div>

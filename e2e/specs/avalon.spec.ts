@@ -465,10 +465,8 @@ async function pickTeam(
   await expect(
     leaderPage.getByTestId(TESTIDS.actionMessage),
     preselected.uiMessage('the leader asked for the final team'),
-  ).toHaveText('请点击「最终队伍」。可调整预选的队伍');
-  await expect(observerPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
-    '队长已预选，正在定最终队伍。',
-  );
+  ).toHaveText('请确认最终队伍');
+  await expect(observerPage.getByTestId(TESTIDS.actionMessage)).toHaveText('等待队长确认最终队伍');
 
   // 最终队伍可改选探针：modal 里换出一名非组队者队员再换回——确认前
   // 板子仍是预选阵容（换出座位仍标预选、换入座位没有徽标）；换回确认后
@@ -609,7 +607,6 @@ interface QuestRoundScript {
   readonly questResult?: QuestResultExpectation;
 }
 
-const LEADER_PICK_PATTERN = /请点击「预选队伍」/;
 const LADY_PICK_PATTERN = /请选择要查验的玩家/;
 
 /**
@@ -623,10 +620,10 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
     const seat = await findMarkedSeat(pages[0]!, 'leader');
     await expectPhase(pages[seat]!, 'nominate', BROADCAST_SETTLE_MS);
     await expectPhase(pages[(seat + 1) % PLAYER_COUNT]!, 'nominate', BROADCAST_SETTLE_MS);
-    await expect(pages[seat]!.getByTestId(TESTIDS.actionMessage)).toContainText(
-      LEADER_PICK_PATTERN,
-    );
     team = script.teamFor(seat);
+    await expect(pages[seat]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
+      `请选择 ${team.length} 名队员`,
+    );
     // 湖仙徽标与组队者徽标同口径：只在白天五阶段显示，查看阶段不出现；
     // 进入提名、组队者出现时，湖仙徽标一起出现。
     await expect(pages[0]!.getByTestId(TESTIDS.seatMarker(seat, 'leader'))).toHaveText('组队者');
@@ -1161,10 +1158,11 @@ test.describe('Avalon full game', () => {
           await expect(row).toContainText(EVIL_ROLES.has(roles[seat]!) ? '坏人' : '好人');
         }
         // 复盘湖仙节必带查验结果（湖仙一查中坏人）；对局记录则不带结果。
-        await expect(hostReview).toContainText(
-          `${lady1.holderSeat + 1} 号查验了 ${lady1.targetSeat + 1} 号（坏人）`,
+        const transfer = hostReview.getByTestId(
+          TESTIDS.roomReviewTransfer(lady1.holderSeat, lady1.targetSeat),
         );
-        await expect(hostReview).not.toContainText('查验结果只给当时持有人看');
+        await expect(transfer).toContainText('坏人阵营');
+        await expect(transfer).not.toContainText('查验结果仅当时的持有人可见');
         await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
         await expect(hostReview).toBeHidden();
         await expect(hostPage.getByTestId(TESTIDS.avalonHistorySummary)).toContainText('坏人获胜');

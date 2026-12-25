@@ -225,6 +225,32 @@
   color: inherit;
 }
 
+.chip[data-illustrated='true'] {
+  flex-wrap: wrap;
+  min-inline-size: var(--size-min-touch-target);
+  min-block-size: var(--size-min-touch-target);
+  padding: var(--space-micro) var(--space-tight);
+  border-color: transparent;
+  --rest-fill: transparent;
+  --rest-texture: none;
+}
+
+.chip[data-illustrated='true'][data-size='sm'] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.chip[data-illustrated='true'][aria-pressed='true']::after {
+  inset: 0;
+  mask: var(--ink-ring);
+  background: var(--color-seal);
+}
+
+.chip[data-illustrated='true']:disabled:not([aria-pressed='true']) {
+  --illustration-saturation: 0.35;
+}
+
 /* Forced colours draw every disabled key in GrayText (global.css), which would leave the sent chip
    and the flat ones alike (an author `transparent` edge is forced back to a system colour). The
    sent chip's edge takes the page's ink, so it alone still reads as chosen. */

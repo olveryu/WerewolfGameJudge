@@ -13,6 +13,8 @@ import {
   type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
+import { resolveRoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 
 import { toWerewolfReviewDocument } from './toWerewolfReviewDocument';
@@ -38,21 +40,23 @@ export const werewolfReview: RoomReviewContribution<WerewolfView> = {
     if (viewer.isHost && !isWerewolfReviewShared(state)) {
       return { kind: 'notPermitted', reason: '请先授权至少一名玩家' };
     }
-    const mayRead = viewer.isHost || viewer.seat === null || isGrantedSeat;
+    const isSpectator = resolveRoomViewerAudience(viewer) === 'spectator';
+    const mayRead = viewer.isHost || isSpectator || isGrantedSeat;
     if (!mayRead) {
       return { kind: 'notPermitted', reason: '房主尚未向你开放复盘' };
     }
     return {
       kind: 'available',
       document: toWerewolfReviewDocument({
+        isSpectator,
+        nameForSeat: (seat) => getRoomProfileTarget(state.roster, seat)?.rosterName ?? null,
         review: readWerewolfReview(state),
         roomCode,
         gameSequence: state.gameSequence,
       }),
-      sharing:
-        viewer.seat === null && !viewer.isHost
-          ? { isAllowed: false, reason: '观众可查看，但不能保存／分享复盘' }
-          : { isAllowed: true },
+      sharing: isSpectator
+        ? { isAllowed: false, reason: '观众可查看，但不能保存／分享复盘' }
+        : { isAllowed: true },
       confirmation: {
         label: '查看本局复盘',
         body: isEnded

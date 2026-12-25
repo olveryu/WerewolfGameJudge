@@ -1,6 +1,8 @@
 /** Drawbluff word choice: pick one of the dealt words to draw. */
 
-import { ActionArt } from '@/components/ActionArt';
+import book from '@/assets/journal/book.webp';
+import paint from '@/assets/journal/paint.webp';
+import { InkWash } from '@/components/InkWash';
 import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
@@ -16,16 +18,23 @@ export function DrawbluffWordSelectTask({
   return (
     <RoomTaskFrame
       gameType="drawbluff"
-      header={<RoomTaskHeading icon={<ActionArt name="cards" />} title="选一个题目来画" />}
+      header={<RoomTaskHeading icon={<InkWash src={book} />} title="选一个题目来画" />}
       inset="wide"
       testId={TESTIDS.drawbluffWordSelectTask}
       footer={null}
     >
-      <DrawingWordChoiceButtons
-        choices={options}
-        chooseKey={chooseKey}
-        testId={TESTIDS.drawbluffWordChoice}
-      />
+      <div className="drawbluff-selection">
+        <DrawingWordChoiceButtons
+          slips
+          choices={options}
+          chooseKey={chooseKey}
+          testId={TESTIDS.drawbluffWordChoice}
+        />
+        <p className="drawbluff-selection-note">
+          选完后同时开画
+          <InkWash src={paint} />
+        </p>
+      </div>
     </RoomTaskFrame>
   );
 }

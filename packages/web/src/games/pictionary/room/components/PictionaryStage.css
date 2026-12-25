@@ -6,18 +6,6 @@
   min-height: 0;
 }
 
-/* Fits a canonical 4:3 child into the remaining body height without cropping, top-aligned. */
-.pictionary-task-media {
-  display: flex;
-  flex: 1 1 0;
-  align-items: flex-start;
-  justify-content: center;
-  min-height: 0;
-  /* Block only: the frame's wide inset already lines the media up with the heading. */
-  padding-block: var(--space-small);
-  overflow: hidden;
-}
-
 /*
  * The drawing being guessed is the primary content, but at the reduced keyboard viewport
  * (390x480) the body is only ~280px tall: the 120px floor keeps the drawing readable while the
@@ -27,6 +15,8 @@
   display: flex;
   flex: 1 1 120px;
   flex-direction: column;
+  box-sizing: border-box;
+  padding-block: var(--space-small);
   min-height: 120px;
 }
 

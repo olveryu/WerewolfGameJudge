@@ -114,37 +114,26 @@
 }
 
 /*
- * Layout `stamp` (DrawingAnswerBannerLayout): a paper card in dark primary ink with a hard shadow,
+ * Layout `stamp` (DrawingAnswerBannerLayout): a green truth slip with a mounted picture,
  * the label a stamp on its top edge, the answer across the full width, then who drew it and who
  * got it beside the thumbnail. The label and thumbnail take their own space in the card.
  */
 .drawing-answer-banner[data-layout='stamp'] {
-  /* Tilts in degrees: the label stamp, the polaroid, and the guessers' name tags (alternating). */
-  --banner-label-tilt: -5;
-  --banner-thumb-tilt: 3;
-  --banner-person-tilt: 2;
-
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-small);
-  margin: 0 var(--space-tight) var(--space-tight) 0;
-  border: var(--border-width-thick) solid var(--color-primary-dark);
-  background-color: var(--color-surface);
-  background-image: var(--surface-card-texture);
+  border-inline-start: var(--border-width-thick) solid var(--color-success-text);
+  background: var(--paper-texture) var(--color-success-a12-on-surface);
   color: var(--color-text);
-  box-shadow: var(--space-tight) var(--space-tight) 0 var(--color-primary-dark);
+  box-shadow: var(--surface-card-shadow);
 }
 
 .drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-label {
   align-self: flex-start;
   overflow-wrap: anywhere;
-  rotate: calc(var(--banner-label-tilt) * 1deg);
   padding: var(--space-micro) var(--space-small);
-  border: var(--border-width-thick) solid var(--color-primary-dark);
-  border-radius: var(--radius-inset);
-  background: var(--color-primary);
+  background: var(--color-success-text);
   color: var(--color-text-inverse);
-  box-shadow: var(--space-micro) var(--space-micro) 0 var(--color-primary-dark);
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-bold);
@@ -156,7 +145,7 @@
 }
 
 .drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-answer {
-  color: var(--color-primary-dark);
+  color: var(--color-success-text);
   font-size: var(--font-heading);
   line-height: var(--line-heading);
   text-wrap: balance;
@@ -200,7 +189,7 @@
   flex: none;
 }
 
-/* The guessers: green name tags pinned to the card, tilted alternately. */
+/* Keep portraits and names on one baseline. */
 .drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person {
   max-width: 100%;
   min-width: 0;
@@ -209,20 +198,12 @@
   color: var(--color-success-text);
 }
 
-.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person:nth-of-type(odd) {
-  rotate: calc(-1deg * var(--banner-person-tilt));
-}
-
-.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person:nth-of-type(even) {
-  rotate: calc(1deg * var(--banner-person-tilt));
-}
-
 .drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person-name {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-/* The polaroid: a white border thicker at the bottom, tilted and lifted. */
+/* The image retains its white mount. */
 .drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-thumb {
   box-sizing: content-box;
   padding: var(--space-tight) var(--space-tight) var(--space-medium);
@@ -232,7 +213,6 @@
   box-shadow:
     0 0 0 var(--border-width) var(--color-border-light),
     var(--shadow-lg);
-  rotate: calc(var(--banner-thumb-tilt) * 1deg);
 }
 
 /* Forced colours drop the primary ground and the thumbnail ring; borders keep the shapes. */

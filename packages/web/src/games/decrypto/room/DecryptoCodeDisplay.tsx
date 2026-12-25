@@ -2,8 +2,8 @@ import type { DecryptoCode } from '@game-judge/game-engine/games/decrypto/public
 
 /**
  * Three non-interactive digits, with optional staggered reveal. `code: null` is a line not yet
- * revealed: three dashed 「?」 cells read as 待揭晓. `wrong` marks digits that missed (the decode
- * line of a result), each read with 「错」.
+ * revealed: three dashed 「?」 cells read as 待揭晓. Once the code is public, each missed
+ * digit on a decode or interception line is read with 「错」.
  */
 export function DecryptoCodeDisplay({
   code,

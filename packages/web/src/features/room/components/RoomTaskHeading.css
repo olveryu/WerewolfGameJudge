@@ -1,4 +1,4 @@
-/* Both text rows share the column beside the stage icon. */
+/* The illustration spans the whole prompt rather than the first line of copy. */
 .room-task-heading {
   background: linear-gradient(105deg, var(--color-warning-a12), transparent 85%);
   border-block-end: var(--border-width) solid var(--color-border-light);
@@ -54,20 +54,53 @@
   line-height: var(--line-secondary);
 }
 
-/* With lead text the title steps down to a kicker: the content is the one largest line. */
+/* With lead text the title is the instruction below the prompt. */
+.room-task-heading[data-has-content] {
+  position: relative;
+  isolation: isolate;
+  padding: var(--drawing-prompt-inset, var(--space-tight)) var(--space-small);
+  margin-block-end: var(--drawing-prompt-gap, var(--space-small));
+  border: none;
+  background: none;
+}
+
+.room-task-heading[data-has-content]::before {
+  content: '';
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset: 0;
+  background: var(--note-paper);
+  mask: var(--brush-mask);
+}
+
+.room-task-heading[data-has-content] .room-task-heading-icon {
+  inline-size: var(--drawing-prompt-art, var(--size-avatar-lg));
+}
+
+.room-task-heading[data-has-content] .room-task-heading-copy {
+  gap: var(--space-tight);
+}
+
+.room-task-heading-source {
+  color: var(--color-seal);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  max-block-size: 2lh;
+  overflow-y: auto;
+}
+
 .room-task-heading[data-has-content] .room-task-heading-title {
   font-family: var(--font-family-system);
   color: var(--color-text-secondary);
-  font-size: var(--font-body);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-body);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-secondary);
 }
 
 /* Keep the drawing surface available beside a long prompt. */
 .room-task-heading-content {
   font-family: var(--font-family-print);
-  grid-column: 2;
-  max-block-size: 2lh;
+  max-block-size: calc(var(--drawing-prompt-lines, 2) * 1lh);
   overflow-y: auto;
   color: var(--color-text);
   font-size: var(--font-heading);

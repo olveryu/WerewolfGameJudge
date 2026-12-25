@@ -1,83 +1,118 @@
+.notepad-panel {
+  margin-inline: calc(-1 * (var(--space-small) + var(--space-micro)));
+}
+
 .notepad-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-tight);
   margin: 0;
-  padding: var(--space-tight);
+  padding: 0;
   list-style: none;
 }
 
+.notepad-card,
+.notepad-columns {
+  display: grid;
+  grid-template-columns:
+    calc(var(--size-button-sm) + var(--space-tight)) var(--size-button-lg)
+    var(--space-xxlarge) minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  border-bottom: var(--border-width) solid
+    color-mix(in srgb, var(--color-border) 70%, var(--color-border-light));
+}
+
 .notepad-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
-  padding: var(--space-tight);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-surface);
-  background-image: var(--surface-panel-texture);
-  box-shadow: var(--surface-panel-shadow);
+  min-block-size: var(--size-button-md);
 }
 
-.notepad-card[data-faction] {
-  background-color: var(--faction-a12);
+.notepad-card:last-child {
+  min-block-size: calc(var(--size-button-md) - var(--space-tight));
+  border-bottom: 0;
 }
 
-.notepad-card-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
+.notepad-columns {
+  padding-block-end: var(--space-tight);
+  border-color: color-mix(in srgb, var(--color-border), var(--color-text-muted) 40%);
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
 }
 
+.notepad-columns :first-child,
+.notepad-seat-number {
+  justify-self: start;
+}
+
+.notepad-columns :last-child,
+.notepad-note {
+  justify-self: stretch;
+  padding-inline-start: var(--space-small);
+}
+
+.notepad-hand-key,
 .notepad-seat-button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-micro);
-  min-height: var(--size-button-sm);
+  min-height: calc(var(--size-button-md) - var(--space-tight));
+  min-width: var(--size-button-md);
+  justify-content: center;
   color: var(--color-text);
 }
 
 .notepad-seat-number {
-  background: var(--note-highlight);
-  font-family: var(--font-family-print);
+  border: var(--border-width) solid var(--color-border);
+  color: var(--color-text);
+  rotate: -3deg;
+  display: grid;
+  place-items: center;
+  min-height: var(--size-icon-lg);
+  background: var(--color-surface);
   min-width: var(--size-icon-lg);
-  font-size: var(--font-subtitle);
+  font-size: var(--font-secondary);
   line-height: var(--line-subtitle);
   font-weight: var(--weight-bold);
   text-align: center;
 }
 
 .notepad-role-badge {
+  overflow-wrap: anywhere;
+  max-inline-size: var(--size-button-lg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--size-badge-md);
-  padding: 1px var(--space-micro);
-  border-radius: var(--radius-inset);
-  background: var(--faction-a15);
-  color: var(--faction-color);
-  font-size: var(--font-secondary);
+  min-width: var(--size-button-sm);
+  padding: 0 var(--space-tight);
+  min-height: calc(var(--size-button-sm) - var(--space-tight));
+  border-radius: var(--space-micro);
+  background: var(--faction-a12);
+  color: color-mix(in srgb, var(--faction-text), var(--color-text-secondary) 35%);
+  font-size: calc((var(--font-caption) + var(--font-secondary)) / 2);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
 .notepad-role-badge[data-empty='true'] {
-  border: var(--border-width) dashed var(--color-text-secondary);
-  background: var(--color-primary-a8);
+  border: var(--border-width) dashed
+    color-mix(in srgb, var(--color-border), var(--color-text-muted) 40%);
+  background: var(--color-surface);
   color: var(--color-text-secondary);
-  font-weight: var(--weight-normal);
+  font-weight: var(--weight-bold);
+  font-size: var(--font-subtitle);
 }
 
 .notepad-hand-tag {
   display: inline-flex;
   align-items: center;
-  min-height: var(--size-button-sm);
-  padding: var(--space-tight) var(--space-small);
-  border: none;
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-background);
-  color: var(--color-text-muted);
-  font-size: var(--font-secondary);
+  justify-content: center;
+  min-height: calc(var(--size-button-sm) - var(--space-tight));
+  inline-size: calc(var(--size-button-md) - var(--space-micro));
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--space-micro);
+  color: var(--color-text-secondary);
+  font-size: calc((var(--font-caption) + var(--font-secondary)) / 2);
   line-height: var(--line-secondary);
 }
 
@@ -97,13 +132,43 @@
 }
 
 .notepad-note {
-  flex: 1;
   min-width: 0;
 }
 
 .notepad-role-grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-small);
+}
+
+.notepad-role-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  gap: var(--space-tight);
+  padding: var(--space-tight);
+  min-block-size: calc(var(--size-avatar-xl) + var(--space-large) + var(--space-tight));
+  border: var(--border-width) solid var(--color-border);
+  background: linear-gradient(var(--color-surface), var(--color-surface-hover));
+  box-shadow: 0 var(--space-micro) var(--space-tight) var(--color-text-secondary-a12);
+  color: color-mix(in srgb, var(--faction-text) 50%, var(--color-text-secondary));
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+}
+
+[aria-pressed='true'] > .notepad-role-option {
+  outline: var(--border-width-highlight) solid var(--faction-text);
+  outline-offset: calc(-1 * var(--border-width-highlight));
+  background: var(--faction-a12);
+}
+
+.notepad-role-portrait {
+  width: min(100%, var(--size-avatar-lg));
+  padding-block: var(--space-micro);
 }

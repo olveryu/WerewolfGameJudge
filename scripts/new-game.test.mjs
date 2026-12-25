@@ -1877,7 +1877,8 @@ it
           rootDir: root,
           gameId,
           features: scenario.features,
-          production: index === 0,
+          // A scaffold has no assistant yet. Only the dedicated visibility test opts into production.
+          production: false,
           displayName: `探针${index}`,
         });
         assert.equal(summary.formatted, true, `prettier must run for ${scenario.name}`);

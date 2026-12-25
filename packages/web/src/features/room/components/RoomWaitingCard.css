@@ -61,6 +61,25 @@
   line-height: var(--line-title);
 }
 
+.room-waiting-card-scroller:has(.room-waiting-card[data-illustrated]) {
+  flex: 1;
+}
+
+.room-waiting-card-scroller:has(.room-waiting-card[data-illustrated]) > * {
+  margin-block: auto;
+  flex: none;
+  box-shadow: var(--surface-drawing-shadow);
+}
+
+.room-waiting-card[data-illustrated] {
+  padding-block-start: 0;
+}
+
+.room-waiting-card[data-illustrated] .room-waiting-card-status {
+  grid-template-columns: var(--size-avatar-md) minmax(0, 1fr);
+  padding-inline: var(--space-small);
+}
+
 .room-waiting-card-detail {
   margin: 0;
   color: var(--color-text-secondary);

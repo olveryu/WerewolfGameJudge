@@ -12,8 +12,13 @@
  * vocabulary here first (docs/game-review-share-design.md §3, §4).
  */
 
+import type { ActionDrawing } from '@/components/ActionArt';
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import type { TeamTone } from '@/theme/colors';
 
+import type { JournalComparisonModel } from '../components/JournalComparison';
+import type { JournalVerdictModel } from '../components/JournalVerdict';
+import type { RoomRankingAvatar } from '../model/rankingAvatar';
 import type { RoomViewer } from '../model/RoomViewer';
 
 /**
@@ -39,7 +44,12 @@ export type ReviewTone =
  */
 export type ReviewInline =
   | { readonly kind: 'text'; readonly text: string; readonly tone: ReviewTone }
-  | { readonly kind: 'seat'; readonly seat: number; readonly tone: ReviewTone }
+  | {
+      readonly kind: 'seat';
+      readonly seat: number;
+      readonly tone: ReviewTone;
+      readonly avatar?: RoomRankingAvatar;
+    }
   | { readonly kind: 'tag'; readonly text: string; readonly tone: ReviewTone };
 
 /** One run of a hero headline: words, or a display-size figure （昨夜 <2> 人出局）. */
@@ -59,12 +69,41 @@ export interface ReviewStamp {
 export interface ReviewLabeledValue {
   readonly label: string;
   readonly value: string;
+  readonly illustration?: string;
+  readonly flag?: TeamTone;
 }
 
-export interface ReviewGroupRow {
-  readonly cells: readonly ReviewInline[];
-  readonly isDimmed: boolean;
+export interface ReviewFact extends ReviewLabeledValue {
+  readonly number?: number;
+  readonly tone?: ReviewTone;
+  readonly counters?: readonly string[];
+  readonly suffix?: string;
+  readonly portraits?: readonly { readonly image: RolePortraitImage; readonly label: string }[];
 }
+
+export interface ReviewTrailItem {
+  readonly label: string;
+  readonly status: string;
+  readonly illustration: string | null;
+  readonly marker: string;
+}
+
+export interface ReviewParticipant {
+  readonly seat: number;
+  readonly tone: 'good' | 'evil' | TeamTone | 'neutral';
+}
+
+export interface ReviewDecision {
+  readonly author: ReviewParticipant;
+  readonly label: string;
+  readonly members: readonly ReviewParticipant[];
+  readonly result: { readonly text: string; readonly tone: ReviewTone };
+  readonly counts: readonly { readonly text: string; readonly illustration?: string }[];
+}
+
+export type ReviewGroupRow =
+  | { readonly cells: readonly ReviewInline[]; readonly isDimmed: boolean }
+  | { readonly decision: ReviewDecision };
 
 export interface ReviewGroup {
   readonly title: string;
@@ -72,29 +111,73 @@ export interface ReviewGroup {
   readonly tag: { readonly text: string; readonly tone: ReviewTone } | null;
   readonly rows: readonly ReviewGroupRow[];
   readonly footnote: string | null;
+  readonly cards?: { readonly label: string; readonly images: readonly string[] };
 }
 
 export interface ReviewRosterRow {
   readonly seat: number;
   readonly seatTone: ReviewTone;
+  /** Public seat avatar, omitted for reports that identify seats by medal alone. */
+  readonly avatar?: RoomRankingAvatar;
   /** The player's display name; null where the game identifies seats by role only. */
   readonly name: string | null;
   readonly role: string;
+  readonly portrait?: RolePortraitImage;
   readonly status: string;
   readonly statusTone: ReviewTone;
   /** An eliminated seat: the role is struck through and the status emphasized. */
   readonly isOut: boolean;
 }
 
+export interface ReviewTransferPlayer {
+  readonly seat: number;
+  readonly name: string;
+  readonly avatar: RoomRankingAvatar;
+  readonly label: string;
+}
+
+/** Only the information disclosed to this viewer, including the accessible summary. */
+export interface ReviewTransfer {
+  readonly heading: string;
+  readonly timing: string;
+  readonly from: ReviewTransferPlayer;
+  readonly to: ReviewTransferPlayer;
+  readonly action: string;
+  readonly illustration: string;
+  readonly summary: string;
+  readonly footer: {
+    readonly illustration: string;
+    readonly label: string;
+    readonly result: string | null;
+  };
+}
+
 /** One step on a timeline rail: an optional title, then lines of inline content. */
 export interface ReviewTimelineStep {
+  readonly illustration?: string;
+  readonly note?: string;
+  readonly verdicts?: readonly {
+    readonly heading: string;
+    readonly rows: readonly (JournalVerdictModel & { readonly mark: boolean })[];
+  }[];
+  readonly drawing?: ActionDrawing;
+  /** One count per leading tally line. Notes following the counts have no bar. */
+  readonly counts?: readonly number[];
+  readonly comparisons?: readonly JournalComparisonModel[];
   readonly title: string | null;
   readonly tone: ReviewTone;
   readonly lines: readonly (readonly ReviewInline[])[];
+  readonly transfer?: ReviewTransfer;
+}
+
+export interface ReviewPortraitSeat extends ReviewParticipant {
+  readonly portrait: RolePortraitImage;
+  readonly label: string;
 }
 
 /** One ranked row. The game decides the rank (ties share a rank) and formats the score. */
 export interface ReviewScoreRow {
+  readonly avatar?: RoomRankingAvatar;
   readonly rank: number;
   readonly seat: number;
   readonly name: string;
@@ -117,6 +200,7 @@ export type ReviewBlock =
   /** Conclusion: headline, stamped seats, byline. */
   | {
       readonly kind: 'hero';
+      readonly illustration?: string;
       readonly headline: readonly ReviewHeadlineRun[];
       readonly tone: ReviewTone;
       readonly stamps: readonly ReviewStamp[];
@@ -125,7 +209,21 @@ export type ReviewBlock =
   /** A strip of headline numbers: 成功 3 · 失败 2 · 否决 1. */
   | { readonly kind: 'stats'; readonly items: readonly ReviewLabeledValue[] }
   /** A section title with a rule. */
-  | { readonly kind: 'section'; readonly title: string }
+  | {
+      readonly kind: 'section';
+      readonly title: string;
+      readonly illustration?: string;
+      readonly ordinal?: string;
+    }
+  | { readonly kind: 'trail'; readonly items: readonly ReviewTrailItem[] }
+  | {
+      readonly kind: 'encounter';
+      readonly source: ReviewPortraitSeat;
+      readonly target: ReviewPortraitSeat;
+      readonly result: string;
+      readonly tone: ReviewTone;
+      readonly caption: string;
+    }
   /** A perforation between the report body and its appendix. */
   | { readonly kind: 'divider' }
   /** Railed groups of rows: one quest, one actor, one proposal list. */
@@ -133,7 +231,11 @@ export type ReviewBlock =
   /** The identity wall. */
   | { readonly kind: 'roster'; readonly columns: 1 | 2; readonly rows: readonly ReviewRosterRow[] }
   /** Key-value facts: 平民词 / 卧底词 / 投票方式. */
-  | { readonly kind: 'facts'; readonly items: readonly ReviewLabeledValue[] }
+  | {
+      readonly kind: 'facts';
+      readonly items: readonly ReviewFact[];
+      readonly layout?: { readonly columns: number; readonly headings: readonly string[] };
+    }
   /** Ordered steps behind a dotted rail: night actions, elimination order, picks. */
   | { readonly kind: 'timeline'; readonly steps: readonly ReviewTimelineStep[] }
   /** A ranking. */
@@ -170,10 +272,17 @@ export interface RoomReviewPage {
 }
 
 export interface RoomReviewDocument {
+  /** Illustrated journal on both surfaces; other documents keep the verdict ticket. */
+  readonly presentation?: 'journal';
   /** The game round this document reviews; part of the export cache scope. */
   readonly roundKey: string;
   /** Masthead kicker on every surface （第一夜 · 夜报）. */
   readonly kicker: string;
+  readonly nightReport?: {
+    readonly room: string;
+    readonly table: string;
+    readonly layout: 'spectator' | 'compact';
+  };
   /** Image file name stem `${gameType}-${roomCode}-${roundTag}`; pages append `-p<n>`. */
   readonly fileStem: string;
   /** The line under the last block: `REVIEW_GENERATED_FOOTER`, or the game's own notice. */

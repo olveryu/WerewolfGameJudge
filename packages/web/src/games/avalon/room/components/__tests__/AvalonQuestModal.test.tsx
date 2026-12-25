@@ -7,6 +7,7 @@ import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
 import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 
 import { AVALON_ACTION_KEYS } from '../../avalonActionKeys';
@@ -81,6 +82,7 @@ function renderModal(
       : { inFlight: true, pendingKey: pendingActionKey };
   const utils = render(
     <AvalonQuestModal
+      seatSource={seatSource([0, 1, 2].map((seat) => seatViewModel(seat)))}
       viewModel={questViewModel(overrides)}
       deadlineAt={remainingSeconds === null ? null : Date.now() + 1000 * remainingSeconds}
       isHost={isHost}
@@ -96,6 +98,13 @@ function renderModal(
 }
 
 describe('AvalonQuestModal', () => {
+  it('shows the confirmed team rather than the proposed seats', () => {
+    const { getByText, queryByText } = renderModal({ teamSeats: [0, 2] });
+    expect(getByText('1 号 · 玩家1')).toBeVisible();
+    expect(getByText('3 号 · 玩家3')).toBeVisible();
+    expect(queryByText('2 号 · 玩家2')).toBeNull();
+  });
+
   it('offers only the success card to good players', () => {
     const { getByTestId, queryByTestId } = renderModal();
     expect(getByTestId('avalon-quest-success')).toBeTruthy();

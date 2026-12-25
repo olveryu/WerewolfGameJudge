@@ -4,8 +4,13 @@
   height: auto;
   aspect-ratio: 2 / 1;
   object-fit: cover;
+  mask-image: linear-gradient(var(--color-primary) 75%, transparent);
   border-radius: var(--radius-tight);
   box-shadow: var(--surface-card-shadow);
+}
+
+.avalon-result-banner-image:has(+ .avalon-vote-result-eyebrow) {
+  max-height: 132px;
 }
 
 .avalon-result-banner {
@@ -22,10 +27,10 @@
 
 .avalon-vote-result-eyebrow {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
+  color: var(--color-seal);
+  font-family: var(--font-family-print);
+  font-size: calc((var(--font-body) + var(--font-subtitle)) / 2);
+  line-height: normal;
   letter-spacing: 0.1em;
   text-align: center;
 }
@@ -42,10 +47,6 @@
 .avalon-result-summary {
   margin: 0;
   padding: var(--space-small);
-  border-inline-start: var(--border-width-highlight) solid var(--color-primary);
-  border-radius: var(--radius-tight);
-  background: var(--color-primary-a6);
-  background-image: var(--surface-card-texture);
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -60,6 +61,8 @@
 
 .avalon-vote-section-title {
   margin: 0 0 var(--space-small);
+  font-family: var(--font-family-print);
+  font-synthesis: none;
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -67,9 +70,6 @@
 }
 
 .avalon-result-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -80,13 +80,15 @@
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
-  padding: var(--space-small);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-surface);
-  background-image: var(--surface-card-texture);
+  padding: calc(var(--space-tight) - var(--border-width)) var(--space-small);
+  border-bottom: var(--border-width) solid color-mix(in srgb, var(--color-border) 65%, transparent);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
+}
+
+.avalon-result-row .avalon-player-face {
+  width: var(--size-avatar-sm);
+  height: calc(var(--size-avatar-sm) + var(--space-micro));
 }
 
 .avalon-vote-seat {
@@ -116,8 +118,9 @@
 .avalon-vote-ballot {
   flex: none;
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-semibold);
+  font-family: var(--font-family-print);
+  font-size: var(--font-body);
+  line-height: normal;
 }
 
 .avalon-result-row[data-ballot='approve'] .avalon-vote-ballot {

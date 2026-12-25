@@ -1231,7 +1231,9 @@ describe('admin workspace', () => {
     );
     const view = mount('/admin/rooms');
     await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
-    const panel = within(await screen.findByRole('dialog', { name: '#1234 房间诊断' }));
+    const diagnosis = await screen.findByRole('dialog', { name: '房间诊断' });
+    expect(diagnosis).toHaveTextContent('#1234');
+    const panel = within(diagnosis);
     const history = await panel.findByRole('group', { name: '玩家操作排查' });
     expect(history).toHaveTextContent('日志尚不完整');
     expect(history).toHaveTextContent('疑似卡在操作入口：离线受阻');

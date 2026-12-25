@@ -45,9 +45,10 @@
 .room-ranking-columns,
 .room-ranking-scores {
   display: inline-grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  inline-size: min(100%, 7.5rem);
-  overflow-wrap: anywhere;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+  inline-size: min(100%, 10rem);
+  min-inline-size: min-content;
+  white-space: nowrap;
   align-items: center;
   gap: var(--space-small);
   margin-inline-start: auto;

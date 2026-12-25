@@ -2,8 +2,7 @@
 
 .sheriff-panel {
   padding: var(--space-large);
-  background: var(--color-surface);
-  background-image: var(--surface-panel-texture);
+  background: var(--surface-panel-texture);
 }
 
 .sheriff-records {
@@ -65,50 +64,40 @@
 }
 
 .sheriff-result {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  margin-top: var(--space-medium);
-  padding: var(--space-medium);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-warning-a12);
-}
-
-.sheriff-result[data-elected='false'] {
-  background: var(--color-background);
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  gap: var(--space-tight);
+  padding-block: var(--space-small);
+  background: linear-gradient(to top, var(--color-warning-a13), transparent);
 }
 
 .sheriff-result-medal {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-avatar-md);
-  height: var(--size-avatar-md);
-  border-radius: var(--radius-tight);
-  background: var(--color-warning);
-  color: var(--color-text-inverse);
-  font-size: var(--size-icon-lg);
+  width: var(--size-avatar-lg);
 }
 
-.sheriff-result[data-elected='false'] .sheriff-result-medal {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
+.sheriff-result[data-elected='true'] .sheriff-result-medal {
+  width: calc(var(--size-avatar-lg) + var(--space-seat-grid));
+}
+
+.sheriff-result-claw {
+  width: var(--size-avatar-lg);
+  height: auto;
 }
 
 .sheriff-result-text {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: var(--space-micro);
+  gap: var(--space-tight);
 }
 
 .sheriff-result-title {
   font-family: var(--font-family-print);
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-bold);
+  text-wrap: balance;
 }
 
 .sheriff-result-subtitle {
@@ -125,30 +114,12 @@
   background: var(--color-primary-a40);
 }
 
-.sheriff-vote-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-small);
-}
-
 .sheriff-section-title {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
-}
-
-.sheriff-vote-progress {
-  color: var(--color-primary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-.sheriff-vote-pending {
-  margin-top: var(--space-tight);
 }
 
 .sheriff-candidates {
@@ -164,21 +135,41 @@
   gap: var(--space-small);
 }
 
-/* Each ballot is a Pressable radio; four share a line. */
+.sheriff-vote-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+
+.sheriff-vote-status .sheriff-section-title {
+  display: flex;
+  align-items: center;
+}
+
+/* Give a short ballot enough paper for the portraits and selection stamp. */
 .sheriff-candidate-grid > * {
-  flex: 1 0 22%;
-  max-width: var(--size-avatar-xl);
+  flex: 1 1 5.5rem;
+  max-width: 9rem;
+}
+
+.sheriff-ballot-face {
+  width: min(100%, var(--size-avatar-lg));
+  aspect-ratio: 1;
 }
 
 .sheriff-ballot-choice {
   position: relative;
   display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
   flex: 1;
   align-self: stretch;
   align-items: center;
   justify-content: center;
   min-height: var(--size-button-md);
-  padding: 0 var(--space-small);
+  padding: var(--space-small);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-tight) var(--radius-inset);
   background-color: var(--_press-fill, var(--rest-fill));
@@ -214,7 +205,7 @@
   --press-fill: var(--press-primary-a12-fill);
   --press-ink: var(--press-primary-a12-ink);
   --press-depth: calc(var(--space-tight) + var(--space-micro));
-  border: calc(var(--border-width) * 3) solid var(--color-primary);
+  border: calc(var(--border-width) * 3) solid var(--color-seal);
 }
 
 :disabled:not([aria-busy='true']) > .sheriff-ballot-choice {
@@ -244,7 +235,23 @@
   margin-bottom: var(--space-medium);
 }
 
+.sheriff-round .sheriff-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  font-size: var(--font-body);
+}
+
+.sheriff-round .sheriff-section-title svg {
+  flex: none;
+  width: var(--size-avatar-sm);
+  height: var(--size-avatar-sm);
+}
+
 .sheriff-tally-card {
+  background: var(--surface-card-texture)
+    color-mix(in srgb, var(--color-surface) 75%, var(--color-surface-hover));
+  box-shadow: var(--surface-card-shadow);
   padding: var(--space-tight) var(--space-medium);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-tight) var(--radius-inset);
@@ -279,26 +286,21 @@
 
 .sheriff-tally-trophy {
   flex-shrink: 0;
-  width: var(--size-icon-xs);
-  height: var(--size-icon-xs);
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
   color: var(--color-warning);
 }
 
-.sheriff-tally-track {
-  mask: var(--brush-mask);
-  display: flex;
+.sheriff-tally-row .room-tally-bar {
   flex: 1;
   height: var(--size-badge-dot);
-  overflow: hidden;
-  background: var(--color-track-light);
 }
 
-.sheriff-tally-fill {
-  height: 100%;
-  background: var(--color-primary);
+.sheriff-tally-row .room-tally-fill {
+  mask: var(--brush-mask);
 }
 
-.sheriff-tally-group[data-winner='true'] .sheriff-tally-fill {
+.sheriff-tally-group[data-winner='true'] .room-tally-fill {
   background: var(--color-warning);
 }
 

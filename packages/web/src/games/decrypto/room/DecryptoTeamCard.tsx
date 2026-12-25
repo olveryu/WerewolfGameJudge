@@ -1,120 +1,60 @@
 /**
- * The waiting screens' team status: one line per team for players (the status strip), and a card
- * per team for spectators (members, the encryptor marked, the same status line).
+ * Public team progress. The full list of players lives in the HUD's roster.
  */
 
-import {
-  DECRYPTO_TEAMS,
-  type DecryptoSeatView,
-  type DecryptoTeam,
-} from '@game-judge/game-engine/games/decrypto/public';
+import { DECRYPTO_TEAMS, type DecryptoView } from '@game-judge/game-engine/games/decrypto/public';
 
-import { InkIcon } from '@/components/InkIcon';
+import { JournalFlag } from '@/features/room/components/JournalFlag';
+import { PublicSeatFace } from '@/features/room/components/PublicSeatFace';
 
-import { DECRYPTO_TEAM_NAMES, isDecryptoGuessDone } from '../model/decryptoTask';
-import type { DecryptoPlayingView } from './decryptoPlayingView';
+import { decryptoPortrait } from '../model/decryptoPortrait';
+import { DECRYPTO_TEAM_NAMES, DECRYPTO_TEAM_TONES } from '../model/decryptoTask';
+import { type DecryptoPlayingView, decryptoTeamStatus } from './decryptoPlayingView';
 
-export interface DecryptoTeamStatus {
-  readonly text: string;
-  readonly done: boolean;
-}
-
-/** What one team is doing in the step everyone is waiting on. */
-function decryptoTeamStatus(view: DecryptoPlayingView, team: DecryptoTeam): DecryptoTeamStatus {
-  const { game, submissions } = view;
-  const submitted = submissions[team];
-  switch (game.step) {
-    case 'encrypt':
-      return submitted.clues ? { text: '线索已交', done: true } : { text: '写线索中', done: false };
-    case 'guess':
-      if (isDecryptoGuessDone(submissions, team, game.round)) return { text: '已交', done: true };
-      return { text: submitted.decode ? '拦截中' : '解码中', done: false };
-    case 'tiebreakSubmit':
-      return submitted.tiebreak ? { text: '已交', done: true } : { text: '写答案中', done: false };
-    case 'reveal':
-    case 'continue':
-    case 'tiebreakJudge':
-      throw new Error(
-        `[FAIL-FAST] Decrypto team status asked in step ${game.step} (round ${game.round})`,
-      );
-  }
-}
-
-function StatusLine({ status }: { readonly status: DecryptoTeamStatus }) {
+export function DecryptoFace({
+  roster,
+  seat,
+}: {
+  readonly roster: DecryptoView['roster'];
+  readonly seat: number;
+}) {
   return (
-    <span className="decrypto-team-status" data-done={status.done || undefined}>
-      {status.done ? (
-        <InkIcon name="check" className="decrypto-team-status-mark" />
-      ) : (
-        <span className="decrypto-team-status-mark" aria-hidden />
-      )}
-      {status.text}
+    <span className="decrypto-face" aria-hidden>
+      <PublicSeatFace player={decryptoPortrait(roster, seat)} />
     </span>
   );
 }
 
-/** One line per team: name, then what it is doing. */
-export function DecryptoStatusStrip({ view }: { readonly view: DecryptoPlayingView }) {
-  return (
-    <ul role="list" className="decrypto-status-strip" aria-label="两队进度">
-      {DECRYPTO_TEAMS.map((team) => (
-        <li key={team} data-team={team}>
-          <span className="decrypto-status-team">{DECRYPTO_TEAM_NAMES[team]}</span>
-          <StatusLine status={decryptoTeamStatus(view, team)} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A spectator's card of one team: members (the encryptor marked) and the status line. */
-export function DecryptoTeamCard({
+export function DecryptoStatusStrip({
   view,
-  team,
-  seats,
+  roster,
 }: {
   readonly view: DecryptoPlayingView;
-  readonly team: DecryptoTeam;
-  /** The room's seated players (`viewModel.seats`, the roster's source). */
-  readonly seats: readonly DecryptoSeatView[];
+  readonly roster: DecryptoView['roster'];
 }) {
-  const { game, encryptors } = view;
-  const members = Object.entries(game.assignments)
-    .filter(([, assigned]) => assigned === team)
-    .map(([seatKey]) => {
-      const seat = Number(seatKey);
-      const player = seats.find((candidate) => candidate.seat === seat);
-      if (player === undefined)
-        throw new Error(`[FAIL-FAST] Decrypto ${team} seat ${seat} has no seated player`);
-      return player;
-    })
-    .toSorted((left, right) => left.seat - right.seat);
   return (
-    <article className="decrypto-team-card" data-team={team} aria-label={DECRYPTO_TEAM_NAMES[team]}>
-      <span className="decrypto-team-card-name" aria-hidden>
-        {DECRYPTO_TEAM_NAMES[team]}
-      </span>
-      <ul role="list" className="decrypto-team-card-members">
-        {members.map((member) => {
-          const isEncryptor = encryptors[team] === member.seat;
-          return (
-            <li
-              key={member.seat}
-              data-encryptor={isEncryptor || undefined}
-              aria-label={`${member.seat + 1} 号 ${member.displayName}${isEncryptor ? '，出题人' : ''}`}
-            >
-              <span className="decrypto-team-card-seat" aria-hidden>
-                {member.seat + 1}
+    <ul role="list" className="decrypto-status-strip" aria-label="两队进度">
+      {DECRYPTO_TEAMS.map((team) => {
+        const seat = view.encryptors[team];
+        const status = decryptoTeamStatus(view, team);
+        if (status === null)
+          throw new Error(`[FAIL-FAST] Decrypto team status asked in step ${view.game.step}`);
+        return (
+          <li key={team} data-team={team}>
+            <span className="decrypto-status-team">
+              <JournalFlag tone={DECRYPTO_TEAM_TONES[team]} />
+              {DECRYPTO_TEAM_NAMES[team]}
+            </span>
+            {view.game.step !== 'tiebreakSubmit' && (
+              <span className="decrypto-status-writer">
+                <DecryptoFace roster={roster} seat={seat} />
+                {seat + 1} 号出题人
               </span>
-              <span className="decrypto-team-card-member" aria-hidden>
-                {member.displayName}
-              </span>
-              {isEncryptor && <InkIcon name="pen" />}
-            </li>
-          );
-        })}
-      </ul>
-      <StatusLine status={decryptoTeamStatus(view, team)} />
-    </article>
+            )}
+            <span className="decrypto-team-status">{status}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

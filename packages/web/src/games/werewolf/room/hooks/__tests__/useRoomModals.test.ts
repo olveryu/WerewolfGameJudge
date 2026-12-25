@@ -154,6 +154,7 @@ describe('useRoomModals last-night info', () => {
       ACKNOWLEDGE_KEYS,
       undefined,
       'book',
+      undefined,
     );
   });
 });

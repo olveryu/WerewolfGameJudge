@@ -11,10 +11,14 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 import { type ReactNode, useId, useState } from 'react';
 
+import eye from '@/assets/journal/eye.webp';
+import lock from '@/assets/journal/lock.webp';
+import quill from '@/assets/journal/quill.webp';
+import speech from '@/assets/journal/speech.webp';
 import { Button } from '@/components/Button';
-import { InkIcon } from '@/components/InkIcon';
-import { ReadingRows } from '@/components/ReadingRows';
+import { InkWash } from '@/components/InkWash';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { taskSubmit, useMountedTasks, useStageTask } from '@/features/room/hooks/useRoomTasks';
@@ -26,6 +30,7 @@ import {
   type DecryptoTask,
   type DecryptoTaskWork,
   deriveDecryptoTask,
+  otherTeam,
 } from '../model/decryptoTask';
 import { DecryptoClueEntry } from './DecryptoClueEntry';
 import { DecryptoCodeEntry } from './DecryptoCodeEntry';
@@ -39,7 +44,7 @@ import { type DecryptoPlayingView, requireDecryptoPlayingView } from './decrypto
 import { DecryptoRoundResult } from './DecryptoRoundResult';
 import { DecryptoScoreTable } from './DecryptoScoreTable';
 import { DECRYPTO_STAGE_MAX_WIDTH, DecryptoTaskFrame } from './DecryptoTaskFrame';
-import { DecryptoStatusStrip, DecryptoTeamCard } from './DecryptoTeamCard';
+import { DecryptoStatusStrip } from './DecryptoTeamCard';
 import { DecryptoTeamSetup } from './DecryptoTeamSetup';
 import {
   DecryptoTiebreakJudge,
@@ -63,7 +68,7 @@ function Preparing() {
 
 /**
  * A waiting screen. A player sees both teams' progress and the own team's record board (with
- * the words); a spectator sees both team cards and the record board of the team it picked.
+ * the words); a spectator sees the record board of the team it picked.
  */
 function Waiting({
   screen,
@@ -83,64 +88,62 @@ function Waiting({
 }) {
   const boardId = useId();
   const team = screen.viewModel.myTeam;
+  const boardTeam = team && view.game.step === 'tiebreakSubmit' ? otherTeam(team) : team;
+  const waitingArt =
+    team === null
+      ? eye
+      : view.game.step === 'encrypt' && !view.submissions[team].clues
+        ? quill
+        : view.game.step === 'guess' && view.encryptors[team] === screen.effectiveSeat
+          ? lock
+          : speech;
   const viewer: DecryptoNoteViewer = { game: view.game, keywords: view.keywords, myTeam: team };
   return (
-    <DecryptoTaskFrame task={task} scroll="board" footer={null} notice={notice}>
-      {team === null ? (
-        <>
-          <div className="decrypto-team-cards">
-            {DECRYPTO_TEAMS.map((cardTeam) => (
-              <DecryptoTeamCard
-                key={cardTeam}
-                view={view}
-                team={cardTeam}
-                seats={screen.viewModel.seats}
-              />
-            ))}
-          </div>
-          <DecryptoSpectatorNotes
-            viewer={viewer}
-            face={face}
-            onFaceChange={onFaceChange}
-            idPrefix={boardId}
-          />
-        </>
+    <DecryptoTaskFrame
+      task={task}
+      scroll="board"
+      footer={null}
+      notice={notice}
+      waitingArt={waitingArt}
+    >
+      <InkWash src={gameGuideCover('decrypto')} className="decrypto-landscape" />
+      <DecryptoStatusStrip view={view} roster={screen.state.roster} />
+      {boardTeam === null ? (
+        <DecryptoSpectatorNotes
+          viewer={viewer}
+          face={face}
+          onFaceChange={onFaceChange}
+          idPrefix={boardId}
+        />
       ) : (
-        <>
-          <DecryptoStatusStrip view={view} />
-          <DecryptoNoteSection
-            viewer={viewer}
-            team={team}
-            clues={decryptoCluesByNumber(view.game.history[team])}
-            heads={{ kind: 'labels' }}
-            idPrefix={boardId}
-          />
-        </>
+        <DecryptoNoteSection
+          viewer={viewer}
+          team={boardTeam}
+          clues={decryptoCluesByNumber(view.game.history[boardTeam])}
+          heads={{ kind: 'labels' }}
+          idPrefix={boardId}
+        />
       )}
     </DecryptoTaskFrame>
   );
 }
 
-function TakeoverStatus({
-  screen,
-  task,
-}: {
-  readonly screen: DecryptoRoomScreenState;
-  readonly task: DecryptoTask;
-}) {
+function TakeoverStatus({ screen }: { readonly screen: DecryptoRoomScreenState }) {
   return (
-    <DecryptoTaskFrame task={task} scroll="body" footer={null}>
+    <div className="decrypto-takeover" data-testid={TESTIDS.decryptoStage}>
+      <InkWash src={gameGuideCover('decrypto')} className="decrypto-landscape" />
+      <InkWash src={screen.hasTakeoverError ? lock : speech} className="decrypto-takeover-art" />
       {screen.hasTakeoverError ? (
         <div className="decrypto-preparing-body">
-          <p role="alert">无法读取接管席位的游戏信息。</p>
-          <Button variant="secondary" onClick={screen.retryTakeover}>
+          <p role="alert">无法读取接管席位的最新信息</p>
+          <Button fullWidth size="lg" onClick={screen.retryTakeover}>
             重试
           </Button>
         </div>
       ) : (
-        <p>正在读取接管席位的游戏信息…</p>
+        <p role="status">正在读取接管席位的游戏信息…</p>
       )}
-    </DecryptoTaskFrame>
+    </div>
   );
 }
 
@@ -156,7 +159,7 @@ function TakeoverRetry({ screen }: { readonly screen: DecryptoRoomScreenState })
   );
 }
 
-/** One team's four words as a 2×2 grid of number tiles and words (the ended screen). */
+/** One team's four public words in number order. */
 function DecryptoKeywordGrid({
   team,
   words,
@@ -174,7 +177,7 @@ function DecryptoKeywordGrid({
       <ol role="list" className="decrypto-keyword-grid" aria-labelledby={labelId}>
         {words.map((word, index) => (
           <li key={index} className="decrypto-keyword-cell">
-            <span className="decrypto-num-tile" data-size="sm" data-team={team} aria-hidden>
+            <span className="decrypto-ended-number" aria-hidden>
               {index + 1}
             </span>
             <span className="visually-hidden">{index + 1} 号</span>
@@ -189,9 +192,11 @@ function DecryptoKeywordGrid({
 function Ended({
   view,
   task,
+  gameSequence,
 }: {
   readonly view: DecryptoPlayingView;
   readonly task: DecryptoTask;
+  readonly gameSequence: number;
 }) {
   if (task.work.kind !== 'ended')
     throw new Error(`[FAIL-FAST] Decrypto ended screen rendered for ${task.work.kind}`);
@@ -204,17 +209,30 @@ function Ended({
       aria-label="解码战舞台"
     >
       <div className="decrypto-ended">
+        <InkWash src={gameGuideCover('decrypto')} className="decrypto-landscape" />
         <div className="decrypto-ended-card" data-tint={winner ?? undefined}>
-          <InkIcon name="trophy" className="decrypto-ended-trophy" />
+          <InkWash src={gameGuideCover('decrypto')} className="decrypto-outcome-art" />
+          <InkWash src={lock} className="decrypto-outcome-emblem" />
+          <span className="decrypto-role">解码战 · 第 {gameSequence} 局</span>
           <PlacedHeading className="decrypto-ended-headline" data-testid={TESTIDS.decryptoOutcome}>
             {task.sentence}
           </PlacedHeading>
-          <ReadingRows rows={task.work.facts} />
+          <div className="decrypto-ended-facts">
+            {task.work.facts.map(([label, value]) => (
+              <span key={label}>
+                {label !== '判定' && label !== '轮次' && label}
+                <span>{value}</span>
+              </span>
+            ))}
+          </div>
         </div>
         <DecryptoScoreTable game={view.game} />
         <NestedHeadings>
           <div className="decrypto-ended-words">
-            <PlacedHeading className="decrypto-ended-words-title">两队关键词</PlacedHeading>
+            <PlacedHeading className="decrypto-ended-words-title">
+              <InkWash src={lock} className="decrypto-pen" />
+              两队关键词
+            </PlacedHeading>
             {DECRYPTO_TEAMS.map((team) => (
               <DecryptoKeywordGrid key={team} team={team} words={view.keywords[team]} />
             ))}
@@ -278,8 +296,7 @@ function GameStage({ screen }: { readonly screen: DecryptoRoomScreenState }) {
     work.kind === 'result' || work.kind === 'tiebreakJudge',
   );
   useMountedTasks(tasks);
-  if (screen.isTakeoverMissing && needsPrivateView(work))
-    return <TakeoverStatus screen={screen} task={task} />;
+  if (screen.isTakeoverMissing && needsPrivateView(work)) return <TakeoverStatus screen={screen} />;
   // A failed refresh keeps the last view (and any half-written answer) on screen, with a retry
   // line inside the frame; only the notice prop changes, so the surface is never remounted.
   const notice =
@@ -343,7 +360,13 @@ function GameSurface({
       );
     case 'reveal':
     case 'result':
-      return <DecryptoRoundResult screen={screen} game={game} task={task} />;
+      return (
+        <DecryptoRoundResult
+          screen={screen}
+          game={game}
+          task={{ ...task, role: { label: `第 ${game.round} 轮 · 揭晓`, team: null } }}
+        />
+      );
     case 'tiebreakSubmit':
       return (
         <DecryptoTiebreakSubmit
@@ -367,7 +390,7 @@ function GameSurface({
     case 'tiebreakPublic':
       return <DecryptoTiebreakPublic view={view} task={task} />;
     case 'ended':
-      return <Ended view={view} task={task} />;
+      return <Ended view={view} task={task} gameSequence={screen.state.gameSequence} />;
     case 'waiting':
       return (
         <Waiting
@@ -394,15 +417,11 @@ export function DecryptoStageShell({
   readonly children?: ReactNode;
 }) {
   return (
-    <div className="decrypto-stage-shell">
-      {hud !== null && (
-        <div
-          className="decrypto-stage-hud"
-          style={{ '--decrypto-stage-max-width': `${DECRYPTO_STAGE_MAX_WIDTH}px` }}
-        >
-          {hud}
-        </div>
-      )}
+    <div
+      className="decrypto-stage-shell"
+      style={{ '--decrypto-stage-max-width': `${DECRYPTO_STAGE_MAX_WIDTH}px` }}
+    >
+      {hud !== null && <div className="decrypto-stage-hud">{hud}</div>}
       {children}
     </div>
   );

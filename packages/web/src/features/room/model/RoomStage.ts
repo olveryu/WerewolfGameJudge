@@ -4,6 +4,7 @@
  * and its sheet. Pure data; the shell renders it.
  */
 
+import type { ActionDrawing } from '@/components/ActionArt';
 import type { TeamTone } from '@/theme/colors';
 
 import { isRoomPlayerActionModelEmpty } from './RoomPlayerActions';
@@ -35,12 +36,29 @@ export interface RoomStageChip {
   /** Secondary text after the label (the word length beside a hint); null when there is none. */
   readonly detail: string | null;
   readonly tone: 'neutral' | 'accent';
+  /** A leading relay chip illustrates the same step it names, independently of any timer. */
+  readonly progress?: { readonly current: number; readonly total: number };
   /**
    * A shorter label the bar falls back to when its row runs out of room, with the words a screen
    * reader says at every width (the full label and the short one are both hidden from it). Without
    * it the chip never shortens.
    */
   readonly compact?: { readonly label: string; readonly spoken: string };
+}
+
+/** Both relays count from one on screen, using their own engine's step count. */
+export function relayStepChip(stepIndex: number, total: number): RoomStageChip {
+  const current = stepIndex + 1;
+  if (!Number.isInteger(stepIndex) || !Number.isInteger(total) || current < 1 || current > total) {
+    throw new Error(`[FAIL-FAST] Invalid relay step ${current}/${total}`);
+  }
+  return {
+    key: 'step',
+    label: `第 ${current}/${total} 棒`,
+    detail: null,
+    tone: 'neutral',
+    progress: { current, total },
+  };
 }
 
 /** The stage countdown; the shell renders a chip and, when the total is known, a thin bar. */
@@ -55,6 +73,8 @@ export interface RoomStageTimerModel {
 
 /** The roster chip and the sheet it opens (with the host's bot takeover). */
 export interface RoomStageRosterModel {
+  readonly illustrated?: boolean;
+  readonly progressArt?: ActionDrawing;
   /** While settling, replace the progress label without losing access to the roster. */
   readonly settlementSeconds?: number | null;
   /** The chip text, a game-computed summary such as 「已完成 2/5」. */

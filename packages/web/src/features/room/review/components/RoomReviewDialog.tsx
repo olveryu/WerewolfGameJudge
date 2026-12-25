@@ -132,7 +132,7 @@ export function RoomReviewDialog({
   }
   return (
     <PanelDialog
-      height="expandable"
+      height={document.presentation === 'journal' ? 'full' : 'expandable'}
       unsavedChanges={null}
       open={shown.open}
       onExitComplete={shown.onExitComplete}
@@ -140,6 +140,10 @@ export function RoomReviewDialog({
       {...(page.label === null ? {} : { subtitle: page.label })}
       testId={TESTIDS.roomReviewDialog}
       isContentFlush
+      {...(document.nightReport &&
+      (shareControls.kind === 'available' || document.nightReport.layout === 'spectator')
+        ? { footerInset: 'flush' as const }
+        : {})}
       onClose={onClose}
       footer={
         <>

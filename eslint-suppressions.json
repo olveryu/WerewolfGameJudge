@@ -65,11 +65,6 @@
       "count": 4
     }
   },
-  "packages/web/src/games/avalon/room/components/AvalonRecordProposal.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx": {
     "no-restricted-syntax": {
       "count": 4
@@ -83,11 +78,6 @@
   "packages/web/src/games/werewolf/components/CampDistributionBar.tsx": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "packages/web/src/games/werewolf/room/components/SheriffElectionReadOnly.tsx": {
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "packages/web/src/instrument.ts": {

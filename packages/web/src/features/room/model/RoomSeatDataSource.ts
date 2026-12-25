@@ -53,6 +53,7 @@ export interface RoomSeatViewModel {
   readonly secondaryLabel: string | null;
   readonly disabledReason?: string;
   readonly isSelectionUnavailable?: boolean;
+  readonly selectionMark?: 'seal';
   readonly showReadyBadge: boolean;
   readonly statusBadge: RoomSeatStatusBadge | null;
   readonly indicators: RoomSeatIndicators | null;

@@ -42,10 +42,14 @@ describe('toDecryptoReviewDocument', () => {
         items: [
           ...['苹果', '桥梁', '火山', '钢琴'].map((value, i) => ({
             label: `蓝队关键词 ${i + 1}`,
+            number: i + 1,
+            tone: 'teamA',
             value,
           })),
           ...['月亮', '雨伞', '沙漠', '冰箱'].map((value, i) => ({
             label: `紫队关键词 ${i + 1}`,
+            number: i + 1,
+            tone: 'teamB',
             value,
           })),
         ],
@@ -57,7 +61,26 @@ describe('toDecryptoReviewDocument', () => {
       '第 2 轮',
       '平局加赛',
     ]);
+    if (timeline?.kind !== 'timeline') throw new Error('Missing completed history');
+    expect(timeline.steps[2]?.verdicts?.map((team) => team.rows.map((row) => row.word))).toEqual([
+      ['月亮', '雨伞', '沙漠', '冰箱'],
+      ['苹果', '桥梁', '火山', '钢琴'],
+    ]);
+    expect(timeline.steps[0]?.comparisons?.map((card) => card.answers)).toEqual([
+      ['蓝队解码'],
+      ['紫队解码'],
+    ]);
+    expect(timeline.steps[1]?.comparisons?.map((card) => card.answers)).toEqual([
+      ['蓝队解码', '紫队拦截'],
+      ['紫队解码', '蓝队拦截'],
+    ]);
     const roster = blocks.find((block) => block.kind === 'roster');
+    expect(roster?.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ seat: 1, avatar: { seed: 'u1', url: null } }),
+        expect.objectContaining({ seat: 2, avatar: { seed: 'bot:2', url: null } }),
+      ]),
+    );
     const statuses = roster?.kind === 'roster' ? roster.rows.map(({ status }) => status) : [];
     expect(statuses.filter((status) => status === '获胜')).toHaveLength(2);
     expect(statuses.filter((status) => status === '未获胜')).toHaveLength(2);

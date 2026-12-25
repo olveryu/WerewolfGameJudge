@@ -73,7 +73,13 @@ export interface RoomZoneLookupKey extends RoomZonePressable {
 interface ActionIllustration {
   readonly drawing: ActionDrawing;
   readonly seatInstruction?: string;
-  readonly subject?: { readonly seat: number; readonly label: string };
+  readonly detail?: string;
+  readonly subject?: {
+    readonly seat: number;
+    readonly label: string;
+    readonly reason?: string;
+    readonly drawing?: ActionDrawing;
+  };
   readonly uncertainPair?: boolean;
 }
 
@@ -117,6 +123,7 @@ export type RoomZoneInteraction = { readonly illustration?: ActionIllustration }
       readonly context: string | null;
       readonly title: string;
       readonly body: string | null;
+      readonly scene?: RoomActionConfirmation['scene'];
       readonly facts?: RoomActionConfirmation['facts'];
       readonly tone: 'default' | 'danger';
       readonly confirmLabel: string;

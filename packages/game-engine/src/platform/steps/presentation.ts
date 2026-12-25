@@ -48,13 +48,16 @@ export function presentStep<TStepId extends string, TState, TContext, TFacts, TR
     (actorRecord === undefined || !getSeatSettled(definition, context, actorRecord))
       ? presentActions(definition, context, actorRecord, lock?.reason ?? null)
       : [];
+  const situationHints =
+    isActor && lock === null ? (definition.situationHints?.(context) ?? []) : [];
+  const ruleHints = isActor && lock === null ? (definition.ruleHints?.(context) ?? []) : [];
   const message = !isActor
     ? null
     : lock === null
       ? buildMessage(
-          definition.situationHints?.(context) ?? [],
+          situationHints,
           buildActionPrompt(definition, context, actions),
-          definition.ruleHints?.(context) ?? [],
+          ruleHints,
           // Only mention the skip card when it is in the hand.
           actions.some((action) => action.key === STEP_SKIP_ACTION_KEY),
         )
@@ -65,6 +68,7 @@ export function presentStep<TStepId extends string, TState, TContext, TFacts, TR
     serial: slice.current.serial,
     title: definition.title,
     message,
+    ...(isActor && lock === null ? { actionHints: [...situationHints, ...ruleHints] } : {}),
     actions,
     pendingResult,
     progress,

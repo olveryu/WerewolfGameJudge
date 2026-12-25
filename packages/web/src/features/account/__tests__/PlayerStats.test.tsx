@@ -127,8 +127,9 @@ it('retains previous pages on retry, then shows the selected practice match by s
   expect(players.map((player) => player.textContent)).toEqual([
     '2匿名玩家狼人',
     '3小林预言家',
-    '1我小王平民',
+    '1小王平民',
   ]);
+  expect(dialog.getByRole('img', { name: '1号，我的座位' })).toBeVisible();
   expect(players[1]).toHaveAttribute('aria-current', 'true');
   expect(players[2]).not.toHaveAttribute('aria-current');
   expect(dialog.getByText('练习局')).toBeVisible();

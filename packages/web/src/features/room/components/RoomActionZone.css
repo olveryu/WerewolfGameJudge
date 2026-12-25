@@ -29,6 +29,18 @@
   block-size: var(--whole-unit-fit, auto);
 }
 
+.room-action-zone[data-zone-state='notice'] .room-zone-head[data-illustrated] {
+  background: var(--note-paper);
+  padding: var(--space-small);
+  text-align: center;
+  justify-content: space-evenly;
+}
+
+.room-action-zone[data-zone-state='notice'] .room-zone-notice-text {
+  text-align: center;
+  text-wrap: balance;
+}
+
 /* The split room's zone: a card in the side column, on the same surface as the information
  * cards above it, sized to its content. It shares the column with the information
  * (RoomShell.css); past its share it scrolls on its own, its lookup bar still pinned. */
@@ -204,6 +216,81 @@
   overflow-wrap: anywhere;
 }
 
+.room-action-zone[data-scene-tone] {
+  --zone-block-padding: var(--space-small);
+  gap: calc(var(--space-tight) + var(--space-micro));
+}
+
+.room-action-zone[data-scene-tone='danger'] {
+  border-block-start: var(--border-width-thick) solid var(--color-seal);
+  background: linear-gradient(color-mix(in srgb, var(--color-seal) 6%, transparent), transparent)
+    var(--color-surface);
+}
+
+.room-zone-head[data-scene] {
+  position: relative;
+  isolation: isolate;
+  gap: calc(var(--space-small) + var(--space-micro));
+  padding: calc(var(--space-tight) + var(--space-micro)) var(--space-seat-grid);
+  background: color-mix(in srgb, var(--color-border) 35%, var(--color-background));
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+.room-zone-landscape {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(95deg, transparent 20%, var(--color-text));
+}
+
+.room-zone-head[data-scene] .room-action-art {
+  max-inline-size: min(16%, var(--space-xxlarge));
+}
+
+.room-zone-emblem {
+  width: min(17%, var(--size-avatar-lg));
+  rotate: 12deg;
+}
+
+.room-zone-head[data-scene] .room-zone-head-text {
+  gap: 0;
+}
+
+.room-zone-head[data-scene] .room-zone-kicker {
+  font-size: var(--font-secondary);
+}
+
+.room-action-zone[data-scene-tone] .room-zone-hint {
+  color: var(--color-text);
+  text-align: start;
+}
+
+.room-zone-consequence {
+  color: var(--color-seal);
+  font-weight: var(--weight-bold);
+}
+
+.room-action-zone[data-scene-tone] .reading-rows {
+  border-inline-start: var(--border-width-thick) solid
+    color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning) 6%, transparent);
+  padding: var(--space-tight) var(--space-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-body);
+}
+
+.room-action-zone[data-scene-tone] .reading-rows > div {
+  padding-block: var(--space-micro);
+}
+
+.room-zone-lookups[data-scene]:not(:only-child) {
+  padding-block-start: calc(var(--space-small) + var(--space-micro));
+}
+
+.room-zone-wait,
 .room-zone-hint.room-seat-guide,
 .room-action-target {
   display: flex;
@@ -234,8 +321,66 @@
   text-wrap: balance;
 }
 
+.room-seat-cue {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-tight);
+}
+
+.room-seat-cue > svg {
+  flex: none;
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-lg);
+}
+
 .room-key-art {
   inline-size: var(--size-icon-lg);
+}
+
+.room-zone-wait[data-headed] {
+  justify-content: flex-start;
+  gap: calc(var(--space-small) + var(--space-micro));
+  padding: var(--space-small) var(--space-seat-grid);
+  border-block: var(--border-width) solid var(--color-border);
+  background: linear-gradient(to right, var(--color-warning-a13), transparent);
+}
+
+.room-zone-wait[data-headed] .room-key-art {
+  flex: none;
+  inline-size: var(--space-xxlarge);
+  block-size: var(--space-xxlarge);
+}
+
+.room-zone-wait[data-headed] small {
+  display: block;
+  color: var(--color-seal);
+  font-size: calc((var(--font-caption) + var(--font-secondary)) / 2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
+}
+
+.room-zone-wait[data-headed] strong {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+}
+
+[data-fit-seats] + .room-action-zone:has(.room-zone-head[data-illustrated]) {
+  --zone-block-padding: var(--space-small);
+  gap: var(--space-tight);
+}
+
+[data-fit-seats] + .room-action-zone .room-zone-section:has(.room-action-art) {
+  gap: var(--space-tight);
+}
+
+[data-fit-seats] + .room-action-zone .room-zone-head[data-illustrated] {
+  padding-block-end: var(--space-tight);
+}
+
+[data-fit-seats] + .room-action-zone .room-action-art {
+  inline-size: var(--size-avatar-lg);
 }
 
 /* Keep the instruction or verdict in the first scroll stop on short tables. */
@@ -340,5 +485,14 @@
 @container lookup-bar (inline-size < 27.5rem) {
   .room-zone-cell {
     --cell-layout: stacked;
+  }
+}
+
+/* Five keys share the remaining width beside the floating assistant. */
+@container lookup-bar (inline-size < 20.375rem) {
+  .room-zone-lookup-label {
+    padding-block: var(--space-micro);
+    font-size: var(--font-caption);
+    line-height: var(--line-caption);
   }
 }

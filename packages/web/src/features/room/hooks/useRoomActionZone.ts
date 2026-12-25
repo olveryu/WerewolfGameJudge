@@ -112,6 +112,7 @@ export function useRoomActionZone(
     };
   }
   const { confirmation, label } = confirming;
+  const drawing = confirmation.scene?.drawing ?? confirming.drawing;
   const task = ownerOf(confirming.id);
   const state = confirmingState;
   const tone = confirmation.tone ?? 'default';
@@ -124,10 +125,11 @@ export function useRoomActionZone(
         kind: 'confirm',
         openingKey: `zone:${openingKey}`,
         onCheckpoint: task?.report,
-        illustration: confirming.drawing ? { drawing: confirming.drawing } : undefined,
+        illustration: drawing ? { drawing } : undefined,
         // A key's confirmation is not a role's step, even when a host key is pressed at night.
         portrait: null,
-        context: null,
+        scene: confirmation.scene,
+        context: confirmation.scene?.context ?? null,
         title: confirmation.title.endsWith('？') ? confirmation.title : `${confirmation.title}？`,
         body: confirmation.body ?? null,
         facts: confirmation.facts,

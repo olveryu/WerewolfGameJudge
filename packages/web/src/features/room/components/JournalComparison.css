@@ -1,0 +1,100 @@
+.journal-comparison {
+  --comparison-ink: var(--color-team-a-ink);
+  --comparison-wash: var(--color-team-a-paper);
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--color-surface);
+  background-image: var(--surface-card-texture);
+  box-shadow: var(--surface-card-shadow);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.journal-comparison[data-tone='teamB'] {
+  --comparison-ink: var(--color-team-b-ink);
+  --comparison-wash: var(--color-team-b-paper);
+}
+
+.journal-comparison-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  padding: var(--space-tight) var(--space-small);
+  background: linear-gradient(to right, var(--comparison-wash), transparent);
+  color: var(--comparison-ink);
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+}
+
+.journal-comparison-verdict {
+  margin-inline-start: auto;
+  padding: var(--space-micro) var(--space-tight);
+  border: var(--border-width-thick) double currentColor;
+  border-radius: var(--radius-tight);
+  color: var(--color-error-text);
+  font-size: var(--font-subtitle);
+  rotate: -4deg;
+}
+
+.journal-comparison-verdict[data-passed='true'] {
+  color: var(--color-success-text);
+}
+
+.journal-comparison :is(th, td) {
+  text-align: center;
+  padding: var(--space-tight) var(--space-micro);
+}
+
+.journal-comparison th[scope='row'] {
+  text-align: start;
+  padding-inline-start: var(--space-small);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+}
+
+.journal-comparison th[scope='col'] {
+  color: var(--comparison-ink);
+  background: linear-gradient(transparent 55%, var(--comparison-wash));
+}
+
+.journal-comparison tbody tr + tr {
+  border-top: var(--border-width) dashed var(--color-border-light);
+}
+
+.journal-reference,
+.journal-answer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  padding: var(--space-micro) var(--space-tight);
+}
+
+.journal-reference {
+  min-width: var(--size-icon-lg);
+  background: var(--comparison-ink);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  rotate: -3deg;
+}
+
+.journal-answer {
+  gap: var(--space-micro);
+  color: var(--color-success-text);
+}
+
+.journal-answer svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.journal-answer[data-correct='false'] {
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-ellipse);
+  color: var(--color-error-text);
+  rotate: -5deg;
+}

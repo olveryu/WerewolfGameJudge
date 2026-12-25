@@ -246,7 +246,8 @@ describe('role catalog facts', () => {
       expect(getRoleCard('slacker').description).not.toContain('变成狼人');
       expect(getRoleCard('slacker').description).not.toContain('加入狼队');
       expect(getRoleCard('slacker').structuredDescription.trigger).toBeUndefined();
-      expect(getRoleCard('slacker').description).toContain('与榜样阵营共同胜利');
+      expect(getRoleCard('slacker').description).toContain('胜利条件与榜样相同');
+      expect(getRoleCard('slacker').description).not.toContain('同阵营');
     });
 
     it('wildChild still transforms when its idol is voted out', () => {

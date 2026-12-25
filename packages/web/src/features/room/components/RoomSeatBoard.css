@@ -31,7 +31,15 @@
   grid-auto-rows: minmax(var(--size-button-lg), 1fr) auto;
 }
 
-.seat-grid[data-fit='pane'] .seat-tile {
+[data-fit-seats] .seat-grid[data-fit='column'] {
+  flex: 1 0 auto;
+  grid-auto-rows: minmax(var(--size-button-lg), 1fr) auto;
+  row-gap: var(--space-tight);
+  padding-block-start: 0;
+  align-content: start;
+}
+
+:is(.seat-grid[data-fit='pane'], [data-fit-seats] .seat-grid) .seat-tile {
   display: grid;
   grid-row: span 2;
   grid-template-rows: subgrid;
@@ -46,7 +54,47 @@
   width: 100%;
 }
 
-.seat-grid[data-fit='pane'] .seat-art-space {
+.room-shell[data-game='werewolf'] [data-fit-seats] > .room-board-seats {
+  flex: 1 1 0;
+  min-block-size: 0;
+}
+
+.room-shell[data-game='werewolf'] [data-fit-seats] .seat-grid[data-fit='column'] {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  align-content: start;
+  row-gap: calc(var(--space-tight) + var(--space-micro));
+}
+
+.room-shell[data-game='werewolf'] [data-fit-seats] .seat-art-space {
+  aspect-ratio: 1;
+  min-block-size: 0;
+  max-block-size: 100%;
+}
+
+.room-shell[data-game='werewolf'] .seat-ready-badge {
+  background: var(--color-seal);
+}
+
+/* Reserve one name line from the board width. The subgrid measures each row's
+   actual labels before distributing the remaining height to portraits. */
+.room-shell[data-game='werewolf']:has(
+    > :is([data-phase='Assigned'], [data-phase='Ready'], [data-phase='Ended'])
+  )
+  [data-fit-seats]
+  .seat-grid[data-fit='column']:has(.seat-secondary-label):not(:has(.seat-status-badge)) {
+  row-gap: var(--space-small);
+  max-block-size: calc(
+    100cqi - 2 * var(--space-medium) - var(--font-secondary) * var(--line-secondary)
+  );
+}
+
+.room-shell[data-game='werewolf']:has(> :is([data-phase='Assigned'], [data-phase='Ready']))
+  .seat-ready-badge {
+  border-radius: var(--radius-round);
+}
+
+:is(.seat-grid[data-fit='pane'], [data-fit-seats] .seat-grid) .seat-art-space {
   container-type: size;
 }
 
@@ -57,7 +105,7 @@
   width: 100%;
 }
 
-.seat-grid[data-fit='pane'] .seat-face {
+:is(.seat-grid[data-fit='pane'], [data-fit-seats] .seat-grid) .seat-face {
   width: min(100%, 100cqb);
 }
 
@@ -559,13 +607,13 @@
   text-align: center;
 }
 
-.seat-selection-reason {
-  width: calc(100% - var(--space-tight));
-  color: var(--color-text-muted);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  overflow-wrap: anywhere;
-  text-align: center;
+.seat-target-seal {
+  position: absolute;
+  inset: calc(-1 * var(--space-tight));
+  mask: var(--ink-ring);
+  background: var(--color-seal);
+  rotate: -8deg;
+  pointer-events: none;
 }
 
 @keyframes seat-join {

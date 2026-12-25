@@ -26,7 +26,14 @@ it('keeps the assistant bound to the signed-in seat rather than any controlled s
   });
   expect(secrethitlerAssistant.isSeated(spectator, 'spectator')).toBe(false);
   expect(() => secrethitlerAssistant.buildContext(host, 'u1')).toThrow();
-  expect(() => secrethitlerAssistant.buildContext(spectator, 'spectator')).toThrow();
+  expect(secrethitlerAssistant.buildContext(spectator, 'spectator')).toMatchObject({
+    mySeat: null,
+    myIdentity: null,
+    knownFascists: [],
+    myHand: null,
+    policyPreview: null,
+    myInvestigation: null,
+  });
 });
 
 it('shows assigned bot identities to the room host only', () => {

@@ -1,6 +1,6 @@
 /**
  * The one card group of typed answers: the encryptor's three clues (rows) and the tiebreak's four
- * word guesses (a 2×2 grid). Each card is a compact row — number tile, the word for a clue card,
+ * word guesses (with each number's history). Each card is a compact row — number tile, the word for a clue card,
  * the field. While the keyboard is up only the card being written is drawn, followed by that
  * number's past clues in one row and a switcher for the other cards; the fields stay in DOM order
  * and focusable throughout, so focus order never moves.
@@ -55,7 +55,7 @@ function describeClueCard(card: DecryptoClueCardModel) {
       line: card.word,
       fieldLabel: `${card.number} 号 ${card.word}`,
       description: card.pastCluesId,
-      placeholder: '写一条提示',
+      placeholder: '写一个提示',
       testId: TESTIDS.decryptoClueInput(card.index),
       switchText: `${card.word} · ${written}`,
     };
@@ -64,7 +64,7 @@ function describeClueCard(card: DecryptoClueCardModel) {
     line: null,
     fieldLabel: `${DECRYPTO_TEAM_NAMES[card.team]} ${card.number} 号词`,
     description: card.pastCluesId,
-    placeholder: '写出这个词',
+    placeholder: '猜一个词',
     testId: TESTIDS.decryptoTiebreakInput(card.index),
     switchText: written,
   };
@@ -77,6 +77,8 @@ function isPlainEnter(event: KeyboardEvent<HTMLInputElement>): boolean {
 
 function DecryptoClueCard({
   card,
+  history,
+  invalid,
   isLast,
   inputRef,
   onFocus,
@@ -84,6 +86,8 @@ function DecryptoClueCard({
   onChange,
 }: {
   readonly card: DecryptoClueCardModel;
+  readonly history: DecryptoCluesByNumber[DecryptoCodeNumber];
+  readonly invalid: boolean;
   readonly isLast: boolean;
   readonly inputRef: (element: HTMLInputElement | null) => void;
   readonly onFocus: () => void;
@@ -102,6 +106,12 @@ function DecryptoClueCard({
         {card.number}
       </span>
       {text.line !== null && <span className="decrypto-clue-line">{text.line}</span>}
+      {card.kind === 'tiebreak' && (
+        <span className="decrypto-extra-history" id={card.pastCluesId ?? undefined}>
+          <small>以往线索</small>
+          {history.map(({ clue }) => clue).join(' · ') || '—'}
+        </span>
+      )}
       <span className="decrypto-clue-input">
         <TextField
           ref={inputRef}
@@ -111,7 +121,8 @@ function DecryptoClueCard({
           aria-describedby={text.description ?? undefined}
           value={card.value}
           maxLength={CLUE_FIELD_MAX_LENGTH}
-          placeholder={text.placeholder}
+          invalid={invalid}
+          placeholder={invalid ? '还差这一条' : text.placeholder}
           enterKeyHint={isLast ? 'done' : 'next'}
           onFocus={onFocus}
           onKeyDown={(event) => {
@@ -127,17 +138,16 @@ function DecryptoClueCard({
 }
 
 /**
- * @param layout `rows` for the clue writer, `grid` (2×2) for the tiebreak.
  * @param pastClues The board's derivation for the team the cards are about; the keyboard row reads it.
  */
 export function DecryptoClueCards({
   cards,
-  layout,
+  showMissing = false,
   pastClues,
   onChange,
 }: {
   readonly cards: readonly DecryptoClueCardModel[];
-  readonly layout: 'rows' | 'grid';
+  readonly showMissing?: boolean;
   readonly pastClues: DecryptoCluesByNumber;
   readonly onChange: (index: number, value: string) => void;
 }) {
@@ -160,7 +170,7 @@ export function DecryptoClueCards({
   };
   return (
     <>
-      <ol className="decrypto-clue-cards" data-grid={layout === 'grid' || undefined}>
+      <ol className="decrypto-clue-cards" data-kind={focused.kind}>
         {cards.map((card, index) => (
           <li
             key={card.number}
@@ -168,6 +178,8 @@ export function DecryptoClueCards({
           >
             <DecryptoClueCard
               card={card}
+              history={pastClues[card.number]}
+              invalid={showMissing && card.value.trim() === ''}
               isLast={index === cards.length - 1}
               inputRef={(element) => {
                 inputs.current[index] = element;

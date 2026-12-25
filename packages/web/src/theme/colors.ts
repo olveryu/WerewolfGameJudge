@@ -111,31 +111,17 @@ export const colors = {
   overlayLight: withAlpha(INK, 0.25),
 } as const;
 
-/** Illustration palette for the animated DrawGuess gifts, not UI status colors. */
+/** Pigments left by the shared painted gifts, not UI status colors. */
 export const reactionArtColors = {
-  tomato: '#DC3C32',
-  tomatoLight: '#F35443',
-  tomatoHighlight: '#FFB19A',
-  tomatoStain: '#E34432',
-  tomatoSplatLight: '#F36949',
-  leaf: '#30844A',
-  stem: '#246A3D',
-  flowerStem: '#328657',
-  flowerLeaf: '#47A56B',
-  petal: '#DF547D',
-  petalLight: '#F394AD',
-  petalParticle: '#DA4D7B',
-  petalParticleLight: '#EE8CAD',
-  pollen: '#F8CC55',
-  pollenHighlight: '#FFE8A3',
-  shell: '#E9D8B7',
-  shellLight: '#FFF3DA',
-  shellHighlight: '#FFFDF5',
+  tomatoStain: '#BB503B',
+  tomatoSplatLight: '#D47B58',
+  petalParticle: '#B9534C',
+  petalParticleLight: '#DD9584',
   shellParticle: '#EAD6B0',
   white: '#FFF8DF',
-  yolk: '#F5AD22',
-  yolkLight: '#FFD96A',
-  yolkParticle: '#F5B52F',
+  yolk: '#D79432',
+  yolkLight: '#F1CC75',
+  yolkParticle: '#E2B151',
 } as const;
 
 function toCustomPropertyName(prefix: string, token: string): string {

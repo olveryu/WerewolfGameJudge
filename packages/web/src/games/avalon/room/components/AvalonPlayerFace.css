@@ -1,0 +1,12 @@
+.avalon-player-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+}
+
+.avalon-player-face > svg {
+  width: 100%;
+  height: 100%;
+}

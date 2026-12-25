@@ -1,3 +1,10 @@
+.panel-dialog-title-illustration {
+  order: -1;
+  flex: none;
+  inline-size: var(--size-avatar-sm);
+  block-size: var(--size-avatar-sm);
+}
+
 /*
  * A panel's own rows on the sheet shell (BottomSheet.css draws the surface, heading and body).
  *
@@ -35,6 +42,11 @@
   padding: var(--space-large);
   padding-bottom: max(var(--space-large), env(safe-area-inset-bottom));
   border-top: var(--border-width) solid var(--color-border);
+}
+
+.panel-dialog-footer[data-inset='flush'] {
+  padding-top: 0;
+  padding-inline: 0;
 }
 
 /*

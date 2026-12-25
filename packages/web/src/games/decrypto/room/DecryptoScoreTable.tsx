@@ -2,7 +2,9 @@
 
 import { DECRYPTO_TEAMS, type DecryptoGame } from '@game-judge/game-engine/games/decrypto/public';
 
-import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
+import { JournalFlag } from '@/features/room/components/JournalFlag';
+
+import { DECRYPTO_TEAM_NAMES, DECRYPTO_TEAM_TONES } from '../model/decryptoTask';
 import { DecryptoMeter, decryptoTeamCountsLabel } from './DecryptoHudTeams';
 
 const TIEBREAK_WORDS = 4;
@@ -21,6 +23,7 @@ export function DecryptoScoreTable({ game }: { readonly game: DecryptoGame }) {
               {tiebreak === null ? '' : `，${tiebreak}`}
             </span>
             <span className="decrypto-score-team" aria-hidden>
+              <JournalFlag tone={DECRYPTO_TEAM_TONES[team]} />
               {DECRYPTO_TEAM_NAMES[team]}
             </span>
             <span className="decrypto-score-meters">

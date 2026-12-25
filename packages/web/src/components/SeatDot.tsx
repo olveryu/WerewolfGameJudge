@@ -11,8 +11,8 @@ import { InkIcon } from '@/components/InkIcon';
 interface SeatDotProps {
   /** 0-based seat index; the dot renders seat + 1. */
   readonly seat: number;
-  /** md = avatar xs (default), sm = badge md. Ignored when emphasis is set. */
-  readonly size?: 'md' | 'sm';
+  /** md = avatar xs (default), sm = badge md, ticket = paper slip. Ignored with emphasis. */
+  readonly size?: 'md' | 'sm' | 'ticket';
   /**
    * Enlarged avatar-sm variants: `leader` (primary ring and tint, flag marker) and `filled`
    * (primary fill, inverse text).

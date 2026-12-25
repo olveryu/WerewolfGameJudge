@@ -2,6 +2,7 @@ import './DrawingReactionEffects.css';
 
 import { useEffect, useRef, useState } from 'react';
 
+import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -67,6 +68,7 @@ export function DrawingReactionEffects({
       <canvas ref={canvas} className="drawing-reaction-effect-canvas" aria-hidden />
       <p
         className="drawing-reaction-announcement"
+        data-testid={TESTIDS.drawingReactionAnnouncement}
         role="status"
         aria-atomic="true"
         hidden={message === null}

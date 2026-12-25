@@ -7,24 +7,38 @@ export function DrawingWordChoiceButtons({
   choices,
   chooseKey,
   testId,
+  slips = false,
 }: {
   readonly choices: readonly string[];
   readonly chooseKey: (word: string, index: number) => SubmitKey;
   readonly testId?: (index: number) => string;
+  readonly slips?: boolean;
 }) {
   return (
-    <div className="drawing-word-hand">
+    <div className="drawing-word-hand" data-slips={slips || undefined}>
       {choices.map((word, index) => (
         <Button
           key={word}
           variant="secondary"
           fullWidth
-          cell="regular"
+          cell={slips ? 'flush' : 'regular'}
           size="lg"
           data-testid={testId?.(index)}
           submit={chooseKey(word, index)}
         >
-          <span className="drawing-word-slip">{word}</span>
+          {slips ? (
+            <span className="drawing-word-ticket">
+              <span
+                className="drawing-word-number"
+                aria-hidden
+                data-label={['壹', '贰', '叁'][index] ?? index + 1}
+              />
+              <span className="drawing-word-slip">{word}</span>
+              <span className="drawing-word-pick" aria-hidden data-label="选" />
+            </span>
+          ) : (
+            <span className="drawing-word-slip">{word}</span>
+          )}
         </Button>
       ))}
     </div>

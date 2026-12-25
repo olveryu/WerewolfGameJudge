@@ -4,6 +4,12 @@ import type { RoomBoardStatusModel, RoomStatusNotice, RoomTrack } from './RoomBo
 
 /** Everything the shell knows about the bar above the seats before it is drawn. */
 export interface RoomBoardStatusInput {
+  readonly scene?: {
+    readonly light: 'night' | 'dawn';
+    readonly landscape: string;
+    readonly emblem?: string;
+    readonly gesture?: 'tap' | 'moon';
+  };
   readonly phaseLabel: string | null;
   readonly lobbyTitle: string | null;
   readonly lobbyDetail: string | null;
@@ -14,7 +20,9 @@ export interface RoomBoardStatusInput {
 
 /** The one bar as drawn. */
 export interface ResolvedRoomBoardStatus {
+  readonly paper?: RoomBoardStatusModel['paper'];
   readonly context: string | null;
+  readonly contextHeading?: string;
   readonly message: string | null;
   readonly progress: RoomBoardStatusModel['progress'];
   readonly pendingSeats: RoomBoardStatusModel['pendingSeats'];
@@ -55,6 +63,8 @@ export function resolveRoomBoardStatus(
         }
       : {
           context: gameStatus.context ?? board.phaseLabel,
+          ...(gameStatus.contextHeading && { contextHeading: gameStatus.contextHeading }),
+          paper: isPromptOverride && gameStatus.paper ? { kind: 'plain' } : gameStatus.paper,
           message: isPromptOverride ? promptMessage : gameStatus.message,
           progress: isPromptOverride ? null : gameStatus.progress,
           pendingSeats: isPromptOverride ? null : gameStatus.pendingSeats,

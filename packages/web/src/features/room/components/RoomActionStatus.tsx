@@ -1,5 +1,7 @@
 import './RoomActionStatus.css';
 
+import { ActionArt } from '@/components/ActionArt';
+import { InkWash } from '@/components/InkWash';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import {
   resolveRoomBoardStatus,
@@ -56,29 +58,54 @@ export function RoomActionStatus({
   const message = isAudioPlaying ? AUDIO_WAITING_LABEL : model.message;
   if (board !== undefined) {
     const status = resolveRoomBoardStatus(board, message, isAudioPlaying);
+    const night = board.scene?.light === 'night' ? model.progress : null;
+    const headingEmblem = status?.contextHeading ? board.scene?.emblem : undefined;
+    const bar = status !== null && (
+      <RoomCompactStatus
+        {...status}
+        headingEmblem={headingEmblem}
+        progress={night ? null : status.progress}
+        seatDots={board.scene?.light === 'dawn'}
+        stepDeadlineAt={isAudioPlaying ? null : stepDeadlineAt}
+        pendingSeats={status.pendingSeats?.seats ?? null}
+        {...(status.pendingSeats === null ? {} : { pendingLabel: status.pendingSeats.label })}
+        pendingTestId={status.pendingSeats?.testId}
+        statusTestId={isAudioPlaying ? TESTIDS.audioWaitingMessage : TESTIDS.actionMessage}
+      />
+    );
     return (
       <>
-        {status !== null && (
-          <RoomCompactStatus
-            context={status.context}
-            message={status.message}
-            stepDeadlineAt={isAudioPlaying ? null : stepDeadlineAt}
-            progress={status.progress}
-            pendingSeats={status.pendingSeats?.seats ?? null}
-            {...(status.pendingSeats === null ? {} : { pendingLabel: status.pendingSeats.label })}
-            pendingTestId={status.pendingSeats?.testId}
-            icon={status.icon}
-            notices={status.notices}
-            tracks={status.tracks}
-            footnote={status.footnote}
-            inline={status.inline}
-            testId={status.testId}
-            contextTestId={status.contextTestId}
-            footnoteTestId={status.footnoteTestId}
-            statusTestId={isAudioPlaying ? TESTIDS.audioWaitingMessage : TESTIDS.actionMessage}
-          />
+        {board.scene && bar ? (
+          <div
+            className="room-status-scene"
+            data-light={board.scene.light}
+            data-heading-emblem={headingEmblem ? true : undefined}
+          >
+            <InkWash className="room-status-scenery" src={board.scene.landscape} />
+            {board.scene.gesture && (
+              <ActionArt name={board.scene.gesture} className="room-status-gesture" />
+            )}
+            {board.scene.emblem && !headingEmblem && (
+              <InkWash className="room-status-emblem" src={board.scene.emblem} />
+            )}
+            {bar}
+            {night && (
+              <div className="room-night-step" data-testid={TESTIDS.roomProgressIndicator}>
+                <progress
+                  className="room-moon-value"
+                  aria-label={night.label}
+                  max={night.total}
+                  value={night.current}
+                />
+                第 {night.current} 步 / 共 {night.total} 步
+                {typeof status?.progress === 'string' && <small>{status.progress}</small>}
+              </div>
+            )}
+          </div>
+        ) : (
+          bar
         )}
-        {model.progress !== null && <RoomProgressIndicator progress={model.progress} />}
+        {model.progress !== null && !night && <RoomProgressIndicator progress={model.progress} />}
       </>
     );
   }

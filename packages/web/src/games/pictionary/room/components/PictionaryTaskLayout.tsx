@@ -1,17 +1,15 @@
-/** Shared Pictionary task layout pieces: 4:3 media fit and the game's drawing canvas. */
+/** Shared Pictionary task props and the game's drawing canvas. */
 
 import type {
   PictionaryPublicCommand,
   PictionaryState,
   PictionaryTask,
 } from '@game-judge/game-engine/games/pictionary/public';
-import type { ReactNode } from 'react';
 
 import {
   DrawingCanvas,
   type DrawingCanvasGameProps,
 } from '@/features/drawing/components/DrawingCanvas';
-import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
 import type { SeatDrawing } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
@@ -32,15 +30,6 @@ export interface PictionaryTaskViewProps {
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
   readonly controlledSeat: number | null;
   readonly remainingSeconds: number | null;
-}
-
-/** Fits a 4:3 child into the remaining task area without cropping, top-aligned under the heading. */
-export function PictionaryTaskMedia({ children }: { readonly children: ReactNode }) {
-  return (
-    <div className={`pictionary-task-media ${DRAWING_FIT_BOX_CLASS}`}>
-      <div className={DRAWING_FIT_CLASS}>{children}</div>
-    </div>
-  );
 }
 
 /** The shared drawing canvas bound to Pictionary's painter, test id and label. */

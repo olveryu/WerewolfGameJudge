@@ -5,6 +5,16 @@
   gap: var(--space-small);
 }
 
+.choice-row[data-print] .choice-card {
+  --rest-shadow: var(--shadow-sm);
+  border-radius: var(--border-width);
+}
+
+.choice-row[data-print] .choice-label {
+  font-family: var(--font-family-print);
+  font-synthesis: none;
+}
+
 .choice-card {
   --rest-fill: var(--color-card);
   --rest-shadow: var(--surface-card-shadow);

@@ -41,6 +41,19 @@ function isBotOccupant(occupant: RoomSeatSourceOccupant): occupant is RoomSeatSo
   return 'kind' in occupant && occupant.kind === 'bot';
 }
 
+/** Project an occupied roster entry identically on the board and in public reports. */
+export function rosterSeatPlayer(occupant: RoomSeatSourceOccupant, seat: number): RoomSeatPlayer {
+  return isBotOccupant(occupant)
+    ? toRoomSeatPlayer({
+        occupant: { kind: 'bot', seat },
+        displayName: getBotDisplayName(seat),
+      })
+    : toRoomSeatPlayer({
+        occupant: { kind: 'human', userId: occupant.userId },
+        ...occupant.profile,
+      });
+}
+
 export interface CreateRoomSeatDataSourceInput {
   readonly seatCount: number;
   /** State revision the board re-renders on. */
@@ -89,23 +102,11 @@ export function createRoomSeatDataSource(input: CreateRoomSeatDataSourceInput): 
         throw new Error(`${input.gameName} seat out of range: ${seat}`);
       }
       const occupant = roster[seat];
-      const human = occupant != null && !isBotOccupant(occupant) ? occupant : undefined;
-      const player =
-        human !== undefined
-          ? toRoomSeatPlayer({
-              occupant: { kind: 'human', userId: human.userId },
-              ...human.profile,
-            })
-          : occupant != null && isBotOccupant(occupant)
-            ? toRoomSeatPlayer({
-                occupant: { kind: 'bot', seat },
-                displayName: getBotDisplayName(seat),
-              })
-            : null;
+      const player = occupant == null ? null : rosterSeatPlayer(occupant, seat);
       return {
         seat,
         player,
-        isSelf: human?.userId === viewerUserId,
+        isSelf: player?.occupant.kind === 'human' && player.occupant.userId === viewerUserId,
         highlight:
           input.resolveHighlight?.(seat) ?? (controlledSeat === seat ? 'controlled' : 'none'),
         secondaryLabel: input.resolveSecondaryLabel?.(seat, player) ?? null,

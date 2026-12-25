@@ -95,7 +95,7 @@ function getSeatStatusBadge(state: DecryptoView, seat: number): RoomSeatStatusBa
     case 'encrypt':
       if (isEncryptor)
         return {
-          label: submitted.clues ? '线索已提交' : '待提交线索',
+          label: submitted.clues ? '出题人 · 线索已交' : '出题人 · 写线索中',
           tone: submitted.clues ? 'success' : 'primary',
         };
       return { label: '等待出题', tone: 'muted' };

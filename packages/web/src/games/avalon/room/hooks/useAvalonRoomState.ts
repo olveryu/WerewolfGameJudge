@@ -70,6 +70,7 @@ import { useWarmImages } from '@/utils/useWarmImages';
 
 import type { AvalonAudioRuntime } from '../../audio/AvalonAudioPlayer';
 import { AVALON_ACTION_KEYS } from '../avalonActionKeys';
+import { isEarlyStrikeActive } from '../avalonBoardStatus';
 import {
   AVALON_HISTORY_KEY,
   createAvalonHostManagement,
@@ -413,6 +414,11 @@ export function useAvalonRoomState(
     setStrikePickMode,
     interactionTasks,
   });
+  const earlyStrikeActive = isEarlyStrikeActive(
+    viewModel,
+    strikePickMode,
+    seatPicking.strikeConfirm,
+  );
   // A reconnect may skip directly to another occurrence of the same phase.
   if (previousScope !== actionScope) {
     setPreviousScope(actionScope);
@@ -514,7 +520,8 @@ export function useAvalonRoomState(
     onProposeTeamPress: () => setTeamPickModal('final'),
     onEarlyStrikePress: () => setStrikePickMode(true),
     review: review.entry,
-    strikePickMode,
+    strikePickMode: earlyStrikeActive,
+    strikeTarget: earlyStrikeActive ? seatPicking.strikeConfirm?.seat : undefined,
     history: { hasSettledRecord, onPress: history.open },
     buildHostManagement,
     releaseBot: bots.release,
@@ -553,7 +560,7 @@ export function useAvalonRoomState(
     setVoteModalOpen,
     questModalOpen,
     setQuestModalOpen,
-    strikePickMode,
+    strikePickMode: earlyStrikeActive,
     setStrikePickMode,
     seatPicking,
     reviewOverlay: review.overlay,

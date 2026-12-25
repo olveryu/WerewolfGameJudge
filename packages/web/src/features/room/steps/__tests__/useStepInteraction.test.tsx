@@ -459,12 +459,18 @@ describe('useStepInteraction', () => {
       key: 'pick',
       label: '选择卡牌',
       availability: { kind: 'available' },
-      cards: [{ index: 4, label: '一张卡牌', unavailableReason: null }],
+      cards: [
+        { index: 4, label: '一张卡牌', unavailableReason: null },
+        { index: 5, label: '预言家', portraitRoleId: 'seer', unavailableReason: null },
+      ],
       hint: null,
     };
     const { result, submit } = renderStepInteraction(action);
     pressRoomAction(result.current.actions[0]);
-    expect(result.current.cardPicker?.cards).toEqual(action.cards);
+    expect(result.current.cardPicker?.cards).toEqual([
+      { ...action.cards[0], portrait: null },
+      { ...action.cards[1], portrait: portraitOf('seer') },
+    ]);
     expect(result.current.cardPicker?.confirm).toBeNull();
     act(() => result.current.cardPicker?.onSelect(4));
     expect(result.current.cardPicker?.selectedIndex).toBe(4);

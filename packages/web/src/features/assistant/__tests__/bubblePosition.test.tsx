@@ -170,7 +170,7 @@ function resizeWindow(width: number, height: number) {
 
 const DEFAULT_SPOT = {
   x: WIDTH - BUBBLE_SIZE - BUBBLE_MARGIN,
-  y: 2 * BUBBLE_SIZE,
+  y: HEIGHT - BUBBLE_SIZE - BUBBLE_MARGIN,
 };
 
 beforeEach(() => {
@@ -227,7 +227,7 @@ it('refreshes an open assistant when nomination becomes voting without clearing 
     session.publishRoom({
       gameType: 'avalon',
       revision: 2,
-      state: playAvalonTestGame(0, 0, 'vote'),
+      state: projectAvalonStateForUser(playAvalonTestGame(0, 0, 'vote'), USER),
     }),
   );
   expect(await screen.findByText('该投赞成还是反对？')).toBeVisible();

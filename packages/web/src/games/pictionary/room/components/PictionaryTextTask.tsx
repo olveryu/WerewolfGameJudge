@@ -14,6 +14,7 @@ import { ActionArt } from '@/components/ActionArt';
 import { InkIcon } from '@/components/InkIcon';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
+import { DrawingFit } from '@/features/drawing/components/DrawingFit';
 import { RelayPromptChoices } from '@/features/room/components/RelayPromptChoices';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
@@ -23,7 +24,7 @@ import { TESTIDS } from '@/testids';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryDrawingImage } from './PictionaryDrawingImage';
-import { PictionaryTaskMedia, type PictionaryTaskViewProps } from './PictionaryTaskLayout';
+import type { PictionaryTaskViewProps } from './PictionaryTaskLayout';
 
 const PICTIONARY_OPENING_PROMPT_EXAMPLES = [
   '月球上的猫',
@@ -120,14 +121,14 @@ function PreviousDrawing({
 }) {
   return (
     <div className="pictionary-context-block">
-      <PictionaryTaskMedia>
+      <DrawingFit reference>
         <PictionaryDrawingImage
           roomCode={state.roomCode}
           entryId={entry.id}
           label="上一棒画作"
           controlledSeat={controlledSeat}
         />
-      </PictionaryTaskMedia>
+      </DrawingFit>
     </div>
   );
 }

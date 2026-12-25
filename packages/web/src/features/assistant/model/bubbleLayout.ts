@@ -25,11 +25,11 @@ export interface ScreenBounds {
   readonly safeLeft: number;
 }
 
-/** Start near the top of the page, not on the bottom-right lookup key. */
+/** Start and reset at the bottom right, inset from the safe area on both axes. */
 export function getDefaultPosition(screen: ScreenBounds): BubblePosition {
   return {
     x: screen.width - screen.safeRight - BUBBLE_SIZE - BUBBLE_MARGIN,
-    y: screen.safeTop + 2 * BUBBLE_SIZE,
+    y: screen.height - screen.safeBottom - BUBBLE_SIZE - BUBBLE_MARGIN,
   };
 }
 

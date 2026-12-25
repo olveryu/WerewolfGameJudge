@@ -4,6 +4,7 @@
  * Every way out continues the game (button, Escape), and the gate is not an alert-queue alert
  * because `useRoomAudioResume` blocks that queue while the gate is due.
  */
+import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
 import { ALERT_TEST_IDS, AlertDialog } from '@/components/AlertDialog';
 import type { RoomAudioResume } from '@/features/room/controllers/useRoomAudioResume';
 
@@ -30,11 +31,13 @@ const prompts = {
 };
 
 export function RoomAudioResumeDialog({
+  entryDrawing,
   recovery,
   visible,
   onContinue,
 }: {
   readonly recovery?: RoomAudioResume['recovery'];
+  readonly entryDrawing?: ActionDrawing;
   readonly visible: boolean;
   readonly onContinue: () => void;
 }) {
@@ -42,6 +45,10 @@ export function RoomAudioResumeDialog({
   return (
     <AlertDialog
       open={visible}
+      afterTitle={
+        entryDrawing &&
+        prompt === prompts.entry && <ActionArt name={entryDrawing} className="room-resume-art" />
+      }
       title={prompt.title}
       message={prompt.message}
       actions={{

@@ -4,15 +4,17 @@
  * by round and shows to every viewer; output is newest round first.
  */
 
-import type {
-  DecryptoCode,
-  DecryptoHistoryEntry,
-} from '@game-judge/game-engine/games/decrypto/public';
+import type { DecryptoHistoryEntry } from '@game-judge/game-engine/games/decrypto/public';
+
+import type { JournalComparisonModel } from '@/features/room/components/JournalComparison';
 
 import {
+  DECRYPTO_DIGIT_INDEXES,
+  DECRYPTO_TEAM_NAMES,
+  DECRYPTO_TEAM_TONES,
   type DecryptoCodeNumber,
-  type DecryptoRoundMarks,
   getDecryptoRoundMarks,
+  otherTeam,
   toCodeNumber,
 } from './decryptoTask';
 
@@ -25,15 +27,13 @@ export type DecryptoCluesByNumber = Readonly<
   Record<DecryptoCodeNumber, readonly DecryptoPastClue[]>
 >;
 
-const CLUE_INDEXES = [0, 1, 2] as const;
-
 /** One team's revealed clues per number, newest round first (the board's column order). */
 export function decryptoCluesByNumber(
   entries: readonly DecryptoHistoryEntry[],
 ): DecryptoCluesByNumber {
   const byNumber: Record<DecryptoCodeNumber, DecryptoPastClue[]> = { 1: [], 2: [], 3: [], 4: [] };
   for (const entry of entries.toReversed())
-    for (const index of CLUE_INDEXES)
+    for (const index of DECRYPTO_DIGIT_INDEXES)
       byNumber[toCodeNumber(entry.code[index], entry.round)].push({
         round: entry.round,
         clue: entry.clues[index],
@@ -41,30 +41,40 @@ export function decryptoCluesByNumber(
   return byNumber;
 }
 
-export interface DecryptoRoundRow {
-  readonly round: number;
-  /** The three clues in clue order, each with the number it really stood for. */
-  readonly clues: readonly { readonly number: DecryptoCodeNumber; readonly clue: string }[];
-  readonly decode: DecryptoCode;
-  /** Null in round 1, which has no interception. */
-  readonly intercept: DecryptoCode | null;
-  readonly marks: DecryptoRoundMarks;
-}
-
-/** One team's rounds, newest first, for the drawer's 每轮 list. */
-export function decryptoRoundRows(
-  entries: readonly DecryptoHistoryEntry[],
-): readonly DecryptoRoundRow[] {
+/** The note board reads newest first; the final report keeps chronological order. */
+export function decryptoRoundRows(entries: readonly DecryptoHistoryEntry[]) {
   return entries.toReversed().map((entry) => ({
     round: entry.round,
-    clues: CLUE_INDEXES.map((index) => ({
-      number: toCodeNumber(entry.code[index], entry.round),
-      clue: entry.clues[index],
-    })),
-    decode: entry.decode,
-    intercept: entry.intercept,
-    marks: getDecryptoRoundMarks(entry),
+    comparison: roundComparison(entry, `第 ${entry.round} 轮`),
   }));
+}
+
+/** Only completed history can supply a comparison, never a live secret code. */
+export function roundComparison(row: DecryptoHistoryEntry, title: string): JournalComparisonModel {
+  const { team } = row;
+  const { decode, intercept } = getDecryptoRoundMarks(row);
+  const guesses = intercept === null ? [decode] : [decode, intercept];
+  const verdict = decode.correct ? '解对' : '误解 +1';
+  return {
+    title,
+    tone: DECRYPTO_TEAM_TONES[team],
+    verdict: intercept?.correct ? `${verdict} · 被拦截` : verdict,
+    passed: decode.correct && !intercept?.correct,
+    subject: '线索',
+    reference: '正确密码',
+    answers: [
+      `${DECRYPTO_TEAM_NAMES[team]}解码`,
+      ...(intercept === null ? [] : [`${DECRYPTO_TEAM_NAMES[otherTeam(team)]}拦截`]),
+    ],
+    columns: DECRYPTO_DIGIT_INDEXES.map((index) => ({
+      subject: row.clues[index],
+      reference: String(toCodeNumber(row.code[index], row.round)),
+      answers: guesses.map(({ guess, wrong }) => ({
+        value: String(guess[index]),
+        correct: !wrong[index],
+      })),
+    })),
+  };
 }
 
 /** The number of revealed clues of one team: three per played round. */

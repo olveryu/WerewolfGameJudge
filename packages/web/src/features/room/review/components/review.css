@@ -221,6 +221,16 @@
   font-weight: var(--weight-bold);
 }
 
+.review-inline-player {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.review-line:has(.review-inline-player) > .review-tag:last-child {
+  margin-inline-start: auto;
+}
+
 .review-line {
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -321,6 +331,7 @@
 }
 
 .review-stat-value {
+  order: -1;
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);
@@ -517,6 +528,39 @@
   list-style: none;
 }
 
+.review-comparisons,
+.review-numbered {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-small);
+}
+
+.review-comparisons + .review-comparisons {
+  margin-block-start: var(--space-medium);
+}
+
+.review-numbered-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.review-numbered-item {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding-block: var(--space-tight);
+  border-bottom: var(--border-width-thick) solid currentColor;
+  background: linear-gradient(var(--tone-swatch-bg), transparent);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.review-numbered-item strong {
+  display: block;
+  font-size: var(--font-subtitle);
+}
+
 .review-timeline-step {
   position: relative;
   display: flex;
@@ -530,6 +574,28 @@
   bottom: 0;
   left: calc((var(--space-small) + var(--space-tight)) / 2);
   width: var(--border-width);
+  background: var(--report-divider);
+}
+
+.review-step-art {
+  flex: none;
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+}
+
+.review-timeline-step:has(.review-step-art)::before {
+  left: calc(var(--size-avatar-md) / 2);
+  top: var(--size-avatar-md);
+}
+
+.review-timeline-step:has(.review-step-art) .review-timeline-content {
+  padding: var(--space-small);
+  background: var(--surface-card-texture) var(--color-surface);
+  border-block-end: var(--border-width) dashed var(--report-divider);
+  justify-content: center;
+}
+
+.review-timeline-content .room-tally-bar {
   background: var(--report-divider);
 }
 
@@ -576,6 +642,11 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
+}
+
+.review-page[data-presentation='journal'] .review-score-row[data-winner='true'] {
+  background: linear-gradient(to right, var(--report-highlight-medal-bg), transparent);
+  color: var(--color-seal);
 }
 
 .review-rank {
@@ -631,6 +702,685 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   text-align: center;
+}
+
+/* The journal keeps the same block flow and ink on screen and in the poster. */
+.review-page[data-presentation='journal'][data-mode='export'] {
+  padding: var(--space-screen-h);
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--color-background) 70%, var(--report-background));
+}
+
+.review-page[data-presentation='journal'] .review-kicker {
+  border: 0;
+  padding: 0;
+  color: var(--tone-text, var(--color-seal));
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.review-page[data-presentation='journal'][data-mode='screen'] .review-body {
+  padding-inline: 0;
+}
+
+.review-page[data-presentation='journal'] .review-masthead:empty {
+  display: none;
+}
+
+.review-page[data-presentation='journal'] .review-hero {
+  position: relative;
+  isolation: isolate;
+  justify-content: center;
+  min-height: 128px;
+  gap: var(--space-tight);
+  padding: var(--space-small) min(35%, 10rem) var(--space-small)
+    calc(var(--space-small) + var(--space-tight));
+  background: color-mix(in srgb, var(--report-background) 92%, var(--color-warning));
+  box-shadow: var(--shadow-md);
+  overflow-wrap: anywhere;
+}
+
+.review-landscape {
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  mask-image: linear-gradient(to right, transparent, transparent 25%, currentColor 66%);
+  pointer-events: none;
+}
+
+.review-page[data-presentation='journal'] .review-hero::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 42%;
+  inset-block-start: 0;
+  width: 78px;
+  height: 18px;
+  background: var(--color-warning-a30);
+  transform: translateY(-50%) rotate(-5deg);
+}
+
+.review-page[data-presentation='journal'] .review-headline {
+  font-size: calc(var(--font-body) * 1.875);
+  line-height: var(--line-heading);
+  font-synthesis: none;
+}
+
+.review-page[data-presentation='journal'] .review-byline {
+  width: fit-content;
+  color: var(--color-text-secondary);
+}
+
+.review-page[data-presentation='journal'] .review-stats {
+  flex-wrap: wrap;
+  margin-block-start: calc(-1 * var(--space-small));
+  border: 0;
+  border-bottom: var(--border-width) solid var(--report-card-border);
+  border-radius: 0;
+}
+
+.review-page[data-presentation='journal'] :is(.review-section-title, .review-group-title) {
+  font: calc(var(--font-body) * 1.1875) var(--font-family-print);
+}
+
+.review-page[data-presentation='journal'] .review-stat {
+  flex-basis: 5em;
+  gap: var(--space-tight);
+}
+
+.review-page[data-presentation='journal'] .review-stat + .review-stat,
+.review-encounter .review-person + .review-person {
+  border-inline-start: var(--border-width) solid var(--report-divider);
+}
+
+.review-page[data-presentation='journal'] .review-stat-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  font-size: calc(var(--font-body) * 1.375);
+}
+
+.review-page[data-presentation='journal'] .review-stat:has(.journal-flag) {
+  flex-basis: 8em;
+}
+
+.review-page[data-presentation='journal'] .review-stat-value:has(.journal-flag) {
+  flex-wrap: wrap;
+  font: var(--font-secondary) / var(--line-secondary) var(--font-family-system);
+}
+
+.review-stat-art {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.review-section-art {
+  width: 31px;
+  height: 31px;
+}
+
+.review-page[data-presentation='journal'] .review-section-rule {
+  background: linear-gradient(to right, var(--color-text-secondary), transparent);
+}
+
+.review-page[data-presentation='journal'] .review-section + * {
+  margin-block-start: calc(-1 * var(--space-small));
+}
+
+.review-page[data-presentation='journal'] .review-roster-row {
+  gap: var(--space-small);
+  flex-wrap: wrap;
+  padding-block: var(--space-tight);
+  border-bottom-style: dashed;
+}
+
+.review-roster-art {
+  width: 46px;
+}
+
+.review-roster[data-columns='2']
+  .review-roster-row:has(.review-roster-art):has(.review-roster-status:empty) {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-tight);
+  border: var(--border-width) solid var(--report-divider);
+  margin-block-end: var(--space-small);
+  padding: var(--space-medium) var(--space-small);
+  background: var(--color-background);
+}
+
+.review-roster[data-columns='2']
+  .review-roster-row:has(.review-roster-art):has(.review-roster-status:empty)
+  > :first-child {
+  position: absolute;
+  inset-block-start: var(--space-micro);
+  inset-inline-start: var(--space-micro);
+}
+
+.review-roster[data-columns='2']
+  .review-roster-row:has(.review-roster-status:empty)
+  .review-roster-art {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 100%;
+}
+
+.review-roster-status:empty {
+  display: none;
+}
+
+.review-page[data-night-report][data-mode] {
+  --night-paper: color-mix(in srgb, var(--color-background), var(--report-background));
+  --night-brown: color-mix(in srgb, var(--color-warning-text), var(--color-text-secondary));
+  --night-inset: calc(var(--space-small) + var(--space-tight));
+  --night-row-gap: calc(var(--space-tight) + var(--space-micro));
+  --night-card-gap: calc(var(--space-small) + var(--space-micro));
+  --night-line-gap: var(--space-tight);
+  --line-night-label: calc(22 / 16);
+
+  background: var(--paper-texture)
+    color-mix(in srgb, var(--color-background) 85%, var(--report-background));
+  padding: var(--night-inset) var(--space-medium);
+}
+
+.review-page[data-night-report][data-mode='export'] {
+  background: color-mix(in srgb, var(--color-background) 67%, var(--report-background));
+  padding: var(--space-medium);
+}
+
+.review-page[data-night-report] .review-masthead {
+  padding: 0;
+}
+
+.review-page[data-night-report] .review-body {
+  padding: 0 0 var(--space-large);
+}
+
+.review-page[data-night-report] .review-footer {
+  line-height: var(--line-body);
+}
+
+.review-night-masthead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-small);
+  width: 100%;
+  font-size: var(--font-reveal-skill);
+  padding-block: var(--space-medium) var(--space-large);
+  color: var(--night-brown);
+}
+
+.review-night-masthead strong {
+  color: var(--report-text);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-body);
+}
+
+.review-page[data-night-report] .review-hero {
+  min-height: 124px;
+  background: var(--night-forest);
+  padding: var(--space-medium);
+}
+
+.review-page[data-night-report] .review-hero::before,
+.review-page[data-night-report] .review-timeline-step::before {
+  display: none;
+}
+
+.review-page[data-night-report] .review-hero .review-landscape {
+  object-position: center 41%;
+  mask-image: linear-gradient(
+    95deg,
+    transparent,
+    color-mix(in srgb, currentColor 20%, transparent) 41%,
+    currentColor
+  );
+}
+
+.review-page[data-night-report] .review-hero .review-kicker {
+  color: var(--night-forest-accent);
+}
+
+.review-page[data-night-report] .review-hero .review-headline {
+  color: var(--boot-splash-ink);
+  font-size: var(--font-reveal-title);
+  font-family: var(--font-family-system);
+}
+
+.review-page[data-night-report] .review-section {
+  min-block-size: calc(var(--size-icon-lg) + var(--space-micro));
+  margin-block: var(--night-inset);
+}
+
+.review-page[data-night-report] .review-section-title {
+  line-height: var(--line-caption);
+}
+
+.review-ordinal {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 25px;
+  rotate: -4deg;
+  color: var(--color-seal);
+  border: var(--border-width) solid;
+  font-weight: var(--weight-semibold);
+}
+
+.review-page[data-night-report] .review-timeline {
+  display: grid;
+  gap: var(--night-card-gap);
+  padding: 0;
+}
+
+.review-page[data-night-report] .review-timeline:first-of-type {
+  gap: var(--night-row-gap);
+  background-image: linear-gradient(var(--report-card-border), var(--report-card-border));
+  background-position: 21px center;
+  background-size: var(--border-width) 92%;
+  background-repeat: no-repeat;
+}
+
+.review-page[data-night-report] .review-timeline-step {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+}
+
+.review-page[data-night-report] .review-step-art,
+.review-step-badge {
+  width: 42px;
+  height: 42px;
+}
+
+.review-page[data-night-report] .review-step-art {
+  padding: var(--space-tight);
+  border: var(--border-width) solid var(--report-card-border);
+  border-radius: var(--radius-round);
+  background: var(--color-background);
+}
+
+.review-page[data-night-report] .review-timeline-step .review-timeline-content {
+  gap: var(--night-line-gap);
+  padding: var(--night-row-gap) 0;
+  border-bottom: var(--border-width) dashed var(--report-card-border);
+  background: none;
+}
+
+.review-page[data-night-report] .review-timeline-title {
+  font-size: var(--font-body);
+  color: var(--night-brown);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-night-label);
+  margin-block-end: var(--border-width-highlight);
+}
+
+.review-page[data-night-report] .review-line {
+  line-height: var(--line-secondary);
+  min-block-size: calc(var(--size-icon-md) + var(--space-micro));
+  overflow-wrap: anywhere;
+}
+
+.review-page[data-night-report] .review-sentence {
+  font-size: var(--font-reveal-skill-main);
+}
+
+.review-page[data-night-report='spectator'] .review-section::before {
+  content: '';
+  width: var(--space-small);
+  height: var(--space-small);
+  rotate: 45deg;
+  background: var(--color-seal);
+}
+
+.review-page[data-night-report='spectator']
+  .review-timeline:first-of-type
+  .review-timeline-content {
+  min-block-size: 66px;
+  gap: var(--space-tight);
+}
+
+.review-page[data-night-report='compact'] .review-timeline:first-of-type .review-timeline-content {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding-inline-end: var(--night-inset);
+}
+
+.review-page[data-night-report='compact'] .review-timeline:first-of-type .review-timeline-title {
+  flex: none;
+  max-width: 50%;
+  margin: 0;
+  line-height: var(--line-body);
+}
+
+.review-page[data-night-report='compact'] .review-timeline:first-of-type .review-sentence {
+  font-size: var(--font-body);
+  color: var(--night-forest);
+}
+
+.review-page[data-night-report='compact'] .review-timeline:first-of-type .review-toned {
+  color: inherit;
+}
+
+.review-page[data-night-report] .review-timeline-step:has(.review-landscape) {
+  isolation: isolate;
+  padding: calc(var(--night-row-gap) / 2);
+  background: var(--report-divider);
+}
+
+.review-page[data-night-report] .review-timeline-step .review-landscape {
+  mask-image: linear-gradient(to right, transparent, var(--color-primary-dark-a50));
+}
+
+.review-page[data-night-report] [data-summary] {
+  padding: var(--space-small) var(--night-inset);
+  background: linear-gradient(to right, var(--report-divider), var(--color-background));
+}
+
+.review-page[data-night-report] [data-summary] .review-timeline-title {
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  color: var(--night-forest);
+}
+
+.review-page[data-night-report] .review-timeline:not(:first-of-type) .review-timeline-content {
+  gap: var(--space-tight);
+}
+
+.review-page[data-night-report] [data-summary] small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  min-block-size: var(--font-subtitle);
+}
+
+.review-page[data-night-report] [data-summary] .review-line {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--size-icon-lg);
+}
+
+.review-page[data-night-report] [data-summary] .review-sentence {
+  font-size: var(--font-secondary);
+}
+
+.review-page[data-night-report] [data-ballot] {
+  display: block;
+  padding: var(--night-line-gap) var(--border-width);
+  background: var(--night-paper);
+}
+
+.review-page[data-night-report] [data-ballot] .review-timeline-content {
+  background: color-mix(in srgb, var(--color-surface) 85%, var(--color-background));
+  border: var(--border-width) solid var(--report-card-border);
+  padding: var(--night-card-gap) var(--night-inset);
+  box-shadow: var(--shadow-sm);
+}
+
+.review-page[data-night-report] [data-ballot] .review-timeline-title {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  padding-bottom: var(--night-row-gap);
+  border-bottom: var(--border-width) solid var(--report-divider);
+}
+
+.review-ballot-art {
+  width: 30px;
+  height: 30px;
+}
+
+.review-page[data-night-report] [data-ballot] .review-line {
+  gap: var(--night-row-gap);
+  padding-block: var(--night-line-gap);
+}
+
+.review-page[data-night-report] .review-timeline-content .room-tally-bar {
+  margin-block: var(--night-row-gap) var(--night-inset);
+  height: var(--space-small);
+}
+
+.review-page[data-night-report] .review-medal[data-size='roster'],
+.review-page[data-night-report] .review-medal[data-size='inline'][data-tone='neutral'] {
+  border-radius: 0;
+  background: var(--color-surface);
+  border-color: color-mix(in srgb, var(--report-card-border) 80%, var(--night-brown));
+  color: var(--color-text);
+  rotate: -3deg;
+}
+
+.review-page[data-night-report] .review-roster {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+}
+
+.review-page[data-night-report] .review-roster .review-roster-row:has(.review-roster-status:empty) {
+  display: grid;
+  position: relative;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: var(--space-micro) var(--night-line-gap);
+  margin: 0;
+  padding: var(--night-card-gap) var(--space-tight);
+  min-height: 82px;
+  background: color-mix(in srgb, var(--color-surface) 60%, var(--night-forest-paper));
+  border: var(--border-width) solid var(--report-card-border);
+}
+
+.review-page[data-night-report] .review-roster-row .review-medal {
+  position: absolute;
+  inset: 2px auto auto 2px;
+  z-index: var(--layer-raised);
+  font-size: var(--font-reveal-skill-main);
+}
+
+.review-page[data-night-report]
+  .review-roster[data-columns='2']
+  .review-roster-row
+  .review-roster-art {
+  width: 53px;
+  height: 56px;
+}
+
+.review-page[data-night-report] .review-roster-primary {
+  grid-column: 2;
+  font-size: var(--font-reveal-skill-main);
+  line-height: var(--line-body);
+  color: var(--color-text);
+}
+
+.review-page[data-night-report] .review-roster-identity {
+  grid-column: 2;
+}
+
+.review-page[data-night-report] .review-roster-primary:has(~ .review-roster-role) {
+  align-self: end;
+}
+
+.review-page[data-night-report] .review-roster-row .review-roster-role {
+  align-self: start;
+  font-size: var(--font-secondary);
+  line-height: var(--line-body);
+  font-weight: var(--weight-bold);
+  color: var(--report-text);
+}
+
+.review-page[data-night-report] .review-roster-row:has([data-tone='good']) .review-roster-role {
+  color: color-mix(in srgb, var(--color-villager-text) 60%, var(--night-forest));
+}
+
+.review-page[data-night-report] .review-roster-row:has([data-tone='evil']) .review-roster-role {
+  color: var(--color-wolf-text);
+}
+
+.review-roster-art + .review-roster-role {
+  flex-basis: 4.5em;
+  font-size: var(--font-body);
+  color: var(--color-text);
+}
+
+.review-page[data-presentation='journal'] .review-roster-primary {
+  min-width: 2em;
+}
+
+.review-page[data-presentation='journal'] .review-roster-status:not(:empty) {
+  background: var(--tone-swatch-bg);
+  padding: var(--space-tight) var(--space-small);
+  font: var(--font-body) var(--font-family-print);
+  transform: rotate(-2deg);
+}
+
+.review-page[data-presentation='journal'] .review-facts {
+  gap: 0;
+}
+
+.review-page[data-presentation='journal'] .review-fact {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  border-bottom: var(--border-width) dashed var(--color-border);
+  padding-block: var(--space-small);
+  min-height: 49px;
+}
+
+.review-page[data-presentation='journal'] .review-fact-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  width: auto;
+  color: var(--color-text);
+  font-size: var(--font-body);
+}
+
+.review-page[data-presentation='journal'] .review-fact-value,
+.review-fact-person {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+}
+
+.review-page[data-presentation='journal'] .review-fact-value {
+  justify-content: flex-end;
+  flex-basis: 11em;
+  font-weight: var(--weight-normal);
+  color: var(--color-text-secondary);
+}
+
+.review-page[data-presentation='journal'] .review-fact-value:has(.review-fact-person) {
+  justify-content: flex-start;
+}
+
+.review-fact-art {
+  width: 32px;
+}
+
+.review-counter {
+  padding: var(--space-tight) var(--space-small);
+  background: var(--color-team-a-ink);
+  color: var(--color-text-inverse);
+  outline: var(--border-width) solid var(--color-border);
+  outline-offset: calc(-1 * var(--space-micro));
+  transform: rotate(-3deg);
+  font-weight: var(--weight-bold);
+}
+
+.review-encounter {
+  text-align: center;
+}
+
+.review-encounter > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-block: var(--space-small);
+  margin-block-end: var(--space-medium);
+  border-bottom: var(--border-width) solid var(--report-divider);
+}
+
+.review-person {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-tight);
+}
+
+.review-person-art {
+  width: min(78px, 100%);
+}
+
+.review-person .journal-arrow {
+  font-size: calc(var(--font-hero) * 1.5);
+}
+
+.review-page[data-presentation='journal'] .review-group {
+  background: var(--paper-texture) var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.review-transfer {
+  margin-block-end: var(--space-medium);
+}
+
+.review-page[data-presentation='journal'] .review-group {
+  border: 0;
+  border-radius: 0;
+}
+
+.review-page[data-presentation='journal'] .review-group-rail {
+  display: none;
+}
+
+.review-page[data-presentation='journal'] .review-group-inner {
+  --slip-inset: calc(var(--space-small) + var(--space-tight));
+  padding: 0 var(--slip-inset) var(--slip-inset);
+  gap: var(--slip-inset);
+}
+
+.review-page[data-presentation='journal'] .review-group-header {
+  margin-inline: calc(-1 * var(--slip-inset));
+  padding: var(--space-small) var(--slip-inset);
+  color: var(--tone-text);
+  background: linear-gradient(to right, var(--tone-swatch-bg), transparent);
+}
+
+.review-page[data-presentation='journal'] .review-footnote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  padding-block-end: var(--space-small);
+  border-bottom: var(--border-width) dashed var(--color-border);
+}
+
+.review-cards {
+  display: flex;
+  gap: var(--space-small);
+  flex-wrap: wrap;
+  margin-inline-end: auto;
+}
+
+.review-cards .journal-card {
+  width: 36px;
+  height: 36px;
+}
+
+.review-cards .journal-card:nth-child(even) {
+  transform: rotate(3deg);
+}
+
+.review-page[data-presentation='journal'] .review-tag {
+  border: 0;
+  border-radius: 0;
+  font: calc(var(--font-body) * 0.9375) var(--font-family-print);
 }
 
 /* Export stage: mounted offscreen while a capture runs. */

@@ -1,6 +1,6 @@
 import {
   DRAWGUESS_ASSISTANT_PHASES,
-  type DrawGuessState,
+  type DrawGuessView,
   getDrawGuessUserSeat,
 } from '@game-judge/game-engine/games/drawguess/public';
 
@@ -9,7 +9,7 @@ import score from '@/assets/journal/score.svg';
 import { createRulesAssistant } from '@/features/assistant/model/createRulesAssistant';
 import { question } from '@/features/assistant/model/GameAssistant';
 
-export const drawguessAssistant = createRulesAssistant<DrawGuessState>({
+export const drawguessAssistant = createRulesAssistant<DrawGuessView>({
   title: '经典你画我猜助手',
   greeting: '可以问我画手限制、猜词和计分',
   phaseLabel: (state) => DRAWGUESS_ASSISTANT_PHASES[state.phase.kind],

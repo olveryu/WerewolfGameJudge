@@ -359,6 +359,9 @@
    * the sheen over a held bar, the failure tint and the light laid over the painted moon, mist
    * and eyes. */
   --boot-splash-ink: #ffffff;
+  --night-forest: #112f30;
+  --night-forest-accent: #efdbab;
+  --night-forest-paper: #fff5d9;
   --boot-splash-ink-muted: rgb(255 255 255 / 85%);
   --boot-splash-track: rgb(255 255 255 / 18%);
   --boot-splash-sheen: linear-gradient(

@@ -19,8 +19,10 @@ import { Disclosure } from '@/components/Disclosure';
 import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { RolePortrait } from '@/components/RolePortrait';
+import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
-import { FactionRoleList, FactionStatBadges } from '@/games/werewolf/components/FactionRoleList';
+import { createWerewolfBoardInfoSections } from '@/games/werewolf/boardRoles';
+import { FactionStatBadges } from '@/games/werewolf/components/FactionStatBadges';
 import { getKeyRoles } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
 
@@ -94,11 +96,11 @@ export function BoardCard({
       >
         <div className="board-card-expanded">
           <hr className="board-card-divider" />
-          <FactionRoleList
-            roles={template.roles}
-            showStats={false}
+          <BoardInfoContent
+            sections={createWerewolfBoardInfoSections(template.roles)}
+            footer={null}
             onRolePress={onRolePress}
-            fill="brush"
+            brush
           />
         </div>
         <div className="board-card-actions" data-layout={onSelect === undefined ? 'guide' : 'pair'}>

@@ -1,4 +1,7 @@
+import './FactionChip.css';
+
 import { Badge, type BadgeTone } from './Badge';
+import { Pressable } from './Pressable';
 
 /** A role name (optionally with ×count) as a badge in its group's tone; a button when it has an action. */
 export function FactionChip({
@@ -18,6 +21,18 @@ export function FactionChip({
   readonly showChevron?: boolean;
   readonly 'data-testid'?: string;
 }) {
+  if (fill === 'brush' && onPress && showChevron) {
+    return (
+      <Pressable onClick={onPress} data-testid={testId}>
+        <span className="faction-brush" data-faction={tone}>
+          {label}
+          <svg aria-hidden="true" viewBox="0 0 9 14" fill="currentColor">
+            <path d="M1 1Q2 0 3 1L8 6Q9 7 7 8L1 13Q0 12 1 11L5 7Z" />
+          </svg>
+        </span>
+      </Pressable>
+    );
+  }
   return (
     <Badge
       tone={tone}

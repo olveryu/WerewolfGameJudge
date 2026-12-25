@@ -5,6 +5,7 @@ import { type ReactNode, useId, useState } from 'react';
 
 import { GameFlowStrip, type RuleFlow } from '@/components/GameRules';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { formatRoomGameTitle, type RoomGameSetting } from '@/features/room/model/RoomGameSetting';
@@ -108,9 +109,12 @@ export function RoomGameSettings({
     <>
       {flow && <GameFlowStrip flow={flow} />}
       <dl className="room-game-summary-settings">
-        {settings.map(({ label, value }) => (
+        {settings.map(({ label, value, illustration }) => (
           <div className="room-game-summary-setting" key={label}>
-            <dt>{label}</dt>
+            <dt>
+              {illustration && <InkWash src={illustration} />}
+              {label}
+            </dt>
             <dd>{value}</dd>
           </div>
         ))}

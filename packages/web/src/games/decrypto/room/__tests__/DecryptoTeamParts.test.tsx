@@ -15,69 +15,49 @@ import {
 import { DecryptoHudTeams, DecryptoMeter } from '../DecryptoHudTeams';
 import { requireDecryptoPlayingView } from '../decryptoPlayingView';
 import { DecryptoScoreTable } from '../DecryptoScoreTable';
-import { DecryptoTeamCard } from '../DecryptoTeamCard';
+import { DecryptoStatusStrip } from '../DecryptoTeamCard';
 
 function spectatorView(state = buildDecryptoSecondRoundTestGame(buildDecryptoTestLobby())) {
   const viewModel = getDecryptoViewModel(state, null);
   return {
     view: requireDecryptoPlayingView(toDecryptoTestView(state), viewModel.game),
-    seats: viewModel.seats,
+    roster: state.roster,
   };
 }
 
-describe('DecryptoTeamCard', () => {
-  it('lists the team’s seats in order with the encryptor marked, then the status line', () => {
-    const { view, seats } = spectatorView();
-    render(<DecryptoTeamCard view={view} team="blue" seats={seats} />);
-    const card = screen.getByRole('article', { name: '蓝队' });
-    const members = Object.entries(view.game.assignments)
-      .filter(([, team]) => team === 'blue')
-      .map(([seat]) => Number(seat))
-      .toSorted((left, right) => left - right);
-    const items = within(card).getAllByRole('listitem');
-    expect(items).toHaveLength(members.length);
-    for (const [index, seat] of members.entries()) {
-      const name = seats.find((candidate) => candidate.seat === seat)?.displayName;
-      expect(items[index]).toHaveAccessibleName(
-        `${seat + 1} 号 ${name}${view.encryptors.blue === seat ? '，出题人' : ''}`,
-      );
-    }
-    expect(card.querySelectorAll('[data-encryptor]')).toHaveLength(1);
-    expect(card).toHaveTextContent('写线索中');
+describe('DecryptoStatusStrip', () => {
+  it('pairs each team with its public writer seat and progress', () => {
+    const { view, roster } = spectatorView();
+    render(<DecryptoStatusStrip view={view} roster={roster} />);
+    const strip = screen.getByRole('list', { name: '两队进度' });
+    const items = within(strip).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent(`蓝队${view.encryptors.blue + 1} 号出题人写线索中`);
+    expect(items[1]).toHaveTextContent(`紫队${view.encryptors.purple + 1} 号出题人写线索中`);
   });
 
   it('follows the step: clues handed in, then decoding', () => {
     const clues = submitDecryptoTestClues(
       prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),
     );
-    const { view, seats } = spectatorView(clues);
-    render(<DecryptoTeamCard view={view} team="purple" seats={seats} />);
-    expect(screen.getByRole('article', { name: '紫队' })).toHaveTextContent('解码中');
+    const { view, roster } = spectatorView(clues);
+    render(<DecryptoStatusStrip view={view} roster={roster} />);
+    expect(screen.getAllByText('解码中')).toHaveLength(2);
   });
 
   it('fails fast on a team seat without a seated player', () => {
-    const { view, seats } = spectatorView();
-    const missing = Number(
-      Object.entries(view.game.assignments).find(([, team]) => team === 'purple')?.[0],
-    );
+    const { view, roster } = spectatorView();
+    const missing = view.encryptors.purple;
     expect(() =>
-      render(
-        <DecryptoTeamCard
-          view={view}
-          team="purple"
-          seats={seats.filter((seat) => seat.seat !== missing)}
-        />,
-      ),
-    ).toThrow(`[FAIL-FAST] Decrypto purple seat ${missing} has no seated player`);
+      render(<DecryptoStatusStrip view={view} roster={{ ...roster, [missing]: null }} />),
+    ).toThrow(`[FAIL-FAST] Decrypto seat ${missing} has no seated player`);
   });
 });
 
 describe('DecryptoMeter', () => {
-  it('draws one cell per mark up to the limit, the scored ones on', () => {
-    const { container } = render(<DecryptoMeter kind="intercept" count={1} />);
-    const cells = container.querySelectorAll('.decrypto-meter-cell');
-    expect(cells).toHaveLength(DECRYPTO_MARK_LIMIT);
-    expect([...cells].filter((cell) => cell.hasAttribute('data-on'))).toHaveLength(1);
+  it('keeps a compact visual count distinct from the spoken team totals', () => {
+    const { container } = render(<DecryptoMeter compact kind="intercept" count={1} />);
+    expect(container).toHaveTextContent('拦1');
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
   });
 

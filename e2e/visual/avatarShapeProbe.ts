@@ -256,8 +256,35 @@ export async function expectPageArtDecoded(page: Page, expectAvatars: boolean): 
     // Keyed by entry, not src: two avatars may share a source and must each be awaited.
     const pending = new Set(sources);
     const broken: BrokenAvatarArt[] = [];
+    // WebKit can abort decode when a visible lazy portrait starts its deferred request.
+    // Keep it in the same timed pending set until the request and decode both finish.
+    async function decode(image: HTMLImageElement): Promise<void> {
+      if (image.loading === 'lazy' && !image.complete) {
+        await new Promise<void>((resolve, reject) => {
+          const controller = new AbortController();
+          const options = { signal: controller.signal };
+          image.addEventListener(
+            'load',
+            () => {
+              controller.abort();
+              resolve();
+            },
+            options,
+          );
+          image.addEventListener(
+            'error',
+            () => {
+              controller.abort();
+              reject(new Error('Lazy image failed to load'));
+            },
+            options,
+          );
+        });
+      }
+      await image.decode();
+    }
     for (const entry of sources) {
-      entry.image.decode().then(
+      decode(entry.image).then(
         () => pending.delete(entry),
         (error: unknown) => {
           broken.push({ src: entry.src, error: String(error) });

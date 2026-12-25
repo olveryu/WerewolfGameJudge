@@ -97,6 +97,35 @@ Keep faction, team, ballot, rarity and drawing colours true. Use a black brush k
 paper and a vermilion key on a dark reveal. A thin brush annotation and a directional
 arrow distinguish open from closed without competing with the art.
 
+### Reuse in game mockups
+
+Before drawing a screen, identify the player's question and the production component that
+answers it. Show the existing shell, controls and overlays in the mockup. Mark proposed
+extensions separately from existing behaviour. A static approximation is not a new
+specification for a shared control.
+
+Mockups express design intent, information hierarchy and visual direction. They do not prescribe
+implementation. Judge differences by their effect on the user, not their size. Even a visibly
+different layout can be appropriate when it preserves that intent and respects the design
+system, established interactions, accessibility and required business information.
+
+Explain conflicts and recommend a resolution. Correct the mockup rather than hiding required
+content or adding a one-off control just to match it. If the design reveals a genuine gap,
+evaluate a shared improvement and its impact on existing consumers. Before changing an
+explicitly approved decision, follow [visual approval](../packages/web/AGENTS.md#visual-approval).
+Verify real content, focus, scrolling and touch targets at narrow widths.
+
+Give each game a recognisable object that explains play. For example, show how a vote
+connects a drawing to an answer and who scores. Before reveal, keep the answers anonymous;
+use an explicitly labelled example to teach scoring. A recoloured list, a different heading
+or a decorative illustration alone does not explain that relationship.
+
+Review the populated guide, roster, secondary actions, waiting, spectator and failure
+states, results, review and export alongside the main task where applicable. For each,
+check that the viewer can identify the current state, the next action or reason to wait,
+and the relevant people or outcome without relying on the background. Keep shared
+confirmations familiar; do not invent a themed variant for each game.
+
 ### Screen coverage
 
 On a phone, show each fact once. Prefer a short illustrated cue beside the task over a
@@ -443,6 +472,12 @@ framing, and the surrounding paper stays quiet.
   status strips. Keep long instructions intact and allow them to wrap; voting strips show
   submitted counts and pending seat numbers without revealing ballots. Once everyone submits,
   show the pending reveal and any available countdown instead of an empty seat list.
+- **Avalon:** the flag heads the current proposal. Pair the leader's public portrait
+  with the required spaces, then the confirmed seat numbers. Never show local picks on
+  the board. Use the same public portraits for the picker, team and public ballot rows.
+  Keep the record and review tall enough to read a round or the five-seat roster.
+  Use the landscape result, roster and mission timeline in both the review and shared image.
+  Secret mission cards are totals only, never attributed to individual players.
 - **Secret Hitler match record:** reuse the Avalon record's paper cards and navigation styling.
   Keep government ballots, policies and presidential actions distinct; do not infer a combined
   chronology or reveal individual secret votes.
@@ -629,7 +664,14 @@ framing, and the surrounding paper stays quiet.
   configuration (art follows the chosen variant, not the slot key), rules, lobby, first night,
   dawn, sheriff and review. The export ticket uses flat ivory to avoid seams. Check split rooms,
   seat pagination, identity privacy and the unchanged special stages.
-- **Later game-specific review:** Avalon, Secret Hitler, Decrypto, DrawBluff, DrawGuess, FibKing,
+- **Role encyclopedias:** use the same three-column portrait grid at ordinary phone width
+  in the standalone and room guides for Werewolf and Avalon. This does not change the four-seat row.
+- **Avalon and Decrypto, awaiting visual acceptance:** public records and the exported journal
+  share the same information hierarchy. Avalon separates proposal votes from anonymous mission
+  totals. Decrypto compares answers in clue order, never by sorting the code. Only settled history
+  supplies comparison cards; live answers remain gated by their reveal steps. Team sheets use
+  public portraits and flags, not private keywords or guesses.
+- **Later game-specific review:** Secret Hitler, DrawBluff, DrawGuess, FibKing,
   Forehead, Pictionary, SpotMatch, StoryRelay, Undercover and Toolbox.
 - **Later product review:** guides, settings and audio, account and history, appearance, unlocks,
   gacha and shard exchange, feedback, errors and WeChat shell. These already inherit the
@@ -903,15 +945,16 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   inverse text colour under it instead of taking a colour prop.
 - **Drawing reactions.** `DrawingReactionChips` (`features/drawing/components/`) is the only
   flower/egg/tomato chip group. Every chip shows the gift and is named 「送X」 for assistive
-  technology: `compact` chips show the gift alone and share a row with other content; `regular`
-  chips show the icon and the gift on their own row. A chip's text and name stay the same after sending: a sent reaction shows only as
-  `aria-pressed` with the pressed look, and every key is disabled; no rule or feedback sentence
-  goes beside the chips. Each chip carries its reaction's `Chip` hue (flower success, egg warning,
-  tomato error): at rest the chip is neutral with a hued icon; disabled, the sent chip keeps its
+  technology. Use the same watercolor paintings on keys, in flight and beside totals. `compact`
+  puts the caption below the painting, `regular` beside it. Neither drops the painting.
+  A chip's text and name stay the same after sending: a sent reaction shows `aria-pressed` and
+  a vermilion circle, and every key is disabled; no rule or feedback sentence goes beside the
+  chips. Each chip carries its reaction's `Chip` hue (flower success, egg warning,
+  tomato error): at rest the chip is neutral; disabled, the sent chip keeps its
   hue at full strength and every other chip lies flat (no fill, edge, shadow or texture, muted),
   which is also how all three look to a viewer who cannot react. The game owns who may react, the command and the
-  recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's
-  row, or regular chips alone.
+  recipient. `DrawingReactionPicker` pairs the three paintings with the latest guesses below
+  the canvas, sharing a line only when needed for height and the entry is still readable.
 - **Artist caption.** The row naming who drew the picture on screen (brush, seat dot, name,
   the game's suffix such as 「的画」, an optional trailing slot for compact reaction chips) is
   `DrawingArtistCaption` (`features/drawing/components/`). The caption takes its natural height:
@@ -1442,7 +1485,7 @@ their own private information, never a controlled seat's. Changing between those
 ends the current request and switches to a separate conversation, including saved history.
 The paper seal starts near the upper right. A tap opens the shared reading panel with the
 game cover, illustrated questions and a pinned composer. A conversation replaces the prompts.
-Drag the seal or use the arrow keys; its position and visibility persist per user. The room
+Drag the seal or use the arrow keys; each user retains their own position and visibility settings. The room
 menu always opens the same window without adding a sixth lookup key. Its settings offer left,
 right, reset and hide/restore. Its only bound is the screen's safe area;
 no other surface (the action zone, the keyboard, a sheet) moves it.
@@ -1587,9 +1630,12 @@ state).
 - **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
   the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
   guess log) and the footer in the side column. Each canvas fits its box at 4:3
-  (`features/drawing/components/drawingFit`). The split arrangement is the only side-by-side
+  (`features/drawing/components/DrawingFit`). The split arrangement is the only side-by-side
   room layout: in the column arrangement a canvas task is one column at any width, the canvas over its
   footer (DrawGuess: the latest two guesses and the log's count, opening the full log).
+  Keep the prompt, painting and tools together. When width limits the painting, share the
+  spare height above the group and below its tools; the submit key or composer stays pinned.
+  When height limits it, shrink the sheet proportionally, never the controls or the type.
   The shared canvas column grows up to 960px. Text tasks stay in a 430px reading column
   unless a wider content cap is supplied. Games supply content, not window measurements.
 

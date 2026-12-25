@@ -11,6 +11,7 @@ import {
 import { fireEvent, render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { wholeText } from '@/test-utils/wholeText';
 
 import { AvalonHistoryOverlay } from '../AvalonHistoryOverlay';
@@ -117,18 +118,13 @@ function renderOverlay(
 ) {
   return render(
     <AvalonHistoryOverlay
+      seatSource={seatSource([0, 1, 2, 3, 4].map((seat) => seatViewModel(seat)))}
       open
       onExitComplete={() => undefined}
       viewModel={{ ...historyViewModel(roundHistory), ...overrides }}
       onClose={() => undefined}
     />,
   );
-}
-
-/** The tally wraps its number in `<strong>`, so match the whole count element's text. */
-function voteCountText(text: string) {
-  return (_content: string, element: Element | null) =>
-    element?.classList.contains('avalon-vote-count') === true && element.textContent === text;
 }
 
 describe('AvalonHistoryOverlay', () => {
@@ -154,22 +150,17 @@ describe('AvalonHistoryOverlay', () => {
   });
 
   it('renders the settled quest banner, adopted card, and collapsed rejected proposal', () => {
-    const { getByLabelText, getByTestId, getByText, queryByText } = renderOverlay([settledRound]);
+    const { getByTestId, getByText, queryByText } = renderOverlay([settledRound]);
     expect(getByText('任务一 · 成功')).toBeTruthy();
-    expect(getByText('任务出牌结果（出了什么牌不公开）')).toBeTruthy();
-    expect(getByText('成功牌')).toBeTruthy();
-    expect(getByText('×2')).toBeTruthy();
-    expect(getByText('失败牌')).toBeTruthy();
-    expect(getByText('×0')).toBeTruthy();
-    // 标签与计数绑在同一节点上断言：计数挂错牌面（成功牌挂失败数）时抓得到。
-    expect(getByLabelText('成功牌 2 张')).toBeTruthy();
-    expect(getByLabelText('失败牌 0 张')).toBeTruthy();
+    expect(getByText('只公开总数，不公开出牌人')).toBeTruthy();
+    expect(getByText('2 张成功牌，0 张失败牌')).toBeTruthy();
     expect(queryByText(/成功票|失败票/)).toBeNull();
 
     const adopted = within(getByTestId('avalon-history-proposal-1-2'));
-    expect(adopted.getByText('通过 · 采用')).toBeTruthy();
-    expect(adopted.getByText(voteCountText('赞成 4'))).toBeTruthy();
-    expect(adopted.getByText(voteCountText('反对 1'))).toBeTruthy();
+    expect(adopted.getByText('通过')).toBeTruthy();
+    expect(adopted.getByText('赞成 4')).toBeTruthy();
+    expect(adopted.getByText('反对 1')).toBeTruthy();
+    expect(adopted.getAllByRole('img', { name: '头像' })).toHaveLength(5);
     expect(adopted.getByLabelText('1号，赞成')).toBeTruthy();
     expect(adopted.getByLabelText('2号，赞成')).toBeTruthy();
     expect(adopted.getByLabelText('3号，赞成')).toBeTruthy();
@@ -178,11 +169,17 @@ describe('AvalonHistoryOverlay', () => {
 
     const rejected = within(getByTestId('avalon-history-proposal-1-1'));
     expect(rejected.getByText('否决')).toBeTruthy();
-    expect(rejected.getByText('赞成 2 · 反对 3')).toBeTruthy();
+    expect(rejected.getByText('赞成 2')).toBeTruthy();
+    expect(rejected.getByText('反对 3')).toBeTruthy();
     // The ballots fold behind the summary (native details: in the DOM, shown once open).
     const rejectedHead = getByTestId('avalon-history-proposal-1-1-toggle');
     expect(rejectedHead.parentElement).not.toHaveAttribute('open');
     fireEvent.click(rejectedHead);
+    expect(rejectedHead.parentElement).toHaveAttribute('open');
+    const adoptedHead = getByTestId('avalon-history-proposal-1-2-toggle');
+    expect(adoptedHead.parentElement).toHaveAttribute('open');
+    fireEvent.click(adoptedHead);
+    expect(adoptedHead.parentElement).not.toHaveAttribute('open');
     expect(rejectedHead.parentElement).toHaveAttribute('open');
     expect(rejected.getByLabelText('1号，赞成')).toBeTruthy();
     expect(rejected.getByLabelText('2号，反对')).toBeTruthy();
@@ -203,14 +200,12 @@ describe('AvalonHistoryOverlay', () => {
       questProgress: null,
       currentProposal: null,
     };
-    const { getByLabelText, getByTestId } = renderOverlay([failedRound]);
+    const { getByText, getByTestId } = renderOverlay([failedRound]);
     expect(getByTestId('avalon-history-track-round-1')).toHaveAttribute(
       'aria-label',
       '任务一，失败',
     );
-    // 失败轮里两张牌计数均为 1：标签↔计数互换即挂。
-    expect(getByLabelText('成功牌 1 张')).toBeTruthy();
-    expect(getByLabelText('失败牌 1 张')).toBeTruthy();
+    expect(getByText('1 张成功牌，1 张失败牌')).toBeTruthy();
   });
 
   it('keeps the leader out of the team row when the leader is not a team member', () => {
@@ -261,8 +256,22 @@ describe('AvalonHistoryOverlay', () => {
     // 被采用卡与被否决行都直接给静态说明；暗投被否决行没有“展开逐人票”切换。
     expect(getAllByText('暗投模式不公布逐人票')).toHaveLength(2);
     expect(queryByTestId('avalon-history-proposal-1-1-toggle')).toBeNull();
+    expect(queryByTestId('avalon-history-proposal-1-2-toggle')).toBeNull();
     expect(queryByLabelText('1号，赞成')).toBeNull();
     expect(queryByLabelText('2号，反对')).toBeNull();
+  });
+
+  it('never presents a ballot or invented tally for automatic approval', () => {
+    const { getByTestId } = renderOverlay([
+      {
+        ...settledRound,
+        proposals: [{ ...settledRound.proposals[1]!, automatic: true, ballots: null }],
+      },
+    ]);
+    const entry = within(getByTestId('avalon-history-proposal-1-1'));
+    expect(entry.getByText('自动通过')).toBeTruthy();
+    expect(entry.queryByText(/赞成|反对|暗投/)).toBeNull();
+    expect(entry.queryByTestId('avalon-history-proposal-1-1-toggle')).toBeNull();
   });
 
   it('shows only progress and the viewer ballot for the open proposal', () => {
@@ -341,7 +350,7 @@ describe('AvalonHistoryOverlay', () => {
     expect(queryByText('未发生（提前刺杀打断）')).toBeNull();
   });
 
-  it('shows the config line in the header', () => {
+  it('keeps the config and team sizes available after the record', () => {
     const { getByText, getByRole } = renderOverlay([settledRound], { voteMode: 'secret' });
     expect(getByText('投票暗投 · 最多组队 5 次')).toBeVisible();
     expect(getByRole('list', { name: '任务人数' })).toHaveTextContent(
@@ -387,9 +396,10 @@ describe('AvalonHistoryOverlay', () => {
       ladyHistory: [{ afterRound: 2, holderSeat: 1, targetSeat: 3 }],
       questResults: ['success', 'success'],
     });
-    expect(getByTestId('avalon-history-round-lake-2')).toBeTruthy();
-    expect(getByText('2 号查验了 4 号')).toBeTruthy();
-    expect(getByText('→ 新持有人 4 号')).toBeTruthy();
+    const lake = within(getByTestId('avalon-history-round-lake-2'));
+    const diagram = lake.getByRole('group', { name: '2 号查验了 4 号' });
+    expect(diagram).toHaveTextContent(/玩家2原持有人.*查验并移交.*玩家4新持有人/);
+    expect(getByText('查验结果仅当时的持有人可见')).toBeVisible();
     expect(queryByText(/好人|坏人/)).toBeNull();
   });
 
@@ -414,7 +424,8 @@ describe('AvalonHistoryOverlay', () => {
     });
     expect(getByText('1 号查验进行中')).toBeTruthy();
     // 进行中不写被选目标：token 尚未移交，目标尚未公开。
-    expect(queryByText(/查验了/)).toBeNull();
+    expect(queryByText('新持有人')).toBeNull();
+    expect(queryByText('玩家4')).toBeNull();
   });
 
   it('marks an ended unoccurred lake check as not happened', () => {
