@@ -27,9 +27,12 @@ import {
 
 /** A frame that violates the realtime wire contract. */
 export class RealtimeProtocolError extends Error {
+  readonly contractMismatch: boolean;
+
   constructor(label: string, issue: z.ZodError) {
     super(`${label} is malformed:\n${z.prettifyError(issue)}`, { cause: issue });
     this.name = 'RealtimeProtocolError';
+    this.contractMismatch = issue.issues.some(({ path }) => path[0] === 'contract');
   }
 }
 
@@ -43,8 +46,13 @@ const commandResultHeaderSchema = z.strictObject({ commandId: commandIdSchema })
 
 // ─── Client → Server ────────────────────────────────────────────────────────────────────────────
 
+/** Bump for incompatible room command or snapshot changes, not for each deployment. */
+export const ROOM_CONTRACT_VERSION = 1;
+const contract = z.literal(ROOM_CONTRACT_VERSION);
+
 const syncFrameSchema = z.strictObject({
   type: z.literal('SYNC'),
+  contract,
   requestId: requestIdSchema,
   /** Revision the client already holds, or null when it has no snapshot yet. */
   knownRevision: revisionSchema.nullable(),
@@ -56,6 +64,7 @@ export const controlledSeatSchema = z.number().int().nonnegative().nullable();
 
 const commandFrameSchema = z.strictObject({
   type: z.literal('COMMAND'),
+  contract,
   commandId: commandIdSchema,
   roomCode: roomCodeSchema,
   command: roomCommandPayloadSchema,
@@ -248,7 +257,12 @@ function build<T>(label: string, schema: z.ZodType<T>, value: unknown): T {
 }
 
 export function createSyncFrame(requestId: string, knownRevision: number | null): SyncFrame {
-  return build('SyncFrame', syncFrameSchema, { type: 'SYNC', requestId, knownRevision });
+  return build('SyncFrame', syncFrameSchema, {
+    type: 'SYNC',
+    contract: ROOM_CONTRACT_VERSION,
+    requestId,
+    knownRevision,
+  });
 }
 
 export function createCommandFrame(
@@ -259,6 +273,7 @@ export function createCommandFrame(
 ): CommandFrame {
   return build('CommandFrame', commandFrameSchema, {
     type: 'COMMAND',
+    contract: ROOM_CONTRACT_VERSION,
     commandId,
     roomCode,
     command,

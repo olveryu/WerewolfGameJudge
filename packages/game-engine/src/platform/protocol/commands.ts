@@ -1,5 +1,22 @@
 /** Canonical commands shared by every seated room game. */
 
+/** Public diagnostic vocabulary. Never expose a game's private action names. */
+export const ROOM_COMMAND_KINDS = [
+  'seat.take',
+  'seat.leave',
+  'seat.clear',
+  'seat.kick',
+  'seat.fillBots',
+  'profile.update',
+  'roles.assign',
+  'role.viewed',
+  'game.begin',
+  'game.restart',
+  'audio.ack',
+  'step.submit',
+  'other',
+] as const;
+
 export type RoomSeatCommand<TProfile> =
   | {
       readonly type: 'room.seat.take';

@@ -421,11 +421,45 @@ describe('GameRoom command receipts', () => {
         ...context,
         decision: 'rejected',
         outcome: 'conflict',
+        commandKind: 'seat.take',
+        rejectionCode: 'command_id_conflict',
         userId: 'host-1',
       }),
     ]);
     // The sender is named for the admin diagnosis; the command's content never is.
-    expect(lines.join('')).not.toMatch(/private-name|seat|creation-1|commandType/i);
+    expect(lines.join('')).not.toMatch(/private-name|"seat"|creation-1|commandType/i);
+  });
+
+  it('classifies a rejected deal and its replay without copying arbitrary command names or payloads', async ({
+    onTestFinished,
+  }) => {
+    const stub = getStub();
+    await initialize(stub);
+    const info = vi.spyOn(console, 'info');
+    onTestFinished(() => info.mockRestore());
+    const deal = {
+      ...roomIdentity(stub),
+      controlledSeat: null,
+      commandId: crypto.randomUUID(),
+      actorUserId: 'host-1',
+      command: { type: 'werewolf.roles.assign', extra: 'private-input' },
+    };
+    await stub.dispatchUserCommand(deal);
+    await stub.dispatchUserCommand(deal);
+    await stub.dispatchUserCommand({
+      ...deal,
+      commandId: crypto.randomUUID(),
+      command: { type: 'werewolf.private-input' },
+    });
+    const lines = info.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.includes('room command decided'));
+    expect(lines.join('')).not.toContain('private-input');
+    expect(lines.map((line): unknown => JSON.parse(line))).toMatchObject([
+      { commandKind: 'roles.assign', rejectionCode: 'VALIDATION_ERROR', isReplay: false },
+      { commandKind: 'roles.assign', rejectionCode: 'VALIDATION_ERROR', isReplay: true },
+      { commandKind: 'other', rejectionCode: 'VALIDATION_ERROR' },
+    ]);
   });
 
   it('serializes two seat moves started in one event before either transaction runs', async () => {

@@ -17,7 +17,7 @@ import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/c
 import { DurableObject } from 'cloudflare:workers';
 
 import type { Env } from '../../env';
-import { publicCommandId } from '../commands/commandDiagnostics';
+import { publicCommandId, rejectionFacts } from '../commands/commandDiagnostics';
 import { type CommandDispatch, CommandPipeline } from '../commands/CommandPipeline';
 import { EffectOutbox, OUTBOX_MAX_ATTEMPTS } from '../commands/EffectOutbox';
 import { RoomStateStore } from '../commands/RoomStateStore';
@@ -435,19 +435,23 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         userId: command.actor.kind === 'user' ? command.actor.userId : undefined,
       });
     } else {
-      this.#afterDecision(dispatch);
+      this.#afterDecision(dispatch, command.command);
     }
     return dispatch;
   }
 
   /** Called only after storage.transaction resolves, including effect and terminal commands. */
-  #afterDecision(dispatch: Extract<CommandDispatch, { kind: 'decided' }>): void {
+  #afterDecision(dispatch: Extract<CommandDispatch, { kind: 'decided' }>, command?: unknown): void {
     const { result, isReplay, shouldBroadcast, diagnostic } = dispatch;
     const { quietSuccess, ...context } = diagnostic;
     const roomId = this.ctx.id.toString();
     if (!quietSuccess) {
+      const decision = result.kind === 'committed' ? result.outcome : result;
       log.info('room command decided', {
         ...context,
+        ...(context.source === 'user' && decision.kind !== 'success'
+          ? rejectionFacts(context.gameType, command, decision.reason)
+          : {}),
         roomId,
         isReplay,
         decision: result.kind,

@@ -48,6 +48,7 @@ it('reports remote log failures without interrupting room commands', () => {
 });
 
 it('sends searchable checkpoints without serializing the supplied room or command', () => {
+  vi.stubEnv('VITE_ROOM_BUILD', '123456abcdef');
   const room = { roomCode: '1234', roomId: 'instance', gameType: 'test', userId: 'private' };
   const event = {
     type: 'room.command.settled',
@@ -68,6 +69,7 @@ it('sends searchable checkpoints without serializing the supplied room or comman
   };
   expect(sentryLogger.info).toHaveBeenLastCalledWith('[RoomDiagnostics] room.command.settled', {
     ...expected,
+    clientBuild: '123456abcdef',
     module: 'RoomDiagnostics',
   });
 });

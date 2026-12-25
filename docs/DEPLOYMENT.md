@@ -109,6 +109,10 @@ Never join reused codes or assume that browser clocks agree.
 
 1. In **Sentry → Logs**, query `roomCode:1234 module:RoomDiagnostics`. Use `event`
    for checkpoints and `commandId` for a particular attempt and its replays.
+   `clientBuild` identifies the CI build by its first 12 commit digits; it can be
+   absent on historical or local logs. Select numeric and boolean attributes by
+   type (`tags[revision,number]`, `tags[visible,boolean]`), not as bare string fields.
+   Missing visibility is unknown, not a background transition.
    `room.sync.completed` describes an applied sync, not every broadcast. Compare
    revisions with subsequent `room.action.ready` or `room.action.blocked`. These
    describe task eligibility, not visibility to a human. **玩家操作排查** in the same
@@ -141,6 +145,11 @@ Never join reused codes or assume that browser clocks agree.
    `roomCode = "1234"` and narrow by `commandId` for a public command. Distinguish
    replay from a new decision, `domainRejected` from success, and delivery to a socket
    from application by a browser. For abnormal closes use `roomCode = "1234" AND code = 1006`.
+   Check `room protocol mismatch` for stale pages (terminal 1002; refresh the page).
+   On a refused user command, `commandKind` and `rejectionCode` are allowlisted
+   categories; `other` deliberately hides unknown or private values. Do not infer
+   a specific action from it. For incompatible wire changes bump the shared
+   [room contract](realtime-link-redesign.md#31-共享协议-v3) and deploy Worker before Web.
 
 #### Coordinated room and diagnostics cutover
 

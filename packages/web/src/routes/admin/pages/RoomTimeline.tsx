@@ -643,6 +643,9 @@ function RowDetails({
         if (row.taskId !== undefined) facts.push(['任务 ID', row.taskId]);
         if (row.roomId != null) facts.push(['房间实例', row.roomId]);
         if (row.outcome != null) facts.push(['结果', outcomeName(row.outcome)]);
+        if (row.clientBuild) facts.push(['前端构建', row.clientBuild]);
+        if (row.commandKind) facts.push(['命令类别', row.commandKind]);
+        if (row.rejectionCode) facts.push(['拒绝原因码', row.rejectionCode]);
         if (row.code !== undefined) facts.push(['关闭码', String(row.code)]);
         if (row.revision != null) facts.push(['版本', String(row.revision)]);
         if (row.audioBatchId != null) facts.push(['语音批次', String(row.audioBatchId)]);

@@ -37,6 +37,7 @@ const EMPTY = reading([]);
 describe('isAnomaly', () => {
   it.each<[string, RoomCheckpoint]>([
     ['an abnormal close (1006)', row('room.socket.closed', { code: 1006 })],
+    ['a stale client', row('room.protocol.mismatch')],
     ['an action blocked by being offline', row('room.action.blocked', { reason: 'offline' })],
     ['a replayed command', row('room.command.replayed')],
     ['a throttled command', row('room.command.throttled')],
@@ -88,6 +89,9 @@ describe('headline', () => {
     expect(isAnomaly(row('room.audio.recovered'))).toBe(false);
   });
   it('names the fact that matters, in Chinese, and keeps an unknown code as recorded', () => {
+    expect(headline(row('room.visibility.changed'))).toBe('页面可见性未知');
+    expect(headline(row('room.visibility.changed', { visible: false }))).toBe('切到后台');
+    expect(headline(row('room.protocol.mismatch'))).toContain('刷新页面');
     expect(headline(row('room.link.changed', { phase: 'waiting', cause: 'network' }))).toBe(
       '连接：等待重连（网络断开）',
     );
@@ -115,6 +119,29 @@ describe('readSourcePages', () => {
     oldest: null,
     next: null,
     ...facts,
+  });
+
+  it('accepts only safe build and rejection metadata', () => {
+    const decision = row('room.command.decided', {
+      outcome: 'rejected',
+      commandKind: 'roles.assign',
+      rejectionCode: 'VALIDATION_ERROR',
+    });
+    expect(
+      roomDiagnosticsPageSchema.safeParse(page({ source: 'server', events: [decision] })).success,
+    ).toBe(true);
+    for (const extra of [
+      { commandKind: 'private' },
+      { rejectionCode: 'private' },
+      { clientBuild: 'private' },
+    ]) {
+      expect(
+        roomDiagnosticsPageSchema.safeParse({
+          ...page({ source: 'server' }),
+          events: [{ ...decision, ...extra }],
+        }).success,
+      ).toBe(false);
+    }
   });
 
   it('accepts connection reasons only from client action blocks and rejects unrecognised causes', () => {

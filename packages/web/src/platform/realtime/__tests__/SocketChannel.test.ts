@@ -1,5 +1,8 @@
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
-import type { ServerFrame } from '@game-judge/game-engine/platform/realtime/protocol';
+import {
+  createSyncFrame,
+  type ServerFrame,
+} from '@game-judge/game-engine/platform/realtime/protocol';
 import type { Mocked } from 'vitest';
 
 import {
@@ -81,11 +84,10 @@ describe('SocketChannel', () => {
     socket.serverSend(frame);
     expect(events.onFrame).toHaveBeenCalledWith(2, frame);
 
-    expect(channel.send(2, { type: 'SYNC', requestId: 'r1', knownRevision: null })).toBe(true);
-    expect(socket.sent).toEqual([
-      JSON.stringify({ type: 'SYNC', requestId: 'r1', knownRevision: null }),
-    ]);
-    expect(channel.send(1, { type: 'SYNC', requestId: 'r2', knownRevision: null })).toBe(false);
+    const sync = createSyncFrame('r1', null);
+    expect(channel.send(2, sync)).toBe(true);
+    expect(socket.sent).toEqual([JSON.stringify(sync)]);
+    expect(channel.send(1, createSyncFrame('r2', null))).toBe(false);
 
     socket.serverClose(1006, 'gone');
     expect(events.onClose).toHaveBeenCalledWith(2, 1006, 'gone');
