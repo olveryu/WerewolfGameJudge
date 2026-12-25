@@ -5,6 +5,46 @@
   padding-top: env(safe-area-inset-top);
 }
 
+.page-header-layout {
+  display: grid;
+  grid-template-columns:
+    minmax(var(--size-min-touch-target), 1fr) auto
+    minmax(max-content, 1fr);
+  align-items: center;
+  padding-inline: var(--space-small);
+}
+
+.page-header-layout .page-heading {
+  text-align: center;
+}
+
+.page-heading {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-family: var(--font-family-print);
+  font-synthesis: none;
+  margin: 0;
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.header-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  min-inline-size: var(--size-min-touch-target);
+  max-inline-size: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-small);
+}
+
+.header-actions:empty {
+  display: none;
+}
+
 .page-header-surface {
   border-bottom: var(--border-width) solid var(--color-border);
   background: var(--color-surface);

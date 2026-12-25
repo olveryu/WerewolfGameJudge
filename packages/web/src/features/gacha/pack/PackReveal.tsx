@@ -1,7 +1,7 @@
 /**
  * One card pack's opening (docs/gacha-system-design.md §7, approved prototype v4): the pack
  * appears the moment it is asked for, is torn open by a drag along its crimped top (or a tap /
- * Enter / Space, which plays the same tear), and deals its five cards into a 2-1-2 spread that is
+ * Enter / Space, which plays the same tear), and deals its five cards into a 2-2-1 spread that is
  * the result page itself. Cards tilt under the finger once landed. Everything is DOM with CSS 3D
  * and Web Animations, moving only transform and opacity; the stage never depends on WebGL.
  *
@@ -16,8 +16,11 @@ import { PACK_FLOOR, PACK_SIZE, type PackType } from '@game-judge/game-engine/pr
 import type { MouseEvent, PointerEvent, RefObject } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import gem from '@/assets/journal/gem.svg';
+import sky from '@/assets/journal/sky.webp';
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
+import { InkWash } from '@/components/InkWash';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { applyPackPalette } from '@/features/gacha/gachaPalette';
@@ -618,6 +621,7 @@ function PackStage({
       data-chain={chain.size > 1}
     >
       <AppDialog.Title className="pack-sr">{packName(look)}</AppDialog.Title>
+      <InkWash className="pack-scenery" src={sky} />
       {chain.size > 1 && (
         <div className="pack-chain">
           {chain.size <= CHAIN_DOTS_MAX && (
@@ -643,7 +647,7 @@ function PackStage({
           <div ref={lightRef} className="pack-light" aria-hidden />
           <div ref={swayRef} className="pack-sway" data-paused="false">
             <div ref={bagRef} className="pack-bag">
-              <PackSkin />
+              <PackSkin type={look.packType} />
             </div>
             <svg ref={tearSvgRef} className="pack-tear" aria-hidden data-torn="false">
               <defs>
@@ -670,7 +674,7 @@ function PackStage({
               <polyline ref={slitFrontRef} className="pack-slit-front" />
             </svg>
             <div ref={stripRef} className="pack-strip" aria-hidden data-torn="false">
-              <PackSkin strip />
+              <PackSkin type={look.packType} strip />
               <svg className="pack-strip-edge">
                 <polyline ref={stripEdgeRef} />
               </svg>
@@ -701,7 +705,12 @@ function PackStage({
         tabIndex={landed ? 0 : undefined}
       >
         {(stage === 'dealing' || landed) && chain.size === 1 && (
-          <PlacedHeading className="pack-result-title">本次获得</PlacedHeading>
+          <div className="pack-result-heading">
+            <PlacedHeading className="pack-result-title">本次获得</PlacedHeading>
+            <p className="pack-result-sub">
+              {look.packType === 'golden' ? '黄金卡包' : '普通卡包'} · 1 包 / {PACK_SIZE} 张
+            </p>
+          </div>
         )}
         <div className="pack-cards">
           {results !== null &&
@@ -747,6 +756,17 @@ function PackStage({
               );
             })}
         </div>
+        {(stage === 'dealing' || landed) && pack !== null && (
+          <p className="pack-totals">
+            <span>
+              新获得 <strong>{pack.cards.filter((card) => card.isNew).length}</strong> 件
+            </span>
+            <span>
+              <InkWash src={gem} />
+              碎片合计 <strong>+{pack.totalShardsAwarded}</strong>
+            </span>
+          </p>
+        )}
       </div>
       <div
         ref={keyRef}

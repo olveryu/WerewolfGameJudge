@@ -4,12 +4,29 @@
  */
 import type React from 'react';
 
+import pines from '@/assets/journal/pines.svg';
+import { ActionArt } from '@/components/ActionArt';
+import { Avatar } from '@/components/avatar/Avatar';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
+import { RolePortrait } from '@/components/RolePortrait';
 import { PlacedHeading } from '@/components/SectionHeading';
+import { JournalComparison } from '@/features/room/components/JournalComparison';
+import { JournalFlag } from '@/features/room/components/JournalFlag';
+import {
+  JournalDecision,
+  JournalSeat,
+  JournalTrail,
+  JournalTransfer,
+} from '@/features/room/components/JournalRows';
+import { JournalVerdict } from '@/features/room/components/JournalVerdict';
+import { RoomTallyBar } from '@/features/room/components/RoomTallyBar';
 import { TESTIDS } from '@/testids';
 
 import type {
   ReviewBlock,
   ReviewGroup,
+  ReviewPortraitSeat,
   ReviewRosterRow,
   ReviewStamp,
   ReviewTimelineStep,
@@ -37,9 +54,23 @@ function Stamp({ stamp }: { readonly stamp: ReviewStamp }) {
   );
 }
 
-function HeroBlock({ block }: { readonly block: BlockOf<'hero'> }) {
+function HeroBlock({
+  block,
+  illustrated,
+  kicker,
+}: {
+  readonly block: BlockOf<'hero'>;
+  readonly illustrated: boolean;
+  readonly kicker: string | null;
+}) {
   return (
     <div className="review-hero">
+      {illustrated && <InkWash src={block.illustration ?? pines} className="review-landscape" />}
+      {kicker && (
+        <p className="review-kicker" data-tone={block.tone}>
+          {kicker}
+        </p>
+      )}
       <PlacedHeading className="review-headline review-toned" data-tone={block.tone}>
         {block.headline.map((run, index) =>
           run.kind === 'text' ? (
@@ -68,16 +99,34 @@ function Group({ group }: { readonly group: ReviewGroup }) {
     <div className="review-group">
       <div className="review-group-rail" data-tone={group.railTone} />
       <div className="review-group-inner">
-        <div className="review-group-header">
+        <div className="review-group-header" data-tone={group.railTone}>
           <p className="review-group-title">{group.title}</p>
           {group.tag !== null && <ReviewTag text={group.tag.text} tone={group.tag.tone} />}
         </div>
-        {group.rows.map((row, index) => (
-          <div key={index} data-dimmed={row.isDimmed}>
-            <ReviewInlineLine inlines={row.cells} />
-          </div>
-        ))}
-        {group.footnote !== null && <p className="review-footnote">{group.footnote}</p>}
+        {group.rows.map((row, index) =>
+          'decision' in row ? (
+            <JournalDecision key={index} decision={row.decision} />
+          ) : (
+            <div key={index} data-dimmed={row.isDimmed}>
+              <ReviewInlineLine inlines={row.cells} />
+            </div>
+          ),
+        )}
+        {group.footnote !== null && (
+          <p className="review-footnote">
+            {group.cards && (
+              <>
+                {group.cards.label}
+                <span className="review-cards">
+                  {group.cards.images.map((src, index) => (
+                    <InkWash key={index} src={src} className="journal-card" />
+                  ))}
+                </span>
+              </>
+            )}
+            {group.footnote}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -91,7 +140,18 @@ function RosterRow({ row }: { readonly row: ReviewRosterRow }) {
       data-testid={TESTIDS.roomReviewRosterRow(row.seat)}
     >
       <SeatMedal seat={row.seat} size="roster" tone={row.seatTone} isStamped={false} />
-      {row.name === null ? (
+      {row.avatar && <Avatar userId={row.avatar.seed} avatarUrl={row.avatar.url} size={39} />}
+      {row.portrait ? (
+        <>
+          {row.name !== null && <span className="review-roster-primary">{row.name}</span>}
+          <span className="review-roster-art">
+            <RolePortrait image={row.portrait} size="fill" />
+          </span>
+          <span className={row.name === null ? 'review-roster-primary' : 'review-roster-role'}>
+            {row.role}
+          </span>
+        </>
+      ) : row.name === null ? (
         <span className="review-roster-primary">{row.role}</span>
       ) : (
         <span className="review-roster-identity">
@@ -107,37 +167,136 @@ function RosterRow({ row }: { readonly row: ReviewRosterRow }) {
 }
 
 function TimelineStep({ step }: { readonly step: ReviewTimelineStep }) {
-  return (
-    <li className="review-timeline-step">
-      <span className="review-timeline-dot" data-tone={step.tone} />
-      <div className="review-timeline-content">
-        {step.title !== null && <p className="review-timeline-title">{step.title}</p>}
-        {step.lines.map((line, index) => (
-          <ReviewInlineLine key={index} inlines={line} />
+  if (step.comparisons) {
+    return (
+      <li className="review-comparisons">
+        <PlacedHeading className="review-timeline-title">{step.title}</PlacedHeading>
+        {step.comparisons.map((model) => (
+          <JournalComparison key={model.title} model={model} />
         ))}
+      </li>
+    );
+  }
+  const { transfer } = step;
+  if (transfer) {
+    return (
+      <li className="review-transfer">
+        <JournalTransfer
+          transfer={transfer}
+          tone={step.tone}
+          testId={TESTIDS.roomReviewTransfer(transfer.from.seat, transfer.to.seat)}
+        />
+      </li>
+    );
+  }
+  const total = step.counts?.reduce((sum, count) => sum + count, 0);
+  const ballot = step.drawing === 'ballot' && step.counts !== undefined;
+  return (
+    <li
+      className="review-timeline-step"
+      data-ballot={ballot || undefined}
+      data-summary={step.note ? true : undefined}
+    >
+      {step.illustration && (
+        <InkWash
+          src={step.illustration}
+          className={step.drawing ? 'review-landscape' : 'review-step-badge'}
+        />
+      )}
+      {!ballot && step.drawing && <ActionArt className="review-step-art" name={step.drawing} />}
+      {!step.drawing && !step.illustration && (
+        <span className="review-timeline-dot" data-tone={step.tone} />
+      )}
+      <div className="review-timeline-content">
+        {step.title !== null && (
+          <p className="review-timeline-title">
+            {ballot && <ActionArt className="review-ballot-art" name="ballot" />}
+            {step.title}
+          </p>
+        )}
+        {step.verdicts?.map(({ heading, rows }) => (
+          <div key={heading}>
+            <strong>{heading}</strong>
+            {rows.map((row) => (
+              <JournalVerdict key={row.number} {...row} />
+            ))}
+          </div>
+        ))}
+        {step.lines.map((line, index) => {
+          const count = step.counts?.[index];
+          if (count === undefined || !total) return <ReviewInlineLine key={index} inlines={line} />;
+          return (
+            <div key={index}>
+              <ReviewInlineLine inlines={line} />
+              <RoomTallyBar count={count} total={total} />
+            </div>
+          );
+        })}
+        {step.note && <small>{step.note}</small>}
       </div>
     </li>
+  );
+}
+
+function PortraitSeat({ person }: { readonly person: ReviewPortraitSeat }) {
+  return (
+    <span className="review-person">
+      <span className="review-person-art">
+        <RolePortrait image={person.portrait} size="fill" />
+      </span>
+      <span>
+        <JournalSeat participant={person} /> {person.label}
+      </span>
+    </span>
   );
 }
 
 export function ReviewBlockView({
   block,
   blockId,
+  illustrated,
+  kicker,
 }: {
   readonly block: ReviewBlock;
+  readonly illustrated: boolean;
+  readonly kicker: string | null;
   /** Page-unique block identity, `${pageKey}/${index}`. */
   readonly blockId: string;
 }): React.ReactElement {
   switch (block.kind) {
     case 'hero':
-      return <HeroBlock block={block} />;
+      return <HeroBlock block={block} illustrated={illustrated} kicker={kicker} />;
+    case 'trail':
+      return <JournalTrail items={block.items} />;
+    case 'encounter':
+      return (
+        <figure className="review-encounter">
+          <div>
+            <PortraitSeat person={block.source} />
+            <span className="review-person">
+              <span className="journal-verdict" data-tone={block.tone}>
+                {block.result}
+              </span>
+              <InkIcon name="next" className="journal-arrow" />
+            </span>
+            <PortraitSeat person={block.target} />
+          </div>
+          <figcaption>{block.caption}</figcaption>
+        </figure>
+      );
     case 'stats':
       return (
         <dl className="review-stats">
           {block.items.map((item) => (
             <div key={item.label} className="review-stat">
-              <dd className="review-stat-value">{item.value}</dd>
               <dt className="review-stat-label">{item.label}</dt>
+              <dd className="review-stat-value">
+                {item.flag && <JournalFlag tone={item.flag} />}
+                {item.illustration && (
+                  <InkWash src={item.illustration} className="review-stat-art" />
+                )}
+                {item.value}
+              </dd>
             </div>
           ))}
         </dl>
@@ -145,6 +304,14 @@ export function ReviewBlockView({
     case 'section':
       return (
         <div className="review-section">
+          {block.ordinal && (
+            <span className="review-ordinal" aria-hidden>
+              {block.ordinal}
+            </span>
+          )}
+          {block.illustration && (
+            <InkWash src={block.illustration} className="review-section-art" />
+          )}
           <PlacedHeading className="review-section-title">{block.title}</PlacedHeading>
           <span className="review-section-rule" />
         </div>
@@ -168,12 +335,63 @@ export function ReviewBlockView({
         </div>
       );
     case 'facts':
+      if (block.layout) {
+        const { columns, headings } = block.layout;
+        if (columns * headings.length !== block.items.length)
+          throw new Error('[FAIL-FAST] Invalid review fact grid');
+        return (
+          <div className="review-numbered">
+            {headings.map((heading, index) => (
+              <div key={heading} className="review-numbered-row">
+                <span>{heading}</span>
+                {block.items.slice(index * columns, (index + 1) * columns).map((item) => (
+                  <span
+                    key={item.label}
+                    className="review-numbered-item review-toned"
+                    data-tone={item.tone}
+                  >
+                    <span className="visually-hidden">{item.label}</span>
+                    <strong aria-hidden>{item.number}</strong>
+                    {item.value}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        );
+      }
       return (
         <dl className="review-facts">
           {block.items.map((item) => (
             <div key={item.label} className="review-fact">
-              <dt className="review-fact-label">{item.label}</dt>
-              <dd className="review-fact-value">{item.value}</dd>
+              <dt className="review-fact-label">
+                {item.illustration && (
+                  <InkWash src={item.illustration} className="review-stat-art" />
+                )}
+                {item.tone ? <ReviewTag text={item.label} tone={item.tone} /> : item.label}
+              </dt>
+              <dd className="review-fact-value">
+                {item.portraits ? (
+                  item.portraits.map(({ image, label }) => (
+                    <span className="review-fact-person" key={image.roleId}>
+                      <span className="review-fact-art">
+                        <RolePortrait image={image} size="fill" />
+                      </span>
+                      {label}
+                    </span>
+                  ))
+                ) : (
+                  <>
+                    {item.value}
+                    {item.counters?.map((counter, index) => (
+                      <span key={index} className="review-counter">
+                        {counter}
+                      </span>
+                    ))}
+                    {item.suffix}
+                  </>
+                )}
+              </dd>
             </div>
           ))}
         </dl>
@@ -190,7 +408,7 @@ export function ReviewBlockView({
       return (
         <div className="review-scoreboard">
           {block.rows.map((row) => (
-            <div key={row.seat} className="review-score-row">
+            <div key={row.seat} className="review-score-row" data-winner={row.rank === 1}>
               <span
                 className="review-rank"
                 data-tone={row.rank <= PODIUM_RANK_LIMIT ? 'highlight' : 'neutral'}
@@ -198,6 +416,9 @@ export function ReviewBlockView({
                 {row.rank}
               </span>
               <SeatMedal seat={row.seat} size="inline" tone="neutral" isStamped={false} />
+              {row.avatar && (
+                <Avatar userId={row.avatar.seed} avatarUrl={row.avatar.url} size={40} />
+              )}
               <span className="review-score-player">
                 <span className="review-score-name">{row.name}</span>
                 {row.detail !== undefined && (

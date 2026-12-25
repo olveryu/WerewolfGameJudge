@@ -4,10 +4,10 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { usePWAInstall } from '@/features/home/usePWAInstall';
 import { handleError } from '@/utils/errorPipeline';
 import { homeLog } from '@/utils/logger';
-import IconDownloadOutline from '~icons/ion/download-outline';
 import IconShareOutline from '~icons/ion/share-outline';
 
 function ShareIcon() {
@@ -52,7 +52,7 @@ export function InstallMenuItem() {
   return (
     <>
       <Button variant="ghost" onClick={handleClick}>
-        <IconDownloadOutline aria-hidden="true" />
+        <InkIcon name="download" />
         安装到主屏幕
       </Button>
       <InfoSheet

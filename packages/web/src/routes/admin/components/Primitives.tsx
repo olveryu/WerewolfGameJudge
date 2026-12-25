@@ -5,6 +5,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Fragment, type ReactNode, useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { keyLookOf } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
@@ -12,8 +13,6 @@ import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconChevronUp from '~icons/ion/chevron-up';
 
 import { usePageSwitcher } from '../AdminShell';
 
@@ -66,7 +65,7 @@ export function PageHeading({
               onClick={switcher.open}
             >
               <span>{title}</span>
-              <IconChevronDown aria-hidden className="admin-page-title-chevron" />
+              <InkIcon name="down" className="admin-page-title-chevron" />
             </Pressable>
           </PlacedHeading>
         )}
@@ -334,8 +333,8 @@ export function DataTable<T>({
                   >
                     {column.label}
                     <span className="admin-sort-indicator" aria-hidden="true">
-                      <IconChevronUp />
-                      <IconChevronDown />
+                      <InkIcon name="up" />
+                      <InkIcon name="down" />
                     </span>
                   </Pressable>
                 ) : (

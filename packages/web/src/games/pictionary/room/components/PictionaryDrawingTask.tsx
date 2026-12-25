@@ -2,8 +2,10 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 
-import { ActionArt } from '@/components/ActionArt';
+import paint from '@/assets/journal/paint.webp';
+import { InkWash } from '@/components/InkWash';
 import { useKeyGroupContext } from '@/components/keyGroup';
+import { DrawingFit } from '@/features/drawing/components/DrawingFit';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
   DRAWING_PALETTE,
@@ -21,6 +23,7 @@ import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { getPictionarySeatDisplayName } from '@/games/pictionary/model/pictionarySelectors';
 import {
   createPictionaryFillElement,
   hasPictionaryInk,
@@ -33,11 +36,7 @@ import { roomScreenLog } from '@/utils/logger';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { submitPictionaryDrawing } from '../submitPictionaryDrawing';
-import {
-  PictionaryDrawingCanvas,
-  PictionaryTaskMedia,
-  type PictionaryTaskViewProps,
-} from './PictionaryTaskLayout';
+import { PictionaryDrawingCanvas, type PictionaryTaskViewProps } from './PictionaryTaskLayout';
 
 /** Draws the previous text (or a free drawing after a missed step), with explicit submission. */
 export function PictionaryDrawingTask({
@@ -138,7 +137,12 @@ export function PictionaryDrawingTask({
       gameType="pictionary"
       header={
         <RoomTaskHeading
-          icon={<ActionArt name="paint" />}
+          icon={<InkWash src={paint} />}
+          source={
+            previousEntry.kind === 'text'
+              ? `第 ${state.stepIndex} 棒 · ${getPictionarySeatDisplayName(state, previousEntry.authorSeat)} 的文字`
+              : undefined
+          }
           title={previousEntry.kind === 'text' ? '把这句话画出来' : '上一棒未完成'}
           content={previousEntry.kind === 'text' ? previousEntry.text : '请自由发挥'}
         />
@@ -146,43 +150,43 @@ export function PictionaryDrawingTask({
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       body="canvas"
+      tools={
+        <DrawingToolbar
+          tool={tool}
+          color={color}
+          strokeWidth={strokeWidth}
+          canUndo={draft.elements.length > 0}
+          canRedo={draft.redoElements.length > 0}
+          disabled={!canEdit}
+          palette={DRAWING_PALETTE}
+          widths={DRAWING_WIDTHS}
+          onToolChange={setTool}
+          onColorChange={(nextColor) => {
+            if (isDrawingColor(nextColor)) setColor(nextColor);
+          }}
+          onWidthChange={(nextWidth) => {
+            const width = DRAWING_WIDTHS.find((candidate) => candidate === nextWidth);
+            if (width !== undefined) setStrokeWidth(width);
+          }}
+          onUndo={() => updateDraft({ type: 'element.undo' })}
+          onRedo={() => updateDraft({ type: 'element.redo' })}
+          onClear={clearDrawing}
+        />
+      }
       footer={
-        <>
-          <DrawingToolbar
-            tool={tool}
-            color={color}
-            strokeWidth={strokeWidth}
-            canUndo={draft.elements.length > 0}
-            canRedo={draft.redoElements.length > 0}
-            disabled={!canEdit}
-            palette={DRAWING_PALETTE}
-            widths={DRAWING_WIDTHS}
-            onToolChange={setTool}
-            onColorChange={(nextColor) => {
-              if (isDrawingColor(nextColor)) setColor(nextColor);
-            }}
-            onWidthChange={(nextWidth) => {
-              const width = DRAWING_WIDTHS.find((candidate) => candidate === nextWidth);
-              if (width !== undefined) setStrokeWidth(width);
-            }}
-            onUndo={() => updateDraft({ type: 'element.undo' })}
-            onRedo={() => updateDraft({ type: 'element.redo' })}
-            onClear={clearDrawing}
-          />
-          <SubmissionControls
-            remainingSeconds={remainingSeconds}
-            editing={editing}
-            busy={busy}
-            disabled={!canComplete}
-            submitKey={submitKey}
-            onEdit={() => setRevising(true)}
-            submitTestId={TESTIDS.pictionaryDrawingSubmitButton}
-            editTestId={TESTIDS.pictionaryDrawingSubmitButton}
-          />
-        </>
+        <SubmissionControls
+          remainingSeconds={remainingSeconds}
+          editing={editing}
+          busy={busy}
+          disabled={!canComplete}
+          submitKey={submitKey}
+          onEdit={() => setRevising(true)}
+          submitTestId={TESTIDS.pictionaryDrawingSubmitButton}
+          editTestId={TESTIDS.pictionaryDrawingSubmitButton}
+        />
       }
     >
-      <PictionaryTaskMedia>
+      <DrawingFit>
         <PictionaryDrawingCanvas
           elements={draft.elements}
           tool={tool}
@@ -193,7 +197,7 @@ export function PictionaryDrawingTask({
           onElementComplete={addElement}
           onFill={fillDrawing}
         />
-      </PictionaryTaskMedia>
+      </DrawingFit>
     </RoomTaskFrame>
   );
 }

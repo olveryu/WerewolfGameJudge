@@ -34,19 +34,16 @@ function renderToolbar(overrides: Partial<DrawingToolbarProps> = {}) {
 }
 
 describe('DrawingToolbar', () => {
-  it('renders the row icon-only while every button keeps its accessible name', () => {
+  it('pairs the visible tool and colour captions with the full accessible actions', () => {
     renderToolbar({ onRedo: vi.fn(), canRedo: true });
-    for (const name of [
-      '选择工具，当前画笔',
-      '选择颜色，当前黑色',
-      '选择粗细，当前 6 像素',
-      '撤销',
-      '重做',
-    ]) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument();
-    }
-    for (const caption of ['画笔', '颜色', '粗细', '撤销', '重做']) {
-      expect(screen.queryByText(caption)).not.toBeInTheDocument();
+    for (const [name, caption] of [
+      ['选择工具，当前画笔', '画笔'],
+      ['选择颜色，当前黑色', '黑色'],
+      ['选择粗细，当前 6 像素', '粗细'],
+      ['撤销', '撤销'],
+      ['重做', '重做'],
+    ] as const) {
+      expect(screen.getByRole('button', { name })).toHaveTextContent(caption);
     }
   });
 

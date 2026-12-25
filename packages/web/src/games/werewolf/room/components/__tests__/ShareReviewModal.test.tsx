@@ -34,7 +34,7 @@ describe('ShareReviewModal', () => {
       { wrapper: keyGroupWrapper() },
     );
 
-    fireEvent.click(screen.getByText('确认（1人）'));
+    fireEvent.click(screen.getByRole('button', { name: '确认' }));
 
     expect(onConfirm).toHaveBeenCalledWith([2]);
   });
@@ -68,7 +68,7 @@ describe('ShareReviewModal', () => {
       />,
     );
 
-    fireEvent.click(screen.getByText('确认（2人）'));
+    fireEvent.click(screen.getByRole('button', { name: '确认' }));
 
     expect(onConfirm).toHaveBeenCalledWith([2, 3]);
   });

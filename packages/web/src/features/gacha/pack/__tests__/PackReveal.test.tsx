@@ -128,6 +128,11 @@ describe('PackReveal', () => {
     expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'landed');
     expect(screen.getAllByRole('img', { name: /，(新获得|已拥有)/ })).toHaveLength(5);
     expect(screen.getByText(/^开包完成，5 张卡已展开$/)).toBeInTheDocument();
+    expect(screen.getByText('普通卡包 · 1 包 / 5 张')).toBeVisible();
+    expect(screen.getByText('新获得', { exact: false, selector: 'p > span' })).toHaveTextContent(
+      '新获得 4 件',
+    );
+    expect(screen.getByText(/碎片合计/)).toHaveTextContent('碎片合计 +5');
     expect(screen.getByRole('button', { name: '收下' })).toHaveFocus();
   });
 

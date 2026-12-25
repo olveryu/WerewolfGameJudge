@@ -11,6 +11,10 @@ Werewolf is the primary UI reference. Preserve its established configuration con
 room hierarchy and interaction patterns; other games align with that reference. Do not
 redesign Werewolf merely to make a new abstraction easier to introduce.
 
+`statusScene` dresses the single resolved status, without replacing narration, deadlines or
+the current prompt. Werewolf uses a night landscape with one moon per actual step and a dawn
+landscape after the night. Only the public election panel supplies the sheriff emblem.
+
 UI consistency includes configuration, every room phase, game-owned panels, dialogs,
 drawers, loading, empty, error, selected, disabled and submitting states. Sharing a header
 or importing the same component is not evidence that the complete UI is consistent.
@@ -320,8 +324,17 @@ portrait as one value, or an explicit `null`).
 board as exactly one `RoomCompactStatus` (context, one status line carrying `actionMessage`,
 optional progress, pending seats, public notice lines, then score tracks and a footnote below a
 divider). The model holds data only: the icon is an `IoniconName`, tracks are `RoomTrack` cells
-(state, title, lines and an optional read-only rule detail) rendered by the shared `RoomTracks`,
-and no field takes React content. `resolveRoomBoardStatus` merges the inputs as a pure function.
+(state, title, lines and an optional read-only rule detail), dots or a non-interactive lineup
+(leader's public portrait, required positions and public selections only) rendered by the shared `RoomTracks`.
+Avalon shows the confirmed preselection during nomination and replaces it with the actual
+proposal during voting. The task paper annotates the illustrated mission track with the latest
+public result. Lady checks, assassination and the local early-strike decision (including confirmation)
+keep the mission track without a proposal counter. Only the acting player sees their unconfirmed
+target. At game end the cover states the verdict and reason, without a next proposal.
+Secret Hitler shows one chancellor slot during
+election after narration and the nominated government during voting. Neither local drafts
+nor votes enter this diagram, and it is absent from history and policy previews.
+No field takes React content. `resolveRoomBoardStatus` merges the inputs as a pure function.
 The game's `boardStatus` supplies its data, falling back to the shell's `statusIcon` and phase label;
 without one the shell shows the phase or lobby status. `statusNotices` are public text lines (e.g.
 dawn announcements) the shell keeps inside that same bar in every phase, with or without a

@@ -65,7 +65,7 @@
   max-width: 100%;
 }
 
-.game-stats-art svg {
+.game-stats-art :is(svg, img) {
   display: block;
   max-width: 100%;
   width: auto;
@@ -194,15 +194,12 @@
   min-width: 0;
 }
 
-.game-stats-reaction svg {
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
+.game-stats-gift {
+  inline-size: var(--reaction-gift-size, var(--size-icon-xl));
+  aspect-ratio: 1;
+  filter: saturate(var(--illustration-saturation, 1));
   flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
+  object-fit: contain;
 }
 
 .game-stats-reaction[data-reaction='flower'] {

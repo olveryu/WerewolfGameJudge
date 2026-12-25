@@ -105,6 +105,46 @@ span.select-trigger {
   min-width: 0;
 }
 
+span.select-trigger[data-cover] {
+  --rest-fill: var(--color-pine);
+  --rest-ink: var(--color-text-inverse);
+  --press-fill: var(--press-pine-fill);
+  --press-ink: var(--press-pine-ink);
+  isolation: isolate;
+  inline-size: 100%;
+  min-block-size: var(--size-icon-tile-tall-min);
+  padding: var(--space-medium) var(--space-screen-h);
+  font: var(--font-heading) / var(--line-heading) var(--font-family-print);
+  mask: var(--brush-mask);
+}
+
+.select-trigger[data-cover]::after {
+  content: none;
+}
+
+.select-cover {
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--color-primary-a40) 34%,
+    currentColor 58%
+  );
+}
+
+.select-trigger[data-cover] .select-trigger-values {
+  flex: 0 1 auto;
+  text-shadow: 0 var(--border-width) var(--space-tight) var(--color-primary-dark);
+}
+
+.select-trigger[data-cover] .select-trigger-icon {
+  color: inherit;
+}
+
 /* `LabeledSelect`: the label at the start of its own row, the drop-down at the end. */
 .select-row {
   display: flex;
@@ -120,4 +160,23 @@ span.select-trigger {
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
+}
+
+.select-row[data-section] {
+  gap: var(--space-small);
+  margin-block-start: var(--space-small);
+}
+
+.select-row-section {
+  margin-inline-end: auto;
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+}
+
+.select-row[data-section] .select-trigger {
+  --rest-fill: transparent;
+  padding-inline: var(--space-tight);
+}
+
+.select-row[data-section] .select-trigger::after {
+  content: none;
 }

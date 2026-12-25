@@ -18,11 +18,12 @@ import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteApproveImage, avalonVoteRejectImage } from '../../assets/avalonVoteImages';
-import { formatAvalonSeatName } from '../../model/avalonSeatName';
 import { formatAvalonRoundLabel, resolveVoteInstruction } from '../policy/avalonInteractionPolicy';
+import { AvalonStageTeam } from './AvalonStageTeam';
 
 const BALLOT_COPY: Readonly<Record<AvalonBallot, string>> = {
   approve: '赞成',
@@ -32,6 +33,7 @@ const BALLOT_COPY: Readonly<Record<AvalonBallot, string>> = {
 /** 投票弹窗：大卡片点选/改票；每张卡与重新推进键都是房间提交键（commandSubmitKey），在途时互锁。 */
 export function AvalonVoteModal({
   viewModel,
+  seatSource,
   deadlineAt,
   isHost,
   voteKey,
@@ -40,6 +42,7 @@ export function AvalonVoteModal({
 }: {
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
   readonly viewModel: AvalonViewModel | null;
+  readonly seatSource: RoomSeatDataSource;
   readonly deadlineAt: number | null;
   readonly isHost: boolean;
   /** The key that casts (or changes to) `vote`. */
@@ -57,7 +60,6 @@ export function AvalonVoteModal({
   if (shown.content === null) return null;
   const view = shown.content;
   const instruction = resolveVoteInstruction(view);
-  const proposed = view.proposedSeats ?? [];
   return (
     <DecisionDialog
       logName="AvalonVoteModal"
@@ -79,21 +81,7 @@ export function AvalonVoteModal({
         context={
           <>
             {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
-            <div className="avalon-stage-team">
-              <span className="avalon-stage-team-title">
-                <ActionArt name="ballot" />
-                待表决的队伍
-              </span>
-              {proposed.map((seat) => (
-                <span
-                  key={seat}
-                  className="avalon-stage-team-member"
-                  data-testid={TESTIDS.avalonVoteTeam(seat)}
-                >
-                  {formatAvalonSeatName(view, seat)}
-                </span>
-              ))}
-            </div>
+            <AvalonStageTeam stage="vote" view={view} seatSource={seatSource} />
             {view.pendingVoteSeats !== null && view.pendingVoteSeats.length > 0 && (
               <PendingSeatsRow
                 label="未投票"
@@ -113,7 +101,7 @@ export function AvalonVoteModal({
         answer={
           <>
             {instruction.canVote && (
-              <div className="choice-row">
+              <div className="choice-row" data-print>
                 <ChoiceCard
                   label="赞成"
                   imageSrc={avalonVoteApproveImage}
@@ -145,4 +133,3 @@ export function AvalonVoteModal({
     </DecisionDialog>
   );
 }
-import { ActionArt } from '@/components/ActionArt';

@@ -146,6 +146,7 @@ function DisclosureLabelRow(props: DisclosureProps & { readonly isOpen: boolean 
           <span className="disclosure-label">{props.label}</span>
           <span className="disclosure-state" aria-hidden>
             {props.isOpen ? '收起' : '展开'}
+            <InkIcon name={props.isOpen ? 'up' : 'down'} />
           </span>
           {!props.isOpen && props.tail !== null && (
             <span className="disclosure-tail" aria-hidden>

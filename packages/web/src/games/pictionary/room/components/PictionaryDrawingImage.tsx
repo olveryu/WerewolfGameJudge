@@ -4,12 +4,11 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { ExpandableImage } from '@/components/ExpandableImage';
+import { InkIcon } from '@/components/InkIcon';
 import { Spinner } from '@/components/Spinner';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { TESTIDS } from '@/testids';
 import { roomScreenLog } from '@/utils/logger';
-import IconImageOutline from '~icons/ion/image-outline';
-import IconRefreshOutline from '~icons/ion/refresh-outline';
 
 type DrawingImageState =
   | { readonly kind: 'loading' }
@@ -95,14 +94,14 @@ export function PictionaryDrawingImage({
           </div>
         ) : (
           <div className="pictionary-drawing-status">
-            <IconImageOutline aria-hidden />
+            <InkIcon name="picture" />
             <p>画作加载失败</p>
             <Button
               variant="ghost"
               aria-label="重新加载画作"
               onClick={() => setAttempt((current) => current + 1)}
             >
-              <IconRefreshOutline aria-hidden />
+              <InkIcon name="loop" />
               重试
             </Button>
           </div>

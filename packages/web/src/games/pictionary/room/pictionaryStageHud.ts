@@ -12,7 +12,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import {
   countRoomStageRoster,
   groupRoomStageRoster,
-  type RoomStageChip,
+  relayStepChip,
   type RoomStageHudModel,
   type RoomStageRosterModel,
   type RoomStageTimerModel,
@@ -64,13 +64,8 @@ export function createPictionaryStageHud(input: PictionaryStageHudInput): RoomSt
   if (state.phase !== 'answering' && state.phase !== 'transition') {
     return null;
   }
-  const stepChips: readonly RoomStageChip[] = [
-    {
-      key: 'step',
-      label: `第 ${state.stepIndex + 1}/${getPictionaryRelayStepCount(state.config.numberOfPlayers)} 棒`,
-      detail: null,
-      tone: 'neutral',
-    },
+  const stepChips = [
+    relayStepChip(state.stepIndex, getPictionaryRelayStepCount(state.config.numberOfPlayers)),
   ];
   switch (state.phase) {
     case 'answering':

@@ -5,9 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useParams } from 'react-router';
 
+import gramophone from '@/assets/journal/gram.svg';
+import score from '@/assets/journal/score.svg';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
@@ -30,10 +33,6 @@ import type { AudioPreviewPlayback, AudioService } from '@/services/infra/AudioS
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { createLogger } from '@/utils/logger';
-import IconMusicalNotes from '~icons/ion/musical-notes';
-import IconShuffle from '~icons/ion/shuffle';
-import IconVolumeHigh from '~icons/ion/volume-high';
-import IconVolumeLow from '~icons/ion/volume-low';
 
 const musicSettingsLog = createLogger('MusicSettings');
 const VOLUME_STEPS = 100;
@@ -84,7 +83,7 @@ function VolumeSlider({
     <div className="music-volume">
       <span className="music-volume-label">音量</span>
       <span className="music-volume-row">
-        <IconVolumeLow aria-hidden />
+        <InkIcon name="voice" />
         {/* eslint-disable-next-line react/forbid-elements -- native range slider primitive */}
         <input
           type="range"
@@ -100,7 +99,9 @@ function VolumeSlider({
           onKeyUp={onCommit}
           onBlur={onCommit}
         />
-        <IconVolumeHigh aria-hidden />
+        <span className="music-volume-value" aria-hidden>
+          {percent}%
+        </span>
       </span>
     </div>
   );
@@ -126,7 +127,12 @@ function TrackRow({
         data-press
         data-testid={TESTIDS.musicBgmTrack(track.id)}
       >
-        <Radio name="bgm-track" checked={isSelected} onChange={onSelect} />
+        <span className="visually-hidden">
+          <Radio name="bgm-track" checked={isSelected} onChange={onSelect} />
+        </span>
+        <span className="music-track-number" aria-hidden>
+          {isSelected && <InkIcon name="check" />}
+        </span>
         <span className="music-track-info">
           <span className="music-track-label">{track.label}</span>
           <span className="music-track-meta">
@@ -138,9 +144,15 @@ function TrackRow({
       {isPreviewing && <EqualizerBars />}
       <IconButton
         size="lg"
+        variant="plain"
         active={isPreviewing}
         label={isPreviewing ? `停止试听 ${track.label}` : `试听 ${track.label}`}
-        icon={<InkIcon name={isPreviewing ? 'stop' : 'play'} />}
+        icon={
+          <span className="music-audition">
+            <InkIcon name={isPreviewing ? 'stop' : 'play'} />
+            <span>{isPreviewing ? '停止' : '试听'}</span>
+          </span>
+        }
         onClick={onPreviewToggle}
       />
     </div>
@@ -227,19 +239,18 @@ function BgmSection({
   const disabled = !settings.bgmEnabled;
   return (
     <section className="settings-card">
-      <div className="music-card-header">
-        <PlacedHeading className="settings-card-title">
-          <IconMusicalNotes aria-hidden className="music-title-icon" /> 背景音乐
-        </PlacedHeading>
+      <div className="music-card-header ink-scene">
+        <InkWash src={score} className="ink-landscape" />
+        <InkWash src={gramophone} className="music-gramophone" />
+        <PlacedHeading className="music-heading">背景音乐</PlacedHeading>
         <Switch
+          variant="seal"
           checked={settings.bgmEnabled}
           aria-label="背景音乐"
           data-testid={TESTIDS.musicBgmSwitch}
           onChange={(event) => toggleBgm(event.target.checked)}
         />
-      </div>
-      <div className="music-bgm-body" data-disabled={disabled || undefined}>
-        <fieldset className="music-track-fieldset" disabled={disabled} aria-label="曲目">
+        <div className="music-mode">
           <label
             className="music-random"
             data-press
@@ -247,12 +258,20 @@ function BgmSection({
           >
             <Radio
               name="bgm-track"
+              disabled={disabled}
               checked={settings.bgmTrack === 'random'}
               onChange={() => selectTrack('random')}
             />
-            <IconShuffle aria-hidden />
+            <InkIcon name="swap" />
             <span>随机播放</span>
           </label>
+          <span className="music-mode-summary">
+            {settings.bgmTrack === 'random' ? '已选随机' : '已选单曲'} · 共 {BGM_TRACKS.length} 首
+          </span>
+        </div>
+      </div>
+      <div className="music-bgm-body">
+        <fieldset className="music-track-fieldset" disabled={disabled} aria-label="曲目">
           <div className="music-track-list">
             {BGM_TRACKS.map((track) => (
               <TrackRow
@@ -266,19 +285,6 @@ function BgmSection({
             ))}
           </div>
         </fieldset>
-        {previewingTrack !== null && (
-          <div className="music-now-playing">
-            <EqualizerBars />
-            <span className="music-now-playing-label">{previewingTrack.label}</span>
-            <IconButton
-              size="lg"
-              active
-              label="停止试听"
-              icon={<InkIcon name="stop" />}
-              onClick={stopPreview}
-            />
-          </div>
-        )}
         <VolumeSlider
           label="背景音乐音量"
           value={volumeDraft ?? settings.bgmVolume}
@@ -363,7 +369,7 @@ function GameAudioSection({
   return (
     <section className="settings-card">
       <PlacedHeading className="settings-card-title">
-        <IconVolumeHigh aria-hidden className="music-title-icon" /> 游戏音效
+        <InkIcon name="voice" className="music-title-icon" /> 游戏音效
       </PlacedHeading>
       <VolumeSlider
         label="游戏音效音量"
@@ -432,7 +438,7 @@ export function MusicSettingsContent() {
     );
   }
   return (
-    <div className="settings-content">
+    <div className="settings-content settings-sheet music-sheet">
       <BgmSection audioService={audio.data.audioService} preview={audio.data.preview} />
       <GameAudioSection audioService={audio.data.audioService} previews={audio.data.previews} />
     </div>

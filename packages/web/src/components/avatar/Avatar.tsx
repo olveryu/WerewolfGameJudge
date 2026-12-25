@@ -33,6 +33,7 @@ export function Avatar({ userId, avatarUrl, size, loading }: AvatarProps) {
       <img
         crossOrigin="anonymous"
         className="avatar"
+        data-origin={source.origin}
         data-fill={isFill}
         style={{ '--avatar-size': avatarSize }}
         src={source.url}

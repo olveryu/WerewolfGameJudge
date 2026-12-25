@@ -20,6 +20,7 @@ export const TESTIDS = {
   decryptoTeam: (team: string) => `decrypto-team-${team}`,
   decryptoTeamMember: (seat: number) => `decrypto-team-member-${seat}`,
   decryptoEncryptorSelect: (team: string) => `decrypto-encryptor-select-${team}`,
+  decryptoEncryptorName: (seat: number) => `decrypto-encryptor-name-${seat}`,
   decryptoNumberOption: (number: number) => `decrypto-number-option-${number}`,
   decryptoRevealedAnswer: (team: string, kind: string) => `decrypto-revealed-${team}-${kind}`,
   decryptoConfirmTeams: 'decrypto-confirm-teams',
@@ -115,6 +116,7 @@ export const TESTIDS = {
   settingsBackButton: 'settings-back-button',
   settingsSeatDecorationsSwitch: 'settings-seat-decorations-switch',
   settingsBindEmailButton: 'settings-bind-email-button',
+  settingsStatsEntry: 'settings-stats-entry',
   settingsStatsCard: 'settings-stats-card',
   settingsStatsGameSelect: 'settings-stats-game-select',
   matchHistoryTab: 'match-history-tab',
@@ -138,7 +140,7 @@ export const TESTIDS = {
   shardExchangeScreen: 'shard-exchange-screen',
   /** The shard page's item grid, drawn once the product UI loads. */
   shardExchangeGrid: 'shard-exchange-grid',
-  /** The rarity drop-down (RarityFilterBar) of the appearance, unlocks and shard pages. */
+  /** The shared rarity drop-down of the appearance, unlocks and shard pages. */
   raritySelect: 'rarity-select',
 
   configScreenRoot: 'config-screen-root',
@@ -601,6 +603,8 @@ export const TESTIDS = {
   drawGuessRoundPicture: 'drawguess-round-picture',
   drawGuessGuessPeek: 'drawguess-guess-peek',
   drawingReactionChips: 'drawing-reaction-chips',
+  drawingReactionChoice: (kind: string) => `drawing-reaction-${kind}`,
+  drawingReactionAnnouncement: 'drawing-reaction-announcement',
   drawGuessGuessLogSheet: 'drawguess-guess-log-sheet',
   drawGuessWordChoice: (index: number) => `drawguess-word-choice-${index}`,
   drawGuessWordSelectTitle: 'drawguess-word-select-title',
@@ -638,6 +642,7 @@ export const TESTIDS = {
   roomReviewImage: 'room-review-image',
   roomReviewStagePage: (pageKey: string) => `room-review-stage-page-${pageKey}`,
   roomReviewRosterRow: (seat: number) => `room-review-roster-row-${seat}`,
+  roomReviewTransfer: (from: number, to: number) => `room-review-transfer-${from}-${to}`,
 
   // Music settings page
   musicSettingsBack: 'music-settings-back',

@@ -147,6 +147,12 @@ export type ReviewInline =
 | `paragraph`  | 正文                                                           | `caption \| null`（印在正文上方的标签，如「第 2 棒 · 小明」）、`text`、`isMissing`                                                                         |
 | `image`      | 画作                                                           | `assetId`、`caption`（印在图上方）、`aspectRatio`、`load(signal) → { kind: 'loaded', dataUri } \| { kind: 'unavailable', message }`；reject 为可重试的失败 |
 
+`presentation: 'journal'` 在面板和分享图上共用插画、战果、名册。`trail` 按轮展示结果，`encounter` 对照两席身份与结论；`groups` 可展示提案、票数和独立的匿名任务牌，`timeline` 支持传递关系及逐列比较卡。
+
+- 阿瓦隆的投票和任务弹窗共用 `AvalonStageTeam`，分别读取提案和已通过的队伍。湖仙记录与复盘共用 `JournalTransfer`：两端为原持有人、新持有人的公开头像、座号和昵称，中间只画一次查验与移交。完成移交后才展示目标；对局记录底部只显示保密提示，终局复盘才传入并显示阵营。
+- 狼人杀警长详情和复盘共用 `RoomTallyBar`。分母为候选人得票总和，弃票另列；尚未结束的投票不显示票型。
+- 解码战分队和复盘头像沿用座位的真人、机器人映射。`facts.layout` 按队分行显示编号词签。实时揭晓只比较双方都已公开的数字；笔记和复盘按相同的线索顺序比较，只读已结算历史，首轮不生成拦截行。加赛按房主判定展示，不以文字相等替代判定。
+
 块词汇封闭：渲染器 `switch (block.kind)` 穷举。表达不了的内容先扩词汇（§11 记录了实施中的扩展），不给游戏留 JSX 逃生口。
 
 ### 4.3 渲染器与报告主题（平台实现）
@@ -202,15 +208,15 @@ export type ReviewInline =
 
 ### 5.1 狼人杀 `werewolf`
 
-- **事实来源**：引擎投影 `getWerewolfNightReview(state)`（#362 / #364 后的夜报数据，含警长竞选记录）→ `toWerewolfReviewDocument({ review, roomCode, gameSequence })`。
-- **可用条件**：`GameStatus.Day | Ended`。Day 时房主与旁观者可读；入座玩家须在 `nightReviewAllowedSeats` 内，否则 `notPermitted`「房主尚未向你开放复盘」。Ended 时所有房间用户（包括 Day 阶段未获授权的入座玩家）都可读、分享。所有读者打开前确认「查看本局复盘？」，Day 时提示可能影响警长竞选。
-- **入口**：入口 → 防剧透确认 → 复盘对话框，底部即「保存／分享图片」。Day 阶段的「授权查看复盘」是主持动作（`grant-review`），只控制白天期间入座玩家的访问；Ended 后不再要求授权，所有入座玩家的复盘入口都启用。
+- **事实来源**：引擎投影 `readWerewolfReview(state)` → `toWerewolfReviewDocument({ review, roomCode, gameSequence })`。
+- **可用条件**：`GameStatus.Day | Ended` 均需授权。房主先确认昨夜信息并授权至少一名在座玩家；普通入座玩家须在 `nightReviewAllowedSeats` 内；非房主观众只读，不能保存或分享。
+- **入口**：入口 → 防剧透确认（Day 另提示可能影响竞选）→ 复盘对话框。有分享权限时，长图与阅读页共用同一文档。
 - **kicker**：`第一夜 · 夜报`；**footer**：`仅供裁判及观战者参考 · 本夜报由对局记录自动生成`；**文件名**：`werewolf-${roomCode}-${gameSequence + 1}.png`。
-- **1 页**（保留 #364 的文字时间线版式）：
-  1. `hero`：`昨夜平安夜` / `昨夜 <N> 人出局`（`figure`）；`stamps` = 出局座位 + 死因；`byline` = 狼队裁决。
-  2. `section 第一夜` → `timeline`：每个行动一句（主语徽章 + 带色短语 + 目标徽章），步骤无标题。
-  3. `section 警长竞选`（有竞选时）→ `timeline`：上警 / 退水 / 投票 / 当选，文案与面板共用 `sheriffElectionViewModel`。
-  4. `divider` → `section 全员身份` → `roster`（双列）：角色按阵营着色、`存活` / 出局状态。
+- **1 页**（月下警徽 `journal`）：
+  1. 狼月封绘、平安夜或出局人数、逐席死因印章。
+  2. 第一夜按引擎顺序保留完整句子，用 `stepId` 复用操作区的技能插画。
+  3. 警长竞选与详情共用公开投影；仅已揭晓轮次画候选人得票比例，弃票另列。
+  4. 单列身份表：座号、角色原画、角色名、存活或出局原因。不补真人头像和昵称。
 - **不呈现**：整局胜负（Night-1 scope）；统计条（时间线已逐条列出）。
 
 ### 5.2 阿瓦隆 `avalon`
@@ -219,7 +225,7 @@ export type ReviewInline =
 - **可用条件**：`phase === 'ended'`。
 - **kicker**：`第 ${gameSequence} 局 · 终局`（引擎的 `gameSequence` 发牌即从 1 起）；**文件名**：`avalon-${roomCode}-${gameSequence}.png`。
 - **1 页**：
-  1. `hero`：`AVALON_END_REASON_COPY[reason].title`（如 `好人阵营胜利`），`tone` 按胜方；`byline` = 刺杀行（`刺客 4 号指认 2 号（梅林）→ 命中`）或 `description`。
+  1. `hero`：胜方与胜因。若发生刺杀，紧接「刺杀结局」与 `encounter`，呈现刺客、目标、身份和是否命中。
   2. `stats`：成功 N · 失败 N · 否决 N。
   3. `section 全员身份` → `roster`：角色（`梅林（好人）`），`roleTone` 按阵营。
   4. `section 本局配置` → `facts`：投票方式 / 最多组队次数 / 任务人数 / 湖仙 / 角色配置。

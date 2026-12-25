@@ -56,6 +56,15 @@
 }
 
 .home-top-actions {
+  --avatar-edge: radial-gradient(
+    closest-side,
+    currentColor,
+    currentColor,
+    currentColor,
+    currentColor,
+    transparent
+  );
+
   display: flex;
   align-items: center;
   gap: var(--space-small);
@@ -227,12 +236,10 @@
 /* The whole paper key opens the code dialog; only the dialog has digit fields. */
 .home-join {
   --press-depth: var(--space-micro);
-  --rest-fill: var(--color-surface);
-  --rest-ink: var(--color-primary-dark);
-  --rest-shadow: var(--surface-panel-shadow);
+  --rest-fill: transparent;
+  --rest-ink: var(--color-primary);
   --press-fill: var(--press-surface-text-fill);
   --press-ink: var(--press-surface-text-ink);
-  --press-shadow: none;
 
   display: grid;
   grid-template-columns: minmax(var(--size-icon-xl), 1fr) auto minmax(var(--size-icon-xl), 1fr);
@@ -242,17 +249,13 @@
   min-height: calc(var(--size-button-lg) + var(--space-medium));
   padding: var(--space-small) var(--space-medium);
   border: var(--border-width) solid transparent;
-  border-radius: var(--radius-tight) var(--radius-inset);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-card-texture);
   color: var(--_press-ink, var(--rest-ink));
-  box-shadow: var(--_press-shadow, var(--rest-shadow));
   opacity: var(--rest-opacity);
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
     translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+    background-color var(--_press-duration, var(--duration-fast)) ease-out;
   position: relative;
   isolation: isolate;
 }
@@ -282,19 +285,17 @@
   pointer-events: none;
 }
 
-.home-join-icon,
-.home-join-arrow {
+.home-join-icon {
   width: var(--size-icon-xl);
   height: var(--size-icon-xl);
-}
-
-.home-join-icon {
   color: var(--color-seal);
   rotate: -4deg;
 }
 
 .home-join-arrow {
   justify-self: end;
+  width: var(--size-icon-xl);
+  height: auto;
 }
 
 .home-join-title {
@@ -374,7 +375,9 @@
   flex: none;
   width: var(--size-avatar-lg);
   height: var(--size-avatar-lg);
-  border-radius: var(--radius-tight) var(--radius-inset);
+  filter: saturate(35%) sepia(24%);
+  -webkit-mask: var(--brush-mask);
+  mask: var(--brush-mask);
 }
 
 /* A game without key art (GameCover draws its icon on the game's fill). */
@@ -391,9 +394,14 @@ span.home-recent-cover[data-icon] {
 }
 
 .home-recent-empty-medal > svg,
-.home-recent-chevron > svg {
+.home-recent-chevron > svg:not(.home-recent-arrow) {
   width: var(--size-icon-md);
   height: var(--size-icon-md);
+}
+
+.home-recent-arrow {
+  width: var(--size-icon-md);
+  height: auto;
 }
 
 .home-recent-text {
@@ -601,8 +609,26 @@ span.home-recent-cover[data-icon] {
   right: 0;
   width: var(--size-badge-dot);
   height: var(--size-badge-dot);
-  border-radius: var(--radius-round);
-  background: var(--color-error);
+}
+
+.home-main .account-pack-badge {
+  isolation: isolate;
+  background: transparent;
+}
+
+.home-main .account-pack-badge::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+}
+
+.home-main .account-pack-badge::before,
+.home-tile-dot {
+  background: var(--color-seal);
+  -webkit-mask: var(--brush-mask);
+  mask: var(--brush-mask);
+  rotate: -5deg;
 }
 
 /* While sign-in is pending (or another home key runs), every key that waits reads unavailable at

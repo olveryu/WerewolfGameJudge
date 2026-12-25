@@ -61,6 +61,15 @@ function imageBlockIds(stagedPages: readonly StagedPage[]): string[] {
   );
 }
 
+async function prepareJournal(element: HTMLElement) {
+  const images = Array.from(element.querySelectorAll('img'), async (image) => {
+    // The stage is outside the viewport, so a lazy landscape may never start loading.
+    image.loading = 'eager';
+    await image.decode();
+  });
+  await Promise.all([element.ownerDocument.fonts?.ready, ...images]);
+}
+
 export function RoomReviewExportStage({
   request,
   width,
@@ -98,24 +107,42 @@ export function RoomReviewExportStage({
       return;
     }
     if (!expectedImages.every((blockId) => imageStates.get(blockId) === 'ready')) return;
+    let cancelled = false;
     let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        if (settledRef.current) return;
-        settledRef.current = true;
-        const handles = new Map<string, ReviewStagePageHandle>();
-        for (const { page } of stagedPages) {
-          const element = nodesRef.current.get(page.key);
-          if (element === undefined) {
-            request.reject(new Error(`[FAIL-FAST] Review stage page ${page.key} is not mounted`));
-            return;
-          }
-          handles.set(page.key, { element, height: element.getBoundingClientRect().height });
-        }
-        request.resolve(handles);
-      });
+      if (document.presentation !== 'journal') {
+        frame = requestAnimationFrame(measure);
+        return;
+      }
+      Promise.all(Array.from(nodesRef.current.values(), prepareJournal)).then(
+        () => {
+          if (!cancelled) frame = requestAnimationFrame(measure);
+        },
+        (error: unknown) => {
+          if (cancelled) return;
+          settledRef.current = true;
+          request.reject(new Error('Review illustration failed to load', { cause: error }));
+        },
+      );
     });
-    return () => cancelAnimationFrame(frame);
-  }, [expectedImages, imageStates, request, stagedPages]);
+    function measure() {
+      if (settledRef.current) return;
+      settledRef.current = true;
+      const handles = new Map<string, ReviewStagePageHandle>();
+      for (const { page } of stagedPages) {
+        const element = nodesRef.current.get(page.key);
+        if (element === undefined) {
+          request.reject(new Error(`[FAIL-FAST] Review stage page ${page.key} is not mounted`));
+          return;
+        }
+        handles.set(page.key, { element, height: element.getBoundingClientRect().height });
+      }
+      request.resolve(handles);
+    }
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [document.presentation, expectedImages, imageStates, request, stagedPages]);
 
   return (
     <div

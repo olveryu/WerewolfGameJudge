@@ -29,3 +29,5 @@ For visible changes (including copy and tokens), follow the [screenshot gate](..
 - **Commit:** follow [commit rules](references/commit-rules.md). Use the supplied message or derive it from the diff. Stage only agreed paths with `git add -- <paths>`. Inspect `git diff --cached` before committing. Respect the 100-character header limit and hooks.
 - **Push:** confirm the intended branch, remote and commits. Run the requested push and verify the remote result. Do not bypass `.husky/pre-push` or claim a local commit was published.
 - **Report:** give scope, checks and results, fixes, commit hash if created, push status and blockers. Say explicitly which steps were not requested or not completed when relevant.
+
+If remote CI follow-up was also requested, continue with [CI recovery](../ci-recovery/SKILL.md) on the verified head. A push alone does not authorize repairs.

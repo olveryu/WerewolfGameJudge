@@ -9,7 +9,7 @@ import {
   type SecrethitlerAssistantContext,
   secrethitlerAssistantContextSchema,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { expectQuickQuestionsFit } from '@/test-utils/assistantQuickQuestions';
 
@@ -52,11 +52,23 @@ function context(
 }
 
 describe('Secret Hitler quick questions', () => {
+  it('does not suggest a personal identity or treat a vacant office as held by the spectator', () => {
+    const viewer = { ...context('viewing', null, OFFICES[0]), mySeat: null, presidentSeat: null };
+    expect(generateSecrethitlerQuickQuestions(viewer).map(({ text }) => text)).toContain(
+      '秘密希特勒规则？',
+    );
+    expect(
+      generateSecrethitlerQuickQuestions({ ...viewer, phase: 'election' }).map(({ text }) => text),
+    ).toContain('总统该提名谁？');
+  });
+
   it.each(SECRETHITLER_PHASES)('the %s phase has questions for every viewer', (phase) => {
     for (const identity of [null, ...SECRETHITLER_ROLES]) {
       for (const office of OFFICES) {
+        const questions = generateSecrethitlerQuickQuestions(context(phase, identity, office));
+        expect(new Set(questions.map(({ id }) => id)).size).toBe(questions.length);
         expectQuickQuestionsFit(
-          generateSecrethitlerQuickQuestions(context(phase, identity, office)),
+          questions.map(({ text }) => text),
           SECRETHITLER_QUICK_QUESTION_COUNT,
         );
       }

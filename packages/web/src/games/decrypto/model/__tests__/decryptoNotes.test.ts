@@ -1,7 +1,6 @@
 import type { DecryptoHistoryEntry } from '@game-judge/game-engine/games/decrypto/public';
 
 import { countDecryptoPastClues, decryptoCluesByNumber, decryptoRoundRows } from '../decryptoNotes';
-import { getDecryptoRoundMarks } from '../decryptoTask';
 
 /** Round 1 decoded right; round 2 misdecoded and intercepted. */
 const HISTORY: readonly DecryptoHistoryEntry[] = [
@@ -53,23 +52,40 @@ describe('decryptoCluesByNumber', () => {
 });
 
 describe('decryptoRoundRows', () => {
+  it('compares both teams against the clue’s actual number, not the column index', () => {
+    const [second, first] = decryptoRoundRows(HISTORY);
+    if (!first || !second) throw new Error('Expected two history entries');
+    expect(first.comparison.columns[0]).toEqual({
+      subject: '拖把',
+      reference: '4',
+      answers: [{ value: '4', correct: true }],
+    });
+    expect(second.comparison.columns[1]).toEqual({
+      subject: '岩浆',
+      reference: '3',
+      answers: [
+        { value: '2', correct: false },
+        { value: '3', correct: true },
+      ],
+    });
+  });
+
   it('lists rounds newest first with each clue’s real number and the round’s marks', () => {
     const rows = decryptoRoundRows(HISTORY);
     expect(rows.map((row) => row.round)).toEqual([2, 1]);
-    expect(rows[0]).toEqual({
-      round: 2,
-      clues: [
-        { number: 1, clue: '果园' },
-        { number: 3, clue: '岩浆' },
-        { number: 2, clue: '过河' },
+    expect(rows[0]?.comparison).toMatchObject({
+      verdict: '误解 +1 · 被拦截',
+      passed: false,
+      columns: [
+        { reference: '1', subject: '果园' },
+        { reference: '3', subject: '岩浆' },
+        { reference: '2', subject: '过河' },
       ],
-      decode: [1, 2, 3],
-      intercept: [1, 3, 2],
-      marks: { decodedRight: false, intercepted: true },
     });
-    expect(rows[1]?.intercept).toBeNull();
-    expect(rows[1]?.marks).toEqual({ decodedRight: true, intercepted: false });
-    for (const [index, row] of rows.toReversed().entries())
-      expect(row.marks).toEqual(getDecryptoRoundMarks(HISTORY[index]!));
+    expect(rows[1]?.comparison).toMatchObject({
+      answers: ['蓝队解码'],
+      verdict: '解对',
+      passed: true,
+    });
   });
 });

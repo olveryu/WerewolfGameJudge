@@ -17,8 +17,8 @@ import type { PendingGachaOperation } from '@/features/gacha/services/GachaOpera
 import { GachaPage } from '@/routes/gacha/GachaPage';
 import { TESTIDS } from '@/testids';
 
-const auth = vi.hoisted(() => ({
-  user: { id: 'gacha-user', isAnonymous: false } as User | null,
+const auth = vi.hoisted<{ user: Pick<User, 'id' | 'isAnonymous'> | null }>(() => ({
+  user: { id: 'gacha-user', isAnonymous: false },
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: () => ({ user: auth.user }) }));
 vi.mock('@/features/gacha/queries/useGachaQuery', () => ({ useGachaStatusQuery: vi.fn() }));
@@ -74,7 +74,7 @@ function page() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  auth.user = { id: 'gacha-user', isAnonymous: false } as User;
+  auth.user = { id: 'gacha-user', isAnonymous: false };
   pending.operation = null;
   requests.length = 0;
   warmed.length = 0;
@@ -143,6 +143,28 @@ async function tearAndLand() {
 }
 
 describe('GachaPage login', () => {
+  it('presents the welcome gift as a preview for guests, not an inventory', () => {
+    auth.user = { id: 'guest', isAnonymous: true };
+    setQuery(undefined, false);
+    render(page());
+    expect(screen.getByText('普通卡包 ×1')).toBeVisible();
+    expect(screen.getByText('黄金卡包 ×1')).toBeVisible();
+    expect(screen.getByRole('button', { name: '绑定邮箱开启成长' })).toBeVisible();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('button', { name: '开 1 包' })).toBeNull();
+  });
+
+  it('lets visitors read the guarantee and duplicate example without offering inventory actions', async () => {
+    auth.user = null;
+    setQuery(undefined, false);
+    render(page());
+    expect(screen.queryByRole('button', { name: '开 1 包' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '概率公示' }));
+    expect(await screen.findByText(/第 5 张提升至保底档/)).toBeInTheDocument();
+    expect(screen.getByText(/重复的史诗头像「猎人」/)).toHaveTextContent('50 碎片');
+    expect(openPack).not.toHaveBeenCalled();
+  });
+
   it('asks a signed-out player to log in without offering 匿名登录', async () => {
     auth.user = null;
     setQuery(undefined, false);
@@ -191,6 +213,8 @@ describe('GachaPage query states', () => {
 
     expect(screen.getByText('碎片')).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.gachaEmpty)).toHaveTextContent('暂无普通卡包');
+    expect(screen.getByTestId(TESTIDS.gachaEmpty)).toHaveTextContent('每日登录');
+    expect(screen.getByTestId(TESTIDS.gachaEmpty)).toHaveTextContent('狼人杀 MVP');
     expect(screen.queryByRole('button', { name: '开 1 包' })).toBeNull();
     expect(screen.queryByRole('button', { name: /连开/ })).toBeNull();
     expect(screen.queryByRole('button', { name: '重新读取' })).toBeNull();
@@ -284,7 +308,7 @@ describe('GachaPage pack runs', () => {
 function stackPortrait(): string | null {
   return (
     document
-      .querySelector('.pack-stack .pack[data-depth="0"] .pack-portrait img')
+      .querySelector('.pack-stack .pack[data-depth="0"] .pack-cover-portrait img')
       ?.getAttribute('src') ?? null
   );
 }
@@ -297,7 +321,7 @@ async function openingPortrait(): Promise<string | null> {
   const opening = await screen.findByTestId(TESTIDS.gachaPackReveal, undefined, {
     timeout: OPENING_LOAD_TIMEOUT_MS,
   });
-  return opening.querySelector('.pack-portrait img')?.getAttribute('src') ?? null;
+  return opening.querySelector('.pack-cover-portrait img')?.getAttribute('src') ?? null;
 }
 
 /** Every portrait the page has warmed for its stack's top packs, once each. */
@@ -398,7 +422,7 @@ describe('GachaPage pack looks', () => {
       expect([
         screen
           .getByTestId(TESTIDS.gachaPackReveal)
-          .querySelector('.pack-portrait img')
+          .querySelector('.pack-cover-portrait img')
           ?.getAttribute('src'),
       ]).toEqual(second),
     );

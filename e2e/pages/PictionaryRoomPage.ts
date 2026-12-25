@@ -100,6 +100,15 @@ export class PictionaryRoomPage extends RoomPage {
     // Split (DESIGN.md Room arrangement), the tools stand in the side column beside the canvas;
     // in the column they sit below it.
     const isSplit = (await this.arrangement(stage)) === 'split';
+    if (!isSplit) {
+      const heading = await stage.getByTestId(TESTIDS.roomTaskHeading).boundingBox();
+      if (heading === null) throw new Error('Pictionary prompt is missing');
+      const gap = canvasBounds.y - (heading.y + heading.height);
+      expect(gap, 'the prompt does not cover the paper').toBeGreaterThanOrEqual(-1);
+      expect(gap, 'the prompt stays within one side gutter of the paper').toBeLessThanOrEqual(
+        canvasBounds.x + 1,
+      );
+    }
     const toolbarBounds = [];
     for (const toolbarButton of [
       TESTIDS.drawingToolbarToolButton,
@@ -118,6 +127,10 @@ export class PictionaryRoomPage extends RoomPage {
         expect(toolBounds.x).toBeGreaterThanOrEqual(canvasBounds.x + canvasBounds.width);
       } else {
         expect(toolBounds.y).toBeGreaterThanOrEqual(canvasBounds.y + canvasBounds.height);
+        expect(
+          toolBounds.y - canvasBounds.y - canvasBounds.height,
+          'tools stay against the paper',
+        ).toBeLessThanOrEqual(toolBounds.height / 2);
       }
       toolbarBounds.push(toolBounds);
     }

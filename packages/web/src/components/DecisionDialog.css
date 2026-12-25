@@ -37,6 +37,12 @@
   gap: var(--space-small);
 }
 
+.decision-dialog[data-density='compact-list'] {
+  --pinned-end-inset: var(--space-medium);
+  gap: var(--space-small);
+  padding: var(--pinned-end-inset);
+}
+
 /* A card drawing to the dialog's edges: it pads and scrolls its own content. */
 .decision-dialog[data-density='flush'] {
   gap: 0;
@@ -75,6 +81,7 @@
 }
 
 .decision-dialog-subtitle {
+  font-family: var(--font-family-system);
   margin: calc(-1 * var(--space-small)) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--font-body);

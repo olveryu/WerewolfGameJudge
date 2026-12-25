@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
+import pines from '@/assets/journal/pines.svg';
 import { toast } from '@/components/AppToaster';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
@@ -18,12 +19,12 @@ import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
-import { InkSketch } from '@/components/InkSketch';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { packBadgeText } from '@/components/packBadgeCount';
-import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
+import { PanelSubpage, useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
@@ -38,7 +39,6 @@ import {
   useChangePassword,
   useUpdateProfile,
 } from '@/features/account/accountMutations';
-import { PlayerStats } from '@/features/account/PlayerStats';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
 import { syncActiveRoomProfile } from '@/features/account/syncActiveRoomProfile';
 import { useSignOut } from '@/features/auth/authMutations';
@@ -74,9 +74,11 @@ import { handleError } from '@/utils/errorPipeline';
 import { getUserFacingMessage, isExpectedError, translateReasonCode } from '@/utils/errorUtils';
 import { createLogger } from '@/utils/logger';
 import { isMiniProgram } from '@/utils/miniProgram';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import { useWarmUnlocksPage } from '../unlocks/unlocksEntryImages';
-import { GrowthXpBar, UnlocksEntry } from './GrowthSection';
+import { GrowthXpBar, unlockSummary } from './GrowthSection';
+import { StatsContent, statsPageEntryImages } from './StatsPage';
 
 const settingsLog = createLogger('Settings');
 /** The account card's requests: one at a time (useKeyGroup). */
@@ -114,7 +116,7 @@ function EntryBody({ icon, label, hint, trailing }: EntryBodyProps) {
         <span>{label}</span>
         {hint !== undefined && <span className="settings-entry-hint">{hint}</span>}
       </span>
-      {trailing}
+      {typeof trailing === 'string' ? ` ${trailing}` : trailing}
       <span className="settings-entry-chevron">
         <InkIcon name="next" />
       </span>
@@ -123,9 +125,13 @@ function EntryBody({ icon, label, hint, trailing }: EntryBodyProps) {
 }
 
 /** A settings list row that opens another page. */
-function LinkEntry({ to, ...body }: EntryBodyProps & { readonly to: string }) {
+function LinkEntry({
+  to,
+  testId,
+  ...body
+}: EntryBodyProps & { readonly to: string; readonly testId?: string }) {
   return (
-    <Link className="settings-entry" data-press to={to}>
+    <Link className="settings-entry" data-press to={to} data-testid={testId}>
       <EntryBody {...body} />
     </Link>
   );
@@ -163,10 +169,29 @@ function GachaEntry() {
   return (
     <LinkEntry
       to={roomCode === undefined ? '/gacha' : `/gacha/${roomCode}`}
-      icon={<InkIcon name="gift" />}
+      icon={<InkIcon name="packet" />}
       label="卡包"
       trailing={badgeText !== null && <span className="settings-entry-badge">{badgeText}</span>}
     />
+  );
+}
+
+function PortraitFan({ locked }: { readonly locked: boolean }) {
+  return (
+    <div className="settings-teaser-strip" aria-hidden>
+      {SETTINGS_TEASER_AVATAR_URLS.map((url) => (
+        <span key={url} className="settings-teaser-item">
+          <span className="settings-print">
+            <Avatar userId={url} avatarUrl={url} size="fill" />
+          </span>
+        </span>
+      ))}
+      {locked && (
+        <span className={`settings-teaser-lock ${AVATAR_CONCENTRIC_CLASS}`}>
+          <InkIcon name="lock" />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -175,16 +200,7 @@ function AvatarTeaser() {
   const appearancePath = useAppearancePath();
   return (
     <div className="settings-teaser">
-      <div className="settings-teaser-strip" aria-hidden>
-        {SETTINGS_TEASER_AVATAR_URLS.map((url) => (
-          <span key={url} className="settings-teaser-item">
-            <Avatar userId={url} avatarUrl={url} size="fill" />
-          </span>
-        ))}
-        <span className={`settings-teaser-lock ${AVATAR_CONCENTRIC_CLASS}`}>
-          <InkIcon name="lock" />
-        </span>
-      </div>
+      <PortraitFan locked />
       <p className="ink-aside">{COLLECTION_PREVIEW_NOTICE}</p>
       <Link className="settings-teaser-link" to={appearancePath}>
         浏览全部头像 ›
@@ -267,7 +283,52 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function AccountSection({ user }: { user: User }) {
+function StatsEntry({
+  userId,
+  gamesPlayed,
+  inPanel,
+}: {
+  readonly userId: string;
+  readonly gamesPlayed: number | undefined;
+  readonly inPanel: boolean;
+}) {
+  const { roomCode } = useParams();
+  const [open, setOpen] = useState(false);
+  useWarmImages(statsPageEntryImages(), 'stats page entry');
+  const entry = {
+    label: '我的战绩',
+    icon: <InkIcon name="stats" />,
+    testId: TESTIDS.settingsStatsEntry,
+    trailing: gamesPlayed === undefined ? null : `${gamesPlayed} 局`,
+  };
+  if (!inPanel) {
+    return (
+      <LinkEntry
+        {...entry}
+        to={roomCode === undefined ? '/settings/stats' : `/settings/stats/${roomCode}`}
+      />
+    );
+  }
+  return (
+    <>
+      <ActionEntry {...entry} press={{ onClick: () => setOpen(true) }} />
+      {open && (
+        <PanelSubpage
+          title={entry.label}
+          pageTitle="centered"
+          onBack={() => setOpen(false)}
+          footer={null}
+          unsavedChanges={null}
+        >
+          <StatsContent userId={userId} />
+        </PanelSubpage>
+      )}
+    </>
+  );
+}
+
+function AccountSection({ user, inPanel }: { user: User; inPanel: boolean }) {
+  const { roomCode } = useParams();
   const { refreshUser } = useAuthContext();
   const updateProfile = useUpdateProfile();
   const { data: growthStats } = useUserStatsQuery();
@@ -412,7 +473,8 @@ function AccountSection({ user }: { user: User }) {
     <KeyGroupProvider group={keys}>
       <div className="settings-card" role="group" aria-label="个人资料">
         <ResidentSceneLayer hostRef={sceneHostRef} />
-        <div className="settings-profile">
+        <div className="settings-profile ink-scene">
+          <InkWash src={pines} className="ink-landscape" />
           <Link
             className={`settings-avatar ${AVATAR_CONCENTRIC_CLASS}`}
             data-framed={wearsFrame(residents)}
@@ -425,11 +487,6 @@ function AccountSection({ user }: { user: User }) {
               residents={residents}
               sceneHostRef={sceneHostRef}
             />
-            {!user.isAnonymous && (
-              <span className="settings-avatar-badge">
-                <InkIcon name="camera" />
-              </span>
-            )}
           </Link>
           <div className="settings-profile-text">
             {user.isAnonymous ? (
@@ -450,7 +507,6 @@ function AccountSection({ user }: { user: User }) {
               </span>
             )}
             <span className="settings-status">
-              <span className="settings-status-dot" />
               {user.isAnonymous ? '匿名登录' : user.email ? '邮箱登录' : '微信登录'}
             </span>
             {user.email && (
@@ -466,41 +522,41 @@ function AccountSection({ user }: { user: User }) {
 
       {hasCollectionEntries && (
         <section className="settings-card">
-          <PlacedHeading className="settings-card-title">
-            <InkIcon name="palette" /> 形象与收藏
-          </PlacedHeading>
+          <PlacedHeading className="ink-section-title">形象与收藏</PlacedHeading>
+          {!user.isAnonymous && <PortraitFan locked={false} />}
           <div className="settings-list">
             {!user.isAnonymous && (
               <LinkEntry
                 to={appearancePath}
-                icon={<InkIcon name="shirt" />}
+                icon={<InkIcon name="mirror" />}
                 label="更换头像与装扮"
               />
             )}
-            {growthStats && <UnlocksEntry stats={growthStats} />}
+            {growthStats && (
+              <LinkEntry
+                to={roomCode === undefined ? '/unlocks' : `/unlocks/${roomCode}`}
+                icon={<InkIcon name="album" />}
+                label="解锁一览"
+                trailing={unlockSummary(growthStats)}
+              />
+            )}
             {!user.isAnonymous && <GachaEntry />}
+            {!user.isAnonymous && (
+              <StatsEntry
+                key={user.id}
+                userId={user.id}
+                gamesPlayed={growthStats?.gamesPlayed}
+                inPanel={inPanel}
+              />
+            )}
           </div>
         </section>
       )}
 
-      {!user.isAnonymous && (
-        <section className="settings-card" data-testid={TESTIDS.settingsStatsCard}>
-          <PlayerStats
-            userId={user.id}
-            heading={
-              <PlacedHeading className="settings-card-title">
-                <InkIcon name="stats" /> 战绩
-              </PlacedHeading>
-            }
-          />
-        </section>
-      )}
-
+      <DisplaySection />
       {hasAccountEntries && (
         <section className="settings-card">
-          <PlacedHeading className="settings-card-title">
-            <InkIcon name="profile" /> 账户
-          </PlacedHeading>
+          <PlacedHeading className="ink-section-title">账户</PlacedHeading>
           <div className="settings-list">
             {showMiniProgramBind && (
               <>
@@ -569,6 +625,7 @@ function AccountSection({ user }: { user: User }) {
 }
 
 function DisplaySection() {
+  const { roomCode } = useParams();
   const settings = useSyncExternalStore(displaySettings.subscribe, displaySettings.getSnapshot);
   const frameRateTitleId = useId();
   const frameRateHintId = useId();
@@ -588,48 +645,56 @@ function DisplaySection() {
 
   return (
     <section className="settings-card">
-      <PlacedHeading className="settings-card-title">
-        <InkIcon name="spark" /> 显示
+      <PlacedHeading className="ink-section-title">
+        {roomCode === undefined ? '显示与声音' : '显示'}
       </PlacedHeading>
-      <label className="settings-row">
-        <span className="settings-dice">
-          <InkSketch motif="dice" />
-        </span>
-        <span className="settings-row-text">
-          <span>座位装饰</span>
-          <span className="settings-row-hint">房间内的座位光效、宠物与入座动画；关闭可省电</span>
-        </span>
-        <Switch
-          checked={settings.seatDecorationsEnabled}
-          data-testid={TESTIDS.settingsSeatDecorationsSwitch}
-          onChange={(event) =>
-            save(() => displaySettings.setSeatDecorationsEnabled(event.target.checked))
-          }
-        />
-      </label>
-      <div className="settings-row">
-        <span className="settings-row-text">
-          <span id={frameRateTitleId}>
-            <InkIcon name="time" /> 动画帧率
+      <div className="settings-list">
+        {roomCode === undefined && (
+          <LinkEntry to="/settings/music" icon={<InkIcon name="treble" />} label="音乐设置" />
+        )}
+        <label className="settings-row">
+          <span className="settings-entry-icon">
+            <InkIcon name="dice" />
           </span>
-          <span id={frameRateHintId} className="settings-row-hint">
-            座位装饰和特效的帧率；30 帧更省电
+          <span className="settings-row-text">
+            <span>座位装饰</span>
+            <span className="settings-row-hint">光效、宠物与入座动画</span>
           </span>
-        </span>
-        <span className="settings-frame-rate">
-          <SegmentedChoice
-            labelledBy={frameRateTitleId}
-            describedBy={frameRateHintId}
-            value={String(settings.sceneFrameRate)}
-            options={FRAME_RATE_OPTIONS}
-            onValueChange={(value) => {
-              const picked = FRAME_RATE_OPTIONS.find((option) => option.value === value);
-              if (picked !== undefined) {
-                save(() => displaySettings.setSceneFrameRate(picked.frameRate));
-              }
-            }}
+          <Switch
+            variant="stamp"
+            checked={settings.seatDecorationsEnabled}
+            data-testid={TESTIDS.settingsSeatDecorationsSwitch}
+            onChange={(event) =>
+              save(() => displaySettings.setSeatDecorationsEnabled(event.target.checked))
+            }
           />
-        </span>
+        </label>
+        <div className="settings-row">
+          <span className="settings-entry-icon">
+            <InkIcon name="time" />
+          </span>
+          <span className="settings-row-text">
+            <span id={frameRateTitleId}>动画帧率</span>
+            <span id={frameRateHintId} className="settings-row-hint">
+              30 帧更省电
+            </span>
+          </span>
+          <span className="settings-frame-rate">
+            <SegmentedChoice
+              variant="seal"
+              labelledBy={frameRateTitleId}
+              describedBy={frameRateHintId}
+              value={String(settings.sceneFrameRate)}
+              options={FRAME_RATE_OPTIONS}
+              onValueChange={(value) => {
+                const picked = FRAME_RATE_OPTIONS.find((option) => option.value === value);
+                if (picked !== undefined) {
+                  save(() => displaySettings.setSceneFrameRate(picked.frameRate));
+                }
+              }}
+            />
+          </span>
+        </div>
       </div>
     </section>
   );
@@ -648,20 +713,20 @@ function AboutSection() {
   return (
     <KeyGroupProvider group={keys}>
       <section className="settings-card">
-        <PlacedHeading className="settings-card-title">
-          <InkIcon name="info" /> 关于
-        </PlacedHeading>
-        <div className="ink-card settings-about">
+        <PlacedHeading className="ink-section-title">关于</PlacedHeading>
+        <div className="settings-list">
           <div className="settings-row">
-            <span>
-              <InkIcon name="book" /> 版本
+            <span className="settings-entry-icon">
+              <InkIcon name="book" />
             </span>
+            <span className="settings-row-text">版本</span>
             <span className="settings-version">{APP_VERSION}</span>
           </div>
           <div className="settings-row">
-            <span>
-              <InkIcon name="mail" /> 联系微信
+            <span className="settings-entry-icon">
+              <InkIcon name="mail" />
             </span>
+            <span className="settings-row-text">联系微信</span>
             <span className="settings-copy">
               {DEVELOPER_WECHAT_ID}
               <IconButton
@@ -679,11 +744,6 @@ function AboutSection() {
 }
 
 /**
- * Settings: a profile card, then grouped lists — appearance and collection entries, per-game
- * stats, account actions, display preferences (decorations, frame rate) and about. Opened from a
- * room (`/settings/:roomCode`), it returns to that room and applies account changes to the room.
- */
-/**
  * A login method of the signed-out Settings list: its work is the login dialog it opens, so the
  * key is busy (and the list's other methods held) until the dialog settles. Its logged duration
  * therefore includes the time the user spends in the dialog.
@@ -692,7 +752,8 @@ function emailLoginKey(key: 'emailSignUp' | 'emailSignIn', title: string): Submi
   return { key, label: title, action: () => requestLogin({ title, startWith: key }) };
 }
 
-export function SettingsContent() {
+/** The settings list is shared; only the navigation host differs. */
+export function SettingsContent({ inPanel = false }: { readonly inPanel?: boolean }) {
   const { user, loading } = useAuthContext();
   const navigate = useNavigate();
   const appearancePath = useAppearancePath();
@@ -701,15 +762,13 @@ export function SettingsContent() {
   useWarmAppearancePage();
   useWarmUnlocksPage();
   return (
-    <div className="settings-content">
+    <div className="settings-content settings-sheet">
       {user ? (
-        <AccountSection user={user} />
+        <AccountSection user={user} inPanel={inPanel} />
       ) : (
         !loading && (
           <section className="settings-card">
-            <PlacedHeading className="settings-card-title">
-              <InkIcon name="profile" /> 账户
-            </PlacedHeading>
+            <PlacedHeading className="ink-section-title">账户</PlacedHeading>
             <LoginOptions
               emailSignUpKey={{ submit: emailLoginKey('emailSignUp', '邮箱注册') }}
               emailSignInKey={{ submit: emailLoginKey('emailSignIn', '邮箱登录') }}
@@ -719,7 +778,7 @@ export function SettingsContent() {
           </section>
         )
       )}
-      <DisplaySection />
+      {!user && <DisplaySection />}
       <AboutSection />
     </div>
   );

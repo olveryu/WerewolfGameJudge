@@ -249,6 +249,7 @@ const AVATAR_DRAWING_SELECTORS = [
  * so a new one is a reviewed decision rather than a second portrait implementation.
  */
 const IMAGE_OWNERS = {
+  'packages/web/src/components/InkWash.tsx': 'decorative journal illustrations and printed scenery',
   'packages/web/src/components/RolePortrait.tsx': 'the one role-portrait image',
   'packages/web/src/components/avatar/Avatar.tsx': "a player's profile avatar",
   'packages/web/src/components/ChoiceCard.tsx': "a choice card's own illustration",

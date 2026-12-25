@@ -54,7 +54,8 @@ describe('Werewolf witch antidote', () => {
   it('uses the authoritative attack target rather than a tapped seat', async () => {
     const state = witchState(2);
     const { mock, view } = await mountBoardNightState(state, 9);
-    expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('3号被狼人袭击');
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent('用药点选座位使用毒药');
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(/今晚遇袭.*3号/);
     // A tapped seat is a poison target, never the antidote's.
     await tapSeat(view, 5);
     expect(harness.getLastEvent()?.title).toContain('6号');
@@ -88,11 +89,10 @@ describe('Werewolf witch antidote', () => {
     async (witchCanSelfHeal) => {
       const { mock, view } = await mountBoardNightState(witchState(9, witchCanSelfHeal), 9);
       expect(harness.events()).toEqual([]);
-      const message = view.getByTestId(TESTIDS.actionMessage);
-      expect(message).toHaveTextContent('你被狼人袭击');
-      // The status line carries the reason; the greyed card does not print it.
+      const message = view.getByTestId(TESTIDS.roomActionZone);
+      expect(message).toHaveTextContent(/今晚遇袭.*10号/);
       if (witchCanSelfHeal) expect(message).not.toHaveTextContent('不允许自救');
-      else expect(message).toHaveTextContent('你被狼人袭击，本局规则不允许自救');
+      else expect(message).toHaveTextContent('本局不可自救');
       await pressStepAction(view, 'antidote');
       if (!witchCanSelfHeal) {
         const save = view.getByTestId(TESTIDS.stepInteractionButton('antidote'));

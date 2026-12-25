@@ -1,3 +1,10 @@
+.panel-dialog-title-illustration {
+  order: -1;
+  flex: none;
+  inline-size: var(--size-avatar-sm);
+  block-size: var(--size-avatar-sm);
+}
+
 /*
  * A panel's own rows on the sheet shell (BottomSheet.css draws the surface, heading and body).
  *
@@ -17,6 +24,10 @@
   padding-inline: var(--space-large);
 }
 
+.panel-dialog-tab-bar[data-variant='seal'] {
+  padding: var(--space-small) var(--space-screen-h);
+}
+
 .panel-dialog-tab-bar[data-variant='segmented'],
 .panel-dialog-tab-bar[data-variant='select'] {
   padding-block-end: var(--space-small);
@@ -31,6 +42,11 @@
   padding: var(--space-large);
   padding-bottom: max(var(--space-large), env(safe-area-inset-bottom));
   border-top: var(--border-width) solid var(--color-border);
+}
+
+.panel-dialog-footer[data-inset='flush'] {
+  padding-top: 0;
+  padding-inline: 0;
 }
 
 /*
@@ -56,17 +72,29 @@
   padding: var(--space-small) var(--space-large) var(--space-small) var(--space-small);
 }
 
+.panel-subpage > .panel-page-header {
+  flex-shrink: 0;
+  padding-block: var(--space-tight);
+}
+
+.panel-subpage:has(> .panel-page-header) > .panel-subpage-body {
+  padding-block-start: var(--space-medium);
+}
+
 /* With a tab bar placed in the subpage's tab row, the divider moves under the bar. */
 .panel-subpage-header:has(+ .panel-dialog-tabs > *) {
   --ink-divider-content: none;
 }
 
 .panel-subpage-title {
-  font-family: var(--font-family-print);
   flex: 1;
   min-width: 0;
-  margin: 0;
   color: var(--color-text);
+}
+
+:where(.panel-subpage-title) {
+  margin: 0;
+  font-family: var(--font-family-print);
   font-size: var(--font-subtitle);
   font-weight: var(--weight-semibold);
   line-height: var(--line-subtitle);
@@ -83,6 +111,10 @@
   padding: var(--space-large);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.panel-subpage-body:has(> .panel-page-content) {
+  padding-inline: 0;
 }
 
 /* Without a footer row below, the step's body keeps clear of the home indicator. */

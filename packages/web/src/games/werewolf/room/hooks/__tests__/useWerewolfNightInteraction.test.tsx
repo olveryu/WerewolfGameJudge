@@ -52,6 +52,15 @@ function renderNight(step: StepPresentation, isAudioPlaying = false) {
 }
 
 describe('Werewolf step progress', () => {
+  it('omits the owner portrait when everyone reads a reveal', () => {
+    const { result } = renderNight({
+      ...STEP,
+      stepId: 'cupidLoversReveal',
+      portraitRoleId: 'cupid',
+    });
+    expect(result.current.interaction.heading?.portrait).toBeNull();
+  });
+
   it('shows the confirmed vote count to an actor', () => {
     expect(renderNight(STEP).result.current.actionMessage).toBe('已投 1/2');
   });

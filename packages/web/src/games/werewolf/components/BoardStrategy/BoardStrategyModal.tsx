@@ -5,6 +5,7 @@
  * panel they render in (the room settings' board picker, the room's「狼人杀玩法」).
  */
 import type { PresetName } from '@game-judge/game-engine/games/werewolf/public';
+import { useState } from 'react';
 
 import { PanelOrSubpage } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -20,20 +21,24 @@ export function BoardStrategyModal({
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(boardName);
+  const [expanded, setExpanded] = useState(false);
   if (shown.content === null) return null;
   return (
     <PanelOrSubpage
-      height="expandable"
+      height={expanded ? 'full' : 'expandable'}
       unsavedChanges={null}
       open={shown.open}
       title={`${shown.content} · 攻略`}
       onClose={onClose}
-      onExitComplete={shown.onExitComplete}
+      onExitComplete={() => {
+        setExpanded(false);
+        shown.onExitComplete();
+      }}
       closeLabel="关闭攻略"
       testId={TESTIDS.boardStrategyPanel}
       footer={null}
     >
-      <BoardStrategyContent boardName={shown.content} />
+      <BoardStrategyContent boardName={shown.content} onExpand={() => setExpanded(true)} />
     </PanelOrSubpage>
   );
 }

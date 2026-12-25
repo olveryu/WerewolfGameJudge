@@ -1,224 +1,86 @@
-/**
- * 阿瓦隆对局记录共享件：已结算提案块。
- *
- * 不许另写第二份提案渲染；票数文案走记录口径（avalonRecordCopy），与
- * 本局复盘文档同源。暗投时 ballots 为 null：被采用卡直接给静态
- * 说明；被否决行不渲染“展开逐人票”切换（展开也只能看到同一句说明，
- * 切换本身就是误导），直接给静态说明。
- */
 import './AvalonRecord.css';
-import '@/features/room/components/RoomRecord.css';
 
-import type {
-  AvalonBallot,
-  AvalonProposalRecordView,
-} from '@game-judge/game-engine/games/avalon/public';
+import type { AvalonProposalRecordView } from '@game-judge/game-engine/games/avalon/public';
 
+import { Avatar } from '@/components/avatar/Avatar';
 import { Disclosure } from '@/components/Disclosure';
 import { InkIcon } from '@/components/InkIcon';
-import { SeatDot } from '@/components/SeatDot';
+import { InkWash } from '@/components/InkWash';
+import { JournalDecision } from '@/features/room/components/JournalRows';
+import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
+import type { ReviewParticipant } from '@/features/room/review/types';
 
-import { formatAvalonVoteTally } from '../avalonRecordCopy';
+import { avalonVoteApproveImage, avalonVoteRejectImage } from '../../assets/avalonVoteImages';
+import { avalonDecision } from '../avalonRecordCopy';
 
-function ballotLabel(ballot: AvalonBallot): string {
-  return ballot === 'approve' ? '赞成' : '反对';
-}
-
-function BallotChips({
-  ballots,
-  testIdPrefix,
-}: {
-  readonly ballots: Readonly<Record<number, AvalonBallot>>;
-  readonly testIdPrefix: string;
-}) {
-  const entries = Object.entries(ballots)
-    .map(([seatText, ballot]) => ({ seat: Number(seatText), ballot }))
-    .sort((left, right) => left.seat - right.seat);
-  return (
-    <ul className="avalon-ballot-chips" aria-label="逐人投票">
-      {entries.map(({ seat, ballot }) => (
-        <li
-          key={seat}
-          className="avalon-ballot-chip"
-          data-ballot={ballot}
-          aria-label={`${seat + 1}号，${ballotLabel(ballot)}`}
-          data-testid={`${testIdPrefix}-ballot-seat-${seat + 1}`}
-        >
-          <SeatDot seat={seat} size="sm" />
-          {ballot === 'approve' ? <InkIcon name="check" /> : <InkIcon name="close" />}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function VoteRatioBar({ proposal }: { readonly proposal: AvalonProposalRecordView }) {
-  const totalCount = proposal.approveCount + proposal.rejectCount + proposal.abstainCount;
-  const segments = [
-    ['approve', proposal.approveCount],
-    ['reject', proposal.rejectCount],
-    ['abstain', proposal.abstainCount],
-  ] as const;
-  return (
-    <>
-      <div className="avalon-vote-bar" role="img" aria-label="表决比例">
-        {segments.map(([kind, count]) =>
-          count > 0 ? (
-            <span
-              key={kind}
-              className="avalon-vote-bar-segment"
-              data-kind={kind}
-              style={{ flexGrow: count }}
-            />
-          ) : null,
-        )}
-        {totalCount === 0 && <span className="avalon-vote-bar-segment" />}
-      </div>
-      <div className="avalon-vote-counts">
-        <span className="avalon-vote-count">
-          赞成 <strong>{proposal.approveCount}</strong>
-        </span>
-        {proposal.abstainCount > 0 && (
-          <span className="avalon-vote-count">
-            弃权 <strong>{proposal.abstainCount}</strong>
-          </span>
-        )}
-        <span className="avalon-vote-count">
-          反对 <strong>{proposal.rejectCount}</strong>
-        </span>
-      </div>
-    </>
-  );
-}
-
-function LeaderDot({
-  proposal,
-  testIdPrefix,
-}: {
-  readonly proposal: AvalonProposalRecordView;
-  readonly testIdPrefix: string;
-}) {
-  return (
-    <SeatDot
-      seat={proposal.leaderSeat}
-      emphasis="leader"
-      stateLabel="组队者"
-      testId={`${testIdPrefix}-leader-seat-${proposal.leaderSeat + 1}`}
-    />
-  );
-}
-
-/** 被否决提案的摘要行内容：组队者、小队伍、票数、否决徽章（toggle 与静态行共用）。 */
-function RejectedSummary({
+/** Public ballots can fold independently. A secret or automatic vote has nothing to open. */
+export function AvalonRecordProposal({
   proposal,
   index,
   testIdPrefix,
+  avatarForSeat,
+  participant,
 }: {
   readonly proposal: AvalonProposalRecordView;
   readonly index: number;
   readonly testIdPrefix: string;
+  readonly avatarForSeat: (seat: number) => RoomRankingAvatar;
+  readonly participant: (seat: number) => ReviewParticipant;
 }) {
-  return (
-    <span className="avalon-rejected-row">
-      <LeaderDot proposal={proposal} testIdPrefix={testIdPrefix} />
-      <span className="avalon-rejected-summary">
-        <span className="avalon-rejected-title">
-          {proposal.leaderSeat + 1} 号 · 组队者 · 第 {index + 1} 次提议
-        </span>
-        <span className="avalon-rejected-meta">
-          <span className="avalon-mini-team" data-testid={`${testIdPrefix}-team`}>
-            {proposal.teamSeats.map((seat) => (
-              <SeatDot
-                key={seat}
-                seat={seat}
-                size="sm"
-                testId={`${testIdPrefix}-team-seat-${seat + 1}`}
-              />
-            ))}
+  const decision = avalonDecision(proposal, participant);
+  const header = (open: boolean) => (
+    <span className="avalon-proposal-head">
+      <span className="avalon-proposal-label">
+        <strong>第 {index + 1} 次提案</strong>
+        {proposal.automatic ? (
+          '未投票'
+        ) : proposal.ballots === null ? (
+          '暗投模式不公布逐人票'
+        ) : (
+          <span>
+            公投 · 逐人票型 <InkIcon name={open ? 'up' : 'down'} />
           </span>
-          <span className="avalon-vote-count">{formatAvalonVoteTally(proposal)}</span>
-        </span>
+        )}
       </span>
-      <span className="avalon-rejected-badge">否决</span>
+      <JournalDecision decision={decision} prefix={testIdPrefix} />
     </span>
   );
-}
-
-/** 已结算提案：被采用者完整展开；被否决者默认只保留一行摘要。 */
-export function AvalonRecordProposal({
-  round,
-  proposal,
-  index,
-  testIdPrefix,
-}: {
-  readonly round: number;
-  readonly proposal: AvalonProposalRecordView;
-  readonly index: number;
-  readonly testIdPrefix?: string;
-}) {
-  const prefix = testIdPrefix ?? `avalon-history-proposal-${round}-${index + 1}`;
-
-  if (proposal.approved) {
-    return (
-      <article className="room-record-card" data-testid={prefix}>
-        <div className="avalon-proposer-row">
-          <LeaderDot proposal={proposal} testIdPrefix={prefix} />
-          <span className="avalon-proposer-text">
-            <strong>{proposal.leaderSeat + 1} 号</strong>
-            <span className="avalon-proposer-meta"> · 组队者 · 第 {index + 1} 次提议</span>
-          </span>
-          <span className="avalon-adopted-badge">
-            {proposal.automatic ? '自动通过' : '通过 · 采用'}
-          </span>
-        </div>
-        <div className="avalon-team-row" data-testid={`${prefix}-team`}>
-          <span className="avalon-team-label">队伍</span>
-          {proposal.teamSeats.map((seat) => (
-            <SeatDot
-              key={seat}
-              seat={seat}
-              emphasis="filled"
-              testId={`${prefix}-team-seat-${seat + 1}`}
-            />
-          ))}
-        </div>
-        {!proposal.automatic && <VoteRatioBar proposal={proposal} />}
-        {proposal.automatic ? null : proposal.ballots === null ? (
-          <p className="ink-aside">暗投模式不公布逐人票</p>
-        ) : (
-          <BallotChips ballots={proposal.ballots} testIdPrefix={prefix} />
-        )}
-      </article>
-    );
-  }
-
-  // 暗投被否决：没有可展开的逐人票，不渲染切换，只给静态说明。
-  if (proposal.ballots === null) {
-    return (
-      <article className="avalon-rejected-proposal" data-testid={prefix}>
-        <div className="avalon-rejected-header">
-          <RejectedSummary proposal={proposal} index={index} testIdPrefix={prefix} />
-        </div>
-        <div className="avalon-rejected-details">
-          <p className="ink-aside">暗投模式不公布逐人票</p>
-        </div>
-      </article>
-    );
-  }
-
   return (
-    <article className="avalon-rejected-proposal" data-testid={prefix}>
-      <Disclosure
-        variant="header"
-        defaultOpen={false}
-        name={null}
-        testId={`${prefix}-toggle`}
-        header={() => <RejectedSummary proposal={proposal} index={index} testIdPrefix={prefix} />}
-      >
-        <div className="avalon-rejected-details">
-          <BallotChips ballots={proposal.ballots} testIdPrefix={prefix} />
-        </div>
-      </Disclosure>
+    <article className="avalon-proposal" data-testid={testIdPrefix}>
+      {proposal.automatic || proposal.ballots === null ? (
+        <div className="avalon-static-proposal">{header(false)}</div>
+      ) : (
+        <Disclosure
+          variant="header"
+          defaultOpen={proposal.approved}
+          name={null}
+          testId={`${testIdPrefix}-toggle`}
+          customMarker
+          header={header}
+        >
+          <ul className="avalon-ballots" aria-label="逐人投票">
+            {Object.entries(proposal.ballots).map(([seatText, vote]) => {
+              const seat = Number(seatText);
+              const avatar = avatarForSeat(seat);
+              const approve = vote === 'approve';
+              return (
+                <li
+                  key={seat}
+                  aria-label={`${seat + 1}号，${approve ? '赞成' : '反对'}`}
+                  data-testid={`${testIdPrefix}-ballot-seat-${seat + 1}`}
+                >
+                  <Avatar userId={avatar.seed} avatarUrl={avatar.url} size={33} />
+                  {seat + 1} 号
+                  <InkWash
+                    src={approve ? avalonVoteApproveImage : avalonVoteRejectImage}
+                    className="journal-count-art"
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </Disclosure>
+      )}
     </article>
   );
 }

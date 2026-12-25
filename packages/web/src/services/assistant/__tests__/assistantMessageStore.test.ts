@@ -10,7 +10,12 @@ import {
 } from '@/services/assistant/assistantPositionStore';
 
 describe('assistant local stores', () => {
-  const owner = { gameType: 'werewolf', userId: 'user-1', roomId: 'room-1' } as const;
+  const owner = {
+    gameType: 'werewolf',
+    userId: 'user-1',
+    roomId: 'room-1',
+    isSeated: true,
+  } as const;
 
   beforeEach(() => {
     localStorage.clear();
@@ -31,12 +36,13 @@ describe('assistant local stores', () => {
     expect(readAssistantMessages(owner)).toEqual({ messages: [], discard: null });
   });
 
-  it('isolates messages by game, user and room instance', () => {
+  it('isolates messages by game, user, room instance and viewer perspective', () => {
     writeAssistantMessages(owner, [{ id: '1', role: 'user', content: 'room one', timestamp: 1 }]);
 
     expect(readAssistantMessages({ ...owner, userId: 'user-2' }).messages).toEqual([]);
     expect(readAssistantMessages({ ...owner, roomId: 'room-2' }).messages).toEqual([]);
     expect(readAssistantMessages({ ...owner, gameType: 'avalon' }).messages).toEqual([]);
+    expect(readAssistantMessages({ ...owner, isSeated: false }).messages).toEqual([]);
     expect(storage.getString('@assistant:messages:werewolf:user-1:room-1')).toBeDefined();
   });
 

@@ -7,7 +7,11 @@ import { useWerewolfPublicStats } from '@/games/werewolf/hooks/useWerewolfPublic
 
 import { CampDistributionBar } from './CampDistributionBar';
 
-export function WerewolfProfileDetails({ userId, onGamesPlayedChange }: GameStatsProps) {
+export function WerewolfProfileDetails({
+  userId,
+  onGamesPlayedChange,
+  compact = true,
+}: GameStatsProps & { readonly compact?: boolean }) {
   const { data, isPending, isError } = useWerewolfPublicStats(userId);
 
   return (
@@ -21,7 +25,7 @@ export function WerewolfProfileDetails({ userId, onGamesPlayedChange }: GameStat
       emptyTitle="暂无阵营数据"
       emptyDescription="符合结算条件的对局结束两小时后，这里会显示阵营记录。"
     >
-      {data !== undefined && <CampDistributionBar campStats={data.campStats} compact />}
+      {data !== undefined && <CampDistributionBar campStats={data.campStats} compact={compact} />}
     </GameStatsPanel>
   );
 }

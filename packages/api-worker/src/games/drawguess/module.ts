@@ -9,6 +9,7 @@ import {
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { drawguessAssistantRoute } from './assistant';
 import { drawGuessEffectSchema, handleDrawGuessEffect } from './effects';
 import { drawGuessMediaRoutes } from './mediaRoutes';
 import { getDrawGuessPublicUserStats } from './publicUserStats';
@@ -42,6 +43,7 @@ export const drawGuessWorkerModule = defineWorkerGameModule({
   parsePublicUserStats: parseDrawGuessPublicStats,
   getPublicUserStats: getDrawGuessPublicUserStats,
   httpRoutes: [
+    drawguessAssistantRoute,
     {
       path: '/api/games/drawguess/rooms',
       router: drawGuessMediaRoutes,

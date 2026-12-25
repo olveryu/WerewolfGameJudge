@@ -2,7 +2,7 @@
  * BoardNominationModal — the room's board suggestions.
  *
  * Each card shows the board name, the submitter, the faction counts and, expanded, the per-faction
- * role chips (FactionRoleList), with upvote, withdraw (own suggestion) and adopt (host) actions.
+ * role chips, with upvote, withdraw (own suggestion) and adopt (host) actions.
  * The cards fold as an exclusive accordion (the shared Disclosure, header variant, one group): the
  * first card opens with the list, opening another closes it. Pressing a role chip opens its skill
  * card. Mounted means open.
@@ -17,17 +17,24 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useId, useState } from 'react';
 
+import forest from '@/assets/game-art/werewolf.webp';
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
-import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
+import { RolePortrait } from '@/components/RolePortrait';
+import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
+import { createWerewolfBoardInfoSections } from '@/games/werewolf/boardRoles';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
-import { computeFactionStats } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
+import {
+  computeFactionStats,
+  getKeyRoles,
+} from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
-import IconThumbsUp from '~icons/ion/thumbs-up';
-import IconThumbsUpOutline from '~icons/ion/thumbs-up-outline';
+
+import { getRolePortrait } from '../../assets/roleAvatars';
 
 function NominationCard({
   nomination,
@@ -68,6 +75,10 @@ function NominationCard({
         testId={TESTIDS.boardNominationCardHeader(nomination.userId)}
         header={() => (
           <span className="nomination-card-header">
+            <InkWash src={forest} className="nomination-scene" />
+            {getKeyRoles(roles, 1).map(({ roleId }) => (
+              <RolePortrait key={roleId} image={getRolePortrait(roleId)} size="lg" />
+            ))}
             <span className="nomination-card-title">
               <span className="nomination-board-name">{boardName}</span>
               <span className="nomination-submitter">
@@ -86,32 +97,34 @@ function NominationCard({
         )}
       >
         <div className="nomination-roles">
-          <FactionRoleList roles={roles} showStats={false} onRolePress={onRolePress} />
-          <p className="nomination-role-hint">
-            <InkIcon name="eye" /> 点击角色名查看能力说明
-          </p>
+          <BoardInfoContent
+            brush
+            sections={createWerewolfBoardInfoSections(roles)}
+            onRolePress={onRolePress}
+            footer={null}
+          />
         </div>
       </Disclosure>
 
       <div className="nomination-actions">
         <Button
           variant="secondary"
-          size="sm"
+          size="md"
           pressed={hasUpvoted}
           submit={upvoteKey}
           disabled={isReadOnly}
         >
-          {hasUpvoted ? <IconThumbsUp aria-hidden /> : <IconThumbsUpOutline aria-hidden />}
+          <InkIcon name={hasUpvoted ? 'liked' : 'like'} />
           {nomination.upvoters.length > 0 ? `${nomination.upvoters.length}` : '点赞'}
         </Button>
         {isMine && (
-          <Button variant="danger-outline" size="sm" submit={withdrawKey} disabled={isReadOnly}>
+          <Button variant="danger-outline" size="md" submit={withdrawKey} disabled={isReadOnly}>
             <InkIcon name="close" />
             撤回
           </Button>
         )}
         {isHost && (
-          <Button variant="secondary" size="sm" submit={adoptKey} disabled={isReadOnly}>
+          <Button variant="secondary" size="md" submit={adoptKey} disabled={isReadOnly}>
             <InkIcon name="check" />
             采纳
           </Button>
@@ -155,7 +168,7 @@ export function BoardNominationModal({
   return (
     <>
       <PanelDialog
-        height="expandable"
+        height="full"
         unsavedChanges={null}
         open={open}
         onExitComplete={onExitComplete}

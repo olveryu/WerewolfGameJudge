@@ -98,7 +98,7 @@ test.describe('Werewolf Night — Flow Verification', () => {
       // as the progress line, so the two can never disagree). The wolf page reaching wolfKill
       // is the sync point; the villager renders the same broadcast.
       await expect(pages[villagerIdx]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
-        '正在等待 狼人 行动',
+        '等待狼人行动',
         { timeout: BROADCAST_SETTLE_MS },
       );
 

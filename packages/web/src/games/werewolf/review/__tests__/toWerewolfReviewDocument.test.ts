@@ -2,7 +2,7 @@
  * toWerewolfReviewDocument tests — the werewolf night report as data.
  *
  * The builder hands the shared renderer one document for the room and the
- * share image alike. A night sentence is one untitled timeline step whose
+ * share image alike. A night sentence is one timeline step whose title and
  * text runs join into the sentence; what a seat did carries the actor's
  * faction tone (wolf → evil, god → special, villager → good, third party
  * → highlight), body text stays neutral, and the death count and the
@@ -44,6 +44,7 @@ type RosterBlock = Extract<ReviewBlock, { readonly kind: 'roster' }>;
 /** The document the review contribution builds for a state. */
 function documentOf(state: GameState): RoomReviewDocument {
   return toWerewolfReviewDocument({
+    nameForSeat: (seat) => `玩家${seat + 1}`,
     review: getWerewolfNightReview(state),
     roomCode: ROOM_CODE,
     gameSequence: state.gameSequence,
@@ -57,6 +58,7 @@ function identity(seat: number, roleId: RoleId | null, isAlive = true): NightRev
 /** The document for a hand-built review: the sentences are the engine's, pinned there. */
 function reviewDocument(review: Partial<WerewolfNightReview>): RoomReviewDocument {
   return toWerewolfReviewDocument({
+    nameForSeat: () => null,
     review: { bottomCards: [], lines: [], deaths: [], identities: [], ...review },
     roomCode: ROOM_CODE,
     gameSequence: 0,
@@ -141,21 +143,22 @@ function timelineUnder(document: RoomReviewDocument, title: string): TimelineBlo
 
 /**
  * The night's sentences as text runs, in night order. Each sentence is
- * one untitled neutral step holding one line of words: a seat number
+ * one neutral step holding one line of words: a seat number
  * lives inside the words, never as a medal or a tag on the timeline.
  */
 function nightLines(document: RoomReviewDocument): (readonly TextRun[])[] {
   return timelineUnder(document, '第一夜').steps.map((step) => {
-    expect(step.title).toBeNull();
     expect(step.tone).toBe('neutral');
     const [line, ...otherLines] = step.lines;
     if (line === undefined || otherLines.length > 0) {
       throw new Error('expected exactly one line per night step');
     }
-    return line.map((inline) => {
+    const runs = line.map((inline) => {
       if (inline.kind !== 'text') throw new Error(`night sentence carries a ${inline.kind}`);
       return inline;
     });
+    if (step.title !== null) runs.unshift({ kind: 'text', text: step.title, tone: 'neutral' });
+    return runs;
   });
 }
 
@@ -296,9 +299,13 @@ describe('toWerewolfReviewDocument', () => {
       expect(() => assertReviewDocument(document)).not.toThrow();
       expect(document).toMatchObject({
         kicker: '第一夜 · 夜报',
+        nightReport: {
+          room: '房间 1234　/　第 3 局',
+        },
         fileStem: 'werewolf-1234-3',
         footer: FOOTER,
       });
+      expect(document.nightReport?.table).toMatch(/^狼人杀 · \d+ 人$/);
       expect(document.pages.map((page) => ({ key: page.key, label: page.label }))).toEqual([
         { key: 'night-1', label: null },
       ]);
@@ -357,12 +364,12 @@ describe('toWerewolfReviewDocument', () => {
       const document = documentOf(makeSettledNightState());
 
       expect(nightSentences(document)).toEqual([
-        '2号守卫未守护。',
-        '狼队（1号）袭击5号。',
-        '3号女巫未用解药。',
-        '3号女巫未毒杀。',
-        '4号预言家未查验。',
-        '5号出局。',
+        '2号守卫未守护',
+        '狼队（1号）袭击5号',
+        '3号女巫未用解药',
+        '3号女巫未毒杀',
+        '4号预言家未查验',
+        '天亮5号出局。',
       ]);
       expect(headlineOf(document)).toBe('昨夜 1 人出局');
       expect(heroOf(document).stamps).toEqual([
@@ -372,13 +379,14 @@ describe('toWerewolfReviewDocument', () => {
 
     it('lists every seat on the identity wall with exactly one out seat', () => {
       const rows = rosterOf(documentOf(makeSettledNightState())).rows;
+      expect(rows.map((row) => row.name)).toEqual(['玩家1', '玩家2', '玩家3', '玩家4', '玩家5']);
 
       expect(rows.map((row) => `${row.seat + 1}:${row.role}:${row.status}`)).toEqual([
-        '1:狼人:存活',
-        '2:守卫:存活',
-        '3:女巫:存活',
-        '4:预言家:存活',
-        '5:平民:狼杀出局',
+        '1:狼人:',
+        '2:守卫:',
+        '3:女巫:',
+        '4:预言家:',
+        '5:平民:',
       ]);
       expect(rows.map((row) => row.seatTone)).toEqual([
         'evil',
@@ -426,17 +434,17 @@ describe('toWerewolfReviewDocument', () => {
       });
 
       expect(nightSentences(document)).toEqual([
-        '1号狼人袭击3号。',
-        '2号预言家查验1号（查验结果：1号是狼人）。',
-        '3号混血儿选1号为榜样。',
+        '1号狼人袭击3号',
+        '2号预言家查验1号（查验结果：1号是狼人）',
+        '3号混血儿选1号为榜样',
         '3号感染失败。',
-        '本夜无人出局。',
+        '天亮本夜无人出局。',
       ]);
       expect(toneOf(document, '袭击3号')).toBe('evil');
       expect(toneOf(document, '查验1号')).toBe('special');
       expect(toneOf(document, '选1号为榜样')).toBe('highlight');
       expect(
-        sentenceRuns(document, '2号预言家查验1号（查验结果：1号是狼人）。').map((run) => run.tone),
+        sentenceRuns(document, '2号预言家查验1号（查验结果：1号是狼人）').map((run) => run.tone),
       ).toEqual(['neutral', 'special', 'neutral']);
       expect(toneOf(document, '3号感染失败。')).toBe('neutral');
     });
@@ -460,8 +468,8 @@ describe('toWerewolfReviewDocument', () => {
 
       expect(nightSentences(document)).toEqual([
         '底牌：平民、预言家、狼人。',
-        '1号盗贼选择底牌（选择的身份：预言家）。',
-        '本夜无人出局。',
+        '1号盗贼选择底牌（选择的身份：预言家）',
+        '天亮本夜无人出局。',
       ]);
       expect(toneOf(document, '平民')).toBe('good');
       expect(toneOf(document, '预言家')).toBe('special');
@@ -473,7 +481,7 @@ describe('toWerewolfReviewDocument', () => {
 
       expect(headlineOf(document)).toBe('昨夜平安夜');
       expect(heroOf(document).stamps).toEqual([]);
-      expect(nightSentences(document)).toEqual(['本夜无人出局。']);
+      expect(nightSentences(document)).toEqual(['天亮本夜无人出局。']);
     });
 
     it('joins several deaths in one sentence, each seat in its own faction tone', () => {
@@ -490,7 +498,7 @@ describe('toWerewolfReviewDocument', () => {
         ],
       });
 
-      expect(nightSentences(document)).toEqual(['1号、2号和3号出局。']);
+      expect(nightSentences(document)).toEqual(['天亮1号、2号和3号出局。']);
       expect([toneOf(document, '1号'), toneOf(document, '2号'), toneOf(document, '3号')]).toEqual([
         'evil',
         'special',
@@ -502,11 +510,7 @@ describe('toWerewolfReviewDocument', () => {
         ['狼杀出局', '狼队 3 票锁定'],
         ['出局', null],
       ]);
-      expect(rosterOf(document).rows.map((row) => row.status)).toEqual([
-        '毒杀出局',
-        '狼杀出局',
-        '已出局',
-      ]);
+      expect(rosterOf(document).rows.every((row) => row.status === '')).toBe(true);
     });
 
     it('names an empty seat and an undealt seat on the identity wall', () => {
@@ -563,6 +567,7 @@ describe('toWerewolfReviewDocument', () => {
       expect(stepNamed(steps, '上警').lines.map(lineTokens)).toEqual([['3', '6']]);
       // The tally: each candidate's count (4 票, 2 票) ahead of its voters,
       // the abstention (弃票) on its own line.
+      expect(stepNamed(steps, '首轮投票结果').counts).toEqual([4, 2]);
       expect(stepNamed(steps, '首轮投票结果').lines.map(lineTokens)).toEqual([
         ['3:highlight', '4 票：', '1', '2', '4', '6', '[当选]'],
         ['6', '2 票：', '3', '7'],

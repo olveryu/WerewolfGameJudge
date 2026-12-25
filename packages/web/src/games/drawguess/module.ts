@@ -14,6 +14,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
+import { drawguessAssistant } from './assistant';
 import { drawGuessHome } from './home';
 import {
   drawGuessGameNavigation,
@@ -31,6 +32,7 @@ export const createDrawGuessClientModule = defineClientGameModule<
   DrawGuessPublicCommand
 >({
   gameType: 'drawguess',
+  assistant: drawguessAssistant,
   home: drawGuessHome.mode,
   stateCodec: roomViewDecoder(DRAWGUESS_STATE_CODEC, projectDrawGuessStateForUser, {
     decode: decodeDrawingDelta,

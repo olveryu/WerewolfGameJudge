@@ -18,8 +18,10 @@ import './GameRules.css';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { useState } from 'react';
 
+import { Avatar } from '@/components/avatar/Avatar';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { InkIcon, type InkIconName } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { type ReadingFacts, ReadingRows } from '@/components/ReadingRows';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
@@ -98,13 +100,96 @@ function RuleCopy({ text }: { readonly text: RuleText }) {
   );
 }
 
+interface ExamplePlayer {
+  readonly seat: number;
+  readonly name: string;
+  readonly avatarUrl: string;
+}
+
+interface ScoringExample {
+  readonly illustration: string;
+  readonly ballot: string;
+  readonly title: string;
+  readonly subject: string;
+  readonly creator: ExamplePlayer;
+  readonly creatorLabel: string;
+  readonly cases: readonly {
+    readonly voter: ExamplePlayer;
+    readonly choice: string;
+    readonly label: string;
+    readonly correct: boolean;
+    readonly recipient: ExamplePlayer;
+    readonly credit: string;
+    readonly points: string;
+  }[];
+  readonly bonusTitle: string;
+  readonly bonuses: ReadingFacts;
+}
+
+function ExampleName({ player }: { readonly player: ExamplePlayer }) {
+  return (
+    <span className="game-rules-example-name">
+      <Avatar
+        userId={`example-${player.seat}`}
+        avatarUrl={player.avatarUrl}
+        size={31}
+        loading="lazy"
+      />
+      <b>{player.seat + 1}</b>
+      {player.name}
+    </span>
+  );
+}
+
+function ScoreExample({ example }: { readonly example: ScoringExample }) {
+  return (
+    <div className="game-rules-example">
+      <div className="game-rules-example-subject">
+        <InkWash src={example.illustration} />
+        <div>
+          {example.title}
+          <strong>{example.subject}</strong>
+          <div>
+            <ExampleName player={example.creator} />
+            {example.creatorLabel}
+          </div>
+        </div>
+      </div>
+      {example.cases.map((item) => (
+        <div className="game-rules-example-case" key={item.choice} data-correct={item.correct}>
+          <ExampleName player={item.voter} />
+          <InkWash src={example.ballot} />
+          <span className="game-rules-example-choice">
+            <b>{item.label}</b>
+            {item.choice}
+          </span>
+          <ExampleName player={item.recipient} />
+          <span className="game-rules-example-credit">
+            {item.credit}
+            <strong>{item.points}</strong>
+          </span>
+        </div>
+      ))}
+      <strong>{example.bonusTitle}</strong>
+      <div className="game-rules-example-bonuses">
+        {example.bonuses.map(([label, points], index) => (
+          <span key={label}>
+            <b style={{ '--step': index }}>{points}</b>
+            {label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** One rule: a decorative icon, a bold name and its full text. */
 export interface RuleItem {
   readonly icon: RuleMark;
   readonly title: string;
   readonly description:
     | RuleText
-    | { readonly rows: ReadingFacts }
+    | { readonly rows: ReadingFacts; readonly example?: ScoringExample }
     | { readonly steps: readonly string[] }
     | { readonly track: readonly string[]; readonly note?: string }
     | { readonly ticks: readonly string[] };
@@ -118,7 +203,13 @@ function RuleDescription({ content }: { readonly content: RuleItem['description'
       </p>
     );
   }
-  if ('rows' in content) return <ReadingRows rows={content.rows} />;
+  if ('rows' in content)
+    return (
+      <>
+        {content.example && <ScoreExample example={content.example} />}
+        <ReadingRows rows={content.rows} />
+      </>
+    );
   if ('track' in content)
     return (
       <>
@@ -619,7 +710,17 @@ function RulesSections({ sections }: { readonly sections: readonly RuleSection[]
       />
       <ul className="game-rules-items">
         {section.items.map((item) => (
-          <li key={item.title} className="game-rules-item">
+          <li
+            key={item.title}
+            className="game-rules-item"
+            data-example={
+              typeof item.description !== 'string' &&
+              'rows' in item.description &&
+              item.description.example
+                ? true
+                : undefined
+            }
+          >
             <span className="game-rules-item-icon" aria-hidden>
               <InkIcon name={RULE_MARKS[item.icon]} />
             </span>

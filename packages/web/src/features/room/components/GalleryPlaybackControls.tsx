@@ -15,8 +15,6 @@ import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
-import IconPause from '~icons/ion/pause';
-import IconPlay from '~icons/ion/play';
 
 interface GalleryPlaybackControlsProps {
   /** 当前是否正在自动播放（决定播放/暂停按钮的图标与文案）。 */
@@ -91,11 +89,7 @@ export function GalleryPlaybackControls({
           submit={togglePlayKey}
           data-testid={TESTIDS.galleryTogglePlayButton}
         >
-          {isPlaying ? (
-            <IconPause aria-hidden className="gallery-playback-toggle-icon" />
-          ) : (
-            <IconPlay aria-hidden className="gallery-playback-toggle-icon" />
-          )}
+          <InkIcon name={isPlaying ? 'pause' : 'play'} className="gallery-playback-toggle-icon" />
           {isPlaying ? pauseLabel : playLabel}
         </Button>
       )}

@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { FIRST_LOAD_TIMEOUT_MS } from '../helpers/budgets';
@@ -43,6 +45,7 @@ import {
   matchAt,
   matchSeat,
   openMatchHistory,
+  openPersonalStats,
   openSelectSheet,
   openSettingsWithStatistics,
   openToolboxIdentitySetup,
@@ -67,6 +70,14 @@ import {
   setRootTextScale,
   shelfColumns,
 } from './shelves';
+
+/** Use the same portrait on both wrappers, including behind the translucent login dialog. */
+async function openPackPreview(page: Page) {
+  await page.addInitScript(() => {
+    if (location.pathname === '/gacha') Math.random = () => 0.5;
+  });
+  await gotoWithRetry(page, '/gacha');
+}
 
 test.describe('Visual — signed-out entry', () => {
   test('home and login dialog', async ({ page }) => {
@@ -102,7 +113,7 @@ test.describe('Visual — signed-out entry', () => {
   // The pack page's login: no 匿名登录, as an anonymous account still cannot open packs.
   test('pack page login dialog', async ({ page }) => {
     await suppressVersionAnnouncement(page);
-    await gotoWithRetry(page, '/gacha');
+    await openPackPreview(page);
     const loginButton = page.getByTestId(TESTIDS.gachaLoginButton);
     await expect(loginButton).toBeEnabled({ timeout: FIRST_LOAD_TIMEOUT_MS });
     await loginButton.click();
@@ -155,12 +166,15 @@ test.describe('Visual — signed-in pages', () => {
   });
 
   test('settings with statistics', async ({ app }) => {
-    await openSettingsWithStatistics(app.page);
+    await bindVisualAccount(app.page, 'visual-settings');
+    await expect(app.page.getByTestId(TESTIDS.settingsStatsEntry)).toBeVisible();
     await expectPage(app.page, 'settings-statistics', { avatars: true });
-    // Every key of the page held: the entries, the unlocks row with its progress bar, the header.
+    // Every key of the page held: the collection and account entries, the header.
     await expectPagePressed(app.page, 'settings-statistics-pressed', '[data-press]', {
       avatars: true,
     });
+    await openPersonalStats(app.page);
+    await expectPage(app.page, 'personal-statistics');
     await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
     // The pack tabs of this bound account (an anonymous one sees no packs), the current one and
     // the other: captured tab by tab, as the pack stack below is printed at random.
@@ -182,14 +196,14 @@ test.describe('Visual — signed-in pages', () => {
 
     // A werewolf list (no outcome: the date and a chevron, no recent form) with a next page, and
     // a 12-seat table: four wolves, four gods, three villagers (each block without an orphan
-    // seat) and a third-party seat; long and missing names, the viewer outlined with 「我」.
+    // seat) and a third-party seat; long and missing names, the viewer's seat in red.
     test('match history, werewolf list and 12-seat table', async ({ app }) => {
       const { page } = app;
       await routeWerewolfHistory(page);
       await openMatchHistory(page, 'werewolf');
       await expect(page.getByTestId(TESTIDS.matchHistoryEntry('45'))).toContainText('练习局');
       await page.mouse.move(0, 0);
-      await expectPage(page, 'match-history-list', { avatars: true });
+      await expectPage(page, 'match-history-list');
       await page.getByTestId(TESTIDS.matchHistoryEntry('50')).click();
       const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
       await expect(detail).toContainText('匿名玩家');
@@ -232,7 +246,6 @@ test.describe('Visual — signed-in pages', () => {
         page,
         'match-history-avalon-list-pressed',
         `[data-press][data-testid="${TESTIDS.matchHistoryEntry('99')}"]`,
-        { avatars: true },
       );
       await page.mouse.move(0, 0);
     });
@@ -279,7 +292,7 @@ test.describe('Visual — signed-in pages', () => {
       await openMatchHistory(page, 'decrypto');
       await expect(page.getByTestId(TESTIDS.matchHistoryEntry('10'))).toBeVisible();
       await page.mouse.move(0, 0);
-      await expectPage(page, 'match-history-decrypto-list', { avatars: true });
+      await expectPage(page, 'match-history-decrypto-list');
       await page.getByTestId(TESTIDS.matchHistoryEntry('9')).click();
       await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('平局');
       await expectPage(page, 'match-history-decrypto-detail', {
@@ -385,7 +398,7 @@ test.describe('Visual — signed-in pages', () => {
         await pickStatsGame(page, gameType);
         await expect(page.getByTestId(TESTIDS.matchHistoryEntry('20'))).toBeVisible();
         await page.mouse.move(0, 0);
-        await expectPage(page, `match-history-${gameType}-list`, { avatars: true });
+        await expectPage(page, `match-history-${gameType}-list`);
       }
     });
 
@@ -395,7 +408,7 @@ test.describe('Visual — signed-in pages', () => {
       await routeMatchHistory(page, 'werewolf', [], []);
       await openMatchHistory(page, 'werewolf');
       await expect(page.getByTestId(TESTIDS.matchHistoryEmpty)).toHaveText('还没有狼人杀对局');
-      await expectPage(page, 'match-history-empty', { avatars: true });
+      await expectPage(page, 'match-history-empty');
     });
   });
 
@@ -445,7 +458,7 @@ test.describe('Visual — signed-in pages', () => {
   });
 
   test('gacha', async ({ app }) => {
-    await gotoWithRetry(app.page, '/gacha');
+    await openPackPreview(app.page);
     await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('卡包');
     await expectPage(app.page, 'gacha');
     // The pool tabs with their pack counts (selected and not), the shard row.
@@ -780,13 +793,14 @@ test.describe('Visual — room seat board, forced colours', () => {
   });
 });
 
-// 设置 in WebKit with the 战绩 card: the game drop-down in the card's title row holds every game's
-// name, and a row's control stays beside its title (动画帧率; WebKit ignores a float on a rendered
-// legend).
+// Settings rows and the separate records page's game picker on iPhone.
 test.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   test('settings with statistics, WebKit', async ({ app }) => {
-    await openSettingsWithStatistics(app.page);
+    await bindVisualAccount(app.page, 'visual-settings');
+    await expect(app.page.getByTestId(TESTIDS.settingsStatsEntry)).toBeVisible();
     await expectPage(app.page, 'settings-statistics-webkit-iphone', { avatars: true });
+    await openPersonalStats(app.page);
+    await expectPage(app.page, 'personal-statistics-webkit-iphone');
     await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
   });
 
@@ -829,7 +843,7 @@ test.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-iphone'
     // WebKit has no forced :active (holdPressed drives Chromium's DevTools protocol): the list
     // is captured at rest while the next page loads.
     await page.mouse.move(0, 0);
-    await expectPage(page, 'match-history-avalon-list-loading-webkit-iphone', { avatars: true });
+    await expectPage(page, 'match-history-avalon-list-loading-webkit-iphone');
     secondPage.resolve();
     await page.getByTestId(TESTIDS.matchHistoryEntry('100')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('好人获胜');
@@ -846,7 +860,7 @@ test.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-iphone'
     await openMatchHistory(page, 'werewolf');
     await expect(page.getByTestId(TESTIDS.matchHistoryEntry('50'))).toContainText('预言家');
     await page.mouse.move(0, 0);
-    await expectPage(page, 'match-history-list-webkit-iphone', { avatars: true });
+    await expectPage(page, 'match-history-list-webkit-iphone');
     await page.getByTestId(TESTIDS.matchHistoryEntry('50')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('匿名玩家');
     await expectPage(page, 'match-history-detail-webkit-iphone', {
@@ -868,7 +882,7 @@ test.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-iphone'
     await openMatchHistory(page, 'decrypto');
     await expect(page.getByTestId(TESTIDS.matchHistoryEntry('10'))).toBeVisible();
     await page.mouse.move(0, 0);
-    await expectPage(page, 'match-history-decrypto-list-webkit-iphone', { avatars: true });
+    await expectPage(page, 'match-history-decrypto-list-webkit-iphone');
     await page.getByTestId(TESTIDS.matchHistoryEntry('9')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('平局');
     await expectPage(page, 'match-history-decrypto-detail-webkit-iphone', {

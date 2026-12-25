@@ -125,7 +125,9 @@ async function drawnOnTopAtCentre(target: Locator): Promise<boolean> {
 async function expectAskAiStacksOverIntro(page: Page, shot: string): Promise<void> {
   await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
   const bubble = page.getByTestId(TESTIDS.assistantBubble);
-  expect(await takesPressAtCentre(bubble), 'the bubble takes a press over the room').toBe(true);
+  await expect
+    .poll(() => takesPressAtCentre(bubble), 'the bubble takes a press over the room')
+    .toBe(true);
 
   await new RoomPage(page).clickRoomAction(TESTIDS.roomConfigurationButton);
   const seer = page.getByTestId(TESTIDS.boardInfoRoleChip('seer'));

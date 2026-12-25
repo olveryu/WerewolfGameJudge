@@ -12,6 +12,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
+import { decryptoAssistant } from './assistant';
 import { decryptoHome } from './home';
 import {
   decryptoGameNavigation,
@@ -28,6 +29,7 @@ export const createDecryptoClientModule = defineClientGameModule<
   DecryptoCommand
 >({
   gameType: 'decrypto',
+  assistant: decryptoAssistant,
   home: decryptoHome.mode,
   stateCodec: roomViewDecoder(DECRYPTO_STATE_CODEC, projectDecryptoStateForUser),
   navigation: decryptoGameNavigation,

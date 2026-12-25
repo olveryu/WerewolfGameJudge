@@ -435,6 +435,10 @@ src/
   `features/account/dbSchema.ts` 的 `users` 声明外键，不重复定义账号表。
 - `games/werewolf/` 和 `games/fibking/` 可以 import `platform/`，但不能互相 import。
 - Worker game module 只 import 对应游戏的 game-engine public API。
+- 所有已上线游戏（含聚会工具）均注册助手。除狼人杀、阿瓦隆和秘密希特勒原有的专属投影外，
+  规则助手上下文只允许该游戏公开阶段标签和提问账号本人的座位号，未入座或无编号座位时为 `null`。
+  聚会工具按本人参与状态隔离会话，不用名单次序模拟座位。代操座位、题目、答案、画布、身份、
+  骰盅及完整状态都不进入自动上下文。Worker 校验阶段白名单和座位范围，按游戏提供规则和操作说明。
 - `src/features/room/` 不得 import `src/games/*` 或 game-engine 的具体游戏路径。
 - `src/features/home/` 和 `src/features/navigation/` 只定义 contribution contract，不注册具体游戏。
 - 非游戏产品 API、query 和 controller 放在对应 `src/features/<feature>/`；screen/component 不直接 runtime import

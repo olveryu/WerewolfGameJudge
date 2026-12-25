@@ -1,8 +1,9 @@
 /** The appearance page's hero previews and footer action. */
 import type { RefObject } from 'react';
 
+import pines from '@/assets/journal/pines.svg';
 import { Button } from '@/components/Button';
-import { IonIcon } from '@/components/icons/IonIcon';
+import { InkWash } from '@/components/InkWash';
 import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
@@ -19,7 +20,7 @@ interface HeroPreviewProps {
   readonly scrollRootRef: RefObject<HTMLElement | null>;
 }
 
-/** The draft look: avatar with frame and flair beside the styled name and the frame's name. */
+/** A single live seat shows all the draft decorations together. */
 export function HeroPreview({
   state,
   userId,
@@ -30,9 +31,18 @@ export function HeroPreview({
   const residents = resolveResidentDecorations({
     avatarFrame: state.effectiveFrame ?? undefined,
     seatFlair: state.effectiveFlair ?? undefined,
+    seatPetId: state.heroPetId,
+    seatAnimation: state.effectiveSeatAnimation ?? undefined,
   });
+  const showPet = state.activeTab === 'effect';
+  const status = !state.heroPetUnlocked
+    ? '未解锁 · 仅预览'
+    : state.isTryingOn
+      ? '试戴中'
+      : '当前装扮';
   return (
-    <div className="appearance-hero" role="group" aria-label="形象预览">
+    <div className="appearance-hero ink-scene" role="group" aria-label="形象预览">
+      <InkWash src={pines} className="ink-landscape" />
       <div className="appearance-hero-avatar">
         <ResidentAvatarTile
           userId={userId}
@@ -46,79 +56,22 @@ export function HeroPreview({
         <div className="appearance-hero-name">
           <NameStyleText styleId={state.effectiveNameStyle}>{displayName}</NameStyleText>
         </div>
-        <p className="appearance-hero-meta">当前框：{state.frameLabel}</p>
-        {state.readOnly && <p className="appearance-hero-muted">注册或绑定邮箱后可上传</p>}
-      </div>
-    </div>
-  );
-}
-
-interface PetHeroPreviewProps {
-  readonly state: AppearanceState;
-  readonly userId: string;
-  readonly sceneHostRef: RefObject<HTMLDivElement | null>;
-  readonly scrollRootRef: RefObject<HTMLElement | null>;
-  /** Equips the highlighted pet (the page's write group). */
-  readonly equipKey: SubmitKey;
-  readonly onEquipUnavailable: () => void;
-}
-
-/** The highlighted pet: the pet beside the avatar (or the choice's icon), description, rarity and equip. */
-export function PetHeroPreview({
-  state,
-  userId,
-  sceneHostRef,
-  scrollRootRef,
-  equipKey,
-  onEquipUnavailable,
-}: PetHeroPreviewProps) {
-  const { heroPetId, heroPetPresentation: presentation, heroPetRarity } = state;
-  const canEquip = state.heroPetUnlocked && !state.heroPetIsEquipped;
-  const isChoice = heroPetId === 'none' || heroPetId === 'random';
-  let equipLabel = '装备';
-  if (!state.heroPetUnlocked) equipLabel = '未解锁';
-  else if (state.heroPetIsEquipped) equipLabel = '已装备';
-  return (
-    <div className="appearance-hero" role="group" aria-label="宠物预览">
-      <div className="appearance-hero-avatar">
-        {isChoice ? (
-          <span className="appearance-hero-effect-icon">
-            <IonIcon name={presentation.icon} />
-          </span>
-        ) : (
-          <ResidentAvatarTile
-            userId={userId}
-            avatarUrl={state.previewAvatarUrl}
-            residents={resolveResidentDecorations({ seatPetId: heroPetId })}
-            sceneHostRef={sceneHostRef}
-            scrollRootRef={scrollRootRef}
-          />
-        )}
-      </div>
-      <div className="appearance-hero-text">
-        <p className="appearance-hero-heading">
-          <span className="appearance-hero-title">{presentation.label}</span>
-          {heroPetRarity !== null && (
+        <p className="appearance-hero-meta" aria-live="polite">
+          {status}
+          <span className="appearance-hero-item">{state.previewLabel}</span>
+          {showPet && state.heroPetRarity !== null && (
             <span
               className="appearance-hero-rarity"
-              style={{ '--rarity-color': RARITY_VISUAL[heroPetRarity].color }}
+              style={{ '--rarity-color': RARITY_VISUAL[state.heroPetRarity].color }}
             >
-              {RARITY_VISUAL[heroPetRarity].label}
+              {RARITY_VISUAL[state.heroPetRarity].label}
             </span>
           )}
         </p>
-        <p className="appearance-hero-description">{presentation.description}</p>
-        <div className="appearance-hero-actions">
-          <Button
-            variant={state.heroPetIsEquipped ? 'secondary' : 'soft'}
-            size="sm"
-            // Unavailable keeps the key focusable: its press says why.
-            {...(canEquip ? { submit: equipKey } : { onClick: onEquipUnavailable })}
-            aria-disabled={!canEquip}
-          >
-            {equipLabel}
-          </Button>
-        </div>
+        {showPet && (
+          <p className="appearance-hero-description">{state.heroPetPresentation.description}</p>
+        )}
+        {state.readOnly && <p className="appearance-hero-muted">注册或绑定邮箱后可上传</p>}
       </div>
     </div>
   );

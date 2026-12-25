@@ -5,7 +5,9 @@ import {
   type SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
-import type { RoomTrack } from '@/features/room/model/RoomBoardStatus';
+import ballot from '@/assets/journal/ballot.webp';
+import { publicSeatPortrait, type RoomTrack } from '@/features/room/model/RoomBoardStatus';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 
 import { CHAOS_RULE, POLICY_LABELS, policyPlan } from '../policyPlan';
 import { SECRETHITLER_POWER_COPY, SECRETHITLER_POWER_SHORT_COPY } from './secrethitlerPresentation';
@@ -50,6 +52,42 @@ export function previewPolicyTracks(playerCount: number): readonly RoomTrack[] {
   return [
     buildPolicyTrack(playerCount, 'liberal', null),
     buildPolicyTrack(playerCount, 'fascist', null),
+  ];
+}
+
+/** Only the live room shows the proposed government. No draft or individual vote is public. */
+export function liveGovernmentTracks(
+  state: SecrethitlerView,
+  view: SecrethitlerViewModel,
+  source: RoomSeatDataSource,
+): readonly RoomTrack[] {
+  const tracks = buildSecrethitlerRoomTracks(state, view);
+  const { phase } = state;
+  if (state.isAudioPlaying || (phase.kind !== 'election' && phase.kind !== 'voting')) return tracks;
+  const { presidentSeat } = view;
+  const candidate = phase.kind === 'voting' ? view.chancellorSeat : phase.preselectedChancellorSeat;
+  if (presidentSeat === null || (phase.kind === 'voting' && candidate === null)) {
+    throw new Error('[FAIL-FAST] Missing public government seats');
+  }
+  if (
+    candidate !== null &&
+    (!view.livingSeats.includes(candidate) || candidate === presidentSeat)
+  ) {
+    throw new Error('[FAIL-FAST] Invalid public chancellor candidate');
+  }
+  const heading = `${presidentSeat + 1} 号总统 · ${phase.kind === 'voting' ? '提名' : '预选'}总理`;
+  const label = candidate === null ? null : String(candidate + 1);
+  return [
+    {
+      key: 'government',
+      layout: 'lineup',
+      illustration: ballot,
+      leader: publicSeatPortrait(source, presidentSeat),
+      heading,
+      accessibleLabel: `${heading}，${label === null ? '待预选' : `${label} 号`}`,
+      positions: [{ key: 'chancellor', label }],
+    },
+    ...tracks,
   ];
 }
 

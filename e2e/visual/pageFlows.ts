@@ -22,7 +22,7 @@ const TOOLBOX_IDENTITY_MAX_ADDED = 29;
 /** A name of the toolbox's longest length (`TOOLBOX_IDENTITY_LIMITS.nameMaxLength`, 20). */
 export const LONGEST_TOOLBOX_IDENTITY_NAME = '午夜钟楼下独自守夜的白发老守墓人和他的猫';
 
-/** Fixed werewolf camp counts for the settings 战绩 card (20 games: 30% / 25% / 35% / 10%). */
+/** Fixed werewolf camp counts for 我的战绩 (20 games: 30% / 25% / 35% / 10%). */
 const SETTINGS_WEREWOLF_STATS: WerewolfPublicStats = {
   gameType: 'werewolf',
   campStats: { total: 20, counts: { wolf: 6, god: 5, villager: 7, third: 2 } },
@@ -309,20 +309,27 @@ export async function openMatchHistory(page: Page, gameType: string): Promise<vo
 }
 
 /**
- * Opens 设置 with the 战绩 card. The card renders only for an account with growth data, so the
+ * Opens 我的战绩 through 设置. The entry renders only for a registered account, so the
  * guest binds an email (sign-up needs no verification). The local API keeps its database between
  * runs, so each run binds its own address (masked) under a fixed nickname. Camp statistics show
  * only for games that ended two hours ago, which no test run has: the werewolf stats response is
  * answered with fixed counts.
  */
 export async function openSettingsWithStatistics(page: Page): Promise<void> {
+  await bindVisualAccount(page, 'visual-settings');
+  await openPersonalStats(page);
+}
+
+/** Enter from the registered account's settings list, not a direct URL. */
+export async function openPersonalStats(page: Page): Promise<void> {
   await page.route('**/api/games/werewolf/users/*/stats', async (route) => {
     // Fetch the real response and replace only its body: it keeps the status and the CORS
     // headers of the API, which is on another origin than the page.
     const response = await route.fetch();
     await route.fulfill({ response, json: SETTINGS_WEREWOLF_STATS });
   });
-  await bindVisualAccount(page, 'visual-settings');
+  await page.getByTestId(TESTIDS.settingsStatsEntry).click();
+  await expect(page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('我的战绩');
   await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
 }
 

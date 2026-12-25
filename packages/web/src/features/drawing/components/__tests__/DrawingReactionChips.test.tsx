@@ -12,10 +12,12 @@ function choices(sent: 'flower' | 'egg' | 'tomato' | null): DrawingReactionChoic
 }
 
 describe('DrawingReactionChips', () => {
-  it('compact: names only the gift on screen and 送X to a screen reader, sent or not', () => {
+  it('compact: keeps all three paintings and their captions after a gift is sent', () => {
     render(<DrawingReactionChips choices={choices('flower')} size="compact" />);
 
     const chips = within(screen.getByRole('group', { name: '本轮互动' })).getAllByRole('button');
+    const gifts = chips.map((chip) => within(chip).getByAltText(''));
+    expect(new Set(gifts.map((gift) => gift.getAttribute('src'))).size).toBe(3);
     expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
     expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
       '送鲜花',
@@ -36,7 +38,12 @@ describe('DrawingReactionChips', () => {
 
     const chips = within(screen.getByRole('group', { name: '本轮互动' })).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
-    expect(chips.every((chip) => chip.querySelector('svg') !== null)).toBe(true);
+    const gifts = chips.map((chip) => within(chip).getByAltText(''));
+    expect(new Set(gifts.map((gift) => gift.getAttribute('src'))).size).toBe(3);
+    for (const gift of gifts) {
+      expect(gift).toHaveAttribute('aria-hidden', 'true');
+      expect(gift).toHaveAttribute('src', expect.stringMatching(/\.webp/));
+    }
     expect(chips[1]).toHaveAttribute('aria-pressed', 'true');
     expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
       '送鲜花',

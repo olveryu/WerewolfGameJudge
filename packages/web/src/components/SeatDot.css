@@ -22,6 +22,22 @@
   line-height: var(--line-caption-small);
 }
 
+.seat-dot[data-size='ticket'][data-emphasis='none'] {
+  min-width: var(--size-avatar-xs);
+  min-height: var(--size-avatar-xs);
+  border-radius: 0;
+  background: var(--color-surface);
+  box-shadow: 0 var(--border-width) var(--border-width) var(--color-primary-a12);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+  rotate: -3deg;
+}
+
+.seat-dot[data-size='ticket'][data-emphasis='none']:nth-child(odd) {
+  rotate: 3deg;
+}
+
 .seat-dot[data-emphasis='leader'],
 .seat-dot[data-emphasis='filled'] {
   position: relative;

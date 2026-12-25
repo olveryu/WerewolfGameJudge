@@ -6,7 +6,10 @@ import type {
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
-import { EMPTY_DRAWING_REACTION_COUNTS } from '@/features/drawing/model/drawingReactions';
+import {
+  type DrawingReactionCounts,
+  EMPTY_DRAWING_REACTION_COUNTS,
+} from '@/features/drawing/model/drawingReactions';
 import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { rankByScore } from '@/features/room/model/rankByScore';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
@@ -123,6 +126,7 @@ export function toDrawGuessStandingsRows({
       isSelf: seat === effectiveSeat,
       avatar: toRankingAvatar(seats, seat, 'drawguess'),
       value: formatDrawGuessScore(total),
+      points: total,
     };
   });
 }
@@ -136,7 +140,7 @@ export function buildDrawGuessFinalRanking({
   readonly viewModel: DrawGuessViewModel;
   readonly effectiveSeat: number | null;
   readonly seats: RoomSeatDataSource;
-}): readonly RoomRankingRow[] {
+}): readonly (RoomRankingRow & { readonly received: DrawingReactionCounts })[] {
   const ranked = rankDrawGuessTotals(viewModel, (seat) => viewModel.totalScores[seat] ?? 0);
   const receivedByDrawer = countDrawGuessReactionReceiptsByDrawer(viewModel.turnHistory);
   return ranked.map(({ seat, total, rank }) => ({
@@ -146,12 +150,8 @@ export function buildDrawGuessFinalRanking({
     isSelf: seat === effectiveSeat,
     avatar: toRankingAvatar(seats, seat, 'drawguess'),
     // A player who never drew received nothing: zero is the count, not missing data.
-    detail: (
-      <DrawingReactionCountList
-        counts={receivedByDrawer[seat] ?? EMPTY_DRAWING_REACTION_COUNTS}
-        look="icon"
-      />
-    ),
+    received: receivedByDrawer[seat] ?? EMPTY_DRAWING_REACTION_COUNTS,
     value: formatDrawGuessScore(total),
+    points: total,
   }));
 }

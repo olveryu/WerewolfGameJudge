@@ -984,7 +984,7 @@ describe('createWerewolfHostManagement', () => {
       );
       expect(hostTaskBody(plague)).toEqual({
         kind: 'message',
-        text: '黑死病模式 — 已发牌，请由房主担任真人法官主持后续流程',
+        text: '黑死病模式 · 请房主主持后续流程',
         escape: null,
       });
     });

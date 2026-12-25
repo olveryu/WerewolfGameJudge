@@ -240,6 +240,7 @@ describe('sheriff presentation equivalence', () => {
     // Review: the same election, the [当选] tag sits in the runoff step
     // only, and the result step names the same sheriff.
     const document = toWerewolfReviewDocument({
+      nameForSeat: () => null,
       review: getWerewolfNightReview(state),
       roomCode: '1234',
       gameSequence: state.gameSequence,

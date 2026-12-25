@@ -113,6 +113,18 @@
   background: var(--color-error-a10);
 }
 
+.admin-timeline-source .admin-stat strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-min-touch-target);
+  min-width: var(--size-min-touch-target);
+  font: var(--weight-semibold) var(--font-secondary) / var(--line-secondary)
+    var(--font-family-system);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+
 .admin-stat[data-tone='error'] strong {
   color: var(--color-error-text);
 }

@@ -4469,7 +4469,7 @@ exports[`Night-1 board scenarios through production commands > shadow and avenge
     "7号预言家未查验",
   ],
   "status": [
-    "slackerChooseIdol 请选择你的榜样。你将与榜样同阵营 [3号]",
+    "slackerChooseIdol 请选择你的榜样。你的胜利条件与榜样相同 [3号]",
     "shadowChooseMimic 请选择要模仿的玩家。其出局后你将继承其身份 [1号]",
     "avengerConfirm 请点击「查看阵营」 [2号]",
     "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
@@ -4512,7 +4512,7 @@ exports[`Night-1 board scenarios through production commands > shadow and avenge
     "7号预言家未查验",
   ],
   "status": [
-    "slackerChooseIdol 请选择你的榜样。你将与榜样同阵营 [3号]",
+    "slackerChooseIdol 请选择你的榜样。你的胜利条件与榜样相同 [3号]",
     "shadowChooseMimic 请选择要模仿的玩家。其出局后你将继承其身份 [1号]",
     "avengerConfirm 请点击「查看阵营」 [2号]",
     "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
@@ -5254,7 +5254,7 @@ exports[`Night-1 board scenarios through production commands > step coverage: id
   ],
   "status": [
     "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [1号]",
-    "slackerChooseIdol 请选择你的榜样。你将与榜样同阵营 [2号]",
+    "slackerChooseIdol 请选择你的榜样。你的胜利条件与榜样相同 [2号]",
     "wildChildChooseIdol 请选择你的榜样。榜样被投票出局时你将变为狼人 [3号]",
     "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [6号]",
     "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 7号 8号 9号]",
@@ -7289,7 +7289,7 @@ exports[`Night-1 board scenarios through production commands > 影子复仇者 p
     "10号预言家查验4号（查验结果：4号是狼人）",
   ],
   "status": [
-    "slackerChooseIdol 请选择你的榜样。你将与榜样同阵营 [9号]",
+    "slackerChooseIdol 请选择你的榜样。你的胜利条件与榜样相同 [9号]",
     "shadowChooseMimic 请选择要模仿的玩家。其出局后你将继承其身份 [7号]",
     "avengerConfirm 请点击「查看阵营」 [8号]",
     "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [12号]",
@@ -8293,7 +8293,7 @@ exports[`Night-1 board scenarios through production commands > 预女猎白混 p
     "9号预言家查验4号（查验结果：4号是狼人）",
   ],
   "status": [
-    "slackerChooseIdol 请选择你的榜样。你将与榜样同阵营 [8号]",
+    "slackerChooseIdol 请选择你的榜样。你的胜利条件与榜样相同 [8号]",
     "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [4号 5号 6号 7号]",
     "witchAction 1号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
     "hunterConfirm 请点击「查看技能状态」 [11号]",

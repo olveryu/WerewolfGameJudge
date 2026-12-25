@@ -46,11 +46,14 @@ interface DecisionDialogProps {
   titleHidden?: boolean;
   /** Shown above the heading (a banner image, an eyebrow line). */
   beforeTitle?: ReactNode;
+  /** Shown after the heading, outside its accessible name. */
+  afterTitle?: ReactNode;
   /**
-   * `regular`: padded content. `compact`: tighter gaps. `flush`: a card that draws to the
-   * dialog's edges itself (no padding or gaps, profile-card width).
+   * `regular`: padded content. `compact`: tighter gaps. `compact-list`: tighter gaps,
+   * reduced padding for a scrolling selection list.
+   * `flush`: a card that draws to the dialog's edges itself (no padding or gaps, profile-card width).
    */
-  density?: 'regular' | 'compact' | 'flush';
+  density?: 'regular' | 'compact' | 'compact-list' | 'flush';
   /** `md`: the standard card width. `sm`: a narrow card for a short status (a progress spinner). */
   size?: 'sm' | 'md';
   /**
@@ -108,6 +111,7 @@ export function DecisionDialog({
   closeButtonTestId,
   titleHidden = false,
   beforeTitle,
+  afterTitle,
   density = 'regular',
   size = 'md',
   role = 'dialog',
@@ -167,6 +171,7 @@ export function DecisionDialog({
               >
                 {title}
               </AppDialog.Title>
+              {afterTitle}
               {subtitle && (
                 <AppDialog.Description
                   className="decision-dialog-subtitle"

@@ -102,6 +102,47 @@
   height: var(--size-icon-sm);
 }
 
+.tab-list[data-layout='wrap'] {
+  flex-wrap: wrap;
+  justify-content: space-around;
+  border-block: var(--border-width) solid var(--color-border);
+}
+
+.tab-list[data-variant='seal'] .tab {
+  --rest-ink: var(--tab-text);
+  --press-fill: var(--press-tab-underline-fill);
+  --press-ink: var(--press-tab-underline-ink);
+  flex: none;
+  min-height: var(--size-min-touch-target);
+  min-width: var(--size-min-touch-target);
+  max-width: 100%;
+  padding: var(--space-small) var(--seal-tab-inset, var(--space-tight));
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.tab-list[data-variant='seal']
+  .tab:not([data-tone]):is([aria-selected='true'], [data-state='checked']) {
+  --rest-ink: var(--color-seal);
+}
+
+.tab-list[data-variant='seal'] .tab[aria-selected='true']::after,
+.tab-list[data-variant='seal'] .tab[data-state='checked']::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight) 0;
+  background: var(--color-seal);
+  mask: var(--ink-ring);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .tab-list[data-variant='seal'] .tab:is([aria-selected='true'], [data-state='checked']) {
+    border: var(--border-width-thick) solid Highlight;
+  }
+}
+
 /* Scroll: the tabs share the row when they fit and keep their width (scrolling sideways, the list
    is an `inline-scroller`) when not. */
 .tab-list[data-layout='scroll'] .tab {

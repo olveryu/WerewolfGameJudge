@@ -13,9 +13,11 @@ import type {
 import type { SubmitKey } from '@/components/keyPress';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
+import { AvalonPlayerFace } from './AvalonPlayerFace';
 import { AvalonResultDialog } from './AvalonResultDialog';
 
 const BALLOT_LABEL: Record<AvalonBallot, string> = {
@@ -27,6 +29,7 @@ interface AvalonVoteResultPanelProps {
   /** The settled vote; null closes the panel (the last one stays while it exits). */
   readonly result: AvalonLastVoteResultView | null;
   readonly seats: readonly AvalonSeatView[];
+  readonly seatSource: RoomSeatDataSource;
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
@@ -38,6 +41,7 @@ interface AvalonVoteResultPanelProps {
 export function AvalonVoteResultPanel({
   result,
   seats,
+  seatSource,
   remainingSeconds,
   isOverdue,
   isHost,
@@ -91,6 +95,7 @@ export function AvalonVoteResultPanel({
                   data-ballot={ballot ?? 'abstain'}
                   data-testid={TESTIDS.avalonVoteResultRow(seatView.seat)}
                 >
+                  <AvalonPlayerFace source={seatSource} seat={seatView.seat} />
                   <span className="avalon-vote-seat">
                     {seatView.seat + 1}
                     <span className="visually-hidden">号</span>

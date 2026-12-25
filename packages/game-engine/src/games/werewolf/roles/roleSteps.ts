@@ -416,6 +416,7 @@ export function createCardSelectionStep(
           return cards.map((card) => ({
             index: card.index,
             label: card.label,
+            portraitRoleId: card.roleId,
             unavailableReason: getCardUnavailableReason(context, options, card, cards),
           }));
         },

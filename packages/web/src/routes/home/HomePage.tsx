@@ -56,7 +56,6 @@ import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { homeLog } from '@/utils/logger';
 import { isMiniProgram, wxReLaunch } from '@/utils/miniProgram';
-import IconCloudOfflineOutline from '~icons/ion/cloud-offline-outline';
 
 import { AnnouncementCardStatus } from './AnnouncementCardStatus';
 import { AnnouncementCardText } from './AnnouncementCardText';
@@ -78,6 +77,15 @@ function displayNameOf(user: User): string {
   if (user.displayName) return user.displayName;
   if (user.email) return user.email.replace(/@.*$/, '');
   return '用户';
+}
+
+function BrushArrow({ className }: { readonly className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 40 20" aria-hidden fill="currentColor">
+      <path d="M1 10Q16 8 34 8.5L26 2Q32 4 39 9L27 18Q29 14 34 10.5L5 12 8 11Z" />
+      <path d="M3 13L24 11.5 9 13Z" />
+    </svg>
+  );
 }
 
 /**
@@ -284,7 +292,11 @@ export function HomePage() {
               <span className="home-recent-game">{mode.displayName}</span>
             </span>
             <span className="home-recent-chevron" aria-hidden>
-              {keys.lookOf('recent').busy ? <Spinner inKey /> : <InkIcon name="next" />}
+              {keys.lookOf('recent').busy ? (
+                <Spinner inKey />
+              ) : (
+                <BrushArrow className="home-recent-arrow" />
+              )}
             </span>
           </span>
         </Pressable>
@@ -354,7 +366,7 @@ export function HomePage() {
         <div className="home-body">
           {!authLoading && !user && authError && (
             <div className="home-auth-error" role="alert">
-              <IconCloudOfflineOutline aria-hidden />
+              <InkIcon name="offline" />
               <span className="home-auth-error-text">
                 <strong>网络异常</strong>
                 <span>登录失败，请检查网络后重试</span>
@@ -385,17 +397,7 @@ export function HomePage() {
                 </span>
                 <span className="home-hero-band">
                   <span className="home-hero-title">创建房间</span>
-                  <svg
-                    className="home-hero-arrow"
-                    viewBox="0 0 40 20"
-                    aria-hidden
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.65"
-                    strokeLinecap="round"
-                  >
-                    <path d="M2 11L37 9L27 3M37 9L28 17M4 13L22 11" />
-                  </svg>
+                  <BrushArrow className="home-hero-arrow" />
                 </span>
                 <span className="home-hero-subtitle">
                   <span>推理 · 绘画 · 聚会</span>
@@ -416,7 +418,7 @@ export function HomePage() {
             <span className="home-join">
               <InkIcon name="gate" className="home-join-icon" />
               <span className="home-join-title">进入房间</span>
-              <InkIcon name="next" className="home-join-arrow" />
+              <BrushArrow className="home-join-arrow" />
             </span>
           </Pressable>
 
@@ -432,7 +434,7 @@ export function HomePage() {
                   disabled={authLoading}
                   data-testid={TESTIDS.homeCreateOption(option.gameType)}
                   shape="tall"
-                  icon={<InkSketch motif="dice" />}
+                  icon={<InkSketch motif="dice" wash />}
                   label={option.displayName}
                 />
               </li>
@@ -442,7 +444,7 @@ export function HomePage() {
                 to="/gacha"
                 data-testid={TESTIDS.homeGachaButton}
                 shape="tall"
-                icon={<InkSketch motif="pack" />}
+                icon={<InkSketch motif="pack" wash />}
                 mark={
                   user && (
                     <Suspense fallback={null}>

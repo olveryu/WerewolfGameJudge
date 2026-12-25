@@ -7,7 +7,7 @@ body:has(.admin-console) {
 
 .admin-console {
   color: var(--color-text);
-  background: var(--paper-texture) var(--color-surface-hover);
+  background: var(--surface-panel-texture) var(--color-surface-hover);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
@@ -36,6 +36,8 @@ body:has(.admin-console) {
 }
 
 .admin-error {
+  border-inline-start: var(--border-width-highlight) solid var(--color-seal);
+  padding-inline-start: var(--space-small);
   color: var(--color-error-text);
   font-weight: var(--weight-semibold);
 }

@@ -90,6 +90,29 @@ textarea.text-field[data-tone='quiet'][aria-invalid='true'] {
   border-bottom-color: var(--color-error);
 }
 
+textarea.text-field[data-tone='note'] {
+  min-height: var(--size-button-sm);
+  padding: var(--space-tight) 0;
+  border-width: var(--border-width);
+  border-radius: var(--radius-tight);
+  background: transparent;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-normal);
+}
+
+textarea.text-field[data-tone='note']:not(:focus, [aria-invalid='true']) {
+  border-color: transparent;
+}
+
+/* Keep touch editing at the body size to avoid iOS focus zoom. */
+@media (any-pointer: coarse) {
+  textarea.text-field[data-tone='note']:focus {
+    font-size: var(--font-body);
+    line-height: var(--line-body);
+  }
+}
+
 textarea.text-field[data-height='fill'] {
   flex: 1;
   block-size: 100%;

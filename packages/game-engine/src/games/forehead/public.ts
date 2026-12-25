@@ -60,3 +60,10 @@ export type {
   ForeheadSelfView,
   ForeheadView,
 } from './state/view';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const FOREHEAD_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  playing: '提问与猜牌',
+  ended: '本局结束',
+} as const;

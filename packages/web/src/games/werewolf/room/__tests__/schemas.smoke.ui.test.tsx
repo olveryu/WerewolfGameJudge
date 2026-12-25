@@ -81,16 +81,30 @@ describe('WerewolfRoomScreen shared-step smoke (one per night step)', () => {
     );
     if (scenario?.action == null) throw new Error(`[TEST] No real UI scenario for ${stepId}`);
     const { view } = await mountBoardNightState(scenario.state, scenario.viewerSeat);
-    if (scenario.presentation.message !== null) {
-      expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent(
-        scenario.presentation.message,
-      );
+    const status = view.getByTestId(TESTIDS.roomBoardStatus);
+    const zone = view.getByTestId(TESTIDS.roomActionZone);
+    expect(status).toHaveTextContent('行动');
+    expect(status).not.toHaveTextContent(/点.*座位|请点击|请选择/);
+    if (scenario.action.kind === 'pickSeats') {
+      expect(zone).toHaveTextContent(/点.*座位/);
     }
-    // The step's only seat action has no key: the zone's seat hint names it instead.
+    if (
+      stepId === 'witchAction' &&
+      scenario.presentation.actions.some(
+        (action) =>
+          action.kind === 'direct' && action.key === 'antidote' && action.targetSeat !== undefined,
+      )
+    ) {
+      expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent('今晚遇袭');
+    } else {
+      for (const hint of scenario.presentation.actionHints ?? [])
+        expect(zone).toHaveTextContent(hint);
+    }
     const key = view.queryByTestId(TESTIDS.stepInteractionButton(scenario.action.key));
-    expect(key ?? view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(
-      scenario.action.label,
-    );
+    if (key) expect(key).toHaveTextContent(scenario.action.label);
+    else {
+      expect(scenario.action.kind).toBe('pickSeats');
+    }
     view.unmount();
   });
 });

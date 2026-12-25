@@ -4,20 +4,6 @@
  * applyColorTokens; the boot splash palette below is the exception, as the splash paints before
  * the app runs. Component CSS uses these custom properties, not literal values.
  */
-@font-face {
-  font-family: 'Ma Shan Zheng Home';
-  src: url('./MaShanZhengHome.woff2') format('woff2');
-  font-display: swap;
-  unicode-range: U+0020-007E, U+00D7, U+2000-206F, U+3000-9FFF, U+FF00-FFEF;
-}
-
-@font-face {
-  font-family: 'Ma Shan Zheng';
-  src: url('./MaShanZheng.woff2') format('woff2');
-  font-display: swap;
-  unicode-range: U+3000-9FFF, U+FF00-FFEF;
-}
-
 :root {
   /*
    * Control density of a region. `compact` (the admin workspace root) lets the shared controls
@@ -53,10 +39,9 @@
   /* Code, ids and copied values: the one monospace stack. */
   --font-family-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-family-system: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --font-family-print:
-    'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, var(--font-family-system);
+  --font-family-print: var(--font-family-system);
   --font-pack-card-name: clamp(1.0625rem, calc(var(--size-pack-card-width) * 0.14), 1.375rem);
-  --line-pack-card-name: calc(26 / 20);
+  --line-pack-card-name: calc(23 / 20);
   /* The pack wordmark's line box is its own glyph height (the size is fitted to the bag). */
   --line-pack-wordmark: 1;
 
@@ -142,12 +127,14 @@
   /* A role card's portrait (and its no-art placeholder): a share of the card's width. */
   --size-role-portrait-card: 38%;
   --size-result-art-max: 280px;
-  /* Gacha pack opening (features/gacha/pack): the bag by the viewport height, the cards by its
-   * width (390px → 176px), seen from one perspective; the bag's crimp and seal bands. */
+  /* The three card rows share the spread's height with the heading and totals. On short
+     stages stop reducing the art at the narrow-phone size and let the spread scroll. */
   --size-pack-height: min(420px, 56svh, 118vw);
-  --size-pack-card-width: min(176px, 45vw);
+  --size-pack-card-width: min(176px, 45vw, max(9rem, 21cqh));
   --size-pack-mini-width: 30px;
-  --size-pack-stack-height: min(300px, 38svh, 80vw);
+  --size-pack-fan-back: min(21cqi, var(--size-avatar-xl));
+  --size-pack-stack-height: min(336px, 40svh, 96cqi);
+  --size-pack-preview-height: min(264px, 79cqi);
   --size-pack-perspective: 1400px;
   /* Keep the opening's keys above the bottom safe area. */
   --size-pack-key-inset: max(var(--space-large), 4.5svh, env(safe-area-inset-bottom));
@@ -159,13 +146,12 @@
   /* The leading picture of a pick-list row (a game's cover in the stats game sheet). */
   --size-option-media: 40px;
   /* Match history (docs/DESIGN.md「历史对局」): a card's full-height art column and its least
-     height, the result stamp, a detail banner's cover, a seat tile's avatar and the role mark on
+     height, the result stamp, a seat tile's avatar and the role mark on
      its corner. */
   --size-match-card-art: 84px;
-  --size-match-card-min-height: 92px;
+  --size-match-card-min-height: 96px;
   --size-match-stamp: 48px;
-  --size-match-cover: 64px;
-  --size-match-tile-avatar: 52px;
+  --size-match-tile-avatar: 64px;
   --size-match-tile-role: 28px;
   /* The result stamp's tilt, and the banner title's tight leading (one or two short words). */
   --angle-match-stamp: -12deg;
@@ -233,7 +219,7 @@
   --line-reveal-skill: calc(20 / 13);
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
-  --size-collection-cell-min: 88px;
+  --size-collection-cell-min: 104px;
   /* A choice card's square art (ChoiceCard.css) is at most a quarter of the window height: in a
      540px window the fullest ballot (Avalon's, with the team and the unvoted row above two cards)
      shows both cards' 135px art and labels above the pinned keys; on a portrait phone the card's
@@ -342,16 +328,27 @@
     var(--color-primary-a6) 0 1.6em
   );
   --line-reading: 1.65;
-  --mountain-print: url('./mountain-print.svg?inline') center / 100% 100% no-repeat;
   --mountain-scroll: url('./mountain-scroll.svg?inline') left bottom / auto 100% repeat-x;
   --ink-frame: url('./ink-frame.svg?inline') center / 100% 100% no-repeat;
   --ink-square: url('./ink-square.svg?inline') center / 100% 100% no-repeat;
-  --surface-panel-texture: var(--paper-texture);
-  --surface-card-texture: var(--paper-texture);
+  --surface-panel-texture:
+    var(--paper-texture),
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--color-warning) 5%, transparent),
+      transparent 62%
+    );
+  --surface-card-texture:
+    var(--paper-texture), linear-gradient(165deg, transparent 52%, var(--color-primary-a3));
+  --fold-wash: linear-gradient(
+    176deg,
+    transparent 44%,
+    color-mix(in srgb, currentColor 13%, transparent) 46% 85%,
+    transparent 88%
+  );
   --surface-header-texture:
     var(--paper-texture), linear-gradient(to top, var(--color-background), transparent);
   --surface-button-texture: var(--paper-texture);
-  --surface-drawing-texture: var(--paper-texture);
   /* A loading skeleton's fill and the lighter sweep across it: a little of the text colour mixed
      into the page (Modern Web Guidance `skeleton` §2; 12% is Home's approved sample). */
   --surface-skeleton-tone: color-mix(in oklab, var(--color-text) 12%, var(--color-background));
@@ -362,6 +359,9 @@
    * the sheen over a held bar, the failure tint and the light laid over the painted moon, mist
    * and eyes. */
   --boot-splash-ink: #ffffff;
+  --night-forest: #112f30;
+  --night-forest-accent: #efdbab;
+  --night-forest-paper: #fff5d9;
   --boot-splash-ink-muted: rgb(255 255 255 / 85%);
   --boot-splash-track: rgb(255 255 255 / 18%);
   --boot-splash-sheen: linear-gradient(

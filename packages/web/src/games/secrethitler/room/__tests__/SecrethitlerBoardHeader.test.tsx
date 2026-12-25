@@ -29,6 +29,7 @@ import { roomKeyState } from '@/test-utils/keyGroup';
 import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import {
   buildSecrethitlerPhaseStates,
   buildSecrethitlerTestLobby,
@@ -64,6 +65,7 @@ import {
   SecrethitlerPublicResult,
   SecrethitlerRoomScreen,
 } from '../SecrethitlerRoomScreen';
+import { liveGovernmentTracks } from '../secrethitlerRoomTracks';
 
 /** The room's key group as `RoomShell` provides it; a test moves it into flight and rerenders. */
 const roomFlight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
@@ -82,6 +84,38 @@ vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
 }));
 vi.mock('@/features/room/services/recentRooms', () => ({ addRecentRoom: vi.fn() }));
 
+const source = seatSource(Array.from({ length: 8 }, (_, index) => seatViewModel(index)));
+
+it('shows a single public preselection only after the opening narration', () => {
+  const state = buildSecrethitlerPhaseStates().get('election');
+  if (state?.phase.kind !== 'election') throw new Error('Missing election fixture');
+  const projected = projectSecrethitlerStateForUser(state, 'spectator');
+  const view = projected.model;
+  const phase = { ...state.phase, preselectedChancellorSeat: (state.phase.presidentSeat + 1) % 8 };
+  expect(() =>
+    liveGovernmentTracks(
+      {
+        ...projected,
+        phase: { ...phase, preselectedChancellorSeat: phase.presidentSeat },
+        isAudioPlaying: false,
+      },
+      view,
+      source,
+    ),
+  ).toThrow('Invalid public chancellor candidate');
+  expect(
+    liveGovernmentTracks({ ...projected, phase, isAudioPlaying: true }, view, source).some(
+      (track) => track.layout === 'lineup',
+    ),
+  ).toBe(false);
+  expect(
+    liveGovernmentTracks({ ...projected, phase, isAudioPlaying: false }, view, source)[0],
+  ).toMatchObject({
+    layout: 'lineup',
+    positions: [{ label: String(phase.preselectedChancellorSeat + 1) }],
+  });
+});
+
 it('shows voting progress and keeps policy rules interactive until the result is revealed', () => {
   const fixture = buildSecrethitlerPhaseStates().get('voting');
   if (fixture === undefined || fixture.phase.kind !== 'voting')
@@ -91,11 +125,17 @@ it('shows voting progress and keeps policy rules interactive until the result is
     phase: { ...fixture.phase, votes: { 0: 'ja', 1: 'nein' } },
   } satisfies SecrethitlerState;
   const voting = projectSecrethitlerStateForUser(state, 'spectator');
+  expect(liveGovernmentTracks(voting, voting.model, source)[0]).toMatchObject({
+    layout: 'lineup',
+    heading: `${fixture.phase.presidentSeat + 1} 号总统 · 提名总理`,
+    positions: [{ label: String(fixture.phase.chancellorSeat + 1) }],
+  });
   const { rerender } = render(
     <BoardStatusPreview
       status={buildSecrethitlerBoardStatus({
         state: voting,
         view: voting.model,
+        source,
         actionMessage: null,
       })}
     />,
@@ -121,6 +161,7 @@ it('shows voting progress and keeps policy rules interactive until the result is
       status={buildSecrethitlerBoardStatus({
         state: counted,
         view: counted.model,
+        source,
         actionMessage: null,
       })}
     />,
@@ -405,6 +446,7 @@ it('explains policy effects without dismissing the room tracks', async () => {
       status={buildSecrethitlerBoardStatus({
         state: election,
         view: election.model,
+        source,
         actionMessage: null,
       })}
     />,
@@ -448,6 +490,7 @@ it('keeps terminal details behind the shared record dialog and preserves results
     <BoardStatusPreview
       status={buildSecrethitlerBoardStatus({
         state: hostView(state),
+        source,
         view: view,
         actionMessage: null,
       })}

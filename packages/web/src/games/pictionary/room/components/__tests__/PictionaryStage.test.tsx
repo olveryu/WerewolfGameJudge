@@ -20,6 +20,7 @@ import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import {
   drivePictionaryTestCommand,
+  PICTIONARY_TEST_PLAYER_NAMES,
   pictionaryTestText,
   playPictionaryTestRound,
 } from '@/test-utils/pictionaryState';
@@ -205,6 +206,11 @@ describe('PictionaryStage', () => {
     expect(previousEntry.text).toBe(pictionaryTestText(0, previousEntry.authorSeat));
     renderStage(state, vi.fn<Submit>());
     expect(screen.getByRole('heading', { level: 2, name: '把这句话画出来' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `第 1 棒 · ${PICTIONARY_TEST_PLAYER_NAMES[previousEntry.authorSeat]} 的文字`,
+      ),
+    ).toBeVisible();
     expect(screen.getByTestId(TESTIDS.roomTaskHeadingContent)).toHaveTextContent(
       previousEntry.text,
     );

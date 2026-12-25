@@ -1,3 +1,49 @@
+.ink-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  flex: 1;
+  margin: 0;
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+}
+
+.ink-section-title::before {
+  content: '';
+  flex: none;
+  width: var(--space-small);
+  height: var(--space-small);
+  rotate: 45deg;
+  background: var(--ink-section-mark, var(--color-seal));
+}
+
+.ink-section-title::after {
+  content: '';
+  flex: 1;
+  margin-inline-start: var(--space-tight);
+  height: var(--border-width-thick);
+  background: linear-gradient(to right, var(--color-primary-a40), var(--color-primary-a10));
+  mask: var(--ink-rule);
+}
+
+.ink-scene {
+  position: relative;
+  isolation: isolate;
+}
+
+.ink-scene > .ink-landscape {
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right bottom;
+  opacity: 0.54;
+  mask-image: linear-gradient(to right, transparent, currentColor);
+  pointer-events: none;
+}
+
 /* Fixed-width rules, not a stretched picture: the border never crosses long content. */
 .ink-card {
   min-inline-size: 0;

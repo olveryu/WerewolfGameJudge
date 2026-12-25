@@ -20,7 +20,7 @@
 }
 
 /* The previous passage (the shared Disclosure, panel variant) framed as a panel: open by default
-   up to 45% of the task body, scrolling past it; collapsed to its label row and last lines. A
+   up to 45% of the writing area, scrolling past it; collapsed to its label row and last lines. A
    paper ground with a margin rule keeps it below the editor. The fold insets its row and
    content by a small space, so the frame adds the rest. */
 .storyrelay-previous {
@@ -29,7 +29,8 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-small);
-  border-inline-start: var(--border-width-thick) solid var(--color-seal);
+  border-inline-start: var(--border-width-thick) solid var(--color-pine);
+  box-shadow: var(--surface-panel-shadow);
   background: var(--color-surface);
   background-image: var(--note-lines), var(--surface-panel-texture);
 }
@@ -40,13 +41,18 @@
   padding-inline: var(--space-small);
 }
 
-/* The editor fills the rest of the task body; the count sits under its bottom-right corner. */
-.storyrelay-editor-field {
+/* Reserve the count before dividing the remaining height between reading and writing. */
+.storyrelay-editor-field,
+.storyrelay-writing {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: var(--space-tight);
   min-height: 0;
+}
+
+.storyrelay-writing {
+  gap: var(--space-small);
 }
 
 .storyrelay-editor-count {

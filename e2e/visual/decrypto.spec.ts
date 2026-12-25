@@ -18,6 +18,7 @@ import {
   type RoomFixture,
 } from './room-fixtures';
 import { enterFixtureRoom } from './roomScene';
+import { setRootTextScale } from './shelves';
 
 /** The rules at a foldable's unfolded width (about 700px), the widest the app is laid out for. */
 /** The phone height the Decrypto stage is designed in (the samples' 390×664). */
@@ -148,6 +149,35 @@ async function enterDecryptoDecode(
  * scroll-driven animations.
  */
 test.describe('Visual — decrypto stage', () => {
+  test('round 8 fields and history stay above the pinned action on resize', async ({ app }) => {
+    const { page } = app;
+    await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'typical' }));
+    for (const [width, height, percent] of [
+      [320, 568, 100],
+      [390, 844, 200],
+      [806, 540, 100],
+      [844, 390, 100],
+      [390, 664, 100],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await setRootTextScale(page, percent);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await expectBoardIsTheScroller(page, 'blue', { scrolls: false });
+      const footer = page.getByTestId(TESTIDS.roomTaskFrameFooter);
+      const top = await footer.evaluate((element) => element.getBoundingClientRect().top);
+      await expect(page.getByTestId(TESTIDS.decryptoSubmitClues)).toBeInViewport({ ratio: 1 });
+      for (const id of [
+        ...[0, 1, 2].map((index) => TESTIDS.decryptoClueInput(index)),
+        TESTIDS.decryptoNoteBoard('blue'),
+      ]) {
+        const item = page.getByTestId(id);
+        await expect(item).toBeVisible();
+        const bottom = await item.evaluate((element) => element.getBoundingClientRect().bottom);
+        expect(bottom, `${width}×${height} at ${percent}%: ${id}`).toBeLessThanOrEqual(top);
+      }
+    }
+  });
+
   test('decrypto encrypt, round 8', async ({ app }) => {
     await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
     await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
@@ -362,8 +392,8 @@ test.describe('Visual — decrypto stage', () => {
       await enterDecryptoStage(page, fixture);
       await takeOverDecryptoBot(page, fixture.botSeat);
       if (answer === 'failed') {
-        await expect(page.getByTestId(TESTIDS.decryptoStage)).toContainText(
-          '无法读取接管席位的游戏信息。',
+        await expect(page.getByTestId(TESTIDS.decryptoStage)).toHaveText(
+          '无法读取接管席位的最新信息重试',
         );
       } else {
         await expect(page.getByTestId(TESTIDS.decryptoStage)).toContainText(

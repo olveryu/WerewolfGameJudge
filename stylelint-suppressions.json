@@ -1,9 +1,4 @@
 {
-  "packages/web/src/components/GameGuide.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 4
-    }
-  },
   "packages/web/src/theme/nightArt.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 2
@@ -28,22 +23,7 @@
       "count": 2
     }
   },
-  "packages/web/src/routes/settings/SettingsPage.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/components/RoomActionHand.css": {
-    "csstools/value-no-unknown-custom-properties": {
-      "count": 6
-    }
-  },
   "packages/web/src/games/toolbox/room/ToolboxDiceCup.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    }
-  },
-  "packages/web/src/games/werewolf/components/NotepadPanel.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 1
     }

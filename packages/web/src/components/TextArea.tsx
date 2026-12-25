@@ -19,8 +19,9 @@ interface TextAreaProps extends Omit<
   /**
    * `field`: the standard boxed field. `quiet`: an inline field inside a list row — a tinted
    * fill with only an underline, so the row's own labels stay the first thing read.
+   * `note`: compact writing on an already ruled or tinted surface.
    */
-  tone?: 'field' | 'quiet';
+  tone?: 'field' | 'quiet' | 'note';
 }
 
 /**

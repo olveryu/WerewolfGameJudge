@@ -1,10 +1,12 @@
 import { useId } from 'react';
 
-/** Shortcut and page illustrations; each drawing owns its hatch pattern. */
+/** Shortcut and page illustrations with hatched or ink-wash shading. */
 export function InkSketch({
   motif,
+  wash = false,
 }: {
   readonly motif: 'dice' | 'pack' | 'letter' | 'identity' | 'trophy' | 'badge' | 'potion';
+  readonly wash?: boolean;
 }) {
   const id = useId();
   const hatch = `url(#${id})`;
@@ -19,15 +21,23 @@ export function InkSketch({
       strokeLinejoin="round"
     >
       <defs>
-        <pattern
-          id={id}
-          width="3.5"
-          height="3.5"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(29)"
-        >
-          <path d="M0 0V4" strokeWidth="1" />
-        </pattern>
+        {wash ? (
+          <linearGradient id={id} x2="20%" y2="100%">
+            <stop stopColor="currentColor" stopOpacity=".04" />
+            <stop offset=".7" stopColor="currentColor" stopOpacity=".28" />
+            <stop offset="1" stopColor="currentColor" stopOpacity=".09" />
+          </linearGradient>
+        ) : (
+          <pattern
+            id={id}
+            width="3.5"
+            height="3.5"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(29)"
+          >
+            <path d="M0 0V4" strokeWidth="1" />
+          </pattern>
+        )}
       </defs>
       {motif === 'trophy' && (
         <g transform="translate(5)">
@@ -97,7 +107,14 @@ export function InkSketch({
             <path fill={hatch} d="M55 27L81 16L79 44L54 56Z" />
             <path d="M30 14L55 27L54 56M32 18L52 29M57 29L78 20" />
             <g fill="currentColor">
-              <ellipse cx="56" cy="16" rx="4" ry="2.3" />
+              <ellipse
+                cx="56"
+                cy="16"
+                rx="4"
+                ry="2.3"
+                fill={wash ? 'var(--color-seal)' : 'currentColor'}
+                stroke={wash ? 'none' : 'currentColor'}
+              />
               <ellipse cx="62" cy="32" rx="2" ry="3" />
               <ellipse cx="73" cy="38" rx="2" ry="3" />
             </g>

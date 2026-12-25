@@ -4,30 +4,26 @@
  * Every function here is a pure mapping from the authoritative facts
  * (WerewolfView, the viewer-cropped WerewolfViewModel, the night
  * interaction model) plus a few UI states into the shared room
- * contracts: capabilities, seat data source, player actions, board
- * info, and the shell model. No game rule is derived here — the engine
+ * contracts: capabilities, seat data source, player actions,
+ * and the shell model. No game rule is derived here — the engine
  * projected them; this file only decides presentation.
  */
 
 import type {
-  RoleId,
   WerewolfDaytimeAnnouncement,
   WerewolfPersonalDaytimeView,
   WerewolfView,
   WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
 import {
-  Faction,
   GameStatus,
   getPlayerCount,
-  getRoleCard,
   getRoleDisplayName,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 import { isBotOccupant } from '@game-judge/game-engine/platform/room/seating/roster';
 
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
-import type { BoardInfoSection, RoleDisplayItem } from '@/features/room/model/BoardInfoSection';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import {
   createRoomShellModel,
@@ -244,6 +240,7 @@ export function createWerewolfSeatDataSource(input: WerewolfSeatSourceInput): Ro
           getSheriffSeatStatusBadge(input.sheriffElectionView, seat) ??
           (stepStatus?.kind === 'vote' ? { label: stepStatus.label, tone: 'danger' } : null),
         isSelectionUnavailable: selection != null && !isEligible,
+        selectionMark: isSelected ? 'seal' : undefined,
         indicators:
           isSelected || isEligible
             ? {
@@ -336,7 +333,7 @@ export function createWerewolfStepActionList(input: {
           actions: roleAction,
           group: {
             key: `${viewModel.step?.stepId ?? 'inactive'}:${viewModel.step?.serial ?? 0}`,
-            label: viewModel.step?.title ?? '本步行动',
+            label: step.heading?.title ?? '本步行动',
             audience: 'participant',
             isPending,
             // After the vote the group stays to revise, but the game waits on no one here.
@@ -451,81 +448,6 @@ export function createWerewolfPlayerActions(
     actions: [...actions.actions, ...sheriffDetails],
     group: actions.group,
   };
-}
-
-// =============================================================================
-// Board info
-// =============================================================================
-
-interface RoleItems {
-  readonly wolf: RoleDisplayItem[];
-  readonly god: RoleDisplayItem[];
-  readonly special: RoleDisplayItem[];
-  readonly villager: RoleDisplayItem[];
-  readonly villagerCount: number;
-}
-
-function groupRoleItems(roles: readonly RoleId[]): RoleItems {
-  const buckets = {
-    wolf: new Map<RoleId, RoleDisplayItem>(),
-    god: new Map<RoleId, RoleDisplayItem>(),
-    special: new Map<RoleId, RoleDisplayItem>(),
-    villager: new Map<RoleId, RoleDisplayItem>(),
-  };
-  let villagerCount = 0;
-  for (const role of roles) {
-    if (role === 'villager') {
-      villagerCount += 1;
-      continue;
-    }
-    const spec = getRoleCard(role);
-    if (spec === undefined) throw new Error(`[FAIL-FAST] Unknown role in template: ${role}`);
-    const bucket =
-      spec.faction === Faction.Wolf
-        ? buckets.wolf
-        : spec.faction === Faction.God
-          ? buckets.god
-          : spec.faction === Faction.Special
-            ? buckets.special
-            : buckets.villager;
-    const existing = bucket.get(role);
-    bucket.set(
-      role,
-      existing
-        ? { ...existing, count: existing.count + 1 }
-        : { roleId: role, displayName: spec.displayName, count: 1 },
-    );
-  }
-  return {
-    wolf: [...buckets.wolf.values()],
-    god: [...buckets.god.values()],
-    special: [...buckets.special.values()],
-    villager: [...buckets.villager.values()],
-    villagerCount,
-  };
-}
-
-/** The board card's four faction sections; plain villagers collapse to one counted item. */
-export function createWerewolfBoardInfoSections(
-  roles: readonly RoleId[],
-): readonly BoardInfoSection[] {
-  const items = groupRoleItems(roles);
-  return [
-    { title: '狼人', items: items.wolf, tone: 'wolf' },
-    { title: '神职', items: items.god, tone: 'god' },
-    { title: '特殊', items: items.special, tone: 'third' },
-    {
-      title: '村民',
-      items:
-        items.villagerCount > 0
-          ? [
-              { roleId: 'villager', displayName: '村民', count: items.villagerCount },
-              ...items.villager,
-            ]
-          : items.villager,
-      tone: 'villager',
-    },
-  ];
 }
 
 // =============================================================================

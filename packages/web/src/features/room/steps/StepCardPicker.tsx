@@ -2,6 +2,7 @@ import './StepCardPicker.css';
 
 import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
+import { ActionArt } from '@/components/ActionArt';
 import { SheetTitle } from '@/components/BottomSheet';
 import { InkIcon } from '@/components/InkIcon';
 import { PickerSheet } from '@/components/PickerSheet';
@@ -81,6 +82,11 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
                 }}
               >
                 <span className="step-card-picker-option">
+                  {card.portrait && (
+                    <span className="step-card-picker-art">
+                      <RolePortrait image={card.portrait} size="fill" />
+                    </span>
+                  )}
                   <span className="step-card-picker-label">
                     {card.label}
                     {selectedIndex === card.index && <InkIcon name="check" />}
@@ -99,4 +105,3 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
     </PickerSheet>
   );
 }
-import { ActionArt } from '@/components/ActionArt';

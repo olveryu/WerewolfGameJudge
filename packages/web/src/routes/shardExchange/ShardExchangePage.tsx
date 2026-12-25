@@ -7,9 +7,12 @@ import './ShardExchangePage.css';
 import { Suspense, use, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
+import gem from '@/assets/journal/gem.svg';
+import tide from '@/assets/journal/sea.svg';
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -24,13 +27,12 @@ import {
 } from '@/features/gacha/queries/gachaMutations';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
 import type { PendingGachaOperation } from '@/features/gacha/services/GachaOperationStore';
-import { COLLECTION_GRID_CLASS, collectionCellLoading } from '@/features/product/collectionGrid';
+import { collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
   CosmeticTabList,
   parseCosmeticTab,
   type RarityFilter,
-  RarityFilterBar,
 } from '@/features/product/components/CosmeticTabs';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
@@ -43,7 +45,7 @@ import { gachaLog } from '@/utils/logger';
 import { RewardPreview } from '../gacha/components/RewardPreview';
 import { buildExchangeItems, type ExchangeItem } from './exchangeItems';
 
-const PREVIEW_SIZE = 56;
+const PREVIEW_SIZE = 88;
 function logExchangeFailure(label: string, error: unknown): void {
   if (isExpectedError(error)) gachaLog.warn(`${label} rejected`, {}, error);
   else gachaLog.error(`${label} failed`, {}, error);
@@ -65,10 +67,7 @@ function ExchangeCell({ item, index, shards, productUi, exchangeKey }: ExchangeC
   const canAfford = shards >= item.cost;
   const exchange = exchangeKey(item, displayName);
   return (
-    <li className="shard-cell" data-owned={item.isOwned}>
-      <span className="shard-cell-rarity" style={{ '--rarity-color': visual.color }}>
-        {visual.label}
-      </span>
+    <li className="shard-cell">
       <RewardPreview
         rewardType={item.type}
         rewardId={item.id}
@@ -76,27 +75,34 @@ function ExchangeCell({ item, index, shards, productUi, exchangeKey }: ExchangeC
         productUi={productUi}
         loading={collectionCellLoading(index)}
       />
-      <span className="shard-cell-name">{displayName}</span>
+      <div className="shard-cell-info">
+        <span className="shard-cell-rarity" style={{ '--rarity-color': visual.color }}>
+          {visual.label}
+        </span>
+        <span className="shard-cell-name">{displayName}</span>
+        <span className="shard-cell-price">
+          <InkWash src={gem} />
+          {item.cost.toLocaleString()}
+          <span className="visually-hidden"> 碎片</span>
+        </span>
+      </div>
       {item.isOwned ? (
         <span className="shard-cell-owned">
           <InkIcon name="check" />
           已拥有
         </span>
+      ) : !canAfford ? (
+        <span className="shard-cell-deficit">差 {(item.cost - shards).toLocaleString()} 碎片</span>
       ) : (
         <Button
           type="button"
-          variant="soft"
-          size="xs"
-          fullWidth
+          variant="secondary"
+          size="sm"
           aria-label={`用 ${item.cost} 碎片兑换「${displayName}」`}
           submit={exchange}
-          disabled={!canAfford}
         >
-          <InkIcon name="shard" /> {item.cost}
+          兑换
         </Button>
-      )}
-      {!item.isOwned && !canAfford && (
-        <span className="shard-cell-deficit">差 {item.cost - shards}</span>
       )}
     </li>
   );
@@ -118,27 +124,40 @@ function ExchangeGrid({ shards, unlockedItems, exchangeKey }: ExchangeGridProps)
   return (
     <div className="shard-exchange-body">
       <div className="shard-exchange-scroll">
-        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parseCosmeticTab(value))}>
-          <CosmeticTabList />
-          <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
-          <TabPanel value={activeTab}>
-            <ul
-              className={`shard-exchange-grid ${COLLECTION_GRID_CLASS}`}
-              data-testid={TESTIDS.shardExchangeGrid}
-            >
-              {items.map((item, index) => (
-                <ExchangeCell
-                  key={`${item.type}-${item.id}`}
-                  item={item}
-                  shards={shards}
-                  productUi={productUi}
-                  exchangeKey={exchangeKey}
-                  index={index}
-                />
-              ))}
-            </ul>
-          </TabPanel>
-        </Tabs>
+        <div className="shard-exchange-content">
+          <div className="shard-exchange-balance ink-scene">
+            <InkWash src={tide} className="ink-landscape" />
+            <InkWash src={gem} className="shard-exchange-gem" />
+            <div>
+              我的碎片
+              <strong role="img" aria-label={`碎片 ${shards.toLocaleString()}`}>
+                {shards.toLocaleString()} 碎片
+              </strong>
+              重复获得的藏品会转为碎片
+            </div>
+          </div>
+          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parseCosmeticTab(value))}>
+            <CosmeticTabList
+              activeTab={activeTab}
+              value={rarityFilter}
+              onChange={setRarityFilter}
+            />
+            <TabPanel value={activeTab}>
+              <ul className="shard-exchange-grid" data-testid={TESTIDS.shardExchangeGrid}>
+                {items.map((item, index) => (
+                  <ExchangeCell
+                    key={`${item.type}-${item.id}`}
+                    item={item}
+                    shards={shards}
+                    productUi={productUi}
+                    exchangeKey={exchangeKey}
+                    index={index}
+                  />
+                ))}
+              </ul>
+            </TabPanel>
+          </Tabs>
+        </div>
       </div>
     </div>
   );
@@ -212,17 +231,7 @@ export function ShardExchangePage() {
   return (
     <KeyGroupProvider group={keys}>
       <div className="shard-exchange-page" data-testid={TESTIDS.shardExchangeScreen}>
-        <ScreenHeader title="碎片兑换" parentPath={gachaPath}>
-          <span
-            className="shard-exchange-balance"
-            role="img"
-            aria-label={`碎片 ${shards.toLocaleString()}`}
-          >
-            <InkIcon name="shard" />
-            <span aria-hidden>{shards.toLocaleString()}</span>
-          </span>
-        </ScreenHeader>
-
+        <ScreenHeader title="碎片兑换" parentPath={gachaPath} />
         {pendingOperation !== null && (
           <div className="shard-exchange-recovery">
             <Button

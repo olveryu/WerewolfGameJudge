@@ -8,7 +8,6 @@
 import {
   DECRYPTO_CODES,
   DECRYPTO_TEAMS,
-  type DecryptoCode,
   type DecryptoGame,
   type DecryptoKeywords,
   type DecryptoKeywordSets,
@@ -25,6 +24,7 @@ import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { SegmentedChoice, TabPanel, Tabs } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { JournalComparison } from '@/features/room/components/JournalComparison';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -39,7 +39,6 @@ import {
   DECRYPTO_TEAM_TONES,
   type DecryptoCodeNumber,
   decryptoKeywordFor,
-  otherTeam,
 } from '../model/decryptoTask';
 
 /** What heads the columns: plain labels, or the decode/intercept number keys. */
@@ -228,52 +227,13 @@ function DecryptoNoteBoard({
   );
 }
 
-/** Three digits as 「3·1·2」 on screen and 「3、1、2」 to a screen reader. */
-function CodeDigits({ code }: { readonly code: DecryptoCode }) {
-  return (
-    <>
-      <span aria-hidden>{code.join('·')}</span>
-      <span className="visually-hidden">{code.join('、')}</span>
-    </>
-  );
-}
-
 function RoundRows({ team, game }: { readonly team: DecryptoTeam; readonly game: DecryptoGame }) {
   const rows = decryptoRoundRows(game.history[team]);
-  const opponent = DECRYPTO_TEAM_NAMES[otherTeam(team)];
   return (
     <ol className="decrypto-round-rows" aria-label={`${DECRYPTO_TEAM_NAMES[team]}每轮`}>
       {rows.map((row) => (
-        <li key={row.round} className="decrypto-round-row">
-          <span className="decrypto-round-label">第 {row.round} 轮</span>
-          <span className="decrypto-round-main">
-            <span className="decrypto-round-clues">
-              {row.clues.map(({ number, clue }, index) => (
-                <span key={index} className="decrypto-round-clue">
-                  <span className="decrypto-num-tile" data-size="xs" data-team={team} aria-hidden>
-                    {number}
-                  </span>
-                  <span className="visually-hidden">{number} 号</span>
-                  {clue}
-                </span>
-              ))}
-            </span>
-            <span className="decrypto-round-codes">
-              解码 <CodeDigits code={row.decode} />
-              {row.intercept !== null && (
-                <>
-                  {' · '}
-                  {opponent}拦截 <CodeDigits code={row.intercept} />
-                </>
-              )}
-            </span>
-          </span>
-          {(!row.marks.decodedRight || row.marks.intercepted) && (
-            <span className="decrypto-round-tags">
-              {!row.marks.decodedRight && <span className="decrypto-round-tag">误解</span>}
-              {row.marks.intercepted && <span className="decrypto-round-tag">被拦截</span>}
-            </span>
-          )}
+        <li key={row.round}>
+          <JournalComparison model={row.comparison} />
         </li>
       ))}
     </ol>
@@ -335,7 +295,7 @@ function DecryptoNoteDrawer({
     <PanelDialog
       open={open}
       title="以往线索"
-      height="expandable"
+      height="full"
       unsavedChanges={null}
       onClose={onClose}
       onExitComplete={onExitComplete}

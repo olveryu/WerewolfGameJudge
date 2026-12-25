@@ -65,6 +65,7 @@ export function AlertDialog({
   titleHidden = false,
   message,
   media,
+  afterTitle,
   actions,
   onDismiss = null,
   size = 'md',
@@ -81,6 +82,8 @@ export function AlertDialog({
   readonly message?: string;
   /** Centered above the heading (a progress spinner). */
   readonly media?: ReactNode;
+  /** Decorative content between the accessible title and the description. */
+  readonly afterTitle?: ReactNode;
   readonly actions: AlertDialogActions;
   /** Escape; `null`: the alert can only be answered by its actions. */
   readonly onDismiss?: (() => void) | null;
@@ -105,6 +108,7 @@ export function AlertDialog({
       beforeTitle={
         media === undefined ? undefined : <span className="alert-dialog-media">{media}</span>
       }
+      afterTitle={afterTitle}
       size={size}
       testId={testIds.content}
       positionerTestId={testIds.positioner}

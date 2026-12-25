@@ -39,6 +39,15 @@ export type RoomActionState =
  * decides how: the action zone asks in place, the menu asks in a dialog.
  */
 export interface RoomActionConfirmation {
+  /** Optional illustrated heading for the in-place question. */
+  readonly scene?: {
+    readonly drawing: ActionDrawing;
+    readonly context: string;
+    readonly landscape: string;
+    readonly emblem: string;
+    /** The same sentence as `body`, with the consequence marked for emphasis. */
+    readonly consequence?: { readonly lead: string; readonly emphasis: string };
+  };
   /** The question, e.g. 「分配角色？」. */
   readonly title: string;
   /** Only an extra consequence of confirming; omitted when there is none. */

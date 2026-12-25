@@ -85,7 +85,7 @@ import {
 import { TESTIDS } from '@/testids';
 
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
-import { currentAvalonRound } from './avalonStatusContext';
+import { AVALON_PHASE_LABELS, currentAvalonRound } from './avalonStatusContext';
 import {
   formatAvalonQuestLabel,
   resolveAssassinInstruction,
@@ -177,6 +177,7 @@ function avalonNightRevealHighlight(
 
 /** 创建共享座位表数据源：含组队者 / 队员 / 湖仙状态徽标（不暴露角色）。 */
 export interface AvalonSeatSourceInput {
+  readonly strikeTarget?: number;
   readonly state: AvalonView;
   readonly revision: number;
   readonly userId: string;
@@ -194,6 +195,9 @@ export function createAvalonSeatDataSource(input: AvalonSeatSourceInput): RoomSe
   return createRoomSeatDataSource({
     seatCount: state.config.numberOfPlayers,
     revision,
+    ...(input.strikeTarget !== undefined && {
+      revisionKey: `${revision}:${controlledSeat ?? 'self'}:strike:${input.strikeTarget}`,
+    }),
     roster: state.roster,
     viewerUserId: userId,
     controlledSeat,
@@ -211,13 +215,20 @@ export function createAvalonSeatDataSource(input: AvalonSeatSourceInput): RoomSe
     resolveShowReadyBadge: (seat) =>
       state.phase === 'viewing' && !state.unviewedRoleSeats.includes(seat),
     resolveHighlight: (seat) =>
-      seat !== controlledSeat && nightView !== null
-        ? avalonNightRevealHighlight(nightView, seat)
-        : undefined,
+      seat === input.strikeTarget
+        ? 'danger'
+        : seat !== controlledSeat && nightView !== null
+          ? avalonNightRevealHighlight(nightView, seat)
+          : undefined,
     resolveIndicators: (seat) => {
       const nightConfirmed = nightView?.nightConfirmedSeats.includes(seat);
       const progressLabel = nightConfirmed ? '已确认' : null;
-      return avalonSeatIndicators(state, seat, progressLabel);
+      const indicators = avalonSeatIndicators(state, seat, progressLabel);
+      if (input.strikeTarget === undefined || indicators === null) return indicators;
+      return {
+        ...indicators,
+        selection: seat === input.strikeTarget ? { kind: 'selected', label: '刺杀目标' } : null,
+      };
     },
   });
 }
@@ -310,22 +321,10 @@ export function createAvalonCurrentStatus(state: AvalonView): string | null {
     case 'viewing':
     case 'night':
       return null;
-    case 'nominate':
-      return '组队进行中';
-    case 'vote':
-      return '提案投票中';
-    case 'voteResult':
-      return '投票结果确认中';
-    case 'quest':
-      return '任务执行中';
-    case 'questResult':
-      return '任务结果确认中';
-    case 'lady':
-      return '湖中仙女查验中';
-    case 'assassin':
-      return '刺杀阶段';
     case 'ended':
       return state.winner === 'good' ? '好人获胜' : '坏人获胜';
+    default:
+      return AVALON_PHASE_LABELS[state.phase];
   }
 }
 
@@ -538,7 +537,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       const preselected = vm.preselectedSeats !== null && vm.preselectedSeats.length > 0;
       if (instruction.isLeader) {
         if (!preselected) {
-          message = `请点击「预选队伍」。需要 ${instruction.requiredSize} 名队员，确认后全房可见`;
+          message = `请选择 ${instruction.requiredSize} 名队员`;
           primary.push({
             key: 'preselectTeam',
             drawing: 'shield',
@@ -550,7 +549,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
             testID: TESTIDS.avalonNominatePreselect,
           });
         } else {
-          message = '请点击「最终队伍」。可调整预选的队伍';
+          message = '请确认最终队伍';
           primary.push({
             key: 'proposeTeam',
             drawing: 'shield',
@@ -563,9 +562,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           });
         }
       } else {
-        message = preselected
-          ? '队长已预选，正在定最终队伍。'
-          : `等待组队者组队（${instruction.leaderSeat + 1} 号座位），本轮需要 ${instruction.requiredSize} 名队员。`;
+        message = preselected ? '等待队长确认最终队伍' : '等待队长预选';
       }
       break;
     }
@@ -695,6 +692,7 @@ export interface AvalonRoomShellModelInput extends Omit<
   readonly review: RoomReviewEntry | null;
   readonly strikePickMode: boolean;
   readonly history: AvalonRoundRecordInput;
+  readonly strikeTarget?: number;
   readonly releaseBot: () => void;
 }
 
@@ -892,6 +890,7 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
   const { state } = input;
   const seatSource = createAvalonSeatDataSource({
     state,
+    strikeTarget: input.strikeTarget,
     revision: input.revision,
     userId: input.viewer.userId,
     controlledSeat: input.controlledSeat,

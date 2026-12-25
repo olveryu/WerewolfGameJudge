@@ -104,7 +104,7 @@
 - `confirm.ts`：用主仓库的 `onShown`，`useScopedConfirm` 改为据此撤回确认框。
 - `RoomStageHud.tsx`、`phaseDeadlineVariants.contract.test.ts`：两边都保留。
 
-随接口更新，去掉首页副标题与标题长按，模块改用 `home`，设置页改用 `gameConfigFrame`。主仓库的游戏选择页要求每个游戏有桌游盒图，本游戏的盒图由 `scripts/game-box/compose_forehead.py` 用卡牌插画合成。已开启入口，部署后可见。
+随接口更新，去掉首页副标题与标题长按，模块改用 `home`，设置页改用 `gameConfigFrame`。游戏选择页的桌游盒图最初用卡牌插画合成，现与其他游戏一样从[无字封画](assets/game-box/covers/forehead.webp)按[纸裱桌游盒流程](scripts/game-box/README.md)导出。已开启入口，部署后可见。
 
 2026-12-22 又合并了 `f6a4fc8ba`（#711），没有冲突。
 

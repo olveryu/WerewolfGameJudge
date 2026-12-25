@@ -10,6 +10,8 @@
 /* Centered column; icon and title take the tone ink, the small text stays secondary.
    The icon heads the status group, so it sits as close to the title as the title to its detail. */
 .room-waiting-card {
+  background: var(--surface-panel-texture) var(--color-surface);
+  border-block: var(--border-width) solid var(--color-border-light);
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
@@ -57,6 +59,25 @@
   font-size: var(--font-title);
   font-weight: var(--weight-bold);
   line-height: var(--line-title);
+}
+
+.room-waiting-card-scroller:has(.room-waiting-card[data-illustrated]) {
+  flex: 1;
+}
+
+.room-waiting-card-scroller:has(.room-waiting-card[data-illustrated]) > * {
+  margin-block: auto;
+  flex: none;
+  box-shadow: var(--surface-drawing-shadow);
+}
+
+.room-waiting-card[data-illustrated] {
+  padding-block-start: 0;
+}
+
+.room-waiting-card[data-illustrated] .room-waiting-card-status {
+  grid-template-columns: var(--size-avatar-md) minmax(0, 1fr);
+  padding-inline: var(--space-small);
 }
 
 .room-waiting-card-detail {

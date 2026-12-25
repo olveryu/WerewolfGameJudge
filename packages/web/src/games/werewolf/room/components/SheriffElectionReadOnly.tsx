@@ -11,11 +11,13 @@ import './SheriffElection.css';
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import ballot from '@/assets/journal/ballot.webp';
+import sheriffBadge from '@/assets/journal/sheriff.svg';
 import { ActionArt } from '@/components/ActionArt';
+import { InkWash } from '@/components/InkWash';
 import { SeatDot } from '@/components/SeatDot';
 import { PlacedHeading } from '@/components/SectionHeading';
-import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
-import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
+import { RoomTallyBar } from '@/features/room/components/RoomTallyBar';
 import type { SheriffElectionPresentationRow } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { TESTIDS } from '@/testids';
 
@@ -24,8 +26,14 @@ type SheriffRow<TKind extends SheriffElectionPresentationRow['kind']> = Extract<
   { readonly kind: TKind }
 >;
 
-/** Outcome banner: gold medal block for an elected sheriff, neutral otherwise. */
-export function SheriffElectionResultBanner({ row }: { readonly row: SheriffRow<'result'> }) {
+/** The election outcome, with its badge, interrupted-election claw or ballot box. */
+export function SheriffElectionResultBanner({
+  row,
+  selfDestructed,
+}: {
+  readonly row: SheriffRow<'result'>;
+  readonly selfDestructed: boolean;
+}) {
   const isElected = row.resultKind === 'elected';
   return (
     <div
@@ -33,9 +41,11 @@ export function SheriffElectionResultBanner({ row }: { readonly row: SheriffRow<
       data-elected={isElected}
       data-testid={TESTIDS.sheriffElectionResult}
     >
-      <span className="sheriff-result-medal" aria-hidden>
-        <ActionArt name={isElected ? 'seal' : 'ballot'} />
-      </span>
+      {selfDestructed ? (
+        <ActionArt name="claw" className="sheriff-result-claw" />
+      ) : (
+        <InkWash src={isElected ? sheriffBadge : ballot} className="sheriff-result-medal" />
+      )}
       <div className="sheriff-result-text">
         <span className="sheriff-result-title">{row.bannerTitle}</span>
         {row.bannerSubtitle !== null && (
@@ -116,47 +126,6 @@ export function SheriffElectionRecords({
 }
 
 /**
- * Vote submission progress as read-only text: how many eligible voters have submitted and which
- * seats have not, never who voted for whom. The ballot replaces the tally at reveal time.
- */
-export function SheriffElectionVoteProgressRow({
-  title,
-  row,
-  remainingSeconds = null,
-}: {
-  readonly title: string;
-  readonly row: SheriffRow<'voteProgress'>;
-  readonly remainingSeconds?: number | null;
-}) {
-  return (
-    <>
-      <div className="sheriff-vote-status">
-        <PlacedHeading className="sheriff-section-title">
-          <ActionArt name="ballot" />
-          {title}
-        </PlacedHeading>
-        {remainingSeconds === null ? (
-          <span className="sheriff-vote-progress" data-testid={TESTIDS.sheriffVoteProgress}>
-            {row.text}
-          </span>
-        ) : (
-          <SettlementTime seconds={remainingSeconds} verb="揭晓" />
-        )}
-      </div>
-      {row.pendingSeats.length > 0 && (
-        <div className="sheriff-vote-pending">
-          <PendingSeatsRow
-            label="未投票"
-            seats={row.pendingSeats}
-            testId={TESTIDS.sheriffVoteProgressPendingSeats}
-          />
-        </div>
-      )}
-    </>
-  );
-}
-
-/**
  * One closed round as a tally card: a bar per candidate with that candidate's voters grouped
  * underneath, and abstentions demoted to one grey line. The winner flag arrives on the row from
  * the projection; this component only paints it.
@@ -165,7 +134,10 @@ export function SheriffElectionCompletedRound({ row }: { readonly row: SheriffRo
   const totalVotes = row.candidates.reduce((sum, candidate) => sum + candidate.votes, 0);
   return (
     <section className="sheriff-round" data-testid={TESTIDS.sheriffCompletedRound(row.key)}>
-      <PlacedHeading className="sheriff-section-title">{row.title}</PlacedHeading>
+      <PlacedHeading className="sheriff-section-title">
+        <ActionArt name="ballot" />
+        {row.title}
+      </PlacedHeading>
       <div className="sheriff-tally-card">
         {row.candidates.map((candidate) => (
           <div
@@ -176,15 +148,10 @@ export function SheriffElectionCompletedRound({ row }: { readonly row: SheriffRo
           >
             <div className="sheriff-tally-row">
               <span className="sheriff-tally-name">{formatSeat(candidate.seat)}</span>
-              {candidate.isWinner && <ActionArt name="seal" className="sheriff-tally-trophy" />}
-              <span className="sheriff-tally-track" aria-hidden>
-                {candidate.votes > 0 && (
-                  <span className="sheriff-tally-fill" style={{ flexGrow: candidate.votes }} />
-                )}
-                {candidate.votes < totalVotes && (
-                  <span style={{ flexGrow: totalVotes - candidate.votes }} />
-                )}
-              </span>
+              {candidate.isWinner && (
+                <InkWash src={sheriffBadge} className="sheriff-tally-trophy" />
+              )}
+              <RoomTallyBar count={candidate.votes} total={totalVotes} />
               <span className="sheriff-tally-count">{candidate.votes} 票</span>
             </div>
             {candidate.voterSeats.length > 0 && (

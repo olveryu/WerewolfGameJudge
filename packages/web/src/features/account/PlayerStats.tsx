@@ -28,7 +28,7 @@ export function PlayerStats({
 }: {
   readonly userId: string;
   readonly initialGame?: GameType;
-  readonly heading: ReactNode;
+  readonly heading?: ReactNode;
   readonly initialTab?: 'stats' | 'history';
 }) {
   const [game, setGame] = useState(initialGame);
@@ -36,11 +36,12 @@ export function PlayerStats({
   const section = gameAccountStatsSection(game);
   return (
     <>
-      <div className="player-stats-head">
+      <div className="player-stats-head" data-page={heading === undefined || undefined}>
         {heading}
         {STATS_GAME_OPTIONS.some((option) => option.value === game) ? (
           <OptionSelect
             label="选择游戏"
+            cover={heading === undefined ? section.banner : undefined}
             name="stats-game"
             data-testid={TESTIDS.settingsStatsGameSelect}
             options={STATS_GAME_OPTIONS}
@@ -54,7 +55,8 @@ export function PlayerStats({
       <Tabs value={tab} onValueChange={setTab} lazy manualActivation>
         <TabList
           label="战绩类别"
-          variant="underline"
+          variant="seal"
+          layout="wrap"
           scope="section"
           items={[
             { value: 'stats', label: '累计统计' },
@@ -63,9 +65,13 @@ export function PlayerStats({
         />
         <TabPanel value="stats">
           <Suspense fallback={<Spinner label="加载战绩" />}>
-            <NestedHeadings>
+            {heading === undefined ? (
               <section.Section userId={userId} />
-            </NestedHeadings>
+            ) : (
+              <NestedHeadings>
+                <section.Section userId={userId} />
+              </NestedHeadings>
+            )}
           </Suspense>
         </TabPanel>
         <TabPanel value="history">

@@ -6,6 +6,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
 import { AVALON_ACTION_KEYS } from '../../avalonActionKeys';
 import { type AvalonTeamPickKind, AvalonTeamPickModal } from '../AvalonTeamPickModal';
@@ -70,6 +71,7 @@ function renderModal(
   const onClose = vi.fn();
   const utils = render(
     <AvalonTeamPickModal
+      seatSource={seatSource([0, 1, 2, 3, 4].map((seat) => seatViewModel(seat)))}
       open
       viewModel={nominateViewModel(overrides)}
       kind={kind}

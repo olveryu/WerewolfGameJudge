@@ -3,10 +3,10 @@ import './ForeheadCardArt.css';
 
 import { useState } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { getForeheadCardArt } from '@/games/forehead/model/cardArt';
 import { platformEnvironment } from '@/platform/env/PlatformEnvironment';
 import { assetLog } from '@/utils/logger';
-import IconImageOutline from '~icons/ion/image-outline';
 
 export function ForeheadCardArt({
   cardId,
@@ -21,7 +21,7 @@ export function ForeheadCardArt({
     // Same box as the picture; the card stays playable by its word.
     return (
       <span className="forehead-card-art" data-missing aria-hidden="true">
-        <IconImageOutline />
+        <InkIcon name="picture" />
       </span>
     );
   }

@@ -19,7 +19,6 @@ import {
   type WerewolfView,
   type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 import { isBotOccupant, isBotSeat } from '@game-judge/game-engine/platform/room/seating/roster';
 import { type ReactNode, useEffect, useMemo } from 'react';
@@ -73,6 +72,7 @@ import { isWerewolfReviewShared } from '@/games/werewolf/review/werewolfReview';
 import { log } from '@/utils/logger';
 import { useWarmImages } from '@/utils/useWarmImages';
 
+import { buildDawnReport } from '../components/DawnReport';
 import { PANEL_FLOW_ACTION_KEYS, resolvePanelFlowCurrentStep } from '../day/panelFlow';
 import {
   hasSheriffSettledRecord,
@@ -219,6 +219,7 @@ export interface WerewolfRoomScreenState {
   readonly roleCard: WerewolfRoleCard;
   readonly audioResume: RoomAudioResume;
   readonly night: StepInteraction;
+  readonly nightStatusLine: string | null;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly isSheriffDetailsVisible: boolean;
   readonly closeSheriffDetails: () => void;
@@ -243,11 +244,9 @@ function buildLastNightInfo(state: WerewolfView) {
     .filter((announcement) => announcement.timing === 'beforeSheriff')
     .map((announcement) => announcement.message);
   return {
-    summary: deaths.length === 0 ? '昨夜平安夜' : `昨夜死亡 ${deaths.length} 人`,
-    facts: [
-      ...deaths.map((seat) => [formatSeat(seat), '昨夜死亡'] as const),
-      ...announcements.map((message, index) => [`公告 ${index + 1}`, message] as const),
-    ],
+    summary: '',
+    detail: buildDawnReport(state, deaths),
+    facts: [...announcements.map((message, index) => [`公告 ${index + 1}`, message] as const)],
   };
 }
 
@@ -617,6 +616,7 @@ export function useWerewolfRoomState(
     isHost,
     remainingSeconds,
     voteDeadlineAt: nightState.voteDeadlineAt,
+    nightStatusLine: nightState.nightStatusLine,
     isOverdue,
     submit,
     bgm,

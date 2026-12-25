@@ -32,6 +32,7 @@ export function RoomInformationDialog({
   return (
     <PanelDialog
       height={isGuide ? 'expandable' : 'fit'}
+      pageTitle={isGuide}
       unsavedChanges={null}
       open={shown.open}
       onExitComplete={shown.onExitComplete}

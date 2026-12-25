@@ -6,6 +6,9 @@
  * showed is still the current one (`onShown`) and the host closes only the alert a key answered.
  */
 
+import type { ReactNode } from 'react';
+
+import type { ActionDrawing } from '@/components/ActionArt';
 import type { DialogKey } from '@/components/DialogKeys';
 import type { ReadingFacts } from '@/components/ReadingRows';
 
@@ -53,6 +56,7 @@ export type AlertBody =
     };
 
 export interface AlertConfig {
+  readonly detail?: ReactNode;
   readonly drawing?: ActionDrawing;
   /** Identity of this alert; a replacement alert carries a new generation. */
   readonly generation: number;
@@ -118,10 +122,19 @@ export function showAlertWithGeneration(
   keys: AlertKeys = OK_KEYS,
   facts?: ReadingFacts,
   drawing?: ActionDrawing,
+  detail?: ReactNode,
 ): number | null {
   if (blocked) return null;
   generation += 1;
-  publish({ generation, title, message, facts, drawing, body: { kind: 'keys', keys } });
+  publish({
+    generation,
+    title,
+    message,
+    facts,
+    drawing,
+    detail,
+    body: { kind: 'keys', keys },
+  });
   return generation;
 }
 
@@ -135,4 +148,3 @@ export function showPrompt(
   generation += 1;
   publish({ generation, title, body: { kind: 'prompt', placeholder, defaultValue, onConfirm } });
 }
-import type { ActionDrawing } from '@/components/ActionArt';

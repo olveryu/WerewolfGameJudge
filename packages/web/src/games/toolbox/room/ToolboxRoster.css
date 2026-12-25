@@ -14,6 +14,7 @@
 }
 
 .toolbox-roster-title {
+  font-family: var(--font-family-print);
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-subtitle);
@@ -34,7 +35,13 @@
   font-weight: var(--weight-semibold);
 }
 
+.toolbox-roster-group[data-seated='true'] .toolbox-roster-group-title {
+  background: var(--color-pine);
+}
+
 .toolbox-roster-host {
+  font-family: var(--font-family-print);
+  rotate: -4deg;
   border: var(--border-width) solid currentColor;
   padding-inline: var(--space-tight);
   color: var(--color-seal);
@@ -75,6 +82,7 @@
 }
 
 .toolbox-roster-name {
+  font-family: var(--font-family-system);
   flex: 1 1 3em;
   min-width: 0;
   overflow-wrap: anywhere;

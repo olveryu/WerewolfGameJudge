@@ -7,8 +7,16 @@ import {
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
+import ballot from '@/assets/journal/ballot.webp';
+import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
+
+import fishing from './assets/fishing.svg';
+
+const artist = { seat: 0, name: '青山', avatarUrl: makeBuiltinAvatarUrl('antlerKing') };
+const bonusSteps = Math.ceil(DRAWBLUFF_POINTS.streakLimit / DRAWBLUFF_POINTS.streak);
+const points = (score: number) => `+${score.toLocaleString('zh-CN')}`;
 
 export const DRAWBLUFF_RULES = defineGameRules({
   gameType: 'drawbluff',
@@ -73,6 +81,45 @@ export const DRAWBLUFF_RULES = defineGameRules({
           icon: 'trophy-outline',
           title: '得分与揭晓',
           description: {
+            example: {
+              illustration: fishing,
+              ballot,
+              title: '示例 · 这一票投给了谁？',
+              subject: '小猫钓鱼',
+              creator: artist,
+              creatorLabel: '画手',
+              cases: [
+                {
+                  voter: { seat: 2, name: '知秋', avatarUrl: makeBuiltinAvatarUrl('dancer') },
+                  choice: '小猫钓鱼',
+                  label: '真题',
+                  correct: true,
+                  recipient: artist,
+                  credit: '猜中者和画手各得',
+                  points: points(DRAWBLUFF_POINTS.correct),
+                },
+                {
+                  voter: { seat: 3, name: '阿白', avatarUrl: makeBuiltinAvatarUrl('dreamcatcher') },
+                  choice: '愿者上钩',
+                  label: '假答案',
+                  correct: false,
+                  recipient: { seat: 1, name: '林小鹿', avatarUrl: makeBuiltinAvatarUrl('cupid') },
+                  credit: '作者每骗到一人',
+                  points: points(DRAWBLUFF_POINTS.bluff),
+                },
+              ],
+              bonusTitle: '连续猜中奖励',
+              bonuses: Array.from(
+                { length: bonusSteps },
+                (_, index) =>
+                  [
+                    `第 ${index + 2} 次${index === bonusSteps - 1 ? '起' : ''}`,
+                    points(
+                      Math.min((index + 1) * DRAWBLUFF_POINTS.streak, DRAWBLUFF_POINTS.streakLimit),
+                    ),
+                  ] as const,
+              ),
+            },
             rows: [
               ['猜对', `每次 ${DRAWBLUFF_POINTS.correct} 分`],
               ['画手', `每被猜对一次得 ${DRAWBLUFF_POINTS.artist} 分`],

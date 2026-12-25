@@ -137,14 +137,13 @@ describe('SheriffElectionPanel', () => {
     expect(within(loserGroup).getByText('0 票')).toBeInTheDocument();
     expect(within(loserGroup).queryByTestId(TESTIDS.sheriffBallotChip('first', 2))).toBeNull();
 
-    // Winner-only markers: the gold trophy icon and the gold tally-bar fill
-    // exist in the winner group only.
+    // The abstention is not part of the candidate tally.
     expect(winnerGroup).toHaveAttribute('data-winner', 'true');
     expect(winnerGroup.querySelectorAll('.sheriff-tally-trophy')).toHaveLength(1);
-    expect(winnerGroup.querySelectorAll('.sheriff-tally-fill')).toHaveLength(1);
+    expect(winnerGroup.querySelector('.room-tally-fill')).toHaveStyle({ '--fill-ratio': '1' });
     expect(loserGroup).toHaveAttribute('data-winner', 'false');
     expect(loserGroup.querySelectorAll('.sheriff-tally-trophy')).toHaveLength(0);
-    expect(loserGroup.querySelectorAll('.sheriff-tally-fill')).toHaveLength(0);
+    expect(loserGroup.querySelector('.room-tally-fill')).toBeNull();
 
     const abstainRow = screen.getByTestId(TESTIDS.sheriffAbstainRow('first'));
     expect(

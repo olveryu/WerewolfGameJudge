@@ -19,15 +19,19 @@ const roleIdSchema = z.custom<RoleId>(
 );
 const seatSchema = z.number().int().min(0);
 
-export const werewolfAssistantContextSchema = z.strictObject({
-  status: z.enum(GameStatus),
-  mySeat: seatSchema,
-  /** The role as the viewer was shown it (a disguised seer sees the seer); null before dealing. */
-  myRoleId: roleIdSchema.nullable(),
-  playerCount: z.number().int().min(0),
-  /** The public board: every distinct configured role. */
-  boardRoleIds: z.array(roleIdSchema),
-});
+export const werewolfAssistantContextSchema = z
+  .strictObject({
+    status: z.enum(GameStatus),
+    mySeat: seatSchema.nullable(),
+    /** The role as the viewer was shown it (a disguised seer sees the seer); null before dealing. */
+    myRoleId: roleIdSchema.nullable(),
+    playerCount: z.number().int().min(0),
+    /** The public board: every distinct configured role. */
+    boardRoleIds: z.array(roleIdSchema),
+  })
+  .refine((context) => context.mySeat !== null || context.myRoleId === null, {
+    message: 'A spectator cannot have a private role',
+  });
 export type WerewolfAssistantContext = z.infer<typeof werewolfAssistantContextSchema>;
 
 export const werewolfAssistantAskSchema = z.discriminatedUnion('kind', [
@@ -43,18 +47,17 @@ export type WerewolfAssistantAsk = z.infer<typeof werewolfAssistantAskSchema>;
 export const werewolfAssistantRequestSchema = createAssistantRequestSchema(
   werewolfAssistantContextSchema,
   werewolfAssistantAskSchema,
-);
+).refine(({ context, ask }) => context.mySeat !== null || ask.kind !== 'notepadAnalysis', {
+  message: 'Personal notepad analysis requires a seat',
+});
 
 /**
- * The seated viewer's context. Only the view model enters, so nothing outside the viewer's own
+ * The viewer's context. Only the view model enters, so nothing outside the viewer's own
  * projection can; the own role goes through the disguise the viewer saw.
  */
 export function buildWerewolfAssistantContext(
   viewModel: WerewolfViewModel,
 ): WerewolfAssistantContext {
-  if (viewModel.mySeat === null) {
-    throw new Error('[FAIL-FAST] Werewolf assistant context needs a seated viewer');
-  }
   return {
     status: viewModel.status,
     mySeat: viewModel.mySeat,

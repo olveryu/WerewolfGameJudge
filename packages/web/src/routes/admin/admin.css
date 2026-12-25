@@ -331,6 +331,13 @@
   gap: var(--space-micro);
   padding: var(--space-small) var(--space-medium);
 }
+.admin-timeline-source > .admin-stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0;
+  gap: var(--space-micro);
+}
 .admin-toolbar {
   display: flex;
   flex-wrap: wrap;

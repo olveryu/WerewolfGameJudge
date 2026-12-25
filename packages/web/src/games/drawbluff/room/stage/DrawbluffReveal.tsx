@@ -1,3 +1,4 @@
+import { DRAWBLUFF_POINTS } from '@game-judge/game-engine/games/drawbluff/public';
 import type { ReactNode } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
@@ -100,7 +101,7 @@ function People({ people }: { readonly people: readonly DrawbluffPerson[] }) {
 }
 
 /**
- * The fakes: each picked fake a paper slip, its author a red stamp on the top edge, the answer,
+ * The fakes: each picked fake a paper slip with the answer, author and points earned,
  * then 骗到 and whom it fooled as name tags (wrapping in their own column); then the unpicked ones
  * in one dashed box, one per line with the author, folded when many.
  */
@@ -116,10 +117,15 @@ function FakeAnswers({
     <ul className="drawbluff-fake-list" role="list" aria-label="假答案">
       {picked.map((fake) => (
         <li key={fake.id} className="drawbluff-fake-row">
-          <span className="drawbluff-liar-stamp">
-            <DrawbluffPersonTag person={fake.author} />
+          <span className="drawbluff-fake-text">
+            <span className="drawbluff-verb">假答案</span>
+            <span>{fake.text}</span>
           </span>
-          <span className="drawbluff-fake-text">{fake.text}</span>
+          <span className="drawbluff-fake-people">
+            <span className="drawbluff-verb">作者</span>
+            <DrawbluffPersonTag person={fake.author} />
+            <strong>每票 +{DRAWBLUFF_POINTS.bluff}</strong>
+          </span>
           <span className="drawbluff-fake-people">
             <span className="drawbluff-verb">骗到</span>
             <span className="drawbluff-fooled">

@@ -106,20 +106,23 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
       testId={TESTIDS.drawbluffAnswerTask}
       footer={footer}
     >
-      <DrawbluffArtworkCard
-        caption={
-          props.viewer === 'artist'
-            ? null
-            : {
-                seat: artwork.artistSeat,
-                displayName: artwork.artistName,
-                trailing: props.viewer === 'guesser' ? props.reactionChips : null,
-              }
-        }
-        picture={artwork.picture}
-        alt={artwork.alt}
-        reactions={artwork.reactions}
-      />
+      <div className="drawbluff-answer-paper">
+        <DrawbluffArtworkCard
+          layout="answer"
+          caption={
+            props.viewer === 'artist'
+              ? null
+              : {
+                  seat: artwork.artistSeat,
+                  displayName: artwork.artistName,
+                  trailing: props.viewer === 'guesser' ? props.reactionChips : null,
+                }
+          }
+          picture={artwork.picture}
+          alt={artwork.alt}
+          reactions={artwork.reactions}
+        />
+      </div>
     </RoomTaskFrame>
   );
 }
@@ -138,9 +141,9 @@ function AnswerHeading() {
 }
 
 /**
- * The footer composer: the error above the field, a visible label with the length count on its
+ * The answer note: the error above the field, a visible label with the length count on its
  * row (the count is outside the label and hidden from assistive technology: `maxLength` already
- * states the limit), then the field and 提交.
+ * states the limit). The submit key stays pinned in the footer.
  */
 function AnswerComposer({
   value,
@@ -172,6 +175,12 @@ function AnswerComposer({
         </span>
       </div>
       <SubmissionControls
+        remainingSeconds={remainingSeconds}
+        editing
+        busy={submitting}
+        submitTestId={TESTIDS.drawbluffAnswerSubmit}
+        disabled={value.trim().length === 0}
+        submitKey={submitKey}
         inlineField={
           <TextField
             id={fieldId}
@@ -184,12 +193,6 @@ function AnswerComposer({
             onChange={(event) => onChange(event.target.value)}
           />
         }
-        remainingSeconds={remainingSeconds}
-        editing
-        busy={submitting}
-        submitTestId={TESTIDS.drawbluffAnswerSubmit}
-        disabled={value.trim().length === 0}
-        submitKey={submitKey}
       />
     </div>
   );

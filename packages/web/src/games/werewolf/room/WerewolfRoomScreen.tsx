@@ -19,7 +19,14 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import forest from '@/assets/game-art/werewolf.webp';
+import ballot from '@/assets/journal/ballot.webp';
+import sheriffBadge from '@/assets/journal/sheriff.svg';
+import morning from '@/assets/journal/sunset.webp';
+import wolfMoon from '@/assets/journal/wolfMoon.svg';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -36,6 +43,7 @@ import {
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
 import { formatRoomGameTitle } from '@/features/room/model/RoomGameSetting';
+import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -49,9 +57,9 @@ import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSes
 import { ConfigScreen } from '@/games/werewolf/screens/ConfigScreen/ConfigScreen';
 import { WerewolfEncyclopedia } from '@/games/werewolf/screens/EncyclopediaScreen/EncyclopediaScreen';
 import { TESTIDS } from '@/testids';
-import IconMusicalNotes from '~icons/ion/musical-notes';
-import IconPause from '~icons/ion/pause';
 
+import { createWerewolfBoardInfoSections } from '../boardRoles';
+import { WEREWOLF_PHASE_LABELS } from '../werewolfPhaseLabels';
 import { BoardNominationModal } from './components/BoardNominationList';
 import { MvpSelectionModal } from './components/MvpSelectionModal';
 import { ShareReviewModal } from './components/ShareReviewModal';
@@ -63,7 +71,7 @@ import { SheriffVoteDialog } from './components/SheriffVoteDialog';
 import { WerewolfIdentityReveal } from './components/WerewolfIdentityReveal';
 import { buildSheriffElectionBoardStatus } from './day/sheriffElectionBoardStatus';
 import { useWerewolfRoomState } from './hooks/useWerewolfRoomState';
-import { createWerewolfBoardInfoSections, isWerewolfSetup } from './werewolfRoomAdapter';
+import { isWerewolfSetup } from './werewolfRoomAdapter';
 
 const renderProfileDetails = (
   statsUserId: string,
@@ -128,6 +136,7 @@ function WerewolfRoomContent(
     roleCard,
     audioResume,
     night,
+    nightStatusLine,
     sheriffElectionPanel,
     isSheriffDetailsVisible,
     closeSheriffDetails,
@@ -177,17 +186,40 @@ function WerewolfRoomContent(
       board={null}
     />
   );
-  const phaseLabel = isSetup
-    ? '待开局'
-    : status === GameStatus.Assigned
-      ? '已发牌'
-      : status === GameStatus.Ready
-        ? '准备开局'
-        : status === GameStatus.Ongoing
-          ? '夜晚'
-          : status === GameStatus.Day
-            ? '白天'
-            : '本局结束';
+  const phaseLabel = WEREWOLF_PHASE_LABELS[status];
+  const step = viewModel.step;
+  const hostTask = shellModel.hostManagement?.task;
+  const judgeMessage =
+    status === GameStatus.Ready && state.rules?.isPlagueMode && hostTask?.kind === 'message'
+      ? hostTask.text
+      : null;
+  const viewing = status === GameStatus.Assigned || status === GameStatus.Ready;
+  const viewed = viewModel.viewedSeats.length;
+  const identityDue = shellModel.playerActions.actions.some(
+    (action) => action.key === 'viewRole' && action.standing === 'awaited',
+  );
+  const dealMessage = [
+    viewed > 0 && !judgeMessage ? `已查看 ${viewed}/${seatCount}` : null,
+    judgeMessage ?? (identityDue ? '请点击「查看身份」' : shellModel.playerActions.message),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const endedWaitingMessage = buildEndedWaitingMessage({
+    isEnded: status === GameStatus.Ended,
+    viewer: shellModel.viewer,
+  });
+  const seatStatus =
+    status === GameStatus.Ongoing && night.progress
+      ? {
+          context: phaseLabel,
+          message: `${step?.isActor ? '' : '等待'}${night.progress.label}行动`,
+          progress: nightStatusLine,
+          pendingSeats: null,
+          icon: null,
+          tracks: [],
+          footnote: null,
+        }
+      : null;
   // 竞选存在于白天及其后的终局；有竞选时它就是唯一状态条的内容。
   const sheriffBoardStatus =
     sheriffElectionPanel === null
@@ -201,11 +233,33 @@ function WerewolfRoomContent(
 
   return (
     <RoomShell
-      model={shellModel}
+      model={
+        viewing
+          ? {
+              ...shellModel,
+              hostManagement:
+                judgeMessage && shellModel.hostManagement
+                  ? { ...shellModel.hostManagement, task: null }
+                  : shellModel.hostManagement,
+              playerActions: { ...shellModel.playerActions, message: dealMessage || null },
+            }
+          : shellModel
+      }
       zoneInteraction={night.interaction}
       seatHint={night.seatHint}
+      waitingMessage={
+        endedWaitingMessage !== null && sheriffElectionPanel === null
+          ? { heading: '本局结束', message: endedWaitingMessage }
+          : null
+      }
       stepHeading={night.heading}
-      phaseLabel={phaseLabel}
+      phaseLabel={
+        judgeMessage
+          ? '已发牌 · 真人法官'
+          : viewing
+            ? `${phaseLabel} · ${seatCount} 人`
+            : phaseLabel
+      }
       round={
         isSetup
           ? roomLobby({ label: '分配角色', occupiedSeats: viewModel.seats.length })
@@ -267,13 +321,31 @@ function WerewolfRoomContent(
       }}
       content={{
         kind: 'seats',
-        boardStatus: sheriffBoardStatus,
+        lobbyMasthead: isSetup ? { title: '狼人杀', illustration: wolfMoon } : null,
+        boardStatus: sheriffBoardStatus ?? seatStatus,
+        statusScene:
+          status === GameStatus.Ongoing ||
+          status === GameStatus.Assigned ||
+          status === GameStatus.Ready
+            ? { light: 'night', landscape: forest, gesture: 'moon' }
+            : canOpenNotepad
+              ? {
+                  light: 'dawn',
+                  landscape: morning,
+                  emblem: sheriffElectionPanel?.view.voteProgress
+                    ? ballot
+                    : sheriffBoardStatus
+                      ? sheriffBadge
+                      : undefined,
+                }
+              : undefined,
         stepDeadlineAt: voteDeadlineAt,
         statusNotices: publicAnnouncements.map((announcement) => ({
           key: announcement.key,
           text: announcement.message,
         })),
-        statusIcon: status === GameStatus.Ongoing ? 'moon-outline' : 'time-outline',
+        statusIcon:
+          status === GameStatus.Ongoing || canOpenNotepad || viewing ? undefined : 'time-outline',
         contextHeader:
           sheriffElectionPanel === null && remainingSeconds === null ? null : (
             <StageSettleRescue
@@ -291,10 +363,13 @@ function WerewolfRoomContent(
             {!useConfigurationDialog && (
               <RoomGameSummary
                 title="狼人杀"
+                layout="lineup"
                 playerCount={seatCount}
                 collapsed={status === GameStatus.Assigned || status === GameStatus.Ready}
               >
                 <BoardInfoContent
+                  brush
+                  compact
                   sections={boardSections}
                   onRolePress={openSkillPreview}
                   footer={null}
@@ -310,7 +385,7 @@ function WerewolfRoomContent(
           <IconButton
             active={bgm.isBgmPlaying}
             label={bgm.isBgmPlaying ? '暂停音乐' : '播放音乐'}
-            icon={bgm.isBgmPlaying ? <IconPause aria-hidden /> : <IconMusicalNotes aria-hidden />}
+            icon={bgm.isBgmPlaying ? <InkIcon name="pause" /> : <InkIcon name="treble" />}
             onClick={bgm.isBgmPlaying ? bgm.stopBgm : bgm.playBgm}
             data-testid={TESTIDS.bgmToggleButton}
           />
@@ -325,11 +400,13 @@ function WerewolfRoomContent(
             onClose={closeSheriffDetails}
           />
           <SheriffVoteDialog
+            source={shellModel.seats.source}
             model={isSheriffVoteVisible ? sheriffElectionPanel : null}
             onClose={closeSheriffVote}
           />
 
           <RoomAudioResumeDialog
+            entryDrawing="moon"
             recovery={audioResume.recovery}
             visible={audioResume.isDue}
             onContinue={audioResume.continueGame}
@@ -347,13 +424,26 @@ function WerewolfRoomContent(
               open={configuration.open}
               onExitComplete={configuration.onExitComplete}
               title="本局配置"
-              subtitle={formatRoomGameTitle('狼人杀', seatCount)}
               onClose={() => setIsConfigurationOpen(false)}
               height="expandable"
               unsavedChanges={null}
               footer={null}
             >
+              <div className="werewolf-board-cover">
+                <InkWash src={forest} className="werewolf-dawn-scene" />
+                <small>{formatRoomGameTitle('狼人杀', seatCount)}</small>
+                <strong>
+                  {boardSections
+                    .filter(({ items }) => items.length > 0)
+                    .map(
+                      ({ items, title }) =>
+                        `${items.reduce((sum, item) => sum + item.count, 0)} ${title}`,
+                    )
+                    .join(' · ')}
+                </strong>
+              </div>
               <BoardInfoContent
+                brush
                 sections={boardSections}
                 onRolePress={openSkillPreview}
                 footer={null}
@@ -368,6 +458,7 @@ function WerewolfRoomContent(
 
           {reviewGrant.content !== null && (
             <ShareReviewModal
+              source={shellModel.seats.source}
               open={reviewGrant.open}
               onExitComplete={reviewGrant.onExitComplete}
               seats={reviewAccess.grantSeats}
@@ -413,6 +504,7 @@ function WerewolfRoomContent(
           <PanelDialog
             open={isGuideOpen}
             title="狼人杀玩法"
+            pageTitle
             onClose={() => setIsGuideOpen(false)}
             height="expandable"
             unsavedChanges={null}
@@ -422,6 +514,7 @@ function WerewolfRoomContent(
           </PanelDialog>
           {notepad.content !== null && (
             <NotepadDialog
+              isSeated={shellModel.viewer.seat !== null}
               activeNotepadRoom={{ roomId, userId, gameState: state }}
               open={notepad.open}
               onClose={() => setIsNotepadOpen(false)}

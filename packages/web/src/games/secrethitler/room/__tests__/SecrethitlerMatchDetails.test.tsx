@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 
 import { PanelDialog } from '@/components/PanelDialog';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import {
   buildSecrethitlerPhaseStates,
   completeSecrethitlerTestVote,
@@ -55,6 +56,9 @@ it('omits the recent result from the record while retaining it on room tracks', 
       status={buildSecrethitlerBoardStatus({
         state: props.state,
         view: props.view,
+        source: seatSource(
+          Array.from({ length: state.config.numberOfPlayers }, (_, index) => seatViewModel(index)),
+        ),
         actionMessage: null,
       })}
     />,

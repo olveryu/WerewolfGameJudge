@@ -504,6 +504,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
 /** The election's part of the night report, built by the report's own pipeline. */
 function describeReviewRecord(state: GameState): readonly string[] {
   const blocks = toWerewolfReviewDocument({
+    nameForSeat: () => null,
     review: getWerewolfNightReview(state),
     roomCode: state.roomCode,
     gameSequence: state.gameSequence,

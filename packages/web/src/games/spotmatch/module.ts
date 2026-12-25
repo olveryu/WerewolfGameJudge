@@ -12,6 +12,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
+import { spotmatchAssistant } from './assistant';
 import { SpotmatchExample } from './components/SpotmatchExample';
 import { spotmatchHome } from './home';
 import { SPOTMATCH_SYMBOLS } from './model/symbols';
@@ -30,6 +31,7 @@ export const createSpotmatchClientModule = defineClientGameModule<
   SpotmatchCommand
 >({
   gameType: 'spotmatch',
+  assistant: spotmatchAssistant,
   home: spotmatchHome.mode,
   stateCodec: roomViewDecoder(SPOTMATCH_STATE_CODEC, projectSpotmatchStateForUser),
   navigation: spotmatchGameNavigation,

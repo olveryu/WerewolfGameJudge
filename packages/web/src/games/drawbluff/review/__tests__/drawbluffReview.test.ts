@@ -30,21 +30,30 @@ describe('Drawbluff review', () => {
         { seat: 3, rank: 1 },
       ],
     });
-    expect(review.pages[1]?.blocks[1]).toMatchObject({
-      kind: 'facts',
-      items: [
-        { label: '题目', value: '第1轮题目0' },
-        { label: '画手', value: '1号 房主' },
-      ],
+    const answers = review.pages[1]?.blocks[1];
+    if (answers?.kind !== 'groups') throw new Error('Missing picture answers');
+    expect(answers.groups).toHaveLength(4);
+    expect(answers.groups[0]).toMatchObject({
+      title: '第1轮题目0',
+      tag: { text: '真题' },
+      footnote: null,
     });
-    const timeline = review.pages[1]?.blocks[2];
-    if (timeline?.kind !== 'timeline') throw new Error('Missing picture timeline');
-    const text = timeline.steps.flatMap((step) =>
-      step.lines.flatMap((line) =>
-        line.flatMap((item) => (item.kind === 'text' ? [item.text] : [])),
-      ),
-    );
-    expect(text).toContain('「假答案1」由 2号 小明 编写');
+    expect(answers.groups[0]?.rows.slice(0, 2)).toMatchObject([
+      {
+        cells: [
+          { text: '画手' },
+          { seat: 0, avatar: { seed: 'host' } },
+          { text: '房主' },
+          { text: '每票 +1000' },
+        ],
+      },
+      { cells: [{ text: '猜中' }, { seat: 1 }, { text: '小明' }, { text: '基础 +1000' }] },
+    ]);
+    expect(answers.groups.find((group) => group.title === '假答案1')).toMatchObject({
+      tag: { text: '假答案' },
+      rows: [{ cells: [{ text: '作者' }, { seat: 1 }, { text: '小明' }] }],
+      footnote: '没人选',
+    });
   });
 
   it('fails fast for a game that has not ended', () => {

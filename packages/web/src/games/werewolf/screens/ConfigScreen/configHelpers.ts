@@ -18,6 +18,8 @@ import {
   TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import { countRoles } from '@/games/werewolf/boardRoles';
+
 import { buildInitialSelection, FACTION_GROUPS, slotSelectionKey } from './configData';
 
 export type VariantOverrides = Partial<Record<RoleId, RoleId>>;
@@ -195,15 +197,6 @@ function toRoleItem(roleId: RoleId, count: number): TemplateRoleItem {
   return { roleId, displayName: spec.displayName, count, faction: spec.faction };
 }
 
-function countRoles(roles: readonly RoleId[], skipGeneric: boolean): Map<RoleId, number> {
-  const countMap = new Map<RoleId, number>();
-  for (const roleId of roles) {
-    if (skipGeneric && (roleId === 'wolf' || roleId === 'villager')) continue;
-    countMap.set(roleId, (countMap.get(roleId) ?? 0) + 1);
-  }
-  return countMap;
-}
-
 /** Compute faction statistics from a roles array */
 export const computeFactionStats = (roles: readonly RoleId[]): FactionStats => {
   const stats: FactionStats = { wolfCount: 0, godCount: 0, villagerCount: 0, thirdCount: 0 };
@@ -231,7 +224,9 @@ export const computeFactionStats = (roles: readonly RoleId[]): FactionStats => {
  * Excludes plain 'wolf' and 'villager'. Returns up to `max` unique display items.
  */
 export const getKeyRoles = (roles: readonly RoleId[], max: number = 3): TemplateRoleItem[] => {
-  const items = [...countRoles(roles, true)].map(([roleId, count]) => toRoleItem(roleId, count));
+  const items = [...countRoles(roles)]
+    .filter(([roleId]) => roleId !== 'wolf' && roleId !== 'villager')
+    .map(([roleId, count]) => toRoleItem(roleId, count));
   items.sort(byFactionPriority);
   return items.slice(0, max);
 };
@@ -253,44 +248,6 @@ export const getDistinctiveRoles = (templates: readonly PresetTemplate[]): Templ
   }
   items.sort(byFactionPriority);
   return items;
-};
-
-/**
- * Group roles by faction for detailed display.
- * Returns four arrays: wolf, god, villager, third.
- */
-export const groupRolesByFaction = (
-  roles: readonly RoleId[],
-): {
-  wolfItems: TemplateRoleItem[];
-  godItems: TemplateRoleItem[];
-  villagerItems: TemplateRoleItem[];
-  thirdItems: TemplateRoleItem[];
-} => {
-  const wolfItems: TemplateRoleItem[] = [];
-  const godItems: TemplateRoleItem[] = [];
-  const villagerItems: TemplateRoleItem[] = [];
-  const thirdItems: TemplateRoleItem[] = [];
-
-  for (const [roleId, count] of countRoles(roles, false)) {
-    const item = toRoleItem(roleId, count);
-    switch (item.faction) {
-      case Faction.Wolf:
-        wolfItems.push(item);
-        break;
-      case Faction.God:
-        godItems.push(item);
-        break;
-      case Faction.Villager:
-        villagerItems.push(item);
-        break;
-      case Faction.Special:
-        thirdItems.push(item);
-        break;
-    }
-  }
-
-  return { wolfItems, godItems, villagerItems, thirdItems };
 };
 
 /** Board picker section of grouped templates */

@@ -21,6 +21,7 @@ type AssistantBridgeListener = (request: AssistantBridgeAsk) => void;
 interface MountedAssistant {
   readonly gameType: GameType;
   readonly listener: AssistantBridgeListener;
+  readonly open: () => void;
 }
 
 let mounted: MountedAssistant | null = null;
@@ -34,13 +35,14 @@ function notifyAvailability(): void {
 export function registerAssistantBridge(
   gameType: GameType,
   listener: AssistantBridgeListener,
+  open: () => void,
 ): () => void {
   if (mounted !== null) {
     throw new Error(
       `[FAIL-FAST] ${gameType} assistant mounted while ${mounted.gameType} is still mounted`,
     );
   }
-  const registration: MountedAssistant = { gameType, listener };
+  const registration: MountedAssistant = { gameType, listener, open };
   mounted = registration;
   notifyAvailability();
   return () => {
@@ -62,6 +64,14 @@ function subscribeAvailability(onChange: () => void): () => void {
 /** Whether `gameType`'s assistant is mounted to receive asks. */
 export function useAssistantAvailable(gameType: GameType): boolean {
   return useSyncExternalStore(subscribeAvailability, () => mounted?.gameType === gameType);
+}
+
+/** The room menu can open the window without sending a question, even with the seal hidden. */
+export function openAssistant(gameType: GameType): void {
+  if (mounted?.gameType !== gameType) {
+    throw new Error(`[FAIL-FAST] ${gameType} assistant opened without its mounted window`);
+  }
+  mounted.open();
 }
 
 /** Put an ask into `gameType`'s mounted window; entry points show only while it is mounted. */

@@ -5,9 +5,20 @@
  * by its content would collapse to nothing.
  */
 .drawing-fit-box {
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: 0;
+  aspect-ratio: 4 / 3;
   container-type: size;
 }
 
+.drawing-fit-box[data-reference='true'] {
+  align-items: start;
+}
+
 .drawing-fit {
-  width: min(100cqw, calc(100cqh * 4 / 3));
+  position: relative;
+  inline-size: min(100cqi, calc(100cqb * 4 / 3));
 }

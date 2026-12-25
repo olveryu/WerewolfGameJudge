@@ -66,13 +66,20 @@ function renderRoom(state: AvalonState, viewerUserId: string) {
 
 function expectAvalonReviewDialog() {
   const dialog = within(screen.getByTestId(TESTIDS.roomReviewDialog));
-  expect(dialog.getByText('第 1 局 · 终局')).toBeTruthy();
+  expect(dialog.getByText('阿瓦隆 · 第 1 局')).toBeTruthy();
+  expect(dialog.getByRole('img', { name: '任务一，失败' })).toBeTruthy();
+  expect(dialog.getAllByText('匿名任务牌', { exact: false })).toHaveLength(3);
   expect(dialog.getByText('坏人获胜')).toBeTruthy();
   expect(dialog.getByText('三个任务失败')).toBeTruthy();
   for (const title of ['全员身份', '本局配置', '任务进程']) {
     expect(dialog.getByText(title)).toBeTruthy();
   }
-  expect(dialog.getByText('P3')).toBeTruthy();
+  for (const seat of [0, 1, 2, 3, 4]) {
+    const row = within(dialog.getByTestId(TESTIDS.roomReviewRosterRow(seat)));
+    expect(row.getByRole('img', { name: '头像' })).toBeTruthy();
+    expect(row.getByText(`P${seat}`)).toBeTruthy();
+    expect(row.getByText(/^(好人|坏人)$/)).toBeTruthy();
+  }
   expect(dialog.queryByText('湖仙查验')).toBeNull();
 }
 

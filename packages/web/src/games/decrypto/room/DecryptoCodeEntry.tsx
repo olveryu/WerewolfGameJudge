@@ -10,6 +10,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
@@ -167,10 +168,11 @@ export function DecryptoCodeEntry({
               <li className="decrypto-cell-row" key={index}>
                 <span className="decrypto-cell-clue">
                   <span className="decrypto-cell-order" aria-hidden>
-                    {index + 1}
+                    第 {index + 1} 条
                   </span>
                   <strong>{clue}</strong>
                 </span>
+                <InkIcon name="next" className="decrypto-arrow" />
                 <Pressable
                   pressFeedback="face"
                   ref={(element) => {

@@ -2,7 +2,6 @@
 import './DecryptoRoomScreen.css';
 
 import {
-  type DecryptoGame,
   type DecryptoView,
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
@@ -31,6 +30,7 @@ import { TESTIDS } from '@/testids';
 
 import { DecryptoStatsPanel } from '../components/DecryptoStatsPanel';
 import { DECRYPTO_RULES } from '../rules';
+import { requireDecryptoPlayingView } from './decryptoPlayingView';
 import { createDecryptoRoomSummarySettings } from './decryptoRoomAdapter';
 import { DecryptoStage } from './DecryptoStage';
 import { buildDecryptoStageHud } from './decryptoStageHud';
@@ -40,12 +40,6 @@ type DecryptoRoomScreenProps = GameRoomScreenProps<'decrypto'> & {
   readonly session: DecryptoRoomSession;
   readonly review: RoomReviewContribution<DecryptoView>;
 };
-
-/** The playing phase's game; the view model carries one there, so null is a broken projection. */
-function requirePlayingGame(game: DecryptoGame | null): DecryptoGame {
-  if (game === null) throw new Error('[FAIL-FAST] Decrypto stage HUD outside a game');
-  return game;
-}
 
 /** Uses the shared room-entry lifecycle for deep links, joining, and reconnects. */
 export function DecryptoRoomScreen(props: DecryptoRoomScreenProps) {
@@ -68,6 +62,10 @@ function DecryptoRoomContent(
   const screen = useDecryptoRoomState({ ...props, readingInformation: information !== null });
   const config = screen.state.config;
   const isLobby = screen.state.phase.kind === 'lobby';
+  const playing =
+    screen.state.phase.kind === 'playing'
+      ? requireDecryptoPlayingView(screen.state, screen.viewModel.game)
+      : null;
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   const settings = createDecryptoRoomSummarySettings(config);
@@ -110,13 +108,10 @@ function DecryptoRoomContent(
                 />
               ),
             }
-          : screen.state.phase.kind === 'playing'
+          : playing
             ? {
                 kind: 'stage',
-                hud: buildDecryptoStageHud(
-                  requirePlayingGame(screen.viewModel.game),
-                  screen.viewModel.seats.length,
-                ),
+                hud: buildDecryptoStageHud(playing.game, screen.viewModel.seats.length, playing),
                 element: (renderHud) => <DecryptoStage screen={screen} renderHud={renderHud} />,
               }
             : { kind: 'workspace', element: <DecryptoStage screen={screen} /> }

@@ -1,0 +1,51 @@
+.faction-brush {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: calc(var(--size-button-sm) + 2 * var(--space-tight));
+  gap: var(--space-tight);
+  padding-inline: calc(var(--space-small) + var(--border-width));
+  color: var(--color-text-inverse);
+  font-family: var(--font-family-system);
+  font-size: calc((var(--font-secondary) + var(--font-body)) / 2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Keep the ink off the edge of the touch target and its focus ring. */
+.faction-brush::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight) 0;
+  z-index: var(--layer-brush);
+  background: var(--board-ink, var(--faction-text, var(--color-text)));
+  clip-path: polygon(
+    0 7%,
+    36% 1%,
+    99% 4%,
+    96% 20%,
+    100% 80%,
+    97% 97%,
+    40% 100%,
+    0 94%,
+    3% 54%,
+    0 16%
+  );
+}
+
+.faction-brush svg {
+  flex: none;
+  inline-size: calc(var(--space-small) - var(--border-width));
+  block-size: var(--size-icon-xs);
+}
+
+@container board-roles (max-width: 20.625rem) {
+  .faction-brush {
+    gap: var(--border-width-highlight);
+    padding-inline: calc(var(--space-small) - var(--border-width));
+    font-size: var(--font-secondary);
+  }
+}

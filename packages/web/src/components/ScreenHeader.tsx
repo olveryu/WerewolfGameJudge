@@ -8,7 +8,6 @@ import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
 import { pageTitleRef } from '@/features/navigation/pageFocus';
 import { TESTIDS } from '@/testids';
-import IconChevronBack from '~icons/ion/chevron-back';
 
 interface ScreenHeaderProps {
   /** Heading content: usually text; a page may put its own controls in the heading. */
@@ -48,24 +47,27 @@ export function ScreenHeader({
 }: ScreenHeaderProps) {
   const goBack = useScreenBack(parentPath);
   return (
-    <header className="screen-header page-header-band page-header-surface" data-tone={tone}>
+    <header
+      className="screen-header page-header-layout page-header-band page-header-surface"
+      data-tone={tone}
+    >
       <IconButton
         size="lg"
         label="返回"
         variant="plain"
-        icon={tone === 'admin' ? <IconChevronBack aria-hidden /> : <InkIcon name="back" />}
+        icon={<InkIcon name="back" />}
         onClick={onBack ?? goBack}
         data-testid={backTestId}
       />
       <h1
-        className="screen-header-title"
+        className="screen-header-title page-heading"
         data-testid={TESTIDS.screenHeaderTitle}
         tabIndex={-1}
         ref={pageTitleRef}
       >
         {title}
       </h1>
-      <div className="screen-header-actions">{children}</div>
+      <div className="header-actions">{children}</div>
     </header>
   );
 }

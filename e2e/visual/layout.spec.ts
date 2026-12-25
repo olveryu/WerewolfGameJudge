@@ -166,6 +166,22 @@ async function expectClearOfScrollEdge(
   );
 }
 
+/** A resize can start overflowing before the room has fitted the last whole unit. */
+async function expectShortZone(zone: Locator, kind: ScrollEdgeKind) {
+  await zone.page().setViewportSize({ width: 844, height: 320 });
+  await expect(zone).toHaveCSS('--whole-unit-fit', /^\d+(\.\d+)?px$/);
+  await expectEndsUnderWholeUnit(zone, kind);
+}
+
+/** Both actions fit again at the capture height. */
+async function expectZoneFitsAfterResize(zone: Locator, lastKey: Locator) {
+  await zone.page().setViewportSize({ width: 844, height: 390 });
+  await expect
+    .poll(() => zone.evaluate((element) => element.scrollHeight - element.clientHeight))
+    .toBe(0);
+  await expect(lastKey).toBeInViewport({ ratio: 1 });
+}
+
 test.describe(
   'Visual — pinned keys in a short window, WebKit iPhone',
   { tag: '@webkit-iphone' },
@@ -233,8 +249,7 @@ test.describe(
       await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
       const zone = new RoomPage(page).actionZone;
       await expect(zone).toBeVisible();
-      // The seer's two-line instruction shows whole in the status card, then the step's heading
-      // and its hint; the zone ends under the last whole unit above the lookup bar.
+      // The instruction stays clear of the status card's edge at the capture height.
       const information = page.getByTestId(TESTIDS.roomBoardInformation);
       await expectClearOfScrollEdge(
         information,
@@ -242,8 +257,8 @@ test.describe(
         information.getByTestId(TESTIDS.actionMessage),
         'the instruction',
       );
-      // The hint is the last whole unit above the edge (W2 sample): the zone ends under it.
-      await expectEndsUnderWholeUnit(zone, 'pinned-row');
+      await expectShortZone(zone, 'pinned-row');
+      await expectRowPinnedInScroller(zone, zone.getByTestId(TESTIDS.roomActionZoneLookups));
       const [edge, hintBottom] = await Promise.all([
         readScrollEdge(zone, 'pinned-row'),
         zone.evaluate((element) => {
@@ -253,6 +268,9 @@ test.describe(
         }),
       ]);
       expect(hintBottom, 'the hint above the edge').toBeLessThanOrEqual(edge.y + 1);
+      const skip = zone.getByTestId(TESTIDS.stepInteractionButton('$skip'));
+      await expectZoneFitsAfterResize(zone, skip);
+      await expectClearOfScrollEdge(zone, 'pinned-row', skip, 'the skip key');
       await page.mouse.move(0, 0);
       await expectPage(page, 'webkit-iphone-werewolf-seer-choosing__844x390', {
         avatars: true,
@@ -337,16 +355,23 @@ test.describe(
       });
     }
 
-    test('werewolf viewing, host section past the zone', async ({ app }) => {
+    test('werewolf viewing, host section past the zone in a shorter window', async ({ app }) => {
       const { page } = app;
       // Measure whole units at rest, not during the zone's entrance translation.
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
       const zone = new RoomPage(page).actionZone;
       await expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toBeVisible();
-      // The host's section does not fit: the zone ends under the viewer's key, no rule or empty
-      // band under it.
-      await expectEndsUnderWholeUnit(zone, 'shadow-scroller');
+      await expectShortZone(zone, 'shadow-scroller');
+      await expectClearOfScrollEdge(
+        zone,
+        'shadow-scroller',
+        zone.getByTestId(TESTIDS.roomViewIdentityButton),
+        'the view key',
+      );
+      const start = zone.getByTestId(TESTIDS.startGameButton);
+      await expectZoneFitsAfterResize(zone, start);
+      await expect(start).toBeDisabled();
       await expectClearOfScrollEdge(
         zone,
         'shadow-scroller',

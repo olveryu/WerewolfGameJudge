@@ -60,18 +60,22 @@ describe('RoomSeatBoard columns', () => {
   });
 
   it.each([
-    [567, '4'],
-    [568, '5'],
-    [731, '5'],
-    [732, '6'],
-  ])('column room: a %ipx grid takes %s columns without resizing the window', (width, columns) => {
+    [350, 5, '4'],
+    [350, 6, '4'],
+    [568, 5, '5'],
+    [568, 6, '5'],
+    [567, 12, '4'],
+    [568, 12, '5'],
+    [731, 12, '5'],
+    [732, 12, '6'],
+  ])('column room: at %ipx, %i seats take %s columns', (width, count, columns) => {
     const measure = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (
       this: Element,
     ) {
       return this.classList.contains('seat-grid') ? width : 0;
     });
     try {
-      expect(renderGrid(5, 'column')).toEqual({ fit: 'column', columns });
+      expect(renderGrid(count, 'column')).toEqual({ fit: 'column', columns });
     } finally {
       measure.mockRestore();
     }

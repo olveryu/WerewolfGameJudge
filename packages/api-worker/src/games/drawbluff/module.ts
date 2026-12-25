@@ -8,6 +8,7 @@ import {
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { drawbluffAssistantRoute } from './assistant';
 import { drawbluffEffectSchema, handleDrawbluffEffect } from './effects';
 import { drawbluffMediaRoutes } from './mediaRoutes';
 import { getDrawbluffPublicUserStats } from './publicUserStats';
@@ -33,7 +34,10 @@ export const drawbluffWorkerModule = defineWorkerGameModule({
       effect.payload.objectKey.startsWith(`drawbluff/${creationId}/`)),
   parsePublicUserStats: parseDrawbluffPublicStats,
   getPublicUserStats: getDrawbluffPublicUserStats,
-  httpRoutes: [{ path: '/api/games/drawbluff/rooms', router: drawbluffMediaRoutes }],
+  httpRoutes: [
+    drawbluffAssistantRoute,
+    { path: '/api/games/drawbluff/rooms', router: drawbluffMediaRoutes },
+  ],
   getEffectBusinessKey: (effect, context) => {
     switch (effect.type) {
       case 'drawbluff.settle.due':

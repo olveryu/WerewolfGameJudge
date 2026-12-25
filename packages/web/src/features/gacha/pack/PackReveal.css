@@ -91,14 +91,12 @@
   --pack-skin: var(--gacha-pack-normal-stock);
   --pack-ink: var(--gacha-pack-normal-ink);
   --pack-wash: var(--gacha-pack-normal-wash);
-  --pack-moon: var(--gacha-pack-normal-moon);
 }
 
 .pack[data-pack-type='golden'] {
   --pack-skin: var(--gacha-pack-golden-stock);
   --pack-ink: var(--gacha-pack-golden-ink);
   --pack-wash: var(--gacha-pack-golden-wash);
-  --pack-moon: var(--gacha-pack-golden-moon);
 }
 
 .pack-stage[data-stage] {
@@ -312,12 +310,34 @@
   stroke-width: 1.2;
 }
 
-.pack-print {
+.pack-print,
+.pack-card-paper,
+.pack-scenery {
   position: absolute;
-  inset: 30% 0 11%;
-  opacity: 0.35;
-  background-color: var(--pack-wash);
-  mask: var(--mountain-print);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pack-scenery {
+  object-fit: cover;
+  opacity: 0.25;
+  z-index: var(--layer-brush);
+}
+
+.pack-stack-stage .pack-scenery {
+  opacity: 1;
+  mask-image: linear-gradient(transparent, currentColor 12% 85%, transparent);
+}
+
+.pack-stack-stage:has([data-pack-type='golden']) .pack-scenery {
+  mask-image: none;
+}
+
+.pack-card-paper {
+  mask-image: linear-gradient(currentColor 36%, transparent 72%);
+  border-radius: inherit;
 }
 
 .pack-frame {
@@ -408,8 +428,7 @@
 .pack-variant {
   position: absolute;
   z-index: var(--layer-raised);
-  top: 17%;
-  writing-mode: vertical-rl;
+  font-family: var(--font-family-print);
   white-space: nowrap;
   letter-spacing: 0.08em;
   line-height: var(--line-pack-wordmark);
@@ -417,73 +436,75 @@
 }
 
 .pack-wordmark {
-  left: 12%;
-  font-size: min(var(--font-hero), calc(var(--pack-w) * 0.12));
+  writing-mode: vertical-rl;
+  top: 16%;
+  left: 8%;
+  padding: var(--space-tight) var(--space-micro);
+  background: var(--pack-skin);
+  border: var(--border-width) solid currentColor;
+  font-size: min(var(--font-heading), calc(var(--pack-w) * 0.085));
 }
 
 .pack-variant {
-  right: 12%;
-  font-size: min(var(--font-secondary), calc(var(--pack-w) * 0.1));
+  inset-inline: 20%;
+  bottom: 18%;
+  color: var(--gacha-pack-ivory);
+  text-align: center;
+  text-shadow: 0 0 var(--space-tight) var(--gacha-pack-black-a60);
+  font-size: min(var(--font-card-title), calc(var(--pack-w) * 0.085));
 }
 
 .pack-mascot {
   position: absolute;
-  left: 14%;
-  right: 6%;
-  bottom: 19%;
+  inset-inline: 10%;
+  bottom: 23%;
   aspect-ratio: 1;
 }
 
-.pack-moon {
+.pack-cover-portrait {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.pack-moon-disc {
-  fill: var(--pack-moon);
-}
-
-.pack-moon-landscape {
-  fill: var(--pack-wash);
-  opacity: 0.55;
-}
-
-.pack-moon-brush {
-  stroke: var(--pack-wash);
-  opacity: 0.8;
-}
-
-.pack-portrait {
-  position: absolute;
-  left: 10%;
+  left: 0;
   bottom: 0;
-  width: 80%;
+  width: 100%;
+  mask-image: linear-gradient(currentColor 82%, transparent);
   aspect-ratio: 1;
   filter: drop-shadow(var(--shadow-pack-portrait) var(--gacha-pack-black-a60));
 }
 
 .pack-foot {
+  color: var(--gacha-pack-ivory);
   position: absolute;
   inset-inline: 13%;
-  bottom: calc(var(--pack-crimp) + 6%);
+  bottom: calc(var(--pack-crimp) + 2%);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   line-height: var(--line-pack-wordmark);
   /* Part of the print, like the vertical title: scale with the physical art, not the keys. */
   font-size: min(var(--font-secondary), calc(var(--pack-w) * 0.075));
 }
 
 .pack-pool {
-  padding: var(--space-micro) var(--space-tight);
+  position: absolute;
+  right: 0;
+  bottom: 120%;
+  width: 1.35em;
+  white-space: normal;
+  word-break: break-all;
+  text-align: center;
+  padding: var(--space-tight) var(--space-micro);
+  font: min(var(--font-body), calc(var(--pack-w) * 0.085)) / var(--line-caption)
+    var(--font-family-print);
   color: var(--color-text-inverse);
   background: var(--color-seal);
   outline: var(--border-width) solid currentColor;
   outline-offset: calc(-1 * var(--border-width-thick));
   rotate: -4deg;
+}
+
+.pack[data-pack-type='golden'] .pack-pool {
+  color: var(--gacha-pack-ink);
+  background: var(--gacha-pack-gold);
 }
 
 /* The light out of the slit. */
@@ -700,30 +721,6 @@
   opacity: 0.92;
 }
 
-.pack-card-window::before,
-.pack-card-window::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  background: var(--card-ink);
-}
-
-.pack-card-window::before {
-  inset: 0;
-  mask: var(--mountain-print);
-  opacity: 0.28;
-}
-
-.pack-card-window::after {
-  inset: 10% 0;
-  margin: auto;
-  height: 80%;
-  aspect-ratio: 1;
-  max-width: 100%;
-  border-radius: var(--radius-round);
-  opacity: 0.12;
-}
-
 .pack-card-window {
   position: relative;
   display: grid;
@@ -776,6 +773,7 @@
 }
 
 .pack-card-name {
+  font-family: var(--font-family-print);
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: center;
@@ -810,7 +808,7 @@
   gap: var(--space-micro) var(--space-small);
   padding: var(--space-tight);
   overflow-wrap: anywhere;
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   line-height: var(--line-caption);
   font-weight: var(--weight-bold);
   color: var(--card-ink);
@@ -839,9 +837,8 @@
 
 /* The fill avatar needs a square parent, not the full height of the landscape window. */
 .pack-portrait {
-  --avatar-backdrop: transparent;
   display: grid;
-  width: 64%;
+  width: 70%;
   aspect-ratio: 1;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
@@ -894,6 +891,7 @@
 }
 
 .pack-card-rank {
+  font-size: var(--font-body);
   color: var(--gacha-pack-ivory);
   background: var(--color-seal);
   rotate: -4deg;
@@ -1055,6 +1053,7 @@
 }
 
 .pack-spread {
+  container-type: size;
   display: flex;
   flex-direction: column;
   perspective: var(--size-pack-perspective);
@@ -1063,6 +1062,7 @@
 .pack-spread .pack-cards {
   flex: none;
   margin-block: auto;
+  row-gap: calc(var(--space-small) + var(--space-tight));
 }
 
 .pack-result-title {
@@ -1071,7 +1071,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-medium);
-  margin: var(--space-small) 0;
+  margin: var(--space-tight) 0;
   font-family: var(--font-family-print);
   font-size: var(--font-heading);
   line-height: var(--line-heading);
@@ -1086,7 +1086,46 @@
   mask: var(--ink-rule);
 }
 
-.pack-spread[inert] .pack-result-title {
+.pack-result-sub {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-family-system);
+  color: var(--gacha-pack-gold);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.pack-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  flex: none;
+  gap: var(--space-small);
+  border-block: var(--border-width) solid var(--gacha-pack-ivory-a55);
+  background: var(--gacha-pack-black-a30);
+  margin: var(--space-tight) var(--space-medium);
+  padding-block: calc(var(--space-small) + var(--space-tight));
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-totals span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.pack-totals img {
+  width: var(--size-avatar-sm);
+  aspect-ratio: 1;
+}
+
+.pack-totals strong {
+  color: var(--gacha-pack-gold);
+  font-size: var(--font-title);
+}
+
+.pack-spread[inert] .pack-totals,
+.pack-spread[inert] .pack-result-heading {
   visibility: hidden;
 }
 
@@ -1185,6 +1224,7 @@
   gap: var(--space-small);
   padding: var(--space-small) var(--space-medium);
   border: var(--border-width) solid var(--gacha-pack-ivory-a14);
+  border-bottom-color: var(--gacha-pack-ivory-a28);
   border-radius: var(--radius-tight);
   background: var(--gacha-pack-ivory-a6);
 }
@@ -1192,7 +1232,8 @@
 .pack-summary-rarity {
   flex: none;
   min-width: var(--size-avatar-lg);
-  font-size: var(--font-secondary);
+  font-family: var(--font-family-print);
+  font-size: var(--font-subtitle);
   font-weight: var(--weight-bold);
   line-height: var(--line-secondary);
   padding: var(--space-micro) var(--space-tight);
@@ -1244,6 +1285,7 @@
 
 .pack-mini .pack-portrait {
   width: 100%;
+  max-height: 100%;
 }
 
 .pack-mini[data-art='nameStyle'] {
@@ -1272,16 +1314,30 @@
 /* ───────── The stack of unopened packs (PackStack.tsx, direction A) ───────── */
 
 .pack-stack {
-  overflow: hidden;
-  border-radius: var(--radius-card);
+  inline-size: 100%;
 }
 
 .pack-stack-stage {
   --pack-h: var(--size-pack-stack-height);
+  background: transparent;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   height: auto;
   padding-block: var(--space-large);
+}
+
+.pack-stack-stage[data-preview] {
+  --pack-h: var(--size-pack-preview-height);
+  padding-block: var(--space-medium);
+  overflow: visible;
+}
+
+.pack-stack-stage:not([data-preview]) .pack-stacked[data-depth='0'] {
+  rotate: -4deg;
+}
+
+.pack-stack-stage:not([data-preview]) .pack-stacked[data-depth='0'][data-pack-type='golden'] {
+  rotate: 3deg;
 }
 
 .pack-stacked {
@@ -1296,14 +1352,14 @@
 /* The packs behind fan out to either side, a little smaller, under the front one. */
 .pack-stacked[data-depth='1'] {
   z-index: var(--layer-raised);
-  transform: translateX(-14%) rotate(-7deg) scale(0.91);
-  filter: brightness(0.72);
+  transform: translateX(-17%) rotate(-12deg) scale(0.91);
+  filter: brightness(0.9);
 }
 
 .pack-stacked[data-depth='2'] {
   z-index: var(--layer-raised);
-  transform: translateX(14%) rotate(7deg) scale(0.91);
-  filter: brightness(0.6);
+  transform: translateX(18%) rotate(10deg) scale(0.92);
+  filter: brightness(0.85);
 }
 
 .pack-stack-count {
@@ -1320,7 +1376,7 @@
   border-radius: var(--radius-tight);
   outline: var(--border-width) solid var(--color-seal);
   outline-offset: calc(-1 * var(--space-tight));
-  rotate: 5deg;
+  rotate: 10deg;
   background: var(--gacha-pack-ivory);
   box-shadow: 0 var(--space-tight) var(--space-medium) var(--gacha-pack-black-a45);
   color: var(--gacha-pack-ink);

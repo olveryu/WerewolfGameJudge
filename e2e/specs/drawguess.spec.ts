@@ -194,6 +194,24 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
       await joinerRoom.expectRoomActionAbsent(TESTIDS.startGameButton);
       await expect(guessInput).toHaveAccessibleName('猜词输入框');
       await guessInput.fill(word);
+      await test.step('send a flower without losing the guess draft', async () => {
+        const flower = joinerPage.getByTestId(TESTIDS.drawingReactionChoice('flower'));
+        await expect(flower).toHaveAccessibleName('送鲜花');
+        const sent = await awaitCommit(joinerPage, 'drawguess.reaction.send', flower);
+        await expect(flower, sent.uiMessage('the accepted flower')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await expect(joinerPage.getByTestId(TESTIDS.drawingReactionChoice('egg'))).toBeDisabled();
+        await expect(
+          joinerPage.getByTestId(TESTIDS.drawingReactionChoice('tomato')),
+        ).toBeDisabled();
+        await expect(hostPage.getByTestId(TESTIDS.drawingReactionAnnouncement)).toContainText(
+          '送来一束鲜花',
+          { timeout: BROADCAST_SETTLE_MS },
+        );
+        await expect(guessInput).toHaveValue(word);
+      });
       // A stage has no action zone: the menu holds the configuration, and nothing of the host's.
       const menu = await joinerRoom.openMenu();
       await expect(menu.getByTestId(TESTIDS.restartButton)).toHaveCount(0);

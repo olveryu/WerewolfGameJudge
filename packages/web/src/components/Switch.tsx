@@ -8,9 +8,21 @@ import type { InputHTMLAttributes } from 'react';
  */
 export function Switch({
   tone = 'primary',
+  variant = 'track',
   ...rest
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'role' | 'className' | 'style'> & {
   tone?: 'primary' | 'warning';
+  variant?: 'track' | 'stamp' | 'seal';
 }) {
-  return <input {...rest} type="checkbox" role="switch" className="switch" data-tone={tone} />;
+  const input = (
+    <input {...rest} type="checkbox" role="switch" className="switch" data-tone={tone} />
+  );
+  if (variant === 'track') return input;
+  return (
+    <span className="switch-stamp" data-variant={variant}>
+      {input}
+      <span aria-hidden>{variant === 'seal' ? '开 ✓' : '已开'}</span>
+      <span aria-hidden>{variant === 'seal' ? '关' : '已关'}</span>
+    </span>
+  );
 }

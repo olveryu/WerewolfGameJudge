@@ -29,7 +29,7 @@ export function DrawGuessReactionPicker({
   readonly submit: DrawGuessRoomScreenState['submit'];
   /**
    * The guess log entry the chips share their row with (the narrow drawing layout): the chips sit
-   * at its trailing end as small chips that name only the gift. Null: the chips fill their own row.
+   * at its trailing end with captions below the gifts. Null: the chips fill their own row.
    */
   readonly entry: ReactNode | null;
 }) {

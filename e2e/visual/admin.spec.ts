@@ -234,7 +234,8 @@ test.describe('Visual — admin rooms and diagnosis', () => {
   test('admin room diagnosis: opened, a row expanded, anomalies only', async ({ page }) => {
     const unexpected = await openAdminRooms(page);
     const panel = await openRoomDiagnosis(page);
-    await expect(panel).toContainText('#2705 房间诊断');
+    await expect(panel).toHaveAccessibleName('房间诊断');
+    await expect(panel).toContainText(`#${DIAGNOSED_ROOM_CODE}`);
     await expectPage(page, 'admin-room-diagnosis', { extent: 'viewport' });
     const anomaly = page.getByTestId(TESTIDS.adminRoomTimelineToggle('anomaly')).first();
     await anomaly.click();

@@ -139,7 +139,6 @@ export function buildPetGridData(
   const none: PetGridItem = {
     id: 'none',
     name: productUi.getPetPresentation('none').label,
-    icon: 'close-circle-outline',
     unlocked: true,
     isActive: !currentEquippedPet,
     rarity: null,
@@ -147,7 +146,6 @@ export function buildPetGridData(
   const random: PetGridItem = {
     id: 'random',
     name: '随机',
-    icon: 'shuffle-outline',
     unlocked: true,
     isActive: currentEquippedPet === 'random',
     rarity: null,
@@ -157,7 +155,6 @@ export function buildPetGridData(
     return {
       id,
       name: presentation.label,
-      icon: presentation.icon,
       unlocked: isPetUnlocked(id, unlockedIds),
       isActive: currentEquippedPet === id,
       rarity: getItemRarity(id),

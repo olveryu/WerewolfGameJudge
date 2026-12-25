@@ -8,8 +8,6 @@ import type {
 } from '@game-judge/game-engine/product/rewards';
 import type { PetSelection } from '@game-judge/game-engine/product/rewards';
 
-import type { IoniconName } from '@/components/icons/IonIcon';
-
 /** A draft choice: an item id, `none`, or (for avatars) `default` / `custom`; null = unchanged. */
 export type Selection = string | null;
 
@@ -29,6 +27,4 @@ export type FlairGridItem = CosmeticGridItem<FlairId | 'none'>;
 export type NameStyleGridItem = CosmeticGridItem<NameStyleId | 'none'>;
 export type SeatAnimationGridItem = CosmeticGridItem<SeatAnimationId | 'none'>;
 
-export interface PetGridItem extends CosmeticGridItem<PetSelection> {
-  readonly icon: IoniconName;
-}
+export type PetGridItem = CosmeticGridItem<PetSelection>;

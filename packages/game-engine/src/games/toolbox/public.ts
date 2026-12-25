@@ -47,3 +47,9 @@ export {
   type ToolboxPhaseView,
   type ToolboxView,
 } from './state/view';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const TOOLBOX_ASSISTANT_PHASES = {
+  preparing: '工具准备',
+  active: '身份进行中',
+} as const;

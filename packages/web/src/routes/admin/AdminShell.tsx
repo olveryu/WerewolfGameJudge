@@ -6,23 +6,13 @@ import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState }
 import { Outlet, useLocation } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
-import IconBarChartOutline from '~icons/ion/bar-chart-outline';
-import IconConstructOutline from '~icons/ion/construct-outline';
-import IconGridOutline from '~icons/ion/grid-outline';
-import IconHomeOutline from '~icons/ion/home-outline';
-import IconLibraryOutline from '~icons/ion/library-outline';
-import IconPeopleOutline from '~icons/ion/people-outline';
-import IconPulseOutline from '~icons/ion/pulse-outline';
-import IconRefreshOutline from '~icons/ion/refresh-outline';
-import IconServerOutline from '~icons/ion/server-outline';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
-import IconSpeedometerOutline from '~icons/ion/speedometer-outline';
 
 interface PageSwitcher {
   isOpen: boolean;
@@ -39,17 +29,17 @@ export function usePageSwitcher(): PageSwitcher | null {
 
 const MONITORING_PATHS = ['/admin/growth', '/admin/performance', '/admin/ai'];
 const NAVIGATION = [
-  { path: '/admin', label: '总览', icon: IconGridOutline },
-  { path: '/admin/maintenance', label: '维护', icon: IconConstructOutline },
-  { path: '/admin/users', label: '用户', icon: IconPeopleOutline },
-  { path: '/admin/rooms', label: '房间', icon: IconHomeOutline },
-  { path: '/admin/words', label: '词库', icon: IconLibraryOutline },
-  { path: '/admin/growth', label: '增长', icon: IconBarChartOutline },
-  { path: '/admin/performance', label: '性能', icon: IconSpeedometerOutline },
-  { path: '/admin/traffic', label: '请求', icon: IconPulseOutline },
-  { path: '/admin/d1', label: 'D1 用量', icon: IconServerOutline },
-  { path: '/admin/ai', label: 'AI', icon: IconSparklesOutline },
-];
+  { path: '/admin', label: '总览', icon: 'collection' },
+  { path: '/admin/maintenance', label: '维护', icon: 'settings' },
+  { path: '/admin/users', label: '用户', icon: 'group' },
+  { path: '/admin/rooms', label: '房间', icon: 'gate' },
+  { path: '/admin/words', label: '词库', icon: 'book' },
+  { path: '/admin/growth', label: '增长', icon: 'stats' },
+  { path: '/admin/performance', label: '性能', icon: 'gauge' },
+  { path: '/admin/traffic', label: '请求', icon: 'pulse' },
+  { path: '/admin/d1', label: 'D1 用量', icon: 'server' },
+  { path: '/admin/ai', label: 'AI', icon: 'spark' },
+] as const;
 
 function AdminNavigation({ monitoringSearch }: { monitoringSearch: string }) {
   const switcher = usePageSwitcher();
@@ -150,7 +140,7 @@ export function AdminShell({ onBack }: { readonly onBack: () => void }) {
               <IconButton
                 variant="plain"
                 label="刷新当前页面"
-                icon={<IconRefreshOutline aria-hidden />}
+                icon={<InkIcon name="loop" />}
                 submit={refresh}
               />
             </KeyGroupProvider>

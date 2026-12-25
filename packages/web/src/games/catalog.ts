@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type { OptionMedia } from '@/components/Select';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { AVALON_ROLE_PORTRAIT_IMAGES } from '@/games/avalon/assets/roleAvatars';
 import { createAvalonAudioPreview } from '@/games/avalon/audio/audioPreview';
 import { avalonMatchResult, AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
@@ -250,6 +251,8 @@ export interface ClientGameAccountStatsSection {
    * on `coverFill` (GameModePresentation).
    */
   readonly media: OptionMedia;
+  /** The uncropped landscape for the records picker and table heading. */
+  readonly banner: OptionMedia;
   readonly Section: ComponentType<GameStatsProps>;
   readonly result: MatchResult;
 }
@@ -266,6 +269,7 @@ const accountStatsSections: readonly ClientGameAccountStatsSection[] = GAME_TYPE
         displayName: mode.displayName,
         isDefault: CLIENT_GAMES[gameType].defaultAccountStats === true,
         media: { src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill },
+        banner: { src: gameGuideCover(gameType), Icon: mode.Icon, fill: mode.coverFill },
         Section: AccountStats,
         result: CLIENT_GAMES[gameType].matchResult ?? {},
       },

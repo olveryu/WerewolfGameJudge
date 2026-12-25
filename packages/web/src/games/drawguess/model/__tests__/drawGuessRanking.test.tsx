@@ -1,6 +1,7 @@
 import { getDrawGuessViewModel } from '@game-judge/game-engine/games/drawguess/public';
 import { render, screen } from '@testing-library/react';
 
+import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
 import { playDrawGuessTestGame, playDrawGuessTestRoundEnd } from '@/test-utils/drawguessState';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
@@ -24,8 +25,9 @@ describe('drawguess ranking', () => {
     expect(rows).toHaveLength(4);
     expect(rows[0]!.rank).toBe(1);
     for (const row of rows) expect(row.value).toMatch(/^\d+ 分$/);
-    render(<>{rows[3]!.detail}</>);
-    expect(screen.getAllByRole('img').length).toBeGreaterThan(0);
+    render(<DrawingReactionSummary kind="drawers" rows={rows} />);
+    expect(screen.getAllByRole('term')).toHaveLength(4);
+    expect(screen.getAllByRole('img', { name: '鲜花 0' })).toHaveLength(4);
   });
 
   it('marks guessers who missed this round, not the drawer or the guessers who got it', () => {

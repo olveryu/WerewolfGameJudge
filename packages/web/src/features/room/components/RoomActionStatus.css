@@ -17,6 +17,89 @@
 
 /* Progress */
 
+.room-status-scene {
+  --room-status-paper: transparent;
+  --room-status-frame-opacity: 0;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  background: var(--color-surface);
+}
+
+.room-status-scene > .room-compact-status {
+  flex: 1;
+}
+
+.room-status-scenery {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.35;
+  mask-image: linear-gradient(to right, transparent, var(--color-text));
+}
+
+.room-status-emblem {
+  width: var(--size-avatar-lg);
+  margin-inline-start: var(--space-small);
+  rotate: -5deg;
+}
+
+.room-status-scene:has(> .room-status-emblem):has(.room-compact-status-message) {
+  padding-block: var(--space-micro);
+  padding-inline-end: var(--space-small);
+}
+
+.room-status-scene[data-heading-emblem] {
+  padding-inline: var(--border-width);
+  padding-block-end: calc(var(--space-tight) - var(--border-width));
+  background: color-mix(in srgb, var(--color-background) 70%, var(--color-surface));
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+.room-status-scene[data-heading-emblem] .room-status-scenery {
+  opacity: 0.52;
+  mask-image: linear-gradient(
+    100deg,
+    transparent 27%,
+    var(--color-primary-a25) 55%,
+    var(--color-text)
+  );
+}
+
+.room-status-scene[data-light='night'] {
+  background: var(--color-primary-dark);
+}
+
+.room-status-scene[data-light='night'] .room-compact-status-message,
+.room-status-scene[data-light='night'] .room-compact-status-context {
+  color: var(--boot-splash-ink);
+  text-shadow: 0 1px 4px var(--color-text);
+}
+
+.room-moon-value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.room-night-step {
+  display: grid;
+  gap: var(--space-tight);
+  padding-inline-end: var(--space-medium);
+  text-align: end;
+  font-weight: var(--weight-bold);
+  color: var(--boot-splash-ink);
+}
+
+.room-night-step small {
+  font-size: var(--font-secondary);
+}
+
 .room-progress {
   margin-bottom: var(--space-small);
   padding-top: var(--space-small);

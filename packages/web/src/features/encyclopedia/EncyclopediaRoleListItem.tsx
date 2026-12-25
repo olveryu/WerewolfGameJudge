@@ -1,4 +1,4 @@
-/** Encyclopedia role card: faction accent bar, list image, name and ability tag chips. */
+/** Encyclopedia role card: list image, name and ability tag chips. */
 import './Encyclopedia.css';
 
 import { Pressable } from '@/components/Pressable';
@@ -23,8 +23,7 @@ export function EncyclopediaRoleListItem({
       data-testid={TESTIDS.encyclopediaRoleItem(entry.id)}
       onClick={() => onPress(entry.id)}
     >
-      <span className="encyclopedia-role-card" data-color-key={entry.factionColorKey}>
-        <span className="encyclopedia-role-accent" aria-hidden />
+      <span className="encyclopedia-role-card">
         <span className="encyclopedia-role-badge-slot">
           <RolePortrait image={entry.listPortrait} size="fill" />
         </span>

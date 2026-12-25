@@ -1,0 +1,22 @@
+.ranking-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  margin: 0;
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+  color: var(--color-text);
+}
+
+.ranking-heading > img {
+  flex: none;
+  inline-size: calc(var(--size-icon-lg) + var(--space-tight));
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.ranking-heading::after {
+  content: '';
+  flex: 1;
+  block-size: var(--border-width);
+  background: linear-gradient(to right, var(--color-text-muted), transparent);
+}

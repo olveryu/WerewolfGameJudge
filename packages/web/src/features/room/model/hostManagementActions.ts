@@ -118,6 +118,7 @@ function hostKind(input: ConfirmableActionInput): RoomActionKind {
 
 /** Descriptor for a host action assembled outside the shared builders (game-specific flow actions). */
 export type RoomHostActionDescriptor = RoomActionKind & {
+  readonly drawing?: RoomHostAction['drawing'];
   readonly key: string;
   readonly label: string;
   readonly icon: RoomHostAction['icon'];

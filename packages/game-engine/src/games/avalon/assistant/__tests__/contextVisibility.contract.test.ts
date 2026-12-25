@@ -120,12 +120,29 @@ function expectedSight(state: AvalonState, seat: number): Sight {
   return sight;
 }
 
-function contextOf(state: AvalonState, seat: number): AvalonAssistantContext {
-  const view = projectAvalonStateForUser(state, seat === 0 ? 'host' : `u${seat}`);
+function contextOf(state: AvalonState, seat: number | null): AvalonAssistantContext {
+  const view = projectAvalonStateForUser(
+    state,
+    seat === null ? 'spectator' : seat === 0 ? 'host' : `u${seat}`,
+  );
   return avalonAssistantContextSchema.parse(buildAvalonAssistantContext(view));
 }
 
 describe('Avalon assistant context visibility', () => {
+  it('keeps night knowledge and lady results out of the spectator projection throughout play', () => {
+    for (const state of states) {
+      expect(contextOf(state, null)).toMatchObject({
+        phase: state.phase.kind,
+        mySeat: null,
+        myRole: null,
+        evilPeers: null,
+        merlinSees: null,
+        percivalSees: null,
+        myLadyResult: null,
+      });
+    }
+  });
+
   it('the fixture deals Oberon and Mordred and reaches every night step and a lady result', () => {
     expect(new Set(Object.values(roles))).toEqual(
       new Set(['merlin', 'percival', 'loyalServant', 'morgana', 'assassin', 'mordred', 'oberon']),

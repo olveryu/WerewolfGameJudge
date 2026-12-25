@@ -26,6 +26,8 @@ type ChipProps = KeyPressProps<() => void> & {
   readonly tone?: ChipTone;
   /** The icon's hue at rest and the pressed chip's colour, the resting chip neutral; see `ChipHue`. */
   readonly hue?: ChipHue;
+  /** Let the artwork identify the key, with a brush circle for the confirmed choice. */
+  readonly illustrated?: boolean;
   readonly disabled?: boolean;
   /**
    * `sm`: the 32px chip for a chip that shares a row with other content; its touch target stays
@@ -51,6 +53,7 @@ export function Chip({
   pressed,
   tone,
   hue,
+  illustrated,
   disabled,
   size,
   'aria-label': ariaLabel,
@@ -74,6 +77,7 @@ export function Chip({
       aria-label={ariaLabel}
       data-tone={tone}
       data-hue={hue}
+      data-illustrated={illustrated}
       data-size={size}
       data-testid={testId}
       disabled={press.disabled}

@@ -58,12 +58,12 @@ describe('Werewolf witch shared actions', () => {
 
   it('lists the choices flat in the action zone, with the poison live on the seats', async () => {
     const { view } = await mountBoardNightState(witchState(1), 9);
-    expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('2号被狼人袭击');
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(/今晚遇袭.*2号/);
     expect(view.getByTestId(TESTIDS.stepInteractionButton('antidote'))).toHaveTextContent(
       '对2号用解药',
     );
     expect(view.queryByTestId(TESTIDS.stepInteractionButton('poison'))).not.toBeInTheDocument();
-    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(/点座位.*毒/);
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent('点选座位使用毒药');
   });
 
   it('explains why self-save is unavailable while allowing poison', async () => {
@@ -103,7 +103,7 @@ describe('Werewolf witch shared actions', () => {
 
   it('shows a peaceful night and confirms skipping without using a potion', async () => {
     const { mock, view } = await mountBoardNightState(witchState(null), 9);
-    expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('昨夜平安夜');
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(/用药.*昨夜平安夜/);
     await pressStepAction(view, STEP_SKIP_ACTION_KEY);
     await harness.pressLastPrimary();
     expect(mock.dispatch.mock.calls[0]?.[0]).toMatchObject({

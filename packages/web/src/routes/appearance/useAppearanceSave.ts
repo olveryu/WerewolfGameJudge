@@ -1,4 +1,4 @@
-/** Appearance page writes: avatar upload, saving the draft, and equipping a seat pet. */
+/** Appearance page writes: avatar upload and saving the combined draft. */
 import type { PetSelection } from '@game-judge/game-engine/product/rewards';
 import { useEffect, useRef } from 'react';
 
@@ -7,7 +7,7 @@ import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { refreshSavedProfile } from '@/features/account/accountMutations';
 import { syncActiveRoomProfile } from '@/features/account/syncActiveRoomProfile';
 import type { ActiveRoomAccountSnapshot } from '@/features/room/model/RoomAccountCapability';
-import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import { getUserFacingMessage } from '@/utils/errorUtils';
 import { createLogger } from '@/utils/logger';
 
@@ -34,10 +34,6 @@ interface AppearanceSaveParams {
   readonly selectedSeatAnimation: Selection;
   readonly hasSelection: boolean;
   readonly customAvatarUrl: string | null;
-  readonly heroPetId: PetSelection;
-  readonly heroPetUnlocked: boolean;
-  readonly heroPetIsEquipped: boolean;
-  readonly heroPetOptionLabel: string;
   readonly updateProfile: (patch: AppearanceProfilePatch) => Promise<unknown>;
   readonly uploadAvatar: (file: File) => Promise<string>;
   readonly refreshUser: () => Promise<void>;
@@ -157,55 +153,9 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
     toast.info('未做更改');
   };
 
-  const handleEquipPet = async () => {
-    if (params.heroPetIsEquipped || !params.heroPetUnlocked) {
-      throw new Error('[FAIL-FAST] Equip pet requires an unlocked, unequipped pet');
-    }
-    const scope = beginTask();
-    try {
-      const value = params.heroPetId === 'none' ? '' : params.heroPetId;
-      await params.updateProfile({ equippedEffect: value });
-      if (!scope.isActive) return;
-      const isProfileRefreshed = await refreshSavedProfile(params.refreshUser);
-      if (!scope.isActive) return;
-      const roomSynced = await syncActiveRoomProfile(params.activeRoom, { revealEffect: value });
-      if (!scope.isActive) return;
-      if (!isProfileRefreshed) {
-        toast.warning('宠物已保存，资料刷新失败');
-      } else if (roomSynced) {
-        toast.success(
-          params.heroPetId === 'none' ? '已卸下宠物' : `已装备「${params.heroPetOptionLabel}」`,
-        );
-      } else {
-        toast.warning('宠物已保存，房间内同步失败');
-      }
-    } catch (error: unknown) {
-      if (!scope.isActive) return;
-      appearanceLog.error('Equip pet failed', {}, error);
-      showErrorToast('装备失败', getUserFacingMessage(error));
-    }
-  };
-
-  const handleEquipPetUnavailable = () => {
-    if (params.heroPetIsEquipped) {
-      if (!params.heroPetUnlocked) {
-        throw new Error('[FAIL-FAST] Equipped pet must be unlocked');
-      }
-      toast.info('已装备该宠物');
-      return;
-    }
-    if (!params.heroPetUnlocked) {
-      showNoticeToast('未解锁', '提升等级后随机解锁');
-      return;
-    }
-    throw new Error('[FAIL-FAST] Equip pet unavailable feedback requires a disabled action');
-  };
-
   return {
     handleUpload,
     handleConfirm,
     handleConfirmUnavailable,
-    handleEquipPet,
-    handleEquipPetUnavailable,
   };
 }

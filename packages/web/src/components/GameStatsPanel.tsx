@@ -2,8 +2,11 @@ import './GameStatsPanel.css';
 
 import { type ReactNode, useEffect } from 'react';
 
+import cup from '@/assets/journal/cup.svg';
+
 import { InkIcon, type InkIconName } from './InkIcon';
-import { InkSketch } from './InkSketch';
+import { InkWash } from './InkWash';
+import { reactionGifts } from './reactionGifts';
 import { PlacedHeading, SectionHeading } from './SectionHeading';
 import { Spinner } from './Spinner';
 
@@ -42,7 +45,7 @@ export function GameStatsRow({
 /** The caller owns the win rate's denominator and rounding. */
 export function GameStatsWinRate({
   value,
-  illustration = <InkSketch motif="trophy" />,
+  illustration = <InkWash src={cup} />,
 }: {
   readonly value: string;
   readonly illustration?: ReactNode;
@@ -85,29 +88,9 @@ export function GameStatsNote({ children }: { readonly children: ReactNode }) {
   return <p className="game-stats-note ink-aside">{children}</p>;
 }
 
-export function GameStatsReactionIcon({ kind }: { readonly kind: 'flower' | 'egg' | 'tomato' }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      {kind === 'flower' ? (
-        <>
-          <path d="M12 12v10m0-4c-4 0-6-2-6-4 4 0 6 2 6 4m0 1c4 0 6-2 6-4-4 0-6 2-6 4" />
-          <path d="M12 3c2-3 6 0 4 3 4-1 5 4 1 5 2 3-3 6-5 3-2 3-7 0-5-3-4-1-3-6 1-5-2-3 2-6 4-3Z" />
-          <circle cx="12" cy="8" r="2" />
-        </>
-      ) : kind === 'egg' ? (
-        <>
-          <path d="M12 2C8 2 4 11 4 15a8 7 0 0 0 16 0c0-4-4-13-8-13Z" />
-          <path d="M8 15c0 3 2 4 4 4" />
-        </>
-      ) : (
-        <>
-          <path d="M12 7c-12-5-15 15 0 15S24 2 12 7Z" />
-          <path d="m12 8-5-4 5 1 3-4v5l5 1-6 2-3 4" />
-          <path d="M6 13c-1 3 0 4 1 5" />
-        </>
-      )}
-    </svg>
-  );
+/** The same painted gift accompanies its count in statistics and in the final ranking. */
+export function GameStatsReactionIcon({ kind }: { readonly kind: keyof typeof reactionGifts }) {
+  return <InkWash src={reactionGifts[kind]} className="game-stats-gift" />;
 }
 
 export function GameStatsReactionTotals({

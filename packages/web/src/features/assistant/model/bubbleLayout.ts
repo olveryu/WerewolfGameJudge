@@ -25,7 +25,7 @@ export interface ScreenBounds {
   readonly safeLeft: number;
 }
 
-/** The spot before the user ever drags: bottom right, a margin inside the safe area. */
+/** Start and reset at the bottom right, inset from the safe area on both axes. */
 export function getDefaultPosition(screen: ScreenBounds): BubblePosition {
   return {
     x: screen.width - screen.safeRight - BUBBLE_SIZE - BUBBLE_MARGIN,

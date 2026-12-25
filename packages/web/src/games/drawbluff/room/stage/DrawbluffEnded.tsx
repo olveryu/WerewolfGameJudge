@@ -1,7 +1,9 @@
 import { ActionArt } from '@/components/ActionArt';
+import { InkWash } from '@/components/InkWash';
 import { NestedHeadings } from '@/components/SectionHeading';
-import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
+import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
 import type { DrawingReactionCounts } from '@/features/drawing/model/drawingReactions';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
@@ -20,14 +22,14 @@ export function DrawbluffEnded({
 }) {
   return (
     <section className="drawbluff-ended" data-testid={TESTIDS.drawbluffEnded}>
-      <RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />
+      <div className="drawbluff-cover">
+        <InkWash src={gameGuideCover('drawbluff')} className="drawbluff-landscape" />
+        <RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />
+      </div>
       <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={ranking} />
+        <DrawingReactionSummary kind="pictures" counts={reactionCounts} />
       </NestedHeadings>
-      <p className="drawbluff-ended-reactions">
-        <span className="drawbluff-ended-reactions-label">画作互动</span>
-        <DrawingReactionCountList counts={reactionCounts} look="labeled" />
-      </p>
     </section>
   );
 }

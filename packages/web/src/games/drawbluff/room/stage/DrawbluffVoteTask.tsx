@@ -105,8 +105,11 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
           <VoteGrid choices={props.choices} vote={props.vote} expired={expired} />
         ) : (
           <ul className="drawbluff-choice-list">
-            {props.choices.map((choice) => (
-              <li key={choice.id}>{choice.label}</li>
+            {props.choices.map((choice, index) => (
+              <li key={choice.id}>
+                <span className="drawbluff-ticket" aria-hidden data-number={index + 1} />
+                {choice.label}
+              </li>
             ))}
           </ul>
         )}
@@ -127,16 +130,18 @@ function VoteGrid({
   return (
     <DraftFieldset legend="选择真正的题目">
       <div className="drawbluff-choices">
-        {layoutVoteChoices(choices).map(({ choice, span }) => (
+        {layoutVoteChoices(choices).map(({ choice, span }, index) => (
           <div key={choice.id} className="drawbluff-choice-cell" data-width={span}>
             <Button
               variant="secondary"
+              cell="regular"
               fullWidth
               data-testid={TESTIDS.drawbluffVoteChoice}
               pressed={(vote.selected ?? vote.confirmed) === choice.id}
               disabled={expired || choice.isOwn}
               onClick={() => vote.onSelect(choice.id)}
             >
+              <span className="drawbluff-ticket" aria-hidden data-number={index + 1} />
               <span className="drawbluff-choice-label">
                 <span>{choice.label}</span>
                 {choice.isOwn && <span className="drawbluff-choice-own">你写的</span>}

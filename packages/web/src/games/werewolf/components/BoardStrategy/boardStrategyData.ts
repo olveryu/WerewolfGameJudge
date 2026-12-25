@@ -525,7 +525,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     difficulty: 3,
     recommendLevel: '进阶',
     tags: [],
-    oneLine: s`${'slacker'}首夜选榜样，与榜样同阵营，要从发言分站边`,
+    oneLine: s`${'slacker'}首夜选榜样，胜利条件与榜样相同，要从发言判断站边`,
     goodHeadline: s`先找狼，别轻信${'slacker'}`,
     goodStrategy: [
       s`优先找狼，同时留意${'slacker'}的发言`,
@@ -544,13 +544,13 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       roleId: 'slacker',
       headline: s`先藏身份，看榜样发言判站边`,
       items: [
-        s`${'slacker'}首夜选榜样时不知道对方身份，选定后与其同阵营`,
+        s`${'slacker'}首夜选择榜样，不知道对方的具体身份，胜利条件与榜样相同`,
         s`先别暴露自己是${'slacker'}，从榜样的发言判断自己站哪边`,
         s`关键轮次帮助自己的阵营获胜`,
       ],
     },
     firstNight: [s`${'slacker'}首夜选择榜样`, s`狼人首夜刀高配玩家`],
-    pitfalls: [s`好人误信${'slacker'}导致轮次落后`, s`${'slacker'}过早暴露阵营被投出`],
+    pitfalls: [s`好人误信${'slacker'}导致轮次落后`, s`${'slacker'}过早暴露榜样被投出`],
   },
 
   预女猎白野: {

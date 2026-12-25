@@ -1,5 +1,24 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
+import {
+  requireSeatPlayer,
+  type RoomSeatDataSource,
+  type RoomSeatPlayer,
+} from './RoomSeatDataSource';
+
+/** A public portrait for a disclosed seat, never the player's role or selection state. */
+export function publicSeatPortrait(source: RoomSeatDataSource, seat: number) {
+  return publicPlayerPortrait(requireSeatPlayer(source, seat));
+}
+
+/** Limit the public payload to the occupant and their optional avatar. */
+export function publicPlayerPortrait(player: RoomSeatPlayer) {
+  return {
+    occupant: player.occupant,
+    ...(player.avatarUrl === undefined ? {} : { avatarUrl: player.avatarUrl }),
+  };
+}
+
 /**
  * How a track space reads: settled for the good side (`success`) or the bad side (`fail`), the
  * one in play, or still ahead. The settled states fill the space with the side's tone (primary /
@@ -17,11 +36,12 @@ export interface RoomTrackDetail {
 
 /** One round space of a public track, e.g. a mission or a policy slot. */
 export interface RoomTrackCell {
+  readonly illustration?: string;
   readonly key: string;
   readonly state: RoomTrackCellState;
   /** The one value inside the circle: Avalon's team size, Hitler's slot number. */
   readonly value: string;
-  /** A rule fact under the circle (e.g. "需2败", "调查"), never the state; null when there is none. */
+  /** A rule or round label below the space; null when there is none. */
   readonly caption: string | null;
   /** The whole space for a screen reader, state included, e.g. "任务1，2人，失败". */
   readonly accessibleLabel: string;
@@ -52,6 +72,14 @@ export type RoomTrack = {
       readonly cells: readonly RoomTrackCell[];
     }
   | { readonly layout: 'dots'; readonly dots: readonly RoomTrackDot[]; readonly summary: string }
+  | {
+      readonly layout: 'lineup';
+      readonly illustration: string | null;
+      readonly positionsLabel?: string;
+      readonly leader: Pick<RoomSeatPlayer, 'occupant' | 'avatarUrl'>;
+      /** Public positions, not interactive seat targets. */
+      readonly positions: readonly { readonly key: string; readonly label: string | null }[];
+    }
 );
 
 /**
@@ -60,8 +88,18 @@ export type RoomTrack = {
  * seat selection replace its message line and hide its progress, keeping everything else.
  */
 export interface RoomBoardStatusModel {
+  readonly paper?: {
+    readonly kind: 'brief' | 'result' | 'plain';
+    readonly hint?: string;
+    readonly allPending?: string;
+    readonly landscape?: string;
+    readonly drawing?: 'lake' | 'sword';
+    readonly illustration?: string;
+    readonly verdict?: { readonly reason: string; readonly tone: 'good' | 'evil' };
+  };
   /** Null falls back to the shell's phase label. */
   readonly context: string | null;
+  readonly contextHeading?: string;
   readonly message: string | null;
   /** Submission count or its replacement once the reveal is scheduled. */
   readonly progress: string | { readonly deadlineAt: number } | null;

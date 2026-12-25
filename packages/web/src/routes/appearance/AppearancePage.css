@@ -33,8 +33,8 @@
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
-  gap: var(--space-small);
-  padding: var(--space-small) var(--space-screen-h);
+  gap: var(--space-micro);
+  padding: var(--space-medium) var(--space-screen-h) var(--space-micro);
 }
 
 .appearance-top > *,
@@ -43,14 +43,6 @@
   width: 100%;
   max-width: var(--size-max-content-width);
   margin-inline: auto;
-}
-
-.appearance-status {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  text-align: center;
 }
 
 .appearance-query-status {
@@ -69,12 +61,8 @@
   align-items: center;
   gap: var(--space-medium);
   padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-text-secondary);
-  outline: var(--border-width) solid var(--color-border);
-  outline-offset: calc(-1 * var(--space-tight));
-  background: var(--color-surface);
-  background-image: var(--surface-panel-texture);
-  box-shadow: var(--surface-panel-shadow);
+  min-block-size: 8.75rem;
+  background: var(--color-text-inverse-a20);
 }
 
 .appearance-hero-avatar {
@@ -82,8 +70,8 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--size-avatar-xl);
-  height: var(--size-avatar-xl);
+  width: 6.25rem;
+  aspect-ratio: 1;
 }
 
 .appearance-hero-text {
@@ -102,8 +90,8 @@
 .appearance-hero-name {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
   font-weight: var(--weight-semibold);
 }
 
@@ -112,6 +100,12 @@
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
+}
+
+.appearance-hero-item {
+  display: block;
+  color: var(--color-pine);
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
 }
 
 .appearance-hero-description {
@@ -124,20 +118,9 @@
   line-height: var(--line-secondary);
 }
 
-.appearance-hero-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-micro) var(--space-small);
-}
-
-.appearance-hero-title {
-  font-size: var(--font-title);
-  line-height: var(--line-title);
-  font-weight: var(--weight-bold);
-}
-
 .appearance-hero-rarity {
+  display: inline-block;
+  margin-inline-start: var(--space-small);
   color: var(--rarity-color);
   border: var(--border-width) solid currentColor;
   padding-inline: var(--space-tight);
@@ -147,25 +130,11 @@
   font-weight: var(--weight-semibold);
 }
 
-.appearance-hero-effect-icon {
-  display: flex;
-  color: var(--color-text-secondary);
-  font-size: var(--size-icon-xl);
-}
-
-.appearance-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-small);
-  margin-top: var(--space-tight);
-}
-
 .appearance-panel {
   flex: 1;
   min-height: 0;
-  /* The top padding also holds the selected cell's lift (up to --space-small on hover), so the
-   * scroller does not clip its border or its badge. */
-  padding: calc(var(--space-tight) + var(--space-small)) var(--space-screen-h) var(--space-large);
+  /* Allow the corner marks to extend above the first row without clipping. */
+  padding: var(--space-small) var(--space-screen-h) var(--space-large);
   overflow-y: auto;
 }
 
@@ -193,10 +162,9 @@
   min-width: 0;
   align-items: center;
   gap: var(--space-tight);
-  padding: var(--space-small);
-  border: var(--border-width-thick) solid transparent;
+  padding: var(--space-tight) 0 var(--space-small);
+  border-bottom: var(--border-width) solid var(--color-border-light);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-card-texture);
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
   user-select: none;
@@ -207,38 +175,21 @@
     translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
-  /* A rarity's glow and selected tint arrive inline as --rest-shadow / --rest-fill (rarityVisual.ts). */
-  --rest-fill: var(--color-surface);
-  --rest-ink: var(--color-text);
-  --rest-shadow: var(--surface-card-shadow);
+  --rest-fill: transparent;
+  --rest-ink: var(--rarity-color, var(--color-text));
+  --rest-shadow: none;
   --press-fill: var(--press-surface-text-fill);
   --press-ink: var(--press-surface-text-ink);
   --press-shadow: var(--surface-panel-shadow);
   --press-grey-muted: var(--press-surface-text-muted-grey);
+  --press-grey-secondary: var(--press-surface-text-secondary-grey);
   --press-depth: var(--space-tight);
   --press-hover-lift: var(--space-micro);
 }
 
-/* The paper edge belongs to the card, never to the portrait or its equipment. */
-.appearance-cell::after {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--border-width-thick));
-  background: var(--color-text-secondary);
-  mask: var(--ink-square);
-  pointer-events: none;
-}
-
-/* Picked: raised at rest; a press brings it back level, a hover lifts it further. */
+/* Keep the circled check above adjacent frame art but below the live scene. */
 [aria-pressed='true'] > .appearance-cell {
-  --rest-lift: calc(-1 * var(--space-tight));
-  --press-hover-lift: var(--space-tight);
   z-index: var(--layer-appearance-cell-lifted);
-  border-color: var(--color-primary);
-}
-
-.appearance-cell[data-active='true'] {
-  border-color: var(--color-seal);
 }
 
 .appearance-cell-thumb {
@@ -258,14 +209,14 @@
   justify-content: center;
 }
 
-/* A locked item is dimmed, as in the previous client (a pet's icon greys instead). */
-.appearance-cell-thumb[data-locked='true'] > :not(.appearance-cell-icon) {
-  opacity: 0.4;
+.appearance-cell-thumb[data-locked='true'] > * {
+  filter: grayscale(1);
+  opacity: 0.12;
 }
 
-/* Room for a still's artwork past the tile's edge (a frame's overflow), so it stays off the caption. */
-.appearance-cell-thumb[data-inset='true'] {
-  padding: var(--space-small);
+/* Fit the whole illustration, including the different frame and effect bleeds. */
+.appearance-cell-thumb > span > .reward-still {
+  width: calc(100% / (1 + 2 * var(--reward-still-bleed)));
 }
 
 .appearance-cell-thumb > .appearance-cell-upload {
@@ -288,10 +239,6 @@
   font-size: var(--size-icon-xl);
 }
 
-.appearance-cell-icon[data-locked='false'] {
-  color: var(--color-text);
-}
-
 .appearance-cell-name-style {
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -301,59 +248,65 @@
 }
 
 .appearance-cell-caption {
+  font-family: var(--font-family-print);
   position: relative;
   max-width: 100%;
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .appearance-cell-caption[data-locked='true'] {
-  color: var(--_press-muted-ink, var(--color-text-muted));
+  font: var(--font-secondary) / var(--line-secondary) var(--font-family-system);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+}
+
+.appearance-cell-equipped,
+.appearance-cell-check,
+.appearance-cell-lock {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: var(--layer-badge);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
 }
 
 .appearance-cell-lock {
-  position: absolute;
-  top: var(--space-tight);
-  right: var(--space-tight);
-  z-index: var(--layer-badge);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-badge-md);
-  height: var(--size-badge-md);
-  border-radius: var(--radius-tight);
-  font-size: var(--font-secondary);
-  background: var(--color-overlay);
-  color: var(--color-text-inverse);
+  font-size: var(--size-icon-md);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
 }
 
 .appearance-cell-check {
-  display: inline-flex;
-  max-inline-size: 100%;
-  overflow-wrap: anywhere;
-  z-index: var(--layer-badge);
-  align-items: center;
-  gap: var(--space-micro);
-  min-height: var(--size-badge-md);
-  padding-inline: var(--space-tight);
+  width: calc(var(--size-icon-lg) + var(--space-tight));
+  aspect-ratio: 1;
+  font-size: var(--size-icon-md);
+  border-radius: var(--radius-round);
+  background: var(--color-background);
+  color: var(--color-seal);
+}
+
+.appearance-cell-check::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: var(--ink-ring);
+  background: currentColor;
+  pointer-events: none;
+}
+
+.appearance-cell-equipped {
+  inset-inline: var(--space-micro) auto;
+  padding: var(--space-micro) var(--space-tight);
   border-radius: var(--radius-tight);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font: var(--font-secondary) / var(--line-secondary) var(--font-family-print);
   color: var(--color-text-inverse);
+  background: var(--color-seal);
   outline: var(--border-width) solid currentColor;
   outline-offset: calc(-1 * var(--space-micro));
-  padding-block: var(--space-micro);
-}
-
-.appearance-cell-check[data-state='selected'] {
-  background: var(--color-primary);
-}
-
-.appearance-cell-check[data-state='active'] {
-  background: var(--color-seal);
-  rotate: 4deg;
+  rotate: -4deg;
 }
 
 .appearance-footer {

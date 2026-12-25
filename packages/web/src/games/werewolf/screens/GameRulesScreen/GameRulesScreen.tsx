@@ -134,6 +134,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <KeyGroupProvider group={keys}>
         <PanelSubpage
           title="游戏规则"
+          pageTitle
           // Back keeps the rule edits (they live in the flow, counted by the panel's own
           // `unsavedChanges`); only the save in flight holds the step and the whole panel.
           unsavedChanges={{ isDirty: false, isSubmitting: keys.holds('any') }}

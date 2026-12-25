@@ -34,6 +34,7 @@ function describeSeat(model: RoomSeatViewModel, actionLabel: string | null): str
       ? `${formatRoomSeat(seat)}座位`
       : `${formatRoomSeat(seat)}座位 ${player.displayName}`,
     actionLabel,
+    model.isSelf && player !== null ? '我的座位' : null,
     model.isHost ? '房主' : null,
     model.highlight === 'controlled' ? '代控中' : null,
     model.highlight === 'danger' ? '红框标记' : null,
@@ -145,6 +146,7 @@ function RoomSeatTileComponent({
             data-testid={TESTIDS.seatTilePressable(seat)}
             data-empty={player === null}
             data-framed={wearsFrame(residents)}
+            data-mine={isMySeat}
             data-highlight={model.highlight}
             data-leads={indicators?.markers.some((marker) => marker.tone === 'lead') === true}
             data-inert={isBoardDisabled || model.disabledReason !== undefined}
@@ -167,9 +169,12 @@ function RoomSeatTileComponent({
             }}
           >
             {player === null ? (
-              <span className="seat-empty-mark" aria-hidden>
-                {actionLabel ?? '+'}
-              </span>
+              actionLabel !== null && (
+                <InkIcon
+                  className="seat-empty-mark"
+                  name={emptySeatAction === 'take' ? 'plus' : 'swap'}
+                />
+              )
             ) : (
               <span className="seat-avatar-stage" data-entrance={hasEntrance} aria-hidden>
                 {hasEntrance && <span ref={ghostHostRef} className="seat-avatar-ghosts" />}
@@ -183,6 +188,7 @@ function RoomSeatTileComponent({
               </span>
             )}
             {!framed && <span className="seat-ink-edge" aria-hidden />}
+            {model.selectionMark === 'seal' && <span className="seat-target-seal" aria-hidden />}
             {model.isStatusEmphasized && player !== null && (
               <span
                 className={
@@ -213,9 +219,9 @@ function RoomSeatTileComponent({
           >
             {seat + 1}
           </span>
-          {player !== null && (model.isHost || isMySeat) && (
-            <span className="seat-stamp" data-mine={isMySeat} aria-hidden>
-              {model.isHost ? '主' : '我'}
+          {player !== null && model.isHost && (
+            <span className="seat-stamp" aria-hidden>
+              主
             </span>
           )}
         </div>
@@ -249,13 +255,9 @@ function RoomSeatTileComponent({
             </div>
           )}
           {unavailableReason !== undefined && (
-            <div
-              id={unavailableReasonId}
-              className="seat-selection-reason"
-              data-testid={TESTIDS.seatSelectionReason(seat)}
-            >
+            <span hidden id={unavailableReasonId} data-testid={TESTIDS.seatSelectionReason(seat)}>
               {unavailableReason}
-            </div>
+            </span>
           )}
         </div>
       )}

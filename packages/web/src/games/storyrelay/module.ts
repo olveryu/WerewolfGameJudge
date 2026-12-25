@@ -14,6 +14,7 @@ import { isRelayFieldVisible } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
+import { storyrelayAssistant } from './assistant';
 import { storyRelayHome } from './home';
 import {
   parseStoryRelayConfigRouteParams,
@@ -30,6 +31,7 @@ export const createStoryRelayClientModule = defineClientGameModule<
   StoryRelayCommand
 >({
   gameType: 'storyrelay',
+  assistant: storyrelayAssistant,
   home: storyRelayHome.mode,
   stateCodec: roomViewDecoder(STORY_RELAY_STATE_CODEC, projectStoryRelayStateForUser),
   navigation: storyRelayGameNavigation,

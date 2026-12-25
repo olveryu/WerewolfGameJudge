@@ -96,6 +96,7 @@ function ConnectionStatusBarComponent({
   return (
     <div
       className="connection-bar"
+      data-pending={isAnimating}
       role="status"
       data-testid={isLive ? TESTIDS.connectionPendingContainer : TESTIDS.connectionStatusContainer}
     >
@@ -105,7 +106,7 @@ function ConnectionStatusBarComponent({
       </span>
       {isAnimating && (
         <div className="connection-bar-progress">
-          <IndeterminateProgressBar tone="error" />
+          <IndeterminateProgressBar />
         </div>
       )}
     </div>

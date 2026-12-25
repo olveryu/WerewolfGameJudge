@@ -46,18 +46,20 @@ type RoomTaskFrameProps = {
   readonly header: ReactNode;
   /** Shrinking body: task content that yields space to the keyboard first. */
   readonly children: ReactNode;
+  /** Pinned primary action or input, independent of the tools attached to a canvas. */
+  readonly footer: ReactNode;
   readonly testId?: string;
   /** `wide`: a wider side inset where the task's content reads as cards or text. */
   readonly inset?: 'regular' | 'wide';
 } & (
-  | { readonly body?: 'content'; readonly maxWidth?: number; readonly footer: ReactNode }
-  | { readonly body: 'canvas'; readonly footer: ReactNode }
+  | { readonly body?: 'content'; readonly maxWidth?: number; readonly tools?: never }
+  | { readonly body: 'canvas'; readonly tools: ReactNode }
   | {
       readonly body: 'canvas';
-      /** Show details beside the canvas or give the footer their compact entry, never both. */
+      /** Show details beside the canvas or give its tools their compact entry, never both. */
       readonly aside: ReactNode;
       readonly entry: ReactNode;
-      readonly footer: (entry: ReactNode) => ReactNode;
+      readonly tools: (entry: ReactNode) => ReactNode;
     }
 );
 
@@ -153,7 +155,7 @@ export function RoomTaskFrame(props: RoomTaskFrameProps) {
   const arrangement = useRoomArrangement(viewportRef, props.body === 'canvas');
   const isSplit = arrangement === 'split';
   const aside = isSplit && 'aside' in props ? props.aside : null;
-  const footer = 'aside' in props ? props.footer(isSplit ? null : props.entry) : props.footer;
+  const tools = 'aside' in props ? props.tools(isSplit ? null : props.entry) : props.tools;
   const bodyRef = useRef<HTMLDivElement>(null);
   const keyboardInset = useKeyboardInset(viewportRef);
   const [hasEditableFocus, setHasEditableFocus] = useState(false);
@@ -198,9 +200,10 @@ export function RoomTaskFrame(props: RoomTaskFrameProps) {
                 {aside}
               </div>
             )}
-            {footer !== null && (
+            {(props.body === 'canvas' || props.footer !== null) && (
               <div className="room-task-frame-footer" data-testid={TESTIDS.roomTaskFrameFooter}>
-                {footer}
+                {props.body === 'canvas' && <div className="room-task-frame-tools">{tools}</div>}
+                {props.footer}
               </div>
             )}
           </RoomTaskKeyboardContext>

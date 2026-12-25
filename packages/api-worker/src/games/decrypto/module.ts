@@ -7,6 +7,7 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { decryptoAssistantRoute } from './assistant';
 import { decryptoEffectSchema, handleDecryptoEffect } from './effects';
 import { getDecryptoPublicUserStats } from './publicUserStats';
 import {
@@ -29,6 +30,7 @@ export const decryptoWorkerModule = defineWorkerGameModule({
   parsePublicUserStats: parseDecryptoPublicStats,
   getPublicUserStats: getDecryptoPublicUserStats,
   httpRoutes: [
+    decryptoAssistantRoute,
     {
       path: '/api/games/decrypto/rooms',
       router: decryptoWordRoutes,

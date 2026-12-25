@@ -10,12 +10,6 @@
   position: sticky;
   top: 0;
   z-index: var(--layer-raised);
-  display: grid;
-  grid-template-columns:
-    minmax(var(--size-min-touch-target), 1fr) auto
-    minmax(var(--size-min-touch-target), 1fr);
-  align-items: center;
-  padding-inline: var(--space-small);
 }
 
 .screen-header[data-tone='admin'] {
@@ -25,30 +19,8 @@
   box-shadow: none;
 }
 
-.screen-header-title {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  font-family: var(--font-family-print);
-  font-synthesis: none;
-  margin: 0;
-  font-size: var(--font-heading);
-  line-height: var(--line-heading);
-  font-weight: var(--weight-semibold);
-  text-align: center;
-}
-
 .screen-header[data-tone='admin'] .screen-header-title {
   font-size: var(--font-title);
   line-height: var(--line-title);
   color: var(--color-text);
-}
-
-.screen-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  min-inline-size: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-small);
 }

@@ -16,6 +16,7 @@ interface ReactionParticle {
 }
 
 export interface DrawingReactionAnimation extends DrawingReactionMessage {
+  readonly image: HTMLImageElement;
   readonly startedAt: number;
   readonly particles: readonly ReactionParticle[];
 }
@@ -37,7 +38,7 @@ function ellipse(
 
 function paintGift(
   context: CanvasRenderingContext2D,
-  kind: DrawingReaction,
+  image: HTMLImageElement,
   x: number,
   y: number,
   size: number,
@@ -46,63 +47,9 @@ function paintGift(
   context.save();
   context.translate(x, y);
   context.rotate(rotation);
-  context.scale(size / 64, size / 64);
-  if (kind === 'tomato') {
-    ellipse(context, 0, 3, 26, 23, palette.tomato);
-    ellipse(context, -8, -4, 12, 14, palette.tomatoLight);
-    ellipse(context, -11, -9, 5, 3, palette.tomatoHighlight, -0.5);
-    for (let leaf = 0; leaf < 5; leaf += 1) {
-      const angle = (leaf / 5) * Math.PI * 2;
-      ellipse(
-        context,
-        Math.cos(angle) * 9,
-        -17 + Math.sin(angle) * 5,
-        11,
-        3.5,
-        palette.leaf,
-        angle,
-      );
-    }
-    context.strokeStyle = palette.stem;
-    context.lineWidth = 3;
-    context.beginPath();
-    context.moveTo(0, -17);
-    context.quadraticCurveTo(-3, -26, 5, -29);
-    context.stroke();
-  } else if (kind === 'egg') {
-    context.beginPath();
-    context.moveTo(0, -29);
-    context.bezierCurveTo(22, -29, 33, 18, 17, 26);
-    context.bezierCurveTo(-5, 40, -33, 23, -22, -2);
-    context.bezierCurveTo(-16, -18, -9, -29, 0, -29);
-    context.fillStyle = palette.shell;
-    context.fill();
-    ellipse(context, -5, -4, 14, 21, palette.shellLight, 0.15);
-    ellipse(context, -10, -11, 4, 9, palette.shellHighlight, 0.25);
-  } else {
-    context.strokeStyle = palette.flowerStem;
-    context.lineWidth = 4;
-    context.beginPath();
-    context.moveTo(0, -3);
-    context.quadraticCurveTo(-6, 12, 2, 30);
-    context.stroke();
-    ellipse(context, 10, 15, 11, 4, palette.flowerLeaf, -0.55);
-    ellipse(context, -8, 21, 10, 4, palette.flowerStem, 0.55);
-    for (let petal = 0; petal < 7; petal += 1) {
-      const angle = (petal / 7) * Math.PI * 2;
-      ellipse(
-        context,
-        Math.cos(angle) * 13,
-        -12 + Math.sin(angle) * 13,
-        11,
-        7,
-        petal % 2 ? palette.petalLight : palette.petal,
-        angle,
-      );
-    }
-    ellipse(context, 0, -12, 8, 8, palette.pollen);
-    ellipse(context, -2, -14, 3, 3, palette.pollenHighlight);
-  }
+  const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+  context.scale(scale, scale);
+  context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
   context.restore();
 }
 
@@ -117,9 +64,7 @@ function paintImpact(
   context.save();
   context.globalAlpha = fade;
   if (kind === 'flower') {
-    paintGift(context, kind, -24, 4, 82 * bloom, -0.35);
-    paintGift(context, kind, 18, -5, 94 * bloom, 0.3);
-    paintGift(context, kind, 0, -18, 102 * bloom);
+    paintGift(context, animation.image, 0, 0, 138 * bloom);
   } else {
     context.save();
     context.scale(bloom, bloom);
@@ -202,7 +147,7 @@ export function paintDrawingReaction(
   const targetX = width * (kind === 'flower' ? 0.5 : kind === 'egg' ? 0.45 : 0.62);
   const targetY = height * 0.48;
   if (reducedMotion) {
-    paintGift(context, kind, targetX, targetY, 76);
+    paintGift(context, animation.image, targetX, targetY, Math.min(96, width, height));
   } else if (elapsed < 650) {
     const progress = elapsed / 650;
     const startX = width * 0.16;
@@ -212,7 +157,7 @@ export function paintDrawingReaction(
       startY +
       (targetY - startY) * progress -
       Math.sin(progress * Math.PI) * Math.min(100, height * 0.3);
-    paintGift(context, kind, x, y, 42 + progress * 28, progress * 5);
+    paintGift(context, animation.image, x, y, 52 + progress * 36, progress * 5);
   } else {
     context.save();
     context.translate(targetX, targetY);

@@ -6,11 +6,17 @@
  * `currentAllowedSeats`; the caller mounts this only while it is open, so every opening starts
  * from the authoritative set and later room snapshots never overwrite the draft.
  */
+import './EndPickIntro.css';
+
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 
+import lock from '@/assets/journal/lock.webp';
+import { InkWash } from '@/components/InkWash';
 import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
+import { publicSeatPortrait } from '@/features/room/model/RoomBoardStatus';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
 interface SeatInfo {
@@ -20,6 +26,7 @@ interface SeatInfo {
 }
 
 export function ShareReviewModal({
+  source,
   open,
   onExitComplete,
   seats,
@@ -28,6 +35,7 @@ export function ShareReviewModal({
   onClose,
 }: {
   readonly open: boolean;
+  readonly source?: RoomSeatDataSource;
   /** After the exit has played (`useOverlayContent`). */
   readonly onExitComplete?: () => void;
   readonly seats: readonly SeatInfo[];
@@ -45,20 +53,28 @@ export function ShareReviewModal({
 
   return (
     <RoomPlayerPickDialog
+      compactRows
       open={open}
       onExitComplete={onExitComplete}
       title="授权查看本局复盘"
-      hint="选择可以查看「本局复盘」的玩家"
+      intro={
+        <div className="end-pick-intro">
+          <InkWash src={lock} />
+          <span>选择可以查看「本局复盘」的玩家</span>
+        </div>
+      }
       mode={{ kind: 'any' }}
       initialSelection={initialSelection}
       players={seats.map(({ seat, displayName }) => ({
         seat,
+        displayName,
+        portrait: source && publicSeatPortrait(source, seat),
         label: `${formatSeat(seat)} ${displayName}`,
         tag: null,
         isPreselected: false,
         disabledReason: null,
       }))}
-      confirmLabel={(picked) => `确认${picked > 0 ? `（${picked}人）` : ''}`}
+      confirmLabel="确认"
       confirmKey={(picked) => confirmKey([...picked].sort((a, b) => a - b))}
       onClose={onClose}
       testIds={{

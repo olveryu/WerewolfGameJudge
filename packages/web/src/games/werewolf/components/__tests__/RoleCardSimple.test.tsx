@@ -32,7 +32,7 @@ let unregisterAssistant: (() => void) | null = null;
 
 function mountWerewolfAssistant(listener: (request: AssistantBridgeAsk) => void): void {
   act(() => {
-    unregisterAssistant = registerAssistantBridge('werewolf', listener);
+    unregisterAssistant = registerAssistantBridge('werewolf', listener, vi.fn());
   });
 }
 

@@ -6,9 +6,9 @@ import { useState } from 'react';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
-import IconChevronDown from '~icons/ion/chevron-down';
 
 export const SUBMISSION_STATUS_LABELS = {
   pending: '待启动审核',
@@ -52,7 +52,7 @@ export function WordChoiceFilter({
         onClick={() => setOpen(true)}
       >
         <span className="admin-filter-value">{current?.label ?? value}</span>
-        <IconChevronDown aria-hidden />
+        <InkIcon name="down" />
       </Button>
       <PickerSheet
         open={open}

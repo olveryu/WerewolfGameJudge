@@ -4,18 +4,21 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, use, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
+import album from '@/assets/journal/album.webp';
+import tide from '@/assets/journal/sea.svg';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { getRarityGlow } from '@/config/rarityVisual';
+import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { ownUnlockedItems, useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
@@ -25,10 +28,8 @@ import {
   CosmeticTabList,
   parseCosmeticTab,
   type RarityFilter,
-  RarityFilterBar,
   REWARD_TYPE_OF_COSMETIC_TAB,
 } from '@/features/product/components/CosmeticTabs';
-import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import {
   RewardStill,
   type StillReward,
@@ -87,7 +88,7 @@ function UnlockThumb({ item, index, content }: ThumbProps & { readonly content: 
     case 'text':
       return (
         <span className="unlocks-thumb unlocks-thumb-text" data-locked={!item.unlocked}>
-          <NameStyleText styleId={item.id}>{item.displayName}</NameStyleText>
+          {item.unlocked ? <NameStyleText styleId={item.id}>松月</NameStyleText> : '墨'}
         </span>
       );
     case 'still':
@@ -108,25 +109,33 @@ function UnlockCell(props: ThumbProps) {
   const holdsAvatar =
     content.kind === 'avatar' || (content.kind === 'still' && content.reward.kind === 'frame');
   return (
-    <li className="unlocks-cell" aria-label={item.unlocked ? item.displayName : '未解锁'}>
+    <li
+      className="unlocks-cell"
+      aria-label={item.unlocked ? item.displayName : '未解锁'}
+      aria-description={item.unlocked ? RARITY_VISUAL[item.rarity].label : undefined}
+    >
       <span
         className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
-        data-locked={!item.unlocked}
-        style={{ '--rest-shadow': item.unlocked ? getRarityGlow(item.rarity) : undefined }}
+        data-kind={content.kind}
+        aria-hidden
       >
-        {item.unlocked && <RarityCellBg rarity={item.rarity} />}
         <UnlockThumb {...props} content={content} />
-        <span className="unlocks-cell-badge" data-locked={!item.unlocked} aria-hidden>
-          {item.unlocked ? <InkIcon name="check" /> : <InkIcon name="lock" />}
-        </span>
       </span>
-      <span className="unlocks-cell-name" data-locked={!item.unlocked} aria-hidden>
+      <span
+        className="unlocks-cell-name"
+        data-locked={!item.unlocked}
+        aria-hidden
+        style={{ '--rarity-color': item.unlocked ? RARITY_VISUAL[item.rarity].color : undefined }}
+      >
         {tab === 'nameStyle' && item.unlocked ? (
           <NameStyleText styleId={item.id}>{item.displayName}</NameStyleText>
         ) : item.unlocked ? (
           item.displayName
         ) : (
-          '???'
+          <>
+            <InkIcon name="lock" />
+            未解锁
+          </>
         )}
       </span>
     </li>
@@ -142,30 +151,21 @@ function SummaryCard({
 }) {
   const { unlockedCount, totalCount, percent } = summarizeProgress(items);
   return (
-    <div className="unlocks-summary">
-      <div className="unlocks-summary-ring">
-        <span>
-          <span className="unlocks-summary-count">{unlockedCount}</span>
-          <span className="unlocks-summary-total">/{totalCount}</span>
-        </span>
-      </div>
+    <div className="unlocks-summary ink-scene">
+      <InkWash src={tide} className="ink-landscape" />
+      <InkWash src={album} className="unlocks-album" />
       <div className="unlocks-summary-body">
-        <PlacedHeading className="unlocks-summary-title">
-          {isViewer ? 'TA的收藏' : '收藏进度'}
-        </PlacedHeading>
-        <div
-          className="unlocks-summary-bar"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-label="收集进度"
-        >
-          <span className="unlocks-summary-fill" style={{ width: `${percent}%` }} />
-        </div>
+        <span className="unlocks-summary-owner">{isViewer ? 'TA 的藏册' : '我的藏册'}</span>
+        <PlacedHeading className="unlocks-summary-title">收藏进度</PlacedHeading>
         <p className="unlocks-summary-subtitle">
-          {isViewer ? `已收集 ${percent}%` : `已收集 ${percent}%，继续游玩解锁更多`}
+          {unlockedCount === totalCount ? '本类已集齐' : '已收集'} · {percent}%
         </p>
+      </div>
+      <div className="unlocks-summary-meter">
+        <progress className="unlocks-summary-bar" max={100} value={percent} aria-label="收集进度" />
+        <span className="unlocks-summary-ring">
+          {unlockedCount}/{totalCount}
+        </span>
       </div>
     </div>
   );
@@ -192,10 +192,9 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
       <div className="unlocks-scroll">
         <Tabs value={activeTab} onValueChange={(value) => changeTab(parseCosmeticTab(value))}>
           <SummaryCard items={items} isViewer={isViewer} />
-          <CosmeticTabList />
-          <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
+          <CosmeticTabList activeTab={activeTab} value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
-            <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`} data-spacing="captioned">
+            <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`}>
               {filterUnlockItems(items, rarityFilter).map((item, index) => (
                 <UnlockCell key={item.id} item={item} tab={activeTab} index={index} />
               ))}

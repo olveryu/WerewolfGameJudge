@@ -12,6 +12,7 @@ import {
 
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 
+import { SECRETHITLER_PHASE_LABELS } from '../room/secrethitlerPresentation';
 import { generateSecrethitlerQuickQuestions } from './quickQuestions';
 
 function buildContext(state: SecrethitlerView, userId: string): SecrethitlerAssistantContext {
@@ -24,6 +25,7 @@ export const secrethitlerAssistant: GameAssistant<SecrethitlerView, Secrethitler
   {
     title: '秘密希特勒助手',
     greeting: '可以问我规则、法案和身份推理的思路等',
+    phaseLabel: (state) => SECRETHITLER_PHASE_LABELS[state.phase.kind],
     isSeated: (state, userId) => state.userId === userId && state.model.mySeat !== null,
     buildContext,
     quickQuestions: (state, userId) =>

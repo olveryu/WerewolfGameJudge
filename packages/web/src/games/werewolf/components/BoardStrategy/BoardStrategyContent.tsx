@@ -7,14 +7,20 @@
 import './BoardStrategy.css';
 
 import {
+  Faction,
   getPresetBoard,
   getRoleCard,
+  isWolfRole,
   type PresetName,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
+import { useState } from 'react';
 
+import forest from '@/assets/game-art/werewolf.webp';
+import book from '@/assets/journal/book.webp';
 import { Disclosure, type DisclosureTone } from '@/components/Disclosure';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { RolePortrait } from '@/components/RolePortrait';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
@@ -78,72 +84,122 @@ function StrategyCopy({ line }: { readonly line: StrategyLine }) {
   );
 }
 
-function StrategyList({ items }: { readonly items: readonly StrategyLine[] }) {
+function strategyHeader(label: string, gist: string, tone: DisclosureTone, role?: RoleId) {
+  return function header(open: boolean) {
+    return (
+      <span className="board-strategy-side" data-side={tone} data-open={open}>
+        {role ? (
+          <RolePortrait image={getRolePortrait(role)} size="lg" />
+        ) : (
+          <InkWash src={book} className="board-strategy-book" />
+        )}
+        <span className="board-strategy-summary">
+          <strong>{label}</strong>
+          {gist}
+        </span>
+        <InkIcon name={open ? 'up' : 'down'} />
+      </span>
+    );
+  };
+}
+
+function StrategyList({
+  items,
+  tone = 'good',
+}: {
+  readonly items: readonly StrategyLine[];
+  readonly tone?: DisclosureTone;
+}) {
   return (
-    <ul className="ink-ticks" role="list">
-      {items.map((item) => (
+    <ol className="board-strategy-points" data-side={tone} role="list">
+      {items.map((item, index) => (
         <li key={item.text}>
+          <span className="board-strategy-number" aria-hidden>
+            {index + 1}
+          </span>
           <span>
             <StrategyCopy line={item} />
           </span>
         </li>
       ))}
-    </ul>
+    </ol>
   );
 }
 
-export function BoardStrategyContent({ boardName }: { readonly boardName: PresetName }) {
+export function BoardStrategyContent({
+  boardName,
+  onExpand,
+}: {
+  readonly boardName: PresetName;
+  readonly onExpand?: () => void;
+}) {
   const data = BOARD_STRATEGY[boardName];
+  const [openSections, setOpenSections] = useState<Readonly<Record<string, boolean>>>({});
+  function section(key: string) {
+    return {
+      open: openSections[key] === true,
+      onOpenChange(open: boolean) {
+        setOpenSections((current) => ({ ...current, [key]: open }));
+        if (open) onExpand?.();
+      },
+    };
+  }
   const roles = [...new Set(getPresetBoard(boardName).roles)];
-  const leadRoles = [
-    ...new Set([
-      ...data.oneLine.roleIds,
-      ...roles.filter((role) => role === 'wolf'),
-      ...data.goodHeadline.roleIds,
-      ...data.wolfHeadline.roleIds,
-    ]),
-  ].slice(0, 2);
+  const leadRoles = new Map([
+    ['good', roles.find((role) => !isWolfRole(role) && getRoleCard(role).faction === Faction.God)],
+    ['wolf', roles.find(isWolfRole)],
+  ]);
   return (
     <div className="board-strategy">
-      <div className="board-strategy-meta-row">
-        <span className="board-strategy-meta-chip">难度 {data.difficulty}/5</span>
-        <span className="board-strategy-meta-chip">{data.recommendLevel}</span>
-        {data.tags.map((tag) => (
-          <span key={tag} className="board-strategy-tag">
-            {tag}
-          </span>
-        ))}
-      </div>
-
-      <div className="ink-note board-strategy-lead">
-        <div>
-          <PlacedHeading className="ink-underline board-strategy-title">对局要点</PlacedHeading>
-          <p className="board-strategy-one-line">
-            <StrategyCopy line={data.oneLine} />
-          </p>
+      <div className="board-strategy-cover">
+        <InkWash src={forest} className="board-strategy-forest" />
+        <div className="board-strategy-meta-row">
+          <span className="board-strategy-meta-chip">难度 {data.difficulty}/5</span>
+          <span className="board-strategy-meta-chip">{data.recommendLevel}</span>
+          {data.tags.map((tag) => (
+            <span key={tag} className="board-strategy-tag">
+              {tag}
+            </span>
+          ))}
         </div>
-        {leadRoles.length > 0 && (
-          <div className="board-strategy-portraits">
-            {leadRoles.map((role) => (
-              <RolePortrait key={role} image={getRolePortrait(role)} size="lg" />
-            ))}
+
+        <div className="board-strategy-lead">
+          <div>
+            <PlacedHeading className="board-strategy-title">对局要点</PlacedHeading>
+            <p className="board-strategy-one-line">
+              <StrategyCopy line={data.oneLine} />
+            </p>
           </div>
-        )}
+        </div>
       </div>
 
       <div className="board-strategy-folds" role="group" aria-label="各方要点">
         {buildSides(data).map((side) => (
           <Disclosure
             key={side.key}
-            variant="ruled"
-            label={side.label}
-            gist={side.headline.text}
-            tone={side.tone}
+            variant="header"
+            customMarker
+            {...section(side.key)}
+            testId={null}
+            name={null}
+            header={strategyHeader(
+              side.label,
+              side.headline.text,
+              side.tone,
+              leadRoles.get(side.key),
+            )}
           >
-            <StrategyList items={side.items} />
+            <StrategyList items={side.items} tone={side.tone} />
           </Disclosure>
         ))}
-        <Disclosure variant="ruled" label="更多" gist={null} tone="neutral">
+        <Disclosure
+          variant="header"
+          customMarker
+          {...section('more')}
+          testId={null}
+          name={null}
+          header={strategyHeader('更多', '首夜关键决策 · 常见翻车 · 本板角色规则', 'neutral')}
+        >
           <section className="board-strategy-more">
             <PlacedHeading className="board-strategy-more-title">
               <InkIcon name="moon" />
@@ -176,7 +232,12 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: Preset
                   const card = getRoleCard(id);
                   return (
                     <div key={id}>
-                      <dt className="ink-circle">{card.displayName}</dt>
+                      <dt>
+                        <span className="board-strategy-portrait">
+                          <RolePortrait image={getRolePortrait(id)} size="fill" />
+                        </span>
+                        {card.displayName}
+                      </dt>
                       <dd>{card.description}</dd>
                     </div>
                   );

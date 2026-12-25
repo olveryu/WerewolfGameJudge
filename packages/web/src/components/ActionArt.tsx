@@ -1,3 +1,5 @@
+import journalBook from '@/assets/journal/book.webp';
+
 const drawings = {
   eye: (
     <>
@@ -339,6 +341,18 @@ const drawings = {
       />
       <path d="M38 53V60M62 53V60" stroke="#fff6dc" fill="none" strokeWidth="4" />
       <path d="M44 75Q50 79 56 75" stroke="#252821" fill="none" strokeWidth="2" />
+    </>
+  ),
+  crossedBook: (
+    <>
+      <image href={journalBook} crossOrigin="anonymous" width="65" height="65" />
+      <path
+        d="M-3.9 31.4H68.9"
+        transform="rotate(-39 32.5 31.4)"
+        stroke="#ad3d2b"
+        strokeWidth="3"
+        strokeLinecap="butt"
+      />
     </>
   ),
   book: (
@@ -689,11 +703,12 @@ export function ActionArt({
   return (
     <svg
       className={className}
-      viewBox="0 0 100 100"
+      viewBox={name === 'crossedBook' ? '4.5 0 56 65' : '0 0 100 100'}
+      overflow={name === 'crossedBook' ? 'visible' : undefined}
       aria-hidden="true"
       focusable="false"
       width="1em"
-      height="1em"
+      height={name === 'crossedBook' ? undefined : '1em'}
       fill="none"
       stroke="currentColor"
       strokeWidth="2.6"

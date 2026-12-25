@@ -28,6 +28,7 @@ import { HomePage } from '@/routes/home/HomePage';
 import { RoomPage, RoomPageError } from '@/routes/room/RoomPage';
 import { MusicSettingsPage } from '@/routes/settings/MusicSettingsPage';
 import { SettingsPage } from '@/routes/settings/SettingsPage';
+import { StatsPage } from '@/routes/settings/StatsPage';
 import { ShardExchangePage } from '@/routes/shardExchange/ShardExchangePage';
 import { UnlocksPage } from '@/routes/unlocks/UnlocksPage';
 
@@ -95,6 +96,10 @@ export const routes: RouteObject[] = [
       {
         path: 'settings/music/:roomCode?',
         Component: MusicSettingsPage,
+      },
+      {
+        path: 'settings/stats/:roomCode?',
+        Component: StatsPage,
       },
       {
         path: 'settings/:roomCode?',

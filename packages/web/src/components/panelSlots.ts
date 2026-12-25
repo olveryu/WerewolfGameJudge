@@ -4,7 +4,8 @@ import type { UnsavedChanges } from './PanelDialog';
 
 /**
  * A PanelDialog's slots (docs/DESIGN.md「浮层」): DOM rows of the panel that content rendered in
- * its body fills through a portal (`PanelDialogTabBar` and `PanelDialogSelectBar` the tab row,
+ * its body fills through a portal (`PanelHeaderActions` the title actions,
+ * `PanelDialogTabBar` and `PanelDialogSelectBar` the tab row,
  * `PanelSubpage` the subpage slot). A store rather than state: a slot mounting re-renders only what
  * is placed in it, never the panel and its drawer root.
  */
@@ -29,7 +30,7 @@ function createListeners() {
   };
 }
 
-export function createElementSlot(): ElementSlot {
+function createElementSlot(): ElementSlot {
   let element: HTMLDivElement | null = null;
   const { subscribe, notify } = createListeners();
   return {
@@ -44,13 +45,21 @@ export function createElementSlot(): ElementSlot {
 }
 
 /**
- * The tab row of the panel page whose body renders here: the PanelDialog's, or the PanelSubpage's
+ * Fixed rows of the panel page whose body renders here: the PanelDialog's, or the PanelSubpage's
  * when a subpage's body renders here; `null` anywhere else. Every dialog and drawer surface
  * (`AppDialog.Content`, `AppDrawer.Content`) resets it to `null`, so an overlay opened inside a
  * panel's body never reaches the outer panel's row, and the placed tab bar resets it for its own
  * `TabList`.
  */
-export const PanelTabRowContext = createContext<ElementSlot | null>(null);
+export const PanelPageSlotsContext = createContext<{
+  readonly actions: ElementSlot;
+  readonly tabs: ElementSlot;
+} | null>(null);
+
+/** Each page keeps its own controls while a pushed step covers it. */
+export function createPanelPageSlots() {
+  return { actions: createElementSlot(), tabs: createElementSlot() };
+}
 
 /** A subpage pushed over a panel's own content: Back (and Escape) leaves it. */
 export interface ActiveSubpage {
@@ -239,7 +248,7 @@ export function createPanelHost(title: string): PanelHost {
 
 /**
  * The PanelDialog whose body (or one of its subpages) renders here; `null` anywhere else. Reset
- * like `PanelTabRowContext` by every dialog and drawer surface: an overlay opened from a panel
+ * like `PanelPageSlotsContext` by every dialog and drawer surface: an overlay opened from a panel
  * starts outside it.
  */
 export const PanelHostContext = createContext<PanelHost | null>(null);

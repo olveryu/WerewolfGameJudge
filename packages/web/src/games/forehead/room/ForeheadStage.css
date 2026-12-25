@@ -146,6 +146,7 @@
 }
 
 .forehead-card-word {
+  font-family: var(--font-family-print);
   max-inline-size: 100%;
   overflow-wrap: anywhere;
   font-size: var(--font-secondary);

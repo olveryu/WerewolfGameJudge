@@ -289,8 +289,10 @@ export class RoomScreenTestHarness {
     const status = screen.getAllByTestId(TESTIDS.actionMessage).at(-1);
     expect(status).toBeVisible();
     expect(status?.textContent?.trim()).toBeTruthy();
-    if (type === 'witchSavePrompt') expect(status).toHaveTextContent('被狼人袭击');
-    if (type === 'witchNoKill') expect(status).toHaveTextContent('昨夜平安夜');
+    if (type === 'witchSavePrompt')
+      expect(screen.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(/今晚遇袭.*号/);
+    if (type === 'witchNoKill')
+      expect(screen.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent('昨夜平安夜');
     expect(this.hasSeen(type)).toBe(false);
     this.#inlineStatuses.add(type);
   }

@@ -83,6 +83,7 @@ function GameRoom({
       <PanelDialog
         open={isMusicSettingsOpen}
         title="音乐设置"
+        pageTitle
         onClose={() => setIsMusicSettingsOpen(false)}
         footer={null}
         isContentFlush
@@ -94,13 +95,14 @@ function GameRoom({
       <PanelDialog
         open={isUserSettingsOpen}
         title="用户设置"
+        pageTitle
         onClose={() => setIsUserSettingsOpen(false)}
         footer={null}
         isContentFlush
         height="full"
         unsavedChanges={null}
       >
-        <SettingsContent />
+        <SettingsContent inPanel />
       </PanelDialog>
     </>
   );

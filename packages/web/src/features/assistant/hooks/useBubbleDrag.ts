@@ -3,20 +3,24 @@
  *
  * The bubble goes wherever the user drags it (user ruling 2026-12-02): the drag, the saved spot
  * and the rendered spot all pass the one `clampToScreen` with the same bounds, and nothing else
- * in the app moves it. Dragging is the only way to move it (user ruling 2026-12-02 14:57: main's
- * interaction, no keyboard or other alternative). A plain press is a click (opens the window); the click ending a drag is
+ * in the app moves it. The viewer can also use arrow keys or placement controls.
+ * A plain press opens the window; the click ending a drag is
  * swallowed. Contains no game business logic.
  */
 
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 
 import {
+  BUBBLE_MARGIN,
   type BubblePosition,
   clampToScreen,
   getDefaultPosition,
 } from '@/features/assistant/model/bubbleLayout';
 import {
+  loadHiddenSeal,
   readAssistantBubblePosition,
+  resetAssistantPosition,
+  saveHiddenSeal,
   writeAssistantBubblePosition,
 } from '@/services/assistant/assistantPositionStore';
 
@@ -35,6 +39,7 @@ interface DragStart {
 /** The gesture handlers the floating key binds. */
 export interface BubbleDragHandlers {
   readonly isDragging: boolean;
+  readonly handleKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
   readonly handlePointerDown: (event: PointerEvent<HTMLElement>) => void;
   readonly handlePointerMove: (event: PointerEvent<HTMLElement>) => void;
   readonly handlePointerUp: (event: PointerEvent<HTMLElement>) => void;
@@ -46,11 +51,29 @@ export interface BubbleDragHandlers {
 
 interface UseBubbleDragReturn extends BubbleDragHandlers {
   readonly position: BubblePosition;
+  readonly hidden: boolean;
+  readonly toggleHidden: () => void;
+  readonly moveTo: (side: 'left' | 'right' | 'reset') => void;
+  readonly announcement: string;
 }
 
-/**
- * @param onOpen callback when bubble is tapped (opens the window)
- */
+function arrowPosition(key: string, { x, y }: BubblePosition): BubblePosition | null {
+  const step = 16;
+  switch (key) {
+    case 'ArrowLeft':
+      return { x: x - step, y };
+    case 'ArrowRight':
+      return { x: x + step, y };
+    case 'ArrowUp':
+      return { x, y: y - step };
+    case 'ArrowDown':
+      return { x, y: y + step };
+    default:
+      return null;
+  }
+}
+
+/** Keep placement and visibility for the viewer independently of the current game. */
 export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDragReturn {
   const screen = useScreenBounds();
   // The saved or moved position; null keeps the default corner. Clamped to the screen on every
@@ -59,9 +82,13 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
   // Effect below.
   const [loaded] = useState(() => readAssistantBubblePosition(userId));
   const [placedPosition, setPlacedPosition] = useState(loaded.position);
+  const [visibility] = useState(() => loadHiddenSeal(userId));
+  const [hidden, setHidden] = useState(visibility.stored !== null);
+  const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
     if (loaded.discard !== null) loaded.discard();
-  }, [loaded]);
+    visibility.discard?.();
+  }, [loaded, visibility]);
   const position = clampToScreen(placedPosition ?? getDefaultPosition(screen), screen);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef<DragStart | null>(null);
@@ -82,7 +109,8 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
 
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     // Only the primary button drags; a right click or a pen's barrel button does not.
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragStartRef.current !== null) return;
+    suppressClickRef.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragStartRef.current = {
       pointerId: event.pointerId,
@@ -125,6 +153,7 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
     if (!dragged) return;
     suppressClickRef.current = true;
     place(draggedTo(start, event), true);
+    setAnnouncement('小助手位置已保存');
   };
 
   // The browser took the gesture over: the bubble stays where it was dragged, unsaved.
@@ -148,6 +177,36 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
   return {
     position,
     isDragging,
+    announcement,
+    hidden,
+    toggleHidden: () => {
+      saveHiddenSeal(userId, !hidden);
+      setHidden(!hidden);
+      setAnnouncement(hidden ? '已显示悬浮按钮' : '已隐藏悬浮按钮，可从房间菜单打开小助手');
+    },
+    moveTo: (side) => {
+      if (side === 'reset') {
+        resetAssistantPosition(userId);
+        setPlacedPosition(null);
+        setAnnouncement('小助手已复位');
+      } else {
+        const x = side === 'left' ? screen.safeLeft + BUBBLE_MARGIN : getDefaultPosition(screen).x;
+        place({ x, y: position.y }, true);
+        setAnnouncement(side === 'left' ? '小助手已移到左侧' : '小助手已移到右侧');
+      }
+      if (hidden) {
+        saveHiddenSeal(userId, false);
+        setHidden(false);
+      }
+    },
+    handleKeyDown: (event) => {
+      suppressClickRef.current = false;
+      const next = arrowPosition(event.key, position);
+      if (next === null) return;
+      place(next, true);
+      event.preventDefault();
+      setAnnouncement('小助手位置已保存');
+    },
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,

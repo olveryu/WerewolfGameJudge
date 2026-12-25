@@ -30,15 +30,15 @@ colors:
   third: '#B87D08'
 typography:
   heading:
-    fontFamily: "'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, system-ui, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
     fontSize: '24px'
     lineHeight: '34px'
   body:
-    fontFamily: "'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, system-ui, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
     fontSize: '16px'
     lineHeight: '24px'
   secondary:
-    fontFamily: "'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, system-ui, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
     fontSize: '14px'
     lineHeight: '20px'
 rounded:
@@ -83,6 +83,111 @@ source of truth.
 **松墨与朱印** is one physical game set. The box, decks and dealt cards look printed;
 the instructions look like the owner's hand-annotated notebook. These are content roles,
 not alternate themes. A paper background alone does not establish a reading hierarchy.
+
+### Three illustration roles
+
+| Role                | Treatment                                                                                   | Boundaries                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Printed art         | Detailed ink paintings on boxes, identities, packs and collectables                         | Keep original portraits and cosmetic layers. Change the setting, not the character. Never apply a unifying filter.             |
+| Illustrated content | Brush contours and translucent colour on a specific object: horn, die, trophy, flag or tool | Use `ActionArt` for gestures and task diagrams. Show the action beside the object; don't substitute emoji or a repeated badge. |
+| Function            | Single-ink `InkIcon` silhouettes with pressure and tapered ends                             | Follow the control's ink. Keep a text or accessible name; avoid physical scrolls or miniature scenes in keys.                  |
+
+Warm fibrous paper, pine ink, restrained wash and vermilion seals connect the three.
+Keep faction, team, ballot, rarity and drawing colours true. Use a black brush key on
+paper and a vermilion key on a dark reveal. A thin brush annotation and a directional
+arrow distinguish open from closed without competing with the art.
+
+### Reuse in game mockups
+
+Before drawing a screen, identify the player's question and the production component that
+answers it. Show the existing shell, controls and overlays in the mockup. Mark proposed
+extensions separately from existing behaviour. A static approximation is not a new
+specification for a shared control.
+
+Mockups express design intent, information hierarchy and visual direction. They do not prescribe
+implementation. Judge differences by their effect on the user, not their size. Even a visibly
+different layout can be appropriate when it preserves that intent and respects the design
+system, established interactions, accessibility and required business information.
+
+Explain conflicts and recommend a resolution. Correct the mockup rather than hiding required
+content or adding a one-off control just to match it. If the design reveals a genuine gap,
+evaluate a shared improvement and its impact on existing consumers. Before changing an
+explicitly approved decision, follow [visual approval](../packages/web/AGENTS.md#visual-approval).
+Verify real content, focus, scrolling and touch targets at narrow widths.
+
+Give each game a recognisable object that explains play. For example, show how a vote
+connects a drawing to an answer and who scores. Before reveal, keep the answers anonymous;
+use an explicitly labelled example to teach scoring. A recoloured list, a different heading
+or a decorative illustration alone does not explain that relationship.
+
+Review the populated guide, roster, secondary actions, waiting, spectator and failure
+states, results, review and export alongside the main task where applicable. For each,
+check that the viewer can identify the current state, the next action or reason to wait,
+and the relevant people or outcome without relying on the background. Keep shared
+confirmations familiar; do not invent a themed variant for each game.
+
+### Screen coverage
+
+On a phone, show each fact once. Prefer a short illustrated cue beside the task over a
+second introductory block. Keep the live werewolf player total alongside the board name
+in creation, nomination and room settings; the footer holds the action and any blocking
+reason, not another total. Reclaim repeated labels and space before reducing content.
+Within each faction, display matching presets in printed order and other lineups in the
+supplied order. This never changes the deal or the folded cover's key-role order.
+The expanded board's paper ends with the faction slips, above the guide and selection keys.
+In the role picker, mark selected portraits with a faction wash, an ink underline and a
+vermilion check at the upper right. Reserve the opposite corner for the variant mark.
+
+- **Choose and seat:** keep key roles when folded, the full lineup and both actions
+  when open. Print wolf red, god violet, villager green and third-party ochre on
+  individual slips. The room's paper ends at the roster, above the seats. On a role
+  tile, put variants at upper left and the white check on a red seal at upper right.
+  Tap selects, hold opens details, change variant inside the introduction.
+- **Listen and collect:** put account, collection, display and about rows on one continuous sheet.
+  The profile sits on a landscape above the growth bar and portrait fan. Show the unlock fraction
+  and games played on their respective entries. Open 我的战绩 as a page (a subpage within the
+  room settings panel), not inline. Only standalone settings adds 音乐设置; in a room the existing
+  host and phase rules still own it. Show each track, mood and audition with the volume control.
+  Keep selection independent of audition: the check marks the chosen track, the stop
+  key the one playing. Collection, exchange and appearance share a ringed category
+  row and a section label opposite the rarity picker. The album fraction and progress
+  use the entire category regardless of filter; reserve 100% for a complete category.
+  Keep locked names out of both thumbnails and captions. Preserve the static avatar
+  frame when reduced motion disables the live scene. Keep a single live
+  preview above the picker and only the confirm action below. Across all six pickers,
+  put the equipped seal at the upper left and a pending circled check or lock at
+  the upper right. Keep only the caption below the art. Pets use the same
+  confirmation as other equipment; a locked pet can be inspected but never replaces
+  the draft. Keep collection art free of coloured tiles and glows. Put rarity ink
+  on the label. Exchange rows pair each
+  real preview with its rarity, name, price and action, shortfall or ownership mark.
+- **Open packs:** a red moon and plum branches for ordinary, gilded moon and pines for
+  golden. Centre the chosen cover portrait; its fade never applies to reward art.
+  Show the guarantee beside a fan of card backs, not sample drops. Check signed out,
+  empty, single, chain, reveal, rates and illustrated sources. Keep each new item or
+  duplicate payout next to its reward, not just in the total. The tilted shelf and
+  tear use the same print. A welcome pair shows no inventory; distinguish sign-in
+  from guest binding. Separate daily login from game rewards in the empty state.
+  Keep the single-pack type and five-card totals together on the dark stage.
+  In the disclosure, show a worked duplicate conversion and group illustrated
+  games by their registered daily targets.
+- **Play:** use the game's public phase name for the assistant introduction. Refresh
+  suggestions on a phase change without resetting the conversation or moving its bubble.
+  Check party size, captain and mission history together; keep private clues
+  separate from the team track. Keep the canvas white, colour samples accurate and
+  symbol targets clear. Give the winner emphasis without hiding the remaining ranks.
+- **Support:** distinguish waiting, offline and retry on the original launch art.
+  Keep the moon and wolf visible above the status, explanation and native retry key.
+  Show recovery only while entry is still pending, never on a delay.
+  Recovery and retry share one entry path. A later network event supersedes an earlier
+  check; neither a pending login nor a mounted web-view is restarted on reconnection.
+  Keep diagnostics in system type with readable timestamps, source, filters and raw
+  details. Pair each source count with its legend, and show the exception count on its
+  filter. Mark exceptions in words as well as in red.
+  Use the full phone page for diagnostics and the existing side panel on desktop.
+  Show the room number in the summary and use the selected time zone throughout.
+
+### Shared presentation
 
 - Use `ScreenHeader` for pages. Home and `RoomShell` keep their layout but must use
   `page-header-surface`. A player panel uses `ink-divider` on the title **or** the tab
@@ -129,7 +234,7 @@ not alternate themes. A paper background alone does not establish a reading hier
   each role name with its own rule. On dark identity cards use the lifted reveal inks.
 - A landscape inside a fluid key or banner uses `--mountain-scroll` at natural proportions
   with a wash fading to both edges. Do not end its mask at a percentage of the text row.
-  Reserve `--mountain-print` for full-bleed bounded objects such as pack windows.
+  Pack windows use wordless print layers beneath live portrait and reward content.
 - Keep art away from hit targets, private information, drawings and vote colours.
   Don't put tape on every row. Keep the printed boxes, card depth and portrait artwork.
   Preserve the separate launch and WeChat login artwork.
@@ -192,7 +297,7 @@ isolated fixtures and live journeys separately; a passing layout check is not ar
 **松墨与朱印** uses ink brush strokes for primary actions and vermilion for small stamps,
 annotations and selection marks. On the dark reveal and pack stages, the primary key also uses seal ink.
 Keep the identity palette faction-neutral, including on previews and repeat views. Print the
-bag and reward windows with mountain silhouettes behind the art. Ivory surfaces sit on a warm paper
+bag and reward windows with painted landscapes behind the art. Ivory surfaces sit on a warm paper
 background; ink and warm greys establish hierarchy. Success, warning, error, info and
 faction colors retain their semantic meanings rather than serving as decoration.
 
@@ -268,8 +373,9 @@ download. The native progress bar reports bytes and milestones, not simulated pr
 
 ## Typography
 
-Use `--font-family-print` for headings, short labels and keys. Use `--font-family-system`
-for long explanations, messages and comparable figures; align numeric columns with
+Use `--font-family-system` throughout the UI, including headings, role names, seat marks,
+seals and primary keys. `--font-family-print` aliases that same system stack. Preserve
+equipped name styles. Align numeric columns with
 `font-variant-numeric: tabular-nums`. At the default root size, page and
 decision titles are 24px, board names 22px, regular actions 20px and role labels 18px.
 Use 16px for body copy and 14px for supporting text. Reserve smaller steps for compact
@@ -279,8 +385,7 @@ form fields and reading text start-aligned; a sheet's navigation header has its 
 Pair filled brush strokes with ink outlines. Board summaries show an explicit 展开 / 收起
 marker; the entire summary toggles. Both the summary and the expanded roster use framed paper
 labels, but only the expanded roles open a preview. The local Ma Shan Zheng subsets
-([SIL OFL](../packages/web/src/theme/MaShanZheng-OFL.txt)) separate Home glyphs from the
-remaining game and UI glyphs, falling back to local Kai and system type for missing glyphs.
+([SIL OFL](../packages/web/src/theme/MaShanZheng-OFL.txt)) are for offline box artwork only.
 Keep the pack and identity reveal stages independent. Headings,
 body text and secondary text follow the fixed token scale; avoid copying sizes into components.
 Sizes are rem, so text follows the reader's text size (16px at the default root), and line heights
@@ -367,6 +472,12 @@ framing, and the surrounding paper stays quiet.
   status strips. Keep long instructions intact and allow them to wrap; voting strips show
   submitted counts and pending seat numbers without revealing ballots. Once everyone submits,
   show the pending reveal and any available countdown instead of an empty seat list.
+- **Avalon:** the flag heads the current proposal. Pair the leader's public portrait
+  with the required spaces, then the confirmed seat numbers. Never show local picks on
+  the board. Use the same public portraits for the picker, team and public ballot rows.
+  Keep the record and review tall enough to read a round or the five-seat roster.
+  Use the landscape result, roster and mission timeline in both the review and shared image.
+  Secret mission cards are totals only, never attributed to individual players.
 - **Secret Hitler match record:** reuse the Avalon record's paper cards and navigation styling.
   Keep government ballots, policies and presidential actions distinct; do not infer a combined
   chronology or reveal individual secret votes.
@@ -416,8 +527,8 @@ framing, and the surrounding paper stays quiet.
   Frame drawing tools and results, not the drawing surface or a symbol's hit target.
 - **Marks and records:** use pen strokes for stepper keys, settings entries, notices, waiting
   states and ballot marks. Keep the outcome ink on votes and the team ink on score slips.
-  Distinguish selected filters with an inner ink edge. The board index uses reversed print on
-  a brush stroke, with an inset outline in forced colours.
+  Distinguish selected filters with an inner ink edge. The board index uses a vermilion
+  ring around the whole label and count, with an inset outline in forced colours.
   On a split seat board the name can use part of the gap beside the avatar, leaving a clear
   gutter between neighbours.
 - **Pack art:** keep the dark stage, role portraits, tear motion and rarity effects. The pool
@@ -437,8 +548,8 @@ framing, and the surrounding paper stays quiet.
   Use a distinct outer red stroke for faction highlights, not a warning icon. Show the full
   代控 stamp with the seat markers so it never competes with the seat number or ownership stamp.
   Keep the existing avatar geometry, scene, pets, name styles and entrance timing. Show ownership
-  separately from level and readiness. In werewolf setup the host stamp takes precedence over
-  the self stamp; the viewer's seat number remains vermilion.
+  separately from level and readiness. Mark the viewer with a vermilion seat number and an
+  accessible label, not a separate 「我」 stamp. Keep the host's 「主」 even for the viewer.
 - **Configuration:** a checked seal marks a picked role opposite its variant control. Preserve
   faction colours, tap to toggle and long press for details.
 - **Action affordance:** distinguish interactive cards primarily through depth: they should look
@@ -453,8 +564,9 @@ framing, and the surrounding paper stays quiet.
 - **Other controls:** inputs, switches, tabs, progress indicators, tables, and similar UI also
   follow the tactile language, with treatments suited to their purpose rather than making every
   control a raised card.
-- **Room seats:** use the original main-branch seat appearance, including the dashed empty seat
-  and plain plus sign, rather than the tactile seat mock. Preserve seat interactions and states.
+- **Room seats:** keep the seat number and dashed empty seat. Show an ink plus to join and
+  two opposing arrows to move, neither when unavailable. Use 入座 and 换座 in the accessible
+  name and confirmation, not as repeated text inside tiles.
 - **Dense tables:** give the table as a whole a physical panel treatment while keeping its rows
   compact, especially on mobile.
 - **Dialogs and sheets:** present them as physical panels above the underlying content, with
@@ -552,7 +664,14 @@ framing, and the surrounding paper stays quiet.
   configuration (art follows the chosen variant, not the slot key), rules, lobby, first night,
   dawn, sheriff and review. The export ticket uses flat ivory to avoid seams. Check split rooms,
   seat pagination, identity privacy and the unchanged special stages.
-- **Later game-specific review:** Avalon, Secret Hitler, Decrypto, DrawBluff, DrawGuess, FibKing,
+- **Role encyclopedias:** use the same three-column portrait grid at ordinary phone width
+  in the standalone and room guides for Werewolf and Avalon. This does not change the four-seat row.
+- **Avalon and Decrypto, awaiting visual acceptance:** public records and the exported journal
+  share the same information hierarchy. Avalon separates proposal votes from anonymous mission
+  totals. Decrypto compares answers in clue order, never by sorting the code. Only settled history
+  supplies comparison cards; live answers remain gated by their reveal steps. Team sheets use
+  public portraits and flags, not private keywords or guesses.
+- **Later game-specific review:** Secret Hitler, DrawBluff, DrawGuess, FibKing,
   Forehead, Pictionary, SpotMatch, StoryRelay, Undercover and Toolbox.
 - **Later product review:** guides, settings and audio, account and history, appearance, unlocks,
   gacha and shard exchange, feedback, errors and WeChat shell. These already inherit the
@@ -579,6 +698,11 @@ Controls and surfaces use the shared radius scale. Full-radius shapes remain app
 badges and progress tracks. Stylelint (`scale-unlimited/declaration-strict-value`) accepts a radius
 only as a token (`var(--radius-*)`) or a keyword; tokens are defined in
 `packages/web/src/theme/tokens.css`.
+
+`Avatar` renders built-in hand-drawn portraits with a transparent background everywhere,
+including settings, seats and reward previews. Resolve the image origin in `avatarSources.ts`,
+not in a page or from the final image URL. Hosts own the surrounding paper, frames and effects,
+not the portrait backdrop. Uploads, generated art and fallback paws retain their own treatments.
 
 Avatars are rounded squares at every size: `Avatar.css` alone sets their corners from
 `AVATAR_CORNER_RATIO` in `packages/web/src/config/avatarShape.ts`, which `applyAvatarShapeTokens`
@@ -792,11 +916,12 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   on the board: rank number, square avatar, name with an optional tag (`Badge` muted) and a 「你」
   badge (`Badge` self) on the viewer's own row, an optional detail line, then the numbers. Names
   and tags wrap, and a round's two numbers move together to the next line when necessary. The
-  first-ranked rows take the primary tint with a primary inset ring; the viewer's row a lighter
-  ring. `kind` selects one of three uses: `round` (this round's points as a success pill, `+0`
+  first-ranked rows take the primary tint; the viewer's row carries a vermilion margin
+  mark. `kind` selects one of three uses: `round` (this round's points as a success pill, `+0`
   transparent, before the running total; the caller names both columns, 「本轮｜总分」 or
   「本张｜总分」), `standings` (one value column, no champion) and `final` (every rank-1 row merged
-  into one champion banner on solid primary — trophy on the avatar, 「冠军」, 「并列第 1」 when
+  into one champion banner on solid primary — trophy beside the portraits, 「冠军」, 「你」
+  if the viewer is a champion, 「并列第 1」 when
   shared, the detail only for a sole champion — unless everyone ties for first, the rest as strips).
   Games pass data, never layout switches: value text, detail line and tag. The rank is an image
   with a name; avatar pictures are decorative. Ranking math lives in `rankByScore`; a game never
@@ -820,15 +945,16 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   inverse text colour under it instead of taking a colour prop.
 - **Drawing reactions.** `DrawingReactionChips` (`features/drawing/components/`) is the only
   flower/egg/tomato chip group. Every chip shows the gift and is named 「送X」 for assistive
-  technology: `compact` chips show the gift alone and share a row with other content; `regular`
-  chips show the icon and the gift on their own row. A chip's text and name stay the same after sending: a sent reaction shows only as
-  `aria-pressed` with the pressed look, and every key is disabled; no rule or feedback sentence
-  goes beside the chips. Each chip carries its reaction's `Chip` hue (flower success, egg warning,
-  tomato error): at rest the chip is neutral with a hued icon; disabled, the sent chip keeps its
+  technology. Use the same watercolor paintings on keys, in flight and beside totals. `compact`
+  puts the caption below the painting, `regular` beside it. Neither drops the painting.
+  A chip's text and name stay the same after sending: a sent reaction shows `aria-pressed` and
+  a vermilion circle, and every key is disabled; no rule or feedback sentence goes beside the
+  chips. Each chip carries its reaction's `Chip` hue (flower success, egg warning,
+  tomato error): at rest the chip is neutral; disabled, the sent chip keeps its
   hue at full strength and every other chip lies flat (no fill, edge, shadow or texture, muted),
   which is also how all three look to a viewer who cannot react. The game owns who may react, the command and the
-  recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's
-  row, or regular chips alone.
+  recipient. `DrawingReactionPicker` pairs the three paintings with the latest guesses below
+  the canvas, sharing a line only when needed for height and the entry is still readable.
 - **Artist caption.** The row naming who drew the picture on screen (brush, seat dot, name,
   the game's suffix such as 「的画」, an optional trailing slot for compact reaction chips) is
   `DrawingArtistCaption` (`features/drawing/components/`). The caption takes its natural height:
@@ -954,6 +1080,9 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
     screens.
   - A grid of chips is only for values that must all stay spread out side by side because
     comparing them is the screen's main task.
+  - Player-facing content categories (guides, stats, announcements and collections) use
+    `variant="seal"`. Wrap short sets; scroll the variable announcement list so the fixed
+    row leaves room for the content. Round selectors and mode switches are not categories.
   - A sideways-scrolling `TabList layout="scroll"` switches between panels; it is not a way to pick
     a value.
 - The home page is one column in four tiers, each lighter than the one above: the create card (a
@@ -985,13 +1114,16 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
 
 ## 历史对局
 
+The personal records page pairs a game-cover picker with 累计统计 and 历史对局 on the same paper.
+The werewolf breakdown shows the eligible total and each camp's portrait, count and share; the
+small room profile retains its compact bars. Only a registered account opens personal records.
 The match history (`features/account/MatchHistory.tsx`, `MatchCard.tsx`, `MatchDetail.tsx`) reads
 like a stack of result cards. What each game records and how it is worded is the game's
 `matchResult` (`games/model/MatchResult.ts`); the page only lays it out.
 
 - **Card.** One card face (`CardFace.css`, `data-standalone`) per match, the whole card one
   key. Left: the seat's role art on its side's tint, or the game's cover when the game has no role
-  art, with the seat number (`Badge tone="surface"`). Middle: the headline (the role; else the
+  art, with the seat number in a pine stamp. Middle: the headline (the role; else the
   outcome, the score or the first count the game records) and a row of facts (the side as a
   `Badge` in its tone, the other counts, the player count, 「练习局」). Right: the result stamp
   over the date; a game that records no outcome shows the date on two lines and a chevron.
@@ -1000,10 +1132,12 @@ like a stack of result cards. What each game records and how it is worded is the
   filled primary, loss a muted outline, draw a warning outline.
 - **Recent form.** For a game that records outcomes, a primary card above the list counts the
   first page's outcomes (at most ten) and shows one cell per match. Loading more never changes it.
-- **Table.** A solid banner says who won (「X获胜」, 「平局」); a game without an outcome names the game
+- **Table.** Open the table as a `page` in `PanelOrSubpage`, preserving the list and its loaded pages.
+  Use the panoramic art, not the square thumbnail, for both the game picker and the table banner.
+  The banner says who won (「X获胜」, 「平局」); a game without an outcome names the game
   and the player count and lists each side's head count. Seats follow in one block per side, the
   winners first, three a row; a block whose last row would hold one seat alone runs four a row.
-  Each seat shows its avatar with the seat dot, the viewer's 「我」 and the role art on its corner,
+  Each seat shows its avatar with the seat number (vermilion for the viewer) and the role art on its corner,
   the full name and the role in its side's ink. The player whose history is open is outlined
   (`aria-current`).
 - **Empty.** The game's cover and 「还没有{游戏}对局」, nothing more.
@@ -1270,7 +1404,8 @@ class 3. Long content, tabs or a form? → class 4.
 | 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a vote tally                                                                                    | bottom sheet as tall as its content; `height="expandable"` for a long table                                                                                                                                                                                                                                                                                                                                                                                                                                            | backdrop, Escape, a drag down, the close key; no confirm key                                                                                                                        |
 | 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form                                                                                                            | bottom sheet with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) or for the drop-down picking what the whole panel shows (`PanelDialogSelectBar`) and an optional fixed footer; `height` is required: `fit` (short), `expandable` (long content: opens at three quarters of the screen, dragged up to full height) or `full` (a form or an editor: full height only, its footer pinned to the bottom edge) | the close key, backdrop, Escape, a drag down; with unsaved edits each asks 「放弃修改？」 first (`unsavedChanges`, any height); `onClose: null` (no way out) only as a centred card |
 
-**Heights.** A sheet's full height stops under the page's header band (`--size-sheet-full`), so the
+**Heights.** A `page` drill-down takes over the phone screen with a back key and centered title;
+inside a panel it pushes a subpage instead. A sheet's `full` height stops under the page's header band (`--size-sheet-full`), so the
 room stays in view above it; an `expandable` sheet rests at three quarters of the screen (under a
 heading and a tab row, half a phone screen leaves too little body) and keeps its heading and footer
 on screen at both snap points. The grabber and the content drag the sheet between its snap points
@@ -1291,6 +1426,14 @@ draws held, and the backdrop, Escape and a drag do nothing (`BottomSheet` `held`
 the save's key group answering `holds(...)` (see [按键](#按键)). A sheet whose close may be refused
 settles back where it was after a slow drag; a flick down asks to close. A closing backdrop keeps
 taking presses while it fades, so a second tap never reaches the page beneath.
+
+**One page across entries.** When a panel or pushed step presents a screen, use `pageTitle`
+for the screen heading scale. The shell owns Back or Close. Put the same trailing controls
+in `ScreenHeader` on the page and `PanelHeaderActions` inside a panel or step. Keep search
+and filter state with the content, not with the shell. A screen that already insets its
+rows marks its direct body root `panel-page-content` so it owns the horizontal gutter once;
+ordinary forms and reading columns use the panel gutter. The same available width and text
+size must yield the same cards and column count. Keep touch targets intact as text grows.
 
 **One sheet, never two.** A panel never opens a second panel over itself: a step of its flow is a
 `PanelSubpage` pushed in the same sheet (the board picker and the rules step of the werewolf room
@@ -1336,8 +1479,15 @@ including the keys, without shrinking the text or scaling the card. The gacha
 results, `MediaViewer`, the assistant window (one shared window for every
 game with an assistant), and the drawing colour panel.
 
-**The assistant bubble** goes wherever the user drags it (dragging is its only move) and stays there,
-app-wide, until moved again. Its only bound is the screen's safe area;
+**The assistant seal** is available in every ready game room, including party tools.
+Spectators and unseated hosts can ask about rules and public play. Only a seated viewer can use
+their own private information, never a controlled seat's. Changing between those perspectives
+ends the current request and switches to a separate conversation, including saved history.
+The paper seal starts near the upper right. A tap opens the shared reading panel with the
+game cover, illustrated questions and a pinned composer. A conversation replaces the prompts.
+Drag the seal or use the arrow keys; each user retains their own position and visibility settings. The room
+menu always opens the same window without adding a sixth lookup key. Its settings offer left,
+right, reset and hide/restore. Its only bound is the screen's safe area;
 no other surface (the action zone, the keyboard, a sheet) moves it.
 
 **Errors and notices.** Can the user carry on without reading it — the screen stays as it was and
@@ -1457,7 +1607,8 @@ state).
   tracks) and the seats scroll together in one column, the action zone docked below it across the
   window's width. No block is hidden by the window's height, and only the seat tiles size to it; a
   short window scrolls the column. The seat board's column count and pagination follow its own
-  width after gutters (`useSeatColumns`); a tile is at most `--size-seat-tile-max` (16dvh)
+  width after gutters (`useSeatColumns`), not the player count. A phone's four-column
+  board keeps four columns for five or six seats. A tile is at most `--size-seat-tile-max` (16dvh)
   wide, the spare width set between the tiles
   so the first and last stay against the board's edges.
 - **Split (seats rooms).** The seat pane takes the window's height under the header on the
@@ -1479,9 +1630,12 @@ state).
 - **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
   the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
   guess log) and the footer in the side column. Each canvas fits its box at 4:3
-  (`features/drawing/components/drawingFit`). The split arrangement is the only side-by-side
+  (`features/drawing/components/DrawingFit`). The split arrangement is the only side-by-side
   room layout: in the column arrangement a canvas task is one column at any width, the canvas over its
   footer (DrawGuess: the latest two guesses and the log's count, opening the full log).
+  Keep the prompt, painting and tools together. When width limits the painting, share the
+  spare height above the group and below its tools; the submit key or composer stays pinned.
+  When height limits it, shrink the sheet proportionally, never the controls or the type.
   The shared canvas column grows up to 960px. Text tasks stay in a 430px reading column
   unless a wider content cap is supplied. Games supply content, not window measurements.
 

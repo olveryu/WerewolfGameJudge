@@ -7,6 +7,7 @@ import type {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
@@ -20,7 +21,6 @@ import { confirmAction } from '@/features/room/confirm';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
-import IconImageOutline from '~icons/ion/image-outline';
 
 import { storyRelayStoryPageKey } from '../../review/toStoryRelayReviewDocument';
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
@@ -105,7 +105,7 @@ export function StoryRelayGallery({
           onClick={() => openReview(storyRelayStoryPageKey(chain))}
           data-testid={TESTIDS.storyRelayGalleryShareButton}
         >
-          <IconImageOutline aria-hidden />
+          <InkIcon name="picture" />
           分享本篇故事
         </Button>
         <GalleryPagerControls

@@ -115,7 +115,7 @@ function MatchList({ section, userId, viewerId }: ViewerProps) {
       <PanelOrSubpage
         open={matchId !== null}
         title="对局详情"
-        height="expandable"
+        height="page"
         unsavedChanges={null}
         onClose={() => setMatchId(null)}
         footer={null}

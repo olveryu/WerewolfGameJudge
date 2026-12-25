@@ -1,18 +1,18 @@
 /**
- * NotepadPanel — one card per seat: seat number (opens the role-guess picker) with the guessed
- * role badge, the sheriff-candidate tag, and an auto-growing speech note. The card tint follows
+ * NotepadPanel — one card per seat: seat number, role picker with the guessed
+ * role badge, the sheriff-candidate tag, and an auto-growing speech note. The badge tint follows
  * the guessed role's faction. Receives notepad state and callbacks; never persists.
  */
 import './NotepadPanel.css';
 import './faction.css';
 
-import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
+import { getRoleCard, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
-import { Chip } from '@/components/Chip';
-import { InkIcon } from '@/components/InkIcon';
+import { Button } from '@/components/Button';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
+import { RolePortrait } from '@/components/RolePortrait';
 import { TextArea } from '@/components/TextArea';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { FACTION_COLOR_MAP } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
@@ -22,6 +22,8 @@ import type {
   RoleTagInfo,
   WerewolfNotepadState,
 } from '@/games/werewolf/state/WerewolfNotepadState';
+
+import { getRolePortrait } from '../assets/roleAvatars';
 
 function sheriffStatusLabel(
   status: NotepadSheriffCandidateStatus | null,
@@ -62,40 +64,42 @@ function NotepadCard({
       className="notepad-card"
       data-faction={selectedTag === null ? undefined : FACTION_COLOR_MAP[selectedTag.faction]}
     >
-      <div className="notepad-card-header">
+      <span className="notepad-seat-number">{seat}</span>
+      <Pressable
+        aria-haspopup="dialog"
+        aria-label={`${seat}号 角色猜测：${selectedTag ? getRoleCard(selectedTag.roleId).displayName : '未选择'}`}
+        onClick={() => onSeatPress(seat)}
+      >
+        <span className="notepad-seat-button">
+          <span className="notepad-role-badge" data-empty={selectedTag === null}>
+            {selectedTag ? getRoleCard(selectedTag.roleId).displayName : '＋'}
+          </span>
+        </span>
+      </Pressable>
+      {isSheriffCandidateStatusAuthoritative ? (
+        <span className="notepad-hand-tag" data-active={isRegistered}>
+          {statusLabel}
+        </span>
+      ) : (
         <Pressable
-          aria-haspopup="dialog"
-          aria-label={`${seat}号 角色猜测：${selectedTag?.shortName ?? '未选择'}`}
-          onClick={() => onSeatPress(seat)}
+          aria-pressed={isRegistered}
+          aria-label={`${seat}号上警`}
+          onClick={() => onToggleHand(seat)}
         >
-          <span className="notepad-seat-button">
-            <span className="notepad-seat-number">{seat}</span>
-            <span className="notepad-role-badge" data-empty={selectedTag === null}>
-              {selectedTag?.shortName ?? '+'}
+          <span className="notepad-hand-key">
+            <span className="notepad-hand-tag" data-active={isRegistered}>
+              {statusLabel}
             </span>
           </span>
         </Pressable>
-        {isSheriffCandidateStatusAuthoritative ? (
-          <span className="notepad-hand-tag" data-active={isRegistered}>
-            {statusLabel}
-          </span>
-        ) : (
-          <Chip
-            pressed={isRegistered}
-            aria-label={`${seat}号上警`}
-            onClick={() => onToggleHand(seat)}
-          >
-            {statusLabel}
-          </Chip>
-        )}
-      </div>
+      )}
       <div className="notepad-note">
         <TextArea
           height="auto"
-          tone="quiet"
+          tone="note"
           rows={1}
           value={noteText}
-          placeholder="发言"
+          placeholder={seat === 1 ? '例：报 5 号金水' : ''}
           aria-label={`${seat}号发言`}
           onChange={(event) => onNoteChange(seat, event.target.value)}
         />
@@ -124,26 +128,31 @@ function RolePickerSheet({
   return (
     <PickerSheet
       open={open}
-      title={`座位 ${seat} · 角色猜测`}
+      title={`${seat}号 · 猜身份`}
       onClose={onClose}
       onExitComplete={onExitComplete}
       header={{ description: null, closeLabel: '关闭角色猜测' }}
     >
       <div className="notepad-role-grid">
         {roleTags.map((tag) => (
-          <Chip
+          <Pressable
             key={tag.roleId}
-            tone={FACTION_COLOR_MAP[tag.faction]}
-            pressed={selectedRoleId === tag.roleId}
+            fill
+            aria-pressed={selectedRoleId === tag.roleId}
             onClick={() => onSelect(seat, tag.roleId)}
           >
-            {tag.shortName}
-          </Chip>
+            <span className="notepad-role-option" data-faction={FACTION_COLOR_MAP[tag.faction]}>
+              <span className="notepad-role-portrait">
+                <RolePortrait image={getRolePortrait(tag.roleId)} size="fill" />
+              </span>
+              {getRoleCard(tag.roleId).displayName}
+            </span>
+          </Pressable>
         ))}
-        <Chip aria-label="清除角色" onClick={() => onSelect(seat, null)}>
-          <InkIcon name="close" />
-        </Chip>
       </div>
+      <Button fullWidth variant="secondary" onClick={() => onSelect(seat, null)}>
+        清除角色猜测
+      </Button>
     </PickerSheet>
   );
 }
@@ -176,6 +185,12 @@ export function NotepadPanel({
 
   return (
     <div className="notepad-panel">
+      <div className="notepad-columns" aria-hidden="true">
+        <span>座号</span>
+        <span>猜身份</span>
+        <span>上警</span>
+        <span>个人备注</span>
+      </div>
       <ul className="notepad-list">
         {seats.map((seat) => (
           <NotepadCard

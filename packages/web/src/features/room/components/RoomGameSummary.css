@@ -1,18 +1,19 @@
 .room-game-summary {
   position: relative;
   margin-bottom: var(--space-medium);
-  padding-block: var(--space-tight) var(--space-medium);
+  padding: 0 var(--space-medium) var(--space-tight);
+  background: var(--surface-panel-texture) var(--color-surface);
+  border-block: var(--border-width) solid var(--color-border-light);
+  border-block-start: var(
+    --room-summary-separator,
+    var(--border-width) solid var(--color-border-light)
+  );
 }
 
-.room-game-summary::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: var(--border-width-highlight);
-  background: var(--color-text-muted);
-  mask: var(--ink-rule);
-  pointer-events: none;
+.room-game-summary-row > img:not(.ink-landscape) {
+  width: var(--size-avatar-lg);
+  height: var(--size-avatar-lg);
+  object-fit: contain;
 }
 
 .room-game-summary-row {
@@ -23,6 +24,7 @@
 }
 
 .room-game-summary-title {
+  font-family: var(--font-family-print);
   flex: 1 1 7em;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -71,7 +73,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  padding-top: var(--space-small);
+  padding-block: var(--space-tight);
 }
 
 .room-game-summary-settings {
@@ -110,9 +112,19 @@
   font-family: var(--font-family-system);
 }
 
+.room-game-summary-setting dt:has(img) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.room-game-summary-setting dt img {
+  inline-size: var(--size-icon-lg);
+}
+
 .room-game-summary-setting dd {
   font-weight: var(--weight-semibold);
-  font-family: var(--font-family-print);
+  font-family: var(--font-family-system);
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
   font-variant-numeric: tabular-nums;
@@ -134,6 +146,8 @@
 }
 
 .room-game-summary-chevron {
+  font-family: var(--font-family-print);
+  background-image: var(--summary-wash, var(--fold-wash));
   display: inline-flex;
   gap: var(--space-tight);
   font-size: var(--font-subtitle);
@@ -165,4 +179,36 @@
 .room-game-summary-chevron svg {
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
+}
+
+.room-game-summary[data-layout='lineup'] {
+  padding: 0 calc(var(--space-tight) + var(--space-micro));
+  background: transparent;
+  border-block: none;
+}
+
+.room-game-summary[data-layout='lineup'] .room-game-summary-title {
+  font-size: var(--font-title);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-title);
+}
+
+.room-game-summary[data-layout='lineup'] .room-game-summary-toggle::after {
+  content: '';
+  flex: 1;
+  margin-inline-start: var(--space-small);
+  block-size: var(--border-width);
+  background: linear-gradient(to right, var(--color-text-muted), transparent);
+}
+
+.room-game-summary[data-layout='lineup'] .room-game-summary-chevron {
+  --rest-ink: var(--color-seal);
+  padding-inline: 0;
+  font-family: var(--font-family-system);
+  font-size: var(--font-secondary);
+  --summary-wash: none;
+}
+
+.room-game-summary[data-layout='lineup'] .room-game-summary-content {
+  padding-block: 0 var(--space-small);
 }

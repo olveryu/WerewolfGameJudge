@@ -20,6 +20,7 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import {
   ASSISTANT_CHAT_MAX_TOKENS,
   type AssistantTurn,
+  assistantViewerLine,
 } from '../../../features/assistant/assistantRoute';
 
 const QUEST_ROUNDS = [1, 2, 3, 4, 5] as const satisfies readonly AvalonQuestRound[];
@@ -70,7 +71,7 @@ function renderContext(context: AvalonAssistantContext): string {
     '## 当前游戏状态（玩家视角）',
     '',
     `- 阶段: ${PHASE_TEXT[context.phase]}`,
-    `- 我的座位: ${formatSeat(context.mySeat)}`,
+    assistantViewerLine(context.mySeat),
     `- 总玩家数: ${context.playerCount} 人`,
     ...renderBoard(context.playerCount),
   ];

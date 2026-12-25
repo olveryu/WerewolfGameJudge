@@ -1,3 +1,4 @@
+import type { ActionDrawing } from '@/components/ActionArt';
 import type { ReadingFacts } from '@/components/ReadingRows';
 import { CANCEL_KEY, showAlertWithGeneration } from '@/utils/alert';
 
@@ -8,6 +9,7 @@ export function confirmAction(input: {
   readonly label: string;
   readonly body?: string;
   readonly facts?: ReadingFacts;
+  readonly drawing?: ActionDrawing;
   readonly tone?: 'default' | 'danger';
   readonly confirmText?: string;
   readonly onConfirm: () => void;
@@ -28,6 +30,7 @@ export function confirmAction(input: {
       dismiss: CANCEL_KEY,
     },
     input.facts,
+    input.drawing,
   );
   input.onShown?.(generation);
 }

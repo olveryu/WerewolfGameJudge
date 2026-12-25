@@ -177,8 +177,12 @@ export function secrethitlerInstruction(
       return {
         message:
           state.phase.preselectedChancellorSeat === null
-            ? `等待 ${secrethitlerSeatLabel(view, state.phase.presidentSeat)} 预选总理`
-            : '总统已预选，正在确定最终总理',
+            ? seat === state.phase.presidentSeat
+              ? '请选择一位候选人'
+              : '等待总统预选'
+            : seat === state.phase.presidentSeat
+              ? '请确认最终人选'
+              : '等待总统确认最终人选',
         action:
           seat === state.phase.presidentSeat
             ? state.phase.preselectedChancellorSeat === null

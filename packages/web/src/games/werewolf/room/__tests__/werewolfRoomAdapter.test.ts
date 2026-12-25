@@ -1,6 +1,7 @@
 import {
   type GameState,
   GameStatus,
+  getPresetBoard,
   getWerewolfViewModel,
   PRESET_TEMPLATES,
   projectWerewolfStateForUser,
@@ -15,8 +16,8 @@ import { createSheriffElectionViewModel } from '@/games/werewolf/room/day/sherif
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { assertRoomKeyKind, pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
 
+import { createWerewolfBoardInfoSections } from '../../boardRoles';
 import {
-  createWerewolfBoardInfoSections,
   createWerewolfPlayerActions,
   createWerewolfSeatDataSource,
   createWerewolfStepActionList,
@@ -332,6 +333,28 @@ function personalViewList(
 }
 
 describe('Werewolf room progress and board information', () => {
+  it('keeps the printed roster after dealing, without reordering custom boards', () => {
+    const { roles } = getPresetBoard('吹笛者');
+    expect(createWerewolfBoardInfoSections(roles.toReversed())).toEqual(
+      createWerewolfBoardInfoSections(roles),
+    );
+    const custom = createWerewolfBoardInfoSections(['hunter', 'witch', 'seer', 'wolf']);
+    expect(custom[1].items.map((item) => item.roleId)).toEqual(['hunter', 'witch', 'seer']);
+  });
+
+  it('lists the counted villagers before the special role on a four-faction board', () => {
+    const sections = createWerewolfBoardInfoSections([
+      'piper',
+      'villager',
+      'seer',
+      'wolf',
+      'villager',
+    ]);
+    expect(
+      sections.map(({ items }) => items.map(({ displayName, count }) => [displayName, count])),
+    ).toEqual([[['狼人', 1]], [['预言家', 1]], [['平民', 2]], [['吹笛者', 1]]]);
+  });
+
   it('derives the active night progress from the real plan', () => {
     const progress = deriveWerewolfBottomProgress(
       projectWerewolfStateForUser(activeNight, activeNight.hostUserId),
@@ -349,9 +372,9 @@ describe('Werewolf room progress and board information', () => {
 
   it('groups board roles and counts the seated players', () => {
     const sections = createWerewolfBoardInfoSections(activeNight.templateRoles);
-    expect(sections.map((section) => section.title)).toEqual(['狼人', '神职', '特殊', '村民']);
+    expect(sections.map((section) => section.title)).toEqual(['狼人', '神职', '村民', '特殊']);
     expect(sections[0]?.items).toEqual([{ roleId: 'wolf', displayName: '狼人', count: 4 }]);
-    expect(sections[3]?.items).toEqual([{ roleId: 'villager', displayName: '村民', count: 4 }]);
+    expect(sections[2]?.items).toEqual([{ roleId: 'villager', displayName: '平民', count: 4 }]);
     expect(
       deriveWerewolfSeatCounts(
         activeNight,

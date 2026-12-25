@@ -474,6 +474,11 @@
   padding-inline: var(--space-small);
 }
 
+/* Illustrated cells provide their own inset around the label. */
+.button[data-cell='flush'] {
+  padding-inline: 0;
+}
+
 .button[data-cell='dense'] {
   gap: var(--space-micro);
   padding-inline: var(--space-tight);

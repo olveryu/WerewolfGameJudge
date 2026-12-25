@@ -81,7 +81,7 @@ export function AnnouncementModal({
       <Tabs value={activeTab} onValueChange={setActiveTab} lazy>
         <PanelDialogTabBar
           label="公告与反馈"
-          variant="underline"
+          variant="seal"
           layout="scroll"
           items={[
             {

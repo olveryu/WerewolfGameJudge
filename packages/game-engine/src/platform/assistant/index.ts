@@ -75,6 +75,24 @@ export const assistantChatAskSchema = z.strictObject({
 });
 export type AssistantChatAsk = z.infer<typeof assistantChatAskSchema>;
 
+/** Only game-authored public labels can enter a rules assistant's system prompt. */
+export function createRulesAssistantRequestSchema(
+  phases: Readonly<Record<string, string>>,
+  maxPlayers: number | null,
+) {
+  return createAssistantRequestSchema(
+    z.strictObject({
+      phase: z.enum(phases),
+      mySeat: maxPlayers === null ? z.null() : z.int().nonnegative().lt(maxPlayers).nullable(),
+    }),
+    assistantChatAskSchema,
+  );
+}
+
+export type RulesAssistantContext = z.infer<
+  ReturnType<typeof createRulesAssistantRequestSchema>
+>['context'];
+
 /** One game's request body: its context schema plus the asks it accepts. */
 export function createAssistantRequestSchema<
   TContext extends z.ZodType,

@@ -32,7 +32,6 @@ import type { WerewolfGuideRouteParams } from '@/games/werewolf/navigation/types
 import { parseWerewolfGuideRouteParams } from '@/games/werewolf/navigation/werewolfGameNavigation';
 import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
-import IconFilter from '~icons/ion/filter';
 
 import { BoardsGuideContent } from './BoardsGuideContent';
 import { WEREWOLF_ENCYCLOPEDIA_SOURCE } from './werewolfEncyclopediaSource';
@@ -124,7 +123,7 @@ export function WerewolfEncyclopedia({
       <IconButton
         label="标签筛选"
         variant="plain"
-        icon={<IconFilter aria-hidden />}
+        icon={<InkIcon name="filter" />}
         active={boardsTagFilter !== null}
         onClick={() => setBoardsTagFilterVisible(true)}
       />

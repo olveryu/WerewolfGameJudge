@@ -2,7 +2,9 @@ import './AvalonQuestPlan.css';
 
 import type { AvalonPlayerCount } from '@game-judge/game-engine/games/avalon/public';
 
+import flag from '@/assets/journal/flag.svg';
 import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 
 import { avalonQuestPlan, LADY_STEPS } from '../questPlan';
 
@@ -16,9 +18,12 @@ export function AvalonQuestPlan({
 }) {
   const plan = avalonQuestPlan(playerCount);
   return (
-    <div className="avalon-quest-plan ink-note">
+    <div className="avalon-quest-plan">
       <div className="avalon-quest-heading">
-        <strong className="ink-underline">任务人数</strong>
+        <strong>
+          <InkWash src={flag} />
+          任务人数
+        </strong>
         <span>
           {plan.hasExceptions ? `未标注的轮次：${plan.standard} 张失败牌就失败` : plan.threshold}
         </span>
@@ -27,7 +32,7 @@ export function AvalonQuestPlan({
         {plan.rounds.map(({ round, size, fails }) => (
           <li key={round}>
             <span className="avalon-quest-round">第{round}轮</span>
-            <span className="ink-number">
+            <span className="avalon-quest-size">
               {size}
               <span className="visually-hidden">人</span>
             </span>

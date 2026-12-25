@@ -65,3 +65,12 @@ export {
   getDrawGuessTotalTurns,
   getDrawGuessUserSeat,
 } from './state/types';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const DRAWGUESS_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  wordSelect: '画手选词',
+  drawing: '作画与猜词',
+  roundEnd: '本轮揭晓',
+  ended: '本局结束',
+} as const;

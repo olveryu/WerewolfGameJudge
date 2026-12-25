@@ -21,6 +21,7 @@ import { Chip } from '@/components/Chip';
 import { Disclosure } from '@/components/Disclosure';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
+import { PanelHeaderActions } from '@/components/PanelDialog';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -30,8 +31,6 @@ import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/Bo
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { TESTIDS } from '@/testids';
-import IconFunnel from '~icons/ion/funnel';
-import IconFunnelOutline from '~icons/ion/funnel-outline';
 
 import { BoardCard } from './BoardCard';
 import { useBoardPickerScreenState } from './useBoardPickerScreenState';
@@ -65,9 +64,8 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
         <IconButton
           label="筛选角色"
           variant="plain"
-          icon={
-            state.filterVisible ? <IconFunnel aria-hidden /> : <IconFunnelOutline aria-hidden />
-          }
+          active={state.filterVisible}
+          icon={<InkIcon name="filter" />}
           aria-pressed={state.filterVisible}
           onClick={state.toggleFilter}
         />
@@ -87,11 +85,11 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
   );
   return (
     <div
-      className={exitPath === null ? undefined : 'board-picker-page'}
+      className={exitPath === null ? 'panel-page-content' : 'board-picker-page'}
       data-testid={TESTIDS.boardPickerScreenRoot}
     >
       {exitPath === null ? (
-        <div className="encyclopedia-header-actions">{actions}</div>
+        <PanelHeaderActions>{actions}</PanelHeaderActions>
       ) : (
         <ScreenHeader title="选择板子" parentPath={exitPath}>
           {actions}
@@ -170,7 +168,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
       {onCustom !== null && (
         <footer className="board-picker-bottom">
           <Button variant="secondary" fullWidth onClick={onCustom}>
-            从零开始自定义配置
+            <InkIcon name="pen" /> 从零开始自定义配置
           </Button>
         </footer>
       )}

@@ -2,10 +2,13 @@
  * MVP selection view; reports the selection without dispatching room commands. Always rendered:
  * open while there is a selection, and it leaves showing the candidates it showed.
  */
-import './MvpSelectionModal.css';
+import './EndPickIntro.css';
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import golden from '@/assets/journal/golden.webp';
+import medal from '@/assets/journal/medal.webp';
+import { InkWash } from '@/components/InkWash';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import type { MvpSelection } from '@/games/werewolf/room/hooks/useWerewolfHostFlow';
@@ -26,14 +29,19 @@ export function MvpSelectionModal({
   );
   return (
     <RoomPlayerPickDialog
+      compactRows
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title="本局 MVP"
-      titleIcon={{ name: 'trophy-outline', tone: 'warning' }}
       mode={{ kind: 'single' }}
       initialSelection={[]}
       players={participants.map((participant) => ({
         seat: participant.seat,
+        displayName: participant.displayName,
+        portrait: {
+          occupant: { kind: 'human', userId: participant.userId },
+          avatarUrl: participant.avatarUrl ?? undefined,
+        },
         label:
           participant.displayName === ''
             ? formatSeat(participant.seat)
@@ -43,14 +51,15 @@ export function MvpSelectionModal({
         disabledReason: null,
       }))}
       intro={
-        <div className="mvp-reward">
-          <span className="mvp-reward-value">{goldenPacks}</span>
+        <div className="end-pick-intro mvp-reward">
+          <InkWash src={goldenPacks === 0 ? medal : golden} />
           <div className="mvp-reward-info">
-            <span className="mvp-reward-label">个黄金卡包</span>
-            <span className="mvp-reward-detail">
-              开局 {participants.length} 名真人 · 仅注册账号可领奖
+            <span className="mvp-reward-label">
+              {goldenPacks === 0 ? '本局仅评选，不发奖励' : `${goldenPacks} 个黄金卡包`}
             </span>
-            {goldenPacks === 0 && <span className="mvp-reward-detail">本局仅评选，不发奖励</span>}
+            <span className="mvp-reward-detail">
+              开局 {participants.length} 名真人{goldenPacks > 0 && ' · 仅注册账号可领奖'}
+            </span>
           </div>
         </div>
       }

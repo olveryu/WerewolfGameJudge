@@ -354,7 +354,7 @@ it('submits the controlled encryptor’s clues and clears drafts when changing s
   viewerSeat = botEncryptor;
   controlledSeat = botEncryptor;
   const view = renderRoom();
-  // The code is no longer its own line: each card's number tile is one digit, in order.
+  // The hero repeats the private digits visually; each field already names its number.
   expect(screen.queryByRole('group', { name: /^本轮密码：/ })).not.toBeInTheDocument();
   expect(
     [0, 1, 2].map((index) => screen.getByTestId(TESTIDS.decryptoClueNumber(index)).textContent),
@@ -366,8 +366,11 @@ it('submits the controlled encryptor’s clues and clears drafts when changing s
   await user.click(submitClues);
   expect(submit).not.toHaveBeenCalled();
   expect(showNoticeToast).toHaveBeenCalledWith('还不能提交', '还差 3 条提示没写');
+  expect(screen.getAllByPlaceholderText('还差这一条')).toHaveLength(3);
   const inputs = screen.getAllByRole('textbox');
+  expect(inputs[0]).toHaveAttribute('aria-invalid', 'true');
   for (const [index, input] of inputs.entries()) await user.type(input, `线索${index + 1}`);
+  expect(inputs[0]).not.toHaveAttribute('aria-invalid');
   expect(submitClues).not.toHaveAttribute('aria-disabled');
   await user.click(submitClues);
   expect(submit).toHaveBeenCalledWith(
@@ -452,6 +455,8 @@ it('shows the reading status instead of the work while a newly taken seat has no
   renderRoom();
   expect(screen.getByText('正在读取接管席位的游戏信息…')).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(screen.queryByTestId(TESTIDS.decryptoTaskSentence)).not.toBeInTheDocument();
+  expect(screen.queryByText('密码仅你可见')).not.toBeInTheDocument();
 });
 
 function advanceReveal() {
@@ -685,8 +690,10 @@ it('lets every viewer follow the tiebreak judging while only the host marks answ
   viewerSeat = 1;
   const view = renderRoom();
   const publicBoard = screen.getByTestId(TESTIDS.decryptoPublicJudgement);
+  await user.click(within(publicBoard).getByText('查看紫队答案'));
   for (const word of [...(game.keywords?.blue ?? []), ...(game.keywords?.purple ?? [])])
-    expect(within(publicBoard).getByText(`正确词：${word}`)).toBeVisible();
+    expect(publicBoard).toHaveTextContent(`正确词：${word}`);
+  expect(within(publicBoard).getAllByText('待判')).toHaveLength(8);
   expect(screen.queryByTestId(TESTIDS.decryptoSubmitJudgement)).not.toBeInTheDocument();
   view.unmount();
 
@@ -763,16 +770,16 @@ it('says who won and how on the ended screen, with both teams’ words', () => {
   expect(screen.queryByRole('list', { name: '本轮步骤' })).not.toBeInTheDocument();
 });
 
+function playingGame(from: DecryptoState) {
+  if (from.phase.kind !== 'playing') throw new Error('Expected a playing game');
+  return from.phase.game;
+}
+
 describe('past-clue record board', () => {
   const WORDS = {
     blue: ['苹果', '桥梁', '火山', '钢琴'],
     purple: ['月亮', '雨伞', '沙漠', '冰箱'],
   } as const;
-
-  function playingGame(from: DecryptoState) {
-    if (from.phase.kind !== 'playing') throw new Error('Expected a playing game');
-    return from.phase.game;
-  }
 
   function stageBody(): Element {
     const body = screen.getByTestId(TESTIDS.decryptoStage).querySelector('.decrypto-stage-body');
@@ -1119,17 +1126,16 @@ describe('past-clue record board', () => {
       const fields = [0, 1, 2, 3].map((index) =>
         screen.getByTestId(TESTIDS.decryptoTiebreakInput(index)),
       );
+      const board = screen.getByTestId(TESTIDS.decryptoNoteBoard('purple'));
+      expectBoardOutsideFieldsets(board);
       for (const [index, field] of fields.entries()) {
         expect(field).toHaveAccessibleName(`紫队 ${index + 1} 号词`);
         expect(
           field.closest('.decrypto-clue-card')?.querySelector('.decrypto-num-tile'),
         ).toHaveAttribute('data-team', 'purple');
         const [target] = describedBy(field);
-        expect(target?.closest('.decrypto-note-board')).toHaveAttribute('data-team', 'purple');
+        expect(target?.closest('.decrypto-note-column')).toBe(column(board, index + 1));
       }
-      expect(stageBody().querySelector(':scope > .decrypto-clue-cards')).toHaveAttribute(
-        'data-grid',
-      );
       act(() => fields[0]?.focus());
       const parts = keyboardParts();
       expect(parts.items).toHaveLength(4);
@@ -1185,7 +1191,7 @@ describe('round result', () => {
     expect(code.querySelector('[data-wrong]')).toBeNull();
   });
 
-  it('leaves the interception line unmarked in round 2', () => {
+  it('marks interception mistakes only after the round 2 code is public', () => {
     state = submitDecryptoTestGuesses(
       submitDecryptoTestClues(buildDecryptoSecondRoundTestGame(buildDecryptoTestLobby())),
     );
@@ -1193,6 +1199,22 @@ describe('round result', () => {
     const intercept = screen.getByTestId(TESTIDS.decryptoRevealedAnswer('blue', 'intercept'));
     expect(intercept.querySelector('[data-wrong]')).toBeNull();
     expect(intercept).not.toHaveAccessibleName(/错/);
+    while (
+      state.phase.kind === 'playing' &&
+      state.phase.game.step === 'reveal' &&
+      !screen.queryByTestId(TESTIDS.decryptoRevealedAnswer('blue', 'code'))
+    ) {
+      state = advanceDecryptoTestReveal(state);
+      cleanup();
+      renderRoom();
+    }
+    const game = playingGame(state);
+    const guess = game.intercepted.purple;
+    if (!guess) throw new Error('Missing purple interception');
+    const revealed = screen.getByTestId(TESTIDS.decryptoRevealedAnswer('blue', 'intercept'));
+    expect([...revealed.children].map((digit) => digit.hasAttribute('data-wrong'))).toEqual(
+      guess.map((digit, index) => digit !== game.codes.blue[index]),
+    );
   });
 
   it('fails fast when a revealed code has no decode, naming round, team and reveal index', () => {

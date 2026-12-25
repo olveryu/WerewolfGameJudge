@@ -54,16 +54,16 @@ interface PackLayout {
   readonly top: number;
 }
 
-/** A pack's `PACK_SIZE` cards: the reference's staggered 2-1-2, the highest card in the middle. */
+/** Two pairs and the highest card centred on the last row. */
 const PACK_LAYOUT: PackLayout = {
   slots: [
     { side: 'left', row: 1, rot: -3.2 },
     { side: 'right', row: 1, rot: 3.4 },
-    { side: 'centre', row: 2, rot: 0.4 },
-    { side: 'left', row: 3, rot: -2.4 },
-    { side: 'right', row: 3, rot: 2.6 },
+    { side: 'left', row: 2, rot: -2.4 },
+    { side: 'right', row: 2, rot: 2.6 },
+    { side: 'centre', row: 3, rot: 0.4 },
   ],
-  top: 2,
+  top: PACK_SIZE - 1,
 };
 
 const RARITY_RANK: Readonly<Record<Rarity, number>> = {

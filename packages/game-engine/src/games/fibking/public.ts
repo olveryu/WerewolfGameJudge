@@ -93,3 +93,13 @@ export {
   isValidFibWord,
   type PendingFibRound,
 } from './state/types';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const FIB_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  preparing: '准备题目',
+  preparationFailed: '准备失败',
+  viewing: '查看身份',
+  ongoing: '描述与指认',
+  ended: '公布答案',
+} as const;
