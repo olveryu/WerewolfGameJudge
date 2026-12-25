@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { FIRST_LOAD_TIMEOUT_MS } from '../helpers/budgets';
@@ -69,6 +71,14 @@ import {
   shelfColumns,
 } from './shelves';
 
+/** Use the same portrait on both wrappers, including behind the translucent login dialog. */
+async function openPackPreview(page: Page) {
+  await page.addInitScript(() => {
+    if (location.pathname === '/gacha') Math.random = () => 0.5;
+  });
+  await gotoWithRetry(page, '/gacha');
+}
+
 test.describe('Visual — signed-out entry', () => {
   test('home and login dialog', async ({ page }) => {
     await suppressVersionAnnouncement(page);
@@ -103,7 +113,7 @@ test.describe('Visual — signed-out entry', () => {
   // The pack page's login: no 匿名登录, as an anonymous account still cannot open packs.
   test('pack page login dialog', async ({ page }) => {
     await suppressVersionAnnouncement(page);
-    await gotoWithRetry(page, '/gacha');
+    await openPackPreview(page);
     const loginButton = page.getByTestId(TESTIDS.gachaLoginButton);
     await expect(loginButton).toBeEnabled({ timeout: FIRST_LOAD_TIMEOUT_MS });
     await loginButton.click();
@@ -448,7 +458,7 @@ test.describe('Visual — signed-in pages', () => {
   });
 
   test('gacha', async ({ app }) => {
-    await gotoWithRetry(app.page, '/gacha');
+    await openPackPreview(app.page);
     await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('卡包');
     await expectPage(app.page, 'gacha');
     // The pool tabs with their pack counts (selected and not), the shard row.
