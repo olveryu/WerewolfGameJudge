@@ -176,6 +176,10 @@
 
 /* Reserve three fields, a board head and the pinned action before adding step artwork. */
 @container decrypto-task (block-size < 36rem) {
+  .decrypto-stage-header:has(.decrypto-private) {
+    gap: 0;
+  }
+
   .decrypto-steps .decrypto-step-art,
   .decrypto-steps .decrypto-step::before,
   .decrypto-task-head :is(.decrypto-task-art, .decrypto-private-code) {
