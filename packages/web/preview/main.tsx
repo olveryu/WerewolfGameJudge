@@ -3,14 +3,35 @@ import 'pixi.js/unsafe-eval';
 import { createRoot } from 'react-dom/client';
 
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
+import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
 
+import { previewDrawingMedia } from './drawing';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
 
 window.fetch = async () => {
   throw new Error('离线预览禁止网络请求');
 };
+
+// Production step selections survive a reload. In preview their lifetime is one viewer document.
+const values = new Map<string, string>();
+const transientStorage: Storage = {
+  get length() {
+    return values.size;
+  },
+  key: (index) => Array.from(values.keys())[index] ?? null,
+  getItem: (key) => values.get(key) ?? null,
+  setItem: (key, value) => {
+    values.set(key, String(value));
+  },
+  removeItem: (key) => {
+    values.delete(key);
+  },
+  clear: () => values.clear(),
+};
+Object.defineProperty(window, 'localStorage', { value: transientStorage });
+Object.assign(pictionaryMediaTransport, previewDrawingMedia);
 
 applyColorTokens(document);
 applyAvatarShapeTokens(document.documentElement);
@@ -18,7 +39,36 @@ applyMotionTokens(document.documentElement);
 const root = document.getElementById('root');
 if (root === null) throw new Error('预览页面缺少根节点');
 const embedded = new URLSearchParams(window.location.search).has('embedded');
-createRoot(root).render(
+// Ark's outside-interaction detector also observes the parent window. Workbench presses
+// must not dismiss a player's sheet or return focus to a now-hidden client.
+if (embedded && window.parent !== window) {
+  for (const type of ['pointerdown.outside', 'focus.outside']) {
+    document.addEventListener(
+      type,
+      (event) => {
+        if (!(event instanceof CustomEvent)) return;
+        const detail: unknown = event.detail;
+        if (!detail || typeof detail !== 'object' || !('originalEvent' in detail)) return;
+        const original = detail.originalEvent;
+        if (!original || typeof original !== 'object' || !('target' in original)) return;
+        const target = original.target;
+        if (
+          target &&
+          typeof target === 'object' &&
+          'ownerDocument' in target &&
+          target.ownerDocument === window.parent.document
+        )
+          event.preventDefault();
+      },
+      true,
+    );
+  }
+}
+const app = createRoot(root);
+window.addEventListener('pagehide', (event) => {
+  if (!event.persisted) app.unmount();
+});
+app.render(
   embedded ? (
     <PreviewScreen {...readPreviewScreenParameters(window.location.search)} />
   ) : (

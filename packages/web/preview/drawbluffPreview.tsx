@@ -1,4 +1,5 @@
 import {
+  DRAWBLUFF_STATE_CODEC,
   drawbluffEngine,
   type DrawbluffState,
   type DrawbluffView,
@@ -34,6 +35,7 @@ import {
 } from '@/test-utils/drawbluffState';
 import { showNoticeToast } from '@/utils/alertPresets';
 
+import { drawingSample, storePng } from './drawing';
 import { createPreviewRoomLink, createPreviewServices } from './offlineServices';
 import type { PreviewGame, PreviewPage } from './previewGames';
 
@@ -179,12 +181,20 @@ function DrawbluffPreviewScreen({
         initialState,
         identity: { room, userId: viewer },
         engine: drawbluffEngine,
+        codec: DRAWBLUFF_STATE_CODEC,
+        describe: ({ phase, match }) => ({
+          stage: `${phase.kind}:${match?.stage}:${match?.pictureIndex}`,
+          timer:
+            match?.deadlineAt == null
+              ? undefined
+              : { at: match.deadlineAt, command: { type: 'drawbluff.phase.settleExpired' } },
+        }),
         project: (state) => projectDrawbluffStateForUser(state, viewer),
       }),
     [initialState, viewer],
   );
   const media = useMemo<DrawingMediaTransport<DrawbluffView>>(() => {
-    const pictures = new Map<string, string>();
+    const pictures = window.previewSession?.pictures ?? new Map<string, string>();
     const seededEntries = new Set([
       ...(initialState.match?.artworks ?? []).flatMap((artwork) =>
         artwork.media === null ? [] : [artwork.media.entryId],
@@ -193,12 +203,11 @@ function DrawbluffPreviewScreen({
         item.artwork.media === null ? [] : [item.artwork.media.entryId],
       ),
     ]);
-    const sample = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 768"><rect width="1024" height="768" fill="white"/><ellipse cx="517" cy="396" rx="138" ry="196" fill="none" stroke="#F5C542" stroke-width="30"/><ellipse cx="512" cy="200" rx="328" ry="123" fill="none" stroke="#3478F6" stroke-width="14"/><path d="M512 192v320" stroke="#171717" stroke-width="5"/><circle cx="456" cy="354" r="7"/><circle cx="568" cy="354" r="7"/></svg>')}`;
     return {
       readDrawingDataUri: async (_roomCode, entryId) => {
         const picture = pictures.get(entryId);
         if (picture !== undefined) return picture;
-        if (seededEntries.has(entryId)) return sample;
+        if (seededEntries.has(entryId)) return drawingSample;
         throw new Error(`Unknown preview drawing: ${entryId}`);
       },
       uploadDrawing: async (_roomCode, submissionId, png, controlledSeat) => {
@@ -218,10 +227,7 @@ function DrawbluffPreviewScreen({
         )
           throw new Error('预览画作预留无效');
         const bytes = new Uint8Array(await png.arrayBuffer());
-        let binary = '';
-        for (let offset = 0; offset < bytes.length; offset += 32_768)
-          binary += String.fromCharCode(...bytes.subarray(offset, offset + 32_768));
-        pictures.set(reservation.entryId, `data:image/png;base64,${globalThis.btoa(binary)}`);
+        storePng(pictures, reservation.entryId, bytes);
         return link.dispatchSystem(
           {
             type: 'drawbluff.drawing.committed',
@@ -260,6 +266,7 @@ function DrawbluffPreviewScreen({
 /** 画里有话's real screens and engine-built scenarios for the shared preview host. */
 export const drawbluffPreview: PreviewGame = {
   id: 'drawbluff',
+  buildState: readScenario,
   label: '画里有话',
   phases: Array.from(scenarios, ([id, { label }]) => ({ id, label })),
   viewers: () => viewerOptions,
