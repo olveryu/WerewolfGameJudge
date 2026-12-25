@@ -104,6 +104,7 @@ export function renderForeheadRoom(
       userId: viewer,
     },
     engine: {
+      normalize: foreheadEngine.normalize,
       decide: (state: ForeheadState, command: ForeheadCommand, context: DecisionContext) =>
         foreheadEngine.decide(state, command, actAs(context)),
       evolve: (state: ForeheadState, event: Parameters<typeof foreheadEngine.evolve>[1]) => {

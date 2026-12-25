@@ -1,5 +1,6 @@
 import {
   projectToolboxStateForUser,
+  TOOLBOX_STATE_CODEC,
   type ToolboxConfig,
   toolboxEngine,
   type ToolboxPublicCommand,
@@ -163,6 +164,12 @@ export function buildScenario(
   return state;
 }
 
+function buildState(phase: string, population: PreviewPopulation) {
+  if (!isPhase(phase)) throw new Error(`Unknown toolbox preview phase: ${phase}`);
+  const state = buildScenario(phase, 'host', population);
+  return phase === 'revealed' ? revealOwnDice(state, 'u1') : state;
+}
+
 function PreviewRoutes({
   link,
   independent,
@@ -300,9 +307,11 @@ function ToolboxPreviewScreen({
   const link = useMemo(
     () =>
       createPreviewRoomLink({
-        initialState: buildScenario(independent ? 'active' : phase, viewer, population),
+        initialState: buildState(independent ? 'active' : phase, population),
         identity: { room: toolboxPreviewRoom, userId: viewer },
         engine: toolboxEngine,
+        codec: TOOLBOX_STATE_CODEC,
+        describe: (state) => ({ stage: `${state.phase.kind}:${state.sessionSequence}` }),
         project: (state) => projectToolboxStateForUser(state, viewer),
       }),
     [phase, viewer, population, independent],
@@ -333,6 +342,7 @@ function ToolboxPreviewScreen({
 /** 聚会工具's real screens and engine-built scenarios for the shared preview host. */
 export const toolboxPreview: PreviewGame = {
   id: 'toolbox',
+  buildState,
   label: '聚会工具',
   phases: phaseOptions,
   viewers: (phase) => {
@@ -350,6 +360,7 @@ export const toolboxPreview: PreviewGame = {
 export const independentToolboxPreview: PreviewGame = {
   ...toolboxPreview,
   id: 'toolbox-independent',
+  buildState: null,
   label: '聚会工具（新方案 mock）',
   phases: [
     { id: 'preparing', label: '身份未开始' },
