@@ -60,7 +60,7 @@ import { ConnectionStatusBar, ControlledSeatBanner, RoomSeatConfirmModal } from 
 type RoomShellContent =
   | {
       readonly kind: 'seats';
-      readonly lobbyMasthead?: { readonly title: string; readonly illustration: string } | null;
+      readonly lobbyIllustration?: string | null;
       readonly contextHeader: ReactElement | null;
       /**
        * The game's status for the one bar above the seats, replacing the shell's phase status.
@@ -224,9 +224,9 @@ export function RoomShell({
     ),
   );
   const seatCall = round.seatCall;
-  const masthead = content.kind === 'seats' ? content.lobbyMasthead : null;
+  const lobbyIllustration = content.kind === 'seats' ? content.lobbyIllustration : null;
   const seatsMissing = seatCall === null ? 0 : model.seats.source.count - seatCall.occupiedSeats;
-  const fullPrefix = masthead ? '' : '座位已满，';
+  const fullPrefix = lobbyIllustration ? '' : '座位已满，';
   const lobbyTask =
     seatCall === null || hostManagement === null
       ? null
@@ -359,7 +359,7 @@ export function RoomShell({
           </div>
           <RoomTitle model={model} />
           <div className="room-header-side" data-side="trailing">
-            {!masthead && !isRoomMenuEmpty(menu) && (
+            {!isRoomMenuEmpty(menu) && (
               <IconButton label="菜单" variant="plain" icon={menuIcon} {...menuProps} />
             )}
             {model.header.userAction !== null && (
@@ -400,20 +400,8 @@ export function RoomShell({
                 undefined
               }
             >
-              {(masthead || content.contextHeader !== null) && (
-                <div className="room-context-header">
-                  {masthead && (
-                    <div className="room-lobby-masthead">
-                      <span>{masthead.title}</span>
-                      {!isRoomMenuEmpty(menu) && (
-                        <Pressable {...menuProps}>
-                          <span className="room-lobby-menu">房间菜单 {menuIcon}</span>
-                        </Pressable>
-                      )}
-                    </div>
-                  )}
-                  {content.contextHeader}
-                </div>
+              {content.contextHeader !== null && (
+                <div className="room-context-header">{content.contextHeader}</div>
               )}
               {/* Split, the information takes its content's height or ends under the last whole
                   unit the column holds, scrolling past it under its shadows (scrollEdge.css); in
@@ -427,13 +415,15 @@ export function RoomShell({
                 data-testid={TESTIDS.roomBoardInformation}
               >
                 <div
-                  className={masthead ? 'room-board-status ink-scene' : 'room-board-status'}
+                  className={
+                    lobbyIllustration ? 'room-board-status ink-scene' : 'room-board-status'
+                  }
                   data-testid={TESTIDS.roomBoardStatus}
                 >
-                  {masthead && (
+                  {lobbyIllustration && (
                     <>
                       <InkWash src={pines} className="ink-landscape" />
-                      <InkWash src={masthead.illustration} className="room-lobby-art" />
+                      <InkWash src={lobbyIllustration} className="room-lobby-art" />
                     </>
                   )}
                   <RoomActionStatus
@@ -441,7 +431,7 @@ export function RoomShell({
                     isAudioPlaying={model.isAudioPlaying}
                     stepDeadlineAt={content.stepDeadlineAt ?? null}
                     board={{
-                      phaseLabel: masthead
+                      phaseLabel: lobbyIllustration
                         ? [
                             phaseLabel,
                             `${model.seats.source.count} 人`,
@@ -453,7 +443,7 @@ export function RoomShell({
                       lobbyTitle,
                       lobbyDetail:
                         seatCall !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
-                      icon: masthead ? null : (content.statusIcon ?? null),
+                      icon: lobbyIllustration ? null : (content.statusIcon ?? null),
                       gameStatus: content.boardStatus ?? null,
                       scene: content.statusScene,
                       notices: content.statusNotices ?? [],

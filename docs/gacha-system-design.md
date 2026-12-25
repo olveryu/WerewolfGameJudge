@@ -227,6 +227,8 @@ next pack's portrait while one is on screen.
 - On the pine-ink stage each card has a visible layered paper edge, a vertical rarity seal and
   a separate pity mark when triggered. The name is printed above a rule; reward type and
   「新获得」 or the duplicate shard payout wrap below it. The summary uses the same card papers.
+- Deal in a 2-1-2 layout, highest rarity last in the centre. Keep 「新获得」 and 「碎片合计」
+  above the actions, outside the scrolling card area, including when reopening a pack.
 - Landed keys: a single pack → 「收下」; packs remaining → 「下一包 · 剩 n」 and 「先收下，剩下的以后
   开」; the last pack of a run → 「查看汇总」. A run shows its dots and 「第 i / n 包」.
 - Closing a confirmed pack ends the run; before confirmation the pack stays.

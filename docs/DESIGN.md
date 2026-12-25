@@ -192,6 +192,10 @@ vermilion check at the upper right. Reserve the opposite corner for the variant 
 - Use `ScreenHeader` for pages. Home and `RoomShell` keep their layout but must use
   `page-header-surface`. A player panel uses `ink-divider` on the title **or** the tab
   row, never both. A small glance sheet needs neither. Do not paint local header borders.
+- In rooms, keep the menu immediately before the account in the shared header. An illustrated
+  lobby starts with its status and artwork, not a separate game title row.
+- In the assistant, keep illustrated questions in the welcome view. Use the full reading width
+  for replies and show up to three text questions below the latest settled answer in the log.
 - Print the title once. Do not prefix a page or section with a decorative character from
   its name. Keep meaningful seat, outcome, penalty and selection marks.
 - Use `GameRules` for both guide entries, `RoomInformationDialog` for game configuration

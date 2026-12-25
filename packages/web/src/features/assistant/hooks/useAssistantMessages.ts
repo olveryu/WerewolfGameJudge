@@ -237,8 +237,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       return;
     }
     if (cooldownRef.current > 0) {
-      // The cooldown disables only the 发送 key; a quick question or an outside ask pressed during
-      // it is dropped (main's behaviour; whether to tell the player is an open product question).
+      // Window keys are disabled, but bridge asks and clicks before the next render can still arrive.
       assistantLog.info('Ask dropped during the cooldown', {
         key,
         cooldownRemaining: cooldownRef.current,

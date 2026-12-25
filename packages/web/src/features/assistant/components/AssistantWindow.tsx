@@ -37,6 +37,7 @@ import { TypingIndicator } from './TypingIndicator';
 /** Distance from bottom to show scroll-to-bottom FAB */
 const SCROLL_THRESHOLD = 100;
 const MAX_QUICK_QUESTIONS = 6;
+const MAX_FOLLOW_UPS = 3;
 
 interface AssistantWindowProps<TState extends BaseGameState<string>, TContext> {
   readonly gameType: GameType;
@@ -133,7 +134,12 @@ function AssistantIntro({
       </p>
       <div className="assistant-quick-questions">
         {chat.suggestions?.questions.slice(0, MAX_QUICK_QUESTIONS).map(({ id, text, art }) => (
-          <Pressable fill key={id} submit={chat.keyOf(`quick:${text}`)}>
+          <Pressable
+            fill
+            key={id}
+            submit={chat.keyOf(`quick:${text}`)}
+            disabled={chat.cooldownRemaining > 0}
+          >
             <span className="assistant-prompt">
               <InkIcon name="next" className="assistant-arrow" />
               <InkWash src={art} className="assistant-question-art" />
@@ -143,6 +149,31 @@ function AssistantIntro({
         ))}
       </div>
     </>
+  );
+}
+
+function AssistantFollowUps({ chat }: { readonly chat: AssistantChat }) {
+  if (chat.isLoading || chat.messages.at(-1)?.role !== 'assistant') return null;
+  const lastQuestion = chat.messages.at(-2);
+  const questions = chat.suggestions?.questions.filter(
+    ({ text }) => lastQuestion?.role !== 'user' || text !== lastQuestion.content,
+  );
+  if (!questions?.length) return null;
+  return (
+    <div className="assistant-follow-ups" role="group" aria-label="快捷追问">
+      {questions.slice(0, MAX_FOLLOW_UPS).map(({ id, text }) => (
+        <Button
+          key={id}
+          variant="text"
+          size="sm"
+          submit={chat.keyOf(`quick:${text}`)}
+          disabled={chat.cooldownRemaining > 0}
+        >
+          {text}
+          <InkIcon name="next" />
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -188,7 +219,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
     const list = listRef.current;
     if (list === null || showScrollButton) return;
     list.scrollTop = intro ? 0 : list.scrollHeight;
-  }, [messages, pendingReply, showScrollButton, intro]);
+  }, [messages, pendingReply, showScrollButton, intro, chat.suggestions]);
 
   const attachList = useCallback(
     (list: HTMLDivElement | null) => {
@@ -279,6 +310,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                       ))
                     )}
                     {pendingReply?.content === '' && <TypingIndicator />}
+                    <AssistantFollowUps chat={chat} />
                   </div>
 
                   {showScrollButton && (

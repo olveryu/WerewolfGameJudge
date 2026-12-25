@@ -232,9 +232,6 @@
 }
 
 .assistant-message {
-  max-width: 85%;
-  padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-tight) var(--radius-inset);
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -244,15 +241,18 @@
 }
 
 .assistant-message-row[data-role='user'] .assistant-message {
+  max-width: 85%;
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius-tight) var(--radius-inset);
   border-bottom-right-radius: var(--radius-tight);
   background: var(--surface-card-texture) var(--color-primary);
   color: var(--color-text-inverse);
 }
 
 .assistant-message-row[data-role='assistant'] .assistant-message {
-  border-bottom-left-radius: var(--radius-tight);
-  background: var(--surface-card-texture) var(--color-background);
-  border-inline-start: var(--border-width-thick) solid var(--color-primary-a40);
+  flex: 1;
+  min-inline-size: 0;
+  padding-block: var(--space-tight);
 }
 
 .assistant-message-text {
@@ -455,6 +455,12 @@
 }
 
 /* Quick questions */
+.assistant-follow-ups {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .assistant-quick-questions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));

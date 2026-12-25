@@ -321,7 +321,7 @@ function WerewolfRoomContent(
       }}
       content={{
         kind: 'seats',
-        lobbyMasthead: isSetup ? { title: '狼人杀', illustration: wolfMoon } : null,
+        lobbyIllustration: isSetup ? wolfMoon : null,
         boardStatus: sheriffBoardStatus ?? seatStatus,
         statusScene:
           status === GameStatus.Ongoing ||
