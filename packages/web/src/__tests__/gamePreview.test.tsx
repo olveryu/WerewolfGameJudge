@@ -1,5 +1,9 @@
 import { secrethitlerEngine } from '@game-judge/game-engine/games/secrethitler/public';
 import {
+  getStoryRelayTaskForSeat,
+  storyRelayEngine,
+} from '@game-judge/game-engine/games/storyrelay/public';
+import {
   projectToolboxStateForUser,
   toolboxEngine,
 } from '@game-judge/game-engine/games/toolbox/public';
@@ -12,7 +16,8 @@ import { pickSelectOption, pickSelectValue } from '@/test-utils/select';
 
 import { createPreviewRoomLink, createPreviewServices } from '../../preview/offlineServices';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from '../../preview/PreviewApp';
-import { getPreviewGame } from '../../preview/previewGames';
+import { getPreviewGame, previewGames } from '../../preview/previewGames';
+import { createSession } from '../../preview/session';
 import { buildScenario, toolboxPreviewRoom } from '../../preview/toolboxPreview';
 import { AuthProvider, useAuthContext } from '../contexts/AuthContext';
 import { ServiceProvider } from '../contexts/ServiceContext';
@@ -22,6 +27,7 @@ import type { ToolboxRoomSession } from '../games/toolbox/model/ToolboxRoomSessi
 import { toolboxReview } from '../games/toolbox/review/toolboxReview';
 import { ToolboxRoomScreen } from '../games/toolbox/room/ToolboxRoomScreen';
 import { buildSecrethitlerTestLobby } from '../test-utils/secrethitlerState';
+import { playStoryRelayTestRound } from '../test-utils/storyrelayState';
 import { TESTIDS } from '../testids';
 import * as alertPresets from '../utils/alertPresets';
 
@@ -83,6 +89,55 @@ function renderToolboxSession(session: ToolboxRoomSession) {
 }
 
 describe('offline game preview', () => {
+  it('constructs every scene with a linkable initial perspective', () => {
+    for (const game of previewGames)
+      for (const phase of game.phases) {
+        const viewer = game.viewers(phase.id)[0];
+        if (!viewer) throw new Error(`${game.id}/${phase.id}: missing viewer`);
+        const params = new URLSearchParams({
+          game: game.id,
+          phase: phase.id,
+          viewer: viewer.id,
+          page: 'room',
+        });
+        expect(readPreviewScreenParameters(params.toString()).game).toBe(game);
+      }
+  });
+
+  it('shares submissions across actors, steps one timer and rejects stale tasks', () => {
+    const initial = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+    const session = createSession(
+      initial,
+      storyRelayEngine,
+      (state) => ({
+        stage: state.phase,
+        timer:
+          state.deadlineAt === null
+            ? undefined
+            : { at: state.deadlineAt, command: { type: 'storyrelay.phase.settleExpired' } },
+      }),
+      'fixture',
+      0,
+    );
+    const submit = (seat: number) => {
+      const task = getStoryRelayTaskForSeat(initial, seat);
+      if (!task) throw new Error('missing task');
+      const { stepIndex, roundId, chainId } = task;
+      return session.dispatch(
+        { type: 'storyrelay.text.submit', stepIndex, roundId, chainId, text: `第${seat + 1}段` },
+        { kind: 'user', userId: seat === 0 ? initial.hostUserId : `u${seat}` },
+        null,
+      );
+    };
+    for (const seat of initial.seatOrder) expect(submit(seat).kind).toBe('committed');
+    expect(session.read().state.readySeats).toHaveLength(4);
+    session.advance();
+    expect(session.read().state.phase).toBe('transition');
+    session.advance();
+    expect(session.read().state.stepIndex).toBe(1);
+    expect(submit(0).kind).toBe('rejected');
+    expect(initial.readySeats).toHaveLength(0);
+  });
   it('lets a member retry a failed join without reconnecting', async () => {
     const state = buildScenario('active', 'host', { otherPlayers: 0, seatedOthers: 0 });
     const decision = toolboxEngine.decide(

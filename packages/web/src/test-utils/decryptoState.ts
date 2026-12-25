@@ -244,6 +244,12 @@ export function advanceDecryptoTestReveal(
   state: DecryptoState,
   commandId = 'reveal',
 ): DecryptoState {
+  const command = decryptoRevealCommand(state);
+  return driveInternalCommand(state, command, commandId, command.revealAt);
+}
+
+/** The exact scheduled command for the current reveal, shared with offline preview. */
+export function decryptoRevealCommand(state: DecryptoState) {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'reveal')
     throw new Error('Expected the reveal step');
   const game = state.phase.game;
@@ -251,19 +257,14 @@ export function advanceDecryptoTestReveal(
   const activeTeam = game.activeTeam;
   if (revealAt === null || activeTeam === null)
     throw new Error('Reveal step is missing its timer or active team');
-  return driveInternalCommand(
-    state,
-    {
-      type: 'decrypto.reveal.advance',
-      gameSequence: state.gameSequence,
-      round: game.round,
-      team: activeTeam,
-      revealIndex: game.revealIndex,
-      revealAt,
-    },
-    commandId,
+  return {
+    type: 'decrypto.reveal.advance',
+    gameSequence: state.gameSequence,
+    round: game.round,
+    team: activeTeam,
+    revealIndex: game.revealIndex,
     revealAt,
-  );
+  } as const;
 }
 
 function advanceRevealToCompletion(state: DecryptoState): DecryptoState {

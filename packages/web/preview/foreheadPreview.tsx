@@ -1,4 +1,5 @@
 import {
+  FOREHEAD_STATE_CODEC,
   foreheadEngine,
   type ForeheadState,
   projectForeheadStateForUser,
@@ -189,6 +190,18 @@ function ForeheadPreviewScreen({
         initialState: readScenario(phase),
         identity: { room, userId: viewer },
         engine: foreheadEngine,
+        codec: FOREHEAD_STATE_CODEC,
+        describe: ({ phase, roster }) => {
+          if (phase.kind !== 'playing') return { stage: phase.kind };
+          const { order, cursor, turnSequence } = phase.match;
+          const seat = order[cursor];
+          if (seat === undefined) throw new Error('缺少行动座位');
+          const member = roster[seat];
+          return {
+            stage: `playing:${turnSequence}`,
+            pending: member && 'userId' in member ? [member.userId] : ['host'],
+          };
+        },
         project: (state) => projectForeheadStateForUser(state, viewer),
       }),
     [phase, viewer],
@@ -212,6 +225,7 @@ function ForeheadPreviewScreen({
 /** 猜猜我是谁's real screens and engine-built scenarios for the shared preview host. */
 export const foreheadPreview: PreviewGame = {
   id: 'forehead',
+  buildState: readScenario,
   label: '猜猜我是谁',
   phases: Array.from(scenarios, ([id, { label }]) => ({ id, label })),
   viewers: () => viewerOptions,

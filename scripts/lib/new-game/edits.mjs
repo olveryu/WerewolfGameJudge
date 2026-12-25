@@ -416,6 +416,35 @@ export function editPreviewGames(content, { gameId, camel }) {
   );
 }
 
+/** Keep scaffold phases exhaustive against the same codec as the generated engine. */
+export function editPreviewCoverage(content, { gameId, capabilities }) {
+  const file = 'packages/web/src/__tests__/gamePreviewCoverage.test.ts';
+  const codec = `${gameId.toUpperCase()}_STATE_CODEC`;
+  const withImport = insertImportsSorted(
+    file,
+    content,
+    [`import { ${codec} } from '@game-judge/game-engine/games/${gameId}/public';`],
+    /^@game-judge\/game-engine\/games\//,
+  );
+  const withCodec = replaceOnce(
+    file,
+    withImport,
+    /const codecs = \{/,
+    `const codecs = {\n  ${gameId}: ${codec},`,
+  );
+  const phases = ['lobby'];
+  if (capabilities.identityViewing) phases.push('viewing');
+  if (capabilities.nightPhase) phases.push('night');
+  phases.push('playing', 'ended');
+  const entries = phases.map((phase) => `${phase}: ['${phase}']`).join(', ');
+  return replaceOnce(
+    file,
+    withCodec,
+    /const coverage: Coverage = \{/,
+    `const coverage: Coverage = {\n  ${gameId}: { ${entries} },`,
+  );
+}
+
 /** Register the generated owned table without relaxing the exhaustive ownership contract. */
 export function editStatsTableOwner(content, { gameId, features }) {
   if (features.stats !== 'enabled') return content;

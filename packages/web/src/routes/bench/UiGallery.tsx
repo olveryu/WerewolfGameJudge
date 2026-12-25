@@ -1,6 +1,7 @@
 import './UiGallery.css';
 
 import { useId, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import approveImage from '@/assets/avalon-vote/approve.webp';
 import rejectImage from '@/assets/avalon-vote/reject.webp';
@@ -178,7 +179,7 @@ function GallerySelects() {
 /** The overlay classes (docs/DESIGN.md「浮层」), each opened from one key in the overlay block. */
 type GalleryOverlay = 'decision' | 'decision-icon' | 'picker' | 'info' | 'info-tall' | 'panel';
 
-const GALLERY_OVERLAY_KEYS: readonly {
+export const GALLERY_OVERLAY_KEYS: readonly {
   readonly overlay: GalleryOverlay;
   readonly label: string;
 }[] = [
@@ -336,8 +337,15 @@ function GalleryOverlayView({
 }
 
 export function UiGallery() {
+  const [params] = useSearchParams();
   const [code, setCode] = useState('12');
-  const [overlay, setOverlay] = useState<GalleryOverlay | null>(null);
+  const [overlay, setOverlay] = useState<GalleryOverlay | null>(() => {
+    const id = params.get('overlay');
+    if (id === null) return null;
+    const entry = GALLERY_OVERLAY_KEYS.find((key) => key.overlay === id);
+    if (!entry) throw new Error(`Unknown gallery overlay: ${id}`);
+    return entry.overlay;
+  });
   const keys = useKeyGroup('陈列页');
   return (
     <KeyGroupProvider group={keys}>

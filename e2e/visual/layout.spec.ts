@@ -399,6 +399,10 @@ test.describe(
       await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
       const zone = new RoomPage(page).actionZone;
       await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+      await expect.poll(() => zone.evaluate((element) => element.scrollTop)).toBe(0);
       // The docked zone ends under the vote key, the height the host's section would leave empty
       // going to the seats.
       await expectEndsUnderWholeUnit(zone, 'pinned-row');
@@ -506,6 +510,7 @@ const SPLIT_SEATS_CASES: readonly {
     open: async (page) => {
       await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
       await expect(page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
+      await expect(page.getByTestId(TESTIDS.bgmToggleButton)).toHaveAccessibleName('暂停音乐');
     },
   },
   {
