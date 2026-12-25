@@ -14,7 +14,6 @@ import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
@@ -82,13 +81,6 @@ export function AvalonVoteModal({
           <>
             {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
             <AvalonStageTeam stage="vote" view={view} seatSource={seatSource} />
-            {view.pendingVoteSeats !== null && view.pendingVoteSeats.length > 0 && (
-              <PendingSeatsRow
-                label="未投票"
-                seats={view.pendingVoteSeats}
-                testId={TESTIDS.avalonVotePendingSeats}
-              />
-            )}
             <StageSettleRescue
               remainingSeconds={remainingSeconds}
               isOverdue={isOverdue}

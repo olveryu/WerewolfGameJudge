@@ -31,6 +31,13 @@
   padding-inline: var(--space-medium);
 }
 
+/* A task may reserve enough space for its controls at extreme text scales.
+   Keep scrolling inside the measured viewport so overflow is not a keyboard inset. */
+.room-task-frame[data-body='content'] {
+  overflow-y: var(--room-task-overflow, visible);
+  padding-block-end: var(--room-task-end-space, var(--space-small));
+}
+
 /* The game's heading: in the column its root is laid out by the frame itself. */
 .room-task-frame-header {
   display: contents;
@@ -41,7 +48,7 @@
   flex: 1;
   flex-direction: column;
   gap: var(--space-small);
-  min-height: 0;
+  min-height: var(--room-task-min-body, 0);
 }
 
 /* A rule keeps the pinned footer apart from the body that shrinks above the keyboard. */

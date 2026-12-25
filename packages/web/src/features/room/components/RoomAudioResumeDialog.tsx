@@ -4,7 +4,7 @@
  * Every way out continues the game (button, Escape), and the gate is not an alert-queue alert
  * because `useRoomAudioResume` blocks that queue while the gate is due.
  */
-import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
+import type { ActionDrawing } from '@/components/ActionArt';
 import { ALERT_TEST_IDS, AlertDialog } from '@/components/AlertDialog';
 import type { RoomAudioResume } from '@/features/room/controllers/useRoomAudioResume';
 
@@ -45,10 +45,7 @@ export function RoomAudioResumeDialog({
   return (
     <AlertDialog
       open={visible}
-      afterTitle={
-        entryDrawing &&
-        prompt === prompts.entry && <ActionArt name={entryDrawing} className="room-resume-art" />
-      }
+      drawing={prompt === prompts.entry ? entryDrawing : undefined}
       title={prompt.title}
       message={prompt.message}
       actions={{

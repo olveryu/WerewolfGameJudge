@@ -382,10 +382,6 @@ button.room-track-cell:focus-visible {
   rotate: -5deg;
 }
 
-.room-track-group[data-annotated='true'] .room-track-outcome {
-  display: none;
-}
-
 .room-track-group[data-annotated='true']
   .room-track-cell[data-state='current']
   + .room-track-caption {

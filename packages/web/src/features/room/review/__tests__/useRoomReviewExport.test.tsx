@@ -136,61 +136,64 @@ beforeEach(() => {
 });
 
 describe('useRoomReviewExport share runs', () => {
-  it('waits for the journal artwork and public avatar before capturing the poster', async () => {
-    const portrait = 'https://example.test/avatar.png';
-    const document = reviewDocument({
-      presentation: 'journal',
-      pages: [
-        page('only', null, [
-          {
-            kind: 'hero',
-            headline: [{ kind: 'text', text: '好人获胜' }],
-            tone: 'good',
-            stamps: [],
-            byline: null,
-          },
-          {
-            kind: 'roster',
-            columns: 1,
-            rows: [
-              {
-                seat: 0,
-                seatTone: 'good',
-                avatar: { seed: 'p0', url: portrait },
-                name: '小明',
-                role: '村民',
-                status: '好人',
-                statusTone: 'good',
-                isOut: false,
-              },
-            ],
-          },
-        ]),
-      ],
-    });
-    const avatar = deferred<void>();
-    const decode = vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
-      this: HTMLImageElement,
-    ) {
-      return this.src === portrait ? avatar.promise : Promise.resolve();
-    });
-    mockCapture.mockResolvedValueOnce('poster');
-    mockShare.mockResolvedValue('downloaded');
-    render(<Harness document={document} />);
-    const run = startShare([0]);
-    await layOut({ only: 600 });
-    await waitFor(() => expect(decode).toHaveBeenCalledTimes(2));
-    expect(mockCapture).not.toHaveBeenCalled();
-    await act(async () => {
-      avatar.resolve();
-      await run;
-    });
-    expect(mockCapture).toHaveBeenCalledTimes(1);
-    expect(mockShare).toHaveBeenCalledWith(
-      [{ base64: 'poster', filename: 'room-1234-1.png' }],
-      '房间 1234 战报',
-    );
-  });
+  it.each(['journal', undefined] as const)(
+    'waits for artwork and public avatar before capture (%s)',
+    async (presentation) => {
+      const portrait = 'https://example.test/avatar.png';
+      const document = reviewDocument({
+        presentation,
+        pages: [
+          page('only', null, [
+            {
+              kind: 'hero',
+              headline: [{ kind: 'text', text: '好人获胜' }],
+              tone: 'good',
+              stamps: [],
+              byline: null,
+            },
+            {
+              kind: 'roster',
+              columns: 1,
+              rows: [
+                {
+                  seat: 0,
+                  seatTone: 'good',
+                  avatar: { seed: 'p0', url: portrait },
+                  name: '小明',
+                  role: '村民',
+                  status: '好人',
+                  statusTone: 'good',
+                  isOut: false,
+                },
+              ],
+            },
+          ]),
+        ],
+      });
+      const avatar = deferred<void>();
+      const decode = vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
+        this: HTMLImageElement,
+      ) {
+        return this.src === portrait ? avatar.promise : Promise.resolve();
+      });
+      mockCapture.mockResolvedValueOnce('poster');
+      mockShare.mockResolvedValue('downloaded');
+      render(<Harness document={document} />);
+      const run = startShare([0]);
+      await layOut({ only: 600 });
+      await waitFor(() => expect(decode).toHaveBeenCalledTimes(presentation ? 2 : 1));
+      expect(mockCapture).not.toHaveBeenCalled();
+      await act(async () => {
+        avatar.resolve();
+        await run;
+      });
+      expect(mockCapture).toHaveBeenCalledTimes(1);
+      expect(mockShare).toHaveBeenCalledWith(
+        [{ base64: 'poster', filename: 'room-1234-1.png' }],
+        '房间 1234 战报',
+      );
+    },
+  );
 
   it('captures each page once on the stage, hands them off in order and confirms a download', async () => {
     mockCapture.mockResolvedValueOnce('png-1').mockResolvedValueOnce('png-2');

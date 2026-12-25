@@ -49,12 +49,14 @@ const SEATS = seatSource([
 
 function renderHud({
   hud = {},
+  seats = SEATS,
   canTakeOverBots = { isAllowed: false, reason: null },
   controlledSeat = null,
   action,
   onOpenProfile,
 }: {
   readonly hud?: Partial<RoomStageHudModel>;
+  readonly seats?: typeof SEATS;
   readonly canTakeOverBots?: RoomCapability<readonly [seat: number]>;
   readonly controlledSeat?: RoomControlledSeatModel | null;
   readonly action?: RoomStageHudEntry;
@@ -64,7 +66,7 @@ function renderHud({
     <RoomStageHud
       gameType="spotmatch"
       hud={{ chips: [], roster: ROSTER, timer: null, secondaryChips: [], ...hud }}
-      seats={SEATS}
+      seats={seats}
       canTakeOverBots={canTakeOverBots}
       controlledSeat={controlledSeat}
       action={action}
@@ -369,6 +371,66 @@ describe('RoomStageHud', () => {
     expect(within(sheet).queryByTestId(TESTIDS.roomStageRosterRow(3))).not.toBeInTheDocument();
     expect(within(sheet).queryByRole('button', { name: /接管/ })).not.toBeInTheDocument();
   });
+
+  it.each([undefined, 'quill'] as const)(
+    'keeps team rows explicit with progress art %s',
+    async (progressArt) => {
+      renderHud({
+        hud: {
+          roster: {
+            ...ROSTER,
+            progressArt,
+            sections: {
+              kind: 'teams',
+              teams: [
+                { key: 'blue', title: '蓝队', tone: 'teamA', seats: [0, 1] },
+                { key: 'purple', title: '紫队', tone: 'teamB', seats: [2, 4] },
+              ],
+            },
+          },
+        },
+      });
+      await userEvent.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+      const self = within(await screen.findByTestId(TESTIDS.roomStageRosterRow(0)));
+      const teammate = within(screen.getByTestId(TESTIDS.roomStageRosterRow(1)));
+      expect(self.getByText('你')).not.toHaveClass('visually-hidden');
+      expect(self.getByText('已完成')).not.toHaveClass('visually-hidden');
+      expect(teammate.getByText('作答中')).not.toHaveClass('visually-hidden');
+    },
+  );
+
+  it.each([undefined, 'quill'] as const)(
+    'keeps distinct seat details in the ledger with progress art %s',
+    async (progressArt) => {
+      renderHud({
+        seats: seatSource([
+          seatViewModel(0, { isSelf: true, statusBadge: { label: '已交', tone: 'success' } }),
+          seatViewModel(1),
+          seatViewModel(2, { statusBadge: { label: '已交（超时）', tone: 'success' } }),
+        ]),
+        hud: {
+          roster: {
+            ...ROSTER,
+            progressArt,
+            sections: {
+              ...PROGRESS_SECTIONS,
+              groupTitles: { ...PROGRESS_SECTIONS.groupTitles, pending: '还没交', done: '已交' },
+              ledger: { pending: '作答中', done: '已交' },
+            },
+          },
+        },
+      });
+      await userEvent.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+      const self = within(await screen.findByTestId(TESTIDS.roomStageRosterRow(0)));
+      expect(self.getByText('你')).toHaveClass('visually-hidden');
+      expect(self.getByText('已交')).toHaveClass('visually-hidden');
+      expect(self.getByText('1')).toHaveAttribute('data-self', 'true');
+      const late = within(screen.getByTestId(TESTIDS.roomStageRosterRow(2)));
+      expect(late.getByText('已交（超时）')).not.toHaveClass('visually-hidden');
+      const pending = within(screen.getByTestId(TESTIDS.roomStageRosterRow(1)));
+      expect(pending.getByText('作答中')).toHaveClass('visually-hidden');
+    },
+  );
 
   it('writes no status on the acting row, whose group heading names it', async () => {
     const user = userEvent.setup();

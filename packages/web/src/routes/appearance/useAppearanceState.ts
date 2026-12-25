@@ -91,16 +91,19 @@ interface AppearanceStateParams {
 /** Draft state for the appearance page; the save hook turns the selection into account writes. */
 export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceStateParams) {
   const readOnly = !user || user.isAnonymous;
-  const customAvatarUrl = user?.customAvatarUrl ?? null;
-  const currentAvatarId = parseBuiltinAvatarId(user?.avatarUrl ?? null);
+  const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
+  const avatarUrl = uploadedAvatar ?? user?.avatarUrl ?? null;
+  const customAvatarUrl = uploadedAvatar ?? user?.customAvatarUrl ?? null;
+  const currentAvatarId = parseBuiltinAvatarId(avatarUrl);
   const currentFrameId = user?.avatarFrame ?? null;
   const currentFlairId = user?.seatFlair ?? null;
   const currentNameStyleId = user?.nameStyle ?? null;
   const currentEquippedPet = user?.equippedEffect ?? null;
   const currentSeatAnimationId = user?.seatAnimation ?? null;
 
-  const currentAvatar = currentAvatarId ?? (user?.avatarUrl ? 'custom' : 'default');
-  const [selected, setSelected] = useDraftChoice<string>(currentAvatar);
+  const currentAvatar = currentAvatarId ?? (avatarUrl ? 'custom' : 'default');
+  const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
+  const selected = avatarDraft === currentAvatar ? null : avatarDraft;
   const [previewAvatarId, setPreviewAvatarId] = useState<string | null>(null);
   const [selectedFrame, setSelectedFrame] = useDraftChoice<string>(currentFrameId ?? 'none');
   const [selectedFlair, setSelectedFlair] = useDraftChoice<string>(currentFlairId ?? 'none');
@@ -141,14 +144,14 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     [unlockedIds, currentSeatAnimationId],
   );
 
-  const isDefaultActive = !user?.avatarUrl;
-  const isCustomActive = !!customAvatarUrl && user?.avatarUrl === customAvatarUrl;
+  const isDefaultActive = !avatarUrl;
+  const isCustomActive = !!customAvatarUrl && avatarUrl === customAvatarUrl;
 
   let previewAvatarUrl: string | null;
   if (selected === 'default') previewAvatarUrl = null;
   else if (selected === 'custom') previewAvatarUrl = customAvatarUrl;
   else if (selected !== null) previewAvatarUrl = makeBuiltinAvatarUrl(selected);
-  else previewAvatarUrl = user?.avatarUrl ?? null;
+  else previewAvatarUrl = avatarUrl;
 
   const effectiveFrame = effectiveItem(selectedFrame, currentFrameId);
   const effectiveFlair = effectiveItem(selectedFlair, currentFlairId);
@@ -186,7 +189,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
       showNoticeToast('未解锁', '提升等级后可解锁更多头像');
       return;
     }
-    setSelected(cellId);
+    setAvatarDraft(cellId === currentAvatar ? null : cellId);
   };
 
   const handleSelectPet = (id: PetSelection) => {
@@ -203,8 +206,13 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     setRarityFilter('all');
   };
 
+  const changeCount = Object.values(changes).filter((value) => value !== null).length;
   return {
     readOnly,
+    onAvatarUploaded: (url: string) => {
+      setUploadedAvatar(url);
+      setAvatarDraft((draft) => (draft === avatarDraft ? null : draft));
+    },
     customAvatarUrl,
     currentAvatarId,
     isDefaultActive,
@@ -216,7 +224,8 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     selectedNameStyle,
     selectedPet,
     selectedSeatAnimation,
-    hasSelection: Object.values(changes).some((value) => value !== null),
+    changeCount,
+    hasSelection: changeCount > 0,
     isTryingOn: changes[activeTab] !== null,
     previewAvatarUrl,
     previewAvatarId,

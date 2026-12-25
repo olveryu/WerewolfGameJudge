@@ -95,7 +95,9 @@ export interface StepSubmission {
 export interface StepReviewLine {
   readonly stepId: string;
   readonly seat: number;
-  readonly text: string;
+  readonly actionKey: string;
+  readonly subject: string;
+  readonly phrase: string;
   /** False for the "did not act" sentence. */
   readonly isDone: boolean;
 }

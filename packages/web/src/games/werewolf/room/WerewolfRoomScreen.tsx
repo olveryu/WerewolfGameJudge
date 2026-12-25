@@ -321,7 +321,14 @@ function WerewolfRoomContent(
       }}
       content={{
         kind: 'seats',
-        lobbyMasthead: isSetup ? { title: '狼人杀', illustration: wolfMoon } : null,
+        lobbyIllustration: isSetup ? wolfMoon : null,
+        compactActions: viewing || status === GameStatus.Ongoing || canOpenNotepad,
+        seatFit:
+          viewing || status === GameStatus.Ended
+            ? 'compact-with-labels'
+            : status === GameStatus.Ongoing || canOpenNotepad
+              ? 'compact'
+              : undefined,
         boardStatus: sheriffBoardStatus ?? seatStatus,
         statusScene:
           status === GameStatus.Ongoing ||

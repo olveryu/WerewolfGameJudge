@@ -392,6 +392,7 @@ describe('spec-driven night through production commands', () => {
           kind: 'explanation',
           stepId: 'wolfKill',
           text: '狼队（2、3号）袭击7号（实际为8号）',
+          summary: { subject: '狼队', phrase: '（2、3号）袭击7号（实际为8号）' },
         },
         expect.objectContaining({
           kind: 'action',
@@ -412,8 +413,18 @@ describe('spec-driven night through production commands', () => {
     driveNight(context, {});
     expect(getWerewolfNightReview(context.getGameState()).lines).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: 'action', roleId: 'witch', phrase: '未用解药' }),
-        expect.objectContaining({ kind: 'action', roleId: 'witch', phrase: '未毒杀' }),
+        expect.objectContaining({
+          kind: 'action',
+          roleId: 'witch',
+          actionKey: 'antidote',
+          phrase: '未用解药',
+        }),
+        expect.objectContaining({
+          kind: 'action',
+          roleId: 'witch',
+          actionKey: 'poison',
+          phrase: '未毒杀',
+        }),
       ]),
     );
   });

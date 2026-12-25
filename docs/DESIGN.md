@@ -192,6 +192,8 @@ vermilion check at the upper right. Reserve the opposite corner for the variant 
 - Use `ScreenHeader` for pages. Home and `RoomShell` keep their layout but must use
   `page-header-surface`. A player panel uses `ink-divider` on the title **or** the tab
   row, never both. A small glance sheet needs neither. Do not paint local header borders.
+- In rooms, keep the menu immediately before the account in the shared header. An illustrated
+  lobby starts with its status and artwork, not a separate game title row.
 - Print the title once. Do not prefix a page or section with a decorative character from
   its name. Keep meaningful seat, outcome, penalty and selection marks.
 - Use `GameRules` for both guide entries, `RoomInformationDialog` for game configuration
@@ -1483,8 +1485,13 @@ game with an assistant), and the drawing colour panel.
 Spectators and unseated hosts can ask about rules and public play. Only a seated viewer can use
 their own private information, never a controlled seat's. Changing between those perspectives
 ends the current request and switches to a separate conversation, including saved history.
-The paper seal starts near the upper right. A tap opens the shared reading panel with the
-game cover, illustrated questions and a pinned composer. A conversation replaces the prompts.
+The paper seal starts and resets near the bottom right. A tap opens the shared reading panel
+with the game cover, illustrated questions and a pinned composer. Replies use a full-width paper
+card with a quill, a fine rule and a red answer seal. Below the latest settled answer, reuse up to
+six illustrated questions as compact horizontal keys. Use spare space above the keys to place
+them near the composer for short answers. For long answers they scroll with the conversation,
+never covering the answer or scrolling past it. Keep the larger illustrations on the welcome
+screen. Remove follow-ups as soon as the next question is sent.
 Drag the seal or use the arrow keys; each user retains their own position and visibility settings. The room
 menu always opens the same window without adding a sixth lookup key. Its settings offer left,
 right, reset and hide/restore. Its only bound is the screen's safe area;

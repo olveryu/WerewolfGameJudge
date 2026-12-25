@@ -4,6 +4,7 @@
  * does not ask for reduced motion.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { RoomSeatBoard } from '@/features/room/components/RoomSeatBoard';
 import type { RoomSeatPlayer, RoomSeatViewModel } from '@/features/room/model/RoomSeatDataSource';
@@ -11,6 +12,9 @@ import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
+import { showNoticeToast } from '@/utils/alertPresets';
+
+vi.mock('@/utils/alertPresets', () => ({ showNoticeToast: vi.fn() }));
 
 vi.mock('@/features/room/components/RoomSeatScene', () => ({
   RoomSeatSceneCanvas: () => <div data-testid="scene-canvas" />,
@@ -220,8 +224,9 @@ describe('RoomSeatBoard scene layer', () => {
   });
 
   it.each(['不能选择自己', '不能选择狼人阵营的玩家'])(
-    'describes an unavailable seat without a visible label: %s',
-    (reason) => {
+    'explains an unavailable seat on click and keyboard without selecting it: %s',
+    async (reason) => {
+      const user = userEvent.setup();
       const onSeatPress = vi.fn();
       const unavailableSeat = {
         ...seat(0, {}),
@@ -240,7 +245,11 @@ describe('RoomSeatBoard scene layer', () => {
       expect(button).toHaveAccessibleDescription(reason);
       expect(screen.getByTestId(TESTIDS.seatSelectionReason(0))).not.toBeVisible();
       expect(screen.queryByText('暂不可选')).not.toBeInTheDocument();
-      fireEvent.click(button);
+      await user.click(button);
+      expect(showNoticeToast).toHaveBeenLastCalledWith('暂不可选', reason);
+      vi.mocked(showNoticeToast).mockClear();
+      await user.keyboard('{Enter}');
+      expect(showNoticeToast).toHaveBeenCalledWith('暂不可选', reason);
       expect(onSeatPress).not.toHaveBeenCalled();
     },
   );

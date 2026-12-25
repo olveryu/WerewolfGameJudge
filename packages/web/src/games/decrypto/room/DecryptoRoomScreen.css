@@ -158,8 +158,28 @@
   container: decrypto-task / size;
 }
 
+.decrypto-task-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* At extreme zoom even the instructions and action alone can exceed the stage. */
+@container decrypto-task (block-size < 14rem) and (inline-size < 16rem) {
+  .decrypto-task-area:not(:has(.decrypto-stage-header[data-keyboard])) {
+    --room-task-min-body: calc(12 * var(--font-body) * var(--line-body));
+    --room-task-overflow: auto;
+    --room-task-end-space: var(--size-avatar-lg);
+  }
+}
+
 /* Reserve three fields, a board head and the pinned action before adding step artwork. */
 @container decrypto-task (block-size < 36rem) {
+  .decrypto-stage-header:has(.decrypto-private) {
+    gap: 0;
+  }
+
   .decrypto-steps .decrypto-step-art,
   .decrypto-steps .decrypto-step::before,
   .decrypto-task-head :is(.decrypto-task-art, .decrypto-private-code) {
@@ -168,8 +188,11 @@
 }
 
 @container decrypto-task (block-size < 30rem) {
-  .decrypto-stage-header .decrypto-steps,
-  .decrypto-footer-note {
+  .decrypto-stage-header:has(.decrypto-private) :is(.decrypto-role, .decrypto-task-sub) {
+    display: none;
+  }
+
+  .decrypto-stage-header .decrypto-steps {
     display: none;
   }
 
@@ -188,7 +211,28 @@
 
 /* At large text sizes, keep the task, help, inputs and history ahead of secondary labels. */
 @container decrypto-task (block-size < 24rem) {
-  .decrypto-stage-shell :is(.decrypto-role, .decrypto-note-count) {
+  .decrypto-stage-shell .decrypto-footer:has(.decrypto-footer-note:not(:only-child)) {
+    gap: var(--space-micro);
+  }
+
+  .decrypto-stage-shell .decrypto-role {
+    display: none;
+  }
+
+  .decrypto-stage-body {
+    --decrypto-visible-lines: 1;
+  }
+}
+
+@container decrypto-task (block-size < 24rem) and (inline-size >= 26rem) {
+  .decrypto-stage-shell .decrypto-footer:has(.decrypto-footer-note:not(:only-child)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+@container decrypto-task (block-size < 24rem) {
+  .decrypto-stage-shell .decrypto-note-count {
     display: none;
   }
 
@@ -317,10 +361,6 @@
   .decrypto-stage-header .decrypto-task-head {
     min-height: auto;
     padding-block: 0;
-  }
-
-  .decrypto-stage-header .decrypto-task-sub {
-    display: none;
   }
 }
 
@@ -785,8 +825,9 @@
 /* A scrolling board keeps its heads and two rows of a word in view as the screen shrinks. */
 .decrypto-stage-shell .decrypto-note-board[data-placement='stage'][data-words][role='region'] {
   min-height: calc(
-    2 * var(--space-tight) + var(--font-subtitle) * var(--line-subtitle) + 2 *
-      var(--font-secondary) * var(--line-secondary) + var(--border-width-thick)
+    2 * var(--space-tight) + var(--font-subtitle) * var(--line-subtitle) +
+      var(--decrypto-visible-lines, 2) * var(--font-secondary) * var(--line-secondary) +
+      var(--border-width-thick)
   );
 }
 

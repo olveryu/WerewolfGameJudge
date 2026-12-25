@@ -102,7 +102,7 @@
 .pack-stage[data-stage] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
 
 .pack-chain {
@@ -114,7 +114,7 @@
 }
 
 .pack-stage[data-stage] .pack-key {
-  grid-area: 3 / 1;
+  grid-area: 4 / 1;
 }
 
 /* The bag keeps its centre throughout the deal, even as the real keys enter the grid. */
@@ -1096,15 +1096,15 @@
 }
 
 .pack-totals {
+  grid-area: 3 / 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-evenly;
-  flex: none;
   gap: var(--space-small);
   border-block: var(--border-width) solid var(--gacha-pack-ivory-a55);
   background: var(--gacha-pack-black-a30);
-  margin: var(--space-tight) var(--space-medium);
-  padding-block: calc(var(--space-small) + var(--space-tight));
+  margin: 0 var(--space-medium);
+  padding-block: var(--space-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1124,7 +1124,7 @@
   font-size: var(--font-title);
 }
 
-.pack-spread[inert] .pack-totals,
+.pack-totals[inert],
 .pack-spread[inert] .pack-result-heading {
   visibility: hidden;
 }

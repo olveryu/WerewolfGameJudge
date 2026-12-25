@@ -19,6 +19,7 @@ import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
 import { useUpdateProfile, useUploadAvatar } from '@/features/account/accountMutations';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
+import { requestLogin } from '@/features/auth/loginRequests';
 import { CosmeticTabList, parseCosmeticTab } from '@/features/product/components/CosmeticTabs';
 import { ResidentSceneLayer } from '@/features/product/components/ResidentPreview';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
@@ -170,9 +171,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
             </div>
             <TabPanel value={state.activeTab} fill>
               <div className="appearance-panel" data-testid={TESTIDS.appearancePanel}>
-                {/* The picks are the draft 确认使用 submits. The upload cell sits inside the
-                  grid and must keep its focus while its own upload runs, so an upload does not
-                  freeze the grid; a pick made meanwhile is left behind when the upload saves. */}
+                {/* Upload saves only the avatar. Other picks stay editable until 确认使用. */}
                 <DraftFieldset legend="外观选择" submittedBy={['confirm']}>
                   <AppearancePickerGrid
                     state={state}
@@ -193,7 +192,17 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
               hasUser={user !== null}
               confirmKey={{ key: 'confirm', label: '确认使用', action: save.handleConfirm }}
               onConfirmUnavailable={save.handleConfirmUnavailable}
-              onUpgrade={goBack}
+              upgradeKey={{
+                key: 'upgrade',
+                label: user ? '立即绑定' : '立即注册',
+                action: () =>
+                  requestLogin({
+                    title: user ? '绑定邮箱' : '注册账号',
+                    startWith: 'emailSignUp',
+                    signUpLabel: user ? '绑定' : '注册',
+                    showToggleMode: false,
+                  }),
+              }}
             />
           </div>
         </footer>

@@ -12,6 +12,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
 import type { User } from '@/contexts/AuthContext';
+import { loginRequestStore } from '@/features/auth/loginRequests';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { NAME_STYLE_NAMES } from '@/features/product/model/cosmeticNames';
 import { AppearancePage } from '@/routes/appearance/AppearancePage';
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(() => Promise.resolve()),
   },
   updateProfile: vi.fn(),
+  uploadAvatar: vi.fn(),
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: () => mocks.auth }));
@@ -34,7 +36,7 @@ vi.mock('@/features/account/queries/useUserStatsQuery', () => ({
 }));
 vi.mock('@/features/account/accountMutations', () => ({
   useUpdateProfile: () => ({ mutateAsync: mocks.updateProfile, isPending: false }),
-  useUploadAvatar: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUploadAvatar: () => ({ mutateAsync: mocks.uploadAvatar, isPending: false }),
   refreshSavedProfile: vi.fn().mockResolvedValue(true),
 }));
 vi.mock('@/games/clientModules', () => ({
@@ -147,8 +149,10 @@ describe('AppearancePage', () => {
     expect(hero).toHaveTextContent(`试戴中${name}`);
     await userEvent.click(screen.getByRole('tab', { name: '框' }));
     await userEvent.click(screen.getByRole('button', { name: '潮生珊瑚' }));
+    expect(hero).toHaveTextContent('未保存 2 项');
     await userEvent.click(screen.getByRole('button', { name: '无' }));
     expect(hero).toHaveTextContent('当前装扮无框');
+    expect(hero).toHaveTextContent('未保存 1 项');
     await userEvent.click(screen.getByRole('button', { name: '确认使用' }));
     expect(mocks.updateProfile).toHaveBeenCalledExactlyOnceWith({ nameStyle: UNLOCKED_NAME_STYLE });
   });
@@ -269,16 +273,23 @@ describe('AppearancePage', () => {
     expect(screen.queryByTestId(TESTIDS.appearanceAvatarInput)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '立即注册' }));
 
-    expect(router.state.location.pathname).toBe('/settings');
+    const pending = loginRequestStore.getSnapshot();
+    expect(pending?.request).toMatchObject({ startWith: 'emailSignUp', signUpLabel: '注册' });
+    await act(async () => pending?.settle('cancelled'));
+    expect(router.state.location.pathname).toBe('/appearance');
   });
 
   it('offers email binding to anonymous players without promising all avatars', async () => {
     mocks.auth.user = { ...REGISTERED_USER, email: null, isAnonymous: true };
-    await renderAt('/appearance');
+    const router = await renderAt('/appearance/1234');
 
     expect(await screen.findByText('绑定邮箱，打造专属形象')).toBeInTheDocument();
     expect(screen.getByText('收集并使用头像')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '立即绑定' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '立即绑定' }));
+    const pending = loginRequestStore.getSnapshot();
+    expect(pending?.request).toMatchObject({ startWith: 'emailSignUp', signUpLabel: '绑定' });
+    await act(async () => pending?.settle('cancelled'));
+    expect(router.state.location.pathname).toBe('/appearance/1234');
   });
 
   it('offers a retry when the collection fails to load', async () => {
@@ -289,6 +300,43 @@ describe('AppearancePage', () => {
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
 
     expect(mocks.stats.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('equips an uploaded avatar without submitting earlier or concurrent drafts', async () => {
+    let finishUpload!: (url: string) => void;
+    mocks.uploadAvatar.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        finishUpload = resolve;
+      }),
+    );
+    mocks.stats.data = { unlockedItems: ['witch', 'coralTide', UNLOCKED_NAME_STYLE] };
+    const router = await renderAt('/appearance/1234');
+    await userEvent.click(screen.getByRole('tab', { name: '框' }));
+    await userEvent.click(screen.getByRole('button', { name: '潮生珊瑚' }));
+    await userEvent.click(screen.getByRole('tab', { name: '头像' }));
+    await userEvent.click(screen.getByRole('button', { name: '女巫' }));
+    await userEvent.click(screen.getByRole('button', { name: '上传自定义头像' }));
+    await userEvent.upload(
+      screen.getByTestId(TESTIDS.appearanceAvatarInput),
+      new File(['image'], 'avatar.png', { type: 'image/png' }),
+    );
+    expect(mocks.uploadAvatar).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('tab', { name: '名字' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE] }),
+    );
+    await act(async () => finishUpload('https://example.test/new.png'));
+    expect(router.state.location.pathname).toBe('/appearance/1234');
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('tab', { name: '头像' }));
+    const hero = screen.getByRole('group', { name: '形象预览' });
+    expect(hero).toHaveTextContent('当前装扮自定义头像');
+    expect(hero).toHaveTextContent('未保存 2 项');
+    await userEvent.click(screen.getByRole('button', { name: '确认使用' }));
+    expect(mocks.updateProfile).toHaveBeenCalledExactlyOnceWith({
+      avatarFrame: 'coralTide',
+      nameStyle: UNLOCKED_NAME_STYLE,
+    });
   });
 
   it('opens the file picker from the upload cell of the avatar grid', async () => {

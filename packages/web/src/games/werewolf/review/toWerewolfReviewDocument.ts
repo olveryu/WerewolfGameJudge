@@ -147,21 +147,14 @@ function deathsSentence(
   return inlines;
 }
 
-function spectatorTitle(lines: WerewolfNightReview['lines'], index: number): string | null {
-  const line = lines[index];
-  if (!line) throw new Error(`[FAIL-FAST] Missing night review line ${index}`);
+function spectatorTitle(line: WerewolfNightReview['lines'][number]): string | null {
   if (line.stepId === 'wolfKill') return '狼人 · 袭击';
   if (line.kind === 'explanation') return null;
   switch (line.stepId) {
     case 'witchAction': {
-      // Both reviewWhenUnused actions are emitted per actor in declaration order, even on skip.
-      const sameActor = (other: (typeof lines)[number] | undefined) =>
-        other?.kind === 'action' && other.stepId === line.stepId && other.seat === line.seat;
-      const hasPrevious = sameActor(lines[index - 1]);
-      if (hasPrevious === sameActor(lines[index + 1])) {
-        throw new Error(`[FAIL-FAST] Expected paired witch actions for seat ${line.seat}`);
-      }
-      return `${line.subject} · ${hasPrevious ? '毒药' : '解药'}`;
+      if (line.actionKey === 'antidote') return `${line.subject} · 解药`;
+      if (line.actionKey === 'poison') return `${line.subject} · 毒药`;
+      throw new Error(`[FAIL-FAST] Unknown witch action ${line.actionKey}`);
     }
     case 'hunterConfirm':
       return `${line.subject} · 技能状态`;
@@ -186,7 +179,7 @@ function nightSteps(
     ...(review.bottomCards.length === 0
       ? []
       : [sentence(bottomCardsSentence(review.bottomCards), 'cards')]),
-    ...review.lines.map((line, index): ReviewTimelineStep => {
+    ...review.lines.map((line): ReviewTimelineStep => {
       const drawing = line.stepId === null ? 'moon' : nightStepArt(line.stepId).drawing;
       if (isSpectator) {
         const words =
@@ -197,12 +190,14 @@ function nightSteps(
                 toned(line.phrase, factionTone(line.roleId)),
                 plain(`${line.result ?? ''}。`),
               ];
-        return { ...sentence(words, drawing), title: spectatorTitle(review.lines, index) };
+        return { ...sentence(words, drawing), title: spectatorTitle(line) };
       }
       if (line.kind === 'explanation') {
-        const team = '狼队';
-        if (line.stepId === 'wolfKill' && line.text.startsWith(team)) {
-          return { ...sentence([plain(line.text.slice(team.length))], drawing), title: team };
+        if (line.summary !== null) {
+          return {
+            ...sentence([plain(line.summary.phrase)], drawing),
+            title: line.summary.subject,
+          };
         }
         return sentence([plain(`${line.text}。`)], drawing);
       }

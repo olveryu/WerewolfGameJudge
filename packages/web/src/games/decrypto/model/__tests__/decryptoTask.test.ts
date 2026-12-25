@@ -612,9 +612,9 @@ function expectedCell(
           work: 'waiting',
         };
       return {
-        role: { label: '加赛', team: opponent },
+        role: { label: '比分持平 · 加赛', team: opponent },
         sentence: `写出${TEAM_NAME[opponent]}的 4 个词`,
-        sub: `比分持平 · ${TEAM_NAME[opponent]}${submissions[opponent].tiebreak ? '已交' : '还没交'}`,
+        sub: `${TEAM_NAME[opponent]}${submissions[opponent].tiebreak ? '已交' : '还没交'}`,
         help: null,
         work: 'tiebreakSubmit',
       };

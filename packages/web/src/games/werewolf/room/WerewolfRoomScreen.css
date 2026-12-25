@@ -1,3 +1,12 @@
+.room-shell[data-game='werewolf'] .seat-ready-badge {
+  background: var(--color-seal);
+}
+
+.room-shell[data-game='werewolf']:has(> :is([data-phase='Assigned'], [data-phase='Ready']))
+  .seat-ready-badge {
+  border-radius: var(--radius-round);
+}
+
 .werewolf-dawn-scene {
   position: absolute;
   inset: 0;

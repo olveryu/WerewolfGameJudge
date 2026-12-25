@@ -286,7 +286,7 @@
   padding-block: var(--space-micro);
 }
 
-.room-zone-lookups[data-scene]:not(:only-child) {
+.room-zone-lookups[data-compact]:not(:only-child) {
   padding-block-start: calc(var(--space-small) + var(--space-micro));
 }
 

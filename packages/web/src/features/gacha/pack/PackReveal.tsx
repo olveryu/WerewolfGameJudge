@@ -1,7 +1,7 @@
 /**
  * One card pack's opening (docs/gacha-system-design.md §7, approved prototype v4): the pack
  * appears the moment it is asked for, is torn open by a drag along its crimped top (or a tap /
- * Enter / Space, which plays the same tear), and deals its five cards into a 2-2-1 spread that is
+ * Enter / Space, which plays the same tear), and deals its five cards into a 2-1-2 spread that is
  * the result page itself. Cards tilt under the finger once landed. Everything is DOM with CSS 3D
  * and Web Animations, moving only transform and opacity; the stage never depends on WebGL.
  *
@@ -756,18 +756,18 @@ function PackStage({
               );
             })}
         </div>
-        {(stage === 'dealing' || landed) && pack !== null && (
-          <p className="pack-totals">
-            <span>
-              新获得 <strong>{pack.cards.filter((card) => card.isNew).length}</strong> 件
-            </span>
-            <span>
-              <InkWash src={gem} />
-              碎片合计 <strong>+{pack.totalShardsAwarded}</strong>
-            </span>
-          </p>
-        )}
       </div>
+      {(stage === 'dealing' || landed) && pack !== null && (
+        <p className="pack-totals" inert={!landed}>
+          <span>
+            新获得 <strong>{pack.cards.filter((card) => card.isNew).length}</strong> 件
+          </span>
+          <span>
+            <InkWash src={gem} />
+            碎片合计 <strong>+{pack.totalShardsAwarded}</strong>
+          </span>
+        </p>
+      )}
       <div
         ref={keyRef}
         className="pack-key"

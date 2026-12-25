@@ -405,6 +405,7 @@ describe('toWerewolfReviewDocument', () => {
           {
             kind: 'action',
             stepId: 'wolfKill',
+            actionKey: 'wolfKill',
             seat: 0,
             roleId: 'wolf',
             subject: '狼人',
@@ -414,6 +415,7 @@ describe('toWerewolfReviewDocument', () => {
           {
             kind: 'action',
             stepId: 'seerCheck',
+            actionKey: 'check',
             seat: 1,
             roleId: 'seer',
             subject: '预言家',
@@ -423,13 +425,14 @@ describe('toWerewolfReviewDocument', () => {
           {
             kind: 'action',
             stepId: 'slackerChooseIdol',
+            actionKey: 'chooseIdol',
             seat: 2,
             roleId: 'slacker',
             subject: '混血儿',
             phrase: '选1号为榜样',
             result: null,
           },
-          { kind: 'explanation', stepId: null, text: '3号感染失败' },
+          { kind: 'explanation', stepId: null, summary: null, text: '3号感染失败' },
         ],
       });
 
@@ -449,6 +452,33 @@ describe('toWerewolfReviewDocument', () => {
       expect(toneOf(document, '3号感染失败。')).toBe('neutral');
     });
 
+    it('labels a standalone witch action by key, not its position', () => {
+      const document = toWerewolfReviewDocument({
+        isSpectator: true,
+        nameForSeat: () => null,
+        roomCode: ROOM_CODE,
+        gameSequence: 0,
+        review: {
+          bottomCards: [],
+          deaths: [],
+          identities: [identity(0, 'witch')],
+          lines: [
+            {
+              kind: 'action',
+              stepId: 'witchAction',
+              actionKey: 'poison',
+              roleId: 'witch',
+              seat: 0,
+              subject: '女巫',
+              phrase: '未毒杀',
+              result: null,
+            },
+          ],
+        },
+      });
+      expect(timelineUnder(document, '第一夜').steps[0]?.title).toBe('女巫 · 毒药');
+    });
+
     it('prints the bottom cards first, each in its faction tone', () => {
       const document = reviewDocument({
         bottomCards: ['villager', 'seer', 'wolf'],
@@ -457,6 +487,7 @@ describe('toWerewolfReviewDocument', () => {
           {
             kind: 'action',
             stepId: 'thiefChoose',
+            actionKey: 'choose',
             seat: 0,
             roleId: 'thief',
             subject: '盗贼',

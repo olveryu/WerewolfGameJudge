@@ -84,7 +84,7 @@ export function DecryptoClueEntry({
       scroll="board"
       footer={
         <DecryptoFooter
-          note={missing > 0 ? `还差 ${missing} 条 · 提交后锁定，不能再改` : '提交后锁定，不能再改'}
+          note={missing > 0 ? `还差 ${missing} 条 · 提交后锁定` : '提交后锁定，不能再改'}
         >
           <Button
             fullWidth

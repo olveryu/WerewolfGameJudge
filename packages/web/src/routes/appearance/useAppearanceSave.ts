@@ -36,6 +36,7 @@ interface AppearanceSaveParams {
   readonly customAvatarUrl: string | null;
   readonly updateProfile: (patch: AppearanceProfilePatch) => Promise<unknown>;
   readonly uploadAvatar: (file: File) => Promise<string>;
+  readonly onAvatarUploaded: (url: string) => void;
   readonly refreshUser: () => Promise<void>;
   readonly activeRoom: ActiveRoomAccountSnapshot;
   readonly goBack: () => void;
@@ -91,6 +92,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
     try {
       const url = await params.uploadAvatar(file);
       if (!scope.isActive) return;
+      params.onAvatarUploaded(url);
       const isProfileRefreshed = await refreshSavedProfile(params.refreshUser);
       if (!scope.isActive) return;
       const roomSynced = await syncActiveRoomProfile(params.activeRoom, { avatarUrl: url });
@@ -98,7 +100,6 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       if (!isProfileRefreshed) toast.warning('头像已保存，资料刷新失败');
       else if (roomSynced) toast.success('头像已更新');
       else toast.warning('头像已保存，房间内同步失败');
-      params.goBack();
     } catch (error: unknown) {
       if (!scope.isActive) return;
       appearanceLog.error('Avatar upload failed', {}, error);

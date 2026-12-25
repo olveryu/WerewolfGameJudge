@@ -9,7 +9,8 @@
  *
  * `PRESS_TABLE_OUT=<file> vitest run src/__tests__/press.contract.test.ts` also writes the table.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
 import { compare, selectorSpecificity, type Specificity } from '@csstools/selector-specificity';
@@ -20,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { PRESS_KEYS } from '@/components/pressKeys.mjs';
 import { pressCustomProperties } from '@/theme/pressColors';
 
+import { jsxContent } from './support/keyContentJsx';
 import { buildPressTable, cssFiles, type Placement } from './support/pressTable';
 
 const SRC_DIR = join(import.meta.dirname, '..');
@@ -322,6 +324,23 @@ function keyRules(srcRoot: string, keys: readonly string[]) {
 
 describe('press contract', () => {
   const table = buildPressTable(SRC_DIR, PRESS_KEYS, PLACEMENTS);
+
+  it('follows class aliases through cycles without treating property names as bindings', ({
+    onTestFinished,
+  }) => {
+    const root = mkdtempSync(join(tmpdir(), 'press-classes-'));
+    onTestFinished(() => rmSync(root, { recursive: true }));
+    writeFileSync(
+      join(root, 'Probe.tsx'),
+      `const tone = 'unrelated';
+       const ledger = sections.ledger;
+       const first = ledger ? second : 'quiet';
+       const second = active ? first : 'bold';
+       const view = <button className="key"><span className={props.tone ?? first} /></button>;`,
+    );
+    const content = jsxContent(root, ['key']).get('key');
+    expect(new Set(content?.keys())).toEqual(new Set(['quiet', 'bold']));
+  });
 
   it('keeps every pressed fill, ink, grey, tier and content colour at its bar', () => {
     const out = process.env.PRESS_TABLE_OUT;

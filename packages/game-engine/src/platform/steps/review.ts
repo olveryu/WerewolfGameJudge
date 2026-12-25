@@ -24,7 +24,7 @@ export function buildStepReviewLines<TStepId extends string, TState, TContext, T
             (entry) => entry.actionKey === action.key,
           );
           if (submission === undefined && action.reviewWhenUnused === true) {
-            lines.push(makeNotDoneLine(definition, actorContext, stepId, seat, action.name));
+            lines.push(makeNotDoneLine(definition, actorContext, stepId, seat, action));
           } else if (submission !== undefined) {
             const line = makeActionLine(definition, action, actorContext, stepId, seat, submission);
             if (line !== null) lines.push(line);
@@ -59,12 +59,15 @@ function makeNotDoneLine<TStepId extends string, TContext, TFacts, TResult>(
   context: TContext,
   stepId: TStepId,
   seat: number,
-  actionName = definition.actions[0]?.name ?? '',
+  action = definition.actions[0],
 ): StepReviewLine {
+  if (!action) throw new Error(`[FAIL-FAST] Missing review action for ${stepId}`);
   return {
     stepId,
     seat,
-    text: `${definition.reviewSubject(context, seat)}${renderCopy(STEP_COPY.reviewNotDone, { name: actionName })}`,
+    actionKey: action.key,
+    subject: definition.reviewSubject(context, seat),
+    phrase: renderCopy(STEP_COPY.reviewNotDone, { name: action.name }),
     isDone: false,
   };
 }
@@ -83,7 +86,9 @@ function makeActionLine<TStepId extends string, TContext, TFacts, TResult>(
   return {
     stepId,
     seat,
-    text: `${definition.reviewSubject(context, seat)}${phrase}${suffix}`,
+    actionKey: action.key,
+    subject: definition.reviewSubject(context, seat),
+    phrase: `${phrase}${suffix}`,
     isDone: true,
   };
 }
