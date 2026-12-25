@@ -22,11 +22,11 @@ const unavailable = async (): Promise<never> => {
 };
 
 /** Provides a fictional identity without reading or writing a real account. */
-export function createPreviewServices(userId: string): ServiceContextValue {
+export function createPreviewServices(userId: string, member = false): ServiceContextValue {
   const user: AuthUser = {
     id: userId,
-    email: null,
-    is_anonymous: true,
+    email: member ? 'player@example.invalid' : null,
+    is_anonymous: !member,
     has_wechat: false,
     user_metadata: {
       display_name: userId === 'host' ? '房主' : userId === 'u1' ? '小明' : '预览玩家',

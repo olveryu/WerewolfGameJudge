@@ -22,7 +22,7 @@ import { createPreviewServices, type PreviewEngine, projectedLink } from './offl
 import type { PreviewGame } from './previewGames';
 import { connectSession, createSession, type SceneStatus } from './session';
 
-class SilentAudio extends AudioService {
+export class SilentAudio extends AudioService {
   override async playClip() {}
   override preloadClips() {}
   override startBgm() {}

@@ -271,7 +271,7 @@ const GALLERY_RANKINGS: readonly { readonly id: string; readonly ranking: Galler
   },
 ];
 
-const GALLERY_RANKING_IDS = GALLERY_RANKINGS.map((entry) => entry.id);
+export const GALLERY_RANKING_IDS = GALLERY_RANKINGS.map((entry) => entry.id);
 
 export function selectGalleryRanking(id: string | null): GalleryRanking {
   const entry = GALLERY_RANKINGS.find((candidate) => candidate.id === id);

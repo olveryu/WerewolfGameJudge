@@ -1,6 +1,6 @@
 import './preview.css';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Select';
@@ -105,28 +105,32 @@ export function PreviewApp() {
         </Button>
         {!hidden && (
           <>
-            <strong>Game Playground · 离线</strong>
+            <strong>UI Playground · 离线</strong>
             <label htmlFor="preview-game">
-              <span id="preview-game-label">游戏</span>
+              <span id="preview-game-label">分组</span>
               <Select
                 id="preview-game"
                 labelId="preview-game-label"
                 name="preview-game"
-                title="选择游戏"
+                title="选择界面分组"
                 value={gameId}
                 options={previewGames.map((option) => ({ value: option.id, label: option.label }))}
                 onChange={changeGame}
               />
             </label>
-            <Button variant="secondary" onClick={() => setPage('home')}>
-              首页
-            </Button>
-            <Button variant="secondary" onClick={() => setPage('config')}>
-              配置
-            </Button>
-            <Button variant="secondary" onClick={() => setPage('room')}>
-              房间
-            </Button>
+            {!game.product && (
+              <>
+                <Button variant="secondary" onClick={() => setPage('home')}>
+                  首页
+                </Button>
+                <Button variant="secondary" onClick={() => setPage('config')}>
+                  配置
+                </Button>
+                <Button variant="secondary" onClick={() => setPage('room')}>
+                  房间
+                </Button>
+              </>
+            )}
             <label htmlFor="preview-phase">
               <span id="preview-phase-label">阶段</span>
               <Select
@@ -139,20 +143,22 @@ export function PreviewApp() {
                 onChange={changePhase}
               />
             </label>
-            <label htmlFor="preview-viewer">
-              <span id="preview-viewer-label">视角</span>
-              <Select
-                id="preview-viewer"
-                labelId="preview-viewer-label"
-                name="preview-viewer"
-                title="选择视角"
-                value={viewer}
-                options={game
-                  .viewers(phase)
-                  .map((option) => ({ value: option.id, label: option.label }))}
-                onChange={setViewer}
-              />
-            </label>
+            {!game.product && (
+              <label htmlFor="preview-viewer">
+                <span id="preview-viewer-label">视角</span>
+                <Select
+                  id="preview-viewer"
+                  labelId="preview-viewer-label"
+                  name="preview-viewer"
+                  title="选择视角"
+                  value={viewer}
+                  options={game
+                    .viewers(phase)
+                    .map((option) => ({ value: option.id, label: option.label }))}
+                  onChange={setViewer}
+                />
+              </label>
+            )}
             {game.supportsPopulation && (
               <>
                 <label htmlFor="preview-others">
@@ -193,7 +199,7 @@ export function PreviewApp() {
               setScale={setScale}
             />
             <Button variant="secondary" onClick={() => setReset((value) => value + 1)}>
-              重置本局
+              {game.product ? '重置界面' : '重置本局'}
             </Button>
           </>
         )}
@@ -277,5 +283,9 @@ export function PreviewScreen({
   readonly page: PreviewPage;
   readonly population?: PreviewPopulation;
 }) {
-  return <game.Screen phase={phase} viewer={viewer} page={page} population={population} />;
+  return (
+    <Suspense fallback={<p>正在加载界面…</p>}>
+      <game.Screen phase={phase} viewer={viewer} page={page} population={population} />
+    </Suspense>
+  );
 }

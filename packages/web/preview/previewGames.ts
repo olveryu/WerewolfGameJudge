@@ -1,6 +1,6 @@
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import type { ComponentType } from 'react';
+import { type ComponentType, lazy } from 'react';
 
 import { drawbluffPreview } from './drawbluffPreview';
 import { foreheadPreview } from './foreheadPreview';
@@ -8,6 +8,7 @@ import { moreScenarios } from './moreScenarios';
 import { storyPreview, wolfPreview } from './scenarios';
 import { secrethitlerPreview } from './secrethitlerPreview';
 import { independentToolboxPreview, toolboxPreview } from './toolboxPreview';
+import { uiGroups } from './uiScenes';
 
 export type PreviewPage = 'home' | 'config' | 'room';
 
@@ -26,7 +27,8 @@ interface PreviewOption {
 /** A game supplies its scenarios and real page composition; the host supplies the controls. */
 export interface PreviewGame {
   readonly id: string;
-  /** The same authority fixture used by the screen; design-only prototypes have none. */
+  readonly product?: boolean;
+  /** Non-room pages and design-only prototypes have no engine state. */
   readonly buildState:
     ((phase: string, population: PreviewPopulation) => BaseGameState<GameType>) | null;
   readonly label: string;
@@ -42,8 +44,19 @@ export interface PreviewGame {
   }>;
 }
 
+const ProductScreen = lazy(() => import('./ProductScreen'));
+const productPages: PreviewGame[] = uiGroups.map((group) => ({
+  ...group,
+  product: true,
+  buildState: null,
+  supportsPopulation: false,
+  viewers: () => [{ id: 'preview', label: '离线预览' }],
+  Screen: ProductScreen,
+}));
+
 export const previewGames: readonly PreviewGame[] = [
   secrethitlerPreview,
+  ...productPages,
   wolfPreview,
   storyPreview,
   toolboxPreview,

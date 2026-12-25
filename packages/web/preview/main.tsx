@@ -10,7 +10,18 @@ import { applyMotionTokens } from '@/theme/motion';
 import { previewDrawingMedia } from './drawing';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
 
-window.fetch = async () => {
+const fetchAsset = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  const request = new Request(input, init);
+  const url = new URL(request.url);
+  if (
+    request.method === 'GET' &&
+    url.origin === location.origin &&
+    url.pathname.startsWith('/@fs/') &&
+    /\.(mp3|m4a)$/i.test(url.pathname)
+  ) {
+    return fetchAsset(request);
+  }
   throw new Error('离线预览禁止网络请求');
 };
 
@@ -63,6 +74,11 @@ if (embedded && window.parent !== window) {
       true,
     );
   }
+}
+const parameters = new URLSearchParams(location.search);
+if (embedded && parameters.get('game') === 'ui-admin') {
+  const { installAdminPreview } = await import('./adminPreview');
+  installAdminPreview(parameters.get('phase') === 'admin-login');
 }
 const app = createRoot(root);
 window.addEventListener('pagehide', (event) => {

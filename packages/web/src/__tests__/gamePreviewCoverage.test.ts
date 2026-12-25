@@ -16,8 +16,12 @@ import type {
   BaseGameState,
   GameStateCodec,
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { matchRoutes, type RouteObject } from 'react-router';
+
+import { routes } from '@/app/routes';
 
 import { defaultPreviewPopulation, getPreviewGame, previewGames } from '../../preview/previewGames';
+import { uiScenes } from '../../preview/uiScenes';
 
 const codecs = {
   avalon: AVALON_STATE_CODEC,
@@ -138,6 +142,24 @@ const coverage: Coverage = {
 };
 
 describe('Game Playground coverage', () => {
+  it('reaches every registered route through a unique product or room scene', () => {
+    expect(new Set(uiScenes.map((scene) => scene.id)).size).toBe(uiScenes.length);
+    expect(new Set(previewGames.map((game) => game.id)).size).toBe(previewGames.length);
+    const reached = new Set<RouteObject>();
+    for (const path of [...uiScenes.map((scene) => scene.path), '/room/1234']) {
+      const leaf = matchRoutes(routes, path)?.at(-1)?.route;
+      if (!leaf) throw new Error(`No production route for ${path}`);
+      reached.add(leaf);
+    }
+    function check(entries: RouteObject[], parent: string) {
+      for (const route of entries) {
+        const path = `${parent}/${route.path ?? '(index)'}`;
+        if (route.children?.length) check(route.children, path);
+        else expect(reached.has(route), `Missing UI Playground scene for ${path}`).toBe(true);
+      }
+    }
+    check(routes, '');
+  });
   it('registers every game exactly once, excluding design prototypes', () => {
     expect(
       previewGames

@@ -21,7 +21,7 @@ import { selectGalleryRoomMenu } from './galleryRoomMenus';
 export function UiGalleryRoomMenus() {
   const [searchParams] = useSearchParams();
   const keys = useKeyGroup('陈列页');
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(searchParams.get('open') === '1');
   const menu = selectGalleryRoomMenu(searchParams.get('menu'));
   return (
     <KeyGroupProvider group={keys}>

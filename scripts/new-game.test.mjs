@@ -1617,7 +1617,7 @@ it('night narration derives audio orchestration and renders its full wiring', ()
 
   const root = makeRealRepoCopy();
   try {
-    generateNewGame({ rootDir: root, gameId: 'demoproto' });
+    generateNewGame({ rootDir: root, gameId: 'demoproto', features: onFeatures });
     for (const [file, content] of on) {
       const destination = path.join(root, file);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
