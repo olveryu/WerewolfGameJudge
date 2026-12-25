@@ -2,7 +2,7 @@ import '@/features/room/components/RoomRecord.css';
 import './SecrethitlerHistory.css';
 
 import type {
-  SecrethitlerState,
+  SecrethitlerView,
   SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
@@ -49,7 +49,7 @@ function GovernmentRecord({
 }: {
   readonly record: Government;
   readonly index: number;
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
 }) {
   const isCurrent = record.outcome === 'pending' && index === view.history.governments.length - 1;
@@ -126,7 +126,7 @@ function TerminalResults({
   view,
   mySeat,
 }: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
   readonly mySeat: number | null;
 }) {
@@ -172,7 +172,7 @@ export function SecrethitlerMatchDetails({
   view,
   mySeat,
 }: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
   readonly mySeat: number | null;
 }) {

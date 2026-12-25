@@ -15,7 +15,6 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 
 import type { AppEnv } from '../../env';
-import { projectSnapshotForUser } from '../gameModules/runtimeGameModule';
 
 export const DRAWING_PNG_CONTENT_TYPE = 'image/png';
 
@@ -25,13 +24,7 @@ export function drawingCommitResponse(
   c: Context<AppEnv>,
   result: Extract<RoomCommandResult<BaseGameState<GameType>>, { kind: 'committed' }>,
 ) {
-  return c.json(
-    {
-      ...result,
-      snapshot: projectSnapshotForUser(c.var.snapshotDelivery, result.snapshot, c.var.userId),
-    },
-    200,
-  );
+  return c.json(result, 200);
 }
 
 /** 以 HTTPException 抛出媒体路由错误（两家 mediaRoutes 原各有一份逐字相同的本地 fail）。 */

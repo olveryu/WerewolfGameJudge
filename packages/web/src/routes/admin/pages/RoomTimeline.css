@@ -41,6 +41,37 @@
   color: var(--color-error-text);
 }
 
+.admin-timeline-tasks,
+.admin-timeline-task-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-tight);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-timeline-task {
+  border-top: var(--border-width) solid var(--color-border-light);
+}
+
+.admin-timeline-task-summary {
+  min-height: calc(var(--size-min-touch-target) - 2 * var(--space-small));
+}
+
+.admin-timeline-task-summary [data-tone='error'] {
+  color: var(--color-error-text);
+}
+
+.admin-timeline-task ol {
+  margin-block: var(--space-small);
+  padding-inline-start: var(--space-large);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
 /* Where an older page remains: what is missing, and the key that reads it, under the counts. */
 .admin-timeline-more {
   display: flex;

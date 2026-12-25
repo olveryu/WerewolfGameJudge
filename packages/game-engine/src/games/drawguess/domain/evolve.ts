@@ -198,6 +198,7 @@ export function evolveDrawGuessState(state: DrawGuessState, event: DrawGuessEven
           word: event.word,
           pinyinInitials: event.pinyinInitials,
           revealOrder: [...event.revealOrder],
+          revealedCount: 0,
           strokes: [],
           guessedSeats: [],
           guessLog: [],
@@ -211,6 +212,16 @@ export function evolveDrawGuessState(state: DrawGuessState, event: DrawGuessEven
           ? state.usedWords
           : [...state.usedWords, event.word],
       };
+    }
+    case 'drawguess.hint.revealed': {
+      if (
+        state.phase.kind !== 'drawing' ||
+        event.count <= state.phase.revealedCount ||
+        event.count >= state.phase.word.length
+      ) {
+        throw new Error('Invalid drawing hint progression');
+      }
+      return { ...state, phase: { ...state.phase, revealedCount: event.count } };
     }
     case 'drawguess.stroke.added': {
       if (state.phase.kind !== 'drawing' || state.turnIndex !== event.turnIndex) return state;

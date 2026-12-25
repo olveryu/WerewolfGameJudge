@@ -18,7 +18,6 @@ import * as Sentry from '@sentry/cloudflare';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../../../env';
-import { getWorkerGameModule } from '../../../games/catalog';
 import type { CommandDispatch } from '../../commands/CommandPipeline';
 import type { DispatchRoomCommand, RoomInstanceIdentity } from '../../room/types';
 import { MAX_PENDING_COMMANDS_PER_SOCKET, RoomGateway, type RoomGatewayDeps } from '../RoomGateway';
@@ -118,7 +117,6 @@ function createGateway(
     CF_VERSION_METADATA: { id: 'test-deployment' },
   } as unknown as Env;
   const deps: RoomGatewayDeps = {
-    resolveGameModule: getWorkerGameModule,
     readSnapshot: () => null,
     readRoomIdentity: () => IDENTITY,
     dispatchCommand: async (request) => {
@@ -400,6 +398,25 @@ function infoLines(spy: { mock: { calls: unknown[][] } }): Array<Record<string, 
   });
 }
 
+it('keeps public seat notifications without naming private actions in broadcasts', async () => {
+  const socket = createSocketPair();
+  const { gateway } = createGateway([socket.server]);
+  await gateway.accept(socket.server, 'user-a', 1000);
+  try {
+    gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.kick');
+    gateway.broadcastState(createRoomSnapshot(createState(), 6), 'werewolf.sheriff.vote');
+    await waitFor('two updates', () => socket.messages.length === 2);
+    expect(
+      socket.messages.map((message) => parseServerFrame(JSON.parse(message), WEREWOLF_STATE_CODEC)),
+    ).toMatchObject([
+      { type: 'STATE_UPDATE', commandType: 'room.seat.kick' },
+      { type: 'STATE_UPDATE', commandType: null },
+    ]);
+  } finally {
+    socket.client.close();
+  }
+});
+
 it('counts shared payload bytes for every open recipient in one traffic record', async () => {
   const a = createSocketPair();
   const b = createSocketPair();
@@ -479,7 +496,9 @@ describe('RoomGateway delivery and failure reporting', () => {
     gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
     await waitFor('bystander STATE_UPDATE', () => bystander.messages.length === 1);
     expect(parseServerFrame(JSON.parse(bystander.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject(
-      { type: 'STATE_UPDATE' },
+      {
+        type: 'STATE_UPDATE',
+      },
     );
   });
 
@@ -549,62 +568,39 @@ describe('RoomGateway delivery and failure reporting', () => {
     expect(JSON.stringify(errors.mock.calls)).not.toMatch(/private-name|user-a|cmd-1|room\.seat/);
   });
 
-  it('does not classify projection or encoding errors as socket failures', async () => {
+  it('does not classify encoding errors as socket failures', async () => {
     const socket = createSocketPair();
-    const { gateway } = createGateway([socket.server], {
-      resolveGameModule: () => ({
-        snapshotDelivery: {
-          kind: 'perViewer',
-          prepare: () => () => {
-            throw new Error('invalid projection');
-          },
-        },
-      }),
-    });
+    const { gateway } = createGateway([socket.server]);
     await gateway.accept(socket.server, 'user-a', 1000);
     const snapshot = createRoomSnapshot(createState(), 5);
-    expect(() => gateway.broadcastState(snapshot, null)).toThrow('invalid projection');
-    const shared = createGateway([socket.server]);
-    expect(() => shared.gateway.broadcastState(snapshot, '')).toThrow(/StateUpdateFrame/);
+    expect(() => gateway.broadcastState(snapshot, '')).toThrow(/StateUpdateFrame/);
     expect(socket.server.readyState).toBe(WebSocket.OPEN);
     socket.client.close();
   });
 
-  it.each(['shared', 'perViewer'] as const)(
-    'continues %s delivery after a recipient fails',
-    async (kind) => {
-      const failed = createSocketPair();
-      const healthy = createSocketPair();
-      const { gateway, traffic } = createGateway([failed.server, healthy.server], {
-        resolveGameModule: () => ({
-          snapshotDelivery:
-            kind === 'shared' ? { kind } : { kind, prepare: (state) => () => state },
-        }),
-      });
-      await gateway.accept(failed.server, 'user-a', 1000);
-      await gateway.accept(healthy.server, 'user-b', 1000);
-      vi.spyOn(failed.server, 'send').mockImplementation(() => {
-        throw new TypeError('send failed');
-      });
-      expect(gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take')).toBe(
-        1,
-      );
-      await waitFor(
-        'remaining recipient',
-        () => healthy.messages.length === 1 && failed.closes.length === 1,
-      );
-      expect(failed.closes[0]?.code).toBe(1011);
-      expect(parseServerFrame(JSON.parse(healthy.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject(
-        {
-          type: 'STATE_UPDATE',
-          snapshot: { revision: 5 },
-        },
-      );
-      const bytes = new TextEncoder().encode(healthy.messages[0]).byteLength;
-      expect(traffic).toEqual([expect.objectContaining({ doubles: [bytes, 1, bytes] })]);
-      healthy.client.close();
-    },
-  );
+  it('continues shared delivery after a recipient fails', async () => {
+    const failed = createSocketPair();
+    const healthy = createSocketPair();
+    const { gateway, traffic } = createGateway([failed.server, healthy.server]);
+    await gateway.accept(failed.server, 'user-a', 1000);
+    await gateway.accept(healthy.server, 'user-b', 1000);
+    vi.spyOn(failed.server, 'send').mockImplementation(() => {
+      throw new TypeError('send failed');
+    });
+    expect(gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take')).toBe(1);
+    await waitFor(
+      'remaining recipient',
+      () => healthy.messages.length === 1 && failed.closes.length === 1,
+    );
+    expect(failed.closes[0]?.code).toBe(1011);
+    expect(parseServerFrame(JSON.parse(healthy.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject({
+      type: 'STATE_UPDATE',
+      snapshot: { revision: 5 },
+    });
+    const bytes = new TextEncoder().encode(healthy.messages[0]).byteLength;
+    expect(traffic).toEqual([expect.objectContaining({ doubles: [bytes, 1, bytes] })]);
+    healthy.client.close();
+  });
 });
 
 describe('RoomGateway peer Close frame', () => {

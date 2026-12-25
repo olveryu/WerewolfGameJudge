@@ -132,6 +132,7 @@ function endedState(): UndercoverState {
     if (seat < 0) throw new Error('no live non-civilian seat');
     state = dispatch(state, {
       type: 'undercover.round.reveal',
+      revelationIndex: state.round.revelations.length,
       roundId: state.round.roundId,
       seat,
     });
@@ -178,6 +179,7 @@ function controlsFor(state: UndercoverState, viewerSeat: number | null): Underco
     markAllBotsViewed: vi.fn(),
     begin: vi.fn(),
     isSelecting: false,
+    openingKey: 'closed',
     selectedSeat: null,
     revealKey: {
       key: 'undercover-reveal',

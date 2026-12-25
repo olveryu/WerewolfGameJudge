@@ -76,7 +76,8 @@ describe('Werewolf witch antidote', () => {
     expect(result.kind).toBe('committed');
     if (result.kind === 'committed') {
       expect(result.outcome.kind).toBe('success');
-      expect(result.snapshot.state.nightState?.facts.deathEffects).toContainEqual(
+      expect(result.snapshot.state).not.toHaveProperty('nightState');
+      expect(mock.state.nightState?.facts.deathEffects).toContainEqual(
         expect.objectContaining({ kind: 'protect', target: 2 }),
       );
     }

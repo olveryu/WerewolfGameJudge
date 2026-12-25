@@ -1,8 +1,8 @@
 import {
-  describeWerewolfStepConfirmation,
-  type GameState,
+  describeWerewolfViewConfirmation,
   isNightStepId,
   type NightStepId,
+  type WerewolfView,
   type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { defineCopy } from '@game-judge/game-engine/platform/steps';
@@ -71,7 +71,7 @@ const STEP_ART: Record<NightStepId, ActionDrawing> = {
 
 /** Connect the shared step controls to the current room and its authoritative command. */
 export function useWerewolfNightInteraction(input: {
-  readonly state: GameState;
+  readonly state: WerewolfView;
   readonly viewModel: WerewolfViewModel;
   readonly userId: string;
   readonly roomId: string;
@@ -81,7 +81,7 @@ export function useWerewolfNightInteraction(input: {
   readonly narration: UseStepInteractionInput['narration'];
   readonly isReadingRoomInformation: boolean;
   readonly commands: UseStepInteractionInput['commands'];
-  readonly hasPendingDurable: boolean;
+  readonly connection: UseStepInteractionInput['connection'];
 }) {
   const { state, viewModel, effectiveSeat } = input;
   const interaction = useStepInteraction({
@@ -107,7 +107,7 @@ export function useWerewolfNightInteraction(input: {
       action.key === 'antidote' ? 'antidote' : action.key === 'poison' ? 'poison' : undefined,
     describeConfirmation: (selection) => {
       if (effectiveSeat === null) throw new Error('[FAIL-FAST] Step confirmation without a seat');
-      return describeWerewolfStepConfirmation(state, effectiveSeat, selection);
+      return describeWerewolfViewConfirmation(viewModel.step, selection);
     },
     submit: (submission) =>
       input.submit(
@@ -123,7 +123,7 @@ export function useWerewolfNightInteraction(input: {
     narration: input.narration,
     isReadingRoomInformation: input.isReadingRoomInformation,
     commands: input.commands,
-    hasPendingDurable: input.hasPendingDurable,
+    connection: input.connection,
     progress: deriveWerewolfBottomProgress(state),
   });
   const isStepActor = viewModel.step?.isActor === true;

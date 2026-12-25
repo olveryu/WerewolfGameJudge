@@ -91,14 +91,14 @@ function armedHarness(): AvalonHarness {
       asUser(seatUser(seat)),
     );
   }
-  send({ type: 'avalon.roles.assign' }, asUser('host'));
+  send({ type: 'avalon.roles.assign', gameSequence: 0 }, asUser('host'));
   for (let seat = 0; seat < 5; seat += 1) {
     send(
       { type: 'avalon.role.viewed', gameSequence: harness.state().gameSequence },
       asUser(seatUser(seat)),
     );
   }
-  send({ type: 'avalon.game.begin' }, asUser('host'));
+  send({ type: 'avalon.game.begin', gameSequence: 1 }, asUser('host'));
   ackAudio();
   while (harness.state().phase.kind === 'night') {
     const phase = harness.state().phase;

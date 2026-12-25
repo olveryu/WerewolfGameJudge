@@ -1,4 +1,4 @@
-/** Avalon per-seat view model: private night info is cropped by the viewer's role (UI-level privacy, D6-Q1). */
+/** Avalon per-seat projection: night knowledge belongs to the current step's actors only. */
 
 import { getBotDisplayName } from '../../../platform/room/getBotDisplayName';
 import { listUnviewedSeats } from '../../../platform/room/identityViewing';
@@ -314,7 +314,7 @@ function historyViews(state: AvalonState): readonly AvalonQuestHistoryView[] {
 }
 
 /**
- * Builds the cropped view model for one viewer (UI-level privacy, D6-Q1).
+ * Builds the cropped view model for one viewer.
  * @param viewerSeat Seat of the viewer; null for spectators without a seat.
  */
 export function getAvalonViewModel(state: AvalonState, viewerSeat: number | null): AvalonViewModel {

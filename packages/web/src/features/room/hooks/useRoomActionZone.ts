@@ -7,6 +7,8 @@ import { showNoticeToast } from '@/utils/alertPresets';
 import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '../model/RoomAction';
 import type { RoomActionZoneModel, RoomZonePressable } from '../model/RoomActionZone';
 import { resolveRoomKeyState } from '../model/roomKeyState';
+import type { RoomInteractionTask } from '../model/RoomShellModel';
+import { usePickerLifetime } from './usePickerLifetime';
 
 const DEFAULT_CONFIRM_LABEL = '确定';
 const BLOCKED_KEY_NOTICE_TITLE = '暂不可操作';
@@ -40,22 +42,40 @@ function findReadyKey(
 export function useRoomActionZone(
   zone: RoomActionZoneModel,
   commands: KeyGroup,
+  tasks: readonly RoomInteractionTask[] = [],
+  viewerScope = '',
 ): {
   readonly zone: RoomActionZoneModel;
   readonly pressKey: (key: RoomZonePressable) => void;
 } {
-  const [confirmingKeyId, setConfirmingKeyId] = useState<string | null>(null);
-  const confirming = findReadyKey(zone, commands, confirmingKeyId);
-  if (confirmingKeyId !== null && confirming === null) setConfirmingKeyId(null);
+  const ownerOf = (id: string) => tasks.find((task) => task.zoneIds.includes(id));
+  const scopeOf = (id: string) => JSON.stringify([viewerScope, ownerOf(id)?.scope]);
+  const { isCurrentPicker: isCurrentTask } = usePickerLifetime(viewerScope);
+  const [question, setQuestion] = useState<{ scope: string; id: string } | null>(null);
+  const confirming = findReadyKey(
+    zone,
+    commands,
+    question && question.scope === scopeOf(question.id) ? question.id : null,
+  );
+  if (question !== null && confirming === null) setQuestion(null);
+  const { openingKey, isCurrentPicker } = usePickerLifetime(
+    confirming === null ? null : JSON.stringify([question?.scope, confirming.id]),
+  );
   const pressKey = (key: RoomZonePressable) => {
+    if (!isCurrentTask()) return;
     const state = resolveRoomKeyState(commands, key.press);
     if (state.kind === 'blocked') {
       showNoticeToast(BLOCKED_KEY_NOTICE_TITLE, state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON);
       return;
     }
     if (state.kind !== 'ready') return;
+    const owner = ownerOf(key.id);
+    if (owner && !(key.press.kind === 'open' ? owner.isViewCurrent() : owner.isCurrent())) {
+      showNoticeToast(BLOCKED_KEY_NOTICE_TITLE, ACTION_UNAVAILABLE_FALLBACK_REASON);
+      return;
+    }
     if (key.confirmation === null) state.onPress();
-    else setConfirmingKeyId(key.id);
+    else setQuestion({ scope: scopeOf(key.id), id: key.id });
   };
   const confirmingState =
     confirming === null ? null : resolveRoomKeyState(commands, confirming.press);
@@ -65,9 +85,34 @@ export function useRoomActionZone(
     confirming.confirmation === null ||
     confirmingState?.kind !== 'ready'
   ) {
-    return { zone, pressKey };
+    if (zone.kind !== 'interaction' || zone.interaction.kind !== 'confirm')
+      return { zone, pressKey };
+    const { interaction } = zone;
+    const owners = tasks.filter((candidate) =>
+      interaction.ownerCommand
+        ? candidate.commands.includes(interaction.ownerCommand)
+        : candidate.entry === 'seat' || candidate.entry === 'step',
+    );
+    if (owners.length > 1) throw new Error('[FAIL-FAST] Ambiguous room confirmation');
+    const task = owners[0];
+    return {
+      zone: {
+        ...zone,
+        interaction: {
+          ...interaction,
+          openingKey: JSON.stringify([viewerScope, task?.scope, interaction.openingKey]),
+          onCheckpoint: task?.report,
+          confirmKey:
+            task && !(interaction.localView ? task.canView : task.canSelect)
+              ? { ...interaction.confirmKey, disabled: true }
+              : interaction.confirmKey,
+        },
+      },
+      pressKey,
+    };
   }
   const { confirmation, label } = confirming;
+  const task = ownerOf(confirming.id);
   const state = confirmingState;
   const tone = confirmation.tone ?? 'default';
   return {
@@ -77,6 +122,8 @@ export function useRoomActionZone(
       lookups: zone.lookups,
       interaction: {
         kind: 'confirm',
+        openingKey: `zone:${openingKey}`,
+        onCheckpoint: task?.report,
         illustration: confirming.drawing ? { drawing: confirming.drawing } : undefined,
         // A key's confirmation is not a role's step, even when a host key is pressed at night.
         portrait: null,
@@ -89,12 +136,16 @@ export function useRoomActionZone(
           confirmation.confirmLabel ?? (tone === 'danger' ? label : DEFAULT_CONFIRM_LABEL),
         // The key's own press runs once the question closes; the key then shows its own state.
         confirmKey: {
+          disabled: task && !task.canSelect,
           onClick: () => {
-            setConfirmingKeyId(null);
+            if (!isCurrentPicker() || (task && !task.isCurrent())) return;
+            setQuestion(null);
             state.onPress();
           },
         },
-        onCancel: () => setConfirmingKeyId(null),
+        onCancel: () => {
+          if (isCurrentPicker()) setQuestion(null);
+        },
       },
     },
   };

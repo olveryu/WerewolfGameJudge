@@ -199,6 +199,12 @@ function assertDrawingPhase(state: DrawGuessState, phase: DrawingPhase, isSeat: 
     'drawing drawer matches queue',
   );
   invariant(phase.word.length >= 1 && phase.word.length <= 8, 'drawing word');
+  invariant(
+    Number.isSafeInteger(phase.revealedCount) &&
+      phase.revealedCount >= 0 &&
+      phase.revealedCount < phase.word.length,
+    'drawing hint count',
+  );
   invariant(phase.pinyinInitials.split(' ').length === phase.word.length, 'pinyin initials length');
   invariant(
     phase.revealOrder.length === phase.word.length &&

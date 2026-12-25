@@ -25,11 +25,12 @@ export const werewolfWorkerModule = defineWorkerGameModule({
     previous.status !== next.status ||
     previous.nightState?.slice.current?.serial !== next.nightState?.slice.current?.serial ||
     previous.sheriffElection?.phase !== next.sheriffElection?.phase,
-  snapshotDelivery: { kind: 'shared' },
+  replaysCurrentState: true,
   createConfigSchema: werewolfCreateConfigSchema,
   publicCommandSchema: werewolfPublicCommandSchema,
   internalCommandSchema: werewolfInternalCommandSchema,
   effectSchema: werewolfEffectSchema,
+  retiredTimerType: 'werewolf.settle.due',
   httpRoutes: [werewolfAssistantRoute],
   parsePublicUserStats: parseWerewolfPublicStats,
   getPublicUserStats: getWerewolfPublicUserStats,

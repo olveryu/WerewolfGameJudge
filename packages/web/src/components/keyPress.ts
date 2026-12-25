@@ -18,7 +18,7 @@
  */
 import type { MouseEvent } from 'react';
 
-/** A key that submits: `action` is its work, `key` names it in its group, `label` in logs. */
+/** A key that submits: `action` is its work, `key` names it in its group, `label` in the UI. */
 export interface SubmitKey {
   readonly key: string;
   readonly label: string;

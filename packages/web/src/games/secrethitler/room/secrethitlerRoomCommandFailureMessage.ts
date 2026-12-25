@@ -6,7 +6,7 @@
 
 import {
   SECRETHITLER_REASONS,
-  type SecrethitlerState,
+  type SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import {
@@ -18,7 +18,7 @@ import {
 
 /** 把房间命令的失败原因翻译成用户可读的中文。 */
 export const getSecrethitlerRoomCommandFailureMessage =
-  createRoomCommandFailureMessage<SecrethitlerState>({
+  createRoomCommandFailureMessage<SecrethitlerView>({
     [SECRETHITLER_REASONS.config]: '配置无效，请检查人数设置',
     [SECRETHITLER_REASONS.phase]: ROOM_COMMAND_FAILURE_WRONG_PHASE,
     [SECRETHITLER_REASONS.notHostStart]: '只有房主可以开始游戏',

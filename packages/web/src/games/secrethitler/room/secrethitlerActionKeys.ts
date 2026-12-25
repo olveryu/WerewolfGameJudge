@@ -1,18 +1,17 @@
-import {
-  secrethitlerActionId,
-  type SecrethitlerState,
-  type SecrethitlerVote,
+import type {
+  SecrethitlerView,
+  SecrethitlerVote,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
-export function secrethitlerActionScope(state: SecrethitlerState, seat: number | null): string {
+export function secrethitlerActionScope(state: SecrethitlerView, seat: number | null): string {
   const { phase } = state;
   const step =
     phase.kind === 'night'
-      ? phase.steps.current?.stepId
+      ? state.model.step?.stepId
       : phase.kind === 'election' && phase.preselectedChancellorSeat !== null
         ? 'final'
         : '';
-  return `${secrethitlerActionId(state)}:${step}:${seat}`;
+  return `${state.actionId}:${step}:${seat}`;
 }
 
 /**

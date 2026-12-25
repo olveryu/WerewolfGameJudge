@@ -9,7 +9,7 @@ import {
 import { z } from 'zod';
 
 import { publishGameRewards } from '../../features/account/settleGameRewards';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { foreheadStatsSettlement } from './publicUserStats';
 
 /** Only the complete v2 fact is accepted: this game never wrote the older reward-only payload. */
@@ -25,7 +25,7 @@ export const foreheadEffectSchema: z.ZodType<ForeheadEffect> = z.strictObject({
  */
 export async function handleForeheadEffect(
   effect: ForeheadEffect,
-  context: WorkerEffectContext<ForeheadState, ForeheadInternalCommand>,
+  context: WorkerEffectDelivery<ForeheadState, ForeheadInternalCommand>,
 ): Promise<void> {
   await publishGameRewards(
     { ...effect.payload, kind: 'completion', gameType: 'forehead' },

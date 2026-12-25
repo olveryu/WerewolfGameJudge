@@ -10,6 +10,7 @@ import {
   drawGuessEngine,
   type DrawGuessState,
   type DrawGuessWordChoice,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
@@ -129,7 +130,7 @@ const submit = vi.fn(async () => true);
 
 function build(state: DrawGuessState, isSetup: boolean) {
   return createDrawGuessHostManagement({
-    state,
+    state: projectDrawGuessStateForUser(state, state.hostUserId),
     capabilities: capabilities(isSetup),
     submit,
   });

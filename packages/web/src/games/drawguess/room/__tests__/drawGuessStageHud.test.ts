@@ -11,6 +11,7 @@ import {
   drawGuessEngine,
   type DrawGuessState,
   getDrawGuessViewModel,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
@@ -103,8 +104,8 @@ function hudInput(
 ): DrawGuessStageHudInput {
   const effectiveSeat = overrides.effectiveSeat === undefined ? 0 : overrides.effectiveSeat;
   return {
-    state,
-    viewModel: getDrawGuessViewModel(state, effectiveSeat, NOW_MS),
+    state: projectDrawGuessStateForUser(state, state.hostUserId),
+    viewModel: getDrawGuessViewModel(state, effectiveSeat),
     effectiveSeat,
     remainingSeconds: 42,
     seats: SEATS,

@@ -175,11 +175,6 @@ app.route('/auth', authRoutes);
 app.route('/auth', accountAuthRoutes);
 app.route('/room', roomRoutes);
 for (const route of WORKER_GAME_HTTP_ROUTES) {
-  const { snapshotDelivery } = getWorkerGameModule(route.gameType);
-  app.use(`${route.path}/*`, async (c, next) => {
-    c.set('snapshotDelivery', snapshotDelivery);
-    await next();
-  });
   app.route(route.path, route.router);
 }
 app.route('/avatar', avatarRoutes);

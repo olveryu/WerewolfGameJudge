@@ -2,10 +2,8 @@
 
 import {
   DRAWBLUFF_STATE_CODEC,
-  DRAWBLUFF_VIEW_CODEC,
   drawbluffEngine,
   parseDrawbluffPublicStats,
-  projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
@@ -24,15 +22,15 @@ export const drawbluffWorkerModule = defineWorkerGameModule({
   engine: drawbluffEngine,
   stateCodec: DRAWBLUFF_STATE_CODEC,
   quietSuccessCommands: ['drawbluff.reaction.submit'],
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: DRAWBLUFF_VIEW_CODEC,
-    projectStateForUser: projectDrawbluffStateForUser,
-  },
   createConfigSchema: drawbluffCreateConfigSchema,
   publicCommandSchema: drawbluffPublicCommandSchema,
   internalCommandSchema: drawbluffInternalCommandSchema,
   effectSchema: drawbluffEffectSchema,
+  isRoomOnlyEffect: (effect, creationId) =>
+    effect.type === 'drawbluff.settle.due' ||
+    effect.type === 'drawbluff.words.deal' ||
+    (effect.type === 'drawbluff.drawing.discard' &&
+      effect.payload.objectKey.startsWith(`drawbluff/${creationId}/`)),
   parsePublicUserStats: parseDrawbluffPublicStats,
   getPublicUserStats: getDrawbluffPublicUserStats,
   httpRoutes: [{ path: '/api/games/drawbluff/rooms', router: drawbluffMediaRoutes }],

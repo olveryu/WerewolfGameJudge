@@ -200,9 +200,11 @@ function decideConfirmation(
 function decideRevelation(
   state: UndercoverState,
   seat: number,
+  revelationIndex: number,
   context: CommandContext,
 ): UndercoverDecision {
   if (state.phase !== 'ongoing') return reject(UNDERCOVER_REASONS.phase);
+  if (state.round.revelations.length !== revelationIndex) return reject(UNDERCOVER_REASONS.round);
   if (!isUndercoverSeat(state, seat)) return reject(UNDERCOVER_REASONS.config);
   if (hasBeenRevealed(state.round.revelations, seat))
     return reject(UNDERCOVER_REASONS.alreadyRevealed);
@@ -333,6 +335,6 @@ export function decideUndercoverRound(
         ? decideStart(state, true, context)
         : reject(UNDERCOVER_REASONS.phase);
     case 'undercover.round.reveal':
-      return decideRevelation(state, command.seat, context);
+      return decideRevelation(state, command.seat, command.revelationIndex, context);
   }
 }

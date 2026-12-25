@@ -13,13 +13,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { AvalonState } from '@game-judge/game-engine/games/avalon/public';
-import type { DrawGuessState } from '@game-judge/game-engine/games/drawguess/public';
+import type { AvalonView } from '@game-judge/game-engine/games/avalon/public';
+import type { DrawGuessView } from '@game-judge/game-engine/games/drawguess/public';
 import type { FibState } from '@game-judge/game-engine/games/fibking/public';
 import type { PictionaryState } from '@game-judge/game-engine/games/pictionary/public';
 import type { StoryRelayState } from '@game-judge/game-engine/games/storyrelay/public';
 import type { UndercoverState } from '@game-judge/game-engine/games/undercover/public';
-import type { GameState as WerewolfState } from '@game-judge/game-engine/games/werewolf/public';
+import type { WerewolfView as WerewolfState } from '@game-judge/game-engine/games/werewolf/public';
 import {
   REASON_COMMAND_ID_CONFLICT,
   REASON_CONTROLLED_SEAT_NOT_ALLOWED,
@@ -135,13 +135,13 @@ const PRESENTERS: ReadonlyArray<{ game: string; present: (reason: string) => str
     game: 'drawguess',
     present: (reason) =>
       getDrawGuessRoomCommandFailureMessage(
-        rejectedRoomCommand<DrawGuessState>(reason, 'chassis-pin'),
+        rejectedRoomCommand<DrawGuessView>(reason, 'chassis-pin'),
       ),
   },
   {
     game: 'avalon',
     present: (reason) =>
-      getAvalonRoomCommandFailureMessage(rejectedRoomCommand<AvalonState>(reason, 'chassis-pin')),
+      getAvalonRoomCommandFailureMessage(rejectedRoomCommand<AvalonView>(reason, 'chassis-pin')),
   },
   {
     game: 'werewolf',

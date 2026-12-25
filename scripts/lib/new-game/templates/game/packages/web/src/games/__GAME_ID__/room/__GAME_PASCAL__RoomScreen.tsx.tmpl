@@ -118,10 +118,10 @@ export function __GAME_PASCAL__RoomScreen(props: __GAME_PASCAL__RoomScreenProps)
 function __GAME_PASCAL__RoomContent(
   props: __GAME_PASCAL__RoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = use__GAME_PASCAL__RoomState(props);
+  const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = use__GAME_PASCAL__RoomState({ ...props, readingInformation: information !== null });
   const config = screen.state.config;
   const isLobby = screen.state.phase.kind === 'lobby';
-  const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
 //#cap wordLibrary

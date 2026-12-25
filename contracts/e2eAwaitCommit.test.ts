@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 
 import {
+  type CommittedCommandOutcome,
   createRoomCommandResult,
   type RoomCommandResult,
 } from '@game-judge/game-engine/platform/protocol/commandResult';
@@ -9,6 +10,7 @@ import {
   createCommandFrame,
   createCommandThrottledFrame,
   createCommandUnavailableFrame,
+  createRevisionReceipt,
 } from '@game-judge/game-engine/platform/realtime/protocol';
 import type { ElementHandle, Page } from '@playwright/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +25,7 @@ import {
 } from '../e2e/helpers/budgets';
 import {
   awaitCommit,
+  awaitNarrationReleased,
   commandFramesOf,
   installCommandFrames,
   takeTestObservations,
@@ -45,7 +48,9 @@ vi.mock('@playwright/test', async (importOriginal) => {
 });
 
 const ROOM_CODE = '1234';
+const ROOM_ID = 'room-1234';
 const COMMAND_TYPE = 'werewolf.role.viewed';
+const GUESS = 'drawguess.guess.submit';
 const COMMAND_ID = 'cmd-1';
 const LABEL = 'HOST';
 // Polls of the connection banner after a close until the reconnect budget has passed.
@@ -88,13 +93,25 @@ function rejected(reason: string): RoomCommandResult<RoomState> {
   return createRoomCommandResult({ kind: 'rejected', commandId: COMMAND_ID, reason });
 }
 
+function revisionReceipt(outcome: CommittedCommandOutcome = { kind: 'success' }) {
+  const result = createRoomCommandResult({
+    kind: 'committed',
+    commandId: COMMAND_ID,
+    state: { ...STATE, gameType: 'drawguess' },
+    revision: 9,
+    outcome,
+  });
+  if (result.kind !== 'committed') throw new Error('Expected a commit');
+  return createRevisionReceipt(ROOM_ID, result);
+}
+
 /**
  * A room page as the observation and awaitCommit read it: room sockets announced through
  * `websocket`, frames through each socket's `framesent` / `framereceived` / `close`, and the
  * connection banner (shown whenever the link is not live) through its test ID. As in the product,
  * opening a socket and the link going live (the banner going) are separate steps.
  */
-function roomPage() {
+function roomPage(commandType = COMMAND_TYPE) {
   const pageEvents = new EventEmitter();
   const link = { isBannerVisible: false };
   let socket = new EventEmitter();
@@ -111,7 +128,7 @@ function roomPage() {
   const openSocket = (): void => {
     socket = new EventEmitter();
     const announced = Object.assign(socket, {
-      url: () => `ws://127.0.0.1:8787/ws?roomCode=${ROOM_CODE}`,
+      url: () => `ws://127.0.0.1:8787/ws?roomCode=${ROOM_CODE}&roomId=${ROOM_ID}`,
     });
     pageEvents.emit('websocket', announced);
   };
@@ -138,8 +155,8 @@ function roomPage() {
       openSocket();
       return () => old.emit('close');
     },
-    sendCommand: (): void => {
-      const frame = createCommandFrame(COMMAND_ID, ROOM_CODE, { type: COMMAND_TYPE }, null);
+    sendCommand: (commandId = COMMAND_ID): void => {
+      const frame = createCommandFrame(commandId, ROOM_CODE, { type: commandType }, null);
       socket.emit('framesent', { payload: JSON.stringify(frame) });
     },
     receive: (frame: unknown): void => {
@@ -163,14 +180,14 @@ function roomPage() {
 type FakeRoom = ReturnType<typeof roomPage>;
 
 /** Install the observation, open the room socket, and send the first COMMAND at time 0. */
-function startCommand(): { room: FakeRoom; commit: Promise<unknown> } {
-  const room = roomPage();
+function startCommand(commandType = COMMAND_TYPE): { room: FakeRoom; commit: Promise<unknown> } {
+  const room = roomPage(commandType);
   installCommandFrames(room.page, LABEL);
   room.openSocket();
   room.goLive();
   const since = commandFramesOf(room.page).mark();
   room.sendCommand();
-  const commit = awaitCommit(room.page, COMMAND_TYPE, { since, emitBudgetMs: UI_SETTLE_MS }).then(
+  const commit = awaitCommit(room.page, commandType, { since, emitBudgetMs: UI_SETTLE_MS }).then(
     (receipt) => receipt,
     (error: unknown) => error,
   );
@@ -241,8 +258,181 @@ describe('awaitCommit decision', () => {
       commandId: COMMAND_ID,
       attempts: 1,
       elapsedMs: CLIENT_COMMAND_TIMEOUT_MS - 1,
+      revision: 2,
       state: STATE,
     });
+  });
+
+  it('returns a version and UI diagnostic, not a snapshot, for the guess receipt', async () => {
+    const room = roomPage(GUESS);
+    const observation = installCommandFrames(room.page, LABEL);
+    room.openSocket();
+    const since = observation.mark();
+    room.sendCommand();
+    room.receive(revisionReceipt());
+    const receipt = await awaitCommit(room.page, GUESS, { since, emitBudgetMs: UI_SETTLE_MS });
+    expect(receipt).toMatchObject({ commandId: COMMAND_ID, revision: 9, attempts: 1, state: null });
+    expect(receipt.uiMessage('the locked guess bar')).toContain('the locked guess bar');
+  });
+
+  it('accepts a revision-only guess after replay without inventing state or counting it twice', async () => {
+    const { room, commit } = startCommand(GUESS);
+    const observation = commandFramesOf(room.page);
+    const replayAt = 50 + REPLAY_LADDER_MS[0];
+    at(50, () => room.receive(createCommandUnavailableFrame(COMMAND_ID)));
+    at(60, () => room.receive({ ...revisionReceipt(), commandId: 'unrelated' }));
+    at(replayAt, room.sendCommand);
+    at(replayAt + 20, () => {
+      room.receive(revisionReceipt());
+      room.receive(revisionReceipt());
+    });
+    const receipt = await settle(commit);
+    expect(receipt).toMatchObject({
+      commandId: COMMAND_ID,
+      commandType: GUESS,
+      revision: 9,
+      state: null,
+      attempts: 2,
+      elapsedMs: replayAt + 20,
+      next: { seq: observation.mark().seq - 1 },
+    });
+    expect(observation.timings()).toEqual({
+      [GUESS]: { count: 1, replays: 1, decisionMs: [replayAt + 20] },
+    });
+    expect(observation.recent(1)).toMatchObject([
+      { commandId: COMMAND_ID, outcome: 'committed', revision: 9, decision: 'committed success' },
+    ]);
+  });
+
+  it('does not let a receipt on a replacement socket answer a send before replay', async () => {
+    const { room, commit } = startCommand(GUESS);
+    at(10, room.closeSocket);
+    at(20, room.openSocket);
+    at(30, room.goLive);
+    at(40, () => room.receive(revisionReceipt()));
+    at(50, room.sendCommand);
+    at(70, () => room.receive(revisionReceipt({ kind: 'domainRejected', reason: 'locked' })));
+    expect(parseFailure(await settle(commit))).toMatchObject({
+      reason: 'the server decided committed domainRejected (locked)',
+      detail: { attempts: 2, nonFinal: [], elapsedMs: 70 },
+    });
+    const observation = commandFramesOf(room.page);
+    expect(observation.timings()[GUESS]?.decisionMs).toEqual([70]);
+    expect(observation.recent(1)).toMatchObject([
+      { decision: 'committed domainRejected (locked)' },
+    ]);
+  });
+
+  it('rejects conflicting full and compact decisions for the same command', async () => {
+    const { room, commit } = startCommand(GUESS);
+    at(20, () => {
+      room.receive(revisionReceipt());
+      room.receive(createCommandDecidedFrame(COMMAND_ID, rejected('invalid_guess')));
+    });
+    expect(parseFailure(await settle(commit)).reason).toContain('two different final answers');
+  });
+
+  it.each([
+    ['wrong room', { ...revisionReceipt(), roomId: 'different-room' }],
+    ['wrong game', { ...revisionReceipt(), gameType: 'avalon' }],
+    ['invalid version', { ...revisionReceipt(), revision: 0 }],
+    ['missing rejection reason', { ...revisionReceipt(), decision: { kind: 'domainRejected' } }],
+    [
+      'extra decision field',
+      { ...revisionReceipt(), decision: { kind: 'success', text: 'guess' } },
+    ],
+    ['mixed envelopes', { ...revisionReceipt(), result: committedSuccess() }],
+    [
+      'mismatched command',
+      createCommandDecidedFrame(COMMAND_ID, { ...committedSuccess(), commandId: 'other' }),
+    ],
+    [
+      'missing snapshot',
+      {
+        ...createCommandDecidedFrame(COMMAND_ID, committedSuccess()),
+        result: { ...committedSuccess(), snapshot: undefined },
+      },
+    ],
+  ] as const)('rejects an invalid COMMAND_RESULT: %s', async (_label, frame) => {
+    const { room, commit } = startCommand(frame.outcome === 'decided' ? COMMAND_TYPE : GUESS);
+    at(20, () => room.receive(frame));
+    const failure = await settle(commit);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).toHaveProperty(
+      'message',
+      expect.stringContaining('room socket protocol violation'),
+    );
+  });
+
+  it.each([
+    ['revision', revisionReceipt()],
+    [
+      'snapshot',
+      createCommandDecidedFrame(
+        COMMAND_ID,
+        createRoomCommandResult({
+          kind: 'committed',
+          commandId: COMMAND_ID,
+          state: { ...STATE, gameType: 'avalon', isAudioPlaying: false },
+          revision: 9,
+          outcome: { kind: 'success' },
+        }),
+      ),
+    ],
+  ] as const)(
+    'cannot answer narration with another game’s %s under the same command ID',
+    async (_mode, frame) => {
+      const room = roomPage('werewolf.audio.ack');
+      const observation = installCommandFrames(room.page, LABEL);
+      room.openSocket();
+      const since = observation.mark();
+      room.sendCommand();
+      room.receive(frame);
+      await expect(awaitNarrationReleased(room.page, since)).rejects.toThrow(
+        'game does not match werewolf.audio.ack',
+      );
+    },
+  );
+
+  it('does not treat a missing narration flag as released', async () => {
+    const room = roomPage('werewolf.audio.ack');
+    const observation = installCommandFrames(room.page, LABEL);
+    room.openSocket();
+    const since = observation.mark();
+    room.sendCommand();
+    room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess()));
+    await expect(awaitNarrationReleased(room.page, since)).rejects.toThrow(
+      'without isAudioPlaying',
+    );
+  });
+
+  it('reads each narration flag only from its matching committed snapshot', async () => {
+    const room = roomPage('werewolf.audio.ack');
+    const observation = installCommandFrames(room.page, LABEL);
+    room.openSocket();
+    const since = observation.mark();
+    for (const [commandId, playing] of [
+      ['first', true],
+      ['second', false],
+    ] as const) {
+      room.sendCommand(commandId);
+      room.receive(
+        createCommandDecidedFrame(
+          commandId,
+          createRoomCommandResult({
+            kind: 'committed',
+            commandId,
+            state: { ...STATE, isAudioPlaying: playing },
+            revision: playing ? 2 : 3,
+            outcome: { kind: 'success' },
+          }),
+        ),
+      );
+    }
+    await awaitNarrationReleased(room.page, since);
+    await expect(observation.waitForCommand('werewolf.audio.ack', since, 0)).rejects.toThrow(
+      'no COMMAND',
+    );
   });
 
   it('reports a server that never answered once the client gave up and nothing was replayed', async () => {

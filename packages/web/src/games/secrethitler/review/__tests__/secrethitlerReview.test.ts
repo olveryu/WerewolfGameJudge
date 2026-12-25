@@ -1,4 +1,4 @@
-import { getSecrethitlerViewModel } from '@game-judge/game-engine/games/secrethitler/public';
+import { projectSecrethitlerStateForUser } from '@game-judge/game-engine/games/secrethitler/public';
 
 import { viewerFor } from '@/test-utils/roomViewer';
 import { buildSecrethitlerPhaseStates } from '@/test-utils/secrethitlerState';
@@ -12,7 +12,10 @@ if (ended === undefined || ended.phase.kind !== 'ended') throw new Error('Missin
 
 describe('Secret Hitler public review', () => {
   it('reveals every identity and includes every public ballot, policy and executive action', () => {
-    const document = toSecrethitlerReviewDocument({ state: ended, roomCode: '1234' });
+    const document = toSecrethitlerReviewDocument({
+      state: projectSecrethitlerStateForUser(ended, 'host'),
+      roomCode: '1234',
+    });
     const blocks = document.pages[0]?.blocks;
     expect(blocks).toBeDefined();
     const roster = blocks?.find((block) => block.kind === 'roster');
@@ -37,7 +40,7 @@ describe('Secret Hitler public review', () => {
       config: { ...ended.config, voteMode: 'secret' as const },
     };
     const document = toSecrethitlerReviewDocument({
-      state: secretEnded,
+      state: projectSecrethitlerStateForUser(secretEnded, 'spectator'),
       roomCode: '1234',
     });
     const serialized = JSON.stringify(document);
@@ -50,12 +53,20 @@ describe('Secret Hitler public review', () => {
   it('rejects unfinished review construction and exposes no review to any viewer before the end', () => {
     for (const [phase, state] of states) {
       if (phase === 'ended') continue;
-      expect(() => toSecrethitlerReviewDocument({ state, roomCode: '1234' })).toThrow(
-        '[FAIL-FAST]',
-      );
+      expect(() =>
+        toSecrethitlerReviewDocument({
+          state: projectSecrethitlerStateForUser(state, 'host'),
+          roomCode: '1234',
+        }),
+      ).toThrow('[FAIL-FAST]');
       for (const audience of ['host', 'seated', 'spectator'] as const) {
+        const viewer = viewerFor(audience);
         expect(
-          secrethitlerReview.resolve({ state, viewer: viewerFor(audience), roomCode: '1234' }),
+          secrethitlerReview.resolve({
+            state: projectSecrethitlerStateForUser(state, viewer.userId),
+            viewer,
+            roomCode: '1234',
+          }),
         ).toEqual({ kind: 'notEnded' });
       }
     }
@@ -64,12 +75,10 @@ describe('Secret Hitler public review', () => {
   it.each(['host', 'seated', 'spectator'] as const)(
     'opens a shareable ended document for %s',
     (audience) => {
-      expect(
-        getSecrethitlerViewModel(ended, null).seats.every((seat) => seat.identity !== null),
-      ).toBe(true);
-      expect(
-        secrethitlerReview.resolve({ state: ended, viewer: viewerFor(audience), roomCode: '1234' }),
-      ).toMatchObject({
+      const viewer = viewerFor(audience);
+      const state = projectSecrethitlerStateForUser(ended, viewer.userId);
+      expect(state.model.seats.every((seat) => seat.identity !== null)).toBe(true);
+      expect(secrethitlerReview.resolve({ state, viewer, roomCode: '1234' })).toMatchObject({
         kind: 'available',
         sharing: { isAllowed: true },
         confirmation: null,

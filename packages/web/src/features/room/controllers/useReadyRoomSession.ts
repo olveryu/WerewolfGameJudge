@@ -17,6 +17,7 @@ import { useCallback } from 'react';
 
 import type { KeyGroup } from '@/components/keyGroup';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
+import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import type { DispatchOutcome, RoomLink } from '@/platform/realtime/types';
 
 import {
@@ -62,27 +63,35 @@ export interface ReadyRoomSession<TState extends BaseGameState<string>, TCommand
    */
   readonly submitSequence: (
     label: string,
-    options: { readonly actionKey: string | null },
-    work: (step: ReadyRoomStep<TCommand>) => Promise<boolean>,
+    options: ReadySequenceOptions,
+    work: (step: ReadyRoomStep<TCommand, TState>) => Promise<boolean>,
   ) => Promise<boolean>;
 }
 
-export interface ReadyRoomSubmitOptions extends RoomCommandSubmitOptions {
+export interface ReadySequenceOptions {
+  readonly actionKey: string | null;
+  /** Opaque local correlation, captured by the initiating task, never a wire credential. */
+  readonly taskId?: string;
+}
+
+export interface ReadyRoomSubmitOptions extends RoomCommandSubmitOptions, ReadySequenceOptions {
   readonly controlledSeat?: number | null;
   readonly durable?: boolean;
 }
 
 /** Options of one command step inside `submitSequence`: the room presentation of a step plus the dispatch options. */
-export interface ReadyRoomStepOptions extends RoomCommandStepOptions {
+export interface ReadyRoomStepOptions<TState> extends RoomCommandStepOptions {
   readonly controlledSeat?: number | null;
   readonly durable?: boolean;
+  /** Capture this step's receipt, not a newer broadcast that may already have superseded it. */
+  readonly onCommitted?: (state: TState) => void;
 }
 
 /** Sends one public command of a `submitSequence`; resolves true only on a committed success, never rejects. */
-export type ReadyRoomStep<TCommand extends object> = (
+export type ReadyRoomStep<TCommand extends object, TState> = (
   label: string,
   command: TCommand,
-  options: ReadyRoomStepOptions,
+  options: ReadyRoomStepOptions<TState>,
 ) => Promise<boolean>;
 
 export function useReadyRoomSession<TState extends BaseGameState<string>, TCommand extends object>(
@@ -94,10 +103,10 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
   const submission = useRoomCommandSubmission(getFailureMessage);
   const submit = useCallback(
     (label: string, command: TCommand, options: ReadyRoomSubmitOptions) => {
-      const { controlledSeat = null, durable = false, ...presentation } = options;
+      const { controlledSeat = null, durable = false, taskId, ...presentation } = options;
       return submission.submit(
         label,
-        () => session.dispatch(command, { controlledSeat, label, durable }),
+        () => session.dispatch(command, { controlledSeat, label, durable, taskId }),
         presentation,
       );
     },
@@ -106,19 +115,35 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
   const submitSequence = useCallback(
     (
       label: string,
-      options: { readonly actionKey: string | null },
-      work: (step: ReadyRoomStep<TCommand>) => Promise<boolean>,
-    ) =>
-      submission.submitSequence(label, options, (step) =>
+      options: ReadySequenceOptions,
+      work: (step: ReadyRoomStep<TCommand, TState>) => Promise<boolean>,
+    ) => {
+      const { taskId } = options;
+      return submission.submitSequence(label, options, (step) =>
         work((stepLabel, command, stepOptions) => {
-          const { controlledSeat = null, durable = false, ...presentation } = stepOptions;
+          const {
+            controlledSeat = null,
+            durable = false,
+            onCommitted,
+            ...presentation
+          } = stepOptions;
           return step(
             stepLabel,
-            () => session.dispatch(command, { controlledSeat, label: stepLabel, durable }),
+            async () => {
+              const result = await session.dispatch(command, {
+                controlledSeat,
+                label: stepLabel,
+                durable,
+                taskId,
+              });
+              if (isSuccessfulRoomCommand(result)) onCommitted?.(result.snapshot.state);
+              return result;
+            },
             presentation,
           );
         }),
-      ),
+      );
+    },
     [session, submission],
   );
   if (user === null) {

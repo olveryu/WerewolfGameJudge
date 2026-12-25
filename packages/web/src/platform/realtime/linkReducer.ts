@@ -54,13 +54,20 @@ export type TimerKind = 'open' | 'sync' | 'retry' | 'ping' | 'pong';
 
 export type LinkEvent =
   | { readonly type: 'CONNECT' }
-  | { readonly type: 'SOCKET_OPEN'; readonly generation: number }
+  | { readonly type: 'SOCKET_OPEN'; readonly generation: number; readonly full?: boolean }
+  | { readonly type: 'CHECK_REVISION' }
+  | { readonly type: 'RESYNC' }
   | {
       readonly type: 'SOCKET_CLOSED';
       readonly generation: number;
       readonly code: number;
     }
-  | { readonly type: 'SYNC_RESULT'; readonly generation: number; readonly requestId: string }
+  | {
+      readonly type: 'SYNC_RESULT';
+      readonly generation: number;
+      readonly requestId: string;
+      readonly behind?: boolean;
+    }
   | { readonly type: 'STATE_UPDATE'; readonly generation: number }
   | { readonly type: 'INBOUND_FRAME'; readonly generation: number }
   | { readonly type: 'PONG'; readonly generation: number }
@@ -153,6 +160,22 @@ export function reduceLink(
       return environment(context, event, input);
     case 'REVISION':
       return { context: { ...context, knownRevision: event.revision }, effects: [] };
+    case 'CHECK_REVISION': {
+      if (context.status.kind !== 'live' || context.pendingSync || !context.visible)
+        return { context, effects: [] };
+      const pendingSync = { requestId: input.newRequestId(), knownRevision: context.knownRevision };
+      return {
+        context: { ...context, pendingSync },
+        effects: [
+          { type: 'SEND_SYNC', generation: context.socketGeneration, ...pendingSync },
+          { type: 'ARM_TIMER', kind: 'sync', atMs: input.nowMs + SYNC_TIMEOUT_MS },
+        ],
+      };
+    }
+    case 'RESYNC':
+      return context.status.kind === 'live' && !context.pendingSync
+        ? startSync(context, input, true)
+        : { context, effects: [] };
     case 'RETRY_NOW':
       return retryNow(context, input);
     case 'TIMER':
@@ -282,8 +305,11 @@ function nextAttempt(context: LinkContext, nowMs: number): number {
   return wasStable ? 1 : context.attempt + 1;
 }
 
-function startSync(context: LinkContext, input: ReducerInput): Transition {
-  const pendingSync = { requestId: input.newRequestId(), knownRevision: context.knownRevision };
+function startSync(context: LinkContext, input: ReducerInput, full = false): Transition {
+  const pendingSync = {
+    requestId: input.newRequestId(),
+    knownRevision: full ? null : context.knownRevision,
+  };
   return {
     context: { ...context, status: { kind: 'syncing' }, pendingSync },
     effects: [
@@ -342,7 +368,7 @@ function socketEvent(
       if (status.kind !== 'connecting') {
         throw new Error(`[FAIL-FAST] SOCKET_OPEN while ${status.kind}`);
       }
-      return startSync(context, input);
+      return startSync(context, input, event.full);
 
     case 'SOCKET_CLOSED': {
       const terminal = readTerminalCloseReason(event.code);
@@ -372,12 +398,18 @@ function socketEvent(
     }
 
     case 'SYNC_RESULT': {
-      if (status.kind !== 'syncing') {
+      if (status.kind !== 'syncing' && !(status.kind === 'live' && context.pendingSync)) {
         throw new Error(`[FAIL-FAST] SYNC_RESULT while ${status.kind}`);
       }
       if (event.requestId !== context.pendingSync?.requestId) {
         return close(context, 'protocol', 1002);
       }
+      if (event.behind) return startSync(context, input, true);
+      if (status.kind === 'live')
+        return {
+          context: { ...context, pendingSync: null },
+          effects: [{ type: 'DISARM_TIMER', kind: 'sync' }, ...LIVENESS_PROVEN],
+        };
       return {
         context: {
           ...context,
@@ -409,7 +441,7 @@ function timer(context: LinkContext, kind: TimerKind, input: ReducerInput): Tran
       if (status.kind !== 'connecting') return { context, effects: [] };
       return failAttempt(context, input, 1000);
     case 'sync':
-      if (status.kind !== 'syncing') return { context, effects: [] };
+      if (!context.pendingSync) return { context, effects: [] };
       return failAttempt(context, input, 1000);
     case 'ping':
       if (status.kind !== 'live' || !context.visible) return { context, effects: [] };
@@ -481,7 +513,8 @@ function environment(
     }
     if (becameVisible) {
       const hiddenForMs = context.hiddenSinceMs === null ? 0 : input.nowMs - context.hiddenSinceMs;
-      if (hiddenForMs < FAST_RESUME_MAX_HIDDEN_MS) return startSync(next, input);
+      if (hiddenForMs < FAST_RESUME_MAX_HIDDEN_MS && !next.pendingSync)
+        return startSync(next, input);
       return reopenNow(next, input);
     }
     return { context: next, effects: [] };

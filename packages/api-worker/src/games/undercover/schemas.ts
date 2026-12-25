@@ -46,6 +46,7 @@ const undercoverPublicCommandOptions = definePublicCommandOptions<UndercoverPubl
   }),
   z.strictObject({
     type: z.literal('undercover.round.reveal'),
+    revelationIndex: z.int().nonnegative(),
     roundId: z.string().min(1),
     seat: z
       .int()

@@ -1,4 +1,4 @@
-/** Strict Secrethitler persistence and transport codec. */
+/** Strict authoritative Secrethitler persistence codec. */
 
 import { type AudioEffect, parseAudioBatchId } from '../../../platform/audio';
 import { parseConfig } from '../../../platform/config/parseConfig';

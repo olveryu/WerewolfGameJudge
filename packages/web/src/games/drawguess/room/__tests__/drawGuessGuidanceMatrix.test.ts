@@ -13,6 +13,7 @@ import {
   type DrawGuessPhase,
   type DrawGuessState,
   type DrawGuessWordChoice,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
@@ -236,7 +237,7 @@ function bottomMessage(state: DrawGuessState, audience: RoomViewerAudience): str
       pendingDurableCount: 0,
       onRetryNow: vi.fn(),
     },
-    state,
+    state: projectDrawGuessStateForUser(state, viewer.userId),
     revision: 5,
     controlledSeat: null,
     seatsVisuallyDisabled: false,

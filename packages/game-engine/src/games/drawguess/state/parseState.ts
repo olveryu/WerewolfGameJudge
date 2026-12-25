@@ -59,7 +59,8 @@ function strokeColor(value: unknown, path: string): string {
   return value;
 }
 
-function stroke(value: unknown, path: string): DrawGuessStroke {
+/** Shared strict decoder for a complete stroke in snapshots and live updates. */
+export function parseDrawGuessStroke(value: unknown, path: string): DrawGuessStroke {
   const raw = parseObject(value, path);
   const base = {
     id: parseNonEmptyString(raw.id, `${path}.id`),
@@ -225,7 +226,8 @@ function phase(value: unknown, path: string): DrawGuessPhase {
           word: parseNonEmptyString(raw.word, `${path}.word`),
           pinyinInitials: parseNonEmptyString(raw.pinyinInitials, `${path}.pinyinInitials`),
           revealOrder: parseArray(raw.revealOrder, `${path}.revealOrder`, parseInteger),
-          strokes: parseArray(raw.strokes, `${path}.strokes`, stroke),
+          revealedCount: parseInteger(raw.revealedCount, `${path}.revealedCount`),
+          strokes: parseArray(raw.strokes, `${path}.strokes`, parseDrawGuessStroke),
           guessedSeats: parseArray(raw.guessedSeats, `${path}.guessedSeats`, parseSeat),
           guessLog: parseArray(raw.guessLog, `${path}.guessLog`, guessLogEntry),
           reactionsBySeat: reactionsBySeat(raw.reactionsBySeat, `${path}.reactionsBySeat`),
@@ -242,7 +244,7 @@ function phase(value: unknown, path: string): DrawGuessPhase {
           kind: 'roundEnd' as const,
           drawerSeat: parseSeat(raw.drawerSeat, `${path}.drawerSeat`),
           word: parseNonEmptyString(raw.word, `${path}.word`),
-          strokes: parseArray(raw.strokes, `${path}.strokes`, stroke),
+          strokes: parseArray(raw.strokes, `${path}.strokes`, parseDrawGuessStroke),
           guessedSeats: parseArray(raw.guessedSeats, `${path}.guessedSeats`, parseSeat),
           roundScores: scores(raw.roundScores, `${path}.roundScores`),
           drawerZeroed: parseBoolean(raw.drawerZeroed, `${path}.drawerZeroed`),
@@ -297,6 +299,28 @@ function turnRecord(value: unknown, path: string): DrawGuessTurnRecord {
   );
 }
 
+function commonFields(raw: Record<string, unknown>, path: string, parsedPhase: DrawGuessPhase) {
+  return {
+    gameType: parseChoice(raw.gameType, `${path}.gameType`, [DRAWGUESS_GAME_TYPE] as const),
+    roomCode: parseNonEmptyString(raw.roomCode, `${path}.roomCode`),
+    hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
+    phase: parsedPhase,
+    phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
+    config: parseConfig(DRAWGUESS_CONFIG_SCHEMA, raw.config, `${path}.config`),
+    roster: parseRoomRoster(raw.roster, `${path}.roster`),
+    drawerQueue: parseArray(raw.drawerQueue, `${path}.drawerQueue`, parseSeat),
+    turnIndex: parseInteger(raw.turnIndex, `${path}.turnIndex`),
+    scores: scores(raw.scores, `${path}.scores`),
+  };
+}
+
+function historyFields(raw: Record<string, unknown>, path: string) {
+  return {
+    gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
+    turnHistory: parseArray(raw.turnHistory, `${path}.turnHistory`, turnRecord),
+  };
+}
+
 /** Restores the complete authoritative state and rejects unknown or malformed fields.
  * @throws If the state identity, shape or domain invariants are invalid.
  */
@@ -307,19 +331,9 @@ export function parseDrawGuessState(value: unknown): DrawGuessState {
     finishObject(
       raw,
       {
-        gameType: parseChoice(raw.gameType, `${path}.gameType`, [DRAWGUESS_GAME_TYPE]),
-        roomCode: parseNonEmptyString(raw.roomCode, `${path}.roomCode`),
-        hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
-        phase: phase(raw.phase, `${path}.phase`),
-        phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseConfig(DRAWGUESS_CONFIG_SCHEMA, raw.config, `${path}.config`),
-        roster: parseRoomRoster(raw.roster, `${path}.roster`),
-        drawerQueue: parseArray(raw.drawerQueue, `${path}.drawerQueue`, parseSeat),
-        turnIndex: parseInteger(raw.turnIndex, `${path}.turnIndex`),
-        scores: scores(raw.scores, `${path}.scores`),
+        ...commonFields(raw, path, phase(raw.phase, `${path}.phase`)),
         usedWords: parseArray(raw.usedWords, `${path}.usedWords`, parseString),
-        gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
-        turnHistory: parseArray(raw.turnHistory, `${path}.turnHistory`, turnRecord),
+        ...historyFields(raw, path),
       },
       path,
     ),

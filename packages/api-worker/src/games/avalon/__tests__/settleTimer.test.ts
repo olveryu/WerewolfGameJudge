@@ -7,12 +7,13 @@
  * client timeout path and repeated alarms settle exactly once.
  */
 
-import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_STATE_CODEC,
+  avalonActionId,
   type AvalonPublicCommand,
   type AvalonState,
   getAvalonNightParticipants,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
@@ -79,7 +80,7 @@ async function dispatch(
   });
 }
 
-function requireCommitted(result: DispatchRoomResult): void {
+function requireCommitted(result: DispatchRoomResult) {
   if (result.kind !== 'decided') {
     throw new Error(`Expected decided command, received ${result.reason}`);
   }
@@ -89,6 +90,7 @@ function requireCommitted(result: DispatchRoomResult): void {
   if (result.result.outcome.kind !== 'success') {
     throw new Error(`Expected success outcome, received ${result.result.outcome.reason}`);
   }
+  return result.result.snapshot;
 }
 
 async function send(
@@ -122,12 +124,12 @@ async function nominationRoom(stub: DurableObjectStub<GameRoom>): Promise<Avalon
       profile: { displayName: `P${seat}` },
     });
   }
-  await send(stub, HOST, { type: 'avalon.roles.assign' });
+  await send(stub, HOST, { type: 'avalon.roles.assign', gameSequence: 0 });
   const { gameSequence } = await readState(stub);
   for (let seat = 0; seat < 5; seat += 1) {
     await send(stub, seatUser(seat), { type: 'avalon.role.viewed', gameSequence });
   }
-  await send(stub, HOST, { type: 'avalon.game.begin' });
+  await send(stub, HOST, { type: 'avalon.game.begin', gameSequence: 1 });
   await ackAudio(stub);
   let state = await readState(stub);
   while (state.phase.kind === 'night') {
@@ -285,7 +287,14 @@ describe('Avalon scheduled settle (Durable Object)', () => {
       actionId: avalonActionId(first),
     } as const);
     const approve = Object.freeze({ ...reject, vote: 'approve' } as const);
-    requireCommitted(await dispatch(stub, HOST, reject, 'original'));
+    const original = requireCommitted(await dispatch(stub, HOST, reject, 'original'));
+    const originalState = AVALON_STATE_CODEC.parse(original.state);
+    expect(originalState.phase).toMatchObject({ kind: 'vote', ballots: { 0: 'reject' } });
+    expect(projectAvalonStateForUser(originalState, HOST)).toMatchObject({
+      mySeat: 0,
+      myBallot: 'reject',
+      ballots: null,
+    });
     for (const seat of [1, 2]) await send(stub, seatUser(seat), reject);
     await fastForwardArmedCountdown(stub, 'vote', Date.now() - 1000);
     await fireAlarm(stub);
@@ -296,10 +305,15 @@ describe('Avalon scheduled settle (Durable Object)', () => {
     await send(stub, seatUser(next.leaderSeat), { type: 'avalon.team.preselect', ...proposal });
     await send(stub, seatUser(next.leaderSeat), { type: 'avalon.team.propose', ...proposal });
     const before = await stub.getSnapshot(roomIdentity(stub));
-    expect(await dispatch(stub, HOST, reject, 'original')).toMatchObject({
-      kind: 'decided',
-      isReplay: true,
-      result: { kind: 'committed' },
+    const replay = await dispatch(stub, HOST, reject, 'original');
+    expect(replay).toMatchObject({ kind: 'decided', isReplay: true });
+    const current = requireCommitted(replay);
+    expect(current).toEqual(before);
+    expect(projectAvalonStateForUser(AVALON_STATE_CODEC.parse(current.state), HOST)).toMatchObject({
+      phase: 'vote',
+      proposedSeats: [1, 2],
+      myBallot: null,
+      ballots: null,
     });
     expect(await dispatch(stub, HOST, approve, 'delayed')).toMatchObject({
       kind: 'decided',

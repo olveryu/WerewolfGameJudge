@@ -6,23 +6,12 @@
  * room submit keys by the room's key group (`components/keyGroup.tsx`: a busy key swallows its
  * press, a held key is disabled, and `pressSubmitKey` fails fast first), the seat confirmation by
  * its own submitting state, the toolbox auto-join effect by the group's `holds('any')` — so a
- * conflict is a programming error. The message names both operations so the report says which
- * one held the lock.
+ * conflict is a programming error. The report names the lock, not the private action.
  */
 
-export interface RoomOperationInFlight {
-  readonly label: string;
-  readonly actionKey: string | null;
-}
-
 export class RoomOperationConflictError extends Error {
-  constructor(
-    readonly requested: string,
-    readonly inFlight: RoomOperationInFlight,
-  ) {
-    super(
-      `Room operation "${inFlight.label}" (actionKey ${inFlight.actionKey ?? 'none'}) is in progress while requesting "${requested}"`,
-    );
+  constructor(lock: 'command' | 'seat') {
+    super(`Room ${lock} submission already in progress`);
     this.name = 'RoomOperationConflictError';
   }
 }

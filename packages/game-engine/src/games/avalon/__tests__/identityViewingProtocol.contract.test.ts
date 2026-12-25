@@ -88,11 +88,11 @@ function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: number) 
     seatUser,
     currentAck,
     startGame() {
-      send({ type: 'avalon.roles.assign' });
+      send({ type: 'avalon.roles.assign', gameSequence: state.gameSequence });
     },
     /** Begins play from the viewing stage; acks the opening narration. */
     begin() {
-      send({ type: 'avalon.game.begin' });
+      send({ type: 'avalon.game.begin', gameSequence: state.gameSequence });
       if (state.isAudioPlaying) send(currentAck(), 'host');
     },
     view(seat: number) {
@@ -104,7 +104,7 @@ function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: number) 
       }
     },
     markAllBotsViewed() {
-      send({ type: 'avalon.bots.markAllBotsViewed' }, 'host');
+      send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: state.gameSequence }, 'host');
     },
     /** Confirms every night step's participants, in order. */
     walkNight() {
@@ -209,13 +209,16 @@ describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint',
       haveAllViewed(getAvalonViewingParticipants(session.state), session.state.roleViewedSeats),
     ).toBe(false);
 
-    const blocked = session.decideAs({ type: 'avalon.game.begin' });
+    const blocked = session.decideAs({
+      type: 'avalon.game.begin',
+      gameSequence: session.state.gameSequence,
+    });
     expect(blocked.kind).toBe('reject');
     if (blocked.kind === 'reject') expect(blocked.reason).toBe(AVALON_REASONS.notAllViewed);
     expect(session.state.phase.kind).toBe('viewing');
 
     session.view(servant);
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     expect(session.state.phase.kind).toBe('night');
     // The opening narration is queued by begin, and only by begin.
     expect(session.state.pendingAudioEffects.map((effect) => effect.audioKey)).toEqual([
@@ -236,7 +239,10 @@ describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint',
     session.viewAllHumans();
     // Every human has viewed; the bot seats are the remaining blockers.
     expect(getAvalonViewModel(session.state, 0).unviewedRoleSeats).toEqual([1, 2, 3, 4]);
-    const blocked = session.decideAs({ type: 'avalon.game.begin' });
+    const blocked = session.decideAs({
+      type: 'avalon.game.begin',
+      gameSequence: session.state.gameSequence,
+    });
     expect(blocked.kind).toBe('reject');
     if (blocked.kind === 'reject') expect(blocked.reason).toBe(AVALON_REASONS.notAllViewed);
     session.markAllBotsViewed();
@@ -261,7 +267,7 @@ describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint',
     const session = game({ numberOfPlayers: 5 }, 3);
     session.startGame();
     const decision = session.decideAs(
-      { type: 'avalon.bots.markAllBotsViewed' },
+      { type: 'avalon.bots.markAllBotsViewed', gameSequence: session.state.gameSequence },
       session.seatUser(1),
     );
     expect(decision.kind).toBe('reject');
@@ -279,31 +285,77 @@ describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint',
     humansFirst.startGame();
     humansFirst.viewAllHumans();
     // Humans alone do not release the checkpoint.
-    expect(humansFirst.decideAs({ type: 'avalon.game.begin' }).kind).toBe('reject');
+    expect(
+      humansFirst.decideAs({
+        type: 'avalon.game.begin',
+        gameSequence: humansFirst.state.gameSequence,
+      }).kind,
+    ).toBe('reject');
     humansFirst.markAllBotsViewed();
-    expect(humansFirst.decideAs({ type: 'avalon.game.begin' }).kind).toBe('commit');
+    expect(
+      humansFirst.decideAs({
+        type: 'avalon.game.begin',
+        gameSequence: humansFirst.state.gameSequence,
+      }).kind,
+    ).toBe('commit');
 
     const botsFirst = game({ numberOfPlayers: 5 }, 3);
     botsFirst.startGame();
     botsFirst.markAllBotsViewed();
     // Bots alone do not release the checkpoint either.
-    expect(botsFirst.decideAs({ type: 'avalon.game.begin' }).kind).toBe('reject');
+    expect(
+      botsFirst.decideAs({ type: 'avalon.game.begin', gameSequence: botsFirst.state.gameSequence })
+        .kind,
+    ).toBe('reject');
     botsFirst.viewAllHumans();
-    expect(botsFirst.decideAs({ type: 'avalon.game.begin' }).kind).toBe('commit');
+    expect(
+      botsFirst.decideAs({ type: 'avalon.game.begin', gameSequence: botsFirst.state.gameSequence })
+        .kind,
+    ).toBe('commit');
+  });
+
+  it('rejects first delivery of the previous host requests after restart and a fresh deal', () => {
+    const session = game({ numberOfPlayers: 5 }, 3);
+    const deal = { type: 'avalon.roles.assign', gameSequence: session.state.gameSequence } as const;
+    session.startGame();
+    session.viewAllHumans();
+    session.markAllBotsViewed();
+    const begin = { type: 'avalon.game.begin', gameSequence: session.state.gameSequence } as const;
+    session.send({
+      type: 'avalon.game.restart',
+      gameSequence: begin.gameSequence,
+      wasEnded: false,
+    });
+    const stale = { kind: 'reject', reason: AVALON_REASONS.phase };
+    expect(session.decideAs(deal)).toEqual(stale);
+    session.startGame();
+    expect(
+      session.decideAs({ type: 'avalon.bots.markAllBotsViewed', gameSequence: begin.gameSequence }),
+    ).toEqual(stale);
+    expect(session.state.roleViewedSeats).toEqual([]);
+    session.markAllBotsViewed();
+    expect(session.state.roleViewedSeats).toEqual([3, 4]);
+    session.viewAllHumans();
+    expect(session.decideAs(begin)).toEqual(stale);
+    expect(session.state.pendingAudioEffects).toEqual([]);
+    session.begin();
+    expect(session.state.phase.kind).toBe('night');
   });
 
   it('rejects a second begin after the night has opened, queuing no extra audio', () => {
     const session = game({ numberOfPlayers: 5 });
     session.startGame();
     session.viewAllHumans();
-    session.send({ type: 'avalon.game.begin' });
+    session.send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
     expect(session.state.phase.kind).toBe('night');
     expect(session.state.pendingAudioEffects.map((effect) => effect.audioKey)).toEqual([
       'night',
       'evil_reveal',
     ]);
     // The opening narration holds the table first; once it has played the phase refuses.
-    expect(session.decideAs({ type: 'avalon.game.begin' })).toMatchObject({
+    expect(
+      session.decideAs({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence }),
+    ).toMatchObject({
       kind: 'reject',
       reason: AVALON_REASONS.audioPlaying,
     });
@@ -312,7 +364,9 @@ describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint',
       'evil_reveal',
     ]);
     session.send({ type: 'avalon.audio.ack', audioBatchId: session.state.audioBatchId });
-    expect(session.decideAs({ type: 'avalon.game.begin' })).toMatchObject({
+    expect(
+      session.decideAs({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence }),
+    ).toMatchObject({
       kind: 'reject',
       reason: AVALON_REASONS.phase,
     });
@@ -320,12 +374,18 @@ describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint',
 
   it('rejects begin from a non-host and outside the viewing stage', () => {
     const session = game({ numberOfPlayers: 5 });
-    const inLobby = session.decideAs({ type: 'avalon.game.begin' });
+    const inLobby = session.decideAs({
+      type: 'avalon.game.begin',
+      gameSequence: session.state.gameSequence,
+    });
     expect(inLobby.kind).toBe('reject');
     if (inLobby.kind === 'reject') expect(inLobby.reason).toBe(AVALON_REASONS.phase);
     session.startGame();
     session.viewAllHumans();
-    const nonHost = session.decideAs({ type: 'avalon.game.begin' }, session.seatUser(1));
+    const nonHost = session.decideAs(
+      { type: 'avalon.game.begin', gameSequence: session.state.gameSequence },
+      session.seatUser(1),
+    );
     expect(nonHost.kind).toBe('reject');
     if (nonHost.kind === 'reject') expect(nonHost.reason).toBe(AVALON_REASONS.notHostBegin);
   });
@@ -351,7 +411,12 @@ describeIdentityViewingProtocol({
         // The checkpoint is the host's begin gate: probe it with a
         // non-mutating decide so the shared scenarios can ask at any
         // point without consuming the transition.
-        return session.decideAs({ type: 'avalon.game.begin' }, 'host').kind === 'commit';
+        return (
+          session.decideAs(
+            { type: 'avalon.game.begin', gameSequence: session.state.gameSequence },
+            'host',
+          ).kind === 'commit'
+        );
       },
     };
   },

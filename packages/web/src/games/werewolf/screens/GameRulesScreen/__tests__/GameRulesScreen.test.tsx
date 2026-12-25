@@ -4,9 +4,9 @@
  */
 import type {
   GameRuleOverrides,
-  GameState,
   RoleId,
   WerewolfPublicCommand,
+  WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus, WEREWOLF_RULES_SCHEMA } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -31,7 +31,7 @@ import {
   testIdentity,
 } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import { showErrorToast } from '@/utils/alertPresets';
@@ -48,8 +48,9 @@ const ROLES: readonly RoleId[] = ['wolf', 'seer', 'villager'];
 const createRoom: Mock<(request: RoomCreationRequest) => Promise<RoomRecord>> = vi.fn();
 
 function createSession() {
-  return createFakeRoomLink<GameState, WerewolfPublicCommand>(idleLinkSnapshot<GameState>(), () =>
-    Promise.resolve(successfulRoomCommand(buildWerewolfTestState())),
+  return createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+    idleLinkSnapshot<WerewolfView>(),
+    () => Promise.resolve(successfulRoomCommand(buildWerewolfTestView())),
   );
 }
 
@@ -241,8 +242,8 @@ describe('GameRulesScreen', () => {
   });
 
   it('saves an edited board through the session and returns to the room', async () => {
-    const state = buildWerewolfTestState({ roomCode: '2468', hostUserId: 'test-uid' });
-    const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+    const state = buildWerewolfTestView({ roomCode: '2468', hostUserId: 'test-uid' });
+    const session = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
       readyLinkSnapshot(
         testIdentity('werewolf', { roomCode: '2468', hostUserId: 'test-uid' }),
         createRoomSnapshot(state, 1),
@@ -264,8 +265,8 @@ describe('GameRulesScreen', () => {
   });
 
   it('keeps an edited settings dialog open and blocks saving after the game starts', () => {
-    const state = buildWerewolfTestState({ roomCode: '2468', hostUserId: 'test-uid' });
-    const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+    const state = buildWerewolfTestView({ roomCode: '2468', hostUserId: 'test-uid' });
+    const session = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
       readyLinkSnapshot(
         testIdentity('werewolf', { roomCode: '2468', hostUserId: 'test-uid' }),
         createRoomSnapshot(state, 1),
@@ -289,8 +290,8 @@ describe('GameRulesScreen', () => {
 
 describe('GameRulesScreen in a dialog', () => {
   it('renders no page title and takes no page focus', async () => {
-    const state = buildWerewolfTestState({ roomCode: '2468', hostUserId: 'test-uid' });
-    const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+    const state = buildWerewolfTestView({ roomCode: '2468', hostUserId: 'test-uid' });
+    const session = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
       readyLinkSnapshot(
         testIdentity('werewolf', { roomCode: '2468', hostUserId: 'test-uid' }),
         createRoomSnapshot(state, 1),

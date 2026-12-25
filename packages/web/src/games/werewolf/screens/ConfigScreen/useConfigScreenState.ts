@@ -9,12 +9,12 @@
 import {
   Faction,
   type GameRuleOverrides,
-  type GameState,
   GameStatus,
   PRESET_TEMPLATES,
   type RoleId,
   validateTemplateRoles,
   WEREWOLF_RULES_SCHEMA,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useEffect, useState } from 'react';
 
@@ -76,7 +76,7 @@ function restoreFromPreset(presetName: string): BoardDraft {
 }
 
 /** Edit/nominate mode reads the active room synchronously; the room screen opened this flow. */
-function readRoomState(roomCode: string, session: WerewolfRoomSession): GameState {
+function readRoomState(roomCode: string, session: WerewolfRoomSession): WerewolfView {
   const snapshot = session.getSnapshot();
   if (snapshot.phase !== 'ready' || snapshot.identity.room.roomCode !== roomCode) {
     throw new Error('[FAIL-FAST] werewolf config edit requires its active room session');

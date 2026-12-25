@@ -165,6 +165,7 @@ describe('room diagnostics', () => {
       ).toBe(true);
       // The provider filters to checkpoints: the diagnostics events, then the legacy lines.
       expect(query).toContain('room.command.sent, ');
+      expect(query).toContain('room.interaction.checkpoint');
       expect(query).toContain(') OR message:"[WerewolfRuntime] Playing narration batch" OR ');
       expect(query?.endsWith('message:"[WerewolfRuntime] Room BGM released on host exit")')).toBe(
         true,
@@ -174,7 +175,7 @@ describe('room diagnostics', () => {
       expect(target.searchParams.get('per_page')).toBe('100');
       expect(target.searchParams.get('cursor')).toBe('0:100:0');
       expect(target.searchParams.getAll('field')).toEqual(
-        expect.arrayContaining(['timestamp', 'user.id', 'roomId']),
+        expect.arrayContaining(['timestamp', 'user.id', 'roomId', 'taskId', 'stage', 'audioStage']),
       );
       expect(request.headers.get('Authorization')).toBe('Bearer sentry-read-only');
       return Response.json(
@@ -224,6 +225,144 @@ describe('room diagnostics', () => {
       events: [{ time, roomId, commandId, event: 'room.command.sent', userId: 'user-1' }],
     });
     expect(JSON.stringify(body)).not.toContain('private');
+  });
+
+  it('returns only safe interaction facts and opaque task links, including sparse Sentry columns', async () => {
+    const taskId = crypto.randomUUID();
+    const commandId = crypto.randomUUID();
+    const stages = ['mounted', 'confirm', 'guarded', 'armed', 'reading', 'resume'];
+    const time = Date.now() - 1000;
+    const base = {
+      roomCode: '4722',
+      roomId,
+      timestamp_precise: `${time}000000`,
+      module: 'RoomDiagnostics',
+      message: 'private',
+      target: 'private',
+      actionKey: 'private',
+      command: 'private',
+      role: 'private',
+      'user.id': 'u1',
+      taskId,
+      revision: '4',
+      stage: '',
+      audioStage: null,
+      reason: '',
+      cause: null,
+      visible: '',
+      durationMs: '',
+      commandId: '',
+    };
+    const data = [
+      ...stages.map((stage) => ({
+        ...base,
+        event: 'room.interaction.checkpoint',
+        stage,
+        audioStage: 'loading',
+        commandId,
+      })),
+      { ...base, event: 'room.action.blocked', reason: 'disabled' },
+      { ...base, event: 'room.command.sent', commandId },
+      { ...base, event: 'room.command.replayed', commandId },
+      { ...base, event: 'room.command.settled', commandId, outcome: 'success' },
+      { ...base, event: 'room.action.ready', taskId: 'private', 'user.id': '' },
+      { ...base, event: 'room.audio.failed', stage: 'private', audioStage: 'playing' },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ data })),
+    );
+    const response = await adminRoutes.request(pathFor('client'), { headers }, bindings());
+    const body: unknown = await response.json();
+    const common = { time, roomId, userId: 'u1', revision: 4, taskId };
+    expect(body).toMatchObject({
+      status: 'ok',
+      events: [
+        ...stages.map((stage) => ({ ...common, event: 'room.interaction.checkpoint', stage })),
+        { ...common, event: 'room.action.blocked', reason: 'disabled' },
+        { ...common, event: 'room.command.sent', commandId },
+        { ...common, event: 'room.command.replayed', commandId },
+        { ...common, event: 'room.command.settled', commandId, outcome: 'success' },
+        { event: 'room.action.ready', revision: 4 },
+        { event: 'room.audio.failed', audioStage: 'playing' },
+      ],
+    });
+    const encoded = JSON.stringify(body);
+    expect(encoded).not.toContain('private');
+    expect(encoded.match(/"taskId"/g)).toHaveLength(10);
+    expect(encoded.match(/"audioStage"/g)).toHaveLength(1);
+    expect(encoded.match(/"commandId"/g)).toHaveLength(3);
+  });
+
+  it('preserves the actual connection hold only on client block rows and rejects unknown reasons', async () => {
+    const reasons = ['syncing', 'connecting', 'backoff', 'hidden', 'idle', 'closed', 'offline'];
+    const base = {
+      roomCode: '4722',
+      roomId,
+      timestamp_precise: `${Date.now() - 1000}000000`,
+      module: 'RoomDiagnostics',
+      message: 'private',
+      event: 'room.action.blocked',
+      taskId: crypto.randomUUID(),
+      'user.id': 'u1',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({ data: reasons.map((reason) => ({ ...base, reason })) }),
+        )
+        .mockResolvedValueOnce(Response.json({ data: [{ ...base, reason: 'private' }] }))
+        .mockResolvedValueOnce(
+          cloudflarePage([
+            cloudflareRow(Date.now() - 1000, 'e1', {
+              roomId,
+              msg: 'websocket closed by peer',
+              code: 1000,
+              reason: 'offline',
+              taskId: base.taskId,
+            }),
+          ]),
+        ),
+    );
+    const read = async (source: 'client' | 'server') =>
+      (await adminRoutes.request(pathFor(source), { headers }, bindings())).json();
+    expect(await read('client')).toMatchObject({
+      status: 'ok',
+      events: reasons.map((reason) => ({ reason, taskId: base.taskId })),
+    });
+    expect(await read('client')).toMatchObject({ status: 'invalid', events: [] });
+    const server = await read('server');
+    expect(server).toMatchObject({
+      status: 'ok',
+      events: [{ event: 'room.socket.closed', code: 1000 }],
+    });
+    expect(JSON.stringify(server)).not.toMatch(/offline|taskId/);
+  });
+
+  it('reports an invalid interaction stage as an invalid source, not as playback or free text', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          data: [
+            {
+              roomCode: '4722',
+              roomId,
+              timestamp_precise: `${Date.now() - 1000}000000`,
+              module: 'RoomDiagnostics',
+              message: 'private',
+              event: 'room.interaction.checkpoint',
+              stage: 'playing',
+              audioStage: 'playing',
+            },
+          ],
+        }),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('client'), { headers }, bindings());
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
   });
 
   it('keeps zero playback progress and a false pause flag without exposing the cue', async () => {

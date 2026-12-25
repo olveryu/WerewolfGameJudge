@@ -1,15 +1,18 @@
 /** DrawGuess client registration over shared session, navigation, and room infrastructure. */
 
 import {
+  decodeDrawingDelta,
   DRAWGUESS_CONFIG_SCHEMA,
   DRAWGUESS_STATE_CODEC,
   type DrawGuessPublicCommand,
-  type DrawGuessState,
+  type DrawGuessView,
   getDrawGuessUserSeat,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { drawGuessHome } from './home';
 import {
@@ -24,12 +27,15 @@ import { DrawGuessConfigEstimate } from './screens/DrawGuessConfigEstimate';
 
 export const createDrawGuessClientModule = defineClientGameModule<
   'drawguess',
-  DrawGuessState,
+  DrawGuessView,
   DrawGuessPublicCommand
 >({
   gameType: 'drawguess',
   home: drawGuessHome.mode,
-  stateCodec: DRAWGUESS_STATE_CODEC,
+  stateCodec: roomViewDecoder(DRAWGUESS_STATE_CODEC, projectDrawGuessStateForUser, {
+    decode: decodeDrawingDelta,
+    watch: (view) => view.phase.kind === 'drawing',
+  }),
   navigation: drawGuessGameNavigation,
   RoomScreen: DrawGuessRoomScreen,
   config: (define) =>

@@ -113,7 +113,11 @@ function assignedState(): GameState {
       userId,
     );
   }
-  state = applyCommand(state, { type: 'werewolf.roles.assign' }, 'host');
+  state = applyCommand(
+    state,
+    { type: 'werewolf.roles.assign', gameSequence: state.gameSequence },
+    'host',
+  );
   if (state.status !== GameStatus.Assigned) throw new Error('leaveLobby stayed in the lobby');
   return state;
 }

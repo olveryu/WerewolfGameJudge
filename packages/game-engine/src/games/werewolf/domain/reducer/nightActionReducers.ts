@@ -6,6 +6,7 @@
  */
 
 import { getHumanSeatMap } from '../../../../platform/room/seating';
+import { enterFirstDay } from '../matchFlow';
 import { GameStatus } from '../models';
 import type { GameState } from '../protocol/types';
 import type { EndNightAction, StartNightAction } from './types';
@@ -23,23 +24,14 @@ export function handleStartNight(state: GameState, _action: StartNightAction): G
   };
 }
 
-/** End night (write death results, transition status to Ended). */
+/** Publish the resolved night without deciding a winner. */
 export function handleEndNight(state: GameState, action: EndNightAction): GameState {
   const { deaths, deathReasons } = action.payload;
-  const isSheriffElectionEnabled = state.rules?.isSheriffElectionEnabled === true;
   return {
     ...state,
-    status: isSheriffElectionEnabled ? GameStatus.Day : GameStatus.Ended,
+    ...enterFirstDay(state),
     lastNightDeaths: deaths,
     deathReasons,
-    sheriffElection: isSheriffElectionEnabled
-      ? {
-          phase: 'registration',
-          registeredSeats: [],
-          withdrawnSeats: [],
-          completedRounds: [],
-        }
-      : undefined,
     sheriffElectionResult: undefined,
     // Clear step state and audio state when night ends.
     isAudioPlaying: false,

@@ -3,11 +3,13 @@
 import type {
   DrawGuessCommand,
   DrawGuessState,
+  DrawGuessView,
   DrawGuessWordChoice,
 } from '@game-judge/game-engine/games/drawguess/public';
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   drawGuessEngine,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
@@ -85,9 +87,15 @@ export function playDrawGuessTestRoundEnd(script: readonly DrawGuessTestTurn[]):
   return roundEnd;
 }
 
+/** Play to a live drawing without inventing a roster or hidden answer. */
+export function playDrawGuessDrawing(turnIndex = 0): DrawGuessState {
+  return runDrawGuessTestGame([], null, turnIndex);
+}
+
 function runDrawGuessTestGame(
   script: readonly DrawGuessTestTurn[],
   stopAtRoundEndOf: number | null,
+  stopAtDrawingOf?: number,
 ): DrawGuessState {
   let nowMs = 0;
   let commandNumber = 0;
@@ -153,6 +161,7 @@ function runDrawGuessTestGame(
     }
     const revision = () => ({ phaseRevision: read().phaseRevision, turnIndex });
     asSeat({ type: 'drawguess.word.choose', word: choice.word, ...revision() }, dealt.drawerSeat);
+    if (turnIndex === stopAtDrawingOf) return read();
     const turn = script[turnIndex] ?? { guessers: [], filesDrawing: false };
     for (const guesser of turn.guessers) {
       nowMs += GUESS_INTERVAL_MS;
@@ -180,8 +189,12 @@ function runDrawGuessTestGame(
   return read();
 }
 
-export const DRAWGUESS_REVIEW_ROUNDS: ReviewTestRounds<DrawGuessState> = {
-  lobby: () => buildDrawGuessTestState(),
-  ended: () => playDrawGuessTestGame([{ guessers: [1], filesDrawing: true }]),
+export const DRAWGUESS_REVIEW_ROUNDS: ReviewTestRounds<DrawGuessView> = {
+  lobby: () => projectDrawGuessStateForUser(buildDrawGuessTestState(), HOST_USER_ID),
+  ended: () =>
+    projectDrawGuessStateForUser(
+      playDrawGuessTestGame([{ guessers: [1], filesDrawing: true }]),
+      HOST_USER_ID,
+    ),
   nextRound: (ended) => ({ ...ended, gameSequence: ended.gameSequence + 1 }),
 };

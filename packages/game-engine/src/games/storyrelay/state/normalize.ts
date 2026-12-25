@@ -18,7 +18,7 @@ import {
 const invariant: StateInvariant = createStateInvariant('Story Relay');
 
 /** Validates authoritative state without repairing or dropping submitted stories. */
-export function normalizeStoryRelayState(state: StoryRelayState, isView = false): StoryRelayState {
+export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayState {
   assertStateIdentity(state, 'storyrelay', 'Story Relay');
   invariant(isValidStoryRelayConfig(state.config), 'configuration');
   const count = state.config.numberOfPlayers;
@@ -58,7 +58,7 @@ export function normalizeStoryRelayState(state: StoryRelayState, isView = false)
     !state.revealSettlementPending || state.phase === 'answering' || state.phase === 'transition',
     'settlement pending outside round',
   );
-  assertRelayWords(state, isValidStoryRelayText, isView);
+  assertRelayWords(state, isValidStoryRelayText);
   if (state.phase === 'lobby' || state.phase === 'dealing') {
     invariant(
       (state.phase === 'lobby'

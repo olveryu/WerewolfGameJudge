@@ -5,9 +5,9 @@
  */
 import type {
   GameRuleOverrides,
-  GameState,
   RoleId,
   WerewolfPublicCommand,
+  WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { PRESET_TEMPLATES } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -29,32 +29,33 @@ import {
   testIdentity,
 } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: vi.fn() }));
 
-type WerewolfFakeLink = FakeRoomLink<GameState, WerewolfPublicCommand>;
+type WerewolfFakeLink = FakeRoomLink<WerewolfView, WerewolfPublicCommand>;
 
 const BOARD: readonly RoleId[] = ['villager', 'villager', 'wolf', 'wolf', 'seer', 'witch'];
 
 function createSession(): WerewolfFakeLink {
-  return createFakeRoomLink<GameState, WerewolfPublicCommand>(idleLinkSnapshot<GameState>(), () =>
-    Promise.resolve(successfulRoomCommand(buildWerewolfTestState())),
+  return createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+    idleLinkSnapshot<WerewolfView>(),
+    () => Promise.resolve(successfulRoomCommand(buildWerewolfTestView())),
   );
 }
 
-function publishRoom(session: WerewolfFakeLink, state: GameState, revision: number) {
+function publishRoom(session: WerewolfFakeLink, state: WerewolfView, revision: number) {
   session.publish(
-    readyLinkSnapshot<GameState>(
+    readyLinkSnapshot<WerewolfView>(
       testIdentity('werewolf', { roomCode: state.roomCode, hostUserId: state.hostUserId }),
       createRoomSnapshot(state, revision),
     ),
   );
 }
 
-function readyRoom(session: WerewolfFakeLink, rules: GameRuleOverrides): GameState {
-  const state = buildWerewolfTestState({ rules, templateRoles: [...BOARD] });
+function readyRoom(session: WerewolfFakeLink, rules: GameRuleOverrides): WerewolfView {
+  const state = buildWerewolfTestView({ rules, templateRoles: [...BOARD] });
   publishRoom(session, state, 1);
   return state;
 }
@@ -342,11 +343,11 @@ describe('ConfigScreen → Rules handoff', () => {
     let settle: () => void = () => {
       throw new Error('the nomination has not been sent');
     };
-    const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
-      idleLinkSnapshot<GameState>(),
+    const session = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+      idleLinkSnapshot<WerewolfView>(),
       () =>
         new Promise((resolve) => {
-          settle = () => resolve(successfulRoomCommand(buildWerewolfTestState()));
+          settle = () => resolve(successfulRoomCommand(buildWerewolfTestView()));
         }),
     );
     const state = readyRoom(session, {});

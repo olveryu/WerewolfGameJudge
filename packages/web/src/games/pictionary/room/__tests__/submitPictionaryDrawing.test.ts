@@ -1,4 +1,7 @@
 import {
+  PICTIONARY_DRAWING_HEIGHT,
+  PICTIONARY_DRAWING_WIDTH,
+  pictionaryEngine,
   type PictionaryPublicCommand,
   type PictionaryState,
   REASON_PICTIONARY_UPLOAD_EXPIRED,
@@ -38,14 +41,92 @@ function setup() {
   vi.spyOn(renderer, 'renderPictionaryDrawing').mockResolvedValue(new Blob(['drawing']));
   return {
     snapshot,
+    session,
     uploadReplay: vi.spyOn(replay, 'uploadPictionaryReplay').mockResolvedValue(undefined),
     upload: vi.spyOn(pictionaryMediaTransport, 'uploadDrawing'),
     warn: vi.spyOn(roomScreenLog, 'warn').mockImplementation(() => undefined),
     notice: vi.spyOn(alertPresets, 'showNoticeToast').mockImplementation(() => undefined),
-    submit: () =>
-      submitPictionaryDrawing(async () => true, session, state, 0, null, EMPTY_DRAWING_DRAFT),
+    submit: (receipt = reserved) =>
+      submitPictionaryDrawing(
+        async (_label, _command, options) => {
+          options.onCommitted?.(receipt);
+          return true;
+        },
+        session,
+        state,
+        0,
+        null,
+        EMPTY_DRAWING_DRAFT,
+      ),
   };
 }
+
+it.each(['receipt', 'render', 'replay'])(
+  'does not borrow a replacement reservation during %s',
+  async (boundary) => {
+    const { snapshot, session, uploadReplay, upload, submit } = setup();
+    const newer = drivePictionaryTestCommand(
+      snapshot.state,
+      { type: 'pictionary.drawing.reserve' },
+      0,
+      20001,
+    );
+    const replace = () => session.publishRoom(createRoomSnapshot(newer, 3));
+    if (boundary === 'receipt') replace();
+    if (boundary === 'render')
+      vi.mocked(renderer.renderPictionaryDrawing).mockImplementationOnce(async () => {
+        replace();
+        return new Blob(['old']);
+      });
+    if (boundary === 'replay')
+      uploadReplay.mockImplementationOnce(async () => {
+        replace();
+      });
+    await expect(submit()).resolves.toBe(false);
+    expect(upload).not.toHaveBeenCalled();
+    expect(uploadReplay.mock.calls.map((call) => call[1])).toEqual(
+      boundary === 'replay' ? [snapshot.state.reservations[0]!.submissionId] : [],
+    );
+    const submissionId = newer.reservations[0]!.submissionId;
+    const decision = pictionaryEngine.decide(
+      newer,
+      {
+        type: 'pictionary.drawing.commit',
+        submissionId,
+        media: {
+          objectKey: `pictionary/test/${submissionId}.png`,
+          contentType: 'image/png',
+          width: PICTIONARY_DRAWING_WIDTH,
+          height: PICTIONARY_DRAWING_HEIGHT,
+          byteLength: 100,
+          sha256: 'hash',
+          replay: null,
+        },
+      },
+      {
+        actor: { kind: 'system', effectId: 'new' },
+        controlledSeat: null,
+        nowMs: 20002,
+        commandId: 'new',
+        randomSeed: 'new',
+      },
+    );
+    if (decision.kind === 'reject') throw new Error(decision.reason);
+    const committed = createRoomSnapshot(decision.events.reduce(pictionaryEngine.evolve, newer), 4);
+    upload.mockImplementation(async () => {
+      session.publishRoom(committed);
+      return {
+        kind: 'committed',
+        commandId: 'new',
+        snapshot: committed,
+        outcome: { kind: 'success' },
+      };
+    });
+    await expect(submit(newer)).resolves.toBe(true);
+    expect(uploadReplay.mock.calls.at(-1)?.[1]).toBe(newer.reservations[0]!.submissionId);
+    expect(upload.mock.calls[0]?.[1]).toBe(newer.reservations[0]!.submissionId);
+  },
+);
 
 it.each(['rejected', 'domainRejected'] as const)(
   'reports a %s PNG receipt once with the server reason and its player message',

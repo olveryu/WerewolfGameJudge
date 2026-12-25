@@ -3,7 +3,10 @@
  * engine: the standings page, then one page per finished turn.
  */
 
-import type { DrawGuessState } from '@game-judge/game-engine/games/drawguess/public';
+import {
+  type DrawGuessState,
+  projectDrawGuessStateForUser,
+} from '@game-judge/game-engine/games/drawguess/public';
 
 import { assertReviewDocument } from '@/features/room/review/assertReviewDocument';
 import type {
@@ -48,7 +51,11 @@ const loadDrawing = vi.fn<DrawGuessDrawingLoader>(async (): Promise<ReviewImageL
 }));
 
 function documentFor(state: DrawGuessState): RoomReviewDocument {
-  return toDrawGuessReviewDocument({ state, roomCode: 'ABCD', loadDrawing });
+  return toDrawGuessReviewDocument({
+    state: projectDrawGuessStateForUser(state, state.hostUserId),
+    roomCode: 'ABCD',
+    loadDrawing,
+  });
 }
 
 function pageOf(document: RoomReviewDocument, key: string): RoomReviewPage {

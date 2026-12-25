@@ -1,5 +1,5 @@
 /** Werewolf gameplay segment: the shared rules layout, with this room's rules as 本局 in a room. */
-import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
+import type { WerewolfView } from '@game-judge/game-engine/games/werewolf/public';
 
 import { GameRules, type GameRulesPlacement } from '@/components/GameRules';
 import {
@@ -14,7 +14,7 @@ export function WerewolfGameplayContent({
   hasRoomContext,
   placement,
 }: {
-  readonly gameState: Pick<GameState, 'templateRoles' | 'rules'> | null;
+  readonly gameState: Pick<WerewolfView, 'templateRoles' | 'rules'> | null;
   readonly isHost: boolean;
   readonly hasRoomContext: boolean;
   readonly placement: GameRulesPlacement;

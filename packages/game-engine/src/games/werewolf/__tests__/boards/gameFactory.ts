@@ -8,6 +8,7 @@ import {
   getPlayerCount,
   isBotOccupant,
   type NightStepId,
+  parseWerewolfState,
   PRESET_TEMPLATES,
   type RoleId,
   type WerewolfCommand,
@@ -39,6 +40,7 @@ interface InternalState {
 }
 
 interface CreateGameOptions {
+  readonly restoreAfterCommit?: boolean;
   /** Base seed used to derive deterministic, command-scoped random seeds. */
   readonly randomSeed?: string;
   /** Room rule: the witch may use the antidote on herself. */
@@ -197,6 +199,9 @@ export function createGame(
       internal.state = werewolfEngine.evolve(internal.state, event);
     }
     internal.state = werewolfEngine.normalize(internal.state);
+    if (options?.restoreAfterCommit) {
+      internal.state = parseWerewolfState(JSON.parse(JSON.stringify(internal.state)));
+    }
     if (decision.events.length > 0) internal.revision += 1;
     return createRoomCommandResult({
       kind: 'committed',
@@ -359,9 +364,14 @@ export function createGame(
     context.dispatchOrThrow({ type: 'room.seat.fillBots' }, 'fill bot seats');
   }
 
-  context.dispatchOrThrow({ type: 'werewolf.roles.assign' }, 'assign roles', undefined, {
-    randomSeed: roleAssignmentSeed,
-  });
+  context.dispatchOrThrow(
+    { type: 'werewolf.roles.assign', gameSequence: internal.state.gameSequence },
+    'assign roles',
+    undefined,
+    {
+      randomSeed: roleAssignmentSeed,
+    },
+  );
 
   if (getBottomCardCount(sourceRoles) === 0) {
     for (let seat = 0; seat < desiredSeatRoles.length; seat += 1) {
@@ -382,7 +392,10 @@ export function createGame(
       `view role at seat ${seat}`,
     );
   }
-  context.dispatchOrThrow({ type: 'werewolf.game.begin' }, 'start night');
+  context.dispatchOrThrow(
+    { type: 'werewolf.game.begin', gameSequence: internal.state.gameSequence },
+    'start night',
+  );
   if (
     internal.state.status === GameStatus.Ended &&
     internal.state.nightState?.slice.order.length === 0

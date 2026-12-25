@@ -57,7 +57,12 @@ describe('Undercover schemas', () => {
   });
 
   it('rejects caller identity injection and uncorrelated elimination', () => {
-    const command = { type: 'undercover.round.reveal', roundId: 'round', seat: 2 };
+    const unpinned = { type: 'undercover.round.reveal', roundId: 'round', seat: 2 };
+    expect(undercoverPublicCommandSchema.safeParse(unpinned).success).toBe(false);
+    expect(
+      undercoverPublicCommandSchema.safeParse({ ...unpinned, revelationIndex: -1 }).success,
+    ).toBe(false);
+    const command = { ...unpinned, revelationIndex: 0 };
     expect(undercoverPublicCommandSchema.parse(command)).toEqual(command);
     expect(undercoverPublicCommandSchema.safeParse({ ...command, userId: 'host' }).success).toBe(
       false,

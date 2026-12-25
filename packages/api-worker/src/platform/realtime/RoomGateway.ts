@@ -28,6 +28,8 @@ import {
   createCommandDecidedFrame,
   createCommandThrottledFrame,
   createCommandUnavailableFrame,
+  createDeltaFrame,
+  createRevisionReceipt,
   createStateUpdateFrame,
   createSyncCurrentFrame,
   createSyncSnapshotFrame,
@@ -39,10 +41,6 @@ import type { Env } from '../../env';
 import { publicCommandId } from '../commands/commandDiagnostics';
 import type { CommandDispatch } from '../commands/CommandPipeline';
 import { requestWakeNoLaterThan } from '../commands/roomAlarm';
-import {
-  projectSnapshotForUser,
-  type RuntimeWorkerGameModule,
-} from '../gameModules/runtimeGameModule';
 import { createLogger } from '../observability/logger';
 import type { DispatchRoomCommand, RoomInstanceIdentity } from '../room/types';
 import {
@@ -63,6 +61,15 @@ export const STALE_SOCKET_SWEEP_INTERVAL_MS = 30_000;
 export const MAX_PENDING_COMMANDS_PER_SOCKET = 16;
 
 const log = createLogger('RoomGateway');
+
+/** Only public notifications need to name the action that caused an update. */
+const PUBLIC_NOTIFICATIONS = new Set([
+  'room.seat.kick',
+  'room.seat.clear',
+  'werewolf.roles.assign',
+  'werewolf.game.begin',
+  'werewolf.game.restart',
+]);
 
 /** Reported by the runtime for a connection lost without a Close frame. */
 const ABNORMAL_CLOSURE_CODE = 1006;
@@ -88,7 +95,6 @@ interface SocketAttachment {
 }
 
 export interface RoomGatewayDeps {
-  resolveGameModule(gameType: GameType): Pick<RuntimeWorkerGameModule, 'snapshotDelivery'>;
   /** Current authoritative snapshot, or null when the room has no state. */
   readSnapshot(): RoomSnapshot<BaseGameState<GameType>> | null;
   /** Immutable identity of the room this object serves, or null when no room is stored. */
@@ -176,10 +182,7 @@ export class RoomGateway {
     const response =
       frame.knownRevision === snapshot.revision
         ? createSyncCurrentFrame(frame.requestId, snapshot.revision)
-        : createSyncSnapshotFrame(
-            frame.requestId,
-            this.projectSnapshot(snapshot, readAttachment(socket).userId),
-          );
+        : createSyncSnapshotFrame(frame.requestId, snapshot);
     this.#reply(socket, JSON.stringify(response), {
       messageType: 'SYNC_RESULT',
       roomCode: snapshot.state.roomCode,
@@ -295,15 +298,9 @@ export class RoomGateway {
       this.#reply(
         socket,
         JSON.stringify(
-          createCommandDecidedFrame(
-            frame.commandId,
-            dispatch.result.kind === 'committed'
-              ? {
-                  ...dispatch.result,
-                  snapshot: this.projectSnapshot(dispatch.result.snapshot, attachment.userId),
-                }
-              : dispatch.result,
-          ),
+          (dispatch.delta || dispatch.revisionReceipt) && dispatch.result.kind === 'committed'
+            ? createRevisionReceipt(roomId, dispatch.result)
+            : createCommandDecidedFrame(frame.commandId, dispatch.result),
         ),
         resultContext,
       );
@@ -328,10 +325,13 @@ export class RoomGateway {
     snapshot: RoomSnapshot<BaseGameState<GameType>>,
     commandType: string | null,
     commandId?: string,
+    delta?: object,
   ): number {
     const sockets = this.#openSockets();
     if (sockets.length === 0) return 0;
-    const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
+    if (commandType === '') throw new Error('StateUpdateFrame requires a non-empty command type');
+    const notification =
+      commandType !== null && PUBLIC_NOTIFICATIONS.has(commandType) ? commandType : null;
     const context: DeliveryContext = {
       messageType: 'STATE_UPDATE',
       roomCode: snapshot.state.roomCode,
@@ -339,26 +339,15 @@ export class RoomGateway {
       revision: snapshot.revision,
       commandId,
     };
-    if (snapshotDelivery.kind === 'shared') {
-      return this.#broadcast(
-        sockets,
-        context,
-        JSON.stringify(createStateUpdateFrame(snapshot, commandType)),
-      );
-    }
-    const project = snapshotDelivery.prepare(snapshot.state);
-    let delivered = 0;
-    for (const socket of sockets) {
-      const projected = { ...snapshot, state: project(readAttachment(socket).userId) };
-      const message = JSON.stringify(createStateUpdateFrame(projected, commandType));
-      if (this.#reply(socket, message, context)) delivered += 1;
-    }
-    return delivered;
-  }
-
-  projectSnapshot(snapshot: RoomSnapshot<BaseGameState<GameType>>, userId: string) {
-    const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
-    return projectSnapshotForUser(snapshotDelivery, snapshot, userId);
+    return this.#broadcast(
+      sockets,
+      context,
+      JSON.stringify(
+        delta
+          ? createDeltaFrame(this.#ctx.id.toString(), snapshot, notification, delta)
+          : createStateUpdateFrame(snapshot, notification),
+      ),
+    );
   }
 
   /** Close sockets whose keepalive went stale; the rest stay open. */

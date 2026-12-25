@@ -17,7 +17,7 @@ import {
 const invariant: StateInvariant = createStateInvariant('Drawbluff');
 
 /** Validates authoritative state without repairing or dropping submitted content. */
-export function normalizeDrawbluffRoom<T extends DrawbluffRoomBase>(state: T): T {
+function normalizeDrawbluffRoom<T extends DrawbluffRoomBase>(state: T): T {
   assertStateIdentity(state, 'drawbluff', 'Drawbluff');
   invariant(isValidDrawbluffConfig(state.config), 'configuration');
   const count = state.config.numberOfPlayers;

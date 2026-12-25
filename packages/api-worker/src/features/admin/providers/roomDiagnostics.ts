@@ -52,6 +52,7 @@ const clientEvents = new Set([
   'room.command.settled',
   'room.action.ready',
   'room.action.blocked',
+  'room.interaction.checkpoint',
   'room.audio.started',
   'room.audio.playbackStarted',
   'room.audio.interrupted',
@@ -105,7 +106,21 @@ const fields = z.object({
   cause: z
     .enum(['offline', 'hidden', 'backoff', 'network', 'timeout', 'server', 'throttled'])
     .nullish(),
-  reason: z.enum(['busy', 'disabled', 'narration', 'pending', 'offline']).nullish(),
+  reason: z
+    .enum([
+      'busy',
+      'disabled',
+      'narration',
+      'pending',
+      'offline',
+      'syncing',
+      'connecting',
+      'backoff',
+      'hidden',
+      'idle',
+      'closed',
+    ])
+    .nullish(),
   visible: booleanAttribute.nullish(),
   audioStage: z.enum(['loading', 'starting', 'playing']).nullish(),
   retryCount: numericAttribute.nullish(),
@@ -123,6 +138,44 @@ const workerFields = fields.omit({ reason: true }).extend({
   shouldBroadcast: z.boolean().optional(),
   delivered: count.optional(),
 });
+const interactionStage = z.enum(['mounted', 'confirm', 'guarded', 'armed', 'reading', 'resume']);
+const interactionFields = fields.pick({ roomId: true, revision: true });
+const taskIdSchema = z.uuidv4();
+
+/** Sentry returns empty columns for attributes absent on this particular log line. */
+function clientFacts(event: string, row: Record<string, unknown>) {
+  const values = Object.fromEntries(
+    Object.keys(fields.shape).flatMap((key) => {
+      const value = row[key];
+      return value == null || value === '' ? [] : [[key, value]];
+    }),
+  );
+  const taskId = taskIdSchema.safeParse(row.taskId).data;
+  if (event === 'room.interaction.checkpoint') {
+    return { ...interactionFields.parse(values), stage: interactionStage.parse(row.stage), taskId };
+  }
+  const facts = fields.parse(values);
+  const { roomId, revision, commandId, durationMs, cause } = facts;
+  switch (event) {
+    case 'room.action.ready':
+      return { roomId, revision, taskId };
+    case 'room.action.blocked':
+      return { roomId, revision, taskId, reason: facts.reason };
+    case 'room.command.sent':
+    case 'room.command.replayed':
+      return { roomId, revision, taskId, commandId };
+    case 'room.command.settled':
+      return { roomId, revision, taskId, commandId, durationMs, cause, outcome: facts.outcome };
+    case 'room.link.changed':
+      return { roomId, phase: facts.phase, cause };
+    case 'room.visibility.changed':
+      return { roomId, visible: facts.visible };
+    case 'room.sync.completed':
+      return { roomId, revision, durationMs };
+    default:
+      return facts;
+  }
+}
 const sentryResponse = z.object({
   data: z.array(
     z
@@ -133,7 +186,7 @@ const sentryResponse = z.object({
         event: z.string().nullish(),
         message: z.string(),
         /** Sentry attaches the scope's user to every log (`Sentry.setUser`). */
-        'user.id': z.string().min(1).nullish(),
+        'user.id': z.string().nullish(),
       })
       .passthrough(),
   ),
@@ -159,7 +212,11 @@ const cloudflareResponse = z.object({
 function checkpoint(
   time: number,
   event: string,
-  data: Omit<z.output<typeof workerFields>, 'userId'> & { reason?: string | null },
+  data: Omit<z.output<typeof workerFields>, 'userId'> & {
+    reason?: string | null;
+    stage?: z.output<typeof interactionStage>;
+    taskId?: string;
+  },
   userId: string | null | undefined,
 ) {
   return {
@@ -216,6 +273,8 @@ async function sentry(env: Env, window: Window, cursor: string | undefined, sign
     'event',
     'message',
     'user.id',
+    'stage',
+    'taskId',
     ...Object.keys(fields.shape),
   ])
     url.searchParams.append('field', key);
@@ -234,13 +293,13 @@ async function sentry(env: Env, window: Window, cursor: string | undefined, sign
       row.module === 'RoomDiagnostics' && row.event && clientEvents.has(row.event)
         ? row.event
         : legacyEvents.get(row.message);
-    if (!event) throw new UnexpectedProviderRow(`Not a checkpoint: ${row.module ?? 'no module'}`);
+    if (!event) throw new UnexpectedProviderRow('Not a checkpoint');
     const time = count.parse(Math.round(Number(row.timestamp_precise) / 1e6));
     return checkpoint(
       time,
       event,
-      row.module === 'RoomDiagnostics' ? fields.parse(row) : {},
-      row['user.id'],
+      row.module === 'RoomDiagnostics' && row.event === event ? clientFacts(event, row) : {},
+      row['user.id'] || undefined,
     );
   });
   // `sort=-timestamp`: the last row is the oldest read.
@@ -337,7 +396,7 @@ async function readSource(
       provider,
       status,
       httpStatus,
-      error: error instanceof Error ? `${error.name}: ${error.message}` : undefined,
+      error: error instanceof Error ? error.name : undefined,
       roomCode: window.roomCode,
       roomId: window.roomId,
       paged: cursor !== undefined,

@@ -109,7 +109,8 @@ describe('DialogKeys', () => {
   });
 
   it('logs a rejected press with its group and keeps the key usable for a retry', async () => {
-    const failure = new Error('network');
+    const submit = vi.fn(async () => undefined).mockRejectedValueOnce(new Error('network'));
+    const durationMs: unknown = expect.any(Number);
     function Row() {
       const keys = useKeyGroup('测试组');
       return (
@@ -120,7 +121,7 @@ describe('DialogKeys', () => {
               size: 'md',
               confirm: {
                 label: '提交',
-                submit: { key: 'submit', label: '提交', action: () => Promise.reject(failure) },
+                submit: { key: 'submit', label: '提交', action: submit },
               },
             }}
           />
@@ -130,15 +131,19 @@ describe('DialogKeys', () => {
     render(<Row />);
     fireEvent.click(screen.getByRole('button', { name: '提交' }));
     await waitFor(() =>
-      expect(warn).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({ scope: '测试组', label: '提交' }),
-        failure,
-      ),
+      expect(warn.mock.calls).toStrictEqual([
+        ['submit key rejected; the group is free again', { scope: '测试组', durationMs }],
+      ]),
     );
     await waitFor(() =>
       expect(screen.getByRole('button', { name: '提交' })).not.toHaveAttribute('aria-busy'),
     );
+    fireEvent.click(screen.getByRole('button', { name: '提交' }));
+    expect(submit).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '提交' })).not.toHaveAttribute('aria-busy'),
+    );
+    expect(warn).toHaveBeenCalledOnce();
   });
 
   it('submits its form through a submit key, which stays focusable while the form sends', async () => {

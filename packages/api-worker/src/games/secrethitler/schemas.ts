@@ -26,15 +26,24 @@ const secrethitlerPublicCommandOptions = definePublicCommandOptions<Secrethitler
     type: z.literal('secrethitler.config.update'),
     config: secrethitlerConfigSchema,
   }),
-  z.strictObject({ type: z.literal('secrethitler.roles.assign') }),
-  z.strictObject({ type: z.literal('secrethitler.game.begin') }),
+  z.strictObject({
+    type: z.literal('secrethitler.roles.assign'),
+    gameSequence: z.int().nonnegative(),
+  }),
+  z.strictObject({
+    type: z.literal('secrethitler.game.begin'),
+    gameSequence: z.int().nonnegative(),
+  }),
   z.strictObject({ type: z.literal('secrethitler.phase.retrySettle') }),
   z.strictObject({
     type: z.literal('secrethitler.game.restart'),
     gameSequence: z.number().int().nonnegative(),
     wasEnded: z.boolean(),
   }),
-  z.strictObject({ type: z.literal('secrethitler.bots.markAllBotsViewed') }),
+  z.strictObject({
+    type: z.literal('secrethitler.bots.markAllBotsViewed'),
+    gameSequence: z.int().nonnegative(),
+  }),
   z.strictObject({ type: z.literal('secrethitler.bots.markAllBotsGroupConfirmed') }),
   z.strictObject({
     type: z.literal('secrethitler.role.viewed'),

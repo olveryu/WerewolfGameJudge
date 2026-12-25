@@ -26,6 +26,7 @@ import {
   createSheriffElectionViewModel,
   formatSpeakingOrder,
 } from '@/games/werewolf/room/day/sheriffElectionViewModel';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 const FIRST_ROUND: NonNullable<GameState['sheriffElection']>['completedRounds'][number] = {
@@ -112,6 +113,7 @@ describe('panel and report derive the same sheriff record', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND],
@@ -119,7 +121,7 @@ describe('panel and report derive the same sheriff record', () => {
       { kind: 'elected', sheriffSeat: 2 },
     );
     const view = createSheriffElectionViewModel({
-      gameState: state.gameState,
+      gameState: werewolfSeatView(state.gameState, 0),
       effectiveSeat: 0,
       isHost: false,
     });
@@ -150,6 +152,7 @@ describe('panel and report derive the same sheriff record', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND],
@@ -182,12 +185,13 @@ describe('panel and report derive the same sheriff record', () => {
   it('registration: panel records are null and the report is status-only', () => {
     const state = makeLocalState({
       phase: 'registration',
+      decisionSerial: 1,
       registeredSeats: [1, 2],
       withdrawnSeats: [],
       completedRounds: [],
     });
     const view = createSheriffElectionViewModel({
-      gameState: state.gameState,
+      gameState: werewolfSeatView(state.gameState, 0),
       effectiveSeat: 0,
       isHost: false,
     });
@@ -216,6 +220,7 @@ describe('panel and report derive the same sheriff record', () => {
   it('runoff speech: a first-phase withdrawal is never a runoff candidate', () => {
     const state = makeLocalState({
       phase: 'runoffSpeech',
+      decisionSerial: 5,
       registeredSeats: [2, 5, 9],
       withdrawnSeats: [9],
       completedRounds: [FIRST_ROUND],
@@ -224,7 +229,7 @@ describe('panel and report derive the same sheriff record', () => {
       speakingDirection: 'clockwise',
     });
     const view = createSheriffElectionViewModel({
-      gameState: state.gameState,
+      gameState: werewolfSeatView(state.gameState, 0),
       effectiveSeat: 0,
       isHost: false,
     });

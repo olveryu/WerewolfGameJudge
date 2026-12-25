@@ -29,15 +29,19 @@ export async function openRoomViewer<T extends BaseGameState<string>>(
   });
   socket.accept();
   let serial = 0;
-  async function next() {
+  async function nextWire(): Promise<unknown> {
     await vi.waitFor(() => expect(messages.length).toBeGreaterThan(0));
-    const raw: unknown = JSON.parse(messages.shift()!);
+    return JSON.parse(messages.shift()!);
+  }
+  async function next() {
+    const raw = await nextWire();
     const frame = parseServerFrame(raw, codec);
     expect(raw).toEqual(frame);
     return frame;
   }
   return {
     close: () => socket.close(),
+    nextWire,
     async sync() {
       const requestId = `sync-${++serial}`;
       socket.send(JSON.stringify(createSyncFrame(requestId, null)));

@@ -19,7 +19,7 @@ describe('drawguess ranking', () => {
       { guessers: [1, 2], filesDrawing: false },
       { guessers: [0, 3], filesDrawing: false },
     ]);
-    const viewModel = getDrawGuessViewModel(ended, 0, 0);
+    const viewModel = getDrawGuessViewModel(ended, 0);
     const rows = buildDrawGuessFinalRanking({ viewModel, effectiveSeat: 0, seats });
     expect(rows).toHaveLength(4);
     expect(rows[0]!.rank).toBe(1);
@@ -32,7 +32,7 @@ describe('drawguess ranking', () => {
     const roundEnd = playDrawGuessTestRoundEnd([{ guessers: [1, 2], filesDrawing: false }]);
     const { phase } = roundEnd;
     if (phase.kind !== 'roundEnd') throw new Error('expected roundEnd');
-    const viewModel = getDrawGuessViewModel(roundEnd, 0, 0);
+    const viewModel = getDrawGuessViewModel(roundEnd, 0);
     const rows = buildDrawGuessRoundRanking({ viewModel, phase, effectiveSeat: 0, seats });
     const detailOf = (seat: number) => rows.find((row) => row.seat === seat)?.detail;
     const missed = [0, 1, 2, 3].filter(
@@ -46,7 +46,7 @@ describe('drawguess ranking', () => {
 
   it('ties an all-zero table at first place, every value 0 分', () => {
     const ended = playDrawGuessTestGame([]);
-    const viewModel = getDrawGuessViewModel(ended, 0, 0);
+    const viewModel = getDrawGuessViewModel(ended, 0);
     const ranked = rankDrawGuessTotals(viewModel, () => 0);
     expect(ranked.every((entry) => entry.rank === 1)).toBe(true);
     const rows = toDrawGuessStandingsRows({ ranked, viewModel, effectiveSeat: null, seats });

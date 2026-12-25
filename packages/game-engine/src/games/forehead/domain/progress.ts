@@ -2,8 +2,7 @@
 
 import type { ForeheadProgress } from '../state/types';
 
-export const FOREHEAD_SEAT_STATUSES = ['active', 'solved', 'surrendered', 'exited'] as const;
-export type ForeheadSeatStatus = (typeof FOREHEAD_SEAT_STATUSES)[number];
+export type ForeheadSeatStatus = 'active' | 'solved' | 'surrendered' | 'exited';
 
 /** A solved seat stays solved after a removal; a removal outranks an earlier surrender. */
 export function getForeheadSeatStatus(progress: ForeheadProgress): ForeheadSeatStatus {

@@ -13,6 +13,7 @@ import {
   type AvalonState,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
@@ -123,7 +124,7 @@ function session(playerCount: 5 | 9, humanSeats: number = playerCount): Session 
 }
 
 function startViewing(s: Session) {
-  s.send({ type: 'avalon.roles.assign' });
+  s.send({ type: 'avalon.roles.assign', gameSequence: 0 });
   if (s.state.phase.kind !== 'viewing') throw new Error('expected viewing');
 }
 
@@ -133,7 +134,7 @@ function beginNight(s: Session) {
   for (let seat = 0; seat < count; seat += 1) {
     s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
   }
-  s.send({ type: 'avalon.game.begin' });
+  s.send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (s.state.isAudioPlaying)
     s.send({ type: 'avalon.audio.ack', audioBatchId: s.state.audioBatchId }, 'host');
   if (s.state.phase.kind !== 'night') throw new Error('expected night');
@@ -237,6 +238,10 @@ type Viewer = 'host' | 'seated' | 'spectator';
 
 function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
   const isLobby = state.phase.kind === 'lobby';
+  const view = projectAvalonStateForUser(
+    state,
+    viewer === 'seated' ? seatUser(seatedSeat) : viewer,
+  );
   const base: AvalonRoomShellModelInput = {
     roomCode: '1234',
     commands: testKeyGroup(),
@@ -251,7 +256,7 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
       pendingDurableCount: 0,
       onRetryNow: vi.fn(),
     },
-    state,
+    state: view,
     revision: 7,
     controlledSeat: null,
     seatsVisuallyDisabled: false,
@@ -285,7 +290,7 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
     review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
     strikePickMode: false,
     // The record key shows once the first proposal settled (the shared record rule).
-    history: { hasSettledRecord: hasAvalonSettledRecord(state), onPress: vi.fn() },
+    history: { hasSettledRecord: hasAvalonSettledRecord(view), onPress: vi.fn() },
     buildHostManagement: () => null,
     releaseBot: vi.fn(),
   };
@@ -375,13 +380,13 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
     const s = session(5);
     beginNight(s);
     completeNight(s);
-    expect(hasAvalonSettledRecord(s.state)).toBe(false);
+    expect(hasAvalonSettledRecord(projectAvalonStateForUser(s.state, 'spectator'))).toBe(false);
     for (const viewer of ['host', 'seated', 'spectator'] as const) {
       expect(projectedLookupSlots(shellModelFor(s.state, viewer))).not.toContain('record');
     }
     proposeTeam(s, [0, 1]);
     approveTeam(s);
-    expect(hasAvalonSettledRecord(s.state)).toBe(true);
+    expect(hasAvalonSettledRecord(projectAvalonStateForUser(s.state, 'spectator'))).toBe(true);
     expect(projectedLookupSlots(shellModelFor(s.state, 'spectator'))).toContain('record');
   });
 
@@ -502,7 +507,7 @@ describe('viewing phase host line', () => {
   /** The host line, begin key and bot mark the host sees right now. */
   const progressPoint = (s: Session) => {
     const { actions } = createAvalonHostManagement({
-      state: s.state,
+      state: projectAvalonStateForUser(s.state, 'host'),
       capabilities: capabilities(),
       controlledSeat: null,
       releaseBot: vi.fn(),
@@ -537,7 +542,7 @@ describe('viewing phase host line', () => {
       s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
       return progressPoint(s);
     });
-    s.send({ type: 'avalon.bots.markAllBotsViewed' });
+    s.send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
     points.push(progressPoint(s));
     const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'shown' });
     expect(points.at(-1)?.begin.confirmation?.body).toMatch(

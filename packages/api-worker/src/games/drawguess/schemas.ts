@@ -148,6 +148,7 @@ const internalCommandOptions = definePublicCommandOptions<DrawGuessInternalComma
     sha256: z.string().min(1),
   }),
   z.strictObject({ type: z.literal('drawguess.phase.settleExpired') }),
+  z.strictObject({ type: z.literal('drawguess.hint.reveal') }),
 ]);
 
 export const drawGuessInternalCommandSchema: z.ZodType<DrawGuessInternalCommand> =

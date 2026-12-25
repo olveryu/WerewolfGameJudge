@@ -84,20 +84,20 @@ function game(
 
 //#cap identityViewing
 function viewAllAndBegin(session: ReturnType<typeof game>): void {
-  session.send({ type: '__GAME_ID__.roles.assign' });
+  session.send({ type: '__GAME_ID__.roles.assign', gameSequence: session.state.gameSequence });
 //#cap botsAndTakeover
   for (let seat = 0; seat < session.state.config.numberOfPlayers; seat += 1) {
     if (isBotSeat(session.state.roster, seat)) continue;
-    session.send({ type: '__GAME_ID__.role.viewed' }, session.seatUser(seat));
+    session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, session.seatUser(seat));
   }
   const botSeats = getBotSeats(session.state.roster);
   if (botSeats.length > 0) {
 //#cap botBulkViewing
-    session.send({ type: '__GAME_ID__.bots.markAllBotsViewed' });
+    session.send({ type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: session.state.gameSequence });
 //#end
 //#cap !botBulkViewing
     for (const seat of botSeats) {
-      session.send({ type: '__GAME_ID__.role.viewed' }, 'host', seat);
+      session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, 'host', seat);
     }
 //#end
   }
@@ -105,10 +105,10 @@ function viewAllAndBegin(session: ReturnType<typeof game>): void {
 //#cap !botsAndTakeover
   const seatedPlayers = getHumanSeatMap(session.state.roster, session.state.config.numberOfPlayers);
   for (const player of Object.values(seatedPlayers)) {
-    session.send({ type: '__GAME_ID__.role.viewed' }, player.userId);
+    session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, player.userId);
   }
 //#end
-  session.send({ type: '__GAME_ID__.game.begin' });
+  session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
   finishScaffoldNight(session.session);
 //#end
@@ -207,7 +207,7 @@ describe('__GAME_PASCAL__ lobby and seating', () => {
 //#cap identityViewing
   it('rejects starting before every seat is filled', () => {
     const session = game({ numberOfPlayers: 4 }, 2, false);
-    const decision = session.decideAs({ type: '__GAME_ID__.roles.assign' });
+    const decision = session.decideAs({ type: '__GAME_ID__.roles.assign', gameSequence: session.state.gameSequence });
     expect(decision.kind).toBe('reject');
     if (decision.kind === 'reject') expect(decision.reason).toBe(__GAME_UPPER___REASONS.full);
   });
@@ -215,7 +215,7 @@ describe('__GAME_PASCAL__ lobby and seating', () => {
 //#cap !identityViewing
   it('rejects starting before every seat is filled', () => {
     const session = game({ numberOfPlayers: 4 }, 3, false);
-    const decision = session.decideAs({ type: '__GAME_ID__.game.begin' });
+    const decision = session.decideAs({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
     expect(decision.kind).toBe('reject');
     if (decision.kind === 'reject') expect(decision.reason).toBe(__GAME_UPPER___REASONS.full);
   });
@@ -236,7 +236,7 @@ describe('__GAME_PASCAL__ lobby and seating', () => {
 describe('__GAME_PASCAL__ identity viewing checkpoint', () => {
   it('deals identities into the viewing stage with an empty view record', () => {
     const session = game({ numberOfPlayers: 4 }, 2);
-    session.send({ type: '__GAME_ID__.roles.assign' });
+    session.send({ type: '__GAME_ID__.roles.assign', gameSequence: session.state.gameSequence });
     expect(session.state.phase.kind).toBe('viewing');
     expect(Object.keys(session.state.identities)).toHaveLength(4);
     expect(session.state.roleViewedSeats).toEqual([]);
@@ -244,7 +244,7 @@ describe('__GAME_PASCAL__ identity viewing checkpoint', () => {
 
   it('rejects role.viewed in the lobby', () => {
     const session = game({ numberOfPlayers: 4 });
-    const decision = session.decideAs({ type: '__GAME_ID__.role.viewed' }, session.seatUser(1));
+    const decision = session.decideAs({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, session.seatUser(1));
     expect(decision.kind).toBe('reject');
     if (decision.kind === 'reject') expect(decision.reason).toBe(__GAME_UPPER___REASONS.phase);
   });
@@ -252,22 +252,23 @@ describe('__GAME_PASCAL__ identity viewing checkpoint', () => {
 //#cap botsAndTakeover
   it('holds begin until every seat — bots included — has viewed', () => {
     const session = game({ numberOfPlayers: 4 }, 2);
-    session.send({ type: '__GAME_ID__.roles.assign' });
-    session.send({ type: '__GAME_ID__.role.viewed' }, session.seatUser(0));
-    session.send({ type: '__GAME_ID__.role.viewed' }, session.seatUser(1));
-    const blocked = session.decideAs({ type: '__GAME_ID__.game.begin' });
+    session.send({ type: '__GAME_ID__.roles.assign', gameSequence: session.state.gameSequence });
+    session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, session.seatUser(0));
+    session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, session.seatUser(1));
+    const blocked = session.decideAs({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
     expect(blocked.kind).toBe('reject');
     if (blocked.kind === 'reject')
       expect(blocked.reason).toBe(__GAME_UPPER___REASONS.notAllViewed);
 //#cap botBulkViewing
-    session.send({ type: '__GAME_ID__.bots.markAllBotsViewed' });
+    expect(session.decideAs({ type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: session.state.gameSequence - 1 }).kind).toBe('reject');
+    session.send({ type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: session.state.gameSequence });
 //#end
 //#cap !botBulkViewing
     for (const seat of getBotSeats(session.state.roster)) {
-      session.send({ type: '__GAME_ID__.role.viewed' }, 'host', seat);
+      session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, 'host', seat);
     }
 //#end
-    session.send({ type: '__GAME_ID__.game.begin' });
+    session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session.session);
 //#end
@@ -277,16 +278,16 @@ describe('__GAME_PASCAL__ identity viewing checkpoint', () => {
 //#cap !botsAndTakeover
   it('holds begin until every seated player has viewed', () => {
     const session = game({ numberOfPlayers: 4 }, 4);
-    session.send({ type: '__GAME_ID__.roles.assign' });
+    session.send({ type: '__GAME_ID__.roles.assign', gameSequence: session.state.gameSequence });
     for (const seat of [0, 1, 2]) {
-      session.send({ type: '__GAME_ID__.role.viewed' }, session.seatUser(seat));
+      session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, session.seatUser(seat));
     }
-    const blocked = session.decideAs({ type: '__GAME_ID__.game.begin' });
+    const blocked = session.decideAs({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
     expect(blocked.kind).toBe('reject');
     if (blocked.kind === 'reject')
       expect(blocked.reason).toBe(__GAME_UPPER___REASONS.notAllViewed);
-    session.send({ type: '__GAME_ID__.role.viewed' }, session.seatUser(3));
-    session.send({ type: '__GAME_ID__.game.begin' });
+    session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, session.seatUser(3));
+    session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session.session);
 //#end
@@ -326,7 +327,7 @@ describe('__GAME_PASCAL__ stage deadline settlement', () => {
   it('opens the playing stage with an armed deadline and a settle.due effect', () => {
     const session = game({ numberOfPlayers: 4 }, 4);
     const startedAt = session.session.now();
-    session.send({ type: '__GAME_ID__.game.begin' });
+    session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session.session);
 //#end
@@ -347,7 +348,7 @@ describe('__GAME_PASCAL__ stage deadline settlement', () => {
 
   it('rejects settle before the deadline, then settles exactly once at the deadline', () => {
     const session = game({ numberOfPlayers: 4 }, 4);
-    session.send({ type: '__GAME_ID__.game.begin' });
+    session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session.session);
 //#end
@@ -379,7 +380,7 @@ describe('__GAME_PASCAL__ stage deadline settlement', () => {
 
   it('rejects the internal settle channel for a user actor', () => {
     const session = game({ numberOfPlayers: 4 }, 4);
-    session.send({ type: '__GAME_ID__.game.begin' });
+    session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session.session);
 //#end
@@ -603,7 +604,7 @@ describe('__GAME_PASCAL__ gameplay seam', () => {
 //#cap !identityViewing
   it('rejects the example gameplay command as not implemented (no fake green)', () => {
     const session = game({ numberOfPlayers: 4 }, 4);
-    session.send({ type: '__GAME_ID__.game.begin' });
+    session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session.session);
 //#end
@@ -620,7 +621,7 @@ describe('__GAME_PASCAL__ gameplay seam', () => {
   it('ends through the terminal seam without a completion effect', () => {
 //#end
     const session = game({ numberOfPlayers: 4 }, 4);
-    session.send({ type: '__GAME_ID__.game.begin' });
+    session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session.session);
 //#end

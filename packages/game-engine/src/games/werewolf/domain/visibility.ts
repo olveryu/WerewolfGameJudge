@@ -25,7 +25,11 @@ import {
 import { createTemplateFromRoles, type GameStatus, type GameTemplate, type RoleId } from './models';
 import { getWerewolfUserSeat } from './playerHelpers';
 import type { GameState } from './protocol/types';
-import { projectWerewolfStep, type WerewolfStepSeatStatus } from './stepProjection';
+import {
+  projectWerewolfStep,
+  type WerewolfStepSeatStatus,
+  type WerewolfStepView,
+} from './stepProjection';
 
 const COPY = defineCopy({ fallbackName: '玩家' });
 
@@ -73,7 +77,18 @@ export interface WerewolfViewModel {
   };
 }
 
-function listOccupiedSeats(state: GameState): number[] {
+type RoomFields = Pick<
+  GameState,
+  | 'players'
+  | 'roster'
+  | 'roleViewedSeats'
+  | 'status'
+  | 'templateRoles'
+  | 'sheriffElectionResult'
+  | 'mvpUserId'
+>;
+
+function listOccupiedSeats(state: RoomFields): number[] {
   const seats: number[] = [];
   for (const [seatStr, player] of Object.entries(state.players)) {
     if (player !== null) seats.push(Number.parseInt(seatStr, 10));
@@ -82,7 +97,7 @@ function listOccupiedSeats(state: GameState): number[] {
 }
 
 function buildSeatViews(
-  state: GameState,
+  state: RoomFields,
   viewer: WerewolfViewer,
   wolfPackSeats: readonly number[] | null,
 ): WerewolfSeatView[] {
@@ -106,8 +121,22 @@ function buildSeatViews(
 }
 
 export function getWerewolfViewModel(state: GameState, viewer: WerewolfViewer): WerewolfViewModel {
+  return buildWerewolfViewModel(
+    state,
+    viewer,
+    projectWerewolfStep(state, viewer.seat, viewer.isHost),
+    getWerewolfPersonalDaytimeViews(state, viewer.seat),
+  );
+}
+
+/** Build the same display model from the authorized facts on either side of the wire. */
+export function buildWerewolfViewModel(
+  state: RoomFields,
+  viewer: WerewolfViewer,
+  step: WerewolfStepView,
+  personalDaytimeViews: readonly WerewolfPersonalDaytimeView[],
+): WerewolfViewModel {
   const viewerSeat = viewer.seat;
-  const step = projectWerewolfStep(state, viewerSeat, viewer.isHost);
   return {
     status: state.status,
     mySeat: viewerSeat,
@@ -120,7 +149,7 @@ export function getWerewolfViewModel(state: GameState, viewer: WerewolfViewer): 
     stepSeatStatuses: step.seatStatuses,
     canAcknowledgeStepBots: step.canAcknowledgeBots,
     stepProgressKind: step.progressKind,
-    personalDaytimeViews: getWerewolfPersonalDaytimeViews(state, viewerSeat),
+    personalDaytimeViews,
     day: {
       sheriffSeat:
         state.sheriffElectionResult?.kind === 'elected'

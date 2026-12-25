@@ -5,7 +5,7 @@
 
 import { formatSeat } from '../../../../platform/room/formatSeat';
 import { buildStepReviewLines, defineCopy, renderCopy } from '../../../../platform/steps';
-import { type DeathReason, resolveDeathEffects } from '../../roles/deathEffects';
+import type { DeathReason } from '../../roles/deathEffects';
 import { replaceCurrentRole } from '../../roles/identity';
 import {
   applyWerewolfRoleFacts,
@@ -17,12 +17,8 @@ import {
   mergeWerewolfNightFacts,
   WEREWOLF_STEP_DEFINITIONS,
 } from '../../roles/nightPlan';
-import {
-  collectWerewolfDeathEffects,
-  createWerewolfStepRuntime,
-  requireWerewolfNightState,
-} from '../../roles/nightRuntime';
-import type { WerewolfNightState } from '../../roles/nightState';
+import { createWerewolfStepRuntime, requireWerewolfNightState } from '../../roles/nightRuntime';
+import { requireNightResolution, type WerewolfNightState } from '../../roles/nightState';
 import type { WerewolfNightFacts } from '../../roles/role';
 import { isValidRoleId, type RoleId } from '../models';
 import type { GameState } from '../protocol/types';
@@ -98,7 +94,7 @@ export function getWerewolfNightReview(state: GameState): WerewolfNightReview {
   const actionLines = buildActionLines(state);
   const runtime = createWerewolfStepRuntime(null);
   const context = runtime.createContext(state, night.facts, null, { bySeat: {} });
-  const resolution = resolveDeathEffects(collectWerewolfDeathEffects(context));
+  const resolution = requireNightResolution(night);
   const explanationLines = new Set<string>();
   for (const trace of resolution.trace) {
     if (trace.kind === 'protectionConflict') {

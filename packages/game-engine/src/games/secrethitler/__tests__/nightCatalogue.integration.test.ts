@@ -51,14 +51,14 @@ function playNight(numberOfPlayers: number): PlayedNight {
       userOf(seat),
     );
   }
-  session.send({ type: 'secrethitler.roles.assign' });
+  session.send({ type: 'secrethitler.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < numberOfPlayers; seat += 1) {
     session.send(
       { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
       userOf(seat),
     );
   }
-  session.send({ type: 'secrethitler.game.begin' });
+  session.send({ type: 'secrethitler.game.begin', gameSequence: 1 });
   // The reveal narration plays before anyone may view.
   session.send({ type: 'secrethitler.audio.ack', audioBatchId: session.state.audioBatchId });
 

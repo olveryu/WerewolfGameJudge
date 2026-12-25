@@ -16,7 +16,7 @@ import {
   type SecrethitlerVote,
   type SecrethitlerVoteMode,
 } from '../state/types';
-import { presentSecrethitlerNightStep } from './nightSteps';
+import { hasViewedSecrethitlerNightStep, presentSecrethitlerNightStep } from './nightSteps';
 import { getKnownFascistSeats, tallySecrethitlerVotes } from './rules';
 
 export interface SecrethitlerSeatView {
@@ -44,21 +44,13 @@ export interface SecrethitlerHistoryView {
   readonly actions: SecrethitlerPublicHistory['actions'];
 }
 
-export interface SecrethitlerViewModel {
-  readonly phase: SecrethitlerPhaseKind;
+export interface SecrethitlerPersonalView {
   readonly step: StepPresentation | null;
+  readonly hasViewedNight: boolean;
   readonly mySeat: number | null;
   readonly myIdentity: string | null;
-  readonly configuredPlayerCount: number;
-  readonly seats: readonly SecrethitlerSeatView[];
   readonly hasViewedRole: boolean;
-  readonly unviewedRoleSeats: readonly number[];
-  readonly livingSeats: readonly number[];
-  readonly presidentSeat: number | null;
-  readonly chancellorSeat: number | null;
-  readonly eligibleChancellorSeats: readonly number[];
   readonly myVote: SecrethitlerVote | null;
-  readonly pendingVoteSeats: readonly number[] | null;
   readonly myHand: readonly SecrethitlerPolicy[] | null;
   readonly policyPreview: readonly SecrethitlerPolicy[] | null;
   readonly knownFascistSeats: readonly number[];
@@ -71,6 +63,18 @@ export interface SecrethitlerViewModel {
     readonly targetSeat: number;
     readonly faction: 'liberal' | 'fascist';
   } | null;
+}
+
+export interface SecrethitlerViewModel extends SecrethitlerPersonalView {
+  readonly phase: SecrethitlerPhaseKind;
+  readonly configuredPlayerCount: number;
+  readonly seats: readonly SecrethitlerSeatView[];
+  readonly unviewedRoleSeats: readonly number[];
+  readonly livingSeats: readonly number[];
+  readonly presidentSeat: number | null;
+  readonly chancellorSeat: number | null;
+  readonly eligibleChancellorSeats: readonly number[];
+  readonly pendingVoteSeats: readonly number[] | null;
   readonly electionTracker: number;
   readonly liberalPolicies: number;
   readonly fascistPolicies: number;
@@ -180,23 +184,13 @@ function getPublicVoteResult(state: SecrethitlerState): SecrethitlerViewModel['p
 }
 
 /**
- * Builds a viewer-cropped projection. Secret ballots, unrevealed legislative
- * hands, faction lists, investigation results and policy previews never cross
- * this boundary.
+ * Derives the local display from the shared snapshot. The viewer's role controls
+ * which ballots, hands, faction lists, investigation results and previews appear.
  */
-export function getSecrethitlerViewModel(
+export function getSecrethitlerPersonalView(
   state: SecrethitlerState,
   viewerSeat: number | null,
-): SecrethitlerViewModel {
-  const revealed = state.phase.kind === 'ended';
-  const seats: SecrethitlerSeatView[] = [];
-  for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
-    if (!isSecrethitlerOccupiedSeat(state, seat)) continue;
-    seats.push({
-      ...buildSeatIdentityView(state.roster, seat, getBotDisplayName),
-      identity: revealed ? (state.identities[seat] ?? null) : null,
-    });
-  }
+): SecrethitlerPersonalView {
   const myVote =
     state.phase.kind === 'voting' && viewerSeat !== null
       ? (state.phase.votes[viewerSeat] ?? null)
@@ -215,24 +209,12 @@ export function getSecrethitlerViewModel(
       : [];
   const step = presentSecrethitlerNightStep(state, viewerSeat);
   return {
-    phase: state.phase.kind,
     step,
+    hasViewedNight: viewerSeat !== null && hasViewedSecrethitlerNightStep(state, viewerSeat),
     mySeat: viewerSeat,
     myIdentity: viewerSeat === null ? null : (state.identities[viewerSeat] ?? null),
-    configuredPlayerCount: state.config.numberOfPlayers,
-    seats,
     hasViewedRole: viewerSeat !== null && state.roleViewedSeats.includes(viewerSeat),
-    unviewedRoleSeats: listUnviewedSeats(
-      getSecrethitlerViewingParticipants(state),
-      state.roleViewedSeats,
-    ).map((participant) => participant.seat),
-    livingSeats: state.livingSeats,
-    presidentSeat: currentPresident(state),
-    chancellorSeat: currentChancellor(state),
-    eligibleChancellorSeats: allowedChancellors(state),
     myVote,
-    pendingVoteSeats:
-      state.phase.kind === 'voting' ? getPendingSeats(state.livingSeats, state.phase.votes) : null,
     myHand: ownHand(state, viewerSeat),
     policyPreview:
       state.phase.kind === 'executive' &&
@@ -253,6 +235,37 @@ export function getSecrethitlerViewModel(
       state.fascistPolicies >= SECRETHITLER_VETO_FASCIST_POLICIES &&
       !state.phase.vetoRejected,
     myInvestigation,
+  };
+}
+
+export function getSecrethitlerViewModel(
+  state: SecrethitlerState,
+  viewerSeat: number | null,
+): SecrethitlerViewModel {
+  const revealed = state.phase.kind === 'ended';
+  const seats: SecrethitlerSeatView[] = [];
+  for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
+    if (!isSecrethitlerOccupiedSeat(state, seat)) continue;
+    seats.push({
+      ...buildSeatIdentityView(state.roster, seat, getBotDisplayName),
+      identity: revealed ? (state.identities[seat] ?? null) : null,
+    });
+  }
+  return {
+    ...getSecrethitlerPersonalView(state, viewerSeat),
+    phase: state.phase.kind,
+    configuredPlayerCount: state.config.numberOfPlayers,
+    seats,
+    unviewedRoleSeats: listUnviewedSeats(
+      getSecrethitlerViewingParticipants(state),
+      state.roleViewedSeats,
+    ).map((participant) => participant.seat),
+    livingSeats: state.livingSeats,
+    presidentSeat: currentPresident(state),
+    chancellorSeat: currentChancellor(state),
+    eligibleChancellorSeats: allowedChancellors(state),
+    pendingVoteSeats:
+      state.phase.kind === 'voting' ? getPendingSeats(state.livingSeats, state.phase.votes) : null,
     electionTracker: state.electionTracker,
     liberalPolicies: state.liberalPolicies,
     fascistPolicies: state.fascistPolicies,

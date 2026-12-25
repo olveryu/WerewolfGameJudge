@@ -18,7 +18,6 @@ import type { PictionaryCommandInput, PictionaryInternalCommand } from '../comma
 import { REASON_PICTIONARY_ROOM_NOT_FULL } from '../domain/reasons';
 import { getPictionaryTaskForSeat, projectPictionaryStateForUser } from '../domain/visibility';
 import { pictionaryEngine } from '../engine';
-import { PICTIONARY_VIEW_CODEC } from '../state/codec';
 import { parsePictionaryState } from '../state/parseState';
 import {
   DEFAULT_PICTIONARY_CONFIG,
@@ -140,7 +139,7 @@ describe('Pictionary engine', () => {
     expect(session.state.deadlineAt).toBeNull();
     expect(session.decideAs(dealt, session.systemContext('deal')).kind).toBe('reject');
     const view = (userId: string) =>
-      PICTIONARY_VIEW_CODEC.parse(projectPictionaryStateForUser(session.state, userId));
+      projectPictionaryStateForUser(parsePictionaryState(session.state), userId);
     expect(getPictionaryTaskForSeat(view('user-0'), 2)?.promptChoices).toEqual(words.slice(6, 9));
     expect(getPictionaryTaskForSeat(view('user-0'), 1)?.promptChoices).toEqual([]);
     expect(view('user-1').promptWords.filter(Boolean)).toEqual(words.slice(3, 6));

@@ -1,6 +1,6 @@
 /** React controller for the game-owned Werewolf notepad. */
 
-import type { GameState, RoleId } from '@game-judge/game-engine/games/werewolf/public';
+import type { RoleId, WerewolfView } from '@game-judge/game-engine/games/werewolf/public';
 import { getPlayerCount, getRoleCard, Team } from '@game-judge/game-engine/games/werewolf/public';
 import { getDisplaySeatNumber } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useState } from 'react';
@@ -23,7 +23,10 @@ import {
 export interface ActiveWerewolfNotepadRoom {
   readonly userId: string;
   readonly roomId: string;
-  readonly gameState: GameState;
+  readonly gameState: Pick<
+    WerewolfView,
+    'roleRevealRandomNonce' | 'templateRoles' | 'sheriffElection'
+  >;
 }
 
 interface UseNotepadReturn {
@@ -76,7 +79,7 @@ function requireNotepadSeat(seat: number, seatCount: number): void {
 }
 
 function createAuthoritativeSheriffCandidateStatuses(
-  gameState: GameState,
+  gameState: Pick<WerewolfView, 'sheriffElection'>,
 ): NotepadSheriffCandidateStatuses | null {
   const election = gameState.sheriffElection;
   if (election === undefined || election.phase === 'registration') return null;
@@ -101,7 +104,7 @@ function createManualSheriffCandidateStatuses(
 }
 
 /** Distinct template roles as guess tags: good first, then wolves, then third parties. */
-function createRoleTags(gameState: GameState): readonly RoleTagInfo[] {
+function createRoleTags(gameState: Pick<WerewolfView, 'templateRoles'>): readonly RoleTagInfo[] {
   const seen = new Set<RoleId>();
   const good: RoleTagInfo[] = [];
   const wolf: RoleTagInfo[] = [];

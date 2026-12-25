@@ -69,9 +69,7 @@ describe('useRoomSeatController', () => {
 
     const second = confirm();
     await expect(second).rejects.toThrow(RoomOperationConflictError);
-    await expect(second).rejects.toThrow(
-      'Room operation "入座" (actionKey take) is in progress while requesting "入座"',
-    );
+    await expect(second).rejects.toThrow('Room seat submission already in progress');
 
     await act(async () => {
       resolveTake(successfulRoomCommand(state, 'take-done'));

@@ -38,6 +38,7 @@ function controls(
     markAllBotsViewed: notInReveal,
     begin: notInReveal,
     isSelecting: false,
+    openingKey: 'closed',
     selectedSeat: null,
     revealKey: { key: 'undercover-reveal', label: '揭晓并出局', action: async () => notInReveal() },
     selectSeat: notInReveal,

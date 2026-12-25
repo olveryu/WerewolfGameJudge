@@ -127,10 +127,9 @@ export type ForeheadPhase =
   | { readonly kind: 'playing'; readonly match: ForeheadMatch }
   | { readonly kind: 'ended'; readonly result: ForeheadResult };
 
-export const FOREHEAD_PHASES = ['lobby', 'playing', 'ended'] as const;
-export type ForeheadPhaseKind = (typeof FOREHEAD_PHASES)[number];
+export type ForeheadPhaseKind = 'lobby' | 'playing' | 'ended';
 
-/** Room facts shared by the authoritative state and every network view. */
+/** Room facts shared by the authoritative state and local display models. */
 export interface ForeheadRoomBase extends BaseGameState<typeof FOREHEAD_GAME_TYPE> {
   readonly config: ForeheadConfig;
   readonly roster: RosterMap<RoomHumanSeat>;

@@ -13,6 +13,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { roomInvariantError, type RoomInvariantScope } from '../model/roomInvariant';
+import { usePickerLifetime } from './usePickerLifetime';
 
 export interface GatedPanel {
   readonly isOpen: boolean;
@@ -22,6 +23,7 @@ export interface GatedPanel {
 
 export function useGatedPanel(input: {
   readonly isGateOpen: boolean;
+  readonly decisionId?: string;
   /** The game and phase the panel belongs to, named by the invariant a closed-gate open raises. */
   readonly scope: Pick<RoomInvariantScope, 'gameType' | 'phase'>;
   /** The key of the action that opens the panel. */
@@ -29,16 +31,18 @@ export function useGatedPanel(input: {
   /** Runs after the commit in which the gate closed the open panel: the caller logs it. */
   readonly onClosedByGate: () => void;
 }): GatedPanel {
-  const [wantsOpen, setWantsOpen] = useState(false);
-  if (wantsOpen && !input.isGateOpen) setWantsOpen(false);
-  const isOpen = wantsOpen && input.isGateOpen;
+  const gate = input.isGateOpen ? (input.decisionId ?? input.actionKey) : null;
+  const { openingKey, isCurrentPicker } = usePickerLifetime(gate);
+  const [requested, setRequested] = useState<{ openingKey: number } | null>(null);
+  const isOpen = gate !== null && requested?.openingKey === openingKey;
+  if (requested !== null && !isOpen) setRequested(null);
 
-  const wasOpen = useRef(false);
+  const previous = useRef<string | null>(null);
   const reportClosedByGate = useEffectEvent(input.onClosedByGate);
   useEffect(() => {
-    if (wasOpen.current && !isOpen && !input.isGateOpen) reportClosedByGate();
-    wasOpen.current = isOpen;
-  }, [isOpen, input.isGateOpen]);
+    if (previous.current !== null && previous.current !== gate) reportClosedByGate();
+    previous.current = isOpen ? gate : null;
+  }, [isOpen, gate]);
 
   return {
     isOpen,
@@ -51,8 +55,10 @@ export function useGatedPanel(input: {
           [input.actionKey],
         );
       }
-      setWantsOpen(true);
+      if (isCurrentPicker()) setRequested((current) => current ?? { openingKey });
     },
-    close: () => setWantsOpen(false),
+    close: () => {
+      if (isCurrentPicker()) setRequested((current) => (current === requested ? null : current));
+    },
   };
 }

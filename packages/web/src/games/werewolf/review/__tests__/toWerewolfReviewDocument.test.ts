@@ -331,6 +331,7 @@ describe('toWerewolfReviewDocument', () => {
         electionState({
           sheriffElection: {
             phase: 'registration',
+            decisionSerial: 1,
             registeredSeats: [1, 2],
             withdrawnSeats: [],
             completedRounds: [],
@@ -529,6 +530,7 @@ describe('toWerewolfReviewDocument', () => {
         electionState({
           sheriffElection: {
             phase: 'completed',
+            decisionSerial: 8,
             registeredSeats: [2, 5],
             withdrawnSeats: [],
             completedRounds: [FIRST_ROUND],
@@ -573,6 +575,7 @@ describe('toWerewolfReviewDocument', () => {
         electionState({
           sheriffElection: {
             phase: 'registration',
+            decisionSerial: 1,
             registeredSeats: [1, 2],
             withdrawnSeats: [],
             completedRounds: [],
@@ -613,6 +616,7 @@ describe('toWerewolfReviewDocument', () => {
         electionState({
           sheriffElection: {
             phase: 'firstVote',
+            decisionSerial: 3,
             registeredSeats: [2, 5],
             withdrawnSeats: [],
             completedRounds: [],

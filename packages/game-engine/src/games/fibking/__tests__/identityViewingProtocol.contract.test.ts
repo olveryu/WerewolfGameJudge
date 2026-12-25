@@ -181,13 +181,23 @@ describe('identity viewing protocol (fibking)', () => {
   it('holds viewing until every seat has viewed and the host begins', () => {
     const viewing = dealRound(createRoom());
     expect(
-      decideFibCommand(viewing, { type: 'fibking.round.reveal' }, userContext('host')),
+      decideFibCommand(
+        viewing,
+        { type: 'fibking.round.reveal', roundId: viewing.round!.roundId },
+        userContext('host'),
+      ),
     ).toEqual({
       kind: 'reject',
       reason: REASON_FIB_ROUND_NOT_ONGOING,
     });
     // The begin gate is closed while any seat is unviewed.
-    expect(decideFibCommand(viewing, { type: 'fibking.game.begin' }, userContext('host'))).toEqual({
+    expect(
+      decideFibCommand(
+        viewing,
+        { type: 'fibking.game.begin', roundId: viewing.round!.roundId },
+        userContext('host'),
+      ),
+    ).toEqual({
       kind: 'reject',
       reason: REASON_FIB_NOT_ALL_VIEWED,
     });
@@ -204,7 +214,11 @@ describe('identity viewing protocol (fibking)', () => {
     const allHumans = applyDecision(two, bobDecision);
     expect(allHumans.phase).toBe('viewing');
     expect(
-      decideFibCommand(allHumans, { type: 'fibking.game.begin' }, userContext('host')),
+      decideFibCommand(
+        allHumans,
+        { type: 'fibking.game.begin', roundId: allHumans.round!.roundId },
+        userContext('host'),
+      ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_NOT_ALL_VIEWED });
 
     // Non-hosts cannot run the scaffold action.
@@ -224,11 +238,15 @@ describe('identity viewing protocol (fibking)', () => {
     expect(allViewed.phase).toBe('viewing');
 
     expect(
-      decideFibCommand(allViewed, { type: 'fibking.game.begin' }, userContext('alice')),
+      decideFibCommand(
+        allViewed,
+        { type: 'fibking.game.begin', roundId: allViewed.round!.roundId },
+        userContext('alice'),
+      ),
     ).toEqual({ kind: 'reject', reason: REASON_NOT_HOST });
     const beginDecision = decideFibCommand(
       allViewed,
-      { type: 'fibking.game.begin' },
+      { type: 'fibking.game.begin', roundId: allViewed.round!.roundId },
       userContext('host'),
     );
     if (beginDecision.kind !== 'commit') throw new Error('Expected commit');
@@ -242,7 +260,13 @@ describe('identity viewing protocol (fibking)', () => {
     const lateDecision = decideFibCommand(ongoing, viewed(ongoing), userContext('bob'));
     if (lateDecision.kind !== 'commit') throw new Error('Expected commit');
     expect(lateDecision.events).toEqual([]);
-    expect(decideFibCommand(ongoing, { type: 'fibking.game.begin' }, userContext('host'))).toEqual({
+    expect(
+      decideFibCommand(
+        ongoing,
+        { type: 'fibking.game.begin', roundId: ongoing.round!.roundId },
+        userContext('host'),
+      ),
+    ).toEqual({
       kind: 'reject',
       reason: REASON_FIB_ROUND_NOT_VIEWING,
     });
@@ -269,7 +293,7 @@ describe('identity viewing protocol (fibking)', () => {
     expect(state.round.viewedSeats).toEqual([0, 1, 2, 3]);
     const beginDecision = decideFibCommand(
       state,
-      { type: 'fibking.game.begin' },
+      { type: 'fibking.game.begin', roundId: state.round.roundId },
       userContext('host'),
     );
     if (beginDecision.kind !== 'commit') throw new Error('Expected commit');
@@ -280,8 +304,16 @@ describe('identity viewing protocol (fibking)', () => {
     let state = dealRound(createRoom());
     state = confirm(confirm(confirm(state, 'host'), 'alice'), 'bob');
     state = dispatch(state, { type: 'fibking.bots.markAllBotsViewed' }, userContext('host'));
-    state = dispatch(state, { type: 'fibking.game.begin' }, userContext('host'));
-    state = dispatch(state, { type: 'fibking.round.reveal' }, userContext('host'));
+    state = dispatch(
+      state,
+      { type: 'fibking.game.begin', roundId: state.round!.roundId },
+      userContext('host'),
+    );
+    state = dispatch(
+      state,
+      { type: 'fibking.round.reveal', roundId: state.round!.roundId },
+      userContext('host'),
+    );
     if (state.phase !== 'ended') throw new Error('Expected ended state');
     const previousRoundId = state.round.roundId;
     state = dispatch(
@@ -342,8 +374,11 @@ describeIdentityViewingProtocol({
         attempt({ type: 'fibking.bots.markAllBotsViewed' }, userContext('host')),
       // Non-mutating probe: the begin gate would commit right now.
       isCheckpointOpen: () =>
-        decideFibCommand(state, { type: 'fibking.game.begin' }, userContext('host')).kind ===
-        'commit',
+        decideFibCommand(
+          state,
+          { type: 'fibking.game.begin', roundId: state.round!.roundId },
+          userContext('host'),
+        ).kind === 'commit',
     };
   },
 });

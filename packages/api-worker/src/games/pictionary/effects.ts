@@ -15,7 +15,7 @@ import {
 import { publishGameRewards } from '../../features/account/settleGameRewards';
 import { handleRelayWordDeal } from '../../platform/gameModules/relayWords';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { pictionaryStatsSettlement } from './publicUserStats';
 
 type PictionarySettleDueEffect = Extract<PictionaryEffect, { type: 'pictionary.settle.due' }>;
@@ -57,10 +57,11 @@ const handlePictionarySettleDueEffect = createSettleDueHandler<
 /** Deliver one validated Pictionary effect. */
 export async function handlePictionaryEffect(
   effect: PictionaryEffect,
-  context: WorkerEffectContext<PictionaryState, PictionaryInternalCommand>,
+  context: WorkerEffectDelivery<PictionaryState, PictionaryInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'pictionary.words.deal':
+      if (context.state === null) return;
       return handleRelayWordDeal(effect.payload, context, {
         dealt: (words): PictionaryInternalCommand => ({
           type: 'pictionary.words.dealt',
@@ -78,6 +79,7 @@ export async function handlePictionaryEffect(
       );
       return;
     case 'pictionary.settle.due':
+      if (context.state === null) return;
       await handlePictionarySettleDueEffect(effect, context);
       return;
   }

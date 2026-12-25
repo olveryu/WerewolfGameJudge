@@ -1,5 +1,5 @@
 import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
-import { getSecrethitlerViewModel } from '@game-judge/game-engine/games/secrethitler/public';
+import { type SecrethitlerState } from '@game-judge/game-engine/games/secrethitler/public';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -9,6 +9,7 @@ import { BoardStatusPreview } from '@/test-utils/boardStatus';
 import {
   buildSecrethitlerPhaseStates,
   completeSecrethitlerTestVote,
+  secrethitlerTestScreen,
   sendSecrethitlerSeatCommand,
 } from '@/test-utils/secrethitlerState';
 import { wholeText } from '@/test-utils/wholeText';
@@ -17,6 +18,11 @@ import { SecrethitlerMatchDetails } from '../SecrethitlerHistory';
 import { buildSecrethitlerBoardStatus } from '../SecrethitlerRoomScreen';
 
 const states = buildSecrethitlerPhaseStates();
+
+function detailsProps(state: SecrethitlerState, mySeat: number | null) {
+  const screen = secrethitlerTestScreen(state, mySeat);
+  return { state: screen.state, view: screen.viewModel, mySeat };
+}
 
 /** The details render where the room renders them: inside the record dialog, whose tab row holds the section tabs. */
 function renderInRecordPanel(details: ReactElement) {
@@ -40,17 +46,15 @@ it('omits the recent result from the record while retaining it on room tracks', 
   const fixture = states.get('election');
   if (fixture === undefined) throw new Error('Missing election');
   const state = { ...fixture, lastPublicResult: { kind: 'veto', approved: true } } as const;
-  const view = getSecrethitlerViewModel(state, null);
-  const { unmount } = renderInRecordPanel(
-    <SecrethitlerMatchDetails state={state} view={view} mySeat={null} />,
-  );
+  const props = detailsProps(state, null);
+  const { unmount } = renderInRecordPanel(<SecrethitlerMatchDetails {...props} />);
   expect(screen.queryByText(/最近结果/)).not.toBeInTheDocument();
   unmount();
   render(
     <BoardStatusPreview
       status={buildSecrethitlerBoardStatus({
-        state,
-        view,
+        state: props.state,
+        view: props.view,
         actionMessage: null,
       })}
     />,
@@ -63,11 +67,7 @@ it('shows passed public votes with counts and individual ballots', () => {
   if (state === undefined || state.phase.kind !== 'legislativePresident')
     throw new Error('Missing president phase');
   renderInRecordPanel(
-    <SecrethitlerMatchDetails
-      state={state}
-      view={getSecrethitlerViewModel(state, state.phase.presidentSeat)}
-      mySeat={state.phase.presidentSeat}
-    />,
+    <SecrethitlerMatchDetails {...detailsProps(state, state.phase.presidentSeat)} />,
   );
   expect(screen.getByText('通过')).toBeInTheDocument();
   expect(screen.getByText(/赞成 8 · 反对 0/)).toBeInTheDocument();
@@ -79,7 +79,7 @@ it('shows passed public votes with counts and individual ballots', () => {
 it('shows rejected secret votes as counts without individual ballots', () => {
   let state = states.get('election');
   if (state === undefined || state.phase.kind !== 'election') throw new Error('Missing election');
-  const view = getSecrethitlerViewModel(state, state.phase.presidentSeat);
+  const { view } = detailsProps(state, state.phase.presidentSeat);
   const chancellor = view.eligibleChancellorSeats[0];
   if (chancellor === undefined) throw new Error('Missing chancellor');
   const presidentSeat = state.phase.presidentSeat;
@@ -102,9 +102,7 @@ it('shows rejected secret votes as counts without individual ballots', () => {
       vote: 'nein',
     });
   state = completeSecrethitlerTestVote(state);
-  renderInRecordPanel(
-    <SecrethitlerMatchDetails state={state} view={getSecrethitlerViewModel(state, 0)} mySeat={0} />,
-  );
+  renderInRecordPanel(<SecrethitlerMatchDetails {...detailsProps(state, 0)} />);
   expect(screen.getByText('未通过')).toBeInTheDocument();
   expect(screen.getByText('赞成 0 · 反对 8')).toBeInTheDocument();
   expect(screen.getByText('暗投模式不公布逐人票')).toBeInTheDocument();
@@ -119,7 +117,7 @@ it('shows only submission progress during an active vote, never the viewer’s o
     phase: { ...fixture.phase, votes: { 0: 'ja', 1: 'nein' } },
   } as const;
   const { rerender } = renderInRecordPanel(
-    <SecrethitlerMatchDetails state={state} view={getSecrethitlerViewModel(state, 0)} mySeat={0} />,
+    <SecrethitlerMatchDetails {...detailsProps(state, 0)} />,
   );
   expect(screen.getByText('已投 2/8')).toBeInTheDocument();
   expect(screen.getByText(wholeText('未投票：3号 4号 5号 6号 7号 8号'))).toBeInTheDocument();
@@ -127,9 +125,7 @@ it('shows only submission progress during an active vote, never the viewer’s o
   expect(screen.queryByText(/你投了/)).not.toBeInTheDocument();
   expect(screen.queryByText(/赞成|反对/)).not.toBeInTheDocument();
   expect(screen.queryByRole('list', { name: '逐人投票' })).not.toBeInTheDocument();
-  rerender(
-    <SecrethitlerMatchDetails state={state} view={getSecrethitlerViewModel(state, 2)} mySeat={2} />,
-  );
+  rerender(<SecrethitlerMatchDetails {...detailsProps(state, 2)} />);
   expect(screen.getByText('已投 2/8')).toBeInTheDocument();
   expect(screen.queryByText(/你投了/)).not.toBeInTheDocument();
   const complete = {
@@ -139,13 +135,7 @@ it('shows only submission progress during an active vote, never the viewer’s o
       votes: { 0: 'ja', 1: 'nein', 2: 'ja', 3: 'ja', 4: 'ja', 5: 'ja', 6: 'ja', 7: 'ja' },
     },
   } as const;
-  rerender(
-    <SecrethitlerMatchDetails
-      state={complete}
-      view={getSecrethitlerViewModel(complete, null)}
-      mySeat={null}
-    />,
-  );
+  rerender(<SecrethitlerMatchDetails {...detailsProps(complete, null)} />);
   expect(screen.getByText('等待揭晓')).toBeInTheDocument();
   expect(screen.queryByText(/未投票：/)).not.toBeInTheDocument();
   expect(screen.queryByRole('list', { name: '逐人投票' })).not.toBeInTheDocument();
@@ -154,7 +144,8 @@ it('shows only submission progress during an active vote, never the viewer’s o
 it('switches between policy and president records without mixing their order', async () => {
   const state = states.get('election');
   if (state === undefined) throw new Error('Missing election');
-  const view = getSecrethitlerViewModel(state, null);
+  const props = detailsProps(state, null);
+  const { view } = props;
   const withRecords = {
     ...view,
     history: {
@@ -166,7 +157,7 @@ it('switches between policy and president records without mixing their order', a
       actions: [{ action: 'investigate', presidentSeat: 0, targetSeat: 1 }],
     },
   } as const;
-  renderInRecordPanel(<SecrethitlerMatchDetails state={state} view={withRecords} mySeat={null} />);
+  renderInRecordPanel(<SecrethitlerMatchDetails {...props} view={withRecords} />);
   await userEvent.click(screen.getByRole('tab', { name: '政策记录' }));
   expect(screen.getByRole('tab', { name: '政策记录' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByText('第 1 张 · 自由派政策')).toBeInTheDocument();
@@ -181,13 +172,7 @@ it('switches between policy and president records without mixing their order', a
 it('shows an empty state for each record category before any government is formed', async () => {
   const state = states.get('election');
   if (state === undefined) throw new Error('Missing election');
-  renderInRecordPanel(
-    <SecrethitlerMatchDetails
-      state={state}
-      view={getSecrethitlerViewModel(state, null)}
-      mySeat={null}
-    />,
-  );
+  renderInRecordPanel(<SecrethitlerMatchDetails {...detailsProps(state, null)} />);
   expect(screen.getByText('暂无政府投票记录。')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab', { name: '政策记录' }));
   expect(screen.getByText('暂无政策记录。')).toBeInTheDocument();

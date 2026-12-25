@@ -332,7 +332,7 @@ export const AVALON_PHASES = [
 ] as const;
 export type AvalonPhaseKind = (typeof AVALON_PHASES)[number];
 
-/** 开局发牌时服务端算好的可见集合；全量广播，客户端按 myRole 裁剪（D6-Q1）。 */
+/** 开局发牌时服务端算好的可见集合；只投影当前步骤允许本人看到的信息。 */
 export interface AvalonNightInfo {
   /** seat -> 互认的坏人 seats；奥伯伦对应空数组（互不可见）。 */
   readonly evilPeers: Readonly<Record<number, readonly number[]>>;
@@ -429,7 +429,7 @@ export interface AvalonState extends BaseGameState<typeof AVALON_GAME_TYPE> {
   readonly phaseRevision: number;
   readonly config: AvalonConfig;
   readonly roster: RosterMap<AvalonHumanSeat>;
-  /** seat -> 角色；公开广播，UI 按 myRole 过滤（D6-Q1）。 */
+  /** seat -> 角色；终局前仅服务端持有全表。 */
   readonly roles: Readonly<Record<number, AvalonRoleId>>;
   /** 已查看自己角色的座位（身份查看协议）；第一个任务开始前的检查点依据。 */
   readonly roleViewedSeats: readonly number[];
@@ -466,7 +466,10 @@ export interface AvalonState extends BaseGameState<typeof AVALON_GAME_TYPE> {
 }
 
 /** Returns the seat held by a user, or null when they hold no seat. */
-export function getAvalonUserSeat(state: AvalonState, userId: string): number | null {
+export function getAvalonUserSeat(
+  state: Pick<AvalonState, 'roster' | 'config'>,
+  userId: string,
+): number | null {
   return findRosterSeatByUserId(state.roster, state.config.numberOfPlayers, userId);
 }
 
@@ -476,7 +479,7 @@ export function getAvalonRealHumanCount(state: AvalonState): number {
 }
 
 /** Counts occupied seats (real humans plus bots). */
-export function getAvalonOccupiedSeatCount(state: AvalonState): number {
+export function getAvalonOccupiedSeatCount(state: Pick<AvalonState, 'roster'>): number {
   return countOccupiedSeats(state.roster);
 }
 
@@ -496,7 +499,7 @@ export function isAvalonOccupiedSeat(state: AvalonState, seat: number): boolean 
 
 /** Identity Viewing Protocol participants: every occupied seat with its bot flag. */
 export function getAvalonViewingParticipants(
-  state: AvalonState,
+  state: Pick<AvalonState, 'roster' | 'config'>,
 ): readonly IdentityViewingParticipant[] {
   return buildRosterViewingParticipants(state.roster, state.config.numberOfPlayers);
 }

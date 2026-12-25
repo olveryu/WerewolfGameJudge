@@ -9,6 +9,7 @@ import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/publi
 import { type Dispatch, type SetStateAction, useState } from 'react';
 
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
+import type { RoomInteractionTask } from '@/features/room/model/RoomShellModel';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import {
@@ -44,7 +45,9 @@ export function useAvalonSeatPicking({
   viewModel,
   strikePickMode,
   setStrikePickMode,
+  interactionTasks,
 }: {
+  readonly interactionTasks: readonly RoomInteractionTask[];
   readonly viewModel: AvalonViewModel | null;
   readonly strikePickMode: boolean;
   readonly setStrikePickMode: Dispatch<SetStateAction<boolean>>;
@@ -52,7 +55,6 @@ export function useAvalonSeatPicking({
   const [strikeConfirm, setStrikeConfirm] = useState<AvalonStrikeConfirmation | null>(null);
   const [ladyCheckTarget, setLadyCheckTarget] = useState<number | null>(null);
   // 离开湖仙阶段 / 失去提前刺杀资格时，渲染期即清掉过期的选人状态。
-  if (viewModel?.phase !== 'lady' && ladyCheckTarget !== null) setLadyCheckTarget(null);
   if ((viewModel === null || !viewModel.canEarlyStrike) && strikePickMode) {
     setStrikePickMode(false);
   }
@@ -64,8 +66,21 @@ export function useAvalonSeatPicking({
       ? resolveAssassinInstruction(viewModel)
       : null;
   const strikePickActive = strikePickMode && viewModel !== null && viewModel.canEarlyStrike;
+  const early = interactionTasks.find((task) =>
+    task.commands.includes('avalon.assassin.earlyStrike'),
+  );
+  const seatTask = interactionTasks.find((task) => task.entry === 'seat' && task !== early);
+  if (ladyCheckTarget !== null && ladyInstruction?.kind !== 'holderPick') setLadyCheckTarget(null);
+  if (
+    strikeConfirm &&
+    (strikeConfirm.mode === 'earlyStrike'
+      ? !viewModel?.canEarlyStrike
+      : assassinInstruction?.kind !== 'assassinPick')
+  )
+    setStrikeConfirm(null);
   const strikePicking = useSeatPicking({
-    active: strikePickActive,
+    active: strikePickActive && early?.canSelect === true,
+    anchorKey: early?.scope,
     mode: 'trigger',
     eligibleSeats: viewModel === null ? [] : eligibleStrikeTargets(viewModel),
     storage: { kind: 'local' },
@@ -75,14 +90,16 @@ export function useAvalonSeatPicking({
     },
   });
   const ladyPicking = useSeatPicking({
-    active: ladyInstruction?.kind === 'holderPick',
+    active: ladyInstruction?.kind === 'holderPick' && seatTask?.canSelect === true,
+    anchorKey: seatTask?.scope,
     mode: 'trigger',
     eligibleSeats: ladyInstruction?.kind === 'holderPick' ? ladyInstruction.eligibleSeats : [],
     storage: { kind: 'local' },
     onPick: setLadyCheckTarget,
   });
   const assassinPicking = useSeatPicking({
-    active: assassinInstruction?.kind === 'assassinPick',
+    active: assassinInstruction?.kind === 'assassinPick' && seatTask?.canSelect === true,
+    anchorKey: seatTask?.scope,
     mode: 'trigger',
     eligibleSeats: viewModel === null ? [] : eligibleStrikeTargets(viewModel),
     storage: { kind: 'local' },
@@ -100,6 +117,8 @@ export function useAvalonSeatPicking({
   };
   const handleSeatTap = (seat: number): boolean => {
     if (viewModel === null) return false;
+    const owner = strikePickActive ? early : seatTask;
+    if (owner && !owner.isCurrent()) return true;
     const reason = unavailableReason(seat);
     if (reason !== null) {
       showNoticeToast(SEAT_UNAVAILABLE_TITLE, reason);

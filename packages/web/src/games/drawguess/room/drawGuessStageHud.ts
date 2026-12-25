@@ -7,7 +7,7 @@ import {
   DRAWGUESS_DRAWING_DURATION_SECONDS,
   DRAWGUESS_ROUND_END_SECONDS,
   DRAWGUESS_WORD_SELECT_SECONDS,
-  type DrawGuessState,
+  type DrawGuessView,
   type DrawGuessViewModel,
   getDrawGuessTotalTurns,
   isBotSeat,
@@ -25,7 +25,7 @@ import {
 export const DRAWGUESS_BOT_DRAWER_URGENT_SECONDS = 30;
 
 export interface DrawGuessStageHudInput {
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
   readonly viewModel: DrawGuessViewModel;
   readonly effectiveSeat: number | null;
   /**

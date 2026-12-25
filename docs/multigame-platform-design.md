@@ -570,11 +570,9 @@ interface GameStateCodec<TState extends BaseGameState<string>> {
 规则：
 
 - codec 属于对应游戏模块，狼人杀和瞎掰王各自理解自己的 state shape。
-- DO SQLite 与内部回执用权威 state codec。HTTP 用户回执、WebSocket 同步、命令回执和广播遵循同一个 `snapshotDelivery` 策略：
-  - `shared`：同桌信任，允许所有连接读取完整状态。一次广播只序列化一帧。
-  - `perViewer`：一次广播只解析、规范化一次权威状态，逐连接按 `userId` 投影并校验视图和房间身份。投影不得修改输入；视图结构不同须提供 `viewCodec`，否则用 state codec 校验。不得跨广播缓存。
-  - Drawbluff、DrawGuess 和 Pictionary 的画作 PUT 在返回内部命令的已提交回执时，按路由所属模块的策略处理回执原版本的快照（含重放）。查看者始终是认证用户，不是代控席或系统执行者。视图解析失败或游戏、房间号、房主与权威状态不符时，走统一错误处理，不返回权威状态。
-  - 每个 Worker 游戏模块必须显式选择。脚手架的共享示例只适合可公开完整状态的游戏；新增私有信息时必须同时调整策略、客户端 codec 与多用户测试。
+- 所有游戏（含新游戏）采用同桌信任模型：同一房间同一版本只生成一份共享游戏快照。DO SQLite、HTTP 命令回执、画作 PUT 回执和 WebSocket 完整快照都用同一个严格的 state codec。命令结果和广播默认携带完整快照，仅[你画我猜实时画布](realtime-link-redesign.md#31-共享协议-v3)使用已提交变化和版本回执，断档恢复仍用完整快照。广播只序列化一次，按实际接收连接数计算流量。
+- 共享只适用于房间游戏数据。身份、答案、暗牌、未公开选择和骰点可以在网络中读到，不承诺协议级防偷看。账号凭据、未提交草稿、后台记录不纳入游戏状态；服务端继续校验身份、席位、操作、阶段、期限、结算及媒体访问权限。日志、助手、分享和账号历史不直接消费全量快照。
+- Web 以本次连接的 `userId` 派生展示模型，复用 Engine 纯函数，组件不得自行猜测规则或仅用 CSS 隐藏内容。投影不能修改共享输入或跨账号复用；同版本换人仍须重建。校验失败走协议错误处理，不回退显示原始数据。验证不同玩家收到相同状态，并分别检查参与者、房主和旁观界面。
 - shared protocol parser 只校验 envelope、revision 和 discriminator，然后调用 codec。
 - codec 拒绝未知字段、缺失 required field、非法 enum 和错误 game type。
 - codec 可以调用该游戏的 normalize，但 normalize 只接收已经解码的 typed state；不能用
@@ -807,8 +805,7 @@ Web 客户端在房间的 WebSocket 上发送 `COMMAND`，用 `commandId` 关联
 5. 按持久化 `game_type` 解析 Worker game module。
 6. 使用 module 的 runtime schema 解析 command。
 7. 检查 `commandId` 是否已经完成，并验证 receipt 绑定的 actor、controlled seat 和 request JSON。
-   已完成则返回原版本的回执。局中会收回私密信息的 `perViewer` 游戏可声明 `replaysCurrentState`：
-   decision 与 outcome 不变，快照改用房间当前的 state 与 revision，避免按当时的权限投影旧快照。
+   已完成默认返回原版本的回执。声明 `replaysCurrentState` 的游戏保留原裁决和 outcome，成功提交的快照使用当前 state 与 revision。两者均不重跑命令、不改写已存回执、不重复广播。客户端忽略迟到的旧版快照。
 8. 首次执行时生成并持久化 server `randomSeed`，调用 typed engine `decide`，传入 actor context。
 9. `reject` decision 不写 state/event/effect，但写入绑定请求的 terminal rejection receipt；否则相同
    `commandId` 在 state 改变后重试可能变成一条新动作。

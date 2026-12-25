@@ -2,10 +2,8 @@
 
 import {
   DECRYPTO_STATE_CODEC,
-  DECRYPTO_VIEW_CODEC,
   decryptoEngine,
   parseDecryptoPublicStats,
-  projectDecryptoStateForUser,
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
@@ -22,15 +20,12 @@ export const decryptoWorkerModule = defineWorkerGameModule({
   gameType: 'decrypto',
   engine: decryptoEngine,
   stateCodec: DECRYPTO_STATE_CODEC,
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: DECRYPTO_VIEW_CODEC,
-    projectStateForUser: projectDecryptoStateForUser,
-  },
   createConfigSchema: decryptoCreateConfigSchema,
   publicCommandSchema: decryptoPublicCommandSchema,
   internalCommandSchema: decryptoInternalCommandSchema,
   effectSchema: decryptoEffectSchema,
+  isRoomOnlyEffect: (effect) =>
+    effect.type === 'decrypto.words.select' || effect.type === 'decrypto.reveal.due',
   parsePublicUserStats: parseDecryptoPublicStats,
   getPublicUserStats: getDecryptoPublicUserStats,
   httpRoutes: [

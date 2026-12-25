@@ -1,5 +1,8 @@
 import { FIB_MAX_PLAYERS, type FibState } from '@game-judge/game-engine/games/fibking/public';
+import { act, renderHook } from '@testing-library/react';
 
+import type { ReadyRoomSubmitOptions } from '@/features/room/controllers/useReadyRoomSession';
+import { taskSubmit, useRoomTasks } from '@/features/room/hooks/useRoomTasks';
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
@@ -15,10 +18,13 @@ import {
   getFibProfileTarget,
   getFibSeatTapIntent,
 } from '@/games/fibking/room/fibRoomAdapter';
+import { dispatchFibkingTestCommand, playFibkingTestRound } from '@/test-utils/fibkingState';
 import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
 import { assertRoomKeyKind, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 import { TESTIDS } from '@/testids';
+
+import { fibTasks, useFibGuess } from '../hooks/useFibRoomState';
 
 /** The entry the room derives for this state from the real review contribution. */
 function reviewEntryFor(state: FibState): RoomReviewEntry | null {
@@ -99,6 +105,98 @@ function createViewing(viewedSeats: readonly number[]): Extract<FibState, { phas
 
 describe('FibKing room adapter', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('opens the next host pick only on a new guess and never for another viewer', async () => {
+    const state = playFibkingTestRound('ongoing');
+    const send = vi
+      .fn<
+        (
+          _label: string,
+          _command: { type: string },
+          _options: ReadyRoomSubmitOptions,
+        ) => Promise<boolean>
+      >()
+      .mockRejectedValueOnce(new Error('private-target'))
+      .mockResolvedValue(true);
+    const { result, rerender } = renderHook(
+      (current: FibState) => {
+        const tasks = useRoomTasks(
+          {
+            roomCode: '4321',
+            roomId: 'room',
+            gameType: 'fibking',
+            revision: 1,
+            viewer: { userId: 'host', seat: 0, isHost: true },
+            controlledSeat: null,
+            commands: testKeyGroup(),
+            connection: { status: { kind: 'live' }, pendingDurableCount: 0, onRetryNow: vi.fn() },
+          },
+          fibTasks(current, 0, true),
+        );
+        const task = tasks.find((item) => item.entry === 'seat');
+        return { tasks, picking: useFibGuess(current, task, taskSubmit(send, tasks)) };
+      },
+      { initialProps: state },
+    );
+    if (state.phase !== 'ongoing') throw new Error('expected ongoing');
+    const { roundId, roles } = state.round;
+    const seat = (roles.honestSeat + 1) % 4;
+    const pick = () => result.current.tasks.find((task) => task.ready)!;
+    const first = pick();
+    const id = first.begin();
+    expect(id).toBeTruthy();
+    rerender({ ...state });
+    expect(pick().begin()).toBe(id);
+    act(() => {
+      result.current.picking.handleSeatTap(seat);
+    });
+    const question = result.current.picking.interaction;
+    if (question?.kind !== 'confirm' || !question.confirmKey.submit)
+      throw new Error('missing guess');
+    const confirm = question.confirmKey.submit;
+    await act(async () => {
+      await confirm.action();
+    });
+    expect(result.current.picking.interaction?.kind).toBe('confirm');
+    await act(async () => {
+      await confirm.action();
+    });
+    expect(result.current.picking.interaction).toBeNull();
+    expect(send.mock.calls.map(([, command, options]) => [command, options.taskId])).toEqual(
+      Array(2).fill([{ type: 'fibking.round.guess', guessIndex: 0, roundId, seat }, id]),
+    );
+    const next = dispatchFibkingTestCommand(state, {
+      type: 'fibking.round.guess',
+      guessIndex: 0,
+      roundId,
+      seat,
+    });
+    act(() => {
+      result.current.picking.handleSeatTap(roles.honestSeat);
+    });
+    const oldQuestion = result.current.picking.interaction;
+    if (oldQuestion?.kind !== 'confirm' || !oldQuestion.confirmKey.submit)
+      throw new Error('missing second target');
+    const late = oldQuestion.confirmKey.submit;
+    rerender(next);
+    expect(result.current.picking.interaction).toBeNull();
+    await act(async () => {
+      await late.action();
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(first.isCurrent()).toBe(false);
+    expect(pick().begin()).not.toBe(id);
+    expect(fibTasks(next, 1, false)).toEqual([]);
+    rerender(
+      dispatchFibkingTestCommand(next, {
+        type: 'fibking.round.guess',
+        guessIndex: 1,
+        roundId,
+        seat: roles.honestSeat,
+      }),
+    );
+    expect(result.current.tasks).toEqual([]);
+  });
 
   it('allows room sharing through identity viewing but not during play', () => {
     for (const [state, expected] of [

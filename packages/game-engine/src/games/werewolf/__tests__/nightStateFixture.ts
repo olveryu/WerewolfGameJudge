@@ -17,7 +17,17 @@ export function withTestNightState(state: GameState, position?: TestNightPositio
   if (state.status !== GameStatus.Ongoing) {
     return {
       ...state,
-      nightState: { ...night, slice: { ...night.slice, current: null, deadlineMs: null } },
+      nightState: {
+        ...night,
+        slice: { ...night.slice, current: null, deadlineMs: null },
+        resolution: {
+          deaths: state.lastNightDeaths ?? [],
+          causes: Object.fromEntries(
+            Object.entries(state.deathReasons ?? {}).map(([seat, reason]) => [seat, [reason]]),
+          ),
+          trace: [],
+        },
+      },
     };
   }
   if (position === undefined) return { ...state, nightState: night };

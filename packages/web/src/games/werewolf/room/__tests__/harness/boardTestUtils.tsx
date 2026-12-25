@@ -15,10 +15,12 @@ import type {
   NightStepId,
   RoleId,
   WerewolfPublicCommand,
+  WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import {
   GameStatus,
   isNightStepId,
+  projectWerewolfStateForUser,
   werewolfEngine,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -60,12 +62,14 @@ const mockRoom: RoomRecord<'werewolf'> = {
   createdAt: new Date(0),
 };
 
-export type WerewolfDispatchOutcome = DispatchOutcome<GameState>;
+export type WerewolfDispatchOutcome = DispatchOutcome<WerewolfView>;
 
 function successfulWerewolfCommand(
   stateOverrides: Partial<GameState> = {},
 ): WerewolfDispatchOutcome {
-  return successfulRoomCommand(buildWerewolfTestState(stateOverrides));
+  return successfulRoomCommand(
+    projectWerewolfStateForUser(buildWerewolfTestState(stateOverrides), TEST_USER_ID),
+  );
 }
 
 // =============================================================================
@@ -101,10 +105,10 @@ export interface WerewolfRoomMock {
   readonly state: GameState;
   /** The directory record the screen mounts with; matches the link identity. */
   readonly room: RoomRecord<'werewolf'>;
-  readonly session: FakeRoomLink<GameState, WerewolfPublicCommand>;
+  readonly session: FakeRoomLink<WerewolfView, WerewolfPublicCommand>;
   readonly audio: WerewolfAudioRuntime;
   /** Every command the screen dispatched (same mock as `session.dispatch`). */
-  readonly dispatch: FakeRoomLink<GameState, WerewolfPublicCommand>['dispatch'];
+  readonly dispatch: FakeRoomLink<WerewolfView, WerewolfPublicCommand>['dispatch'];
 }
 
 /** Read the returned outcome of a specific command without treating thrown values as outcomes. */
@@ -201,6 +205,10 @@ function buildWerewolfRoomMockState(options: WerewolfRoomMockOptions): GameState
   });
 }
 
+export function boardSnapshot(state: GameState, revision: number) {
+  return createRoomSnapshot(projectWerewolfStateForUser(state, TEST_USER_ID), revision);
+}
+
 function createRoomMockForState(
   options: WerewolfRoomMockOptions,
   state: GameState,
@@ -210,8 +218,8 @@ function createRoomMockForState(
     roomCode: state.roomCode,
     hostUserId: state.hostUserId,
   };
-  const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
-    readyLinkSnapshot({ room, userId: TEST_USER_ID }, createRoomSnapshot(state, 1)),
+  const session = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+    readyLinkSnapshot({ room, userId: TEST_USER_ID }, boardSnapshot(state, 1)),
     async (command) => {
       return options.hookOverrides?.dispatchCommand?.(command) ?? successfulWerewolfCommand();
     },
@@ -273,11 +281,17 @@ export function createWerewolfRoomMockFromState(
     for (const event of decision.events) currentState = werewolfEngine.evolve(currentState, event);
     currentState = werewolfEngine.normalize(currentState);
     revision += 1;
-    mock.session.publishRoom(createRoomSnapshot(currentState, revision));
+    const snapshot = boardSnapshot(currentState, revision);
+    mock.session.publishRoom(snapshot);
     if (decision.outcome.kind === 'domainRejected') {
-      return domainRejectedRoomCommand(currentState, decision.outcome.reason, commandId, revision);
+      return domainRejectedRoomCommand(
+        snapshot.state,
+        decision.outcome.reason,
+        commandId,
+        revision,
+      );
     }
-    return successfulRoomCommand(currentState, commandId, revision, decision.outcome.reason);
+    return successfulRoomCommand(snapshot.state, commandId, revision, decision.outcome.reason);
   };
   const mock = createRoomMockForState(
     {
@@ -289,7 +303,12 @@ export function createWerewolfRoomMockFromState(
     },
     viewerState,
   );
-  return mock;
+  return {
+    ...mock,
+    get state() {
+      return currentState;
+    },
+  };
 }
 
 /**
@@ -302,9 +321,7 @@ export function createReactiveWerewolfRoomMock(initialOptions: WerewolfRoomMockO
   const mock = createWerewolfRoomMock(currentOptions);
   const push = (): void => {
     revision += 1;
-    mock.session.publishRoom(
-      createRoomSnapshot(buildWerewolfRoomMockState(currentOptions), revision),
-    );
+    mock.session.publishRoom(boardSnapshot(buildWerewolfRoomMockState(currentOptions), revision));
   };
   return {
     mock,

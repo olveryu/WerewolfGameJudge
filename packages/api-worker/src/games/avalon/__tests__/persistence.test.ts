@@ -66,14 +66,18 @@ describe('Avalon restart recovery', () => {
       'seat',
     );
     state = applyCommand(state, { type: 'room.seat.fillBots' }, 'fill');
-    state = applyCommand(state, { type: 'avalon.roles.assign' }, 'start');
+    state = applyCommand(state, { type: 'avalon.roles.assign', gameSequence: 0 }, 'start');
     state = applyCommand(
       state,
       { type: 'avalon.role.viewed', gameSequence: state.gameSequence },
       'view-host',
     );
-    state = applyCommand(state, { type: 'avalon.bots.markAllBotsViewed' }, 'mark-bots');
-    state = applyCommand(state, { type: 'avalon.game.begin' }, 'begin');
+    state = applyCommand(
+      state,
+      { type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 },
+      'mark-bots',
+    );
+    state = applyCommand(state, { type: 'avalon.game.begin', gameSequence: 1 }, 'begin');
     if (state.phase.kind !== 'night') throw new Error('Expected night phase');
     const recovered = restartRecover(state);
     expect(recovered).toEqual(state);

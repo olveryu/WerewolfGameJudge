@@ -3,12 +3,22 @@ import {
   headline,
   isAnomaly,
   leadRow,
+  phaseName,
   placeEntries,
   readSourcePages,
   type RoomCheckpoint,
   type RoomDiagnosticsPage,
+  roomDiagnosticsPageSchema,
   type RoomSourceReading,
 } from '@/features/admin/model/roomDiagnostics';
+import { inspectRoomTasks } from '@/features/admin/model/roomTaskHistory';
+import {
+  DELETED_ROOM_CODE,
+  DIAGNOSED_CREATED_AT,
+  DIAGNOSED_ROOM_CODE,
+  DIAGNOSED_ROOM_ID,
+  diagnosticsPage,
+} from '@/mocks/adminMock/roomDiagnostics';
 
 const ROOM_A = 'a'.repeat(64);
 const ROOM_B = 'b'.repeat(64);
@@ -81,7 +91,7 @@ describe('headline', () => {
     expect(headline(row('room.link.changed', { phase: 'waiting', cause: 'network' }))).toBe(
       '连接：等待重连（网络断开）',
     );
-    expect(headline(row('room.link.changed', { phase: 'drifting' }))).toBe('连接：drifting');
+    expect(phaseName('drifting')).toBe('drifting');
     expect(headline(row('room.socket.closed', { code: 1006 }))).toBe('连接异常断开 1006');
     expect(headline(row('room.command.decided', { outcome: 'success', isReplay: true }))).toBe(
       '服务端判定：成功（重放）',
@@ -107,6 +117,51 @@ describe('readSourcePages', () => {
     ...facts,
   });
 
+  it('accepts connection reasons only from client action blocks and rejects unrecognised causes', () => {
+    const block = row('room.action.blocked', { reason: 'syncing' });
+    expect(roomDiagnosticsPageSchema.safeParse(page({ events: [block] })).success).toBe(true);
+    expect(
+      roomDiagnosticsPageSchema.safeParse(page({ source: 'server', events: [block] })).success,
+    ).toBe(false);
+    for (const invalid of [
+      { ...block, reason: 'free text' },
+      { ...block, event: 'room.action.ready' },
+      { ...block, event: 'room.link.changed' },
+    ])
+      expect(roomDiagnosticsPageSchema.safeParse({ ...page({}), events: [invalid] }).success).toBe(
+        false,
+      );
+  });
+
+  it('accepts only the six stages, opaque task IDs and the original legacy row shape', () => {
+    const taskId = crypto.randomUUID();
+    const event = row('room.interaction.checkpoint', { taskId, stage: 'mounted' });
+    for (const stage of ['mounted', 'confirm', 'guarded', 'armed', 'reading', 'resume'] as const) {
+      expect(
+        roomDiagnosticsPageSchema.safeParse(page({ events: [{ ...event, stage }] })).success,
+      ).toBe(true);
+    }
+    expect(
+      roomDiagnosticsPageSchema.safeParse(page({ events: [row('room.action.ready')] })).success,
+    ).toBe(true);
+    for (const invalid of [
+      { ...event, stage: undefined },
+      { ...event, stage: 'playing' },
+      { ...event, taskId: 'secret' },
+      { ...event, target: 9 },
+      { ...event, audioStage: 'starting' },
+      { ...event, event: 'room.audio.failed' },
+      { ...event, roomId: ROOM_B },
+    ]) {
+      expect(roomDiagnosticsPageSchema.safeParse({ ...page({}), events: [invalid] }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      roomDiagnosticsPageSchema.safeParse(page({ events: [event], source: 'server' })).success,
+    ).toBe(false);
+  });
+
   it('joins the pages newest first and has more while the last page continues', () => {
     const first = page({ events: [row('room.action.ready', { time: 3 })], oldest: 3, next: 'c1' });
     const second = page({ events: [row('room.command.sent', { time: 2 })], oldest: 2, next: 'c2' });
@@ -119,6 +174,163 @@ describe('readSourcePages', () => {
     expect(readSourcePages([first, page({})]).hasMore).toBe(false);
   });
 
+  describe('player task evidence', () => {
+    const taskId = crypto.randomUUID();
+    const commandId = crypto.randomUUID();
+    const player = { taskId, userId: 'u1', revision: 7 };
+    const ready = row('room.action.ready', player);
+    const sent = row('room.command.sent', { ...player, commandId });
+    const decision = row('room.command.decided', {
+      userId: 'u1',
+      commandId,
+      outcome: 'success',
+      isReplay: true,
+    });
+    it.each([
+      ['reading', 'disabled', '阅读资料'],
+      ['resume', 'narration', '恢复播报'],
+    ] as const)(
+      'keeps %s over its paired generic block, then shows recovery across pages',
+      (stage, reason, text) => {
+        const specific = row('room.interaction.checkpoint', { ...player, stage });
+        const block = row('room.action.blocked', { ...player, reason });
+        const client = reading([block, specific]);
+        const [waiting] = inspectRoomTasks({ client, server: EMPTY });
+        expect(waiting?.gate).toContain(text);
+        expect(waiting?.suspect).toBe(false);
+        const [recovered] = inspectRoomTasks({
+          client: reading([ready, block, specific]),
+          server: EMPTY,
+        });
+        expect(recovered?.gate).toContain('随后恢复可操作');
+        expect(recovered?.client.map(headline)).toEqual([
+          headline(specific),
+          headline(block),
+          '可以操作',
+        ]);
+      },
+    );
+
+    it('never clears an offline block by proximity, another task, reused room, another player or missing identity', () => {
+      const offline = row('room.action.blocked', { ...player, reason: 'offline' });
+      const client = reading([
+        offline,
+        ...[
+          { taskId: crypto.randomUUID() },
+          { roomId: ROOM_B },
+          { userId: 'u2' },
+          { roomId: null },
+          { userId: undefined },
+          { taskId: undefined },
+        ].map((extra) => ({ ...ready, ...extra, time: 1001 })),
+      ]);
+      const tasks = inspectRoomTasks({ client, server: EMPTY });
+      expect(tasks).toHaveLength(4);
+      expect(tasks.filter((task) => task.suspect).map((task) => task.gate)).toEqual([
+        '疑似卡在操作入口：离线受阻',
+      ]);
+      expect(inspectRoomTasks({ client, server: EMPTY }, 'u2')).toHaveLength(1);
+      expect(
+        buildEntries({ client, server: EMPTY }, 'u2').flatMap((entry) => entry.rows),
+      ).toHaveLength(1);
+    });
+
+    it('keeps the last timestamp and offline gate through a mount, then resolves only that gate on ready', () => {
+      const offline = row('room.action.blocked', { ...player, reason: 'offline' });
+      const mounted = row('room.interaction.checkpoint', {
+        ...player,
+        stage: 'mounted',
+        time: 1100,
+      });
+      const [waiting] = inspectRoomTasks({ client: reading([offline, mounted]), server: EMPTY });
+      expect(waiting?.last.time).toBe(1100);
+      expect(waiting?.suspect).toBe(true);
+      const [recovered] = inspectRoomTasks({
+        client: reading([offline, mounted, { ...ready, time: 1200 }]),
+        server: EMPTY,
+      });
+      expect(recovered?.gate).toContain('恢复可操作');
+      expect(recovered?.anomaly).toBe(true);
+      expect(recovered?.suspect).toBe(false);
+    });
+
+    it('keeps separate command outcomes when another attempt on the same task succeeds', () => {
+      const failure = row('room.command.settled', {
+        ...player,
+        commandId,
+        outcome: 'undelivered',
+        cause: 'network',
+      });
+      const success = row('room.command.settled', {
+        ...player,
+        commandId: crypto.randomUUID(),
+        time: 2000,
+        outcome: 'success',
+      });
+      const [task] = inspectRoomTasks({ client: reading([failure, success]), server: EMPTY });
+      expect(task?.results.map((result) => [result.commandId, result.suspect])).toEqual([
+        [commandId, true],
+        [success.commandId, false],
+      ]);
+    });
+
+    it('matches a replay only by scoped command, and keeps an explicit client failure despite server success', () => {
+      const failure = row('room.command.settled', {
+        ...player,
+        commandId,
+        outcome: 'undelivered',
+        cause: 'timeout',
+        time: 9000,
+      });
+      const client = reading([
+        sent,
+        { ...sent, event: 'room.command.replayed', time: 5000 },
+        failure,
+      ]);
+      const server = reading([
+        { ...decision, time: 1 },
+        { ...decision, userId: 'u2' },
+        { ...decision, roomId: ROOM_B },
+        { ...decision, userId: undefined },
+        { ...decision, commandId: crypto.randomUUID() },
+      ]);
+      const [task] = inspectRoomTasks({ client, server });
+      expect(task?.server).toHaveLength(1);
+      expect(task?.results[0]?.text).toMatch(/疑似卡在回执确认.*连接超时.*成功（重放）/);
+      const [recovered] = inspectRoomTasks({
+        client: reading([
+          ...client.events,
+          { ...failure, time: 10000, outcome: 'success', cause: undefined },
+        ]),
+        server,
+      });
+      expect(recovered?.suspect).toBe(false);
+      expect(recovered?.results[0]?.text).toContain('重试后已成功');
+    });
+
+    it('does not join a disputed command or infer a stall from a guard, silence or a rule refusal', () => {
+      const client = reading([
+        sent,
+        { ...sent, taskId: crypto.randomUUID() },
+        row('room.command.settled', {
+          ...player,
+          commandId,
+          outcome: 'domainRejected',
+          time: 90000,
+        }),
+        row('room.interaction.checkpoint', { ...player, stage: 'guarded' }),
+        row('room.interaction.checkpoint', {
+          ...player,
+          taskId: crypto.randomUUID(),
+          stage: 'mounted',
+        }),
+      ]);
+      const tasks = inspectRoomTasks({ client, server: reading([decision]) });
+      expect(tasks.filter((task) => task.ambiguous)).toHaveLength(2);
+      expect(tasks.flatMap((task) => task.server)).toEqual([]);
+      expect(tasks.some((task) => task.suspect || task.anomaly)).toBe(false);
+    });
+  });
   it('keeps paging past a page without rows, read from its oldest row before', () => {
     const first = page({ events: [row('room.action.ready', { time: 3 })], oldest: 3, next: 'c1' });
     expect(readSourcePages([first, page({ next: 'c2' })])).toMatchObject({
@@ -148,6 +360,40 @@ describe('readSourcePages', () => {
     expect(() => readSourcePages([first, page({ status: 'timeout' })])).toThrow('[FAIL-FAST]');
     expect(() => readSourcePages([])).toThrow('[FAIL-FAST]');
   });
+});
+
+it('decodes mock pages with all six stages and isolates reused identities when one source fails', () => {
+  const read = (source: 'client' | 'server', listed: boolean) => {
+    const target = {
+      source,
+      roomId: listed ? DIAGNOSED_ROOM_ID : null,
+      roomCode: listed ? DIAGNOSED_ROOM_CODE : DELETED_ROOM_CODE,
+      from: 0,
+      to: DIAGNOSED_CREATED_AT + 86400000,
+    };
+    const first = roomDiagnosticsPageSchema.parse(diagnosticsPage({ ...target, cursor: null }));
+    const pages = [first];
+    if (first.next)
+      pages.push(
+        roomDiagnosticsPageSchema.parse(diagnosticsPage({ ...target, cursor: first.next })),
+      );
+    return readSourcePages(pages);
+  };
+  const timeline = { client: read('client', true), server: read('server', true) };
+  const tasks = inspectRoomTasks(timeline);
+  expect(
+    new Set(tasks.flatMap((task) => task.client.flatMap((row) => (row.stage ? [row.stage] : [])))),
+  ).toEqual(new Set(['reading', 'mounted', 'guarded', 'confirm', 'armed', 'resume']));
+  expect(tasks.find((task) => task.suspect)?.results[0]?.text).toMatch(/回执确认.*超时.*重放/);
+  const deleted = { client: read('client', false), server: read('server', false) };
+  expect(deleted.server.status).toBe('timeout');
+  const history = inspectRoomTasks(deleted);
+  expect(new Set(history.map((task) => task.roomId)).size).toBe(2);
+  expect(
+    history.every(
+      (task) => task.client.every((row) => row.roomId === task.roomId) && task.server.length === 0,
+    ),
+  ).toBe(true);
 });
 
 describe('buildEntries', () => {

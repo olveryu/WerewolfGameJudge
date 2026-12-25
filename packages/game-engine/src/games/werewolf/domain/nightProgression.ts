@@ -48,7 +48,8 @@ export function runWerewolfNightProgression(
   const applyNightEvent = (event: WerewolfNightEvent) => {
     applyAction({ type: 'WEREWOLF_NIGHT_EVENT', event });
   };
-  for (let iteration = 0; iteration < 200; iteration++) {
+  for (let iteration = 0; ; iteration++) {
+    if (iteration === 200) throw new Error('[FAIL-FAST] Night progression exceeded its limit');
     const night = requireWerewolfNightState(currentState);
     if (currentState.isAudioPlaying) break;
     if (night.slice.current === null) {
@@ -63,7 +64,12 @@ export function runWerewolfNightProgression(
         throw new Error(`[FAIL-FAST] Invalid night deadline step ${night.slice.current.stepId}`);
       }
       effects.push(
-        werewolfSettleDueEffect(currentState, night.slice.current.stepId, stepEvent.deadlineMs),
+        werewolfSettleDueEffect(
+          currentState,
+          night.slice.current.stepId,
+          stepEvent.deadlineMs,
+          night.slice.current.serial,
+        ),
       );
     }
     if (stepEvent.type !== 'advanced') {
@@ -94,7 +100,6 @@ export function runWerewolfNightProgression(
       break;
     }
     if (stepEvent.next === null) break;
-    if (iteration === 199) throw new Error('[FAIL-FAST] Night progression exceeded its limit');
   }
   return { actions, effects, finalState: currentState, stepsAdvanced };
 }
@@ -212,6 +217,7 @@ function finishNight(state: GameState): readonly StateAction[] {
   const runtime = createWerewolfStepRuntime(null);
   const context = runtime.createContext(settledState, night.facts, null, { bySeat: {} });
   const resolution = resolveDeathEffects(collectWerewolfDeathEffects(context));
+  actions.push({ type: 'WEREWOLF_NIGHT_EVENT', event: { type: 'resolved', resolution } });
   const deathReasons: Record<number, DeathReason> = {};
   for (const seat of resolution.deaths) {
     const reason = resolution.causes[seat]?.at(-1);

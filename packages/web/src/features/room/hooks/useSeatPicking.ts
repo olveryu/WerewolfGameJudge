@@ -26,13 +26,14 @@
  * the context that produced it.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   resolveSeatPickTap,
   type SeatPickIneligibleTap,
   type SeatPickMode,
 } from '../model/seatPicking';
+import { usePickerLifetime } from './usePickerLifetime';
 
 export type SeatPickingStorage =
   | { readonly kind: 'local' }
@@ -95,11 +96,9 @@ export function useSeatPicking(params: UseSeatPickingParams): SeatPicking {
   // earlier sets arrive while a newer mirror stands and must not roll
   // it back.
   const sentSetsRef = useRef<readonly (readonly number[])[]>([]);
-  // The tap handler is stable and reads the latest params through a ref:
-  // callers register it once (e.g. avalon's seat-pick handler bridge)
-  // while eligibility and activity change with every snapshot.
+  // Keep eligibility live within an opening, never rebind a retained tap to a new decision.
   const paramsRef = useRef(params);
-  useEffect(() => {
+  useLayoutEffect(() => {
     paramsRef.current = params;
   }, [params]);
   const localSelectionRef = useRef(localSelection);
@@ -119,8 +118,9 @@ export function useSeatPicking(params: UseSeatPickingParams): SeatPicking {
   // Anchor invalidation: a new anchor (new round / new nomination
   // context) starts from an empty local selection and no mirror.
   const anchorKey = params.anchorKey;
+  const { isCurrentPicker } = usePickerLifetime(JSON.stringify([anchorKey, params.active]));
   const anchorRef = useRef(anchorKey);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (anchorRef.current !== anchorKey) {
       anchorRef.current = anchorKey;
       applyLocalSelection(EMPTY_SELECTION);
@@ -170,7 +170,7 @@ export function useSeatPicking(params: UseSeatPickingParams): SeatPicking {
   const handleSeatTap = useCallback(
     (seat: number): boolean => {
       const current = paramsRef.current;
-      if (!current.active) return false;
+      if (!isCurrentPicker() || !current.active) return false;
       const selection =
         current.storage.kind === 'room'
           ? (roomMirrorRef.current ?? current.storage.selection)
@@ -197,12 +197,12 @@ export function useSeatPicking(params: UseSeatPickingParams): SeatPicking {
             const outcome = current.storage.onSelectionChange(result.nextSelection);
             applyRoomMirror(result.nextSelection);
             if (outcome !== undefined) {
-              void outcome.then(
-                (accepted) => {
-                  if (!accepted) clearRoomMirror();
-                },
-                () => clearRoomMirror(),
-              );
+              const rollback = () => {
+                if (roomMirrorRef.current === result.nextSelection) clearRoomMirror();
+              };
+              void outcome.then((accepted) => {
+                if (!accepted) rollback();
+              }, rollback);
             }
           } else {
             applyLocalSelection(result.nextSelection);
@@ -210,12 +210,13 @@ export function useSeatPicking(params: UseSeatPickingParams): SeatPicking {
           return true;
       }
     },
-    [applyLocalSelection, applyRoomMirror, clearRoomMirror],
+    [applyLocalSelection, applyRoomMirror, clearRoomMirror, isCurrentPicker],
   );
 
   const reset = useCallback(() => {
-    if (paramsRef.current.storage.kind === 'local') applyLocalSelection(EMPTY_SELECTION);
-  }, [applyLocalSelection]);
+    if (isCurrentPicker() && paramsRef.current.storage.kind === 'local')
+      applyLocalSelection(EMPTY_SELECTION);
+  }, [applyLocalSelection, isCurrentPicker]);
 
   return {
     selection:

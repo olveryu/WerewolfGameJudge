@@ -49,6 +49,9 @@ export function getWerewolfViewingParticipants(
 }
 
 /** Returns the seat held by a user, or null when they hold no seat. */
-export function getWerewolfUserSeat(state: GameState, userId: string): number | null {
+export function getWerewolfUserSeat(
+  state: Pick<GameState, 'players' | 'roster'>,
+  userId: string,
+): number | null {
   return findRosterSeatByUserId(state.roster, Object.keys(state.players).length, userId);
 }

@@ -146,7 +146,7 @@ flowchart LR
   D -->|上下文和已提交状态| E[Engine 规则与投影]
   E -->|决定 事件 完赛效果| D
   D -->|事务| S[(房间 SQLite 与 outbox)]
-  D -->|按账号投影| G
+  D -->|全房共享快照| G
   G -->|快照与回执| W
   S -->|完赛效果| M[统一结算服务]
   M --> T[(D1)]
@@ -155,12 +155,12 @@ flowchart LR
   A[随 Web 发布的插图] --> W
 ```
 
-| 所属目录                                   | 拟增内容                                                                                                                                        | 必须复用的边界                                                                                                                                           |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/game-engine/src/games/forehead/` | `domain/cards` 词库和稳定 ID，`deal` 发牌，`turn` 轮转，`visibility` 投影，`result` 排名与事实，`engine` 统一决定和事件，独立状态及视图编解码器 | 平台房间命令、身份解析、随机、completion v2。只通过该游戏的 `public` 入口公开允许跨包的协议、目录和纯函数。随机材料、答案映射、未裁剪状态不进入 Web 视图 |
-| `packages/api-worker/src/games/forehead/`  | `schemas` 建房及命令白名单，`effects` 校验和分派，`dbSchema` 及 `publicUserStats` 统计读写                                                      | `defineWorkerGameModule`、现有网关、房间事务及匹配结算。禁止额外 HTTP 发牌接口、按游戏自建 socket、房间定时轮询                                          |
-| `packages/web/src/games/forehead/`         | 模块入口、配置和玩法贡献，`room/` 下的房间适配、舞台、牌阵、身份区、结果、复盘、失败文案，`services/` 战绩映射和本地图片索引                    | `RoomEntryBoundary`、`useReadyRoomSession`、`RoomShell`。业务 UI 归游戏，共享入口通过 `games/catalog.ts` 和 `games/clientModules.tsx` 等规定组合点注册   |
-| `platform/`、`product/`、Web 共享房间层    | 通用菜单和资料动作扩展、注册能力、奖励表与历史接口接线                                                                                          | 共用模块无 `forehead` 玩法分支。注册表可声明游戏，行为由模块注入。跨游戏禁止直接 import                                                                  |
+| 所属目录                                   | 拟增内容                                                                                                                                      | 必须复用的边界                                                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/game-engine/src/games/forehead/` | `domain/cards` 词库和稳定 ID，`deal` 发牌，`turn` 轮转，`visibility` 本地投影，`result` 排名与事实，`engine` 统一决定和事件，共享状态编解码器 | 平台房间命令、身份解析、随机、completion v2。只通过该游戏的 `public` 入口公开允许跨包的协议、目录和纯函数。随机材料、答案映射、未裁剪状态不进入组件    |
+| `packages/api-worker/src/games/forehead/`  | `schemas` 建房及命令白名单，`effects` 校验和分派，`dbSchema` 及 `publicUserStats` 统计读写                                                    | `defineWorkerGameModule`、现有网关、房间事务及匹配结算。禁止额外 HTTP 发牌接口、按游戏自建 socket、房间定时轮询                                        |
+| `packages/web/src/games/forehead/`         | 模块入口、配置和玩法贡献，`room/` 下的房间适配、舞台、牌阵、身份区、结果、复盘、失败文案，`services/` 战绩映射和本地图片索引                  | `RoomEntryBoundary`、`useReadyRoomSession`、`RoomShell`。业务 UI 归游戏，共享入口通过 `games/catalog.ts` 和 `games/clientModules.tsx` 等规定组合点注册 |
+| `platform/`、`product/`、Web 共享房间层    | 通用菜单和资料动作扩展、注册能力、奖励表与历史接口接线                                                                                        | 共用模块无 `forehead` 玩法分支。注册表可声明游戏，行为由模块注入。跨游戏禁止直接 import                                                                |
 
 ### 4.1 能力和脚手架
 
@@ -186,7 +186,7 @@ corepack pnpm new-game forehead --name 猜猜我是谁 --subtitle 看别人的�
 | 房间状态与舞台 | [RoomShell](../packages/web/src/features/room/components/RoomShell.tsx)、[RoomStageHud](../packages/web/src/features/room/components/RoomStageHud.tsx)、[RoomTaskFrame](../packages/web/src/features/room/components/RoomTaskFrame.tsx) | HUD 用纯 builder 构建，共享名单由 `RoomSeatDataSource`、`groupRoomStageRoster` 提供。舞台无外壳行动区，`hostTask` 为空，玩家操作只放任务区。规则、名单、菜单各用原入口                        |
 | 房主跳过       | [RoomAction](../packages/web/src/features/room/model/RoomAction.ts)、[hostManagementActions](../packages/web/src/features/room/model/hostManagementActions.ts)                                                                          | `stageMenuRole` 除 `abort` 外增加通用的 `skipTurn`，由 `buildSkipTurnAction` 构造，`buildRoomMenu`、确认、可用性及契约测试已补齐。房主的重新开始仍用原有中止构造器。不能把跳过伪装成中止      |
 | 资料卡移出     | [useRoomProfileController](../packages/web/src/features/room/controllers/useRoomProfileController.ts)、[executeProfileKick](../packages/web/src/features/room/model/executeProfileKick.ts)                                              | 大厅保留 `room.seat.kick`。为舞台名单项提供可选打开资料动作，在现有资料卡能力中注入当前阶段的目标校验、确认文案和执行回调。终局沿用资料入口。无能力的其他游戏保持原限制，不能全局放开大厅命令 |
-| 按人投影       | [一眼成对](../packages/game-engine/src/games/spotmatch/domain/visibility.ts)、画里有话和解码战的独立视图模式                                                                                                                            | 复用 `perViewer` 与 `viewCodec` 协议。对照它们的重连、交互忙碌和测试场景，游戏秘密仅由本游戏投影                                                                                              |
+| 本地投影       | [一眼成对](../packages/game-engine/src/games/spotmatch/domain/visibility.ts)、画里有话和解码战的展示模型                                                                                                                                | 复用共享快照与本地派生机制，覆盖重连、换席和繁忙状态                                                                                                                                          |
 | 卡片与排除     | `ChoiceCard`、`Pressable`、[useScopedDraft](../packages/web/src/features/room/hooks/useScopedDraft.ts)                                                                                                                                  | 整理与猜测对同一张牌的点击含义不同，采用已有按压原语及自定义图面，复用焦点、触控与草稿机制                                                                                                    |
 | 机器人         | [useBotTakeover](../packages/web/src/features/room/controllers/useBotTakeover.ts)、[resolveActingSeat](../packages/game-engine/src/platform/room/actingSeat.ts)                                                                         | 复用代控入口、退出和权限闸门。增加仅本游戏需要的保护投影                                                                                                                                      |
 | 结果与复盘     | [RoomRanking](../packages/web/src/features/room/components/RoomRanking.tsx)、共享复盘                                                                                                                                                   | `rankByScore` 的降序与本游戏不符。引擎产生升序排名，复用展示组件。未上榜者单列，复盘和结果共享同一份事实                                                                                      |
@@ -237,7 +237,7 @@ corepack pnpm new-game forehead --name 猜猜我是谁 --subtitle 看别人的�
 ### 5.4 提交与竞争
 
 - 使用 [实时链路](realtime-link-redesign.md) 第 4.6 节的普通房间命令。回合能被跳过，管理和实时行动均无需跨刷新持久重放。服务端仍使用幂等回执和结算 outbox。不得为 HTTP、WebSocket 写两套判定。
-- DO 按房间串行处理。验证当前状态和作用域后，应用决定，在现有 SQLite 事务中提交状态、回执和必要效果，提交后逐人投影。相同命令 ID 重试走既有回执机制，不重做逻辑，不把旧私牌复送给失权者。不同 ID 的重复动作仍要过领域约束。
+- DO 按房间串行处理。验证当前状态和作用域后，应用决定，在现有 SQLite 事务中提交状态、回执和必要效果，提交后广播共享快照。相同命令 ID 重试保留原裁决并附当前状态。不同 ID 的重复动作仍要过领域约束。
 - 猜、本轮不猜与房主跳过并发，只有先到的能结束该回合，后到的按旧回合拒绝，不会多记 💩。猜中后移出保留成绩，移出先到则拒绝猜测。若前一动作已终局，旧 playing 移出或重开不得默默改按 ended 执行。
 - 认输与移出绑定局、阶段和目标，独立于其他人行动。若目标已不符合命令前提则拒绝。重开后 phase 改变，下一次开局 gameSequence 再增加。对局间不得复用临时选牌、旧弹框、草稿或失效命令。
 
@@ -245,7 +245,7 @@ corepack pnpm new-game forehead --name 猜猜我是谁 --subtitle 看别人的�
 
 ### 6.1 从允许字段构造投影
 
-`projectStateForUser(state, userId)` 通过实时名单和冻结参赛者的双重匹配决定权限。投影从空对象按白名单构建。权威 `stateCodec` 只在服务端使用，`viewCodec` 单独解析可下发联合。禁止对权威对象展开后再删字段，也不能依赖 Web 遮挡答案。
+客户端用严格的 `stateCodec` 解码完整共享快照，再调用 `projectForeheadStateForUser(state, userId)`，通过实时名单和冻结参赛者的双重匹配决定展示。投影从空对象按白名单构建，不能依赖 CSS 遮挡答案。下表只约束界面模型，不约束同房玩家可读取的网络数据。
 
 | 投影片段     | 可含数据                                                                         | 不得包含                                                        |
 | ------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -328,7 +328,7 @@ D1 复用既有对局和奖励表。通过生成器及迁移约束注册 `game_t
 | 1. 基线       | 对照 [new-game 注册清单](../.agents/skills/new-game/references/registration-checklist.md)，核对脚手架、生成报告、八项能力、分类和生产开关。登记同类游戏可复用行为 | 同一游戏仅注册一次，生产默认不展示。生成报告保留，标清新增共享能力                                              |
 | 2. 牌库和资源 | 以第 10 节生成静态类型目录、Web 本地资源映射、出处及许可。引擎只认 ID 和词名                                                                                      | 三包完整、三包之间也无重名，跨端 ID 一致。缺图有降级，缺词不能半开局                                            |
 | 3. 规则与视图 | 严格状态和命令、发牌、纯状态推进、投影和终局事实                                                                                                                  | 先在引擎测试完整跑通两人、八人、多人移出和代控，再接网络                                                        |
-| 4. 房间服务   | 注册 Worker 模块与命令、回执、广播、重连、撤权及测试席                                                                                                            | 用实际序列化结果验证权限。共享房间协议和其他游戏不回退                                                          |
+| 4. 房间服务   | 注册 Worker 模块与命令、回执、广播、重连、撤权及测试席                                                                                                            | 验证共享帧一致、用户界面有别及服务端操作权限                                                                    |
 | 5. 客户端     | 先实现共享菜单与资料能力，再实现大厅、舞台、牌格、身份区、确认、终局和复盘                                                                                        | 真实组件和预览复用 HUD builder、命令和投影。通过 `previewGames`、`createPreviewRoomLink` 接入场景，无独立假规则 |
 | 6. 持久结算   | 本地 D1、v2、历史、统计、奖励、资料页和账号合并                                                                                                                   | 重试、重复投递、跨日、游客与测试局有可核查的数据库结果                                                          |
 | 7. 发布前     | 完成生成报告、各契约、资源体积、UI 场景和生产配置复核                                                                                                             | 测试入口就绪。生产启用另行安排，保留禁用目录入口的回退办法                                                      |

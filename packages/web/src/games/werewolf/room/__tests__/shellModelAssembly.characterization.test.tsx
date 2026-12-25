@@ -184,6 +184,7 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
           rules: { isSheriffElectionEnabled: true },
           sheriffElection: {
             phase: 'registration',
+            decisionSerial: 1,
             registeredSeats: [],
             withdrawnSeats: [],
             completedRounds: [],
