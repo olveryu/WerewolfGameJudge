@@ -23,8 +23,8 @@ export const avalonCreateConfigSchema: z.ZodType<AvalonConfig> = avalonConfigSch
 const avalonPublicCommandOptions = definePublicCommandOptions<AvalonPublicCommand>()([
   ...ROOM_PUBLIC_COMMAND_SCHEMAS,
   z.strictObject({ type: z.literal('avalon.config.update'), config: avalonConfigSchema }),
-  z.strictObject({ type: z.literal('avalon.roles.assign') }),
-  z.strictObject({ type: z.literal('avalon.game.begin') }),
+  z.strictObject({ type: z.literal('avalon.roles.assign'), gameSequence: z.int().nonnegative() }),
+  z.strictObject({ type: z.literal('avalon.game.begin'), gameSequence: z.int().nonnegative() }),
   z.strictObject({
     type: z.literal('avalon.game.restart'),
     gameSequence: z.number().int().nonnegative(),
@@ -47,7 +47,10 @@ const avalonPublicCommandOptions = definePublicCommandOptions<AvalonPublicComman
     type: z.literal('avalon.role.viewed'),
     gameSequence: z.number().int().nonnegative(),
   }),
-  z.strictObject({ type: z.literal('avalon.bots.markAllBotsViewed') }),
+  z.strictObject({
+    type: z.literal('avalon.bots.markAllBotsViewed'),
+    gameSequence: z.int().nonnegative(),
+  }),
   z.strictObject({ type: z.literal('avalon.bots.markAllBotsGroupConfirmed') }),
   z.strictObject({
     type: z.literal('avalon.audio.ack'),

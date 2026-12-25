@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { projectForeheadStateForUser } from '../domain/visibility';
-import { FOREHEAD_VIEW_CODEC } from '../state/codec';
 import { parseForeheadState } from '../state/parseState';
 import type { ForeheadMatch, ForeheadResult, ForeheadState } from '../state/types';
 import { createTable, startTable } from './table';
@@ -182,32 +181,18 @@ describe('Forehead state parser', () => {
   });
 });
 
-describe('Forehead view parser', () => {
-  it('refuses an authoritative state, extra fields and a panel that contradicts the board', () => {
+describe('Forehead shared snapshots', () => {
+  it('requires a complete deal, not the local panel containing only the viewer’s choices', () => {
     const table = startTable();
     table.passTo(1);
     table.miss();
-    const view = projectForeheadStateForUser(table.state, 'u1');
-    expect(FOREHEAD_VIEW_CODEC.parse(clone(view))).toEqual(clone(view));
-    expect(() => FOREHEAD_VIEW_CODEC.parse(clone(table.state))).toThrow();
+    const view = projectForeheadStateForUser(parseForeheadState(clone(table.state)), 'u1');
+    expect(() => parseForeheadState(clone(view))).toThrow();
     if (view.phase.kind !== 'playing' || view.phase.self.kind !== 'active') {
       throw new Error('Not a guessing view');
     }
-    const { phase } = view;
-    const { self } = phase;
-    if (self.kind !== 'active') throw new Error('Not a guessing view');
-    for (const broken of [
-      { ...self, answerId: self.candidateIds[0] },
-      { ...self, wrongIds: ['A99'] },
-      { ...self, wrongIds: [self.others[0]!.cardId] },
-      { ...self, others: [{ seat: 1, cardId: self.others[0]!.cardId }] },
-      { ...self, others: [{ seat: 7, cardId: self.others[0]!.cardId }] },
-      { ...self, others: [{ seat: 0, cardId: self.candidateIds[0]! }] },
-      { ...self, candidateIds: self.candidateIds.slice(1) },
-    ]) {
-      expect(() =>
-        FOREHEAD_VIEW_CODEC.parse(clone({ ...view, phase: { ...phase, self: broken } })),
-      ).toThrow();
-    }
+    expect(view.phase.self).not.toHaveProperty('answerId');
+    expect(view.phase.self.wrongIds).toHaveLength(1);
+    expect(view.phase.self.others.some(({ seat }) => seat === 1)).toBe(false);
   });
 });

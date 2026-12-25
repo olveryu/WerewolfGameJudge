@@ -38,7 +38,7 @@ export {
   type PictionaryPublicStats,
   pictionaryPublicStatsSchema,
 } from './publicStats';
-export { PICTIONARY_STATE_CODEC, PICTIONARY_VIEW_CODEC } from './state/codec';
+export { PICTIONARY_STATE_CODEC } from './state/codec';
 export { parsePictionaryState } from './state/parseState';
 export {
   getPictionaryReplayDuration,

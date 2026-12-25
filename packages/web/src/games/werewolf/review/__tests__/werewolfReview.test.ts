@@ -9,10 +9,12 @@ import {
   GameStatus,
   getWerewolfNightReview,
 } from '@game-judge/game-engine/games/werewolf/public';
+import { projectWerewolfStateForUser } from '@game-judge/game-engine/games/werewolf/public';
 
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewDocument } from '@/features/room/review/types';
 import { makeSettledNightState } from '@/test-utils/werewolfNightReview';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 
 import { toWerewolfReviewDocument } from '../toWerewolfReviewDocument';
 import { werewolfReview } from '../werewolfReview';
@@ -35,7 +37,13 @@ function seatedViewer(seat: number): RoomViewer {
 }
 
 function resolveFor(state: GameState, viewer: RoomViewer) {
-  return werewolfReview.resolve({ state, viewer, roomCode: ROOM_CODE });
+  return werewolfReview.resolve({
+    state: viewer.isHost
+      ? projectWerewolfStateForUser(state, state.hostUserId)
+      : werewolfSeatView(state, viewer.seat),
+    viewer,
+    roomCode: ROOM_CODE,
+  });
 }
 
 /** The document the contribution hands over: the builder over the engine's review. */

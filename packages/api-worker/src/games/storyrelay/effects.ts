@@ -10,7 +10,7 @@ import {
 import { publishGameRewards } from '../../features/account/settleGameRewards';
 import { handleRelayWordDeal } from '../../platform/gameModules/relayWords';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { storyRelayStatsSettlement } from './publicUserStats';
 
 type StoryRelaySettleDueEffect = Extract<StoryRelayEffect, { type: 'storyrelay.settle.due' }>;
@@ -53,10 +53,11 @@ const handleStoryRelaySettleDueEffect = createSettleDueHandler<
 /** Deliver one validated Story Relay effect. */
 export async function handleStoryRelayEffect(
   effect: StoryRelayEffect,
-  context: WorkerEffectContext<StoryRelayState, StoryRelayInternalCommand>,
+  context: WorkerEffectDelivery<StoryRelayState, StoryRelayInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'storyrelay.words.deal':
+      if (context.state === null) return;
       return handleRelayWordDeal(effect.payload, context, {
         dealt: (words): StoryRelayInternalCommand => ({
           type: 'storyrelay.words.dealt',
@@ -74,6 +75,7 @@ export async function handleStoryRelayEffect(
       );
       return;
     case 'storyrelay.settle.due':
+      if (context.state === null) return;
       await handleStoryRelaySettleDueEffect(effect, context);
       return;
   }

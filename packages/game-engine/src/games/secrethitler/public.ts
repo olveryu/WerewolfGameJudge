@@ -90,3 +90,8 @@ export {
   type SecrethitlerVoteMode,
   type SecrethitlerWinner,
 } from './state/types';
+export {
+  projectSecrethitlerStateForUser,
+  type SecrethitlerView,
+  selectSecrethitlerViewModel,
+} from './state/view';

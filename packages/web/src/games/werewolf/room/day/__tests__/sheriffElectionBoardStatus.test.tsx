@@ -13,6 +13,7 @@ import {
 } from '@/games/werewolf/room/day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
 
@@ -130,6 +131,7 @@ describe('sheriff election board status registration secrecy', () => {
       rules: { isSheriffElectionEnabled: true },
       sheriffElection: {
         phase: 'registration',
+        decisionSerial: 1,
         registeredSeats: [1, 3, 5],
         withdrawnSeats: [],
         completedRounds: [],
@@ -143,7 +145,7 @@ describe('sheriff election board status registration secrecy', () => {
     ['unregistered player', false, 2],
   ])('shows the %s neither the registrant count nor the names', (_label, isHost, seat) => {
     const view = createSheriffElectionViewModel({
-      gameState: registrationState(),
+      gameState: werewolfSeatView(registrationState(), seat),
       effectiveSeat: seat,
       isHost,
     });

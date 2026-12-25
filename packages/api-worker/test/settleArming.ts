@@ -12,6 +12,7 @@ export async function checkSettleArming(
   state: BaseGameState<GameType>,
   rawEffect: unknown,
   mutations: Readonly<Record<string, string | number>>,
+  decisionId?: string,
 ) {
   const module = getWorkerGameModule(state.gameType);
   const effect = z
@@ -41,6 +42,7 @@ export async function checkSettleArming(
   expect(rename.state).not.toEqual(state);
   const retry = {
     type: `${state.gameType}.phase.retrySettle`,
+    ...(decisionId === undefined ? {} : { decisionId }),
     ...(state.gameType === 'pictionary' ? { roundId: payload.roundId } : {}),
     ...(state.gameType === 'pictionary' || state.gameType === 'storyrelay'
       ? { phaseRevision: payload.phaseRevision }

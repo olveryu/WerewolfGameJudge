@@ -19,10 +19,10 @@ export function createScaffoldNight(numberOfPlayers = 4) {
     session.send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seat === 0 ? 'host' : `u${seat}`);
   }
 //#cap identityViewing
-  session.send({ type: '__GAME_ID__.roles.assign' });
-  for (let seat = 0; seat < numberOfPlayers; seat += 1) session.send({ type: '__GAME_ID__.role.viewed' }, seat === 0 ? 'host' : `u${seat}`);
+  session.send({ type: '__GAME_ID__.roles.assign', gameSequence: session.state.gameSequence });
+  for (let seat = 0; seat < numberOfPlayers; seat += 1) session.send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, seat === 0 ? 'host' : `u${seat}`);
 //#end
-  session.send({ type: '__GAME_ID__.game.begin' });
+  session.send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
   return session;
 }
 

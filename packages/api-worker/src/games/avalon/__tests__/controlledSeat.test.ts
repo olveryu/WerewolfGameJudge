@@ -55,7 +55,13 @@ function nightState(): AvalonState {
     'seat-host',
   );
   const seated = commitState(seatedFirst, { type: 'room.seat.fillBots' }, HOST, null, 'fill-bots');
-  const dealt = commitState(seated, { type: 'avalon.roles.assign' }, HOST, null, 'start');
+  const dealt = commitState(
+    seated,
+    { type: 'avalon.roles.assign', gameSequence: 0 },
+    HOST,
+    null,
+    'start',
+  );
   const hostViewed = commitState(
     dealt,
     { type: 'avalon.role.viewed', gameSequence: dealt.gameSequence },
@@ -65,12 +71,18 @@ function nightState(): AvalonState {
   );
   const botsMarked = commitState(
     hostViewed,
-    { type: 'avalon.bots.markAllBotsViewed' },
+    { type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 },
     HOST,
     null,
     'mark-bots',
   );
-  const started = commitState(botsMarked, { type: 'avalon.game.begin' }, HOST, null, 'begin');
+  const started = commitState(
+    botsMarked,
+    { type: 'avalon.game.begin', gameSequence: 1 },
+    HOST,
+    null,
+    'begin',
+  );
   if (started.phase.kind !== 'night') throw new Error('Expected night phase');
   // 音频门控：先 ack 掉开局播报，否则 夜间查看会被"播报尚未结束"拦截，
   // 盖掉 controlledSeat 门控的测试目标。

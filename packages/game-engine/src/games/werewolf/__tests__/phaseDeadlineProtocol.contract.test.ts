@@ -5,9 +5,9 @@
  * the public expire command was deleted). There is no public expire
  * command at all; the scheduled `werewolf.settle.due` effect is the
  * sole expiry channel and dispatches the internal settleExpired
- * command on the system channel. Neither command carries a
- * revision; correctness rides on the worker's pinned-arming
- * staleness gate. The session below is the wolf-vote settle
+ * command on the system channel. Scheduled delivery uses the worker's
+ * pinned arming; manual retry carries the host's projected arming.
+ * The session below is the wolf-vote settle
  * countdown: every wolf has voted and the step deadline is armed,
  * so expiry advances the night step. Same-named scenario files
  * live in each switched game's __tests__.
@@ -30,6 +30,7 @@ import type { GameState } from '../domain/protocol/types';
 import { buildInitialGameState } from '../domain/state/buildInitialState';
 import { werewolfEngine } from '../engine';
 import { parseWerewolfState } from '../state/parseState';
+import { projectWerewolfStateForUser } from '../state/view';
 import { withTestNightState } from './nightStateFixture';
 
 const TEMPLATE: GameTemplate = {
@@ -143,6 +144,7 @@ describePhaseDeadlineProtocol({
  */
 describe('werewolf.phase.retrySettle (host self-rescue)', () => {
   let state: GameState;
+  let decisionId: string;
   let commandNumber = 0;
   const userContext = (
     userId: string,
@@ -163,11 +165,17 @@ describe('werewolf.phase.retrySettle (host self-rescue)', () => {
     return decision;
   };
   const retry = (userId: string, controlledSeat: number | null, nowMs: number) =>
-    attempt({ type: 'werewolf.phase.retrySettle' }, userContext(userId, controlledSeat, nowMs));
+    attempt(
+      { type: 'werewolf.phase.retrySettle', decisionId },
+      userContext(userId, controlledSeat, nowMs),
+    );
   const hasAdvanced = () => state.nightState?.slice.current?.stepId !== 'wolfKill';
 
   beforeEach(() => {
     state = armedWolfVoteState();
+    const id = projectWerewolfStateForUser(state, 'host').display.retryDecisionId;
+    if (!id) throw new Error('Expected host retry for the armed wolf vote');
+    decisionId = id;
     commandNumber = 0;
   });
 

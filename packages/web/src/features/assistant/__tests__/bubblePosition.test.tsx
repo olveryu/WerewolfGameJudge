@@ -3,11 +3,14 @@
  * 「我的小助手，不需要被限制，永远不会被挤开。我想放哪里就哪里。」). The real overlay and the real
  * action zone render together; nothing but the safe area bounds the bubble.
  */
-import type { AvalonState } from '@game-judge/game-engine/games/avalon/public';
 import {
-  type GameState,
+  type AvalonView,
+  projectAvalonStateForUser,
+} from '@game-judge/game-engine/games/avalon/public';
+import {
   GameStatus,
   type WerewolfPublicCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -31,7 +34,7 @@ import { playAvalonTestGame } from '@/test-utils/avalonState';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { seatSource } from '@/test-utils/roomSeat';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 
 const USER = 'host-1';
 const WIDTH = 390;
@@ -74,30 +77,30 @@ function Zone({ model }: { readonly model: RoomActionZoneModel }) {
 }
 
 function werewolfSession(roomId: string) {
-  return createFakeRoomLink<GameState, WerewolfPublicCommand>(
-    readyLinkSnapshot<GameState>(testIdentity('werewolf', { userId: USER, roomId }), {
+  return createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+    readyLinkSnapshot<WerewolfView>(testIdentity('werewolf', { userId: USER, roomId }), {
       gameType: 'werewolf',
       revision: 1,
-      state: buildWerewolfTestState({
-        status: GameStatus.Ongoing,
-        templateRoles: ['witch'],
-        roster: { 0: { seat: 0, userId: USER, profile: { displayName: '我' } } },
-        players: { 0: { seat: 0, role: 'witch' } },
-      }),
+      state: buildWerewolfTestView(
+        {
+          status: GameStatus.Ongoing,
+          templateRoles: ['witch'],
+          roster: { 0: { seat: 0, userId: USER, profile: { displayName: '我' } } },
+          players: { 0: { seat: 0, role: 'witch' } },
+        },
+        USER,
+      ),
     }),
   );
 }
 
 function avalonSession() {
-  return createFakeRoomLink<AvalonState, object>(
-    readyLinkSnapshot<AvalonState>(
-      testIdentity('avalon', { userId: USER, roomId: 'room-avalon' }),
-      {
-        gameType: 'avalon',
-        revision: 1,
-        state: playAvalonTestGame(0),
-      },
-    ),
+  return createFakeRoomLink<AvalonView, object>(
+    readyLinkSnapshot<AvalonView>(testIdentity('avalon', { userId: USER, roomId: 'room-avalon' }), {
+      gameType: 'avalon',
+      revision: 1,
+      state: projectAvalonStateForUser(playAvalonTestGame(0), USER),
+    }),
   );
 }
 
@@ -197,12 +200,15 @@ it('keeps the bubble after leaving a seat without carrying the private draft int
     session.publishRoom({
       gameType: 'werewolf',
       revision: 2,
-      state: buildWerewolfTestState({
-        status: GameStatus.Unseated,
-        templateRoles: ['witch'],
-        roster: {},
-        players: {},
-      }),
+      state: buildWerewolfTestView(
+        {
+          status: GameStatus.Unseated,
+          templateRoles: ['witch'],
+          roster: {},
+          players: {},
+        },
+        USER,
+      ),
     }),
   );
   expect(screen.queryByRole('dialog')).toBeNull();

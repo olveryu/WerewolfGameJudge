@@ -5,6 +5,7 @@
  * - the MVP picker never survives a new deal.
  */
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
+import { projectWerewolfStateForUser } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 
@@ -33,6 +34,7 @@ function endedState(overrides: Partial<GameState> = {}): GameState {
     status: GameStatus.Ended,
     roleRevealRandomNonce: 'nonce-1',
     startingParticipants: [{ userId: 'u1', seat: 0 }],
+    players: { 0: { seat: 0, role: 'villager' } },
     roster: { 0: { seat: 0, userId: 'u1', profile: { displayName: '甲' } } },
     ...overrides,
   });
@@ -42,7 +44,12 @@ function renderFlow(state: GameState) {
   const submit = vi.fn<WerewolfSubmit>(async () => true);
   const audio = createAudio();
   const view = renderHook(
-    (props: { state: GameState }) => useWerewolfHostFlow({ state: props.state, submit, audio }),
+    (props: { state: GameState }) =>
+      useWerewolfHostFlow({
+        state: projectWerewolfStateForUser(props.state, props.state.hostUserId),
+        submit,
+        audio,
+      }),
     { initialProps: { state } },
   );
   return { ...view, submit, audio };
@@ -53,7 +60,7 @@ describe('useWerewolfHostFlow', () => {
 
   it('submits game start without preparing audio in the host command', async () => {
     const { result, submit, audio } = renderFlow(
-      buildWerewolfTestState({ status: GameStatus.Assigned }),
+      buildWerewolfTestState({ status: GameStatus.Assigned, gameSequence: 3 }),
     );
     expect(result.current.hostControlConfirmations.startGame).toEqual({
       title: '开始游戏？',
@@ -62,7 +69,7 @@ describe('useWerewolfHostFlow', () => {
     await act(async () => result.current.onHostControl('startGame', HOST_ACTION_KEYS.startGame));
     expect(submit).toHaveBeenCalledWith(
       '开始游戏',
-      { type: 'werewolf.game.begin' },
+      { type: 'werewolf.game.begin', gameSequence: 3 },
       {
         actionKey: 'start-game',
       },

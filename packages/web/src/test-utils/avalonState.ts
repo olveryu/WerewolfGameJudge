@@ -9,9 +9,11 @@ import {
   type AvalonNightStep,
   type AvalonPublicCommand,
   type AvalonState,
+  type AvalonView,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
   isAvalonEvilRole,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
@@ -137,11 +139,11 @@ export function playAvalonTestGame(
   for (const seat of seats) {
     asSeat({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seat);
   }
-  asSeat({ type: 'avalon.roles.assign' }, 0);
+  asSeat({ type: 'avalon.roles.assign', gameSequence: read().gameSequence }, 0);
   if (failedQuests === 'viewing') return read();
   for (const seat of seats)
     asSeat({ type: 'avalon.role.viewed', gameSequence: read().gameSequence }, seat);
-  asSeat({ type: 'avalon.game.begin' }, 0);
+  asSeat({ type: 'avalon.game.begin', gameSequence: read().gameSequence }, 0);
   ackAudio();
   for (let step = nightStep(); step !== null; step = nightStep()) {
     for (const seat of getAvalonNightParticipants(read().roles, step)) {
@@ -235,8 +237,11 @@ export function playAvalonTestGame(
   return read();
 }
 
-export const AVALON_REVIEW_ROUNDS: ReviewTestRounds<AvalonState> = {
-  lobby: () => buildAvalonTestState(),
-  ended: () => playAvalonTestGame(3),
-  nextRound: (ended) => ({ ...ended, gameSequence: ended.gameSequence + 1 }),
+export const AVALON_REVIEW_ROUNDS: ReviewTestRounds<AvalonView> = {
+  lobby: () => projectAvalonStateForUser(buildAvalonTestState(), HOST_USER_ID),
+  ended: () => projectAvalonStateForUser(playAvalonTestGame(3), HOST_USER_ID),
+  nextRound: (ended) => {
+    const next = { ...ended, gameSequence: ended.gameSequence + 1 };
+    return { ...next, actionId: avalonActionId(next) };
+  },
 };

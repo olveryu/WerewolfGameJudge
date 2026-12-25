@@ -1,15 +1,17 @@
 /** 猜猜我是谁 client module, on the shared room infrastructure. */
 import {
   FOREHEAD_CONFIG_SCHEMA,
-  FOREHEAD_VIEW_CODEC,
+  FOREHEAD_STATE_CODEC,
   type ForeheadCommand,
   type ForeheadView,
   getForeheadUserSeat,
+  projectForeheadStateForUser,
 } from '@game-judge/game-engine/games/forehead/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { foreheadAssistant } from './assistant';
 import { FOREHEAD_THEME_PICTURES } from './components/foreheadThemePictures';
@@ -56,7 +58,7 @@ export const createForeheadClientModule = defineClientGameModule<
   gameType: 'forehead',
   assistant: foreheadAssistant,
   home: foreheadHome.mode,
-  stateCodec: FOREHEAD_VIEW_CODEC,
+  stateCodec: roomViewDecoder(FOREHEAD_STATE_CODEC, projectForeheadStateForUser),
   navigation: foreheadGameNavigation,
   RoomScreen: ForeheadRoomScreen,
   config: defineForeheadConfig,

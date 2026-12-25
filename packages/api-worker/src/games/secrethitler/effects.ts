@@ -14,7 +14,7 @@ import {
   publishGameRewards,
 } from '../../features/account/settleGameRewards';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { secrethitlerStatsSettlement } from './publicUserStats';
 
 const gameCompletedEffectSchema = z.strictObject({
@@ -68,7 +68,7 @@ const handleSettleDue = createSettleDueHandler<
  */
 export async function handleSecrethitlerEffect(
   effect: SecrethitlerEffect,
-  context: WorkerEffectContext<SecrethitlerState, SecrethitlerInternalCommand>,
+  context: WorkerEffectDelivery<SecrethitlerState, SecrethitlerInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'secrethitler.game.completed':
@@ -79,6 +79,7 @@ export async function handleSecrethitlerEffect(
       );
       return;
     case 'secrethitler.settle.due':
+      if (context.state === null) return;
       await handleSettleDue(effect, context);
       return;
   }

@@ -35,7 +35,7 @@ function game(humanCount: number) {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
   }
   if (humanCount < 5) send({ type: 'room.seat.fillBots' });
-  send({ type: 'secrethitler.roles.assign' });
+  send({ type: 'secrethitler.roles.assign', gameSequence: session.state.gameSequence });
   return { session, send, seatUser };
 }
 
@@ -63,13 +63,19 @@ describeIdentityViewingProtocol({
         }
       },
       markAllBotsViewed: () => {
-        send({ type: 'secrethitler.bots.markAllBotsViewed' });
+        send({
+          type: 'secrethitler.bots.markAllBotsViewed',
+          gameSequence: session.state.gameSequence,
+        });
       },
       isCheckpointOpen: () => {
         // The checkpoint is the host's begin gate: probe it with a
         // non-mutating decide so the shared scenarios can ask at any
         // point without starting the game.
-        const decision = session.decide({ type: 'secrethitler.game.begin' }, 'host');
+        const decision = session.decide(
+          { type: 'secrethitler.game.begin', gameSequence: session.state.gameSequence },
+          'host',
+        );
         return decision.kind === 'commit';
       },
     };
@@ -97,7 +103,7 @@ describe('Identity Viewing Protocol — secrethitler confirm through the shared 
       }
     }
     send({ type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence }, 'host');
-    send({ type: 'secrethitler.game.begin' });
+    send({ type: 'secrethitler.game.begin', gameSequence: session.state.gameSequence });
     // The opening narration holds the table; the repeat confirmation is checked once it has played.
     send({ type: 'secrethitler.audio.ack', audioBatchId: session.state.audioBatchId });
     const decision = session.decide(
@@ -112,11 +118,34 @@ describe('Identity Viewing Protocol — secrethitler confirm through the shared 
     const { session, send, seatUser } = game(3);
     const previous = session.state.gameSequence;
     send({ type: 'secrethitler.game.restart', gameSequence: previous, wasEnded: false });
-    send({ type: 'secrethitler.roles.assign' });
+    const stale = { kind: 'reject', reason: SECRETHITLER_REASONS.phase };
+    expect(session.decide({ type: 'secrethitler.roles.assign', gameSequence: 0 }, 'host')).toEqual(
+      stale,
+    );
+    send({ type: 'secrethitler.roles.assign', gameSequence: session.state.gameSequence });
     const decision = session.decide(
       { type: 'secrethitler.role.viewed', gameSequence: previous },
       seatUser(1),
     );
     expect(decision).toEqual({ kind: 'reject', reason: SECRETHITLER_REASONS.phase });
+    expect(
+      session.decide(
+        { type: 'secrethitler.bots.markAllBotsViewed', gameSequence: previous },
+        'host',
+      ),
+    ).toEqual(stale);
+    expect(session.state.roleViewedSeats).toEqual([]);
+    for (const seat of [0, 1, 2])
+      send(
+        { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
+        seatUser(seat),
+      );
+    send({ type: 'secrethitler.bots.markAllBotsViewed', gameSequence: session.state.gameSequence });
+    expect(
+      session.decide({ type: 'secrethitler.game.begin', gameSequence: previous }, 'host'),
+    ).toEqual(stale);
+    expect(session.state.isAudioPlaying).toBe(false);
+    send({ type: 'secrethitler.game.begin', gameSequence: session.state.gameSequence });
+    expect(session.state.phase.kind).toBe('night');
   });
 });

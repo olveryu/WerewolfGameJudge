@@ -7,7 +7,7 @@ import { createSeededRng } from '../../../platform/random';
 import type { ForeheadCommand } from '../commands/types';
 import { projectForeheadStateForUser } from '../domain/visibility';
 import { foreheadEngine } from '../engine';
-import { FOREHEAD_VIEW_CODEC } from '../state/codec';
+import { FOREHEAD_STATE_CODEC } from '../state/codec';
 import { parseForeheadState } from '../state/parseState';
 import {
   DEFAULT_FOREHEAD_CONFIG,
@@ -28,12 +28,10 @@ export function endedResult(state: ForeheadState): ForeheadResult {
   return state.phase.result;
 }
 
-/** The view exactly as a client decodes it from the wire. */
+/** Derive the same local display as a client receiving the shared snapshot. */
 export function viewFor(state: ForeheadState, userId: string): ForeheadView {
-  const wire = JSON.stringify(projectForeheadStateForUser(state, userId));
-  const decoded = FOREHEAD_VIEW_CODEC.parse(JSON.parse(wire));
-  expect(JSON.stringify(decoded)).toBe(wire);
-  return decoded;
+  const decoded = FOREHEAD_STATE_CODEC.parse(JSON.parse(JSON.stringify(state)));
+  return projectForeheadStateForUser(decoded, userId);
 }
 
 /** Runs a deal, which draws from the platform's secure source, on a repeatable sequence. */

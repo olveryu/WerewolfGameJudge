@@ -213,9 +213,14 @@ export function createAssignedEngineGame(
       { userId: seat === 0 ? HOST_USER_ID : `player_${seat}`, controlledSeat: null },
     );
   }
-  dispatchOrThrow({ type: 'werewolf.roles.assign' }, 'assign roles', undefined, {
-    randomSeed: ROLE_ASSIGNMENT_SEED,
-  });
+  dispatchOrThrow(
+    { type: 'werewolf.roles.assign', gameSequence: state.gameSequence },
+    'assign roles',
+    undefined,
+    {
+      randomSeed: ROLE_ASSIGNMENT_SEED,
+    },
+  );
   desiredSeatRoles?.forEach((role, seat) => {
     if (state.players[seat]?.role !== role) {
       throw new Error(`[FAIL-FAST] Production role assignment did not satisfy seat ${seat}`);
@@ -239,7 +244,10 @@ export function createEngineGame(
       `view role at seat ${seat}`,
     );
   }
-  game.dispatchAsHostOrThrow({ type: 'werewolf.game.begin' }, 'start night');
+  game.dispatchAsHostOrThrow(
+    { type: 'werewolf.game.begin', gameSequence: game.getGameState().gameSequence },
+    'start night',
+  );
   game.acknowledgePendingAudioOrThrow('complete initial night audio');
   return game;
 }

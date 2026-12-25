@@ -60,7 +60,11 @@ function assignedState(): GameState {
     user('guest'),
   );
   state = evolveCommitted(state, { type: 'room.seat.fillBots' }, user('host'));
-  state = evolveCommitted(state, { type: 'werewolf.roles.assign' }, user('host'));
+  state = evolveCommitted(
+    state,
+    { type: 'werewolf.roles.assign', gameSequence: state.gameSequence },
+    user('host'),
+  );
   return state;
 }
 

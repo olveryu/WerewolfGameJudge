@@ -64,16 +64,34 @@ function choices(
  * room's key group (frozen at `flight`). */
 function Zone({
   model,
+  task,
   flight = IDLE_KEY_GROUP_FLIGHT,
 }: {
   readonly model: RoomActionZoneModel;
+  readonly task?: { scope: string; ready: boolean; report: () => void };
   readonly flight?: KeyGroupFlight;
 }) {
   const group = testKeyGroup(flight);
-  const { zone, pressKey } = useRoomActionZone(model, group);
+  const tasks = task
+    ? [
+        {
+          ...task,
+          entry: 'zone' as const,
+          zoneIds: ['player:推进'],
+          canSelect: task.ready,
+          commands: [],
+          begin: () => task.scope,
+          isCurrent: () => true,
+          canView: true,
+          isViewCurrent: () => true,
+        },
+      ]
+    : [];
+  const { zone, pressKey } = useRoomActionZone(model, group, tasks);
   return (
     <KeyGroupProvider group={group}>
       <RoomActionZone
+        tasks={tasks}
         seats={seatSource([seatViewModel(0), seatViewModel(1, { isBot: true }), seatViewModel(2)])}
         zone={zone}
         onKeyPress={pressKey}
@@ -95,8 +113,12 @@ describe('RoomActionZone', () => {
   });
 
   it('renders nothing while the game asks nothing of the viewer', () => {
-    const { container } = render(<Zone model={{ kind: 'absent' }} />);
+    const report = vi.fn();
+    const { container } = render(
+      <Zone model={{ kind: 'absent' }} task={{ scope: 'hidden', ready: true, report }} />,
+    );
     expect(container).toBeEmptyDOMElement();
+    expect(report).not.toHaveBeenCalled();
   });
 
   it('announces the turn, the step and the seat hint above the keys, and runs a key at once', () => {
@@ -209,6 +231,43 @@ describe('RoomActionZone', () => {
     fireEvent.click(confirm);
     expect(press).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: '分配角色' })).toBeInTheDocument();
+  });
+
+  it('rearms a same-key question in a new decision and records only the first guarded tap', () => {
+    const report = vi.fn();
+    const model = choices([zoneKey('推进', { confirmation: { title: '推进？' } })]);
+    const { rerender } = render(
+      <Zone model={model} task={{ scope: 'first', ready: true, report }} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '推进' }));
+    act(() => {
+      vi.advanceTimersByTime(ZONE_CONFIRM_ARM_DELAY_MS);
+    });
+    rerender(<Zone model={model} task={{ scope: 'runoff', ready: true, report }} />);
+    expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '推进' }));
+    const answer = screen.getByRole('button', { name: '确定' });
+    act(() => {
+      vi.advanceTimersByTime(ZONE_CONFIRM_ARM_DELAY_MS - 1);
+    });
+    fireEvent.click(answer);
+    fireEvent.click(answer);
+    expect(press).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    fireEvent.click(answer);
+    expect(press).toHaveBeenCalledOnce();
+    expect(report.mock.calls.flat()).toEqual([
+      'mounted',
+      'confirm',
+      'armed',
+      'mounted',
+      'confirm',
+      'guarded',
+      'armed',
+      'mounted',
+    ]);
   });
 
   it('returns to the choices on cancel and names a destructive confirm key after its action', () => {

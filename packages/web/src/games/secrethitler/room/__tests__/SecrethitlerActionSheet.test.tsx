@@ -14,10 +14,13 @@ import {
 import type { ReactElement } from 'react';
 
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
+import type { ReadyRoomSubmitOptions } from '@/features/room/controllers/useReadyRoomSession';
+import { taskSubmit, useRoomTasks } from '@/features/room/hooks/useRoomTasks';
 import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
 import { assertRoomKeyKind, pressKeySpec, pressRoomKey, testKeyGroup } from '@/test-utils/keyGroup';
 import {
   buildSecrethitlerPhaseStates,
+  secrethitlerTestScreen,
   sendSecrethitlerSeatCommand,
 } from '@/test-utils/secrethitlerState';
 import { alertStore, dismissAlert } from '@/utils/alert';
@@ -28,7 +31,9 @@ import {
   secrethitlerPolicyLiberalImage,
 } from '../../assets/secrethitlerPolicyImages';
 import { useSecrethitlerNightInteraction } from '../hooks/useSecrethitlerNightInteraction';
+import { useSecrethitlerPrivateActions } from '../hooks/useSecrethitlerRoomState';
 import { SecrethitlerActionSheet } from '../SecrethitlerActionSheet';
+import { governmentTask } from '../secrethitlerPresentation';
 
 /** The room's key group as `RoomShell` provides it; a test moves it into flight and rerenders. */
 const roomFlight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
@@ -66,13 +71,117 @@ function fixture(phase: SecrethitlerState['phase']['kind']) {
 
 function props(state: SecrethitlerState, seat: number | null) {
   return {
-    state,
-    viewModel: getSecrethitlerViewModel(state, seat),
+    ...secrethitlerTestScreen(state, seat),
     controlledSeat: seat,
     submit: vi.fn(async () => true),
     closeAction: vi.fn(),
   };
 }
+
+it.each(['executive', 'election'] as const)(
+  'retires the %s task on the authoritative echo, for the president only',
+  async (kind) => {
+    const state = fixture(kind);
+    const send = vi
+      .fn<
+        (
+          _label: string,
+          _command: { type: string },
+          _options: ReadyRoomSubmitOptions,
+        ) => Promise<boolean>
+      >()
+      .mockRejectedValueOnce(new Error('private-power'))
+      .mockResolvedValue(true);
+    const { phase } = state;
+    if (phase.kind !== 'executive' && phase.kind !== 'election')
+      throw new Error('expected president');
+    const seat = phase.presidentSeat;
+    const other = props(state, (seat + 1) % state.config.numberOfPlayers);
+    expect(governmentTask(other.state, other.viewModel)).toBeNull();
+    const { result, rerender } = renderHook(
+      (current: SecrethitlerState) => {
+        const input = props(current, seat);
+        const tasks = useRoomTasks(
+          {
+            roomId: 'room',
+            roomCode: '1234',
+            gameType: 'secrethitler',
+            revision: 1,
+            viewer: { seat, isHost: false, userId: 'president' },
+            controlledSeat: null,
+            commands: testKeyGroup(),
+            connection: { status: { kind: 'live' }, pendingDurableCount: 0, onRetryNow: vi.fn() },
+          },
+          [governmentTask(input.state, input.viewModel)],
+        );
+        const submit = taskSubmit(send, tasks);
+        const controls = useSecrethitlerPrivateActions(
+          input.state,
+          submit,
+          input.viewModel,
+          seat,
+          tasks.find((task) => task.entry === 'seat'),
+        );
+        return { task: tasks[0]!, controls };
+      },
+      { initialProps: state },
+    );
+    const first = result.current.task;
+    expect(first.entry).toBe(kind === 'executive' ? 'seat' : 'zone');
+    const id = first.begin();
+    expect(id).toBeTruthy();
+    rerender({ ...state });
+    expect(result.current.task.begin()).toBe(id);
+    const actionId = secrethitlerActionId(state);
+    const target = state.livingSeats.find(
+      (candidate) => candidate !== seat && !state.investigatedSeats.includes(candidate),
+    )!;
+    if (kind === 'executive') {
+      act(() => {
+        result.current.controls.handleSeatTap(target);
+      });
+      const question = result.current.controls.zone.interaction;
+      if (question?.kind !== 'confirm' || !question.confirmKey.submit)
+        throw new Error('missing power');
+      const confirm = question.confirmKey.submit;
+      await act(async () => {
+        await confirm.action();
+      });
+      expect(result.current.controls.zone.interaction?.kind).toBe('confirm');
+      await act(async () => {
+        await confirm.action();
+      });
+      expect(result.current.controls.zone.interaction).toBeNull();
+      expect(send.mock.calls.map(([, command, options]) => [command, options.taskId])).toEqual(
+        Array(2).fill([
+          { type: 'secrethitler.action.investigate', actionId, targetSeatId: target },
+          id,
+        ]),
+      );
+    }
+    const next = sendSecrethitlerSeatCommand(
+      state,
+      seat,
+      phase.kind === 'executive'
+        ? {
+            type: 'secrethitler.action.investigate',
+            actionId,
+            targetSeatId: target,
+          }
+        : {
+            type: 'secrethitler.government.preselect',
+            actionId,
+            chancellorSeatId: getSecrethitlerViewModel(state, seat).eligibleChancellorSeats[0]!,
+          },
+    );
+    rerender(next);
+    expect(first.isCurrent()).toBe(false);
+    expect(result.current.task.entry).toBe(kind === 'executive' ? 'result' : 'zone');
+    expect(result.current.task.begin()).not.toBe(id);
+    const spectator = props(next, null);
+    expect(governmentTask(spectator.state, spectator.viewModel)).toBeNull();
+  },
+);
 
 it('preselects an eligible chancellor and explains why the president cannot be selected', async () => {
   const state = fixture('election');
@@ -223,8 +332,7 @@ it('views first-night information through the shared confirmation and acknowledg
   const submit = vi.fn(async () => true);
   const { result } = renderHook(() =>
     useSecrethitlerNightInteraction({
-      state,
-      viewModel: getSecrethitlerViewModel(state, seat),
+      ...secrethitlerTestScreen(state, seat),
       userId: 'player',
       roomId: 'room',
       effectiveSeat: seat,
@@ -232,7 +340,7 @@ it('views first-night information through the shared confirmation and acknowledg
       submit,
       narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: false },
       commands: testKeyGroup(),
-      hasPendingDurable: false,
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
     }),
   );
   const viewAction = result.current.actions[0];
@@ -520,8 +628,7 @@ describe('first-night portrait for the host controlling a seat', () => {
     const seat = Number(seatKey);
     return renderHook(() =>
       useSecrethitlerNightInteraction({
-        state,
-        viewModel: getSecrethitlerViewModel(state, seat),
+        ...secrethitlerTestScreen(state, seat),
         userId: 'host',
         roomId: 'room',
         effectiveSeat: seat,
@@ -529,7 +636,7 @@ describe('first-night portrait for the host controlling a seat', () => {
         submit: vi.fn(async () => true),
         narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: false },
         commands: testKeyGroup(),
-        hasPendingDurable: false,
+        connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
       }),
     );
   }

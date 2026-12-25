@@ -4,7 +4,6 @@ import { projectToolboxStateForUser } from '../domain/visibility';
 import { toolboxEngine } from '../engine';
 import { parseToolboxState } from '../state/parseState';
 import { DEFAULT_TOOLBOX_CONFIG, type ToolboxConfig, type ToolboxState } from '../state/types';
-import { parseToolboxView } from '../state/view';
 
 const IDENTITY = {
   identities: [
@@ -254,28 +253,21 @@ describe('toolbox independent tools', () => {
     expect(game.state.dice).toBeNull();
   });
 
-  it('projects only the viewer’s hand and cup and validates the projected shape', () => {
+  it('derives only the viewer’s hand and cup from the same shared state', () => {
     const game = session();
     game.send(JOIN, 'a');
     game.send({ type: 'toolbox.session.begin', configVersion: 0 });
     game.send(JOIN, 'late');
     const hostDice = dice(game.state, 'host');
     game.send({ type: 'toolbox.dice.roll', instanceId: hostDice.instanceId, cupVersion: 0 });
-    const host = parseToolboxView(
-      JSON.parse(JSON.stringify(projectToolboxStateForUser(game.state, 'host'))),
-    );
-    const other = parseToolboxView(
-      JSON.parse(JSON.stringify(projectToolboxStateForUser(game.state, 'a'))),
-    );
-    const late = parseToolboxView(
-      JSON.parse(JSON.stringify(projectToolboxStateForUser(game.state, 'late'))),
-    );
+    const host = projectToolboxStateForUser(game.state, 'host');
+    const other = projectToolboxStateForUser(game.state, 'a');
+    const late = projectToolboxStateForUser(game.state, 'late');
     expect(host.dice?.cup.stage).toBe('rolled');
     expect(other.dice?.cup.stage).toBe('unrolled');
     expect(late.phase).toMatchObject({ participation: { kind: 'spectator' } });
     expect(late.dice?.cup.stage).toBe('unrolled');
     expect(JSON.stringify(late)).not.toContain('identityIndexes');
     expect(JSON.stringify(late)).not.toContain('"remaining"');
-    expect(() => parseToolboxView({ ...host, dice: null })).toThrow(/dice/);
   });
 });

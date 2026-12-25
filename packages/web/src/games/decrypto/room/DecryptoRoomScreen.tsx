@@ -64,10 +64,10 @@ export function DecryptoRoomScreen(props: DecryptoRoomScreenProps) {
 function DecryptoRoomContent(
   props: DecryptoRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useDecryptoRoomState(props);
+  const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useDecryptoRoomState({ ...props, readingInformation: information !== null });
   const config = screen.state.config;
   const isLobby = screen.state.phase.kind === 'lobby';
-  const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   const settings = createDecryptoRoomSummarySettings(config);

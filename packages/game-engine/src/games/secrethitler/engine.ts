@@ -290,12 +290,15 @@ function decideCommand(
     case 'secrethitler.config.update':
       return decideSecrethitlerRoom(state, command, context);
     case 'secrethitler.roles.assign':
+      if (command.gameSequence !== state.gameSequence) return reject(SECRETHITLER_REASONS.phase);
       return startGame(state, context);
     case 'secrethitler.game.begin':
+      if (command.gameSequence !== state.gameSequence) return reject(SECRETHITLER_REASONS.phase);
       return beginGame(state, context);
     case 'secrethitler.game.restart':
       return restartGame(state, command, context);
     case 'secrethitler.bots.markAllBotsViewed':
+      if (command.gameSequence !== state.gameSequence) return reject(SECRETHITLER_REASONS.phase);
       return markAllBotsViewed(state, context);
     case 'secrethitler.bots.markAllBotsGroupConfirmed':
       return markAllBotsGroupConfirmed(state, context);

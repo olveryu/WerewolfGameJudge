@@ -21,25 +21,47 @@ import { getPictionaryRoomCommandFailureMessage } from './pictionaryRoomCommandF
 
 /** A reservation alone never counts as a submission. The PNG receipt confirms the entry. */
 export async function submitPictionaryDrawing(
-  step: ReadyRoomStep<PictionaryPublicCommand>,
+  step: ReadyRoomStep<PictionaryPublicCommand, PictionaryState>,
   session: PictionaryRoomSession,
   state: PictionaryState,
   seat: number,
   controlledSeat: number | null,
   drawing: DrawingDraft,
 ): Promise<boolean> {
-  const png = await renderPictionaryDrawing(drawing.elements);
+  let reservation: PictionaryState['reservations'][number] | undefined;
   const reserved = await step(
     '预留画作',
     createPictionaryCommand(state, { type: 'pictionary.drawing.reserve' }, seat),
-    { controlledSeat },
+    {
+      controlledSeat,
+      onCommitted: (receipt) => {
+        if (receipt.roundId !== state.roundId || receipt.stepIndex !== state.stepIndex)
+          throw new Error('Pictionary drawing reservation receipt belongs to a different task');
+        reservation = receipt.reservations.find((item) => item.authorSeat === seat);
+      },
+    },
   );
   if (!reserved) return false;
-  const current = session.getSnapshot().room?.state;
-  const reservation = current?.reservations.find((item) => item.authorSeat === seat);
-  if (!reservation || current?.roundId !== state.roundId || current.stepIndex !== state.stepIndex)
-    throw new Error('Pictionary drawing reservation missing or outdated');
+  if (!reservation) throw new Error('Pictionary drawing reservation missing from receipt');
   const { submissionId, entryId, chainId } = reservation;
+  const stillReserved = () => {
+    const current = session.getSnapshot().room?.state;
+    return (
+      current?.phase === 'answering' &&
+      current.roundId === state.roundId &&
+      current.stepIndex === state.stepIndex &&
+      current.reservations.some(
+        (item) =>
+          item.authorSeat === seat &&
+          item.submissionId === submissionId &&
+          item.entryId === entryId &&
+          item.chainId === chainId,
+      )
+    );
+  };
+  if (!stillReserved()) return false;
+  const png = await renderPictionaryDrawing(drawing.elements);
+  if (!stillReserved()) return false;
   const { signal } = new AbortController();
   try {
     await uploadPictionaryReplay(
@@ -56,6 +78,7 @@ export async function submitPictionaryDrawing(
       error,
     );
   }
+  if (!stillReserved()) return false;
   const result = await pictionaryMediaTransport.uploadDrawing(
     state.roomCode,
     submissionId,

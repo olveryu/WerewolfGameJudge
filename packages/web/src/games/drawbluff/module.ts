@@ -1,15 +1,17 @@
 /** 画里有话 client module, on the shared room infrastructure. */
 import {
   DRAWBLUFF_CONFIG_SCHEMA,
-  DRAWBLUFF_VIEW_CODEC,
+  DRAWBLUFF_STATE_CODEC,
   type DrawbluffCommand,
   type DrawbluffView,
   getDrawbluffUserSeat,
+  projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { drawbluffAssistant } from './assistant';
 import { drawbluffHome } from './home';
@@ -45,7 +47,7 @@ export const createDrawbluffClientModule = defineClientGameModule<
   gameType: 'drawbluff',
   assistant: drawbluffAssistant,
   home: drawbluffHome.mode,
-  stateCodec: DRAWBLUFF_VIEW_CODEC,
+  stateCodec: roomViewDecoder(DRAWBLUFF_STATE_CODEC, projectDrawbluffStateForUser),
   navigation: drawbluffGameNavigation,
   RoomScreen: DrawbluffRoomScreen,
   config: defineDrawbluffConfig,

@@ -9,14 +9,17 @@
  */
 
 import {
+  decodeDrawingDelta,
   DEFAULT_DRAWGUESS_CONFIG,
   DRAWGUESS_STATE_CODEC,
   type DrawGuessInternalCommand,
   type DrawGuessPublicCommand,
   type DrawGuessState,
   type DrawGuessWordChoice,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
+import { parseIncrementalFrame } from '@game-judge/game-engine/platform/realtime/protocol';
 import { runInDurableObject, SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { SignJWT } from 'jose';
@@ -24,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import { openRoomViewer } from '../../../../test/roomViewer';
 import { checkSettleArming } from '../../../../test/settleArming';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, InitializeRoomResult } from '../../../platform/room/types';
@@ -244,6 +248,90 @@ async function makeRowDue(
   });
 }
 
+function playerToken(userId: string) {
+  const now = Math.floor(Date.now() / 1000);
+  return new SignJWT({ sub: userId, ver: 0, iat: now, exp: now + 3600 })
+    .setProtectedHeader({ alg: 'HS256' })
+    .sign(new TextEncoder().encode('e2e-test-jwt-secret-do-not-use-in-production'));
+}
+
+it('delivers only committed changes and revision receipts, then replays without rebroadcast', async ({
+  onTestFinished,
+}) => {
+  const stub = getStub();
+  const armed = await armedWordSelectRoom(stub);
+  await send(stub, HOST, {
+    type: 'drawguess.word.choose',
+    word: '大熊猫',
+    turnIndex: 0,
+    phaseRevision: armed.phaseRevision,
+  });
+  const room = roomIdentity(stub);
+  const drawer = await openRoomViewer(room, await playerToken(HOST), DRAWGUESS_STATE_CODEC);
+  onTestFinished(drawer.close);
+  const viewer = await openRoomViewer(room, await playerToken('u2'), DRAWGUESS_STATE_CODEC);
+  onTestFinished(viewer.close);
+  let baseline = await drawer.sync();
+  expect(await viewer.sync()).toEqual(baseline);
+  const window = { turnIndex: 0, phaseRevision: baseline.state.phaseRevision };
+  const stroke = {
+    type: 'drawguess.stroke.add',
+    ...window,
+    stroke: {
+      kind: 'brush',
+      id: 's1',
+      color: '#ff0000',
+      width: 5,
+      authorSeat: 0,
+      points: [{ x: 0.5, y: 0.6 }],
+    },
+  };
+  const next = async () => {
+    const raw = await drawer.nextWire();
+    expect(await viewer.nextWire()).toEqual(raw);
+    const update = parseIncrementalFrame(raw, room.roomId, 'drawguess');
+    if (update?.type !== 'STATE_UPDATE') throw new Error('Expected incremental broadcast');
+    expect(update.baseRevision).toBe(baseline.revision);
+    const merged = decodeDrawingDelta(update.delta)(baseline.state);
+    if (!merged) throw new Error('Mismatched drawing');
+    baseline = { ...baseline, state: merged, revision: update.revision };
+    expect(await stub.getSnapshot(room)).toEqual(baseline);
+    return update;
+  };
+  const receipt = async (commandId: string) => {
+    const frame = parseIncrementalFrame(await drawer.nextWire(), room.roomId, 'drawguess');
+    expect(frame).toMatchObject({
+      type: 'COMMAND_RESULT',
+      commandId,
+      revision: baseline.revision,
+      decision: { kind: 'success' },
+    });
+  };
+  drawer.send('stroke-1', stroke);
+  await next();
+  await receipt('stroke-1');
+  await send(stub, 'u1', { type: 'drawguess.guess.submit', text: '大熊猫', ...window });
+  const guess = await next();
+  expect(JSON.stringify(guess)).not.toContain('points');
+  expect(projectDrawGuessStateForUser(baseline.state, 'u2').phase).toMatchObject({
+    word: null,
+    guessLog: [{ text: null }],
+  });
+  drawer.send('stroke-1', stroke);
+  await receipt('stroke-1');
+  drawer.send('undo', { type: 'drawguess.stroke.undo', ...window });
+  await next();
+  await receipt('undo');
+  drawer.send('redo', stroke);
+  await next();
+  await receipt('redo');
+  drawer.send('clear', { type: 'drawguess.stroke.clear', ...window });
+  await next();
+  await receipt('clear');
+  expect(await viewer.sync()).toEqual(baseline);
+  expect(baseline.state.phase).toMatchObject({ strokes: [] });
+});
+
 describe('DrawGuess scheduled settle (Durable Object)', () => {
   it('parks the settle effect at the deadline and settles wordSelect on alarm', async () => {
     const stub = getStub();
@@ -332,15 +420,7 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
     const drawing = await readState(stub);
     if (drawing.phase.kind !== 'drawing') throw new Error('Expected drawing phase');
     const senderSeat = drawing.phase.drawerSeat === 1 ? 2 : 1;
-    const now = Math.floor(Date.now() / 1000);
-    const token = await new SignJWT({
-      sub: seatUser(senderSeat),
-      ver: 0,
-      iat: now,
-      exp: now + 3600,
-    })
-      .setProtectedHeader({ alg: 'HS256' })
-      .sign(new TextEncoder().encode('e2e-test-jwt-secret-do-not-use-in-production'));
+    const token = await playerToken(seatUser(senderSeat));
     const info = vi.spyOn(console, 'info');
     onTestFinished(() => info.mockRestore());
     const response = await SELF.fetch('https://test.local/room/command', {
@@ -361,9 +441,13 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
     });
     expect(response.status).toBe(200);
     const result = parseRoomCommandResult(await response.json(), DRAWGUESS_STATE_CODEC);
-    expect(result.kind).toBe('committed');
+    if (result.kind !== 'committed') throw new Error(result.reason);
     const updated = await readState(stub);
     if (updated.phase.kind !== 'drawing') throw new Error('Expected drawing phase');
+    expect(result.snapshot.state).toEqual(updated);
+    expect(updated.phase.word).toBe(CHOICES[0].word);
+    const sender = projectDrawGuessStateForUser(result.snapshot.state, seatUser(senderSeat));
+    expect(sender.phase).toMatchObject({ kind: 'drawing', word: null });
     expect(updated.phase.reactionsBySeat[senderSeat]).toBe('flower');
     expect(JSON.stringify(info.mock.calls)).not.toMatch(/room command decided|room state delivery/);
   });

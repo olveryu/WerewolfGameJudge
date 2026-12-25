@@ -184,7 +184,7 @@ describe('offline game preview', () => {
     const listener = vi.fn();
     hostLink.subscribe(listener);
     const result = await hostLink.dispatch(
-      { type: 'secrethitler.roles.assign' },
+      { type: 'secrethitler.roles.assign', gameSequence: 0 },
       { controlledSeat: null, label: '分配角色', durable: false },
     );
     expect(result.kind).toBe('committed');
@@ -198,7 +198,7 @@ describe('offline game preview', () => {
       project: (state) => state,
     });
     const rejected = await playerLink.dispatch(
-      { type: 'secrethitler.roles.assign' },
+      { type: 'secrethitler.roles.assign', gameSequence: 0 },
       { controlledSeat: null, label: '分配角色', durable: false },
     );
     expect(rejected.kind).toBe('rejected');

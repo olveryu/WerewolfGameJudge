@@ -196,6 +196,35 @@ export class EffectOutbox {
       .toArray().length;
   }
 
+  /** Expire only positively identified room-local work, including interrupted and failed rows. */
+  expireRoomActions(
+    gameType: GameType,
+    expires: (effect: PendingOutboxEffect) => boolean,
+    nowMs: number,
+  ): number {
+    return this.#storage.transactionSync(() => {
+      const rows = this.#sql
+        .exec<RawOutboxEffect>(
+          "SELECT * FROM effect_outbox WHERE scope = 'game' AND game_type = ?",
+          gameType,
+        )
+        .toArray();
+      let count = 0;
+      for (const row of rows) {
+        const effect = parseOutboxEffect(row);
+        if (!expires(effect)) continue;
+        this.#sql.exec(
+          "UPDATE effect_replays SET status = 'failed', completed_at = ?, last_error = 'Room expired' WHERE effect_id = ? AND status = 'pending'",
+          nowMs,
+          effect.id,
+        );
+        this.#sql.exec('DELETE FROM effect_outbox WHERE id = ? RETURNING id', effect.id).one();
+        count++;
+      }
+      return count;
+    });
+  }
+
   markSucceeded(effectId: string, nowMs: number): void {
     this.#storage.transactionSync(() => {
       this.#sql.exec(

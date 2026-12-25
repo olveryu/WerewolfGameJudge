@@ -2,8 +2,9 @@
 
 import {
   getStoryRelayUserSeat,
+  projectStoryRelayStateForUser,
   STORY_RELAY_CONFIG_SCHEMA,
-  STORY_RELAY_VIEW_CODEC,
+  STORY_RELAY_STATE_CODEC,
   type StoryRelayCommand,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
@@ -11,6 +12,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { isRelayFieldVisible } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { storyrelayAssistant } from './assistant';
 import { storyRelayHome } from './home';
@@ -31,7 +33,7 @@ export const createStoryRelayClientModule = defineClientGameModule<
   gameType: 'storyrelay',
   assistant: storyrelayAssistant,
   home: storyRelayHome.mode,
-  stateCodec: STORY_RELAY_VIEW_CODEC,
+  stateCodec: roomViewDecoder(STORY_RELAY_STATE_CODEC, projectStoryRelayStateForUser),
   navigation: storyRelayGameNavigation,
   RoomScreen: StoryRelayRoomScreen,
   config: (define) =>

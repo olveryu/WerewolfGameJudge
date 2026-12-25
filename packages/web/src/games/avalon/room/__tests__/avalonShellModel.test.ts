@@ -12,8 +12,8 @@ import {
   type AvalonState,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
-  getAvalonViewModel,
   hasViewedNightStep,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { act, renderHook } from '@testing-library/react';
 
@@ -150,7 +150,7 @@ const share = {
   shareImage: vi.fn(async () => undefined),
 };
 
-function baseInput(state: AvalonState): AvalonRoomShellModelInput {
+function baseInput(state: AvalonState, userId = 'host'): AvalonRoomShellModelInput {
   return {
     roomCode: '1234',
     commands: testKeyGroup(),
@@ -165,7 +165,7 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
       pendingDurableCount: 0,
       onRetryNow: vi.fn(),
     },
-    state,
+    state: projectAvalonStateForUser(state, userId),
     revision: 7,
     controlledSeat: null,
     seatsVisuallyDisabled: false,
@@ -220,14 +220,14 @@ describe('createAvalonRoomShellModel', () => {
     const lobby = session(3);
     expect(createAvalonRoomShellModel(baseInput(lobby.state)).phase).toBe('lobby');
     const running = session(5);
-    running.send({ type: 'avalon.roles.assign' });
+    running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     expect(createAvalonRoomShellModel(baseInput(running.state)).phase).toBe('viewing');
   });
 
   it('exposes the night step on the shell model only during the night phase', () => {
     const running = session(5);
     expect(createAvalonRoomShellModel(baseInput(running.state)).step).toBeNull();
-    running.send({ type: 'avalon.roles.assign' });
+    running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     expect(createAvalonRoomShellModel(baseInput(running.state)).step).toBeNull();
     for (let seat = 0; seat < 5; seat += 1) {
       running.send(
@@ -235,7 +235,7 @@ describe('createAvalonRoomShellModel', () => {
         seat === 0 ? 'host' : `u${seat}`,
       );
     }
-    running.send({ type: 'avalon.game.begin' });
+    running.send({ type: 'avalon.game.begin', gameSequence: 1 });
     expect(running.state.phase.kind).toBe('night');
     expect(createAvalonRoomShellModel(baseInput(running.state)).step).toBe('evilReveal');
   });
@@ -243,7 +243,7 @@ describe('createAvalonRoomShellModel', () => {
   it('shows 等待房主分配角色 to a seated non-host in the lobby', () => {
     const { state } = session(5);
     const model = createAvalonRoomShellModel({
-      ...baseInput(state),
+      ...baseInput(state, 'u2'),
       viewer: { userId: 'u2', isHost: false, seat: 2 },
       effectiveSeat: 2,
     });
@@ -258,9 +258,9 @@ describe('createAvalonRoomShellModel', () => {
 
   it('hints an unviewed seated player to view their role during the viewing stage', () => {
     const running = session(5);
-    running.send({ type: 'avalon.roles.assign' });
+    running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     const input = {
-      ...baseInput(running.state),
+      ...baseInput(running.state, 'u2'),
       isLobby: false,
       viewer: { userId: 'u2', isHost: false, seat: 2 },
       effectiveSeat: 2,
@@ -273,7 +273,10 @@ describe('createAvalonRoomShellModel', () => {
     });
 
     running.send({ type: 'avalon.role.viewed', gameSequence: running.state.gameSequence }, 'u2');
-    const after = createAvalonRoomShellModel({ ...input, state: running.state });
+    const after = createAvalonRoomShellModel({
+      ...input,
+      state: projectAvalonStateForUser(running.state, 'u2'),
+    });
     expect(after.playerActions.message).toBeNull();
     expect(after.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
       standing: 'available',
@@ -282,7 +285,7 @@ describe('createAvalonRoomShellModel', () => {
 
   it('adds the always-on view-role action once the game is running', () => {
     const running = session(5);
-    running.send({ type: 'avalon.roles.assign' });
+    running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     const onViewRolePress = vi.fn();
     const model = createAvalonRoomShellModel({
       ...baseInput(running.state),
@@ -302,14 +305,14 @@ describe('createAvalonRoomShellModel', () => {
 
   it('holds the night step while audio plays and forwards it once the narration is acked', async () => {
     const running = session(5);
-    running.send({ type: 'avalon.roles.assign' });
+    running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     for (let seat = 0; seat < 5; seat += 1) {
       running.send(
         { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
         seat === 0 ? 'host' : `u${seat}`,
       );
     }
-    running.send({ type: 'avalon.game.begin' });
+    running.send({ type: 'avalon.game.begin', gameSequence: 1 });
     const evilSeat = evilSeats(running).find((seat) =>
       getAvalonNightParticipants(running.state.roles, 'evilReveal').includes(seat),
     );
@@ -325,7 +328,7 @@ describe('createAvalonRoomShellModel', () => {
     expect(running.state.isAudioPlaying).toBe(false);
     const { interaction, night, submit } = renderNightInteraction(running.state, evilSeat);
     const nightInput = {
-      ...baseInput(running.state),
+      ...baseInput(running.state, seatUser(evilSeat)),
       isLobby: false,
       viewer: {
         userId: seatUser(evilSeat),
@@ -350,7 +353,7 @@ describe('createAvalonRoomShellModel', () => {
       testID: TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY),
     });
     // The night step progress rides the bottom model during the night.
-    expect(during.playerActions.progress).toEqual(deriveAvalonBottomProgress(running.state));
+    expect(during.playerActions.progress).toEqual(deriveAvalonBottomProgress(nightInput.state));
     expect(during.playerActions.progress).not.toBeNull();
 
     // 先问 → 内容 → 知道了: the content keeps its step title and sentence,
@@ -384,7 +387,7 @@ describe('createAvalonRoomShellModel', () => {
     for (const state of [playing, running.state]) {
       for (const mySeat of [0, 1, null]) {
         const model = createAvalonRoomShellModel({
-          ...baseInput(state),
+          ...baseInput(state, mySeat === null ? 'spectator' : seatUser(mySeat)),
           isLobby: false,
           viewer: {
             userId: mySeat === null ? 'spectator' : seatUser(mySeat),
@@ -400,14 +403,14 @@ describe('createAvalonRoomShellModel', () => {
 
   it('rejects a night view sent while the narration is still queued', () => {
     const running = session(5);
-    running.send({ type: 'avalon.roles.assign' });
+    running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     for (let seat = 0; seat < 5; seat += 1) {
       running.send(
         { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
         seat === 0 ? 'host' : `u${seat}`,
       );
     }
-    running.send({ type: 'avalon.game.begin' });
+    running.send({ type: 'avalon.game.begin', gameSequence: 1 });
     // The opening narration is queued and playing; nobody has acked yet.
     expect(running.state.isAudioPlaying).toBe(true);
     const evilSeat = evilSeats(running).find((seat) =>
@@ -426,14 +429,14 @@ const seatUser = (seat: number) => (seat === 0 ? 'host' : `u${seat}`);
 /** Starts a five-human game and walks it through viewing + night into nominate. */
 function daytimeSession() {
   const running = session(5);
-  running.send({ type: 'avalon.roles.assign' });
+  running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < 5; seat += 1) {
     running.send(
       { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
       seatUser(seat),
     );
   }
-  running.send({ type: 'avalon.game.begin' });
+  running.send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (running.state.isAudioPlaying)
     running.send({ type: 'avalon.audio.ack', audioBatchId: running.state.audioBatchId }, 'host');
   for (const step of ['evilReveal', 'merlinReveal', 'percivalReveal'] as const) {
@@ -488,11 +491,11 @@ function ninePlayerDaytimeSession(): RunningSession {
   for (let seat = 0; seat < 9; seat += 1) {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
   }
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < 9; seat += 1) {
     send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
   }
-  send({ type: 'avalon.game.begin' });
+  send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (state.isAudioPlaying)
     send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId }, 'host');
   for (const step of ['evilReveal', 'merlinReveal', 'percivalReveal'] as const) {
@@ -534,7 +537,7 @@ function shellFor(
   overrides: Partial<AvalonRoomShellModelInput> = {},
 ) {
   const model = createAvalonRoomShellModel({
-    ...baseInput(running.state),
+    ...baseInput(running.state, seatUser(seat)),
     isLobby: false,
     viewer: { userId: seatUser(seat), isHost: seat === 0, seat },
     effectiveSeat: seat,
@@ -551,17 +554,18 @@ afterEach(() => {
 /** Renders the real night step hook for `seat` and returns its interaction. */
 function renderNightInteraction(state: AvalonState, seat: number) {
   const submit = vi.fn().mockResolvedValue(true);
+  const view = projectAvalonStateForUser(state, seatUser(seat));
   const { result } = renderHook(() =>
     useAvalonNightInteraction({
-      state,
-      viewModel: getAvalonViewModel(state, seat),
+      state: view,
+      viewModel: view,
       userId: seatUser(seat),
       roomId: 'room-1',
       effectiveSeat: seat,
       controlledSeat: null,
       submit,
       commands: testKeyGroup(),
-      hasPendingDurable: false,
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
       narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: false },
     }),
   );
@@ -898,14 +902,14 @@ function currentPhase(running: RunningSession): AvalonState['phase'] {
 /** Walks a five-human game into the first night step (evilReveal). */
 function nightSession() {
   const running = session(5);
-  running.send({ type: 'avalon.roles.assign' });
+  running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < 5; seat += 1) {
     running.send(
       { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
       seatUser(seat),
     );
   }
-  running.send({ type: 'avalon.game.begin' });
+  running.send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (running.state.isAudioPlaying)
     running.send({ type: 'avalon.audio.ack', audioBatchId: running.state.audioBatchId }, 'host');
   if (running.state.phase.kind !== 'night') throw new Error('expected night phase');

@@ -8,10 +8,16 @@ export type {
 } from './commands/types';
 export { DRAWGUESS_REASONS, type DrawGuessEffect } from './domain/decision';
 export { isValidGuessText } from './domain/rules';
-export { type DrawGuessViewModel, getDrawGuessViewModel } from './domain/visibility';
+export {
+  type DrawGuessView,
+  type DrawGuessViewModel,
+  getDrawGuessViewModel,
+  projectDrawGuessStateForUser,
+} from './domain/visibility';
 export {
   decideDrawGuessCommand,
   drawGuessEngine,
+  drawGuessHintDeadline,
   expiringPhaseDeadlineAt,
   getDrawGuessLifecycle,
 } from './engine';
@@ -24,6 +30,7 @@ export {
   parseDrawGuessPublicStats,
 } from './publicStats';
 export { DRAWGUESS_STATE_CODEC } from './state/codec';
+export { createDrawingDelta, decodeDrawingDelta } from './state/drawingDelta';
 export { parseDrawGuessState } from './state/parseState';
 export {
   DEFAULT_DRAWGUESS_CONFIG,

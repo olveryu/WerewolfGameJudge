@@ -70,6 +70,7 @@ function createSheriffElectionState(overrides: Partial<GameState> = {}): GameSta
     pendingAudioEffects: [],
     sheriffElection: {
       phase: 'firstVote',
+      decisionSerial: 3,
       registeredSeats: [0, 1],
       withdrawnSeats: [],
       completedRounds: [],
@@ -228,6 +229,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'registration',
+            decisionSerial: 1,
             registeredSeats: [0],
             withdrawnSeats: [0],
             completedRounds: [],
@@ -243,6 +245,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'runoffSpeech',
+            decisionSerial: 5,
             registeredSeats: [0, 1, 2],
             withdrawnSeats: [],
             completedRounds: [],
@@ -258,6 +261,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'candidateSpeech',
+            decisionSerial: 2,
             registeredSeats: [0, 1],
             withdrawnSeats: [],
             completedRounds: [],
@@ -275,6 +279,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'firstVote',
+            decisionSerial: 3,
             registeredSeats: [0, 1],
             withdrawnSeats: [],
             completedRounds: [],
@@ -290,6 +295,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'firstVote',
+            decisionSerial: 3,
             registeredSeats: [0, 1],
             withdrawnSeats: [],
             completedRounds: [],
@@ -308,6 +314,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'firstVote',
+            decisionSerial: 3,
             registeredSeats: [0, 1],
             withdrawnSeats: [],
             completedRounds: [],
@@ -324,6 +331,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'firstVote',
+            decisionSerial: 3,
             registeredSeats: [0, 1],
             withdrawnSeats: [],
             completedRounds: [],
@@ -343,6 +351,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'firstVote',
+            decisionSerial: 3,
             registeredSeats: [0, 1],
             withdrawnSeats: [1],
             completedRounds: [],
@@ -358,6 +367,7 @@ describe('assertWerewolfStateInvariants', () => {
         createSheriffElectionState({
           sheriffElection: {
             phase: 'runoffVote',
+            decisionSerial: 6,
             registeredSeats: [0, 1, 2],
             withdrawnSeats: [1],
             completedRounds: [],
@@ -377,6 +387,7 @@ describe('assertWerewolfStateInvariants', () => {
           status: GameStatus.Ended,
           sheriffElection: {
             phase: 'completed',
+            decisionSerial: 8,
             registeredSeats: [0, 1],
             withdrawnSeats: [1],
             completedRounds: [
@@ -403,6 +414,7 @@ describe('assertWerewolfStateInvariants', () => {
           status: GameStatus.Ended,
           sheriffElection: {
             phase: 'completed',
+            decisionSerial: 8,
             registeredSeats: [0, 1],
             withdrawnSeats: [],
             completedRounds: [

@@ -1,6 +1,8 @@
-import type {
-  SecrethitlerCommand,
-  SecrethitlerState,
+import {
+  projectSecrethitlerStateForUser,
+  type SecrethitlerCommand,
+  type SecrethitlerState,
+  type SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import type { AudioEffect } from '@game-judge/game-engine/platform/audio';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -90,8 +92,8 @@ describe('SecrethitlerAudioPlayer', () => {
       });
       const night = nights[0];
       if (night === undefined) throw new Error('Missing opening night');
-      const state = night;
-      const link = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
+      const state = projectSecrethitlerStateForUser(night, 'host');
+      const link = createFakeRoomLink<SecrethitlerView, SecrethitlerCommand>(
         readyLinkSnapshot(testIdentity('secrethitler'), createRoomSnapshot(state, 1)),
         async () =>
           successfulRoomCommand(
@@ -149,7 +151,7 @@ describe('SecrethitlerAudioPlayer', () => {
 
     it('requires the gesture for a quiet night re-entry before a later batch plays', async () => {
       const { audio, link, timeline, state } = createRecovery();
-      const quietNight: SecrethitlerState = {
+      const quietNight: SecrethitlerView = {
         ...state,
         pendingAudioEffects: [],
         isAudioPlaying: false,

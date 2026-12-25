@@ -14,6 +14,7 @@ import {
   isAvalonEvilRole,
   isBotSeat,
   parseAvalonState,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { KeyGroupFlight } from '@/components/keyPress';
@@ -56,7 +57,7 @@ const submit = vi.fn(async () => true);
 const releaseBot = vi.fn();
 function build(state: AvalonState, isSetup: boolean) {
   return createAvalonHostManagement({
-    state,
+    state: projectAvalonStateForUser(state, state.hostUserId),
     capabilities: capabilities(isSetup),
     controlledSeat: null,
     releaseBot,
@@ -143,17 +144,17 @@ function session() {
     },
     /** Starts without marking the bots, leaving their viewed records open. */
     startWithUnmarkedBots() {
-      send({ type: 'avalon.roles.assign' });
+      send({ type: 'avalon.roles.assign', gameSequence: 0 });
       send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence });
       ackAudio();
     },
     startToNominate() {
-      send({ type: 'avalon.roles.assign' });
+      send({ type: 'avalon.roles.assign', gameSequence: 0 });
       // Only the host is human: the host views, then marks the bots,
       // then begins the game into the night.
       send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence });
-      send({ type: 'avalon.bots.markAllBotsViewed' });
-      send({ type: 'avalon.game.begin' });
+      send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
+      send({ type: 'avalon.game.begin', gameSequence: 1 });
       ackAudio();
       while (state.phase.kind === 'night') {
         const participants = getAvalonNightParticipants(
@@ -241,7 +242,7 @@ describe('createAvalonHostManagement', () => {
     game.seatHost();
     game.fill();
     expect(build(game.state, true).pendingActionKeys).toEqual(['assign-roles']);
-    game.send({ type: 'avalon.roles.assign' });
+    game.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     expect(build(game.state, false).pendingActionKeys).toEqual([]);
     game.send({ type: 'avalon.role.viewed', gameSequence: game.state.gameSequence });
     const management = build(game.state, false);
@@ -354,7 +355,7 @@ describe('createAvalonHostManagement', () => {
       category: 'host',
     });
 
-    game.send({ type: 'avalon.bots.markAllBotsViewed' });
+    game.send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
     const after = build(game.state, false);
     expect(after?.actions.map((action) => action.key)).toEqual([
       'start-game',
@@ -432,7 +433,7 @@ describe('createAvalonHostManagement', () => {
         reason: '1/6 位玩家已查看身份，等待剩余玩家',
       });
 
-      game.send({ type: 'avalon.bots.markAllBotsViewed' });
+      game.send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
       const ready = hostTaskAction(build(game.state, false));
       assertRoomKeyKind(ready, 'ready');
     });
@@ -450,10 +451,10 @@ describe('createAvalonHostManagement', () => {
     const game = session();
     game.seatHost();
     game.fill();
-    game.send({ type: 'avalon.roles.assign' });
+    game.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     game.send({ type: 'avalon.role.viewed', gameSequence: game.state.gameSequence });
-    game.send({ type: 'avalon.bots.markAllBotsViewed' });
-    game.send({ type: 'avalon.game.begin' });
+    game.send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
+    game.send({ type: 'avalon.game.begin', gameSequence: 1 });
     // No ack: the first night step's narration is still playing. The
     // factory exit runs the shared audio playback lock, so whatever
     // actions the panel carries, none of them is enabled.
@@ -503,9 +504,9 @@ describe('createAvalonHostManagement', () => {
     submit.mockClear();
     const game = session();
     game.fill();
-    game.send({ type: 'avalon.roles.assign' });
-    game.send({ type: 'avalon.bots.markAllBotsViewed' });
-    game.send({ type: 'avalon.game.begin' });
+    game.send({ type: 'avalon.roles.assign', gameSequence: 0 });
+    game.send({ type: 'avalon.bots.markAllBotsViewed', gameSequence: 1 });
+    game.send({ type: 'avalon.game.begin', gameSequence: 1 });
     game.ackAudio();
     const action = build(game.state, false)?.actions.find(
       (entry) => entry.key === 'mark-bots-confirmed',

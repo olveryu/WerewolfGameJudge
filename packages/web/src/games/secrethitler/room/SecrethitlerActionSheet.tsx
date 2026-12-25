@@ -2,10 +2,7 @@ import type {
   SecrethitlerCommand,
   SecrethitlerVote,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import {
-  SECRETHITLER_POLICY_PEEK_COUNT,
-  secrethitlerActionId,
-} from '@game-judge/game-engine/games/secrethitler/public';
+import { SECRETHITLER_POLICY_PEEK_COUNT } from '@game-judge/game-engine/games/secrethitler/public';
 import type { ReactNode } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
@@ -58,11 +55,9 @@ export function SecrethitlerActionSheet({
     deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
     refreshIntervalMs: 100,
   });
-  const actionId = secrethitlerActionId(screen.state);
+  const { actionId } = screen.state;
   const { openingKey, isCurrentPicker } = usePickerLifetime(
-    open && screen.state.phase.kind === 'election'
-      ? secrethitlerActionScope(screen.state, view?.mySeat ?? null)
-      : null,
+    open ? secrethitlerActionScope(screen.state, view?.mySeat ?? null) : null,
   );
   if (view === null) return null;
   if (screen.state.phase.kind === 'night') return null;
@@ -139,7 +134,14 @@ export function SecrethitlerActionSheet({
   /** A room submit key: busy while its own command runs, held while another one does. */
   const commandKey = (key: string, label: string, command: SecrethitlerCommand): SubmitKey =>
     commandSubmitKey(key, label, async (actionKey) => {
-      if (await screen.submit(label, command, { controlledSeat: screen.controlledSeat, actionKey }))
+      if (!isCurrentPicker()) return;
+      if (
+        (await screen.submit(label, command, {
+          controlledSeat: screen.controlledSeat,
+          actionKey,
+        })) &&
+        isCurrentPicker()
+      )
         screen.closeAction();
     });
   /** A submit key whose press asks first; the confirmation's 确定 sends the command. */

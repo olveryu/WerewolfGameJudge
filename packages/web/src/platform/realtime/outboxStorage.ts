@@ -17,7 +17,7 @@ import {
   controlledSeatSchema,
   roomCommandPayloadSchema,
 } from '@game-judge/game-engine/platform/realtime/protocol';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   LEGACY_ROOM_COMMAND_OUTBOX_KEY,
@@ -25,6 +25,7 @@ import {
 } from '@/config/storageKeys';
 
 export interface DurableCommandRecord {
+  readonly taskId?: string;
   readonly roomCode: string;
   readonly roomId: string;
   readonly userId: string;
@@ -88,7 +89,10 @@ function requireWire<T>(schema: z.ZodType<T>, value: unknown, field: string): T 
 function parseRecord(value: unknown): DurableCommandRecord {
   if (!isRecord(value)) throw new InvalidRecord('Outbox record must be an object');
   const keys = Object.keys(value).sort().join(',');
-  if (keys !== 'command,commandId,controlledSeat,createdAtMs,label,roomCode,roomId,userId') {
+  if (
+    keys !== 'command,commandId,controlledSeat,createdAtMs,label,roomCode,roomId,userId' &&
+    keys !== 'command,commandId,controlledSeat,createdAtMs,label,roomCode,roomId,taskId,userId'
+  ) {
     throw new InvalidRecord('Outbox record has unexpected fields');
   }
   return {
@@ -99,6 +103,7 @@ function parseRecord(value: unknown): DurableCommandRecord {
     command: requireWire(roomCommandPayloadSchema, value.command, 'command'),
     controlledSeat: requireWire(controlledSeatSchema, value.controlledSeat, 'controlledSeat'),
     label: requireString(value.label, 'label'),
+    ...('taskId' in value ? { taskId: requireWire(z.uuidv4(), value.taskId, 'taskId') } : {}),
     createdAtMs: requireInteger(value.createdAtMs, 'createdAtMs'),
   };
 }

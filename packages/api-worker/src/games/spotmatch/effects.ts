@@ -12,7 +12,7 @@ import {
   gameCompletionPayloadSchema,
   publishGameRewards,
 } from '../../features/account/settleGameRewards';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { spotmatchStatsSettlement } from './publicUserStats';
 
 const gameCompletedEffectSchema = z.strictObject({
@@ -33,7 +33,7 @@ export const spotmatchEffectSchema: z.ZodType<SpotmatchEffect> = z.union([
  */
 export async function handleSpotmatchEffect(
   effect: SpotmatchEffect,
-  context: WorkerEffectContext<SpotmatchState, SpotmatchInternalCommand>,
+  context: WorkerEffectDelivery<SpotmatchState, SpotmatchInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'spotmatch.game.completed':

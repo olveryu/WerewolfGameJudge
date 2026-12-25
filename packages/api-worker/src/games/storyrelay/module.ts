@@ -2,9 +2,7 @@
 
 import {
   parseStoryRelayPublicStats,
-  projectStoryRelayStateForUser,
   STORY_RELAY_STATE_CODEC,
-  STORY_RELAY_VIEW_CODEC,
   storyRelayEngine,
 } from '@game-judge/game-engine/games/storyrelay/public';
 
@@ -24,15 +22,12 @@ export const storyRelayWorkerModule = defineWorkerGameModule({
   gameType: 'storyrelay',
   engine: storyRelayEngine,
   stateCodec: STORY_RELAY_STATE_CODEC,
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: STORY_RELAY_VIEW_CODEC,
-    projectStateForUser: projectStoryRelayStateForUser,
-  },
   createConfigSchema: storyRelayCreateConfigSchema,
   publicCommandSchema: storyRelayPublicCommandSchema,
   internalCommandSchema: storyRelayInternalCommandSchema,
   effectSchema: storyRelayEffectSchema,
+  isRoomOnlyEffect: (effect) =>
+    effect.type === 'storyrelay.words.deal' || effect.type === 'storyrelay.settle.due',
   parsePublicUserStats: parseStoryRelayPublicStats,
   getPublicUserStats: getStoryRelayPublicUserStats,
   httpRoutes: [storyrelayAssistantRoute],

@@ -26,6 +26,7 @@ function electionWith(
   overrides: Partial<SheriffElectionState> & { phase: SheriffElectionState['phase'] },
 ): SheriffElectionState {
   return {
+    decisionSerial: 1,
     registeredSeats: [],
     withdrawnSeats: [],
     completedRounds: [],
@@ -133,6 +134,7 @@ describe('getSheriffCandidateRecords', () => {
       getSheriffCandidateRecords(
         electionWith({
           phase: 'candidateSpeech',
+          decisionSerial: 2,
           registeredSeats: [2, 5, 7],
           withdrawnSeats: [7],
         }),
@@ -169,6 +171,7 @@ describe('getSheriffCandidateRecords', () => {
       getSheriffCandidateRecords(
         electionWith({
           phase: 'runoffSpeech',
+          decisionSerial: 5,
           registeredSeats: [2, 5, 9],
           withdrawnSeats: [9],
           candidateSeats: [2, 5],

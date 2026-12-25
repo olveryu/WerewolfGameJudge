@@ -85,12 +85,12 @@ function armedHarness(): __GAME_PASCAL__Harness {
     );
   }
 //#cap identityViewing
-  send({ type: '__GAME_ID__.roles.assign' }, asUser('host'));
+  send({ type: '__GAME_ID__.roles.assign', gameSequence: harness.state().gameSequence }, asUser('host'));
   for (let seat = 0; seat < 4; seat += 1) {
-    send({ type: '__GAME_ID__.role.viewed' }, asUser(seatUser(seat)));
+    send({ type: '__GAME_ID__.role.viewed', gameSequence: harness.state().gameSequence }, asUser(seatUser(seat)));
   }
 //#end
-  send({ type: '__GAME_ID__.game.begin' }, asUser('host'));
+  send({ type: '__GAME_ID__.game.begin', gameSequence: harness.state().gameSequence }, asUser('host'));
 //#cap sharedSteps
   finishScaffoldNight({
     get state() { return harness.state(); },

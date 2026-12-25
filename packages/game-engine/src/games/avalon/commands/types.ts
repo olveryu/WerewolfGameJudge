@@ -12,15 +12,15 @@ export type AvalonPublicCommand =
   | RoomSeatCommand<RoomSeatProfile>
   | RoomProfileUpdateCommand<RoomProfileUpdate>
   | { readonly type: 'avalon.config.update'; readonly config: AvalonConfig }
-  | { readonly type: 'avalon.roles.assign' }
-  | { readonly type: 'avalon.game.begin' }
+  | { readonly type: 'avalon.roles.assign'; readonly gameSequence: number }
+  | { readonly type: 'avalon.game.begin'; readonly gameSequence: number }
   | {
       readonly type: 'avalon.game.restart';
       readonly gameSequence: number;
       readonly wasEnded: boolean;
     }
   | { readonly type: 'avalon.role.viewed'; readonly gameSequence: number }
-  | { readonly type: 'avalon.bots.markAllBotsViewed' }
+  | { readonly type: 'avalon.bots.markAllBotsViewed'; readonly gameSequence: number }
   | { readonly type: 'avalon.bots.markAllBotsGroupConfirmed' }
   | {
       readonly type: 'avalon.step.submit';

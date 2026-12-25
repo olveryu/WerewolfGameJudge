@@ -5,7 +5,12 @@
  * document, and its close button dismisses it. States come from the real engine; the session is a fake link.
  */
 
-import type { AvalonPublicCommand, AvalonState } from '@game-judge/game-engine/games/avalon/public';
+import {
+  type AvalonPublicCommand,
+  type AvalonState,
+  type AvalonView,
+  projectAvalonStateForUser,
+} from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
@@ -51,9 +56,10 @@ const ROOM: RoomRecord<'avalon'> = {
 
 function renderRoom(state: AvalonState, viewerUserId: string) {
   authUser.id = viewerUserId;
-  const session = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
-    readyLinkSnapshot({ room: ROOM, userId: viewerUserId }, createRoomSnapshot(state, 1)),
-    async () => successfulRoomCommand(state),
+  const projection = projectAvalonStateForUser(state, viewerUserId);
+  const session = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
+    readyLinkSnapshot({ room: ROOM, userId: viewerUserId }, createRoomSnapshot(projection, 1)),
+    async () => successfulRoomCommand(projection),
   );
   return render(avalonRoomScreenElement(ROOM, session), { wrapper: AvalonRoomTestProviders });
 }

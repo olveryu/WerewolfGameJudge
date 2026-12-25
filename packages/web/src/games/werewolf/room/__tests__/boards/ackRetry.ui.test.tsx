@@ -1,4 +1,4 @@
-import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
+import type { WerewolfView } from '@game-judge/game-engine/games/werewolf/public';
 import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { act, waitFor } from '@testing-library/react';
 
@@ -51,7 +51,9 @@ describe('shared-step retry on transport failure', () => {
   it('retries a private-result acknowledgement from the same notice', async () => {
     const scenario = requireBoardNightScenario(scenarios, 'seerCheck', STEP_RESULT_ACK_ACTION_KEY);
     const { mock } = await mountBoardNightState(scenario.state, scenario.viewerSeat);
-    mock.dispatch.mockResolvedValueOnce(undeliveredRoomCommand<GameState>('network', 'result-ack'));
+    mock.dispatch.mockResolvedValueOnce(
+      undeliveredRoomCommand<WerewolfView>('network', 'result-ack'),
+    );
     await waitFor(() =>
       expect(harness.getLastEvent()?.title).toBe(scenario.presentation.pendingResult?.title),
     );
@@ -78,8 +80,8 @@ describe('shared-step retry on transport failure', () => {
     const scenario = requireBoardNightScenario(scenarios, 'seerCheck', 'seerCheck');
     const { mock, view } = await mountBoardNightState(scenario.state, scenario.viewerSeat);
     mock.dispatch
-      .mockResolvedValueOnce(undeliveredRoomCommand<GameState>('network', 'first'))
-      .mockResolvedValueOnce(rejectedRoomCommand<GameState>('invalid_status', 'retry'));
+      .mockResolvedValueOnce(undeliveredRoomCommand<WerewolfView>('network', 'first'))
+      .mockResolvedValueOnce(rejectedRoomCommand<WerewolfView>('invalid_status', 'retry'));
     await pressStepAction(view, 'seerCheck');
     const seat = scenario.submission.seats?.[0];
     if (seat === undefined) throw new Error('[TEST] Missing seer target');
@@ -109,7 +111,7 @@ describe('shared-step retry on transport failure', () => {
     });
     mock.dispatch.mockImplementationOnce(async () => {
       await held;
-      return undeliveredRoomCommand<GameState>('network', 'pending');
+      return undeliveredRoomCommand<WerewolfView>('network', 'pending');
     });
     await pressStepAction(view, 'seerCheck');
     const seat = scenario.submission.seats?.[0];

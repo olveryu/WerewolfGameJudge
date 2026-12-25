@@ -1,11 +1,6 @@
 /** 聚会工具 Worker 运行时模块：无系统命令、无副作用、无完成结算；对外只发送按用户投影的视图。 */
 
-import {
-  projectToolboxStateForUser,
-  TOOLBOX_STATE_CODEC,
-  TOOLBOX_VIEW_CODEC,
-  toolboxEngine,
-} from '@game-judge/game-engine/games/toolbox/public';
+import { TOOLBOX_STATE_CODEC, toolboxEngine } from '@game-judge/game-engine/games/toolbox/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
 import { toolboxAssistantRoute } from './assistant';
@@ -21,11 +16,6 @@ export const toolboxWorkerModule = defineWorkerGameModule({
   gameType: 'toolbox',
   engine: toolboxEngine,
   stateCodec: TOOLBOX_STATE_CODEC,
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: TOOLBOX_VIEW_CODEC,
-    projectStateForUser: projectToolboxStateForUser,
-  },
   createConfigSchema: toolboxCreateConfigSchema,
   publicCommandSchema: toolboxPublicCommandSchema,
   internalCommandSchema: toolboxInternalCommandSchema,

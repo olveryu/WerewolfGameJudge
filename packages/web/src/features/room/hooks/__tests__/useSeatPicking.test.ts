@@ -57,7 +57,11 @@ describe('useSeatPicking', () => {
       result.current.handleSeatTap(2);
     });
     expect(result.current.selection).toEqual([2]);
+    const oldTap = result.current.handleSeatTap;
     rerender({ ...toggleParams, anchorKey: 'round-2' });
+    act(() => {
+      oldTap(1);
+    });
     expect(result.current.selection).toEqual([]);
     act(() => {
       result.current.handleSeatTap(0);
@@ -136,6 +140,25 @@ function renderRoomPicking(initialProps: RoomPickingProps) {
 }
 
 describe('useSeatPicking room mirror', () => {
+  it('does not roll a newer mirror back on an older rejection', async () => {
+    let reject!: (reason: Error) => void;
+    const first = new Promise<boolean>((_, fail) => {
+      reject = fail;
+    });
+    const { result } = renderRoomPicking({
+      projection: [],
+      onSelectionChange: (seats) => (seats.length === 1 ? first : Promise.resolve(true)),
+    });
+    act(() => {
+      result.current.handleSeatTap(0);
+      result.current.handleSeatTap(2);
+    });
+    await act(async () => {
+      reject(new Error('previous choice rejected'));
+    });
+    expect(result.current.selection).toEqual([0, 2]);
+  });
+
   it('shows the pick on the mirror immediately, before any echo', () => {
     const onSelectionChange = vi.fn();
     const { result } = renderRoomPicking({ projection: [], onSelectionChange });

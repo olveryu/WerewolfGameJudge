@@ -5,10 +5,7 @@
  * overlay and the room screen to that one session.
  */
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import type {
-  BaseGameState,
-  GameStateCodec,
-} from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { type ComponentType, createElement } from 'react';
 
 import { AssistantOverlay } from '@/features/assistant/components/AssistantOverlay';
@@ -34,6 +31,7 @@ import type {
   ClientGameModuleDependencies,
 } from '@/games/model/ClientGameModule';
 import type { GameModePresentation } from '@/games/model/GameHome';
+import type { RoomStateDecoder } from '@/platform/realtime/RoomLink';
 import type { RoomLink } from '@/platform/realtime/types';
 import type { AudioService } from '@/services/infra/AudioService';
 
@@ -57,7 +55,7 @@ interface ClientGameModuleDefinitionBase<
    * where its creation entry lives, which a new room's configuration goes back to.
    */
   readonly home: GameModePresentation;
-  readonly stateCodec: GameStateCodec<TState>;
+  readonly stateCodec: RoomStateDecoder<TState>;
   readonly navigation: GameNavigationDefinition<TGameType>;
   /**
    * Lobby configuration page, bound to the room session. Schema-driven games build it through

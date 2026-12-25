@@ -5,7 +5,10 @@
  * `unavailable`.
  */
 
-import type { DrawGuessState } from '@game-judge/game-engine/games/drawguess/public';
+import {
+  type DrawGuessState,
+  projectDrawGuessStateForUser,
+} from '@game-judge/game-engine/games/drawguess/public';
 
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import { ApiError } from '@/platform/http/ApiError';
@@ -38,7 +41,11 @@ function httpError(status: number, reason: string): ApiError {
 }
 
 function resolveFor(state: DrawGuessState, viewer: RoomViewer) {
-  return drawGuessReview.resolve({ state, viewer, roomCode: 'ABCD' });
+  return drawGuessReview.resolve({
+    state: projectDrawGuessStateForUser(state, viewer.userId),
+    viewer,
+    roomCode: 'ABCD',
+  });
 }
 
 describe('drawGuessReview', () => {

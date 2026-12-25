@@ -33,7 +33,7 @@ export {
   type DrawbluffPublicStats,
   parseDrawbluffPublicStats,
 } from './publicStats';
-export { DRAWBLUFF_STATE_CODEC, DRAWBLUFF_VIEW_CODEC } from './state/codec';
+export { DRAWBLUFF_STATE_CODEC } from './state/codec';
 export { parseDrawbluffState } from './state/parseState';
 export {
   DEFAULT_DRAWBLUFF_CONFIG,
@@ -54,7 +54,7 @@ export {
   isDrawbluffOccupiedSeat,
   isValidDrawbluffConfig,
 } from './state/types';
-export { type DrawbluffView, parseDrawbluffView } from './state/view';
+export { type DrawbluffView } from './state/view';
 
 /** Allowlisted public stages shared by the client and Worker. */
 export const DRAWBLUFF_ASSISTANT_PHASES = {

@@ -10,12 +10,11 @@ import './WerewolfRoomScreen.css';
 
 import {
   findMatchingPresetName,
-  type GameState,
   GameStatus,
-  getWerewolfDaytimeAnnouncements,
   isValidRoleId,
   type PresetName,
   type RoleId,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -76,7 +75,7 @@ const renderProfileDetails = (
 type WerewolfRoomScreenProps = GameRoomScreenProps<'werewolf'> & {
   readonly session: WerewolfRoomSession;
   /** The module's declared review (defineClientGameModule `review`); the room renders only it. */
-  readonly review: RoomReviewContribution<GameState>;
+  readonly review: RoomReviewContribution<WerewolfView>;
   readonly audio: WerewolfAudioRuntime;
 };
 
@@ -146,7 +145,7 @@ function WerewolfRoomContent(
   const status = state.status;
   const publicAnnouncements =
     status === GameStatus.Day || status === GameStatus.Ended
-      ? getWerewolfDaytimeAnnouncements(state).filter(
+      ? state.display.announcements.filter(
           (announcement) => announcement.timing === 'beforeSheriff',
         )
       : [];

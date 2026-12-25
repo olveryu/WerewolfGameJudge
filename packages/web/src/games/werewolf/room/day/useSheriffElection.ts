@@ -6,9 +6,10 @@
  * read from the room's key group where each key is drawn, never tracked here.
  */
 
-import type {
-  GameState,
-  WerewolfPublicCommand,
+import {
+  type SheriffAction,
+  sheriffCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useCallback, useMemo } from 'react';
 
@@ -64,7 +65,7 @@ export interface SheriffElectionPanelModel {
 }
 
 interface UseSheriffElectionInput {
-  readonly gameState: GameState;
+  readonly gameState: WerewolfView;
   readonly effectiveSeat: number | null;
   readonly isHost: boolean;
   readonly deadlineAt: number | null;
@@ -92,10 +93,10 @@ export function useSheriffElection(
   // Every election command submits under the `actionKey` its key hands it (commandSubmitKey /
   // the room action's key): one source, computed once at the key by `sheriffActionKey`.
   const executeCommand = useCallback(
-    async (actionKey: string, label: string, command: WerewolfPublicCommand): Promise<void> => {
-      await submit(label, command, { actionKey });
+    async (actionKey: string, label: string, action: SheriffAction): Promise<void> => {
+      await submit(label, sheriffCommand(gameState, action), { actionKey });
     },
-    [submit],
+    [gameState, submit],
   );
 
   const register = useCallback(

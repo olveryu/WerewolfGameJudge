@@ -14,7 +14,7 @@ import {
   publishGameRewards,
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { decryptoStatsSettlement } from './publicUserStats';
 import { getOrCreateDecryptoWordSelection } from './wordSelection';
 
@@ -54,7 +54,7 @@ export const decryptoEffectSchema: z.ZodType<DecryptoEffect> = z.discriminatedUn
  */
 export async function handleDecryptoEffect(
   effect: DecryptoEffect,
-  context: WorkerEffectContext<DecryptoState, DecryptoInternalCommand>,
+  context: WorkerEffectDelivery<DecryptoState, DecryptoInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'decrypto.game.completed':
@@ -65,6 +65,7 @@ export async function handleDecryptoEffect(
       );
       return;
     case 'decrypto.words.select': {
+      if (context.state === null) return;
       if (
         context.state.phase.kind !== 'preparing' ||
         context.state.phase.requestId !== effect.payload.requestId ||
@@ -93,6 +94,7 @@ export async function handleDecryptoEffect(
       return;
     }
     case 'decrypto.reveal.due':
+      if (context.state === null) return;
       await dispatchEffectCommand(
         context,
         { type: 'decrypto.reveal.advance', ...effect.payload },

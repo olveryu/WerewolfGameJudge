@@ -3,11 +3,11 @@ import {
   getPresetBoard,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { act, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { boardSnapshot } from '@/games/werewolf/room/__tests__/harness/boardTestUtils';
 import { roomMenuDangerSection } from '@/test-utils/roomMenu';
 import { sectionByHeading } from '@/test-utils/sectionByHeading';
 import { TESTIDS } from '@/testids';
@@ -106,7 +106,7 @@ describe('Werewolf room configuration', () => {
       const board = within(await view.findByRole('dialog', { name: '本局配置' }));
       act(() =>
         mock.session.publishRoom(
-          createRoomSnapshot(
+          boardSnapshot(
             { ...pendingSeerState, roster: mock.state.roster, hostUserId: mock.state.hostUserId },
             2,
           ),
@@ -115,7 +115,7 @@ describe('Werewolf room configuration', () => {
       if (!stillPending) {
         act(() =>
           mock.session.publishRoom(
-            createRoomSnapshot(
+            boardSnapshot(
               { ...nextStepState, roster: mock.state.roster, hostUserId: mock.state.hostUserId },
               3,
             ),

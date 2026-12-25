@@ -17,7 +17,7 @@ import { handleError } from '@/utils/errorPipeline';
 import { translateReasonCode } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
 
-import { RoomOperationConflictError, type RoomOperationInFlight } from './roomOperationConflict';
+import { RoomOperationConflictError } from './roomOperationConflict';
 
 type RoomSeatControllerState =
   | { readonly kind: 'idle' }
@@ -75,7 +75,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
   takeSeat,
 }: UseRoomSeatControllerParams<TState>): RoomSeatController {
   const [state, dispatch] = useReducer(transitionRoomSeatController, { kind: 'idle' });
-  const submissionRef = useRef<RoomOperationInFlight | null>(null);
+  const submissionRef = useRef(false);
 
   const requestTakeSeat = useCallback(
     (seat: number) => {
@@ -118,12 +118,12 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
     }
     const action = state.action;
     const label = SEAT_ACTION_LABELS[action.kind];
-    if (submissionRef.current !== null) {
-      throw new RoomOperationConflictError(label, submissionRef.current);
+    if (submissionRef.current) {
+      throw new RoomOperationConflictError('seat');
     }
 
     const submission = Promise.resolve().then(() => takeSeat(action.toSeat));
-    submissionRef.current = { label, actionKey: action.kind };
+    submissionRef.current = true;
     dispatch({ kind: 'SUBMIT' });
 
     let settled:
@@ -135,7 +135,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
         (error: unknown) => ({ kind: 'error', error }) as const,
       );
     } finally {
-      submissionRef.current = null;
+      submissionRef.current = false;
       dispatch({ kind: 'SETTLE' });
     }
 

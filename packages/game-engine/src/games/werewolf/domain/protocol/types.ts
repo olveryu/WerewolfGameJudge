@@ -66,6 +66,8 @@ export interface SheriffElectionRoundResult {
 }
 
 interface SheriffElectionCommonState {
+  /** Allocated on entry, including each distinct result display. */
+  readonly decisionSerial: number;
   /** Every seat that registered, kept in registration order even after withdrawal. */
   readonly registeredSeats: readonly number[];
   /** Seats that withdrew, kept in withdrawal order for the public election record. */

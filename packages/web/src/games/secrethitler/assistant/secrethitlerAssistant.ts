@@ -6,10 +6,8 @@
 
 import {
   buildSecrethitlerAssistantContext,
-  getSecrethitlerUserSeat,
-  getSecrethitlerViewModel,
   type SecrethitlerAssistantContext,
-  type SecrethitlerState,
+  type SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
@@ -17,17 +15,18 @@ import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import { SECRETHITLER_PHASE_LABELS } from '../room/secrethitlerPresentation';
 import { generateSecrethitlerQuickQuestions } from './quickQuestions';
 
-function buildContext(state: SecrethitlerState, userId: string): SecrethitlerAssistantContext {
-  const seat = getSecrethitlerUserSeat(state, userId);
-  return buildSecrethitlerAssistantContext(getSecrethitlerViewModel(state, seat));
+function buildContext(state: SecrethitlerView, userId: string): SecrethitlerAssistantContext {
+  if (state.userId !== userId)
+    throw new Error('[FAIL-FAST] Secret Hitler assistant viewer mismatch');
+  return buildSecrethitlerAssistantContext(state.model);
 }
 
-export const secrethitlerAssistant: GameAssistant<SecrethitlerState, SecrethitlerAssistantContext> =
+export const secrethitlerAssistant: GameAssistant<SecrethitlerView, SecrethitlerAssistantContext> =
   {
     title: '秘密希特勒助手',
     greeting: '可以问我规则、法案和身份推理的思路等',
     phaseLabel: (state) => SECRETHITLER_PHASE_LABELS[state.phase.kind],
-    isSeated: (state, userId) => getSecrethitlerUserSeat(state, userId) !== null,
+    isSeated: (state, userId) => state.userId === userId && state.model.mySeat !== null,
     buildContext,
     quickQuestions: (state, userId) =>
       generateSecrethitlerQuickQuestions(buildContext(state, userId)),

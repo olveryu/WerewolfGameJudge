@@ -3,14 +3,16 @@
 import {
   getPictionaryUserSeat,
   PICTIONARY_CONFIG_SCHEMA,
-  PICTIONARY_VIEW_CODEC,
+  PICTIONARY_STATE_CODEC,
   type PictionaryPublicCommand,
   type PictionaryState,
+  projectPictionaryStateForUser,
 } from '@game-judge/game-engine/games/pictionary/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { isRelayFieldVisible } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { pictionaryAssistant } from './assistant';
 import { pictionaryHome } from './home';
@@ -31,7 +33,7 @@ export const createPictionaryClientModule = defineClientGameModule<
   gameType: 'pictionary',
   assistant: pictionaryAssistant,
   home: pictionaryHome.mode,
-  stateCodec: PICTIONARY_VIEW_CODEC,
+  stateCodec: roomViewDecoder(PICTIONARY_STATE_CODEC, projectPictionaryStateForUser),
   navigation: pictionaryGameNavigation,
   RoomScreen: PictionaryRoomScreen,
   config: (define) =>

@@ -1,4 +1,4 @@
-import type { GameState, RoleId } from '@game-judge/game-engine/games/werewolf/public';
+import type { RoleId, WerewolfView } from '@game-judge/game-engine/games/werewolf/public';
 import { REASON_STEP_STALE, STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { waitFor } from '@testing-library/react';
 
@@ -95,7 +95,7 @@ describe('Werewolf fear and stale-step feedback', () => {
       roleAssignment,
     );
     const { mock, view } = await mountBoardNightState(state, 10);
-    mock.dispatch.mockResolvedValueOnce(rejectedRoomCommand<GameState>(REASON_STEP_STALE));
+    mock.dispatch.mockResolvedValueOnce(rejectedRoomCommand<WerewolfView>(REASON_STEP_STALE));
     await pressStepAction(view, 'seerCheck');
     await tapSeat(view, 0);
     await harness.pressLastPrimary();

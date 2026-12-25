@@ -12,6 +12,7 @@ import {
 import { WEREWOLF_GAME_TYPE, type WerewolfGameType } from '../../platform/protocol/gameTypes';
 import { REASON_CONTROLLED_SEAT_NOT_ALLOWED } from '../../platform/protocol/reasons';
 import { decideConfirmViewed, decideMarkBotsViewed } from '../../platform/room/identityViewing';
+import { type SheriffCommand, sheriffDecisionId } from './commands/sheriff';
 import type { WerewolfCommand } from './commands/types';
 import {
   resolveEffectiveSeatActor,
@@ -44,6 +45,7 @@ import {
   handleSpecNightSubmission,
 } from './domain/handlers/specNightHandler';
 import type { HandlerResult } from './domain/handlers/types';
+import { handsOffHosting } from './domain/matchFlow';
 import {
   createTemplateFromRoles,
   type GameRuleOverrides,
@@ -176,6 +178,7 @@ function decideWerewolfCommandRules(
     case 'werewolf.roles.assign': {
       const actor = resolveHostActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
+      if (state.gameSequence !== command.gameSequence) return reject('invalid_status');
       return decideHandler(
         state,
         handleAssignRoles({ type: 'ASSIGN_ROLES' }, actor.value.handlerContext, context),
@@ -310,6 +313,7 @@ function decideWerewolfCommandRules(
     case 'werewolf.review.share': {
       const actor = resolveHostActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
+      if (state.gameSequence !== command.gameSequence) return reject('invalid_status');
       return decideHandler(
         state,
         handleShareNightReview(
@@ -368,6 +372,7 @@ function decideWerewolfCommandRules(
     case 'werewolf.game.begin': {
       const actor = resolveHostActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
+      if (state.gameSequence !== command.gameSequence) return reject('invalid_status');
       return decideHandler(
         state,
         handleBeginSpecNight(actor.value.handlerContext.state),
@@ -375,6 +380,49 @@ function decideWerewolfCommandRules(
         true,
       );
     }
+    case 'werewolf.sheriff.register':
+    case 'werewolf.sheriff.cancelRegistration':
+    case 'werewolf.sheriff.withdraw':
+    case 'werewolf.sheriff.vote':
+    case 'werewolf.sheriff.advance':
+    case 'werewolf.sheriff.endBySelfDestruct':
+      return decideSheriffCommand(state, command, context);
+    case 'werewolf.audio.ack': {
+      const actor = resolveHostActor(state, context);
+      if (actor.kind === 'rejected') return reject(actor.reason);
+      return decideHandler(
+        state,
+        handleAudioAck(command.audioBatchId, actor.value.handlerContext),
+        context,
+        true,
+      );
+    }
+    case 'werewolf.phase.settleExpired':
+      return decidePhaseExpiry(state, context);
+    case 'werewolf.phase.retrySettle': {
+      const actor = resolveHostActor(state, context);
+      if (actor.kind === 'rejected') return reject(actor.reason);
+      return decidePhaseExpiry(state, context, command);
+    }
+    case 'werewolf.growth.applyRosterLevels': {
+      const actor = resolveSystemActor(state, context);
+      if (actor.kind === 'rejected') return reject(actor.reason);
+      return decideHandler(state, handleApplyRosterLevels(command.levels), context);
+    }
+  }
+  const exhaustive: never = command;
+  return exhaustive;
+}
+
+function decideSheriffCommand(
+  state: GameState,
+  command: SheriffCommand,
+  context: CommandContext,
+): WerewolfDecision {
+  if (!state.sheriffElection || command.decisionId !== sheriffDecisionId(state)) {
+    return reject('invalid_election_phase');
+  }
+  switch (command.type) {
     case 'werewolf.sheriff.register': {
       const actor = resolveEffectiveSeatActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
@@ -453,32 +501,6 @@ function decideWerewolfCommandRules(
         context,
       );
     }
-    case 'werewolf.audio.ack': {
-      const actor = resolveHostActor(state, context);
-      if (actor.kind === 'rejected') return reject(actor.reason);
-      return decideHandler(
-        state,
-        handleAudioAck(command.audioBatchId, actor.value.handlerContext),
-        context,
-        true,
-      );
-    }
-    case 'werewolf.phase.settleExpired':
-      return decidePhaseExpiry(state, context);
-    case 'werewolf.phase.retrySettle': {
-      // Host self-rescue (D3 follow-up): re-drives the current phase's
-      // settle through the same guard sequence and dispatch as the
-      // scheduled delivery, on the uncontrolled-user channel. A host
-      // acting through a takeover seat is rejected by resolveHostActor.
-      const actor = resolveHostActor(state, context);
-      if (actor.kind === 'rejected') return reject(actor.reason);
-      return decidePhaseExpiry(state, context, 'uncontrolledUser');
-    }
-    case 'werewolf.growth.applyRosterLevels': {
-      const actor = resolveSystemActor(state, context);
-      if (actor.kind === 'rejected') return reject(actor.reason);
-      return decideHandler(state, handleApplyRosterLevels(command.levels), context);
-    }
   }
 
   const exhaustive: never = command;
@@ -490,13 +512,15 @@ function finalizeWerewolfDecision(
   decision: WerewolfDecision,
   nowMs: number,
 ): WerewolfDecision {
-  if (decision.kind === 'reject' || state.status === GameStatus.Ended) return decision;
+  if (decision.kind === 'reject' || !handsOffHosting(state, decision.events)) return decision;
 
   let nextState = state;
   for (const event of decision.events) {
     nextState = gameReducer(nextState, event);
   }
-  if (nextState.status !== GameStatus.Ended) return decision;
+  if (nextState.status !== GameStatus.Ended) {
+    throw new Error('[FAIL-FAST] Werewolf handoff did not finish the hosting task');
+  }
 
   const completion = createWerewolfGameEndedEffect(nextState, nowMs);
   if (completion === null) return decision;

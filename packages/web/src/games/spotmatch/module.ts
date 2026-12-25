@@ -1,6 +1,7 @@
 /** 一眼成对 client module, on the shared room infrastructure. */
 import {
   getSpotmatchUserSeat,
+  projectSpotmatchStateForUser,
   SPOTMATCH_CONFIG_SCHEMA,
   SPOTMATCH_STATE_CODEC,
   type SpotmatchCommand,
@@ -9,6 +10,7 @@ import {
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { spotmatchAssistant } from './assistant';
 import { SpotmatchExample } from './components/SpotmatchExample';
@@ -31,7 +33,7 @@ export const createSpotmatchClientModule = defineClientGameModule<
   gameType: 'spotmatch',
   assistant: spotmatchAssistant,
   home: spotmatchHome.mode,
-  stateCodec: SPOTMATCH_STATE_CODEC,
+  stateCodec: roomViewDecoder(SPOTMATCH_STATE_CODEC, projectSpotmatchStateForUser),
   navigation: spotmatchGameNavigation,
   RoomScreen: SpotmatchRoomScreen,
   config: (define) =>

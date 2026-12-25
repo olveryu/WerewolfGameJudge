@@ -1,5 +1,3 @@
-import type { RuntimeWorkerGameModule } from './platform/gameModules/runtimeGameModule';
-
 /** Production Worker bindings generated from wrangler.toml. */
 export type Env = WorkerBindings;
 
@@ -9,6 +7,5 @@ export type AppEnv = {
   Variables: {
     userId: string;
     isAnonymous: boolean;
-    snapshotDelivery: RuntimeWorkerGameModule['snapshotDelivery'];
   };
 };

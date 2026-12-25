@@ -122,6 +122,7 @@ describe('PictionaryStage', () => {
             20000 + reservations.length,
           );
           reservations.push(current.reservations[0]!.submissionId);
+          options.onCommitted?.(current);
           session.publishRoom(createRoomSnapshot(current, 1 + reservations.length));
           return true;
         });

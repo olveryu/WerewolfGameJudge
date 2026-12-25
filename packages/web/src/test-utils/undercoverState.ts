@@ -100,6 +100,7 @@ export function playUndercoverTestRound(
     );
     state = dispatchUndercoverTestCommand(state, {
       type: 'undercover.round.reveal',
+      revelationIndex: state.round.revelations.length,
       roundId,
       seat,
     });

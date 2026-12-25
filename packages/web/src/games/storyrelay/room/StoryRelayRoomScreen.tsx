@@ -55,9 +55,9 @@ export function StoryRelayRoomScreen(props: StoryRelayRoomScreenProps) {
 function StoryRelayRoomContent(
   props: StoryRelayRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useStoryRelayRoomState(props);
-  const config = screen.state.config;
   const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useStoryRelayRoomState({ ...props, readingInformation: information !== null });
+  const config = screen.state.config;
   const isLobby = screen.state.phase === 'lobby';
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');

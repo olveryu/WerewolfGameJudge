@@ -2,6 +2,13 @@ import type { LinkRoom, LinkStatus, WaitingCause } from '@/platform/realtime/typ
 import { writeRoomDiagnostic } from '@/utils/logger';
 
 type RoomContext = Pick<LinkRoom<string>, 'roomCode' | 'roomId' | 'gameType'>;
+export type RoomActionBlockReason =
+  | 'busy'
+  | 'disabled'
+  | 'narration'
+  | 'pending'
+  | WaitingCause
+  | Exclude<LinkStatus['kind'], 'live' | 'waiting'>;
 
 /** Media facts only. The room owns the batch identity. */
 export type PlaybackSignal =
@@ -19,9 +26,16 @@ type RoomEvent =
   | { type: 'room.link.changed'; phase: LinkStatus['kind']; cause?: WaitingCause }
   | { type: 'room.visibility.changed'; visible: boolean }
   | { type: 'room.sync.completed'; revision: number }
-  | { type: 'room.command.sent' | 'room.command.replayed'; commandId: string }
+  | {
+      type: 'room.interaction.checkpoint';
+      taskId?: string;
+      revision: number;
+      stage: 'mounted' | 'confirm' | 'guarded' | 'armed' | 'reading' | 'resume';
+    }
+  | { type: 'room.command.sent' | 'room.command.replayed'; commandId: string; taskId?: string }
   | {
       type: 'room.command.settled';
+      taskId?: string;
       commandId: string;
       outcome:
         | 'success'
@@ -37,8 +51,9 @@ type RoomEvent =
     }
   | {
       type: 'room.action.ready' | 'room.action.blocked';
+      taskId?: string;
       revision: number;
-      reason?: 'busy' | 'disabled' | 'narration' | 'pending' | 'offline';
+      reason?: RoomActionBlockReason;
     }
   | {
       type: 'room.audio.started' | 'room.audio.completed' | 'room.audio.ackRequested';
@@ -68,21 +83,34 @@ export function recordRoomEvent(
       return writeRoomDiagnostic({ ...context, visible: event.visible });
     case 'room.sync.completed':
       return writeRoomDiagnostic({ ...context, revision: event.revision });
+    case 'room.interaction.checkpoint':
+      return writeRoomDiagnostic({
+        ...context,
+        revision: event.revision,
+        stage: event.stage,
+        taskId: event.taskId,
+      });
     case 'room.command.sent':
     case 'room.command.replayed':
-      return writeRoomDiagnostic({ ...context, commandId: event.commandId });
+      return writeRoomDiagnostic({ ...context, commandId: event.commandId, taskId: event.taskId });
     case 'room.command.settled':
       return writeRoomDiagnostic({
         ...context,
         commandId: event.commandId,
         outcome: event.outcome,
+        taskId: event.taskId,
         cause: event.cause,
         revision: event.revision,
         durationMs: event.durationMs,
       });
     case 'room.action.ready':
     case 'room.action.blocked':
-      return writeRoomDiagnostic({ ...context, revision: event.revision, reason: event.reason });
+      return writeRoomDiagnostic({
+        ...context,
+        revision: event.revision,
+        reason: event.reason,
+        taskId: event.taskId,
+      });
     case 'room.audio.started':
     case 'room.audio.completed':
     case 'room.audio.ackRequested':

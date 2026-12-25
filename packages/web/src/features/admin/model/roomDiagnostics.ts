@@ -11,6 +11,7 @@ const EVENTS = [
   'room.command.settled',
   'room.action.ready',
   'room.action.blocked',
+  'room.interaction.checkpoint',
   'room.audio.started',
   'room.audio.playbackStarted',
   'room.audio.interrupted',
@@ -33,32 +34,79 @@ const EVENTS = [
 
 const integer = z.int().check(z.nonnegative());
 const ROOM_ID_PATTERN = /^[0-9a-f]{64}$/i;
-const checkpoint = z.strictObject({
-  time: integer,
-  event: z.enum(EVENTS),
-  roomId: z.nullish(z.string().check(z.regex(ROOM_ID_PATTERN))),
-  /** The player the checkpoint belongs to (the client's Sentry user, the server's socket user). */
-  userId: z.optional(z.string().check(z.minLength(1))),
-  commandId: z.optional(z.uuidv4()),
-  revision: z.nullish(integer),
-  outcome: z.nullish(z.string()),
-  phase: z.nullish(z.string()),
-  cause: z.nullish(z.string()),
-  reason: z.nullish(z.string()),
-  visible: z.nullish(z.boolean()),
-  audioBatchId: z.nullish(integer),
-  audioStage: z.nullish(z.enum(['loading', 'starting', 'playing'])),
-  retryCount: z.nullish(integer),
-  positionMs: z.nullish(integer),
-  mediaReadyState: z.nullish(integer.check(z.maximum(4))),
-  mediaPaused: z.nullish(z.boolean()),
-  durationMs: z.nullish(integer),
-  code: z.optional(integer),
-  isReplay: z.optional(z.boolean()),
-  phaseChanged: z.optional(z.boolean()),
-  shouldBroadcast: z.optional(z.boolean()),
-  delivered: z.optional(integer),
-});
+const STAGES = ['mounted', 'confirm', 'guarded', 'armed', 'reading', 'resume'] as const;
+const checkpoint = z
+  .strictObject({
+    time: integer,
+    event: z.enum(EVENTS),
+    roomId: z.nullish(z.string().check(z.regex(ROOM_ID_PATTERN))),
+    /** The player the checkpoint belongs to (the client's Sentry user, the server's socket user). */
+    userId: z.optional(z.string().check(z.minLength(1))),
+    commandId: z.optional(z.uuidv4()),
+    taskId: z.optional(z.uuidv4()),
+    stage: z.optional(z.enum(STAGES)),
+    revision: z.nullish(integer),
+    outcome: z.nullish(
+      z.enum([
+        'success',
+        'domainRejected',
+        'rejected',
+        'unavailable',
+        'undelivered',
+        'cancelled',
+        'protocolError',
+        'conflict',
+      ]),
+    ),
+    phase: z.nullish(z.enum(['idle', 'connecting', 'syncing', 'live', 'waiting', 'closed'])),
+    cause: z.nullish(
+      z.enum(['offline', 'hidden', 'backoff', 'network', 'timeout', 'server', 'throttled']),
+    ),
+    reason: z.nullish(
+      z.enum([
+        'busy',
+        'disabled',
+        'narration',
+        'pending',
+        'offline',
+        'syncing',
+        'connecting',
+        'backoff',
+        'hidden',
+        'idle',
+        'closed',
+      ]),
+    ),
+    visible: z.nullish(z.boolean()),
+    audioBatchId: z.nullish(integer),
+    audioStage: z.nullish(z.enum(['loading', 'starting', 'playing'])),
+    retryCount: z.nullish(integer),
+    positionMs: z.nullish(integer),
+    mediaReadyState: z.nullish(integer.check(z.maximum(4))),
+    mediaPaused: z.nullish(z.boolean()),
+    durationMs: z.nullish(integer),
+    code: z.optional(integer),
+    isReplay: z.optional(z.boolean()),
+    phaseChanged: z.optional(z.boolean()),
+    shouldBroadcast: z.optional(z.boolean()),
+    delivered: z.optional(integer),
+  })
+  .check(
+    z.refine((row) => {
+      const interaction = row.event === 'room.interaction.checkpoint';
+      if (interaction !== (row.stage !== undefined)) return false;
+      if (row.reason != null && row.event !== 'room.action.blocked') return false;
+      if (interaction && (row.audioStage != null || row.commandId !== undefined)) return false;
+      return (
+        row.taskId === undefined ||
+        interaction ||
+        row.event.startsWith('room.action.') ||
+        row.event === 'room.command.sent' ||
+        row.event === 'room.command.replayed' ||
+        row.event === 'room.command.settled'
+      );
+    }),
+  );
 const sourceStatus = z.enum([
   'ok',
   'unconfigured',
@@ -72,18 +120,31 @@ const sourceStatus = z.enum([
  * One page of one log source, newest rows first; `next` continues with older rows. Every row is a
  * checkpoint (the worker filters at the provider), so `oldest` is how far back the page read.
  */
-export const roomDiagnosticsPageSchema = z.strictObject({
-  roomCode: z.string().check(z.regex(ROOM_CODE_PATTERN)),
-  roomId: z.nullable(z.string().check(z.regex(ROOM_ID_PATTERN))),
-  from: integer,
-  to: integer,
-  source: z.enum(['client', 'server']),
-  status: sourceStatus,
-  events: z.array(checkpoint),
-  /** The time of the page's oldest row; null for a page without rows. */
-  oldest: z.nullable(integer),
-  next: z.nullable(z.string().check(z.minLength(1))),
-});
+export const roomDiagnosticsPageSchema = z
+  .strictObject({
+    roomCode: z.string().check(z.regex(ROOM_CODE_PATTERN)),
+    roomId: z.nullable(z.string().check(z.regex(ROOM_ID_PATTERN))),
+    from: integer,
+    to: integer,
+    source: z.enum(['client', 'server']),
+    status: sourceStatus,
+    events: z.array(checkpoint),
+    /** The time of the page's oldest row; null for a page without rows. */
+    oldest: z.nullable(integer),
+    next: z.nullable(z.string().check(z.minLength(1))),
+  })
+  .check(
+    z.refine((page) =>
+      page.events.every(
+        (row) =>
+          (page.roomId === null || row.roomId == null || row.roomId === page.roomId) &&
+          (page.source === 'client' ||
+            (row.taskId === undefined &&
+              row.stage === undefined &&
+              !row.event.startsWith('room.action.'))),
+      ),
+    ),
+  );
 export type RoomDiagnosticsPage = z.output<typeof roomDiagnosticsPageSchema>;
 export type RoomCheckpoint = z.output<typeof checkpoint>;
 export type RoomSourceStatus = z.output<typeof sourceStatus>;
@@ -168,6 +229,20 @@ const BLOCK_REASON = {
   narration: '播报中',
   pending: '等上一条命令',
   offline: '离线',
+  syncing: '正在同步房间',
+  connecting: '正在连接房间',
+  backoff: '等待重连',
+  hidden: '应用在后台',
+  idle: '尚未连接',
+  closed: '连接已关闭',
+} as const satisfies Record<NonNullable<RoomCheckpoint['reason']>, string>;
+const STAGE_NAME = {
+  mounted: '操作入口已挂载',
+  confirm: '已打开确认',
+  guarded: '防误触首次拦截（400 毫秒内）',
+  armed: '防误触保护已解除',
+  reading: '正在阅读资料',
+  resume: '等待房主恢复播报',
 } as const;
 
 /** A known code's Chinese name; an unknown code reads as recorded. */
@@ -251,6 +326,8 @@ export function headline(row: RoomCheckpoint): string {
       return '可以操作';
     case 'room.action.blocked':
       return `操作受阻（${row.reason == null ? '未知' : blockReasonName(row.reason)}）`;
+    case 'room.interaction.checkpoint':
+      return row.stage === undefined ? '交互阶段未知' : STAGE_NAME[row.stage];
     case 'room.audio.started':
       return `${batch} 开始准备`;
     case 'room.audio.playbackStarted':
@@ -309,10 +386,28 @@ export interface TimelineEntry {
   readonly kind: 'single' | 'people' | 'steps';
 }
 
-/** The row an entry is read by: its first anomaly, else its last step. */
+/** A specific pause produces a second, generic readiness event in the same task and revision. */
+export function isPauseCompanion(pause: TimelineRow, block: TimelineRow) {
+  return (
+    block.event === 'room.action.blocked' &&
+    pause.roomId != null &&
+    pause.roomId === block.roomId &&
+    pause.userId !== undefined &&
+    pause.userId === block.userId &&
+    pause.taskId !== undefined &&
+    pause.taskId === block.taskId &&
+    pause.revision === block.revision &&
+    ((pause.stage === 'reading' && block.reason === 'disabled') ||
+      (pause.stage === 'resume' && block.reason === 'narration'))
+  );
+}
+
+/** The first anomaly, else the last step with its most specific pause reason. */
 export function leadRow(entry: TimelineEntry): TimelineRow {
   const row = entry.rows.find(isAnomaly) ?? entry.rows.at(-1);
   if (row === undefined) throw new Error('[FAIL-FAST] An empty timeline entry');
+  const previous = entry.rows.at(-2);
+  if (previous && isPauseCompanion(previous, row)) return previous;
   return row;
 }
 
@@ -321,25 +416,18 @@ export function leadRow(entry: TimelineEntry): TimelineRow {
  * the same room instance, the same headline of one source for another player joins it (`people`),
  * and the same player's next row of the same source joins it (`steps`).
  */
-export function buildEntries(timeline: RoomTimeline): TimelineEntry[] {
-  const rows: TimelineRow[] = [
-    ...timeline.client.events.map((row, index) => ({
-      ...row,
-      lane: 'client' as const,
-      key: `c${index}`,
-    })),
-    ...timeline.server.events.map((row, index) => ({
-      ...row,
-      lane: 'server' as const,
-      key: `s${index}`,
-    })),
-  ].sort((a, b) => a.time - b.time);
+export function buildEntries(timeline: RoomTimeline, player?: string): TimelineEntry[] {
+  const rows = timelineRows(timeline, player);
   const entries: TimelineEntry[] = [];
   for (const row of rows) {
     const last = entries.at(-1);
     const head = last?.rows[0];
     if (last !== undefined && head !== undefined) {
-      const close = row.time - head.time <= GROUP_WINDOW_MS && head.roomId === row.roomId;
+      const close =
+        row.time - head.time <= GROUP_WINDOW_MS &&
+        head.roomId === row.roomId &&
+        head.taskId === row.taskId &&
+        (row.taskId === undefined || head.userId === row.userId);
       const samePeople =
         last.kind !== 'steps' &&
         head.lane === row.lane &&
@@ -363,6 +451,17 @@ export function buildEntries(timeline: RoomTimeline): TimelineEntry[] {
     entries.push({ key: row.key, rows: [row], anomaly: isAnomaly(row), kind: 'single' });
   }
   return entries;
+}
+
+/** Reverse newest-first pages before the stable time sort, including ties across page boundaries. */
+export function timelineRows(timeline: RoomTimeline, player?: string): TimelineRow[] {
+  const laneRows = (lane: RoomLogSource) =>
+    timeline[lane].events
+      .map((row, index) => ({ ...row, lane, key: `${lane}-${index}` }))
+      .reverse();
+  return [...laneRows('client'), ...laneRows('server')]
+    .filter((row) => player === undefined || row.userId === player)
+    .sort((a, b) => a.time - b.time);
 }
 
 /** An entry in its place on the list: what separates it from the entry shown above it. */

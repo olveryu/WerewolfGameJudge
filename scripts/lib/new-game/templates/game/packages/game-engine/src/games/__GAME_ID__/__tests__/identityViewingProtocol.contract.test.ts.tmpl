@@ -50,9 +50,16 @@ function game(humanCount: number) {
 //#cap botsAndTakeover
   if (humanCount < 4) send({ type: 'room.seat.fillBots' });
 //#end
-  send({ type: '__GAME_ID__.roles.assign' });
+  send({ type: '__GAME_ID__.roles.assign', gameSequence: session.state.gameSequence });
   return { session, send, seatUser };
 }
+
+it('rejects a first delivery from another deal before it records the view', () => {
+  const { session, seatUser } = game(4);
+  const command = { type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence - 1 } as const;
+  expect(session.decide(command, seatUser(1)).kind).toBe('reject');
+  expect(session.state.roleViewedSeats).toEqual([]);
+});
 
 //#cap botsAndTakeover
 describeIdentityViewingProtocol({
@@ -66,15 +73,15 @@ describeIdentityViewingProtocol({
       view: (seat) => {
         // Bot seats have no user to view with; the host takes over the seat.
         if (isBotSeat(session.state.roster, seat)) {
-          send({ type: '__GAME_ID__.role.viewed' }, 'host', seat);
+          send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, 'host', seat);
         } else {
-          send({ type: '__GAME_ID__.role.viewed' }, seatUser(seat));
+          send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, seatUser(seat));
         }
       },
       markAllBotsViewed: () => {
         for (const participant of get__GAME_PASCAL__ViewingParticipants(session.state)) {
           if (isBotSeat(session.state.roster, participant.seat)) {
-            send({ type: '__GAME_ID__.role.viewed' }, 'host', participant.seat);
+            send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, 'host', participant.seat);
           }
         }
       },
@@ -82,7 +89,7 @@ describeIdentityViewingProtocol({
         // The checkpoint is the host's begin gate: probe it with a
         // non-mutating decide so the shared scenarios can ask at any
         // point without starting the game.
-        const decision = session.decide({ type: '__GAME_ID__.game.begin' }, 'host');
+        const decision = session.decide({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence }, 'host');
         return decision.kind === 'commit';
       },
     };
@@ -98,12 +105,12 @@ describeIdentityViewingProtocol({
     return {
       viewedSeats: () => session.state.roleViewedSeats,
       participants: () => get__GAME_PASCAL__ViewingParticipants(session.state),
-      view: (seat) => send({ type: '__GAME_ID__.role.viewed' }, seatUser(seat)),
+      view: (seat) => send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, seatUser(seat)),
       isCheckpointOpen: () => {
         // The checkpoint is the host's begin gate: probe it with a
         // non-mutating decide so the shared scenarios can ask at any
         // point without starting the game.
-        const decision = session.decide({ type: '__GAME_ID__.game.begin' }, 'host');
+        const decision = session.decide({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence }, 'host');
         return decision.kind === 'commit';
       },
     };
@@ -117,9 +124,9 @@ describe('Identity Viewing Protocol — __GAME_ID__ confirm through the shared s
     const { session, send } = game(0);
     expect(session.state.phase.kind).toBe('viewing');
     for (const { seat } of get__GAME_PASCAL__ViewingParticipants(session.state)) {
-      send({ type: '__GAME_ID__.role.viewed' }, 'host', seat);
+      send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, 'host', seat);
     }
-    send({ type: '__GAME_ID__.game.begin' });
+    send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session);
 //#end
@@ -130,24 +137,24 @@ describe('Identity Viewing Protocol — __GAME_ID__ confirm through the shared s
   it('still confirms an already-viewed seat after play began', () => {
 //#cap botsAndTakeover
     const { session, send, seatUser } = game(3);
-    send({ type: '__GAME_ID__.role.viewed' }, seatUser(1));
-    send({ type: '__GAME_ID__.role.viewed' }, seatUser(2));
+    send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, seatUser(1));
+    send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, seatUser(2));
     for (const participant of get__GAME_PASCAL__ViewingParticipants(session.state)) {
       if (isBotSeat(session.state.roster, participant.seat)) {
-        send({ type: '__GAME_ID__.role.viewed' }, 'host', participant.seat);
+        send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, 'host', participant.seat);
       }
     }
 //#end
 //#cap !botsAndTakeover
     const { session, send, seatUser } = game(4);
-    for (const seat of [1, 2, 3]) send({ type: '__GAME_ID__.role.viewed' }, seatUser(seat));
+    for (const seat of [1, 2, 3]) send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, seatUser(seat));
 //#end
-    send({ type: '__GAME_ID__.role.viewed' }, 'host');
-    send({ type: '__GAME_ID__.game.begin' });
+    send({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, 'host');
+    send({ type: '__GAME_ID__.game.begin', gameSequence: session.state.gameSequence });
 //#cap sharedSteps
     finishScaffoldNight(session);
 //#end
-    const decision = session.decide({ type: '__GAME_ID__.role.viewed' }, seatUser(1));
+    const decision = session.decide({ type: '__GAME_ID__.role.viewed', gameSequence: session.state.gameSequence }, seatUser(1));
     expect(decision.kind).toBe('commit');
     if (decision.kind === 'commit') expect(decision.events).toEqual([]);
   });

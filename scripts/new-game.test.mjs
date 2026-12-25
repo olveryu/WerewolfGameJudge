@@ -1459,7 +1459,8 @@ it('night narration derives audio orchestration and renders its full wiring', ()
     __GAME_FEATURE_REWARDS__: 'flat',
     __GAME_COMPLETION_TYPE__: 'DemoprotoCompletionPayload | ',
     __GAME_REQUIREMENT_COUNT__: '11',
-    __GAME_TEST_BEGIN__: "session.send({ type: 'demoproto.game.begin' });",
+    __GAME_TEST_BEGIN__:
+      "session.send({ type: 'demoproto.game.begin', gameSequence: session.state.gameSequence });",
   };
   const withDerivedCapabilities = (features) => ({
     ...deriveCapabilities(features),

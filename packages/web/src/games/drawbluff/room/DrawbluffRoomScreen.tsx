@@ -8,7 +8,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { GameRules, roomSettingsRules } from '@/components/GameRules';
-import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -31,6 +30,7 @@ import { TESTIDS } from '@/testids';
 
 import { DrawbluffStatsPanel } from '../components/DrawbluffStatsPanel';
 import { DRAWBLUFF_RULES } from '../rules';
+import type { DrawbluffMedia } from '../services/drawbluffMedia';
 import { drawbluffMedia } from '../services/drawbluffMedia';
 import { DrawbluffRoundStage } from './DrawbluffLiveStage';
 import { createDrawbluffRoomSummarySettings } from './drawbluffRoomAdapter';
@@ -40,7 +40,7 @@ type DrawbluffRoomScreenProps = GameRoomScreenProps<'drawbluff'> & {
   readonly session: DrawbluffRoomSession;
   /** 模块声明的本局复盘（defineClientGameModule 的 review）；房间只渲染这一份。 */
   readonly review: RoomReviewContribution<DrawbluffView>;
-  readonly media?: DrawingMediaTransport<DrawbluffView>;
+  readonly media?: DrawbluffMedia;
 };
 
 /** 使用平台入场生命周期处理直链、加入与重连。 */
@@ -60,11 +60,11 @@ export function DrawbluffRoomScreen(props: DrawbluffRoomScreenProps) {
 function DrawbluffRoomContent(
   props: DrawbluffRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useDrawbluffRoomState(props);
+  const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useDrawbluffRoomState({ ...props, readingInformation: information !== null });
   const config = screen.state.config;
   const isLobby = screen.state.phase.kind === 'lobby';
   const settings = createDrawbluffRoomSummarySettings(config);
-  const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   return (

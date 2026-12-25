@@ -35,9 +35,9 @@ const __GAME_CAMEL__PublicCommandOptions = definePublicCommandOptions<__GAME_PAS
     config: __GAME_CAMEL__ConfigSchema,
   }),
 //#cap identityViewing
-  z.strictObject({ type: z.literal('__GAME_ID__.roles.assign') }),
+  z.strictObject({ type: z.literal('__GAME_ID__.roles.assign'), gameSequence: z.int().nonnegative() }),
 //#end
-  z.strictObject({ type: z.literal('__GAME_ID__.game.begin') }),
+  z.strictObject({ type: z.literal('__GAME_ID__.game.begin'), gameSequence: z.int().nonnegative() }),
 //#cap sharedSteps
   z.strictObject({
     type: z.literal('__GAME_ID__.step.submit'),
@@ -57,10 +57,10 @@ const __GAME_CAMEL__PublicCommandOptions = definePublicCommandOptions<__GAME_PAS
     wasEnded: z.boolean(),
   }),
 //#cap identityViewing
-  z.strictObject({ type: z.literal('__GAME_ID__.role.viewed') }),
+  z.strictObject({ type: z.literal('__GAME_ID__.role.viewed'), gameSequence: z.int().nonnegative() }),
 //#end
 //#cap botBulkViewing
-  z.strictObject({ type: z.literal('__GAME_ID__.bots.markAllBotsViewed') }),
+  z.strictObject({ type: z.literal('__GAME_ID__.bots.markAllBotsViewed'), gameSequence: z.int().nonnegative() }),
 //#end
 //#cap stageDeadline
   z.strictObject({ type: z.literal('__GAME_ID__.phase.retrySettle') }),

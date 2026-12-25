@@ -13,6 +13,31 @@ function confirmSubmit(interaction: RoomZoneInteraction | null): SubmitKey {
 }
 
 describe('useZoneConfirmation', () => {
+  it('does not let a late success or a retained confirm answer a reopened question', async () => {
+    let finish!: (accepted: boolean) => void;
+    const pending = new Promise<boolean>((resolve) => {
+      finish = resolve;
+    });
+    const request = {
+      title: 'private target',
+      actionKey: 'private action',
+      confirmLabel: 'confirm',
+      onConfirm: vi.fn(() => pending),
+    };
+    const { result } = renderHook(() => useZoneConfirmation('same'));
+    act(() => result.current.ask(request));
+    const previous = confirmSubmit(result.current.interaction);
+    const work = previous.action();
+    act(() => result.current.clear());
+    act(() => result.current.ask(request));
+    await act(async () => {
+      finish(true);
+      await work;
+      await previous.action();
+    });
+    expect(request.onConfirm).toHaveBeenCalledOnce();
+    expect(result.current.interaction).not.toBeNull();
+  });
   it('holds one question, submits it with its actionKey on confirm and drops it on cancel', async () => {
     const confirm = vi.fn().mockResolvedValue(true);
     const { result } = renderHook(() => useZoneConfirmation('round-1'));

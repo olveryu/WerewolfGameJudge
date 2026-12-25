@@ -4,12 +4,14 @@ import {
   AVALON_CONFIG_SCHEMA,
   AVALON_STATE_CODEC,
   type AvalonPublicCommand,
-  type AvalonState,
+  type AvalonView,
   getAvalonUserSeat,
   isAvalonPlayerCount,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { avalonRoomImages } from './assets/revealArt';
 import { avalonAssistant } from './assistant/avalonAssistant';
@@ -27,13 +29,13 @@ import { AvalonGuideScreen } from './screens/AvalonGuideScreen';
 
 export const createAvalonClientModule = defineClientGameModule<
   'avalon',
-  AvalonState,
+  AvalonView,
   AvalonPublicCommand,
   AvalonAudioPlayer
 >({
   gameType: 'avalon',
   home: avalonHome.mode,
-  stateCodec: AVALON_STATE_CODEC,
+  stateCodec: roomViewDecoder(AVALON_STATE_CODEC, projectAvalonStateForUser),
   navigation: avalonGameNavigation,
   RoomScreen: AvalonRoomScreen,
   config: (define) =>
@@ -42,7 +44,7 @@ export const createAvalonClientModule = defineClientGameModule<
       roomImages: (config) =>
         isAvalonPlayerCount(config.numberOfPlayers) ? avalonRoomImages(config) : [],
       parseRouteParams: parseAvalonConfigRouteParams,
-      readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
+      readConfig: (state) => (state.phase === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'avalon.config.update', config }),
       getFailureMessage: getAvalonRoomCommandFailureMessage,
       creationLabel: '创建阿瓦隆房间',
@@ -52,6 +54,6 @@ export const createAvalonClientModule = defineClientGameModule<
   assistant: avalonAssistant,
   review: avalonReview,
   isUserSeated: (state, userId) => getAvalonUserSeat(state, userId) !== null,
-  canSwitchAccount: (state) => state.phase.kind === 'lobby',
+  canSwitchAccount: (state) => state.phase === 'lobby',
   audio: { create: (audioService) => new AvalonAudioPlayer(audioService) },
 });

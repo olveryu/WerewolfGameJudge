@@ -22,6 +22,7 @@ export interface WerewolfSettleDueEffect {
   readonly payload: {
     readonly gameSequence: number;
     readonly phase: WerewolfDeadlinePhase;
+    readonly phaseRevision: number;
     readonly deadlineAt: number;
   };
 }

@@ -17,6 +17,7 @@ import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
 import { useRoomArrangement } from '@/features/room/hooks/useRoomLayout';
+import { useMountedTasks } from '@/features/room/hooks/useRoomTasks';
 import { useRoomWholeUnitFit } from '@/features/room/hooks/useRoomWholeUnitFit';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
@@ -211,6 +212,13 @@ export function RoomShell({
   useRoomWholeUnitFit(contentRef, arrangement);
   const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
+  useMountedTasks(
+    model.interactionTasks?.filter((task) =>
+      task.entry === 'stage'
+        ? isStage
+        : task.entry === 'seat' && !isStage && content.kind !== 'workspace',
+    ),
+  );
   const seatCall = round.seatCall;
   const masthead = content.kind === 'seats' ? content.lobbyMasthead : null;
   const seatsMissing = seatCall === null ? 0 : model.seats.source.count - seatCall.occupiedSeats;
@@ -271,7 +279,21 @@ export function RoomShell({
     seatHint,
     roomLookups: selectRoomEntryLookups(listRoomDirectoryEntries(directory), entryMoment),
   };
-  const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput), model.commands);
+  const { zone, pressKey } = useRoomActionZone(
+    buildRoomActionZone(zoneInput),
+    model.commands,
+    model.interactionTasks,
+    JSON.stringify([
+      model.gameType,
+      model.roomCode,
+      model.viewer.userId,
+      model.viewer.isHost,
+      model.viewer.seat,
+      model.controlledSeat?.seat,
+      model.phase,
+      model.step,
+    ]),
+  );
   const menu = buildRoomMenu({
     playerActions: model.playerActions,
     hostManagement,
@@ -437,6 +459,7 @@ export function RoomShell({
             </div>
           )}
           <RoomActionZone
+            tasks={model.interactionTasks}
             seats={model.seats.source}
             zone={zone}
             onKeyPress={pressKey}

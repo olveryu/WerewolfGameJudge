@@ -35,7 +35,7 @@ export {
   type ForeheadPublicStats,
   parseForeheadPublicStats,
 } from './publicStats';
-export { FOREHEAD_STATE_CODEC, FOREHEAD_VIEW_CODEC } from './state/codec';
+export { FOREHEAD_STATE_CODEC } from './state/codec';
 export { foreheadThemesSchema } from './state/schemas';
 export {
   DEFAULT_FOREHEAD_CONFIG,

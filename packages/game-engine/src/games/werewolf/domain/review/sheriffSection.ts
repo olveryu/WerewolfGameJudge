@@ -93,8 +93,10 @@ export type NightReviewSheriffSection =
  * phase and the full registration so the report can render the panel's
  * phase header and records rows without re-deriving them.
  */
+type ElectionFields = Pick<GameState, 'players' | 'sheriffElection' | 'sheriffElectionResult'>;
+
 function deriveSpeakingOrder(
-  state: GameState,
+  state: ElectionFields,
   election: SheriffElectionState,
 ): { readonly startSeat: number; readonly direction: SheriffSpeakingDirection } | null {
   if (election.phase !== 'candidateSpeech' && election.phase !== 'runoffSpeech') return null;
@@ -106,7 +108,10 @@ function deriveSpeakingOrder(
   return { startSeat: election.speakingStartSeat, direction: election.speakingDirection };
 }
 
-export function deriveSheriffSection(state: GameState): NightReviewSheriffSection | undefined {
+export function deriveSheriffSection(
+  state: ElectionFields,
+  progress?: SheriffVoteProgress | null,
+): NightReviewSheriffSection | undefined {
   const election = state.sheriffElection;
   const result = state.sheriffElectionResult;
   if (election === undefined) {
@@ -152,7 +157,7 @@ export function deriveSheriffSection(state: GameState): NightReviewSheriffSectio
           round: election.phase === 'firstVote' ? 'first' : 'runoff',
           candidateSeats: [...records.activeCandidateSeats],
         },
-        voteProgress: getSheriffVoteProgress(election),
+        voteProgress: progress === undefined ? getSheriffVoteProgress(election) : progress,
         speakingOrder: deriveSpeakingOrder(state, election),
       };
     case 'runoffSpeech':

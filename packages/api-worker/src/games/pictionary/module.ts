@@ -3,9 +3,7 @@
 import {
   parsePictionaryPublicStats,
   PICTIONARY_STATE_CODEC,
-  PICTIONARY_VIEW_CODEC,
   pictionaryEngine,
-  projectPictionaryStateForUser,
 } from '@game-judge/game-engine/games/pictionary/public';
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
@@ -25,15 +23,12 @@ export const pictionaryWorkerModule = defineWorkerGameModule({
   gameType: 'pictionary',
   engine: pictionaryEngine,
   stateCodec: PICTIONARY_STATE_CODEC,
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: PICTIONARY_VIEW_CODEC,
-    projectStateForUser: projectPictionaryStateForUser,
-  },
   createConfigSchema: pictionaryCreateConfigSchema,
   publicCommandSchema: pictionaryPublicCommandSchema,
   internalCommandSchema: pictionaryInternalCommandSchema,
   effectSchema: pictionaryEffectSchema,
+  isRoomOnlyEffect: (effect) =>
+    effect.type === 'pictionary.words.deal' || effect.type === 'pictionary.settle.due',
   parsePublicUserStats: parsePictionaryPublicStats,
   getPublicUserStats: getPictionaryPublicUserStats,
   httpRoutes: [

@@ -17,7 +17,7 @@ import {
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { createLogger } from '../../platform/observability/logger';
 import { drawbluffStatsSettlement } from './publicUserStats';
 import {
@@ -89,16 +89,20 @@ const handleSettle = createSettleDueHandler<
  */
 export async function handleDrawbluffEffect(
   effect: DrawbluffEffect,
-  context: WorkerEffectContext<DrawbluffState, DrawbluffInternalCommand>,
+  context: WorkerEffectDelivery<DrawbluffState, DrawbluffInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'drawbluff.settle.due':
+      if (context.state === null) return;
       return handleSettle(effect, context);
     case 'drawbluff.drawing.discard': {
       const { objectKey } = effect.payload;
+      if (!objectKey.startsWith(`drawbluff/${context.roomIdentity.creationId}/`))
+        throw new Error('Invalid superseded Drawbluff drawing');
+      // Without the retired room's reference graph only the bucket lifecycle may reclaim the PNG.
+      if (context.state === null) return;
       const { match } = context.state;
       if (
-        !objectKey.startsWith(`drawbluff/${context.roomIdentity.creationId}/`) ||
         match?.artworks.some((entry) => entry.media?.objectKey === objectKey) ||
         match?.history.some((picture) => picture.artwork.media?.objectKey === objectKey)
       )
@@ -107,6 +111,7 @@ export async function handleDrawbluffEffect(
       return;
     }
     case 'drawbluff.words.deal': {
+      if (context.state === null) return;
       const { state } = context;
       const match = state.match;
       if (

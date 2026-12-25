@@ -17,6 +17,7 @@ import { ReadingRows } from '@/components/ReadingRows';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
+import { taskSubmit, useMountedTasks, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { TESTIDS } from '@/testids';
 
 import { decryptoCluesByNumber } from '../model/decryptoNotes';
@@ -225,6 +226,24 @@ function Ended({
 }
 
 /** Surfaces that need the controlled seat's private view before they can render. */
+function workCommand(work: DecryptoTaskWork) {
+  switch (work.kind) {
+    case 'clues':
+      return 'decrypto.clues.submit';
+    case 'decode':
+    case 'intercept':
+      return 'decrypto.guess.submit';
+    case 'tiebreakSubmit':
+      return 'decrypto.tiebreak.submit';
+    case 'tiebreakJudge':
+      return 'decrypto.tiebreak.judge';
+    case 'result':
+      return work.canContinue ? 'decrypto.reveal.continue' : null;
+    default:
+      return null;
+  }
+}
+
 function needsPrivateView(work: DecryptoTaskWork): boolean {
   return (
     work.kind === 'clues' ||
@@ -250,6 +269,15 @@ function GameStage({ screen }: { readonly screen: DecryptoRoomScreenState }) {
     isHost: screen.isHost,
   });
   const { work } = task;
+  const command = workCommand(work);
+  const tasks = useStageTask(
+    screen,
+    `${screen.state.gameSequence}:${view.game.round}:${work.kind}:${'team' in work ? work.team : ''}`,
+    command && !(screen.isTakeoverMissing && needsPrivateView(work)) ? 'ready' : null,
+    command ? [command] : [],
+    work.kind === 'result' || work.kind === 'tiebreakJudge',
+  );
+  useMountedTasks(tasks);
   if (screen.isTakeoverMissing && needsPrivateView(work))
     return <TakeoverStatus screen={screen} task={task} />;
   // A failed refresh keeps the last view (and any half-written answer) on screen, with a retry
@@ -258,7 +286,7 @@ function GameStage({ screen }: { readonly screen: DecryptoRoomScreenState }) {
     screen.hasTakeoverError && needsPrivateView(work) ? <TakeoverRetry screen={screen} /> : null;
   return (
     <GameSurface
-      screen={screen}
+      screen={{ ...screen, submit: taskSubmit(screen.submit, tasks) }}
       view={view}
       task={task}
       notice={notice}

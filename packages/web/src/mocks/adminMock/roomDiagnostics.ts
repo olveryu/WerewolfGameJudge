@@ -73,7 +73,7 @@ function buildRoomTimeline(roomId: string, start: number) {
   // Host starts: command decided, delivered to 7.
   const command = (
     index: number,
-    outcome = 'success',
+    outcome: NonNullable<RoomCheckpoint['outcome']> = 'success',
     extra: { readonly phaseChanged?: boolean; readonly delivered?: number } = {},
   ) => {
     const commandId = uuid((commandSeed += 5));
@@ -140,19 +140,36 @@ function buildRoomTimeline(roomId: string, start: number) {
   // Replay after a stall.
   at(4);
   const replayId = uuid(999);
-  c(5, 'room.command.sent', { commandId: replayId, revision });
+  const replayTask = uuid(1000);
+  c(5, 'room.interaction.checkpoint', { taskId: replayTask, revision, stage: 'mounted' });
+  c(5, 'room.interaction.checkpoint', { taskId: replayTask, revision, stage: 'reading' });
+  c(5, 'room.action.blocked', { taskId: replayTask, revision, reason: 'disabled' });
+  at(2);
+  c(5, 'room.action.ready', { taskId: replayTask, revision });
+  c(5, 'room.interaction.checkpoint', { taskId: replayTask, revision, stage: 'confirm' });
+  at(0.1);
+  c(5, 'room.interaction.checkpoint', { taskId: replayTask, revision, stage: 'guarded' });
+  at(0.3);
+  c(5, 'room.interaction.checkpoint', { taskId: replayTask, revision, stage: 'armed' });
+  at(1);
+  c(5, 'room.command.sent', { taskId: replayTask, commandId: replayId });
   at(6);
-  c(5, 'room.command.replayed', { commandId: replayId, revision });
+  c(5, 'room.command.replayed', { taskId: replayTask, commandId: replayId });
   s(5, 'room.command.decided', {
     commandId: replayId,
-    outcome: 'conflict',
+    outcome: 'success',
     revision,
     isReplay: true,
     phaseChanged: false,
     shouldBroadcast: false,
   });
   at(0.3);
-  c(5, 'room.command.settled', { commandId: replayId, outcome: 'conflict' });
+  c(5, 'room.command.settled', {
+    taskId: replayTask,
+    commandId: replayId,
+    outcome: 'undelivered',
+    cause: 'timeout',
+  });
   // Countdown settles.
   at(5);
   command(0);
@@ -182,14 +199,18 @@ function buildRoomTimeline(roomId: string, start: number) {
   command(0);
   at(1);
   c(0, 'room.audio.started', { audioBatchId: 2 });
+  const resumeTask = uuid(1001);
+  c(0, 'room.interaction.checkpoint', { taskId: resumeTask, revision, stage: 'resume' });
+  c(0, 'room.action.blocked', { taskId: resumeTask, revision, reason: 'narration' });
   at(6);
   c(0, 'room.audio.completed', { audioBatchId: 2, durationMs: 6110 });
   c(0, 'room.audio.ackRequested', { audioBatchId: 2 });
   command(0);
   c(0, 'room.audio.acknowledged', { audioBatchId: 2 });
+  c(0, 'room.action.ready', { taskId: resumeTask, revision });
 
   const newestFirst = (a: RoomCheckpoint, b: RoomCheckpoint) => b.time - a.time;
-  return { client: client.toSorted(newestFirst), server: server.toSorted(newestFirst) };
+  return { client: client.reverse().sort(newestFirst), server: server.reverse().sort(newestFirst) };
 }
 
 const DAY_MS = 86_400_000;

@@ -273,7 +273,7 @@ export function create__GAME_PASCAL__HostManagement(
     const submitAssign = (actionKey: string) =>
       input.submit(
         '分配角色',
-        { type: '__GAME_ID__.roles.assign' },
+        { type: '__GAME_ID__.roles.assign', gameSequence: state.gameSequence },
         { actionKey },
       );
     const assignAction = buildAssignRolesAction({
@@ -301,7 +301,7 @@ export function create__GAME_PASCAL__HostManagement(
     const submitStart = (actionKey: string) =>
       input.submit(
         '开始游戏',
-        { type: '__GAME_ID__.game.begin' },
+        { type: '__GAME_ID__.game.begin', gameSequence: state.gameSequence },
         { actionKey },
       );
     const startAction = buildStartGameAction({
@@ -329,7 +329,7 @@ export function create__GAME_PASCAL__HostManagement(
     const submitBegin = (actionKey: string) =>
       input.submit(
         '开始游戏',
-        { type: '__GAME_ID__.game.begin' },
+        { type: '__GAME_ID__.game.begin', gameSequence: state.gameSequence },
         { actionKey },
       );
     const beginAction = buildStartGameAction({
@@ -353,7 +353,7 @@ export function create__GAME_PASCAL__HostManagement(
             submit: (actionKey) =>
               input.submit(
                 '标记机器人已查看',
-                { type: '__GAME_ID__.bots.markAllBotsViewed' },
+                { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: state.gameSequence },
                 { actionKey },
               ),
           }),

@@ -46,11 +46,11 @@ import {
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
 //#end
 //#cap completion
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 //#end
 //#cap !completion
 //#cap stageDeadline
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 //#end
 //#end
 //#cap businessStats
@@ -160,7 +160,7 @@ const handle__GAME_PASCAL__SettleDueEffect = createSettleDueHandler<
  */
 export async function handle__GAME_PASCAL__Effect(
   effect: __GAME_PASCAL__Effect,
-  context: WorkerEffectContext<__GAME_PASCAL__State, __GAME_PASCAL__InternalCommand>,
+  context: WorkerEffectDelivery<__GAME_PASCAL__State, __GAME_PASCAL__InternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case '__GAME_ID__.game.completed':
@@ -174,6 +174,7 @@ export async function handle__GAME_PASCAL__Effect(
       return;
 //#cap stageDeadline
     case '__GAME_ID__.settle.due':
+      if (context.state === null) return;
       await handle__GAME_PASCAL__SettleDueEffect(effect, context);
       return;
 //#end
@@ -189,8 +190,9 @@ export async function handle__GAME_PASCAL__Effect(
  */
 export async function handle__GAME_PASCAL__Effect(
   effect: __GAME_PASCAL__Effect,
-  context: WorkerEffectContext<__GAME_PASCAL__State, __GAME_PASCAL__InternalCommand>,
+  context: WorkerEffectDelivery<__GAME_PASCAL__State, __GAME_PASCAL__InternalCommand>,
 ): Promise<void> {
+  if (context.state === null) return;
   await handle__GAME_PASCAL__SettleDueEffect(effect, context);
 }
 //#end

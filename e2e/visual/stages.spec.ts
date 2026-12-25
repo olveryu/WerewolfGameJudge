@@ -57,7 +57,7 @@ test.describe('Visual — drawbluff stages', () => {
     { screen: 'ended', ready: TESTIDS.drawbluffEnded, drawings: 0 },
   ];
 
-  /** Enter the projected scene with the drawing served and decoded. */
+  /** Enter the scene with the drawing served and decoded. */
   async function enterDrawbluffScreen(
     page: Page,
     screen: DrawbluffScreen,

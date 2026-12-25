@@ -5,9 +5,9 @@
 import {
   createCustomTemplate,
   type GameRuleOverrides,
-  type GameState,
   GameStatus,
   type RoleId,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useNavigate } from 'react-router';
 
@@ -50,7 +50,7 @@ export function useGameRulesSubmission({
       current.room.state.hostUserId === user.id &&
       (current.room.state.status === GameStatus.Unseated ||
         current.room.state.status === GameStatus.Seated));
-  const submission = useRoomConfigSubmission<GameState>({
+  const submission = useRoomConfigSubmission<WerewolfView>({
     params:
       existingRoomCode === undefined
         ? { mode: 'create' }

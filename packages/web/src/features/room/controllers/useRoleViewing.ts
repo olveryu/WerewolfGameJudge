@@ -15,6 +15,7 @@ import type { KeySpec } from '@/components/keyPress';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 
 import type { RevealEntrance } from '../components/identityReveal/IdentityRevealDialog';
+import { usePickerLifetime } from '../hooks/usePickerLifetime';
 
 /** The action key 「知道了」 records a view under: busy on itself, held on the room's other keys. */
 export const ROLE_VIEWED_ACTION_KEY = 'role.viewed';
@@ -79,6 +80,9 @@ export function useRoleViewing({
     setView({ ...view, scopeKey, isOpen: false });
   }
   const isOpen = view.scopeKey === scopeKey && view.isOpen;
+  const { isCurrentPicker } = usePickerLifetime(
+    isOpen ? JSON.stringify([scopeKey, view.openingRun]) : null,
+  );
 
   const latestScope = useRef(scopeKey);
   useEffect(() => {
@@ -99,6 +103,7 @@ export function useRoleViewing({
     ? { onClick: () => closeScope(scopeKey, view.openingRun) }
     : {
         submit: commandSubmitKey(ROLE_VIEWED_ACTION_KEY, '查看身份', async (actionKey) => {
+          if (!isCurrentPicker()) return;
           if (await submitViewed(actionKey)) closeScope(scopeKey, view.openingRun);
         }),
       };

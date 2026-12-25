@@ -1,14 +1,16 @@
 /** 解码战 client module, on the shared room infrastructure. */
 import {
   DECRYPTO_CONFIG_SCHEMA,
-  DECRYPTO_VIEW_CODEC,
+  DECRYPTO_STATE_CODEC,
   type DecryptoCommand,
   type DecryptoView,
   getDecryptoUserSeat,
+  projectDecryptoStateForUser,
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
 import { decryptoAssistant } from './assistant';
 import { decryptoHome } from './home';
@@ -29,7 +31,7 @@ export const createDecryptoClientModule = defineClientGameModule<
   gameType: 'decrypto',
   assistant: decryptoAssistant,
   home: decryptoHome.mode,
-  stateCodec: DECRYPTO_VIEW_CODEC,
+  stateCodec: roomViewDecoder(DECRYPTO_STATE_CODEC, projectDecryptoStateForUser),
   navigation: decryptoGameNavigation,
   RoomScreen: DecryptoRoomScreen,
   config: (define) =>

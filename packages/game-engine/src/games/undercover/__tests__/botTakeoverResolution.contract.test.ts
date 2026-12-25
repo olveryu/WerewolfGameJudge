@@ -132,7 +132,12 @@ describe('undercover host gate under bot takeover', () => {
     const state = viewingState();
     const decision = undercoverEngine.decide(
       state,
-      { type: 'undercover.round.reveal', roundId: state.round!.roundId, seat: 3 },
+      {
+        type: 'undercover.round.reveal',
+        revelationIndex: 0,
+        roundId: state.round!.roundId,
+        seat: 3,
+      },
       user('host', 2),
     );
     expect(decision).toEqual({ kind: 'reject', reason: REASON_CONTROLLED_SEAT_NOT_ALLOWED });

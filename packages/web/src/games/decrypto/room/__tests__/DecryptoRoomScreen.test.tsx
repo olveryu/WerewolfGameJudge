@@ -57,6 +57,7 @@ const retryTakeover = vi.fn();
 const dispatch = vi.fn(async () => {
   throw new Error('Public preview must not submit commands');
 });
+const taskId: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
 const session: DecryptoRoomSession = {
   getSnapshot: () => {
     throw new Error('Screen fixture does not connect');
@@ -157,7 +158,18 @@ vi.mock('../hooks/useDecryptoRoomState', () => ({
   useDecryptoRoomState: () => ({
     state: toDecryptoTestView(state),
     viewModel: getDecryptoViewModel(state, viewerSeat),
-    shellModel: null,
+    roomId: 'room-1234',
+    revision: state.phaseRevision,
+    shellModel: {
+      roomCode: '1234',
+      gameType: 'decrypto',
+      phase: state.phase.kind,
+      viewer: { userId: 'viewer', seat: viewerSeat, isHost },
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
+      commands: testKeyGroup(
+        commandInFlight ? { inFlight: true, pendingKey: 'other-command' } : IDLE_KEY_GROUP_FLIGHT,
+      ),
+    },
     reviewOverlay: null,
     remainingSeconds: null,
     isOverdue: false,
@@ -366,7 +378,7 @@ it('submits the controlled encryptor’s clues and clears drafts when changing s
       round: state.phase.game.round,
       clues: ['线索1', '线索2', '线索3'],
     },
-    { controlledSeat: botEncryptor, actionKey: 'clues-submit', durable: true },
+    { controlledSeat: botEncryptor, actionKey: 'clues-submit', durable: true, taskId },
   );
   const game = state.phase.game;
   const botDecoder = Object.entries(game.assignments).find(
@@ -604,7 +616,7 @@ it('fills the clue cells from the number keys, explains a used key and submits t
       kind: 'decode',
       guess: [4, 2, 3],
     },
-    { controlledSeat, actionKey: 'guess:decode', durable: true },
+    { controlledSeat, actionKey: 'guess:decode', durable: true, taskId },
   );
 });
 
@@ -641,7 +653,7 @@ it('keeps the host’s continue key usable while a takeover read is slow or has 
   expect(submit).toHaveBeenCalledWith(
     '进入下一轮',
     { type: 'decrypto.reveal.continue', gameSequence: state.gameSequence },
-    { actionKey: 'round-continue' },
+    { actionKey: 'round-continue', taskId },
   );
 });
 
@@ -660,7 +672,7 @@ it('keeps the host’s judge key usable while a takeover read is slow or has fai
   expect(submit).toHaveBeenCalledWith(
     '提交加赛判定',
     { type: 'decrypto.tiebreak.judge', team: 'blue', correct: [false, false, false, false] },
-    { actionKey: 'tiebreak-judge:blue' },
+    { actionKey: 'tiebreak-judge:blue', taskId },
   );
 });
 
@@ -689,7 +701,7 @@ it('lets every viewer follow the tiebreak judging while only the host marks answ
   expect(submit).toHaveBeenCalledWith(
     '提交加赛判定',
     { type: 'decrypto.tiebreak.judge', team: 'blue', correct: [true, false, false, false] },
-    { actionKey: 'tiebreak-judge:blue' },
+    { actionKey: 'tiebreak-judge:blue', taskId },
   );
 });
 

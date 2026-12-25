@@ -7,7 +7,6 @@
  */
 
 import type {
-  GameState,
   SheriffCandidateRecords,
   SheriffElectionResult,
   SheriffElectionRoundResult,
@@ -15,11 +14,11 @@ import type {
   SheriffRoundRecord,
   SheriffSpeakingDirection,
   SheriffVoteProgress,
+  WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import {
   deriveSheriffRoundRecord,
   getSheriffCandidateRecords,
-  getSheriffVoteProgress,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
@@ -67,7 +66,7 @@ export interface SheriffElectionViewModel {
 }
 
 interface SheriffElectionViewModelInput {
-  readonly gameState: GameState;
+  readonly gameState: WerewolfView;
   readonly effectiveSeat: number | null;
   readonly isHost: boolean;
 }
@@ -117,14 +116,14 @@ export const SHERIFF_ELECTION_PHASE_CONTENT: Record<
   },
 };
 
-function assertOccupiedSeat(gameState: GameState, seat: number): void {
+function assertOccupiedSeat(gameState: WerewolfView, seat: number): void {
   const player = gameState.players[seat];
   if (player === undefined || player === null) {
     throw new Error(`[FAIL-FAST] Sheriff election references empty seat ${seat}`);
   }
 }
 
-function assertOccupiedSeats(gameState: GameState, seats: readonly number[]): void {
+function assertOccupiedSeats(gameState: WerewolfView, seats: readonly number[]): void {
   for (const seat of seats) assertOccupiedSeat(gameState, seat);
 }
 
@@ -135,7 +134,7 @@ function assertOccupiedSeats(gameState: GameState, seats: readonly number[]): vo
  * in the shell — the core never sees a player roster.
  */
 function getSpeakingInstruction(
-  gameState: GameState,
+  gameState: WerewolfView,
   election: SheriffElectionState,
 ): string | null {
   if (election.phase !== 'candidateSpeech' && election.phase !== 'runoffSpeech') return null;
@@ -218,7 +217,7 @@ export function formatSheriffElectedLine(
  * asserts every candidate, voter and abstainer.
  */
 function createCompletedRoundViewModel(
-  gameState: GameState,
+  gameState: WerewolfView,
   round: SheriffElectionRoundResult,
 ): SheriffElectionRoundViewModel {
   const record = deriveSheriffRoundRecord(round);
@@ -241,7 +240,7 @@ function createCompletedRoundViewModel(
 }
 
 function getFinalResult(
-  gameState: GameState,
+  gameState: WerewolfView,
   result: SheriffElectionResult | undefined,
 ): SheriffElectionResult | null {
   if (result === undefined) return null;
@@ -313,7 +312,7 @@ export function createSheriffElectionViewModel(
         : phaseContent.description,
     candidateRecords,
     speakingInstruction,
-    voteProgress: getSheriffVoteProgress(election),
+    voteProgress: input.gameState.display.voteProgress,
     myBallot,
     candidateOptions:
       canVote && votingState !== null

@@ -4,7 +4,7 @@ import type {
   StepSubmission,
 } from '@game-judge/game-engine/platform/steps';
 import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
-import { act, renderHook } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { z } from 'zod';
 
 import { toast } from '@/components/AppToaster';
@@ -16,11 +16,16 @@ import {
   type KeySpec,
 } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import { RoomActionZone } from '@/features/room/components/RoomActionZone';
+import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import { stepOffer, useRoomTasks } from '@/features/room/hooks/useRoomTasks';
 import type { RoomNarrationState } from '@/features/room/model/audioPlaybackLock';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
-import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import type { LinkStatus } from '@/platform/realtime/types';
+import { keyGroupWrapper, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { type StepInteraction, useStepInteraction } from '../useStepInteraction';
@@ -114,6 +119,7 @@ function renderStepInteraction(
     readonly isReadingRoomInformation?: boolean;
     readonly draftIdentity?: { readonly userId: string; readonly roomId: string };
     readonly hasPendingDurable?: boolean;
+    readonly status?: LinkStatus;
   } = {},
 ) {
   const submit = vi.fn<(submission: StepSubmission) => Promise<boolean>>().mockResolvedValue(true);
@@ -145,7 +151,10 @@ function renderStepInteraction(
           ? {}
           : { isReadingRoomInformation: options.isReadingRoomInformation }),
         commands: testKeyGroup(flight),
-        hasPendingDurable: options.hasPendingDurable ?? false,
+        connection: {
+          status: options.status ?? { kind: 'live' },
+          pendingDurableCount: options.hasPendingDurable ? 1 : 0,
+        },
         resolvePortrait: portraitOf,
       }),
     { initialProps: { currentPresentation: presentation, flight: IDLE_KEY_GROUP_FLIGHT } },
@@ -184,6 +193,53 @@ beforeEach(() => {
 afterEach(() => localStorage.clear());
 
 describe('useStepInteraction', () => {
+  it('invalidates a retained answer on takeover even when the step and action stay the same', async () => {
+    const submit = vi.fn().mockResolvedValue(true);
+    const { result, rerender } = renderHook(
+      (roomId: string) =>
+        useStepInteraction({
+          presentation: { ...EMPTY_PRESENTATION, actions: [DIRECT] },
+          draftIdentity: { userId: 'host', roomId },
+          describeConfirmation: () => ({ title: '确认行动？', body: null, tone: 'default' }),
+          submit,
+          narration: IDLE_NARRATION,
+          commands: testKeyGroup(),
+          connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
+          resolvePortrait: portraitOf,
+        }),
+      { initialProps: 'room:1:0' },
+    );
+    pressRoomAction(result.current.actions[0]);
+    const old = interactionOf(result, 'confirm');
+    rerender('room:1:1');
+    expect(result.current.interaction).toBeNull();
+    pressRoomAction(result.current.actions[0]);
+    await act(() => pressKey(old.confirmKey));
+    act(old.onCancel);
+    expect(submit).not.toHaveBeenCalled();
+    expect(result.current.interaction?.kind).toBe('confirm');
+  });
+
+  it('does not close a reopened question when the first submission resolves late', async () => {
+    const { result, submit } = renderStepInteraction(DIRECT);
+    let finish!: (accepted: boolean) => void;
+    submit.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    pressRoomAction(result.current.actions[0]);
+    const question = interactionOf(result, 'confirm');
+    const pending = pressKey(question.confirmKey);
+    act(question.onCancel);
+    pressRoomAction(result.current.actions[0]);
+    await act(async () => {
+      finish(true);
+      await pending;
+    });
+    expect(result.current.interaction?.kind).toBe('confirm');
+  });
+
   it('asks a direct action in the zone and submits it on confirm', async () => {
     const { result, submit } = renderStepInteraction(DIRECT);
     expect(result.current.heading).toEqual({ title: '行动', portrait: portraitOf('seer') });
@@ -528,6 +584,125 @@ describe('useStepInteraction', () => {
     ).toBe('ready');
   });
 
+  it.each([
+    [{ kind: 'syncing' }, 'syncing'],
+    [{ kind: 'connecting', attempt: 2 }, 'connecting'],
+    [{ kind: 'waiting', cause: 'offline', attempt: 1, nextRetryAtMs: null }, 'offline'],
+    [{ kind: 'waiting', cause: 'hidden', attempt: 1, nextRetryAtMs: null }, 'hidden'],
+    [{ kind: 'waiting', cause: 'backoff', attempt: 1, nextRetryAtMs: 500 }, 'backoff'],
+  ] as const)('blocks result acknowledgement during %o with its real reason', (status, reason) => {
+    const { result } = renderStepInteraction([], {
+      status,
+      presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
+    });
+    expect(keyLook(interactionOf(result, 'notice').acknowledgeKey)).toBe('disabled');
+    expect(result.current.readiness).toBe(reason);
+  });
+
+  it('arms a local view in the actual syncing zone, but waits for live before sending the ACK', async () => {
+    vi.useFakeTimers();
+    const submit = vi.fn().mockResolvedValue(true);
+    function SyncZone({
+      status,
+      pending = 0,
+      reading = false,
+    }: {
+      status: LinkStatus;
+      pending?: number;
+      reading?: boolean;
+    }) {
+      const commands = testKeyGroup();
+      const connection = { status, pendingDurableCount: pending, onRetryNow: vi.fn() };
+      const presentation = { ...EMPTY_PRESENTATION, actions: [VIEW] };
+      const step = useStepInteraction({
+        presentation,
+        commands,
+        connection,
+        submit,
+        draftIdentity: { userId: 'user', roomId: 'room' },
+        describeConfirmation: () => ({ title: '确认', body: null, tone: 'default' }),
+        narration: IDLE_NARRATION,
+        isReadingRoomInformation: reading,
+        resolvePortrait: portraitOf,
+      });
+      const tasks = useRoomTasks(
+        {
+          gameType: 'avalon',
+          roomId: 'room',
+          roomCode: '1234',
+          revision: 1,
+          viewer: { userId: 'user', seat: 0, isHost: false },
+          commands,
+          connection,
+          controlledSeat: null,
+          reading,
+        },
+        [stepOffer(1, presentation, 'avalon.step.submit')],
+      );
+      const { zone, pressKey } = useRoomActionZone(
+        step.interaction
+          ? { kind: 'interaction', interaction: step.interaction, lookups: [] }
+          : { kind: 'absent' },
+        commands,
+        tasks,
+      );
+      if (!step.interaction)
+        return (
+          <button type="button" onClick={() => pressRoomAction(step.actions[0])}>
+            打开
+          </button>
+        );
+      return (
+        <RoomActionZone
+          zone={zone}
+          tasks={tasks}
+          seats={seatSource([seatViewModel(0)])}
+          onKeyPress={pressKey}
+          placement="dock"
+        />
+      );
+    }
+    try {
+      const syncing = { kind: 'syncing' } as const;
+      const { rerender } = render(<SyncZone status={syncing} />, { wrapper: keyGroupWrapper() });
+      fireEvent.click(screen.getByText('打开'));
+      const view = () => screen.getByRole('button', { name: '查看' });
+      act(() => {
+        vi.advanceTimersByTime(399);
+      });
+      fireEvent.click(view());
+      expect(screen.queryByText('内容')).not.toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      fireEvent.click(view());
+      expect(screen.getByText('内容')).toBeInTheDocument();
+      const ack = () => screen.getByRole('button', { name: '知道了' });
+      expect(ack()).toBeDisabled();
+      fireEvent.click(ack());
+      expect(submit).not.toHaveBeenCalled();
+      rerender(<SyncZone status={{ kind: 'live' }} pending={1} />);
+      expect(ack()).toBeDisabled();
+      rerender(<SyncZone status={{ kind: 'live' }} />);
+      fireEvent.click(ack());
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(submit).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('allows local reading but not action selection or acknowledgement during foreground sync', async () => {
+    const { result, submit } = renderStepInteraction([DIRECT, VIEW], {
+      status: { kind: 'syncing' },
+    });
+    expect(roomKeyState(result.current.actions[0])?.kind).toBe('blocked');
+    pressRoomAction(result.current.actions[1]);
+    await act(() => pressKey(interactionOf(result, 'confirm').confirmKey));
+    expect(keyLook(interactionOf(result, 'notice').acknowledgeKey)).toBe('disabled');
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it('holds the step keys while a durable command is still pending', () => {
     const { result } = renderStepInteraction([], {
       presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
@@ -588,7 +763,7 @@ describe('useStepInteraction step portrait', () => {
         submit: vi.fn().mockResolvedValue(true),
         narration: IDLE_NARRATION,
         commands: testKeyGroup(),
-        hasPendingDurable: false,
+        connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
         resolvePortrait: portraitOf,
       }),
     );

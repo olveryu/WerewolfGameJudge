@@ -31,8 +31,18 @@ describe('Werewolf engine mainline', () => {
     session.send({ type: 'room.seat.fillBots' }, 'host');
 
     // Only the host may assign roles.
-    session.expectReject({ type: 'werewolf.roles.assign' }, REASON_NOT_HOST, 'user-1');
-    session.send({ type: 'werewolf.roles.assign' }, 'host');
+    const gameSequence = session.state.gameSequence;
+    session.expectReject(
+      { type: 'werewolf.roles.assign', gameSequence },
+      REASON_NOT_HOST,
+      'user-1',
+    );
+    session.expectReject(
+      { type: 'werewolf.roles.assign', gameSequence: gameSequence + 1 },
+      'invalid_status',
+      'host',
+    );
+    session.send({ type: 'werewolf.roles.assign', gameSequence }, 'host');
     expect(session.state.status).toBe(GameStatus.Assigned);
     const players = session.state.players;
     expect(Object.values(players).every((player) => player !== null)).toBe(true);
@@ -53,7 +63,12 @@ describe('Werewolf engine mainline', () => {
     session.send({ type: 'werewolf.bots.markAllBotsViewed' }, 'host');
     expect(session.state.status).toBe(GameStatus.Ready);
 
-    session.send({ type: 'werewolf.game.begin' }, 'host');
+    session.expectReject(
+      { type: 'werewolf.game.begin', gameSequence: gameSequence + 1 },
+      'invalid_status',
+      'host',
+    );
+    session.send({ type: 'werewolf.game.begin', gameSequence }, 'host');
     expect(session.state.status).toBe(GameStatus.Ongoing);
     expect(werewolfEngine.getLifecycle(session.state)).toBe('ongoing');
   });

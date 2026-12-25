@@ -3,7 +3,7 @@
  *
  * Owns socket creation (URL, token), teardown and frame decoding. Every socket carries the
  * reducer's generation so late events from a replaced socket are ignored. A frame that fails
- * the shared parser or a `STATE_UPDATE` whose revision does not advance closes the socket with
+ * the shared parser or a full-only stream whose broadcast revision does not advance closes with
  * 1002. Reconnection, timers and status live in `LinkRuntime`; this class has no policy.
  */
 import type { RoomLocator } from '@game-judge/game-engine/platform/protocol/roomLocator';
@@ -18,7 +18,10 @@ import {
 } from '@game-judge/game-engine/platform/realtime/keepalive';
 import {
   type ClientFrame,
+  type DeltaFrame,
+  parseIncrementalFrame,
   parseServerFrame,
+  type RevisionReceipt,
   type ServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
 
@@ -26,6 +29,7 @@ export interface SocketChannelEvents<TState extends BaseGameState<string>> {
   onOpen(generation: number): void;
   onClose(generation: number, code: number, reason: string): void;
   onFrame(generation: number, frame: ServerFrame<TState>): void;
+  onIncremental?(generation: number, frame: DeltaFrame | RevisionReceipt): void;
   onPong(generation: number): void;
   /** The channel already closed the socket with 1002; the runtime decides what that means. */
   onProtocolError(generation: number, error: Error): void;
@@ -63,6 +67,7 @@ export interface SocketChannelOptions<TState extends BaseGameState<string>> {
 }
 
 interface ActiveSocket {
+  readonly roomId: string;
   readonly generation: number;
   readonly socket: RealtimeSocket;
   lastRevision: number;
@@ -104,7 +109,7 @@ export class SocketChannel<TState extends BaseGameState<string>> {
       `${this.#options.baseUrl}/ws?roomCode=${encodeURIComponent(room.roomCode)}` +
       `&roomId=${encodeURIComponent(room.roomId)}&token=${encodeURIComponent(outcome.token)}`;
     const socket = this.#options.createSocket(url);
-    const active: ActiveSocket = { generation, socket, lastRevision: 0 };
+    const active: ActiveSocket = { roomId: room.roomId, generation, socket, lastRevision: 0 };
     this.#active = active;
 
     socket.onopen = () => {
@@ -165,11 +170,16 @@ export class SocketChannel<TState extends BaseGameState<string>> {
       this.#options.events.onPong(active.generation);
       return;
     }
-    let frame: ServerFrame<TState>;
+    let frame: ServerFrame<TState> | DeltaFrame | RevisionReceipt;
+    const { events, codec } = this.#options;
     try {
       if (typeof data !== 'string') throw new Error('Realtime frame must be text');
-      frame = parseServerFrame(JSON.parse(data), this.#options.codec);
-      if (frame.type === 'STATE_UPDATE') {
+      const raw: unknown = JSON.parse(data);
+      const incremental = events.onIncremental
+        ? parseIncrementalFrame(raw, active.roomId, codec.gameType)
+        : null;
+      frame = incremental ?? parseServerFrame(raw, codec);
+      if (frame.type === 'STATE_UPDATE' && !('delta' in frame) && !events.onIncremental) {
         if (frame.snapshot.revision <= active.lastRevision) {
           throw new Error(
             `STATE_UPDATE revision ${frame.snapshot.revision} did not advance from ${active.lastRevision}`,
@@ -178,14 +188,16 @@ export class SocketChannel<TState extends BaseGameState<string>> {
         active.lastRevision = frame.snapshot.revision;
       }
     } catch (error) {
-      const failure =
-        error instanceof Error
+      const failure = events.onIncremental
+        ? new Error('Invalid room stream frame')
+        : error instanceof Error
           ? error
           : new Error('Realtime frame handling threw a non-Error value', { cause: error });
       this.closeActive(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'protocol_error');
       this.#options.events.onProtocolError(active.generation, failure);
       return;
     }
-    this.#options.events.onFrame(active.generation, frame);
+    if ('roomId' in frame) events.onIncremental!(active.generation, frame);
+    else events.onFrame(active.generation, frame);
   }
 }

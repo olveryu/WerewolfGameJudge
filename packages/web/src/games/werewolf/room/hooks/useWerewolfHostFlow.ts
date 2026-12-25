@@ -9,10 +9,10 @@
  */
 
 import {
-  type GameState,
   GameStatus,
   werewolfMvpPacks,
   type WerewolfPublicCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { isBotOccupant } from '@game-judge/game-engine/platform/room/seating/roster';
 import { useCallback, useState } from 'react';
@@ -68,7 +68,7 @@ interface WerewolfHostFlow {
 }
 
 interface UseWerewolfHostFlowInput {
-  readonly state: GameState;
+  readonly state: WerewolfView;
   readonly submit: WerewolfSubmit;
   readonly audio: WerewolfAudioRuntime;
 }
@@ -99,9 +99,17 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
     (action: WerewolfHostControlAction, actionKey: string) => {
       switch (action) {
         case 'prepareToFlip':
-          return submit('分配角色', { type: 'werewolf.roles.assign' }, { actionKey });
+          return submit(
+            '分配角色',
+            { type: 'werewolf.roles.assign', gameSequence: state.gameSequence },
+            { actionKey },
+          );
         case 'startGame':
-          return submit('开始游戏', { type: 'werewolf.game.begin' }, { actionKey });
+          return submit(
+            '开始游戏',
+            { type: 'werewolf.game.begin', gameSequence: state.gameSequence },
+            { actionKey },
+          );
         case 'restart':
           return resetAudioThenSubmit(
             '重新开始',
@@ -200,11 +208,11 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
 }
 
 function useMarkAllBotsGroupConfirmed(
-  state: GameState,
+  state: WerewolfView,
   submit: WerewolfSubmit,
 ): (actionKey: string) => Promise<unknown> {
   const gameSequence = state.gameSequence;
-  const currentStep = state.nightState?.slice.current;
+  const currentStep = state.display.perspectives[0]?.step;
   return useCallback(
     (actionKey: string) => {
       if (currentStep === null || currentStep === undefined) {

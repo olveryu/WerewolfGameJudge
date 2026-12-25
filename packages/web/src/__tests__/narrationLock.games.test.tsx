@@ -10,19 +10,25 @@ import {
   avalonEngine,
   type AvalonPublicCommand,
   type AvalonState,
+  type AvalonView,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import {
   getSecrethitlerNightParticipants,
+  projectSecrethitlerStateForUser,
   type SecrethitlerCommand,
   type SecrethitlerState,
+  type SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import type {
   GameState,
   RoleId,
   WerewolfPublicCommand,
+  WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
+import { projectWerewolfStateForUser } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
@@ -151,11 +157,11 @@ function avalonOpeningNight(narration: Narration): AvalonState {
   for (let seat = 0; seat < 5; seat += 1) {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, userOf(seat));
   }
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < 5; seat += 1) {
     send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, userOf(seat));
   }
-  send({ type: 'avalon.game.begin' });
+  send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (narration === 'played') send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   return state;
 }
@@ -208,12 +214,13 @@ const GAMES: readonly NarratedGame[] = [
       const state = werewolfSeerTurn(narration);
       const { userId } = nonHostActor(state.roster, state.hostUserId, [WEREWOLF_SEER_SEAT]);
       mockAuth.currentUserId = userId;
-      const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+      const view = projectWerewolfStateForUser(state, userId);
+      const session = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
         readyLinkSnapshot(
           testIdentity('werewolf', { userId, hostUserId: state.hostUserId }),
-          createRoomSnapshot(state, 1),
+          createRoomSnapshot(view, 1),
         ),
-        async () => successfulRoomCommand(state),
+        async () => successfulRoomCommand(view),
       );
       const room = renderInRoomProviders(() =>
         useWerewolfRoomState(
@@ -249,9 +256,10 @@ const GAMES: readonly NarratedGame[] = [
         getAvalonNightParticipants(state.roles, 'evilReveal'),
       );
       mockAuth.currentUserId = userId;
-      const session = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
-        readyLinkSnapshot(testIdentity('avalon', { userId }), createRoomSnapshot(state, 1)),
-        async () => successfulRoomCommand(state),
+      const view = projectAvalonStateForUser(state, userId);
+      const session = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
+        readyLinkSnapshot(testIdentity('avalon', { userId }), createRoomSnapshot(view, 1)),
+        async () => successfulRoomCommand(view),
       );
       const shellModel = renderInRoomProviders(() =>
         useAvalonRoomState({
@@ -283,9 +291,10 @@ const GAMES: readonly NarratedGame[] = [
         getSecrethitlerNightParticipants(state),
       );
       mockAuth.currentUserId = userId;
-      const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
-        readyLinkSnapshot(testIdentity('secrethitler', { userId }), createRoomSnapshot(state, 1)),
-        async () => successfulRoomCommand(state),
+      const view = projectSecrethitlerStateForUser(state, userId);
+      const session = createFakeRoomLink<SecrethitlerView, SecrethitlerCommand>(
+        readyLinkSnapshot(testIdentity('secrethitler', { userId }), createRoomSnapshot(view, 1)),
+        async () => successfulRoomCommand(view),
       );
       const shellModel = renderInRoomProviders(() =>
         useSecrethitlerRoomState({

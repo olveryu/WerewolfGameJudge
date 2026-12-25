@@ -1,4 +1,5 @@
 import {
+  projectSecrethitlerStateForUser,
   SECRETHITLER_PHASES,
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
@@ -22,7 +23,7 @@ const denied = { isAllowed: false, reason: null } as const;
 
 function model(state: SecrethitlerState) {
   return createSecrethitlerHostManagement({
-    state,
+    state: projectSecrethitlerStateForUser(state, 'host'),
     submit,
     onMusicSettings: music,
     capabilities: {
@@ -103,6 +104,7 @@ it('keeps the blocked start task separate from bulk viewing and removes viewing 
     '标记机器人已查看',
     {
       type: 'secrethitler.bots.markAllBotsViewed',
+      gameSequence: state.gameSequence,
     },
     { actionKey: 'mark-bots-viewed' },
   );
@@ -115,6 +117,7 @@ it('keeps the blocked start task separate from bulk viewing and removes viewing 
   );
   const viewed = sendSecrethitlerSeatCommand(state, 0, {
     type: 'secrethitler.bots.markAllBotsViewed',
+    gameSequence: state.gameSequence,
   });
   expect(model(viewed).actions.some((entry) => entry.key === 'mark-bots-viewed')).toBe(false);
 });

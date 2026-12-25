@@ -1,11 +1,11 @@
 /** Guide navigation and live public configuration; hidden modes remain host-only. */
 import {
   type GameRuleOverrides,
-  type GameState,
   getPlayerCount,
   PRESET_TEMPLATES,
   WEREWOLF_SHERIFF_ELECTION_ORDER,
   type WerewolfPublicCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -19,7 +19,7 @@ import {
   readyLinkSnapshot,
   testIdentity,
 } from '@/test-utils/linkSnapshot';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 
 vi.mock('@/features/encyclopedia/EncyclopediaRolesContent', () => ({
   EncyclopediaRolesContent: () => null,
@@ -28,10 +28,10 @@ vi.mock('@/games/werewolf/screens/EncyclopediaScreen/BoardsGuideContent', () => 
   BoardsGuideContent: () => null,
 }));
 
-type WerewolfFakeLink = FakeRoomLink<GameState, WerewolfPublicCommand>;
+type WerewolfFakeLink = FakeRoomLink<WerewolfView, WerewolfPublicCommand>;
 
 function createSession(): WerewolfFakeLink {
-  return createFakeRoomLink<GameState, WerewolfPublicCommand>(idleLinkSnapshot<GameState>());
+  return createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(idleLinkSnapshot<WerewolfView>());
 }
 
 function publishRoom(
@@ -45,17 +45,17 @@ function publishRoom(
     roomCode: string;
     userId: string;
     rules: GameRuleOverrides;
-    templateRoles?: GameState['templateRoles'];
+    templateRoles?: WerewolfView['templateRoles'];
   },
 ) {
-  const state = buildWerewolfTestState({
+  const state = buildWerewolfTestView({
     roomCode,
     hostUserId: 'host',
     templateRoles,
     rules,
   });
   session.publish(
-    readyLinkSnapshot<GameState>(
+    readyLinkSnapshot<WerewolfView>(
       testIdentity('werewolf', { roomCode, hostUserId: 'host', userId }),
       createRoomSnapshot(state, 1),
     ),

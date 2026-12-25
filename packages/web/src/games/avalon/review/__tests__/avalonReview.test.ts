@@ -4,6 +4,8 @@
  * shareable, with no confirmation. States come from the real engine.
  */
 
+import { projectAvalonStateForUser } from '@game-judge/game-engine/games/avalon/public';
+
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import { assertReviewDocument } from '@/features/room/review/assertReviewDocument';
 import {
@@ -22,12 +24,22 @@ const VIEWERS = [HOST, SEATED, SPECTATOR] as const;
 describe('avalonReview', () => {
   it('has nothing to review before the game ends', () => {
     expect(
-      avalonReview.resolve({ state: buildAvalonTestState(), viewer: HOST, roomCode: 'ABCD' }),
+      avalonReview.resolve({
+        state: projectAvalonStateForUser(buildAvalonTestState(), HOST.userId),
+        viewer: HOST,
+        roomCode: 'ABCD',
+      }),
     ).toEqual({ kind: 'notEnded' });
     const running = playAvalonTestGame(2);
     expect(running.phase.kind).toBe('nominate');
     for (const viewer of VIEWERS) {
-      expect(avalonReview.resolve({ state: running, viewer, roomCode: 'ABCD' })).toEqual({
+      expect(
+        avalonReview.resolve({
+          state: projectAvalonStateForUser(running, viewer.userId),
+          viewer,
+          roomCode: 'ABCD',
+        }),
+      ).toEqual({
         kind: 'notEnded',
       });
     }
@@ -38,7 +50,11 @@ describe('avalonReview', () => {
     expect(ended.phase).toMatchObject({ kind: 'ended', winner: 'evil', reason: 'threeFail' });
 
     const [first, ...others] = VIEWERS.map((viewer) =>
-      avalonReview.resolve({ state: ended, viewer, roomCode: 'ABCD' }),
+      avalonReview.resolve({
+        state: projectAvalonStateForUser(ended, viewer.userId),
+        viewer,
+        roomCode: 'ABCD',
+      }),
     );
     if (first?.kind !== 'available') throw new Error('expected an available review');
     for (const other of others) expect(other).toEqual(first);

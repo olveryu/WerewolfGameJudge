@@ -14,7 +14,7 @@ import {
   publishGameRewards,
 } from '../../features/account/settleGameRewards';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { avalonStatsSettlement } from './publicUserStats';
 
 const gameCompletedEffectSchema = z.strictObject({
@@ -92,7 +92,7 @@ const handleAvalonSettleDueEffect = createSettleDueHandler<
  */
 export async function handleAvalonEffect(
   effect: AvalonEffect,
-  context: WorkerEffectContext<AvalonState, AvalonInternalCommand>,
+  context: WorkerEffectDelivery<AvalonState, AvalonInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'avalon.game.completed':
@@ -103,6 +103,7 @@ export async function handleAvalonEffect(
       );
       return;
     case 'avalon.settle.due':
+      if (context.state === null) return;
       await handleAvalonSettleDueEffect(effect, context);
       return;
   }

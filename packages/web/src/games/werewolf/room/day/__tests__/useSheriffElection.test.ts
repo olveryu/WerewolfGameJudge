@@ -4,11 +4,12 @@ import type {
   GameState,
   WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
+import { GameStatus, sheriffDecisionId } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
 import { useSheriffElection } from '@/games/werewolf/room/day/useSheriffElection';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 function dayState(sheriffElection: GameState['sheriffElection']): GameState {
@@ -31,6 +32,7 @@ function dayState(sheriffElection: GameState['sheriffElection']): GameState {
 
 const REGISTRATION: GameState['sheriffElection'] = {
   phase: 'registration',
+  decisionSerial: 1,
   registeredSeats: [],
   withdrawnSeats: [],
   completedRounds: [],
@@ -38,6 +40,7 @@ const REGISTRATION: GameState['sheriffElection'] = {
 
 const FIRST_VOTE: GameState['sheriffElection'] = {
   phase: 'firstVote',
+  decisionSerial: 3,
   registeredSeats: [0],
   withdrawnSeats: [],
   completedRounds: [],
@@ -63,7 +66,7 @@ function submitMock(impl: () => Promise<boolean> = () => Promise.resolve(true)):
 function renderElection(gameState: GameState, submit: SubmitMock = submitMock()) {
   const hook = renderHook(() =>
     useSheriffElection({
-      gameState,
+      gameState: werewolfSeatView(gameState, 0),
       effectiveSeat: 0,
       isHost: true,
       deadlineAt: null,
@@ -94,6 +97,7 @@ describe('useSheriffElection', () => {
       '竞选投票',
       {
         type: 'werewolf.sheriff.vote',
+        decisionId: sheriffDecisionId(dayState(FIRST_VOTE)),
         targetSeat: 0,
       },
       { actionKey: 'sheriff-vote:0' },
@@ -115,45 +119,64 @@ describe('useSheriffElection', () => {
     await act(() => candidate.action());
     expect(submit).toHaveBeenCalledWith(
       '竞选投票',
-      { type: 'werewolf.sheriff.vote', targetSeat: 0 },
+      {
+        type: 'werewolf.sheriff.vote',
+        targetSeat: 0,
+        decisionId: sheriffDecisionId(dayState(FIRST_VOTE)),
+      },
       { actionKey: 'sheriff-vote:0' },
     );
   });
 
   it('routes each action to its command', async () => {
-    const { result, submit } = renderElection(dayState(REGISTRATION));
+    const state = dayState(REGISTRATION);
+    const { result, submit } = renderElection(state);
+    const decisionId = sheriffDecisionId(state);
     await act(() => result.current!.register('sheriff-register'));
     await act(() => result.current!.cancelRegistration('sheriff-cancel-registration'));
     await act(() => result.current!.withdraw('sheriff-withdraw'));
     expect(submit.mock.calls).toEqual([
-      ['报名上警', { type: 'werewolf.sheriff.register' }, { actionKey: 'sheriff-register' }],
+      [
+        '报名上警',
+        { type: 'werewolf.sheriff.register', decisionId },
+        { actionKey: 'sheriff-register' },
+      ],
       [
         '撤回报名',
-        { type: 'werewolf.sheriff.cancelRegistration' },
+        { type: 'werewolf.sheriff.cancelRegistration', decisionId },
         { actionKey: 'sheriff-cancel-registration' },
       ],
-      ['退水', { type: 'werewolf.sheriff.withdraw' }, { actionKey: 'sheriff-withdraw' }],
+      [
+        '退水',
+        { type: 'werewolf.sheriff.withdraw', decisionId },
+        { actionKey: 'sheriff-withdraw' },
+      ],
     ]);
   });
 
   it('advances the election and ends it by self-destruct through their commands', async () => {
-    const { result, submit } = renderElection(
-      dayState({
-        phase: 'candidateSpeech',
-        registeredSeats: [0],
-        withdrawnSeats: [],
-        completedRounds: [],
-        speakingStartSeat: 0,
-        speakingDirection: 'clockwise',
-      }),
-    );
+    const state = dayState({
+      phase: 'candidateSpeech',
+      decisionSerial: 2,
+      registeredSeats: [0],
+      withdrawnSeats: [],
+      completedRounds: [],
+      speakingStartSeat: 0,
+      speakingDirection: 'clockwise',
+    });
+    const { result, submit } = renderElection(state);
+    const decisionId = sheriffDecisionId(state);
     await act(() => result.current!.advance('sheriff-advance'));
     await act(() => result.current!.endBySelfDestruct('sheriff-self-destruct'));
     expect(submit.mock.calls).toEqual([
-      ['推进竞选', { type: 'werewolf.sheriff.advance' }, { actionKey: 'sheriff-advance' }],
+      [
+        '推进竞选',
+        { type: 'werewolf.sheriff.advance', decisionId },
+        { actionKey: 'sheriff-advance' },
+      ],
       [
         '自爆结束竞选',
-        { type: 'werewolf.sheriff.endBySelfDestruct' },
+        { type: 'werewolf.sheriff.endBySelfDestruct', decisionId },
         { actionKey: 'sheriff-self-destruct' },
       ],
     ]);
@@ -167,7 +190,7 @@ describe('useSheriffElection', () => {
     });
     expect(submit).toHaveBeenCalledWith(
       '报名上警',
-      { type: 'werewolf.sheriff.register' },
+      { type: 'werewolf.sheriff.register', decisionId: sheriffDecisionId(dayState(REGISTRATION)) },
       { actionKey: 'sheriff-register' },
     );
   });

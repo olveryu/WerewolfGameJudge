@@ -43,6 +43,8 @@ export type CommandDispatch =
       readonly kind: 'decided';
       readonly diagnostic: CommandDiagnostic;
       readonly result: RoomCommandResult<RoomState>;
+      readonly delta?: object;
+      readonly revisionReceipt?: boolean;
       readonly isReplay: boolean;
       /** True when the authority must broadcast `result.snapshot` to the room. */
       readonly shouldBroadcast: boolean;
@@ -92,12 +94,7 @@ function replayResult(
   room: StoredRoomRow,
   module: RuntimeWorkerGameModule,
 ): RoomCommandResult<RoomState> {
-  const { snapshotDelivery } = module;
-  if (
-    recorded.kind !== 'committed' ||
-    snapshotDelivery.kind === 'shared' ||
-    snapshotDelivery.replaysCurrentState !== true
-  ) {
+  if (recorded.kind !== 'committed' || !module.replaysCurrentState) {
     return recorded;
   }
   return createRoomCommandResult<RoomState>({
@@ -219,6 +216,7 @@ export class CommandPipeline {
         kind: 'decided',
         diagnostic: { ...diagnostic, revision: receipt.revision },
         result: replayResult(receipt.result, room, module),
+        revisionReceipt: module.supportsDelta && module.replaysCurrentState,
         isReplay: true,
         shouldBroadcast: false,
         commandType: null,
@@ -299,6 +297,7 @@ export class CommandPipeline {
       result,
       isReplay: false,
       shouldBroadcast: decision.broadcast === 'state',
+      delta: decision.delta,
       commandType: decision.commandType,
     };
   }

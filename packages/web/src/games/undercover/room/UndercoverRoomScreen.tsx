@@ -70,12 +70,15 @@ export function UndercoverRoomScreen(props: UndercoverRoomScreenProps) {
 function UndercoverRoomContent(
   props: UndercoverRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const { state, shellModel, controls, isControlled, roleCounts, reviewOverlay } =
-    useUndercoverRoomState(props);
   // BoardInfo 角色预览（纯展示状态）：只显示种类说明，不走身份查看协议。
   const [previewRole, setPreviewRole] = useState<UndercoverRole | null>(null);
   const rolePreview = useOverlayContent(previewRole);
   const [information, setInformation] = useState<RoomInformation>(null);
+  const { state, shellModel, controls, isControlled, roleCounts, reviewOverlay } =
+    useUndercoverRoomState({
+      ...props,
+      readingInformation: information !== null || previewRole !== null,
+    });
   const isPreGame =
     state.phase === 'lobby' ||
     state.phase === 'preparing' ||
@@ -107,6 +110,7 @@ function UndercoverRoomContent(
       ? null
       : {
           kind: 'confirm',
+          openingKey: controls.openingKey,
           // Undercover has no night steps.
           portrait: null,
           context: '揭晓并出局',

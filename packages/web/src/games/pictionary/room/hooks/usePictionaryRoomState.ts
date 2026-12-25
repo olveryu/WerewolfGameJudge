@@ -2,6 +2,7 @@
 
 import {
   createPictionaryCommand,
+  getPictionaryExpectedKind,
   getPictionaryOccupiedSeatCount,
   getPictionaryUserSeat,
   isBotSeat,
@@ -20,6 +21,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { taskSequence, taskSubmit, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
@@ -50,6 +52,7 @@ interface UsePictionaryRoomScreenStateParams {
   readonly onOpenUserSettings: () => void;
   readonly onOpenRoomSettings: () => void;
   readonly entryController: RoomEntryController;
+  readonly readingInformation?: boolean;
   readonly session: PictionaryRoomSession;
   readonly review: RoomReviewContribution<PictionaryState>;
 }
@@ -87,6 +90,7 @@ export interface PictionaryRoomScreenState {
 }
 
 export function usePictionaryRoomState({
+  readingInformation,
   room,
   entryReason,
   onOpenUserSettings,
@@ -217,8 +221,27 @@ export function usePictionaryRoomState({
     }),
   });
 
+  const interactionTasks = useStageTask(
+    {
+      shellModel,
+      roomId: room.roomId,
+      revision,
+      reading: readingInformation || profile.selection !== null,
+    },
+    `${state.roundId}:${state.stepIndex}`,
+    state.phase === 'answering' && effectiveSeat !== null
+      ? state.readySeats.includes(effectiveSeat)
+        ? 'answered'
+        : 'ready'
+      : null,
+    [
+      getPictionaryExpectedKind(state.stepIndex) === 'text'
+        ? 'pictionary.text.submit'
+        : 'pictionary.drawing.reserve',
+    ],
+  );
   return {
-    shellModel,
+    shellModel: { ...shellModel, interactionTasks },
     state,
     stageHud: createPictionaryStageHud({
       state,
@@ -233,8 +256,8 @@ export function usePictionaryRoomState({
     userId: user.id,
     isHost,
     session,
-    submit,
-    submitSequence,
+    submit: taskSubmit(submit, interactionTasks),
+    submitSequence: taskSequence(submitSequence, interactionTasks[0]),
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

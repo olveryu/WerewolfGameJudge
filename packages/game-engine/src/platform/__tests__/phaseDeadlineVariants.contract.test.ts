@@ -21,7 +21,7 @@
  * 2026-11-05 — the public expire command was deleted).
  * Its deadline carriers are the night step's `stepDeadline`
  * and a sheriff voting round's `deadline`; the pin is (game
- * sequence, phase, deadline) where phase is the step id or the
+ * sequence, phase, phase revision, deadline) where phase is the step id or the
  * voting round — werewolf is night-1 only, so there is no round
  * field. Dispatch is the ordinary inline progression pass, which
  * keeps the audio-ack gate in front of every night transition.
@@ -136,7 +136,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: { gameSequence: true, phase: true, deadlineAt: true },
+      settlePin: { gameSequence: true, phase: true, phaseRevision: true, deadlineAt: true },
       lateSubmission: 'gameGuard',
     },
   },

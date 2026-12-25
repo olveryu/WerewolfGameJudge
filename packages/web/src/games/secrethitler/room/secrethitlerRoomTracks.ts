@@ -1,7 +1,7 @@
 import {
   SECRETHITLER_ELECTION_FAILURE_LIMIT,
   type SecrethitlerPolicy,
-  type SecrethitlerState,
+  type SecrethitlerView,
   type SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
@@ -55,7 +55,7 @@ export function previewPolicyTracks(playerCount: number): readonly RoomTrack[] {
 
 /** Persistent public policy and election tracks, with read-only policy explanations. */
 export function buildSecrethitlerRoomTracks(
-  state: SecrethitlerState,
+  state: SecrethitlerView,
   view: SecrethitlerViewModel,
 ): readonly RoomTrack[] {
   return [
@@ -82,7 +82,7 @@ export function buildSecrethitlerRoomTracks(
 }
 
 /** The latest public result, e.g. "最近结果 · 政府通过"; null before the first one. */
-export function getSecrethitlerLatestResult(state: SecrethitlerState): string | null {
+export function getSecrethitlerLatestResult(state: SecrethitlerView): string | null {
   const lastResult = state.lastPublicResult;
   if (lastResult === null) return null;
   const copy =

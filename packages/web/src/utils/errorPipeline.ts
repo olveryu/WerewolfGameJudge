@@ -28,8 +28,10 @@ type Feedback = 'alert' | 'toast' | ErrorAlertAction | false;
 
 /** Options for `handleError()` */
 interface HandleErrorOptions {
-  /** Descriptive label for log output, e.g. '创建房间' or '[wolfVote]' */
+  /** Descriptive label for UI feedback. */
   label: string;
+  /** Override a private UI label for logs and error grouping. */
+  diagnosticLabel?: string;
 
   /** Logger instance — pass the module's named logger (e.g. `roomSessionLog`) */
   logger: Logger;
@@ -90,20 +92,28 @@ function extractStatusCode(err: unknown): number | undefined {
  * ```
  */
 export function handleError(err: unknown, opts: HandleErrorOptions): void {
-  const { label, logger, expectedCodes, alertMessage, isExpected } = opts;
+  const { logger, expectedCodes, alertMessage, isExpected } = opts;
+  const label = opts.diagnosticLabel ?? opts.label;
+  // Room exceptions may embed a private target in the message, stack, cause or invariant context.
+  // Classify the original locally, but only forward a controlled failure to diagnostics.
+  const diagnostic = opts.diagnosticLabel ? new Error(`${label} failed`) : err;
   const feedbackMode: Feedback = opts.feedback ?? 'toast';
 
   // ── Abort: log.warn only, no Sentry, no UI ──
   if (isAbortError(err)) {
-    logger.warn(`[${label}] aborted`, {}, err);
+    logger.warn(`[${label}] aborted`, {}, diagnostic);
     return;
   }
 
   // ── Network error: log.warn, no Sentry, show network-specific message ──
   if (isNetworkError(err)) {
-    logger.warn(`[${label}] network error`, {}, err);
+    logger.warn(`[${label}] network error`, {}, diagnostic);
     // An action key (reload / leave) would only strand an offline user; retrying in place is the fix.
-    showFeedback(typeof feedbackMode === 'object' ? 'toast' : feedbackMode, label, NETWORK_ERROR);
+    showFeedback(
+      typeof feedbackMode === 'object' ? 'toast' : feedbackMode,
+      opts.label,
+      NETWORK_ERROR,
+    );
     return;
   }
 
@@ -118,25 +128,25 @@ export function handleError(err: unknown, opts: HandleErrorOptions): void {
   const expected = isExpectedByCode || isExpectedByPredicate;
 
   if (expected) {
-    logger.warn(`[${label}] expected error`, {}, err);
+    logger.warn(`[${label}] expected error`, {}, diagnostic);
   } else {
     // A broken invariant's context goes on the line's attributes next to the logger's
     // `exception.*` fields. The Sentry event gets the same context in `beforeSend`
     // (`invariantEventForSentry`), whichever path reports the error first.
     logger.error(
       `[${label}] unexpected error`,
-      err instanceof InvariantError ? err.context : {},
-      err,
+      diagnostic instanceof InvariantError ? diagnostic.context : {},
+      diagnostic,
     );
     Sentry.withScope((scope) => {
       scope.setTag('handler', label);
       if (statusCode !== undefined) scope.setTag('http.status_code', statusCode);
-      scope.setFingerprint([label, getErrorMessage(err)]);
-      Sentry.captureException(err);
+      scope.setFingerprint([label, getErrorMessage(diagnostic)]);
+      Sentry.captureException(diagnostic);
     });
   }
 
-  showFeedback(feedbackMode, label, alertMessage ?? getErrorMessage(err));
+  showFeedback(feedbackMode, opts.label, alertMessage ?? getErrorMessage(err));
 }
 
 function showFeedback(mode: Feedback, label: string, message: string): void {

@@ -57,6 +57,16 @@ function renderDraft(
 const BAD_SLOT = '{"version":1,"scopeKey":';
 
 describe('useScopedDraft', () => {
+  it('does not let a late response erase another edit after leaving and returning to a scope', () => {
+    const { result, rerender } = renderDraft(memoryStorage(), { step: 1 });
+    const original = result.current;
+    rerender({ scope: { step: 2 } });
+    rerender({ scope: { step: 1 } });
+    act(() => result.current.setDraft({ seats: [2] }));
+    act(original.clear);
+    expect(result.current.draft).toEqual({ seats: [2] });
+  });
+
   it('persists edits under the scope and reads them back on remount', () => {
     const draftStorage = memoryStorage();
     const first = renderDraft(draftStorage, { step: 'wolfKill', actor: 2 });

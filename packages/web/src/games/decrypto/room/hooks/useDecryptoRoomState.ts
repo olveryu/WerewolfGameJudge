@@ -22,6 +22,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import type { StageTaskContext } from '@/features/room/hooks/useRoomTasks';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -43,9 +44,9 @@ import { useDecryptoTakeoverView } from './useDecryptoTakeoverView';
  * 解码战房间 Screen 的显式契约：领域推导（视图模型、阶段截止）
  * 全部在本 hook 内组装，Screen 只消费本接口渲染。末尾 return 不许 spread。
  */
-export interface DecryptoRoomScreenState {
+export interface DecryptoRoomScreenState extends StageTaskContext {
   readonly state: DecryptoView;
-  readonly shellModel: RoomShellModel;
+
   /** 当前视角的视图模型（按有效席位裁剪）。 */
   readonly viewModel: DecryptoViewModel;
   readonly roomCode: string;
@@ -72,6 +73,7 @@ export function useDecryptoRoomState(
     readonly session: DecryptoRoomSession;
     readonly review: RoomReviewContribution<DecryptoView>;
     readonly entryController: RoomEntryController;
+    readonly readingInformation?: boolean;
   },
 ): DecryptoRoomScreenState {
   const { session, room, entryController } = props;
@@ -184,6 +186,9 @@ export function useDecryptoRoomState(
   return {
     state: viewState,
     shellModel,
+    reading: props.readingInformation || profile.selection !== null,
+    roomId: room.roomId,
+    revision,
     viewModel,
     roomCode: room.roomCode,
     userId: user.id,

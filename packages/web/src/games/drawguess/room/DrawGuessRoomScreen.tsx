@@ -3,7 +3,7 @@
 import './components/DrawGuessStage.css';
 
 import {
-  type DrawGuessState,
+  type DrawGuessView,
   type DrawGuessViewModel,
   getDrawGuessOccupiedSeatCount,
 } from '@game-judge/game-engine/games/drawguess/public';
@@ -88,7 +88,7 @@ import {
 } from './hooks/useDrawGuessRoomState';
 import { drawGuessStrokeToElement, useDrawGuessStrokeSync } from './hooks/useDrawGuessStrokeSync';
 
-type DrawGuessPhase = DrawGuessState['phase'];
+type DrawGuessPhase = DrawGuessView['phase'];
 type DrawGuessWordSelectPhase = Extract<DrawGuessPhase, { readonly kind: 'wordSelect' }>;
 type DrawGuessDrawingPhase = Extract<DrawGuessPhase, { readonly kind: 'drawing' }>;
 type DrawGuessRoundEndPhase = Extract<DrawGuessPhase, { readonly kind: 'roundEnd' }>;
@@ -98,7 +98,7 @@ const PNG_UPLOAD_RETRY_MS = 5000;
 
 interface DrawGuessRoomScreenProps extends GameRoomScreenProps<'drawguess'> {
   readonly session: DrawGuessRoomSession;
-  readonly review: RoomReviewContribution<DrawGuessState>;
+  readonly review: RoomReviewContribution<DrawGuessView>;
 }
 
 /** Uses the platform entry lifecycle for direct links, joins and reconnects. */
@@ -120,18 +120,25 @@ interface DrawGuessRoomContentProps extends DrawGuessRoomScreenProps {
 }
 
 function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomContentProps) {
-  const screen = useDrawGuessRoomState({ ...props, entryController });
-  const config = screen.state.config;
-  const isLobby = screen.state.phase.kind === 'lobby';
   const [information, setInformation] = useState<RoomInformation>(null);
   const [isRankingOpen, setIsRankingOpen] = useState(false);
+  const screen = useDrawGuessRoomState({
+    ...props,
+    entryController,
+    readingInformation: information !== null || isRankingOpen,
+  });
+  const config = screen.state.config;
+  const isLobby = screen.state.phase.kind === 'lobby';
   // The ranking belongs to the in-play stage; leaving it closes the sheet (state adjusted in render).
   if (isRankingOpen && screen.stageHud === null) setIsRankingOpen(false);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   const settings = createDrawGuessRoomSummarySettings(config);
   const stage = (
-    <DrawGuessStage key={`${screen.state.turnIndex}:${screen.state.phase.kind}`} screen={screen} />
+    <DrawGuessStage
+      key={`${screen.state.gameSequence}:${screen.state.turnIndex}:${screen.state.phase.kind}`}
+      screen={screen}
+    />
   );
   return (
     <RoomShell
@@ -475,7 +482,7 @@ function DrawGuessDrawingView({
               tool={tool}
               color={color}
               strokeWidth={strokeWidth}
-              canUndo={sync.elements.length > 0}
+              canUndo={sync.canUndo}
               canRedo={sync.canRedo}
               disabled={!canDraw}
               palette={DRAWING_PALETTE}

@@ -139,7 +139,10 @@ function recognition(state: AvalonState, seats: readonly number[], copy: string)
     .join(COPY.seatSeparator);
   return {
     text: renderCopy(copy, { seats: list }),
-    recognition: { notice: renderCopy(copy, { seats: '' }), people },
+    recognition: {
+      notice: renderCopy(copy, { seats: '' }),
+      people: seats.map((seat) => ({ seat })),
+    },
   };
 }
 

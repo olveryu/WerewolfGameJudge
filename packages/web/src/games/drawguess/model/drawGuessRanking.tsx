@@ -1,7 +1,7 @@
 /** DrawGuess ranking rows for the shared `RoomRanking`: this round, the standings and the final. */
 
 import type {
-  DrawGuessState,
+  DrawGuessView,
   DrawGuessViewModel,
 } from '@game-judge/game-engine/games/drawguess/public';
 
@@ -21,7 +21,7 @@ import {
 } from './drawGuessReactionCounts';
 import { formatDrawGuessScore } from './drawGuessResults';
 
-type DrawGuessRoundEndPhase = Extract<DrawGuessState['phase'], { readonly kind: 'roundEnd' }>;
+type DrawGuessRoundEndPhase = Extract<DrawGuessView['phase'], { readonly kind: 'roundEnd' }>;
 
 /** The drawer's label on the board (the current drawer during play, this round's at settlement). */
 const DRAWER_TAG = '画手';

@@ -46,6 +46,34 @@ function isSchemaParseCall(node: ts.Expression): boolean {
   );
 }
 
+/** A viewer projection copies the decoded state's config; it does not decode wire input. */
+function isProjectedConfig(property: ts.PropertyAssignment): boolean {
+  const access = property.initializer;
+  const statement = property.parent.parent;
+  if (
+    !ts.isPropertyAccessExpression(access) ||
+    access.questionDotToken ||
+    access.name.text !== 'config' ||
+    !ts.isIdentifier(access.expression) ||
+    !ts.isReturnStatement(statement) ||
+    !ts.isBlock(statement.parent)
+  ) {
+    return false;
+  }
+  const project = statement.parent.parent;
+  if (!ts.isFunctionDeclaration(project) || !project.name) return false;
+  const game = /^project(\w+)StateForUser$/.exec(project.name.text)?.[1];
+  const [state] = project.parameters;
+  return (
+    game !== undefined &&
+    project.type?.getText() === `${game}View` &&
+    state !== undefined &&
+    state.type?.getText() === `${game}State` &&
+    ts.isIdentifier(state.name) &&
+    state.name.text === access.expression.text
+  );
+}
+
 /** Violations in one source text, each as `file:line message`. */
 function configParsingViolations(file: string, text: string): string[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -69,7 +97,8 @@ function configParsingViolations(file: string, text: string): string[] {
       ts.isPropertyAssignment(node) &&
       ts.isObjectLiteralExpression(node.parent) &&
       node.name.getText(source) === 'config' &&
-      !isSchemaParseCall(node.initializer)
+      !isSchemaParseCall(node.initializer) &&
+      !isProjectedConfig(node)
     ) {
       report(node, 'decodes config without parseConfig(<GAME>_CONFIG_SCHEMA, …)');
     }
@@ -120,5 +149,29 @@ describe('state config parsing contract', () => {
         'const state = { config: parseConfig(SAMPLE_CONFIG_SCHEMA, raw.config, `${path}.config`) };',
       ),
     ).toEqual([]);
+  });
+
+  it('allows only direct config forwarding from the typed state parameter of a projection', () => {
+    const file = `${GAMES_DIR}/sample/state/view.ts`;
+    const source = [
+      'function projectSampleStateForUser(decoded: SampleState, userId: string): SampleView {',
+      '  return { config: decoded.config };',
+      '}',
+      'function projectOtherStateForUser(state: unknown): OtherView { return { config: state.config }; }',
+      'function parseState(state: SampleState) { return { config: state.config }; }',
+      'function projectNextStateForUser(state: NextState): NextView {',
+      '  return { config: raw.config };',
+      '}',
+      'function projectLastStateForUser(state: LastState): LastView {',
+      '  return { config: decode(state.config) };',
+      '}',
+      'const parseViewConfig = (value: unknown) => value;',
+    ].join('\n');
+    expect(configParsingViolations(file, source)).toEqual([
+      ...[4, 5, 7, 10].map(
+        (line) => `${file}:${line} decodes config without parseConfig(<GAME>_CONFIG_SCHEMA, …)`,
+      ),
+      `${file}:12 declares config parser parseViewConfig`,
+    ]);
   });
 });

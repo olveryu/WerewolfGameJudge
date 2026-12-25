@@ -72,11 +72,15 @@ describe('fibReview.resolve', () => {
     if (fibberSeat === undefined) throw new Error('expected a fibber seat');
     const missed = dispatchFibkingTestCommand(ongoing, {
       type: 'fibking.round.guess',
+      guessIndex: 0,
+      roundId: ongoing.round.roundId,
       seat: fibberSeat,
     });
     expect(missed.phase).toBe('ongoing');
     const found = dispatchFibkingTestCommand(missed, {
       type: 'fibking.round.guess',
+      guessIndex: 1,
+      roundId: ongoing.round.roundId,
       seat: honestSeat,
     });
     expect(found.phase).toBe('ended');
@@ -99,7 +103,10 @@ describe('fibReview.resolve', () => {
       },
     ]);
 
-    const revealed = dispatchFibkingTestCommand(missed, { type: 'fibking.round.reveal' });
+    const revealed = dispatchFibkingTestCommand(missed, {
+      type: 'fibking.round.reveal',
+      roundId: ongoing.round.roundId,
+    });
     expect(documentOf(revealed).pages[0]?.blocks[0]).toMatchObject({
       byline: '大聪明被瞎掰王骗过',
     });

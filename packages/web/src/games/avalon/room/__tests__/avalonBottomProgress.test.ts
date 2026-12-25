@@ -11,6 +11,7 @@ import {
   type AvalonState,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
@@ -46,8 +47,11 @@ function startFivePlayerGame(playerCount: 5 | 9 = 5) {
   for (let seat = 0; seat < playerCount; seat += 1) {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
   }
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   return {
+    get view() {
+      return projectAvalonStateForUser(state, 'host');
+    },
     get state() {
       return state;
     },
@@ -64,7 +68,7 @@ function beginGame(session: ReturnType<typeof startFivePlayerGame>) {
       session.seatUser(seat),
     );
   }
-  session.send({ type: 'avalon.game.begin' });
+  session.send({ type: 'avalon.game.begin', gameSequence: 1 });
   if (session.state.isAudioPlaying)
     session.send({ type: 'avalon.audio.ack', audioBatchId: session.state.audioBatchId }, 'host');
 }
@@ -73,14 +77,14 @@ describe('deriveAvalonBottomProgress', () => {
   it('carries no progress in the lobby or the viewing stage', () => {
     const session = startFivePlayerGame();
     expect(session.state.phase.kind).toBe('viewing');
-    expect(deriveAvalonBottomProgress(session.state)).toBeNull();
+    expect(deriveAvalonBottomProgress(session.view)).toBeNull();
   });
 
   it('renders the night as shared progress (step x of y + label) once begun', () => {
     const session = startFivePlayerGame();
     beginGame(session);
     expect(session.state.phase.kind).toBe('night');
-    expect(deriveAvalonBottomProgress(session.state)).toEqual({
+    expect(deriveAvalonBottomProgress(session.view)).toEqual({
       current: 1,
       total: 3,
       label: '坏人互认',
@@ -108,6 +112,6 @@ describe('deriveAvalonBottomProgress', () => {
         );
     }
     expect(session.state.phase.kind).not.toBe('night');
-    expect(deriveAvalonBottomProgress(session.state)).toBeNull();
+    expect(deriveAvalonBottomProgress(session.view)).toBeNull();
   });
 });

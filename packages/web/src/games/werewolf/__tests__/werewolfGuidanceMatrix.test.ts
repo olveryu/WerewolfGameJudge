@@ -5,6 +5,7 @@
  * (actors read the schema action sentence instead — same cell).
  */
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
+import { projectWerewolfStateForUser } from '@game-judge/game-engine/games/werewolf/public';
 import {
   GameStatus,
   getPlayerCount,
@@ -161,7 +162,7 @@ function bottomFor(
     onPersonalView: vi.fn(),
   });
   const playerActions = createWerewolfPlayerActions({
-    state,
+    state: projectWerewolfStateForUser(state, state.hostUserId),
     viewModel,
     isHost: viewer.isHost,
     isAudioPlaying: false,
@@ -181,7 +182,7 @@ function bottomFor(
     openSheriffVote: vi.fn(),
   });
   const model = createWerewolfRoomShellModel({
-    state,
+    state: projectWerewolfStateForUser(state, state.hostUserId),
     viewModel,
     revision: 1,
     roomCode: '1234',

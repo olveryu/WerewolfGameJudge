@@ -51,6 +51,7 @@ function createFullState(): GameState {
     deathReasons: { 2: 'wolfKill' },
     sheriffElection: {
       phase: 'completed',
+      decisionSerial: 8,
       registeredSeats: [0, 1],
       withdrawnSeats: [],
       completedRounds: [
@@ -111,6 +112,7 @@ describe('parseWerewolfState', () => {
       status: GameStatus.Day,
       sheriffElection: {
         phase: 'candidateSpeech',
+        decisionSerial: 2,
         registeredSeats: [0, 1],
         withdrawnSeats: [],
         completedRounds: [],
@@ -122,6 +124,7 @@ describe('parseWerewolfState', () => {
 
     expect(parseWerewolfState(encoded).sheriffElection).toEqual({
       phase: 'candidateSpeech',
+      decisionSerial: 2,
       registeredSeats: [0, 1],
       withdrawnSeats: [],
       completedRounds: [],
@@ -130,6 +133,19 @@ describe('parseWerewolfState', () => {
     });
   });
 
+  it.each([undefined, null, '1', 0, -1, 1.1, Number.MAX_SAFE_INTEGER + 1])(
+    'rejects an invalid persisted sheriff identity: %s',
+    (decisionSerial) => {
+      const state = createFullState();
+      expect(() =>
+        parseWerewolfState({
+          ...state,
+          sheriffElection: { ...state.sheriffElection, decisionSerial },
+        }),
+      ).toThrow(/decisionSerial/);
+    },
+  );
+
   it('decodes an armed sheriff voting deadline', () => {
     const state = createFullState();
     const encoded = {
@@ -137,6 +153,7 @@ describe('parseWerewolfState', () => {
       status: GameStatus.Day,
       sheriffElection: {
         phase: 'firstVote',
+        decisionSerial: 3,
         registeredSeats: [0, 1],
         withdrawnSeats: [],
         completedRounds: [],
@@ -150,6 +167,7 @@ describe('parseWerewolfState', () => {
 
     expect(parseWerewolfState(encoded).sheriffElection).toEqual({
       phase: 'firstVote',
+      decisionSerial: 3,
       registeredSeats: [0, 1],
       withdrawnSeats: [],
       completedRounds: [],
@@ -199,6 +217,7 @@ describe('parseWerewolfState', () => {
       status: GameStatus.Day,
       sheriffElection: {
         phase: 'candidateSpeech',
+        decisionSerial: 2,
         registeredSeats: [0, 1],
         withdrawnSeats: [],
         completedRounds: [],
@@ -288,6 +307,7 @@ describe('parseWerewolfState', () => {
       ...createFullState(),
       sheriffElection: {
         phase: 'ballotReveal',
+        decisionSerial: 1,
         registeredSeats: [0, 1],
         withdrawnSeats: [],
         completedRounds: [],
@@ -304,6 +324,7 @@ describe('parseWerewolfState', () => {
       ...createFullState(),
       sheriffElection: {
         phase: 'firstVote',
+        decisionSerial: 3,
         registeredSeats: [0, 1],
         withdrawnSeats: [],
         completedRounds: [],
@@ -321,6 +342,7 @@ describe('parseWerewolfState', () => {
       ...createFullState(),
       sheriffElection: {
         phase: 'registration',
+        decisionSerial: 1,
         registeredSeats: [],
         withdrawnSeats: [],
         completedRounds: [],

@@ -1,7 +1,7 @@
 import {
-  type GameState,
   GameStatus,
   type WerewolfPublicCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { render, screen } from '@testing-library/react';
 
@@ -12,7 +12,7 @@ import {
   readyLinkSnapshot,
   testIdentity,
 } from '@/test-utils/linkSnapshot';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 
 import { AssistantOverlay } from '../components/AssistantOverlay';
 
@@ -26,16 +26,16 @@ vi.mock('@/features/assistant/components/AssistantWindow', () => ({
   }) => <p>{`bubble for ${userId}, pulse ${String(triggerPulse)}`}</p>,
 }));
 
-const seatedHost: GameState['roster'] = {
+const seatedHost: WerewolfView['roster'] = {
   0: { seat: 0, userId: 'host', profile: { displayName: '房主' } },
 };
 
-function readySession(status: GameStatus, roster: GameState['roster'] = seatedHost) {
-  return createFakeRoomLink<GameState, WerewolfPublicCommand>(
-    readyLinkSnapshot<GameState>(testIdentity('werewolf'), {
+function readySession(status: GameStatus, roster: WerewolfView['roster'] = seatedHost) {
+  return createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+    readyLinkSnapshot<WerewolfView>(testIdentity('werewolf'), {
       gameType: 'werewolf',
       revision: 1,
-      state: buildWerewolfTestState({
+      state: buildWerewolfTestView({
         status,
         templateRoles: ['villager'],
         roster,
@@ -58,8 +58,8 @@ function renderOverlay(session: ReturnType<typeof readySession>) {
 
 describe('AssistantOverlay', () => {
   it('mounts nothing without a ready room', () => {
-    const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
-      idleLinkSnapshot<GameState>(),
+    const session = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+      idleLinkSnapshot<WerewolfView>(),
     );
     const { container } = renderOverlay(session);
     expect(container).toBeEmptyDOMElement();

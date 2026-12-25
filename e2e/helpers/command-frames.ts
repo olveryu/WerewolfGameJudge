@@ -14,8 +14,19 @@
  * (`installCommandFrames`): Playwright only reports WebSockets created after the listener is
  * registered, and the room socket is created on room entry.
  */
+import {
+  DRAWGUESS_GAME_TYPE_ID,
+  parseGameType,
+} from '@game-judge/game-engine/platform/protocol/gameTypes';
+import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { KEEPALIVE_REQUEST } from '@game-judge/game-engine/platform/realtime/keepalive';
-import { parseClientFrame } from '@game-judge/game-engine/platform/realtime/protocol';
+import {
+  type CommandResultFrame,
+  parseClientFrame,
+  parseIncrementalFrame,
+  parseServerFrame,
+  type RevisionReceipt,
+} from '@game-judge/game-engine/platform/realtime/protocol';
 import {
   type ElementHandle,
   expect,
@@ -49,15 +60,33 @@ export interface ObservedCommand {
   readonly atMs: number;
 }
 
-type ResultOutcome = 'decided' | 'unavailable' | 'throttled';
+type ObservedState = BaseGameState<string> & Readonly<Record<string, unknown>>;
+type ResultFrame = CommandResultFrame<ObservedState> | RevisionReceipt;
+interface SocketRoom {
+  readonly roomCode: string | null;
+  readonly roomId: string | null;
+}
 
-export interface ObservedCommandResult {
+export type ObservedCommandResult = ResultFrame & {
   readonly seq: number;
-  readonly commandId: string;
-  readonly outcome: ResultOutcome;
-  /** The decided `RoomCommandResult`; null for unavailable / throttled. */
-  readonly result: unknown;
+  readonly socketId: number;
+  /** The latest matching send on this socket, never a future replay. */
+  readonly sendSeq: number | null;
   readonly atMs: number;
+};
+
+type FinalResult = Extract<ObservedCommandResult, { outcome: 'decided' | 'committed' }>;
+type NonFinalResult = Exclude<ObservedCommandResult, FinalResult>;
+
+function isFinal(frame: ObservedCommandResult): frame is FinalResult {
+  return frame.outcome === 'decided' || frame.outcome === 'committed';
+}
+
+function committedGame(frame: ResultFrame): string | null {
+  if (frame.outcome === 'committed') return frame.gameType;
+  return frame.outcome === 'decided' && frame.result.kind === 'committed'
+    ? frame.result.snapshot.gameType
+    : null;
 }
 
 /**
@@ -137,44 +166,77 @@ function parseSentCommand(
 }
 
 /**
- * A received frame as a COMMAND_RESULT envelope, null for every other server frame. Only the
- * envelope is read: decoding the snapshot needs the game's state codec, and these helpers read
- * the decision plus at most one state flag.
+ * Use the wire parsers for both delivery modes. For a full snapshot the observer checks room
+ * identity, not game rules; only narration reads a field from the actual state.
  */
-function parseReceivedResult(
-  payload: string | Buffer,
-): Omit<ObservedCommandResult, 'seq' | 'atMs'> | null {
+function parseReceivedResult(payload: string | Buffer, room: SocketRoom): ResultFrame | null {
   if (typeof payload !== 'string') throw new Error('The room socket received a binary frame');
   if (!payload.startsWith('{')) return null;
   const value: unknown = JSON.parse(payload);
   if (!isRecord(value) || value.type !== 'COMMAND_RESULT') return null;
-  const { commandId, outcome } = value;
-  if (typeof commandId !== 'string') {
-    throw new Error(`COMMAND_RESULT without commandId: ${payload}`);
+  if (value.outcome === 'committed') {
+    const { roomId } = room;
+    if (!roomId) throw new Error('Revision receipt on a socket without roomId');
+    const receipt = parseIncrementalFrame(value, roomId, DRAWGUESS_GAME_TYPE_ID);
+    if (receipt?.type !== 'COMMAND_RESULT') throw new Error('Expected a revision receipt');
+    return receipt;
   }
-  if (outcome !== 'decided' && outcome !== 'unavailable' && outcome !== 'throttled') {
-    throw new Error(`COMMAND_RESULT with unknown outcome: ${payload}`);
+  const frame = parseServerFrame<ObservedState>(value, {
+    get gameType() {
+      const snapshot = isRecord(value.result) ? value.result.snapshot : undefined;
+      if (!isRecord(snapshot)) throw new Error('Expected a command snapshot');
+      return parseGameType(snapshot.gameType);
+    },
+    parse(state) {
+      if (
+        !isRecord(state) ||
+        typeof state.roomCode !== 'string' ||
+        state.roomCode !== room.roomCode ||
+        typeof state.hostUserId !== 'string' ||
+        !state.hostUserId
+      ) {
+        throw new Error('Invalid command snapshot room identity');
+      }
+      return {
+        ...state,
+        gameType: parseGameType(state.gameType),
+        roomCode: state.roomCode,
+        hostUserId: state.hostUserId,
+      };
+    },
+  });
+  if (frame.type !== 'COMMAND_RESULT') throw new Error('Expected a command result');
+  if (frame.outcome === 'decided' && frame.result.commandId !== frame.commandId) {
+    throw new Error('RoomCommandResult commandId mismatch');
   }
-  return { commandId, outcome, result: outcome === 'decided' ? value.result : null };
+  return frame;
 }
 
-interface Decision {
-  readonly isSuccess: boolean;
-  readonly text: string;
-}
+type Decision =
+  | { readonly isSuccess: false; readonly text: string }
+  | {
+      readonly isSuccess: true;
+      readonly text: string;
+      readonly revision: number;
+      readonly state: ObservedState | null;
+    };
 
 /** `committed` + `success`, or a description of the decision that is not. */
-function describeDecision(result: unknown): Decision {
-  if (!isRecord(result)) return { isSuccess: false, text: `malformed result ${String(result)}` };
-  if (result.kind === 'rejected') {
-    return { isSuccess: false, text: `rejected (${String(result.reason)})` };
+function describeDecision(frame: FinalResult): Decision {
+  const result = frame.outcome === 'decided' ? frame.result : frame;
+  if ('kind' in result && result.kind === 'rejected') {
+    return { isSuccess: false, text: `rejected (${result.reason})` };
   }
-  if (result.kind === 'committed' && isRecord(result.outcome)) {
-    const { kind, reason } = result.outcome;
-    if (kind === 'success') return { isSuccess: true, text: 'committed success' };
-    return { isSuccess: false, text: `committed ${String(kind)} (${String(reason)})` };
+  const decision = 'decision' in result ? result.decision : result.outcome;
+  if (decision.kind === 'domainRejected') {
+    return { isSuccess: false, text: `committed domainRejected (${decision.reason})` };
   }
-  return { isSuccess: false, text: `unknown result ${JSON.stringify(result)}` };
+  return {
+    isSuccess: true,
+    text: 'committed success',
+    revision: 'snapshot' in result ? result.snapshot.revision : result.revision,
+    state: 'snapshot' in result ? result.snapshot.state : null,
+  };
 }
 
 // ─── Observation ────────────────────────────────────────────────────────────
@@ -219,9 +281,11 @@ export interface CommandFrameObservation {
   readonly internal: ObservationInternals;
 }
 
-/** True for the room socket (`SocketChannel.ts`: `${baseUrl}/ws?roomCode=…`). */
-function isRoomSocketUrl(url: string): boolean {
-  return new URL(url).pathname.endsWith('/ws');
+/** Keep room identity only, never the socket's access token. */
+function socketRoom(url: string): SocketRoom | null {
+  const { pathname, searchParams } = new URL(url);
+  if (!pathname.endsWith('/ws')) return null;
+  return { roomCode: searchParams.get('roomCode'), roomId: searchParams.get('roomId') };
 }
 
 function toError(error: unknown): Error {
@@ -230,6 +294,7 @@ function toError(error: unknown): Error {
 
 function createObservation(page: Page, label: string): CommandFrameObservation {
   const sent: ObservedCommand[] = [];
+  const latestSend = new Map<string, ObservedCommand>();
   const received: ObservedCommandResult[] = [];
   const sockets: SocketEvent[] = [];
   const claimed = new Set<string>();
@@ -250,31 +315,48 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
       const frame = parseSentCommand(payload);
       if (frame === null) return;
       seq += 1;
-      sent.push({ ...frame, seq, socketId, atMs: Date.now() });
+      const command = { ...frame, seq, socketId, atMs: Date.now() };
+      sent.push(command);
+      latestSend.set(command.commandId, command);
     } catch (error) {
       protocolErrors.push(toError(error));
     }
     changed();
   };
-  const onFrameReceived = ({ payload }: { payload: string | Buffer }): void => {
+  const recordReceived = (socketId: number, room: SocketRoom, payload: string | Buffer): void => {
+    if (socketId !== socketCount) return;
     try {
-      const frame = parseReceivedResult(payload);
+      const frame = parseReceivedResult(payload, room);
       if (frame === null) return;
+      const send = latestSend.get(frame.commandId);
+      const game = committedGame(frame);
+      if (
+        send?.socketId === socketId &&
+        game !== null &&
+        !send.commandType.startsWith('room.') &&
+        !send.commandType.startsWith(`${game}.`)
+      ) {
+        throw new Error(`Receipt game does not match ${send.commandType}`);
+      }
       seq += 1;
-      received.push({ ...frame, seq, atMs: Date.now() });
+      const sendSeq = send?.socketId === socketId ? send.seq : null;
+      const result = { ...frame, seq, socketId, sendSeq, atMs: Date.now() };
+      received.push(result);
+      if (!isFinal(result)) latestSend.delete(frame.commandId);
     } catch (error) {
       protocolErrors.push(toError(error));
     }
     changed();
   };
   page.on('websocket', (socket: WebSocket) => {
-    if (!isRoomSocketUrl(socket.url())) return;
+    const room = socketRoom(socket.url());
+    if (!room) return;
     socketCount += 1;
     const socketId = socketCount;
     seq += 1;
     sockets.push({ seq, socketId, kind: 'open', atMs: Date.now() });
     socket.on('framesent', ({ payload }) => recordSent(socketId, payload));
-    socket.on('framereceived', onFrameReceived);
+    socket.on('framereceived', ({ payload }) => recordReceived(socketId, room, payload));
     socket.on('close', () => {
       seq += 1;
       sockets.push({ seq, socketId, kind: 'close', atMs: Date.now() });
@@ -348,9 +430,11 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
           seq: frame.seq,
           atMs: frame.atMs,
           frame: 'COMMAND_RESULT',
+          socketId: frame.socketId,
           commandId: frame.commandId,
           outcome: frame.outcome,
-          decision: frame.outcome === 'decided' ? describeDecision(frame.result).text : undefined,
+          revision: frame.outcome === 'committed' ? frame.revision : undefined,
+          decision: isFinal(frame) ? describeDecision(frame).text : undefined,
         })),
         ...sockets.map((event) => ({
           seq: event.seq,
@@ -376,7 +460,12 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
       const decided = new Set<string>();
       for (const result of received) {
         const first = firstSend.get(result.commandId);
-        if (result.outcome !== 'decided' || first === undefined || decided.has(result.commandId)) {
+        if (
+          !isFinal(result) ||
+          first === undefined ||
+          result.sendSeq === null ||
+          decided.has(result.commandId)
+        ) {
           continue;
         }
         decided.add(result.commandId);
@@ -450,8 +539,9 @@ export interface CommitReceipt {
   readonly elapsedMs: number;
   /** The log position after this receipt, for the next `since`. */
   readonly next: FrameMark;
-  /** The committed snapshot's game state; callers read one documented flag at most. */
-  readonly state: Readonly<Record<string, unknown>>;
+  readonly revision: number;
+  /** Null for a revision receipt: the following UI assertion still verifies the applied state. */
+  readonly state: Readonly<Record<string, unknown>> | null;
   /** Failure message for the UI assertion that follows the receipt. */
   uiMessage(what: string): string;
 }
@@ -658,19 +748,10 @@ export async function awaitCommit(
 
 function receiptOf(
   command: ObservedCommand,
-  accepted: ObservedCommandResult,
+  accepted: FinalResult,
+  decision: Extract<Decision, { isSuccess: true }>,
   attempts: number,
 ): CommitReceipt {
-  // A committed result always carries the snapshot envelope (commandResult.ts, roomSnapshot.ts).
-  const { result } = accepted;
-  const snapshot = isRecord(result) ? result.snapshot : undefined;
-  const state = isRecord(snapshot) ? snapshot.state : undefined;
-  if (!isRecord(state)) {
-    throw new Error(
-      `${command.commandType} ${command.commandId} committed without a snapshot state: ` +
-        JSON.stringify(result),
-    );
-  }
   const elapsedMs = accepted.atMs - command.atMs;
   return {
     commandType: command.commandType,
@@ -678,16 +759,13 @@ function receiptOf(
     attempts,
     elapsedMs,
     next: { seq: accepted.seq },
-    state,
+    revision: decision.revision,
+    state: decision.state,
     uiMessage: (what) =>
       `${command.commandType} ${command.commandId} committed (${elapsedMs}ms, send ${attempts}); ` +
       `afterwards the UI did not become: ${what}`,
   };
 }
-
-type NonFinalResult = ObservedCommandResult & {
-  readonly outcome: Exclude<ResultOutcome, 'decided'>;
-};
 
 /** How one send ended without a final answer, read from the frames that followed it. */
 interface SendEnd {
@@ -699,23 +777,21 @@ interface SendEnd {
 }
 
 /**
- * The end of `send`, with `nextSeq` the seq of the next send of its commandId (none: infinity).
+ * The end of `send`, including only non-final answers correlated to that attempt.
  * The transport ends a send at its answer timeout, at a non-final answer, or when the link stops
  * holding its socket (`commandTransport.ts` `send`, `deliver`, `retainGeneration`). Only the
  * close of the send's own socket cuts it, and that close may arrive after the replay on the next
- * socket, so it is not bounded by `nextSeq`.
+ * socket, so it is not bounded by the next send.
  */
 function endOfSend(
   send: ObservedCommand,
-  nextSeq: number,
   results: readonly ObservedCommandResult[],
   sockets: readonly SocketEvent[],
 ): SendEnd {
   const timeoutAt = send.atMs + CLIENT_COMMAND_TIMEOUT_MS;
-  const isBetween = (seq: number): boolean => send.seq < seq && seq < nextSeq;
   const nonFinal = results.find(
     (frame): frame is NonFinalResult =>
-      frame.outcome !== 'decided' && isBetween(frame.seq) && frame.atMs < timeoutAt,
+      !isFinal(frame) && frame.sendSeq === send.seq && frame.atMs < timeoutAt,
   );
   const answeredAtMs = nonFinal?.atMs ?? timeoutAt;
   const answeredBy = nonFinal?.outcome ?? 'timeout';
@@ -743,7 +819,11 @@ async function awaitDecision(
     readonly atMs: number;
   } | null = null;
   const sendsOf = () => sent.filter((frame) => frame.commandId === commandId);
-  const resultsOf = () => received.filter((frame) => frame.commandId === commandId);
+  const resultsOf = () =>
+    received.filter(
+      (frame) =>
+        frame.commandId === commandId && frame.sendSeq !== null && frame.sendSeq >= command.seq,
+    );
   const fail = (reason: string, extra: Readonly<Record<string, unknown>> = {}): never => {
     const elapsedMs = Date.now() - command.atMs;
     throw new CommitFailure(observation, reason, {
@@ -752,7 +832,7 @@ async function awaitDecision(
       attempts: sendsOf().length,
       elapsedMs,
       nonFinal: resultsOf()
-        .filter((frame) => frame.outcome !== 'decided')
+        .filter((frame) => !isFinal(frame))
         .map((frame) => frame.outcome),
       ...extra,
     });
@@ -766,8 +846,8 @@ async function awaitDecision(
     const last = sends.at(-1);
     if (last === undefined) throw new Error('[FAIL-FAST] a tracked command has no send');
 
-    const finals = results.filter((frame) => frame.outcome === 'decided');
-    const decisions = new Set(finals.map((frame) => describeDecision(frame.result).text));
+    const finals = results.filter(isFinal);
+    const decisions = new Set(finals.map((frame) => describeDecision(frame).text));
     if (decisions.size > 1) {
       fail('two different final answers for one commandId (protocol violation)', {
         decisions: [...decisions],
@@ -777,18 +857,16 @@ async function awaitDecision(
     // A final answer counts when it lands within the client timeout of a send of this id.
     const accepted = finals.find((frame) =>
       sends.some(
-        (send) => send.atMs <= frame.atMs && frame.atMs <= send.atMs + CLIENT_COMMAND_TIMEOUT_MS,
+        (send) => send.seq === frame.sendSeq && frame.atMs <= send.atMs + CLIENT_COMMAND_TIMEOUT_MS,
       ),
     );
     if (accepted !== undefined) {
-      const decision = describeDecision(accepted.result);
-      if (!decision.isSuccess) fail(`the server decided ${decision.text}`);
-      return receiptOf(command, accepted, sends.length);
+      const decision = describeDecision(accepted);
+      if (!decision.isSuccess) return fail(`the server decided ${decision.text}`);
+      return receiptOf(command, accepted, decision, sends.length);
     }
 
-    const ends = sends.map((send, index) =>
-      endOfSend(send, sends[index + 1]?.seq ?? Number.POSITIVE_INFINITY, results, sockets),
-    );
+    const ends = sends.map((send) => endOfSend(send, results, sockets));
     // The outbox takes one ladder step per send that ended in a non-final answer or its timeout
     // (`CommandOutbox` `#conclude`, `replayCount`); a send its socket cut short is sent again on
     // the next live socket and takes none.
@@ -889,7 +967,7 @@ async function awaitDecision(
         const lateByMs = late.atMs - timeoutAt;
         fail('the final answer arrived after the client gave up on the send; it was not replayed', {
           lateByMs,
-          decision: describeDecision(late.result).text,
+          decision: describeDecision(late).text,
         });
       }
       fail('the server did not answer before the client gave up on the send; it was not replayed', {
@@ -917,6 +995,9 @@ export async function awaitNarrationReleased(host: Page, since: FrameMark): Prom
       since: from,
       emitBudgetMs: AUDIO_ACK_EMIT_MS,
     });
+    if (receipt.state === null) {
+      throw new Error(`${receipt.commandType} requires a full snapshot for narration`);
+    }
     const playing = receipt.state.isAudioPlaying;
     if (typeof playing !== 'boolean') {
       throw new Error(`${receipt.commandType} committed a state without isAudioPlaying`);

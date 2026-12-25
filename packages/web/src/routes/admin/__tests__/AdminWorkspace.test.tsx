@@ -1164,6 +1164,100 @@ describe('admin workspace', () => {
     view.client.clear();
   });
 
+  it('shows task evidence across pages, scopes it to one player and retains recovery under the anomaly filter', async () => {
+    const roomId = 'a'.repeat(64);
+    const taskId = crypto.randomUUID();
+    const commandId = crypto.randomUUID();
+    const base = Date.parse(room.createdAt);
+    const actor = { roomId, userId: 'u-abcdef' };
+    const task = { ...actor, taskId, revision: 7 };
+    const interaction = 'room.interaction.checkpoint';
+    vi.mocked(fetchRooms).mockResolvedValue({
+      rooms: [{ ...room, id: roomId }],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+    vi.mocked(fetchRoomPlayers).mockResolvedValue({ players: [] });
+    vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(async (target, source, until, cursor) =>
+      withOldest({
+        roomCode: target.roomCode,
+        roomId,
+        source,
+        status: 'ok',
+        from: base,
+        to: Date.parse(until),
+        next: source === 'client' && cursor === null ? 'older' : null,
+        events:
+          source === 'server'
+            ? [
+                {
+                  ...actor,
+                  commandId,
+                  event: 'room.command.decided',
+                  time: base + 10,
+                  outcome: 'success',
+                  isReplay: true,
+                },
+              ]
+            : cursor === null
+              ? [
+                  {
+                    ...task,
+                    event: 'room.action.blocked',
+                    time: base + 10000,
+                    reason: 'offline',
+                    userId: 'u-123456',
+                  },
+                  {
+                    ...task,
+                    commandId,
+                    event: 'room.command.settled',
+                    time: base + 8000,
+                    outcome: 'success',
+                  },
+                  { ...task, commandId, event: 'room.command.replayed', time: base + 7000 },
+                  { ...task, commandId, event: 'room.command.sent', time: base + 3000 },
+                  { ...task, event: interaction, stage: 'armed', time: base + 2400 },
+                ]
+              : [
+                  { ...task, event: interaction, stage: 'guarded', time: base + 2050 },
+                  { ...task, event: interaction, stage: 'confirm', time: base + 2000 },
+                  { ...task, event: 'room.action.ready', time: base + 1500 },
+                  { ...task, event: 'room.action.blocked', reason: 'disabled', time: base + 1000 },
+                  { ...task, event: interaction, stage: 'reading', time: base + 1000 },
+                ],
+      }),
+    );
+    const view = mount('/admin/rooms');
+    await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
+    const panel = within(await screen.findByRole('dialog', { name: '#1234 房间诊断' }));
+    const history = await panel.findByRole('group', { name: '玩家操作排查' });
+    expect(history).toHaveTextContent('日志尚不完整');
+    expect(history).toHaveTextContent('疑似卡在操作入口：离线受阻');
+    await userEvent.click(panel.getByRole('button', { name: /加载更早/ }));
+    await waitFor(() => expect(history).toHaveTextContent('正在阅读资料，随后恢复可操作'));
+    expect(history).not.toHaveTextContent('日志尚不完整');
+    await userEvent.click(panel.getByRole('button', { name: /玩家.*全部玩家/ }));
+    await userEvent.click(await screen.findByRole('option', { name: '玩家 abcdef' }));
+    expect(history).not.toHaveTextContent('玩家 123456');
+    expect(panel.getByRole('list', { name: '诊断时间线' })).not.toHaveTextContent('玩家 123456');
+    await userEvent.click(panel.getByRole('button', { name: /只看异常/ }));
+    await userEvent.click(panel.getByRole('button', { name: '北京时间' }));
+    await userEvent.click(within(history).getByText('玩家 abcdef'));
+    const process = await within(history).findByRole('list', { name: '操作与确认过程' });
+    expect(process).toHaveTextContent(
+      /打开确认.*防误触首次拦截.*防误触保护已解除.*发出命令.*命令重发.*命令结果：成功/,
+    );
+    expect(process).toHaveTextContent('08:00:02.050');
+    expect(within(history).getByRole('list', { name: '关联的服务端记录' })).toHaveTextContent(
+      '服务端判定：成功（重放）',
+    );
+    expect(history).not.toHaveTextContent('疑似卡点');
+    view.unmount();
+    view.client.clear();
+  });
+
   it('pages past a page without rows and retries only a failed earlier page', async () => {
     const roomId = 'a'.repeat(64);
     vi.mocked(fetchRooms).mockResolvedValue({

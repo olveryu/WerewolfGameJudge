@@ -4,10 +4,10 @@
  * header search and tag filter actions.
  */
 import {
-  type GameState,
   getAllRoleIds,
   isValidRoleId,
   PRESET_TEMPLATES,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -75,7 +75,7 @@ function useWerewolfGuideRouteParams() {
 export function EncyclopediaScreen({ session }: { readonly session: WerewolfRoomSession }) {
   const routeParams = useWerewolfGuideRouteParams();
   const room = useRoomLinkSnapshot(session);
-  const gameState: GameState | null =
+  const gameState: WerewolfView | null =
     room.phase === 'ready' && room.identity.room.roomCode === routeParams.roomCode
       ? room.room.state
       : null;
@@ -98,7 +98,7 @@ export function WerewolfEncyclopedia({
   hasRoomContext,
   route = null,
 }: {
-  readonly gameState: GameState | null;
+  readonly gameState: WerewolfView | null;
   readonly isHost: boolean;
   readonly hasRoomContext: boolean;
   readonly route?: WerewolfGuideRouteParams | null;

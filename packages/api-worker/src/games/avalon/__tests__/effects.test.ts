@@ -138,7 +138,12 @@ function armedVoteState(): AvalonState {
       `seat-${seat}`,
     );
   }
-  state = applyPublic(state, { type: 'avalon.roles.assign' }, SETTLE_HOST, 'start');
+  state = applyPublic(
+    state,
+    { type: 'avalon.roles.assign', gameSequence: 0 },
+    SETTLE_HOST,
+    'start',
+  );
   for (let seat = 0; seat < 5; seat += 1) {
     state = applyPublic(
       state,
@@ -147,7 +152,7 @@ function armedVoteState(): AvalonState {
       `view-${seat}`,
     );
   }
-  state = applyPublic(state, { type: 'avalon.game.begin' }, SETTLE_HOST, 'begin');
+  state = applyPublic(state, { type: 'avalon.game.begin', gameSequence: 1 }, SETTLE_HOST, 'begin');
   const ackAudio = (current: AvalonState): AvalonState => {
     let next = current;
     while (next.isAudioPlaying) {

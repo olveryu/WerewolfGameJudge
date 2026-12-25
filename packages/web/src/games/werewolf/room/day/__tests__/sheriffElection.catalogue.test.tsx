@@ -11,10 +11,13 @@ import path from 'node:path';
 import type {
   GameState,
   RoleId,
+  SheriffAction,
   SheriffElectionState,
-  WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { getWerewolfNightReview } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  getWerewolfNightReview,
+  sheriffCommand,
+} from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { act, render, renderHook } from '@testing-library/react';
 import ts from 'typescript';
@@ -47,6 +50,7 @@ import {
 } from '@/games/werewolf/room/day/useSheriffElection';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
 import { keyGroupWrapper, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 
 import { verifyCatalogue } from '../../../../../../../../scripts/lib/catalogues/verify.mjs';
 import type { EngineGame } from '../../__tests__/harness/engineGame';
@@ -101,9 +105,10 @@ interface Move {
   readonly act: (game: EngineGame) => void;
 }
 
-const asSeat = (seat: number, command: WerewolfPublicCommand, title: string): Move => ({
+const asSeat = (seat: number, command: SheriffAction, title: string): Move => ({
   title,
-  act: (game) => game.dispatchAsSeatOrThrow(seat, command, title),
+  act: (game) =>
+    game.dispatchAsSeatOrThrow(seat, sheriffCommand(game.getGameState(), command), title),
 });
 const register = (seat: number): Move =>
   asSeat(seat, { type: 'werewolf.sheriff.register' }, `${formatSeat(seat)}报名`);
@@ -121,12 +126,19 @@ const vote = (seat: number, targetSeat: number | null): Move =>
   );
 const advance = (title: string): Move => ({
   title,
-  act: (game) => game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, title),
+  act: (game) =>
+    game.dispatchAsHostOrThrow(
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.advance' }),
+      title,
+    ),
 });
 const selfDestruct: Move = {
   title: '房主以自爆结束竞选',
   act: (game) =>
-    game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.endBySelfDestruct' }, 'self-destruct'),
+    game.dispatchAsHostOrThrow(
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.endBySelfDestruct' }),
+      'self-destruct',
+    ),
 };
 /** Let the armed countdown run out, as the server's timer does. */
 const countdownEnds = (title: string): Move => ({
@@ -411,7 +423,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
   const deadline = deadlineOf(election);
   const hook = renderHook(() =>
     useSheriffElection({
-      gameState: state,
+      gameState: werewolfSeatView(state, seat),
       effectiveSeat: seat,
       isHost,
       deadlineAt: deadline ?? null,

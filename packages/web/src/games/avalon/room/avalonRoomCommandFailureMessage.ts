@@ -4,7 +4,7 @@
  * 引擎只发稳定英文码（`AVALON_REASONS`），匹配走常量引用、不手抄码原文。
  */
 
-import { AVALON_REASONS, type AvalonState } from '@game-judge/game-engine/games/avalon/public';
+import { AVALON_REASONS, type AvalonView } from '@game-judge/game-engine/games/avalon/public';
 
 import {
   createRoomCommandFailureMessage,
@@ -14,7 +14,7 @@ import {
 } from '@/features/room/link/createRoomCommandFailureMessage';
 
 /** 把房间命令的失败原因翻译成用户可读的中文。 */
-export const getAvalonRoomCommandFailureMessage = createRoomCommandFailureMessage<AvalonState>(
+export const getAvalonRoomCommandFailureMessage = createRoomCommandFailureMessage<AvalonView>(
   {
     [AVALON_REASONS.config]: '配置无效，请检查人数（5 至 10 人）、投票模式与最多组队次数设置',
     [AVALON_REASONS.phase]: ROOM_COMMAND_FAILURE_WRONG_PHASE,

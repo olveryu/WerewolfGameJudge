@@ -8,13 +8,14 @@ import {
   type DrawGuessCommand,
   drawGuessEngine,
   type DrawGuessState,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { getDrawGuessSeatTapIntent } from '../drawGuessRoomAdapter';
 
 type CommandContext = Parameters<typeof drawGuessEngine.decide>[2];
 
-function lobbyState(): DrawGuessState {
+function lobbyState() {
   let commandNumber = 0;
   let state: DrawGuessState = drawGuessEngine.createInitialState(
     { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
@@ -34,7 +35,7 @@ function lobbyState(): DrawGuessState {
     return state;
   };
   send({ type: 'room.seat.take', seat: 0, profile: { displayName: '房主' } });
-  return state;
+  return projectDrawGuessStateForUser(state, state.hostUserId);
 }
 
 describe('getDrawGuessSeatTapIntent', () => {

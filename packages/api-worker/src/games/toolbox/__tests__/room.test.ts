@@ -1,7 +1,6 @@
 import {
-  parseToolboxState,
-  parseToolboxView,
-  TOOLBOX_VIEW_CODEC,
+  projectToolboxStateForUser,
+  TOOLBOX_STATE_CODEC,
   type ToolboxCommand,
   type ToolboxConfig,
   type ToolboxState,
@@ -46,7 +45,7 @@ function ownPrivate(state: ToolboxState, userId: string) {
   };
 }
 
-it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', async () => {
+it('shares receipts, sync and broadcasts while projecting separate hands and cups', async () => {
   const stub = env.GAME_ROOM.get(env.GAME_ROOM.newUniqueId());
   const identity = { roomId: stub.id.toString(), roomCode: '6731', creationId: 'toolbox-private' };
   await env.DB.prepare(
@@ -71,12 +70,12 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
       throw new Error(`Command ${command.type} did not commit`);
     }
     expect(result.result.outcome.kind).toBe('success');
-    return parseToolboxView(result.result.snapshot.state);
+    return TOOLBOX_STATE_CODEC.parse(result.result.snapshot.state);
   };
   const authority = async () => {
     const snapshot = await stub.getSnapshot(identity);
     if (snapshot === null) throw new Error('No authority');
-    return parseToolboxState(snapshot.state);
+    return TOOLBOX_STATE_CODEC.parse(snapshot.state);
   };
 
   await dispatch({ type: 'toolbox.member.join', profile: { displayName: '玩家' } }, 'tb-player');
@@ -88,11 +87,13 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
   const hostReceipt = await dispatch({ type: 'toolbox.dice.roll', instanceId, cupVersion: 0 });
 
   const state = await authority();
-  expect(hostReceipt.viewerUserId).toBe('tb-host');
-  if (hostReceipt.phase.kind !== 'active') throw new Error('Receipt not active');
-  expect(hostReceipt.phase.participation).toEqual(ownPrivate(state, 'tb-host'));
+  expect(hostReceipt).toEqual(state);
+  const hostView = projectToolboxStateForUser(hostReceipt, 'tb-host');
+  expect(hostView.viewerUserId).toBe('tb-host');
+  if (hostView.phase.kind !== 'active') throw new Error('Receipt not active');
+  expect(hostView.phase.participation).toEqual(ownPrivate(state, 'tb-host'));
   expect(ownPrivate(state, 'tb-host').hand).toHaveLength(1);
-  expect(hostReceipt.dice?.cup.stage).toBe('rolled');
+  expect(hostView.dice?.cup.stage).toBe('rolled');
 
   const assertPlayerView = (view: ToolboxView) => {
     expect(view.viewerUserId).toBe('tb-player');
@@ -104,8 +105,7 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
     expect(view.roster.find((member) => member.userId === 'tb-player')?.profile).toMatchObject({
       displayName: '新名字',
     });
-    // 视图 codec 严格解析；权威 codec 必须拒绝它，证明输出不是权威状态。
-    expect(() => parseToolboxState(view)).toThrow();
+    expect(() => TOOLBOX_STATE_CODEC.parse(view)).toThrow();
   };
 
   await runInDurableObject(stub, async (instance: GameRoomRuntime, storage) => {
@@ -131,31 +131,38 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
         JSON.stringify(createSyncFrame('player-sync', null)),
       );
       await new Promise((resolve) => setTimeout(resolve, 0));
-      const synced = parseServerFrame(playerMessages.at(-1), TOOLBOX_VIEW_CODEC);
+      const synced = parseServerFrame(playerMessages.at(-1), TOOLBOX_STATE_CODEC);
       if (synced.type !== 'SYNC_RESULT' || synced.outcome !== 'snapshot') {
         throw new Error('No sync snapshot');
       }
-      assertPlayerView(synced.snapshot.state);
+      expect(synced.snapshot.state).toEqual(hostReceipt);
+      assertPlayerView(projectToolboxStateForUser(synced.snapshot.state, 'tb-player'));
 
-      await instance.dispatchUserCommand({
+      const reveal = await instance.dispatchUserCommand({
         ...identity,
         commandId: `toolbox:${serial++}`,
         actorUserId: 'tb-host',
         controlledSeat: null,
         command: { type: 'toolbox.dice.reveal', instanceId, cupVersion: 1 },
       });
+      if (reveal.kind !== 'decided' || reveal.result.kind !== 'committed') {
+        throw new Error('Reveal failed');
+      }
       await new Promise((resolve) => setTimeout(resolve, 0));
-      const update = parseServerFrame(playerMessages.at(-1), TOOLBOX_VIEW_CODEC);
+      const update = parseServerFrame(playerMessages.at(-1), TOOLBOX_STATE_CODEC);
       if (update.type !== 'STATE_UPDATE') throw new Error('No player broadcast');
-      assertPlayerView(update.snapshot.state);
-      const watcherUpdate = parseServerFrame(watcherMessages.at(-1), TOOLBOX_VIEW_CODEC);
+      expect(update.snapshot).toEqual(reveal.result.snapshot);
+      assertPlayerView(projectToolboxStateForUser(update.snapshot.state, 'tb-player'));
+      const watcherUpdate = parseServerFrame(watcherMessages.at(-1), TOOLBOX_STATE_CODEC);
       if (watcherUpdate.type !== 'STATE_UPDATE') throw new Error('No watcher broadcast');
-      expect(watcherUpdate.snapshot.state.phase).toMatchObject({
+      expect(watcherUpdate).toEqual(update);
+      const watcher = projectToolboxStateForUser(watcherUpdate.snapshot.state, 'tb-watcher');
+      expect(watcher.phase).toMatchObject({
         kind: 'active',
         participantCount: 2,
         participation: { kind: 'spectator' },
       });
-      expect(watcherUpdate.snapshot.state.dice?.cup.stage).toBe('unrolled');
+      expect(watcher.dice?.cup.stage).toBe('unrolled');
     } finally {
       playerSocket[0].close();
       watcherSocket[0].close();

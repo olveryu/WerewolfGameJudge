@@ -5,7 +5,7 @@
  */
 import './RoomActionZone.css';
 
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 
 import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
@@ -41,6 +41,8 @@ import {
 } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
+import { useMountedTasks } from '../hooks/useRoomTasks';
+import type { RoomInteractionTask } from '../model/RoomShellModel';
 import { AbilityStatus, IntelSubject, IntelVerdict, RecognitionList } from './PrivateIntel';
 
 /** A confirm key ignores presses this long after it appears, so a double tap cannot submit. */
@@ -434,8 +436,20 @@ function ZoneConfirm({
 }) {
   const confirmRef = useAnswerFocus();
   const [isArmed, setIsArmed] = useState(false);
+  const reportedMount = useRef(false);
+  const reportedGuard = useRef(false);
+  const checkpoint = useEffectEvent((stage: 'confirm' | 'armed') =>
+    interaction.onCheckpoint?.(stage),
+  );
   useEffect(() => {
-    const timer = setTimeout(() => setIsArmed(true), ZONE_CONFIRM_ARM_DELAY_MS);
+    if (!reportedMount.current) {
+      reportedMount.current = true;
+      checkpoint('confirm');
+    }
+    const timer = setTimeout(() => {
+      setIsArmed(true);
+      checkpoint('armed');
+    }, ZONE_CONFIRM_ARM_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
   const { confirmKey } = interaction;
@@ -508,6 +522,10 @@ function ZoneConfirm({
                 data-testid={TESTIDS.roomActionZoneConfirm}
                 onClick={() => {
                   if (isArmed) press?.();
+                  else if (!reportedGuard.current) {
+                    reportedGuard.current = true;
+                    interaction.onCheckpoint?.('guarded');
+                  }
                 }}
               >
                 {interaction.confirmLabel}
@@ -655,7 +673,7 @@ function ZoneInteraction({
       // A new question is a new key: it re-arms and takes focus again.
       return (
         <ZoneConfirm
-          key={`${interaction.context}:${interaction.title}`}
+          key={interaction.openingKey ?? `${interaction.context}:${interaction.title}`}
           interaction={interaction}
         />
       );
@@ -674,11 +692,13 @@ function ZoneInteraction({
 
 /** Renders the projected zone; nothing at all while the game asks nothing of the viewer. */
 export function RoomActionZone({
+  tasks,
   seats,
   zone,
   onKeyPress,
   placement,
 }: {
+  readonly tasks?: readonly RoomInteractionTask[];
   readonly seats: RoomSeatDataSource;
   readonly zone: RoomActionZoneModel;
   readonly onKeyPress: (key: RoomZonePressable) => void;
@@ -688,6 +708,21 @@ export function RoomActionZone({
    */
   readonly placement: 'dock' | 'side';
 }) {
+  const entries =
+    zone.kind === 'absent'
+      ? []
+      : [
+          ...zone.lookups,
+          ...(zone.kind === 'choices' ? zone.sections.flatMap((section) => section.keys) : []),
+        ];
+  useMountedTasks(
+    tasks?.filter(
+      (task) =>
+        entries.some((key) => task.zoneIds.includes(key.id)) ||
+        (task.entry === 'step' &&
+          (zone.kind === 'interaction' || (zone.kind === 'choices' && zone.seatHint !== null))),
+    ),
+  );
   if (zone.kind === 'absent') return null;
   return (
     <div
