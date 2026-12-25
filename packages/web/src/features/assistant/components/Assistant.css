@@ -455,10 +455,8 @@
 }
 
 /* Quick questions */
-.assistant-follow-ups {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+.assistant-message-row + .assistant-quick-questions {
+  margin-block-start: var(--space-medium);
 }
 
 .assistant-quick-questions {

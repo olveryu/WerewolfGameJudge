@@ -158,6 +158,11 @@ describe('useAssistantMessages', () => {
       .mockReturnValue([
         { id: 'team', text: '怎样组队', art: '/team.png' },
         { id: 'vote', text: '怎样投票', art: '/vote.png' },
+        { id: 'leader', text: '谁是队长', art: '/leader.png' },
+        { id: 'quest', text: '任务怎么做', art: '/quest.png' },
+        { id: 'role', text: '我是什么角色', art: '/role.png' },
+        { id: 'win', text: '怎么赢', art: '/win.png' },
+        { id: 'round', text: '一共几轮', art: '/round.png' },
       ]);
     answerWith({ kind: 'answered' }, ['队长选人']);
     render(
@@ -174,6 +179,9 @@ describe('useAssistantMessages', () => {
     expect(sentBody().ask).toEqual({ kind: 'chat', text: '怎样组队' });
     expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
     const followUp = await log.findByRole('button', { name: '怎样投票' });
+    const grid = log.getByRole('group', { name: '快捷追问' });
+    expect(within(grid).getAllByRole('button')).toHaveLength(6);
+    expect(followUp.querySelector('img')).toHaveAttribute('src', '/vote.png');
     expect(log.getByText('队长选人')).toAppearBefore(followUp);
     expect(followUp).toBeDisabled();
     expect(log.queryByRole('button', { name: '怎样组队' })).not.toBeInTheDocument();
