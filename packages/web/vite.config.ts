@@ -16,9 +16,16 @@ const engineSourceDirectory = path.resolve(import.meta.dirname, '../game-engine/
  * (docs/web-client-rewrite.md §5.10); local, preview and E2E builds serve from the site root.
  */
 const assetBase = process.env.WEB_ASSET_BASE ?? '/';
+const buildSha = process.env.GITHUB_SHA;
+if (buildSha !== undefined && !/^[a-f0-9]{40}$/.test(buildSha)) {
+  throw new Error('Invalid GITHUB_SHA for client build');
+}
 
 export default defineConfig({
   base: assetBase,
+  define: buildSha
+    ? { 'import.meta.env.VITE_ROOM_BUILD': JSON.stringify(buildSha.slice(0, 12)) }
+    : {},
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] }),

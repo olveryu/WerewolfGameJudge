@@ -403,6 +403,31 @@ describe('RoomLink connect and sync', () => {
 });
 
 describe('RoomLink reconnection', () => {
+  it('recovers the missed revision after a background disconnect without sending a command', async () => {
+    vi.useFakeTimers();
+    const harness = createLinkHarness();
+    await harness.goLive(21);
+    harness.env.set({ visible: false });
+    harness.sockets.latest().serverClose(1006);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(harness.link.getSnapshot().status).toMatchObject({ kind: 'waiting', cause: 'hidden' });
+    expect(harness.sockets.sockets).toHaveLength(1);
+    harness.env.set({ visible: true });
+    await vi.advanceTimersByTimeAsync(600);
+    await flush();
+    expect(harness.sockets.sockets).toHaveLength(2);
+    const next = harness.sockets.latest();
+    next.serverOpen();
+    expect(harness.link.getSnapshot().room?.revision).toBe(21);
+    expect(next.sentFrames[0]).toMatchObject({ type: 'SYNC', knownRevision: 21 });
+    answerSync(next, 22, 'snapshot');
+    expect(harness.link.getSnapshot()).toMatchObject({
+      status: { kind: 'live' },
+      room: { revision: 22 },
+    });
+    expect(next.sentFrames).not.toContainEqual(expect.objectContaining({ type: 'COMMAND' }));
+  });
+
   it('a non-terminal close enters waiting with a countdown, then reopens on a new socket', async () => {
     vi.useFakeTimers();
     try {
@@ -450,6 +475,7 @@ describe('RoomLink reconnection', () => {
       [REALTIME_CLOSE_CODE.ROOM_INSTANCE_MISMATCH, 0],
       [REALTIME_CLOSE_CODE.AUTH_REJECTED, 1],
       [REALTIME_CLOSE_CODE.STATE_UNAVAILABLE, 1],
+      [REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 1],
     ] as const) {
       const harness = createLinkHarness();
       await harness.goLive();

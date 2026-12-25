@@ -35,6 +35,8 @@ import {
   createSyncSnapshotFrame,
   INBOX_HINT_FRAME,
   parseClientFrame,
+  RealtimeProtocolError,
+  ROOM_CONTRACT_VERSION,
 } from '@game-judge/game-engine/platform/realtime/protocol';
 
 import type { Env } from '../../env';
@@ -160,6 +162,16 @@ export class RoomGateway {
       frame = parseClientFrame(JSON.parse(message));
     } catch (error) {
       this.#record('INVALID_CLIENT_MESSAGE', message, 1);
+      if (error instanceof RealtimeProtocolError && error.contractMismatch) {
+        log.info('room protocol mismatch', {
+          roomId: this.#ctx.id.toString(),
+          roomCode: this.#deps.readRoomIdentity()?.roomCode ?? null,
+          userId: readAttachment(socket).userId,
+          expectedContract: ROOM_CONTRACT_VERSION,
+        });
+        socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'version_mismatch');
+        return;
+      }
       // JSON and schema diagnostics can include untrusted frame contents.
       const errorMessage = error instanceof SyntaxError ? 'Invalid JSON' : 'Invalid client frame';
       log.error('invalid websocket client message', { errorMessage }, new Error(errorMessage));

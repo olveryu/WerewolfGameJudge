@@ -50,6 +50,15 @@ export const PLATFORM_ROOM_REASONS = [
 
 export type PlatformRoomReason = (typeof PLATFORM_ROOM_REASONS)[number];
 
+/** Only these non-secret codes may cross the room diagnostics boundary. */
+export const ROOM_REJECTION_CODES = [
+  ...PLATFORM_ROOM_REASONS,
+  'VALIDATION_ERROR',
+  'invalid_status',
+  'role_count_mismatch',
+  'other',
+] as const;
+
 const PLATFORM_ROOM_REASON_SET: ReadonlySet<string> = new Set(PLATFORM_ROOM_REASONS);
 
 export function isPlatformRoomReason(reason: string): reason is PlatformRoomReason {

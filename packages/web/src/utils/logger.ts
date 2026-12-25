@@ -233,7 +233,16 @@ type RoomDiagnostic = LogAttributes & { readonly roomCode: string; readonly even
 /** Diagnostic checkpoints are searchable logs, not exceptions. */
 export function writeRoomDiagnostic(fields: RoomDiagnostic): void {
   try {
-    write('RoomDiagnostics', 'info', fields.event, fields, []);
+    write(
+      'RoomDiagnostics',
+      'info',
+      fields.event,
+      {
+        ...fields,
+        clientBuild: import.meta.env.VITE_ROOM_BUILD,
+      },
+      [],
+    );
   } catch (error) {
     // A failed telemetry sink must not turn a sent command into a transport failure.
     console.error('[RoomDiagnostics] Failed to record checkpoint', fields.event, error);

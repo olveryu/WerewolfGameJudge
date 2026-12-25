@@ -175,7 +175,23 @@ describe('room diagnostics', () => {
       expect(target.searchParams.get('per_page')).toBe('100');
       expect(target.searchParams.get('cursor')).toBe('0:100:0');
       expect(target.searchParams.getAll('field')).toEqual(
-        expect.arrayContaining(['timestamp', 'user.id', 'roomId', 'taskId', 'stage', 'audioStage']),
+        expect.arrayContaining([
+          'timestamp',
+          'user.id',
+          'roomId',
+          'taskId',
+          'stage',
+          'audioStage',
+          'clientBuild',
+          'tags[revision,number]',
+          'tags[audioBatchId,number]',
+          'tags[durationMs,number]',
+          'tags[retryCount,number]',
+          'tags[positionMs,number]',
+          'tags[mediaReadyState,number]',
+          'tags[visible,boolean]',
+          'tags[mediaPaused,boolean]',
+        ]),
       );
       expect(request.headers.get('Authorization')).toBe('Bearer sentry-read-only');
       return Response.json(
@@ -186,6 +202,7 @@ describe('room diagnostics', () => {
               timestamp_precise: String(time) + '000000',
               module: 'RoomDiagnostics',
               event: 'room.command.sent',
+              clientBuild: '123456abcdef',
               message: 'private',
               roomId,
               commandId,
@@ -222,7 +239,16 @@ describe('room diagnostics', () => {
       status: 'ok',
       next: '0:200:0',
       oldest: time,
-      events: [{ time, roomId, commandId, event: 'room.command.sent', userId: 'user-1' }],
+      events: [
+        {
+          time,
+          roomId,
+          commandId,
+          event: 'room.command.sent',
+          userId: 'user-1',
+          clientBuild: '123456abcdef',
+        },
+      ],
     });
     expect(JSON.stringify(body)).not.toContain('private');
   });
@@ -244,13 +270,13 @@ describe('room diagnostics', () => {
       role: 'private',
       'user.id': 'u1',
       taskId,
-      revision: '4',
+      'tags[revision,number]': '4',
       stage: '',
       audioStage: null,
       reason: '',
       cause: null,
-      visible: '',
-      durationMs: '',
+      'tags[visible,boolean]': '',
+      'tags[durationMs,number]': '',
       commandId: '',
     };
     const data = [
@@ -383,11 +409,12 @@ describe('room diagnostics', () => {
               audioKey: 'private',
               event: 'room.audio.stalled',
               audioStage: 'starting',
-              durationMs: '10000',
-              positionMs: '0',
-              mediaPaused: 'false',
-              mediaReadyState: '4',
-              retryCount: 0,
+              'tags[durationMs,number]': 10000,
+              'tags[positionMs,number]': 0,
+              'tags[mediaPaused,boolean]': false,
+              'tags[mediaReadyState,number]': 4,
+              'tags[retryCount,number]': 0,
+              'tags[audioBatchId,number]': 1,
             },
           ],
         });
@@ -402,6 +429,7 @@ describe('room diagnostics', () => {
           event: 'room.audio.stalled',
           audioStage: 'starting',
           durationMs: 10000,
+          audioBatchId: 1,
           positionMs: 0,
           mediaPaused: false,
           mediaReadyState: 4,
@@ -455,6 +483,44 @@ describe('room diagnostics', () => {
     expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
   });
 
+  it('distinguishes foreground, background and missing visibility and rejects invalid revisions', async () => {
+    const base = {
+      roomCode: '4722',
+      roomId,
+      timestamp_precise: `${Date.now() - 1000}000000`,
+      module: 'RoomDiagnostics',
+      message: 'private',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({
+            data: [true, false, null].map((visible) => ({
+              ...base,
+              event: 'room.visibility.changed',
+              'tags[visible,boolean]': visible,
+            })),
+          }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            data: [{ ...base, event: 'room.sync.completed', 'tags[revision,number]': -1 }],
+          }),
+        ),
+    );
+    const read = async () =>
+      (await adminRoutes.request(pathFor('client'), { headers }, bindings())).json();
+    const result = await read();
+    expect(result).toMatchObject({
+      status: 'ok',
+      events: [{ visible: true }, { visible: false }, { event: 'room.visibility.changed' }],
+    });
+    expect(result).not.toHaveProperty('events.2.visible');
+    expect(await read()).toMatchObject({ status: 'invalid', events: [] });
+  });
+
   it('pages Cloudflare events by the last event id and keeps only safe fields', async () => {
     const commandId = crypto.randomUUID();
     const time = Date.now() - 10000;
@@ -463,7 +529,9 @@ describe('room diagnostics', () => {
         roomId,
         msg: index === 0 ? 'room command decided' : 'room state delivery',
         commandId,
-        outcome: 'success',
+        outcome: index === 0 ? 'rejected' : 'success',
+        commandKind: index === 0 ? 'roles.assign' : undefined,
+        rejectionCode: index === 0 ? 'VALIDATION_ERROR' : undefined,
         revision: 4,
         userId: index === 0 ? 'user-1' : undefined,
         payload: 'private',
@@ -490,7 +558,7 @@ describe('room diagnostics', () => {
               value:
                 'websocket closed by peer,room command decided,room command unavailable,' +
                 'room state delivery,command throttled: too many pending commands,' +
-                'websocket peer already left; delivery skipped',
+                'websocket peer already left; delivery skipped,room protocol mismatch',
             },
           ],
         },
@@ -521,7 +589,9 @@ describe('room diagnostics', () => {
           event: 'room.command.decided',
           roomId,
           commandId,
-          outcome: 'success',
+          outcome: 'rejected',
+          commandKind: 'roles.assign',
+          rejectionCode: 'VALIDATION_ERROR',
           revision: 4,
           userId: 'user-1',
         },
