@@ -5,6 +5,7 @@
  */
 import type { Mock } from 'vitest';
 
+import { BGM_TRACKS, BGM_VOLUME, resolveBgmTrackUrls } from '@/features/product/model/BgmCatalog';
 import { handleError } from '@/utils/errorPipeline';
 import { audioLog } from '@/utils/logger';
 
@@ -12,7 +13,6 @@ import { ensureAudioContextRunning, getAudioContext } from '../AudioContextOwner
 import { BgmPlayer } from '../BgmPlayer';
 import { getUnlockedBgmElement } from '../webAudioUnlock';
 
-vi.mock('@/features/product/model/BgmCatalog', () => ({ BGM_VOLUME: 0.3 }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 vi.mock('@/utils/logger', () => ({
   audioLog: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -22,8 +22,6 @@ vi.mock('../AudioContextOwner', () => ({
   ensureAudioContextRunning: vi.fn(),
 }));
 vi.mock('../webAudioUnlock', () => ({ getUnlockedBgmElement: vi.fn() }));
-
-const BGM_VOLUME = 0.3;
 
 interface FakeGain {
   gain: { value: number };
@@ -46,6 +44,7 @@ function makeFakeElement() {
   const listeners: Record<string, Array<() => void>> = {};
   return {
     src: '',
+    canPlayType: vi.fn<(type: string) => CanPlayTypeResult>(() => 'probably'),
     loop: false,
     currentTime: 0,
     duration: 100,
@@ -84,6 +83,44 @@ afterEach(() => {
 });
 
 describe('start()', () => {
+  it('uses the prepared shuffle and only downloads the supported encoding of two tracks', async () => {
+    const tracks = resolveBgmTrackUrls('random');
+    element.canPlayType.mockReturnValue('');
+    const request = vi.fn(async (_url: string) => ({
+      ok: true,
+      blob: async () => new Blob(['audio']),
+    }));
+    vi.stubGlobal('fetch', request);
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = vi.fn(() => 'blob:music');
+        static revokeObjectURL = vi.fn();
+      },
+    );
+    const bgm = new BgmPlayer();
+    const release = bgm.prepare(tracks);
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(request.mock.calls.every(([url]) => url.endsWith('.mp3'))).toBe(true);
+      expect(element.play).not.toHaveBeenCalled();
+      bgm.start(tracks);
+      expect(element.src).toBe('blob:music');
+      expect(bgm.isPlaying()).toBe(false);
+      await Promise.resolve();
+      expect(bgm.isPlaying()).toBe(true);
+      element.emit('ended');
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+      expect(request).toHaveBeenCalledTimes(3);
+    } finally {
+      bgm.stop();
+      release();
+      await Promise.resolve();
+      vi.unstubAllGlobals();
+    }
+  });
   it('fails fast (logs error, does not play) when no shared AudioContext exists', () => {
     vi.mocked(getAudioContext).mockReturnValue(null);
     const bgm = new BgmPlayer();
@@ -167,7 +204,8 @@ describe('resume()', () => {
     bgm.pause();
     rejectPlay(new DOMException('Playback was interrupted', 'AbortError'));
     await Promise.resolve();
-    expect(bgm.isPlaying()).toBe(true);
+    expect(bgm.isPlaying()).toBe(false);
+    expect(bgm.isActive()).toBe(true);
     expect(audioLog.info).toHaveBeenCalledWith(
       'BGM play request interrupted by a newer operation',
       expect.objectContaining({ attempt: 'track', trackIndex: 0, track: 'track-a' }),
@@ -176,6 +214,7 @@ describe('resume()', () => {
 
     bgm.resume();
     expect(element.play).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
     expect(bgm.isPlaying()).toBe(true);
   });
 
@@ -226,8 +265,37 @@ describe('stop()', () => {
   });
 });
 
+it('uses only the selected song in the format supported by the unlocked element', () => {
+  const bgm = new BgmPlayer();
+  const urls = resolveBgmTrackUrls('gustave');
+  bgm.start(urls);
+  expect(element.src).toBe(urls[0]);
+  bgm.stop();
+  element.canPlayType.mockImplementation((type) => (type === 'audio/mpeg' ? 'probably' : ''));
+  bgm.start(urls);
+  expect(element.src).toBe(BGM_TRACKS.find((track) => track.id === 'gustave')?.mp3Url);
+  expect(element.src).toMatch(/gustave\.mp3/);
+  expect(element.loop).toBe(true);
+  expect(element.play).toHaveBeenCalledTimes(2);
+});
+
 describe('isPlaying() / subscribe()', () => {
-  it('stops and notifies when the current track play() rejects', async () => {
+  it.each([
+    ['NotAllowedError', '浏览器阻止'],
+    ['NetworkError', '检查网络'],
+    ['NotSupportedError', '解码'],
+  ])('explains %s without retrying a different song', async (name, message) => {
+    element.play.mockRejectedValueOnce(new DOMException('Playback failed', name));
+    const bgm = new BgmPlayer();
+    bgm.start(resolveBgmTrackUrls('random'));
+    await vi.waitFor(() =>
+      expect(vi.mocked(handleError).mock.lastCall?.[1].alertMessage).toContain(message),
+    );
+    expect(element.play).toHaveBeenCalledTimes(1);
+    expect(bgm.isPlaying()).toBe(false);
+  });
+
+  it('never reports playing when the current track play() rejects', async () => {
     element.play.mockReturnValueOnce(
       Promise.reject(new DOMException('Playback was blocked', 'NotAllowedError')),
     );
@@ -236,10 +304,10 @@ describe('isPlaying() / subscribe()', () => {
     bgm.subscribe(listener);
 
     bgm.start(['track-a']);
-    expect(bgm.isPlaying()).toBe(true);
-    await vi.waitFor(() => expect(bgm.isPlaying()).toBe(false));
+    expect(bgm.isPlaying()).toBe(false);
+    await vi.waitFor(() => expect(bgm.isActive()).toBe(false));
 
-    expect(listener).toHaveBeenCalledTimes(2);
+    expect(listener).not.toHaveBeenCalled();
     expect(element.removeAttribute).toHaveBeenCalledWith('src');
     expect(audioLog.warn).toHaveBeenCalledWith(
       'BGM play request failed; stopping',
@@ -288,13 +356,14 @@ describe('isPlaying() / subscribe()', () => {
     expect(element.play).toHaveBeenCalledTimes(2);
   });
 
-  it('notifies once per change and stops notifying after unsubscribe', () => {
+  it('notifies once per change and stops notifying after unsubscribe', async () => {
     const bgm = new BgmPlayer();
     const listener = vi.fn();
     const unsubscribe = bgm.subscribe(listener);
 
     bgm.start(['track-a']);
     bgm.start(['track-a']);
+    await Promise.resolve();
     unsubscribe();
     bgm.stop();
 

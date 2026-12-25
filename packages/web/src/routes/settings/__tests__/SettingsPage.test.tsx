@@ -6,12 +6,15 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 
+import { PanelDialog } from '@/components/PanelDialog';
 import type { User } from '@/contexts/AuthContext';
 import type { UserStats } from '@/features/account/services/accountApi';
 import { LoginOptions } from '@/features/auth/LoginDialog';
-import { SettingsPage } from '@/routes/settings/SettingsPage';
+import { SettingsContent, SettingsPage } from '@/routes/settings/SettingsPage';
+import { StatsPage } from '@/routes/settings/StatsPage';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
 import { openSelect, pickSelectOption, selectedText } from '@/test-utils/select';
+import { TESTIDS } from '@/testids';
 
 const mocks = vi.hoisted(() => ({
   auth: {
@@ -62,6 +65,8 @@ vi.mock('@/games/catalog', async () => {
   const section = (gameType: string, displayName: string) => ({
     gameType,
     displayName,
+    media: { src: `/${gameType}-square.webp`, Icon: () => null, fill: 'black' },
+    banner: { src: `/${gameType}.webp`, Icon: () => null, fill: 'black' },
     isDefault: gameType === 'werewolf',
     Section: lazy(async () => ({
       default: ({ userId }: { userId: string }) => <p>{`战绩 ${gameType} ${userId}`}</p>,
@@ -116,6 +121,22 @@ async function renderSettings(initialPath = '/settings') {
   const router = createMemoryRouter(
     [
       { path: '/settings/:roomCode?', element: <SettingsPage /> },
+      { path: '/settings/stats/:roomCode?', element: <StatsPage /> },
+      {
+        path: '/room/:roomCode',
+        element: (
+          <PanelDialog
+            open
+            title="用户设置"
+            height="full"
+            unsavedChanges={null}
+            onClose={vi.fn()}
+            footer={null}
+          >
+            <SettingsContent inPanel />
+          </PanelDialog>
+        ),
+      },
       { path: '/appearance/:roomCode?', element: <CurrentLocation /> },
       { path: '/unlocks/:roomCode?', element: <CurrentLocation /> },
     ],
@@ -149,7 +170,11 @@ describe('SettingsPage', () => {
     await renderSettings();
 
     const frameRate = screen.getByRole('radiogroup', { name: '动画帧率' });
-    expect(frameRate).toHaveAccessibleDescription('座位装饰和特效的帧率；30 帧更省电');
+    expect(frameRate).toHaveAccessibleDescription('30 帧更省电');
+    expect(screen.getByRole('link', { name: '音乐设置' })).toHaveAttribute(
+      'href',
+      '/settings/music',
+    );
   });
 
   it('shows the login options when signed out, with a way to browse the avatars', async () => {
@@ -192,15 +217,18 @@ describe('SettingsPage', () => {
     expect(screen.queryByText('匿名登录')).not.toBeInTheDocument();
   });
 
-  it('shows the level, XP progress and game-owned account stats', async () => {
+  it('opens game-owned statistics from the registered account, separately from unlocks', async () => {
     mocks.auth.user = REGISTERED_USER;
     mocks.stats = { xp: 30, level: 2, gamesPlayed: 7, unlockedItems: [] };
     await renderSettings();
 
     expect(screen.getByText('Lv.2')).toBeInTheDocument();
     expect(await screen.findByRole('progressbar', { name: '经验进度' })).toBeInTheDocument();
-    expect(screen.getByText(/^7 局 · 已解锁 \d+\/\d+$/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /解锁一览 \d+ \/ \d+/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: '累计统计' })).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: '我的战绩 7 局' }));
     expect(await screen.findByText('战绩 werewolf user-1')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '我的战绩' })).toBeVisible();
     expect(selectedText(screen, '选择游戏')).toBe('狼人杀');
     const games = await openSelect(screen, '选择游戏');
     expect(within(games).getByRole('option', { selected: true })).toHaveTextContent('狼人杀');
@@ -209,13 +237,15 @@ describe('SettingsPage', () => {
   it('switches the selected game statistics without mounting other panels', async () => {
     mocks.auth.user = REGISTERED_USER;
     mocks.stats = { xp: 30, level: 2, gamesPlayed: 7, unlockedItems: [] };
-    await renderSettings();
-
+    await renderSettings('/settings/stats');
     await pickSelectOption(screen, '选择游戏', '瞎掰王');
 
     expect(await screen.findByText('战绩 fibking user-1')).toBeInTheDocument();
     expect(screen.queryByText('战绩 werewolf user-1')).toBeNull();
     expect(selectedText(screen, '选择游戏')).toBe('瞎掰王');
+    expect(
+      screen.getByTestId(TESTIDS.settingsStatsGameSelect).querySelector('img'),
+    ).toHaveAttribute('src', '/fibking.webp');
   });
 
   it('links the avatar, the wardrobe entry and the unlocks row, staying in the room', async () => {
@@ -231,9 +261,33 @@ describe('SettingsPage', () => {
       'href',
       '/appearance/1234',
     );
-    await userEvent.click(await screen.findByRole('link', { name: /^7 局 · 已解锁/ }));
+    expect(screen.queryByRole('link', { name: '音乐设置' })).toBeNull();
+    expect(screen.getByRole('link', { name: /我的战绩/ })).toHaveAttribute(
+      'href',
+      '/settings/stats/1234',
+    );
+    await userEvent.click(await screen.findByRole('link', { name: /^解锁一览/ }));
 
     expect(await screen.findByText('at /unlocks/1234')).toBeInTheDocument();
+  });
+
+  it('keeps room settings mounted beneath the records subpage without exposing music', async () => {
+    mocks.auth.user = REGISTERED_USER;
+    await renderSettings('/room/1234');
+    const entry = await screen.findByRole('button', { name: '我的战绩' });
+    expect(screen.queryByText('音乐设置')).toBeNull();
+    await userEvent.click(entry);
+    expect(await screen.findByText('战绩 werewolf user-1')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: '返回' }));
+    expect(await screen.findByRole('button', { name: '我的战绩' })).toBe(entry);
+  });
+
+  it('returns a guest following a records link to settings without rendering statistics', async () => {
+    mocks.auth.user = { ...REGISTERED_USER, isAnonymous: true, email: null };
+    await renderSettings('/settings/stats');
+    expect(await screen.findByRole('heading', { name: '设置' })).toBeVisible();
+    expect(screen.queryByText('我的战绩')).toBeNull();
+    expect(screen.queryByRole('tab', { name: '历史对局' })).toBeNull();
   });
 
   it('draws the equipped frame and flair on the avatar', async () => {

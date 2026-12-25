@@ -132,6 +132,40 @@ function sentMessages(fetchSpy: ReturnType<typeof streamOnce>): readonly GeminiM
 }
 
 describe('Shared assistant route', () => {
+  it.each([
+    ['werewolf', { ...WEREWOLF_CONTEXT, mySeat: null, myRoleId: null }, { myRoleId: 'seer' }],
+    ['avalon', { ...AVALON_CONTEXT, mySeat: null, myRole: null }, { merlinSees: [1] }],
+    [
+      'secrethitler',
+      { ...SECRETHITLER_CONTEXT, mySeat: null, myIdentity: null },
+      { myHand: ['liberal'] },
+    ],
+  ] as const)(
+    'answers public %s questions without a seat and rejects private context',
+    async (game, context, privateInfo) => {
+      const route = `https://test.local/api/games/${game}/assistant`;
+      const fetchSpy = streamOnce();
+      const response = await ask(chatBody('怎么获胜？', context), route);
+      expect(response.status).toBe(200);
+      await response.text();
+      const prompt = sentMessages(fetchSpy)[0]?.content;
+      expect(prompt).toContain('未入座');
+      expect(prompt).not.toMatch(/我的座位:|我的身份:/);
+      expect((await ask(chatBody('test', { ...context, ...privateInfo }), route)).status).toBe(400);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not forward personal notes in public mode', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const response = await ask({
+      ...chatBody('test', { ...WEREWOLF_CONTEXT, mySeat: null, myRoleId: null }),
+      ask: { kind: 'notepadAnalysis', text: '个人笔记' },
+    });
+    expect(response.status).toBe(400);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('requires authentication on the game-owned endpoint', async () => {
     const response = await exports.default.fetch(WEREWOLF_ROUTE, {
       method: 'POST',
@@ -372,7 +406,39 @@ describe('Shared assistant route', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it.each(['/api/games/werewolf/ai-chat', '/gemini-proxy', '/api/games/fibking/assistant'])(
+  it.each([
+    ['fibking', '描述与指认', '老实人'],
+    ['undercover', '查看词卡', '白板'],
+    ['pictionary', '猜词', '上一棒'],
+    ['drawguess', '作画与猜词', '画手'],
+    ['drawbluff', '编写假答案', '不能投自己的答案'],
+    ['storyrelay', '续写', '上一段'],
+    ['spotmatch', '寻找共同图案', '公共牌'],
+    ['decrypto', '解码与拦截', '出题人'],
+    ['forehead', '提问与猜牌', '罚签'],
+    ['toolbox', '身份进行中', '骰盅'],
+  ] as const)('serves only allowlisted %s stages and rules', async (game, phase, rule) => {
+    const route = `https://test.local/api/games/${game}/assistant`;
+    const fetchSpy = streamOnce();
+    const context = { phase, mySeat: game === 'toolbox' ? null : 0 };
+    const response = await ask(chatBody('怎么玩？', context), route);
+    expect(response.status).toBe(200);
+    await response.text();
+    const prompt = sentMessages(fetchSpy)[0]?.content;
+    expect(prompt).toContain(rule);
+    expect(prompt).toContain(`公开阶段：${phase}`);
+    expect(prompt).toContain(game === 'toolbox' ? '无编号座位' : '我的座位: 1号');
+    for (const invalid of [
+      { answer: '私密内容' },
+      { phase: '未知阶段' },
+      { mySeat: game === 'toolbox' ? 0 : 20 },
+    ]) {
+      expect((await ask(chatBody('test', { ...context, ...invalid }), route)).status).toBe(400);
+    }
+    expect(fetchSpy).toHaveBeenCalledOnce();
+  });
+
+  it.each(['/api/games/werewolf/ai-chat', '/gemini-proxy', '/api/games/unknown/assistant'])(
     'serves no assistant at %s',
     async (path) => {
       const response = await exports.default.fetch(`https://test.local${path}`, { method: 'POST' });

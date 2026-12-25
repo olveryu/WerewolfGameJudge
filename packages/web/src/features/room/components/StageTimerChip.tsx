@@ -2,14 +2,13 @@
 
 import './StageTimerChip.css';
 
+import { InkIcon } from '@/components/InkIcon';
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import {
   ROOM_STAGE_URGENT_SECONDS,
   type RoomStageTimerModel,
 } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
-import IconSyncOutline from '~icons/ion/sync-outline';
-import IconTimeOutline from '~icons/ion/time-outline';
 
 /** What the countdown shows and says: 不限时 untimed, 切换中 once the deadline passed. */
 function describeCountdown(remainingSeconds: number | null): {
@@ -25,7 +24,7 @@ function describeCountdown(remainingSeconds: number | null): {
 /**
  * The one phase countdown: 不限时 when untimed, 切换中 at 0. Where it sits decides only its look:
  * the information bar's inline text (`hud`, one size down in the bar's two-row form
- * `hud-expanded`), whose final seconds turn red, or the gallery heading's pill, whose final seconds
+ * `hud-expanded`), whose final seconds turn red, or the gallery heading's timer, whose final seconds
  * stay calm. A `timer` role read on demand, never announced each second.
  */
 export function StageTimerChip({
@@ -47,7 +46,7 @@ export function StageTimerChip({
       aria-label={`${timer.label}${spoken}`}
       data-testid={TESTIDS.roomStageTimer}
     >
-      {remaining === 0 ? <IconSyncOutline aria-hidden /> : <IconTimeOutline aria-hidden />}
+      <InkIcon name={remaining === 0 ? 'loop' : 'time'} />
       <span aria-hidden>{shown}</span>
     </span>
   );

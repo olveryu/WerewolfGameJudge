@@ -16,6 +16,8 @@
 }
 
 .identity-reveal {
+  font-family: var(--font-family-print);
+  font-synthesis: none;
   /* The stage's keys and focus ring: read by the shared Button's `stage-secondary` key, the
    * segmented choice on a stage (Tabs.css) and the ring below. */
   --stage-key-text: var(--reveal-paper);
@@ -26,11 +28,17 @@
   --stage-key-ink-pressed: var(--press-reveal-stage-key-ink);
   --stage-key-edge: var(--reveal-key-edge);
   --stage-focus: var(--reveal-paper);
+  --stage-key-primary-fill: var(--reveal-accent);
+  --stage-key-primary-fill-pressed: var(--press-stage-primary-fill);
+  --stage-key-primary-ink: var(--color-text-inverse);
+  --stage-key-primary-edge: var(--reveal-accent-dark);
 
   position: relative;
   inline-size: 100%;
   block-size: 100%;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: var(--reveal-paper);
 }
 
@@ -40,8 +48,10 @@
 }
 
 .identity-reveal-scene {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  display: grid;
+  min-block-size: 100%;
+  overflow: clip;
 }
 
 /* A first reveal waits for its art; the key stays in the focus order meanwhile. */
@@ -54,6 +64,7 @@
   position: absolute;
   inset: 0;
   background: var(--reveal-ink);
+  background-image: var(--paper-texture);
 }
 
 /* The accent band behind the card and the thin rule beside it. */
@@ -71,29 +82,30 @@
   background: linear-gradient(
     to bottom,
     transparent,
-    color-mix(in srgb, var(--color-primary) 70%, var(--reveal-ink)) 30%,
-    color-mix(in srgb, var(--color-primary) 70%, var(--reveal-ink)) 70%,
+    color-mix(in srgb, var(--reveal-accent) 70%, var(--reveal-ink)) 30%,
+    color-mix(in srgb, var(--reveal-accent) 70%, var(--reveal-ink)) 70%,
     transparent
   );
-  opacity: 0.55;
+  mask: var(--brush-mask);
+  opacity: 0.4;
 }
 
 .identity-reveal-band-rule {
   inset-inline-start: 84%;
   inline-size: var(--border-width-thick);
-  background: var(--reveal-muted);
+  background: var(--reveal-paper);
+  mask: var(--brush-mask);
   opacity: 0.35;
 }
 
-/* The fixed layout: the 390px design, centred; a narrower screen narrows it, never scales it. */
+/* Centre the composition when it fits; otherwise the entire scene scrolls from its start. */
 .identity-reveal-stage {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: var(--space-large);
   inline-size: min(100%, var(--size-identity-reveal-stage-width));
-  block-size: 100%;
   margin-inline: auto;
   padding-block: var(--space-large);
 }
@@ -102,26 +114,28 @@
   /* The row holding the card and the deck: the deal's horizontal reach reads its width (`cqi`). */
   position: relative;
   flex: none;
-  block-size: var(--size-identity-reveal-card-height);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-small);
+  margin-inline: var(--space-medium);
   container-type: inline-size;
 }
 
 /* The left column: small text beside the card, as wide as the row leaves it; its text wraps. */
 .identity-reveal-info {
-  position: absolute;
-  inset-block-start: var(--space-small);
-  inset-inline-start: var(--space-medium);
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-  inline-size: var(--size-identity-reveal-info-width);
-  margin: 0;
+  min-inline-size: 0;
+  margin: var(--space-small) 0 0;
+  overflow-wrap: anywhere;
 }
 
 .identity-reveal-info-row {
   display: flex;
   flex-direction: column;
   gap: var(--space-tight);
+  min-inline-size: 0;
 }
 
 .identity-reveal-info-row > dt {
@@ -129,23 +143,27 @@
   align-items: center;
   gap: var(--space-small);
   color: var(--reveal-paper);
-  font-size: var(--font-body);
+  font-size: var(--font-subtitle);
   font-weight: var(--weight-bold);
   line-height: var(--line-body);
 }
 
 .identity-reveal-info-row > dt::before {
   content: '';
-  inline-size: var(--space-tight);
+  flex: none;
+  inline-size: var(--size-icon-sm);
   block-size: var(--size-icon-sm);
-  background: var(--reveal-muted);
+  background: var(--color-seal);
+  outline: var(--border-width) solid var(--reveal-paper);
+  outline-offset: calc(-1 * var(--border-width-highlight));
+  rotate: -5deg;
 }
 
 .identity-reveal-info-row > dd {
   margin: 0;
   margin-inline-start: var(--space-medium);
   color: var(--reveal-muted);
-  font-size: var(--font-secondary);
+  font-size: var(--font-body);
   line-height: var(--line-secondary);
   /* The column beside the fixed card is narrowest on a narrow window: a value that wraps there
    * breaks into even lines, never one character alone. */
@@ -170,11 +188,36 @@
   line-height: var(--line-reveal-title);
 }
 
+.identity-reveal-pile {
+  display: grid;
+  place-self: center;
+  inline-size: var(--size-identity-reveal-card-width);
+}
+
+/* Below 18rem of reading space, give the facts a full row instead of a sliver.
+   The centred pile becomes the deal's reference box, so its horizontal travel is zero. */
+@container (inline-size < 18rem) {
+  .identity-reveal-pile {
+    grid-area: 1 / 1 / auto / -1;
+    container-type: inline-size;
+  }
+
+  .identity-reveal-info {
+    grid-area: 2 / 1 / auto / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
+  }
+
+  .identity-reveal-info:empty {
+    display: none;
+  }
+}
+
 /* The dealt card. Its shadow sits on the faces: a filter on the flip parent flattens the 3D. */
 .identity-reveal-card {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: var(--space-medium);
+  position: relative;
+  grid-area: 1 / 1;
+  place-self: center;
   inline-size: var(--size-identity-reveal-card-width);
   block-size: var(--size-identity-reveal-card-height);
   perspective: 900px;
@@ -210,9 +253,8 @@
   content: '';
   position: absolute;
   inset: var(--space-tight);
-  border: var(--border-width) solid var(--reveal-muted);
-  border-radius: var(--radius-tight);
-  opacity: 0.55;
+  background: var(--reveal-paper);
+  mask: var(--ink-square);
   pointer-events: none;
 }
 
@@ -333,20 +375,23 @@
   inset-block-end: var(--space-medium);
   inset-inline-start: 50%;
   min-inline-size: 46%;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 2 * var(--space-medium));
   margin: 0;
   padding: var(--space-tight) var(--space-medium);
-  border: var(--border-width-thick) solid var(--reveal-ink);
+  border: var(--border-width-thick) solid var(--color-seal);
   border-radius: var(--radius-tight);
   background-color: var(--reveal-paper);
   background-image: var(--paper-texture);
   box-shadow: var(--shadow-identity-reveal-plate);
-  color: var(--reveal-ink);
+  color: var(--color-seal);
   font-size: var(--font-title);
   font-weight: var(--weight-bold);
   line-height: var(--line-title);
   letter-spacing: 0.12em;
   text-align: center;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   transform: translateX(-50%);
 }
 
@@ -359,6 +404,7 @@
 .identity-reveal-confirm {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-small);
@@ -368,7 +414,8 @@
 .identity-reveal-confirm::after {
   content: '';
   inline-size: var(--size-identity-reveal-confirm-rule);
-  block-size: var(--size-hairline);
+  block-size: var(--space-tight);
+  mask: var(--ink-rule);
   background: var(--reveal-muted);
 }
 
@@ -382,7 +429,7 @@
 }
 
 .identity-reveal-confirm:not([data-keys='1']) > .identity-reveal-confirm-key {
-  flex: 1 1 0;
+  flex: 1 1 min-content;
   inline-size: auto;
   max-inline-size: var(--size-identity-reveal-confirm-width);
 }
@@ -395,14 +442,9 @@
 /* The face-down deck the card is dealt from: drawn only while the deal plays. It is the card's
    box, centred, moved by the same pair the deal starts from, so the card always leaves the deck. */
 .identity-reveal-deck {
-  position: absolute;
-  inset-block-start: calc(
-    (var(--size-identity-reveal-card-height) - var(--size-identity-reveal-deck-height)) / 2
-  );
-  inset-inline-end: calc(
-    var(--space-medium) +
-      (var(--size-identity-reveal-card-width) - var(--size-identity-reveal-deck-width)) / 2
-  );
+  position: relative;
+  grid-area: 1 / 1;
+  place-self: center;
   inline-size: var(--size-identity-reveal-deck-width);
   block-size: var(--size-identity-reveal-deck-height);
   opacity: 0;
@@ -769,23 +811,28 @@
   }
 }
 
-/* Compact-height windows (theme/windowClass.ts): the fixed-size stage scrolls as one page. */
-@media (height < 480px) {
-  .identity-reveal {
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .identity-reveal-scene {
-    position: relative;
-    inset: auto;
-    min-block-size: 100%;
-  }
-
+/* Two fixed-width columns fit in wide landscape without resizing the card. */
+@media (height < 480px) and (width >= 840px) {
   .identity-reveal-stage {
-    block-size: auto;
-    min-block-size: 100%;
-    justify-content: flex-start;
+    display: grid;
+    grid-template-columns: repeat(2, var(--size-identity-reveal-stage-width));
+    grid-template-rows: 1fr auto auto 1fr;
+    gap: var(--space-medium) 0;
+    inline-size: max-content;
+    padding-block: var(--space-tight);
+  }
+
+  .identity-reveal-top {
+    grid-area: 1 / 1 / -1;
+    align-self: center;
+  }
+
+  .identity-skill-box {
+    grid-area: 2 / 2;
+  }
+
+  .identity-reveal-confirm {
+    grid-area: 3 / 2;
+    padding-inline: var(--space-medium);
   }
 }

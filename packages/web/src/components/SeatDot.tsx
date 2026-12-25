@@ -6,13 +6,13 @@
  */
 import './SeatDot.css';
 
-import IconFlag from '~icons/ion/flag';
+import { InkIcon } from '@/components/InkIcon';
 
 interface SeatDotProps {
   /** 0-based seat index; the dot renders seat + 1. */
   readonly seat: number;
-  /** md = avatar xs (default), sm = badge md. Ignored when emphasis is set. */
-  readonly size?: 'md' | 'sm';
+  /** md = avatar xs (default), sm = badge md, ticket = paper slip. Ignored with emphasis. */
+  readonly size?: 'md' | 'sm' | 'ticket';
   /**
    * Enlarged avatar-sm variants: `leader` (primary ring and tint, flag marker) and `filled`
    * (primary fill, inverse text).
@@ -46,7 +46,7 @@ export function SeatDot({
       <span aria-hidden>{seat + 1}</span>
       {emphasis === 'leader' && (
         <span className="seat-dot-leader-marker" aria-hidden>
-          <IconFlag />
+          <InkIcon name="flag" />
         </span>
       )}
     </span>

@@ -5,6 +5,7 @@ import type {
   PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
+import { InkIcon } from '@/components/InkIcon';
 import { GalleryRelayEntry } from '@/features/room/components/GalleryRelayEntry';
 import { GalleryRevealText } from '@/features/room/components/GalleryRevealText';
 import type { RevealTiming } from '@/features/room/hooks/useRevealProgress';
@@ -14,7 +15,6 @@ import {
 } from '@/games/pictionary/model/pictionarySelectors';
 import type { ServerClock } from '@/services/serverClock';
 import { TESTIDS } from '@/testids';
-import IconCloseCircleOutline from '~icons/ion/close-circle-outline';
 
 import { PictionaryDrawingImage } from './PictionaryDrawingImage';
 import { PictionaryGalleryDrawing } from './PictionaryGalleryDrawing';
@@ -76,7 +76,7 @@ export function PictionaryGalleryEntryView({
           </p>
         ) : (
           <div className="pictionary-gallery-missed">
-            <IconCloseCircleOutline aria-hidden />
+            <InkIcon name="close" />
             <p>
               {PICTIONARY_MISSED_ENTRY_TEXT}
               <span className="pictionary-gallery-missed-hint">

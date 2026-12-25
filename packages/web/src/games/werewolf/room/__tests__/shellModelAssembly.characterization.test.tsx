@@ -184,6 +184,7 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
           rules: { isSheriffElectionEnabled: true },
           sheriffElection: {
             phase: 'registration',
+            decisionSerial: 1,
             registeredSeats: [],
             withdrawnSeats: [],
             completedRounds: [],
@@ -233,12 +234,8 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
       }),
     );
 
-    // The judge instruction is the host task; the bottom message stays the participant channel.
-    expect(model.hostManagement?.task).toEqual({
-      kind: 'message',
-      text: '黑死病模式 — 已发牌，请由房主担任真人法官主持后续流程',
-    });
-    expect(model.playerActions.message).toBeNull();
+    expect(model.hostManagement?.task).toBeNull();
+    expect(model.playerActions.message).toBe('黑死病模式 · 请房主主持后续流程');
   });
 
   it('exposes the room status verbatim as the shell phase anchor', async () => {

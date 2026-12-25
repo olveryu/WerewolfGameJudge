@@ -11,7 +11,7 @@ export type RoomStagePanelTone = 'neutral' | 'success' | 'danger' | 'primary' | 
 
 /**
  * Shared stage surface; games provide content, never their own copy of its frame. `compact`
- * keeps only a slim side padding (the stage HUD lays out its own rows inside).
+ * keeps only a slim side padding; `ruled` prints the HUD directly on the page.
  */
 export function RoomStagePanel({
   tone = 'neutral',
@@ -19,12 +19,12 @@ export function RoomStagePanel({
   ...props
 }: Omit<ComponentProps<'div'>, 'className' | 'style'> & {
   readonly tone?: RoomStagePanelTone;
-  readonly density?: 'regular' | 'compact';
+  readonly density?: 'regular' | 'compact' | 'ruled';
 }) {
   return (
     <div
       {...props}
-      className="room-stage-panel paperboard-panel"
+      className={density === 'ruled' ? 'room-stage-panel' : 'room-stage-panel paperboard-panel'}
       data-tone={tone}
       data-density={density}
     />

@@ -13,8 +13,8 @@ Paths below are relative to `packages/api-worker/src/`. Start with `index.ts` fo
 ## Room storage is not D1
 
 - Keep authority, receipts, outbox and replays in Durable Object SQLite via the storage SQL API. D1 `rooms` is directory and saga metadata only.
-- On wake keep nonempty storage only for an exact table/column match; otherwise recreate it. Do not add a schema migration chain. `RoomStateStore.read()` selects by `game_type` and throws on invalid codec data; do not rewrite states or receipts.
-- Insert effects in the command transaction. Deduplicate by `(scope, game_type, effect_type, business_key)`. Preserve the single alarm for due effects and stale sockets, bounded backoff and delivery watchdog. Use `features/admin/effectRecovery.ts` to replay a failed game-scoped effect its game allows (`canReplayFailedEffect`); a failed platform effect is not replayable and is discarded when its stale room expires.
+- On wake recreate storage only for mismatched tables or columns. Check the DO KV `room.format` marker before decoding matching tables: retire unmarked instances without migrating their state or receipts. Reject invalid markers and current-format codec errors.
+- Insert effects in the command transaction. Deduplicate by `(scope, game_type, effect_type, business_key)`. Preserve the single alarm, backoff and delivery watchdog. Use `features/admin/effectRecovery.ts` only for permitted game replays (`canReplayFailedEffect`). Normal stale expiry may discard failed rows; on incompatible retirement expire only verified room-only actions, including failed ones. Preserve external and unknown failures and replay audits. See [outbox recovery](../../docs/outbox-recovery.md).
 
 ## D1 queries
 

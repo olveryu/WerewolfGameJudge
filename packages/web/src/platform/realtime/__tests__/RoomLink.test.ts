@@ -10,6 +10,7 @@ import { z } from 'zod';
 import * as roomEvents from '@/platform/diagnostics/roomEvents';
 import { COMMAND_SEND_WINDOW_MS } from '@/platform/realtime/CommandOutbox';
 import { createOutboxStorage, type OutboxStorage } from '@/platform/realtime/outboxStorage';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 import type { FakeWebSocket } from '@/test-utils/fakeWebSocket';
 import {
   createMemoryTokenStorage,
@@ -23,6 +24,7 @@ import {
   IDENTITY,
   settle,
   snapshotAt,
+  TEST_CODEC,
   testState,
 } from '@/test-utils/roomLink';
 import { realtimeLog } from '@/utils/logger';
@@ -98,6 +100,35 @@ function captureRoomEvents() {
   return vi.spyOn(roomEvents, 'recordRoomEvent').mockImplementation(() => undefined);
 }
 
+it('derives sync, broadcasts and receipts from shared state using the active identity', async () => {
+  const { link, sockets, goLive } = createLinkHarness({
+    codec: roomViewDecoder(TEST_CODEC, (state, userId) => ({
+      ...state,
+      counter: userId === state.hostUserId ? state.counter * 10 : 0,
+    })),
+  });
+  await goLive();
+  expect(link.getSnapshot().room?.state.counter).toBe(10);
+  const socket = sockets.latest();
+  socket.serverSend({ type: 'STATE_UPDATE', commandType: null, snapshot: snapshotAt(2) });
+  expect(link.getSnapshot().room?.state.counter).toBe(20);
+  const pending = link.dispatch(
+    { type: 'test.increment', amount: 1 },
+    { controlledSeat: null, label: 'increment', durable: false },
+  );
+  answerCommitted(socket, 3);
+  await pending;
+  expect(link.getSnapshot().room?.state.counter).toBe(30);
+  link.close();
+  const connected = link.connect({ ...IDENTITY, userId: 'observer' }, new AbortController().signal);
+  await flush();
+  const next = sockets.latest();
+  next.serverOpen();
+  answerSync(next, 3, 'snapshot');
+  await connected;
+  expect(link.getSnapshot().room?.state.counter).toBe(0);
+});
+
 describe('RoomLink diagnostics', () => {
   const context = { roomCode: '1234', roomId: 'room-id-1234', gameType: 'werewolf' };
 
@@ -168,13 +199,15 @@ describe('RoomLink diagnostics', () => {
     ]);
   });
 
-  it('omits stroke and reaction traffic including restored sends and cancellation', async () => {
+  it('omits frequent traffic including restored sends and cancellation', async () => {
     const harness = createLinkHarness();
     const record = captureRoomEvents();
     for (const type of [
       'drawguess.stroke.add',
       'drawguess.reaction.send',
       'drawbluff.reaction.submit',
+      'drawguess.guess.submit',
+      'spotmatch.card.claim',
     ]) {
       harness.outboxStorage.save({
         roomCode: context.roomCode,
@@ -188,7 +221,7 @@ describe('RoomLink diagnostics', () => {
       });
     }
     await harness.goLive();
-    expect(commandFramesSent(harness.sockets.latest())).toHaveLength(3);
+    expect(commandFramesSent(harness.sockets.latest())).toHaveLength(5);
     harness.link.close();
     expect(record.mock.calls.some(([, event]) => 'commandId' in event)).toBe(false);
   });
@@ -370,6 +403,31 @@ describe('RoomLink connect and sync', () => {
 });
 
 describe('RoomLink reconnection', () => {
+  it('recovers the missed revision after a background disconnect without sending a command', async () => {
+    vi.useFakeTimers();
+    const harness = createLinkHarness();
+    await harness.goLive(21);
+    harness.env.set({ visible: false });
+    harness.sockets.latest().serverClose(1006);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(harness.link.getSnapshot().status).toMatchObject({ kind: 'waiting', cause: 'hidden' });
+    expect(harness.sockets.sockets).toHaveLength(1);
+    harness.env.set({ visible: true });
+    await vi.advanceTimersByTimeAsync(600);
+    await flush();
+    expect(harness.sockets.sockets).toHaveLength(2);
+    const next = harness.sockets.latest();
+    next.serverOpen();
+    expect(harness.link.getSnapshot().room?.revision).toBe(21);
+    expect(next.sentFrames[0]).toMatchObject({ type: 'SYNC', knownRevision: 21 });
+    answerSync(next, 22, 'snapshot');
+    expect(harness.link.getSnapshot()).toMatchObject({
+      status: { kind: 'live' },
+      room: { revision: 22 },
+    });
+    expect(next.sentFrames).not.toContainEqual(expect.objectContaining({ type: 'COMMAND' }));
+  });
+
   it('a non-terminal close enters waiting with a countdown, then reopens on a new socket', async () => {
     vi.useFakeTimers();
     try {
@@ -417,6 +475,7 @@ describe('RoomLink reconnection', () => {
       [REALTIME_CLOSE_CODE.ROOM_INSTANCE_MISMATCH, 0],
       [REALTIME_CLOSE_CODE.AUTH_REJECTED, 1],
       [REALTIME_CLOSE_CODE.STATE_UNAVAILABLE, 1],
+      [REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 1],
     ] as const) {
       const harness = createLinkHarness();
       await harness.goLive();
@@ -596,12 +655,14 @@ describe('RoomLink commands', () => {
       await harness.goLive();
       const firstSocket = harness.sockets.latest();
       const record = captureRoomEvents();
+      const taskId = crypto.randomUUID();
       const decision = harness.link.dispatch(
         { type: 'test.increment', amount: 5 },
-        { controlledSeat: null, label: '持久', durable: true },
+        { controlledSeat: null, label: '持久', durable: true, taskId },
       );
       await flush();
       expect(commandFrameSent(firstSocket).commandId).toBe('cmd-1');
+      expect(commandFrameSent(firstSocket)).not.toHaveProperty('taskId');
       expect(harness.link.getSnapshot().pendingDurableCount).toBe(1);
       expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(1);
 
@@ -632,10 +693,11 @@ describe('RoomLink commands', () => {
       expect(
         record.mock.calls.map(([, event]) => event).filter((event) => 'commandId' in event),
       ).toEqual([
-        { type: 'room.command.sent', commandId: 'cmd-1' },
-        { type: 'room.command.replayed', commandId: 'cmd-1' },
+        { type: 'room.command.sent', commandId: 'cmd-1', taskId },
+        { type: 'room.command.replayed', commandId: 'cmd-1', taskId },
         {
           type: 'room.command.settled',
+          taskId,
           commandId: 'cmd-1',
           outcome: 'success',
           revision: 2,
@@ -692,6 +754,39 @@ describe('RoomLink commands', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('reports a restored protocol failure by opaque identifiers without the original exception', async () => {
+    const harness = createLinkHarness();
+    const taskId = crypto.randomUUID();
+    harness.outboxStorage.save({
+      roomCode: '1234',
+      roomId: 'room-id-1234',
+      userId: 'host-user',
+      commandId: 'restored',
+      command: { type: 'test.increment', amount: 1 },
+      controlledSeat: null,
+      label: 'private-choice',
+      createdAtMs: Date.now(),
+      taskId,
+    });
+    const report = vi.spyOn(realtimeLog, 'error');
+    await harness.goLive();
+    await flush();
+    harness.sockets.latest().serverSend({
+      type: 'COMMAND_RESULT',
+      commandId: 'restored',
+      outcome: 'decided',
+      result: committedResult('private-mismatch', 2),
+    });
+    await flush();
+    expect(harness.outboxErrors).toEqual([new Error('Restored room command failed: protocol')]);
+    expect(report).toHaveBeenCalledWith(
+      'restored command failed',
+      { commandId: 'restored', taskId, reason: 'protocol' },
+      harness.outboxErrors[0],
+    );
+    expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
   });
 
   it('does not send or register a durable intent when its first save fails', async () => {
@@ -762,9 +857,10 @@ describe('RoomLink commands', () => {
       const record = captureRoomEvents();
       const first = createLinkHarness();
       await first.goLive();
+      const taskId = crypto.randomUUID();
       const pending = first.link.dispatch(
         { type: 'test.increment', amount: 9 },
-        { controlledSeat: null, label: '持久', durable: true },
+        { controlledSeat: null, label: '持久', durable: true, taskId },
       );
       await flush();
       const sent = commandFrameSent(first.sockets.latest());
@@ -795,6 +891,7 @@ describe('RoomLink commands', () => {
       expect(record).toHaveBeenCalledWith(expect.anything(), {
         type: 'room.command.replayed',
         commandId: sent.commandId,
+        taskId,
       });
       socket.serverSend({
         type: 'COMMAND_RESULT',

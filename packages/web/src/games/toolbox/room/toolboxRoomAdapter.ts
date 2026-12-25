@@ -33,6 +33,7 @@ import {
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
+import { TESTIDS } from '@/testids';
 
 const TOOLBOX_ACTION_KEYS = {
   takeSeat: 'toolbox-take-seat',
@@ -130,6 +131,8 @@ function createParticipantToolActions(
   if (view.dice !== null)
     actions.push({
       key: TOOLBOX_ACTION_KEYS.openDice,
+      drawing: 'dice',
+      testID: TESTIDS.toolboxOpenDice,
       label: '骰子',
       category: 'player',
       audience: 'anyone',
@@ -145,6 +148,7 @@ function createParticipantToolActions(
         { label: VIEW_IDENTITY_LABEL, asksFirst: false, onPress: () => openDialog('draw') },
         {
           key: TOOLBOX_ACTION_KEYS.openDraw,
+          testID: TESTIDS.roomViewIdentityButton,
           audience: 'participant',
           cellLabel: VIEW_IDENTITY_LABEL,
           cellDetail: null,
@@ -236,6 +240,7 @@ function createActiveHostManagement(input: ToolboxHostManagementInput): RoomHost
     buildCommandHostAction(
       {
         key: 'endIdentity',
+        testID: TESTIDS.toolboxEndIdentity,
         label: '结束身份',
         category: 'danger',
         icon: 'stop-circle-outline',

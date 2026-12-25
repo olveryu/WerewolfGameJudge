@@ -12,9 +12,12 @@
 import {
   type GameState,
   GameStatus,
+  projectWerewolfStateForUser,
   readArmedDeadline,
   REASON_DEADLINE_NOT_REACHED,
   REASON_PHASE_NOT_EXPIRABLE,
+  type SheriffAction,
+  sheriffCommand,
   type WerewolfEffect,
   type WerewolfInternalCommand,
   type WerewolfPublicCommand,
@@ -97,9 +100,10 @@ function acknowledgeFixtureAudio(state: GameState, nowMs: number): GameState {
 
 /** Use the current commands to arm the real shared wolf-vote deadline. */
 function armedWolfVoteState(onArmed?: (effect: WerewolfSettleDueEffect) => void): GameState {
+  const ready = baseState();
   let state = dispatchPublicFixture(
-    { ...baseState(), status: GameStatus.Ready },
-    { type: 'werewolf.game.begin' },
+    { ...ready, status: GameStatus.Ready },
+    { type: 'werewolf.game.begin', gameSequence: ready.gameSequence },
     'host',
     1000,
   );
@@ -173,6 +177,7 @@ function sheriffVoteState(armed = true): GameState {
     ...completedNightState(),
     sheriffElection: {
       phase: 'firstVote',
+      decisionSerial: 3,
       registeredSeats: [0, 1],
       withdrawnSeats: [],
       completedRounds: [],
@@ -188,25 +193,24 @@ function settleEffectFor(
   state: GameState,
   overrides: Partial<WerewolfSettleDueEffect['payload']> = {},
 ): WerewolfEffect {
-  const phase =
-    state.nightState?.slice.current != null
-      ? state.nightState.slice.current.stepId
-      : state.sheriffElection?.phase === 'firstVote' ||
-          state.sheriffElection?.phase === 'runoffVote'
-        ? state.sheriffElection.phase
-        : null;
-  if (phase === null) throw new Error('Expected an armed deadline carrier');
+  const armed = readArmedDeadline(state);
+  if (armed === null) throw new Error('Expected an armed deadline carrier');
   return werewolfEffectSchema.parse({
     type: 'werewolf.settle.due',
-    payload: { gameSequence: state.gameSequence, phase, deadlineAt: DEADLINE_AT, ...overrides },
+    payload: { gameSequence: state.gameSequence, ...armed, ...overrides },
   });
 }
 
 /** Effect context whose dispatchInternal runs the real engine internal decide. */
 function settleContext(state: GameState, nowMs = DEADLINE_AT) {
-  const box: { current: GameState; commands: WerewolfInternalCommand[] } = {
+  const box: {
+    current: GameState;
+    commands: WerewolfInternalCommand[];
+    effects: WerewolfEffect[];
+  } = {
     current: state,
     commands: [],
+    effects: [],
   };
   const context: WorkerEffectContext<GameState, WerewolfInternalCommand> = {
     bindings: env,
@@ -229,6 +233,7 @@ function settleContext(state: GameState, nowMs = DEADLINE_AT) {
         return Promise.resolve({ kind: 'rejected', commandId, reason: decision.reason });
       }
       box.current = decision.state;
+      box.effects.push(...decision.effects);
       return Promise.resolve(
         createRoomCommandResult({
           kind: 'committed',
@@ -244,14 +249,104 @@ function settleContext(state: GameState, nowMs = DEADLINE_AT) {
 }
 
 describe('Werewolf settle effect', () => {
+  it.each([
+    ['empty', 0, 'noCandidates'],
+    ['single', 0, 'elected'],
+    ['speech-interrupt', 0, 'selfDestruct'],
+    ['vote-interrupt', 0, 'selfDestruct'],
+    ['runoff-withdraw', 1, 'elected'],
+    ['runoff-interrupt', 1, 'selfDestruct'],
+    ['first', 1, 'elected'],
+    ['tie', 2, 'runoffTie'],
+    ['runoff', 2, 'elected'],
+  ] as const)('delivers the emitted deadlines after reload: %s', async (path, rounds, outcome) => {
+    let state = completedNightState();
+    let now = DEADLINE_AT;
+    const pending: WerewolfEffect[] = [];
+    const seen = new Set<number>();
+    const act = (action: SheriffAction, userId = 'host') => {
+      state = dispatchPublicFixture(state, sheriffCommand(state, action), userId, now, (effect) =>
+        pending.push(effect),
+      );
+    };
+    const deliver = async (expected: string) => {
+      const effect = werewolfEffectSchema.parse(JSON.parse(JSON.stringify(pending.shift())));
+      if (effect.type !== 'werewolf.settle.due') throw new Error('Expected emitted deadline');
+      state = werewolfWorkerModule.parseState(JSON.parse(JSON.stringify(state)));
+      expect(readArmedDeadline(state)).toEqual({
+        phase: effect.payload.phase,
+        phaseRevision: effect.payload.phaseRevision,
+        deadlineAt: effect.payload.deadlineAt,
+      });
+      expect(seen.has(effect.payload.phaseRevision)).toBe(false);
+      seen.add(effect.payload.phaseRevision);
+      now = effect.payload.deadlineAt;
+      const stale = settleContext({ ...state, gameSequence: state.gameSequence + 1 }, now);
+      await handleWerewolfEffect(effect, stale.context);
+      expect(stale.box.commands).toHaveLength(0);
+      const current = settleContext(state, now);
+      await handleWerewolfEffect(effect, current.context);
+      expect(current.box.commands).toHaveLength(1);
+      state = current.box.current;
+      expect(state.sheriffElection?.phase).toBe(expected);
+      pending.push(...current.box.effects);
+      const duplicate = settleContext(state, now);
+      await handleWerewolfEffect(effect, duplicate.context);
+      expect(duplicate.box.commands).toHaveLength(0);
+    };
+    const advance = () => act({ type: 'werewolf.sheriff.advance' });
+    const interrupt = () => act({ type: 'werewolf.sheriff.endBySelfDestruct' });
+    const vote = async (tie: boolean) => {
+      const serial = state.sheriffElection?.decisionSerial;
+      for (const [user, targetSeat] of [
+        ['u2', 0],
+        ['u3', 1],
+        ['u4', 1],
+        ['u4', tie ? null : 0],
+      ] as const) {
+        act({ type: 'werewolf.sheriff.vote', targetSeat }, user);
+        expect(state.sheriffElection?.decisionSerial).toBe(serial);
+      }
+      await deliver('result');
+    };
+    if (path !== 'empty') act({ type: 'werewolf.sheriff.register' });
+    if (path !== 'empty' && path !== 'single') act({ type: 'werewolf.sheriff.register' }, 'u1');
+    advance();
+    if (path === 'speech-interrupt') interrupt();
+    else if (path !== 'empty') {
+      advance();
+      if (path === 'vote-interrupt') interrupt();
+      else if (path !== 'single') {
+        await vote(path !== 'first');
+        if (path !== 'first') {
+          await deliver('runoffSpeech');
+          if (path === 'runoff-withdraw') act({ type: 'werewolf.sheriff.withdraw' }, 'u1');
+          advance();
+          if (path === 'runoff-interrupt') interrupt();
+          else if (path !== 'runoff-withdraw') await vote(path === 'tie');
+        }
+      }
+    }
+    await deliver('completed');
+    expect(state.status).toBe(GameStatus.Ended);
+    expect(state.sheriffElection?.completedRounds).toHaveLength(rounds);
+    expect(state.sheriffElectionResult).toEqual(
+      outcome === 'elected'
+        ? { kind: 'elected', sheriffSeat: 0 }
+        : { kind: 'noSheriff', reason: outcome },
+    );
+    expect(pending.map((effect) => effect.type)).toEqual(['werewolf.game.ended']);
+  });
+
   it('validates the settle payload strictly', () => {
     expect(settleEffectFor(armedWolfVoteState()).type).toBe('werewolf.settle.due');
     expect(settleEffectFor(sheriffVoteState()).type).toBe('werewolf.settle.due');
     const invalid = [
-      { gameSequence: 2, phase: 'notAStep', deadlineAt: DEADLINE_AT },
-      { gameSequence: -1, phase: 'wolfKill', deadlineAt: DEADLINE_AT },
-      { gameSequence: 2, phase: 'wolfKill', deadlineAt: DEADLINE_AT, extra: 1 },
-      { gameSequence: 2, phase: 'wolfKill' },
+      { gameSequence: 2, phase: 'wolfKill', deadlineAt: DEADLINE_AT },
+      { gameSequence: 2, phase: 'notAStep', phaseRevision: 1, deadlineAt: DEADLINE_AT },
+      { gameSequence: -1, phase: 'wolfKill', phaseRevision: 1, deadlineAt: DEADLINE_AT },
+      { gameSequence: 2, phase: 'wolfKill', phaseRevision: 1, deadlineAt: DEADLINE_AT, extra: 1 },
+      { gameSequence: 2, phase: 'wolfKill', phaseRevision: 1 },
     ];
     for (const payload of invalid) {
       expect(werewolfEffectSchema.safeParse({ type: 'werewolf.settle.due', payload }).success).toBe(
@@ -265,7 +360,7 @@ describe('Werewolf settle effect', () => {
     const effect = settleEffectFor(state);
     const businessContext = { originCommandId: 'vote-1', createdRevision: 10 };
     expect(werewolfWorkerModule.getEffectBusinessKey(effect, businessContext)).toBe(
-      `werewolf:settle:2:wolfKill:${DEADLINE_AT}`,
+      `werewolf:settle:2:wolfKill:${DEADLINE_AT}:${state.nightState?.slice.current?.serial}`,
     );
     expect(werewolfWorkerModule.getEffectDeliveryAt?.(effect, businessContext)).toBe(DEADLINE_AT);
     const ended: WerewolfEffect = {
@@ -286,7 +381,7 @@ describe('Werewolf settle effect', () => {
   it('keeps the original sheriff alarm through revisions and closes ballots before delivery', () => {
     const armed = sheriffVoteState();
     const onArmed = vi.fn();
-    const command = { type: 'werewolf.sheriff.vote', targetSeat: null } as const;
+    const command = sheriffCommand(armed, { type: 'werewolf.sheriff.vote', targetSeat: null });
     const changed = dispatchPublicFixture(armed, command, 'u2', DEADLINE_AT - 1, onArmed);
     expect(changed.sheriffElection).toMatchObject({ deadline: DEADLINE_AT, ballots: { 2: null } });
     expect(onArmed).not.toHaveBeenCalled();
@@ -307,6 +402,90 @@ describe('Werewolf settle effect', () => {
     }
   });
 
+  it('does not let a late host retry settle a new game or the following result display', async () => {
+    const vote = sheriffVoteState();
+    const { retryDecisionId } = projectWerewolfStateForUser(vote, 'host').display;
+    if (!retryDecisionId) throw new Error('Expected an armed vote');
+    expect(projectWerewolfStateForUser(vote, 'u2').display.retryDecisionId).toBeUndefined();
+    const closing = settleContext(vote);
+    await handleWerewolfEffect(settleEffectFor(vote), closing.context);
+    const result = closing.box.current;
+    expect(result.sheriffElection).toMatchObject({ phase: 'result', deadline: 11000 });
+    for (const current of [result, { ...vote, gameSequence: vote.gameSequence + 1 }]) {
+      expect(
+        werewolfWorkerModule.decidePublic(
+          current,
+          { type: 'werewolf.phase.retrySettle', decisionId: retryDecisionId },
+          {
+            actor: { kind: 'user', userId: 'host' },
+            controlledSeat: null,
+            nowMs: 11000,
+            commandId: 'late-retry',
+            randomSeed: 'fixture',
+          },
+        ),
+      ).toMatchObject({ kind: 'reject', reason: REASON_PHASE_NOT_EXPIRABLE });
+    }
+  });
+
+  it('rejects a first ballot arriving for the first time in PK, but accepts a fresh vote', async () => {
+    const first = sheriffVoteState(false);
+    const late = sheriffCommand(first, { type: 'werewolf.sheriff.vote', targetSeat: 0 });
+    const tied = dispatchPublicFixture(
+      first,
+      sheriffCommand(first, { type: 'werewolf.sheriff.vote', targetSeat: null }),
+      'u2',
+      1000,
+    );
+    const closing = settleContext(tied);
+    await handleWerewolfEffect(settleEffectFor(tied), closing.context);
+    const result = closing.box.current;
+    expect(result.sheriffElection).toMatchObject({ phase: 'result', deadline: 11000 });
+    const display = settleContext(result, 11000);
+    await handleWerewolfEffect(settleEffectFor(result), display.context);
+    const runoff = dispatchPublicFixture(
+      display.box.current,
+      sheriffCommand(display.box.current, { type: 'werewolf.sheriff.advance' }),
+      'host',
+      12000,
+    );
+    expect(runoff.sheriffElection).toMatchObject({ phase: 'runoffVote', ballots: {} });
+    const decision = werewolfWorkerModule.decidePublic(runoff, late, {
+      actor: { kind: 'user', userId: 'u2' },
+      controlledSeat: null,
+      nowMs: 13000,
+      commandId: 'late-first-vote',
+      randomSeed: 'fixture',
+    });
+    expect(decision).toMatchObject({ kind: 'reject', reason: 'invalid_election_phase' });
+    const fresh = dispatchPublicFixture(
+      runoff,
+      sheriffCommand(runoff, { type: 'werewolf.sheriff.vote', targetSeat: 0 }),
+      'u2',
+      13001,
+    );
+    expect(fresh.sheriffElection).toMatchObject({ phase: 'runoffVote', ballots: { 2: 0 } });
+  });
+
+  it('rejects previous-game votes and host decisions even at the same phase', () => {
+    const first = sheriffVoteState(false);
+    const restarted = { ...first, gameSequence: first.gameSequence + 1 };
+    for (const [userId, command] of [
+      ['u2', sheriffCommand(first, { type: 'werewolf.sheriff.vote', targetSeat: 1 })],
+      ['host', sheriffCommand(first, { type: 'werewolf.sheriff.endBySelfDestruct' })],
+    ] as const) {
+      expect(
+        werewolfWorkerModule.decidePublic(restarted, command, {
+          actor: { kind: 'user', userId },
+          controlledSeat: null,
+          nowMs: 1000,
+          commandId: 'late',
+          randomSeed: 'fixture',
+        }),
+      ).toMatchObject({ kind: 'reject', reason: 'invalid_election_phase' });
+    }
+  });
+
   it('settles the armed sheriff vote through the internal system command', async () => {
     const state = sheriffVoteState();
     const { context, box } = settleContext(state);
@@ -316,7 +495,12 @@ describe('Werewolf settle effect', () => {
     const result = box.current;
     const resultEffect = werewolfEffectSchema.parse({
       type: 'werewolf.settle.due',
-      payload: { gameSequence: result.gameSequence, phase: 'sheriffResult', deadlineAt: 11000 },
+      payload: {
+        gameSequence: result.gameSequence,
+        phase: 'sheriffResult',
+        phaseRevision: 4,
+        deadlineAt: 11000,
+      },
     });
     const stale = settleContext(result, 11000);
     await handleWerewolfEffect(settleEffectFor(state), stale.context);
@@ -355,7 +539,7 @@ describe('Werewolf settle effect', () => {
       commandId: 'last-vote',
       actorUserId: 'u2',
       controlledSeat: null,
-      command: { type: 'werewolf.sheriff.vote', targetSeat: 0 },
+      command: sheriffCommand(initial, { type: 'werewolf.sheriff.vote', targetSeat: 0 }),
     });
     if (cast.kind !== 'decided' || cast.result.kind !== 'committed')
       throw new Error('Expected vote commit');
@@ -372,7 +556,7 @@ describe('Werewolf settle effect', () => {
         )
         .one();
       const payload = JSON.parse(effect.payload_json) as {
-        payload: { deadlineAt: number; phase: string; gameSequence: number };
+        payload: { deadlineAt: number; phase: string; gameSequence: number; phaseRevision: number };
       };
       payload.payload.deadlineAt = deadline;
       state.storage.sql.exec(
@@ -386,6 +570,7 @@ describe('Werewolf settle effect', () => {
       );
       expect(readArmedDeadline(werewolfWorkerModule.parseState(game))).toEqual({
         phase: payload.payload.phase,
+        phaseRevision: payload.payload.phaseRevision,
         deadlineAt: payload.payload.deadlineAt,
       });
       expect(werewolfWorkerModule.parseState(game).isAudioPlaying).toBe(false);
@@ -449,11 +634,19 @@ describe('Werewolf settle effect', () => {
     const effects: WerewolfSettleDueEffect[] = [];
     const state = armedWolfVoteState((effect) => effects.push(effect));
     expect(effects).toHaveLength(1);
-    await checkSettleArming(state, effects[0], {
-      gameSequence: state.gameSequence + 1,
-      phase: 'seerCheck',
-      deadlineAt: DEADLINE_AT + 1,
-    });
+    const { retryDecisionId } = projectWerewolfStateForUser(state, state.hostUserId).display;
+    if (!retryDecisionId) throw new Error('Expected an armed host retry');
+    await checkSettleArming(
+      state,
+      effects[0],
+      {
+        gameSequence: state.gameSequence + 1,
+        phase: 'seerCheck',
+        phaseRevision: 99,
+        deadlineAt: DEADLINE_AT + 1,
+      },
+      retryDecisionId,
+    );
     // A deadline that was cleared (vote retracted) is stale too.
     const nightState = state.nightState;
     if (nightState === null) throw new Error('Expected the active night state');

@@ -1,3 +1,31 @@
+import type { SeatIdentityView } from '../room/seatIdentity';
+
+/** Only seats this viewer is allowed to recognize. Never the complete room roster. */
+export interface StepRecognition {
+  readonly notice: string;
+  readonly people: readonly (Pick<SeatIdentityView, 'seat'> & { readonly identity?: string })[];
+}
+
+/** The displayed subject and conclusion, never a redirected target or an underlying identity. */
+export interface StepVerdict {
+  readonly seat: number;
+  readonly label: string;
+  readonly tone: 'positive' | 'negative' | 'neutral';
+}
+
+/** Extra presentation data is produced only when the viewer may open the card. */
+export interface StepViewContent {
+  readonly text: string;
+  readonly recognition?: StepRecognition;
+  readonly abilityAvailable?: boolean;
+}
+
+export interface StepResultContent {
+  readonly title: string;
+  readonly text: string;
+  readonly verdict?: StepVerdict;
+}
+
 export type Availability =
   | { readonly kind: 'available' }
   | { readonly kind: 'unavailable'; readonly reason: string }
@@ -15,6 +43,7 @@ export interface SeatOption {
 }
 
 export interface CardOption {
+  readonly portraitRoleId?: string;
   readonly index: number;
   readonly label: string;
   readonly unavailableReason: string | null;
@@ -86,11 +115,11 @@ export type PresentedAction =
       readonly seats: readonly SeatOption[];
       readonly committed: readonly number[] | null;
     })
-  | (PresentedActionBase & { readonly kind: 'direct' })
+  | (PresentedActionBase & { readonly kind: 'direct'; readonly targetSeat?: number })
   | (PresentedActionBase & {
       readonly kind: 'view';
       /** Null while the card cannot be opened, so what it would show never leaves the server. */
-      readonly content: { readonly title: string; readonly text: string } | null;
+      readonly content: (StepViewContent & { readonly title: string }) | null;
     })
   | (PresentedActionBase & {
       readonly kind: 'pickCard';
@@ -103,8 +132,10 @@ interface StepPresentationBase {
   readonly serial: number;
   readonly title: string;
   readonly message: string | null;
+  /** Actor-only context to retain when the client replaces the generated prompt with a seat gesture. */
+  readonly actionHints?: readonly string[];
   readonly actions: readonly PresentedAction[];
-  readonly pendingResult: { readonly title: string; readonly text: string } | null;
+  readonly pendingResult: StepResultContent | null;
   readonly progress: { readonly done: number; readonly total: number } | null;
   readonly deadlineMs: number | null;
 }

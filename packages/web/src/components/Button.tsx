@@ -1,5 +1,3 @@
-import './Button.css';
-
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Link } from 'react-router';
 
@@ -9,14 +7,14 @@ import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
  * `danger-outline`: the entry to a destructive step that a decision card then confirms (reject,
  * revoke): red ink and edge, no fill, so it never outweighs the primary key. `text`: a link-like
  * key with no box (open a record, retry, go back). `stage-secondary`: the secondary key on a dark
- * full-screen stage (the card-pack opening), a translucent veil that stays below the primary key.
- * Button.css also has `stage-primary`, which only the boot splash's static markup (index.html)
- * uses, so it is not a variant here.
+ * full-screen stage, in the stage's paper and ink.
+ * `stage-primary` keeps the identity reveal and boot splash on their own material.
  */
 type ButtonVariant =
   | 'primary'
   | 'secondary'
   | 'stage-secondary'
+  | 'stage-primary'
   | 'danger'
   | 'danger-outline'
   | 'ghost'
@@ -38,7 +36,7 @@ export interface ButtonBaseProps extends Omit<
    * width. `dense` is for the narrowest cells: caption text on one line, the tightest padding, and
    * the icon over the label when its cell sets `--cell-layout: stacked` (tokens.css).
    */
-  cell?: 'regular' | 'dense';
+  cell?: 'regular' | 'dense' | 'flush';
 }
 
 /**
@@ -112,12 +110,14 @@ export function Button({
  */
 export function ButtonLink({
   to,
+  testId,
   replace = false,
   variant = 'text',
   size = 'md',
   children,
 }: {
   readonly to: string;
+  readonly testId?: string;
   readonly replace?: boolean;
   readonly variant?: Exclude<ButtonVariant, 'danger' | 'danger-outline'>;
   readonly size?: 'sm' | 'md';
@@ -126,6 +126,7 @@ export function ButtonLink({
   return (
     <Link
       to={to}
+      data-testid={testId}
       replace={replace}
       className="button"
       data-press

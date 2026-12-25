@@ -12,11 +12,18 @@ import {
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
 
 import { DECRYPTO_TEAM_NAMES, DECRYPTO_TEAM_TONES } from '../model/decryptoTask';
+import { type DecryptoPlayingView, decryptoTeamStatus } from './decryptoPlayingView';
 
 export function buildDecryptoStageHud(
   game: Pick<DecryptoGame, 'round' | 'assignments'>,
   seatCount: number,
+  view?: DecryptoPlayingView,
 ): RoomStageHudModel {
+  const title = (team: DecryptoTeam) => {
+    const name = DECRYPTO_TEAM_NAMES[team];
+    const status = view ? decryptoTeamStatus(view, team) : null;
+    return status === null ? name : `${name} · ${status}`;
+  };
   const seatsOf = (team: DecryptoTeam) =>
     Object.entries(game.assignments)
       .filter(([, assigned]) => assigned === team)
@@ -38,6 +45,7 @@ export function buildDecryptoStageHud(
     secondaryChips: [],
     timer: null,
     roster: {
+      illustrated: true,
       chipLabel: `名单 ${seatCount} 人`,
       title: '本局玩家',
       sections: {
@@ -45,13 +53,13 @@ export function buildDecryptoStageHud(
         teams: [
           {
             key: 'blue',
-            title: DECRYPTO_TEAM_NAMES.blue,
+            title: title('blue'),
             tone: DECRYPTO_TEAM_TONES.blue,
             seats: seatsOf('blue'),
           },
           {
             key: 'purple',
-            title: DECRYPTO_TEAM_NAMES.purple,
+            title: title('purple'),
             tone: DECRYPTO_TEAM_TONES.purple,
             seats: seatsOf('purple'),
           },

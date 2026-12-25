@@ -9,7 +9,9 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import eye from '@/assets/journal/eye.webp';
 import { GameRules } from '@/components/GameRules';
+import { InkWash } from '@/components/InkWash';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -68,12 +70,15 @@ export function UndercoverRoomScreen(props: UndercoverRoomScreenProps) {
 function UndercoverRoomContent(
   props: UndercoverRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const { state, shellModel, controls, isControlled, roleCounts, reviewOverlay } =
-    useUndercoverRoomState(props);
   // BoardInfo 角色预览（纯展示状态）：只显示种类说明，不走身份查看协议。
   const [previewRole, setPreviewRole] = useState<UndercoverRole | null>(null);
   const rolePreview = useOverlayContent(previewRole);
   const [information, setInformation] = useState<RoomInformation>(null);
+  const { state, shellModel, controls, isControlled, roleCounts, reviewOverlay } =
+    useUndercoverRoomState({
+      ...props,
+      readingInformation: information !== null || previewRole !== null,
+    });
   const isPreGame =
     state.phase === 'lobby' ||
     state.phase === 'preparing' ||
@@ -105,9 +110,11 @@ function UndercoverRoomContent(
       ? null
       : {
           kind: 'confirm',
+          openingKey: controls.openingKey,
           // Undercover has no night steps.
           portrait: null,
           context: '揭晓并出局',
+          illustration: { drawing: 'mask' },
           title: `让${formatSeat(controls.selectedSeat)}出局？`,
           body: `${eliminationTarget.displayName}将被揭晓身份并立即出局。此操作不可撤销。`,
           tone: 'danger',
@@ -171,6 +178,7 @@ function UndercoverRoomContent(
             {isPreGame && (
               <RoomGameSummary
                 title="谁是卧底"
+                illustration={<InkWash src={eye} />}
                 playerCount={state.config.numberOfPlayers}
                 settings={settings}
                 collapsed={state.phase === 'viewing'}
@@ -186,11 +194,11 @@ function UndercoverRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="谁是卧底玩法"
+            gameTitle="谁是卧底"
+            playerCount={state.config.numberOfPlayers}
             guide={<GameRules doc={UNDERCOVER_RULES} placement="room" room={null} />}
             configuration={
               <>
-                <p>{`谁是卧底（${state.config.numberOfPlayers}人）`}</p>
                 {board}
                 <RoomGameSettings settings={settings} />
               </>

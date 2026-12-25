@@ -3,11 +3,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { projectForeheadStateForUser } from '../domain/visibility';
-import { FOREHEAD_VIEW_CODEC } from '../state/codec';
 import { parseForeheadState } from '../state/parseState';
 import type { ForeheadMatch, ForeheadPlayer, ForeheadResult, ForeheadState } from '../state/types';
-import type { ForeheadSeatPanel } from '../state/view';
-import { createTable, endedResult, playingMatch, startTable, startTableAt, viewFor } from './table';
+import { createTable, endedResult, playingMatch, startTable, startTableAt } from './table';
 
 const clone = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
@@ -383,199 +381,24 @@ describe('Forehead state parser', () => {
   });
 });
 
-describe('Forehead view parser', () => {
-  function playingView(state: ForeheadState, userId: string) {
-    const view = projectForeheadStateForUser(state, userId);
-    if (view.phase.kind !== 'playing') throw new Error(`Not playing: ${view.phase.kind}`);
-    const { phase } = view;
-    const panel = (): ForeheadSeatPanel => {
-      if (phase.self.kind === 'spectator' || phase.self.kind === 'removed') {
-        throw new Error(`No panel: ${phase.self.kind}`);
-      }
-      return phase.self;
-    };
-    return {
-      phase,
-      panel,
-      /** The view with one part of its playing phase replaced. */
-      with: (part: object) => clone({ ...view, phase: { ...phase, ...part } }),
-    };
-  }
-
-  function expectViewsRefused(broken: Readonly<Record<string, readonly [Refusal, unknown]>>) {
-    for (const [name, [refusal, view]] of Object.entries(broken)) {
-      expect(() => FOREHEAD_VIEW_CODEC.parse(view), name).toThrow(
-        messageOf(refusal, 'Forehead view'),
-      );
-    }
-  }
-
-  it('restores the view of every kind of viewer unchanged', () => {
-    const table = startTable({ humans: 3 });
-    table.idleTo(1);
-    table.marks(1, table.distractorsOf(1).slice(0, 2));
-    table.marks(3, table.distractorsOf(3).slice(0, 2));
-    table.turn({ asked: true, guess: 'right' });
-    table.remove(2);
-    // `viewFor` compares the decoded view with the wire, byte for byte.
-    const phases = ['host', 'u1', 'u2', 'outsider'].map((userId) => {
-      const { phase } = viewFor(table.state, userId);
-      if (phase.kind !== 'playing') throw new Error(`Not playing: ${phase.kind}`);
-      return phase;
-    });
-    expect(phases.map((phase) => phase.self.kind)).toEqual([
-      'active',
-      'solved',
-      'removed',
-      'spectator',
-    ]);
-    expect(phases.map((phase) => phase.controlled.map((panel) => panel.kind))).toEqual([
-      ['active'],
-      [],
-      [],
-      [],
-    ]);
-    table.restart();
-    expect(viewFor(table.state, 'u1').phase.kind).toBe('lobby');
-  });
-
-  it('refuses an authoritative state, a malformed board and a panel that contradicts the board', () => {
+describe('Forehead shared snapshots', () => {
+  it('requires a complete deal, not the local panel containing only the viewer’s choices', () => {
     const table = startTableAt(1);
     table.ask(true);
     const wrong = table.miss();
     const [crossed] = table.distractorsOf(1).filter((cardId) => cardId !== wrong);
     table.marks(1, [crossed!]);
-    const view = playingView(table.state, 'u1');
-    const self = view.panel();
-    const { board } = view.phase;
-    expect(() => FOREHEAD_VIEW_CODEC.parse(view.with({}))).not.toThrow();
-    expect(() => FOREHEAD_VIEW_CODEC.parse(clone(table.state))).toThrow();
-    const withSeat1 = (patch: (seat: object) => object) =>
-      view.with({
-        board: {
-          ...board,
-          seats: board.seats.map((seat) => (seat.seat === 1 ? patch(seat) : seat)),
-        },
-      });
-    expectViewsRefused({
-      'an answer on a guessing panel': [
-        { field: 'answerId' },
-        view.with({ self: { ...self, answerId: self.candidateIds[0] } }),
-      ],
-      'a card short': [
-        { field: 'candidateIds' },
-        view.with({ self: { ...self, candidateIds: self.candidateIds.slice(1) } }),
-      ],
-      'a panel without its crossed-out cards': [
-        { field: 'excludedIds' },
-        view.with({ self: without(self, 'excludedIds') }),
-      ],
-      'the surrendered panel of the earlier rules': [
-        { field: 'kind' },
-        view.with({ self: { kind: 'surrendered', seat: 1, others: self.others } }),
-      ],
-      'a board without the step of the turn': [
-        { field: 'step' },
-        view.with({ board: without(board, 'step') }),
-      ],
-      'a step no turn has': [{ field: 'step' }, view.with({ board: { ...board, step: 'done' } })],
-      'a seat without its count of cards put aside': [
-        { field: 'ruledOutCount' },
-        withSeat1((seat) => without(seat, 'ruledOutCount')),
-      ],
-      'a negative count of cards put aside': [
-        { field: 'ruledOutCount' },
-        withSeat1((seat) => ({ ...seat, ruledOutCount: -1 })),
-      ],
-      'the surrendered status of the earlier rules': [
-        { field: 'status' },
-        withSeat1((seat) => ({ ...seat, status: 'surrendered' })),
-      ],
-      // Which cards a seat put aside is never public.
-      'crossed-out cards on the board': [
-        { field: 'excludedIds' },
-        withSeat1((seat) => ({ ...seat, excludedIds: [crossed] })),
-      ],
-      'an unknown wrong card': [
-        { rule: 'panel marked cards' },
-        view.with({ self: { ...self, wrongIds: ['A99'] } }),
-      ],
-      'someone else’s card as wrong': [
-        { rule: 'panel marked cards' },
-        view.with({ self: { ...self, wrongIds: [self.others[0]!.cardId] } }),
-      ],
-      'an unknown crossed-out card': [
-        { rule: 'panel marked cards' },
-        view.with({ self: { ...self, excludedIds: ['A99'] } }),
-      ],
-      'a card both wrong and crossed out': [
-        { rule: 'panel marked cards' },
-        view.with({ self: { ...self, excludedIds: [wrong] } }),
-      ],
-      'a card crossed out twice': [
-        { rule: 'panel marked cards' },
-        view.with({ self: { ...self, wrongIds: [], excludedIds: [crossed, crossed] } }),
-      ],
-      'fewer marked cards than the board counts': [
-        { rule: 'panel marked count' },
-        view.with({ self: { ...self, excludedIds: [] } }),
-      ],
-      'more marked cards than the board counts': [
-        { rule: 'panel marked count' },
-        withSeat1((seat) => ({ ...seat, ruledOutCount: 1 })),
-      ],
-      'the viewer among the others': [
-        { rule: 'panel others' },
-        view.with({ self: { ...self, others: [{ seat: 1, cardId: self.others[0]!.cardId }] } }),
-      ],
-      'a seat outside the game among the others': [
-        { rule: 'panel others' },
-        view.with({ self: { ...self, others: [{ seat: 7, cardId: self.others[0]!.cardId }] } }),
-      ],
-      'someone else’s card among the viewer’s own': [
-        { rule: 'panel cards' },
-        view.with({ self: { ...self, others: [{ seat: 0, cardId: self.candidateIds[0]! }] } }),
-      ],
-    });
-  });
-
-  it('refuses a solved panel that still marks its own card, and holds a controlled panel to the same rules', () => {
-    const table = startTableAt(1, { humans: 3 });
-    const [crossed] = table.distractorsOf(1);
-    table.marks(1, [crossed!]);
-    table.marks(3, table.distractorsOf(3).slice(0, 2));
-    table.turn({ asked: false, guess: 'right' });
-    const solver = playingView(table.state, 'u1');
-    const solved = solver.panel();
-    if (solved.kind !== 'solved') throw new Error(`Not solved: ${solved.kind}`);
-    const host = playingView(table.state, 'host');
-    const [controlled] = host.phase.controlled;
-    expect(controlled).toMatchObject({ kind: 'active', seat: 3 });
-    expectViewsRefused({
-      'a solved panel without its card': [
-        { field: 'cardId' },
-        solver.with({ self: without(solved, 'cardId') }),
-      ],
-      'the own card crossed out': [
-        { rule: 'panel own card' },
-        solver.with({ self: { ...solved, excludedIds: [solved.cardId] } }),
-      ],
-      'the own card as a wrong guess': [
-        { rule: 'panel own card' },
-        solver.with({ self: { ...solved, wrongIds: [solved.cardId], excludedIds: [] } }),
-      ],
-      'a controlled panel without its crossed-out cards': [
-        { field: 'excludedIds' },
-        host.with({ controlled: [without(controlled!, 'excludedIds')] }),
-      ],
-      'a controlled panel that contradicts the board': [
-        { rule: 'panel marked count' },
-        host.with({ controlled: [{ ...controlled, excludedIds: [] }] }),
-      ],
-      'a surrendered controlled panel': [
-        { field: 'kind' },
-        host.with({ controlled: [{ kind: 'surrendered', seat: 3, others: [] }] }),
-      ],
-    });
+    const view = projectForeheadStateForUser(parseForeheadState(clone(table.state)), 'u1');
+    expect(() => parseForeheadState(clone(view))).toThrow();
+    if (view.phase.kind !== 'playing' || view.phase.self.kind !== 'active') {
+      throw new Error('Not a guessing view');
+    }
+    const { board, self } = view.phase;
+    expect(self).not.toHaveProperty('answerId');
+    expect(self).toMatchObject({ wrongIds: [wrong], excludedIds: [crossed] });
+    expect(self.others.some(({ seat }) => seat === 1)).toBe(false);
+    // The board carries how many cards a seat put aside, never which.
+    expect(board.seats[1]).toMatchObject({ ruledOutCount: 2 });
+    expect(JSON.stringify(board)).not.toContain(crossed);
   });
 });

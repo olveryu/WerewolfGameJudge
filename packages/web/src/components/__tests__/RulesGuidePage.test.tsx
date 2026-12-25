@@ -16,7 +16,6 @@ const DOC: GameRulesDoc = {
   title: '测试玩法',
   heading: '一句话标题',
   intro: '一句话讲清怎么玩。',
-  cover: '/art/cover.webp',
   facts: [{ label: '人数', value: '4–12 人' }],
   quickStart: {
     flow: {
@@ -29,7 +28,9 @@ const DOC: GameRulesDoc = {
       loopFrom: 1,
       loop: ['未分胜负继续'],
     },
-    perspectives: [{ title: '平民', art: 'people-outline', rows: [['要做', '找出卧底']] }],
+    perspectives: [
+      { title: '平民', art: 'people-outline', rows: [['action', '要做', '找出卧底']] },
+    ],
   },
   sections: [
     {
@@ -60,7 +61,10 @@ describe('RulesGuidePage', () => {
     expect(screen.getByRole('heading', { name: '测试玩法' })).toBeInTheDocument();
     const root = screen.getByTestId(TESTIDS.gameGuideScreenRoot('undercover'));
     expect(root).toHaveAttribute('data-placement', 'page');
-    expect(root.querySelector('img.game-rules-cover')).toHaveAttribute('src', '/art/cover.webp');
+    expect(root.querySelector('img.game-rules-cover')).toHaveAttribute(
+      'src',
+      expect.stringContaining('game-art/undercover.webp'),
+    );
     expect(screen.getByRole('tab', { name: '快速上手' })).toHaveAttribute('aria-selected', 'true');
   });
 

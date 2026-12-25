@@ -7,7 +7,6 @@ import {
 } from '@game-judge/game-engine/games/forehead/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
-import foreheadArt from '@/assets/game-art/forehead.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { nameForeheadThemes } from '@/games/forehead/model/themes';
@@ -20,8 +19,7 @@ export const FOREHEAD_RULES = defineGameRules({
   title: '猜猜我是谁玩法',
   heading: '看别人的牌，问出自己是谁',
   intro:
-    '每人抽到一张身份牌，只有自己看不见。轮流向大家提是非问题，从自己的候选牌里把它找出来，🍅 最少的猜中者获胜。',
-  cover: foreheadArt,
+    '每人抽到一张身份牌，只有自己看不见。轮流向大家提是非问题，从自己的候选牌里把它找出来，罚签最少的猜中者获胜。',
   facts: [
     { label: '人数', value: PLAYERS_TEXT },
     { label: '词库', value: nameForeheadThemes(FOREHEAD_THEMES) },
@@ -33,7 +31,7 @@ export const FOREHEAD_RULES = defineGameRules({
         { icon: 'people-outline', title: '发牌', note: ['每人一张', '自己不看'] },
         { icon: 'chatbubble-ellipses-outline', title: '提问', note: ['问是非题', '或不问'] },
         { icon: 'help-circle-outline', title: '选择', note: ['我要猜', '或不猜'] },
-        { icon: 'trophy-outline', title: '终局', note: ['🍅 最少', '赢'] },
+        { icon: 'trophy-outline', title: '终局', note: ['罚签最少', '赢'] },
       ],
       loopFrom: 1,
       loop: ['轮流行动，猜中的人不再轮到，', '直到没有人还在猜'],
@@ -43,25 +41,25 @@ export const FOREHEAD_RULES = defineGameRules({
         title: '轮到你',
         art: 'person-outline',
         rows: [
-          ['先问', '问完点「我问完了」，+1 🍅；点「不问」不加'],
-          ['再猜', '点「我要猜」选牌确认，或点「不猜」'],
-          ['猜错', '再 +1 🍅，那张牌锁定，回合结束'],
+          ['action', '先问', { before: '问完点「我问完了」，+1 罚签；', focus: '点「不问」不加' }],
+          ['action', '再猜', '点「我要猜」选牌确认，或点「不猜」'],
+          ['caution', '猜错', '再 +1 罚签，那张牌锁定，回合结束'],
         ],
       },
       {
         title: '其他人',
         art: 'people-outline',
         rows: [
-          ['要做', '当面如实回答「是」或「不是」'],
-          ['不要', '说出或暗示别人的身份'],
+          ['action', '要做', { before: '当面如实回答', focus: '「是」或「不是」' }],
+          ['caution', '不要', '说出或暗示别人的身份'],
         ],
       },
       {
         title: '房主',
         art: 'shield-checkmark-outline',
         rows: [
-          ['开局', '在大厅选一个或几个词库'],
-          ['可以', '跳过当前回合、移出玩家、重新开始'],
+          ['action', '开局', { before: '在大厅选', focus: '一个或几个词库' }],
+          ['skill', '可以', '跳过当前回合、移出玩家、重新开始'],
         ],
       },
     ],
@@ -73,7 +71,11 @@ export const FOREHEAD_RULES = defineGameRules({
         {
           icon: 'eye-outline',
           title: '你看得见别人的牌',
-          description: `房主在大厅选一个或几个词库，几个词库的牌混在一起抽，每人一张身份。你的屏幕上有 ${FOREHEAD_CANDIDATE_COUNT} 张候选牌，其中一张是你自己；点「看身份」能看到其他人的身份。先别把手机给别人看，也别说出别人的牌。`,
+          description: {
+            before: `房主在大厅选一个或几个词库，几个词库的牌混在一起抽，每人一张身份。你的屏幕上有 ${FOREHEAD_CANDIDATE_COUNT} 张候选牌，`,
+            focus: '其中一张是你自己',
+            after: '；点「看身份」能看到其他人的身份。先别把手机给别人看，也别说出别人的牌。',
+          },
         },
         {
           icon: 'people-outline',
@@ -88,20 +90,31 @@ export const FOREHEAD_RULES = defineGameRules({
         {
           icon: 'chatbubble-ellipses-outline',
           title: '问一个是非问题',
-          description:
-            '轮到你先开口问，比如「我会飞吗？」大家当面回答，App 不记录问题和答案。问完点「我问完了」，记 1 🍅；这一轮不想问就点「不问」，不加 🍅。',
+          description: {
+            steps: [
+              '轮到你先开口问，比如「我会飞吗？」大家当面回答，App 不记录问题和答案。',
+              '问完点「我问完了」，记 1 枚罚签；这一轮不想问就点「不问」，不加罚签。',
+            ],
+          },
         },
         {
           icon: 'help-circle-outline',
           title: '我要猜，或不猜',
-          description:
-            '接着选「我要猜」或「不猜」。要猜就选一张牌再确认：猜中即完成，不再加 🍅；猜错加 1 🍅，那张牌本局不能再选。没把握就点「不猜」。选完就轮到下一个人。',
+          description: {
+            ticks: [
+              '点「我要猜」，选一张牌再确认。',
+              '猜中即完成，不再加罚签。',
+              '猜错加 1 枚罚签，那张牌本局不能再选。',
+              '没把握就点「不猜」。',
+              '选完就轮到下一个人。',
+            ],
+          },
         },
         {
           icon: 'hand-left-outline',
           title: '点牌排除',
           description:
-            '不猜的时候点一张候选牌就能划掉，再点恢复，右上角菜单可以一次恢复全部。随时可以整理，不加 🍅。别人只看得到你排除了几张，看不到是哪几张。',
+            '不猜的时候点一张候选牌就能划掉，再点恢复，右上角菜单可以一次恢复全部。随时可以整理，不加罚签。别人只看得到你排除了几张，看不到是哪几张。',
         },
       ],
     },
@@ -110,15 +123,25 @@ export const FOREHEAD_RULES = defineGameRules({
       items: [
         {
           icon: 'trophy-outline',
-          title: '🍅 越少越靠前',
-          description:
-            '每问一个问题算 1 🍅，每猜错一次再算 1 🍅。只有猜中的人上榜，总数从少到多排名；同数并列，并列第 1 都算获胜。',
+          title: '罚签越少越靠前',
+          description: {
+            ticks: [
+              '每问一个问题算 1 枚罚签，每猜错一次再算 1 枚罚签。',
+              '只有猜中的人上榜，总数从少到多排名。',
+              '同数并列，并列第 1 都算获胜。',
+            ],
+          },
         },
         {
           icon: 'flag-outline',
           title: '所有人都结束才揭晓',
-          description:
-            '没有时间和圈数限制。还在猜的人继续轮流，直到每个人都猜中或被房主移出。没有任何人猜中时本局作废，直接回到大厅。',
+          description: {
+            ticks: [
+              '没有时间和圈数限制。',
+              '还在猜的人继续轮流，直到每个人都猜中或被房主移出。',
+              '没有任何人猜中时本局作废，直接回到大厅。',
+            ],
+          },
         },
       ],
     },
@@ -128,8 +151,13 @@ export const FOREHEAD_RULES = defineGameRules({
         {
           icon: 'shield-checkmark-outline',
           title: '房主操作',
-          description:
-            '房主可以跳过当前玩家的回合，本回合已加的 🍅 保留；可以把玩家移出座位，被移出的人转为旁观；也可以中途重新开始，本局作废。',
+          description: {
+            ticks: [
+              '房主可以跳过当前玩家的回合，本回合已记的罚签保留。',
+              '可以把玩家移出座位，被移出的人转为旁观。',
+              '也可以中途重新开始，本局作废。',
+            ],
+          },
         },
         {
           icon: 'gift-outline',

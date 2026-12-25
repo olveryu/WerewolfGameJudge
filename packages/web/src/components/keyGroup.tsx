@@ -140,31 +140,27 @@ export function useGroupHold(user: string, hold: GroupHold | undefined): boolean
  * and rethrown to the press, and the group never enters flight.
  */
 function startLogged(scope: string, submit: SubmitKey): Promise<void> {
-  const { key, label } = submit;
   const startedAt = performance.now();
-  keyGroupLog.debug('submit key started', { scope, key, label });
+  keyGroupLog.debug('submit key started', { scope });
   let work: Promise<unknown>;
   try {
     work = submit.action();
   } catch (error: unknown) {
-    keyGroupLog.error('submit key threw before starting its work', { scope, key, label }, error);
+    keyGroupLog.error('submit key threw before starting its work', { scope });
     throw error;
   }
   return work.then(
     () => {
       keyGroupLog.info('submit key settled', {
         scope,
-        key,
-        label,
         durationMs: Math.round(performance.now() - startedAt),
       });
     },
-    (error: unknown) => {
-      keyGroupLog.warn(
-        'submit key rejected; the group is free again',
-        { scope, key, label, durationMs: Math.round(performance.now() - startedAt) },
-        error,
-      );
+    () => {
+      keyGroupLog.warn('submit key rejected; the group is free again', {
+        scope,
+        durationMs: Math.round(performance.now() - startedAt),
+      });
     },
   );
 }
@@ -182,15 +178,9 @@ export function pressSubmitKey(group: KeyGroup, submit: SubmitKey): void {
   if (running !== null || group.holds('any')) {
     keyGroupLog.error('submit key pressed while its group is in flight', {
       scope: group.scope,
-      key: submit.key,
-      label: submit.label,
-      runningKey: running?.key,
-      runningLabel: running?.label,
+      external: running === null,
     });
-    throw new Error(
-      `[FAIL-FAST] ${group.scope}: key "${submit.label}" pressed while ` +
-        `"${running?.label ?? 'outside work'}" is in flight`,
-    );
+    throw new Error(`[FAIL-FAST] ${group.scope}: submit pressed while group is in flight`);
   }
   group.start(submit, startLogged(group.scope, submit));
 }
@@ -245,11 +235,8 @@ export function useSubmitKey(
   const group = use(KeyGroupContext);
   if (submit === undefined) return null;
   if (group === null) {
-    keyGroupLog.error('submit key rendered outside a key group', {
-      key: submit.key,
-      label: submit.label,
-    });
-    throw new Error(`[FAIL-FAST] submit key "${submit.label}" rendered outside a KeyGroupProvider`);
+    keyGroupLog.error('submit key rendered outside a key group');
+    throw new Error('[FAIL-FAST] Submit key rendered outside a KeyGroupProvider');
   }
   return resolveSubmitKey(group, submit, options);
 }

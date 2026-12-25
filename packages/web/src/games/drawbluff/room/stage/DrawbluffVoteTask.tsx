@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import type { KeySpec } from '@/components/keyPress';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
-import IconPeopleOutline from '~icons/ion/people-outline';
-import IconSearchOutline from '~icons/ion/search-outline';
 
 import type { DrawbluffArtwork, DrawbluffSubmittedLine } from './DrawbluffAnswerTask';
 import { DrawbluffArtworkCard } from './DrawbluffArtworkCard';
@@ -51,9 +50,13 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
   const { artwork } = props;
   const header =
     props.viewer === 'artist' ? (
-      <RoomTaskHeading icon={<IconPeopleOutline />} title="大家在猜你的画" content={props.prompt} />
+      <RoomTaskHeading
+        icon={<ActionArt name="speech" />}
+        title="大家在猜你的画"
+        content={props.prompt}
+      />
     ) : (
-      <RoomTaskHeading icon={<IconSearchOutline />} title="找出真正的题目" />
+      <RoomTaskHeading icon={<ActionArt name="lens" />} title="找出真正的题目" />
     );
   const vote = props.viewer === 'guesser' ? props.vote : null;
   const expired = props.remainingSeconds === 0;
@@ -67,7 +70,11 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
         onFocused={vote.line.onFocused}
       />
     ) : (
-      <Button disabled={expired || vote.selected === null} {...vote.submitPress}>
+      <Button
+        data-testid={TESTIDS.drawbluffVoteSubmit}
+        disabled={expired || vote.selected === null}
+        {...vote.submitPress}
+      >
         {vote.line === null ? '确认选择' : '确认改票'}
       </Button>
     );
@@ -98,8 +105,11 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
           <VoteGrid choices={props.choices} vote={props.vote} expired={expired} />
         ) : (
           <ul className="drawbluff-choice-list">
-            {props.choices.map((choice) => (
-              <li key={choice.id}>{choice.label}</li>
+            {props.choices.map((choice, index) => (
+              <li key={choice.id}>
+                <span className="drawbluff-ticket" aria-hidden data-number={index + 1} />
+                {choice.label}
+              </li>
             ))}
           </ul>
         )}
@@ -120,16 +130,18 @@ function VoteGrid({
   return (
     <DraftFieldset legend="选择真正的题目">
       <div className="drawbluff-choices">
-        {layoutVoteChoices(choices).map(({ choice, span }) => (
+        {layoutVoteChoices(choices).map(({ choice, span }, index) => (
           <div key={choice.id} className="drawbluff-choice-cell" data-width={span}>
             <Button
               variant="secondary"
+              cell="regular"
               fullWidth
               data-testid={TESTIDS.drawbluffVoteChoice}
               pressed={(vote.selected ?? vote.confirmed) === choice.id}
               disabled={expired || choice.isOwn}
               onClick={() => vote.onSelect(choice.id)}
             >
+              <span className="drawbluff-ticket" aria-hidden data-number={index + 1} />
               <span className="drawbluff-choice-label">
                 <span>{choice.label}</span>
                 {choice.isOwn && <span className="drawbluff-choice-own">你写的</span>}

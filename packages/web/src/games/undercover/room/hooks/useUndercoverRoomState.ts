@@ -14,7 +14,7 @@ import { useReadyRoomSession } from '@/features/room/controllers/useReadyRoomSes
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
-import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
+import { taskSubmit, useRoomTasks, viewingTasks } from '@/features/room/hooks/useRoomTasks';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -23,8 +23,7 @@ import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
-import { getBoardRevealArtUrls } from '@/games/undercover/assets/revealArt';
-import { getBoardRolePortraits } from '@/games/undercover/assets/roleAvatars';
+import { undercoverRoomImages } from '@/games/undercover/assets/revealArt';
 import { useWarmImages } from '@/utils/useWarmImages';
 
 import type { UndercoverRoomSession } from '../../model/UndercoverRoomSession';
@@ -44,6 +43,7 @@ interface UndercoverRoomScreenStateInput extends GameRoomScreenProps<'undercover
   readonly session: UndercoverRoomSession;
   readonly review: RoomReviewContribution<UndercoverState>;
   readonly entryController: RoomEntryController;
+  readonly readingInformation?: boolean;
 }
 
 /**
@@ -62,6 +62,7 @@ export interface UndercoverRoomScreenState {
 }
 
 export function useUndercoverRoomState({
+  readingInformation,
   room,
   entryReason,
   onOpenUserSettings,
@@ -70,14 +71,15 @@ export function useUndercoverRoomState({
   review: reviewContribution,
   entryController,
 }: UndercoverRoomScreenStateInput): UndercoverRoomScreenState {
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getUndercoverRoomCommandFailureMessage,
-  );
-  useWarmImages(
-    [...getBoardRolePortraits(state.config.hasBlank), ...getBoardRevealArtUrls()],
-    'undercover room',
-  );
+  const {
+    user,
+    state,
+    revision,
+    submit: dispatch,
+    commands,
+    submitOperation,
+  } = useReadyRoomSession(session, getUndercoverRoomCommandFailureMessage);
+  useWarmImages(undercoverRoomImages(state.config.hasBlank), 'undercover room', 'current');
   const isHost = state.hostUserId === user.id;
   const mySeat = getUndercoverUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -117,10 +119,46 @@ export function useUndercoverRoomState({
     openProfile: profile.open,
     takeOverBots: bots.capability,
   });
+  const interactionTasks = useRoomTasks(
+    {
+      gameType: state.gameType,
+      roomId: room.roomId,
+      roomCode: room.roomCode,
+      revision,
+      viewer,
+      controlledSeat: bots.controlledSeat,
+      commands,
+      connection: entryController.connection,
+      reading: readingInformation || profile.selection !== null,
+    },
+    state.phase === 'viewing'
+      ? viewingTasks(
+          state.round.roundId,
+          bots.effectiveSeat !== null && !state.round.confirmedSeats.includes(bots.effectiveSeat),
+          'card',
+          'undercover.role.viewed',
+          isHost ? 'undercover.game.begin' : null,
+          state.round.confirmedSeats.length === state.config.numberOfPlayers,
+        )
+      : isHost && state.phase === 'ongoing'
+        ? [
+            {
+              decision: state.round.roundId,
+              step: state.round.revelations.length,
+              action: 'reveal',
+              entry: 'seat',
+              host: true,
+              commands: ['undercover.round.reveal'],
+            },
+          ]
+        : [],
+  );
+  const submit = taskSubmit(dispatch, interactionTasks);
   const controls = useUndercoverRoundControls({
     state,
     userId: user.id,
     controlledSeat: bots.controlledSeat,
+    selectionTask: interactionTasks.find((task) => task.entry === 'seat'),
     submit,
     commands,
   });
@@ -179,10 +217,9 @@ export function useUndercoverRoomState({
     review: review.entry,
     release: bots.release,
   });
-  useRoomActionReadiness(shellModel, room.roomId, revision);
   return {
     state,
-    shellModel,
+    shellModel: { ...shellModel, interactionTasks },
     controls,
     isControlled: bots.controlledSeat !== null,
     roleCounts,

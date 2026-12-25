@@ -13,8 +13,11 @@ import type {
   AvalonViewModel,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import landscape from '@/assets/game-art/avalon.webp';
+import ballot from '@/assets/journal/ballot.webp';
 import type { ReviewBlock, RoomReviewDocument } from '@/features/room/review/types';
 
+import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
 import { toAvalonReviewDocument } from '../toAvalonReviewDocument';
 
 const ROLES_5: readonly AvalonRoleId[] = [
@@ -151,7 +154,12 @@ function ladyTableViewModel(overrides: Partial<AvalonViewModel> = {}): AvalonVie
 }
 
 function build(viewModel: AvalonViewModel): RoomReviewDocument {
-  return toAvalonReviewDocument({ viewModel, roomCode: '1234', gameSequence: 2 });
+  return toAvalonReviewDocument({
+    viewModel,
+    avatarForSeat: (seat) => ({ seed: `player-${seat}`, url: null }),
+    roomCode: '1234',
+    gameSequence: 2,
+  });
 }
 
 function blocksOf(document: RoomReviewDocument): readonly ReviewBlock[] {
@@ -177,14 +185,14 @@ function sectionTitles(document: RoomReviewDocument): readonly string[] {
 }
 
 const neutral = (text: string) => ({ kind: 'text', text, tone: 'neutral' });
-const seatMedal = (seat: number, tone: 'good' | 'evil') => ({ kind: 'seat', seat, tone });
+const seatMedal = (seat: number, tone: 'good' | 'evil') => ({ seat, tone });
 
 describe('toAvalonReviewDocument', () => {
   it('builds one page under the room masthead, numbered by the game', () => {
     const document = build(endedViewModel());
     expect(document).toMatchObject({
       roundKey: 'game-2',
-      kicker: '🏰 第 2 局 · 终局',
+      kicker: '阿瓦隆 · 第 2 局',
       fileStem: 'avalon-1234-2',
       footer: '本局复盘由对局记录自动生成',
     });
@@ -192,24 +200,34 @@ describe('toAvalonReviewDocument', () => {
     expect(document.pages[0]).toMatchObject({ key: 'ended', label: null });
     expect(blocksOf(document).map((block) => block.kind)).toEqual([
       'hero',
+      'section',
+      'encounter',
       'stats',
       'section',
       'roster',
       'section',
       'facts',
       'section',
+      'trail',
       'groups',
     ]);
-    expect(sectionTitles(document)).toEqual(['全员身份', '本局配置', '任务进程']);
+    expect(sectionTitles(document)).toEqual(['刺杀结局', '全员身份', '本局配置', '任务进程']);
   });
 
-  it('heads with the end-reason title in the winner tone and the accusation as byline', () => {
-    expect(blockOf(build(endedViewModel()), 'hero')).toEqual({
+  it('shows the end reason and illustrates both sides of the accusation', () => {
+    const hit = build(endedViewModel());
+    expect(blockOf(hit, 'hero')).toMatchObject({
       kind: 'hero',
       headline: [{ kind: 'text', text: '坏人获胜' }],
       tone: 'evil',
       stamps: [],
-      byline: '刺客 5 号指认 1 号（梅林）→ 命中',
+      byline: '提前刺杀命中梅林',
+      illustration: landscape,
+    });
+    expect(blockOf(hit, 'encounter')).toMatchObject({
+      source: { seat: 4, portrait: { roleId: 'assassin' } },
+      target: { seat: 0, portrait: { roleId: 'merlin' } },
+      result: '命中',
     });
     const miss = endedViewModel({
       winner: 'good',
@@ -219,7 +237,11 @@ describe('toAvalonReviewDocument', () => {
     expect(blockOf(build(miss), 'hero')).toMatchObject({
       headline: [{ kind: 'text', text: '好人获胜' }],
       tone: 'good',
-      byline: '刺客 5 号指认 3 号（忠臣）→ 未命中',
+      byline: '提前刺杀失手',
+    });
+    expect(blockOf(build(miss), 'encounter')).toMatchObject({
+      target: { seat: 2, portrait: { roleId: 'loyalServant' } },
+      result: '未命中',
     });
   });
 
@@ -234,10 +256,10 @@ describe('toAvalonReviewDocument', () => {
   });
 
   it('scores the settled quests and counts every rejected proposal', () => {
-    expect(blockOf(build(endedViewModel()), 'stats').items).toEqual([
-      { label: '成功', value: '1' },
-      { label: '失败', value: '1' },
-      { label: '否决', value: '2' },
+    expect(blockOf(build(endedViewModel()), 'stats').items).toMatchObject([
+      { label: '任务成功', value: '1', illustration: avalonVoteSuccessImage },
+      { label: '任务失败', value: '1', illustration: avalonVoteFailImage },
+      { label: '提案否决', value: '2', illustration: ballot },
     ]);
   });
 
@@ -253,24 +275,36 @@ describe('toAvalonReviewDocument', () => {
     ]);
     expect(roster.rows[0]).toMatchObject({ seatTone: 'good', statusTone: 'good', isOut: false });
     expect(roster.rows[4]).toMatchObject({ seatTone: 'evil', statusTone: 'evil', isOut: false });
+    expect(roster.rows.map((row) => row.portrait?.roleId)).toEqual(ROLES_5);
   });
 
   it('states the table configuration with the board grouped by side', () => {
-    expect(blockOf(build(endedViewModel()), 'facts').items).toEqual([
-      { label: '投票', value: '暗投' },
-      { label: '最多组队', value: '5' },
-      { label: '任务人数', value: '2 / 3 / 2 / 3 / 3' },
+    expect(blockOf(build(endedViewModel()), 'facts').items).toMatchObject([
+      { label: '暗投', value: '最多组队', counters: ['5'] },
+      { label: '任务人数', counters: ['2', '3', '2', '3', '3'] },
+      { label: '任务失败', value: '每轮有 1 张失败牌就失败' },
       { label: '湖仙', value: '不启用' },
-      { label: '坏人', value: '莫甘娜、刺客' },
-      { label: '好人', value: '梅林、派西维尔、忠臣' },
+      { label: '坏人', portraits: [{ label: '莫甘娜' }, { label: '刺客' }] },
+      { label: '好人', portraits: [{ label: '梅林' }, { label: '派西维尔' }, { label: '忠臣' }] },
     ]);
-    expect(blockOf(build(ladyTableViewModel()), 'facts').items).toEqual([
-      { label: '投票', value: '公投' },
-      { label: '最多组队', value: '5' },
-      { label: '任务人数', value: '3 / 4 / 4 / 5 / 5' },
+    expect(blockOf(build(ladyTableViewModel()), 'facts').items).toMatchObject([
+      { label: '公投', value: '最多组队', counters: ['5'] },
+      { label: '任务人数', counters: ['3', '4', '4', '5', '5'] },
+      { label: '任务失败', value: '第 4 轮至少 2 张失败牌才失败，其余轮次 1 张就失败' },
       { label: '湖仙', value: '启用' },
-      { label: '坏人', value: '莫甘娜、刺客、奥伯伦、莫德雷德' },
-      { label: '好人', value: '梅林、派西维尔、忠臣 ×4' },
+      {
+        label: '坏人',
+        portraits: [
+          { label: '莫甘娜' },
+          { label: '刺客' },
+          { label: '奥伯伦' },
+          { label: '莫德雷德' },
+        ],
+      },
+      {
+        label: '好人',
+        portraits: [{ label: '梅林' }, { label: '派西维尔' }, { label: '忠臣 ×4' }],
+      },
     ]);
   });
 
@@ -287,14 +321,14 @@ describe('toAvalonReviewDocument', () => {
       {
         title: '任务一',
         railTone: 'good',
-        tag: { text: '成功', tone: 'good' },
-        footnote: '成功牌 ×2 · 失败牌 ×0',
+        tag: { text: '任务成功', tone: 'good' },
+        footnote: '2 成功 · 0 失败',
       },
       {
         title: '任务二',
         railTone: 'evil',
-        tag: { text: '失败 ×1', tone: 'evil' },
-        footnote: '成功牌 ×2 · 失败牌 ×1',
+        tag: { text: '任务失败', tone: 'evil' },
+        footnote: '2 成功 · 1 失败',
       },
       {
         title: '任务三',
@@ -305,32 +339,47 @@ describe('toAvalonReviewDocument', () => {
     ]);
   });
 
+  it('keeps actual anonymous cards separate from the overall round outcome', () => {
+    const view = ladyTableViewModel({
+      roundHistory: [
+        roundRecord(4, [], {
+          quest: { result: 'success', successCount: 4, failCount: 1 },
+          vetoEnded: false,
+        }),
+      ],
+    });
+    const document = build(view);
+    expect(blockOf(document, 'trail').items[3]?.illustration).toBe(avalonVoteSuccessImage);
+    expect(blockOf(document, 'groups').groups[0]?.cards).toEqual({
+      label: '匿名任务牌',
+      images: [
+        avalonVoteSuccessImage,
+        avalonVoteSuccessImage,
+        avalonVoteSuccessImage,
+        avalonVoteSuccessImage,
+        avalonVoteFailImage,
+      ],
+    });
+  });
+
   it('rows each proposal: leader and team medals by side, the tally, the verdict', () => {
     const { groups } = blockOf(build(endedViewModel()), 'groups');
-    expect(groups[1]?.rows).toEqual([
+    expect(groups[1]?.rows).toMatchObject([
       {
-        cells: [
-          seatMedal(1, 'good'),
-          neutral('组队'),
-          seatMedal(1, 'good'),
-          seatMedal(2, 'good'),
-          seatMedal(3, 'evil'),
-          neutral('赞成 2 · 反对 3'),
-          { kind: 'tag', text: '否决', tone: 'muted' },
-        ],
-        isDimmed: true,
+        decision: {
+          author: seatMedal(1, 'good'),
+          members: [seatMedal(1, 'good'), seatMedal(2, 'good'), seatMedal(3, 'evil')],
+          counts: [{ text: '赞成 2' }, { text: '反对 3' }],
+          result: { text: '否决', tone: 'evil' },
+        },
       },
       {
-        cells: [
-          seatMedal(2, 'good'),
-          neutral('组队'),
-          seatMedal(2, 'good'),
-          seatMedal(3, 'evil'),
-          seatMedal(4, 'evil'),
-          neutral('赞成 3 · 反对 2'),
-          { kind: 'tag', text: '通过', tone: 'good' },
-        ],
-        isDimmed: false,
+        decision: {
+          author: seatMedal(2, 'good'),
+          members: [seatMedal(2, 'good'), seatMedal(3, 'evil'), seatMedal(4, 'evil')],
+          counts: [{ text: '赞成 3' }, { text: '反对 2' }],
+          result: { text: '通过', tone: 'good' },
+        },
       },
     ]);
   });
@@ -357,31 +406,40 @@ describe('toAvalonReviewDocument', () => {
       footnote: '5 次否决达上限，本轮无任务',
     });
     expect(group?.rows).toHaveLength(5);
-    expect(group?.rows[0]?.cells).toContainEqual(neutral('赞成 1 · 反对 3 · 弃权 1'));
-    expect(blockOf(build(vetoed), 'stats').items).toContainEqual({ label: '否决', value: '5' });
+    expect(group?.rows[0]).toMatchObject({
+      decision: { counts: [{ text: '赞成 1' }, { text: '反对 3' }, { text: '弃权 1' }] },
+    });
+    expect(blockOf(build(vetoed), 'stats').items[2]).toMatchObject({
+      label: '提案否决',
+      value: '5',
+    });
   });
 
   it('shows the lady checks on a 9/10-seat table only, with the result and unoccurred reasons', () => {
     const document = build(ladyTableViewModel());
-    expect(sectionTitles(document)).toEqual(['全员身份', '本局配置', '湖仙查验', '任务进程']);
-    expect(blockOf(document, 'timeline').steps).toEqual([
+    expect(sectionTitles(document)).toEqual([
+      '刺杀结局',
+      '全员身份',
+      '本局配置',
+      '湖仙查验',
+      '任务进程',
+    ]);
+    expect(blockOf(document, 'timeline').steps).toMatchObject([
       {
-        title: '任务二',
+        title: '任务二后',
         tone: 'evil',
-        lines: [
-          [
-            neutral('10 号查验了 7 号（'),
-            { kind: 'text', text: '坏人', tone: 'evil' },
-            neutral('）'),
-          ],
-          [neutral('→ 新持有人 7 号')],
-        ],
+        transfer: {
+          from: { seat: 9, name: '玩家10', avatar: { seed: 'player-9' } },
+          to: { seat: 6, name: '玩家7', avatar: { seed: 'player-6' } },
+          footer: { result: '坏人阵营' },
+          summary: '10 号查验了 7 号（坏人）',
+        },
       },
-      { title: '任务三', tone: 'muted', lines: [[neutral('未发生（提前刺杀打断）')]] },
-      { title: '任务四', tone: 'muted', lines: [[neutral('未发生（任务未开始）')]] },
+      { title: '任务三后', tone: 'muted', lines: [[neutral('未发生（提前刺杀打断）')]] },
+      { title: '任务四后', tone: 'muted', lines: [[neutral('未发生（任务未开始）')]] },
     ]);
     // Identities are public in the review: the record's holder-only note never appears.
-    expect(JSON.stringify(document)).not.toContain('查验结果只给当时持有人看');
+    expect(JSON.stringify(document)).not.toContain('查验结果仅当时的持有人可见');
     expect(sectionTitles(build(endedViewModel()))).not.toContain('湖仙查验');
   });
 
@@ -421,9 +479,9 @@ describe('toAvalonReviewDocument', () => {
 
   it('omits the quest process when the assassin struck before any vote settled', () => {
     const document = build(endedViewModel({ questResults: [], roundHistory: [] }));
-    expect(sectionTitles(document)).toEqual(['全员身份', '本局配置']);
+    expect(sectionTitles(document)).toEqual(['刺杀结局', '全员身份', '本局配置']);
     expect(blocksOf(document).map((block) => block.kind)).not.toContain('groups');
-    expect(blockOf(document, 'stats').items).toContainEqual({ label: '否决', value: '0' });
+    expect(blockOf(document, 'stats').items[2]).toMatchObject({ label: '提案否决', value: '0' });
   });
 
   it('fails fast on a finished game missing a fact it must have', () => {

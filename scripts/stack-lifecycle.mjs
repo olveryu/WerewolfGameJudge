@@ -1,4 +1,4 @@
-import { github, requested } from './stack-review.mjs';
+import { github, ownerLabel } from './stack-review.mjs';
 
 const marker = '<!-- wwgj-full-stack:';
 
@@ -29,10 +29,20 @@ function report(phase, stack) {
 
 /** Leave failed candidates registered for the separately authorized cleanup job. */
 export async function publish(registry, revision, install, check) {
+  const existing = registry.stacks.find((stack) => stack.name === revision.name);
+  if (existing) {
+    if (existing.state !== 'live' || existing.sha !== revision.sha || existing.pr !== revision.pr)
+      throw new Error(`Reconcile conflicting preview ${revision.name} before retrying`);
+    report('Already published', existing);
+    return existing.site;
+  }
   const candidate = await registry.reserve(revision);
   report('Provisioning', candidate);
   const site = await install(candidate);
-  await check();
+  if (!site || !(await check())) {
+    report('Superseded before activation', candidate);
+    return null;
+  }
   await registry.activate(candidate, site);
   report('Published', candidate);
   return site;
@@ -46,7 +56,7 @@ export async function reconcile(registry, remove, read = github, show = mirror) 
     let keep;
     try {
       const pull = await read(`pulls/${pr}`);
-      if (requested(pull)) keep = stacks.find((stack) => stack.state === 'live');
+      if (await ownerLabel(pr, pull, read)) keep = stacks.find((stack) => stack.state === 'live');
     } catch (error) {
       failures.push(
         new Error(`Cannot confirm PR #${pr}; retained all revisions`, { cause: error }),

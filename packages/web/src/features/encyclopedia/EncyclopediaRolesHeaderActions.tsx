@@ -5,9 +5,7 @@
 import './Encyclopedia.css';
 
 import { IconButton } from '@/components/IconButton';
-import IconClose from '~icons/ion/close';
-import IconFilter from '~icons/ion/filter';
-import IconSearch from '~icons/ion/search';
+import { InkIcon } from '@/components/InkIcon';
 
 import type { EncyclopediaRoleSource } from './encyclopediaSource';
 import type { EncyclopediaRolesState } from './useEncyclopediaRolesState';
@@ -25,14 +23,16 @@ export function EncyclopediaRolesHeaderActions({
       {source.tagCatalog && (
         <IconButton
           label="能力筛选"
-          icon={<IconFilter aria-hidden />}
+          variant="plain"
+          icon={<InkIcon name="filter" />}
           active={state.activeTag !== null}
           onClick={() => state.setTagDropdownVisible(true)}
         />
       )}
       <IconButton
         label="搜索"
-        icon={state.searchVisible ? <IconClose aria-hidden /> : <IconSearch aria-hidden />}
+        variant="plain"
+        icon={state.searchVisible ? <InkIcon name="close" /> : <InkIcon name="search" />}
         onClick={state.toggleSearch}
       />
     </>

@@ -110,7 +110,12 @@ function createEndedState() {
     const seat = state.round.roles.findIndex(
       (role, index) => role !== 'civilian' && !revealed.includes(index),
     );
-    state = dispatch(state, { type: 'undercover.round.reveal', roundId, seat });
+    state = dispatch(state, {
+      type: 'undercover.round.reveal',
+      revelationIndex: state.round.revelations.length,
+      roundId,
+      seat,
+    });
   }
   return state;
 }
@@ -171,6 +176,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
       controlledSeat: number | null;
     }) =>
       useUndercoverRoundControls({
+        selectionTask: undefined,
         state: currentState,
         userId: 'host',
         controlledSeat: controlledSeat,
@@ -198,6 +204,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
   unmount();
   const remounted = renderHook(() =>
     useUndercoverRoundControls({
+      selectionTask: undefined,
       state: state,
       userId: 'host',
       controlledSeat: null,
@@ -218,6 +225,7 @@ it('does not show a card the viewer agreed to before the permitted card changed'
   >(
     ({ currentState, controlledSeat }) =>
       useUndercoverRoundControls({
+        selectionTask: undefined,
         state: currentState,
         userId: 'host',
         controlledSeat,
@@ -239,6 +247,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
   const session = { dispatch: vi.fn() } as unknown as UndercoverRoomSession;
   const { result } = renderHook(() =>
     useUndercoverRoundControls({
+      selectionTask: undefined,
       state: state,
       userId: 'host',
       controlledSeat: null,
@@ -303,7 +312,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
   ).not.toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
 });
 
-it('selects directly for confirmation, cancels without submission and invalidates eliminated targets', () => {
+it('selects directly for confirmation, cancels without submission and retires the previous window', async () => {
   let state = createViewingState();
   const roundId = state.round!.roundId;
   state = dispatch(state, { type: 'undercover.bots.markAllBotsViewed', roundId });
@@ -313,6 +322,16 @@ it('selects directly for confirmation, cancels without submission and invalidate
   const { result, rerender } = renderHook(
     ({ currentState }: { currentState: UndercoverState }) =>
       useUndercoverRoundControls({
+        selectionTask:
+          currentState.phase === 'ongoing'
+            ? {
+                scope: JSON.stringify([
+                  currentState.round.roundId,
+                  currentState.round.revelations.length,
+                ]),
+                canSelect: true,
+              }
+            : undefined,
         state: currentState,
         userId: 'host',
         controlledSeat: 1,
@@ -383,9 +402,21 @@ it('selects directly for confirmation, cancels without submission and invalidate
   expect(result.current.isSelecting).toBe(true);
   expect(result.current.selectedSeat).toBeNull();
   expect(session.dispatch).not.toHaveBeenCalled();
-  act(() => result.current.selectSeat(1));
-  const eliminated = dispatch(state, { type: 'undercover.round.reveal', roundId, seat: 1 });
+  act(() => result.current.selectSeat(2));
+  const late = result.current.revealKey;
+  rerender({ currentState: { ...state } });
+  expect(result.current.selectedSeat).toBe(2);
+  const eliminated = dispatch(state, {
+    type: 'undercover.round.reveal',
+    revelationIndex: 0,
+    roundId,
+    seat: 1,
+  });
   rerender({ currentState: eliminated });
+  await act(async () => {
+    await late.action();
+  });
+  expect(session.dispatch).not.toHaveBeenCalled();
   expect(result.current.selectedSeat).toBeNull();
   expect(
     createUndercoverSeatDataSource({
@@ -410,6 +441,7 @@ it('restarts a confirmed round with its identity and completion boundary', async
   const { result } = renderHook<UndercoverRoundControls, { currentState: UndercoverState }>(
     ({ currentState }) =>
       useUndercoverRoundControls({
+        selectionTask: undefined,
         state: currentState,
         userId: 'host',
         controlledSeat: null,
@@ -444,6 +476,7 @@ it('allows repeated words with one round-bound command after confirmation', asyn
   } as unknown as UndercoverRoomSession;
   const { result } = renderHook(() =>
     useUndercoverRoundControls({
+      selectionTask: undefined,
       state: failed,
       userId: 'host',
       controlledSeat: null,
@@ -504,6 +537,7 @@ describe('createUndercoverRoomShellModel', () => {
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
+    openingKey: 'closed',
     revealKey: { key: 'undercover-reveal', label: '揭晓并出局', action: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
@@ -691,6 +725,7 @@ it('clears the self-hint once every seat has viewed', () => {
   const { result, rerender, unmount } = renderHook(
     ({ currentState }: { currentState: UndercoverState }) =>
       useUndercoverRoundControls({
+        selectionTask: undefined,
         state: currentState,
         userId: 'host',
         controlledSeat: null,
@@ -745,6 +780,7 @@ describe('createUndercoverHostManagement task body', () => {
     const session = { dispatch: vi.fn() } as unknown as UndercoverRoomSession;
     const { result } = renderHook(() =>
       useUndercoverRoundControls({
+        selectionTask: undefined,
         state: state,
         userId: 'host',
         controlledSeat: null,
@@ -868,7 +904,12 @@ describe('createUndercoverHostManagement task body', () => {
     assertRoomKeyKind(restart, 'ready');
     expect(restart.confirmation).toEqual({
       title: '重新开始？',
-      body: expect.stringContaining('本局已结算') as unknown,
+      body: '之后可能无法查看复盘。',
+      facts: [
+        ['清除', '本局进度'],
+        ['保留', '座位、配置和已用词记录'],
+        ['结算', '本局已结算，奖励不会撤销。'],
+      ],
       tone: 'danger',
       confirmLabel: '重新开始',
     });
@@ -889,6 +930,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
+    openingKey: 'closed',
     revealKey: { key: 'undercover-reveal', label: '揭晓并出局', action: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),

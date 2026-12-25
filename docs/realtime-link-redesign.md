@@ -53,6 +53,11 @@
 
 ### 1.3 持久化结构的处置（不兼容旧房间）
 
+本次切换**表结构相同**，不触发下表的异形库重建。新库在建表事务中写 DO KV `room.format = 1`。
+同形无标记的旧库在唤醒时先关闭旧连接，拒绝入房（4000）、快照和新命令；客户端停止重连并按实例清除待发意图。
+原闹钟按不可复用的 DO ID 将目录转入删除流程；未唤醒的旧房仍由日常到期回收。房号不是实例身份。
+同版本缺状态仍为 4003，损坏的状态或非法标记仍明确报错，不推测版本。效果处理见[投递恢复](outbox-recovery.md)。
+
 | 存储                                                                                                                              | 处置                                                                                                                                                                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | DO SQLite `room_state` / `command_receipts` / `effect_outbox` / `effect_replays` / `_sql_schema_migrations`（`storageSchema.ts`） | **按新管线重新设计，删除 `_sql_schema_migrations` 迁移机制。** DO 唤醒时若存储非空且不是当前 schema → `storage.deleteAll()`，房间按未初始化处理（命令返回 `unavailable`，socket 以 4003 关闭）。D1 目录中指向这些 DO 的条目由现有 stale room 回收路径处理（实施时核对 `maintenance.ts` / `roomDirectory.ts`，不做假设） |
@@ -150,6 +155,8 @@ src/features/room/
 
 帧的完整定义与严格解析器见 [protocol.ts](../packages/game-engine/src/platform/realtime/protocol.ts)。心跳的纯文本 `ping` 由 Durable Object 自动应答。
 
+`SYNC` 和 `COMMAND` 都必须携带 `contract`，由共享构造器写入 `ROOM_CONTRACT_VERSION`。房间命令或快照出现不兼容变更时递增，不按每次构建递增。Worker 在读取同步快照或裁决命令前拒绝缺失或不匹配的版本，包括部署前已建立的连接发来的下一帧。关闭码 1002 使页面停止重连并提示刷新；不兼容旧协议，不以版本错误为由删除房间或本地待确认请求。当前协议下的业务参数错误仍走普通命令拒绝。
+
 | 方向            | 帧               | 用途                                                                                               |
 | --------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
 | 客户端到 Worker | `SYNC`           | 发送 `requestId` 和已知 revision                                                                   |
@@ -161,17 +168,24 @@ src/features/room/
 
 `RoomSnapshot` 的 `state` 由对应游戏的 `GameStateCodec` 解码。Worker 的 HTTP `POST /room/command` 是独立入口，也使用同一命令管线。
 
+**RD-D3：仅你画我猜启用两种不兼容的 WebSocket 变体。** 共享可读范围不变，不把本地隐藏当成网络保密。全量快照、HTTP、媒体、持久回执和命令格式不变。
+
+- 同一 `drawing` 的 `STATE_UPDATE` 用 `roomId, gameType, baseRevision, revision, commandType, delta` 代替快照，目标必须为基线加一。游戏严格校验局次、画轮、阶段版本、原笔数及变更内容，在已验证的权威状态上演化整笔新增、撤销、清空、猜词、提示、反应或资料变化，重新按当前身份投影。跨阶段发完整快照。
+- 相应 `COMMAND_RESULT` 和该游戏已提交的重放携带 `roomId, gameType, revision, commandId, outcome: committed, decision`，不含画布。只匹配当前 socket 的在途请求。已达该版本或更新版本时返回当前权威投影，回执先到时由原请求等广播，300ms 后仍缺版本则同步，不从本地笔画构造结果。重复请求不重复广播。
+- 新连接强制 `knownRevision: null`。缺基线或断档触发 `RESYNC`，复用原同步屏障和超时机制；只记最高已见版本，不排队缓存增量。同步期间再超前则继续追到该版本，返回比请求时已知版本更旧的快照是协议错误。绘画中前台连续 5 秒无版本变化，`CHECK_REVISION` 用普通 `SYNC` 检查末帧：正常答 `current`，缺失则返回完整快照。探测不转为 `syncing`，不推迟心跳，超时重连；边缘 `pong` 不代表画面已同步。
+- 旧客户端无法解析新变体。按[切换手册](DEPLOYMENT.md#coordinated-room-and-diagnostics-cutover)先更新 Worker，再更新 Web，刷新缓存和微信 WebView。旧房失效，不等待旧局结束。发生画面分歧、串轮、重复应用或无法恢复时，按已写入的状态格式选择配套回退或向前修复。无增量日志或存储迁移。
+
 ### 3.2 关闭码（`platform/realtime/closeCodes.ts`）
 
-| 码                                                | 名称                     | 发起方 | 客户端行为                                                                                                                                                           |
-| ------------------------------------------------- | ------------------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1002                                              | `PROTOCOL_ERROR`         | 服务端 | 终态 `closed(protocol)`；客户端检测到协议错误也进入该终态并上报，但浏览器适配器在线上发送 1000，不能主动发送 1002                                                    |
-| 4000                                              | `ROOM_DELETED`           | 服务端 | 终态 `closed(roomDeleted)` → 提示“房间已过期关闭”，退出房间。触发点只有定时任务 `expireStaleRooms`（24 小时）经 saga 调用 `deleteRoomStorage`；UI 没有“解散房间”入口 |
-| 4001                                              | `ROOM_INSTANCE_MISMATCH` | 服务端 | 终态 `closed(instanceMismatch)` → 退出房间                                                                                                                           |
-| 4002                                              | `AUTH_REJECTED`          | 服务端 | 终态 `closed(authRejected)` → 走登录过期流程                                                                                                                         |
-| 4003                                              | `STATE_UNAVAILABLE`      | 服务端 | 终态 `closed(stateUnavailable)`，上报 Sentry                                                                                                                         |
-| 4004                                              | `RATE_LIMITED`           | 服务端 | **可重试**：该用户的准入预算用尽，按普通退避重连；不是终态                                                                                                           |
-| 其他（1000 / 1001 / 1005 / 1006 / 1011 / 1012 …） | —                        | —      | 可重试                                                                                                                                                               |
+| 码                                                | 名称                     | 发起方 | 客户端行为                                                                                                                        |
+| ------------------------------------------------- | ------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1002                                              | `PROTOCOL_ERROR`         | 服务端 | 终态 `closed(protocol)`；客户端检测到协议错误也进入该终态并上报，但浏览器适配器在线上发送 1000，不能主动发送 1002                 |
+| 4000                                              | `ROOM_DELETED`           | 服务端 | 目录已无有效房间、实例正在删除（含 24 小时到期）或旧实例格式不兼容。终态 `closed(roomDeleted)` → 提示“房间已过期关闭”，退出房间。 |
+| 4001                                              | `ROOM_INSTANCE_MISMATCH` | 服务端 | 房号已复用，目录中的有效实例与请求的 `roomId` 不同。终态 `closed(instanceMismatch)` → 退出房间。                                  |
+| 4002                                              | `AUTH_REJECTED`          | 服务端 | 终态 `closed(authRejected)` → 走登录过期流程                                                                                      |
+| 4003                                              | `STATE_UNAVAILABLE`      | 服务端 | 终态 `closed(stateUnavailable)`，上报 Sentry                                                                                      |
+| 4004                                              | `RATE_LIMITED`           | 服务端 | **可重试**：该用户的准入预算用尽，按普通退避重连；不是终态                                                                        |
+| 其他（1000 / 1001 / 1005 / 1006 / 1011 / 1012 …） | —                        | —      | 可重试                                                                                                                            |
 
 Cloudflare Agents 文档（2026-10-27）中准入失败即 `connection.close(4001, 'Unauthorized')`，即“升级后以 4xxx 关闭”的做法。
 
@@ -406,10 +420,10 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 ### 4.5 快照收敛（`RoomLink`）
 
-- `SYNC_RESULT` 必须对应本代正在等待的 `requestId`；`current` 只能确认发出该请求时的 `knownRevision`，且必须与目前持有的版本一致。屏障内的广播可以更新快照，但不能改变请求或代替应答。
+- `SYNC_RESULT` 必须对应本代正在等待的 `requestId`；`current` 只能确认发出该请求时的 `knownRevision`，全量模式还必须与目前持有的版本一致。增量模式允许确认期间已有更新到达，不回退到探测版本。屏障内的广播可以更新快照，但不能改变请求或代替应答。
 - 任何来源（`SYNC_RESULT.snapshot` / `STATE_UPDATE` / 命令 `committed`）的快照先校验 `gameType === identity.gameType`、`state.roomCode === identity.roomCode`、`state.hostUserId === identity.hostUserId`，不符即 `closed(protocol)`。
 - `revision < current` 忽略；`revision === current` 要求 canonical JSON 相同，否则 `closed(protocol)`；`revision > current` 替换。
-- 单 socket 内 `STATE_UPDATE.revision` 必须严格递增，否则 `CLOSE_SOCKET(1002)`；`SYNC_RESULT` 不受此约束。
+- 全量模式单 socket 内 `STATE_UPDATE.revision` 必须严格递增，否则 `CLOSE_SOCKET(1002)`；`SYNC_RESULT` 不受此约束。增量模式按上面的房间、连接代际和版本规则去重，忽略迟到版本，当前版本冲突为协议错误。
 
 ### 4.6 `CommandOutbox`
 
@@ -507,7 +521,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - `ctx.acceptWebSocket(ws, [\`user:${userId}\`])`+`ws.serializeAttachment({ userId, connectedAtMs })`（≤ 16 KB）。
 - `webSocketMessage`：只接受文本帧；解析失败（含不合规的 `COMMAND` 形状）→ `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
 - 命令：`COMMAND` 经同一命令管线处理，携带原 `commandId` 的 `COMMAND_RESULT` 只回给发送方。单连接已有 16 条命令在途时，新命令不进管线，返回 `throttled`（客户端 `undelivered: throttled`），不关闭连接。区别于升级限流 4004。
-- 广播：提交后由 `RoomGateway.broadcastState()` 广播快照。游戏模块提供用户投影时，Worker 对同步、命令结果和广播中的快照应用该投影。
+- 广播：提交后由 `RoomGateway.broadcastState()` 广播共享快照或 §3.1 的已提交变化。用户投影在客户端严格解码、合并后按本次连接身份派生，不由 Worker 逐人编码。
 - 投递：仅捕获单个 OPEN 连接的 `send()` 异常，记录错误并上报，关闭该连接（1011，重连同步），不计入成功投递，不中断其他接收方或改变已提交的决定。投影和编码的不变量错误仍然抛出。
 - 网关通过 `log.error` 单次上报。发送和分发异常保留原始堆栈，结构化日志使用 `errorMessage` 和已有的投递上下文，不为日志重新解码房间状态。非法帧只报错误类别，避免解析器把原文带入日志。
 - 半开清理：对 `isKeepaliveStale`（§4.4；最近一次 `getWebSocketAutoResponseTimestamp(ws)`，从未有过则取 `connectedAtMs`，距今超过 `KEEPALIVE_STALE_AFTER_MS`）为真的 socket 调用 `close(1001)`。有 OPEN socket 期间每 30 秒由 DO alarm 执行一次 `sweep()`（只关半开连接，不广播）；无 OPEN socket 时不续约。DO 的单一 alarm 由 `GameRoomRuntime.#scheduleAlarm()` 取 outbox 下一到期时间与下一次扫描时间的最小值。服务端发起的 `close()` 在对端应答前仍会出现在 `getWebSockets()` 中，所有遍历只看 `readyState === OPEN` 的 socket。

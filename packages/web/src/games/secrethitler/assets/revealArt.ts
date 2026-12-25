@@ -14,6 +14,20 @@ import {
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
 
+import { getBoardRolePortraits } from './roleAvatars';
+import { SECRETHITLER_POLICY_IMAGES } from './secrethitlerPolicyImages';
+import { SECRETHITLER_VOTE_IMAGES } from './secrethitlerVoteImages';
+
+/** Every board can display all identities, ballots and policies. */
+export function secrethitlerRoomImages(): readonly string[] {
+  return [
+    ...getBoardRolePortraits(),
+    ...getBoardRevealArtUrls(),
+    ...SECRETHITLER_VOTE_IMAGES,
+    ...SECRETHITLER_POLICY_IMAGES,
+  ];
+}
+
 /** The card's scene follows the identity's party (Hitler sits with the fascists). */
 const BACKGROUND_BY_FACTION: Readonly<
   Record<SecrethitlerFaction, 'secrethitler-liberal' | 'secrethitler-fascist'>
@@ -63,6 +77,6 @@ export function getRevealCardPortrait(shownRoleId: string): RolePortraitImage {
 }
 
 /** Every table deals all three roles, so the board is all of them. */
-export function getBoardRevealArtUrls(): readonly string[] {
+function getBoardRevealArtUrls(): readonly string[] {
   return toRevealArtUrls([...REVEAL_ART.values()], [...REVEAL_PORTRAIT.values()]);
 }

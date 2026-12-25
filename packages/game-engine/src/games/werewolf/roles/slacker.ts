@@ -5,10 +5,10 @@ import { createSingleTargetStep, formatIdolSelection, IDOL_ACTION_COPY } from '.
 const COPY = defineCopy({
   name: '混血儿',
   shortName: '混',
-  description: '首夜选择一名玩家作为榜样；与榜样同阵营，但不知道榜样的具体身份；与榜样阵营共同胜利',
-  skillText: '首夜选择一名玩家作为榜样；与榜样同阵营，但不知道榜样的具体身份',
-  winConditionText: '与榜样阵营共同胜利',
-  ruleHint: '你将与榜样同阵营',
+  description: '首夜选择一名玩家作为榜样，但不知道榜样的具体身份；胜利条件与榜样相同',
+  skillText: '首夜选择一名玩家作为榜样，但不知道榜样的具体身份',
+  winConditionText: '胜利条件与榜样相同',
+  ruleHint: '你的胜利条件与榜样相同',
 });
 
 export const slacker = defineRole({

@@ -22,6 +22,8 @@ import { useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
+import { InkSketch } from '@/components/InkSketch';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
@@ -90,6 +92,7 @@ function ToolOptions({
       <legend>本次工具</legend>
       {TOOLBOX_TOOLS.map((tool) => (
         <label key={tool} className="toolbox-tool-option">
+          <InkSketch motif={tool} />
           <Checkbox
             checked={tools.includes(tool)}
             disabled={tool === 'identity' && isIdentityLocked}
@@ -138,8 +141,12 @@ function IdentityEntryCard({
           <strong>身份配置</strong>
           {isConfigured ? (
             <>
-              <small>
-                {identity.identities.map(({ name, count }) => `${name}×${count}`).join('、')}
+              <small className="reading-tags">
+                {identity.identities.map(({ name, count }, index) => (
+                  <span key={index}>
+                    <bdi>{name}</bdi>×<strong>{count}</strong>
+                  </span>
+                ))}
               </small>
               <small>
                 共 {total} 张 · 每人 {identity.cardsPerPlayer} 张
@@ -156,7 +163,7 @@ function IdentityEntryCard({
           )}
         </span>
         <span className="toolbox-identity-entry-chevron" aria-hidden="true">
-          ›
+          <InkIcon name="next" />
         </span>
       </span>
     </Pressable>
@@ -315,6 +322,7 @@ function ToolboxConfigPage({
         <PanelDialog
           open={dialog.open}
           title="房间设置"
+          pageTitle
           height="full"
           unsavedChanges={{ isDirty, isSubmitting: keys.holds('any') }}
           onClose={dialog.onClose}

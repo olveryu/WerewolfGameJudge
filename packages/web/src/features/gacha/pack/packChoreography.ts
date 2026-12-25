@@ -41,10 +41,10 @@ export function dealEndMs(count: number): number {
   return PACK_TIMELINE.dealAt + (count - 1) * PACK_TIMELINE.dealGap + PACK_TIMELINE.deal;
 }
 
-/** A landing slot in card widths and heights from the stage centre, with its tilt in degrees. */
+/** A landing slot in the paper grid, with its tilt in degrees. */
 export interface PackSlot {
-  readonly x: number;
-  readonly y: number;
+  readonly side: 'left' | 'centre' | 'right';
+  readonly row: number;
   readonly rot: number;
 }
 
@@ -54,26 +54,17 @@ interface PackLayout {
   readonly top: number;
 }
 
-/** A pack's `PACK_SIZE` cards: the reference's staggered 2-1-2, the highest card in the middle. */
+/** Two pairs and the highest card centred on the last row. */
 const PACK_LAYOUT: PackLayout = {
   slots: [
-    { x: -0.5, y: -0.84, rot: -3.2 },
-    { x: 0.5, y: -0.9, rot: 3.4 },
-    { x: 0, y: -0.02, rot: 0.4 },
-    { x: -0.49, y: 0.78, rot: -2.4 },
-    { x: 0.5, y: 0.76, rot: 2.6 },
+    { side: 'left', row: 1, rot: -3.2 },
+    { side: 'right', row: 1, rot: 3.4 },
+    { side: 'left', row: 2, rot: -2.4 },
+    { side: 'right', row: 2, rot: 2.6 },
+    { side: 'centre', row: 3, rot: 0.4 },
   ],
-  top: 2,
+  top: PACK_SIZE - 1,
 };
-
-/**
- * How far the landed spread reaches above and below the stage centre, in card heights: the
- * outermost slots plus half a card. The stage lays the spread out inside the room it has.
- */
-export const PACK_SPREAD = {
-  up: Math.max(...PACK_LAYOUT.slots.map((slot) => -slot.y)) + 0.5,
-  down: Math.max(...PACK_LAYOUT.slots.map((slot) => slot.y)) + 0.5,
-} as const;
 
 const RARITY_RANK: Readonly<Record<Rarity, number>> = {
   common: 0,

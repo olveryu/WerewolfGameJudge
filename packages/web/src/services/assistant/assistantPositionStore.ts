@@ -33,6 +33,30 @@ function getStorageKey(userId: string): string {
   return `${STORAGE_KEY_PREFIX}${encodeURIComponent(userId)}`;
 }
 
+/** Restore the default position, which follows the screen rather than a saved coordinate. */
+export function resetAssistantPosition(userId: string): void {
+  storage.remove(getStorageKey(userId));
+}
+
+/** Read the user's explicit opt-out independently of the last position. */
+export function loadHiddenSeal(userId: string) {
+  return loadDiscardableEntry({
+    storage,
+    key: `${getStorageKey(userId)}:hidden`,
+    decode: (json) => decodeWithSchema(z.literal(true), json),
+    logger: positionLog,
+    message: 'Stored assistant visibility discarded',
+    fields: {},
+  });
+}
+
+/** Keep a hidden seal hidden across room changes, without disabling menu access. */
+export function saveHiddenSeal(userId: string, hidden: boolean): void {
+  const key = `${getStorageKey(userId)}:hidden`;
+  if (hidden) storage.set(key, JSON.stringify(true));
+  else storage.remove(key);
+}
+
 export interface LoadedAssistantBubblePosition {
   /** The user's placed position, or null for the default one (none stored, or discarded). */
   readonly position: AssistantBubblePosition | null;

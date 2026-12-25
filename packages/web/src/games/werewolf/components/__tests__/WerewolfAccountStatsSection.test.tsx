@@ -28,6 +28,9 @@ describe('WerewolfAccountStatsSection', () => {
     render(<WerewolfAccountStatsSection userId="user-1" />);
 
     expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '阵营分布' })).toBeVisible();
+    expect(screen.getByText('2 局')).toBeVisible();
+    expect(screen.getByText('0 局')).toBeVisible();
     expect(mockUseWerewolfPublicStats).toHaveBeenCalledWith('user-1');
   });
 

@@ -46,6 +46,7 @@ function seat(index: number, player: Partial<RoomSeatPlayer> | null, decorations
 function board(seats: readonly RoomSeatViewModel[]): RoomSeatBoardModel {
   return {
     source: { count: seats.length, revision: 1, getSeat: (index) => seats[index]! },
+    emptySeatAction: seats.some((seat) => seat.isSelf) ? 'move' : 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
     onBotSeatLongPress: null,
@@ -77,6 +78,53 @@ describe('RoomSeatBoard scene layer', () => {
   it('leaves the board lit while the room is idle', () => {
     const { container } = renderBoard([seat(0, {})]);
     expect(container.querySelector('.seat-grid')).toHaveAttribute('data-disabled', 'false');
+  });
+
+  it('offers to take an open seat while unseated', () => {
+    renderBoard([seat(0, null)]);
+    const openSeat = screen.getByTestId(TESTIDS.seatTilePressable(0));
+    expect(openSeat).toHaveAccessibleName(/入座/);
+    expect(openSeat).not.toHaveTextContent('入座');
+    expect(openSeat.querySelector('svg')).toBeInTheDocument();
+  });
+
+  it('distinguishes a controlled bot from a red-ringed player without a warning', () => {
+    renderBoard([
+      {
+        ...seat(0, { occupant: { kind: 'bot', seat: 0 } }),
+        isSelf: true,
+        highlight: 'controlled',
+        statusBadge: { label: '袭击10号', tone: 'danger' },
+      },
+      { ...seat(1, {}), highlight: 'danger' },
+    ]);
+    const controlled = screen.getByTestId(TESTIDS.seatTile(0));
+    expect(controlled).toContainElement(screen.getByText('代控'));
+    expect(controlled).toContainElement(screen.getByTestId(TESTIDS.mySeatBadge));
+    expect(screen.queryByText('我')).toBeNull();
+    expect(controlled).toContainElement(screen.getByText('袭击10号'));
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/代控中/);
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(1))).toHaveAccessibleName(/红框标记/);
+  });
+
+  it('identifies the host independently of the viewer and labels only open seats', () => {
+    renderBoard([
+      { ...seat(0, {}), isHost: true },
+      { ...seat(1, {}), isSelf: true },
+      seat(2, null),
+      { ...seat(3, null), disabledReason: '座位已锁定' },
+    ]);
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/房主/);
+    expect(screen.getByTestId(TESTIDS.seatTile(0))).toContainElement(screen.getByText('主'));
+    expect(screen.getByTestId(TESTIDS.mySeatBadge)).toHaveTextContent('2');
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(1))).toHaveAccessibleName(/我的座位/);
+    expect(screen.queryByText('我')).toBeNull();
+    const openSeat = screen.getByTestId(TESTIDS.seatTilePressable(2));
+    expect(openSeat).not.toHaveTextContent('换座');
+    expect(openSeat).toHaveAccessibleName(/换座/);
+    expect(openSeat.querySelector('svg')).toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(3)).querySelector('svg')).toBeNull();
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(3))).not.toHaveAccessibleName(/入座|换座/);
   });
 
   it('stays unloaded when no seated player has a resident decoration', () => {
@@ -171,25 +219,29 @@ describe('RoomSeatBoard scene layer', () => {
     expect(screen.queryByText('42')).not.toBeInTheDocument();
   });
 
-  it('displays and describes why an unavailable selection cannot be activated', () => {
-    const onSeatPress = vi.fn();
-    const unavailableSeat = {
-      ...seat(0, {}),
-      isSelectionUnavailable: true,
-      disabledReason: '不能选择自己',
-    };
-    render(
-      <RoomSeatBoard model={{ ...board([unavailableSeat]), onSeatPress }} arrangement="column" />,
-      {
-        wrapper: keyGroupWrapper(),
-      },
-    );
+  it.each(['不能选择自己', '不能选择狼人阵营的玩家'])(
+    'describes an unavailable seat without a visible label: %s',
+    (reason) => {
+      const onSeatPress = vi.fn();
+      const unavailableSeat = {
+        ...seat(0, {}),
+        isSelectionUnavailable: true,
+        disabledReason: reason,
+      };
+      render(
+        <RoomSeatBoard model={{ ...board([unavailableSeat]), onSeatPress }} arrangement="column" />,
+        {
+          wrapper: keyGroupWrapper(),
+        },
+      );
 
-    const button = screen.getByTestId(TESTIDS.seatTilePressable(0));
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveAccessibleDescription('不能选择自己');
-    expect(screen.getByTestId(TESTIDS.seatSelectionReason(0))).toHaveTextContent('不能选择自己');
-    fireEvent.click(button);
-    expect(onSeatPress).not.toHaveBeenCalled();
-  });
+      const button = screen.getByTestId(TESTIDS.seatTilePressable(0));
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(reason);
+      expect(screen.getByTestId(TESTIDS.seatSelectionReason(0))).not.toBeVisible();
+      expect(screen.queryByText('暂不可选')).not.toBeInTheDocument();
+      fireEvent.click(button);
+      expect(onSeatPress).not.toHaveBeenCalled();
+    },
+  );
 });

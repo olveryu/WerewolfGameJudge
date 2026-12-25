@@ -89,7 +89,8 @@ function parseCommandId(value: unknown): string {
   return value;
 }
 
-function parseCommittedCommandOutcome(value: unknown): CommittedCommandOutcome {
+/** Validate a decision independently of its snapshot delivery mode. */
+export function parseCommittedCommandOutcome(value: unknown): CommittedCommandOutcome {
   if (!isRecord(value)) {
     throw new RoomCommandProtocolError('RoomCommandResult outcome must be an object');
   }

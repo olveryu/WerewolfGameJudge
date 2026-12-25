@@ -23,6 +23,25 @@ const SHELL_BOARD = {
   notices: [],
 };
 
+it('keeps the current lunar step accessible when narration replaces the action prompt', () => {
+  render(
+    <RoomActionStatus
+      board={{ ...SHELL_BOARD, scene: { light: 'night', landscape: '/forest.webp' } }}
+      isAudioPlaying
+      model={{
+        ...EMPTY_ACTIONS,
+        message: '请选择目标',
+        progress: { current: 2, total: 4, label: '女巫' },
+      }}
+    />,
+  );
+  const progress = screen.getByRole('progressbar', { name: '女巫' });
+  expect(progress).toHaveAttribute('value', '2');
+  expect(progress).toHaveAttribute('max', '4');
+  expect(screen.queryByText('请选择目标')).toBeNull();
+  expect(screen.getByTestId(TESTIDS.audioWaitingMessage)).toBeVisible();
+});
+
 const GAME_STATUS: RoomBoardStatusModel = {
   context: '任务二 · 投票中',
   message: null,
@@ -33,6 +52,7 @@ const GAME_STATUS: RoomBoardStatusModel = {
     {
       key: 'quests',
       layout: 'cells',
+      settlement: 'outcome',
       heading: '任务轨道',
       accessibleLabel: '任务轨道',
       cells: [

@@ -5,7 +5,7 @@ import {
   type UndercoverState,
   type UndercoverWordCard,
 } from '@game-judge/game-engine/games/undercover/public';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
 import type { KeyGroup } from '@/components/keyGroup';
@@ -13,6 +13,7 @@ import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import type { RevealEntrance } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { ROLE_VIEWED_ACTION_KEY } from '@/features/room/controllers/useRoleViewing';
+import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 
@@ -74,6 +75,7 @@ export interface UndercoverRoundControls {
   readonly begin: (actionKey: string) => Promise<unknown>;
   readonly isSelecting: boolean;
   readonly selectedSeat: number | null;
+  readonly openingKey: string;
   /** 揭晓并出局（房间命令，`commandSubmitKey`）：自己的命令在途时忙，别的命令在途时等待。 */
   readonly revealKey: SubmitKey;
   readonly selectSeat: (seat: number) => void;
@@ -85,6 +87,7 @@ export interface UndercoverRoundControls {
 }
 
 export interface UndercoverRoundControlsInput {
+  readonly selectionTask: { readonly scope: string; readonly canSelect: boolean } | undefined;
   readonly state: UndercoverState;
   readonly userId: string;
   readonly controlledSeat: number | null;
@@ -100,6 +103,7 @@ export function useUndercoverRoundControls({
   state,
   userId,
   controlledSeat,
+  selectionTask,
   submit,
   commands,
 }: UndercoverRoundControlsInput): UndercoverRoundControls {
@@ -108,7 +112,6 @@ export function useUndercoverRoundControls({
     readonly card: UndercoverWordCard;
   } | null>(null);
   const [entrance, setEntrance] = useState<RevealEntrance>('review');
-  const isHost = state.hostUserId === userId;
   // The dealt round; a word card exists only while there is one.
   const round = state.phase === 'viewing' || state.phase === 'ongoing' ? state.round : null;
   const card = getUndercoverWordCard(state, userId, controlledSeat);
@@ -116,20 +119,18 @@ export function useUndercoverRoundControls({
     card === null || round === null
       ? null
       : `${round.roundId}:${userId}:${card.seat}:${state.hostUserId}`;
-  const latestCardKey = useRef(cardKey);
-  useEffect(() => {
-    latestCardKey.current = cardKey;
-  }, [cardKey]);
+  const { isCurrentPicker: isCurrentCard } = usePickerLifetime(cardKey);
+  const { isCurrentPicker: isVisibleCard } = usePickerLifetime(visible?.key ?? null);
   // 出局是房主在对局中必须做的事：座位直接可点，不需要先进入选人。选中的座位经共享
-  // 点选机制持有（replace 模式，锚 = roundId，换锚自动清空）。
-  const isSelecting = isHost && state.phase === 'ongoing';
-  const selectionRoundId = state.phase === 'ongoing' ? state.round.roundId : null;
+  // 点选机制持有（replace 模式，按局次和揭晓序号换锚清空）。
+  const isSelecting = selectionTask !== undefined && state.phase === 'ongoing';
+  const selectionRoundId = selectionTask?.scope;
   // 资格 = 尚未揭晓的座位（与原 selectSeat 的静默守卫同集）：已揭晓座位
   // 的点按被机制吞掉（swallow），不落回默认座位行为。
   const picking = useSeatPicking({
     // main's behaviour, kept: a room command in flight ends picking, so the pick is dropped
     // (DESIGN.md 按键, registered reader of the room's work outside a key).
-    active: isSelecting && !commands.holds('any'),
+    active: isSelecting && !commands.holds('any') && selectionTask.canSelect,
     mode: 'replace',
     eligibleSeats:
       state.phase === 'ongoing'
@@ -148,8 +149,13 @@ export function useUndercoverRoundControls({
     !state.round.revelations.some((entry) => entry.seat === pickedSeat)
       ? pickedSeat
       : null;
-  const exitSelection = picking.reset;
-  const closeCard = () => setVisible(null);
+  const { openingKey, isCurrentPicker } = usePickerLifetime(
+    selectedSeat === null ? null : JSON.stringify([selectionRoundId, selectedSeat]),
+  );
+  const exitSelection = () => {
+    if (isCurrentPicker()) picking.reset();
+  };
+  const closeCard = () => setVisible((shown) => (shown === visible ? null : shown));
   // A new card identity (round, viewer, seat or host) hides the open card.
   const [renderedCardKey, setRenderedCardKey] = useState(cardKey);
   if (renderedCardKey !== cardKey) {
@@ -173,6 +179,7 @@ export function useUndercoverRoundControls({
   const acknowledgeKey: KeySpec = shouldConfirm
     ? {
         submit: commandSubmitKey(ROLE_VIEWED_ACTION_KEY, '确认词卡', async (actionKey) => {
+          if (!isVisibleCard()) return;
           if (state.phase !== 'viewing' || card === null)
             throw new Error('[FAIL-FAST] Card confirmation requires a viewing participant');
           const confirmed = await submit(
@@ -182,12 +189,13 @@ export function useUndercoverRoundControls({
           );
           // Closes the confirmed card only: a card that changed while the confirmation ran is
           // the newer one in state, and stays open (the updater decides, against current state).
-          if (confirmed) setVisible((shown) => (shown?.key === cardKey ? null : shown));
+          if (confirmed) closeCard();
         }),
       }
     : { onClick: closeCard };
   // Drawn only while a live seat is picked (the zone's question); its key starts the command.
   const revealKey = commandSubmitKey(UNDERCOVER_REVEAL_ACTION_KEY, '揭晓并出局', (actionKey) => {
+    if (!isCurrentPicker()) return Promise.resolve(false);
     if (state.phase !== 'ongoing' || selectedSeat === null)
       throw new Error('Reveal requires a selected live seat');
     return submit(
@@ -195,6 +203,7 @@ export function useUndercoverRoundControls({
       {
         type: 'undercover.round.reveal',
         roundId: state.round.roundId,
+        revelationIndex: state.round.revelations.length,
         seat: selectedSeat,
       },
       { actionKey },
@@ -223,7 +232,7 @@ export function useUndercoverRoundControls({
       }
       // The word-card action declared its question and the viewer agreed; a card that changed
       // while the question was open is not the one they agreed to see.
-      if (latestCardKey.current !== cardKey) {
+      if (!isCurrentCard()) {
         toast.error('词卡已变化，请重新查看。');
         return;
       }
@@ -253,6 +262,7 @@ export function useUndercoverRoundControls({
     },
     isSelecting,
     selectedSeat,
+    openingKey: String(openingKey),
     revealKey,
     selectSeat: (seat: number) => {
       // 守卫已编码进机制：active（选人中且未提交中）+ 资格集（未揭晓）。
@@ -260,7 +270,7 @@ export function useUndercoverRoundControls({
     },
     cancelRevelation: () => {
       // Its key (the zone question's cancel) waits while any command runs.
-      if (isSelecting) picking.reset();
+      if (isSelecting) exitSelection();
     },
     start: (actionKey: string) => {
       return submit(

@@ -12,7 +12,7 @@ import type {
   AudioEffect,
   AvalonPhaseKind,
   AvalonPublicCommand,
-  AvalonState,
+  AvalonView,
 } from '@game-judge/game-engine/games/avalon/public';
 import { useMemo } from 'react';
 
@@ -56,8 +56,10 @@ const AVALON_PHASE_BGM_LIFECYCLE = {
  * advances phase to nominate before queueing night_end, so the dawn tail is observable only
  * through isAudioPlaying.
  */
-export function resolveAvalonBgmLifecycle(state: AvalonState): RoomBgmLifecycle {
-  return state.isAudioPlaying ? 'auto' : AVALON_PHASE_BGM_LIFECYCLE[state.phase.kind];
+export function resolveAvalonBgmLifecycle(
+  state: Pick<AvalonView, 'phase' | 'isAudioPlaying'>,
+): RoomBgmLifecycle {
+  return state.isAudioPlaying ? 'auto' : AVALON_PHASE_BGM_LIFECYCLE[state.phase];
 }
 
 interface UseAvalonAudioOrchestrationDeps {
@@ -75,7 +77,7 @@ function createAvalonPlayerPort(
   audio: AvalonAudioRuntime,
 ): RoomAudioPlayerPort<AudioEffect> & { readonly stopNarration: () => void } {
   return {
-    playEffect: (effect) => audio.playEffect(effect.audioKey, effect.isEndAudio),
+    playEffect: (effect, observe) => audio.playEffect(effect.audioKey, effect.isEndAudio, observe),
     stopBgm: audio.stopBgm,
     stopNarration: audio.stopNarration,
     prepareQueue: () => {

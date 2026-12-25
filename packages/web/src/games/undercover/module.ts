@@ -12,6 +12,9 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { undercoverRoomImages } from './assets/revealArt';
+import { undercoverAssistant } from './assistant';
+import { UndercoverLineup } from './components/UndercoverLineup';
 import { undercoverHome } from './home';
 import {
   parseUndercoverConfigRouteParams,
@@ -28,6 +31,7 @@ export const createUndercoverClientModule = defineClientGameModule<
   UndercoverPublicCommand
 >({
   gameType: 'undercover',
+  assistant: undercoverAssistant,
   home: undercoverHome.mode,
   stateCodec: UNDERCOVER_STATE_CODEC,
   navigation: undercoverGameNavigation,
@@ -35,11 +39,13 @@ export const createUndercoverClientModule = defineClientGameModule<
   config: (define) =>
     define({
       schema: UNDERCOVER_CONFIG_SCHEMA,
+      roomImages: ({ hasBlank }) => undercoverRoomImages(hasBlank),
       parseRouteParams: parseUndercoverConfigRouteParams,
       readConfig: (state) => (state.phase === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'undercover.config.update', config }),
       getFailureMessage: getUndercoverRoomCommandFailureMessage,
       creationLabel: '创建谁是卧底房间',
+      Extra: UndercoverLineup,
       summary: (config) => {
         if (!isValidUndercoverConfig(config)) return `共 ${config.numberOfPlayers} 人`;
         const counts = getUndercoverRoleCounts(config.numberOfPlayers, config.hasBlank);

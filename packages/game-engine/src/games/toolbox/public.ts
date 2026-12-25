@@ -17,7 +17,7 @@ export {
 } from './domain/decision';
 export { projectToolboxStateForUser } from './domain/visibility';
 export { decideToolboxCommand, getToolboxLifecycle, toolboxEngine } from './engine';
-export { TOOLBOX_STATE_CODEC, TOOLBOX_VIEW_CODEC } from './state/codec';
+export { TOOLBOX_STATE_CODEC } from './state/codec';
 export { parseToolboxIdentityConfig, parseToolboxState } from './state/parseState';
 export {
   countToolboxIdentityCards,
@@ -42,9 +42,14 @@ export {
   type ToolboxTool,
 } from './state/types';
 export {
-  parseToolboxView,
   type ToolboxIdentityRoundView,
   type ToolboxParticipationView,
   type ToolboxPhaseView,
   type ToolboxView,
 } from './state/view';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const TOOLBOX_ASSISTANT_PHASES = {
+  preparing: '工具准备',
+  active: '身份进行中',
+} as const;

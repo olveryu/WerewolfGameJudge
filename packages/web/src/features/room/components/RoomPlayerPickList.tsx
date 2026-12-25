@@ -7,9 +7,13 @@ import { SheetTitle } from '@/components/BottomSheet';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
-import IconCheckmark from '~icons/ion/checkmark';
+import type { publicSeatPortrait } from '@/features/room/model/RoomBoardStatus';
+
+import { PublicSeatFace } from './PublicSeatFace';
 
 /**
  * How many seats the sheet takes: exactly `size` (a team or a nominee), any number (an access
@@ -32,6 +36,9 @@ export interface RoomPlayerPickTitleIcon {
 export interface RoomPlayerPickOption {
   readonly seat: number;
   readonly label: string;
+  readonly portrait?: ReturnType<typeof publicSeatPortrait>;
+  readonly displayName?: string;
+  readonly tagIllustration?: string;
   readonly tag: string | null;
   readonly isPreselected: boolean;
   readonly disabledReason: string | null;
@@ -88,13 +95,15 @@ interface RoomPlayerPickProps {
   readonly onExitComplete?: () => void;
   readonly title: string;
   readonly titleIcon?: RoomPlayerPickTitleIcon;
+  readonly titleIllustration?: string;
+  /** In the decision dialog only, use the compact list layout with full-size touch targets. */
+  readonly compactRows?: boolean;
   /** One line under the title saying what to pick. */
   readonly hint?: string;
   readonly mode: RoomPlayerPickMode;
   readonly initialSelection: readonly number[];
   readonly players: readonly RoomPlayerPickOption[];
-  /** Confirm key copy; a function receives the current selection size. */
-  readonly confirmLabel: string | ((picked: number) => string);
+  readonly confirmLabel: string;
   readonly cancelLabel?: string;
   /** Caller content between the hint and the list (for example what the pick awards). */
   readonly intro?: ReactNode;
@@ -163,11 +172,28 @@ function useRoomPlayerPick({
         <div className="room-player-pick-list">
           {players.map((player) => {
             const checked = selection.includes(player.seat);
+            const mark = (
+              <span className="room-player-pick-checkbox" aria-hidden>
+                {checked && <InkIcon name="check" />}
+              </span>
+            );
             return (
               <button
                 key={player.seat}
                 type="button"
                 role={isRadio ? 'radio' : 'checkbox'}
+                aria-label={
+                  player.displayName === undefined
+                    ? undefined
+                    : [
+                        player.label,
+                        player.tag,
+                        player.isPreselected ? '预选' : null,
+                        player.disabledReason,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')
+                }
                 aria-checked={checked}
                 className="room-player-pick-row"
                 data-press
@@ -178,11 +204,25 @@ function useRoomPlayerPick({
                 onClick={() => toggle(player.seat)}
                 onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
               >
-                <span className="room-player-pick-checkbox" aria-hidden>
-                  {checked && <IconCheckmark />}
-                </span>
-                <span className="room-player-pick-label">{player.label}</span>
-                {player.tag !== null && <span className="room-player-pick-tag">{player.tag}</span>}
+                {player.portrait && (
+                  <span className="room-player-pick-face" aria-hidden>
+                    <PublicSeatFace player={player.portrait} />
+                  </span>
+                )}
+                {player.displayName === undefined ? (
+                  mark
+                ) : (
+                  <span className="room-player-pick-number" aria-hidden>
+                    {player.seat + 1}
+                  </span>
+                )}
+                <span className="room-player-pick-label">{player.displayName ?? player.label}</span>
+                {player.tag !== null && (
+                  <span className="room-player-pick-tag">
+                    {player.tagIllustration && <InkWash src={player.tagIllustration} />}
+                    {player.tag}
+                  </span>
+                )}
                 {player.isPreselected && (
                   <span className="room-player-pick-tag" data-preselected>
                     预选
@@ -191,6 +231,7 @@ function useRoomPlayerPick({
                 {player.disabledReason !== null && (
                   <span className="room-player-pick-tag">{player.disabledReason}</span>
                 )}
+                {player.displayName !== undefined && mark}
               </button>
             );
           })}
@@ -218,10 +259,6 @@ function TitleMark({ icon }: { readonly icon: RoomPlayerPickTitleIcon | undefine
   );
 }
 
-function resolveConfirmLabel(label: RoomPlayerPickProps['confirmLabel'], picked: number): string {
-  return typeof label === 'string' ? label : label(picked);
-}
-
 /**
  * A seat pick during play (a team, a nominee): overlay class 2, a pick sheet with its own title
  * row and the selection count.
@@ -246,7 +283,7 @@ export function RoomPlayerPickSheet({
       heldBy="any"
       testId={testIds.modal}
       confirm={{
-        label: resolveConfirmLabel(props.confirmLabel, selection.length),
+        label: props.confirmLabel,
         disabled: !canConfirm(props.mode, selection.length),
         press: { submit: props.confirmKey(selection) },
         secondary: { label: cancelLabel, onClick: props.onClose, testId: testIds.cancel },
@@ -257,6 +294,7 @@ export function RoomPlayerPickSheet({
       <div className="room-player-pick" data-shell="sheet">
         <header className="room-player-pick-header">
           <SheetTitle className="room-player-pick-title">
+            {props.titleIllustration && <InkWash src={props.titleIllustration} />}
             <TitleMark icon={props.titleIcon} />
             {props.title}
           </SheetTitle>
@@ -292,6 +330,7 @@ export function RoomPlayerPickDialog({
   return (
     <DecisionDialog
       logName={`RoomPlayerPickDialog「${props.title}」`}
+      density={props.compactRows ? 'compact-list' : 'regular'}
       open={props.open}
       onClose={props.onClose}
       // Leaving mid-submission would drop its outcome: no way out until the room's work settles.
@@ -299,6 +338,7 @@ export function RoomPlayerPickDialog({
       onExitComplete={props.onExitComplete}
       title={
         <span className="room-player-pick-dialog-title">
+          {props.titleIllustration && <InkWash src={props.titleIllustration} />}
           <TitleMark icon={props.titleIcon} />
           {props.title}
         </span>
@@ -318,7 +358,7 @@ export function RoomPlayerPickDialog({
             'data-testid': testIds.cancel,
           },
           confirm: {
-            label: resolveConfirmLabel(props.confirmLabel, selection.length),
+            label: props.confirmLabel,
             disabled: !canConfirm(props.mode, selection.length),
             submit: props.confirmKey(selection),
             'data-testid': testIds.confirm,
@@ -326,7 +366,7 @@ export function RoomPlayerPickDialog({
         },
       }}
     >
-      <div className="room-player-pick" data-shell="dialog">
+      <div className="room-player-pick" data-shell="dialog" data-compact={props.compactRows}>
         {list}
       </div>
     </DecisionDialog>

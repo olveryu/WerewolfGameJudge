@@ -10,6 +10,7 @@ import {
   drawGuessEngine,
   type DrawGuessState,
   type DrawGuessWordChoice,
+  projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
@@ -129,7 +130,7 @@ const submit = vi.fn(async () => true);
 
 function build(state: DrawGuessState, isSetup: boolean) {
   return createDrawGuessHostManagement({
-    state,
+    state: projectDrawGuessStateForUser(state, state.hostUserId),
     capabilities: capabilities(isSetup),
     submit,
   });
@@ -212,7 +213,7 @@ describe('createDrawGuessHostManagement', () => {
       tone: 'danger',
       confirmLabel: '重新开始',
     });
-    expect(action.confirmation?.body).toContain('不结算战绩与奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算战绩与奖励。']);
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
@@ -266,7 +267,7 @@ describe('createDrawGuessHostManagement', () => {
     if (restart === undefined || roomKeyState(restart).kind !== 'ready')
       throw new Error('expected enabled restart');
     expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger' });
-    expect(restart.confirmation?.body).toContain('已结算的战绩和奖励保留');
+    expect(restart.confirmation?.facts).toContainEqual(['结算', '已结算的战绩和奖励保留。']);
     expect(restart.confirmation?.body).toContain('可能无法查看复盘');
     pressRoomKey(restart);
     expect(submit).toHaveBeenCalledWith(

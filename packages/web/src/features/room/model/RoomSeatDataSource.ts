@@ -47,10 +47,13 @@ export interface RoomSeatViewModel {
   readonly seat: number;
   readonly player: RoomSeatPlayer | null;
   readonly isSelf: boolean;
+  /** Shown only when the game identifies the host on the public seating chart. */
+  readonly isHost?: boolean;
   readonly highlight: RoomSeatHighlight;
   readonly secondaryLabel: string | null;
   readonly disabledReason?: string;
   readonly isSelectionUnavailable?: boolean;
+  readonly selectionMark?: 'seal';
   readonly showReadyBadge: boolean;
   readonly statusBadge: RoomSeatStatusBadge | null;
   readonly indicators: RoomSeatIndicators | null;
@@ -67,6 +70,14 @@ export interface RoomSeatDataSource {
   readonly count: number;
   readonly revision: string | number;
   getSeat(index: number): RoomSeatViewModel;
+}
+
+/** Resolve the public occupant only after the game has disclosed the seat. */
+export function requireSeatPlayer(source: RoomSeatDataSource, seat: number): RoomSeatPlayer {
+  const { player } = source.getSeat(seat);
+  if (player === null)
+    throw new Error(`[FAIL-FAST] Missing public player at disclosed seat ${seat}`);
+  return player;
 }
 
 export function formatRoomSeat(seat: number): string {

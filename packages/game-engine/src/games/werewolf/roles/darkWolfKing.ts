@@ -1,6 +1,6 @@
 import { defineCopy } from '../../../platform/steps';
 import { defineRole } from './role';
-import { createViewStep, getActingSeat } from './viewStep';
+import { createViewStep, getActingSeat, shootingStatus } from './viewStep';
 
 const COPY = defineCopy({
   canShoot: '可以发动技能',
@@ -39,9 +39,7 @@ export const darkWolfKing = defineRole({
       stepTitle: COPY.stepTitle,
       viewTitle: COPY.viewTitle,
       content: (context) =>
-        context.canShootAtNight(getActingSeat(context), 'darkWolfKing')
-          ? COPY.canShoot
-          : COPY.cannotShoot,
+        shootingStatus(context.canShootAtNight(getActingSeat(context), 'darkWolfKing'), COPY),
       reviewPhrase: (context) =>
         context.canShootAtNight(getActingSeat(context), 'darkWolfKing')
           ? COPY.reviewCanShoot

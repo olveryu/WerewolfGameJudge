@@ -163,16 +163,21 @@ async function loadApp(assets: BootAssets): Promise<void> {
   startApp(assets.entry);
 }
 
+function isByteCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
 function isBootFile(value: unknown): value is BootFile {
   return (
     typeof value === 'object' &&
     value !== null &&
     'url' in value &&
     typeof value.url === 'string' &&
+    value.url.trim() !== '' &&
     'bytes' in value &&
-    typeof value.bytes === 'number' &&
+    isByteCount(value.bytes) &&
     'decodedBytes' in value &&
-    typeof value.decodedBytes === 'number'
+    isByteCount(value.decodedBytes)
   );
 }
 
@@ -185,17 +190,28 @@ function isBootAssets(value: unknown): value is BootAssets {
     'files' in value &&
     Array.isArray(value.files) &&
     value.files.length > 0 &&
-    value.files.every(isBootFile)
+    value.files.every(isBootFile) &&
+    value.files.some((file) => file.url === value.entry)
   );
 }
 
-/** Parses the build-generated #boot-assets; a malformed list is a build bug and throws. */
+function markLoadFailed(): void {
+  loadFailed = true;
+  renderPhase();
+}
+
+/** Manifest errors occur before the download promise exists. Show recovery before rethrowing. */
 function parseBootAssets(text: string): BootAssets {
-  const parsed: unknown = JSON.parse(text);
-  if (!isBootAssets(parsed)) {
-    throw new Error('#boot-assets is not { entry, files: [{ url, bytes, decodedBytes }] }');
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!isBootAssets(parsed)) {
+      throw new Error('#boot-assets is not { entry, files: [{ url, bytes, decodedBytes }] }');
+    }
+    return parsed;
+  } catch (error) {
+    markLoadFailed();
+    throw error;
   }
-  return parsed;
 }
 
 window.addEventListener('boot-progress', (event) => {
@@ -216,8 +232,7 @@ window.addEventListener(
   'error',
   (event) => {
     if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement) {
-      loadFailed = true;
-      renderPhase();
+      markLoadFailed();
     }
   },
   true,
@@ -228,8 +243,7 @@ const assetList = document.querySelector<HTMLScriptElement>('#boot-assets');
 // loads the app in builds only.
 if (assetList !== null) {
   loadApp(parseBootAssets(assetList.text)).catch((error: unknown) => {
-    loadFailed = true;
-    renderPhase();
+    markLoadFailed();
     // The app never starts, so no logger exists yet: the rejection reaches the browser console
     // (and the WeChat web inspector) with the file and status that failed.
     throw new Error('Boot splash could not load the app', { cause: error });

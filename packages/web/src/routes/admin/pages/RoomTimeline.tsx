@@ -10,11 +10,14 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
 import { Disclosure } from '@/components/Disclosure';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
-import { PanelDialog, PanelDialogSelectBar } from '@/components/PanelDialog';
+import { PanelDialog } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
+import { OptionSelect } from '@/components/Select';
+import { isSheetDocked } from '@/components/sheetSize';
 import type { AdminRoomPlayer } from '@/features/admin/model/adminContracts';
 import {
   blockReasonName,
@@ -34,6 +37,7 @@ import {
   type RoomTimeline,
   type TimelineRow,
 } from '@/features/admin/model/roomDiagnostics';
+import { inspectRoomTasks } from '@/features/admin/model/roomTaskHistory';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import {
   fetchRoomDiagnosticsPage,
@@ -42,9 +46,9 @@ import {
 } from '@/features/admin/services/adminApi';
 import { gameDisplayName } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
+import { useViewportWidth } from '@/theme/windowClass';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
-import IconCopyOutline from '~icons/ion/copy-outline';
 
 import { AsyncBoundary, StatTile } from '../components/Primitives';
 
@@ -158,6 +162,13 @@ function useSourcePages(target: RoomDiagnosisTarget, source: RoomLogSource, unti
   };
 }
 
+interface DiagnosisRoom {
+  readonly gameType: GameType;
+  readonly participantCount: number;
+  readonly createdAt: string;
+}
+
+/** Open the selected room's timeline as a phone page or a desktop detail panel. */
 export function RoomTimelinePanel({
   target,
   room,
@@ -167,11 +178,7 @@ export function RoomTimelinePanel({
 }: {
   readonly target: RoomDiagnosisTarget;
   /** The room row it was opened from; null when looked up by code (the room may be gone). */
-  readonly room: {
-    readonly gameType: GameType;
-    readonly participantCount: number;
-    readonly createdAt: string;
-  } | null;
+  readonly room: DiagnosisRoom | null;
   readonly open: boolean;
   readonly onClose: () => void;
   readonly onExitComplete: () => void;
@@ -186,18 +193,13 @@ export function RoomTimelinePanel({
     ),
     enabled: room !== null,
   });
-  const local = timeFormat(undefined);
-  const subtitle =
-    room === null
-      ? '近 7 天，可能包含同号的其他房间'
-      : `${gameDisplayName(room.gameType)} · ${room.participantCount} 人 · ${local.day.format(new Date(room.createdAt))} ${local.time.format(new Date(room.createdAt)).slice(0, 5)} 建房起`;
+  const phone = isSheetDocked(useViewportWidth());
   return (
     <PanelDialog
       open={open}
-      title={`#${target.roomCode} 房间诊断`}
-      subtitle={subtitle}
-      height="expandable"
-      presentation="side"
+      title="房间诊断"
+      height={phone ? 'page' : 'expandable'}
+      presentation={phone ? 'sheet' : 'side'}
       unsavedChanges={null}
       onClose={onClose}
       onExitComplete={onExitComplete}
@@ -210,6 +212,8 @@ export function RoomTimelinePanel({
           <AsyncBoundary query={server.boundary}>
             {(serverReading) => (
               <TimelineBody
+                room={room}
+                roomCode={target.roomCode}
                 timeline={{ client: clientReading, server: serverReading }}
                 earlierFailures={{
                   client: client.earlierFailure,
@@ -243,12 +247,16 @@ export function RoomTimelinePanel({
 }
 
 function TimelineBody({
+  room,
+  roomCode,
   timeline,
   earlierFailures,
   players,
   reread,
   readEarlier,
 }: {
+  readonly room: DiagnosisRoom | null;
+  readonly roomCode: string;
   readonly timeline: RoomTimeline;
   /** Per source, why its latest earlier page could not be read. */
   readonly earlierFailures: Readonly<Record<RoomLogSource, string | null>>;
@@ -263,7 +271,11 @@ function TimelineBody({
   const [beijing, setBeijing] = useState(false);
   const [player, setPlayer] = useState('all');
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const entries = buildEntries(timeline);
+  const selected = player === 'all' ? undefined : player;
+  const entries = buildEntries(timeline, selected);
+  const tasks = inspectRoomTasks(timeline, selected).filter(
+    (task) => !onlyAnomalies || task.anomaly,
+  );
   const anomalies = entries.filter((entry) => entry.anomaly).length;
   const sources = [
     ['client', timeline.client],
@@ -281,13 +293,10 @@ function TimelineBody({
     if (known === undefined) return `玩家 ${userId.slice(-6)}`;
     return known.displayName ?? '匿名玩家';
   };
-  const shown = entries.filter(
-    (entry) =>
-      (!onlyAnomalies || entry.anomaly) &&
-      (player === 'all' || entry.rows.some((row) => row.userId === player)),
-  );
+  const shown = entries.filter((entry) => !onlyAnomalies || entry.anomaly);
   const zone = beijing ? BEIJING : undefined;
   const format = timeFormat(zone);
+  const created = room === null ? null : new Date(room.createdAt);
   const failed = sources.flatMap(([source, reading]) =>
     reading.status === 'ok' ? [] : [`${SOURCE_NAME[source]}日志${SOURCE_FAILURE[reading.status]}`],
   );
@@ -302,18 +311,56 @@ function TimelineBody({
   return (
     <KeyGroupProvider group={keys}>
       <div className="admin-timeline">
-        {userIds.length > 0 && (
-          <PanelDialogSelectBar
-            label="玩家"
-            name="诊断玩家"
-            value={player}
-            onChange={setPlayer}
-            options={[
-              { value: 'all', label: '全部玩家' },
-              ...userIds.map((userId) => ({ value: userId, label: nameOf(userId) })),
-            ]}
-          />
-        )}
+        <div className="admin-timeline-room">
+          <strong>
+            #{roomCode} · {room === null ? '按房号查询' : gameDisplayName(room.gameType)}
+          </strong>
+          {room !== null && <strong>{room.participantCount} 人</strong>}
+          <span>
+            {created === null
+              ? '近 7 天，可能包含同号的其他房间'
+              : `${format.day.format(created)} · ${format.time.format(created).slice(0, 5)} ${beijing ? '北京时间' : '本地时间'}建房`}
+          </span>
+        </div>
+        <search className="admin-timeline-filters" aria-label="筛选诊断记录">
+          {userIds.length > 0 && (
+            <div className="admin-timeline-player">
+              <OptionSelect
+                label="玩家"
+                name="诊断玩家"
+                value={player}
+                onChange={setPlayer}
+                options={[
+                  { value: 'all', label: '全部玩家' },
+                  ...userIds.map((userId) => ({ value: userId, label: nameOf(userId) })),
+                ]}
+              />
+            </div>
+          )}
+          <Pressable
+            data-testid={TESTIDS.adminRoomTimelineAnomaliesOnly}
+            aria-pressed={onlyAnomalies}
+            disabled={anomalies === 0 && !onlyAnomalies}
+            onClick={() => setOnlyAnomalies(!onlyAnomalies)}
+          >
+            <span className="admin-timeline-exceptions">
+              <span className={onlyAnomalies ? 'ink-circle' : undefined}>只看异常 {anomalies}</span>
+            </span>
+          </Pressable>
+        </search>
+        <div className="admin-timeline-legend">
+          {sources.map(([source, reading]) => (
+            <div className="admin-timeline-source" key={source}>
+              <span className="admin-timeline-dot" data-lane={source} aria-hidden />
+              <SourceStat label={SOURCE_NAME[source]} reading={reading} />
+            </div>
+          ))}
+          <Pressable aria-pressed={beijing} onClick={() => setBeijing(!beijing)}>
+            <span className="admin-timeline-zone">
+              <span className={beijing ? 'ink-circle' : undefined}>北京时间</span>
+            </span>
+          </Pressable>
+        </div>
         {failed.length > 0 && (
           <div
             role="alert"
@@ -321,7 +368,11 @@ function TimelineBody({
             data-testid={TESTIDS.adminRoomTimelineSourceAlert}
           >
             <div>
-              <strong>{failed.join('，')}</strong>
+              <strong className="reading-tags">
+                {failed.map((source) => (
+                  <span key={source}>{source}</span>
+                ))}
+              </strong>
               <p>
                 {failed.length === sources.length
                   ? '两边都没读到，下面没有记录，不代表玩家没操作。'
@@ -337,12 +388,6 @@ function TimelineBody({
             </Button>
           </div>
         )}
-        <div className="admin-stats-grid admin-stats-compact">
-          {sources.map(([source, reading]) => (
-            <SourceStat key={source} label={SOURCE_NAME[source]} reading={reading} />
-          ))}
-          <StatTile label="异常" value={anomalies} tone={anomalies > 0 ? 'error' : undefined} />
-        </div>
         {partial.length > 0 && (
           <div className="admin-timeline-more" data-testid={TESTIDS.adminRoomTimelineMore}>
             <p
@@ -350,8 +395,12 @@ function TimelineBody({
               data-tone={earlierFailed.length > 0 ? 'error' : 'warning'}
               role={earlierFailed.length > 0 ? 'alert' : undefined}
             >
-              {earlierFailed.length > 0 && `${earlierFailed.join('，')}，`}
-              {partial.map(([source]) => SOURCE_NAME[source]).join('、')}{' '}
+              {earlierFailed.map((source) => (
+                <strong key={source}>{source} </strong>
+              ))}
+              {partial.map(([source]) => (
+                <span key={source}>{SOURCE_NAME[source]} </span>
+              ))}
               {format.time.format(new Date(readFrom))} 之前的还没读取
             </p>
             <Button
@@ -368,27 +417,14 @@ function TimelineBody({
             </Button>
           </div>
         )}
-        <div className="admin-timeline-filters">
-          <Chip
-            size="sm"
-            hue="error"
-            data-testid={TESTIDS.adminRoomTimelineAnomaliesOnly}
-            pressed={onlyAnomalies}
-            disabled={anomalies === 0}
-            onClick={() => setOnlyAnomalies(!onlyAnomalies)}
-          >
-            只看异常 {anomalies}
-          </Chip>
-          <Chip size="sm" pressed={beijing} onClick={() => setBeijing(!beijing)}>
-            北京时间
-          </Chip>
-          <span className="admin-timeline-legend" aria-hidden="true">
-            <span className="admin-timeline-dot" data-lane="client" />
-            客户端
-            <span className="admin-timeline-dot" data-lane="server" />
-            服务端
-          </span>
-        </div>
+        {tasks.length > 0 && (
+          <TaskHistory
+            tasks={tasks}
+            nameOf={nameOf}
+            format={format}
+            incomplete={failed.length > 0 || partial.length > 0}
+          />
+        )}
         {shown.length === 0 ? (
           <p className="admin-empty admin-timeline-empty">
             {entries.length === 0
@@ -427,6 +463,7 @@ function TimelineBody({
                   >
                     <Disclosure
                       variant="header"
+                      customMarker
                       name={null}
                       testId={TESTIDS.adminRoomTimelineToggle(entry.anomaly ? 'anomaly' : 'normal')}
                       open={expanded}
@@ -443,6 +480,12 @@ function TimelineBody({
                           />
                           <span className="admin-timeline-text">
                             <span className="admin-timeline-headline">
+                              <span className="visually-hidden">
+                                {SOURCE_NAME[shownRow.lane]} ·{' '}
+                              </span>
+                              {entry.anomaly && (
+                                <strong className="admin-timeline-anomaly">异常</strong>
+                              )}
                               {headline(shownRow)}
                               {entry.kind !== 'single' && (
                                 <span className="admin-timeline-count">
@@ -453,10 +496,15 @@ function TimelineBody({
                             </span>
                             {who.length > 0 && (
                               <span className="admin-timeline-who">
-                                {who.map(nameOf).join('、')}
+                                {who.map((userId) => (
+                                  <span key={userId}>
+                                    <bdi>{nameOf(userId)}</bdi>
+                                  </span>
+                                ))}
                               </span>
                             )}
                           </span>
+                          <InkIcon name="down" className="admin-timeline-marker" />
                         </span>
                       )}
                     >
@@ -469,10 +517,111 @@ function TimelineBody({
           </ol>
         )}
         <p className="admin-timeline-note">
-          「可以操作」不代表玩家已看到，「推送状态」不代表手机已同步。
+          挂载或可以操作不代表玩家已看到，推送不代表手机已同步。缺少实例、玩家或任务关联的记录只看时间线，不能据此判断卡死。
         </p>
       </div>
     </KeyGroupProvider>
+  );
+}
+
+function TaskHistory({
+  tasks,
+  nameOf,
+  format,
+  incomplete,
+}: {
+  readonly tasks: ReturnType<typeof inspectRoomTasks>;
+  readonly nameOf: (userId: string) => string;
+  readonly format: TimeFormat;
+  readonly incomplete: boolean;
+}) {
+  const suspects = tasks.filter((task) => task.suspect).length;
+  return (
+    <div className="admin-timeline-tasks" role="group" aria-label="玩家操作排查">
+      <strong>
+        玩家操作排查 · {tasks.length} 项{suspects > 0 ? ` · 疑似卡点 ${suspects} 项` : ''}
+      </strong>
+      <p className="admin-timeline-note">
+        {incomplete ? '日志尚不完整。' : ''}仅显示已读记录，不代表实时状态。两端时钟可能不同，按命令
+        ID 核对裁决。
+      </p>
+      {tasks.map((task) => {
+        const date = new Date(task.last.time);
+        return (
+          <div className="admin-timeline-task" key={task.key}>
+            <Disclosure
+              variant="header"
+              name={null}
+              testId={null}
+              defaultOpen={false}
+              header={() => (
+                <span className="admin-timeline-task-summary">
+                  <strong>
+                    <bdi>{nameOf(task.userId)}</bdi> · 任务 {task.taskId.slice(-8)}
+                  </strong>
+                  <span className="admin-timeline-note">
+                    实例 {task.roomId.slice(-8)} ·{' '}
+                    <time dateTime={date.toISOString()}>
+                      {format.day.format(date)} {format.time.format(date)}
+                    </time>
+                  </span>
+                  {task.gate && <span>{task.gate}</span>}
+                  <span>客户端最后记录：{task.lastHeadline}</span>
+                  {task.results.map((result) => (
+                    <span key={result.commandId} data-tone={result.suspect ? 'error' : undefined}>
+                      命令 {result.commandId.slice(-8)} · {result.text}
+                    </span>
+                  ))}
+                  {task.ambiguous && <span>命令归属不唯一，未关联服务端记录</span>}
+                </span>
+              )}
+            >
+              <p className="admin-timeline-note admin-timeline-mono">
+                玩家尾号 <bdi>{task.userId.slice(-6)}</bdi> · 房间实例 {task.roomId} · 任务 ID{' '}
+                {task.taskId}
+              </p>
+              <TaskEvidence label="操作与确认过程" rows={task.client} format={format} />
+              {task.server.length > 0 && (
+                <TaskEvidence label="关联的服务端记录" rows={task.server} format={format} />
+              )}
+            </Disclosure>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TaskEvidence({
+  rows,
+  label,
+  format,
+}: {
+  readonly rows: readonly TimelineRow[];
+  readonly label: string;
+  readonly format: TimeFormat;
+}) {
+  return (
+    <>
+      <strong>{label}</strong>
+      <ol aria-label={label}>
+        {rows.map((row) => {
+          const date = new Date(row.time);
+          return (
+            <li key={row.key}>
+              <time dateTime={date.toISOString()}>
+                {format.time.format(date)}.{String(date.getMilliseconds()).padStart(3, '0')}
+              </time>
+              {' · '}
+              {headline(row)}
+              {row.revision != null && ` · 版本 ${row.revision}`}
+              {row.cause && ` · ${causeName(row.cause)}`}
+              {row.commandId && <span className="admin-timeline-mono"> · {row.commandId}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 
@@ -517,11 +666,26 @@ function RowDetails({
         if (row.phase != null) facts.push(['连接阶段', phaseName(row.phase)]);
         if (row.cause != null) facts.push(['原因', causeName(row.cause)]);
         if (row.reason != null) facts.push(['受阻原因', blockReasonName(row.reason)]);
+        if (row.stage !== undefined) facts.push(['交互阶段', headline(row)]);
+        if (row.taskId !== undefined) facts.push(['任务 ID', row.taskId]);
+        if (row.roomId != null) facts.push(['房间实例', row.roomId]);
         if (row.outcome != null) facts.push(['结果', outcomeName(row.outcome)]);
+        if (row.clientBuild) facts.push(['前端构建', row.clientBuild]);
+        if (row.commandKind) facts.push(['命令类别', row.commandKind]);
+        if (row.rejectionCode) facts.push(['拒绝原因码', row.rejectionCode]);
         if (row.code !== undefined) facts.push(['关闭码', String(row.code)]);
         if (row.revision != null) facts.push(['版本', String(row.revision)]);
         if (row.audioBatchId != null) facts.push(['语音批次', String(row.audioBatchId)]);
-        if (row.durationMs != null) facts.push(['耗时', formatDuration(row.durationMs)]);
+        if (row.retryCount != null && row.retryCount > 0)
+          facts.push(['重试次数', String(row.retryCount)]);
+        if (row.positionMs != null) facts.push(['播放位置', formatDuration(row.positionMs)]);
+        if (row.mediaReadyState != null) facts.push(['媒体就绪状态', String(row.mediaReadyState)]);
+        if (row.mediaPaused != null) facts.push(['媒体暂停', row.mediaPaused ? '是' : '否']);
+        if (row.durationMs != null)
+          facts.push([
+            row.audioStage == null ? '耗时' : '未推进时间',
+            formatDuration(row.durationMs),
+          ]);
         if (row.visible != null) facts.push(['页面', row.visible ? '前台' : '后台']);
         if (row.isReplay) facts.push(['重放', '重放已有结果']);
         if (row.phaseChanged !== undefined)
@@ -546,7 +710,7 @@ function RowDetails({
                   size="sm"
                   variant="plain"
                   label="复制命令 ID"
-                  icon={<IconCopyOutline aria-hidden />}
+                  icon={<InkIcon name="copy" />}
                   submit={{
                     key: `copy-${row.key}`,
                     label: '复制命令 ID',

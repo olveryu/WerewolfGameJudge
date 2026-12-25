@@ -22,7 +22,7 @@ export {
   type StoryRelayPublicStats,
   storyRelayPublicStatsSchema,
 } from './publicStats';
-export { STORY_RELAY_STATE_CODEC, STORY_RELAY_VIEW_CODEC } from './state/codec';
+export { STORY_RELAY_STATE_CODEC } from './state/codec';
 export { parseStoryRelayState } from './state/parseState';
 export {
   DEFAULT_STORY_RELAY_CONFIG,
@@ -48,3 +48,14 @@ export {
   type StoryRelayTask,
   truncateStoryRelayText,
 } from './state/types';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const STORY_RELAY_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  dealing: '分发题目',
+  transition: '换棒',
+  gallery: '揭晓回放',
+  ended: '本局结束',
+  opening: '写开头',
+  writing: '续写',
+} as const;

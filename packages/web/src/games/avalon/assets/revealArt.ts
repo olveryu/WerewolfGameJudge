@@ -16,6 +16,22 @@ import {
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
 
+import { AVALON_VOTE_IMAGES } from './avalonVoteImages';
+import { getBoardRolePortraits } from './roleAvatars';
+
+/** All public board candidates and the voting cards used during the mission. */
+export function avalonRoomImages({
+  numberOfPlayers,
+}: {
+  numberOfPlayers: number;
+}): readonly string[] {
+  return [
+    ...getBoardRolePortraits(numberOfPlayers),
+    ...getBoardRevealArtUrls(numberOfPlayers),
+    ...AVALON_VOTE_IMAGES,
+  ];
+}
+
 type AvalonSide = 'good' | 'evil';
 
 /** The card's scene follows the identity's side. */

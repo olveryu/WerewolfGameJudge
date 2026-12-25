@@ -29,7 +29,7 @@ export function resolveRoomKeyState(commands: KeyGroup, press: RoomKeyPress): Ro
       const key = resolveSubmitKey(commands, press.submit);
       const { onClick } = key;
       if (onClick === undefined) {
-        throw new Error(`[FAIL-FAST] room submit key "${press.submit.label}" has no press`);
+        throw new Error('[FAIL-FAST] Room submit key has no press');
       }
       return SUBMIT_KEY_STATES.get(key.look) ?? { kind: 'ready', onPress: onClick };
     }

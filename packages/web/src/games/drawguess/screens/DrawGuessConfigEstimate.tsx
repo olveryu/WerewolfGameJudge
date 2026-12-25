@@ -32,11 +32,11 @@ export function DrawGuessConfigEstimate({ config }: { readonly config: DrawGuess
         {config.numberOfPlayers * DRAWGUESS_ROUNDS_PER_DRAWER} 轮
       </GameSettingsHint>
       <GameSettingsLabel>预计时长</GameSettingsLabel>
-      <GameSettingsHint>
-        约 {estimateTotalMinutes(config.numberOfPlayers)} 分钟（选词 {DRAWGUESS_WORD_SELECT_SECONDS}{' '}
-        秒 + 作画 {DRAWGUESS_DRAWING_DURATION_SECONDS} 秒 + 结算 {DRAWGUESS_ROUND_END_SECONDS}{' '}
-        秒）。提前选词会缩短选词等待；作画按倒计时结束。
-      </GameSettingsHint>
+      <p className="ink-aside">
+        <strong>约 {estimateTotalMinutes(config.numberOfPlayers)} 分钟</strong>（选词{' '}
+        {DRAWGUESS_WORD_SELECT_SECONDS} 秒 + 作画 {DRAWGUESS_DRAWING_DURATION_SECONDS} 秒 + 结算{' '}
+        {DRAWGUESS_ROUND_END_SECONDS} 秒）。提前选词会缩短选词等待；作画按倒计时结束。
+      </p>
     </>
   );
 }

@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { roomScreenLog } from '@/utils/logger';
 
-/** An exit animation may keep a confirm key alive after its picker has closed. */
+/** A retained handler may outlive a decision, even when the same picker later reopens. */
 export function usePickerLifetime(scope: string | null) {
   const [opening, setOpening] = useState({ scope, run: 0 });
   // Keep the exiting draft mounted. Only a new opening gets a fresh selection.
@@ -16,10 +16,10 @@ export function usePickerLifetime(scope: string | null) {
       active.current = null;
     };
   }, [opening]);
-  function isCurrentPicker() {
+  const isCurrentPicker = useCallback(() => {
     if (opening.scope !== null && active.current === opening) return true;
-    roomScreenLog.info('Ignored stale player picker callback', { scope });
+    roomScreenLog.info('Ignored stale room interaction callback');
     return false;
-  }
+  }, [opening]);
   return { openingKey: opening.run, isCurrentPicker };
 }

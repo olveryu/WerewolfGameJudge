@@ -10,6 +10,8 @@
 /* Centered column; icon and title take the tone ink, the small text stays secondary.
    The icon heads the status group, so it sits as close to the title as the title to its detail. */
 .room-waiting-card {
+  background: var(--surface-panel-texture) var(--color-surface);
+  border-block: var(--border-width) solid var(--color-border-light);
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
@@ -26,25 +28,56 @@
 .room-waiting-card-icon {
   display: grid;
   place-items: center;
+  grid-row: 1 / span 3;
+  inline-size: min(100%, var(--size-avatar-xl));
 }
 
 .room-waiting-card-icon svg {
-  inline-size: var(--size-icon-xl);
-  block-size: var(--size-icon-xl);
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
 }
 
 .room-waiting-card-status {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, var(--size-avatar-xl)) minmax(0, 1fr);
+  text-align: start;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
   gap: var(--space-small);
   align-items: center;
 }
 
+.room-waiting-card-status > :not(.room-waiting-card-icon) {
+  grid-column: 2;
+  justify-self: start;
+}
+
 .room-waiting-card-title {
+  font-family: var(--font-family-print);
   margin: 0;
   font-size: var(--font-title);
   font-weight: var(--weight-bold);
   line-height: var(--line-title);
+}
+
+.room-waiting-card-scroller:has(.room-waiting-card[data-illustrated]) {
+  flex: 1;
+}
+
+.room-waiting-card-scroller:has(.room-waiting-card[data-illustrated]) > * {
+  margin-block: auto;
+  flex: none;
+  box-shadow: var(--surface-drawing-shadow);
+}
+
+.room-waiting-card[data-illustrated] {
+  padding-block-start: 0;
+}
+
+.room-waiting-card[data-illustrated] .room-waiting-card-status {
+  grid-template-columns: var(--size-avatar-md) minmax(0, 1fr);
+  padding-inline: var(--space-small);
 }
 
 .room-waiting-card-detail {
@@ -60,12 +93,13 @@
 }
 
 .room-waiting-card-self {
+  grid-row: 2;
   display: inline-flex;
   gap: var(--space-tight);
   align-items: center;
   margin: 0;
   padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-success-a12);
   color: var(--color-success-text);
   font-size: var(--font-secondary);

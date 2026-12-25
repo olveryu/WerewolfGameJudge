@@ -39,10 +39,10 @@ function ChangelogList() {
         }
         return (
           <section key={version} className="announcement-section">
-            <PlacedHeading className="announcement-section-title">
+            <PlacedHeading className="announcement-section-title ink-underline">
               {announcement.title}
             </PlacedHeading>
-            <ul className="announcement-items">
+            <ul className="ink-ticks" role="list">
               {announcement.items.map((item) => (
                 <li key={item}>{item}</li>
               ))}
@@ -81,7 +81,7 @@ export function AnnouncementModal({
       <Tabs value={activeTab} onValueChange={setActiveTab} lazy>
         <PanelDialogTabBar
           label="公告与反馈"
-          variant="underline"
+          variant="seal"
           layout="scroll"
           items={[
             {

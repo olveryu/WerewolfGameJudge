@@ -99,7 +99,7 @@ describe('__GAME_CAMEL__Review', () => {
     const beforeEnd = [
       lobby,
 //#cap identityViewing
-      drive__GAME_PASCAL__TestCommand(lobby, { type: '__GAME_ID__.roles.assign' }),
+      drive__GAME_PASCAL__TestCommand(lobby, { type: '__GAME_ID__.roles.assign', gameSequence: 0 }),
 //#end
 //#cap sharedSteps
       build__GAME_PASCAL__TestNight(lobby),

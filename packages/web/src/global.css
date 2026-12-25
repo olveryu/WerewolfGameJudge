@@ -2,6 +2,9 @@
 @import './theme/nightArt.css';
 @import './theme/keyframes.css';
 @import './components/press.css';
+@import './components/InkNotes.css';
+/* The splash's refresh key must work before the application module loads. */
+@import './components/Button.css';
 @import './boot/bootSplash.css';
 
 *,
@@ -33,13 +36,13 @@ body,
   isolation: isolate;
 }
 
+:where(h1, h2, h3, h4) {
+  font-family: var(--font-family-print);
+}
+
 body {
-  font-family:
-    system-ui,
-    -apple-system,
-    'PingFang SC',
-    'Microsoft YaHei',
-    sans-serif;
+  font-family: var(--font-family-system);
+  font-synthesis: none;
   font-size: var(--font-body);
   line-height: var(--line-body);
   color: var(--color-text);

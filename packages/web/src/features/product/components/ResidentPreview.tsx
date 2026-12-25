@@ -24,6 +24,8 @@ import { ROOM_ENTRANCE_EFFECT_SCALE } from '@/scene/entrance';
 import { type ResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 
+import { RewardStill, stillRewardOf } from './RewardStill';
+
 /**
  * The page's scene canvas host, laid over the previews' shared positioned container. A host in
  * a dialog takes the canvas over the page's while the dialog is open. Renders nothing while the
@@ -87,7 +89,7 @@ const TILE_CLASS = `resident-tile ${AVATAR_CONCENTRIC_CLASS}`;
 
 /**
  * An avatar tile with its decorations drawn by the room seat scene. Sized by its parent; the
- * decorations mount only while the tile is fully visible and motion is allowed.
+ * animated decorations mount only while fully visible. Reduced motion keeps the static frame.
  */
 export function ResidentAvatarTile({
   userId,
@@ -110,7 +112,14 @@ export function ResidentAvatarTile({
       <span className="resident-tile-stage" data-entrance={hasEntrance}>
         {hasEntrance && <span ref={ghostHostRef} className="resident-tile-ghosts" />}
         <span ref={avatarRef} className="resident-tile-avatar">
-          <Avatar userId={userId} avatarUrl={avatarUrl} size="fill" />
+          {prefersReducedMotion && residents?.frameId != null ? (
+            <RewardStill
+              reward={stillRewardOf('frame', residents.frameId)}
+              frameAvatar={{ userId, avatarUrl }}
+            />
+          ) : (
+            <Avatar userId={userId} avatarUrl={avatarUrl} size="fill" />
+          )}
         </span>
       </span>
       {shownResidents !== null &&

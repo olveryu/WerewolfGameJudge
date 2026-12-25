@@ -1,6 +1,7 @@
 /** 一眼成对 client module, on the shared room infrastructure. */
 import {
   getSpotmatchUserSeat,
+  projectSpotmatchStateForUser,
   SPOTMATCH_CONFIG_SCHEMA,
   SPOTMATCH_STATE_CODEC,
   type SpotmatchCommand,
@@ -9,8 +10,12 @@ import {
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
+import { spotmatchAssistant } from './assistant';
+import { SpotmatchExample } from './components/SpotmatchExample';
 import { spotmatchHome } from './home';
+import { SPOTMATCH_SYMBOLS } from './model/symbols';
 import {
   parseSpotmatchConfigRouteParams,
   spotmatchGameNavigation,
@@ -26,13 +31,16 @@ export const createSpotmatchClientModule = defineClientGameModule<
   SpotmatchCommand
 >({
   gameType: 'spotmatch',
+  assistant: spotmatchAssistant,
   home: spotmatchHome.mode,
-  stateCodec: SPOTMATCH_STATE_CODEC,
+  stateCodec: roomViewDecoder(SPOTMATCH_STATE_CODEC, projectSpotmatchStateForUser),
   navigation: spotmatchGameNavigation,
   RoomScreen: SpotmatchRoomScreen,
   config: (define) =>
     define({
       schema: SPOTMATCH_CONFIG_SCHEMA,
+      roomImages: () => SPOTMATCH_SYMBOLS.map((symbol) => symbol.url),
+      Example: SpotmatchExample,
       parseRouteParams: parseSpotmatchConfigRouteParams,
       readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'spotmatch.config.update', config }),

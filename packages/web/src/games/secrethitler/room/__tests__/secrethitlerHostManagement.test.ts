@@ -1,4 +1,5 @@
 import {
+  projectSecrethitlerStateForUser,
   SECRETHITLER_PHASES,
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
@@ -22,7 +23,7 @@ const denied = { isAllowed: false, reason: null } as const;
 
 function model(state: SecrethitlerState) {
   return createSecrethitlerHostManagement({
-    state,
+    state: projectSecrethitlerStateForUser(state, 'host'),
     submit,
     onMusicSettings: music,
     capabilities: {
@@ -58,7 +59,7 @@ it('dispatches restart only after confirmation', async () => {
     tone: 'danger',
     confirmLabel: '重新开始',
   });
-  expect(restart.confirmation?.body).toContain('不结算完成奖励');
+  expect(restart.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
   pressRoomKey(restart);
   expect(submit).toHaveBeenCalledWith(
     '重新开始',
@@ -77,7 +78,7 @@ it('warns about the settled round and review before restarting an ended game', a
   const restart = model(state).actions.find((action) => action.key === 'restart');
   assertRoomKeyKind(restart, 'ready');
   expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger' });
-  expect(restart.confirmation?.body).toContain('本局已结算');
+  expect(restart.confirmation?.facts).toContainEqual(['结算', '本局已结算，奖励不会撤销。']);
   expect(restart.confirmation?.body).toContain('复盘');
   pressRoomKey(restart);
   expect(submit).toHaveBeenCalledWith(
@@ -103,6 +104,7 @@ it('keeps the blocked start task separate from bulk viewing and removes viewing 
     '标记机器人已查看',
     {
       type: 'secrethitler.bots.markAllBotsViewed',
+      gameSequence: state.gameSequence,
     },
     { actionKey: 'mark-bots-viewed' },
   );
@@ -115,6 +117,7 @@ it('keeps the blocked start task separate from bulk viewing and removes viewing 
   );
   const viewed = sendSecrethitlerSeatCommand(state, 0, {
     type: 'secrethitler.bots.markAllBotsViewed',
+    gameSequence: state.gameSequence,
   });
   expect(model(viewed).actions.some((entry) => entry.key === 'mark-bots-viewed')).toBe(false);
 });

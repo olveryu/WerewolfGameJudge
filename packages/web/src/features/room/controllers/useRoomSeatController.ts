@@ -10,13 +10,14 @@ import {
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
 import type { RoomSeatPendingAction } from '@/features/room/model/RoomSeatConfirmation';
+import { SEAT_ACTION_LABELS } from '@/features/room/model/RoomSeatTap';
 import { REENTER_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import { handleError } from '@/utils/errorPipeline';
 import { translateReasonCode } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
 
-import { RoomOperationConflictError, type RoomOperationInFlight } from './roomOperationConflict';
+import { RoomOperationConflictError } from './roomOperationConflict';
 
 type RoomSeatControllerState =
   | { readonly kind: 'idle' }
@@ -69,21 +70,12 @@ function assertSeat(seat: number): void {
   }
 }
 
-function getActionLabel(action: RoomSeatPendingAction): '入座' | '换座' {
-  switch (action.kind) {
-    case 'take':
-      return '入座';
-    case 'move':
-      return '换座';
-  }
-}
-
 export function useRoomSeatController<TState extends BaseGameState<string>>({
   currentSeat,
   takeSeat,
 }: UseRoomSeatControllerParams<TState>): RoomSeatController {
   const [state, dispatch] = useReducer(transitionRoomSeatController, { kind: 'idle' });
-  const submissionRef = useRef<RoomOperationInFlight | null>(null);
+  const submissionRef = useRef(false);
 
   const requestTakeSeat = useCallback(
     (seat: number) => {
@@ -125,13 +117,13 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
       throw new Error(`Cannot confirm room seat action while controller is ${state.kind}`);
     }
     const action = state.action;
-    const label = getActionLabel(action);
-    if (submissionRef.current !== null) {
-      throw new RoomOperationConflictError(label, submissionRef.current);
+    const label = SEAT_ACTION_LABELS[action.kind];
+    if (submissionRef.current) {
+      throw new RoomOperationConflictError('seat');
     }
 
     const submission = Promise.resolve().then(() => takeSeat(action.toSeat));
-    submissionRef.current = { label, actionKey: action.kind };
+    submissionRef.current = true;
     dispatch({ kind: 'SUBMIT' });
 
     let settled:
@@ -143,7 +135,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
         (error: unknown) => ({ kind: 'error', error }) as const,
       );
     } finally {
-      submissionRef.current = null;
+      submissionRef.current = false;
       dispatch({ kind: 'SETTLE' });
     }
 

@@ -7,9 +7,17 @@
  * user must act on before going on is an alert whose one key is that action (`showActionAlert`:
  * 返回房间, 重新进入, 返回首页).
  */
+import type { ActionDrawing } from '@/components/ActionArt';
 import { toast } from '@/components/AppToaster';
+import type { ReadingFacts } from '@/components/ReadingRows';
 
-import { ACKNOWLEDGE_KEYS, CANCEL_KEY, showAlert, showAlertWithGeneration } from './alert';
+import {
+  ACKNOWLEDGE_KEYS,
+  type AlertConfig,
+  CANCEL_KEY,
+  showAlert,
+  showAlertWithGeneration,
+} from './alert';
 
 /** Error toast titled `title`, with `message` (default 请稍后重试) under it. */
 export function showErrorToast(title: string, message?: string): void {
@@ -38,17 +46,32 @@ export function showActionAlert(title: string, message: string, action: ErrorAle
 /** A single 知道了 key, optionally running `onDismiss` when pressed. */
 export function showDismissAlert(
   title: string,
-  message: string,
+  message:
+    | string
+    | {
+        readonly summary: string;
+        readonly facts?: ReadingFacts;
+        readonly drawing?: ActionDrawing;
+        readonly detail?: AlertConfig['detail'];
+      },
   onDismiss?: () => void,
   onShown?: (generation: number | null) => void,
 ): void {
-  const generation = showAlertWithGeneration(
-    title,
-    message,
+  const keys =
     onDismiss === undefined
       ? ACKNOWLEDGE_KEYS
-      : { kind: 'confirm', confirm: { label: '知道了', onPress: onDismiss } },
-  );
+      : ({ kind: 'confirm', confirm: { label: '知道了', onPress: onDismiss } } as const);
+  const generation =
+    typeof message === 'string'
+      ? showAlertWithGeneration(title, message, keys)
+      : showAlertWithGeneration(
+          title,
+          message.summary,
+          keys,
+          message.facts,
+          message.drawing,
+          message.detail,
+        );
   onShown?.(generation);
 }
 

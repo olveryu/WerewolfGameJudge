@@ -3,11 +3,14 @@
  * 「我的小助手，不需要被限制，永远不会被挤开。我想放哪里就哪里。」). The real overlay and the real
  * action zone render together; nothing but the safe area bounds the bubble.
  */
-import type { AvalonState } from '@game-judge/game-engine/games/avalon/public';
 import {
-  type GameState,
+  type AvalonView,
+  projectAvalonStateForUser,
+} from '@game-judge/game-engine/games/avalon/public';
+import {
   GameStatus,
   type WerewolfPublicCommand,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -18,17 +21,20 @@ import { AssistantOverlay } from '@/features/assistant/components/AssistantOverl
 import { BUBBLE_MARGIN, BUBBLE_SIZE } from '@/features/assistant/model/bubbleLayout';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import { RoomActionZone } from '@/features/room/components/RoomActionZone';
+import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
 import type { RoomActionZoneModel } from '@/features/room/model/RoomActionZone';
 import { avalonAssistant } from '@/games/avalon/assistant/avalonAssistant';
 import { werewolfAssistant } from '@/games/werewolf/assistant/werewolfAssistant';
 import type { RoomLink } from '@/platform/realtime/types';
 import { storage } from '@/platform/storage/localStorage';
+import { openAssistant } from '@/services/assistant/assistantBridge';
 import { readAssistantBubblePosition } from '@/services/assistant/assistantPositionStore';
 import { playAvalonTestGame } from '@/test-utils/avalonState';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { seatSource } from '@/test-utils/roomSeat';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 
 const USER = 'host-1';
 const WIDTH = 390;
@@ -65,36 +71,36 @@ function Zone({ model }: { readonly model: RoomActionZoneModel }) {
   const { zone, pressKey } = useRoomActionZone(model, group);
   return (
     <KeyGroupProvider group={group}>
-      <RoomActionZone zone={zone} onKeyPress={pressKey} placement="dock" />
+      <RoomActionZone seats={seatSource([])} zone={zone} onKeyPress={pressKey} placement="dock" />
     </KeyGroupProvider>
   );
 }
 
 function werewolfSession(roomId: string) {
-  return createFakeRoomLink<GameState, WerewolfPublicCommand>(
-    readyLinkSnapshot<GameState>(testIdentity('werewolf', { userId: USER, roomId }), {
+  return createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+    readyLinkSnapshot<WerewolfView>(testIdentity('werewolf', { userId: USER, roomId }), {
       gameType: 'werewolf',
       revision: 1,
-      state: buildWerewolfTestState({
-        status: GameStatus.Ongoing,
-        templateRoles: ['witch'],
-        roster: { 0: { seat: 0, userId: USER, profile: { displayName: '我' } } },
-        players: { 0: { seat: 0, role: 'witch' } },
-      }),
+      state: buildWerewolfTestView(
+        {
+          status: GameStatus.Ongoing,
+          templateRoles: ['witch'],
+          roster: { 0: { seat: 0, userId: USER, profile: { displayName: '我' } } },
+          players: { 0: { seat: 0, role: 'witch' } },
+        },
+        USER,
+      ),
     }),
   );
 }
 
 function avalonSession() {
-  return createFakeRoomLink<AvalonState, object>(
-    readyLinkSnapshot<AvalonState>(
-      testIdentity('avalon', { userId: USER, roomId: 'room-avalon' }),
-      {
-        gameType: 'avalon',
-        revision: 1,
-        state: playAvalonTestGame(0),
-      },
-    ),
+  return createFakeRoomLink<AvalonView, object>(
+    readyLinkSnapshot<AvalonView>(testIdentity('avalon', { userId: USER, roomId: 'room-avalon' }), {
+      gameType: 'avalon',
+      revision: 1,
+      state: projectAvalonStateForUser(playAvalonTestGame(0), USER),
+    }),
   );
 }
 
@@ -114,7 +120,7 @@ function Room<TState extends BaseGameState<string>>({
       <AssistantOverlay
         gameType={gameType}
         session={session}
-        room={session.getSnapshot()}
+        room={useRoomLinkSnapshot(session)}
         assistant={assistant}
       />
       <Zone model={zone ? ZONE : { kind: 'absent' }} />
@@ -185,7 +191,71 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('keeps the bubble after leaving a seat without carrying the private draft into public chat', async () => {
+  const session = werewolfSession('room-1');
+  render(<Room gameType="werewolf" session={session} assistant={werewolfAssistant} zone={false} />);
+  fireEvent.click(bubble());
+  fireEvent.change(await screen.findByLabelText('输入消息'), { target: { value: '我的私密草稿' } });
+  act(() =>
+    session.publishRoom({
+      gameType: 'werewolf',
+      revision: 2,
+      state: buildWerewolfTestView(
+        {
+          status: GameStatus.Unseated,
+          templateRoles: ['witch'],
+          roster: {},
+          players: {},
+        },
+        USER,
+      ),
+    }),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(bubble());
+  expect(await screen.findByText('本局角色技能介绍？')).toBeVisible();
+  expect(screen.getByLabelText('输入消息')).toHaveValue('');
+});
+
+it('refreshes an open assistant when nomination becomes voting without clearing the draft', async () => {
+  const session = avalonSession();
+  render(<Room gameType="avalon" session={session} assistant={avalonAssistant} zone={false} />);
+  fireEvent.click(bubble());
+  expect(await screen.findByText('队长该怎么组队？')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('输入消息'), { target: { value: '这队怎么看' } });
+  act(() =>
+    session.publishRoom({
+      gameType: 'avalon',
+      revision: 2,
+      state: projectAvalonStateForUser(playAvalonTestGame(0, 0, 'vote'), USER),
+    }),
+  );
+  expect(await screen.findByText('该投赞成还是反对？')).toBeVisible();
+  expect(screen.queryByText('队长该怎么组队？')).toBeNull();
+  expect(screen.getByRole('log')).toHaveTextContent('提案投票中');
+  expect(screen.getByLabelText('输入消息')).toHaveValue('这队怎么看');
+});
+
 describe('assistant bubble position', () => {
+  it('can hide, reopen from the room menu and restore the seal without dragging', async () => {
+    const first = renderWerewolf(false);
+    fireEvent.keyDown(bubble(), { key: 'ArrowDown' });
+    expect(placed().y).toBeGreaterThan(DEFAULT_SPOT.y);
+    fireEvent.click(bubble());
+    fireEvent.click(await screen.findByRole('button', { name: '悬浮按钮设置' }));
+    fireEvent.click(await screen.findByRole('button', { name: '隐藏' }));
+    first.unmount();
+    renderWerewolf(false, 'room-2');
+    expect(screen.queryByRole('button', { name: '小助手' })).toBeNull();
+    act(() => openAssistant('werewolf'));
+    fireEvent.click(await screen.findByRole('button', { name: '悬浮按钮设置' }));
+    fireEvent.click(await screen.findByRole('button', { name: '移到左侧' }));
+    expect(placed().x).toBe(BUBBLE_MARGIN);
+    fireEvent.click(screen.getByRole('button', { name: '复位' }));
+    expect(placed()).toEqual(DEFAULT_SPOT);
+    expect(readAssistantBubblePosition(USER).position).toBeNull();
+  });
+
   it('1. stays put when the action zone appears under it', () => {
     const view = renderWerewolf(false);
     expect(placed()).toEqual(DEFAULT_SPOT);
@@ -243,6 +313,7 @@ describe('assistant bubble position', () => {
     renderWerewolf(false);
     fireEvent.click(bubble());
     await screen.findByRole('dialog', { name: '狼人杀助手' });
+    expect(screen.getByRole('log')).toHaveTextContent('夜晚');
     // A soft keyboard opens only for a focused text field.
     act(() => screen.getByLabelText('输入消息').focus());
 
@@ -303,7 +374,7 @@ describe('assistant bubble position', () => {
     const start = placed();
     expect(start).toEqual({
       x: WIDTH - 48 - BUBBLE_SIZE - BUBBLE_MARGIN,
-      y: HEIGHT - BUBBLE_SIZE - BUBBLE_MARGIN,
+      y: DEFAULT_SPOT.y,
     });
 
     drag({ x: start.x + 10, y: start.y + 10 }, { x: -200, y: start.y + 10 });

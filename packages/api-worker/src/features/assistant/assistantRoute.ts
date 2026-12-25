@@ -19,6 +19,7 @@ import {
   getAssistantRoutePath,
 } from '@game-judge/game-engine/platform/assistant';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { Hono } from 'hono';
 import type { z } from 'zod';
 
@@ -40,6 +41,13 @@ const GEMINI_TEMPERATURE = 0.7;
 
 /** Reply budget for a free chat ask; a game's longer asks set their own in `buildTurn`. */
 export const ASSISTANT_CHAT_MAX_TOKENS = 2048;
+
+/** A viewer without a seat has no identity, even if they host the room. */
+export function assistantViewerLine(seat: number | null): string {
+  return seat === null
+    ? '- 未入座，仅根据规则和公开局面回答，不要假定提问者的座位、身份或私密信息。'
+    : `- 我的座位: ${formatSeat(seat)}`;
+}
 
 /** The one failure body an assistant route answers with (besides the platform's 401/400/404). */
 function failureBody(reason: AssistantFailureReason) {

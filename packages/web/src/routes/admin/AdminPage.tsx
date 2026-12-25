@@ -1,6 +1,7 @@
 /** Password-gated layout for the independent admin workspace. */
 import './admin.css';
 import './AdminPage.css';
+import '@/components/PaperboardPanel.css';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -8,6 +9,7 @@ import { useLocation, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PlacedHeading } from '@/components/SectionHeading';
@@ -22,7 +24,6 @@ import {
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
-import IconLockClosedOutline from '~icons/ion/lock-closed-outline';
 
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { AdminShell } from './AdminShell';
@@ -109,10 +110,10 @@ export function AdminPage() {
           <ScreenHeader title="管理后台" onBack={goBack} tone="admin" />
           <KeyGroupProvider group={keys}>
             <main className="admin-login" data-testid={TESTIDS.adminLoginScreen}>
-              <form className="admin-login-panel" onSubmit={keys.form(loginKey).onSubmit}>
-                <div className="admin-brand-mark">
-                  <IconLockClosedOutline aria-hidden />
-                </div>
+              <form className="ink-card admin-login-panel" onSubmit={keys.form(loginKey).onSubmit}>
+                <span className="admin-login-lock">
+                  <InkIcon name="lock" />
+                </span>
                 <PlacedHeading className="admin-page-title">进入管理后台</PlacedHeading>
                 <p className="admin-muted">数据、运营与运行状况，尽在一个工作台。</p>
                 {localMockMode && (

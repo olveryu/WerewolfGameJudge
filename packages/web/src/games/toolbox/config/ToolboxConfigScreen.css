@@ -1,4 +1,5 @@
 .toolbox-config {
+  container: tool-cards / inline-size;
   display: grid;
   gap: var(--space-large);
   min-width: 0;
@@ -9,26 +10,58 @@
   gap: var(--space-small);
   min-width: 0;
   margin: 0;
-  padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  padding: 0;
+  border: none;
 }
 
 .toolbox-tool-options legend {
-  padding: 0 var(--space-tight);
+  padding: 0 0 var(--space-medium);
+  font-size: var(--font-title);
   font-weight: var(--weight-semibold);
 }
 
 .toolbox-tool-option {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--size-avatar-lg) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-medium);
   min-height: var(--size-button-lg);
   padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-control);
-  background: var(--color-background);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--color-surface);
+  background-image: var(--surface-card-texture);
+  box-shadow: var(--surface-card-shadow);
   cursor: pointer;
+}
+
+.toolbox-tool-option > span {
+  grid-area: 1 / 2;
+}
+
+.toolbox-tool-option > svg {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+
+.toolbox-tool-option:has(:checked) {
+  border-color: var(--color-seal);
+}
+
+.toolbox-tool-option:has(:disabled) {
+  cursor: default;
+}
+
+/* Give each tool its own column only when both descriptions fit beside the drawings. */
+@container tool-cards (width >= 38rem) {
+  .toolbox-tool-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.toolbox-tool-option strong,
+.toolbox-identity-entry strong {
+  font-size: var(--font-subtitle);
 }
 
 .toolbox-tool-option strong,
@@ -49,12 +82,20 @@
   gap: var(--space-medium);
   min-height: var(--size-button-lg);
   padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-control);
-  background: var(--color-background);
+  position: relative;
+  background: var(--color-surface);
   color: var(--color-text);
   text-align: start;
   min-width: 0;
+}
+
+.toolbox-identity-entry::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-text-secondary);
+  mask: var(--ink-frame);
+  pointer-events: none;
 }
 
 :is(:disabled, [aria-busy='true'][aria-disabled='true']) > .toolbox-identity-entry {

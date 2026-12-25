@@ -13,11 +13,29 @@
  *   node scripts/e2e-visual.mjs --update   rewrite the baselines
  * Any further arguments are passed to `playwright test`.
  */
+import { execFileSync } from 'node:child_process';
+
 import { runPlaywrightInImage } from './lib/playwrightImage.mjs';
 
 const args = process.argv.slice(2);
 const update = args.includes('--update');
 const passThrough = args.filter((arg) => arg !== '--update');
+
+// Avoid running Vite's dependency scanner over Docker Desktop's shared filesystem.
+// Serve the same cross-origin build as the visual workflow, not a previous local dist.
+if (process.platform === 'darwin' && !process.env.CI) {
+  const port = process.env.E2E_ASSET_ORIGIN_PORT ?? '8082';
+  execFileSync('pnpm', ['--filter', '@game-judge/web', 'run', 'build'], {
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      WEB_ASSET_BASE: `http://127.0.0.1:${port}/`,
+      VITE_CF_API_URL: 'http://127.0.0.1:8787',
+      VITE_SENTRY_DSN: '',
+    },
+  });
+  process.env.E2E_ASSET_ORIGIN_PORT = port;
+}
 
 process.exit(
   runPlaywrightInImage({

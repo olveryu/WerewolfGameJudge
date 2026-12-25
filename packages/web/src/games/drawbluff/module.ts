@@ -1,16 +1,19 @@
 /** 画里有话 client module, on the shared room infrastructure. */
 import {
   DRAWBLUFF_CONFIG_SCHEMA,
-  DRAWBLUFF_VIEW_CODEC,
+  DRAWBLUFF_STATE_CODEC,
   type DrawbluffCommand,
   type DrawbluffView,
   getDrawbluffUserSeat,
+  projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
+import { drawbluffAssistant } from './assistant';
 import { drawbluffHome } from './home';
 import {
   drawbluffGameNavigation,
@@ -27,6 +30,8 @@ export const defineDrawbluffConfig = (
 ) =>
   define({
     schema: DRAWBLUFF_CONFIG_SCHEMA,
+    roomImages: null,
+    flow: DRAWBLUFF_RULES.quickStart.flow,
     parseRouteParams: parseDrawbluffConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
     buildUpdateCommand: (config) => ({ type: 'drawbluff.config.update', config }),
@@ -40,8 +45,9 @@ export const createDrawbluffClientModule = defineClientGameModule<
   DrawbluffCommand
 >({
   gameType: 'drawbluff',
+  assistant: drawbluffAssistant,
   home: drawbluffHome.mode,
-  stateCodec: DRAWBLUFF_VIEW_CODEC,
+  stateCodec: roomViewDecoder(DRAWBLUFF_STATE_CODEC, projectDrawbluffStateForUser),
   navigation: drawbluffGameNavigation,
   RoomScreen: DrawbluffRoomScreen,
   config: defineDrawbluffConfig,

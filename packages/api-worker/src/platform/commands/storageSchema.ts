@@ -75,7 +75,18 @@ interface TableNameRow extends Record<string, SqlStorageValue> {
   readonly name: SqlStorageValue;
 }
 
-export type RoomStorageInitialization = 'created' | 'current' | 'discarded';
+export type RoomStorageInitialization = 'created' | 'current' | 'discarded' | 'retired';
+
+// Pre-cutover rooms have the same SQLite columns but no format marker.
+const FORMAT_KEY = 'room.format';
+const ROOM_FORMAT = 1;
+
+function createCurrentStorage(storage: DurableObjectStorage): void {
+  storage.transactionSync(() => {
+    createSchema(storage.sql);
+    storage.kv.put(FORMAT_KEY, ROOM_FORMAT);
+  });
+}
 
 function readColumnNames(sql: SqlStorage, table: string): string[] {
   return sql
@@ -204,14 +215,17 @@ export async function initializeRoomStorage(
   const sql = storage.sql;
   const tableNames = readUserTableNames(sql);
   if (tableNames.length === 0) {
-    storage.transactionSync(() => createSchema(sql));
+    createCurrentStorage(storage);
     return 'created';
   }
 
   if (isCurrentSchema(sql)) {
+    const format = storage.kv.get(FORMAT_KEY);
+    if (format === undefined) return 'retired';
+    if (format !== ROOM_FORMAT) throw new Error('Unsupported room format marker');
     return 'current';
   }
   await storage.deleteAll();
-  storage.transactionSync(() => createSchema(sql));
+  createCurrentStorage(storage);
   return 'discarded';
 }

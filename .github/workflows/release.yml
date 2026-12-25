@@ -1,4 +1,4 @@
-name: Release
+name: GitHub Release · tag notes only
 
 on:
   push:
@@ -22,22 +22,26 @@ jobs:
       - name: Get previous tag
         id: prev
         run: |
-          PREV=$(git describe --tags --abbrev=0 "${{ github.ref_name }}^" 2>/dev/null || echo "")
+          PREV=$(git describe --tags --abbrev=0 "${GITHUB_SHA}^" 2>/dev/null || echo "")
           echo "tag=$PREV" >> "$GITHUB_OUTPUT"
 
       - name: Generate release notes
-        id: notes
+        env:
+          PREV: ${{ steps.prev.outputs.tag }}
         run: |
-          if [ -n "${{ steps.prev.outputs.tag }}" ]; then
-            NOTES=$(git log --format='- %s' "${{ steps.prev.outputs.tag }}..${{ github.ref_name }}" | grep -v '^- release:')
+          if [ -n "$PREV" ]; then
+            NOTES=$(git log --format='- %s' "refs/tags/$PREV..$GITHUB_SHA" | sed '/^- release:/d')
           else
             NOTES="- Initial release"
           fi
-          # Write to file to handle multiline
-          echo "$NOTES" > /tmp/release-notes.md
+          {
+            echo '> This tag records a source release, not a live deployment. Check [CI · Main](https://github.com/${{ github.repository }}/actions/workflows/ci.yml) for deployment status. WeChat publication is manual.'
+            echo
+            echo "$NOTES"
+          } > release-notes.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2.6.2
         with:
-          body_path: /tmp/release-notes.md
+          body_path: release-notes.md
           generate_release_notes: false

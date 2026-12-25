@@ -2,14 +2,17 @@ import './RoomRanking.css';
 
 import type { ReactNode } from 'react';
 
+import cup from '@/assets/journal/cup.svg';
+import medal from '@/assets/journal/medal.webp';
+import sky from '@/assets/journal/sky.webp';
 import { Avatar } from '@/components/avatar/Avatar';
-import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Badge } from '@/components/Badge';
+import { InkWash } from '@/components/InkWash';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { TESTIDS } from '@/testids';
-import IconTrophy from '~icons/ion/trophy';
 
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
+import { RankingHeading } from './RankingHeading';
 
 interface RoomRankingRowBase {
   readonly seat: number;
@@ -34,6 +37,8 @@ export interface RoomRankingRoundRow extends RoomRankingRowBase {
 /** Standings and final ranking: one value the game formats (「1040 分」「剩余 3 张」). */
 export interface RoomRankingRow extends RoomRankingRowBase {
   readonly value: string;
+  /** Comparable points only; penalties and remaining cards have no score bar. */
+  readonly points?: number;
   readonly delta?: never;
   readonly total?: never;
 }
@@ -56,6 +61,7 @@ type RoomRankingProps =
 interface RankingStrip {
   readonly row: RoomRankingRowBase;
   readonly numbers: ReactNode;
+  readonly share?: number;
 }
 
 function fail(kind: RoomRankingProps['kind'], problem: string): never {
@@ -78,7 +84,17 @@ function assertRankingContract(props: RoomRankingProps): void {
   if (first !== undefined && first.rank !== 1) {
     fail(props.kind, `rank ${first.rank} at seat ${first.seat} breaks order`);
   }
-  if (props.kind === 'round') {
+  if (props.kind !== 'round') {
+    const top = props.rows[0]?.points;
+    for (const { points, seat } of props.rows) {
+      if (
+        points !== undefined &&
+        (!Number.isFinite(points) || points < 0 || top === undefined || points > top)
+      ) {
+        fail(props.kind, `seat ${seat} points ${points} outside 0..${top}`);
+      }
+    }
+  } else {
     for (const row of props.rows) {
       if (row.delta < 0 || row.total < row.delta) {
         fail(props.kind, `seat ${row.seat} delta ${row.delta} total ${row.total}`);
@@ -95,7 +111,7 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
       return props.rows.map((row) => ({
         row,
         numbers: (
-          <>
+          <span className="room-ranking-scores">
             <span className="room-ranking-delta" data-zero={row.delta === 0 || undefined}>
               <span className="visually-hidden">{deltaName}</span>+{row.delta}
             </span>
@@ -103,16 +119,28 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
               <span className="visually-hidden">{totalName}</span>
               {row.total}
             </span>
-          </>
+          </span>
         ),
       }));
     }
     case 'standings':
-    case 'final':
+    case 'final': {
+      const top = props.rows[0]?.points;
       return props.rows.map((row) => ({
         row,
-        numbers: <span className="room-ranking-value">{row.value}</span>,
+        share:
+          top !== undefined && top > 0 && row.points !== undefined && row.points > 0
+            ? row.points / top
+            : undefined,
+        numbers: (
+          <span className="room-ranking-value">
+            {props.kind === 'final' && row.points !== undefined
+              ? `${row.points.toLocaleString('zh-CN')} 分`
+              : row.value}
+          </span>
+        ),
       }));
+    }
   }
 }
 
@@ -124,25 +152,16 @@ function RankingAvatar({
   readonly look: 'row' | 'champion';
 }) {
   return (
-    // The champion's ring follows the avatar's corners, so its host is a concentric box.
-    <span
-      className={
-        look === 'champion'
-          ? `room-ranking-avatar ${AVATAR_CONCENTRIC_CLASS}`
-          : 'room-ranking-avatar'
-      }
-      data-look={look}
-      aria-hidden="true"
-    >
+    <span className="room-ranking-avatar" data-look={look} aria-hidden="true">
       <Avatar userId={avatar.seed} avatarUrl={avatar.url} size="fill" />
     </span>
   );
 }
 
 /**
- * Every first place of a final ranking in one banner: their avatars side by side under one
+ * Every first place of a final ranking in one banner: their avatars beside one
  * trophy, 「并列第 1」 when more than one, their names, the shared value and, for a lone winner,
- * the game's detail line. The viewer is not marked here: the banner names every champion.
+ * the game's detail line.
  */
 function ChampionBanner({ champions }: { readonly champions: readonly RankingStrip[] }) {
   const [lead] = champions;
@@ -150,31 +169,30 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
   const isTie = champions.length > 1;
   return (
     <div
-      className="room-ranking-champion"
+      className="room-ranking-champion ink-scene"
       role="group"
       aria-label="冠军"
+      data-tie={isTie || undefined}
       data-testid={TESTIDS.roomRankingChampion}
     >
+      <InkWash src={sky} className="ink-landscape" />
       <span className="room-ranking-champion-faces">
         {champions.map(({ row }) => (
           <RankingAvatar key={row.seat} avatar={row.avatar} look="champion" />
         ))}
-        <span className="room-ranking-champion-cup" aria-hidden="true">
-          <IconTrophy />
-        </span>
       </span>
       <span className="room-ranking-champion-text">
         <span className="visually-hidden">第 1 名</span>
         <span className="room-ranking-champion-label">
-          冠军
-          {isTie && (
+          <span className="room-ranking-stamp">{isTie ? '并列第 1' : '冠军'}</span>
+          <span className="room-ranking-champion-name">
+            {champions.map(({ row }) => row.displayName).join('、')}
+          </span>
+          {champions.some(({ row }) => row.isSelf) && (
             <Badge tone="inverse" size="xs">
-              并列第 1
+              你
             </Badge>
           )}
-        </span>
-        <span className="room-ranking-champion-name">
-          {champions.map(({ row }) => row.displayName).join('、')}
         </span>
         {lead.numbers}
         {!isTie && lead.row.detail !== undefined && (
@@ -184,6 +202,7 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
           </span>
         )}
       </span>
+      <InkWash src={cup} className="room-ranking-champion-cup" />
     </div>
   );
 }
@@ -193,7 +212,7 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
  * round's points and the running total in two named columns), the standings (one value column)
  * or the final ranking (every first place in one champion banner above the rest, unless everyone
  * ties for first). Each player is a strip: rank, avatar, name with its tag and 「你」, the game's
- * detail line, then the numbers; first place is tinted and outlined, the viewer outlined. The
+ * detail line, then the numbers; first place is tinted, the viewer marked in the margin. The
  * title is a `PlacedHeading`, so its level comes from where the ranking is placed.
  */
 export function RoomRanking(props: RoomRankingProps) {
@@ -206,18 +225,22 @@ export function RoomRanking(props: RoomRankingProps) {
     <section className="room-ranking" data-kind={props.kind}>
       {hasChampion && <ChampionBanner champions={champions} />}
       <div className="room-ranking-board">
-        <div className="room-ranking-head">
-          <PlacedHeading className="room-ranking-title">{props.title}</PlacedHeading>
-          {props.kind === 'round' && (
-            <span className="room-ranking-columns" aria-hidden="true">
-              <span>{props.columns[0]}</span>
-              <span className="room-ranking-column-total">{props.columns[1]}</span>
-            </span>
-          )}
-        </div>
+        {props.kind === 'final' ? (
+          <RankingHeading art={medal} title={props.title} />
+        ) : (
+          <div className="room-ranking-head">
+            <PlacedHeading className="room-ranking-title">{props.title}</PlacedHeading>
+            {props.kind === 'round' && (
+              <span className="room-ranking-columns" aria-hidden="true">
+                <span>{props.columns[0]}</span>
+                <span className="room-ranking-column-total">{props.columns[1]}</span>
+              </span>
+            )}
+          </div>
+        )}
         {/* role="list": WebKit drops list semantics from a list styled without markers; a screen reader then cannot count the ranks. */}
         <ol className="room-ranking-list" role="list">
-          {listed.map(({ row, numbers }) => (
+          {listed.map(({ row, numbers, share }) => (
             <li
               key={row.seat}
               className="room-ranking-row"
@@ -242,7 +265,8 @@ export function RoomRanking(props: RoomRankingProps) {
                       {row.tag}
                     </Badge>
                   )}
-                  {row.isSelf && (
+                  {row.isSelf && props.kind === 'final' && <span className="ink-circle">你</span>}
+                  {row.isSelf && props.kind !== 'final' && (
                     <Badge tone="self" size="xs">
                       你
                     </Badge>
@@ -253,6 +277,13 @@ export function RoomRanking(props: RoomRankingProps) {
                 )}
               </span>
               {numbers}
+              {share !== undefined && (
+                <span
+                  className="room-ranking-bar"
+                  aria-hidden
+                  style={{ '--rank-share': `${share * 100}%` }}
+                />
+              )}
             </li>
           ))}
         </ol>

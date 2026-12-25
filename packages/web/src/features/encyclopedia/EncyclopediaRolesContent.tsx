@@ -1,14 +1,15 @@
 /**
  * Shared encyclopedia "roles" segment: the faction drop-down, the ability tag filter (when the
- * source has a `tagCatalog`), search, the two-column role grid and the role detail sheet. The
+ * source has a `tagCatalog`), search, the responsive role grid and the role detail sheet. The
  * shell's binding owns the state and passes it in.
  */
 import './Encyclopedia.css';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
-import { SectionHeading } from '@/components/SectionHeading';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { LabeledSelect } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -19,7 +20,6 @@ import {
   RoleIntroDialog,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { TESTIDS } from '@/testids';
-import IconSearch from '~icons/ion/search';
 
 import { EncyclopediaRoleListItem } from './EncyclopediaRoleListItem';
 import type { EncyclopediaRoleEntry, EncyclopediaRoleSource } from './encyclopediaSource';
@@ -127,7 +127,9 @@ export function EncyclopediaRolesContent({
           {state.sections.map((section) => (
             <section key={section.key}>
               <div className="encyclopedia-section-head">
-                <SectionHeading tier="group">{section.title}</SectionHeading>
+                <PlacedHeading className="ink-section-title encyclopedia-section-title">
+                  {section.title}
+                </PlacedHeading>
               </div>
               <div className="encyclopedia-grid">
                 {section.entries.map((entry) => (
@@ -143,7 +145,7 @@ export function EncyclopediaRolesContent({
         </div>
       ) : (
         <div className="encyclopedia-empty">
-          <IconSearch className="encyclopedia-empty-icon" aria-hidden />
+          <InkIcon name="book" className="ink-empty-mark" />
           <p className="encyclopedia-empty-text">没有找到匹配的角色</p>
           <p className="encyclopedia-empty-hint">试试调整筛选条件</p>
         </div>
@@ -162,7 +164,7 @@ export function EncyclopediaRolesContent({
   );
 }
 
-function textDetail(label: string, value: string): RevealTextDetail {
+function textDetail(label: string, value: RevealTextDetail['value']): RevealTextDetail {
   return { kind: 'text', label, value, valueTestId: null, emphasis: 'plain' };
 }
 
@@ -172,7 +174,14 @@ function entryDetails(entry: EncyclopediaRoleEntry): readonly RevealTextDetail[]
   return [
     textDetail('阵营', entry.factionLabel),
     ...(entry.subtitle === undefined ? [] : [textDetail('英文名', entry.subtitle)]),
-    ...(tags.length === 0 ? [] : [textDetail('能力', tags.map((tag) => tag.label).join(' · '))]),
+    ...(tags.length === 0
+      ? []
+      : [
+          textDetail(
+            '能力',
+            tags.map((tag) => tag.label),
+          ),
+        ]),
   ];
 }
 

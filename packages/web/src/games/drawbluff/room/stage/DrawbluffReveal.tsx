@@ -1,5 +1,7 @@
+import { DRAWBLUFF_POINTS } from '@game-judge/game-engine/games/drawbluff/public';
 import type { ReactNode } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
 import type { KeySpec } from '@/components/keyPress';
@@ -10,7 +12,6 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
 import { TESTIDS } from '@/testids';
-import IconSparkles from '~icons/ion/sparkles';
 
 import type { DrawbluffReactionScene } from './DrawbluffArtworkCard';
 import { DrawbluffPersonTag } from './DrawbluffPersonTag';
@@ -44,14 +45,16 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
   return (
     <RoomTaskFrame
       gameType="drawbluff"
-      header={<RoomTaskHeading icon={<IconSparkles />} title="答案揭晓" />}
+      header={<RoomTaskHeading icon={<ActionArt name="eye" />} title="答案揭晓" />}
       inset="wide"
       testId={TESTIDS.drawbluffReveal}
       footer={
         props.nextPress === null ? (
           <RoomViewerNotice testId={TESTIDS.drawbluffViewerNotice}>等待房主继续</RoomViewerNotice>
         ) : (
-          <Button {...props.nextPress}>继续</Button>
+          <Button data-testid={TESTIDS.drawbluffNext} {...props.nextPress}>
+            继续
+          </Button>
         )
       }
     >
@@ -98,7 +101,7 @@ function People({ people }: { readonly people: readonly DrawbluffPerson[] }) {
 }
 
 /**
- * The fakes: each picked fake a paper slip, its author a red stamp on the top edge, the answer,
+ * The fakes: each picked fake a paper slip with the answer, author and points earned,
  * then 骗到 and whom it fooled as name tags (wrapping in their own column); then the unpicked ones
  * in one dashed box, one per line with the author, folded when many.
  */
@@ -114,10 +117,15 @@ function FakeAnswers({
     <ul className="drawbluff-fake-list" role="list" aria-label="假答案">
       {picked.map((fake) => (
         <li key={fake.id} className="drawbluff-fake-row">
-          <span className="drawbluff-liar-stamp">
-            <DrawbluffPersonTag person={fake.author} />
+          <span className="drawbluff-fake-text">
+            <span className="drawbluff-verb">假答案</span>
+            <span>{fake.text}</span>
           </span>
-          <span className="drawbluff-fake-text">{fake.text}</span>
+          <span className="drawbluff-fake-people">
+            <span className="drawbluff-verb">作者</span>
+            <DrawbluffPersonTag person={fake.author} />
+            <strong>每票 +{DRAWBLUFF_POINTS.bluff}</strong>
+          </span>
           <span className="drawbluff-fake-people">
             <span className="drawbluff-verb">骗到</span>
             <span className="drawbluff-fooled">

@@ -102,7 +102,7 @@ export type RoomReviewSharing =
 export interface RoomReviewDocument {
   /** 本局标识；进导出缓存作用域，换局即变，打开着的对话框随之关闭。 */
   readonly roundKey: string;
-  readonly kicker: string; // 页眉：「🌙 第一夜 · 夜报」「🏰 第 3 局 · 终局」
+  readonly kicker: string; // 页眉：「第一夜 · 夜报」「第 3 局 · 终局」
   readonly fileStem: string; // `${gameType}-${roomCode}-${roundTag}`；无局号的游戏省略 roundTag；多页追加 `-p<n>`
   readonly footer: string; // REVIEW_GENERATED_FOOTER，或游戏自己的声明（狼人杀）
   readonly pages: readonly RoomReviewPage[];
@@ -147,17 +147,23 @@ export type ReviewInline =
 | `paragraph`  | 正文                                                           | `caption \| null`（印在正文上方的标签，如「第 2 棒 · 小明」）、`text`、`isMissing`                                                                         |
 | `image`      | 画作                                                           | `assetId`、`caption`（印在图上方）、`aspectRatio`、`load(signal) → { kind: 'loaded', dataUri } \| { kind: 'unavailable', message }`；reject 为可重试的失败 |
 
+`presentation: 'journal'` 在面板和分享图上共用插画、战果、名册。`trail` 按轮展示结果，`encounter` 对照两席身份与结论；`groups` 可展示提案、票数和独立的匿名任务牌，`timeline` 支持传递关系及逐列比较卡。
+
+- 阿瓦隆的投票和任务弹窗共用 `AvalonStageTeam`，分别读取提案和已通过的队伍。湖仙记录与复盘共用 `JournalTransfer`：两端为原持有人、新持有人的公开头像、座号和昵称，中间只画一次查验与移交。完成移交后才展示目标；对局记录底部只显示保密提示，终局复盘才传入并显示阵营。
+- 狼人杀警长详情和复盘共用 `RoomTallyBar`。分母为候选人得票总和，弃票另列；尚未结束的投票不显示票型。
+- 解码战分队和复盘头像沿用座位的真人、机器人映射。`facts.layout` 按队分行显示编号词签。实时揭晓只比较双方都已公开的数字；笔记和复盘按相同的线索顺序比较，只读已结算历史，首轮不生成拦截行。加赛按房主判定展示，不以文字相等替代判定。
+
 块词汇封闭：渲染器 `switch (block.kind)` 穷举。表达不了的内容先扩词汇（§11 记录了实施中的扩展），不给游戏留 JSX 逃生口。
 
 ### 4.3 渲染器与报告主题（平台实现）
 
-| 模块                    | 职责                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reportTheme.ts`        | 报告配色（`@/theme` 的 `REPORT_COLORS` 语义槽位，平面色，分带拼接不允许渐变）、`ReviewTone` → 徽章 / 标签 / 色轨色、徽章尺寸、单页上限 `REVIEW_PAGE_MAX_HEIGHT` = `SEGMENTED_CAPTURE_BAND_HEIGHT_PX × 8`                                                                                                                                                                                                                                                            |
-| `ReviewDocumentView`    | `({ document, pageIndex, mode: 'screen' })` 或 `({ …, mode: 'export', shareTitle })`。`export` 只多出页眉分享标题、多页的「页签 · n/N」与圆角；其余像素两种模式相同                                                                                                                                                                                                                                                                                                 |
-| `ReviewBlockView`       | 每种块一个子组件（hero / timeline / groups / roster / scoreboard / image），共享原子 `SeatMedal`、`ReviewTag`（`ReviewAtoms.tsx`）                                                                                                                                                                                                                                                                                                                                  |
-| `ReviewImageBlock`      | 用 `block.load` 取图：加载中占位；`unavailable` 印游戏给的说明，不阻塞导出；失败「加载失败 · 点击重试」。结果缓存在 `reviewAssetStore`（对话框与导出舞台共用），导出时向 `ReviewExportGate` 登记就绪 / 失败                                                                                                                                                                                                                                                         |
-| `paginateReviewFlow.ts` | 长内容分页：游戏声明「必须同页」的组（一棒的标签与内容），平台按渲染 token 估高装页——文字按最窄页（每字一个全角）估，画作按最宽页（`PANEL_DIALOG_MAX_WIDTH`，600px 断点下贴底抽屉最宽 599px）估，估值总是偏高；预算 4000 让整页仍在 WebKit 画布面积（约 1677 万像素）内：3× 密度的 WebKit 设备（iPhone）页宽 ≤ 440px，441–599px 宽的页只出现在 2× 设备（iPad 分屏、iPhone SE 横屏）。超长单元续页 key 为 `${key}:part-n`、`label` 追加「（m/n）」，首页沿用单元 key |
+| 模块                    | 职责                                                                                                                                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `reportTheme.ts`        | 报告配色（`@/theme` 的 `REPORT_COLORS` 语义槽位，平面色，分带拼接不允许渐变）、`ReviewTone` → 徽章 / 标签 / 色轨色、徽章尺寸、单页上限 `REVIEW_PAGE_MAX_HEIGHT` = `SEGMENTED_CAPTURE_BAND_HEIGHT_PX × 8`                                                                                         |
+| `ReviewDocumentView`    | 两种模式共享内容。屏幕跟随用户字号；导出增加页眉、页签、边框和圆角，正文、题注和留白采用分页器的 `reviewPrintStyle`，不改变屏幕阅读字号。                                                                                                                                                        |
+| `ReviewBlockView`       | 每种块一个子组件（hero / timeline / groups / roster / scoreboard / image），共享原子 `SeatMedal`、`ReviewTag`（`ReviewAtoms.tsx`）                                                                                                                                                               |
+| `ReviewImageBlock`      | 用 `block.load` 取图：加载中占位；`unavailable` 印游戏给的说明，不阻塞导出；失败「加载失败 · 点击重试」。结果缓存在 `reviewAssetStore`（对话框与导出舞台共用），导出时向 `ReviewExportGate` 登记就绪 / 失败                                                                                      |
+| `paginateReviewFlow.ts` | 游戏声明必须同页的组。平台扣除两侧边框和内边距后，按最窄页估算文字（每字一个全角）、按最宽页 `PANEL_DIALOG_MAX_WIDTH` 估算画作。正文预算 4000 CSS 像素，为移动 WebKit 画布和页眉页脚留余量；导出仍校验实际高度。超长单元续页 key 为 `${key}:part-n`、`label` 追加「（m/n）」，首页沿用单元 key。 |
 
 ### 4.4 导出控制器（平台实现）
 
@@ -166,7 +172,7 @@ export type ReviewInline =
 | 能力     | 规则                                                                                                                                                                                   |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 缓存     | 每页一张 PNG；作用域键 `canonicalJson({ roomId, userId, pageWidth, shareTitle, document: serializeReviewDocument(document) })`，`image.load` 以 `assetId` 代入；任一变化即新的空作用域 |
-| 页宽     | 导出页宽 = 对话框页宽 `resolvePanelDialogWidth(windowWidth)`（600px 以下为整窗宽、即底部抽屉宽；以上为窗宽 94%，上限 440），所见即所得                                                 |
+| 页宽     | 屏幕面板由 CSS 填满可用空间。仅导出用 `resolvePanelDialogWidth(windowWidth)` 取像素宽度：600px 以下与底部抽屉同宽，否则与居中卡共用 `PANEL_CARD_MAX_WIDTH` 上限。                      |
 | 并发     | 每个作用域同时只有一个截图任务；后来者加入，任务结束后补截仍缺的页                                                                                                                     |
 | 就绪闸门 | 导出舞台挂载请求的页面：全部量到高度、全部图片就绪（或 `unavailable`）后再等两帧才截图；任一图片失败 → 拒绝本次请求，等读者在复盘里重试                                                |
 | 截图选择 | 小程序：每页 `captureElementSegmentedPngBase64` 分带；其余：每页 `captureElementPngBase64` 整图。这是唯一的平台分支                                                                    |
@@ -202,24 +208,24 @@ export type ReviewInline =
 
 ### 5.1 狼人杀 `werewolf`
 
-- **事实来源**：引擎投影 `getWerewolfNightReview(state)`（#362 / #364 后的夜报数据，含警长竞选记录）→ `toWerewolfReviewDocument({ review, roomCode, gameSequence })`。
-- **可用条件**：`GameStatus.Day | Ended`。Day 时房主与旁观者可读；入座玩家须在 `nightReviewAllowedSeats` 内，否则 `notPermitted`「房主尚未向你开放复盘」。Ended 时所有房间用户（包括 Day 阶段未获授权的入座玩家）都可读、分享。所有读者打开前确认「查看本局复盘？」，Day 时提示可能影响警长竞选。
-- **入口**：入口 → 防剧透确认 → 复盘对话框，底部即「保存／分享图片」。Day 阶段的「授权查看复盘」是主持动作（`grant-review`），只控制白天期间入座玩家的访问；Ended 后不再要求授权，所有入座玩家的复盘入口都启用。
-- **kicker**：`🌙 第一夜 · 夜报`；**footer**：`仅供裁判及观战者参考 · 本夜报由对局记录自动生成`；**文件名**：`werewolf-${roomCode}-${gameSequence + 1}.png`。
-- **1 页**（保留 #364 的文字时间线版式）：
-  1. `hero`：`昨夜平安夜` / `昨夜 <N> 人出局`（`figure`）；`stamps` = 出局座位 + 死因；`byline` = 狼队裁决。
-  2. `section 第一夜` → `timeline`：每个行动一句（主语徽章 + 带色短语 + 目标徽章），步骤无标题。
-  3. `section 警长竞选`（有竞选时）→ `timeline`：上警 / 退水 / 投票 / 当选，文案与面板共用 `sheriffElectionViewModel`。
-  4. `divider` → `section 全员身份` → `roster`（双列）：角色按阵营着色、`存活` / 出局状态。
+- **事实来源**：引擎投影 `readWerewolfReview(state)` → `toWerewolfReviewDocument({ review, roomCode, gameSequence })`。
+- **可用条件**：`GameStatus.Day | Ended` 均需授权。房主先确认昨夜信息并授权至少一名在座玩家；普通入座玩家须在 `nightReviewAllowedSeats` 内；非房主观众只读，不能保存或分享。
+- **入口**：入口 → 防剧透确认（Day 另提示可能影响竞选）→ 复盘对话框。有分享权限时，长图与阅读页共用同一文档。
+- **kicker**：`第一夜 · 夜报`；**footer**：`仅供裁判及观战者参考 · 本夜报由对局记录自动生成`；**文件名**：`werewolf-${roomCode}-${gameSequence + 1}.png`。
+- **1 页**（月下警徽 `journal`）：
+  1. 狼月封绘、平安夜或出局人数、逐席死因印章。
+  2. 第一夜按引擎顺序保留完整句子，用 `stepId` 复用操作区的技能插画。
+  3. 警长竞选与详情共用公开投影；仅已揭晓轮次画候选人得票比例，弃票另列。
+  4. 单列身份表：座号、角色原画、角色名、存活或出局原因。不补真人头像和昵称。
 - **不呈现**：整局胜负（Night-1 scope）；统计条（时间线已逐条列出）。
 
 ### 5.2 阿瓦隆 `avalon`
 
 - **事实来源**：`AvalonViewModel` 的 `resolveEndedInstruction`、`questResults`、`roundHistory`、`ladyHistory`、`seats[].role`、`config`。
 - **可用条件**：`phase === 'ended'`。
-- **kicker**：`🏰 第 ${gameSequence} 局 · 终局`（引擎的 `gameSequence` 发牌即从 1 起）；**文件名**：`avalon-${roomCode}-${gameSequence}.png`。
+- **kicker**：`第 ${gameSequence} 局 · 终局`（引擎的 `gameSequence` 发牌即从 1 起）；**文件名**：`avalon-${roomCode}-${gameSequence}.png`。
 - **1 页**：
-  1. `hero`：`AVALON_END_REASON_COPY[reason].title`（如 `好人阵营胜利`），`tone` 按胜方；`byline` = 刺杀行（`刺客 4 号指认 2 号（梅林）→ 命中`）或 `description`。
+  1. `hero`：胜方与胜因。若发生刺杀，紧接「刺杀结局」与 `encounter`，呈现刺客、目标、身份和是否命中。
   2. `stats`：成功 N · 失败 N · 否决 N。
   3. `section 全员身份` → `roster`：角色（`梅林（好人）`），`roleTone` 按阵营。
   4. `section 本局配置` → `facts`：投票方式 / 最多组队次数 / 任务人数 / 湖仙 / 角色配置。
@@ -231,7 +237,7 @@ export type ReviewInline =
 
 - **事实来源**：`state.winner`、`round.civilianWord` / `undercoverWord` / `wordPair.category` / `roles` / `revelations`、`config.hasBlank`。
 - **可用条件**：`phase === 'ended'`。
-- **kicker**：`🕵️ 本局 · 终局`——状态没有局号，不印「第 N 局」；**文件名**：`undercover-${roomCode}.png`。
+- **kicker**：`本局 · 终局`——状态没有局号，不印「第 N 局」；**文件名**：`undercover-${roomCode}.png`。
 - **1 页**：
   1. `hero`：`${UNDERCOVER_ROLE_NAMES[winner]}获胜`，`tone` 平民 `good` / 卧底 `evil` / 白板 `special`；`stamps` = 出局座位（按顺序）。
   2. `facts`：平民词 / 卧底词 / 是否有白板。
@@ -243,7 +249,7 @@ export type ReviewInline =
 
 - **事实来源**：`round.word` / `definition.coreMeaning` / `definition.usageNote` / `roles.guesserSeat` / `roles.honestSeat` / `guesses`。
 - **可用条件**：`phase === 'ended'`。
-- **kicker**：`💡 本局 · 终局`——状态没有局号；**文件名**：`fibking-${roomCode}.png`。
+- **kicker**：`本局 · 终局`——状态没有局号；**文件名**：`fibking-${roomCode}.png`。
 - **1 页**：
   1. `hero`：词语本身作为大标题；`byline` = 大聪明是否选中老实人（`大聪明选中了老实人` / `大聪明被瞎掰王骗过`，由 `guesses` 中是否含 `honestSeat` 推导）。
   2. `facts`：核心释义 / 用法说明。
@@ -287,7 +293,7 @@ readonly guessedSeats: readonly number[];
 - `GET /:roomCode/media/:entryId` 现只允许 `roundEnd` 读当前轮；改为：`roundEnd` 读当前轮，`ended` 读 `turnHistory` 内任一 `entryId`。访问控制不变（房间成员）。
 - R2 `drawguess/` 前缀 48 小时生命周期不变；房间本身也在同一量级过期。已入册（当前轮或 `turnHistory` 内）但 R2 对象已过生命周期的终稿答 410「画作已过期」——如实的永久缺失，不是服务端错误；`entryId` 不在可读范围 → 404「画作不存在」；未入座 → 403「请先入座」。复盘图片块：410 → `unavailable`「画作已过期」，403 → `unavailable`「入座的玩家才能查看画作」（观战者），二者都不阻塞导出；其余失败可重试。
 
-**可用条件**：`phase.kind === 'ended'`。**kicker**：`🎨 第 N 局 · 终局`。
+**可用条件**：`phase.kind === 'ended'`。**kicker**：`第 N 局 · 终局`。
 
 **1 + T 页**（T = `turnHistory.length`，典型 6 人 × 2 = 12）：
 
@@ -302,7 +308,7 @@ readonly guessedSeats: readonly number[];
 
 - **事实来源**：`state.chains`、`participants`、`roundNumber`、`phase`。
 - **可用条件**：`phase === 'ended'`。
-- **kicker**：`🖼️ 第 ${roundNumber} 轮 · 画册`。
+- **kicker**：`第 ${roundNumber} 轮 · 画册`。
 - **每篇画册一个单元**（`label` = `第 k 篇 · ${originSeat 名字} 的画册`，key = chain id），每棒一组、标签印在内容上方：
   1. 起手词与每次猜词：`paragraph`，`caption` = `第 k 棒 · 作者`。
   2. 画作：`image`（`load` 包 `pictionaryMediaTransport.readDrawingDataUri`，`caption` = `第 k 棒 · 作者`）。R2 对象已过期 → Worker 答 410 `PICTIONARY_MEDIA_EXPIRED` → `unavailable`「画作已过期」，不阻塞导出。
@@ -315,7 +321,7 @@ readonly guessedSeats: readonly number[];
 
 - **事实来源**：`getStoryRelayVisibleStories(state)`、`participants`、`roundNumber`。
 - **可用条件**：`phase === 'ended'`。
-- **kicker**：`📖 第 ${roundNumber} 轮 · 故事`。
+- **kicker**：`第 ${roundNumber} 轮 · 故事`。
 - **每篇故事一个单元**（`label` = `第 k 篇故事`，key = chain id）：每棒一段 `paragraph`，`caption` = `第 k 棒 · 作者`，保留原文换行；空白棒 `isMissing`「（空白）」。
 - **分页**：同 §5.6，超长故事切成编号续页（20 人 × 512 字可达约 1.7 万像素高，超过单页上限与 iOS 画布）。
 - 画廊「分享本篇故事」打开复盘并定位到该篇首页。

@@ -4,6 +4,8 @@
  */
 import type React from 'react';
 
+import { Avatar } from '@/components/avatar/Avatar';
+
 import type { ReviewInline, ReviewTone } from '../types';
 
 export type ReportMedalSize = 'stamp' | 'roster' | 'inline';
@@ -108,6 +110,14 @@ export function ReviewInlineLine({
       {segments.map((segment, index) => {
         if (segment.kind === 'sentence') return <Sentence key={index} runs={segment.runs} />;
         const { inline } = segment;
+        if (inline.kind === 'seat' && inline.avatar) {
+          return (
+            <span className="review-inline-player" key={index}>
+              <Avatar userId={inline.avatar.seed} avatarUrl={inline.avatar.url} size={24} />
+              <SeatMedal seat={inline.seat} size="inline" tone={inline.tone} isStamped={false} />
+            </span>
+          );
+        }
         return inline.kind === 'seat' ? (
           <SeatMedal
             key={index}

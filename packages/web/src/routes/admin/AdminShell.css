@@ -1,13 +1,35 @@
 .admin-workspace-header {
   background: var(--color-surface);
-  border-bottom: var(--border-width) solid var(--color-border-light);
+  background-image: var(--surface-panel-texture);
+  box-shadow: var(--surface-header-shadow);
 }
 
-.admin-brand-mark {
-  background: var(--color-primary-a10);
-  color: var(--color-primary);
-  border-radius: var(--radius-inset);
-  font-size: var(--font-title);
+.admin-main {
+  position: relative;
+  isolation: isolate;
+  max-inline-size: var(--size-admin-content);
+  margin-inline: auto;
+  background: var(--surface-panel-texture) var(--color-background);
+  box-shadow: var(--surface-card-shadow);
+}
+
+/* Stitch through the existing page gutter, without taking space from narrow tables. */
+.admin-main::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--space-small);
+  border-inline-start: var(--border-width-highlight) solid var(--color-pine);
+  background-image:
+    radial-gradient(
+      circle at 75% 50%,
+      var(--color-primary-light) var(--space-micro),
+      transparent var(--space-micro)
+    ),
+    linear-gradient(transparent 48%, var(--color-border) 48% 52%, transparent 52%);
+  background-size: 100% calc(2 * var(--space-xxlarge));
+  pointer-events: none;
 }
 
 .admin-page-menu-heading {

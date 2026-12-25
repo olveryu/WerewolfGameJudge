@@ -1,6 +1,8 @@
 import { DRAWBLUFF_ANSWER_MAX_LENGTH } from '@game-judge/game-engine/games/drawbluff/public';
 import { type ReactNode, useId } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
+import { InkIcon } from '@/components/InkIcon';
 import { useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
@@ -8,10 +10,6 @@ import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/R
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { TESTIDS } from '@/testids';
-import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
-import IconCreateOutline from '~icons/ion/create-outline';
-import IconEyeOutline from '~icons/ion/eye-outline';
-import IconPeopleOutline from '~icons/ion/people-outline';
 
 import { DrawbluffArtworkCard, type DrawbluffReactionScene } from './DrawbluffArtworkCard';
 import type { DrawbluffPictureState } from './DrawbluffPictureFrame';
@@ -73,12 +71,12 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
       <AnswerHeading />
     ) : props.viewer === 'artist' ? (
       <RoomTaskHeading
-        icon={<IconPeopleOutline />}
+        icon={<ActionArt name="speech" />}
         title="大家在给你的画编答案"
         content={props.prompt}
       />
     ) : (
-      <RoomTaskHeading icon={<IconEyeOutline />} title="大家在编答案" />
+      <RoomTaskHeading icon={<ActionArt name="eye" />} title="大家在编答案" />
     );
   const footer =
     props.viewer !== 'guesser' ? null : props.answer.kind === 'submitted' ? (
@@ -108,20 +106,23 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
       testId={TESTIDS.drawbluffAnswerTask}
       footer={footer}
     >
-      <DrawbluffArtworkCard
-        caption={
-          props.viewer === 'artist'
-            ? null
-            : {
-                seat: artwork.artistSeat,
-                displayName: artwork.artistName,
-                trailing: props.viewer === 'guesser' ? props.reactionChips : null,
-              }
-        }
-        picture={artwork.picture}
-        alt={artwork.alt}
-        reactions={artwork.reactions}
-      />
+      <div className="drawbluff-answer-paper">
+        <DrawbluffArtworkCard
+          layout="answer"
+          caption={
+            props.viewer === 'artist'
+              ? null
+              : {
+                  seat: artwork.artistSeat,
+                  displayName: artwork.artistName,
+                  trailing: props.viewer === 'guesser' ? props.reactionChips : null,
+                }
+          }
+          picture={artwork.picture}
+          alt={artwork.alt}
+          reactions={artwork.reactions}
+        />
+      </div>
     </RoomTaskFrame>
   );
 }
@@ -134,15 +135,15 @@ function AnswerHeading() {
   const isKeyboardOpen = useRoomTaskKeyboard();
   return (
     <div className="drawbluff-answer-heading" data-keyboard={isKeyboardOpen || undefined}>
-      <RoomTaskHeading icon={<IconCreateOutline />} title="这画的是什么？" />
+      <RoomTaskHeading icon={<ActionArt name="quill" />} title="这画的是什么？" />
     </div>
   );
 }
 
 /**
- * The footer composer: the error above the field, a visible label with the length count on its
+ * The answer note: the error above the field, a visible label with the length count on its
  * row (the count is outside the label and hidden from assistive technology: `maxLength` already
- * states the limit), then the field and 提交.
+ * states the limit). The submit key stays pinned in the footer.
  */
 function AnswerComposer({
   value,
@@ -163,7 +164,7 @@ function AnswerComposer({
           role="alert"
           data-testid={TESTIDS.drawbluffAnswerError}
         >
-          <IconAlertCircleOutline aria-hidden />
+          <InkIcon name="alert" />
           {error}
         </p>
       )}
@@ -174,6 +175,12 @@ function AnswerComposer({
         </span>
       </div>
       <SubmissionControls
+        remainingSeconds={remainingSeconds}
+        editing
+        busy={submitting}
+        submitTestId={TESTIDS.drawbluffAnswerSubmit}
+        disabled={value.trim().length === 0}
+        submitKey={submitKey}
         inlineField={
           <TextField
             id={fieldId}
@@ -186,12 +193,6 @@ function AnswerComposer({
             onChange={(event) => onChange(event.target.value)}
           />
         }
-        remainingSeconds={remainingSeconds}
-        editing
-        busy={submitting}
-        submitTestId={TESTIDS.drawbluffAnswerSubmit}
-        disabled={value.trim().length === 0}
-        submitKey={submitKey}
       />
     </div>
   );

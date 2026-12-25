@@ -64,6 +64,7 @@ function normalizeSheriffElection(
 ): SheriffElectionState | undefined {
   if (election === undefined) return undefined;
   const common = {
+    decisionSerial: election.decisionSerial,
     registeredSeats: [...election.registeredSeats],
     withdrawnSeats: [...election.withdrawnSeats],
     completedRounds: election.completedRounds.map(normalizeSheriffRoundResult),

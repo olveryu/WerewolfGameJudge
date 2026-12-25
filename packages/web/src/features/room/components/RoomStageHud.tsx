@@ -12,14 +12,17 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { SheetTitle } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { publicSeatPortrait } from '@/features/room/model/RoomBoardStatus';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
@@ -35,10 +38,9 @@ import {
 } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
 import { log } from '@/utils/logger';
-import IconChevronForward from '~icons/ion/chevron-forward';
-import IconClose from '~icons/ion/close';
-import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 
+import { JournalFlag } from './JournalFlag';
+import { PublicSeatFace } from './PublicSeatFace';
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
 import { SettlementTime } from './StageSettleCountdown';
 import { StageTimerChip } from './StageTimerChip';
@@ -171,12 +173,12 @@ function StageEntryChip({
         {variant === 'icon' ? (
           <span className="room-stage-entry-tail" aria-hidden>
             {label}
-            <IconChevronForward aria-hidden />
+            <InkIcon name="next" />
           </span>
         ) : (
           <>
             {label}
-            <IconChevronForward aria-hidden />
+            <InkIcon name="next" />
           </>
         )}
       </span>
@@ -207,6 +209,19 @@ function CompactText({
       </span>
       <span className="visually-hidden">{spoken}</span>
     </>
+  );
+}
+
+function StepMarks({ current, total }: NonNullable<RoomStageChip['progress']>) {
+  return (
+    <div className="room-stage-step-marks" aria-hidden>
+      {Array.from({ length: total }, (_, index) => (
+        <span
+          key={index}
+          data-state={index + 1 === current ? 'current' : index < current ? 'past' : 'next'}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -263,7 +278,7 @@ function ControlledSeatChip({
       aria-label={`正在操控 ${model.seat + 1} 号位（${model.displayName}）`}
       data-testid={TESTIDS.controlledSeatBanner}
     >
-      <IconGameControllerOutline aria-hidden />
+      <InkIcon name="game" />
       {collapsible ? (
         <CompactText full={label} compact={String(model.seat + 1)} spoken={label} />
       ) : (
@@ -271,6 +286,7 @@ function ControlledSeatChip({
       )}
       <Button
         variant="text"
+        size="sm"
         onClick={model.onRelease}
         aria-label="退出机器人接管"
         data-testid={TESTIDS.controlledSeatReleaseButton}
@@ -283,11 +299,15 @@ function ControlledSeatChip({
 
 function RosterRow({
   entry,
+  ledger,
+  portrait,
   controlledSeat,
   takeOver,
   openProfile,
 }: {
   readonly entry: RoomStageRosterEntry;
+  readonly ledger: boolean;
+  readonly portrait: ReturnType<typeof publicSeatPortrait> | null;
   readonly controlledSeat: number | null;
   /** Present when the viewer may take this bot over now. */
   readonly takeOver: (() => void) | null;
@@ -296,7 +316,12 @@ function RosterRow({
 }) {
   return (
     <li className="room-stage-roster-row" data-testid={TESTIDS.roomStageRosterRow(entry.seat)}>
-      <span className="room-stage-roster-seat" aria-hidden>
+      {portrait && (
+        <span className="room-stage-roster-face" aria-hidden>
+          <PublicSeatFace player={portrait} />
+        </span>
+      )}
+      <span className="room-stage-roster-seat" data-self={entry.isSelf} aria-hidden>
         {entry.seat + 1}
       </span>
       <span className="room-stage-roster-who">
@@ -304,7 +329,7 @@ function RosterRow({
         <span className="room-stage-roster-name">{entry.displayName}</span>
         {entry.isBot && <span className="room-stage-roster-tag">机器人</span>}
         {entry.isSelf && (
-          <span className="room-stage-roster-tag" data-kind="self">
+          <span className={ledger ? 'visually-hidden' : 'room-stage-roster-tag'} data-kind="self">
             你
           </span>
         )}
@@ -316,7 +341,8 @@ function RosterRow({
       </span>
       {entry.status !== null && (
         <span className="room-stage-roster-status" data-tone={entry.status.tone}>
-          {entry.status.label}
+          {entry.group === 'done' && ledger && <InkIcon name="check" />}
+          <span className={ledger ? 'visually-hidden' : undefined}>{entry.status.label}</span>
         </span>
       )}
       {openProfile !== null && (
@@ -367,6 +393,9 @@ function RosterSheet({
   readonly onClose: () => void;
 }) {
   const sections = sectionRoomStageRoster(seats, roster);
+  const handIns =
+    roster.progressArt &&
+    sections.flatMap((section) => section.entries).filter((entry) => entry.group !== 'acting');
   const takeOverFor = (entry: RoomStageRosterEntry): (() => void) | null =>
     canTakeOverBots.isAllowed && controlledSeat === null && entry.isBot && entry.group !== 'done'
       ? () => {
@@ -386,17 +415,31 @@ function RosterSheet({
         <SheetTitle className="room-stage-roster-title">{roster.title}</SheetTitle>
         <IconButton
           label={`关闭${roster.title}`}
-          icon={<IconClose aria-hidden />}
+          icon={<InkIcon name="close" />}
           onClick={onClose}
         />
       </header>
-      <div className="room-stage-roster-body">
+      <div className="room-stage-roster-body" data-ledger={roster.progressArt ? true : undefined}>
+        {roster.progressArt && handIns && (
+          <div className="room-stage-roster-ledger">
+            <ActionArt name={roster.progressArt} />
+            <strong>{roster.chipLabel}</strong>
+            <span aria-hidden className="room-stage-roster-marks">
+              {handIns.toReversed().map((entry) => (
+                <span key={entry.seat} data-done={entry.group === 'done'} />
+              ))}
+            </span>
+          </div>
+        )}
         {sections.map((section) => (
           <section key={section.key} className="room-stage-roster-group">
             <PlacedHeading className="room-stage-roster-group-title">
-              {section.tone !== null && (
-                <span className="room-stage-roster-swatch" data-tone={section.tone} aria-hidden />
-              )}
+              {section.tone !== null &&
+                (roster.illustrated ? (
+                  <JournalFlag tone={section.tone} />
+                ) : (
+                  <span className="room-stage-roster-swatch" data-tone={section.tone} aria-hidden />
+                ))}
               {`${section.title} · ${section.entries.length}`}
             </PlacedHeading>
             <ul className="room-stage-roster-list">
@@ -404,6 +447,8 @@ function RosterSheet({
                 <RosterRow
                   key={entry.seat}
                   entry={entry}
+                  ledger={roster.progressArt !== undefined}
+                  portrait={roster.illustrated ? publicSeatPortrait(seats, entry.seat) : null}
                   controlledSeat={controlledSeat}
                   takeOver={takeOverFor(entry)}
                   openProfile={
@@ -525,6 +570,7 @@ export function RoomStageHud({
         }
       />
     );
+  const progress = hud.chips[0]?.progress;
   return (
     <div
       className="room-stage-hud"
@@ -534,7 +580,8 @@ export function RoomStageHud({
       data-inline-context={context !== null || undefined}
       data-testid={TESTIDS.roomStageHud}
     >
-      <RoomStagePanel tone={tone} density="compact">
+      <RoomStagePanel tone={tone} density={progress === undefined ? 'compact' : 'ruled'}>
+        {progress !== undefined && <StepMarks current={progress.current} total={progress.total} />}
         <div className="room-stage-hud-body">
           <div ref={rowRef} className="room-stage-hud-row">
             {hud.chips.slice(0, 1).map((chip) => (

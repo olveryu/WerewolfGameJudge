@@ -12,7 +12,17 @@
 }
 
 .room-viewer-notice svg {
+  color: var(--color-seal);
   flex-shrink: 0;
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
+}
+
+.room-viewer-notice::before,
+.room-viewer-notice::after {
+  content: '';
+  flex: 0 1 var(--space-xxlarge);
+  height: var(--space-tight);
+  mask: var(--ink-rule);
+  background: var(--color-text-muted);
 }

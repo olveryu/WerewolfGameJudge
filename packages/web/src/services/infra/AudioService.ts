@@ -15,7 +15,7 @@
  * - The gesture unlock listener registers synchronously at construction; it must not sit behind
  *   an `await`, otherwise the first interaction can pass before it exists (see webAudioUnlock).
  */
-import type { AudioClip } from '@/features/product/model/AudioClip';
+import type { AudioClip, PlaybackObserver } from '@/features/product/model/AudioClip';
 import { audioLog } from '@/utils/logger';
 
 import { BgmPlayer } from './audio/BgmPlayer';
@@ -50,6 +50,7 @@ export class AudioService {
 
   constructor() {
     setupWebAudioUnlock();
+    if (document.hidden) this.#strategy.pause();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         audioLog.debug('page hidden, pausing all audio');
@@ -64,8 +65,8 @@ export class AudioService {
   }
 
   /** Plays `clip`; resolves on completion and rejects on stop, loading or playback failure. */
-  playClip(clip: AudioClip): Promise<void> {
-    return this.#playClip(clip, this.#gameOwner);
+  playClip(clip: AudioClip, observe?: PlaybackObserver): Promise<void> {
+    return this.#playClip(clip, this.#gameOwner, observe);
   }
 
   /** Stops the current clip and rejects its pending playback as cancelled. */
@@ -74,14 +75,14 @@ export class AudioService {
     this.#strategy.stop();
   }
 
-  #playClip(clip: AudioClip, owner: object): Promise<void> {
+  #playClip(clip: AudioClip, owner: object, observe?: PlaybackObserver): Promise<void> {
     if (owner === this.#previewOwner && this.#isGameAudioActive()) {
       return Promise.reject(new AudioPreviewUnavailableError());
     }
     if (owner === this.#gameOwner && this.#bgmOwner === this.#previewOwner) this.stopBgm();
     const playback = { owner };
     this.#foreground = playback;
-    return this.#strategy.play(clip.url, clip.key).finally(() => {
+    return this.#strategy.play(clip.url, observe).finally(() => {
       if (this.#foreground === playback) this.#foreground = null;
     });
   }
@@ -89,7 +90,7 @@ export class AudioService {
   #isGameAudioActive(): boolean {
     return (
       this.#foreground?.owner === this.#gameOwner ||
-      (this.#bgmOwner === this.#gameOwner && this.#bgm.isPlaying())
+      (this.#bgmOwner === this.#gameOwner && this.#bgm.isActive())
     );
   }
 
@@ -116,7 +117,7 @@ export class AudioService {
   /** Starts buffering `clips` so their first play does not wait on the network. */
   preloadClips(clips: readonly AudioClip[]): void {
     audioLog.debug('preloadClips', { count: clips.length });
-    for (const clip of clips) this.#strategy.preloadFile(clip.key, clip.url);
+    this.#strategy.preload(clips.map((clip) => clip.url));
   }
 
   /** Releases the preloaded clips. */
@@ -127,6 +128,11 @@ export class AudioService {
   /** Foreground game audio volume (0.0–1.0). */
   setGameAudioVolume(volume: number): void {
     this.#strategy.setVolume(volume);
+  }
+
+  /** Reserve the next host playlist without touching either gesture-authorized element. */
+  prepareBgm(urls: readonly string[]): () => void {
+    return this.#bgm.prepare(urls);
   }
 
   /** Starts background music: one URL loops, several play as a shuffled playlist. No-op while playing. */

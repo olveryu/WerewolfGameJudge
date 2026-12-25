@@ -38,7 +38,7 @@ export {
   type PictionaryPublicStats,
   pictionaryPublicStatsSchema,
 } from './publicStats';
-export { PICTIONARY_STATE_CODEC, PICTIONARY_VIEW_CODEC } from './state/codec';
+export { PICTIONARY_STATE_CODEC } from './state/codec';
 export { parsePictionaryState } from './state/parseState';
 export {
   getPictionaryReplayDuration,
@@ -86,3 +86,15 @@ export {
   type PictionaryTextEntry,
   type PictionaryTransitionDuration,
 } from './state/types';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const PICTIONARY_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  dealing: '分发题目',
+  transition: '换棒',
+  gallery: '揭晓回放',
+  ended: '本局结束',
+  opening: '出题',
+  drawing: '画画',
+  text: '猜词',
+} as const;

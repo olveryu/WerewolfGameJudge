@@ -27,12 +27,6 @@ function toHex(r: number, g: number, b: number): string {
   );
 }
 
-/** Mix color toward white by the given amount (0–1) */
-export function lighten(hex: string, amount: number): string {
-  const [r, g, b] = parseHex(hex);
-  return toHex(r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount);
-}
-
 /** `top` laid over `base` at `amount` (0–1) opacity, flattened to an opaque hex colour. */
 export function mix(base: string, top: string, amount: number): string {
   const [r, g, b] = parseHex(base);

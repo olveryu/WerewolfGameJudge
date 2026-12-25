@@ -2,9 +2,10 @@
  * Scene layer of the room seat board. Code is available at start-up; decorations and the WebGL
  * application are instantiated only when a visible scene needs them.
  */
-import { type RefObject, use, useState } from 'react';
+import { type RefObject, use, useEffect, useState } from 'react';
 
-import type { DecorationSpec } from '@/scene/decoration';
+import { prepareImages } from '@/platform/assets/preload';
+import { type DecorationSpec, imageSources } from '@/scene/decoration';
 import type { EntranceSpec } from '@/scene/entrance';
 import { loadEntranceSpec } from '@/scene/entrances/registry';
 import { FLAIR_SPECS } from '@/scene/flairs/registry';
@@ -16,6 +17,7 @@ import { SeatDecoration } from '@/scene/SeatDecoration';
 import { SeatEntrance } from '@/scene/SeatEntrance';
 import type { SceneFrameRate } from '@/scene/stage';
 import { cacheLoadByKey } from '@/utils/cacheLoad';
+import { assetLog } from '@/utils/logger';
 
 interface ResidentSpecs {
   readonly entrance: EntranceSpec | null;
@@ -53,6 +55,32 @@ const residentSpecs: (residents: ResidentDecorations) => Promise<ResidentSpecs> 
     }));
   },
 );
+
+/** Decode the viewer's equipped bitmaps during room entry, before seating creates a renderer. */
+export function useWarmSeatScene(residents: ResidentDecorations | null): void {
+  useEffect(() => {
+    if (!residents) return;
+    let active = true;
+    let release: (() => void) | undefined;
+    void residentSpecs(residents)
+      .then(({ entrance, decorations }) => {
+        if (!active) return;
+        // The tile size scales the artwork's box, not the bundled file.
+        const images = [
+          ...(entrance?.images ?? []),
+          ...decorations.flatMap(({ nodes }) => imageSources(nodes, 1)),
+        ];
+        release = prepareImages(images, 'seat cosmetics', 'next').release;
+      })
+      .catch((error: unknown) => {
+        assetLog.warn('Seat cosmetic preparation failed', { ...residents }, error);
+      });
+    return () => {
+      active = false;
+      release?.();
+    };
+  }, [residents]);
+}
 
 /** The board's scene canvas. */
 export function RoomSeatSceneCanvas({

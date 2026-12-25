@@ -1,96 +1,118 @@
 import {
-  getSecrethitlerPolicyPower,
-  type SecrethitlerState,
+  SECRETHITLER_ELECTION_FAILURE_LIMIT,
+  type SecrethitlerPolicy,
+  type SecrethitlerView,
   type SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
-import type { RoomTrack } from '@/features/room/model/RoomBoardStatus';
+import ballot from '@/assets/journal/ballot.webp';
+import { publicSeatPortrait, type RoomTrack } from '@/features/room/model/RoomBoardStatus';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 
+import { CHAOS_RULE, POLICY_LABELS, policyPlan } from '../policyPlan';
 import { SECRETHITLER_POWER_COPY, SECRETHITLER_POWER_SHORT_COPY } from './secrethitlerPresentation';
 
-type PolicyKind = 'liberal' | 'fascist';
-
-const POLICY_LABELS: Record<PolicyKind, string> = { liberal: '自由派', fascist: '法西斯' };
-
-function explainPolicyCell(state: SecrethitlerState, kind: PolicyKind, number: number): string {
-  if (kind === 'liberal')
-    return number === 5
-      ? '施行第五张自由派政策后，自由派获胜。'
-      : '施行五张自由派政策后，自由派获胜。';
-  const power = getSecrethitlerPolicyPower(state.config.numberOfPlayers, number);
-  const parts = [
-    power === null
-      ? '此格没有总统权力。'
-      : `正常施行此政策后，总统执行${SECRETHITLER_POWER_COPY[power]}。`,
-    '混乱自动施行政策时不触发总统权力。',
-  ];
-  if (number === 3) parts.push('三张法西斯政策施行后，希特勒当选总理将立即获胜。');
-  if (number === 5) parts.push('五张法西斯政策施行后，解锁政策否决权。');
-  if (number === 6) parts.push('施行第六张法西斯政策后，法西斯阵营获胜。');
-  return parts.join('');
-}
-
 function buildPolicyTrack(
-  state: SecrethitlerState,
-  view: SecrethitlerViewModel,
-  kind: PolicyKind,
+  playerCount: number,
+  kind: SecrethitlerPolicy,
+  enacted: number | null,
 ): RoomTrack {
-  const count = kind === 'liberal' ? 5 : 6;
-  const enacted = kind === 'liberal' ? view.liberalPolicies : view.fascistPolicies;
+  const plan = policyPlan(playerCount, kind);
   const label = POLICY_LABELS[kind];
   return {
     key: kind,
     layout: 'cells',
-    heading: `${label}政策 ${enacted}/${count}`,
+    settlement: 'enactment',
+    heading: enacted === null ? `${label}政策` : `${label}政策 ${enacted}/${plan.length}`,
     accessibleLabel: `${label}政策轨道`,
-    cells: Array.from({ length: count }, (_, index) => {
-      const number = index + 1;
-      const power =
-        kind === 'fascist'
-          ? getSecrethitlerPolicyPower(state.config.numberOfPlayers, number)
-          : null;
-      const effect =
-        number === count ? '胜利' : power === null ? null : SECRETHITLER_POWER_COPY[power];
-      const caption =
-        number === count ? '胜利' : power === null ? null : SECRETHITLER_POWER_SHORT_COPY[power];
-      // State source: view.liberalPolicies / view.fascistPolicies (engine public view).
-      const isEnacted = number <= enacted;
+    cells: plan.map(({ number, power, wins, focus, instructions }) => {
+      const effect = wins ? '胜利' : power === null ? null : focus;
+      const caption = wins ? '胜利' : power === null ? null : SECRETHITLER_POWER_SHORT_COPY[power];
+      const isEnacted = enacted !== null && number <= enacted;
+      const status = enacted === null ? '' : isEnacted ? '，已施行' : '，未施行';
       return {
         key: String(number),
         state: isEnacted ? (kind === 'liberal' ? 'success' : 'fail') : 'upcoming',
         value: String(number),
         caption,
-        accessibleLabel: `${label}政策第${number}张${effect === null ? '' : `，${effect}`}，${isEnacted ? '已施行' : '未施行'}`,
+        accessibleLabel: `${label}政策第${number}张${effect === null ? '' : `，${effect}`}${status}`,
         detail: {
           title: `${label}政策 ${number}`,
-          body: explainPolicyCell(state, kind, number),
+          focus: power === null ? focus : `正常施行 · ${focus}`,
+          instructions,
+          aside: power === null ? null : CHAOS_RULE,
         },
       };
     }),
   };
 }
 
+/** The unplayed board for configuration, without the live election counter. */
+export function previewPolicyTracks(playerCount: number): readonly RoomTrack[] {
+  return [
+    buildPolicyTrack(playerCount, 'liberal', null),
+    buildPolicyTrack(playerCount, 'fascist', null),
+  ];
+}
+
+/** Only the live room shows the proposed government. No draft or individual vote is public. */
+export function liveGovernmentTracks(
+  state: SecrethitlerView,
+  view: SecrethitlerViewModel,
+  source: RoomSeatDataSource,
+): readonly RoomTrack[] {
+  const tracks = buildSecrethitlerRoomTracks(state, view);
+  const { phase } = state;
+  if (state.isAudioPlaying || (phase.kind !== 'election' && phase.kind !== 'voting')) return tracks;
+  const { presidentSeat } = view;
+  const candidate = phase.kind === 'voting' ? view.chancellorSeat : phase.preselectedChancellorSeat;
+  if (presidentSeat === null || (phase.kind === 'voting' && candidate === null)) {
+    throw new Error('[FAIL-FAST] Missing public government seats');
+  }
+  if (
+    candidate !== null &&
+    (!view.livingSeats.includes(candidate) || candidate === presidentSeat)
+  ) {
+    throw new Error('[FAIL-FAST] Invalid public chancellor candidate');
+  }
+  const heading = `${presidentSeat + 1} 号总统 · ${phase.kind === 'voting' ? '提名' : '预选'}总理`;
+  const label = candidate === null ? null : String(candidate + 1);
+  return [
+    {
+      key: 'government',
+      layout: 'lineup',
+      illustration: ballot,
+      leader: publicSeatPortrait(source, presidentSeat),
+      heading,
+      accessibleLabel: `${heading}，${label === null ? '待预选' : `${label} 号`}`,
+      positions: [{ key: 'chancellor', label }],
+    },
+    ...tracks,
+  ];
+}
+
 /** Persistent public policy and election tracks, with read-only policy explanations. */
 export function buildSecrethitlerRoomTracks(
-  state: SecrethitlerState,
+  state: SecrethitlerView,
   view: SecrethitlerViewModel,
 ): readonly RoomTrack[] {
   return [
-    buildPolicyTrack(state, view, 'liberal'),
-    buildPolicyTrack(state, view, 'fascist'),
+    buildPolicyTrack(state.config.numberOfPlayers, 'liberal', view.liberalPolicies),
+    buildPolicyTrack(state.config.numberOfPlayers, 'fascist', view.fascistPolicies),
     {
       key: 'election',
       layout: 'dots',
       heading: '选举失败',
       accessibleLabel: '选举失败轨道',
       // State source: view.electionTracker.
-      summary: `已失败 ${view.electionTracker} / 3 次 · 第 3 次混乱`,
-      dots: [1, 2, 3].map((number) => {
+      summary: `已失败 ${view.electionTracker} / ${SECRETHITLER_ELECTION_FAILURE_LIMIT} 次 · 第 ${SECRETHITLER_ELECTION_FAILURE_LIMIT} 次混乱`,
+      dots: Array.from({ length: SECRETHITLER_ELECTION_FAILURE_LIMIT }, (_, index) => {
+        const number = index + 1;
         const failed = number <= view.electionTracker;
         return {
           key: String(number),
           state: failed ? 'fail' : 'upcoming',
-          accessibleLabel: `选举失败第${number}次${number === 3 ? '，混乱' : ''}，${failed ? '已发生' : '未发生'}`,
+          accessibleLabel: `选举失败第${number}次${number === SECRETHITLER_ELECTION_FAILURE_LIMIT ? '，混乱' : ''}，${failed ? '已发生' : '未发生'}`,
         };
       }),
     },
@@ -98,7 +120,7 @@ export function buildSecrethitlerRoomTracks(
 }
 
 /** The latest public result, e.g. "最近结果 · 政府通过"; null before the first one. */
-export function getSecrethitlerLatestResult(state: SecrethitlerState): string | null {
+export function getSecrethitlerLatestResult(state: SecrethitlerView): string | null {
   const lastResult = state.lastPublicResult;
   if (lastResult === null) return null;
   const copy =

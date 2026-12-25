@@ -167,6 +167,9 @@ export const OUTSIDE_PRESS_RETRY_MS = 1_000;
 /** A review pre-captures its pages (html-to-image in the browser) before its share controls enable. */
 export const REVIEW_CAPTURE_TIMEOUT_MS = 30_000;
 
+/** One offline pass over all PNGs, including writing every diff on a full theme change. */
+export const VISUAL_COMPARISON_TIMEOUT_MS = 5 * 60_000;
+
 /** A captured review PNG is uploaded to `/share` (HTTP) before the mini-program preview opens. */
 export const REVIEW_UPLOAD_TIMEOUT_MS = 20_000;
 
@@ -252,6 +255,9 @@ export const PICTIONARY_ALBUM_END_HOLD_CAP_MS = PICTIONARY_ALBUM_END_HOLD_MS + 3
  */
 export const DRAWGUESS_WORD_DEAL_MS = 30_000;
 
+/** Drawbluff deals three private choices per seat from D1 after the begin receipt. */
+export const DRAWBLUFF_WORD_DEAL_MS = 30_000;
+
 /**
  * resilience-reconnect: how long a page stays offline (the hold is the test condition). Longer
  * than the first backoff step (1 s, `linkReducer.ts`) so a reconnect attempt fails while offline.
@@ -277,7 +283,7 @@ export const BACKGROUND_PAST_FAST_RESUME_MS = FAST_RESUME_MAX_HIDDEN_MS + 10_000
 export const ROOM_DIRECTORY_LOOKUP_MS = CLIENT_COMMAND_TIMEOUT_MS + UI_SETTLE_MS;
 
 /**
- * Background music really playing: the m4a fetched, decoded and advancing on a CI runner. Carried
+ * Background music really playing: the track fetched, decoded and advancing on a CI runner. Carried
  * over from the former Avalon spec's BGM polls; not measured.
  */
 export const BGM_PLAYBACK_START_MS = 30_000;

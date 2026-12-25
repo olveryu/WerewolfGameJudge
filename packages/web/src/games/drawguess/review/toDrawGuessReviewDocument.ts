@@ -10,8 +10,8 @@
  */
 
 import {
-  type DrawGuessState,
   type DrawGuessTurnRecord,
+  type DrawGuessView,
   isBotOccupant,
   isBotSeat,
 } from '@game-judge/game-engine/games/drawguess/public';
@@ -55,7 +55,7 @@ export type DrawGuessDrawingLoader = (
   signal: AbortSignal,
 ) => Promise<ReviewImageLoadResult>;
 
-type EndedPhase = Extract<DrawGuessState['phase'], { readonly kind: 'ended' }>;
+type EndedPhase = Extract<DrawGuessView['phase'], { readonly kind: 'ended' }>;
 
 interface Standing {
   readonly seat: number;
@@ -67,7 +67,7 @@ interface Standing {
 }
 
 /** A seated player's display name; every seat of a finished game is occupied. */
-function seatName(state: DrawGuessState, seat: number): string {
+function seatName(state: DrawGuessView, seat: number): string {
   const occupant = state.roster[seat];
   if (occupant == null) {
     throw new Error(`[FAIL-FAST] DrawGuess review seat ${seat} is empty`);
@@ -75,7 +75,7 @@ function seatName(state: DrawGuessState, seat: number): string {
   return isBotOccupant(occupant) ? getBotDisplayName(seat) : occupant.profile.displayName;
 }
 
-function rankStandings(state: DrawGuessState, phase: EndedPhase): readonly Standing[] {
+function rankStandings(state: DrawGuessView, phase: EndedPhase): readonly Standing[] {
   const reactionCountsByDrawer = countDrawGuessReactionReceiptsByDrawer(state.turnHistory);
   const entries = Array.from({ length: state.config.numberOfPlayers }, (_, seat) => ({
     seat,
@@ -114,7 +114,7 @@ function standingsPage(standings: readonly Standing[], isOnlyPage: boolean): Roo
       {
         kind: 'hero',
         headline: [
-          { kind: 'text', text: `第一名 ${leaders.map((leader) => leader.name).join('、')}` },
+          { kind: 'text', text: leaders.length > 1 ? `${leaders.length} 人并列第一` : '第一名' },
         ],
         tone: 'highlight',
         stamps,
@@ -166,7 +166,7 @@ function turnFacts(turn: DrawGuessTurnRecord, drawerName: string): readonly Revi
 }
 
 function guessOrderSteps(
-  state: DrawGuessState,
+  state: DrawGuessView,
   turn: DrawGuessTurnRecord,
 ): readonly ReviewTimelineStep[] {
   return turn.guessedSeats.map((seat) => {
@@ -189,7 +189,7 @@ function guessOrderSteps(
 }
 
 function turnPage(
-  state: DrawGuessState,
+  state: DrawGuessView,
   turn: DrawGuessTurnRecord,
   loadDrawing: DrawGuessDrawingLoader,
 ): RoomReviewPage {
@@ -213,7 +213,7 @@ function turnPage(
 
 /** Builds the review of an ended DrawGuess game. */
 export function toDrawGuessReviewDocument(input: {
-  readonly state: DrawGuessState;
+  readonly state: DrawGuessView;
   readonly roomCode: string;
   readonly loadDrawing: DrawGuessDrawingLoader;
 }): RoomReviewDocument {
@@ -225,7 +225,7 @@ export function toDrawGuessReviewDocument(input: {
   const turnPages = state.turnHistory.map((turn) => turnPage(state, turn, loadDrawing));
   return {
     roundKey: `game-${state.gameSequence}`,
-    kicker: `🎨 第 ${state.gameSequence} 局 · 终局`,
+    kicker: `第 ${state.gameSequence} 局 · 终局`,
     fileStem: `drawguess-${roomCode}-${state.gameSequence}`,
     footer: REVIEW_GENERATED_FOOTER,
     pages: [standingsPage(rankStandings(state, phase), turnPages.length === 0), ...turnPages],

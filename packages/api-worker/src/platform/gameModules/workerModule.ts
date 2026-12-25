@@ -26,6 +26,7 @@ import { z, type ZodType } from 'zod';
 
 import type { AppEnv, Env } from '../../env';
 import type {
+  RetiredEffectContext,
   RuntimeWorkerGameModule,
   WorkerEffectBusinessContext,
   WorkerEffectRoomIdentity,
@@ -35,6 +36,9 @@ export interface WorkerGameHttpRoute<TGameType extends string> {
   readonly path: `/api/games/${TGameType}/${string}`;
   readonly router: Hono<AppEnv>;
 }
+
+export type WorkerEffectDelivery<TState extends BaseGameState<string>, TInternalCommand> =
+  WorkerEffectContext<TState, TInternalCommand> | RetiredEffectContext;
 
 export interface WorkerEffectContext<TState extends BaseGameState<string>, TInternalCommand> {
   readonly bindings: Env;
@@ -60,6 +64,7 @@ export interface WorkerModuleCommittedDecision<
   readonly commandType: string;
   readonly state: TState;
   readonly hasStateEvents: boolean;
+  readonly delta?: object;
   readonly effects: readonly TEffect[];
   readonly broadcast: 'state' | 'none';
   readonly outcome: CommittedCommandOutcome;
@@ -129,7 +134,11 @@ export interface WorkerModuleRuntime<
   getEffectDeliveryAt?(effect: unknown, context: WorkerEffectBusinessContext): number | null;
   getEffectFailureCommand(effect: unknown, state: unknown): GameCommand | null;
   canReplayFailedEffect(effect: unknown): boolean;
-  handleEffect(effect: unknown, context: WorkerModuleRuntimeEffectContext<TState>): Promise<void>;
+  expiresWithRoom(effect: unknown, creationId: string): boolean;
+  handleEffect(
+    effect: unknown,
+    context: WorkerModuleRuntimeEffectContext<TState> | RetiredEffectContext,
+  ): Promise<void>;
 }
 
 export interface WorkerGameModuleDefinition<
@@ -153,23 +162,20 @@ export interface WorkerGameModuleDefinition<
   readonly gameType: TGameType;
   readonly engine: TEngine;
   readonly stateCodec: GameStateCodec<TState>;
+  /** Optional wire representation of a committed transition, never a storage representation. */
+  createDelta?(previous: TState, next: TState, events: readonly TEvent[]): object | undefined;
   /** Compare only progress markers. Never send phase names or step identifiers to logs. */
   hasPhaseChanged?(previous: TState, next: TState): boolean;
   readonly quietSuccessCommands?: readonly NoInfer<TPublicCommand['type']>[];
-  readonly snapshotDelivery:
-    | { readonly kind: 'shared'; readonly projectStateForUser?: never; readonly viewCodec?: never }
-    | {
-        readonly kind: 'perViewer';
-        readonly projectStateForUser: (state: TState, userId: string) => BaseGameState<TGameType>;
-        /** Only needed when the wire view differs from authoritative state. */
-        readonly viewCodec?: GameStateCodec<BaseGameState<TGameType>>;
-        /** See `RuntimeWorkerGameModule.snapshotDelivery`. */
-        readonly replaysCurrentState?: boolean;
-      };
+  readonly replaysCurrentState?: boolean;
   readonly createConfigSchema: ZodType<TConfig>;
   readonly publicCommandSchema: ZodType<TPublicCommand>;
   readonly internalCommandSchema: ZodType<TInternalCommand>;
   readonly effectSchema: ZodType<TEffect>;
+  /** A superseded room-only timer whose old payload no longer matches the current codec. */
+  readonly retiredTimerType?: TEffect['type'];
+  /** Only effects with no external fact to deliver may expire with their room. */
+  readonly isRoomOnlyEffect?: (effect: TEffect, creationId: string) => boolean;
   readonly httpRoutes: readonly WorkerGameHttpRoute<TGameType>[];
   parsePublicUserStats(value: unknown): TPublicUserStats;
   getPublicUserStats(userId: string, bindings: Env): Promise<TPublicUserStats>;
@@ -184,7 +190,7 @@ export interface WorkerGameModuleDefinition<
   canReplayFailedEffect(effect: TEffect): boolean;
   handleEffect(
     effect: TEffect,
-    context: WorkerEffectContext<TState, TInternalCommand>,
+    context: WorkerEffectDelivery<TState, TInternalCommand>,
   ): Promise<void>;
 }
 
@@ -552,11 +558,6 @@ function buildWorkerGameModule<
     }
   };
 
-  const delivery = definition.snapshotDelivery;
-  if (delivery.viewCodec !== undefined && delivery.viewCodec.gameType !== definition.gameType) {
-    throw new Error(`Game module ${definition.gameType} declares a view codec for another game`);
-  }
-
   const parseState = (value: unknown): TState => {
     const state = engine.normalize(definition.stateCodec.parse(value));
     assertStateIdentity(state);
@@ -612,6 +613,9 @@ function buildWorkerGameModule<
       commandType: command.type,
       state: nextState,
       hasStateEvents,
+      delta: hasStateEvents
+        ? definition.createDelta?.(state, nextState, decision.events)
+        : undefined,
       effects: decision.effects,
       broadcast: decision.broadcast,
       outcome: decision.outcome,
@@ -683,8 +687,21 @@ function buildWorkerGameModule<
     },
     canReplayFailedEffect: (rawEffect) =>
       definition.canReplayFailedEffect(definition.effectSchema.parse(rawEffect)),
-    handleEffect: (rawEffect, context) =>
-      definition.handleEffect(definition.effectSchema.parse(rawEffect), {
+    expiresWithRoom: (rawEffect, creationId) => {
+      if (
+        definition.retiredTimerType !== undefined &&
+        isRecord(rawEffect) &&
+        rawEffect.type === definition.retiredTimerType
+      )
+        return true;
+      if (!definition.isRoomOnlyEffect) return false;
+      const parsed = definition.effectSchema.safeParse(rawEffect);
+      return parsed.success && definition.isRoomOnlyEffect(parsed.data, creationId);
+    },
+    handleEffect: async (rawEffect, context) => {
+      const effect = definition.effectSchema.parse(rawEffect);
+      if (!('dispatchInternal' in context)) return definition.handleEffect(effect, context);
+      return definition.handleEffect(effect, {
         bindings: context.bindings,
         effectId: context.effectId,
         state: parseState(context.state),
@@ -695,7 +712,8 @@ function buildWorkerGameModule<
           context.dispatchInternal(commandId, command, isCurrent),
         publishUserEvent: (userId, eventId, message) =>
           context.publishUserEvent(userId, eventId, message),
-      }),
+      });
+    },
   };
 }
 
@@ -730,35 +748,14 @@ export function registerWorkerGameModule<
     TPublicUserStats
   >,
 ) {
-  const delivery = module.snapshotDelivery;
   const runtimeModule: RuntimeWorkerGameModule = {
     gameType: module.gameType,
     parseCreateConfig: (config) => module.parseCreateConfig(config),
     createInitialState: (config, context) => module.createInitialState(config, context),
     parseState: (value) => module.parseState(value),
     parseCommandResult: (value) => module.parseCommandResult(value),
-    snapshotDelivery:
-      delivery.kind === 'shared'
-        ? delivery
-        : {
-            kind: 'perViewer',
-            replaysCurrentState: delivery.replaysCurrentState,
-            prepare(value) {
-              const state = module.parseState(value);
-              const codec = delivery.viewCodec ?? module.stateCodec;
-              return (userId) => {
-                const view = codec.parse(delivery.projectStateForUser(state, userId));
-                if (
-                  view.gameType !== state.gameType ||
-                  view.roomCode !== state.roomCode ||
-                  view.hostUserId !== state.hostUserId
-                ) {
-                  throw new Error(`Game module ${module.gameType} produced a mismatched view`);
-                }
-                return view;
-              };
-            },
-          },
+    replaysCurrentState: module.replaysCurrentState,
+    supportsDelta: !!module.createDelta,
     decidePublic: (state, command, context) => module.decidePublic(state, command, context),
     decideInternal: (state, command, context) => module.decideInternal(state, command, context),
     getPublicUserStats: (userId, bindings) => module.getPublicUserStats(userId, bindings),
@@ -769,25 +766,28 @@ export function registerWorkerGameModule<
         : (effect, context) => module.getEffectDeliveryAt!(effect, context),
     getEffectFailureCommand: (effect, state) => module.getEffectFailureCommand(effect, state),
     canReplayFailedEffect: (effect) => module.canReplayFailedEffect(effect),
+    expiresWithRoom: (effect, creationId) => module.expiresWithRoom(effect, creationId),
     handleEffect: (effect, context) =>
-      module.handleEffect(effect, {
-        bindings: context.bindings,
-        effectId: context.effectId,
-        state: module.parseState(context.state),
-        roomIdentity: context.roomIdentity,
-        createdRevision: context.createdRevision,
-        deliveryAttemptCount: context.deliveryAttemptCount,
-        dispatchInternal: async (commandId, command, isCurrent) => {
-          const result = await context.dispatchInternal(
-            commandId,
-            command,
-            isCurrent && ((state) => isCurrent(module.parseState(state))),
-          );
-          return result === null ? null : module.parseCommandResult(result);
-        },
-        publishUserEvent: (userId, eventId, message) =>
-          context.publishUserEvent(userId, eventId, message),
-      }),
+      context.state === null
+        ? module.handleEffect(effect, context)
+        : module.handleEffect(effect, {
+            bindings: context.bindings,
+            effectId: context.effectId,
+            state: module.parseState(context.state),
+            roomIdentity: context.roomIdentity,
+            createdRevision: context.createdRevision,
+            deliveryAttemptCount: context.deliveryAttemptCount,
+            dispatchInternal: async (commandId, command, isCurrent) => {
+              const result = await context.dispatchInternal(
+                commandId,
+                command,
+                isCurrent && ((state) => isCurrent(module.parseState(state))),
+              );
+              return result === null ? null : module.parseCommandResult(result);
+            },
+            publishUserEvent: (userId, eventId, message) =>
+              context.publishUserEvent(userId, eventId, message),
+          }),
   };
 
   return {

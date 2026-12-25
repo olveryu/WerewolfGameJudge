@@ -1,10 +1,12 @@
 .home-main {
+  background-image: var(--paper-texture);
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
 }
 
 .home-top-bar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -37,34 +39,32 @@
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);
-  /* The narrowest window wraps the name even without its mark: two even lines, never a single
-   * character left on the second. */
-  text-wrap: balance;
+  min-inline-size: 0;
 }
 
 /* Set on the text's own box: the title key is a button, which does not inherit letter spacing. */
 .home-brand {
-  display: flex;
-  letter-spacing: var(--letter-tight);
-  align-items: center;
-  gap: var(--space-small);
+  font-family: var(--font-family-print);
+  letter-spacing: normal;
+  text-wrap: balance;
 }
 
-.home-brand-mark {
-  width: var(--size-avatar-sm);
-  height: var(--size-avatar-sm);
-  border-radius: var(--radius-inset);
-  box-shadow: var(--surface-card-shadow);
-}
-
-/* Decoration: it goes before it would push the title onto two lines. */
-@container home-top (max-width: 339px) {
-  .home-brand-mark {
-    display: none;
+@container home-top (inline-size < 21.25rem) {
+  .home-brand {
+    font-size: var(--font-body);
   }
 }
 
 .home-top-actions {
+  --avatar-edge: radial-gradient(
+    closest-side,
+    currentColor,
+    currentColor,
+    currentColor,
+    currentColor,
+    transparent
+  );
+
   display: flex;
   align-items: center;
   gap: var(--space-small);
@@ -75,7 +75,7 @@
   align-items: center;
   gap: var(--space-small);
   padding: var(--space-small) var(--space-medium);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
   color: var(--color-error);
   box-shadow: var(--surface-panel-shadow);
@@ -97,32 +97,24 @@
  */
 .home-hero-slot {
   display: flex;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
 }
 
 .home-hero {
   --press-depth: var(--space-micro);
-  --rest-fill: var(--color-primary);
-  --rest-ink: var(--color-text-inverse);
-  --rest-shadow: var(--surface-button-shadow-soft);
-  --press-fill: var(--press-primary-fill);
-  --press-ink: var(--press-primary-ink);
-  --press-shadow: var(--surface-button-shadow-pressed);
+  --rest-fill: transparent;
+  --rest-ink: var(--color-text);
+  --press-fill: var(--press-clear-text-fill);
+  --press-ink: var(--press-clear-text-ink);
 
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  overflow: clip;
-  border: var(--border-width) solid var(--color-primary-dark);
-  border-radius: var(--radius-card);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-button-texture);
   color: var(--_press-ink, var(--rest-ink));
-  box-shadow: var(--_press-shadow, var(--rest-shadow));
   opacity: var(--rest-opacity);
-  text-align: left;
+  text-align: center;
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
     translate var(--_press-motion) ease-out,
@@ -130,142 +122,231 @@
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
-/* The picture fills what the band leaves; until it loads (or if it fails) the area stays dark. */
+/* Size the portrait against the space left by the keys, not the window. */
 .home-hero-art {
   position: relative;
   display: block;
   flex: 1;
   min-height: var(--size-home-hero-art-min);
   overflow: clip;
-  background: var(--color-primary-dark);
+  container-type: inline-size;
 }
 
-.home-hero-art img {
+.home-hero-art::before {
+  content: '';
   position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
+  left: 50%;
+  top: 50%;
+  height: 84%;
+  max-height: 84cqi;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-round);
+  outline: var(--border-width) dashed var(--color-border);
+  outline-offset: var(--space-small);
+}
+
+.home-hero-portrait {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   height: 100%;
-  object-fit: cover;
-  object-position: 50% 40%;
+  max-height: 100cqi;
+  aspect-ratio: 1;
+  pointer-events: none;
+  translate: -50% -50%;
 }
 
 .home-hero-band {
-  display: flex;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(var(--size-button-md), 1fr) auto minmax(var(--size-button-md), 1fr);
+  gap: var(--space-tight);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-medium);
-  padding: var(--space-medium) var(--space-large) var(--space-large);
+  padding: var(--space-medium) var(--space-large);
+  color: var(--color-background);
+}
+
+.home-hero-band::before {
+  content: '';
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset: 0;
+  background: var(--color-primary);
+  mask: var(--brush-mask);
 }
 
 .home-hero-title {
+  grid-column: 2;
+  text-wrap: balance;
   display: block;
+  font-family: var(--font-family-print);
   font-size: var(--font-hero);
   line-height: var(--line-hero);
   font-weight: var(--weight-bold);
   letter-spacing: var(--letter-hero);
 }
 
-/* Inherits the card's inverse ink; the title above outranks it by size and weight. A 65% inverse
-   would drop under AA on the primary face. */
 .home-hero-subtitle {
-  display: block;
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-tight) var(--space-medium);
+  margin-top: var(--space-small);
+  font-family: var(--font-family-print);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  text-wrap: balance;
+}
+
+.home-game-count {
+  position: relative;
+  isolation: isolate;
+  padding: var(--space-tight) var(--space-medium);
+  color: var(--color-text-inverse);
+  rotate: -2deg;
+}
+
+.home-game-count::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  background: var(--color-seal);
+  mask: var(--brush-mask);
+}
+
+.home-game-count::after {
+  content: '';
+  position: absolute;
+  inset-block: var(--space-small);
+  left: calc(-1 * var(--space-small));
+  border-left: var(--border-width) solid var(--color-border);
 }
 
 .home-hero-arrow {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
+  justify-self: end;
   width: var(--size-button-md);
-  height: var(--size-button-md);
-  border-radius: var(--radius-round);
-  background: var(--color-text-inverse-a20);
+  height: var(--size-icon-md);
 }
 
-/* Icons here are sized by their box, not by font size: the icon compiler draws glyphs at 1.2em. */
-.home-hero-arrow > svg {
-  width: var(--size-icon-lg);
-  height: var(--size-icon-lg);
-}
-
-/* The second front door: a raised white card, the page's only primary outline. */
+/* The whole paper key opens the code dialog; only the dialog has digit fields. */
 .home-join {
   --press-depth: var(--space-micro);
-  --rest-fill: var(--color-surface);
-  --rest-ink: var(--color-primary-dark);
-  --rest-shadow: var(--surface-card-shadow);
+  --rest-fill: transparent;
+  --rest-ink: var(--color-primary);
   --press-fill: var(--press-surface-text-fill);
   --press-ink: var(--press-surface-text-ink);
-  --press-shadow: none;
 
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(var(--size-icon-xl), 1fr) auto minmax(var(--size-icon-xl), 1fr);
   flex: 1;
   align-items: center;
   gap: var(--space-small);
-  min-height: calc(var(--size-button-lg) + var(--space-large));
-  padding: var(--space-small) var(--space-medium) var(--space-small) var(--space-large);
-  border: var(--border-width-thick) solid var(--color-primary);
-  border-radius: var(--radius-card);
+  min-height: calc(var(--size-button-lg) + var(--space-medium));
+  padding: var(--space-small) var(--space-medium);
+  border: var(--border-width) solid transparent;
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-card-texture);
   color: var(--_press-ink, var(--rest-ink));
-  box-shadow: var(--_press-shadow, var(--rest-shadow));
   opacity: var(--rest-opacity);
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
     translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
-  container: home-join / inline-size;
+    background-color var(--_press-duration, var(--duration-fast)) ease-out;
+  position: relative;
+  isolation: isolate;
+}
+
+.home-join::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight);
+  z-index: var(--layer-brush);
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--color-primary-a12) 15%,
+    var(--color-primary-a8) 60%,
+    transparent
+  );
+  mask: var(--mountain-scroll);
+  pointer-events: none;
+}
+
+.home-join::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: var(--ink-frame);
+  background: var(--color-primary);
+  pointer-events: none;
 }
 
 .home-join-icon {
-  flex: none;
   width: var(--size-icon-xl);
   height: var(--size-icon-xl);
-  color: var(--_press-primary-ink, var(--color-primary));
+  color: var(--color-seal);
+  rotate: -4deg;
+}
+
+.home-join-arrow {
+  justify-self: end;
+  width: var(--size-icon-xl);
+  height: auto;
 }
 
 .home-join-title {
-  font-size: var(--font-title);
-  line-height: var(--line-title);
+  font-family: var(--font-family-print);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
   font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-
-/* The four code boxes only hint at what the dialog asks for. */
-.home-join-code {
-  display: inline-flex;
-  gap: var(--space-tight);
-  margin-left: auto;
-}
-
-.home-join-code > span {
-  display: inline-grid;
-  width: calc(var(--size-badge-md) + var(--space-small));
-  height: calc(var(--size-avatar-sm) + var(--space-tight));
-  border: var(--border-width) solid var(--field-border);
-  border-radius: var(--radius-inset);
-  background: var(--color-surface);
-}
-
-@container home-join (max-width: 259px) {
-  .home-join-code {
-    display: none;
-  }
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* The last room, and the key to all of them when there are more. */
 .home-recent-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-small);
+  gap: var(--space-tight);
+  padding-block: var(--space-tight);
   container: home-recent / inline-size;
 }
 
+.home-recent-row::before,
+.home-recent-row::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: var(--border-width-highlight);
+  mask: var(--ink-rule);
+  background: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.home-recent-row::before {
+  top: 0;
+}
+
+.home-recent-row::after {
+  bottom: 0;
+}
+
+.home-recent-row .home-recent,
+.home-recent-row .home-recent-all {
+  --rest-shadow: none;
+  --rest-fill: transparent;
+  --rest-texture: none;
+  --press-shadow: none;
+  border: none;
+}
+
 .home-recent {
+  --card-face-corner: var(--radius-inset);
   display: flex;
   flex: 1;
   align-items: center;
@@ -281,49 +362,71 @@
   --rest-shadow: none;
   --rest-texture: none;
 
-  outline: var(--border-width-thick) dashed var(--color-border);
-  outline-offset: calc(-1 * var(--border-width-thick));
+  min-height: var(--size-button-md);
+  padding-inline: var(--space-tight);
+  gap: var(--space-small);
+  border-top: none;
+  border-bottom: none;
+  border-inline: none;
+  --card-face-corner: 0;
 }
 
 .home-recent-cover {
   flex: none;
   width: var(--size-avatar-lg);
   height: var(--size-avatar-lg);
-  border-radius: var(--radius-control);
+  filter: saturate(35%) sepia(24%);
+  -webkit-mask: var(--brush-mask);
+  mask: var(--brush-mask);
 }
 
 /* A game without key art (GameCover draws its icon on the game's fill). */
-span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
+span.home-recent-cover[data-icon] {
   font-size: var(--size-icon-md);
 }
 
 .home-recent-empty-medal {
   display: inline-grid;
   place-items: center;
-  background: var(--color-primary-a8-on-surface);
-  color: var(--color-text-secondary);
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
 }
 
 .home-recent-empty-medal > svg,
-.home-recent-chevron > svg {
+.home-recent-chevron > svg:not(.home-recent-arrow) {
   width: var(--size-icon-md);
   height: var(--size-icon-md);
+}
+
+.home-recent-arrow {
+  width: var(--size-icon-md);
+  height: auto;
 }
 
 .home-recent-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.home-recent[data-empty] .home-recent-text {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .home-recent-title {
+  font-family: var(--font-family-print);
   display: flex;
   align-items: baseline;
   gap: var(--space-tight);
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
   font-weight: var(--weight-bold);
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
 
 .home-recent-code {
@@ -336,7 +439,6 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-body);
   line-height: var(--line-body);
-  white-space: nowrap;
 }
 
 .home-recent[data-empty] .home-recent-title {
@@ -345,12 +447,16 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
 }
 
 .home-recent-chevron {
+  font-size: var(--font-heading);
   display: inline-flex;
   margin-left: auto;
   color: var(--_press-primary-ink, var(--color-primary));
 }
 
-.home-recent-all {
+.home-recent-row .home-recent-all {
+  border-inline-start: var(--border-width) solid var(--color-border);
+  --card-face-corner: 0;
+  font-size: var(--font-heading);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -360,39 +466,16 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   padding: var(--space-tight) var(--space-medium);
 }
 
-/* The older rooms' covers (RECENT_FAN_LIMIT): two tilt apart about the middle, one sits straight. */
-.home-recent-fan {
-  position: relative;
-  display: block;
-  width: calc(var(--size-avatar-sm) + var(--size-home-fan-step));
-  height: var(--size-avatar-sm);
-}
-
-.home-recent-fan-cover {
-  /* How far this cover sits from the middle of the fan, in covers: −½ and ½ for two, 0 for one. */
-  --fan-offset: calc(sibling-index() - (sibling-count() + 1) / 2);
-
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: var(--size-avatar-sm);
-  height: var(--size-avatar-sm);
-  border: var(--border-width-thick) solid var(--color-surface);
-  border-radius: var(--radius-inset);
-  translate: calc(-50% + var(--fan-offset) * var(--size-home-fan-step)) 0;
-  rotate: calc(var(--fan-offset) * var(--angle-home-fan-step));
-}
-
 .home-recent-all-label {
   color: var(--color-primary-dark);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-/* A 320px phone: a smaller cover and tighter padding keep the longest game name off the arrow. */
-@container home-recent (max-width: 299px) {
+/* Give the room name space between the cover and arrow before separating the two actions. */
+@container home-recent (inline-size < 19rem) {
   .home-recent-cover {
     width: var(--size-avatar-md);
     height: var(--size-avatar-md);
@@ -403,8 +486,22 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
     padding-inline: var(--space-tight) var(--space-small);
   }
 
-  .home-recent-all {
+  .home-recent-row .home-recent-all {
     padding-inline: var(--space-small);
+  }
+}
+
+@container home-recent (inline-size < 14rem) {
+  .home-recent-row .home-recent-all {
+    flex-direction: row;
+    inline-size: 100%;
+    min-block-size: var(--size-min-touch-target);
+    border-inline-start: none;
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+
+  .home-recent-row > * {
+    grid-column: 1 / -1;
   }
 }
 
@@ -494,6 +591,16 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
 
 .home-tiles > li {
   display: grid;
+  position: relative;
+}
+
+.home-tiles > li + li::before {
+  content: '';
+  position: absolute;
+  inset-block: 10%;
+  inset-inline-start: calc(-1 * var(--space-tight));
+  width: var(--border-width);
+  background: linear-gradient(transparent, var(--color-border), transparent);
 }
 
 .home-tile-dot {
@@ -502,8 +609,26 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   right: 0;
   width: var(--size-badge-dot);
   height: var(--size-badge-dot);
-  border-radius: var(--radius-round);
-  background: var(--color-error);
+}
+
+.home-main .account-pack-badge {
+  isolation: isolate;
+  background: transparent;
+}
+
+.home-main .account-pack-badge::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+}
+
+.home-main .account-pack-badge::before,
+.home-tile-dot {
+  background: var(--color-seal);
+  -webkit-mask: var(--brush-mask);
+  mask: var(--brush-mask);
+  rotate: -5deg;
 }
 
 /* While sign-in is pending (or another home key runs), every key that waits reads unavailable at
@@ -520,7 +645,7 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   gap: var(--space-small);
   margin-top: auto;
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   text-align: center;
 }
 
@@ -536,8 +661,9 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   justify-content: center;
   width: var(--size-button-lg);
   height: var(--size-button-lg);
-  border: var(--border-width-thick) solid var(--field-border);
-  border-radius: var(--radius-card-nested);
+  border-bottom: var(--border-width-thick) solid var(--color-primary);
+  background: linear-gradient(transparent, var(--color-primary-a8));
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-heading);
   font-weight: var(--weight-bold);
 }
@@ -545,7 +671,7 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
 /* The box the next digit goes into. */
 .join-code-digit[data-active] {
   border-width: var(--border-width-highlight);
-  border-color: var(--color-primary);
+  border-color: var(--color-seal);
 }
 
 .join-error {
@@ -567,60 +693,60 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
 .recent-room {
   flex: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-medium);
-  padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
+  gap: var(--space-tight) var(--space-small);
+  padding: var(--space-small) var(--space-medium);
   text-align: left;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.recent-room[data-state='online'] {
-  border-color: var(--color-success);
+.recent-room:not([data-state='online']) {
+  --rest-shadow: none;
 }
 
-.recent-room-icon {
-  display: inline-flex;
-  color: var(--color-text-muted);
-}
-
-.recent-room[data-state='online'] .recent-room-icon {
-  color: var(--color-success);
-}
-
-.recent-room[data-state='error'] .recent-room-icon {
-  color: var(--color-warning);
+.recent-room-identity {
+  display: flex;
+  flex: 1 1 calc(var(--size-avatar-lg) + var(--space-small) + 6rem);
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-small);
 }
 
 .recent-room-body {
   display: flex;
-  flex: 1;
+  min-width: 0;
   flex-direction: column;
+  gap: var(--space-micro);
+}
+
+.recent-room-game {
+  font-family: var(--font-family-print);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-bold);
 }
 
 .recent-room-code {
-  font-size: var(--font-subtitle);
-  font-weight: var(--weight-bold);
+  color: var(--_press-primary-ink, var(--color-primary));
+  font-variant-numeric: tabular-nums;
   letter-spacing: var(--letter-wide);
-}
-
-:disabled > .recent-room .recent-room-code {
-  color: var(--color-text-muted);
 }
 
 .recent-room-status,
 .recent-room-time {
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-}
-
-.recent-room-time {
   display: inline-flex;
   align-items: center;
   gap: var(--space-tight);
+  margin-inline-start: auto;
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.recent-room[data-state='error'] .recent-room-status {
+  color: var(--color-error-text);
 }
 
 .recent-rooms-empty {
@@ -637,5 +763,5 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
 }
 
 .recent-rooms-empty-hint {
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
 }

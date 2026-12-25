@@ -211,8 +211,8 @@ web通过标准GameConfigForm消费。共享 choice 字段支持数字选项，�
 | 未来牌序/随机种子                       | 不存在预排牌序；命令随机源不传客户端 | 不可见          |
 
 host不因管理权限获得真人顶牌；只有bot顶牌可供host使用共享代控。
-服务端模块 `snapshotDelivery` 的 `perViewer` 策略在 HTTP 新回执与重放、WS SYNC、COMMAND_RESULT、STATE_UPDATE 序列化前裁剪，
-不是前端CSS隐藏。权威持久化/回执存储仍保留完整状态，投影不修改权威数据。
+HTTP 回执与重放、WS SYNC、COMMAND_RESULT、STATE_UPDATE 均使用全房共享游戏快照。同桌设备可读取完整牌面，不承诺网络保密。
+客户端解码后按当前账号派生展示模型，不是 CSS 隐藏。投影不修改权威数据。
 公开57素材映射不暴露任何真人的隐藏当前牌型，也不包含未来随机状态。
 
 断线/离开页面不等于放弃，不自动替玩家出牌；回来时按最新中央继续。
@@ -308,7 +308,7 @@ corepack pnpm new-game spotmatch --name 一眼成对
 
 基础47文件、17共享注册编辑，报告另计。保留生成报告并逐项处理9步，不重复生成。
 三个game slice遵循各包AGENTS和唯一public入口。RoomLink/HTTP协议不改；
-仅给Worker module增加可选通用viewer投影seam，旧游戏默认行为不变。
+使用平台共享快照，客户端复用引擎投影函数。
 
 `0089_spotmatch.sql`扩展注册CHECK并创建自有累计表：
 重建rooms、room_game_starts、room_participants、fib_round_word_selections、

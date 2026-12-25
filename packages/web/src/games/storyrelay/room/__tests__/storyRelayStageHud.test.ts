@@ -71,7 +71,15 @@ describe('createStoryRelayStageHud', () => {
   it('shows the passage, the submission roster without a writing countdown', () => {
     const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
     expect(hud(state, null)).toEqual({
-      chips: [{ key: 'step', label: `第 2/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
+      chips: [
+        {
+          key: 'step',
+          label: `第 2/${STEP_COUNT} 棒`,
+          detail: null,
+          tone: 'neutral',
+          progress: { current: 2, total: STEP_COUNT },
+        },
+      ],
       roster: {
         chipLabel: '已交 0/4',
         settlementSeconds: null,
@@ -114,7 +122,15 @@ describe('createStoryRelayStageHud', () => {
   it('counts down the handoff without a roster', () => {
     const state = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'transition' } });
     expect(hud(state, 2)).toEqual({
-      chips: [{ key: 'step', label: `第 1/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
+      chips: [
+        {
+          key: 'step',
+          label: `第 1/${STEP_COUNT} 棒`,
+          detail: null,
+          tone: 'neutral',
+          progress: { current: 1, total: STEP_COUNT },
+        },
+      ],
       roster: null,
       timer: { label: '换棒', remainingSeconds: 2, totalSeconds: 3 },
       secondaryChips: [],

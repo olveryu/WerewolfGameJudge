@@ -101,10 +101,24 @@ function teethPoints(geometry: PackGeometry, x0: number, x1: number): Point[] {
   return points;
 }
 
-const polygon = (points: readonly Point[]): string =>
-  `polygon(${points.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
+const polygon = (points: readonly Point[], unit: 'px' | '%' = 'px'): string =>
+  `polygon(${points.map(([x, y]) => `${x.toFixed(1)}${unit} ${y.toFixed(1)}${unit}`).join(',')})`;
 const svgPoints = (points: readonly Point[]): string =>
   points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+
+/** The untouched outline scales with both the stack and the opening until the first drag. */
+export const SEALED_PACK_CLIP = (() => {
+  const geometry = packGeometry(100, 100);
+  return polygon(
+    [
+      ...teethPoints(geometry, 0, geometry.width),
+      ...geometry.sideRight,
+      ...geometry.bottom,
+      ...geometry.sideLeft,
+    ],
+    '%',
+  );
+})();
 
 /** Everything the tear draws at progress `p`; `strip` is null before the tear starts. */
 export interface TearFrame {
@@ -134,12 +148,7 @@ export function tearFrame(geometry: PackGeometry, p: number): TearFrame {
   const { width, seal } = geometry;
   if (p <= 0) {
     return {
-      bag: polygon([
-        ...teethPoints(geometry, 0, width),
-        ...geometry.sideRight,
-        ...geometry.bottom,
-        ...geometry.sideLeft,
-      ]),
+      bag: SEALED_PACK_CLIP,
       strip: null,
       slit: null,
     };

@@ -1,6 +1,5 @@
 /*
- * The field skin shared by TextField, TextArea and the Select trigger: one box (control corners, inset
- * shadow, primary focus ring), edged in --field-border. 16px text keeps iOS Safari from zooming
+ * The field skin shared by TextField, TextArea and the Select trigger. 16px text keeps iOS Safari from zooming
  * into a focused field.
  */
 .text-field {
@@ -11,13 +10,14 @@
   margin: 0;
   padding: 0 var(--space-small);
   border: var(--border-width) solid var(--field-border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-body);
   line-height: var(--line-body);
-  box-shadow: var(--surface-inset-shadow);
+  border-block-end-width: var(--border-width-thick);
 }
 
 .text-field::placeholder {
@@ -90,6 +90,29 @@ textarea.text-field[data-tone='quiet'][aria-invalid='true'] {
   border-bottom-color: var(--color-error);
 }
 
+textarea.text-field[data-tone='note'] {
+  min-height: var(--size-button-sm);
+  padding: var(--space-tight) 0;
+  border-width: var(--border-width);
+  border-radius: var(--radius-tight);
+  background: transparent;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-normal);
+}
+
+textarea.text-field[data-tone='note']:not(:focus, [aria-invalid='true']) {
+  border-color: transparent;
+}
+
+/* Keep touch editing at the body size to avoid iOS focus zoom. */
+@media (any-pointer: coarse) {
+  textarea.text-field[data-tone='note']:focus {
+    font-size: var(--font-body);
+    line-height: var(--line-body);
+  }
+}
+
 textarea.text-field[data-height='fill'] {
   flex: 1;
   block-size: 100%;
@@ -106,10 +129,11 @@ textarea.text-field[data-height='fill'] {
   min-height: var(--size-button-md);
   padding: 0 var(--space-medium);
   border: var(--border-width) solid var(--field-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
   background: var(--color-surface);
   color: var(--color-text-muted);
-  box-shadow: var(--surface-inset-shadow);
+  border-block-end-width: var(--border-width-thick);
+  background-image: var(--surface-card-texture);
   cursor: text;
 }
 

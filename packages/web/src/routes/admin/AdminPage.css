@@ -1,15 +1,21 @@
-.admin-console {
-  color: var(--color-text);
-  background: var(--color-background);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+/* Dialogs and drawers portal to body, outside the console's compact layout. */
+body:has(.admin-console) {
+  font-family: var(--font-family-system);
+  --font-family-key: var(--font-family-system);
   font-variant-numeric: tabular-nums;
 }
 
-.admin-section-title {
+.admin-console {
+  color: var(--color-text);
+  background: var(--surface-panel-texture) var(--color-surface-hover);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
+}
+
+.admin-section-title {
+  font: var(--font-subtitle) / var(--line-subtitle) var(--font-family-print);
+  color: var(--color-pine);
+  overflow-wrap: anywhere;
 }
 
 .admin-muted {
@@ -30,7 +36,9 @@
 }
 
 .admin-error {
-  color: var(--color-error);
+  border-inline-start: var(--border-width-highlight) solid var(--color-seal);
+  padding-inline-start: var(--space-small);
+  color: var(--color-error-text);
   font-weight: var(--weight-semibold);
 }
 
@@ -40,20 +48,32 @@
   font-size: var(--font-secondary);
 }
 
-.admin-section-divider {
-  background: var(--color-border-light);
-}
-
 .admin-notice {
-  color: var(--color-success);
+  color: var(--color-success-text);
   background: var(--color-success-a12);
   border-radius: var(--radius-inset);
 }
 
 .admin-login-panel {
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  border-inline-start: var(--space-small) solid var(--color-pine);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-login-lock {
+  justify-self: center;
+  color: var(--color-pine);
+  background: var(--color-primary-a10);
+  border-radius: var(--radius-inset);
+}
+
+.admin-login-lock svg {
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-lg);
+}
+
+.admin-login-panel .admin-page-title,
+.admin-login-panel > .admin-muted {
+  text-align: center;
 }
 
 .admin-details {
@@ -67,7 +87,7 @@
 .admin-details dt,
 .admin-details dd {
   line-height: var(--line-caption);
-  border-bottom: var(--border-width) solid var(--color-border-light);
+  border-bottom: var(--border-width) dashed var(--color-border);
 }
 
 /* A detail panel's head (where the record sits, its title, its status): badges keep their own width. */
@@ -85,7 +105,7 @@
   display: grid;
   gap: var(--space-small);
   padding-top: var(--space-medium);
-  border-top: var(--border-width) solid var(--color-border-light);
+  border-top: var(--border-width) dashed var(--color-border);
   overflow-wrap: anywhere;
 }
 

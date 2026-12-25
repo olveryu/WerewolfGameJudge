@@ -19,6 +19,7 @@ import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { OptionRow } from '@/components/OptionRow';
@@ -44,8 +45,6 @@ import {
 import { gameDisplayName } from '@/games/catalog';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { log } from '@/utils/logger';
-import IconChevronForward from '~icons/ion/chevron-forward';
-import IconReorder from '~icons/ion/reorder-three';
 
 import { AsyncBoundary } from '../components/Primitives';
 import { useSubmissionCommand } from './useSubmissionCommand';
@@ -242,7 +241,7 @@ function CategoryRow({
         variant="plain"
         size="sm"
         label={`拖动「${category.name}」排序`}
-        icon={<IconReorder aria-hidden />}
+        icon={<InkIcon name="menu" />}
       />
       <Pressable
         ref={(element) => (element === null ? undefined : register(category.id, element))}
@@ -266,7 +265,7 @@ function CategoryRow({
               <Badge tone="warning">成人</Badge>
             </span>
           )}
-          <IconChevronForward aria-hidden className="admin-category-chevron" />
+          <InkIcon name="next" className="admin-category-chevron" />
         </span>
       </Pressable>
     </div>
@@ -274,7 +273,7 @@ function CategoryRow({
 }
 
 function CountList({ category }: { category: AdminWordCategory }) {
-  // Each count is one unbreakable item; the dots are CSS, so a wrap never strands one.
+  // Each count is one flex item; the dots are CSS, so a wrap never strands one.
   // role="list": Safari drops list semantics from a `list-style: none` / flex list.
   return (
     <div className="admin-muted admin-category-counts">

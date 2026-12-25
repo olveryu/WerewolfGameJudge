@@ -1,9 +1,6 @@
 /** Production composition of RoomLink: one lease and one outbox store shared by every game. */
 import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
-import type {
-  BaseGameState,
-  GameStateCodec,
-} from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
 import * as Sentry from '@sentry/react';
 
@@ -15,7 +12,7 @@ import { realtimeLog } from '@/utils/logger';
 
 import type { HeldCommand } from './heldCommands';
 import { createOutboxStorage } from './outboxStorage';
-import { createRoomLease, type RoomLease, RoomLinkImpl } from './RoomLink';
+import { createRoomLease, type RoomLease, RoomLinkImpl, type RoomStateDecoder } from './RoomLink';
 import type { RealtimeSocket } from './SocketChannel';
 import type { InboxWakeReason, RoomLink } from './types';
 
@@ -44,7 +41,7 @@ function openBrowserSocket(url: string): RealtimeSocket {
 
 export interface RoomLinkFactory {
   create<TState extends BaseGameState<string>, TCommand extends object>(
-    codec: GameStateCodec<TState>,
+    codec: RoomStateDecoder<TState>,
   ): RoomLink<TState, TCommand>;
   /**
    * Closes every link bound to another room or user than `scope`. A room's link outlives its room

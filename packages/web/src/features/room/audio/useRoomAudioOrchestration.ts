@@ -52,6 +52,7 @@ interface RoomAudioOrchestrationOptions<
 }
 
 export interface RoomAudioOrchestration {
+  readonly recovery: 'entry' | 'playback' | 'confirmation' | null;
   /** Reactive recovery signal for re-entry and playback failure, not connection-status changes. */
   readonly isResumeRequired: boolean;
   /** Retry the authoritative batch and acknowledge it only after every cue completes. */
@@ -89,21 +90,20 @@ export function useRoomAudioOrchestration<
   );
   const readResumeRequired = useCallback(() => {
     const snapshot = session.getSnapshot();
-    return (
-      isHost &&
-      snapshot.phase === 'ready' &&
-      (coreRef.current?.needsResume ??
-        (snapshot.room.state.isAudioPlaying || resolveBgmLifecycle(snapshot.room.state) === 'auto'))
-    );
+    if (!isHost || snapshot.phase !== 'ready') return null;
+    if (coreRef.current) return coreRef.current.recovery;
+    return snapshot.room.state.isAudioPlaying || resolveBgmLifecycle(snapshot.room.state) === 'auto'
+      ? ('entry' as const)
+      : null;
   }, [isHost, resolveBgmLifecycle, session]);
-  const isResumeRequired = useSyncExternalStore(subscribe, readResumeRequired);
+  const recovery = useSyncExternalStore(subscribe, readResumeRequired);
   const reportPlaybackError = useCallback(
     (error: unknown, label: string) => {
       handleError(error, {
         label,
         logger,
         feedback: 'toast',
-        alertMessage: '播报失败，游戏未推进。请点击「继续游戏」重试。',
+        alertMessage: '播报未确认，游戏未推进。请按提示重试。',
       });
     },
     [logger],
@@ -187,5 +187,5 @@ export function useRoomAudioOrchestration<
     }
   }, [logger, reportPlaybackError]);
 
-  return { isResumeRequired, resumeAfterRejoin };
+  return { isResumeRequired: recovery !== null, recovery, resumeAfterRejoin };
 }

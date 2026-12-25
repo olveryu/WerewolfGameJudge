@@ -7,6 +7,7 @@ import type {
 import { fireEvent, render } from '@testing-library/react';
 
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 
 import { AvalonVoteResultPanel } from '../AvalonVoteResultPanel';
@@ -40,6 +41,7 @@ function renderPanel(
 ) {
   const utils = render(
     <AvalonVoteResultPanel
+      seatSource={seatSource(seats.map(({ seat, isBot }) => seatViewModel(seat, { isBot })))}
       result={result}
       seats={seats}
       remainingSeconds={rescue.remainingSeconds}

@@ -1,17 +1,17 @@
 /**
- * Acceptance C3, D1, G1 and G2 on a real room Durable Object: what is read here is the
- * serialized HTTP receipt, sync frame, broadcast and replay each account receives.
+ * A real room Durable Object delivers the same deal to every account. Verify the
+ * shared snapshots before deriving the panels shown to each account.
  */
 
 import {
   DEFAULT_FOREHEAD_CONFIG,
   FOREHEAD_STATE_CODEC,
-  FOREHEAD_VIEW_CODEC,
   type ForeheadCommand,
   type ForeheadConfig,
   type ForeheadSeatPanel,
   type ForeheadState,
   type ForeheadView,
+  projectForeheadStateForUser,
 } from '@game-judge/game-engine/games/forehead/public';
 import {
   createCommandFrame,
@@ -64,7 +64,6 @@ async function createRoom(config: Partial<ForeheadConfig>, seated: readonly stri
     controlledSeat,
     command,
   });
-  /** The complete HTTP receipt of one command. */
   const send = (...args: Parameters<typeof input>) => stub.dispatchUserCommand(input(...args));
   const authority = async (): Promise<ForeheadState> => {
     const snapshot = await stub.getSnapshot(identity);
@@ -96,11 +95,12 @@ async function createRoom(config: Partial<ForeheadConfig>, seated: readonly stri
   return { stub, identity, input, send, authority, match, scope, begin };
 }
 
-function committedView(result: DispatchRoomResult) {
+function committedSnapshot(result: DispatchRoomResult) {
   if (result.kind !== 'decided' || result.result.kind !== 'committed') {
     throw new Error(`Not committed: ${JSON.stringify(result)}`);
   }
-  return FOREHEAD_VIEW_CODEC.parse(result.result.snapshot.state);
+  const { snapshot } = result.result;
+  return { ...snapshot, state: FOREHEAD_STATE_CODEC.parse(snapshot.state) };
 }
 
 function playing(view: ForeheadView) {
@@ -166,9 +166,11 @@ async function withSockets(
         last,
         raw,
         broadcast: async (userId) => {
-          const frame = parseServerFrame(await last(userId), FOREHEAD_VIEW_CODEC);
+          const frame = parseServerFrame(await last(userId), FOREHEAD_STATE_CODEC);
           if (frame.type !== 'STATE_UPDATE') throw new Error(`No broadcast for ${userId}`);
-          return frame.snapshot.state;
+          // Every account is sent the same snapshot and derives its own view from it.
+          expect(frame.snapshot).toEqual(await instance.getSnapshot(room.identity));
+          return projectForeheadStateForUser(frame.snapshot.state, userId);
         },
         drop: async (userId) => {
           await instance.webSocketClose(link(userId).pair[1], 1006, 'connection_lost', false);
@@ -176,11 +178,12 @@ async function withSockets(
         },
         sync: async (userId) => {
           await raw(userId, JSON.stringify(createSyncFrame(`sync-${userId}`, null)));
-          const frame = parseServerFrame(await last(userId), FOREHEAD_VIEW_CODEC);
+          const frame = parseServerFrame(await last(userId), FOREHEAD_STATE_CODEC);
           if (frame.type !== 'SYNC_RESULT' || frame.outcome !== 'snapshot') {
             throw new Error('No sync snapshot');
           }
-          return frame.snapshot.state;
+          expect(frame.snapshot).toEqual(await instance.getSnapshot(room.identity));
+          return projectForeheadStateForUser(frame.snapshot.state, userId);
         },
       });
     } finally {
@@ -189,25 +192,26 @@ async function withSockets(
   });
 }
 
-it('sends each account its own view on the receipt, the first sync, broadcasts and replays', async () => {
+it('shares the deal on receipts, sync, broadcasts and replays while panels differ by account', async () => {
   const room = await createRoom({ numberOfPlayers: 3 }, ['f-host', 'f-1', 'f-2']);
   const { players } = await room.match();
   const scope = await room.scope();
-  // The host pressed start and still receives a player's view, not the deal.
-  const start = playing(committedView(room.begin));
+  const deal = committedSnapshot(room.begin);
+  expect(deal).toEqual(await room.stub.getSnapshot(room.identity));
+  const start = playing(projectForeheadStateForUser(deal.state, 'f-host'));
   expect(start.controlled).toEqual([]);
   expect(candidates(start.self)).toEqual(players[0].candidateIds);
-  expect(JSON.stringify(room.begin)).not.toContain('answerId');
+  expect(JSON.stringify(start)).not.toContain('answerId');
 
   await withSockets(room, USERS, async ({ instance, sync, last, broadcast, raw }) => {
     for (const [seat, userId] of ['f-host', 'f-1', 'f-2'].entries()) {
       const view = playing(await sync(userId));
       expect(candidates(view.self)).toEqual(players[seat].candidateIds);
-      expect(JSON.stringify(await last(userId))).not.toContain('answerId');
+      expect(JSON.stringify(view)).not.toContain('answerId');
     }
     const watching = await sync('f-watch');
     expect(playing(watching).self).toEqual({ kind: 'spectator' });
-    expect(JSON.stringify(await last('f-watch'))).not.toMatch(CARD);
+    expect(JSON.stringify(watching)).not.toMatch(CARD);
 
     // The turn opens at its question: having asked costs 1 at once and leaves the guess to settle.
     const guesser = players[scope.seat];
@@ -225,8 +229,10 @@ it('sends each account its own view on the receipt, the first sync, broadcasts a
       { type: 'forehead.turn.guess', ...scope, cardId: wrong },
       guesser.userId!,
     );
-    const receipt = playing(committedView(await instance.dispatchUserCommand(command)));
-    expect(receipt.self).toMatchObject({ kind: 'active', wrongIds: [wrong] });
+    const receipt = committedSnapshot(await instance.dispatchUserCommand(command));
+    expect(receipt).toEqual(await instance.getSnapshot(room.identity));
+    const guesserView = playing(projectForeheadStateForUser(receipt.state, guesser.userId!));
+    expect(guesserView.self).toMatchObject({ kind: 'active', wrongIds: [wrong] });
     for (const userId of USERS) {
       const view = playing(await broadcast(userId));
       expect(view.board.seats[scope.seat]).toMatchObject({ penalty: 2, ruledOutCount: 1 });
@@ -241,11 +247,11 @@ it('sends each account its own view on the receipt, the first sync, broadcasts a
         createCommandFrame(command.commandId, command.roomCode, command.command, null),
       ),
     );
-    const replay = parseServerFrame(await last(guesser.userId!), FOREHEAD_VIEW_CODEC);
+    const replay = parseServerFrame(await last(guesser.userId!), FOREHEAD_STATE_CODEC);
     expect(replay).toMatchObject({
       type: 'COMMAND_RESULT',
       outcome: 'decided',
-      result: { kind: 'committed' },
+      result: { kind: 'committed', snapshot: receipt },
     });
   });
   expect((await room.match()).players.flatMap((player) => player.wrongIds)).toHaveLength(1);
@@ -312,7 +318,10 @@ it('tells the table how many cards a seat crossed out and only that seat which o
         'f-1',
       ),
     );
-    expect(playing(committedView(receipt)).self).toMatchObject({ excludedIds: marked });
+    const { state } = committedSnapshot(receipt);
+    expect(playing(projectForeheadStateForUser(state, 'f-1')).self).toMatchObject({
+      excludedIds: marked,
+    });
     for (const [userId, before] of seen) {
       const phase = playing(before);
       // The count on the board is all that changes for anyone but the seat itself.
@@ -335,7 +344,7 @@ it('tells the table how many cards a seat crossed out and only that seat which o
   });
 });
 
-it('takes a removed player’s cards away on the broadcast, the reconnect and an old receipt', async () => {
+it('uses the removed player’s current panel on broadcast, reconnect and receipt replay', async () => {
   const room = await createRoom({ numberOfPlayers: 3 }, ['f-host', 'f-1', 'f-2']);
   await withSockets(room, ['f-1', 'f-2'], async ({ instance, sync, last, raw }) => {
     const [crossed] = candidates(playing(await sync('f-1')).self);
@@ -350,33 +359,46 @@ it('takes a removed player’s cards away on the broadcast, the reconnect and an
       },
       'f-1',
     );
-    expect(playing(committedView(await instance.dispatchUserCommand(marks))).self).toMatchObject({
+    const crossedOut = committedSnapshot(await instance.dispatchUserCommand(marks));
+    expect(playing(projectForeheadStateForUser(crossedOut.state, 'f-1')).self).toMatchObject({
       kind: 'active',
       excludedIds: [crossed],
     });
-    await instance.dispatchUserCommand(
-      room.input({
-        type: 'forehead.player.remove',
-        gameSequence: 1,
-        expectedPhase: 'playing',
-        seat: 1,
-        expectedUserId: 'f-1',
-      }),
+    const removed = committedSnapshot(
+      await instance.dispatchUserCommand(
+        room.input({
+          type: 'forehead.player.remove',
+          gameSequence: 1,
+          expectedPhase: 'playing',
+          seat: 1,
+          expectedUserId: 'f-1',
+        }),
+      ),
     );
-    const assertRevoked = async () => {
-      const text = JSON.stringify(await last('f-1'));
-      expect(text).not.toMatch(CARD);
-      expect(text).toContain('"self":{"kind":"removed"}');
+    const assertRevoked = (view: ForeheadView) => {
+      expect(JSON.stringify(view)).not.toMatch(CARD);
+      expect(playing(view).self).toEqual({ kind: 'removed' });
     };
-    await assertRevoked();
-    await sync('f-1');
-    await assertRevoked();
+    const update = parseServerFrame(await last('f-1'), FOREHEAD_STATE_CODEC);
+    if (update.type !== 'STATE_UPDATE') throw new Error('Missing removal update');
+    expect(update.snapshot).toEqual(removed);
+    assertRevoked(projectForeheadStateForUser(update.snapshot.state, 'f-1'));
+    assertRevoked(await sync('f-1'));
     // Replaying the old receipt must not bring the old panel back.
     await raw(
       'f-1',
       JSON.stringify(createCommandFrame(marks.commandId, marks.roomCode, marks.command, null)),
     );
-    expect(JSON.stringify(await last('f-1'))).not.toMatch(CARD);
+    const replay = parseServerFrame(await last('f-1'), FOREHEAD_STATE_CODEC);
+    if (
+      replay.type !== 'COMMAND_RESULT' ||
+      replay.outcome !== 'decided' ||
+      replay.result.kind !== 'committed'
+    ) {
+      throw new Error('Missing replay of the crossed-out cards');
+    }
+    expect(replay.result.snapshot).toEqual(removed);
+    assertRevoked(projectForeheadStateForUser(replay.result.snapshot.state, 'f-1'));
     // The table still sees the identity it saw before.
     expect(playing(await sync('f-2')).self).toMatchObject({
       others: expect.arrayContaining([expect.objectContaining({ seat: 1 })]) as unknown,
@@ -421,7 +443,8 @@ it('shields the playing host’s own card in every test seat they control', asyn
         2,
       ),
     );
-    expect(playing(committedView(receipt)).controlled[0]).toMatchObject({
+    const { state } = committedSnapshot(receipt);
+    expect(playing(projectForeheadStateForUser(state, 'f-host')).controlled[0]).toMatchObject({
       seat: 2,
       excludedIds: all,
     });

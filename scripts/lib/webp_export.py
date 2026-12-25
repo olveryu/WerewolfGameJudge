@@ -5,7 +5,7 @@ One implementation for every illustration set the web client ships at several wi
 folder, original size, widths and qualities; each original `<raw_dir>/<id>.webp` becomes
 `<out_dir>/<id>-<width>.webp`. Resampling is Lanczos.
 
-A set may `prepare` each original before export (the game boxes cut their studio background off):
+A set may `prepare` each original before export (the game boxes print their titles and spines):
 the prepared picture keeps its alpha and its own proportions, and the set's `manifest` records each
 prepared picture's size, for the page to lay the picture out before it loads.
 
@@ -48,7 +48,8 @@ def encode(picture: Image.Image, width: int, quality: int) -> bytes:
     return buffer.getvalue()
 
 
-def _emit(target: Path, data: bytes, verify: bool, mismatches: list[str], note: str) -> None:
+def emit(target: Path, data: bytes, verify: bool, mismatches: list[str], note: str = '') -> None:
+    """Write one export, or record a missing or stale file without overwriting it."""
     if verify:
         if not target.exists() or target.read_bytes() != data:
             mismatches.append(str(target.relative_to(ROOT)))
@@ -84,12 +85,12 @@ def run(webp_set: WebpSet, argv: list[str]) -> int:
         quality = webp_set.quality.get(picture_id, webp_set.default_quality)
         for width in webp_set.widths:
             target = webp_set.out_dir / f'{picture_id}-{width}.webp'
-            _emit(target, encode(picture, width, quality), verify, mismatches, f' (q{quality})')
+            emit(target, encode(picture, width, quality), verify, mismatches, f' (q{quality})')
     if webp_set.manifest is not None:
         # One `"id": [width, height]` line each: the layout Prettier gives the file.
         lines = [f'  {json.dumps(key)}: {json.dumps(manifest[key])}' for key in sorted(manifest)]
         data = ('{\n' + ',\n'.join(lines) + '\n}\n').encode()
-        _emit(webp_set.manifest, data, verify, mismatches, '')
+        emit(webp_set.manifest, data, verify, mismatches)
     if mismatches:
         print('differs from its export:\n  ' + '\n  '.join(mismatches), file=sys.stderr)
         return 1

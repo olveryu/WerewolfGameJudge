@@ -501,6 +501,19 @@ describe('werewolf role definitions', () => {
       bySeat: { 1: learnedHunter },
     });
 
+    expect(step.renderResult?.(context, learningResultValue).verdict).toEqual({
+      seat: 2,
+      label: context.roleNameOf('hunter'),
+      tone: 'neutral',
+    });
+    expect(view.content({ ...context, canShootAtNight: () => false })).toEqual({
+      text: '不能发动技能',
+      abilityAvailable: false,
+    });
+    expect(view.content({ ...context, canShootAtNight: () => true })).toEqual({
+      text: '可以发动技能',
+      abilityAvailable: true,
+    });
     expect(learningResultValue).toEqual({
       kind: 'identityCheck',
       chosenSeat: 2,
@@ -588,7 +601,10 @@ describe('werewolf role definitions', () => {
         isMutual: true,
       },
     ]);
-    expect(reveal.content(revealContext)).toBe('你是情侣之一，你的另一半是：3号');
+    expect(reveal.content(revealContext)).toMatchObject({
+      text: '你是情侣之一，你的另一半是：3号',
+      recognition: { people: [{ seat: 2 }] },
+    });
   });
 
   it('records Piper selections at the magician-swapped landing seats', () => {
@@ -607,7 +623,10 @@ describe('werewolf role definitions', () => {
     const revealContext = createRoleContext(state, 4, { ...EMPTY_FACTS, ...facts });
 
     expect(facts.selections?.map((selection) => selection.landingSeat)).toEqual([4, 3]);
-    expect(reveal.content(revealContext)).toBe('你已被吹笛者催眠，当前被催眠的座位：4号、5号');
+    expect(reveal.content(revealContext)).toMatchObject({
+      text: '你已被吹笛者催眠，当前被催眠的座位：4号、5号',
+      recognition: { people: [{ seat: 3 }, { seat: 4 }] },
+    });
   });
 
   it('converts only an adjacent non-wolf target chosen by the awakened gargoyle', () => {
@@ -703,8 +722,8 @@ describe('werewolf role definitions', () => {
       '不能选择狼人阵营的玩家',
     );
     expect(facts.wolfGirlConfessions).toEqual([{ actorSeat: 1, targetSeat: 4 }]);
-    expect(reveal.content(createRoleContext(state, 4, { ...EMPTY_FACTS, ...facts }))).toBe(
-      '你被表白了，狼女孩是：2号',
+    expect(reveal.content(createRoleContext(state, 4, { ...EMPTY_FACTS, ...facts }))).toMatchObject(
+      { text: '你被表白了，狼女孩是：2号', recognition: { people: [{ seat: 1 }] } },
     );
   });
 
@@ -823,6 +842,9 @@ describe('werewolf role definitions', () => {
     const context = createRuntime(role, state).createContext(state, EMPTY_FACTS, 1, { bySeat: {} });
 
     const cards = action.cards(context);
+    expect(cards.map((card) => card.portraitRoleId)).toEqual(
+      context.bottomCardsOf(1, 'thief').map((card) => card.roleId),
+    );
     expect(cards[0]?.unavailableReason).not.toBeNull();
     expect(cards[1]?.unavailableReason).toBeNull();
     expect(action.resolve(context, 1)).toMatchObject({

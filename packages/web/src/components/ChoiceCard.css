@@ -1,7 +1,18 @@
 .choice-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-small);
+}
+
+.choice-row[data-print] .choice-card {
+  --rest-shadow: var(--shadow-sm);
+  border-radius: var(--border-width);
+}
+
+.choice-row[data-print] .choice-label {
+  font-family: var(--font-family-print);
+  font-synthesis: none;
 }
 
 .choice-card {
@@ -14,7 +25,7 @@
 
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 1 1 5rem;
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
@@ -24,7 +35,7 @@
   padding: 0;
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight);
   background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--rest-texture, var(--surface-card-texture));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -52,10 +63,10 @@
 /* 选中的卡上浮并保留角标：静止高 4px，按下回到原位，hover 再抬 4px 到 8px（同 main）。 */
 .choice-card[aria-pressed='true'] {
   --rest-lift: calc(-1 * var(--space-tight));
-  --rest-shadow: 0 0 0 var(--border-width) var(--color-warning), var(--surface-card-shadow);
+  --rest-shadow: 0 0 0 var(--border-width) var(--color-seal), var(--surface-card-shadow);
   --press-hover-lift: var(--space-tight);
 
-  border-color: var(--color-warning);
+  border-color: var(--color-seal);
 }
 
 /* The card art is square (every vote and policy image is 960×960): drawn whole, as wide as the
@@ -70,7 +81,8 @@
 }
 
 .choice-label {
-  padding: var(--space-small) var(--space-medium);
+  padding: var(--space-small) var(--space-tight);
+  text-wrap: balance;
   color: var(--color-text);
   font-size: var(--font-title);
   line-height: var(--line-title);
@@ -78,7 +90,12 @@
   text-align: center;
 }
 
-/* 选中角标：实心金圆 + 打勾，只在选中卡上出现。 */
+.choice-label > span {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+/* 选中角标：朱印与勾。 */
 .choice-check {
   position: absolute;
   top: var(--space-small);
@@ -87,8 +104,11 @@
   place-items: center;
   width: var(--size-avatar-sm);
   height: var(--size-avatar-sm);
-  border-radius: var(--radius-round);
-  background: var(--color-warning);
+  border-radius: var(--radius-tight);
+  rotate: -5deg;
+  outline: var(--border-width) solid var(--color-text-inverse);
+  outline-offset: calc(-1 * var(--space-tight));
+  background: var(--color-seal);
   color: var(--color-text-inverse);
   font-size: var(--font-secondary);
   font-weight: var(--weight-bold);

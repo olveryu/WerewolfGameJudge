@@ -17,9 +17,8 @@ import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { TESTIDS } from '@/testids';
 
-import { cardLabel, PackCardFace, slotSide } from './PackCard';
+import { cardLabel, PackCardFace } from './PackCard';
 import { PackCardArt } from './PackCardArt';
-import { cardColorOf } from './packLook';
 
 /** The enlarged cards on top: the run's best, at most two. */
 const FEATURED_MAX = 2;
@@ -27,10 +26,10 @@ const FEATURED_MAX = 2;
 const ROW_THUMBS_MAX = 5;
 /** The two enlarged cards lie side by side, tilted apart (sample B3). */
 const FEATURED_SLOTS = [
-  { x: -0.52, rot: -3 },
-  { x: 0.52, rot: 3 },
+  { side: 'left', rot: -3 },
+  { side: 'right', rot: 3 },
 ] as const;
-const SINGLE_SLOT = { x: 0, rot: 0 } as const;
+const SINGLE_SLOT = { side: 'centre', rot: 0 } as const;
 
 interface RarityRow {
   readonly rarity: Rarity;
@@ -63,14 +62,6 @@ export function summarize(cards: readonly GachaCard[]): {
   return { featured, rows };
 }
 
-function rowNote(row: RarityRow): string {
-  const parts = [
-    ...(row.newCount > 0 ? [`新 ${row.newCount}`] : []),
-    ...(row.shards > 0 ? [`◆+${row.shards}`] : []),
-  ];
-  return parts.join(' · ');
-}
-
 interface PackSummaryProps {
   readonly open: boolean;
   readonly onExitComplete: () => void;
@@ -94,6 +85,7 @@ export function PackSummary({
   onDress,
 }: PackSummaryProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const takeRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (stageRef.current === null) throw new Error('[FAIL-FAST] Pack summary is not mounted');
     applyPackPalette(stageRef.current);
@@ -110,6 +102,7 @@ export function PackSummary({
     <AppDialog.Root
       open={open}
       logName="PackSummary"
+      initialFocusEl={() => takeRef.current}
       onOpenChange={(details) => {
         if (!details.open) onTake();
       }}
@@ -121,14 +114,20 @@ export function PackSummary({
       <AppDialog.Portal>
         <AppDialog.Positioner placement="fill">
           <AppDialog.Content className="pack-reveal" data-testid={TESTIDS.gachaPackSummary}>
-            <div ref={stageRef} className="pack-stage pack-summary">
-              <header className="pack-summary-head">
-                <AppDialog.Title className="pack-summary-title">{title}</AppDialog.Title>
-                <p className="pack-summary-sub">
-                  新获得 {newCount} 件 · 碎片 +{shards}
-                </p>
-              </header>
-              <div className="pack-summary-featured">
+            <div ref={stageRef} className="pack-stage">
+              <div
+                role="group"
+                className="pack-summary"
+                data-testid={TESTIDS.gachaResults}
+                aria-label="本次开包汇总"
+                tabIndex={0}
+              >
+                <header className="pack-summary-head">
+                  <AppDialog.Title className="pack-summary-title">{title}</AppDialog.Title>
+                  <p className="pack-summary-sub">
+                    新获得 <strong>{newCount}</strong> 件 · 碎片 <strong>+{shards}</strong>
+                  </p>
+                </header>
                 <div className="pack-cards">
                   {featured.map((card, index) => {
                     const slot = slots[index];
@@ -140,14 +139,12 @@ export function PackSummary({
                         key={`${card.rewardType}:${card.rewardId}:${index}`}
                         className="pack-card"
                         data-rarity={card.rarity}
-                        data-color={cardColorOf(card.rarity, card.rewardId) ?? undefined}
                         data-landed
                         data-dragging="false"
-                        data-side={slotSide(slot.x)}
+                        data-side={slot.side}
                         role="img"
                         aria-label={cardLabel(card, name)}
                         style={{
-                          '--slot-x': String(slot.x),
                           '--slot-rot': String(slot.rot),
                           '--card-layer': String(index + 1),
                           '--card-index': String(index),
@@ -158,47 +155,58 @@ export function PackSummary({
                     );
                   })}
                 </div>
+                <ul className="pack-summary-rows">
+                  {rows.map((row) => {
+                    const label = RARITY_VISUAL[row.rarity].label;
+                    const folded = row.cards.length - ROW_THUMBS_MAX;
+                    return (
+                      <li key={row.rarity} className="pack-summary-row" data-rarity={row.rarity}>
+                        <span className="pack-summary-rarity">
+                          {label} {row.cards.length}
+                        </span>
+                        <span className="pack-summary-thumbs">
+                          {row.cards.slice(0, ROW_THUMBS_MAX).map((card, index) => (
+                            <span
+                              key={`${card.rewardType}:${card.rewardId}:${index}`}
+                              className="pack-mini"
+                              data-art={card.rewardType}
+                              data-rarity={card.rarity}
+                              role="img"
+                              aria-label={cardLabel(card, nameOf(card))}
+                            >
+                              <PackCardArt
+                                rewardType={card.rewardType}
+                                rewardId={card.rewardId}
+                                productUi={productUi}
+                              />
+                              {/* The label already says 新获得; the corner dot only marks it, leaving the art clear. */}
+                              {card.isNew && <span className="pack-mini-new" aria-hidden />}
+                            </span>
+                          ))}
+                          {folded > 0 && <span className="pack-summary-more">+{folded}</span>}
+                        </span>
+                        <span className="pack-summary-note reading-tags">
+                          {row.newCount > 0 && <span>新 {row.newCount}</span>}
+                          {row.shards > 0 && <span>碎片 +{row.shards}</span>}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <ul className="pack-summary-rows">
-                {rows.map((row) => {
-                  const label = RARITY_VISUAL[row.rarity].label;
-                  const folded = row.cards.length - ROW_THUMBS_MAX;
-                  return (
-                    <li key={row.rarity} className="pack-summary-row" data-rarity={row.rarity}>
-                      <span className="pack-summary-rarity">
-                        {label} {row.cards.length}
-                      </span>
-                      <span className="pack-summary-thumbs">
-                        {row.cards.slice(0, ROW_THUMBS_MAX).map((card, index) => (
-                          <span
-                            key={`${card.rewardType}:${card.rewardId}:${index}`}
-                            className="pack-mini"
-                            data-rarity={card.rarity}
-                            data-color={cardColorOf(card.rarity, card.rewardId) ?? undefined}
-                            role="img"
-                            aria-label={cardLabel(card, nameOf(card))}
-                          >
-                            <PackCardArt
-                              rewardType={card.rewardType}
-                              rewardId={card.rewardId}
-                              productUi={productUi}
-                            />
-                            {/* The label already says 新获得; the corner dot only marks it, leaving the art clear. */}
-                            {card.isNew && <span className="pack-mini-new" aria-hidden />}
-                          </span>
-                        ))}
-                        {folded > 0 && <span className="pack-summary-more">+{folded}</span>}
-                      </span>
-                      <span className="pack-summary-note">{rowNote(row)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="pack-key">
-                <Button autoFocus size="lg" fullWidth onClick={onTake}>
+              <div className="pack-key" data-testid={TESTIDS.gachaActions}>
+                <Button
+                  autoFocus
+                  ref={takeRef}
+                  variant="stage-primary"
+                  data-brush="fill"
+                  size="lg"
+                  fullWidth
+                  onClick={onTake}
+                >
                   收下
                 </Button>
-                <Button size="lg" fullWidth variant="stage-secondary" onClick={onDress}>
+                <Button size="lg" fullWidth variant="stage-secondary" data-brush onClick={onDress}>
                   去装扮
                 </Button>
               </div>

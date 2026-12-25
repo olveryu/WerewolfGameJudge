@@ -7,8 +7,8 @@
  */
 import type {
   AudioEffect,
-  GameState,
   WerewolfPublicCommand,
+  WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { NIGHT_END_AUDIO_KEY } from '@game-judge/game-engine/platform/audio';
@@ -20,7 +20,7 @@ import type { DispatchOutcome, LinkStatus } from '@/platform/realtime/types';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 import { handleError } from '@/utils/errorPipeline';
 
 import { useWerewolfAudioOrchestration } from '../useWerewolfAudioOrchestration';
@@ -29,8 +29,8 @@ vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 
 const BATCH_ID = 3;
 
-function nightState(overrides: Partial<GameState>): GameState {
-  return buildWerewolfTestState({
+function nightState(overrides: Partial<WerewolfView>): WerewolfView {
+  return buildWerewolfTestView({
     status: GameStatus.Ongoing,
     pendingAudioEffects: [{ audioKey: 'wolf', isEndAudio: true }, { audioKey: 'seer' }],
     isAudioPlaying: true,
@@ -39,9 +39,9 @@ function nightState(overrides: Partial<GameState>): GameState {
   });
 }
 
-function createLink(initial: GameState, userId = 'host') {
-  let settleAck: ((outcome: DispatchOutcome<GameState>) => void) | null = null;
-  const link = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+function createLink(initial: WerewolfView, userId = 'host') {
+  let settleAck: ((outcome: DispatchOutcome<WerewolfView>) => void) | null = null;
+  const link = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
     readyLinkSnapshot(
       testIdentity('werewolf', { hostUserId: 'host', userId }),
       createRoomSnapshot(initial, 1),
@@ -119,7 +119,7 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
     'does not require recovery in %s without pending narration',
     async (status) => {
       const audio = createAudio();
-      const { link } = createLink(buildWerewolfTestState({ status }));
+      const { link } = createLink(buildWerewolfTestView({ status }));
       const { result } = renderHook(() =>
         useWerewolfAudioOrchestration({ session: link, isHost: true, audio }),
       );
@@ -130,7 +130,7 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
 
   it('requires a gesture when the host re-enters a quiet night', async () => {
     const audio = createAudio();
-    const { link } = createLink(buildWerewolfTestState({ status: GameStatus.Ongoing }));
+    const { link } = createLink(buildWerewolfTestView({ status: GameStatus.Ongoing }));
     const { result } = renderHook(() =>
       useWerewolfAudioOrchestration({ session: link, isHost: true, audio }),
     );
@@ -144,13 +144,13 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
 
   it('does not prompt when a host already in the room starts a quiet night', async () => {
     const audio = createAudio();
-    const { link } = createLink(buildWerewolfTestState({ status: GameStatus.Seated }));
+    const { link } = createLink(buildWerewolfTestView({ status: GameStatus.Seated }));
     const { result } = renderHook(() =>
       useWerewolfAudioOrchestration({ session: link, isHost: true, audio }),
     );
     act(() => {
       link.publishRoom(
-        createRoomSnapshot(buildWerewolfTestState({ status: GameStatus.Ongoing }), 2),
+        createRoomSnapshot(buildWerewolfTestView({ status: GameStatus.Ongoing }), 2),
       );
     });
     expect(result.current.isResumeRequired).toBe(false);
@@ -246,7 +246,7 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
         }),
     );
     const fake = createLink(
-      buildWerewolfTestState({
+      buildWerewolfTestView({
         status: GameStatus.Day,
         isAudioPlaying: false,
         pendingAudioEffects: [],
@@ -352,10 +352,10 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
       { audioKey: 'wolf', isEndAudio: true },
       { audioKey: NIGHT_END_AUDIO_KEY },
     ];
-    const idle = buildWerewolfTestState({ status: GameStatus.Assigned });
+    const idle = buildWerewolfTestView({ status: GameStatus.Assigned });
     const fake = createLink(idle);
     renderHook(() => useWerewolfAudioOrchestration({ session: fake.link, isHost: true, audio }));
-    const queued: GameState = {
+    const queued: WerewolfView = {
       ...idle,
       status: GameStatus.Ongoing,
       pendingAudioEffects: queue,
@@ -373,7 +373,7 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
       `play:${NIGHT_END_AUDIO_KEY}`,
     ]);
     expect(audio.preload).toHaveBeenCalledWith(queued.templateRoles);
-    expect(vi.mocked(audio.playEffect).mock.calls).toEqual(
+    expect(vi.mocked(audio.playEffect).mock.calls.map(([key, ending]) => [key, ending])).toEqual(
       queue.map((effect) => [effect.audioKey, effect.isEndAudio]),
     );
     expect(vi.mocked(audio.stopBgm)).toHaveBeenCalledTimes(1);
@@ -386,7 +386,7 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
 
   it('stops narration on unmount', async () => {
     const audio = createAudio();
-    const { link } = createLink(buildWerewolfTestState());
+    const { link } = createLink(buildWerewolfTestView());
     const { unmount } = renderHook(() =>
       useWerewolfAudioOrchestration({ session: link, isHost: true, audio }),
     );
@@ -400,7 +400,7 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
     vi.mocked(audio.preload).mockImplementation(() => {
       throw error;
     });
-    const initial = buildWerewolfTestState({ status: GameStatus.Assigned });
+    const initial = buildWerewolfTestView({ status: GameStatus.Assigned });
     const { link } = createLink(initial);
     renderHook(() => useWerewolfAudioOrchestration({ session: link, isHost: true, audio }));
 
@@ -425,7 +425,7 @@ describe('useWerewolfAudioOrchestration (werewolf ports)', () => {
         status: GameStatus.Day,
         pendingAudioEffects: [{ audioKey: 'sheriff_signup' }],
       });
-      const fake = createLink(scenario === 'entry' ? queued : buildWerewolfTestState());
+      const fake = createLink(scenario === 'entry' ? queued : buildWerewolfTestView());
       const { result } = renderHook(() =>
         useWerewolfAudioOrchestration({ session: fake.link, isHost: true, audio }),
       );

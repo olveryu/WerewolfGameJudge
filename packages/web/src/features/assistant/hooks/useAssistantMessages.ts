@@ -101,7 +101,7 @@ function dismissKeyboard(): void {
 /**
  * @param source The active room session the viewer's context is read from at send time.
  * @param isOpen Whether the window is open (closing aborts the request).
- * @param onReplySettled Called when a send finishes, fails or is aborted.
+ * @param onReplySettled Refreshes suggestions unless the window aborted the request.
  */
 export function useAssistantMessages<TState extends BaseGameState<string>, TContext>(
   source: AssistantRoomSource<TState>,
@@ -206,11 +206,11 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     if (
       room.phase !== 'ready' ||
       room.identity.userId !== owner.userId ||
-      room.identity.room.roomId !== owner.roomId
+      room.identity.room.roomId !== owner.roomId ||
+      assistant.isSeated(room.room.state, owner.userId) !== owner.isSeated
     ) {
       throw new Error('[FAIL-FAST] Assistant owner does not match the active room session');
     }
-    // The bubble shows only for a seated viewer, and leaving the seat unmounts it.
     return assistant.buildContext(room.room.state, owner.userId);
   };
 
@@ -397,7 +397,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       showPendingReply(null);
       loadingRef.current = false;
       setIsBridgeAsking(false);
-      onReplySettled();
+      if (!controller.signal.aborted) onReplySettled();
     }
   };
 

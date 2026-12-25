@@ -85,7 +85,7 @@ export type SheriffElectionPresentationRow =
         readonly seat: number;
         readonly isWithdrawn: boolean;
       }[];
-      /** 'X号已退水、Y号已退水', or null when nobody withdrew. */
+      /** 'X号、Y号已退水', in withdrawal order, or null when nobody withdrew. */
       readonly withdrawnNote: string | null;
     }
   | {
@@ -188,7 +188,7 @@ export function createSheriffElectionPresentation(
     withdrawnNote:
       records.withdrawnSeats.length === 0
         ? null
-        : records.withdrawnSeats.map((seat) => `${formatSeat(seat)}已退水`).join('、'),
+        : `${records.withdrawnSeats.map((seat) => formatSeat(seat)).join('、')}已退水`,
   });
 
   if (!areSameSeats(records.registeredSeats, records.activeCandidateSeats)) {

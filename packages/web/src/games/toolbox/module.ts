@@ -1,13 +1,16 @@
 /** 聚会工具 client module, on the shared room infrastructure. */
 import {
-  TOOLBOX_VIEW_CODEC,
+  projectToolboxStateForUser,
+  TOOLBOX_STATE_CODEC,
   type ToolboxPublicCommand,
   type ToolboxView,
 } from '@game-judge/game-engine/games/toolbox/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
+import { roomViewDecoder } from '@/platform/realtime/RoomLink';
 
+import { toolboxAssistant } from './assistant';
 import { ToolboxConfigScreen } from './config/ToolboxConfigScreen';
 import { toolboxHome } from './home';
 import { toolboxGameNavigation } from './navigation/toolboxGameNavigation';
@@ -21,8 +24,9 @@ export const createToolboxClientModule = defineClientGameModule<
   ToolboxPublicCommand
 >({
   gameType: 'toolbox',
+  assistant: toolboxAssistant,
   home: toolboxHome.mode,
-  stateCodec: TOOLBOX_VIEW_CODEC,
+  stateCodec: roomViewDecoder(TOOLBOX_STATE_CODEC, projectToolboxStateForUser),
   navigation: toolboxGameNavigation,
   RoomScreen: ToolboxRoomScreen,
   // 工具选择与身份编辑超出 schema 表单的表达力，使用游戏自有设置页。

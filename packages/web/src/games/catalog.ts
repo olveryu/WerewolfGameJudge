@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type { OptionMedia } from '@/components/Select';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { AVALON_ROLE_PORTRAIT_IMAGES } from '@/games/avalon/assets/roleAvatars';
 import { createAvalonAudioPreview } from '@/games/avalon/audio/audioPreview';
 import { avalonMatchResult, AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
@@ -35,6 +36,7 @@ import {
   ForeheadStatsPanel,
 } from '@/games/forehead/components/ForeheadStatsPanel';
 import { foreheadHome } from '@/games/forehead/home';
+import { themeSamples } from '@/games/forehead/model/cardArt';
 import type { GameAudioPreview, GameAudioPreviewFactory } from '@/games/model/GameAudioPreview';
 import type { GameHomeContribution, GameModePresentation } from '@/games/model/GameHome';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
@@ -67,6 +69,7 @@ import {
   UndercoverStatsPanel,
 } from '@/games/undercover/components/UndercoverStatsPanel';
 import { undercoverHome } from '@/games/undercover/home';
+import { boardPickerImages } from '@/games/werewolf/assets/boardImages';
 import { WEREWOLF_ROLE_PORTRAIT_IMAGES } from '@/games/werewolf/assets/roleAvatars';
 import { createWerewolfAudioPreview } from '@/games/werewolf/audio/audioPreview';
 import {
@@ -78,6 +81,8 @@ import type { AudioPreviewPlayback } from '@/services/infra/AudioService';
 
 interface ClientGameModule {
   readonly home: GameHomeContribution;
+  /** Override the small lineup for games that open on a picker instead. */
+  readonly pickerImages?: () => readonly string[];
   /** Narrated games create a music-settings preview only when that page requests it. */
   readonly loadAudioPreview?: () => Promise<GameAudioPreviewFactory>;
   readonly AccountStats?: ComponentType<GameStatsProps>;
@@ -102,6 +107,7 @@ type ClientCatalog = {
 const CLIENT_GAMES: ClientCatalog = {
   werewolf: {
     home: werewolfHome,
+    pickerImages: boardPickerImages,
     loadAudioPreview: async () => createWerewolfAudioPreview,
     AccountStats: WerewolfAccountStatsSection,
     matchResult: werewolfMatchResult,
@@ -172,6 +178,7 @@ const CLIENT_GAMES: ClientCatalog = {
   },
   forehead: {
     home: foreheadHome,
+    pickerImages: themeSamples,
     AccountStats: ForeheadStatsPanel,
     matchResult: foreheadMatchResult,
     rolePortraits: [],
@@ -185,6 +192,12 @@ export interface ClientGameModeOption extends GameModePresentation {
 /** A game's Home presentation (name, cover, icon), including non-production directory entries. */
 export function gameModePresentation(gameType: GameType): GameModePresentation {
   return CLIENT_GAMES[gameType].home.mode;
+}
+
+/** The selected game's first configuration screen, before the create key is pressed. */
+export function gameConfigImages(gameType: GameType): readonly string[] {
+  const game = CLIENT_GAMES[gameType];
+  return game.pickerImages ? game.pickerImages() : game.rolePortraits.map((image) => image.url);
 }
 
 /** Resolve a game's localized name, including non-production directory entries. */
@@ -238,6 +251,8 @@ export interface ClientGameAccountStatsSection {
    * on `coverFill` (GameModePresentation).
    */
   readonly media: OptionMedia;
+  /** The uncropped landscape for the records picker and table heading. */
+  readonly banner: OptionMedia;
   readonly Section: ComponentType<GameStatsProps>;
   readonly result: MatchResult;
 }
@@ -254,6 +269,7 @@ const accountStatsSections: readonly ClientGameAccountStatsSection[] = GAME_TYPE
         displayName: mode.displayName,
         isDefault: CLIENT_GAMES[gameType].defaultAccountStats === true,
         media: { src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill },
+        banner: { src: gameGuideCover(gameType), Icon: mode.Icon, fill: mode.coverFill },
         Section: AccountStats,
         result: CLIENT_GAMES[gameType].matchResult ?? {},
       },

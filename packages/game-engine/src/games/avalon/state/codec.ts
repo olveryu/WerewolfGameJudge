@@ -1,4 +1,4 @@
-/** Avalon runtime state codec shared by persistence and network boundaries. */
+/** The same strict state codec is used for storage and shared room snapshots. */
 
 import type { GameStateCodec } from '../../../platform/protocol/roomSnapshot';
 import { parseAvalonState } from './parseState';

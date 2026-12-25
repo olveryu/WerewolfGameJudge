@@ -6,12 +6,16 @@
 import './PackReveal.css';
 
 import type { ReactNode } from 'react';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
+import sky from '@/assets/journal/sky.webp';
+import sunset from '@/assets/journal/sunset.webp';
+import { InkWash } from '@/components/InkWash';
 import { applyPackPalette } from '@/features/gacha/gachaPalette';
 
-import { applyPackLook, PackPrint, PackSkin } from './PackBag';
+import { PackPrint, PackSkin } from './PackBag';
 import type { PackLook } from './packLook';
+import { SEALED_PACK_CLIP } from './packTear';
 
 /** Packs drawn behind the front one, at most. */
 const BEHIND_MAX = 2;
@@ -26,19 +30,8 @@ function PackShape({
   readonly depth: number;
   readonly children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (ref.current === null) throw new Error('[FAIL-FAST] Stacked pack is not mounted');
-    applyPackLook(ref.current, look);
-  }, [look]);
   return (
-    <div
-      ref={ref}
-      className="pack pack-stacked"
-      data-pack-type={look.packType}
-      data-palette={look.palette}
-      data-depth={depth}
-    >
+    <div className="pack pack-stacked" data-pack-type={look.packType} data-depth={depth}>
       {children}
     </div>
   );
@@ -50,35 +43,43 @@ export function PackStack({
 }: {
   /** The top pack's look, held by the page (`useStackLook`): the opening shows the same bag. */
   readonly look: PackLook;
-  readonly count: number;
+  /** A welcome preview never represents inventory. */
+  readonly count: number | 'preview';
 }) {
-  if (!Number.isInteger(count) || count < 1) {
+  if (count !== 'preview' && (!Number.isInteger(count) || count < 1)) {
     throw new Error(`[FAIL-FAST] A pack stack holds at least one pack, got ${count}`);
   }
-  const gradientId = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (stageRef.current === null) throw new Error('[FAIL-FAST] Pack stack is not mounted');
     applyPackPalette(stageRef.current);
+    stageRef.current.style.setProperty('--pack-bag-clip', SEALED_PACK_CLIP);
   }, []);
-  const behind = Math.min(count - 1, BEHIND_MAX);
+  const behind = count === 'preview' ? 0 : Math.min(count - 1, BEHIND_MAX);
 
   return (
     <div className="pack-stack" aria-hidden>
-      <div ref={stageRef} className="pack-stage pack-stack-stage">
+      <div
+        ref={stageRef}
+        className="pack-stage pack-stack-stage"
+        data-preview={count === 'preview' || undefined}
+      >
+        {count !== 'preview' && (
+          <InkWash className="pack-scenery" src={look.packType === 'golden' ? sky : sunset} />
+        )}
         {Array.from({ length: behind }, (_, index) => behind - index).map((depth) => (
           <PackShape key={depth} look={look} depth={depth}>
             <div className="pack-bag">
-              <PackSkin />
+              <PackSkin type={look.packType} />
             </div>
           </PackShape>
         ))}
         <PackShape look={look} depth={0}>
           <div className="pack-bag">
-            <PackSkin />
+            <PackSkin type={look.packType} />
           </div>
-          <PackPrint look={look} gradientId={gradientId} />
-          <span className="pack-stack-count">×{count}</span>
+          <PackPrint look={look} />
+          {count !== 'preview' && <span className="pack-stack-count">×{count}</span>}
         </PackShape>
       </div>
     </div>

@@ -5,7 +5,13 @@
  */
 import './AvalonStageModal.css';
 
-import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
+import {
+  type AvalonPlay,
+  type AvalonViewModel,
+  getAvalonFailsNeeded,
+  isAvalonPlayerCount,
+  isAvalonQuestRound,
+} from '@game-judge/game-engine/games/avalon/public';
 
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
@@ -17,11 +23,13 @@ import { SettlementTime } from '@/features/room/components/StageSettleCountdown'
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
-import { formatAvalonSeatName } from '../../model/avalonSeatName';
+import { questFailureText } from '../../questPlan';
 import { formatAvalonRoundLabel, resolveQuestInstruction } from '../policy/avalonInteractionPolicy';
+import { AvalonStageTeam } from './AvalonStageTeam';
 
 const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
   success: '成功',
@@ -34,6 +42,7 @@ const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
  */
 export function AvalonQuestModal({
   viewModel,
+  seatSource,
   deadlineAt,
   isHost,
   playKey,
@@ -42,6 +51,7 @@ export function AvalonQuestModal({
 }: {
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
   readonly viewModel: AvalonViewModel | null;
+  readonly seatSource: RoomSeatDataSource;
   readonly deadlineAt: number | null;
   readonly isHost: boolean;
   /** The key that plays `play`; its press runs once the confirmation is accepted. */
@@ -58,8 +68,11 @@ export function AvalonQuestModal({
   const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
   const view = shown.content;
+  const round = view.questResults.length + 1;
+  if (!isAvalonPlayerCount(view.playerCount) || !isAvalonQuestRound(round)) {
+    throw new Error(`Invalid Avalon mission: ${view.playerCount} players, round ${round}`);
+  }
   const instruction = resolveQuestInstruction(view);
-  const teamSeats = view.teamSeats ?? [];
   const card = (play: AvalonPlay): SubmitKey => ({
     ...playKey(play),
     ask: (run) => confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: run }),
@@ -70,7 +83,7 @@ export function AvalonQuestModal({
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       onClose={onClose}
-      title={`${formatAvalonRoundLabel(view.questResults.length + 1)} · 任务执行`}
+      title={`${formatAvalonRoundLabel(round)} · 任务执行`}
       testId={TESTIDS.avalonQuestModal}
       requireConfirmation={instruction.isTeamMember && instruction.myPlay === null}
       actions={
@@ -94,14 +107,10 @@ export function AvalonQuestModal({
         context={
           <>
             {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
-            <div className="avalon-stage-team">
-              <span className="avalon-stage-team-title">本轮队员</span>
-              {teamSeats.map((seat) => (
-                <span key={seat} className="avalon-stage-team-member">
-                  {formatAvalonSeatName(view, seat)}
-                </span>
-              ))}
-            </div>
+            <strong className="ink-focus">
+              {questFailureText(getAvalonFailsNeeded(view.playerCount, round))}
+            </strong>
+            <AvalonStageTeam stage="quest" view={view} seatSource={seatSource} />
             {view.pendingPlaySeats !== null && view.pendingPlaySeats.length > 0 && (
               <PendingSeatsRow
                 label="未出牌"
@@ -121,7 +130,7 @@ export function AvalonQuestModal({
         answer={
           <>
             {instruction.isTeamMember && (
-              <div className="choice-row">
+              <div className="choice-row" data-print>
                 {instruction.availableCards.includes('success') && (
                   <ChoiceCard
                     label="成功"

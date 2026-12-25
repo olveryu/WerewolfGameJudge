@@ -3,18 +3,20 @@
 import './components/DrawGuessStage.css';
 
 import {
-  type DrawGuessState,
+  type DrawGuessView,
   type DrawGuessViewModel,
   getDrawGuessOccupiedSeatCount,
 } from '@game-judge/game-engine/games/drawguess/public';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { ActionArt } from '@/components/ActionArt';
 import { GameRules } from '@/components/GameRules';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
-import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
+import { DrawingFit } from '@/features/drawing/components/DrawingFit';
+import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
@@ -63,7 +65,6 @@ import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
-import IconTrophy from '~icons/ion/trophy';
 
 import {
   buildDrawGuessFinalRanking,
@@ -87,7 +88,7 @@ import {
 } from './hooks/useDrawGuessRoomState';
 import { drawGuessStrokeToElement, useDrawGuessStrokeSync } from './hooks/useDrawGuessStrokeSync';
 
-type DrawGuessPhase = DrawGuessState['phase'];
+type DrawGuessPhase = DrawGuessView['phase'];
 type DrawGuessWordSelectPhase = Extract<DrawGuessPhase, { readonly kind: 'wordSelect' }>;
 type DrawGuessDrawingPhase = Extract<DrawGuessPhase, { readonly kind: 'drawing' }>;
 type DrawGuessRoundEndPhase = Extract<DrawGuessPhase, { readonly kind: 'roundEnd' }>;
@@ -97,7 +98,7 @@ const PNG_UPLOAD_RETRY_MS = 5000;
 
 interface DrawGuessRoomScreenProps extends GameRoomScreenProps<'drawguess'> {
   readonly session: DrawGuessRoomSession;
-  readonly review: RoomReviewContribution<DrawGuessState>;
+  readonly review: RoomReviewContribution<DrawGuessView>;
 }
 
 /** Uses the platform entry lifecycle for direct links, joins and reconnects. */
@@ -119,18 +120,25 @@ interface DrawGuessRoomContentProps extends DrawGuessRoomScreenProps {
 }
 
 function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomContentProps) {
-  const screen = useDrawGuessRoomState({ ...props, entryController });
-  const config = screen.state.config;
-  const isLobby = screen.state.phase.kind === 'lobby';
   const [information, setInformation] = useState<RoomInformation>(null);
   const [isRankingOpen, setIsRankingOpen] = useState(false);
+  const screen = useDrawGuessRoomState({
+    ...props,
+    entryController,
+    readingInformation: information !== null || isRankingOpen,
+  });
+  const config = screen.state.config;
+  const isLobby = screen.state.phase.kind === 'lobby';
   // The ranking belongs to the in-play stage; leaving it closes the sheet (state adjusted in render).
   if (isRankingOpen && screen.stageHud === null) setIsRankingOpen(false);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   const settings = createDrawGuessRoomSummarySettings(config);
   const stage = (
-    <DrawGuessStage key={`${screen.state.turnIndex}:${screen.state.phase.kind}`} screen={screen} />
+    <DrawGuessStage
+      key={`${screen.state.gameSequence}:${screen.state.turnIndex}:${screen.state.phase.kind}`}
+      screen={screen}
+    />
   );
   return (
     <RoomShell
@@ -194,13 +202,11 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="你画我猜玩法"
+            gameTitle="你画我猜"
+            playerCount={config.numberOfPlayers}
             guide={<GameRules doc={DRAWGUESS_RULES} placement="room" room={null} />}
             configuration={
-              <>
-                <p>{`你画我猜（${config.numberOfPlayers}人）`}</p>
-                <RoomGameSettings settings={settings} />
-              </>
+              <RoomGameSettings settings={settings} flow={DRAWGUESS_RULES.quickStart.flow} />
             }
             onClose={() => setInformation(null)}
           />
@@ -331,6 +337,7 @@ function DrawGuessWordSelectView({
             className="drawguess-section-title"
             data-testid={TESTIDS.drawGuessWordSelectTitle}
           >
+            <ActionArt name="cards" />
             请选择本轮题目（{phase.choices.length} 选 1）
           </PlacedHeading>
           {viewModel.choices.length === 0 ? (
@@ -342,7 +349,7 @@ function DrawGuessWordSelectView({
               testId={TESTIDS.drawGuessWordChoice}
             />
           )}
-          <p className="drawguess-hint">作画不许写字、写数字。</p>
+          <p className="ink-aside">作画不许写字、写数字。</p>
         </section>
       ) : (
         <section className="drawguess-section">
@@ -350,6 +357,7 @@ function DrawGuessWordSelectView({
             className="drawguess-section-title"
             data-testid={TESTIDS.drawGuessWordSelectTitle}
           >
+            <ActionArt name="sand" />
             {drawerName} 正在选词…
           </PlacedHeading>
           <p className="drawguess-hint">选词结束后开始作画，请准备猜词。</p>
@@ -374,6 +382,7 @@ function DrawGuessGuessAside({
   return (
     <aside className="drawguess-guess-aside" aria-labelledby={titleId}>
       <PlacedHeading id={titleId} className="drawguess-guess-aside-title">
+        <ActionArt name="speech" />
         猜词记录
       </PlacedHeading>
       <DrawGuessGuessLog messages={messages} viewerSeat={viewerSeat} />
@@ -456,8 +465,8 @@ function DrawGuessDrawingView({
         />
       }
       entry={<DrawGuessGuessPeek messages={viewModel.messages} viewerSeat={effectiveSeat} />}
-      footer={(entry) => (
-        <div className="drawguess-task-footer">
+      tools={(entry) => (
+        <>
           <DrawGuessReactionPicker
             drawerSeat={phase.drawerSeat}
             reactionsBySeat={viewModel.reactionsBySeat}
@@ -473,7 +482,7 @@ function DrawGuessDrawingView({
               tool={tool}
               color={color}
               strokeWidth={strokeWidth}
-              canUndo={sync.elements.length > 0}
+              canUndo={sync.canUndo}
               canRedo={sync.canRedo}
               disabled={!canDraw}
               palette={DRAWING_PALETTE}
@@ -498,43 +507,42 @@ function DrawGuessDrawingView({
                 })
               }
             />
-          ) : (
-            <DrawGuessGuessComposer
-              draft={draft}
-              onDraftChange={setDraft}
-              isLocked={isLocked}
-              canGuess={canGuess}
-              onSubmitGuess={submitGuess}
-            />
-          )}
-        </div>
+          ) : null}
+        </>
       )}
+      footer={
+        isDrawer ? null : (
+          <DrawGuessGuessComposer
+            draft={draft}
+            onDraftChange={setDraft}
+            isLocked={isLocked}
+            canGuess={canGuess}
+            onSubmitGuess={submitGuess}
+          />
+        )
+      }
     >
-      <div className="drawguess-drawing-body">
-        <div className={`drawguess-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>
-          <div className={`drawguess-canvas-fit ${DRAWING_FIT_CLASS}`}>
-            <DrawingCanvas
-              elements={sync.elements}
-              tool={tool}
-              color={color}
-              strokeWidth={strokeWidth}
-              isEnabled={canDraw}
-              // The canvas draws the in-progress element on its own overlay layer.
-              onElementChange={() => undefined}
-              onElementComplete={sync.onElementComplete}
-              onFill={(point) => sync.onFill(point, color)}
-              painter={drawGuessDrawingPainter}
-              testId={TESTIDS.drawGuessDrawingCanvas}
-              ariaLabel="绘画画布"
-            />
-            <DrawingReactionEffects
-              reactionsBySeat={viewModel.reactionsBySeat}
-              seats={viewModel.seats}
-            />
-            <DrawGuessCorrectToast messages={viewModel.messages} viewerSeat={effectiveSeat} />
-          </div>
-        </div>
-      </div>
+      <DrawingFit>
+        <DrawingCanvas
+          elements={sync.elements}
+          tool={tool}
+          color={color}
+          strokeWidth={strokeWidth}
+          isEnabled={canDraw}
+          // The canvas draws the in-progress element on its own overlay layer.
+          onElementChange={() => undefined}
+          onElementComplete={sync.onElementComplete}
+          onFill={(point) => sync.onFill(point, color)}
+          painter={drawGuessDrawingPainter}
+          testId={TESTIDS.drawGuessDrawingCanvas}
+          ariaLabel="绘画画布"
+        />
+        <DrawingReactionEffects
+          reactionsBySeat={viewModel.reactionsBySeat}
+          seats={viewModel.seats}
+        />
+        <DrawGuessCorrectToast messages={viewModel.messages} viewerSeat={effectiveSeat} />
+      </DrawingFit>
     </RoomTaskFrame>
   );
 }
@@ -781,6 +789,11 @@ function DrawGuessRoundEndView({
 
 function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenState }) {
   const { viewModel, userId, isHost, mySeat } = screen;
+  const rows = buildDrawGuessFinalRanking({
+    viewModel,
+    effectiveSeat: screen.effectiveSeat,
+    seats: screen.shellModel.seats.source,
+  });
   const waitingMessage = buildEndedWaitingMessage({
     isEnded: true,
     viewer: { userId, isHost, seat: mySeat },
@@ -788,18 +801,11 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
   return (
     <DrawGuessStageColumn
       look="result"
-      header={<RoomTaskHeading icon={<IconTrophy />} title="本局结束" />}
+      header={<RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />}
     >
       <NestedHeadings>
-        <RoomRanking
-          kind="final"
-          title="最终排名"
-          rows={buildDrawGuessFinalRanking({
-            viewModel,
-            effectiveSeat: screen.effectiveSeat,
-            seats: screen.shellModel.seats.source,
-          })}
-        />
+        <RoomRanking kind="final" title="最终排名" rows={rows} />
+        <DrawingReactionSummary kind="drawers" rows={rows} />
         {waitingMessage !== null && <p className="drawguess-hint">{waitingMessage}</p>}
       </NestedHeadings>
     </DrawGuessStageColumn>

@@ -1,0 +1,46 @@
+.end-pick-intro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  padding: var(--space-small);
+  border-block: var(--border-width) solid var(--color-border);
+  background: linear-gradient(
+    100deg,
+    var(--color-border-light),
+    color-mix(in srgb, var(--color-border-light) 30%, transparent)
+  );
+  text-align: start;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+}
+
+.end-pick-intro img {
+  flex: none;
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+  object-fit: contain;
+}
+
+.mvp-reward {
+  gap: var(--space-medium);
+}
+
+.mvp-reward img {
+  rotate: -6deg;
+}
+
+.mvp-reward-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.mvp-reward-label {
+  color: color-mix(in srgb, var(--color-warning-text), var(--color-seal) 35%);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+}
+
+.mvp-reward-detail {
+  font-size: var(--font-secondary);
+}

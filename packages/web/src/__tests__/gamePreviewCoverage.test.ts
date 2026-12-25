@@ -1,0 +1,207 @@
+import { AVALON_STATE_CODEC } from '@game-judge/game-engine/games/avalon/public';
+import { DECRYPTO_STATE_CODEC } from '@game-judge/game-engine/games/decrypto/public';
+import { DRAWBLUFF_STATE_CODEC } from '@game-judge/game-engine/games/drawbluff/public';
+import { DRAWGUESS_STATE_CODEC } from '@game-judge/game-engine/games/drawguess/public';
+import { FIB_STATE_CODEC } from '@game-judge/game-engine/games/fibking/public';
+import { FOREHEAD_STATE_CODEC } from '@game-judge/game-engine/games/forehead/public';
+import { PICTIONARY_STATE_CODEC } from '@game-judge/game-engine/games/pictionary/public';
+import { SECRETHITLER_STATE_CODEC } from '@game-judge/game-engine/games/secrethitler/public';
+import { SPOTMATCH_STATE_CODEC } from '@game-judge/game-engine/games/spotmatch/public';
+import { STORY_RELAY_STATE_CODEC } from '@game-judge/game-engine/games/storyrelay/public';
+import { TOOLBOX_STATE_CODEC } from '@game-judge/game-engine/games/toolbox/public';
+import { UNDERCOVER_STATE_CODEC } from '@game-judge/game-engine/games/undercover/public';
+import { WEREWOLF_STATE_CODEC } from '@game-judge/game-engine/games/werewolf/public';
+import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import type {
+  BaseGameState,
+  GameStateCodec,
+} from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { matchRoutes, type RouteObject } from 'react-router';
+
+import { routes } from '@/app/routes';
+
+import { defaultPreviewPopulation, getPreviewGame, previewGames } from '../../preview/previewGames';
+import { uiScenes } from '../../preview/uiScenes';
+
+const codecs = {
+  avalon: AVALON_STATE_CODEC,
+  decrypto: DECRYPTO_STATE_CODEC,
+  drawbluff: DRAWBLUFF_STATE_CODEC,
+  drawguess: DRAWGUESS_STATE_CODEC,
+  fibking: FIB_STATE_CODEC,
+  forehead: FOREHEAD_STATE_CODEC,
+  pictionary: PICTIONARY_STATE_CODEC,
+  secrethitler: SECRETHITLER_STATE_CODEC,
+  spotmatch: SPOTMATCH_STATE_CODEC,
+  storyrelay: STORY_RELAY_STATE_CODEC,
+  toolbox: TOOLBOX_STATE_CODEC,
+  undercover: UNDERCOVER_STATE_CODEC,
+  werewolf: WEREWOLF_STATE_CODEC,
+} satisfies { [K in GameType]: GameStateCodec<BaseGameState<K>> };
+
+type State<K extends GameType> = ReturnType<(typeof codecs)[K]['parse']>;
+type Phase<T> = T extends { status: infer S extends string }
+  ? S
+  : T extends { phase: { kind: infer P extends string } }
+    ? P
+    : T extends { phase: infer P extends string }
+      ? P
+      : never;
+type Coverage = { [K in GameType]: Record<Phase<State<K>>, readonly string[] | null> };
+
+// null is a known gap, not a wildcard. New engine phases must be accounted for explicitly.
+const words = {
+  lobby: ['lobby'],
+  preparing: ['preparing'],
+  preparationFailed: null,
+  viewing: ['viewing'],
+  ongoing: ['ongoing'],
+  ended: ['ended'],
+};
+const coverage: Coverage = {
+  werewolf: {
+    Unseated: null,
+    Seated: null,
+    Assigned: ['assigned'],
+    Ready: null,
+    Ongoing: ['wolf', 'vote', 'witch', 'hunter', 'seer'],
+    Day: ['sheriff'],
+    Ended: ['dawn'],
+  },
+  avalon: {
+    lobby: ['lobby'],
+    viewing: ['viewing'],
+    night: null,
+    nominate: ['nominate'],
+    vote: ['vote'],
+    voteResult: null,
+    quest: ['quest'],
+    questResult: null,
+    lady: null,
+    assassin: null,
+    ended: ['ended'],
+  },
+  storyrelay: {
+    lobby: ['lobby'],
+    dealing: null,
+    answering: ['opening', 'writing', 'countdown'],
+    transition: ['transition'],
+    gallery: ['gallery'],
+    ended: ['ended'],
+  },
+  pictionary: {
+    lobby: ['lobby'],
+    dealing: null,
+    answering: ['opening', 'draw', 'guess'],
+    transition: null,
+    gallery: ['gallery'],
+    ended: ['ended'],
+  },
+  drawguess: {
+    lobby: ['lobby'],
+    wordSelect: null,
+    drawing: ['drawing'],
+    roundEnd: ['roundEnd'],
+    ended: ['ended'],
+  },
+  drawbluff: {
+    lobby: ['lobby'],
+    playing: ['playing', 'wordSelect', 'drawing', 'writing', 'voting', 'reveal'],
+    ended: ['ended'],
+  },
+  decrypto: {
+    lobby: ['lobby'],
+    teams: ['teams'],
+    preparing: null,
+    playing: ['playing', 'guess', 'reveal'],
+    ended: ['ended'],
+  },
+  forehead: {
+    lobby: ['lobby', 'packs', 'void'],
+    playing: [
+      'playing',
+      'guessing',
+      'marked',
+      'waiting',
+      'missed',
+      'solved',
+      'removed',
+      'botTurn',
+      'eight',
+    ],
+    ended: ['ended', 'tie'],
+  },
+  spotmatch: { lobby: ['lobby'], playing: ['playing'], ended: ['ended'] },
+  toolbox: { preparing: ['preparing'], active: ['active', 'revealed', 'drawn'] },
+  fibking: words,
+  undercover: words,
+  secrethitler: {
+    lobby: ['lobby'],
+    viewing: ['viewing'],
+    night: ['night'],
+    election: ['election'],
+    voting: ['voting', 'countdown'],
+    legislativePresident: ['legislativePresident'],
+    legislativeChancellor: ['legislativeChancellor'],
+    vetoResponse: ['vetoResponse'],
+    publicResult: ['publicResult'],
+    executive: ['executive'],
+    investigationResult: ['investigationResult'],
+    ended: ['ended'],
+  },
+};
+
+describe('Game Playground coverage', () => {
+  it('reaches every registered route through a unique product or room scene', () => {
+    expect(new Set(uiScenes.map((scene) => scene.id)).size).toBe(uiScenes.length);
+    expect(new Set(previewGames.map((game) => game.id)).size).toBe(previewGames.length);
+    const reached = new Set<RouteObject>();
+    for (const path of [...uiScenes.map((scene) => scene.path), '/room/1234']) {
+      const leaf = matchRoutes(routes, path)?.at(-1)?.route;
+      if (!leaf) throw new Error(`No production route for ${path}`);
+      reached.add(leaf);
+    }
+    function check(entries: RouteObject[], parent: string) {
+      for (const route of entries) {
+        const path = `${parent}/${route.path ?? '(index)'}`;
+        if (route.children?.length) check(route.children, path);
+        else expect(reached.has(route), `Missing UI Playground scene for ${path}`).toBe(true);
+      }
+    }
+    check(routes, '');
+  });
+  it('registers every game exactly once, excluding design prototypes', () => {
+    expect(
+      previewGames
+        .filter((game) => game.buildState !== null)
+        .map((game) => game.id)
+        .sort(),
+    ).toEqual([...GAME_TYPES].sort());
+  });
+  it.each(GAME_TYPES)('%s: decodes every scene and checks its actual engine phase', (gameType) => {
+    const game = getPreviewGame(gameType);
+    if (!game.buildState) throw new Error(`${gameType}: missing engine preview`);
+    const phases: Record<string, readonly string[] | null> = coverage[gameType];
+    const expected = Object.entries(phases).flatMap(([phase, scenes]) => {
+      if (scenes === null) return [];
+      expect(scenes.length, `${gameType}/${phase}: missing preview`).toBeGreaterThan(0);
+      return scenes;
+    });
+    expect(expected.length).toBeGreaterThan(0);
+    expect(game.phases.map((scene) => scene.id).sort()).toEqual(expected.sort());
+    expect(new Set(expected).size).toBe(expected.length);
+    for (const { id } of game.phases) {
+      const raw = game.buildState(id, defaultPreviewPopulation);
+      expect(raw.gameType, `${gameType}/${id}`).toBe(gameType);
+      const state = codecs[gameType].parse(raw);
+      expect(state.gameType).toBe(gameType);
+      const phase =
+        'status' in state
+          ? state.status
+          : typeof state.phase === 'string'
+            ? state.phase
+            : state.phase.kind;
+      expect(phases[phase], `${gameType}/${id} reached ${phase}`).toContain(id);
+    }
+  });
+});

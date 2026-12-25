@@ -2,10 +2,6 @@
   border-inline-start: var(--border-width) solid var(--color-border-light);
 }
 
-.admin-library-stat-hot strong {
-  color: var(--color-warning-text);
-}
-
 .admin-library-scope-note {
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
@@ -13,7 +9,7 @@
 }
 
 .admin-library-status-grid {
-  border-top: var(--border-width) solid var(--color-border-light);
+  border-top: var(--border-width) dashed var(--color-border);
 }
 
 .admin-library-status {
@@ -25,7 +21,7 @@
 }
 
 .admin-library-status strong {
-  color: var(--color-text);
+  color: var(--color-pine);
   font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
 }

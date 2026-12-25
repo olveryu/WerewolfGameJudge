@@ -34,44 +34,48 @@ const RARITY_FILTERS: readonly SelectOption<RarityFilter>[] = [
   ...RARITY_ORDER.map((rarity) => ({ value: rarity, label: RARITY_VISUAL[rarity].label })),
 ];
 
-/** The category a tab value names; tab values only ever come from `CosmeticTabList`. */
-export function parseCosmeticTab(value: string): CosmeticTab {
+function cosmeticTab(value: string) {
   const tab = COSMETIC_TABS.find((item) => item.key === value);
   if (tab === undefined) throw new Error(`[FAIL-FAST] Unknown cosmetic tab: ${value}`);
-  return tab.key;
+  return tab;
+}
+
+/** Resolve a value emitted by the category list. */
+export function parseCosmeticTab(value: string): CosmeticTab {
+  return cosmeticTab(value).key;
 }
 
 /** Category tabs; render inside a `Tabs` whose value is the active `CosmeticTab`. */
-export function CosmeticTabList() {
-  return (
-    <TabList
-      label="外观分类"
-      variant="segmented"
-      items={COSMETIC_TABS.map((tab) => ({
-        value: tab.key,
-        label: tab.label,
-        testId: TESTIDS.cosmeticTab(tab.key),
-      }))}
-    />
-  );
-}
-
-/** The rarity filter: a drop-down on its own row under the category tabs. */
-export function RarityFilterBar({
+export function CosmeticTabList({
+  activeTab,
   value,
   onChange,
 }: {
+  readonly activeTab: CosmeticTab;
   readonly value: RarityFilter;
   readonly onChange: (filter: RarityFilter) => void;
 }) {
   return (
-    <LabeledSelect
-      label="稀有度"
-      name="rarity"
-      data-testid={TESTIDS.raritySelect}
-      options={RARITY_FILTERS}
-      value={value}
-      onChange={onChange}
-    />
+    <>
+      <TabList
+        label="外观分类"
+        variant="seal"
+        layout="wrap"
+        items={COSMETIC_TABS.map((tab) => ({
+          value: tab.key,
+          label: tab.label,
+          testId: TESTIDS.cosmeticTab(tab.key),
+        }))}
+      />
+      <LabeledSelect
+        section={cosmeticTab(activeTab).label}
+        label="稀有度"
+        name="rarity"
+        data-testid={TESTIDS.raritySelect}
+        options={RARITY_FILTERS}
+        value={value}
+        onChange={onChange}
+      />
+    </>
   );
 }

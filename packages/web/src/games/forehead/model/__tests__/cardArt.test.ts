@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { FOREHEAD_THEMES, getForeheadDeck } from '@game-judge/game-engine/games/forehead/public';
 
 import catalog from '../../assets/catalog.json';
-import { FOREHEAD_PENALTY_ART, getForeheadCardArt, getForeheadThemeArt } from '../cardArt';
+import { getForeheadCardArt, getForeheadThemeArt } from '../cardArt';
 import { presentForeheadTheme } from '../themes';
 
 const ASSETS = join(import.meta.dirname, '../../assets');
@@ -22,7 +22,7 @@ it('has one recorded picture for every card and nothing else', () => {
   expect(readdirSync(join(ASSETS, 'cards')).toSorted()).toEqual(
     catalog.cards.map((entry) => basename(entry.file)).toSorted(),
   );
-  for (const entry of [...catalog.cards, catalog.penalty]) {
+  for (const entry of catalog.cards) {
     expect({ file: entry.file, sha256: sha256(entry.file) }).toEqual({
       file: entry.file,
       sha256: entry.sha256,
@@ -35,7 +35,6 @@ it('serves local files only, and a whole theme in pack order', () => {
   for (const entry of catalog.cards) {
     expect(getForeheadCardArt(entry.id).split('?')[0]).toContain(`/${entry.file}`);
   }
-  expect(FOREHEAD_PENALTY_ART.split('?')[0]).toContain(`/${catalog.penalty.file}`);
   for (const theme of FOREHEAD_THEMES) {
     expect(getForeheadThemeArt(theme)).toEqual(
       getForeheadDeck(theme).map((card) => getForeheadCardArt(card.id)),
@@ -43,7 +42,7 @@ it('serves local files only, and a whole theme in pack order', () => {
     // A stable list: the room warms it once, not on every render.
     expect(getForeheadThemeArt(theme)).toBe(getForeheadThemeArt(theme));
   }
-  for (const url of [...cards.map((card) => getForeheadCardArt(card.id)), FOREHEAD_PENALTY_ART]) {
+  for (const url of cards.map((card) => getForeheadCardArt(card.id))) {
     expect(url).not.toMatch(/^(https?:)?\/\/|^data:/);
   }
   expect(() => getForeheadCardArt('A99')).toThrow('[FAIL-FAST]');

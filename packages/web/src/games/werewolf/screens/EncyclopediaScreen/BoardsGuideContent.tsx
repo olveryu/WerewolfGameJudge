@@ -17,6 +17,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { InkIcon } from '@/components/InkIcon';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { LabeledSelect, type SelectOption } from '@/components/Select';
@@ -28,8 +29,6 @@ import { BoardCard } from '@/games/werewolf/screens/BoardPickerScreen/BoardCard'
 import { nextOpenBoard } from '@/games/werewolf/screens/BoardPickerScreen/useBoardPickerScreenState';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { TESTIDS } from '@/testids';
-import IconAlbumsOutline from '~icons/ion/albums-outline';
-import IconCloseCircle from '~icons/ion/close-circle';
 
 const CATEGORIES: readonly TemplateCategory[] = [
   TemplateCategory.Classic,
@@ -142,7 +141,7 @@ export function BoardsGuideContent({
             onClick={() => setTagFilter(null)}
           >
             {tagFilter}
-            <IconCloseCircle aria-hidden />
+            <InkIcon name="close" />
           </Chip>
         </div>
       )}
@@ -200,7 +199,7 @@ export function BoardsGuideContent({
         </div>
       ) : (
         <div className="encyclopedia-empty">
-          <IconAlbumsOutline className="encyclopedia-empty-icon" aria-hidden />
+          <InkIcon name="papers" className="ink-empty-mark" />
           <p className="encyclopedia-empty-text">没有找到匹配的板子</p>
           <p className="encyclopedia-empty-hint">试试调整筛选条件</p>
         </div>

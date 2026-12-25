@@ -1,10 +1,11 @@
 /**
  * useWerewolfHostFlow — the host commands' durability and audio teardown:
  * - MVP selection is a one-shot per deal and goes out durable;
- * - restart stops narration and drops preloaded clips after a successful command;
+ * - restart stops narration and retains the unchanged public board after a successful command;
  * - the MVP picker never survives a new deal.
  */
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
+import { projectWerewolfStateForUser } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 
@@ -25,7 +26,6 @@ function createAudio(): WerewolfAudioRuntime {
     ...createFakeBgm(),
     setBgmVolume: vi.fn(),
     setGameAudioVolume: vi.fn(),
-    clearPreloaded: vi.fn(),
   };
 }
 
@@ -34,6 +34,7 @@ function endedState(overrides: Partial<GameState> = {}): GameState {
     status: GameStatus.Ended,
     roleRevealRandomNonce: 'nonce-1',
     startingParticipants: [{ userId: 'u1', seat: 0 }],
+    players: { 0: { seat: 0, role: 'villager' } },
     roster: { 0: { seat: 0, userId: 'u1', profile: { displayName: '甲' } } },
     ...overrides,
   });
@@ -43,7 +44,12 @@ function renderFlow(state: GameState) {
   const submit = vi.fn<WerewolfSubmit>(async () => true);
   const audio = createAudio();
   const view = renderHook(
-    (props: { state: GameState }) => useWerewolfHostFlow({ state: props.state, submit, audio }),
+    (props: { state: GameState }) =>
+      useWerewolfHostFlow({
+        state: projectWerewolfStateForUser(props.state, props.state.hostUserId),
+        submit,
+        audio,
+      }),
     { initialProps: { state } },
   );
   return { ...view, submit, audio };
@@ -54,7 +60,7 @@ describe('useWerewolfHostFlow', () => {
 
   it('submits game start without preparing audio in the host command', async () => {
     const { result, submit, audio } = renderFlow(
-      buildWerewolfTestState({ status: GameStatus.Assigned }),
+      buildWerewolfTestState({ status: GameStatus.Assigned, gameSequence: 3 }),
     );
     expect(result.current.hostControlConfirmations.startGame).toEqual({
       title: '开始游戏？',
@@ -63,7 +69,7 @@ describe('useWerewolfHostFlow', () => {
     await act(async () => result.current.onHostControl('startGame', HOST_ACTION_KEYS.startGame));
     expect(submit).toHaveBeenCalledWith(
       '开始游戏',
-      { type: 'werewolf.game.begin' },
+      { type: 'werewolf.game.begin', gameSequence: 3 },
       {
         actionKey: 'start-game',
       },
@@ -140,14 +146,19 @@ describe('useWerewolfHostFlow', () => {
         title: '重新开始？',
         body:
           status === GameStatus.Ended
-            ? '你尚未确认昨夜信息。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-            : '保留座位和板子，清除本局并回到准备。本局中止，不结算完成奖励。',
+            ? '你尚未确认昨夜信息。之后可能无法查看复盘。'
+            : '本局中止，回到准备。',
+        facts: [
+          ['清除', '本局进度'],
+          ['保留', '座位和板子'],
+          ['结算', status === GameStatus.Ended ? '本局已结算，奖励不会撤销。' : '不结算完成奖励。'],
+        ],
         tone: 'danger',
         confirmLabel: '重新开始',
       });
       await act(async () => result.current.onHostControl('restart', HOST_ACTION_KEYS.restart));
       expect(audio.stopNarration).toHaveBeenCalledTimes(1);
-      expect(audio.clearPreloaded).toHaveBeenCalledTimes(1);
+      expect(audio.clearPreloaded).not.toHaveBeenCalled();
       expect(submit).toHaveBeenCalledWith(
         '重新开始',
         {

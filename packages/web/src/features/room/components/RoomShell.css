@@ -39,26 +39,30 @@
 }
 
 .room-header-title {
+  font-family: var(--font-family-print);
+  font-variant-numeric: tabular-nums;
   min-width: 0;
   margin: 0;
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
   font-weight: var(--weight-bold);
 }
 
 /* The title text inside its Pressable (tap four times for admin). */
 .room-header-title-text {
-  overflow: hidden;
   min-width: 0;
   color: var(--color-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-align: center;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
 /* The room's content and its action zone share the space below the header. */
 .room-content {
+  container: room-content / size;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -83,8 +87,35 @@
   padding: var(--space-small) var(--space-medium) 0;
 }
 
+.room-resume-art {
+  display: block;
+  inline-size: calc(var(--size-avatar-lg) + var(--space-tight) + var(--space-micro));
+  block-size: auto;
+  flex: none;
+  margin-inline: auto;
+}
+
 .room-board-seats {
   padding: var(--space-medium) var(--space-medium) var(--space-xlarge);
+}
+
+/* Let the board use what remains after the real status and action heights. */
+.room-board-column[data-fit-seats] > .room-board-information {
+  flex: none;
+  padding-block-start: var(--space-small);
+  gap: var(--space-tight);
+}
+
+.room-board-column[data-fit-seats] > .room-board-seats {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  padding-block: var(--space-small);
+}
+
+.room-board-column[data-fit-seats] .room-progress {
+  margin: 0;
+  padding-block-start: var(--space-tight);
 }
 
 /* Workspace content has no status bar above it: the message and progress sit over the zone. */
@@ -93,6 +124,7 @@
   padding: var(--space-small) var(--space-medium) 0;
 }
 
+.room-context-header:empty,
 .room-bottom-status:empty {
   display: none;
 }
@@ -109,6 +141,88 @@
 
 .room-board-information > .room-game-summary {
   margin-bottom: 0;
+}
+
+.room-board-information:has(> .room-game-summary) {
+  gap: 0;
+  --room-summary-separator: var(--border-width) dashed var(--color-border);
+  --room-status-frame-opacity: 0;
+  --room-status-paper: var(--surface-panel-texture) var(--color-surface);
+}
+
+.room-context-header:has(> .room-lobby-masthead) {
+  padding-block-start: 0;
+}
+
+.room-lobby-masthead,
+.room-lobby-menu {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-block-size: var(--size-min-touch-target);
+  font-family: var(--font-family-system);
+  font-size: var(--font-body);
+  color: var(--color-text);
+}
+
+.room-lobby-masthead {
+  justify-content: space-between;
+}
+
+.room-lobby-menu svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+
+.room-board-information:has(.room-lobby-art) {
+  padding-block-start: var(--space-tight);
+  --room-status-paper: transparent;
+}
+
+.room-board-status:has(.room-lobby-art) {
+  display: flex;
+  align-items: center;
+  padding-inline-start: var(--space-small);
+  min-block-size: calc(var(--size-avatar-xl) - var(--space-tight));
+  background: linear-gradient(to right, var(--color-surface) 55%, var(--color-primary-a6));
+}
+
+.room-board-status:has(.room-lobby-art)::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 42%;
+  inline-size: var(--size-avatar-lg);
+  block-size: calc(var(--space-small) + var(--space-micro));
+  transform: translateY(-50%) rotate(-4deg);
+  background: var(--color-warning-a30);
+  pointer-events: none;
+}
+
+.room-lobby-art {
+  width: var(--size-avatar-lg);
+  flex: none;
+}
+
+.room-content[data-arrangement='column'] .room-board-column:has(.room-lobby-masthead) {
+  container: lobby-column / size;
+}
+
+.room-content[data-arrangement='column']
+  .room-context-header:has(.room-lobby-masthead)
+  ~ .room-board-seats {
+  padding-block-start: var(--space-seat-grid);
+}
+
+/* Preserve all three rows when the host's task leaves less than a full lobby column. */
+@container lobby-column (block-size < 39rem) {
+  .room-board-status:has(.room-lobby-art) {
+    min-block-size: var(--size-avatar-lg);
+  }
+
+  .room-board-seats {
+    --size-seat-tile-max: calc(var(--size-avatar-xl) - var(--space-tight));
+  }
 }
 
 .room-workspace {
@@ -155,7 +269,6 @@
      it (`--whole-unit-fit`), the empty flexible row taking what is left. */
   grid-template-rows: auto minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content);
   /* The grid's height is the room's, never its content's. */
-  container: room-content / size;
 }
 
 .room-content[data-arrangement='split'] > .room-board-column {
@@ -186,9 +299,8 @@
   border-end-end-radius: var(--radius-card);
 }
 
-/* A size container: the seat board sizes its tiles to the pane's height (RoomSeatBoard.css). */
+/* The seat grid shares the available height with its optional pagination. */
 .room-content[data-arrangement='split'] .room-board-seats {
-  container: room-seat-pane / size;
   display: flex;
   flex-direction: column;
   grid-row: 1 / -1;

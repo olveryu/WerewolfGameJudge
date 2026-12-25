@@ -42,6 +42,19 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it('only the host prepares the configured playlist before auto and releases on handover', () => {
+  const release = vi.fn<() => void>();
+  audio.prepareBgm.mockReturnValue(release);
+  const { rerender } = renderMusic({ isHost: false, lifecycle: 'off' });
+  expect(audio.prepareBgm).not.toHaveBeenCalled();
+  rerender({ isHost: true, lifecycle: 'off' });
+  expect(audio.prepareBgm).toHaveBeenCalledWith(BGM_TRACKS.map(({ url }) => url));
+  expect(audio.startBgm).not.toHaveBeenCalled();
+  rerender({ isHost: false, lifecycle: 'off' });
+  expect(release).toHaveBeenCalledOnce();
+  expect(audio.clearPreloaded).toHaveBeenCalledOnce();
+});
+
 describe('lifecycle transitions', () => {
   it('waits for the resume gesture when the host mounts already in auto', () => {
     const { result } = renderMusic({ isHost: true, lifecycle: 'auto' });

@@ -1,6 +1,6 @@
-import { formatSeat } from '../../../platform/room/formatSeat';
 import { defineCopy, renderCopy } from '../../../platform/steps';
 import { defineRole } from './role';
+import { recognizeSeats } from './roleSteps';
 import { createViewStep, getActingSeat } from './viewStep';
 
 const COPY = defineCopy({
@@ -46,18 +46,16 @@ export const hiddenWolf = defineRole({
       reviewPhrase: () => COPY.confirmed,
       content: (context) => {
         const seat = getActingSeat(context);
-        const teammates = context.state.seatedSeats
-          .filter(
-            (otherSeat) =>
-              otherSeat !== seat &&
-              context.role
-                .activeRoleIdsOf(otherSeat)
-                .some((roleId) => context.teamOfRole(roleId) === 'wolf'),
-          )
-          .map(formatSeat);
-        return renderCopy(COPY.teammates, {
-          seats: teammates.length === 0 ? COPY.noTeammates : teammates.join(COPY.seatSeparator),
-        });
+        const teammates = context.state.seatedSeats.filter(
+          (otherSeat) =>
+            otherSeat !== seat &&
+            context.role
+              .activeRoleIdsOf(otherSeat)
+              .some((roleId) => context.teamOfRole(roleId) === 'wolf'),
+        );
+        return teammates.length === 0
+          ? renderCopy(COPY.teammates, { seats: COPY.noTeammates })
+          : recognizeSeats(COPY.teammates, teammates, COPY.seatSeparator);
       },
     }),
   ],

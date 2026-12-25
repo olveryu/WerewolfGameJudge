@@ -3,22 +3,28 @@ import {
   type DecryptoSeatView,
   type DecryptoTeam,
 } from '@game-judge/game-engine/games/decrypto/public';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
+import quill from '@/assets/journal/quill.webp';
+import speech from '@/assets/journal/speech.webp';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { pressSubmitKey, useKeyGroupContext } from '@/components/keyGroup';
+import { OptionRow } from '@/components/OptionRow';
 import { PanelDialog } from '@/components/PanelDialog';
+import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
-import { Select } from '@/components/Select';
+import { JournalFlag } from '@/features/room/components/JournalFlag';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
-import IconSwapHorizontal from '~icons/ion/swap-horizontal';
 
-import { DECRYPTO_TEAM_NAMES as teamNames } from '../model/decryptoTask';
+import { DECRYPTO_TEAM_NAMES as teamNames, DECRYPTO_TEAM_TONES } from '../model/decryptoTask';
 import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
+import { DecryptoFace } from './DecryptoTeamCard';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
 
 /** A filled seat is named by its number alone; a person by number and name. */
@@ -54,6 +60,7 @@ function TeamMember({
       data-testid={TESTIDS.decryptoTeamMember(player.seat)}
     >
       <div className="decrypto-player-choice">
+        <DecryptoFace roster={screen.state.roster} seat={player.seat} />
         <span className="decrypto-seat-number">{player.seat + 1}</span>
         {/* A filled seat has no name worth showing: the seat number is the whole label. */}
         {!player.isBot && (
@@ -70,13 +77,19 @@ function TeamMember({
             </Pressable>
           </span>
         )}
+        {isEncryptor && (
+          <span className="decrypto-writer">
+            <InkWash src={quill} className="decrypto-pen" />
+            出题人
+          </span>
+        )}
       </div>
       {screen.isHost && (
         <span className="decrypto-team-move">
           <IconButton
             variant="plain"
             label={`将 ${seatLabel(player)} 移到另一队`}
-            icon={<IconSwapHorizontal aria-hidden />}
+            icon={<InkIcon name="swap" />}
             // A team at its minimum keeps the key focusable: its press says why it cannot move.
             {...(canMove ? { submit: move } : { onClick: () => setShowMoveNotice(true) })}
             aria-disabled={!canMove || undefined}
@@ -109,60 +122,110 @@ function TeamColumn({
   readonly team: DecryptoTeam;
 }) {
   const phase = screen.state.phase;
-  const fieldId = useId();
-  const labelId = useId();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
   const commands = useKeyGroupContext('解码战出题人');
   if (phase.kind !== 'teams') return null;
   const members = screen.viewModel.seats.filter((seat) => phase.assignments[seat.seat] === team);
   const encryptorSeat = phase.encryptors[team];
   const encryptor = members.find((seat) => seat.seat === encryptorSeat);
   const isFixed = screen.state.config.encryptorMode === 'fixed';
+  const testId = TESTIDS.decryptoEncryptorSelect(team);
+  const title = `选择${teamNames[team]}出题人`;
   const encryptorKey = DECRYPTO_ACTION_KEYS.encryptor(team);
   const pickEncryptor = (seat: number) =>
     commandSubmitKey(encryptorKey, '选择出题人', (actionKey) =>
       screen.submit('选择出题人', { type: 'decrypto.teams.encryptor', team, seat }, { actionKey }),
     );
   return (
-    <section
-      className={`decrypto-team decrypto-team-${team}`}
-      data-testid={TESTIDS.decryptoTeam(team)}
-    >
-      <PlacedHeading className="decrypto-team-title">
-        <span>{teamNames[team]}</span>
-        <small>{members.length} 人</small>
-      </PlacedHeading>
-      {isFixed && (
-        <div className="decrypto-encryptor-slot">
-          <label htmlFor={fieldId} id={labelId}>
-            {teamNames[team]}出题人
-          </label>
-          {/* A field has no busy state: it freezes while any room command runs, its own included. */}
-          <DraftFieldset legend={`${teamNames[team]}出题人`}>
-            <Select
-              id={fieldId}
-              labelId={labelId}
-              name={`encryptor-${team}`}
-              title={`选择${teamNames[team]}出题人`}
-              placeholder="选择出题人"
-              value={encryptorSeat === null ? null : String(encryptorSeat)}
-              options={members.map((player) => ({
-                value: String(player.seat),
-                label: seatLabel(player),
-              }))}
-              disabled={!screen.isHost}
-              onChange={(seat) => pressSubmitKey(commands, pickEncryptor(Number(seat)))}
-              data-testid={TESTIDS.decryptoEncryptorSelect(team)}
-            />
-          </DraftFieldset>
-        </div>
-      )}
+    <section className="decrypto-team" data-team={team} data-testid={TESTIDS.decryptoTeam(team)}>
+      <header className="decrypto-team-head">
+        <PlacedHeading className="decrypto-team-title">
+          <JournalFlag tone={DECRYPTO_TEAM_TONES[team]} />
+          <span>{teamNames[team]}</span>
+          <small>{members.length} 人</small>
+        </PlacedHeading>
+        {isFixed ? (
+          <div className="decrypto-encryptor-slot">
+            <DraftFieldset legend={`${teamNames[team]}出题人`}>
+              <Pressable
+                ref={trigger}
+                disabled={!screen.isHost}
+                aria-label={`${teamNames[team]}出题人 ${encryptor ? seatLabel(encryptor) : '未选'}`}
+                aria-expanded={open}
+                aria-haspopup="dialog"
+                onClick={() => setOpen(true)}
+                data-testid={testId}
+              >
+                <span className="decrypto-encryptor-trigger">
+                  <span data-testid={TESTIDS.selectValue(testId)}>
+                    {encryptor
+                      ? `出题人 · ${encryptor.isBot ? seatLabel(encryptor) : encryptor.displayName}`
+                      : '选择出题人'}
+                  </span>
+                  {screen.isHost && <InkIcon name="down" testId={TESTIDS.selectChevron(testId)} />}
+                </span>
+              </Pressable>
+            </DraftFieldset>
+            <PickerSheet
+              open={open && screen.isHost}
+              title={title}
+              header={{ description: null, closeLabel: `关闭${title}` }}
+              onClose={() => setOpen(false)}
+              initialFocus={() =>
+                choices.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+                choices.current?.querySelector('button') ??
+                null
+              }
+              finalFocus={() => trigger.current}
+              testId={TESTIDS.selectSheet(testId)}
+            >
+              <div ref={choices} data-team={team} className="decrypto-writer-choices">
+                {members.map((player) => (
+                  <OptionRow
+                    key={player.seat}
+                    testId={TESTIDS.selectOption(testId, String(player.seat))}
+                    selected={player.seat === encryptorSeat}
+                    showCheck={false}
+                    label={
+                      <span className="decrypto-player-choice">
+                        <DecryptoFace roster={screen.state.roster} seat={player.seat} />
+                        <span className="decrypto-seat-number">{player.seat + 1}</span>
+                        {!player.isBot && (
+                          <span data-testid={TESTIDS.decryptoEncryptorName(player.seat)}>
+                            {player.displayName}
+                          </span>
+                        )}
+                        {player.seat === encryptorSeat && (
+                          <span className="decrypto-writer">
+                            <InkWash src={quill} className="decrypto-pen" />
+                            <span className="decrypto-ring">已选</span>
+                          </span>
+                        )}
+                      </span>
+                    }
+                    onPress={() => {
+                      setOpen(false);
+                      if (player.seat !== encryptorSeat)
+                        pressSubmitKey(commands, pickEncryptor(player.seat));
+                    }}
+                  />
+                ))}
+              </div>
+            </PickerSheet>
+          </div>
+        ) : (
+          <small>轮换出题</small>
+        )}
+      </header>
       <div className="decrypto-team-members" role="group" aria-label={`${teamNames[team]}成员`}>
         {members.map((player) => (
           <TeamMember
             key={player.seat}
             screen={screen}
             player={player}
-            isEncryptor={encryptor?.seat === player.seat}
+            isEncryptor={isFixed && encryptor?.seat === player.seat}
             canMove={members.length > 2}
           />
         ))}
@@ -195,14 +258,29 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
       unsavedChanges={null}
       open
       title="确认分队与出题人"
-      subtitle={screen.isHost ? '每队至少 2 人' : '每队至少 2 人，等待房主确认分队'}
       testId={TESTIDS.decryptoTeamDialog}
       onClose={null}
       footer={
         screen.isHost ? (
-          <>
+          <Button
+            autoFocus
+            fullWidth
+            size="lg"
+            data-testid={TESTIDS.decryptoConfirmTeams}
+            submit={confirmTeams}
+            disabled={blueCount < 2 || purpleCount < 2 || missingEncryptor}
+          >
+            确认分队
+          </Button>
+        ) : null
+      }
+    >
+      <div className="decrypto-team-body">
+        {screen.isHost ? (
+          <div className="decrypto-team-head">
+            <small>每队至少 2 人</small>
             <Button
-              variant="secondary"
+              variant="text"
               submit={commandSubmitKey(
                 DECRYPTO_ACTION_KEYS.teamsRandomize,
                 '随机分队',
@@ -210,21 +288,21 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
                   screen.submit('随机分队', { type: 'decrypto.teams.randomize' }, { actionKey }),
               )}
             >
-              重新随机
+              重新随机 <InkIcon name="loop" />
             </Button>
-            <Button
-              autoFocus
-              data-testid={TESTIDS.decryptoConfirmTeams}
-              submit={confirmTeams}
-              disabled={blueCount < 2 || purpleCount < 2 || missingEncryptor}
-            >
-              确认分队
-            </Button>
-          </>
-        ) : null
-      }
-    >
-      <div className="decrypto-team-body">
+          </div>
+        ) : (
+          <div className="decrypto-task-head" data-team="blue">
+            <InkWash src={speech} className="decrypto-task-art" />
+            <div className="decrypto-task-text">
+              <span className="decrypto-role">
+                {screen.state.config.encryptorMode === 'fixed' ? '固定出题人' : '轮换出题'}
+              </span>
+              <strong className="decrypto-task-sentence">等待房主确认分队</strong>
+              <small>每队至少 2 人</small>
+            </div>
+          </div>
+        )}
         <div className="decrypto-team-columns">
           {DECRYPTO_TEAMS.map((team) => (
             <TeamColumn key={team} screen={screen} team={team} />

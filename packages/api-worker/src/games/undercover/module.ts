@@ -7,6 +7,7 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { undercoverAssistantRoute } from './assistant';
 import { getUndercoverEffectFailureCommand, handleUndercoverEffect } from './effects';
 import { getUndercoverPublicUserStats } from './publicUserStats';
 import {
@@ -20,14 +21,14 @@ export const undercoverWorkerModule = defineWorkerGameModule({
   gameType: 'undercover',
   engine: undercoverEngine,
   stateCodec: UNDERCOVER_STATE_CODEC,
-  snapshotDelivery: { kind: 'shared' },
   createConfigSchema: undercoverCreateConfigSchema,
   publicCommandSchema: undercoverPublicCommandSchema,
   internalCommandSchema: undercoverInternalCommandSchema,
   effectSchema: undercoverEffectSchema,
+  isRoomOnlyEffect: (effect) => effect.type === 'undercover.word.select',
   parsePublicUserStats: parseUndercoverPublicStats,
   getPublicUserStats: getUndercoverPublicUserStats,
-  httpRoutes: [],
+  httpRoutes: [undercoverAssistantRoute],
   handleEffect: handleUndercoverEffect,
   getEffectFailureCommand: getUndercoverEffectFailureCommand,
   canReplayFailedEffect: (effect) => effect.type === 'undercover.game.completed',

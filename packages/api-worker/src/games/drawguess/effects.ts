@@ -4,6 +4,7 @@ import {
   DRAWGUESS_REASONS,
   drawGuessCompletionPayloadSchema,
   type DrawGuessEffect,
+  drawGuessHintDeadline,
   type DrawGuessInternalCommand,
   type DrawGuessState,
   expiringPhaseDeadlineAt,
@@ -17,7 +18,10 @@ import {
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type {
+  WorkerEffectContext,
+  WorkerEffectDelivery,
+} from '../../platform/gameModules/workerModule';
 import { drawGuessStatsSettlement } from './publicUserStats';
 import { dealDrawGuessWords, recordDrawGuessWordSeen } from './wordDeal';
 
@@ -58,6 +62,7 @@ export const drawGuessEffectSchema: z.ZodType<DrawGuessEffect> = z.union([
   recordSeenWordEffectSchema,
   gameCompletedEffectSchema,
   settleDueEffectSchema,
+  settleDueEffectSchema.extend({ type: z.literal('drawguess.hint.due') }),
 ]);
 
 type DrawGuessSettleDueEffect = Extract<DrawGuessEffect, { type: 'drawguess.settle.due' }>;
@@ -102,6 +107,22 @@ const handleDrawGuessSettleDueEffect = createSettleDueHandler<
     expiringPhaseDeadlineAt(state) === payload.deadlineAt,
 });
 
+const handleHint = createSettleDueHandler<
+  DrawGuessState,
+  DrawGuessSettleDueEffect['payload'],
+  DrawGuessInternalCommand
+>({
+  namespace: 'drawguess:hint',
+  label: 'DrawGuess hint',
+  command: { type: 'drawguess.hint.reveal' },
+  supersededReasons: SUPERSEDED_SETTLE_REASONS,
+  isCurrent: (state, pin) =>
+    state.gameSequence === pin.gameSequence &&
+    state.turnIndex === pin.turnIndex &&
+    state.phaseRevision === pin.phaseRevision &&
+    drawGuessHintDeadline(state) === pin.deadlineAt,
+});
+
 const SUPERSEDED_DEAL_REASONS: readonly string[] = [
   DRAWGUESS_REASONS.stale,
   DRAWGUESS_REASONS.wordsDealt,
@@ -144,10 +165,11 @@ async function handleDrawGuessDealWordsEffect(
 /** Deliver one validated DrawGuess effect through the Worker runtime. */
 export async function handleDrawGuessEffect(
   effect: DrawGuessEffect,
-  context: WorkerEffectContext<DrawGuessState, DrawGuessInternalCommand>,
+  context: WorkerEffectDelivery<DrawGuessState, DrawGuessInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'drawguess.words.deal':
+      if (context.state === null) return;
       await handleDrawGuessDealWordsEffect(effect, context);
       return;
     case 'drawguess.word.recordSeen':
@@ -164,7 +186,12 @@ export async function handleDrawGuessEffect(
         'stats' in effect.payload ? drawGuessStatsSettlement(effect.payload.stats) : undefined,
       );
       return;
+    case 'drawguess.hint.due':
+      if (context.state === null) return;
+      await handleHint(effect, context);
+      return;
     case 'drawguess.settle.due':
+      if (context.state === null) return;
       await handleDrawGuessSettleDueEffect(effect, context);
       return;
   }

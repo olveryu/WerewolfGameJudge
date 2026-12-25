@@ -15,7 +15,7 @@ import {
   type CommitReceipt,
   markBeforeNarration,
 } from '../helpers/command-frames';
-import { confirmPrompt, pressPromptButton, readPromptText } from '../helpers/prompts';
+import { confirmPrompt, expectRecognitionSeats, pressPromptButton } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
@@ -84,12 +84,14 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
     fixture.pages.map((page) =>
       page.evaluateHandle(() => {
         const elements = new Set<HTMLMediaElement>();
+        // Only BGM routes a media element through Web Audio. Both music and narration can use
+        // blob URLs, so neither the URL scheme nor a filename extension identifies the track.
         // eslint-disable-next-line @typescript-eslint/unbound-method -- Forwarded below with its original receiver.
-        const originalPlay = HTMLMediaElement.prototype.play;
-        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-          // Vite emits BGM tracks as /assets/<track>-<hash>.m4a; no other audio is m4a.
-          if (new URL(this.src).pathname.endsWith('.m4a')) elements.add(this);
-          return originalPlay.call(this);
+        const createSource = AudioContext.prototype.createMediaElementSource;
+        AudioContext.prototype.createMediaElementSource = function (this: AudioContext, element) {
+          const source = createSource.call(this, element);
+          elements.add(element);
+          return source;
         };
         return elements;
       }),
@@ -309,12 +311,6 @@ async function viewAndCaptureRole(room: RoomPage): Promise<RoleName> {
 // Night
 // ---------------------------------------------------------------------------
 
-function parseSeatNumbers(message: string): number[] {
-  const seats = new Set<number>();
-  for (const match of message.matchAll(/(\d+)号/g)) seats.add(Number(match[1]) - 1);
-  return [...seats].sort((a, b) => a - b);
-}
-
 const NIGHT_INFO_BUTTON = TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY);
 
 /**
@@ -338,9 +334,7 @@ async function confirmNightInfo(
     buttonLabel: '查看',
     command: null,
   });
-  const info = await readPromptText(page, expectedTitle);
-  const message = info.slice(info.indexOf('\n') + 1);
-  expect(parseSeatNumbers(message)).toEqual([...expectedSeats].sort((a, b) => a - b));
+  await expectRecognitionSeats(page, expectedTitle, expectedSeats);
   return await pressPromptButton(page, {
     title: expectedTitle,
     buttonIndex: 0,
@@ -471,10 +465,8 @@ async function pickTeam(
   await expect(
     leaderPage.getByTestId(TESTIDS.actionMessage),
     preselected.uiMessage('the leader asked for the final team'),
-  ).toHaveText('请点击「最终队伍」。可调整预选的队伍');
-  await expect(observerPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
-    '队长已预选，正在定最终队伍。',
-  );
+  ).toHaveText('请确认最终队伍');
+  await expect(observerPage.getByTestId(TESTIDS.actionMessage)).toHaveText('等待队长确认最终队伍');
 
   // 最终队伍可改选探针：modal 里换出一名非组队者队员再换回——确认前
   // 板子仍是预选阵容（换出座位仍标预选、换入座位没有徽标）；换回确认后
@@ -615,7 +607,6 @@ interface QuestRoundScript {
   readonly questResult?: QuestResultExpectation;
 }
 
-const LEADER_PICK_PATTERN = /请点击「预选队伍」/;
 const LADY_PICK_PATTERN = /请选择要查验的玩家/;
 
 /**
@@ -629,10 +620,10 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
     const seat = await findMarkedSeat(pages[0]!, 'leader');
     await expectPhase(pages[seat]!, 'nominate', BROADCAST_SETTLE_MS);
     await expectPhase(pages[(seat + 1) % PLAYER_COUNT]!, 'nominate', BROADCAST_SETTLE_MS);
-    await expect(pages[seat]!.getByTestId(TESTIDS.actionMessage)).toContainText(
-      LEADER_PICK_PATTERN,
-    );
     team = script.teamFor(seat);
+    await expect(pages[seat]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
+      `请选择 ${team.length} 名队员`,
+    );
     // 湖仙徽标与组队者徽标同口径：只在白天五阶段显示，查看阶段不出现；
     // 进入提名、组队者出现时，湖仙徽标一起出现。
     await expect(pages[0]!.getByTestId(TESTIDS.seatMarker(seat, 'leader'))).toHaveText('组队者');
@@ -836,7 +827,8 @@ test.describe('Avalon full game', () => {
         const configRoot = hostPage.getByTestId(TESTIDS.gameConfigScreenRoot('avalon'));
         await expect(configRoot).toContainText('公投：投票结算后同时亮票');
         await expect(configRoot).toContainText('本局板子（10 人）');
-        await expect(configRoot).toContainText('任务人数：3-4-4-5-5');
+        await expect(configRoot).toContainText('第1轮3人第2轮4人第3轮4人第4轮5人需2败第5轮5人');
+        await expect(configRoot).toContainText('私下只看阵营，不看角色');
         await hostPage.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
         await rooms[0]!.waitForReady('created');
       });
@@ -1032,16 +1024,15 @@ test.describe('Avalon full game', () => {
         failerSeat: failer2,
         questResult: { round: 2, success: false, successCount: 3, failCount: 1, nextPhase: 'lady' },
       });
-      await expect(hostPage.getByTestId(TESTIDS.avalonHistorySummary)).toContainText(
-        '任务二 · 失败（失败牌 1）',
-      );
-
       const lady1 = await test.step('湖中仙女查验一：查中坏人、令牌转移', async () =>
         runLadyCheck(
           pages,
           (holderSeat) => evilSeats.find((seat) => seat !== holderSeat)!,
           '是坏人',
         ));
+      await expect(hostPage.getByTestId(TESTIDS.avalonHistorySummary)).toContainText(
+        '任务二 · 失败（失败牌 1）',
+      );
 
       await test.step('对局记录：按任务分 tab 回看已结算轮次', async () => {
         // The match record is the round's record: a standing key of the action zone (用户 2026-12-05).
@@ -1052,18 +1043,11 @@ test.describe('Avalon full game', () => {
         await hostPage.getByTestId(TESTIDS.avalonHistoryTab(1)).click();
         const round1Banner = hostPage.getByTestId(TESTIDS.avalonHistoryRoundBanner(1));
         await expect(round1Banner).toContainText('任务一 · 成功');
-        // 横幅牌面（v4 起计数与标题分开渲染）：成功牌 ×3、失败牌 ×0。
-        await expect(round1Banner).toContainText('成功牌');
-        await expect(round1Banner).toContainText('×3');
-        await expect(round1Banner).toContainText('失败牌');
-        await expect(round1Banner).toContainText('×0');
+        await expect(round1Banner).toContainText('3 张成功牌，0 张失败牌');
         await hostPage.getByTestId(TESTIDS.avalonHistoryTab(2)).click();
         const round2Banner = hostPage.getByTestId(TESTIDS.avalonHistoryRoundBanner(2));
         await expect(round2Banner).toContainText('任务二 · 失败');
-        await expect(round2Banner).toContainText('成功牌');
-        await expect(round2Banner).toContainText('×3');
-        await expect(round2Banner).toContainText('失败牌');
-        await expect(round2Banner).toContainText('×1');
+        await expect(round2Banner).toContainText('3 张成功牌，1 张失败牌');
         await hostPage
           .getByTestId(TESTIDS.avalonHistoryOverlay)
           .getByTestId(TESTIDS.roomDialogCloseButton)
@@ -1149,7 +1133,9 @@ test.describe('Avalon full game', () => {
           const review = page.getByTestId(TESTIDS.roomReviewDialog);
           await expect(review).toBeVisible();
           await expect(review).toContainText('坏人获胜');
-          await expect(review).toContainText(/刺客 \d+ 号指认 \d+ 号（梅林）→ 命中/);
+          await expect(review).toContainText(
+            `刺杀结局${assassinSeat + 1} 刺客命中${merlinSeat + 1} 梅林`,
+          );
           const closeReview = page.getByTestId(TESTIDS.roomDialogCloseButton);
           await expect(closeReview).toHaveAccessibleName('关闭详情');
           await closeReview.click();
@@ -1166,10 +1152,11 @@ test.describe('Avalon full game', () => {
           await expect(row).toContainText(EVIL_ROLES.has(roles[seat]!) ? '坏人' : '好人');
         }
         // 复盘湖仙节必带查验结果（湖仙一查中坏人）；对局记录则不带结果。
-        await expect(hostReview).toContainText(
-          `${lady1.holderSeat + 1} 号查验了 ${lady1.targetSeat + 1} 号（坏人）`,
+        const transfer = hostReview.getByTestId(
+          TESTIDS.roomReviewTransfer(lady1.holderSeat, lady1.targetSeat),
         );
-        await expect(hostReview).not.toContainText('查验结果只给当时持有人看');
+        await expect(transfer).toContainText('坏人阵营');
+        await expect(transfer).not.toContainText('查验结果仅当时的持有人可见');
         await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
         await expect(hostReview).toBeHidden();
         await expect(hostPage.getByTestId(TESTIDS.avalonHistorySummary)).toContainText('坏人获胜');

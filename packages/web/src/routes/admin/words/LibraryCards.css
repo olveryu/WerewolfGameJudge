@@ -1,6 +1,7 @@
 /** Card stream on the unified library page: one card per pending row. */
 .admin-library-cards {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
   gap: var(--space-medium);
   min-width: 0;
 }
@@ -49,22 +50,19 @@
 }
 
 @media (max-width: 640px) {
-  .admin-library-card {
-    padding: var(--space-medium);
-  }
   .admin-library-card-title {
     column-gap: var(--space-small);
     row-gap: var(--space-tight);
   }
   .admin-library-card .admin-row-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5em), 1fr));
     gap: var(--space-small);
   }
 }
 
 .admin-bulk-bar {
-  background: var(--color-surface);
+  background: var(--surface-header-texture) var(--color-surface);
   border-top: var(--border-width) solid var(--color-border-light);
 }
 
@@ -90,14 +88,29 @@
 }
 
 .admin-library-card {
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-panel-shadow);
+  border: var(--border-width) solid var(--color-border);
+  border-inline-start: var(--border-width-highlight) solid var(--color-pine);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background:
+    var(--note-lines),
+    var(--surface-card-texture) var(--color-surface);
+  box-shadow: var(--surface-card-shadow);
+}
+
+.admin-library-card:has(:checked) {
+  outline: var(--border-width-thick) solid var(--color-pine);
+  outline-offset: var(--space-micro);
+}
+
+.admin-library-duplicate {
+  padding: var(--space-small);
+  border-inline-start: var(--border-width-highlight) solid var(--color-seal);
+  background: var(--note-paper);
 }
 
 .admin-library-word {
-  font-weight: var(--weight-semibold);
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+  background: var(--note-highlight);
 }
 
 .admin-library-meta {

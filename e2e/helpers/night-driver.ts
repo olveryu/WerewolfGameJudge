@@ -15,6 +15,7 @@ import { awaitCommit, type CommandMatcher } from './command-frames';
 import type { CapturedRole } from './multi-player';
 import {
   expectNoPrompt,
+  expectRecognitionSeats,
   isPromptOpen,
   pressPromptButton,
   pressPromptPrimary,
@@ -634,8 +635,13 @@ export async function viewLastNightInfo(hostPage: Page): Promise<string> {
     buttonLabel: '查看',
     command: null,
   });
-  const info = await readPromptText(hostPage, '昨夜信息');
-  return info.slice(info.indexOf('\n') + 1);
+  // The dawn report is dialog detail, not the optional message. Keep the seat rows and announcements.
+  const dialog = hostPage.getByTestId(TESTIDS.alertModal);
+  await expect(dialog.getByTestId(TESTIDS.alertTitle)).toHaveText('昨夜信息');
+  const text = await dialog.innerText();
+  const report = /第一夜\s*(昨夜(?:平安夜|死亡 \d+ 人)[\s\S]*?)\s*知道了\s*$/.exec(text);
+  if (!report) throw new Error(`Unexpected dawn report: ${text}`);
+  return report[1]!;
 }
 
 // ---------------------------------------------------------------------------
@@ -824,6 +830,7 @@ export async function driveGroupConfirmAck(
   page: Page,
   statusButtonText: string,
   ackButtonText: string,
+  expectedSeats?: readonly number[],
 ): Promise<string> {
   await clickNightButton(page, 'groupConfirmAck', statusButtonText);
   await pressPromptButton(page, {
@@ -835,6 +842,7 @@ export async function driveGroupConfirmAck(
   // 查看 replaced its question with the reveal notice (pressPromptButton waited for that).
   const title = await readOpenedPromptTitle(page);
   const message = await readPromptText(page, title);
+  if (expectedSeats !== undefined) await expectRecognitionSeats(page, title, expectedSeats);
   // The acknowledgement is a command: wait until its notice has closed before returning.
   await pressPromptButton(page, {
     title,

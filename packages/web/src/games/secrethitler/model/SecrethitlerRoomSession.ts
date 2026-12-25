@@ -4,9 +4,9 @@
 
 import type {
   SecrethitlerCommand,
-  SecrethitlerState,
+  SecrethitlerView,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { RoomLink } from '@/platform/realtime/types';
 
-export type SecrethitlerRoomSession = RoomLink<SecrethitlerState, SecrethitlerCommand>;
+export type SecrethitlerRoomSession = RoomLink<SecrethitlerView, SecrethitlerCommand>;

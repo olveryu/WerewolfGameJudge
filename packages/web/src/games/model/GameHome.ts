@@ -17,12 +17,12 @@ export interface GameModePresentation {
   readonly tier: GameHomeTier;
   /** Creation entry lives directly on Home rather than in the game picker. */
   readonly createPlacement?: 'home';
-  /** Theme color behind the game's icon where the game has no key art. */
+  /** Theme color behind the game's icon if the image fails to load. */
   readonly coverFill: string;
-  /** Key art URL; games without art show their icon on `coverFill` (Home, the guide's cover). */
-  readonly artUrl?: string;
+  /** Square detail for recent rooms and account history, exported alongside the box. */
+  readonly artUrl: string;
   /**
-   * The game's board-game box on the game picker's shelves: `gameBoxArt('<gameType>')`, which
+   * The game's board-game box on the game picker's shelves: `gameArtwork('<gameType>')`, which
    * fails fast when the box was not exported (scripts/game-box/README.md).
    */
   readonly boxArt: GameBoxArt;

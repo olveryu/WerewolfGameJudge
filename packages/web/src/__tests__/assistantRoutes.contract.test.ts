@@ -57,11 +57,11 @@ describe('assistant routes', () => {
     expect(modules.loaded()).toEqual([]);
   });
 
-  it('the three assistant games are werewolf, avalon and secrethitler', () => {
-    expect(GAME_TYPES.filter((game) => GAME_REGISTRY[game].hasAssistant)).toEqual([
-      'werewolf',
-      'avalon',
-      'secrethitler',
-    ]);
+  it('provides help for every production game, including the toolbox', () => {
+    expect(
+      GAME_TYPES.filter(
+        (game) => GAME_REGISTRY[game].isProduction && !GAME_REGISTRY[game].hasAssistant,
+      ),
+    ).toEqual([]);
   });
 });

@@ -15,16 +15,18 @@ import { createHeldCommandsStore } from '@/platform/realtime/heldCommands';
 import type { LinkSnapshot, RoomIdentity, RoomLink } from '@/platform/realtime/types';
 import type { IAuthService } from '@/services/types/IAuthService';
 
+import { connectSession, createSession, type SceneStatus, type Session } from './session';
+
 const unavailable = async (): Promise<never> => {
   throw new Error('此操作不支持离线预览');
 };
 
 /** Provides a fictional identity without reading or writing a real account. */
-export function createPreviewServices(userId: string): ServiceContextValue {
+export function createPreviewServices(userId: string, member = false): ServiceContextValue {
   const user: AuthUser = {
     id: userId,
-    email: null,
-    is_anonymous: true,
+    email: member ? 'player@example.invalid' : null,
+    is_anonymous: !member,
     has_wechat: false,
     user_metadata: {
       display_name: userId === 'host' ? '房主' : userId === 'u1' ? '小明' : '预览玩家',
@@ -71,7 +73,7 @@ export function createPreviewServices(userId: string): ServiceContextValue {
   };
 }
 
-interface PreviewCommandContext {
+export interface PreviewCommandContext {
   readonly actor:
     | { readonly kind: 'user'; readonly userId: string }
     | { readonly kind: 'system'; readonly effectId: string };
@@ -93,19 +95,27 @@ type PreviewDecision<TEvent> =
 export interface PreviewEngine<TState, TCommand, TEvent> {
   decide(state: TState, command: TCommand, context: PreviewCommandContext): PreviewDecision<TEvent>;
   evolve(state: TState, event: TEvent): TState;
+  normalize(state: TState): TState;
 }
 
-interface PreviewRoomLinkInput<TState, TView extends BaseGameState<string>, TCommand, TEvent> {
+interface PreviewRoomLinkInput<
+  TState extends BaseGameState<string>,
+  TView extends BaseGameState<string>,
+  TCommand,
+  TEvent,
+> {
   readonly initialState: TState;
   readonly identity: RoomIdentity<TView['gameType']>;
   readonly engine: PreviewEngine<TState, TCommand, TEvent>;
   /** Projects the authoritative state for the preview viewer, as the room server does. */
   readonly project: (state: TState) => TView;
+  readonly codec?: { parse(value: unknown): TState };
+  readonly describe?: (state: TState) => SceneStatus;
 }
 
 /** Keeps all room commands in memory and applies the same engine decisions as a real room. */
 export function createPreviewRoomLink<
-  TState,
+  TState extends BaseGameState<string>,
   TView extends BaseGameState<string>,
   TCommand extends { readonly type: string },
   TEvent,
@@ -114,76 +124,94 @@ export function createPreviewRoomLink<
   identity,
   engine,
   project,
+  codec,
+  describe,
 }: PreviewRoomLinkInput<TState, TView, TCommand, TEvent>): RoomLink<TView, TCommand> & {
   readonly dispatchSystem: (command: TCommand, commandId: string) => RoomCommandResult<TView>;
 } {
-  let authorityState = initialState;
-  let snapshot: LinkSnapshot<TView> = {
-    phase: 'ready',
-    epoch: 1,
-    identity,
-    status: { kind: 'live' },
-    room: createRoomSnapshot(project(initialState), 1),
-    lastCommand: null,
-    pendingDurableCount: 0,
-  };
-  let counter = 0;
-  const listeners = new Set<() => void>();
-  const apply = (command: TCommand, context: PreviewCommandContext): RoomCommandResult<TView> => {
-    if (snapshot.phase !== 'ready') throw new Error('预览房间未就绪');
-    const decision = engine.decide(authorityState, command, context);
-    if (decision.kind === 'reject')
-      return { kind: 'rejected', commandId: context.commandId, reason: decision.reason };
-    authorityState = decision.events.reduce(
-      (current, event) => engine.evolve(current, event),
-      authorityState,
-    );
-    const room = createRoomSnapshot(project(authorityState), snapshot.room.revision + 1);
-    snapshot = {
-      ...snapshot,
-      room,
-      lastCommand: { revision: room.revision, type: command.type },
-    };
-    for (const listener of listeners) listener();
+  const deadline = describe?.(initialState).timer?.at;
+  const local = createSession(
+    initialState,
+    engine,
+    describe ?? (() => ({ stage: 'room' })),
+    'fixture',
+    deadline === undefined ? 1_000_000 : Math.max(0, deadline - 1000),
+  );
+  const session = connectSession(() => local);
+  return projectedLink<TView, TCommand>(session, identity, (raw) => {
+    if (codec) return project(codec.parse(raw));
+    if (session !== local) throw new Error('此预览缺少状态解码器');
+    return project(local.read().state);
+  });
+}
+
+/** Cache a viewer's decoded snapshot for React's external-store contract. */
+export function projectedLink<TView extends BaseGameState<string>, TCommand extends object>(
+  session: Session,
+  identity: RoomIdentity<TView['gameType']>,
+  project: (raw: unknown) => TView,
+) {
+  const read = () => {
+    const { state, revision, lastCommand } = session.read();
     return {
-      kind: 'committed',
-      commandId: context.commandId,
-      snapshot: room,
-      outcome: decision.outcome,
-    };
+      phase: 'ready',
+      epoch: 1,
+      identity,
+      status: { kind: 'live' },
+      room: createRoomSnapshot(project(state), revision),
+      lastCommand,
+      pendingDurableCount: 0,
+    } satisfies LinkSnapshot<TView>;
+  };
+  let snapshot = read();
+  const generation = session.read().generation;
+  const managed = window.parent !== window;
+  const active = () =>
+    !managed ||
+    (generation === session.read().generation &&
+      window.frameElement?.matches(':not([hidden])') === true);
+  const getSnapshot = () => {
+    if (snapshot.room.revision !== session.read().revision) snapshot = read();
+    return snapshot;
+  };
+  const apply = (
+    command: TCommand,
+    actor: PreviewCommandContext['actor'],
+    controlledSeat: number | null,
+  ): RoomCommandResult<TView> => {
+    if (!active()) throw new Error('非活动或已过期的预览不能提交');
+    const result = session.dispatch(command, actor, controlledSeat);
+    return result.kind === 'committed' ? { ...result, snapshot: getSnapshot().room } : result;
   };
   return {
-    getSnapshot: () => snapshot,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+    getSnapshot,
+    subscribe: (listener: () => void) => {
+      const refresh = () => {
+        if (active()) listener();
+      };
+      const unsubscribe = session.subscribe(refresh);
+      window.addEventListener('preview-activate', refresh);
+      window.addEventListener('pagehide', unsubscribe, { once: true });
+      return () => {
+        window.removeEventListener('pagehide', unsubscribe);
+        window.removeEventListener('preview-activate', refresh);
+        unsubscribe();
+      };
     },
     connect: async () => undefined,
     retryNow: () => undefined,
     close: () => undefined,
-    dispatch: async (command, options) => {
-      const commandId = `preview-${++counter}`;
-      return apply(command, {
-        actor: { kind: 'user', userId: identity.userId },
-        controlledSeat: options.controlledSeat,
-        nowMs: Date.now(),
-        commandId,
-        randomSeed: commandId,
-      });
-    },
-    dispatchSystem: (command, commandId) =>
-      apply(command, {
-        actor: { kind: 'system', effectId: commandId },
-        controlledSeat: null,
-        nowMs: Date.now(),
-        commandId,
-        randomSeed: commandId,
-      }),
+    dispatch: async (command: TCommand, options: { controlledSeat: number | null }) =>
+      apply(command, { kind: 'user', userId: identity.userId }, options.controlledSeat),
+    dispatchSystem: (command: TCommand, commandId: string) =>
+      apply(command, { kind: 'system', effectId: commandId }, null),
   };
 }
 
 /** Preview audio never plays media or contacts an external service. */
 export const previewAudio: SecrethitlerAudioRuntime = {
+  prepareBgm: () => () => undefined,
+  clearPreloaded: () => undefined,
   playEffect: async () => undefined,
   preload: () => undefined,
   stopNarration: () => undefined,

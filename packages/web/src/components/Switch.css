@@ -5,9 +5,8 @@
   width: 48px;
   height: 28px;
   margin: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-track);
-  box-shadow: var(--surface-inset-shadow);
   cursor: pointer;
   transition: background-color var(--duration-base) ease-out;
 }
@@ -19,7 +18,7 @@
   left: 3px;
   width: 22px;
   height: 22px;
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
@@ -35,13 +34,17 @@
  * control's boundary): a field-border ring draws it, as an unchecked Material 3 switch does.
  */
 .switch:not(:checked, :disabled) {
-  box-shadow:
-    inset 0 0 0 var(--border-width-thick) var(--field-border),
-    var(--surface-inset-shadow);
+  background: var(--color-background);
+  box-shadow: inset 0 0 0 var(--border-width-thick) var(--field-border);
+}
+
+.switch:not(:checked, :disabled)::after {
+  background: var(--color-primary);
 }
 
 .switch:checked {
   background: var(--color-primary);
+  background-image: var(--surface-button-texture);
 }
 
 .switch[data-tone='warning']:checked {
@@ -65,4 +68,59 @@
 
 .switch:checked::after {
   transform: translateX(20px);
+}
+
+.switch-stamp {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-height: var(--size-min-touch-target);
+  min-width: var(--size-min-touch-target);
+  padding-inline: var(--space-small);
+  color: var(--color-primary);
+  font: var(--font-subtitle) / var(--line-body) var(--font-family-print);
+}
+
+.switch-stamp::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight) 0;
+  background: currentColor;
+  mask: var(--ink-frame);
+  rotate: -2deg;
+}
+
+.switch-stamp .switch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.switch-stamp[data-variant='seal'] {
+  min-width: 3.5rem;
+  white-space: nowrap;
+}
+
+@media (forced-colors: none) {
+  .switch-stamp[data-variant='seal']:has(:checked)::before {
+    background: var(--color-seal);
+    mask: var(--brush-mask);
+  }
+
+  .switch-stamp[data-variant='seal'] .switch:checked + span {
+    position: relative;
+    pointer-events: none;
+    color: var(--color-text-inverse);
+  }
+}
+
+.switch-stamp:has(:focus-visible) {
+  outline: var(--border-width-thick) solid currentColor;
+}
+
+.switch-stamp .switch:checked ~ :last-child,
+.switch-stamp .switch:not(:checked) + span {
+  display: none;
 }

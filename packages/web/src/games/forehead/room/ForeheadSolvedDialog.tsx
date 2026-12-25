@@ -8,24 +8,24 @@ import './ForeheadSolvedDialog.css';
 import { getForeheadCard } from '@game-judge/game-engine/games/forehead/public';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { InkIcon } from '@/components/InkIcon';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { ForeheadCardArt, ForeheadPenalty } from '@/games/forehead/components/ForeheadCardArt';
 import { TESTIDS } from '@/testids';
-import IconTrophy from '~icons/ion/trophy';
 
 import type { ForeheadSolvedAnnouncer, ForeheadSolvedNews } from './hooks/useForeheadSolvedNews';
 import { useSettledKey } from './hooks/useSettledKey';
 
 /** The confetti of the solver's own celebration: where each piece flies and how far. */
 const CONFETTI = [
-  { angle: 8, reach: 104, tone: 'tomato' },
+  { angle: 8, reach: 104, tone: 'seal' },
   { angle: 38, reach: 132, tone: 'leaf' },
   { angle: 66, reach: 150, tone: 'sun' },
-  { angle: 97, reach: 138, tone: 'tomato' },
+  { angle: 97, reach: 138, tone: 'seal' },
   { angle: 128, reach: 146, tone: 'sky' },
   { angle: 156, reach: 112, tone: 'leaf' },
   { angle: 201, reach: 108, tone: 'sun' },
-  { angle: 232, reach: 142, tone: 'tomato' },
+  { angle: 232, reach: 142, tone: 'seal' },
   { angle: 263, reach: 152, tone: 'leaf' },
   { angle: 291, reach: 140, tone: 'sky' },
   { angle: 322, reach: 128, tone: 'sun' },
@@ -46,7 +46,11 @@ function SolvedHero({ news }: { readonly news: ForeheadSolvedNews }) {
           />
         ))}
       <span className="forehead-solved-card" data-unknown={news.cardId === null || undefined}>
-        {news.cardId === null ? <IconTrophy /> : <ForeheadCardArt cardId={news.cardId} />}
+        {news.cardId === null ? (
+          <InkIcon name="trophy" />
+        ) : (
+          <ForeheadCardArt cardId={news.cardId} />
+        )}
       </span>
     </div>
   );
@@ -97,6 +101,8 @@ export function ForeheadSolvedDialog({
                 confirm: {
                   label: content.remaining === 0 ? '看排名' : '继续帮大家回答',
                   onPress: close,
+                  'data-testid': TESTIDS.foreheadSolvedClose,
+                  'data-armed': isSettled ? 'true' : 'false',
                 },
               },
             }

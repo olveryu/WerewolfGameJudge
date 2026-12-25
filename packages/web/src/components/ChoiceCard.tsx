@@ -1,6 +1,7 @@
-/** 投票 / 出牌的竖版插画卡牌按钮：点选即上报，已选中的那张上浮 + 金边 + 打勾角标。 */
+/** 投票 / 出牌的竖版插画卡牌按钮：点选即上报，已选中的那张上浮并显示朱印勾选角标。 */
 import './ChoiceCard.css';
 
+import { InkIcon } from './InkIcon';
 import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
 
 /**
@@ -17,7 +18,8 @@ export function ChoiceCard({
   submit,
   look,
 }: KeyPressProps<() => void> & {
-  readonly label: string;
+  /** Short terms wrap as units on narrow cards, but form one accessible name. */
+  readonly label: string | readonly string[];
   readonly imageSrc: string;
   readonly isSelected?: boolean;
   readonly disabled?: boolean;
@@ -37,6 +39,7 @@ export function ChoiceCard({
       type="button"
       className="choice-card"
       data-press
+      aria-label={typeof label === 'string' ? undefined : label.join('')}
       aria-pressed={isSelected}
       disabled={press.disabled}
       aria-busy={press.ariaBusy}
@@ -53,10 +56,14 @@ export function ChoiceCard({
       />
       {isSelected && (
         <span className="choice-check" aria-hidden="true">
-          ✓
+          <InkIcon name="check" />
         </span>
       )}
-      <span className="choice-label">{label}</span>
+      <span className="choice-label">
+        {typeof label === 'string'
+          ? label
+          : label.map((term, index) => <span key={index}>{term}</span>)}
+      </span>
     </button>
   );
 }

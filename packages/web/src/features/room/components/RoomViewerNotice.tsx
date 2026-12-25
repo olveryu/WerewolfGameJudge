@@ -2,7 +2,7 @@
 
 import './RoomViewerNotice.css';
 
-import IconPeopleOutline from '~icons/ion/people-outline';
+import { InkIcon } from '@/components/InkIcon';
 
 export function RoomViewerNotice({
   children,
@@ -13,7 +13,7 @@ export function RoomViewerNotice({
 }) {
   return (
     <p className="room-viewer-notice" data-testid={testId}>
-      <IconPeopleOutline aria-hidden />
+      <InkIcon name="eye" />
       {children}
     </p>
   );

@@ -6,6 +6,8 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import sheriffBadge from '@/assets/journal/sheriff.svg';
+import sunset from '@/assets/journal/sunset.webp';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
 import {
   buildAssignRolesAction,
@@ -144,6 +146,10 @@ export function createSheriffSelfDestructAction(
     election.view.phase === 'firstVote' ||
     election.view.phase === 'runoffVote';
   if (!canEndBySelfDestruct) return null;
+  const consequence = {
+    lead: '确认后，本次警长竞选将直接结束且',
+    emphasis: '不产生警长。',
+  };
   const descriptor: RoomHostActionDescriptor = {
     key: sheriffActionKey({ kind: 'endBySelfDestruct' }),
     label: '自爆结束竞选',
@@ -152,7 +158,18 @@ export function createSheriffSelfDestructAction(
     testID: TESTIDS.sheriffSelfDestructButton,
     confirmation: {
       title: '自爆结束竞选？',
-      body: '确认后，本次警长竞选将直接结束且不产生警长。单爆、双爆，以及单爆后是否在下一天退水并直接投票，请按本局规则线下决定；应用不判断或记录自爆次数。',
+      scene: {
+        drawing: 'claw',
+        context: '警长竞选 · 狼人自爆',
+        landscape: sunset,
+        emblem: sheriffBadge,
+        consequence,
+      },
+      body: consequence.lead + consequence.emphasis,
+      facts: [
+        ['线下决定', '单爆、双爆，以及单爆后是否在下一天退水并直接投票，请按本局规则线下决定。'],
+        ['应用范围', '应用不判断或记录自爆次数。'],
+      ],
       tone: 'danger',
       confirmLabel: '结束竞选',
     },
@@ -274,7 +291,7 @@ function createHostTask(input: WerewolfHostManagementInput): RoomHostTask | null
       return hostActionTask(HOST_ACTION_KEYS.startGame);
     case GameStatus.Ready:
       return input.isPlagueMode
-        ? hostMessageTask('黑死病模式 — 已发牌，请由房主担任真人法官主持后续流程')
+        ? hostMessageTask('黑死病模式 · 请房主主持后续流程')
         : hostActionTask(HOST_ACTION_KEYS.startGame);
     case GameStatus.Ongoing:
       // The night runs on player actions; the host only scaffolds bots.

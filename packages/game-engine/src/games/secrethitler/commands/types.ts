@@ -12,15 +12,15 @@ export type SecrethitlerPublicCommand =
   | RoomSeatCommand<RoomSeatProfile>
   | RoomProfileUpdateCommand<RoomProfileUpdate>
   | { readonly type: 'secrethitler.config.update'; readonly config: SecrethitlerConfig }
-  | { readonly type: 'secrethitler.roles.assign' }
-  | { readonly type: 'secrethitler.game.begin' }
+  | { readonly type: 'secrethitler.roles.assign'; readonly gameSequence: number }
+  | { readonly type: 'secrethitler.game.begin'; readonly gameSequence: number }
   | { readonly type: 'secrethitler.phase.retrySettle' }
   | {
       readonly type: 'secrethitler.game.restart';
       readonly gameSequence: number;
       readonly wasEnded: boolean;
     }
-  | { readonly type: 'secrethitler.bots.markAllBotsViewed' }
+  | { readonly type: 'secrethitler.bots.markAllBotsViewed'; readonly gameSequence: number }
   | { readonly type: 'secrethitler.bots.markAllBotsGroupConfirmed' }
   | { readonly type: 'secrethitler.audio.ack'; readonly audioBatchId: number }
   | { readonly type: 'secrethitler.role.viewed'; readonly gameSequence: number }

@@ -1,11 +1,11 @@
-/** Terminal ranking: only solved seats rank, fewer 🍅 first, ties share a rank. */
+/** Terminal ranking: only solved seats rank, the lower penalty first, ties share a rank. */
 
 import type { ForeheadMatch, ForeheadResult, ForeheadResultRow } from '../state/types';
 import { getForeheadPenalty, getForeheadSeatStatus } from './progress';
 
 type Ranked = Pick<ForeheadResultRow, 'askCount' | 'wrongCount'>;
 
-/** 1 + the number of solved seats with strictly fewer 🍅 (1, 1, 3). */
+/** 1 + the number of solved seats with a strictly lower penalty (1, 1, 3). */
 export function rankForeheadPenalty(row: Ranked, solved: readonly Ranked[]): number {
   const total = getForeheadPenalty(row.askCount, row.wrongCount);
   return (

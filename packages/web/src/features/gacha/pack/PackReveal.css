@@ -6,6 +6,8 @@
  */
 
 .pack-reveal {
+  font-family: var(--font-family-print);
+  font-synthesis: none;
   position: fixed;
   inset: 0;
   outline: none;
@@ -26,18 +28,28 @@
   --pack-w: calc(var(--pack-h) * 0.69);
   --pack-crimp: calc(var(--pack-h) * 0.066);
   --pack-seal: calc(var(--pack-h) * 0.12);
+  --pack-bag-clip: none;
+  --pack-interpolation: ;
   /* The stage's keys and focus ring (theme packStageColors): read by the shared Button's
    * `stage-secondary` key and by the stage's focus ring below. */
-  --stage-key-text: var(--pack-stage-text);
+  --stage-key-text: var(--pack-stage-key-ink);
   --stage-key-fill: var(--pack-stage-key-fill);
+  --stage-key-primary-fill: var(--pack-stage-accent);
+  --stage-key-primary-fill-pressed: var(--press-stage-primary-fill);
+  --stage-key-primary-ink: var(--color-text-inverse);
+  --stage-key-primary-edge: var(--pack-stage-accent-dark);
   --stage-key-fill-hover: var(--pack-stage-key-fill-hover);
   --stage-key-fill-pressed: var(--press-pack-stage-key-fill);
   --stage-key-ink-pressed: var(--press-pack-stage-key-ink);
-  --stage-key-edge: var(--pack-stage-key-edge);
+  --stage-key-edge: var(--pack-stage-key-fill);
   --stage-focus: var(--pack-stage-focus);
 
-  position: absolute;
-  inset: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-block: max(var(--space-small), env(safe-area-inset-top)) var(--size-pack-key-inset);
+  gap: var(--space-small);
   overflow: hidden;
   perspective: var(--size-pack-perspective);
   perspective-origin: 50% 40%;
@@ -53,7 +65,7 @@
     );
 }
 
-/* The theme's primary focus ring reads 2.7:1 on the ink; on the stage every ring is the ivory. */
+/* Use ivory for focus on the dark stage. */
 .pack-stage :focus-visible {
   outline-color: var(--stage-focus);
 }
@@ -69,23 +81,55 @@
 
 /* ───────── The bag ───────── */
 
-.pack {
-  --pack-skin: var(--gacha-pack-inkBlue-skin);
-  --pack-deep: var(--gacha-pack-inkBlue-deep);
-  --pack-accent: var(--gacha-pack-inkBlue-accent);
-  --pack-moon-1: var(--gacha-pack-inkBlue-moon-1);
-  --pack-moon-2: var(--gacha-pack-inkBlue-moon-2);
-  --pack-moon-3: var(--gacha-pack-inkBlue-moon-3);
-  --pack-wordmark-chars: 3;
-  --pack-bag-clip: none;
+@supports (background: linear-gradient(in oklab, white, black)) {
+  .pack-stage {
+    --pack-interpolation: in oklab;
+  }
+}
 
-  position: absolute;
-  left: 50%;
-  top: 46%;
+.pack[data-pack-type='normal'] {
+  --pack-skin: var(--gacha-pack-normal-stock);
+  --pack-ink: var(--gacha-pack-normal-ink);
+  --pack-wash: var(--gacha-pack-normal-wash);
+}
+
+.pack[data-pack-type='golden'] {
+  --pack-skin: var(--gacha-pack-golden-stock);
+  --pack-ink: var(--gacha-pack-golden-ink);
+  --pack-wash: var(--gacha-pack-golden-wash);
+}
+
+.pack-stage[data-stage] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.pack-chain {
+  grid-row: 1;
+}
+
+.pack-spread {
+  grid-area: 2 / 1;
+}
+
+.pack-stage[data-stage] .pack-key {
+  grid-area: 3 / 1;
+}
+
+/* The bag keeps its centre throughout the deal, even as the real keys enter the grid. */
+.pack-stage[data-stage] .pack {
+  grid-area: 2 / 1 / -1;
+}
+
+.pack {
+  color: var(--pack-ink);
+
+  position: relative;
+  place-self: center;
   z-index: var(--layer-badge);
   width: var(--pack-w);
   height: var(--pack-h);
-  translate: -50% -50%;
   transform-style: preserve-3d;
 }
 
@@ -145,6 +189,41 @@
   position: absolute;
   inset: 0;
   background-color: var(--pack-skin);
+  background-image:
+    var(--surface-card-texture),
+    radial-gradient(
+      80% 65% at 32% 25% var(--pack-interpolation),
+      var(--gacha-pack-ivory-a14),
+      transparent 68%
+    ),
+    linear-gradient(
+      to bottom var(--pack-interpolation),
+      var(--gacha-pack-black-a45) 6%,
+      transparent 10%,
+      var(--gacha-pack-ivory-a14) 14%,
+      transparent 25% 78%,
+      var(--gacha-pack-black-a18) 91%,
+      var(--gacha-pack-black-a60) 94%
+    );
+}
+
+/* Rolled shoulders, a narrow return on the right and a ridge where the foil folds back. */
+.pack-bag::after,
+.pack-strip::after {
+  content: '';
+  position: absolute;
+  inset: var(--pack-crimp) 0;
+  background: linear-gradient(
+    to right var(--pack-interpolation),
+    var(--gacha-pack-black-a60) 2%,
+    var(--gacha-pack-ivory-a55) 4%,
+    var(--gacha-pack-white-a18) 6%,
+    transparent 10% 86%,
+    var(--gacha-pack-black-a30) 93%,
+    var(--gacha-pack-ivory-a28) 94%,
+    var(--gacha-pack-black-a60) 97%
+  );
+  pointer-events: none;
 }
 
 .pack-bag {
@@ -231,32 +310,63 @@
   stroke-width: 1.2;
 }
 
-.pack-print {
+.pack-print,
+.pack-card-paper,
+.pack-scenery {
   position: absolute;
-  inset: var(--pack-crimp) 0;
-  opacity: 0.2;
-  background-color: var(--pack-accent);
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='white'%3E%3Cpath d='M14 6a8 8 0 1 0 8 11 6 6 0 1 1-8-11z'/%3E%3Cpath d='M46 8l1.6 4.4L52 14l-4.4 1.6L46 20l-1.6-4.4L40 14l4.4-1.6z'/%3E%3Cg stroke='white' stroke-width='2.2' stroke-linecap='round' fill='none'%3E%3Cpath d='M34 52l10-16M40 55l10-16M46 58l10-16'/%3E%3C/g%3E%3Ccircle cx='10' cy='48' r='1.6'/%3E%3C/svg%3E");
-  mask-size: 58px 58px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pack-scenery {
+  object-fit: cover;
+  opacity: 0.25;
+  z-index: var(--layer-brush);
+}
+
+.pack-stack-stage .pack-scenery {
+  opacity: 1;
+  mask-image: linear-gradient(transparent, currentColor 12% 85%, transparent);
+}
+
+.pack-stack-stage:has([data-pack-type='golden']) .pack-scenery {
+  mask-image: none;
+}
+
+.pack-card-paper {
+  mask-image: linear-gradient(currentColor 36%, transparent 72%);
+  border-radius: inherit;
+}
+
+.pack-frame {
+  position: absolute;
+  inset: var(--pack-seal) 4% var(--pack-crimp);
+  background: var(--pack-ink);
+  mask: var(--ink-square);
 }
 
 .pack-crimp {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   height: var(--pack-crimp);
+  background-color: var(--pack-wash);
   background-image:
     repeating-linear-gradient(
-      90deg,
-      var(--gacha-pack-white-a18) 0 1.5px,
-      var(--gacha-pack-black-a16) 1.5px 3px,
-      transparent 3px 5px
+      to right var(--pack-interpolation),
+      var(--gacha-pack-black-a45),
+      var(--gacha-pack-ivory-a55) 0.65%,
+      transparent 1.4%,
+      var(--gacha-pack-black-a30) 2%
     ),
     linear-gradient(
-      180deg,
-      var(--gacha-pack-black-a12),
-      var(--gacha-pack-white-a10) 45%,
-      var(--gacha-pack-black-a16)
+      to bottom var(--pack-interpolation),
+      var(--gacha-pack-black-a45),
+      transparent 38%,
+      var(--gacha-pack-ivory-a28) 74%,
+      var(--gacha-pack-black-a60) 91%,
+      var(--gacha-pack-ivory-a55)
     );
 }
 
@@ -266,148 +376,135 @@
 
 .pack-crimp[data-edge='bottom'] {
   bottom: 0;
+  transform: scaleY(-1);
 }
 
-.pack-gloss {
+.pack-crimp::after {
+  content: '';
   position: absolute;
-  inset: 0;
+  inset: 100% 0 auto;
+  height: 140%;
+  background-position: left, right;
+  background-size: 12% 100%;
+  background-repeat: no-repeat;
   background-image:
     linear-gradient(
-      90deg,
-      transparent 3%,
-      var(--gacha-pack-white-a60) 4%,
-      var(--gacha-pack-white-a20) 6.5%,
-      transparent 10%
+      55deg var(--pack-interpolation),
+      transparent 49%,
+      var(--gacha-pack-ivory-a55) 50%,
+      var(--gacha-pack-black-a30) 52%,
+      transparent 64%
     ),
-    linear-gradient(90deg, transparent 86%, var(--gacha-pack-white-a20) 92%, transparent 96%),
-    radial-gradient(90% 55% at 32% 28%, var(--gacha-pack-white-a18), transparent 62%),
-    linear-gradient(180deg, transparent 55%, var(--gacha-pack-black-a16) 92%);
-}
-
-.pack-gold-frame {
-  display: none;
-  position: absolute;
-  inset: calc(var(--pack-seal) + 7px) 5.5% calc(var(--pack-crimp) + 6px);
-  border: 1.5px solid var(--gacha-pack-gold);
-  border-radius: var(--radius-tight);
-  box-shadow:
-    var(--shadow-pack-ring-wide) var(--gacha-pack-black-a18),
-    var(--shadow-pack-ring-bold) var(--gacha-pack-gold-a35);
-}
-
-.pack[data-pack-type='golden'] .pack-gold-frame {
-  display: block;
-}
-
-.pack[data-pack-type='golden'] .pack-crimp {
-  background-color: var(--gacha-pack-gold-a62);
+    linear-gradient(
+      -55deg var(--pack-interpolation),
+      transparent 49%,
+      var(--gacha-pack-black-a45) 50%,
+      var(--gacha-pack-ivory-a28) 54%,
+      transparent 64%
+    );
 }
 
 .pack-tearmark {
   position: absolute;
-  left: 12%;
-  top: calc(var(--pack-crimp) + 5px);
+  inset: var(--pack-crimp) 12% calc(100% - var(--pack-seal));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tight);
+  background-color: var(--pack-skin);
+  line-height: var(--line-pack-wordmark);
+  font-size: min(var(--font-caption), calc(var(--pack-w) * 0.066));
+  letter-spacing: 0.12em;
+}
+
+.pack-tearmark::before,
+.pack-tearmark::after {
+  content: '';
+  flex: 1;
+  border-top: var(--border-width) dashed currentColor;
+}
+
+.pack-wordmark,
+.pack-variant {
+  position: absolute;
   z-index: var(--layer-raised);
-  font-size: var(--font-pack-label);
-  font-weight: var(--weight-bold);
-  letter-spacing: 2.5px;
-  color: var(--gacha-pack-white-a88);
+  font-family: var(--font-family-print);
+  white-space: nowrap;
+  letter-spacing: 0.08em;
+  line-height: var(--line-pack-wordmark);
+  text-shadow: 0 0 var(--space-tight) var(--pack-skin);
 }
 
 .pack-wordmark {
-  position: absolute;
-  left: 11%;
-  top: calc(var(--pack-crimp) + 10%);
-  font-family: var(--font-family-pack-serif);
-  font-size: min(
-    calc(var(--pack-w) * 0.15),
-    calc((var(--pack-w) * 0.79 - 62px) / var(--pack-wordmark-chars) - 3px)
-  );
-  font-weight: var(--weight-bold);
-  line-height: var(--line-pack-wordmark);
-  letter-spacing: 3px;
-  white-space: nowrap;
-  color: var(--gacha-pack-ivory);
-  text-shadow: 0 2px 0 var(--pack-deep);
+  writing-mode: vertical-rl;
+  top: 16%;
+  left: 8%;
+  padding: var(--space-tight) var(--space-micro);
+  background: var(--pack-skin);
+  border: var(--border-width) solid currentColor;
+  font-size: min(var(--font-heading), calc(var(--pack-w) * 0.085));
 }
 
 .pack-variant {
-  position: absolute;
-  right: 10%;
-  top: calc(var(--pack-crimp) + 11.6%);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-bold);
-  letter-spacing: 3px;
-  color: var(--gacha-pack-white-a88);
-}
-
-.pack[data-pack-type='golden'] .pack-wordmark {
-  color: var(--gacha-pack-gold-text);
-}
-
-.pack[data-pack-type='golden'] .pack-variant {
-  top: calc(var(--pack-crimp) + 10.6%);
-  padding: var(--space-micro) var(--space-tight);
-  border: 1px solid var(--gacha-pack-gold-text-a80);
-  border-radius: var(--radius-pill);
-  color: var(--gacha-pack-gold-text);
+  inset-inline: 20%;
+  bottom: 18%;
+  color: var(--gacha-pack-ivory);
+  text-align: center;
+  text-shadow: 0 0 var(--space-tight) var(--gacha-pack-black-a60);
+  font-size: min(var(--font-card-title), calc(var(--pack-w) * 0.085));
 }
 
 .pack-mascot {
   position: absolute;
-  left: 13%;
-  right: 13%;
-  top: 30%;
+  inset-inline: 10%;
+  bottom: 23%;
   aspect-ratio: 1;
-  filter: drop-shadow(var(--shadow-pack-art) var(--gacha-pack-black-a45));
 }
 
-.pack-moon {
+.pack-cover-portrait {
   position: absolute;
-  inset: 0;
+  left: 0;
+  bottom: 0;
   width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.pack-moon-stop-1 {
-  stop-color: var(--pack-moon-1);
-}
-
-.pack-moon-stop-2 {
-  stop-color: var(--pack-moon-2);
-}
-
-.pack-moon-stop-3 {
-  stop-color: var(--pack-moon-3);
-}
-
-.pack-halo-stop {
-  stop-color: var(--pack-moon-1);
-}
-
-.pack-moon-craters {
-  fill: var(--pack-moon-3);
-  opacity: 0.35;
-}
-
-.pack-portrait {
-  position: absolute;
-  left: 4%;
-  bottom: -6%;
-  width: 92%;
+  mask-image: linear-gradient(currentColor 82%, transparent);
+  aspect-ratio: 1;
   filter: drop-shadow(var(--shadow-pack-portrait) var(--gacha-pack-black-a60));
 }
 
 .pack-foot {
+  color: var(--gacha-pack-ivory);
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: calc(var(--pack-crimp) + 3.4%);
+  inset-inline: 13%;
+  bottom: calc(var(--pack-crimp) + 2%);
   display: flex;
-  justify-content: space-between;
-  font-size: var(--font-secondary);
-  color: var(--gacha-pack-white-a88);
+  align-items: center;
+  justify-content: center;
+  line-height: var(--line-pack-wordmark);
+  /* Part of the print, like the vertical title: scale with the physical art, not the keys. */
+  font-size: min(var(--font-secondary), calc(var(--pack-w) * 0.075));
+}
+
+.pack-pool {
+  position: absolute;
+  right: 0;
+  bottom: 120%;
+  width: 1.35em;
+  white-space: normal;
+  word-break: break-all;
+  text-align: center;
+  padding: var(--space-tight) var(--space-micro);
+  font: min(var(--font-body), calc(var(--pack-w) * 0.085)) / var(--line-caption)
+    var(--font-family-print);
+  color: var(--color-text-inverse);
+  background: var(--color-seal);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--border-width-thick));
+  rotate: -4deg;
+}
+
+.pack[data-pack-type='golden'] .pack-pool {
+  color: var(--gacha-pack-ink);
+  background: var(--gacha-pack-gold);
 }
 
 /* The light out of the slit. */
@@ -494,25 +591,17 @@
 /* ───────── The cards ───────── */
 
 .pack-cards {
-  /* The spread's reach above and below its centre, in card heights: PACK_SPREAD, set inline. */
-  --pack-spread-up: 0;
-  --pack-spread-down: 0;
-  --pack-card-scale: 1;
-  --card-w: calc(var(--size-pack-card-width) * var(--pack-card-scale));
-  --card-h: calc(var(--card-w) * 1.38);
-
-  position: absolute;
-  left: 50%;
-  top: calc(50% - 30px);
+  --card-w: var(--size-pack-card-width);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, var(--card-w)));
+  justify-content: center;
+  gap: var(--space-medium);
+  padding: var(--space-small);
   z-index: var(--layer-raised);
-  width: 0;
-  height: 0;
   transform-style: preserve-3d;
 }
 
 .pack-card {
-  --slot-x: 0;
-  --slot-y: 0;
   --slot-rot: 0;
   --card-layer: 1;
   --card-index: 0;
@@ -524,34 +613,28 @@
   --lift: 1;
   --holo: 0;
   --sparkle: 0;
-  --card-ink: var(--gacha-pack-ivory);
-  --card-ink-muted: var(--gacha-pack-ivory-muted);
-  --card-chip: var(--gacha-pack-ivory-a14);
-  --card-rule: var(--gacha-pack-ivory-a20);
-  --card-face: var(--gacha-card-moss-face);
-  --card-edge: var(--gacha-card-moss-edge);
-  --card-edge-dark: var(--gacha-card-moss-edge-dark);
-
-  position: absolute;
-  left: calc(var(--card-w) / -2);
-  top: calc(var(--card-h) / -2);
+  position: relative;
+  grid-row: var(--slot-row, 1);
   z-index: var(--card-layer);
-  width: var(--card-w);
-  height: var(--card-h);
+  min-width: 0;
   opacity: 0;
   transform-style: preserve-3d;
-  transform: translate(calc(var(--slot-x) * var(--card-w)), calc(var(--slot-y) * var(--card-h)))
-    rotate(calc(var(--slot-rot) * 1deg));
-  touch-action: none;
-  outline: none;
+  transform: rotate(calc(var(--slot-rot) * 1deg));
+  touch-action: pan-y pinch-zoom;
 }
 
-.pack-card .pack-card-window {
-  background: radial-gradient(
-    90% 80% at 50% 35%,
-    var(--gacha-card-moss-art-light),
-    var(--gacha-card-moss-art-dark)
-  );
+.pack-card[data-side='left'] {
+  grid-column: 1;
+}
+
+.pack-card[data-side='right'] {
+  grid-column: 2;
+}
+
+.pack-card[data-side='centre'] {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, var(--card-w));
 }
 
 .pack-card[data-landed='true'] {
@@ -560,8 +643,10 @@
 
 .pack-card-bob,
 .pack-card-tilt {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
   transform-style: preserve-3d;
 }
 
@@ -596,7 +681,6 @@
   }
 }
 
-.pack-card-face,
 .pack-card-slab,
 .pack-card-gloss,
 .pack-card-foil,
@@ -604,116 +688,137 @@
 .pack-card-glitter {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight);
 }
 
 .pack-card-slab {
-  background: var(--card-edge-dark);
+  background: var(--card-face);
   transform: translateZ(-3px);
 }
 
 .pack-card-face {
+  position: relative;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  padding: var(--space-small) var(--space-small) 0;
-  background: var(--card-face);
+  transform-style: preserve-3d;
+  padding: var(--space-small);
+  border-radius: var(--radius-tight);
+  background: var(--paper-texture) var(--card-face);
+  color: var(--card-ink);
   box-shadow:
-    var(--shadow-pack-rim-top) var(--gacha-pack-white-a34),
-    var(--shadow-pack-ring-thin) var(--card-edge),
-    var(--shadow-pack-card) var(--gacha-pack-black-a45),
-    var(--shadow-pack-card-near) var(--gacha-pack-black-a18);
+    var(--shadow-pack-card-stock),
+    var(--shadow-pack-card-contact) var(--gacha-pack-black-a45),
+    var(--shadow-pack-card) var(--gacha-pack-black-a60);
+}
+
+.pack-card-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask: var(--ink-square);
+  background: var(--card-ink);
+  opacity: 0.92;
 }
 
 .pack-card-window {
   position: relative;
-  flex: none;
-  height: var(--size-pack-card-window);
-  overflow: hidden;
-  border-radius: var(--radius-card-nested);
-  box-shadow:
-    var(--shadow-pack-ring-hair) var(--gacha-pack-black-a12),
-    var(--shadow-pack-window-inner) var(--gacha-pack-black-a16);
+  display: grid;
+  container: pack-window / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  transform-style: preserve-3d;
+}
+
+.pack-card-window > * {
+  grid-area: 1 / 1;
+}
+
+/* A lettering sample, unlike an illustration, needs its own line below the seals. */
+.pack-card-pop[data-art='nameStyle'] {
+  grid-row: 2;
+  display: grid;
+  place-items: center;
+  clip-path: none;
+}
+
+.pack-card-stamps {
+  display: flex;
+  align-items: flex-start;
+  align-self: start;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  padding: var(--space-micro);
+  transform: translateZ(calc(var(--card-w) * 0.14));
+}
+
+/* When the enlarged seals no longer fit beside the art, give them their own row. */
+@container pack-window (width < 8rem) {
+  .pack-card-stamps {
+    grid-row: 1;
+  }
+
+  .pack-card-pop {
+    grid-row: 2;
+  }
 }
 
 .pack-card-row {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-tight);
-  margin-top: var(--space-small);
+  justify-content: center;
+  margin-top: var(--space-tight);
+  padding: var(--space-micro);
 }
 
 .pack-card-name {
+  font-family: var(--font-family-print);
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--font-family-pack-serif);
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-family: var(--font-family-print);
   font-size: var(--font-pack-card-name);
   font-weight: var(--weight-bold);
   line-height: var(--line-pack-card-name);
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-  color: var(--card-ink);
-}
-
-.pack-card-kind {
-  flex: none;
-  padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-pill);
-  background: var(--card-chip);
-  font-size: var(--font-caption-small);
-  font-weight: var(--weight-bold);
-  letter-spacing: 1px;
+  letter-spacing: normal;
   color: var(--card-ink);
 }
 
 .pack-card-rule {
   position: relative;
   flex: none;
-  height: 1px;
-  margin-top: var(--space-small);
-  background: var(--card-rule);
+  height: var(--border-width-highlight);
+  width: 82%;
+  align-self: center;
+  margin-top: var(--space-micro);
+  opacity: 0.8;
+  background: var(--card-ink);
+  mask: var(--ink-rule);
 }
 
 .pack-card-meta {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  text-align: center;
   margin-top: auto;
-  padding: 0 var(--space-micro) var(--space-small);
-  font-size: var(--font-pack-label);
+  flex-wrap: wrap;
+  gap: var(--space-micro) var(--space-small);
+  padding: var(--space-tight);
+  overflow-wrap: anywhere;
+  font-size: var(--font-secondary);
+  line-height: var(--line-caption);
   font-weight: var(--weight-bold);
-  color: var(--card-ink-muted);
-}
-
-/*
- * A side card's inner half is under the middle card: its NEW / ◆ and rarity stack on the outer
- * edge, so both stay readable.
- */
-.pack-card:is([data-side='left'], [data-side='right']) .pack-card-meta {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-micro);
-}
-.pack-card[data-side='right'] .pack-card-meta {
-  align-items: flex-end;
-}
-
-.pack-card-new {
-  letter-spacing: 0.5px;
-  color: var(--gacha-pack-new-text);
+  color: var(--card-ink);
 }
 
 /* The art pops out of its window once landed; seat art and stills sit centred in the window. */
 .pack-card-pop {
-  position: absolute;
-  left: var(--space-small);
-  right: var(--space-small);
-  top: var(--space-small);
-  height: calc((var(--card-h) - var(--space-small)) * 0.57);
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.32;
   pointer-events: none;
   transform: translateZ(0.5px);
   clip-path: inset(-14% 0 0 0 round 12px);
@@ -730,12 +835,20 @@
   place-items: center;
 }
 
-.pack-card-art[data-art='avatar'] > * {
-  width: 62%;
+/* The fill avatar needs a square parent, not the full height of the landscape window. */
+.pack-portrait {
+  display: grid;
+  width: 70%;
   aspect-ratio: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .pack-card-art[data-art='name'] {
+  position: relative;
+  inset: auto;
+  overflow-wrap: anywhere;
   padding: 0 var(--space-small);
   font-size: var(--font-title);
   font-weight: var(--weight-bold);
@@ -761,24 +874,32 @@
   filter: drop-shadow(var(--shadow-pack-card-near) var(--gacha-pack-black-a30));
 }
 
+.pack-card-rank,
 .pack-card-pity {
-  position: absolute;
-  right: var(--space-medium);
-  top: var(--space-medium);
   z-index: var(--layer-badge);
-  padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-pill);
+  writing-mode: vertical-rl;
+  padding: var(--space-tight) var(--space-micro);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--space-micro));
   background: var(--gacha-pack-ivory);
-  font-size: var(--font-pack-label);
+  font-family: var(--font-family-print);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
   font-weight: var(--weight-bold);
-  color: var(--gacha-pack-ink);
-  transform: translateZ(calc(var(--card-w) * 0.14));
+  color: var(--color-seal);
+  rotate: 4deg;
 }
 
-/* A left-hand card's top right is under the middle card: its 保底 moves to the outer corner. */
-.pack-card[data-side='left'] .pack-card-pity {
-  right: auto;
-  left: var(--space-medium);
+.pack-card-rank {
+  font-size: var(--font-body);
+  color: var(--gacha-pack-ivory);
+  background: var(--color-seal);
+  rotate: -4deg;
+}
+
+.pack-card:is([data-rarity='epic'], [data-rarity='legendary']) .pack-card-rank {
+  color: var(--card-face);
+  background: var(--card-ink);
 }
 
 /* Sheen: every card has one diagonal glint; foil and glitter grow with the tier. */
@@ -801,7 +922,7 @@
 }
 
 .pack-card-foil {
-  opacity: calc(var(--holo) * (0.3 + var(--hyp) * 0.7));
+  opacity: calc(var(--holo) * (0.12 + var(--hyp) * 0.7));
   mix-blend-mode: color-dodge;
   background: repeating-linear-gradient(
     110deg,
@@ -860,259 +981,167 @@
   }
 }
 
-/* Common cards take their item's colour family; the higher tiers their tier's own face. */
-.pack-card[data-color='wine'] {
-  --card-face: var(--gacha-card-wine-face);
-  --card-edge: var(--gacha-card-wine-edge);
-  --card-edge-dark: var(--gacha-card-wine-edge-dark);
+:is(.pack-card, .pack-summary-row)[data-rarity='common'] {
+  --card-face: var(--gacha-card-common-stock);
+  --card-ink: var(--gacha-card-common-ink);
 }
 
-.pack-card[data-color='wine'] .pack-card-window {
-  background: radial-gradient(
-    90% 80% at 50% 35%,
-    var(--gacha-card-wine-art-light),
-    var(--gacha-card-wine-art-dark)
-  );
-}
-
-.pack-card[data-color='indigo'] {
-  --card-face: var(--gacha-card-indigo-face);
-  --card-edge: var(--gacha-card-indigo-edge);
-  --card-edge-dark: var(--gacha-card-indigo-edge-dark);
-}
-
-.pack-card[data-color='indigo'] .pack-card-window {
-  background: radial-gradient(
-    90% 80% at 50% 35%,
-    var(--gacha-card-indigo-art-light),
-    var(--gacha-card-indigo-art-dark)
-  );
-}
-
-.pack-card[data-color='ochre'] {
-  --card-face: var(--gacha-card-ochre-face);
-  --card-edge: var(--gacha-card-ochre-edge);
-  --card-edge-dark: var(--gacha-card-ochre-edge-dark);
-}
-
-.pack-card[data-color='ochre'] .pack-card-window {
-  background: radial-gradient(
-    90% 80% at 50% 35%,
-    var(--gacha-card-ochre-art-light),
-    var(--gacha-card-ochre-art-dark)
-  );
-}
-
-.pack-card[data-color='teal'] {
-  --card-face: var(--gacha-card-teal-face);
-  --card-edge: var(--gacha-card-teal-edge);
-  --card-edge-dark: var(--gacha-card-teal-edge-dark);
-}
-
-.pack-card[data-color='teal'] .pack-card-window {
-  background: radial-gradient(
-    90% 80% at 50% 35%,
-    var(--gacha-card-teal-art-light),
-    var(--gacha-card-teal-art-dark)
-  );
-}
-
-.pack-card[data-rarity='rare'] {
+:is(.pack-card, .pack-summary-row)[data-rarity='rare'] {
+  --card-face: var(--gacha-card-rare-stock);
+  --card-ink: var(--gacha-card-rare-ink);
   --holo: 0.28;
-  --card-edge: var(--gacha-card-rare-edge);
-  --card-edge-dark: var(--gacha-card-rare-edge-dark);
 }
 
-.pack-card[data-rarity='rare'] .pack-card-face {
-  background: linear-gradient(
-    160deg,
-    var(--gacha-card-rare-face-1) 0%,
-    var(--gacha-card-rare-face-2) 55%,
-    var(--gacha-card-rare-face-3) 100%
-  );
-}
-
-.pack-card[data-rarity='rare'] .pack-card-window {
-  background: radial-gradient(
-    100% 85% at 50% 30%,
-    var(--gacha-card-rare-art-1),
-    var(--gacha-card-rare-art-2) 80%
-  );
-}
-
-.pack-card[data-rarity='epic'] {
+:is(.pack-card, .pack-summary-row)[data-rarity='epic'] {
+  --card-face: var(--gacha-card-epic-stock);
+  --card-ink: var(--gacha-card-epic-ink);
   --holo: 0.38;
   --sparkle: 0.15;
-  --card-edge: var(--gacha-card-epic-edge);
-  --card-edge-dark: var(--gacha-card-epic-edge-dark);
 }
 
-.pack-card[data-rarity='epic'] .pack-card-face {
-  background: linear-gradient(
-    160deg,
-    var(--gacha-card-epic-face-1) 0%,
-    var(--gacha-card-epic-face-2) 50%,
-    var(--gacha-card-epic-face-3) 100%
-  );
-}
-
-.pack-card[data-rarity='epic'] .pack-card-window {
-  background: radial-gradient(
-    100% 85% at 50% 30%,
-    var(--gacha-card-epic-art-1),
-    var(--gacha-card-epic-art-2) 80%
-  );
-}
-
-.pack-card[data-rarity='legendary'] {
+:is(.pack-card, .pack-summary-row)[data-rarity='legendary'] {
+  --card-face: var(--gacha-card-legendary-stock);
+  --card-ink: var(--gacha-card-legendary-ink);
   --holo: 0.5;
   --sparkle: 0.6;
-  --card-ink-muted: var(--gacha-card-legendary-caption);
-  --card-chip: var(--gacha-pack-gold-a35);
-  --card-rule: var(--gacha-pack-gold-a40);
-  --card-edge: var(--gacha-card-legendary-edge);
-  --card-edge-dark: var(--gacha-card-legendary-edge-dark);
 }
 
-.pack-card[data-rarity='legendary'] .pack-card-face {
-  background: linear-gradient(
-    165deg,
-    var(--gacha-card-legendary-face-1) 0%,
-    var(--gacha-card-legendary-face-2) 50%,
-    var(--gacha-card-legendary-face-3) 100%
-  );
-  box-shadow:
-    var(--shadow-pack-ring) var(--card-edge),
-    var(--shadow-pack-ring-wide) var(--gacha-pack-gold-a35),
-    var(--shadow-pack-card) var(--gacha-pack-black-a60),
-    var(--shadow-pack-card-near) var(--gacha-pack-black-a30);
-}
-
-.pack-card[data-rarity='legendary'] .pack-card-window {
-  background: radial-gradient(
-    110% 90% at 50% 30%,
-    var(--gacha-card-legendary-art-1),
-    var(--gacha-card-legendary-art-2) 80%
-  );
-}
-
-.pack-card[data-rarity='mythic'] {
+:is(.pack-card, .pack-summary-row)[data-rarity='mythic'] {
+  --card-face: var(--gacha-card-mythic-stock);
+  --card-ink: var(--gacha-card-mythic-ink);
   --holo: 0.7;
   --sparkle: 0.8;
-  --card-ink: var(--gacha-card-mythic-text);
-  --card-ink-muted: var(--gacha-card-mythic-caption);
-  --card-chip: var(--gacha-pack-ivory-a14);
-  --card-rule: var(--gacha-pack-ivory-a28);
-  --card-edge: var(--gacha-card-mythic-edge);
-  --card-edge-dark: var(--gacha-card-mythic-edge-dark);
 }
-
-.pack-card[data-rarity='mythic'] .pack-card-face {
-  background-color: var(--gacha-card-mythic-face-3);
-  background-image:
-    radial-gradient(
-      65% 45% at 50% 30%,
-      var(--gacha-card-mythic-glow-a55),
-      var(--gacha-card-mythic-glow-a0) 70%
-    ),
-    repeating-conic-gradient(
-      from 0deg at 50% 30%,
-      var(--gacha-card-mythic-face-1) 0deg 6deg,
-      var(--gacha-card-mythic-face-2) 6deg 12deg
-    );
-  box-shadow:
-    var(--shadow-pack-ring-mid) var(--card-edge),
-    var(--shadow-pack-ring-bold) var(--gacha-pack-ivory-a28),
-    var(--glow-pack-mythic) var(--gacha-card-mythic-glow-a35),
-    var(--shadow-pack-card) var(--gacha-pack-black-a60);
-}
-
-.pack-card[data-rarity='mythic'] .pack-card-window {
-  background-image:
-    radial-gradient(
-      55% 55% at 50% 42%,
-      var(--gacha-card-mythic-art-glow-a70),
-      var(--gacha-card-mythic-art-glow-a0) 70%
-    ),
-    repeating-conic-gradient(
-      from 4deg at 50% 45%,
-      var(--gacha-card-mythic-art-1) 0 7deg,
-      var(--gacha-card-mythic-art-2) 7deg 14deg
-    );
-}
-
-.pack-card-plate {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 44%;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    var(--gacha-card-mythic-plate-a0),
-    var(--gacha-card-mythic-plate-a82) 28%,
-    var(--gacha-card-mythic-plate)
-  );
-}
-
 /* ───────── The keys ───────── */
 
-/* Only landed cards bring keys; the row keeps a key's height so nothing jumps when they come. */
 .pack-key {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: var(--size-pack-key-inset);
+  flex: none;
+  width: 100%;
   z-index: var(--layer-dialog-close);
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--space-medium);
-  max-width: var(--size-max-content-width);
-  min-height: var(--size-button-lg);
+  min-width: min(100%, var(--size-max-content-width));
+  max-width: max-content;
   margin-inline: auto;
   padding-inline: var(--space-screen-h);
 }
 
+.pack-key > * {
+  flex: 1 1 max-content;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.pack-key[inert] {
+  visibility: hidden;
+}
+
 /* ───────── The chain ───────── */
 
-/*
- * A chain's progress sits above the spread and its two keys below: the spread lays out in the
- * band between them, as large as a pack's spread but never larger than the band holds.
- */
-.pack-stage[data-chain='true'] .pack-cards {
-  --pack-band-top: calc(
-    max(var(--space-large), env(safe-area-inset-top)) + var(--space-large) / 0.72 +
-      var(--space-small) * 2 + var(--font-secondary) * var(--line-secondary)
-  );
-  --pack-band-bottom: calc(
-    var(--size-pack-key-inset) + var(--size-button-lg) * 2 + var(--space-medium) * 2
-  );
-  --card-w: min(
-    var(--size-pack-card-width),
-    calc(
-      (var(--size-pack-stage-height) - var(--pack-band-top) - var(--pack-band-bottom)) /
-        ((var(--pack-spread-up) + var(--pack-spread-down)) * 1.38)
-    )
-  );
+.pack-spread,
+.pack-summary {
+  flex: 1;
+  min-height: 0;
+  outline-offset: calc(-1 * var(--space-tight));
+}
 
-  top: calc(var(--pack-band-top) + var(--card-w) * 1.38 * var(--pack-spread-up));
+.pack-summary,
+.pack-stage[data-stage='landed'] .pack-spread {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pack-spread {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  perspective: var(--size-pack-perspective);
+}
+
+.pack-spread .pack-cards {
+  flex: none;
+  margin-block: auto;
+  row-gap: calc(var(--space-small) + var(--space-tight));
+}
+
+.pack-result-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-medium);
+  margin: var(--space-tight) 0;
+  font-family: var(--font-family-print);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+}
+
+.pack-result-title::before,
+.pack-result-title::after {
+  content: '';
+  width: var(--space-xxlarge);
+  height: var(--border-width-highlight);
+  background: currentColor;
+  mask: var(--ink-rule);
+}
+
+.pack-result-sub {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-family-system);
+  color: var(--gacha-pack-gold);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.pack-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  flex: none;
+  gap: var(--space-small);
+  border-block: var(--border-width) solid var(--gacha-pack-ivory-a55);
+  background: var(--gacha-pack-black-a30);
+  margin: var(--space-tight) var(--space-medium);
+  padding-block: calc(var(--space-small) + var(--space-tight));
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-totals span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.pack-totals img {
+  width: var(--size-avatar-sm);
+  aspect-ratio: 1;
+}
+
+.pack-totals strong {
+  color: var(--gacha-pack-gold);
+  font-size: var(--font-title);
+}
+
+.pack-spread[inert] .pack-totals,
+.pack-spread[inert] .pack-result-heading {
+  visibility: hidden;
 }
 
 .pack-chain {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: max(var(--space-large), env(safe-area-inset-top));
+  flex: none;
   z-index: var(--layer-dialog-close);
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: var(--space-small);
 }
 
 .pack-chain-dots {
   display: flex;
+  max-width: 100%;
   gap: var(--space-tight);
 }
 
@@ -1147,12 +1176,11 @@
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-medium);
-  padding: max(var(--space-large), env(safe-area-inset-top)) var(--space-screen-h)
-    calc(var(--size-button-lg) * 2 + var(--space-medium) + var(--space-xxlarge));
-  overflow-y: auto;
+  padding: var(--space-medium) var(--space-screen-h);
 }
 
 .pack-summary > * {
+  flex: none;
   width: 100%;
   max-width: var(--size-max-content-width);
   margin-inline: auto;
@@ -1166,7 +1194,7 @@
 
 .pack-summary-title {
   margin: 0;
-  font-family: var(--font-family-pack-serif);
+  font-family: var(--font-family-print);
   font-size: var(--font-heading);
   font-weight: var(--weight-bold);
   line-height: var(--line-heading);
@@ -1180,19 +1208,6 @@
   color: var(--gacha-pack-ivory-muted);
 }
 
-/* The best cards lie in a short spread of their own, a little smaller than a pack's. */
-.pack-summary-featured {
-  position: relative;
-  flex: none;
-  height: calc(var(--size-pack-card-width) * 0.96 * 1.38 + var(--space-medium));
-}
-
-.pack-summary .pack-cards {
-  --pack-card-scale: 0.96;
-
-  top: 50%;
-}
-
 .pack-summary-rows {
   display: flex;
   flex-direction: column;
@@ -1203,45 +1218,34 @@
 }
 
 .pack-summary-row {
-  --row-ink: var(--gacha-pack-ivory-muted);
-
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-small);
   padding: var(--space-small) var(--space-medium);
   border: var(--border-width) solid var(--gacha-pack-ivory-a14);
-  border-radius: var(--radius-control);
+  border-bottom-color: var(--gacha-pack-ivory-a28);
+  border-radius: var(--radius-tight);
   background: var(--gacha-pack-ivory-a6);
-}
-
-.pack-summary-row[data-rarity='rare'] {
-  --row-ink: var(--gacha-card-rare-edge);
-}
-
-.pack-summary-row[data-rarity='epic'] {
-  --row-ink: var(--gacha-card-epic-edge);
-}
-
-.pack-summary-row[data-rarity='legendary'] {
-  --row-ink: var(--gacha-card-legendary-edge);
-}
-
-.pack-summary-row[data-rarity='mythic'] {
-  --row-ink: var(--gacha-card-mythic-edge);
 }
 
 .pack-summary-rarity {
   flex: none;
   min-width: var(--size-avatar-lg);
-  font-size: var(--font-secondary);
+  font-family: var(--font-family-print);
+  font-size: var(--font-subtitle);
   font-weight: var(--weight-bold);
   line-height: var(--line-secondary);
-  color: var(--row-ink);
+  padding: var(--space-micro) var(--space-tight);
+  color: var(--card-ink);
+  background: var(--paper-texture) var(--card-face);
+  border: var(--border-width) solid currentColor;
 }
 
 .pack-summary-thumbs {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
@@ -1255,91 +1259,44 @@
 }
 
 .pack-summary-note {
-  flex: none;
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--gacha-pack-ivory);
 }
 
 /* A row's thumbnail: the card's colour behind its art, NEW on a new one. */
 .pack-mini {
-  --mini-face-1: var(--gacha-card-moss-face);
-  --mini-face-2: var(--gacha-card-moss-edge-dark);
-  --mini-edge: var(--gacha-card-moss-edge);
-
   position: relative;
   /* Up to a thumbnail's width, narrower when a row holds more than fits beside its note. */
   flex: 0 1 var(--size-pack-mini-width);
   min-width: 0;
   aspect-ratio: 0.78;
   overflow: hidden;
-  border: var(--border-width) solid var(--mini-edge);
+  border: var(--border-width) solid var(--card-ink);
   border-radius: var(--radius-tight);
-  background: linear-gradient(160deg, var(--mini-face-1), var(--mini-face-2));
+  background: var(--paper-texture) var(--card-face);
+  box-shadow: var(--shadow-pack-card-stock);
 }
 
-.pack-mini[data-color='wine'] {
-  --mini-face-1: var(--gacha-card-wine-face);
-  --mini-face-2: var(--gacha-card-wine-edge-dark);
-  --mini-edge: var(--gacha-card-wine-edge);
-}
-
-.pack-mini[data-color='indigo'] {
-  --mini-face-1: var(--gacha-card-indigo-face);
-  --mini-face-2: var(--gacha-card-indigo-edge-dark);
-  --mini-edge: var(--gacha-card-indigo-edge);
-}
-
-.pack-mini[data-color='ochre'] {
-  --mini-face-1: var(--gacha-card-ochre-face);
-  --mini-face-2: var(--gacha-card-ochre-edge-dark);
-  --mini-edge: var(--gacha-card-ochre-edge);
-}
-
-.pack-mini[data-color='teal'] {
-  --mini-face-1: var(--gacha-card-teal-face);
-  --mini-face-2: var(--gacha-card-teal-edge-dark);
-  --mini-edge: var(--gacha-card-teal-edge);
-}
-
-.pack-mini[data-rarity='rare'] {
-  --mini-face-1: var(--gacha-card-rare-face-1);
-  --mini-face-2: var(--gacha-card-rare-face-3);
-  --mini-edge: var(--gacha-card-rare-edge);
-}
-
-.pack-mini[data-rarity='epic'] {
-  --mini-face-1: var(--gacha-card-epic-face-1);
-  --mini-face-2: var(--gacha-card-epic-face-3);
-  --mini-edge: var(--gacha-card-epic-edge);
-}
-
-.pack-mini[data-rarity='legendary'] {
-  --mini-face-1: var(--gacha-card-legendary-face-1);
-  --mini-face-2: var(--gacha-card-legendary-face-3);
-  --mini-edge: var(--gacha-card-legendary-edge);
-}
-
-.pack-mini[data-rarity='mythic'] {
-  --mini-face-1: var(--gacha-card-mythic-face-1);
-  --mini-face-2: var(--gacha-card-mythic-face-3);
-  --mini-edge: var(--gacha-card-mythic-edge);
-}
-
-.pack-mini .pack-card-art {
+.pack-mini .pack-card-art:not([data-art='name']) {
   inset: var(--space-micro);
 }
 
-.pack-mini .pack-card-art[data-art='avatar'] > * {
+.pack-mini .pack-portrait {
   width: 100%;
+  max-height: 100%;
+}
+
+.pack-mini[data-art='nameStyle'] {
+  flex-basis: auto;
+  aspect-ratio: auto;
 }
 
 .pack-mini .pack-card-art[data-art='name'] {
-  padding: 0;
+  padding: var(--space-small);
   font-size: var(--font-caption-small);
   line-height: var(--line-caption-small);
-  overflow: hidden;
 }
 
 /* A new card's mark: a dot in the corner, so a 30px thumbnail keeps its art in view. */
@@ -1349,49 +1306,77 @@
   right: var(--space-micro);
   width: var(--size-badge-dot);
   height: var(--size-badge-dot);
-  border: var(--border-width) solid var(--gacha-pack-black-a60);
-  border-radius: var(--radius-round);
-  background: var(--gacha-pack-new-text);
+  border: var(--border-width) solid var(--gacha-pack-ivory);
+  rotate: 8deg;
+  background: var(--color-seal);
 }
 
 /* ───────── The stack of unopened packs (PackStack.tsx, direction A) ───────── */
 
 .pack-stack {
-  position: relative;
-  height: calc(var(--size-pack-stack-height) + var(--space-xxlarge));
-  overflow: hidden;
-  border-radius: var(--radius-card);
+  inline-size: 100%;
 }
 
 .pack-stack-stage {
   --pack-h: var(--size-pack-stack-height);
+  background: transparent;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+  padding-block: var(--space-large);
+}
+
+.pack-stack-stage[data-preview] {
+  --pack-h: var(--size-pack-preview-height);
+  padding-block: var(--space-medium);
+  overflow: visible;
+}
+
+.pack-stack-stage:not([data-preview]) .pack-stacked[data-depth='0'] {
+  rotate: -4deg;
+}
+
+.pack-stack-stage:not([data-preview]) .pack-stacked[data-depth='0'][data-pack-type='golden'] {
+  rotate: 3deg;
 }
 
 .pack-stacked {
-  top: 50%;
+  grid-area: 1 / 1;
+}
+
+.pack-stacked[data-depth='0'] {
+  filter: drop-shadow(var(--shadow-pack-card-near) var(--gacha-pack-black-a60))
+    drop-shadow(var(--shadow-pack-portrait) var(--gacha-pack-black-a45));
 }
 
 /* The packs behind fan out to either side, a little smaller, under the front one. */
 .pack-stacked[data-depth='1'] {
   z-index: var(--layer-raised);
-  transform: translateX(-14%) rotate(-7deg) scale(0.91);
-  filter: brightness(0.72);
+  transform: translateX(-17%) rotate(-12deg) scale(0.91);
+  filter: brightness(0.9);
 }
 
 .pack-stacked[data-depth='2'] {
   z-index: var(--layer-raised);
-  transform: translateX(14%) rotate(7deg) scale(0.91);
-  filter: brightness(0.6);
+  transform: translateX(18%) rotate(10deg) scale(0.92);
+  filter: brightness(0.85);
 }
 
 .pack-stack-count {
-  position: absolute;
-  top: calc(var(--space-small) * -1);
-  right: calc(var(--space-small) * -1);
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+  translate: var(--space-small) calc(-1 * var(--space-small));
   z-index: var(--layer-badge);
   min-width: var(--size-button-md);
   padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight);
+  outline: var(--border-width) solid var(--color-seal);
+  outline-offset: calc(-1 * var(--space-tight));
+  rotate: 10deg;
   background: var(--gacha-pack-ivory);
   box-shadow: 0 var(--space-tight) var(--space-medium) var(--gacha-pack-black-a45);
   color: var(--gacha-pack-ink);

@@ -6,8 +6,14 @@ import { ADULT_WORDS_FIELD } from '@game-judge/game-engine/platform/config/confi
 
 /** One public setting as shown in the room summary and the in-game configuration. */
 export interface RoomGameSetting {
+  readonly illustration?: string;
   readonly label: string;
   readonly value: string;
+}
+
+/** The same public title in the lobby and the configuration panel. */
+export function formatRoomGameTitle(title: string, playerCount: number): string {
+  return `${title}（${playerCount}人）`;
 }
 
 /** The 「成人内容」 row every word-library game shows, on or off. */

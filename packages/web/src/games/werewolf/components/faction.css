@@ -47,21 +47,55 @@
   --faction-a30: var(--color-third-a30);
 }
 
+/* A single strip at the top of the expanded roster or the role picker. */
+.board-paper {
+  position: relative;
+  background: var(--paper-texture) var(--color-surface);
+  box-shadow: var(--surface-card-shadow);
+}
+
+.board-paper::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  inline-size: var(--size-avatar-lg);
+  block-size: calc(var(--space-small) + var(--space-micro));
+  transform: translate(-50%, -50%) rotate(-4deg);
+  background: var(--color-warning-a30);
+  pointer-events: none;
+}
+
 /* "狼N 神N 民N 特N" stat badges, shared by board cards and role lists. */
 .faction-stat-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-small);
   margin-bottom: var(--space-small);
+}
+
+.board-card-details .faction-stat-badge {
+  padding: 0;
+  color: var(--faction-text);
+  background: transparent;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-normal);
+}
+
+.board-card-details .faction-stat-badge + .faction-stat-badge::before {
+  content: '·';
+  margin-inline-end: var(--space-small);
 }
 
 .faction-stat-badge {
   display: inline-flex;
   align-items: center;
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
   background: var(--faction-a12);
   color: var(--faction-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }

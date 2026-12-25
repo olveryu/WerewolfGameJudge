@@ -1,24 +1,67 @@
-.connection-bar {
+.connection-bar,
+.controlled-seat-banner {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: var(--space-small);
+  background: var(--surface-panel-texture) var(--color-background);
+}
+
+.connection-bar::before,
+.controlled-seat-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-text-muted);
+  mask: var(--ink-frame);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.connection-bar {
+  flex-wrap: wrap;
+  justify-content: center;
   margin: var(--space-small) var(--space-medium) 0;
   padding: var(--space-tight) var(--space-medium);
   overflow: hidden;
-  border: var(--border-width) solid var(--color-error-a20);
-  border-radius: var(--radius-card);
-  background: var(--color-error-a13);
-  box-shadow: var(--surface-panel-shadow);
+}
+
+.connection-bar-text,
+.controlled-seat-banner-text {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.connection-bar-text svg,
+.controlled-seat-banner-text svg {
+  flex: none;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  padding: var(--space-micro);
+  color: var(--color-text-inverse);
+  background: var(--color-seal);
+  rotate: -4deg;
+}
+
+.controlled-seat-banner-text svg {
+  background: var(--color-warning-text);
 }
 
 .connection-bar-text {
-  color: var(--color-error);
+  color: var(--color-error-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
+}
+
+.connection-bar[data-pending='true'] .connection-bar-text {
+  color: var(--color-pine);
+}
+
+.connection-bar[data-pending='true'] .connection-bar-text svg {
+  background: var(--color-pine);
 }
 
 .connection-bar-progress {
@@ -29,15 +72,8 @@
 }
 
 .controlled-seat-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
   margin: var(--space-small) var(--space-medium);
   padding: var(--space-small) var(--space-medium);
-  border: var(--border-width) solid var(--color-warning);
-  border-radius: var(--radius-card);
-  background: var(--color-warning-a13);
-  box-shadow: var(--surface-panel-shadow);
 }
 
 .controlled-seat-banner-text {

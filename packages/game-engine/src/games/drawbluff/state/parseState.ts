@@ -20,7 +20,7 @@ import {
   type DrawbluffState,
 } from './types';
 
-export function parseDrawbluffPhase(value: unknown, path: string): DrawbluffPhase {
+function parseDrawbluffPhase(value: unknown, path: string): DrawbluffPhase {
   const raw = parseObject(value, path);
   const kind = parseChoice(raw.kind, `${path}.kind`, DRAWBLUFF_PHASES);
   switch (kind) {

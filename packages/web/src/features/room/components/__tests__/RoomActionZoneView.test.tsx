@@ -6,6 +6,7 @@ import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPres
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import { keyGroupWrapper, testKeyGroup } from '@/test-utils/keyGroup';
 import { roomMenuDangerSection } from '@/test-utils/roomMenu';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -63,16 +64,39 @@ function choices(
  * room's key group (frozen at `flight`). */
 function Zone({
   model,
+  task,
   flight = IDLE_KEY_GROUP_FLIGHT,
 }: {
   readonly model: RoomActionZoneModel;
+  readonly task?: { scope: string; ready: boolean; report: () => void };
   readonly flight?: KeyGroupFlight;
 }) {
   const group = testKeyGroup(flight);
-  const { zone, pressKey } = useRoomActionZone(model, group);
+  const tasks = task
+    ? [
+        {
+          ...task,
+          entry: 'zone' as const,
+          zoneIds: ['player:推进'],
+          canSelect: task.ready,
+          commands: [],
+          begin: () => task.scope,
+          isCurrent: () => true,
+          canView: true,
+          isViewCurrent: () => true,
+        },
+      ]
+    : [];
+  const { zone, pressKey } = useRoomActionZone(model, group, tasks);
   return (
     <KeyGroupProvider group={group}>
-      <RoomActionZone zone={zone} onKeyPress={pressKey} placement="dock" />
+      <RoomActionZone
+        tasks={tasks}
+        seats={seatSource([seatViewModel(0), seatViewModel(1, { isBot: true }), seatViewModel(2)])}
+        zone={zone}
+        onKeyPress={pressKey}
+        placement="dock"
+      />
     </KeyGroupProvider>
   );
 }
@@ -89,8 +113,12 @@ describe('RoomActionZone', () => {
   });
 
   it('renders nothing while the game asks nothing of the viewer', () => {
-    const { container } = render(<Zone model={{ kind: 'absent' }} />);
+    const report = vi.fn();
+    const { container } = render(
+      <Zone model={{ kind: 'absent' }} task={{ scope: 'hidden', ready: true, report }} />,
+    );
     expect(container).toBeEmptyDOMElement();
+    expect(report).not.toHaveBeenCalled();
   });
 
   it('announces the turn, the step and the seat hint above the keys, and runs a key at once', () => {
@@ -181,6 +209,27 @@ describe('RoomActionZone', () => {
     expect(press).not.toHaveBeenCalled();
   });
 
+  it('shows the declared scene only while its inline question is open', () => {
+    const scene = {
+      drawing: 'claw',
+      context: '竞选 · 结束',
+      landscape: 'sky.webp',
+      emblem: 'badge.svg',
+      consequence: { lead: '确认后，', emphasis: '竞选立即结束。' },
+    } as const;
+    const confirmation = { title: '结束？', body: '确认后，竞选立即结束。', scene };
+    render(<Zone model={choices([zoneKey('结束', { confirmation })])} />);
+    fireEvent.click(screen.getByRole('button', { name: '结束' }));
+    expect(screen.getByText(scene.context)).toBeVisible();
+    expect(screen.getByRole('heading', { name: '结束？' })).toBeVisible();
+    const hint = screen.getByTestId(TESTIDS.roomActionZonePromptMessage);
+    expect(hint.textContent).toBe(confirmation.body);
+    expect(hint.querySelector('strong')).toHaveTextContent(scene.consequence.emphasis);
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByText(scene.context)).toBeNull();
+    expect(press).not.toHaveBeenCalled();
+  });
+
   it('asks a declared confirmation in place and ignores the confirm key until it is armed', () => {
     render(
       <Zone
@@ -203,6 +252,43 @@ describe('RoomActionZone', () => {
     fireEvent.click(confirm);
     expect(press).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: '分配角色' })).toBeInTheDocument();
+  });
+
+  it('rearms a same-key question in a new decision and records only the first guarded tap', () => {
+    const report = vi.fn();
+    const model = choices([zoneKey('推进', { confirmation: { title: '推进？' } })]);
+    const { rerender } = render(
+      <Zone model={model} task={{ scope: 'first', ready: true, report }} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '推进' }));
+    act(() => {
+      vi.advanceTimersByTime(ZONE_CONFIRM_ARM_DELAY_MS);
+    });
+    rerender(<Zone model={model} task={{ scope: 'runoff', ready: true, report }} />);
+    expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '推进' }));
+    const answer = screen.getByRole('button', { name: '确定' });
+    act(() => {
+      vi.advanceTimersByTime(ZONE_CONFIRM_ARM_DELAY_MS - 1);
+    });
+    fireEvent.click(answer);
+    fireEvent.click(answer);
+    expect(press).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    fireEvent.click(answer);
+    expect(press).toHaveBeenCalledOnce();
+    expect(report.mock.calls.flat()).toEqual([
+      'mounted',
+      'confirm',
+      'armed',
+      'mounted',
+      'confirm',
+      'guarded',
+      'armed',
+      'mounted',
+    ]);
   });
 
   it('returns to the choices on cancel and names a destructive confirm key after its action', () => {
@@ -241,6 +327,34 @@ describe('RoomActionZone', () => {
     expect(screen.getByRole('button', { name: '开始游戏' })).toBeInTheDocument();
   });
 
+  it('only names disclosed seats and does not turn an ambiguous pair into an identity assignment', () => {
+    render(
+      <Zone
+        model={{
+          kind: 'interaction',
+          lookups: [],
+          interaction: {
+            kind: 'notice',
+            portrait: null,
+            title: '视野',
+            text: '候选',
+            isResult: false,
+            illustration: { drawing: 'eye', uncertainPair: true },
+            recognition: { notice: '候选', people: [{ seat: 1 }, { seat: 2 }] },
+            acknowledgeKey: { onClick: press },
+          },
+        }}
+      />,
+    );
+    const list = screen.getByRole('list');
+    expect(within(list).getByLabelText('2号')).toBeVisible();
+    expect(within(list).getByLabelText('3号')).toBeVisible();
+    expect(list).toHaveTextContent('机器人');
+    expect(list).toHaveTextContent('玩家3');
+    expect(list).not.toHaveTextContent(/玩家1|玩家2|梅林|莫甘娜/);
+    expect(press).not.toHaveBeenCalled();
+  });
+
   it('shows a private notice with its one acknowledgement key', () => {
     const acknowledge = vi.fn();
     render(
@@ -259,7 +373,8 @@ describe('RoomActionZone', () => {
         }}
       />,
     );
-    expect(screen.getByRole('heading', { name: '5号是好人' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '查验结果' })).toBeVisible();
+    expect(screen.getByTestId(TESTIDS.roomActionZonePromptMessage)).toHaveTextContent('5号是好人');
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(acknowledge).toHaveBeenCalledOnce();
   });
@@ -482,7 +597,7 @@ describe('RoomActionZone step portrait', () => {
     const result = render(<Zone model={notice(true)} />);
     expectPortraitAtRowEnd(result.container, 'result');
     expect(headOf(result.container)).toContainElement(
-      screen.getByRole('heading', { name: '5号是好人' }),
+      screen.getByTestId(TESTIDS.roomActionZonePromptMessage),
     );
     result.unmount();
     const view = render(<Zone model={notice(false)} />);

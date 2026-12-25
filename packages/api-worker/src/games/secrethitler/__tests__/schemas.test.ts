@@ -76,11 +76,11 @@ describe('Secrethitler public command schema', () => {
         type: 'secrethitler.config.update',
         config: { numberOfPlayers: 6, voteMode: 'secret' },
       },
-      { type: 'secrethitler.roles.assign' },
-      { type: 'secrethitler.game.begin' },
+      { type: 'secrethitler.roles.assign', gameSequence: 0 },
+      { type: 'secrethitler.game.begin', gameSequence: 1 },
       { type: 'secrethitler.phase.retrySettle' },
       { type: 'secrethitler.game.restart', gameSequence: 1, wasEnded: false },
-      { type: 'secrethitler.bots.markAllBotsViewed' },
+      { type: 'secrethitler.bots.markAllBotsViewed', gameSequence: 1 },
       { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
       { type: 'secrethitler.role.viewed', gameSequence: 1 },
       {
@@ -140,9 +140,22 @@ describe('Secrethitler public command schema', () => {
     expect(secrethitlerPublicCommandSchema.safeParse({ type: 'secrethitler.nope' }).success).toBe(
       false,
     );
+    for (const type of [
+      'secrethitler.roles.assign',
+      'secrethitler.game.begin',
+      'secrethitler.bots.markAllBotsViewed',
+    ]) {
+      expect(secrethitlerPublicCommandSchema.safeParse({ type }).success).toBe(false);
+      expect(secrethitlerPublicCommandSchema.safeParse({ type, gameSequence: 0.5 }).success).toBe(
+        false,
+      );
+    }
     expect(
-      secrethitlerPublicCommandSchema.safeParse({ type: 'secrethitler.roles.assign', extra: 1 })
-        .success,
+      secrethitlerPublicCommandSchema.safeParse({
+        type: 'secrethitler.roles.assign',
+        gameSequence: 0,
+        extra: 1,
+      }).success,
     ).toBe(false);
     expect(secrethitlerInternalCommandSchema.safeParse({ type: 'anything' }).success).toBe(false);
   });

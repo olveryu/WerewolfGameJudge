@@ -50,7 +50,7 @@ describe('toForeheadReviewDocument', () => {
     const names = rowsOf(state).map((row) => getForeheadCard(row.cardId).name);
     expect(documentOf(state)).toEqual({
       roundKey: 'game-1',
-      kicker: '🍅 第 1 局 · 动物',
+      kicker: '第 1 局 · 动物',
       fileStem: 'forehead-1234-1',
       footer: '本局复盘由对局记录自动生成',
       pages: [
@@ -60,22 +60,22 @@ describe('toForeheadReviewDocument', () => {
           blocks: [
             {
               kind: 'hero',
-              headline: [{ kind: 'text', text: '房主 夺冠' }],
+              headline: [{ kind: 'text', text: '冠军' }],
               tone: 'highlight',
               stamps: [
                 { seat: 0, tone: 'highlight', title: names[0], caption: '房主', note: null },
               ],
-              byline: '1 🍅 · 越少越靠前，同数并列',
+              byline: '1 枚罚签 · 越少越靠前，同数并列',
             },
             { kind: 'section', title: '每个人的身份' },
             {
               kind: 'roster',
               columns: 1,
               rows: [
-                ['房主', 'highlight', '第 1 名 · 提问 1 · 猜错 0 · 共 1 🍅', 'neutral'],
-                ['小明', 'neutral', '第 2 名 · 提问 3 · 猜错 0 · 共 3 🍅', 'neutral'],
-                ['小林', 'neutral', '未上榜 · 退出 · 提问 0 · 猜错 0 · 共 0 🍅', 'muted'],
-                ['小雨', 'neutral', '第 2 名 · 提问 2 · 猜错 1 · 共 3 🍅', 'neutral'],
+                ['房主', 'highlight', '第 1 名 · 提问 1 · 猜错 0 · 共 1 枚罚签', 'neutral'],
+                ['小明', 'neutral', '第 2 名 · 提问 3 · 猜错 0 · 共 3 枚罚签', 'neutral'],
+                ['小林', 'neutral', '未上榜 · 退出 · 提问 0 · 猜错 0 · 共 0 枚罚签', 'muted'],
+                ['小雨', 'neutral', '第 2 名 · 提问 2 · 猜错 1 · 共 3 枚罚签', 'neutral'],
               ].map(([name, seatTone, status, statusTone], seat) => ({
                 seat,
                 seatTone,
@@ -102,19 +102,23 @@ describe('toForeheadReviewDocument', () => {
       startForeheadTestGame(buildForeheadTestLobby({ themes: ['animals', 'jobs'] })),
     );
     const document = documentOf(tied);
-    expect(document.kicker).toBe('🍅 第 1 局 · 动物、职业');
+    expect(document.kicker).toBe('第 1 局 · 动物、职业');
     expect(document.pages[0]?.blocks[0]).toMatchObject({
       kind: 'hero',
-      headline: [{ kind: 'text', text: '房主、小明、机器人3号、机器人4号 并列第一' }],
-      byline: '1 🍅 · 测试局，不计战绩和奖励',
+      headline: [{ kind: 'text', text: '4 人并列第一' }],
+      stamps: ['房主', '小明', '机器人3号', '机器人4号'].map((caption, seat) => ({
+        seat,
+        caption,
+      })),
+      byline: '1 枚罚签 · 测试局，不计战绩和奖励',
     });
   });
 
-  it('crowns a champion who guessed right without asking, at 0 🍅', () => {
+  it('crowns a champion who guessed right without asking, at 0 枚罚签', () => {
     const state = endForeheadTestGame(playForeheadTestMove(playing(0), 'solve', false));
-    expect(statusesOf(state)[0]).toBe('第 1 名 · 提问 0 · 猜错 0 · 共 0 🍅');
+    expect(statusesOf(state)[0]).toBe('第 1 名 · 提问 0 · 猜错 0 · 共 0 枚罚签');
     expect(documentOf(state).pages[0]?.blocks[0]).toMatchObject({
-      byline: '0 🍅 · 越少越靠前，同数并列',
+      byline: '0 枚罚签 · 越少越靠前，同数并列',
     });
   });
 
@@ -124,8 +128,8 @@ describe('toForeheadReviewDocument', () => {
     const solved = playForeheadTestMove(withoutThird, 'solve');
     const state = endForeheadTestGame(removeForeheadTestSeat(solved, 3));
     const statuses = statusesOf(state);
-    expect(statuses[2]).toBe('未上榜 · 退出 · 提问 1 · 猜错 0 · 共 1 🍅');
-    expect(statuses[3]).toBe('第 1 名 · 提问 1 · 猜错 0 · 共 1 🍅');
+    expect(statuses[2]).toBe('未上榜 · 退出 · 提问 1 · 猜错 0 · 共 1 枚罚签');
+    expect(statuses[3]).toBe('第 1 名 · 提问 1 · 猜错 0 · 共 1 枚罚签');
   });
 
   it('keys every game by its own sequence', () => {
@@ -134,7 +138,7 @@ describe('toForeheadReviewDocument', () => {
     const secondGame = endForeheadTestGame(startForeheadTestGame(firstGame));
     expect(documentOf(secondGame)).toMatchObject({
       roundKey: 'game-2',
-      kicker: '🍅 第 2 局 · 动物',
+      kicker: '第 2 局 · 动物',
       fileStem: 'forehead-1234-2',
     });
   });

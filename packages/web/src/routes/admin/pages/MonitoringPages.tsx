@@ -173,7 +173,11 @@ export function AiPage() {
                       value={`${formatNumber(data.avgTtfrMs)} ms`}
                       hint="TTFR · 第一个回复片段的耗时"
                     />
-                    <StatTile label="错误率" value={`${data.errorRate.toFixed(1)}%`} />
+                    <StatTile
+                      label="错误率"
+                      value={`${data.errorRate}%`}
+                      tone={data.errorRate > 0 ? 'error' : undefined}
+                    />
                   </div>
                 </Panel>
                 <Panel

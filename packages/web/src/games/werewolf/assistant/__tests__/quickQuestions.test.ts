@@ -32,7 +32,9 @@ function makePlayer(seat: number, role: Player['role']): Player {
 }
 
 function questionsAt(state: GameState, seat: number | null): string[] {
-  return generateQuickQuestions(getWerewolfViewModel(state, { seat, isHost: false }));
+  const questions = generateQuickQuestions(getWerewolfViewModel(state, { seat, isHost: false }));
+  expect(new Set(questions.map(({ id }) => id)).size).toBe(questions.length);
+  return questions.map(({ text }) => text);
 }
 
 describe('generateQuickQuestions', () => {

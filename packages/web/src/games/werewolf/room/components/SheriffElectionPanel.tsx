@@ -38,7 +38,14 @@ export function SheriffElectionPanel({ model }: { readonly model: SheriffElectio
 
   return (
     <div className="sheriff-panel" data-testid={TESTIDS.sheriffElectionPanel}>
-      {resultRow !== undefined && <SheriffElectionResultBanner row={resultRow} />}
+      {resultRow !== undefined && (
+        <SheriffElectionResultBanner
+          row={resultRow}
+          selfDestructed={
+            view.finalResult?.kind === 'noSheriff' && view.finalResult.reason === 'selfDestruct'
+          }
+        />
+      )}
 
       {registrationRow !== undefined && (
         <SheriffElectionRecords

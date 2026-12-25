@@ -204,7 +204,7 @@ describe('Forehead turn steps and costs', () => {
     [2, 'asks and guesses wrong', { asked: true, guess: 'wrong' }],
     [1, 'asks and guesses right', { asked: true, guess: 'right' }],
     [0, 'does not ask and guesses right', { asked: false, guess: 'right' }],
-  ] as const)('costs %i 🍅 when the seat %s', (cost, _name, play) => {
+  ] as const)('costs a penalty of %i when the seat %s', (cost, _name, play) => {
     const table = startTableAt(1);
     table.turn(play);
     expect(table.penalties).toEqual([0, cost, 0, 0]);

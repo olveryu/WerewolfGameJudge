@@ -14,7 +14,6 @@ import {
   GameStatus,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { act, waitFor } from '@testing-library/react';
 
@@ -35,6 +34,7 @@ import {
   mountBoardNightState,
   pressStepAction,
 } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { boardSnapshot } from '@/games/werewolf/room/__tests__/harness/boardTestUtils';
 import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { TESTIDS } from '@/testids';
 
@@ -224,7 +224,11 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
       await click(view.getByRole('button', { name: '继续游戏' }));
 
       await waitFor(() => {
-        expect(playEffect).toHaveBeenCalledExactlyOnceWith('sheriff_signup', undefined);
+        expect(playEffect).toHaveBeenCalledExactlyOnceWith(
+          'sheriff_signup',
+          undefined,
+          expect.any(Function),
+        );
         expect(mock.dispatch).toHaveBeenCalledWith(
           { type: 'werewolf.audio.ack', audioBatchId: 3 },
           { controlledSeat: null, label: '播报确认', durable: true },
@@ -298,11 +302,11 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
         'confirm',
       );
 
-      act(() => mock.session.publishRoom(createRoomSnapshot(withAudio(mock.state, true), 2)));
+      act(() => mock.session.publishRoom(boardSnapshot(withAudio(mock.state, true), 2)));
       expect(view.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
       expect(view.getByTestId(TESTIDS.roomMenuButton)).toBeInTheDocument();
 
-      act(() => mock.session.publishRoom(createRoomSnapshot(withAudio(mock.state, false), 3)));
+      act(() => mock.session.publishRoom(boardSnapshot(withAudio(mock.state, false), 3)));
       expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveAttribute(
         'data-zone-state',
         'confirm',

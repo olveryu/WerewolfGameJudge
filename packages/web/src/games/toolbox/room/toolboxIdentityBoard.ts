@@ -9,6 +9,8 @@ import type { IdentityIntroContent } from '@/features/room/components/identityRe
 import { getRevealBackground } from '@/features/room/components/identityReveal/revealAssets';
 import type { BoardInfoSection } from '@/features/room/model/BoardInfoSection';
 
+export const toolboxIdentityBackground = getRevealBackground('toolbox', 'neutral');
+
 /** 小标签的 roleId 是身份在配置中的下标，与 `config.identities` 一一对应。 */
 export function createToolboxIdentityBoardSections(
   identity: ToolboxIdentityConfig,
@@ -57,7 +59,7 @@ export function toToolboxIdentityIntro(
         },
       ],
     },
-    background: getRevealBackground('toolbox', 'neutral'),
+    background: toolboxIdentityBackground,
     face: {
       kind: 'glyph',
       glyph,

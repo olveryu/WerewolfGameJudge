@@ -20,6 +20,7 @@ export const STORY_RELAY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米
 
 /** One scripted round of `playStoryRelayTestRound`. */
 export interface StoryRelayTestRound {
+  readonly passage?: (stepIndex: number, seat: number) => string;
   /** Per relay step, the seats that hand in a blank; steps past the list blank nobody. */
   readonly blankSeats?: readonly (readonly number[])[];
   readonly stopAt?: {
@@ -119,7 +120,7 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
           : {
               type: 'storyrelay.text.submit',
               ...taskOf(seat),
-              text: storyRelayTestText(stepIndex, seat),
+              text: (round.passage ?? storyRelayTestText)(stepIndex, seat),
             },
         seat,
       );

@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
 import {
   BottomSheet,
   type SheetCloseVia,
@@ -18,29 +19,28 @@ import {
   type SheetLayout,
 } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { HeadingsInSurface, HeadingsUnderTitle, PlacedHeading } from '@/components/SectionHeading';
 import { LabeledSelect, type LabeledSelectProps } from '@/components/Select';
 import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
-import { useViewportWidth } from '@/theme/windowClass';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { log } from '@/utils/logger';
-import IconArrowBack from '~icons/ion/arrow-back';
 
 import {
   type ActiveSubpage,
-  createElementSlot,
   createPanelHost,
+  createPanelPageSlots,
   type DeclaredUnsavedChanges,
   type ElementSlot,
   holdsClose,
   type PanelHost,
   PanelHostContext,
+  PanelPageSlotsContext,
   PanelSubpageParentContext,
-  PanelTabRowContext,
   type StackedSubpage,
 } from './panelSlots';
-import { resolvePanelDialogWidth } from './sheetSize';
+import { PANEL_CARD_MAX_WIDTH } from './sheetSize';
 
 const panelLog = log.extend('PanelDialog');
 
@@ -168,9 +168,11 @@ export function useDeclareUnsavedChanges(label: string, unsavedChanges: UnsavedC
 export function PanelDialog({
   open,
   title,
+  titleIllustration,
   subtitle,
   titleTestId,
   testId,
+  pageTitle,
   isContentFlush = false,
   height,
   unsavedChanges,
@@ -181,15 +183,22 @@ export function PanelDialog({
   presentation = 'sheet',
   children,
   footer,
+  footerInset,
 }: {
   readonly open: boolean;
   readonly title: string;
+  /** Decorative image before the heading; the title alone still names the panel. */
+  readonly titleIllustration?: ActionDrawing;
   /** One line under the title, the panel's accessible description. */
   readonly subtitle?: string;
   readonly titleTestId?: string;
   readonly testId?: string;
+  /** Use the screen heading scale when this panel presents a standalone page. */
+  readonly pageTitle?: boolean;
   /** Children print edge to edge (a full-bleed page) instead of inside the padded column. */
   readonly isContentFlush?: boolean;
+  /** Remove top and side insets, retaining the standard bottom spacing and safe area. */
+  readonly footerInset?: 'flush';
   readonly height: SheetHeight;
   /** The panel's own form (see above); `null`: nothing of the panel's own is lost on close. */
   readonly unsavedChanges: UnsavedChanges | null;
@@ -217,12 +226,11 @@ export function PanelDialog({
       `[FAIL-FAST] PanelDialog「${title}」renders inside the panel「${outerPanel.getTitle()}」: a panel never opens over a panel; push a PanelSubpage (or render a PanelOrSubpage) instead`,
     );
   }
-  const viewportWidth = useViewportWidth();
   const [host] = useState(() => createPanelHost(title));
   useLayoutEffect(() => {
     host.retitle(title);
   }, [host, title]);
-  const [tabRow] = useState(createElementSlot);
+  const [slots] = useState(createPanelPageSlots);
   const stack = useSyncExternalStore(
     host.subpages.subscribe,
     host.subpages.getStack,
@@ -257,6 +265,8 @@ export function PanelDialog({
       onClose={requestClose}
       onExitComplete={onExitComplete}
       onEscapeKeyDown={(event) => {
+        // A handled Escape must not dismiss the page just uncovered by that same keydown.
+        if (event.defaultPrevented) return;
         const top = host.subpages.getStack().at(-1);
         if (top === undefined) return;
         event.preventDefault();
@@ -265,23 +275,43 @@ export function PanelDialog({
       testId={testId}
       height={height}
       layout={presentation}
-      widthPx={resolvePanelDialogWidth(viewportWidth)}
+      cardMaxWidth={PANEL_CARD_MAX_WIDTH}
       header={{
+        actions: (
+          <>
+            {titleIllustration !== undefined && (
+              <ActionArt name={titleIllustration} className="panel-dialog-title-illustration" />
+            )}
+            <div className="header-actions" ref={(element) => slots.actions.attach(element)} />
+          </>
+        ),
+        pageTitle,
         description: subtitle ?? null,
         closeLabel: onClose === null ? null : closeLabel,
         closeTestId,
         titleTestId,
       }}
-      belowHeader={<div ref={(element) => tabRow.attach(element)} className="panel-dialog-tabs" />}
+      belowHeader={
+        <div
+          ref={(element) => slots.tabs.attach(element)}
+          className="panel-dialog-tabs ink-divider"
+        />
+      }
       subpageSlotRef={(element) => host.subpages.slot.attach(element)}
       bodyFlush={isContentFlush}
-      footer={footer === null ? null : <footer className="panel-dialog-footer">{footer}</footer>}
+      footer={
+        footer === null ? null : (
+          <footer className="panel-dialog-footer" data-inset={footerInset}>
+            {footer}
+          </footer>
+        )
+      }
       guarded={holdsClose(combined)}
       held={combined.isSubmitting}
     >
-      <PanelTabRowContext value={tabRow}>
+      <PanelPageSlotsContext value={slots}>
         <PanelHostContext value={host}>{children}</PanelHostContext>
-      </PanelTabRowContext>
+      </PanelPageSlotsContext>
     </BottomSheet>
   );
 }
@@ -305,15 +335,25 @@ function useSubpageFocusReturn(stack: readonly StackedSubpage[]) {
 type PanelTabBarProps = TabListLook & TabListContent;
 
 /**
- * The fixed row under a panel page's heading, or a fail-fast outside one (`component` names the
- * caller).
+ * The current page's fixed slots, never those of a dialog underneath it.
  */
-function usePanelTabRow(component: string): ElementSlot {
-  const row = use(PanelTabRowContext);
-  if (row === null) {
+function usePanelPageSlots(component: string) {
+  const slots = use(PanelPageSlotsContext);
+  if (slots === null) {
     throw new Error(`[FAIL-FAST] ${component} renders only inside a PanelDialog`);
   }
-  return row;
+  return slots;
+}
+
+/** Keep a page's live actions next to its title, before the panel's own close key. */
+export function PanelHeaderActions({ children }: { readonly children: ReactNode }) {
+  const { actions } = usePanelPageSlots('PanelHeaderActions');
+  const element = useSyncExternalStore(actions.subscribe, actions.getElement, noElementOnServer);
+  if (element === null) return null;
+  return createPortal(
+    <PanelPageSlotsContext value={null}>{children}</PanelPageSlotsContext>,
+    element,
+  );
 }
 
 /**
@@ -326,7 +366,7 @@ function usePanelTabRow(component: string): ElementSlot {
  * opened from one.
  */
 export function PanelDialogTabBar(props: PanelTabBarProps) {
-  const row = usePanelTabRow('PanelDialogTabBar');
+  const { tabs: row } = usePanelPageSlots('PanelDialogTabBar');
   return (
     <PlacedInTabRow row={row} look={props.variant}>
       <TabList {...props} />
@@ -341,7 +381,7 @@ export function PanelDialogTabBar(props: PanelTabBarProps) {
  * never scrolls away from the content it switches. Throws outside a panel page.
  */
 export function PanelDialogSelectBar<V extends string>(props: LabeledSelectProps<V>) {
-  const row = usePanelTabRow('PanelDialogSelectBar');
+  const { tabs: row } = usePanelPageSlots('PanelDialogSelectBar');
   return (
     <PlacedInTabRow row={row} look="select">
       <LabeledSelect {...props} />
@@ -363,7 +403,7 @@ function PlacedInTabRow({
   if (element === null) return null;
   return createPortal(
     <div className="panel-dialog-tab-bar" data-variant={look}>
-      <PanelTabRowContext value={null}>{children}</PanelTabRowContext>
+      <PanelPageSlotsContext value={null}>{children}</PanelPageSlotsContext>
     </div>,
     element,
   );
@@ -371,6 +411,8 @@ function PlacedInTabRow({
 
 interface PanelSubpageProps {
   readonly title: string;
+  /** Match the standalone screen's heading when it is pushed as a step. */
+  readonly pageTitle?: boolean | 'centered';
   readonly testId?: string;
   /**
    * What leaving this subpage loses (its own form, a save in flight), or `null`. Back and Escape
@@ -405,6 +447,7 @@ function PlacedSubpage({
   host,
   parent,
   title,
+  pageTitle,
   testId,
   unsavedChanges,
   onBack,
@@ -449,7 +492,7 @@ function PlacedSubpage({
   if (!isOnTop && stack.some((entry) => entry.subpage === subpage) && !wasCovered) {
     setWasCovered(true);
   }
-  const [tabRow] = useState(createElementSlot);
+  const [slots] = useState(createPanelPageSlots);
   const element = useSyncExternalStore(
     host.subpages.slot.subscribe,
     host.subpages.slot.getElement,
@@ -466,6 +509,14 @@ function PlacedSubpage({
     back.focus();
   }, [element, isOnTop]);
   if (element === null) return null;
+  const backKey = {
+    ref: backRef,
+    label: '返回',
+    icon: <InkIcon name="back" />,
+    onClick: subpage.back,
+    disabled: isSubmitting,
+    'data-testid': TESTIDS.panelSubpageBack,
+  };
   // A subpage stacks directly under the panel's h1 title, wherever it was pushed from (a nested
   // subpage's React context is its opener's), so its own title is always an h2.
   return createPortal(
@@ -476,27 +527,33 @@ function PlacedSubpage({
         hidden={!isOnTop}
         data-uncovered={wasCovered}
       >
-        <header className="panel-subpage-header">
-          <IconButton
-            ref={backRef}
-            label="返回"
-            icon={<IconArrowBack aria-hidden />}
-            onClick={subpage.back}
-            // Its own save in flight holds the step like the panel's close key (Escape is held by
-            // `closeUnlessUnsaved`).
-            disabled={isSubmitting}
-            data-testid={TESTIDS.panelSubpageBack}
-          />
-          <PlacedHeading className="panel-subpage-title">{title}</PlacedHeading>
+        <header
+          className={
+            pageTitle === 'centered'
+              ? 'panel-page-header page-header-layout ink-divider'
+              : 'panel-subpage-header ink-divider'
+          }
+        >
+          {pageTitle === 'centered' ? (
+            <IconButton {...backKey} variant="plain" size="lg" />
+          ) : (
+            <IconButton {...backKey} />
+          )}
+          <PlacedHeading
+            className={pageTitle ? 'panel-subpage-title page-heading' : 'panel-subpage-title'}
+          >
+            {title}
+          </PlacedHeading>
+          <div className="header-actions" ref={(row) => slots.actions.attach(row)} />
         </header>
-        <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs" />
-        <PanelTabRowContext value={tabRow}>
+        <div ref={(row) => slots.tabs.attach(row)} className="panel-dialog-tabs ink-divider" />
+        <PanelPageSlotsContext value={slots}>
           <PanelSubpageParentContext value={subpage}>
             <div className="panel-subpage-body">
               <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
             </div>
           </PanelSubpageParentContext>
-        </PanelTabRowContext>
+        </PanelPageSlotsContext>
         {footer !== null && <footer className="panel-dialog-footer">{footer}</footer>}
       </section>
     </HeadingsInSurface>,
@@ -559,6 +616,7 @@ export function PanelOrSubpage({
     <SubpageWhileOpen
       open={open}
       title={title}
+      pageTitle={height === 'page' ? 'centered' : undefined}
       testId={testId}
       unsavedChanges={unsavedChanges}
       onBack={onClose}

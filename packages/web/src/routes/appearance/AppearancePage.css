@@ -1,4 +1,5 @@
 .appearance-page {
+  background-image: var(--paper-texture);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -15,24 +16,25 @@
 }
 
 /*
- * The scene previews' scroll root. On tall screens it does not scroll: the top block stays in
- * place and only the panel scrolls. On short screens (below) it scrolls as one page.
+ * Normally only the grid scrolls. If preview copy grows, the scene root can scroll past
+ * it instead of collapsing the picker. Short screens use a single scroll surface below.
  */
 .appearance-scroll {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 1fr);
+  /* Keep at least half the usable area for browsing; the preview can scroll away. */
+  grid-template-rows: auto minmax(50%, 1fr);
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
-/* Preview, category tabs and rarity filter. Nothing in it changes height once loaded. */
 .appearance-top {
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
-  gap: var(--space-small);
-  padding: var(--space-small) var(--space-screen-h);
+  gap: var(--space-micro);
+  padding: var(--space-medium) var(--space-screen-h) var(--space-micro);
 }
 
 .appearance-top > *,
@@ -41,14 +43,6 @@
   width: 100%;
   max-width: var(--size-max-content-width);
   margin-inline: auto;
-}
-
-.appearance-status {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  text-align: center;
 }
 
 .appearance-query-status {
@@ -62,14 +56,13 @@
 
 .appearance-hero {
   display: flex;
+  flex-wrap: wrap;
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-medium);
   padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--surface-panel-shadow);
+  min-block-size: 8.75rem;
+  background: var(--color-text-inverse-a20);
 }
 
 .appearance-hero-avatar {
@@ -77,13 +70,13 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--size-avatar-xl);
-  height: var(--size-avatar-xl);
+  width: 6.25rem;
+  aspect-ratio: 1;
 }
 
 .appearance-hero-text {
   display: flex;
-  flex: 1;
+  flex: 1 1 7em;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-tight);
@@ -96,12 +89,10 @@
 
 .appearance-hero-name {
   max-width: 100%;
-  overflow: hidden;
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
+  overflow-wrap: anywhere;
+  font-size: var(--font-title);
+  line-height: var(--line-title);
   font-weight: var(--weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .appearance-hero-meta,
@@ -111,59 +102,40 @@
   line-height: var(--line-secondary);
 }
 
+.appearance-hero-item {
+  display: block;
+  color: var(--color-pine);
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+}
+
 .appearance-hero-description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .appearance-hero-muted {
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-.appearance-hero-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-micro) var(--space-small);
-}
-
-.appearance-hero-title {
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
-  font-weight: var(--weight-bold);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .appearance-hero-rarity {
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  display: inline-block;
+  margin-inline-start: var(--space-small);
+  color: var(--rarity-color);
+  border: var(--border-width) solid currentColor;
+  padding-inline: var(--space-tight);
+  border-radius: var(--radius-tight);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
-}
-
-.appearance-hero-effect-icon {
-  display: flex;
-  color: var(--color-text-secondary);
-  font-size: var(--size-icon-xl);
-}
-
-.appearance-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-small);
-  margin-top: var(--space-tight);
 }
 
 .appearance-panel {
   flex: 1;
   min-height: 0;
-  /* The top padding also holds the selected cell's lift (up to --space-small on hover), so the
-   * scroller does not clip its border or its badge. */
-  padding: calc(var(--space-tight) + var(--space-small)) var(--space-screen-h) var(--space-large);
+  /* Allow the corner marks to extend above the first row without clipping. */
+  padding: var(--space-small) var(--space-screen-h) var(--space-large);
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 /* A content threshold (stylelint.config.mjs WINDOW_MEDIA_THRESHOLDS): below 640px of height the pinned preview,
@@ -190,8 +162,8 @@
   min-width: 0;
   align-items: center;
   gap: var(--space-tight);
-  padding: var(--space-small);
-  border: var(--border-width-thick) solid transparent;
+  padding: var(--space-tight) 0 var(--space-small);
+  border-bottom: var(--border-width) solid var(--color-border-light);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -203,42 +175,21 @@
     translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
-  /* A rarity's glow and selected tint arrive inline as --rest-shadow / --rest-fill (rarityVisual.ts). */
-  --rest-fill: var(--color-surface);
-  --rest-ink: var(--color-text);
-  --rest-shadow: var(--surface-card-shadow);
+  --rest-fill: transparent;
+  --rest-ink: var(--rarity-color, var(--color-text));
+  --rest-shadow: none;
   --press-fill: var(--press-surface-text-fill);
   --press-ink: var(--press-surface-text-ink);
   --press-shadow: var(--surface-panel-shadow);
   --press-grey-muted: var(--press-surface-text-muted-grey);
+  --press-grey-secondary: var(--press-surface-text-secondary-grey);
   --press-depth: var(--space-tight);
   --press-hover-lift: var(--space-micro);
 }
 
-/* A captioned card: its thumbnail sits well inside the corners. */
-.appearance-cell:not(.avatar-concentric) {
-  border-radius: var(--radius-card-nested);
-}
-
-/* An avatar-grid cell: a thin square around the avatar, concentric with it. */
-.appearance-cell.avatar-concentric {
-  --appearance-avatar-gap: var(--space-micro);
-  --avatar-inset: calc(var(--border-width-thick) + var(--appearance-avatar-gap));
-
-  padding: var(--appearance-avatar-gap);
-}
-
-/* None, random, default and custom have no rarity colour: gold marks the selection. */
-/* Picked: raised at rest; a press brings it back level, a hover lifts it further. */
+/* Keep the circled check above adjacent frame art but below the live scene. */
 [aria-pressed='true'] > .appearance-cell {
-  --rest-lift: calc(-1 * var(--space-tight));
-  --press-hover-lift: var(--space-tight);
   z-index: var(--layer-appearance-cell-lifted);
-  border-color: var(--color-warning);
-}
-
-.appearance-cell[data-active='true'] {
-  border-color: var(--color-primary-a25);
 }
 
 .appearance-cell-thumb {
@@ -258,40 +209,34 @@
   justify-content: center;
 }
 
-/* A locked item is dimmed, as in the previous client (a pet's icon greys instead). */
-.appearance-cell-thumb[data-locked='true'] > :not(.appearance-cell-icon) {
-  opacity: 0.4;
+.appearance-cell-thumb[data-locked='true'] > * {
+  filter: grayscale(1);
+  opacity: 0.12;
 }
 
-/* Room for a still's artwork past the tile's edge (a frame's overflow), so it stays off the caption. */
-.appearance-cell-thumb[data-inset='true'] {
-  padding: var(--space-small);
+/* Fit the whole illustration, including the different frame and effect bleeds. */
+.appearance-cell-thumb > span > .reward-still {
+  width: calc(100% / (1 + 2 * var(--reward-still-bleed)));
 }
 
-/* Stands where an avatar would: the avatar's own outline. */
 .appearance-cell-thumb > .appearance-cell-upload {
-  --avatar-inset: initial;
-
   flex-direction: column;
   gap: var(--space-micro);
-  border: var(--border-width) dashed var(--color-border);
   color: var(--_press-primary-ink, var(--color-primary));
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   font-weight: var(--weight-semibold);
 }
 
 .appearance-cell-upload svg {
+  color: var(--color-seal);
+  rotate: -5deg;
   font-size: var(--size-icon-lg);
 }
 
 .appearance-cell-icon {
   color: var(--_press-muted-ink, var(--color-text-muted));
   font-size: var(--size-icon-xl);
-}
-
-.appearance-cell-icon[data-locked='false'] {
-  color: var(--color-text);
 }
 
 .appearance-cell-name-style {
@@ -303,66 +248,65 @@
 }
 
 .appearance-cell-caption {
+  font-family: var(--font-family-print);
   position: relative;
   max-width: 100%;
-  overflow: hidden;
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .appearance-cell-caption[data-locked='true'] {
-  color: var(--_press-muted-ink, var(--color-text-muted));
+  font: var(--font-secondary) / var(--line-secondary) var(--font-family-system);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
 }
 
-.appearance-cell-lock,
-.appearance-cell-check {
+.appearance-cell-equipped,
+.appearance-cell-check,
+.appearance-cell-lock {
   position: absolute;
-  top: var(--space-micro);
-  right: var(--space-micro);
+  inset-block-start: 0;
+  inset-inline-end: 0;
   z-index: var(--layer-badge);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
 }
 
 .appearance-cell-lock {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-badge-md);
-  height: var(--size-badge-md);
-  border-radius: var(--radius-round);
-  font-size: var(--font-caption-small);
-}
-
-.appearance-cell-lock {
-  background: var(--color-overlay);
-  color: var(--color-text-inverse);
+  font-size: var(--size-icon-md);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
 }
 
 .appearance-cell-check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-micro);
-  min-height: var(--size-badge-md);
-  padding-inline: var(--space-tight);
-  border-radius: var(--radius-inset);
-  font-size: var(--font-caption-small);
+  width: calc(var(--size-icon-lg) + var(--space-tight));
+  aspect-ratio: 1;
+  font-size: var(--size-icon-md);
+  border-radius: var(--radius-round);
+  background: var(--color-background);
+  color: var(--color-seal);
 }
 
-/* The tint lies on an opaque surface, so the badge reads over the artwork beneath it. */
-.appearance-cell-check[data-state='selected'] {
-  background-color: var(--color-surface);
-  background-image: linear-gradient(var(--color-warning-a13), var(--color-warning-a13));
-  color: var(--color-text);
+.appearance-cell-check::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: var(--ink-ring);
+  background: currentColor;
+  pointer-events: none;
 }
 
-.appearance-cell-check[data-state='selected'] > svg {
-  color: var(--_press-warning-ink, var(--color-warning));
-}
-
-.appearance-cell-check[data-state='active'] {
-  background: var(--color-success);
+.appearance-cell-equipped {
+  inset-inline: var(--space-micro) auto;
+  padding: var(--space-micro) var(--space-tight);
+  border-radius: var(--radius-tight);
+  font: var(--font-secondary) / var(--line-secondary) var(--font-family-print);
   color: var(--color-text-inverse);
+  background: var(--color-seal);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--space-micro));
+  rotate: -4deg;
 }
 
 .appearance-footer {
@@ -370,7 +314,8 @@
   padding: var(--space-medium) var(--space-screen-h)
     max(var(--space-medium), env(safe-area-inset-bottom));
   border-top: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-background);
+  background-image: var(--surface-panel-texture);
 }
 
 .appearance-footer-content {
@@ -383,17 +328,21 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium);
+  border-inline-start: var(--border-width-highlight) solid var(--color-seal);
+  background: var(--surface-panel-texture) var(--color-primary-a6);
 }
 
 .appearance-upgrade-title {
   margin: 0;
+  font-family: var(--font-family-print);
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
 }
 
 .appearance-upgrade-benefits {
-  display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   gap: var(--space-tight) var(--space-medium);
   margin: 0;
@@ -401,7 +350,6 @@
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-  list-style: none;
 }
 
 .appearance-avatar-preview {

@@ -13,17 +13,87 @@
 }
 
 .room-track-heading {
+  font-family: var(--font-family-print);
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
 }
 
-/* A track reads like a tabletop board: one row of round spaces, a rule fact under each. */
-.room-track-cells {
+.room-track-heading::after {
+  content: '';
+  flex: 1;
+  height: var(--border-width-highlight);
+  background: var(--color-border);
+  mask: var(--ink-rule);
+}
+
+.room-track-lineup,
+.room-track-positions {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+}
+
+.room-track-lineup {
+  font-size: var(--font-body);
+  color: var(--color-primary);
+  background: var(--fold-wash);
+  padding-block: var(--space-tight);
+}
+
+.room-track-art {
+  inline-size: var(--size-avatar-lg);
+  object-fit: contain;
+  aspect-ratio: 1;
+}
+
+.room-track-party {
+  display: grid;
   gap: var(--space-tight);
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.room-track-leader {
+  display: grid;
+  place-items: center;
+  inline-size: var(--size-avatar-md);
+  aspect-ratio: 1;
+}
+
+.room-track-leader > svg {
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.room-track-position {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--size-icon-lg);
+  min-block-size: var(--size-icon-lg);
+  background: var(--surface-panel-texture) var(--color-surface);
+  border-block-end: var(--border-width-thick) solid var(--color-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.room-track-position svg {
+  color: var(--color-text-secondary);
+  inline-size: var(--size-icon-md);
+}
+
+.room-track-cells {
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--space-tight);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -31,23 +101,44 @@
 }
 
 .room-track-slot {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-micro);
+  position: relative;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
   min-width: 0;
 }
 
+.room-track-slot:not(:last-child)::before {
+  content: '';
+  grid-area: 1 / 1;
+  place-self: center start;
+  z-index: var(--layer-brush);
+  position: relative;
+  inset-inline-start: 50%;
+  width: calc(100% + var(--space-tight));
+  height: var(--border-width-highlight);
+  background: var(--color-text-muted);
+  mask: var(--ink-rule);
+  pointer-events: none;
+}
+
 .room-track-cell {
+  font-variant-numeric: tabular-nums;
+  grid-area: 1 / 1;
+  position: relative;
   display: grid;
   place-items: center;
-  width: var(--size-button-sm);
-  height: var(--size-button-sm);
+  min-width: min(100%, var(--size-button-sm));
+  min-height: var(--size-button-sm);
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0;
   border: var(--border-width) solid var(--field-border);
-  border-radius: var(--radius-round);
-  background: var(--color-surface);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-card-texture) var(--color-background);
+  box-shadow: 0 var(--space-micro) var(--color-border);
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-body);
@@ -56,13 +147,15 @@
 }
 
 .room-track-cell[data-state='current'] {
-  border: var(--border-width-thick) solid var(--color-primary);
-  background: var(--color-primary-a15);
-  color: var(--color-primary-dark);
+  border: var(--border-width-thick) solid var(--color-seal);
+  background: var(--surface-card-texture) var(--color-background);
+  color: var(--color-seal);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--space-tight));
   font-weight: var(--weight-bold);
 }
 
-/* A settled space is covered by its side's token: the tone fills the circle, the value stays. */
+/* Settled spaces carry the outcome ink. */
 .room-track-cell[data-state='success'],
 .room-track-cell[data-state='fail'] {
   border-color: transparent;
@@ -70,24 +163,81 @@
 }
 
 .room-track-cell[data-state='success'] {
-  background: var(--color-primary);
+  background: var(--color-pine);
 }
 
 .room-track-cell[data-state='fail'] {
-  background: var(--color-error);
+  background: var(--color-seal);
+}
+
+.room-track-card {
+  display: grid;
+  inline-size: var(--size-avatar-md);
+  max-inline-size: 100%;
+  aspect-ratio: 1;
+}
+
+.room-track-card img,
+.room-track-card span {
+  grid-area: 1 / 1;
+}
+
+.room-track-card img {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: cover;
+}
+
+.room-track-card span {
+  place-self: start end;
+  padding-inline: var(--space-tight);
+  background: var(--color-pine);
+  font-size: var(--font-secondary);
+}
+
+.room-track-cell[data-state='fail'] .room-track-card span {
+  background: var(--color-seal);
+}
+
+.room-track-outcome {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-tight));
+  inset-inline-end: calc(-1 * var(--space-tight));
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width) solid currentColor;
+  pointer-events: none;
 }
 
 .room-track-caption {
+  grid-area: 2 / 1;
+  margin-block-start: var(--space-micro);
   max-width: 100%;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 button.room-track-cell {
+  position: static;
   cursor: pointer;
+}
+
+button.room-track-cell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  min-block-size: var(--size-min-touch-target);
+  margin-block: auto;
+}
+
+button.room-track-cell .room-track-outcome {
+  inset-inline-end: calc(50% - var(--size-button-sm) / 2 - var(--space-tight));
 }
 
 button.room-track-cell:focus-visible {
@@ -101,8 +251,8 @@ button.room-track-cell:focus-visible {
   align-items: center;
   gap: var(--space-small);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .room-track-dot-list {
@@ -114,15 +264,21 @@ button.room-track-cell:focus-visible {
 }
 
 .room-track-dot {
-  width: var(--size-icon-xs);
-  height: var(--size-icon-xs);
+  display: grid;
+  place-items: center;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-text-inverse);
+  font-size: var(--font-secondary);
   border: var(--border-width) solid var(--field-border);
-  border-radius: var(--radius-round);
+  border-radius: var(--border-width-thick);
+  rotate: -5deg;
 }
 
 .room-track-dot[data-state='current'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  border-color: var(--color-seal);
+  background: var(--color-seal);
+  rotate: 45deg;
 }
 
 .room-track-dot[data-state='fail'] {
@@ -130,15 +286,136 @@ button.room-track-cell:focus-visible {
   background: var(--color-error);
 }
 
-/* A dot that passed (the approved proposal) reads green, apart from the blue one in play. */
+/* The current proposal is a diamond; past proposals stay square. */
 .room-track-dot[data-state='success'] {
   border-color: var(--color-success-text);
   background: var(--color-success-text);
 }
 
 .room-track-detail {
-  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-medium);
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
+}
+
+.room-track-roster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
+  align-items: center;
+  gap: var(--space-tight);
+  padding-block: var(--space-tight);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  color: var(--color-text);
+  background: linear-gradient(110deg, var(--color-warning-a12), var(--color-primary-a6));
+  border-block: var(--border-width) dashed var(--color-border);
+}
+
+.room-track-roster > svg {
+  width: var(--size-icon-lg);
+  color: var(--color-text-secondary);
+}
+
+.room-track-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  overflow-wrap: anywhere;
+}
+
+.room-track-column .room-track-positions {
+  justify-content: center;
+  min-block-size: var(--size-avatar-md);
+  gap: var(--space-tight);
+}
+
+.room-track-column .room-track-position {
+  min-inline-size: var(--size-button-sm);
+  min-block-size: var(--size-button-sm);
+  font-size: var(--font-subtitle);
+}
+
+.room-track-column .room-track-position:not(:has(svg)) {
+  background: var(--color-pine);
+  color: var(--color-text-inverse);
+  border: var(--border-width) solid var(--color-warning);
+  rotate: -3deg;
+}
+
+.room-track-column .room-track-position:has(svg) {
+  border: var(--border-width) dashed var(--color-text-secondary);
+  border-radius: var(--radius-ellipse);
+  background: transparent;
+}
+
+.room-track-group[data-annotated='true'] .room-track-heading {
+  flex-wrap: wrap;
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-normal);
+}
+
+.room-track-group[data-annotated='true'] .room-track-heading::after {
+  display: none;
+}
+
+.room-track-annotation,
+.room-track-group[data-annotated='true'] .room-track[data-layout='dots'] .room-track-heading {
+  font: var(--font-secondary) / var(--line-secondary) var(--font-family-system);
+  color: var(--color-text-secondary);
+}
+
+.room-track-annotation {
+  margin-block-start: var(--space-tight);
+  color: var(--color-seal);
+  overflow-wrap: anywhere;
+}
+
+.room-track-group[data-annotated='true'] .room-track-cell {
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.room-track-group[data-annotated='true'] .room-track-cell[data-state='current'] {
+  rotate: -5deg;
+}
+
+.room-track-group[data-annotated='true'] .room-track-outcome {
+  display: none;
+}
+
+.room-track-group[data-annotated='true']
+  .room-track-cell[data-state='current']
+  + .room-track-caption {
+  color: var(--color-seal);
+}
+
+.room-track-group[data-annotated='true'] .room-track[data-layout='dots'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+}
+
+.room-track-group[data-annotated='true'] .room-track-dots {
+  flex: auto;
+  justify-content: space-between;
+}
+
+.room-track-group[data-annotated='true'] .room-track-dot-list {
+  order: 1;
+  gap: calc(var(--space-tight) + var(--space-micro));
+  padding-inline: var(--space-tight);
+}
+
+.room-track-group[data-annotated='true'] .room-track-dot {
+  inline-size: var(--size-icon-xs);
+  block-size: var(--size-icon-xs);
+  border-radius: 0;
+  rotate: 45deg;
+}
+
+.room-track-group[data-annotated='true'] .room-track-dot svg {
+  rotate: -45deg;
 }

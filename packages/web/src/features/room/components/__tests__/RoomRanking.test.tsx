@@ -26,6 +26,55 @@ function roundRow(seat: number, rank: number, delta: number, total: number): Roo
 }
 
 describe('RoomRanking', () => {
+  it('groups final scores, keeps shared places and skips the stroke for zero', () => {
+    render(
+      <RoomRanking
+        kind="final"
+        title="最终排名"
+        rows={[
+          { ...finalRow(0, 1, 11500), points: 11500 },
+          { ...finalRow(1, 2, 8750, true), points: 8750 },
+          { ...finalRow(2, 2, 8750), points: 8750 },
+          { ...finalRow(3, 4, 0), points: 0 },
+        ]}
+      />,
+    );
+    const banner = screen.getByRole('group', { name: '冠军' });
+    expect(within(banner).getByText('11,500 分')).toBeInTheDocument();
+    expect(screen.getAllByText('8,750 分')).toHaveLength(2);
+    expect(screen.getAllByRole('img', { name: '第 2 名' })).toHaveLength(2);
+    expect(screen.getByRole('listitem', { current: true })).toHaveTextContent('你');
+    const last = screen.getByText('0 分').closest('li');
+    expect(last).toHaveTextContent('玩家3');
+    expect(last?.querySelector('.room-ranking-bar')).toBeNull();
+  });
+
+  it('scales against the extracted champion and never infers points from a label', () => {
+    const { container, rerender } = render(
+      <RoomRanking
+        kind="final"
+        title="排名"
+        rows={[
+          { ...finalRow(0, 1, 120), points: 120 },
+          { ...finalRow(1, 2, 30), points: 30 },
+        ]}
+      />,
+    );
+    expect(
+      container
+        .querySelector<HTMLElement>('.room-ranking-bar')
+        ?.style.getPropertyValue('--rank-share'),
+    ).toBe('25%');
+    rerender(
+      <RoomRanking kind="final" title="排名" rows={[finalRow(0, 1, 120), finalRow(1, 2, 30)]} />,
+    );
+    expect(container.querySelector('.room-ranking-bar')).toBeNull();
+    rerender(
+      <RoomRanking kind="final" title="排名" rows={[{ ...finalRow(0, 1, 0), points: 0 }]} />,
+    );
+    expect(container.querySelector('.room-ranking-bar')).toBeNull();
+  });
+
   it('keeps list semantics, names each rank and marks the viewer with 「你」', () => {
     render(
       <RoomRanking
@@ -74,7 +123,7 @@ describe('RoomRanking', () => {
         title="最终排名"
         rows={[
           { ...finalRow(0, 1, 120), detail: '甲' },
-          { ...finalRow(1, 1, 120), detail: '乙' },
+          { ...finalRow(1, 1, 120, true), detail: '乙' },
           finalRow(2, 3, 60),
         ]}
       />,
@@ -83,6 +132,7 @@ describe('RoomRanking', () => {
     expect(banners).toHaveLength(1);
     const banner = banners[0]!;
     expect(within(banner).getByText('并列第 1')).toBeInTheDocument();
+    expect(within(banner).getByText('你')).toBeInTheDocument();
     expect(within(banner).getByText('玩家0、玩家1')).toBeInTheDocument();
     expect(within(banner).queryByText('甲')).toBeNull();
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1);

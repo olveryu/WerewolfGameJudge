@@ -249,6 +249,7 @@ const AVATAR_DRAWING_SELECTORS = [
  * so a new one is a reviewed decision rather than a second portrait implementation.
  */
 const IMAGE_OWNERS = {
+  'packages/web/src/components/InkWash.tsx': 'decorative journal illustrations and printed scenery',
   'packages/web/src/components/RolePortrait.tsx': 'the one role-portrait image',
   'packages/web/src/components/avatar/Avatar.tsx': "a player's profile avatar",
   'packages/web/src/components/ChoiceCard.tsx': "a choice card's own illustration",
@@ -269,7 +270,7 @@ const IMAGE_OWNERS = {
   'packages/web/src/games/drawbluff/room/stage/DrawbluffPictureFrame.tsx':
     'the drawing being guessed',
   'packages/web/src/games/forehead/components/ForeheadCardArt.tsx':
-    "a card's picture (a placeholder of the same size when it fails, logged) and the 🍅 mark",
+    "a card's picture (a placeholder of the same size when it fails, logged)",
   'packages/web/src/games/pictionary/room/components/PictionaryDrawingImage.tsx': 'a drawing',
   'packages/web/src/games/secrethitler/room/SecrethitlerActionSheet.tsx': 'policy card art',
   'packages/web/src/games/secrethitler/room/SecrethitlerRoomScreen.tsx': 'vote and policy art',

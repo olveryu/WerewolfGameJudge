@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import {
   ALERT_TEST_IDS,
   AlertDialog,
@@ -65,11 +66,19 @@ export function AlertHost() {
     <AlertDialog
       open={alert !== null}
       title={content?.title ?? ''}
+      media={content?.drawing && <ActionArt name={content.drawing} className="alert-drawing" />}
       message={content?.message}
       actions={actions}
       contentKey={content?.generation}
       testIds={alert === null ? CLOSING_ALERT_TEST_IDS : ALERT_TEST_IDS}
     >
+      {content?.detail}
+      {content?.facts && content.facts.length > 0 && (
+        <ReadingRows
+          rows={content.facts}
+          testId={alert === null ? undefined : TESTIDS.promptFacts}
+        />
+      )}
       {content?.body.kind === 'prompt' && (
         <TextField
           value={inputValue}
@@ -112,3 +121,4 @@ function closingKeys(alert: AlertConfig, inputValue: string): AlertKeys {
     dismiss: keys.dismiss === undefined ? undefined : closing(keys.dismiss),
   };
 }
+import { ReadingRows } from '@/components/ReadingRows';

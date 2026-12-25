@@ -118,3 +118,4 @@ export {
   isValidAvalonConfig,
   parseAvalonRoleId,
 } from './state/types';
+export { type AvalonView, getAvalonActingView, projectAvalonStateForUser } from './state/view';

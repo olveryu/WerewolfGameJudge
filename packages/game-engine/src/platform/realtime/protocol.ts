@@ -12,7 +12,11 @@
 
 import { z } from 'zod';
 
-import { parseRoomCommandResult, type RoomCommandResult } from '../protocol/commandResult';
+import {
+  parseCommittedCommandOutcome,
+  parseRoomCommandResult,
+  type RoomCommandResult,
+} from '../protocol/commandResult';
 import { ROOM_CODE_PATTERN } from '../protocol/roomCode';
 import {
   type BaseGameState,
@@ -23,9 +27,12 @@ import {
 
 /** A frame that violates the realtime wire contract. */
 export class RealtimeProtocolError extends Error {
+  readonly contractMismatch: boolean;
+
   constructor(label: string, issue: z.ZodError) {
     super(`${label} is malformed:\n${z.prettifyError(issue)}`, { cause: issue });
     this.name = 'RealtimeProtocolError';
+    this.contractMismatch = issue.issues.some(({ path }) => path[0] === 'contract');
   }
 }
 
@@ -39,8 +46,13 @@ const commandResultHeaderSchema = z.strictObject({ commandId: commandIdSchema })
 
 // ─── Client → Server ────────────────────────────────────────────────────────────────────────────
 
+/** Bump for incompatible room command or snapshot changes, not for each deployment. */
+export const ROOM_CONTRACT_VERSION = 2;
+const contract = z.literal(ROOM_CONTRACT_VERSION);
+
 const syncFrameSchema = z.strictObject({
   type: z.literal('SYNC'),
+  contract,
   requestId: requestIdSchema,
   /** Revision the client already holds, or null when it has no snapshot yet. */
   knownRevision: revisionSchema.nullable(),
@@ -52,6 +64,7 @@ export const controlledSeatSchema = z.number().int().nonnegative().nullable();
 
 const commandFrameSchema = z.strictObject({
   type: z.literal('COMMAND'),
+  contract,
   commandId: commandIdSchema,
   roomCode: roomCodeSchema,
   command: roomCommandPayloadSchema,
@@ -102,6 +115,85 @@ export type CommandResultFrame<TState extends BaseGameState<string>> =
 
 export type ServerFrame<TState extends BaseGameState<string>> =
   SyncResultFrame<TState> | StateUpdateFrame<TState> | CommandResultFrame<TState> | InboxHintFrame;
+
+const deliveryIdentity = {
+  roomId: z.string().min(1),
+  gameType: z.string().min(1),
+  revision: revisionSchema,
+};
+const deltaSchema = z
+  .strictObject({
+    type: z.literal('STATE_UPDATE'),
+    ...deliveryIdentity,
+    baseRevision: revisionSchema,
+    commandType: commandTypeSchema,
+    delta: z.looseObject({}),
+  })
+  .refine((frame) => frame.revision === frame.baseRevision + 1);
+const receiptSchema = z.strictObject({
+  type: z.literal('COMMAND_RESULT'),
+  ...deliveryIdentity,
+  commandId: commandIdSchema,
+  outcome: z.literal('committed'),
+  decision: z.unknown().transform(parseCommittedCommandOutcome),
+});
+
+export type RevisionReceipt = z.infer<typeof receiptSchema>;
+export type DeltaFrame = z.infer<typeof deltaSchema>;
+
+/** Only an opted-in stream may use revision references instead of complete snapshots. */
+export function createDeltaFrame<T extends BaseGameState<string>>(
+  roomId: string,
+  snapshot: RoomSnapshot<T>,
+  commandType: string | null,
+  delta: object,
+): DeltaFrame {
+  assertSnapshotIdentity(snapshot);
+  return build('DeltaFrame', deltaSchema, {
+    type: 'STATE_UPDATE',
+    roomId,
+    gameType: snapshot.gameType,
+    baseRevision: snapshot.revision - 1,
+    revision: snapshot.revision,
+    commandType,
+    delta,
+  });
+}
+
+/** A receipt certifies a decision, never any speculative client state. */
+export function createRevisionReceipt<T extends BaseGameState<string>>(
+  roomId: string,
+  result: Extract<RoomCommandResult<T>, { kind: 'committed' }>,
+): RevisionReceipt {
+  assertSnapshotIdentity(result.snapshot);
+  return build('RevisionReceipt', receiptSchema, {
+    type: 'COMMAND_RESULT',
+    roomId,
+    gameType: result.snapshot.gameType,
+    revision: result.snapshot.revision,
+    commandId: result.commandId,
+    outcome: 'committed',
+    decision: result.outcome,
+  });
+}
+
+/** Parse the two optional wire variants before the normal full-frame decoder. */
+export function parseIncrementalFrame(
+  value: unknown,
+  roomId: string,
+  gameType: string,
+): DeltaFrame | RevisionReceipt | null {
+  if (typeof value !== 'object' || value === null || !('type' in value)) return null;
+  const frame =
+    value.type === 'STATE_UPDATE' && 'delta' in value
+      ? build('DeltaFrame', deltaSchema, value)
+      : value.type === 'COMMAND_RESULT' && 'outcome' in value && value.outcome === 'committed'
+        ? build('RevisionReceipt', receiptSchema, value)
+        : null;
+  if (frame && (frame.roomId !== roomId || frame.gameType !== gameType))
+    throw new Error('Incremental frame belongs to another room');
+  return frame;
+}
 
 /**
  * Server frame schemas close over the game codec. Building one per parse keeps the schema typed
@@ -165,7 +257,12 @@ function build<T>(label: string, schema: z.ZodType<T>, value: unknown): T {
 }
 
 export function createSyncFrame(requestId: string, knownRevision: number | null): SyncFrame {
-  return build('SyncFrame', syncFrameSchema, { type: 'SYNC', requestId, knownRevision });
+  return build('SyncFrame', syncFrameSchema, {
+    type: 'SYNC',
+    contract: ROOM_CONTRACT_VERSION,
+    requestId,
+    knownRevision,
+  });
 }
 
 export function createCommandFrame(
@@ -176,6 +273,7 @@ export function createCommandFrame(
 ): CommandFrame {
   return build('CommandFrame', commandFrameSchema, {
     type: 'COMMAND',
+    contract: ROOM_CONTRACT_VERSION,
     commandId,
     roomCode,
     command,

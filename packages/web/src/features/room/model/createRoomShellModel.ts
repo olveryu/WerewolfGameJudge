@@ -13,6 +13,7 @@ import { resolveHostTaskView, type RoomHostTaskBody } from './resolveHostTaskVie
 import type { RoomHostManagementModel } from './RoomHostManagement';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 import type { RoomSeatDataSource } from './RoomSeatDataSource';
+import { emptySeatAction } from './RoomSeatTap';
 import type { RoomSeatBoardModel, RoomShellModel } from './RoomShellModel';
 import { isEffectiveRoomParticipant, type RoomViewer } from './RoomViewer';
 
@@ -129,6 +130,7 @@ export function createRoomShellModel(
     connection: input.connection,
     seats: {
       source: input.seatSource,
+      emptySeatAction: emptySeatAction(input.viewer.seat),
       visuallyDisabled:
         input.seatsVisuallyDisabled || input.seatConfirmation?.isSubmitting === true,
       onSeatPress: input.onSeatPress,

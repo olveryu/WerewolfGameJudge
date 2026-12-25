@@ -3,8 +3,9 @@
   flex-direction: column;
   gap: var(--space-medium);
   min-height: 0;
-  padding: 0 var(--space-large) var(--space-large);
+  padding: 0 var(--space-large) var(--space-medium);
   overflow-y: auto;
+  background-color: color-mix(in srgb, var(--color-background), var(--color-card));
 }
 
 .step-card-picker-head {
@@ -15,6 +16,10 @@
 }
 
 .step-card-picker-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  font-family: var(--font-family-print);
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-title);
@@ -31,8 +36,8 @@
 }
 
 .step-card-picker-options {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: var(--space-small);
 }
 
@@ -41,11 +46,20 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-micro);
+  align-items: center;
+  align-self: stretch;
+  gap: calc(var(--space-small) - var(--space-micro) / 2);
   min-height: var(--size-min-touch-target);
-  padding: var(--space-medium);
+  padding: calc(var(--space-small) + var(--space-tight)) var(--space-small);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background-image:
+    linear-gradient(
+      178deg,
+      color-mix(in srgb, var(--color-border-light) 20%, transparent),
+      color-mix(in srgb, var(--color-border) 32%, transparent)
+    ),
+    var(--surface-card-texture);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -84,22 +98,42 @@
   color: var(--_press-muted-ink, var(--color-text-muted));
 }
 
+.step-card-picker-art {
+  display: grid;
+  align-items: center;
+  width: min(100%, 7.1875rem);
+  aspect-ratio: 115 / 142;
+}
+
 .step-card-picker-label {
-  font-size: var(--font-body);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  overflow-wrap: anywhere;
+  font-size: calc((var(--font-subtitle) + var(--font-title)) / 2);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
 }
 
 .step-card-picker-reason {
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* The picked card, awaiting the sheet's confirm key. */
-.step-card-picker-option[data-selected='true'] {
-  --rest-fill: var(--color-primary-a25);
-  --press-fill: var(--press-primary-a25-fill);
-  --press-ink: var(--press-primary-a25-ink);
-  --press-grey-muted: var(--press-primary-a25-muted-grey);
-  border-color: var(--color-primary);
+[aria-pressed='true'] > .step-card-picker-option {
+  border-color: var(--color-seal);
+  outline: var(--border-width) solid var(--color-seal);
+  outline-offset: calc(-1 * var(--space-tight));
+}
+
+.step-card-picker-label svg {
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  padding: var(--space-micro);
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+  rotate: -4deg;
 }

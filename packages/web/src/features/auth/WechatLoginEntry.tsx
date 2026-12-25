@@ -2,6 +2,7 @@ import './WechatLoginEntry.css';
 
 import { useEffect, useEffectEvent } from 'react';
 
+import splashArt from '@/assets/splash-wolf-blue.webp';
 import { Button } from '@/components/Button';
 import { KeyGroupProvider, pressSubmitKey, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
@@ -12,8 +13,6 @@ import {
   clearAutomaticWechatLoginAttempt,
   relaunchWithWechatLogin,
 } from '@/utils/miniProgram';
-
-import splashArt from '../../../../../assets/pwa/web/splash-wolf-blue.webp';
 
 /**
  * Automatically starts the native WeChat claim flow when no session can be restored. The button
@@ -60,7 +59,9 @@ export function WechatLoginEntry() {
           <span className="night-art-subtitle">电 子 裁 判</span>
         </div>
         <div className="night-art-bottom">
-          <Button submit={enterKey}>进入游戏</Button>
+          <Button variant="stage-primary" data-brush submit={enterKey}>
+            进入游戏
+          </Button>
           <p className="wechat-entry-hint">首次使用需要初始化，请稍等</p>
         </div>
       </main>

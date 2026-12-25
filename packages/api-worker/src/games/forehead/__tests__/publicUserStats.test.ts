@@ -68,7 +68,7 @@ const context = {
 };
 
 const seats = [
-  // Guessed right away without a question: a solver may finish without a single 🍅.
+  // Guessed right away without a question: a solver may finish without any penalty.
   { userId: 'solver', role: 'A28', outcome: 'win', asks: 0, mistakes: 0, rank: 1 },
   { userId: 'loser', role: 'A13', outcome: null, asks: 2, mistakes: 1, exited: 1 },
   { userId: 'asker', role: 'A23', outcome: null, asks: 2, mistakes: 0, exited: 1 },

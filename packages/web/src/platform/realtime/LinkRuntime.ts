@@ -27,7 +27,12 @@ import type { RecordLinkEvent } from './roomDiagnostics';
 import type { SocketChannel } from './SocketChannel';
 import type { LinkStatus, TimerHandle } from './types';
 
+const IDLE_REVISION_CHECK_MS = 5_000;
+const RECEIPT_BROADCAST_GRACE_MS = 300;
+
 export interface LinkRuntimeOwner<TState extends BaseGameState<string>> {
+  /** Only streams with incremental delivery need to detect a missing final update. */
+  watchRevision?(): boolean;
   onStatus(status: LinkStatus, context: LinkContext): void;
   /** Delivered for every data frame; the owner validates and applies snapshots. */
   onFrame(frame: ServerFrame<TState>): void;
@@ -51,6 +56,9 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
   #context: LinkContext;
   #room: RoomLocator | null = null;
   #unsubscribeEnvironment: (() => void) | null = null;
+  #verifyTimer: TimerHandle | null = null;
+  #requiredRevision = 0;
+  #requestedFloor = 0;
 
   constructor(options: LinkRuntimeOptions<TState>) {
     this.#options = options;
@@ -96,7 +104,19 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
   // ─── Channel events (wired by RoomLink) ───────────────────────────────────
 
   handleSocketOpen(generation: number): void {
-    this.#dispatch({ type: 'SOCKET_OPEN', generation });
+    this.#dispatch({ type: 'SOCKET_OPEN', generation, full: !!this.#options.owner.watchRevision });
+  }
+
+  /** Stop a gap from crossing the sync barrier, even if a newer update overtakes its response. */
+  handleIncremental(generation: number, missingRevision?: number, receiptFirst = false): void {
+    if (generation !== this.#context.socketGeneration) return;
+    this.#dispatch({ type: 'INBOUND_FRAME', generation });
+    if (missingRevision !== undefined) {
+      const alreadyWaiting = this.#requiredRevision > (this.#context.knownRevision ?? 0);
+      this.#requiredRevision = Math.max(this.#requiredRevision, missingRevision);
+      if (!receiptFirst) this.#dispatch({ type: 'RESYNC' });
+      else if (!alreadyWaiting) this.#scheduleVerification();
+    }
   }
 
   handleSocketClose(generation: number, code: number): void {
@@ -117,9 +137,15 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
           this.failProtocol(new Error('SYNC_RESULT current does not match the requested revision'));
           return;
         }
+        if (frame.outcome === 'snapshot' && frame.snapshot.revision < this.#requestedFloor) {
+          this.failProtocol(new Error('Recovery snapshot predates the observed room revision'));
+          return;
+        }
         // The owner applies the snapshot before the reducer marks the link live.
         this.#options.owner.onFrame(frame);
-        this.#dispatch({ type: 'SYNC_RESULT', generation, requestId: frame.requestId });
+        const behind = (this.#context.knownRevision ?? 0) < this.#requiredRevision;
+        if (!behind) this.#requiredRevision = 0;
+        this.#dispatch({ type: 'SYNC_RESULT', generation, requestId: frame.requestId, behind });
         return;
       }
       case 'STATE_UPDATE':
@@ -202,6 +228,32 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
     }
     for (const effect of effects) this.#execute(effect);
     if (context.status !== previous.status) this.#options.owner.onStatus(context.status, context);
+    if (
+      this.#options.owner.watchRevision &&
+      (event.type === 'REVISION' ||
+        event.type === 'STATE_UPDATE' ||
+        event.type === 'ENV' ||
+        event.type === 'SYNC_RESULT' ||
+        context.status !== previous.status)
+    )
+      this.#scheduleVerification();
+  }
+
+  /** A pong proves connectivity, not delivery of the last stroke. Probe only an idle, visible stream. */
+  #scheduleVerification(): void {
+    if (this.#verifyTimer !== null) this.#options.clearTimeout(this.#verifyTimer);
+    this.#verifyTimer = null;
+    const { status, visible, pendingSync } = this.#context;
+    if (status.kind !== 'live' || !visible || pendingSync) return;
+    const behind = this.#requiredRevision > (this.#context.knownRevision ?? 0);
+    if (!behind && !this.#options.owner.watchRevision?.()) return;
+    this.#verifyTimer = this.#options.setTimeout(
+      () => {
+        this.#verifyTimer = null;
+        this.#dispatch(behind ? { type: 'RESYNC' } : { type: 'CHECK_REVISION' });
+      },
+      behind ? RECEIPT_BROADCAST_GRACE_MS : IDLE_REVISION_CHECK_MS,
+    );
   }
 
   #execute(effect: LinkEffect): void {
@@ -217,6 +269,9 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
         channel.close(effect.generation, effect.code, 'client_close');
         return;
       case 'SEND_SYNC': {
+        this.#requestedFloor = this.#options.owner.watchRevision
+          ? Math.max(this.#context.knownRevision ?? 0, this.#requiredRevision)
+          : 0;
         const sent = channel.send(
           effect.generation,
           createSyncFrame(effect.requestId, effect.knownRevision),
@@ -255,6 +310,8 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
   }
 
   #teardown(): void {
+    if (this.#verifyTimer !== null) this.#options.clearTimeout(this.#verifyTimer);
+    this.#verifyTimer = null;
     for (const kind of [...this.#timers.keys()]) this.#disarm(kind);
     this.#unsubscribeEnvironment?.();
     this.#unsubscribeEnvironment = null;

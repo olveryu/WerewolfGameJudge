@@ -89,6 +89,7 @@ export type ReadyLinkSnapshot<TState extends BaseGameState<string>> = Extract<
 >;
 
 export interface DispatchOptions {
+  readonly taskId?: string;
   readonly controlledSeat: number | null;
   /** Chinese label used in logs and failure messages. */
   readonly label: string;

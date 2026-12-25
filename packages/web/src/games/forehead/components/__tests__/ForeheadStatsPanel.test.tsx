@@ -69,8 +69,8 @@ it('derives the total, the average and the win rate from the recorded counts', (
   expect(valueOf('胜率')).toContain('33.3%');
   expect(valueOf('提问')).toContain('5次');
   expect(valueOf('猜错')).toContain('2次');
-  expect(valueOf('累计 🍅')).toContain('7个');
-  expect(valueOf('平均每局 🍅')).toContain('2.3个／局');
+  expect(valueOf('累计罚签')).toContain('7枚');
+  expect(valueOf('平均每局罚签')).toContain('2.3枚／局');
 });
 
 it('leaves the game count to a profile that already shows it', () => {
@@ -97,19 +97,25 @@ describe('a match-history seat', () => {
       'the winner',
       'win',
       { penalty: 3, rank: 1, solved: 1, wins: 1, asks: 2, mistakes: 1 },
-      ['第 1 名', '累计 3 🍅', '提问 2 次', '猜错 1 次'],
+      ['第 1 名', '累计 3 枚罚签', '提问 2 次', '猜错 1 次'],
     ],
     [
       'a win that cost nothing',
       'win',
       { penalty: 0, rank: 1, solved: 1, wins: 1, asks: 0, mistakes: 0 },
-      ['第 1 名', '累计 0 🍅', '提问 0 次', '猜错 0 次'],
+      ['第 1 名', '累计 0 枚罚签', '提问 0 次', '猜错 0 次'],
     ],
     [
       'a player the host removed, without a rank or an outcome',
       null,
       { penalty: 1, exited: 1, solved: 0, wins: 0, asks: 0, mistakes: 1 },
-      ['已退出', '累计 1 🍅', '提问 0 次', '猜错 1 次'],
+      ['已退出', '累计 1 枚罚签', '提问 0 次', '猜错 1 次'],
+    ],
+    [
+      'a player who gave up, in a record of the earlier rules',
+      null,
+      { penalty: 2, surrendered: 1, solved: 0, wins: 0, asks: 2, mistakes: 0 },
+      ['已认输', '累计 2 枚罚签', '提问 2 次', '猜错 0 次'],
     ],
   ] as const)(
     'shows the card, how it finished and what it cost: %s',

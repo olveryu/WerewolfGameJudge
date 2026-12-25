@@ -32,6 +32,12 @@ const ROSTER_TITLE = '本轮玩家';
 const ARTIST_GROUP_TITLE = '画手';
 /** Stages without hand-ins (dealing words, reveal) keep the room's waiting wording. */
 const IDLE_LABEL = '等待';
+const HAND_IN_ART = {
+  wordSelect: 'cards',
+  drawing: 'paint',
+  writing: 'quill',
+  voting: 'ballot',
+} as const;
 
 /** Progress only, no phase word: the task heading names the phase. */
 function progressLabel(match: DrawbluffMatchView): string {
@@ -57,6 +63,7 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
     const total = groups.acting.length + groups.pending.length + groups.done.length;
     return {
       chipLabel: `名单 ${total} 人`,
+      illustrated: true,
       title: ROSTER_TITLE,
       sections: {
         kind: 'progress',
@@ -73,6 +80,8 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
   );
   return {
     chipLabel: `${labels.done} ${done}/${total}`,
+    illustrated: true,
+    progressArt: HAND_IN_ART[stage],
     settlementSeconds: input.remainingSeconds,
     title: ROSTER_TITLE,
     sections: {

@@ -7,7 +7,7 @@ import {
 import { type ComponentProps, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { GameRules } from '@/components/GameRules';
+import { GameRules, roomSettingsRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -61,10 +61,10 @@ export function ForeheadRoomScreen(props: ForeheadRoomScreenProps) {
 function ForeheadRoomContent(
   props: ForeheadRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useForeheadRoomState(props);
+  const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useForeheadRoomState({ ...props, readingInformation: information !== null });
   const { config, phase } = screen.state;
   const isLobby = phase.kind === 'lobby';
-  const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   return (
@@ -104,11 +104,17 @@ function ForeheadRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="猜猜我是谁玩法"
-            guide={<GameRules doc={FOREHEAD_RULES} placement="room" room={null} />}
+            gameTitle="猜猜我是谁"
+            playerCount={config.numberOfPlayers}
+            guide={
+              <GameRules
+                doc={FOREHEAD_RULES}
+                placement="room"
+                room={roomSettingsRules(createForeheadSummarySettings(config))}
+              />
+            }
             configuration={
               <>
-                <p>{`猜猜我是谁（${config.numberOfPlayers}人）`}</p>
                 <ForeheadThemes themes={config.themes} />
                 <RoomGameSettings settings={createForeheadSummarySettings(config)} />
               </>

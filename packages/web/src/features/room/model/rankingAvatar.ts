@@ -1,7 +1,7 @@
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
 import { getRoomOccupantAvatarSeed } from './RoomOccupant';
-import type { RoomSeatDataSource } from './RoomSeatDataSource';
+import type { RoomSeatDataSource, RoomSeatPlayer } from './RoomSeatDataSource';
 
 /** Avatar facts of the seated player, from the room roster. `RoomRanking` imports this type. */
 export interface RoomRankingAvatar {
@@ -18,6 +18,12 @@ export function toRankingAvatar(
   const { player } = source.getSeat(seat);
   if (player === null)
     throw new Error(`[FAIL-FAST] ranking(avatar:${game}): seat ${seat} has no player`);
-  // Same reading as the seat tile: no upload means the generated avatar.
+  return rankingAvatarForPlayer(player);
+}
+
+/** Use the same generated avatar seed in live rankings and exported rosters. */
+export function rankingAvatarForPlayer(
+  player: Pick<RoomSeatPlayer, 'occupant' | 'avatarUrl'>,
+): RoomRankingAvatar {
   return { seed: getRoomOccupantAvatarSeed(player.occupant), url: player.avatarUrl ?? null };
 }

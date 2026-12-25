@@ -200,10 +200,18 @@ describe('boot splash', () => {
     expect(shown()).toEqual({ stage: '进入首页', percent: '95%', value: '95' });
   });
 
-  it('rejects a malformed build asset list', async () => {
-    await expect(startSplash({ entry: ENTRY, files: [{ url: ENTRY, bytes: 1 }] })).rejects.toThrow(
+  it.each([
+    { entry: ENTRY, files: [{ url: ENTRY, bytes: 1 }] },
+    { entry: ENTRY, files: [{ ...ENTRY_FILE, decodedBytes: 0 }] },
+    { entry: VENDOR, files: [ENTRY_FILE] },
+  ])('offers recovery before rejecting invalid boot assets %#', async (assets) => {
+    await expect(startSplash(assets)).rejects.toThrow(
       '#boot-assets is not { entry, files: [{ url, bytes, decodedBytes }] }',
     );
+    expect(element('boot-splash').dataset.phase).toBe('failed');
+    expect(element('boot-hint').hidden).toBe(false);
+    expectRefreshKey('stage-primary', 'lg');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   describe('when a start-up script does not load', () => {

@@ -12,12 +12,9 @@ import './GalleryPlaybackControls.css';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
-import IconChevronBack from '~icons/ion/chevron-back';
-import IconChevronForward from '~icons/ion/chevron-forward';
-import IconPause from '~icons/ion/pause';
-import IconPlay from '~icons/ion/play';
 
 interface GalleryPlaybackControlsProps {
   /** 当前是否正在自动播放（决定播放/暂停按钮的图标与文案）。 */
@@ -68,7 +65,7 @@ export function GalleryPlaybackControls({
     <div className="gallery-playback-controls">
       <IconButton
         label={rewindLabel}
-        icon={<IconChevronBack aria-hidden />}
+        icon={<InkIcon name="back" />}
         submit={rewindKey}
         disabled={isFirst}
         data-testid={TESTIDS.galleryRewindButton}
@@ -80,7 +77,7 @@ export function GalleryPlaybackControls({
       ) : (
         <IconButton
           label={advanceLabel}
-          icon={<IconChevronForward aria-hidden />}
+          icon={<InkIcon name="next" />}
           submit={advanceKey}
           data-testid={advanceTestId}
         />
@@ -92,11 +89,7 @@ export function GalleryPlaybackControls({
           submit={togglePlayKey}
           data-testid={TESTIDS.galleryTogglePlayButton}
         >
-          {isPlaying ? (
-            <IconPause aria-hidden className="gallery-playback-toggle-icon" />
-          ) : (
-            <IconPlay aria-hidden className="gallery-playback-toggle-icon" />
-          )}
+          <InkIcon name={isPlaying ? 'pause' : 'play'} className="gallery-playback-toggle-icon" />
           {isPlaying ? pauseLabel : playLabel}
         </Button>
       )}

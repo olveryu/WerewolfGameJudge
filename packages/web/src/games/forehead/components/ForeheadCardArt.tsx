@@ -3,10 +3,10 @@ import './ForeheadCardArt.css';
 
 import { useState } from 'react';
 
-import { FOREHEAD_PENALTY_ART, getForeheadCardArt } from '@/games/forehead/model/cardArt';
+import { InkIcon } from '@/components/InkIcon';
+import { getForeheadCardArt } from '@/games/forehead/model/cardArt';
 import { platformEnvironment } from '@/platform/env/PlatformEnvironment';
 import { assetLog } from '@/utils/logger';
-import IconImageOutline from '~icons/ion/image-outline';
 
 export function ForeheadCardArt({
   cardId,
@@ -21,7 +21,7 @@ export function ForeheadCardArt({
     // Same box as the picture; the card stays playable by its word.
     return (
       <span className="forehead-card-art" data-missing aria-hidden="true">
-        <IconImageOutline />
+        <InkIcon name="picture" />
       </span>
     );
   }
@@ -45,17 +45,13 @@ export function ForeheadCardArt({
   );
 }
 
-/** A 🍅 count: the picture and the number to the eye, a full phrase to a screen reader. */
+/** The penalty seal and count share one spoken label. */
 export function ForeheadPenalty({ count }: { readonly count: number }) {
   return (
     <span className="forehead-penalty">
-      <img
-        className="forehead-penalty-mark"
-        src={FOREHEAD_PENALTY_ART}
-        alt=""
-        crossOrigin="anonymous"
-        draggable={false}
-      />
+      <span className="forehead-penalty-mark" aria-hidden>
+        罚
+      </span>
       <span aria-hidden="true">{count}</span>
       <span className="visually-hidden">{`累计惩罚 ${count} 次`}</span>
     </span>

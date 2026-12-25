@@ -4,20 +4,36 @@
   height: 100vh;
   height: 100dvh;
   background: var(--color-background);
+  background-image: var(--paper-texture);
+}
+
+.shard-exchange-gem {
+  width: min(28%, 5.75rem);
+  flex: none;
+  aspect-ratio: 1;
 }
 
 .shard-exchange-balance {
+  flex: none;
   display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
   align-items: center;
-  gap: var(--space-micro);
-  padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-pill);
-  background: var(--color-warning-a12);
-  color: var(--color-warning-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-semibold);
+  gap: calc(var(--space-small) + var(--space-tight));
+  min-block-size: 8.75rem;
+  padding: var(--space-small);
+  background: var(--color-text-inverse-a20);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.shard-exchange-balance strong {
+  display: block;
+  color: var(--color-pine);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
 }
 
 .shard-exchange-recovery {
@@ -45,24 +61,27 @@
 }
 
 .shard-exchange-scroll {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: var(--space-small);
   min-height: 0;
-  padding: var(--space-small) var(--space-screen-h)
+  padding: var(--space-medium) var(--space-screen-h)
     calc(var(--space-large) + env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.shard-exchange-scroll > * {
+.shard-exchange-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-micro);
   width: 100%;
   max-width: var(--size-max-content-width);
   margin-inline: auto;
 }
 
 .shard-exchange-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  column-gap: var(--space-medium);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -70,58 +89,71 @@
 
 .shard-cell {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-micro);
+  gap: var(--space-medium);
   min-width: 0;
-  padding: var(--space-small) var(--space-tight);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
+  padding: var(--space-medium) var(--space-tight);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 
-.shard-cell[data-owned='true'] {
-  box-shadow: var(--surface-panel-shadow);
+.shard-cell-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 5em;
+  min-width: 0;
+  gap: var(--space-tight);
+  overflow-wrap: anywhere;
 }
 
-.shard-cell-dot {
+.shard-cell-price {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--color-warning-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.shard-cell-price img {
+  width: var(--size-icon-sm);
+  aspect-ratio: 1;
+}
+
+.shard-cell-rarity {
   align-self: flex-start;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-round);
+  color: var(--rarity-color);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
 }
 
 /* Positioned, so it paints over a still's artwork drawn past the preview's edge (a flair's bleed). */
 .shard-cell-name {
+  font-family: var(--font-family-print);
   position: relative;
   max-width: 100%;
-  overflow: hidden;
   color: var(--color-text);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-semibold);
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  overflow-wrap: anywhere;
 }
 
 .shard-cell-owned {
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: var(--space-micro);
-  color: var(--color-success);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
-}
-
-.shard-cell-exchange-icon {
-  color: var(--_press-warning-ink, var(--color-warning));
+  color: var(--color-seal);
+  padding-inline: var(--space-tight);
+  border: var(--border-width) solid currentColor;
+  rotate: -3deg;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .shard-cell-deficit {
-  /* How many more shards it takes is a balance fact, not an error. */
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+  color: var(--color-seal);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }

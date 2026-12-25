@@ -1,6 +1,5 @@
 /**
- * The HUD's team counts (the stage `context` slot): per team a one-character name and the
- * interception and miscommunication meters. The viewer's team is outlined, not labelled.
+ * Compact scores for both teams. The spoken labels include the limit and viewer's team.
  */
 
 import {
@@ -10,31 +9,25 @@ import {
   type DecryptoTeam,
 } from '@game-judge/game-engine/games/decrypto/public';
 
-import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
+import { JournalFlag } from '@/features/room/components/JournalFlag';
 
-const SHORT_TEAM_NAMES = { blue: '蓝', purple: '紫' } as const satisfies Record<
-  DecryptoTeam,
-  string
->;
+import { DECRYPTO_TEAM_NAMES, DECRYPTO_TEAM_TONES } from '../model/decryptoTask';
 
-const METER_NAMES = { intercept: '拦', miscommunication: '误' } as const;
-
-/** 「拦 ▢▢」: the name and DECRYPTO_MARK_LIMIT squares, `count` of them scored. */
 export function DecryptoMeter({
   kind,
   count,
+  compact = false,
 }: {
   readonly kind: 'intercept' | 'miscommunication';
   readonly count: number;
+  readonly compact?: boolean;
 }) {
   if (count < 0 || count > DECRYPTO_MARK_LIMIT)
     throw new Error(`[FAIL-FAST] Decrypto ${kind} count ${count} outside 0–${DECRYPTO_MARK_LIMIT}`);
   return (
     <span className="decrypto-meter" data-kind={kind} aria-hidden>
-      <span className="decrypto-meter-name">{METER_NAMES[kind]}</span>
-      {Array.from({ length: DECRYPTO_MARK_LIMIT }, (_, index) => (
-        <span className="decrypto-meter-cell" key={index} data-on={index < count || undefined} />
-      ))}
+      {kind === 'intercept' ? (compact ? '拦' : '拦截 ') : compact ? '误' : '误解 '}
+      {count}
     </span>
   );
 }
@@ -74,10 +67,11 @@ export function DecryptoHudTeams({
           aria-label={decryptoTeamCountsLabel(game, team, myTeam)}
         >
           <span className="decrypto-hud-team-name" aria-hidden>
-            {SHORT_TEAM_NAMES[team]}
+            <JournalFlag tone={DECRYPTO_TEAM_TONES[team]} />
+            {DECRYPTO_TEAM_NAMES[team]}
           </span>
-          <DecryptoMeter kind="intercept" count={game.interceptions[team]} />
-          <DecryptoMeter kind="miscommunication" count={game.miscommunications[team]} />
+          <DecryptoMeter compact kind="intercept" count={game.interceptions[team]} />
+          <DecryptoMeter compact kind="miscommunication" count={game.miscommunications[team]} />
         </span>
       ))}
     </span>

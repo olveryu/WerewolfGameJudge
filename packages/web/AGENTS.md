@@ -2,9 +2,34 @@
 
 Use `modern-web-guidance` for browser-platform work. Start with [design conventions](../../docs/DESIGN.md) and the nearest comparable production screen. `@/` maps to `src/`.
 
+## Visual approval
+
+Browser acceptance, Docker comparisons, baseline updates and CI fixes do not authorize design changes.
+Preserve approved fonts, colors, artwork, layout and interactions. Diagnose differences first: for
+example, wait for the approved font before measuring text instead of switching to a system font.
+If a fix would change an approved decision, show the evidence and proposed change, then wait for
+explicit approval. Do not weaken checks or accept an unintended change into the baselines.
+
+Finish the whole UI batch, then run the nonvisual checks. If more edits are planned, defer visual checks.
+List the pending steps and wait for explicit approval for each, in order:
+
+1. Inspect ordinary play and populated secondary views first. Leave narrow, compact, landscape and 200% text adaptations for the final viewport pass.
+   Judge the content against the approved design, including open folds, not just component use.
+   Compare actual text and guide widths to the parent content box (excluding padding and scrollbars).
+   Check for collapsed columns, clipped lines and horizontal overflow in sheets, tabs and subpages.
+   Resolve defects and recheck the affected views before comparison.
+2. Compare screenshots in Docker. Review expected, actual and diff images. Separate intended
+   changes from regressions; fix regressions instead of accepting them.
+3. Present the intended differences for design sign-off. Only after explicit baseline approval
+   update baselines locally or through CI. Never regenerate just to make a test pass.
+
+Approval for one step does not authorize the others. Report deferred steps as not run.
+Once authorized, follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate).
+
 ## Choose the viewport
 
-- Design player screens at **390px** in phone browsers and the mini-program web-view. Verify representative screenshots and live resizing under the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate).
+- Design and present player screens first at **390px portrait with default text** in phone browsers and the mini-program web-view. Do not let compact constraints drive this layout (for example, keep illustrations and labels). After approval, check 320px, other viewports and live resizing.
+- Give query containers space from their parent, not their contents. Follow [query container sizing](../../docs/DESIGN.md#query-container-sizing), especially for centered Flex and Grid children.
 - Window classes come only from `theme/windowClass.ts`: width 600 and 840 (Material 3 window classes), compact height 480. Stylelint `media-feature-name-value-allowed-list` rejects any other viewport `width`/`height` media value unless that stylesheet registers it in `stylelint.config.mjs` `WINDOW_MEDIA_THRESHOLDS`; ESLint lets only `theme/windowClass.ts` read the viewport (script uses `useViewportWidth`, `readWindowSize`, `getVisualViewport`). Script thresholds and container query values are not linted: name them beside their reason.
 - Use a scrolling column, the shared seat board or `RoomTaskFrame`. Only seats and canvas tasks split, according to their available box (`useRoomArrangement`, stylesheets read `data-arrangement`; [DESIGN.md](../../docs/DESIGN.md) Room arrangement). Games supply slots, not device or orientation checks. Inside a dialog, only `ChoiceDialogBody` sets its choice cards beside their context, in a compact-height window. Do not shrink controls or type to fit a window.
 - Admin supports mobile and desktop. Use the admin checks below, not the player width rule.
@@ -31,11 +56,16 @@ Read the [room shell](../../docs/room-shell-contract.md) and [action zone](../..
 6. Apply `applyAudioPlaybackLock` once at the host-management factory exit. Disable non-exempt actions with the shared reason and remove their press handlers. Do not set playback state from UI.
 7. Supply `RoomReviewContribution` through `defineClientGameModule`. Build `RoomReviewDocument` from shared blocks. Use `buildRequiredReviewButton` for every viewer in ended phases and werewolf day. Only `useRoomReview` renders, captures and shares.
 
-Compare existing HUD and ended screens before redesigning either. Extract shared presentation instead of copying CSS. Verify gameplay and results, ranking, self/player labels, rewards, review, restart and narrow layout.
+Before [mockups](../../docs/DESIGN.md#reuse-in-game-mockups) or implementation, compare similar games and map each surface to its shared owner, a proposed extension or a game-only need.
+Reuse shared structure and interactions. Extend the owner for matching behaviour (for example, use the illustrated roster in `RoomStageHud`); do not copy JSX or CSS or add game switches.
+Keep viewer permissions, rules and game-specific data mapping local. Extract only the common part; a staged reveal need not accept a settled report.
+List affected consumers of shared changes for batch verification, including gameplay, rankings, self labels, rewards, review, restart and narrow layout.
 For werewolf use the real board harness with `recordAlerts` and one mapped test per preset. Play elections through engine commands and follow [reviewed text](../../AGENTS.md#reviewed-text) for `werewolf-sheriff`.
 
 ## Components and CSS
 
+- Follow [Player art direction](../../docs/DESIGN.md#player-art-direction) for every player page, game and role. Use the shared header, rules, configuration and reading marks; check nested and empty states, not just the entry screen.
+- Choose the [illustration role](../../docs/DESIGN.md#three-illustration-roles) before adding artwork. Check [screen coverage](../../docs/DESIGN.md#screen-coverage) against actual content and controls, not a sample's inventory or player count.
 - Make primary text and control labels sufficient. Add supporting text only for essential rules, state, consequences, errors or accessibility. Render untrusted text through React escaping.
 - Use shared keys (`Button`, `ButtonLink`, `IconButton`, `Pressable`, `Chip`, `OptionRow`, `ChoiceCard`), `Disclosure`, shared fields and `Select`. Do not recreate controls with native elements or ARIA roles. Keep page-writing dependencies behind `PACKAGE_ADAPTERS` in `eslint.config.mjs`.
 - Use plain CSS, `theme/tokens.css` and `theme/colors.ts`. Choose purpose tokens for corners, layers and durations; use `theme/motion.ts` for script timing. Keep colour feedback and opt movement in under `prefers-reduced-motion: no-preference`.
@@ -66,5 +96,5 @@ For werewolf use the real board harness with `recordAlerts` and one mapped test 
 - Open detail rows from non-control cells or focused Enter/Space. Keep controls independent and rows without details inert.
 - Use shared components, compact density and layout-only `admin.css`. Do not add `--admin-*` tokens. Use fluid action tracks, full-width narrow actions, wrapping labels and 44px touch targets. Only tables scroll horizontally inside their containers.
 - Separate word inventory summaries from submission cards. Filter by category with localized sorting and active counts including zero. Show accessible lifecycle status beside room codes (green active, red otherwise).
-- For admin visual changes run `corepack pnpm --filter @game-judge/web run dev:admin-mock` and inspect affected mobile and desktop widths. This does not replace tests.
-- Run targeted web tests and typecheck, plus relevant build and style checks. For visible changes follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate).
+- For admin visual changes, after browser approval run `corepack pnpm --filter @game-judge/web run dev:admin-mock` and inspect affected mobile and desktop widths. This does not replace tests.
+- Run targeted web tests and typecheck, plus relevant build and style checks. For visible changes follow [visual approval](#visual-approval).

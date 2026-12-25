@@ -25,6 +25,9 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import forest from '@/assets/game-art/werewolf.webp';
+import sheriffBadge from '@/assets/journal/sheriff.svg';
+import sunset from '@/assets/journal/sunset.webp';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import type {
   ReviewBlock,
@@ -38,14 +41,15 @@ import type {
 import { createSheriffElectionPresentationFromSection } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { DEATH_REASON_LABELS } from '@/games/werewolf/room/NightReview.helpers';
 
-const KICKER = '🌙 第一夜 · 夜报';
+import { getRolePortrait } from '../assets/roleAvatars';
+import { nightStepArt } from '../nightStepArt';
+
+const KICKER = '第一夜 · 夜报';
 const FOOTER = '仅供裁判及观战者参考 · 本夜报由对局记录自动生成';
 const TIMELINE_TITLE = '第一夜';
 const SHERIFF_TITLE = '警长竞选';
 const IDENTITIES_TITLE = '全员身份';
 const PEACEFUL_HEADLINE = '昨夜平安夜';
-const ROSTER_ALIVE = '存活';
-const ROSTER_OUT = '已出局';
 const DEATH_CAUSE_SUFFIX = '出局';
 
 type TextInline = Extract<ReviewInline, { readonly kind: 'text' }>;
@@ -143,23 +147,81 @@ function deathsSentence(
   return inlines;
 }
 
+function spectatorTitle(lines: WerewolfNightReview['lines'], index: number): string | null {
+  const line = lines[index];
+  if (!line) throw new Error(`[FAIL-FAST] Missing night review line ${index}`);
+  if (line.stepId === 'wolfKill') return '狼人 · 袭击';
+  if (line.kind === 'explanation') return null;
+  switch (line.stepId) {
+    case 'witchAction': {
+      // Both reviewWhenUnused actions are emitted per actor in declaration order, even on skip.
+      const sameActor = (other: (typeof lines)[number] | undefined) =>
+        other?.kind === 'action' && other.stepId === line.stepId && other.seat === line.seat;
+      const hasPrevious = sameActor(lines[index - 1]);
+      if (hasPrevious === sameActor(lines[index + 1])) {
+        throw new Error(`[FAIL-FAST] Expected paired witch actions for seat ${line.seat}`);
+      }
+      return `${line.subject} · ${hasPrevious ? '毒药' : '解药'}`;
+    }
+    case 'hunterConfirm':
+      return `${line.subject} · 技能状态`;
+    case 'seerCheck':
+      return `${line.subject} · 查验`;
+    default:
+      return line.subject;
+  }
+}
+
 /** The night as sentences: bottom cards, every engine line in order, then who is out. */
-function nightSentences(
+function nightSteps(
   review: WerewolfNightReview,
   identities: IdentityIndex,
-): readonly (readonly TextInline[])[] {
+  isSpectator: boolean,
+): readonly ReviewTimelineStep[] {
+  const sentence = (
+    line: readonly TextInline[],
+    drawing: ReviewTimelineStep['drawing'],
+  ): ReviewTimelineStep => ({ title: null, tone: 'neutral', drawing, lines: [line] });
   return [
-    ...(review.bottomCards.length === 0 ? [] : [bottomCardsSentence(review.bottomCards)]),
-    ...review.lines.map((line) =>
-      line.kind === 'explanation'
-        ? [plain(`${line.text}。`)]
-        : [
-            plain(`${formatSeat(line.seat)}${line.subject}`),
+    ...(review.bottomCards.length === 0
+      ? []
+      : [sentence(bottomCardsSentence(review.bottomCards), 'cards')]),
+    ...review.lines.map((line, index): ReviewTimelineStep => {
+      const drawing = line.stepId === null ? 'moon' : nightStepArt(line.stepId).drawing;
+      if (isSpectator) {
+        const words =
+          line.kind === 'explanation'
+            ? [plain(`${line.text}。`)]
+            : [
+                plain(`${formatSeat(line.seat)}${line.subject}`),
+                toned(line.phrase, factionTone(line.roleId)),
+                plain(`${line.result ?? ''}。`),
+              ];
+        return { ...sentence(words, drawing), title: spectatorTitle(review.lines, index) };
+      }
+      if (line.kind === 'explanation') {
+        const team = '狼队';
+        if (line.stepId === 'wolfKill' && line.text.startsWith(team)) {
+          return { ...sentence([plain(line.text.slice(team.length))], drawing), title: team };
+        }
+        return sentence([plain(`${line.text}。`)], drawing);
+      }
+      return {
+        ...sentence(
+          [
             toned(line.phrase, factionTone(line.roleId)),
-            plain(`${line.result ?? ''}。`),
+            ...(line.result === null ? [] : [plain(line.result)]),
           ],
-    ),
-    deathsSentence(review.deaths, identities),
+          drawing,
+        ),
+        title: `${formatSeat(line.seat)}${line.subject}`,
+      };
+    }),
+    {
+      ...sentence(deathsSentence(review.deaths, identities), 'seal'),
+      title: isSpectator ? '天亮 · 结算' : '天亮',
+      ...(isSpectator ? {} : { illustration: sunset }),
+    },
   ];
 }
 
@@ -168,88 +230,115 @@ function nightSentences(
  * status-only (no seats, no counts, for anyone); an open vote shows
  * submission counts only, never a ballot.
  *
- * This is a mechanical translator over the presentation projection: it
- * branches only on the projection row kind and its semantic flags, never
- * on an election phase, result, or seat set. Which rows exist, in which
- * order, and who is marked winner is decided once in the projection;
- * this function only turns a row into the timeline's vocabulary (seat
- * medals, the [当选] tag, tones).
+ * The engine decides the outcome. For a tied runoff combine the phase
+ * note and result, summarising only the already public rounds.
  */
 function sheriffSteps(section: NightReviewSheriffSection): readonly ReviewTimelineStep[] {
-  return createSheriffElectionPresentationFromSection(section).rows.flatMap(
-    (row): readonly ReviewTimelineStep[] => {
-      switch (row.kind) {
-        case 'phase':
-          return [{ title: row.title, tone: 'neutral', lines: [[plain(row.description)]] }];
-        case 'result': {
-          if (row.resultKind === 'elected') {
-            if (row.sheriffSeat === null || row.bannerSubtitle === null) {
-              throw new Error(
-                '[FAIL-FAST] Sheriff election presentation has an elected result without a sheriff or an elected line',
-              );
-            }
-            return [
-              {
-                title: row.timelineTitle,
-                tone: 'highlight',
-                lines: [[seatInline(row.sheriffSeat, 'highlight'), plain(row.bannerSubtitle)]],
-              },
-            ];
-          }
-          if (row.noSheriffText === null) {
-            throw new Error(
-              '[FAIL-FAST] Sheriff election presentation has a no-sheriff result without a reason',
-            );
-          }
-          return [{ title: row.timelineTitle, tone: 'muted', lines: [[plain(row.noSheriffText)]] }];
-        }
-        case 'registration': {
-          const lines: (readonly ReviewInline[])[] = [
-            row.seats.length === 0
-              ? [plain('无')]
-              : row.seats.map(({ seat, isWithdrawn }) =>
-                  seatInline(seat, isWithdrawn ? 'muted' : 'neutral'),
-                ),
-          ];
-          if (row.withdrawnNote !== null) lines.push([plain(row.withdrawnNote)]);
-          return [{ title: '上警', tone: 'neutral', lines }];
-        }
-        case 'candidates':
+  const { rows } = createSheriffElectionPresentationFromSection(section);
+  const tiedRunoff =
+    section.kind === 'completed' &&
+    section.result.kind === 'noSheriff' &&
+    section.result.reason === 'runoffTie';
+  return rows.flatMap((row): readonly ReviewTimelineStep[] => {
+    switch (row.kind) {
+      case 'phase':
+        if (tiedRunoff) {
+          const scores = rows
+            .filter((item) => item.kind === 'round')
+            .map((round) => {
+              const label = round.key === 'first' ? '首轮' : '平票投票';
+              return `${label} ${round.candidates.map(({ votes }) => votes).join(' : ')}`;
+            });
           return [
             {
-              title: row.label,
-              tone: 'neutral',
-              lines: [row.seats.map((seat) => seatInline(seat, 'neutral'))],
+              title: '两轮平票 · 无警长',
+              tone: 'muted',
+              illustration: sheriffBadge,
+              lines: [[plain(scores.join('　／　'))]],
+              note: row.description,
             },
           ];
-        case 'speaking':
-          return [{ title: '发言顺序', tone: 'neutral', lines: [[plain(row.text)]] }];
-        case 'voteProgress': {
-          const lines: (readonly ReviewInline[])[] = [[plain(row.text)]];
-          if (row.pendingSeats.length > 0) {
-            lines.push([plain(formatPendingSeats('未投票', row.pendingSeats))]);
-          }
-          return [{ title: '投票进度', tone: 'neutral', lines }];
         }
-        case 'round': {
-          const lines: (readonly ReviewInline[])[] = row.candidates.map((candidate) => [
-            seatInline(candidate.seat, candidate.isWinner ? 'highlight' : 'neutral'),
-            plain(`${candidate.votes} 票${candidate.voterSeats.length > 0 ? '：' : ''}`),
-            ...candidate.voterSeats.map((seat) => seatInline(seat, 'neutral')),
-            ...(candidate.isWinner ? [tagInline('当选', 'highlight')] : []),
-          ]);
-          if (row.abstainingSeats.length > 0) {
-            lines.push([
-              plain('弃票：'),
-              ...row.abstainingSeats.map((seat) => seatInline(seat, 'muted')),
-            ]);
+        return [{ title: row.title, tone: 'neutral', lines: [[plain(row.description)]] }];
+      case 'result': {
+        if (tiedRunoff) return [];
+        if (row.resultKind === 'elected') {
+          if (row.sheriffSeat === null || row.bannerSubtitle === null) {
+            throw new Error(
+              '[FAIL-FAST] Sheriff election presentation has an elected result without a sheriff or an elected line',
+            );
           }
-          if (row.isEmpty) lines.push([plain('无投票人')]);
-          return [{ title: row.title, tone: 'neutral', lines }];
+          return [
+            {
+              title: row.timelineTitle,
+              tone: 'highlight',
+              lines: [[seatInline(row.sheriffSeat, 'highlight'), plain(row.bannerSubtitle)]],
+            },
+          ];
         }
+        if (row.noSheriffText === null) {
+          throw new Error(
+            '[FAIL-FAST] Sheriff election presentation has a no-sheriff result without a reason',
+          );
+        }
+        return [{ title: row.timelineTitle, tone: 'muted', lines: [[plain(row.noSheriffText)]] }];
       }
-    },
-  );
+      case 'registration': {
+        const lines: (readonly ReviewInline[])[] = [
+          row.seats.length === 0
+            ? [plain('无')]
+            : row.seats.map(({ seat, isWithdrawn }) =>
+                seatInline(seat, isWithdrawn ? 'muted' : 'neutral'),
+              ),
+        ];
+        if (row.withdrawnNote !== null) lines.push([plain(row.withdrawnNote)]);
+        return [{ title: '上警', drawing: 'speech', tone: 'neutral', lines }];
+      }
+      case 'candidates':
+        return [
+          {
+            title: row.label,
+            tone: 'neutral',
+            lines: [row.seats.map((seat) => seatInline(seat, 'neutral'))],
+          },
+        ];
+      case 'speaking':
+        return [
+          { title: '发言顺序', drawing: 'speech', tone: 'neutral', lines: [[plain(row.text)]] },
+        ];
+      case 'voteProgress': {
+        const lines: (readonly ReviewInline[])[] = [[plain(row.text)]];
+        if (row.pendingSeats.length > 0) {
+          lines.push([plain(formatPendingSeats('未投票', row.pendingSeats))]);
+        }
+        return [{ title: '投票进度', tone: 'neutral', lines }];
+      }
+      case 'round': {
+        const lines: (readonly ReviewInline[])[] = row.candidates.map((candidate) => [
+          seatInline(candidate.seat, candidate.isWinner ? 'highlight' : 'neutral'),
+          plain(`${candidate.votes} 票${candidate.voterSeats.length > 0 ? '：' : ''}`),
+          ...candidate.voterSeats.map((seat) => seatInline(seat, 'neutral')),
+          ...(candidate.isWinner ? [tagInline('当选', 'highlight')] : []),
+        ]);
+        if (row.abstainingSeats.length > 0) {
+          lines.push([
+            plain('弃票：'),
+            ...row.abstainingSeats.map((seat) => seatInline(seat, 'muted')),
+          ]);
+        }
+        if (row.isEmpty) lines.push([plain('无投票人')]);
+        return [
+          {
+            title: row.title,
+            drawing: 'ballot',
+            tone: 'neutral',
+            lines,
+            counts: row.candidates.map((candidate) => candidate.votes),
+          },
+        ];
+      }
+    }
+  });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -260,6 +349,7 @@ function heroBlock(review: WerewolfNightReview, identities: IdentityIndex): Revi
   if (review.deaths.length === 0) {
     return {
       kind: 'hero',
+      illustration: forest,
       headline: [{ kind: 'text', text: PEACEFUL_HEADLINE }],
       tone: 'neutral',
       stamps: [],
@@ -283,6 +373,7 @@ function heroBlock(review: WerewolfNightReview, identities: IdentityIndex): Revi
   });
   return {
     kind: 'hero',
+    illustration: forest,
     headline: [
       { kind: 'text', text: '昨夜 ' },
       { kind: 'figure', text: String(review.deaths.length), tone: 'out' },
@@ -294,20 +385,19 @@ function heroBlock(review: WerewolfNightReview, identities: IdentityIndex): Revi
   };
 }
 
-function rosterRows(review: WerewolfNightReview): readonly ReviewRosterRow[] {
-  const reasonBySeat = new Map<number, DeathReason | null>(
-    review.deaths.map((death) => [death.seat, death.reason]),
-  );
+function rosterRows(
+  review: WerewolfNightReview,
+  nameForSeat: (seat: number) => string | null,
+): readonly ReviewRosterRow[] {
   return review.identities.map((entry) => {
     const isOut = !entry.isAlive;
-    // A seat out with no recorded reason reads 已出局, never a bare 出局.
-    const reason = reasonBySeat.get(entry.seat) ?? null;
     return {
       seat: entry.seat,
       seatTone: isOut ? 'out' : medalTone(entry.roleId),
-      name: null,
+      name: nameForSeat(entry.seat),
+      ...(entry.roleId === null ? {} : { portrait: getRolePortrait(entry.roleId) }),
       role: identityRoleText(entry),
-      status: !isOut ? ROSTER_ALIVE : reason === null ? ROSTER_OUT : deathCause(reason),
+      status: '',
       statusTone: isOut ? 'out' : 'muted',
       isOut,
     };
@@ -315,38 +405,47 @@ function rosterRows(review: WerewolfNightReview): readonly ReviewRosterRow[] {
 }
 
 export function toWerewolfReviewDocument(input: {
+  readonly isSpectator?: boolean;
+  readonly nameForSeat: (seat: number) => string | null;
   readonly review: WerewolfNightReview;
   readonly roomCode: string;
   readonly gameSequence: GameState['gameSequence'];
 }): RoomReviewDocument {
-  const { review, roomCode, gameSequence } = input;
+  const { review, roomCode, gameSequence, isSpectator = false } = input;
+  const section = (title: string, ordinal: string): ReviewBlock => ({
+    kind: 'section',
+    title,
+    ...(isSpectator ? {} : { ordinal }),
+  });
   const identities: IdentityIndex = new Map(review.identities.map((entry) => [entry.seat, entry]));
   const blocks: ReviewBlock[] = [
     heroBlock(review, identities),
-    { kind: 'section', title: TIMELINE_TITLE },
+    section(TIMELINE_TITLE, '壹'),
     {
       kind: 'timeline',
-      steps: nightSentences(review, identities).map((sentence) => ({
-        title: null,
-        tone: 'neutral',
-        lines: [sentence],
-      })),
+      steps: nightSteps(review, identities, isSpectator),
     },
   ];
   if (review.sheriff !== undefined) {
-    blocks.push(
-      { kind: 'section', title: SHERIFF_TITLE },
-      { kind: 'timeline', steps: sheriffSteps(review.sheriff) },
-    );
+    blocks.push(section(SHERIFF_TITLE, '贰'), {
+      kind: 'timeline',
+      steps: sheriffSteps(review.sheriff),
+    });
   }
-  blocks.push(
-    { kind: 'divider' },
-    { kind: 'section', title: IDENTITIES_TITLE },
-    { kind: 'roster', columns: 2, rows: rosterRows(review) },
-  );
+  blocks.push({ kind: 'divider' }, section(IDENTITIES_TITLE, review.sheriff ? '叁' : '贰'), {
+    kind: 'roster',
+    columns: 2,
+    rows: rosterRows(review, isSpectator ? () => null : input.nameForSeat),
+  });
   return {
+    presentation: 'journal',
     roundKey: `game-${gameSequence}`,
     kicker: KICKER,
+    nightReport: {
+      layout: isSpectator ? 'spectator' : 'compact',
+      room: `房间 ${roomCode}\u3000/\u3000第 ${gameSequence + 1} 局`,
+      table: `狼人杀 · ${review.identities.length} 人`,
+    },
     fileStem: `werewolf-${roomCode}-${gameSequence + 1}`,
     footer: FOOTER,
     pages: [{ key: 'night-1', label: null, blocks }],

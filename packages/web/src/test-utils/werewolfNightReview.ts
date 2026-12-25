@@ -7,6 +7,10 @@
 
 import type { GameState, RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  projectWerewolfStateForUser,
+  type WerewolfView,
+} from '@game-judge/game-engine/games/werewolf/public';
 import { STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 
 import { playBoardNight } from '@/games/werewolf/room/__tests__/harness/engineNight';
@@ -38,15 +42,17 @@ export function makeSettledNightState(overrides: Partial<GameState> = {}): GameS
   };
 }
 
-export const WEREWOLF_REVIEW_ROUNDS: ReviewTestRounds<GameState> = {
-  lobby: () => buildWerewolfTestState(),
+export const WEREWOLF_REVIEW_ROUNDS: ReviewTestRounds<WerewolfView> = {
+  lobby: () => projectWerewolfStateForUser(buildWerewolfTestState(), 'host'),
   // A closed round the host walked through: night info read and a seat granted, so the host
   // reads the review (werewolfReview's host gate).
-  ended: () =>
-    makeSettledNightState({
+  ended: () => {
+    const state = makeSettledNightState({
       status: GameStatus.Ended,
       lastNightInfoConfirmed: true,
       nightReviewAllowedSeats: [1],
-    }),
+    });
+    return projectWerewolfStateForUser(state, state.hostUserId);
+  },
   nextRound: (ended) => ({ ...ended, gameSequence: ended.gameSequence + 1 }),
 };

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { formatRoomGameTitle } from '@/features/room/model/RoomGameSetting';
 
 export type RoomInformation = 'guide' | 'configuration' | null;
 
@@ -11,13 +12,16 @@ export type RoomInformation = 'guide' | 'configuration' | null;
  */
 export function RoomInformationDialog({
   information,
-  guideTitle,
+  gameTitle,
+  playerCount,
   guide,
   configuration,
   onClose,
 }: {
   readonly information: RoomInformation;
-  readonly guideTitle: string;
+  readonly gameTitle: string;
+  /** Null for a tool without a configured table size. */
+  readonly playerCount: number | null;
   readonly guide: ReactNode;
   readonly configuration: ReactNode;
   readonly onClose: () => void;
@@ -27,15 +31,19 @@ export function RoomInformationDialog({
   const isGuide = shown.content === 'guide';
   return (
     <PanelDialog
-      height="expandable"
+      height={isGuide ? 'expandable' : 'fit'}
+      pageTitle={isGuide}
       unsavedChanges={null}
       open={shown.open}
       onExitComplete={shown.onExitComplete}
-      title={isGuide ? guideTitle : '本局配置'}
+      title={isGuide ? `${gameTitle}玩法` : '本局配置'}
+      subtitle={
+        !isGuide && playerCount !== null ? formatRoomGameTitle(gameTitle, playerCount) : undefined
+      }
       onClose={onClose}
       footer={null}
     >
-      {isGuide ? guide : configuration}
+      {isGuide ? guide : <div className="ink-card">{configuration}</div>}
     </PanelDialog>
   );
 }

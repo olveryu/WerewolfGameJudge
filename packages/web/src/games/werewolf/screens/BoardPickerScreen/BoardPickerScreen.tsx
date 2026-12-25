@@ -20,7 +20,10 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Disclosure } from '@/components/Disclosure';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
+import { PanelHeaderActions } from '@/components/PanelDialog';
 import { PickerSheet } from '@/components/PickerSheet';
+import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
@@ -28,11 +31,6 @@ import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/Bo
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { TESTIDS } from '@/testids';
-import IconClose from '~icons/ion/close';
-import IconCreateOutline from '~icons/ion/create-outline';
-import IconFunnel from '~icons/ion/funnel';
-import IconFunnelOutline from '~icons/ion/funnel-outline';
-import IconSearch from '~icons/ion/search';
 
 import { BoardCard } from './BoardCard';
 import { useBoardPickerScreenState } from './useBoardPickerScreenState';
@@ -65,10 +63,10 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
       <span className="board-picker-filter-button">
         <IconButton
           label="筛选角色"
-          icon={
-            state.filterVisible ? <IconFunnel aria-hidden /> : <IconFunnelOutline aria-hidden />
-          }
-          active={filterCount > 0}
+          variant="plain"
+          active={state.filterVisible}
+          icon={<InkIcon name="filter" />}
+          aria-pressed={state.filterVisible}
           onClick={state.toggleFilter}
         />
         {filterCount > 0 && (
@@ -79,18 +77,19 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
       </span>
       <IconButton
         label="搜索"
-        icon={state.searchVisible ? <IconClose aria-hidden /> : <IconSearch aria-hidden />}
+        variant="plain"
+        icon={state.searchVisible ? <InkIcon name="close" /> : <InkIcon name="search" />}
         onClick={state.toggleSearch}
       />
     </>
   );
   return (
     <div
-      className={exitPath === null ? undefined : 'board-picker-page'}
+      className={exitPath === null ? 'panel-page-content' : 'board-picker-page'}
       data-testid={TESTIDS.boardPickerScreenRoot}
     >
       {exitPath === null ? (
-        <div className="encyclopedia-header-actions">{actions}</div>
+        <PanelHeaderActions>{actions}</PanelHeaderActions>
       ) : (
         <ScreenHeader title="选择板子" parentPath={exitPath}>
           {actions}
@@ -114,14 +113,19 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
           {CATEGORY_TAB_PAIRS.map((pair) => (
             <div key={pair[0]} className="board-picker-tab-pair">
               {pair.map((category) => (
-                <Chip
+                <Pressable
                   key={category}
-                  pressed={state.activeCategory === category}
+                  aria-pressed={state.activeCategory === category}
                   data-testid={TESTIDS.boardPickerCategoryTab(category)}
                   onClick={() => state.handleTabPress(category)}
                 >
-                  {TEMPLATE_CATEGORY_LABELS[category]} {state.categoryCounts.get(category) ?? 0}
-                </Chip>
+                  <span className="board-picker-index">
+                    {TEMPLATE_CATEGORY_LABELS[category]}{' '}
+                    <span className="board-picker-count">
+                      {state.categoryCounts.get(category) ?? 0}
+                    </span>
+                  </span>
+                </Pressable>
               ))}
             </div>
           ))}
@@ -131,6 +135,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
       <main className="board-picker-list">
         {state.sections.length === 0 ? (
           <div className="board-picker-empty">
+            <InkIcon name="papers" className="ink-empty-mark" />
             <p className="board-picker-empty-text">没有匹配的模板</p>
             <Button variant="ghost" onClick={state.handleClearSearch}>
               清除搜索
@@ -162,9 +167,8 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
 
       {onCustom !== null && (
         <footer className="board-picker-bottom">
-          <Button variant="soft" fullWidth onClick={onCustom}>
-            <IconCreateOutline aria-hidden />
-            从零开始自定义配置
+          <Button variant="secondary" fullWidth onClick={onCustom}>
+            <InkIcon name="pen" /> 从零开始自定义配置
           </Button>
         </footer>
       )}
@@ -222,7 +226,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
             );
           })}
         </div>
-        <p className="board-picker-filter-hint">部分角色不在预设板子中，可通过“自定义配置”添加</p>
+        <p className="ink-aside">部分角色不在预设板子中，可通过“自定义配置”添加</p>
       </PickerSheet>
 
       <RoleCardSimple {...roleCardProps} />

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import type { RoomShareModel } from '@/features/room/model/RoomShare';
@@ -18,7 +19,6 @@ import { captureElementPngBase64 } from '@/features/room/services/captureElement
 import { TESTIDS } from '@/testids';
 import { log } from '@/utils/logger';
 import { isMiniProgram } from '@/utils/miniProgram';
-import IconPaperPlaneOutline from '~icons/ion/paper-plane-outline';
 
 function ShareCard({ model }: { readonly model: RoomShareModel }) {
   // The card element as state (a callback ref), so the share key's callback reads no ref.
@@ -98,13 +98,13 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
 function ForwardGuide({ model }: { readonly model: RoomShareModel }) {
   return (
     <div className="room-share-card">
-      <IconPaperPlaneOutline className="room-share-guide-icon" aria-hidden />
+      <InkIcon name="share" className="room-share-guide-icon" />
       <p className="room-share-code">房间号 {model.roomCode}</p>
-      <ol className="room-share-guide">
+      <ol className="ink-steps" role="list">
         <li>点击右上角 ··· 按钮</li>
         <li>选择「转发给朋友」</li>
       </ol>
-      <p className="room-share-hint">好友打开直接进入房间 🎉</p>
+      <p className="room-share-hint">好友打开直接进入房间</p>
     </div>
   );
 }

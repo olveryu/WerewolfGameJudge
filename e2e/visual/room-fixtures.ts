@@ -3,25 +3,18 @@
  *
  * Dealing, word choice and night order are random in a real room, so a room screen is not
  * reproducible from the UI flow. Each fixture here plays a game through the real engine with
- * fixed seeds (the same builders the client unit tests use), and `serveRoomFixture` hands that
- * state to the page in place of the server's snapshot, over the room's own socket protocol
- * (Playwright `routeWebSocket`, the network-mocking route Playwright documents for this). The
- * room itself is created through the real flow, so the directory record, the signed-in user and
- * every other request stay real; only the room socket is answered from the fixture.
+ * fixed seeds (the same builders the client unit tests use). The visual socket serves the full
+ * engine state; the production client projects it for the signed-in viewer.
  */
-import type { Page, WebSocketRoute } from '@playwright/test';
-import { z } from 'zod';
 
 import type { AvalonState } from '../../packages/game-engine/src/games/avalon/public';
-import {
-  type DecryptoState,
-  type DecryptoTeam,
-  projectDecryptoStateForUser,
+import type {
+  DecryptoState,
+  DecryptoTeam,
 } from '../../packages/game-engine/src/games/decrypto/public';
 import {
   DRAWBLUFF_REASONS,
   type DrawbluffState,
-  projectDrawbluffStateForUser,
 } from '../../packages/game-engine/src/games/drawbluff/public';
 import {
   DEFAULT_DRAWGUESS_CONFIG,
@@ -30,9 +23,7 @@ import {
   type DrawGuessReaction,
 } from '../../packages/game-engine/src/games/drawguess/public';
 import type { SecrethitlerState } from '../../packages/game-engine/src/games/secrethitler/public';
-import { projectSpotmatchStateForUser } from '../../packages/game-engine/src/games/spotmatch/public';
 import {
-  projectToolboxStateForUser,
   type ToolboxConfig,
   toolboxEngine,
 } from '../../packages/game-engine/src/games/toolbox/public';
@@ -46,22 +37,12 @@ import {
   getWerewolfViewModel,
   PRESET_TEMPLATES,
   type RoleId,
+  sheriffCommand,
   werewolfEngine,
 } from '../../packages/game-engine/src/games/werewolf/public';
 import { createEngineDriver } from '../../packages/game-engine/src/platform/engine/__tests__/engineDriver';
 import type { BaseGameState } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
-import {
-  createRoomSnapshot,
-  type RoomSnapshot,
-} from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import { createSeededRng } from '../../packages/game-engine/src/platform/random';
-import {
-  createCommandDecidedFrame,
-  createCommandUnavailableFrame,
-  createSyncFrame,
-  createSyncSnapshotFrame,
-  parseClientFrame,
-} from '../../packages/game-engine/src/platform/realtime/protocol';
 import {
   botSeatOccupant,
   type RosterMap,
@@ -120,15 +101,11 @@ import {
 import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
 import { DECRYPTO_PAST_CLUE_DATA, type DecryptoPastClueGroup } from './decryptoPastClueData';
 
-/** The room identity a fixture was built for, rebound to the real room on the page. */
+/** The original identity used by the engine builder. */
 interface FixtureIdentity {
   readonly roomCode: string;
   readonly hostUserId: string;
-  /**
-   * The seated non-host the page plays, for a fixture viewed by a player who is not the host:
-   * serveRoomFixture maps it to the one seated non-host of the real room (the page's user, who
-   * joined another context's room and took a seat). Absent: the page's user is the host.
-   */
+  /** The fixture user to bind to the signed-in viewer, if different from the host. */
   readonly viewerUserId?: string;
 }
 
@@ -279,7 +256,11 @@ export function avalonVoteFixture(): RoomFixture {
   if (state.phase.kind !== 'vote' || state.phase.deadlineAt !== null) {
     throw new Error(`[FAIL-FAST] Avalon vote fixture found ${state.phase.kind}`);
   }
-  return { state, identity: AVALON_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state,
+    identity: AVALON_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /**
@@ -291,7 +272,11 @@ export function avalonQuestFixture(): RoomFixture {
   if (state.phase.kind !== 'quest' || state.phase.deadlineAt !== null) {
     throw new Error(`[FAIL-FAST] Avalon quest fixture found ${state.phase.kind}`);
   }
-  return { state, identity: AVALON_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state,
+    identity: AVALON_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** Avalon, five seats, just dealt: nobody has viewed a role yet (the host's view). */
@@ -305,7 +290,11 @@ export function werewolfTwelveSeatNightFixture(): RoomFixture {
   if (state.nightState?.slice.deadlineMs != null) {
     throw new Error('[FAIL-FAST] Werewolf fixture night step has a countdown');
   }
-  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state,
+    identity: WEREWOLF_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 function werewolfPresetRoles(presetName: string): readonly RoleId[] {
@@ -343,7 +332,11 @@ function werewolfSeerFixture(stage: 'choosing' | 'result'): RoomFixture {
   if (state.nightState.slice.deadlineMs != null) {
     throw new Error('[FAIL-FAST] Werewolf seer fixture has a countdown');
   }
-  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state,
+    identity: WEREWOLF_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** Werewolf 预女猎白, twelve seats: the host is the seer, choosing whom to check. */
@@ -373,7 +366,11 @@ export function werewolfAvengerViewingFixture(entrance: 'first' | 'review'): Roo
       'host views the avenger',
     );
   }
-  return { state: game.getGameState(), identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state: game.getGameState(),
+    identity: WEREWOLF_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** Fibking, four seats (the host and three bots), the word 山谷 dealt, nobody has viewed yet. */
@@ -449,7 +446,11 @@ export function werewolfWitchFixture(): RoomFixture {
   if (state.nightState?.slice.deadlineMs != null) {
     throw new Error('[FAIL-FAST] Werewolf witch fixture has a countdown');
   }
-  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state,
+    identity: WEREWOLF_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /**
@@ -515,7 +516,11 @@ export function werewolfEndedFixture(
     isAudioPlaying: false,
     pendingAudioEffects: [],
   };
-  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state,
+    identity: WEREWOLF_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /**
@@ -543,10 +548,17 @@ function finishWerewolfNarration(game: EngineGame): void {
 /** 2号 and 3号 run, the host closes registration and speeches: the first vote is open. */
 function openWerewolfSheriffFirstVote(game: EngineGame): void {
   for (const seat of [1, 2]) {
-    game.dispatchAsSeatOrThrow(seat, { type: 'werewolf.sheriff.register' }, `seat ${seat} runs`);
+    game.dispatchAsSeatOrThrow(
+      seat,
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.register' }),
+      `seat ${seat} runs`,
+    );
   }
   for (const title of ['end registration', 'end speeches']) {
-    game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, title);
+    game.dispatchAsHostOrThrow(
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.advance' }),
+      title,
+    );
     finishWerewolfNarration(game);
   }
   if (game.getGameState().sheriffElection?.phase !== 'firstVote') {
@@ -561,7 +573,11 @@ function openWerewolfSheriffFirstVote(game: EngineGame): void {
 export function werewolfSheriffVoteFixture(): RoomFixture {
   const game = werewolfSheriffDay();
   openWerewolfSheriffFirstVote(game);
-  return { state: game.getGameState(), identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state: game.getGameState(),
+    identity: WEREWOLF_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /**
@@ -582,7 +598,7 @@ export function werewolfSheriffEndedFixture(): RoomFixture {
   for (const [seat, targetSeat] of ballots) {
     game.dispatchAsSeatOrThrow(
       seat,
-      { type: 'werewolf.sheriff.vote', targetSeat },
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.vote', targetSeat }),
       `seat ${seat} votes`,
     );
   }
@@ -635,7 +651,11 @@ export function werewolfMaskedManSheriffDayFixture(): RoomFixture {
     { type: 'werewolf.lastNightInfo.confirm', gameSequence: game.getGameState().gameSequence },
     'publish last night',
   );
-  return { state: game.getGameState(), identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return {
+    state: game.getGameState(),
+    identity: WEREWOLF_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** The room code and host user id `buildSecrethitlerTestLobby` uses (see its source). */
@@ -656,11 +676,11 @@ function secrethitlerFixture(played: SecrethitlerState, actorSeat: number): Room
     throw new Error(`[FAIL-FAST] Secret Hitler fixture ${played.phase.kind} has a countdown`);
   }
   const state: SecrethitlerState = { ...played, isAudioPlaying: false, pendingAudioEffects: [] };
-  if (actorSeat === SECRETHITLER_HOST_SEAT) {
-    return { state, identity: SECRETHITLER_IDENTITY, countdownCaptureAtMs: null };
-  }
   return {
-    state: seatHostAt(state, SECRETHITLER_HOST_SEAT, actorSeat),
+    state:
+      actorSeat === SECRETHITLER_HOST_SEAT
+        ? state
+        : seatHostAt(state, SECRETHITLER_HOST_SEAT, actorSeat),
     identity: SECRETHITLER_IDENTITY,
     countdownCaptureAtMs: null,
   };
@@ -840,7 +860,7 @@ export function drawGuessAnsweringFixture({
   readonly numberOfPlayers?: number;
   readonly thirdPlayerName?: string;
 } = {}): RoomFixture {
-  const { game, current, asSeat, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn(
+  const { game, current, asSeat, asSystem, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn(
     numberOfPlayers,
     thirdPlayerName,
   );
@@ -869,10 +889,13 @@ export function drawGuessAnsweringFixture({
       0,
     );
   }
+  const captureAt = drawingCaptureAt(drawing.deadlineAt);
+  game.setNow(captureAt);
+  asSystem({ type: 'drawguess.hint.reveal' });
   return {
     state: current(),
     identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
-    countdownCaptureAtMs: drawingCaptureAt(drawing.deadlineAt),
+    countdownCaptureAtMs: captureAt,
   };
 }
 
@@ -994,13 +1017,10 @@ function decryptoRoundTwoState(): DecryptoState {
   return state;
 }
 
-/**
- * Decrypto's room sends each viewer a projection (the worker module's projectStateForUser):
- * serve the host's view, as the room would. No Decrypto step served here runs a countdown.
- */
+/** No Decrypto step served here runs a countdown. */
 function decryptoHostFixture(state: DecryptoState): RoomFixture {
   return {
-    state: projectDecryptoStateForUser(state, DECRYPTO_IDENTITY.hostUserId),
+    state,
     identity: DECRYPTO_IDENTITY,
     countdownCaptureAtMs: null,
   };
@@ -1024,23 +1044,16 @@ function unseatHost(state: DecryptoState): DecryptoState {
   return { ...state, roster: { ...state.roster, [seat]: botSeatOccupant(seat) } };
 }
 
-/**
- * The room as the host sees it from `seat` (moved there with `seatHostAt`), or as a spectator for
- * null: Decrypto's room sends each viewer a projection (the worker module's projectStateForUser).
- */
+/** Seat the host at `seat`, or make the host a spectator for null. */
 function decryptoViewFrom(state: DecryptoState, seat: number | null): RoomFixture {
   const hostSeat = decryptoHostSeat(state);
-  const viewed =
+  return decryptoHostFixture(
     seat === null
       ? unseatHost(state)
       : seat === hostSeat
         ? state
-        : seatHostAt(state, hostSeat, seat);
-  return {
-    state: projectDecryptoStateForUser(viewed, DECRYPTO_IDENTITY.hostUserId),
-    identity: DECRYPTO_IDENTITY,
-    countdownCaptureAtMs: null,
-  };
+        : seatHostAt(state, hostSeat, seat),
+  );
 }
 
 /** Clue writing of a table's open round, from the blue encryptor's seat. */
@@ -1197,8 +1210,7 @@ export function decryptoRoundResultFixture({
 
 /**
  * Round 1 settled, as the lobby's second person (`buildDecryptoTestLobby`'s 小明) sees it from its
- * own seat: a seated player who is not the host, waiting for the host to open round 2. Serve it to
- * a page whose user joined another context's room and took a seat (`viewerUserId`).
+ * own seat: a seated player who is not the host, waiting for the host to open round 2.
  */
 export function decryptoRoundResultPlayerFixture(): RoomFixture {
   const state = buildDecryptoRoundsTestGame(
@@ -1208,7 +1220,7 @@ export function decryptoRoundResultPlayerFixture(): RoomFixture {
   );
   const viewerUserId = decryptoGuestUserId(state);
   return {
-    state: projectDecryptoStateForUser(state, viewerUserId),
+    state,
     identity: { ...DECRYPTO_IDENTITY, viewerUserId },
     countdownCaptureAtMs: null,
   };
@@ -1332,7 +1344,7 @@ export function spotmatchPlayingFixture(): RoomFixture & { readonly ownOnlySymbo
     throw new Error('[FAIL-FAST] Spotmatch fixture card shares every symbol with the centre');
   }
   return {
-    state: projectSpotmatchStateForUser(state, SPOTMATCH_IDENTITY.hostUserId),
+    state,
     identity: SPOTMATCH_IDENTITY,
     countdownCaptureAtMs: null,
     ownOnlySymbolId,
@@ -1343,7 +1355,7 @@ export function spotmatchPlayingFixture(): RoomFixture & { readonly ownOnlySymbo
 export function spotmatchEndedFixture(): RoomFixture {
   const state = endSpotmatchTestGame(startSpotmatchTestGame(buildSpotmatchTestLobby()));
   return {
-    state: projectSpotmatchStateForUser(state, SPOTMATCH_IDENTITY.hostUserId),
+    state,
     identity: SPOTMATCH_IDENTITY,
     countdownCaptureAtMs: null,
   };
@@ -1636,160 +1648,11 @@ export function toolboxIdentityActiveFixture(): RoomFixture {
   if (state.phase.kind !== 'active') {
     throw new Error(`[FAIL-FAST] Toolbox fixture is ${state.phase.kind}, not dealt`);
   }
-  // The party tool's room sends each viewer a projection (the worker module's
-  // projectStateForUser): serve the host's view, as the room would.
   return {
-    state: projectToolboxStateForUser(state, TOOLBOX_IDENTITY.hostUserId),
+    state,
     identity: TOOLBOX_IDENTITY,
     countdownCaptureAtMs: null,
   };
-}
-
-/** Replace every string (value or key) equal to a fixture id by the real room's id. */
-function rebind(value: unknown, ids: ReadonlyMap<string, string>): unknown {
-  if (typeof value === 'string') return ids.get(value) ?? value;
-  if (Array.isArray(value)) return value.map((item) => rebind(item, ids));
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [ids.get(key) ?? key, rebind(item, ids)]),
-    );
-  }
-  return value;
-}
-
-/** The identity part of the server's snapshot answer to a SYNC (the state is not read here). */
-const serverSnapshotFrameSchema = z.object({
-  type: z.literal('SYNC_RESULT'),
-  outcome: z.literal('snapshot'),
-  snapshot: z.object({
-    revision: z.int().nonnegative(),
-    state: z.object({ roomCode: z.string(), hostUserId: z.string() }),
-  }),
-});
-
-/**
- * The seats of a seat-map game's snapshot (each game owns its roster shape, so this is read only
- * for a player-view fixture): a seat is empty, a bot (no user identity) or a person.
- */
-const serverSeatMapFrameSchema = z.object({
-  snapshot: z.object({
-    state: z.object({
-      roster: z.record(
-        z.string(),
-        z.union([z.null(), z.object({ kind: z.literal('bot') }), z.object({ userId: z.string() })]),
-      ),
-    }),
-  }),
-});
-
-/** The people seated in a seat-map game's snapshot answer (`readServerSnapshot` matched it). */
-function readSeatedUserIds(frame: unknown): readonly string[] {
-  const { snapshot } = serverSeatMapFrameSchema.parse(frame);
-  return Object.values(snapshot.state.roster).flatMap((occupant) =>
-    occupant !== null && 'userId' in occupant ? [occupant.userId] : [],
-  );
-}
-
-/**
- * Reads the server's snapshot answer to the forwarded SYNC: the real room code, host and
- * revision. Any other frame (a push before it) is skipped; a snapshot of another shape throws.
- */
-function readServerSnapshot(message: string | Buffer): {
-  readonly roomCode: string;
-  readonly hostUserId: string;
-  readonly revision: number;
-  /** The parsed frame, for a game-specific read of the same snapshot. */
-  readonly frame: unknown;
-} | null {
-  if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
-  const frame: unknown = JSON.parse(message);
-  const isSnapshot = z
-    .object({ type: z.literal('SYNC_RESULT'), outcome: z.literal('snapshot') })
-    .safeParse(frame).success;
-  if (!isSnapshot) return null;
-  const { snapshot } = serverSnapshotFrameSchema.parse(frame);
-  return {
-    roomCode: snapshot.state.roomCode,
-    hostUserId: snapshot.state.hostUserId,
-    revision: snapshot.revision,
-    frame,
-  };
-}
-
-/**
- * Answer the page's room socket with `fixture` instead of the server's room state. Install before
- * the page enters the room (Playwright routes only sockets opened after the route exists).
- *
- * The first SYNC goes to the real server; its snapshot supplies the real room code and host user
- * id, which replace the fixture's ids, and the fixture is sent as that SYNC's snapshot. From then
- * on the page talks to the fixture alone: every SYNC gets the same snapshot and every COMMAND is
- * answered `unavailable`, or rejected with the fixture's `commandRejection` when it has one (the
- * screen is a still picture; nothing it sends may change it).
- */
-export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promise<void> {
-  await page.routeWebSocket('**/ws*', (ws: WebSocketRoute) => {
-    const server = ws.connectToServer();
-    let snapshot: RoomSnapshot<BaseGameState<string>> | null = null;
-    let firstRequestId: string | null = null;
-    const sendSnapshot = (requestId: string) => {
-      if (snapshot === null) throw new Error('[FAIL-FAST] Fixture snapshot not built yet');
-      ws.send(JSON.stringify(createSyncSnapshotFrame(requestId, snapshot)));
-    };
-    server.onMessage((message) => {
-      if (snapshot !== null) return;
-      const real = readServerSnapshot(message);
-      if (real === null || firstRequestId === null) return;
-      const ids = new Map([
-        [fixture.identity.roomCode, real.roomCode],
-        [fixture.identity.hostUserId, real.hostUserId],
-      ]);
-      const { viewerUserId } = fixture.identity;
-      if (viewerUserId !== undefined) {
-        const players = readSeatedUserIds(real.frame).filter(
-          (userId) => userId !== real.hostUserId,
-        );
-        const [player, ...others] = players;
-        if (player === undefined || others.length > 0) {
-          throw new Error(
-            `[FAIL-FAST] A player-view fixture needs exactly one seated non-host, got ${players.length}`,
-          );
-        }
-        ids.set(viewerUserId, player);
-      }
-      const state = rebind(fixture.state, ids) as BaseGameState<string>;
-      snapshot = createRoomSnapshot(state, real.revision + 1);
-      sendSnapshot(firstRequestId);
-    });
-    ws.onMessage((message) => {
-      // Keepalive stays with the page: the real socket carries only the first SYNC.
-      if (message === 'ping') {
-        ws.send('pong');
-        return;
-      }
-      if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
-      const frame = parseClientFrame(JSON.parse(message));
-      if (frame.type === 'COMMAND') {
-        const { commandId } = frame;
-        const reason = fixture.commandRejection;
-        ws.send(
-          JSON.stringify(
-            reason === undefined
-              ? createCommandUnavailableFrame(commandId)
-              : createCommandDecidedFrame(commandId, { kind: 'rejected', commandId, reason }),
-          ),
-        );
-        return;
-      }
-      if (snapshot !== null) {
-        sendSnapshot(frame.requestId);
-        return;
-      }
-      // Ask the real room for its snapshot whatever revision the page already holds (the
-      // server answers `current` for a known revision, which carries no identity).
-      firstRequestId = frame.requestId;
-      server.send(JSON.stringify(createSyncFrame(frame.requestId, null)));
-    });
-  });
 }
 
 /** Six players at the 画里有话 table (the default six-seat room), every seat a person. */
@@ -1840,11 +1703,10 @@ export type DrawbluffScreen =
   | 'ended';
 
 /**
- * 画里有话 screens, built through the real engine and projected for the viewer. The viewer is the
+ * 画里有话 screens, built through the real engine. The viewer is the
  * page's user: the host (seat 1, a guesser of the first picture, unless the screen says otherwise;
  * seat 0 for the artist's view; no seat for a spectator), or, for `reveal-player` and `reveal-15`,
- * the non-host at seat 1 (`u1`): another page creates the real room and the page user takes seat 1
- * (`RoomFixture.identity.viewerUserId`). The first picture is seat 0's.
+ * the non-host at seat 1 (`u1`, `RoomFixture.identity.viewerUserId`). The first picture is seat 0's.
  * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth
  * (`reveal-15` spreads its votes as the stress sample does). Where the samples draw a sent reaction
  * (answer submitted, voting, the host's reveal, `reveal-15`), the viewer has sent the artist a flower.
@@ -1875,13 +1737,13 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
     return pick.id;
   };
   const asHost = (state: DrawbluffState): RoomFixture => ({
-    state: projectDrawbluffStateForUser(state, 'host'),
+    state,
     identity: { roomCode: '1234', hostUserId: 'host' },
     countdownCaptureAtMs: null,
   });
-  /** Seat 1's view (`u1`, not the host): the page user joins the real room at seat 1. */
+  /** Seat 1's view (`u1`, not the host). */
   const asSeat1 = (state: DrawbluffState): RoomFixture => ({
-    state: projectDrawbluffStateForUser(state, 'u1'),
+    state,
     identity: { roomCode: '1234', hostUserId: 'host', viewerUserId: 'u1' },
     countdownCaptureAtMs: null,
   });

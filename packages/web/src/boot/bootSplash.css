@@ -1,8 +1,7 @@
 /*
  * Boot splash: static markup in index.html, driven by boot/bootSplash.ts, faded out by
  * dismissBootSplash. It paints before the app runs, so it reads its own palette
- * (`--boot-splash-*` in theme/tokens.css), never `--color-*`. The night-art base
- * (theme/nightArt.css) is shared with the WeChat login entry and stays as it is.
+ * (`--boot-splash-*` in theme/tokens.css), never `--color-*`.
  */
 .boot-splash {
   --boot-sheen-duration: var(--duration-loop-slow);
@@ -14,13 +13,7 @@
   --stage-key-fill-pressed: var(--boot-splash-veil-fill-pressed);
   --stage-key-ink-pressed: var(--boot-splash-ink);
   --stage-key-edge: var(--boot-splash-veil-edge);
-  --stage-key-primary-fill: var(--boot-splash-key-fill);
-  --stage-key-primary-fill-pressed: var(--boot-splash-key-fill-pressed);
-  --stage-key-primary-ink: var(--boot-splash-ink);
-  --stage-key-primary-edge: var(--boot-splash-key-edge);
-  --stage-focus: var(--boot-splash-ink);
 
-  container-type: size;
   transition: opacity var(--duration-slow) ease-out;
 
   @media (prefers-reduced-motion: reduce) {
@@ -43,17 +36,7 @@
   translate: -50% -50%;
 }
 
-/* The global focus ring reads the app's --color-primary, which is not published yet while the
-   splash shows; on the splash the ring is its ink, like on the other dark stages. */
-.boot-splash :focus-visible {
-  outline: var(--border-width-thick) solid var(--stage-focus);
-}
-
-/* The title and the bottom block share one flow (index.html .boot-splash-layout): the title's row
-   takes what the bottom block and the gap between them leave, so the title never comes closer to
-   the bottom block than that gap, at any text size and in any phase. The row is never shorter than
-   the title: on a screen too short for both, the flow overflows at its top (`align-content: end`),
-   and the title goes past the screen's top edge, not into the gap. */
+/* Keep the recovery key reachable even if text zoom exhausts the space above it. */
 .boot-splash-layout {
   position: absolute;
   inset: 0;
@@ -61,6 +44,7 @@
   grid-template-rows: minmax(min-content, 1fr) auto;
   row-gap: var(--space-boot-splash-title-gap);
   align-content: end;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* The title fills its row and stacks its three lines on its own grid, centred on its line
@@ -90,10 +74,7 @@
   content: '';
 }
 
-/* On a portrait screen the art's foot (from 70% of its height down) is painted plain dark and
-   fills the lower third. The title moves onto it, at 72% of the art, clear of the wolf's face and
-   right above the bar. A landscape screen crops that foot away, and the title stays where the
-   night art puts it. */
+/* In portrait the title sits on the dark foot of the original art. */
 @container (orientation: portrait) {
   .boot-splash-title {
     --boot-title-centre: var(--size-boot-splash-title-centre-portrait);
@@ -105,6 +86,7 @@
    that shows when loading stalls) and the failure one (the hint over the refresh key). The two
    share one grid cell; the loading one keeps its room once hidden. */
 .boot-splash-bottom {
+  --boot-foot-gap: var(--space-medium);
   position: static;
   display: grid;
   justify-items: center;
@@ -112,6 +94,7 @@
 
 .boot-splash-bottom > :is(.boot-load, .boot-foot) {
   grid-area: 1 / 1;
+  max-inline-size: var(--size-max-content-width);
 }
 
 .boot-foot {
@@ -119,17 +102,37 @@
   flex-direction: column;
   align-items: center;
   align-self: end;
-  gap: var(--space-medium);
+  gap: var(--boot-foot-gap);
   width: 100%;
 }
 
-/* Once loading has failed, the art and the title step back so the hint and its key read first. */
-.boot-splash-stage,
-.boot-splash-title {
+/* A single title line leaves the full touch target and the hint in short windows. */
+@container (orientation: landscape) and (height < 22rem) {
+  .boot-splash-layout {
+    row-gap: var(--space-large);
+  }
+
+  .boot-splash-title {
+    display: flex;
+    align-self: end;
+  }
+
+  .boot-splash-title::before,
+  .boot-splash-title::after {
+    display: none;
+  }
+
+  .boot-splash-bottom {
+    --boot-foot-gap: var(--space-small);
+  }
+}
+
+/* Keep the title legible when failure dims the illustration. */
+.boot-splash-stage {
   transition: opacity var(--duration-slow) ease-out;
 }
 
-.boot-splash[data-phase='failed'] :is(.boot-splash-stage, .boot-splash-title) {
+.boot-splash[data-phase='failed'] .boot-splash-stage {
   opacity: 0.45;
 }
 
@@ -269,6 +272,10 @@
   flex-direction: column;
   gap: var(--space-small);
   width: 100%;
+  /* Reserve two hint lines in every phase so going offline never moves the title. */
+  min-block-size: calc(
+    2 * var(--font-body) * var(--line-body) + var(--boot-foot-gap) + var(--size-button-lg)
+  );
   /* The stalled refresh key (md, renderPhase) sits under the line, a --space-medium apart. */
   padding-block-end: calc(var(--space-medium) + var(--size-button-md));
 }
@@ -287,7 +294,8 @@
   appearance: none;
   display: block;
   width: 100%;
-  height: var(--space-tight);
+  height: var(--space-small);
+  mask: var(--brush-mask);
   overflow: clip;
   border: 0 solid;
   border-radius: var(--radius-pill);
@@ -336,11 +344,12 @@
 
 .boot-load-text {
   display: flex;
+  margin: 0;
   align-items: baseline;
   gap: var(--space-medium);
   min-width: 0;
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
 }
 
 .boot-stage {
@@ -378,7 +387,7 @@
 .boot-refresh {
   width: 100%;
   max-width: var(--size-boot-splash-key-width);
-  font-size: var(--font-secondary);
+  font-size: var(--font-title);
   visibility: hidden;
   /* A zero-length animation that waits out the stall delay, then keeps its end state. */
   animation-name: boot-refresh-reveal;

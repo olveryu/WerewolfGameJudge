@@ -2,90 +2,147 @@
   margin: 0;
   padding: var(--space-medium) 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-align: center;
 }
 
 /* The fold insets its head by a small space, so the card adds the rest. */
 .nomination-card {
-  padding: var(--space-small);
+  padding: calc(var(--space-small) + var(--space-micro));
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-card);
+  background-image: var(--surface-card-texture);
   box-shadow: var(--surface-panel-shadow);
 }
 
 /* The fold's head (the shared Disclosure, header variant): name and submitter, count and stats. */
 .nomination-card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-small);
 }
 
+.nomination-card + .nomination-card {
+  margin-block-start: calc(-1 * var(--space-small));
+}
+
 .nomination-card-title {
   display: flex;
-  flex: 1;
+  flex: 1 1 6em;
   flex-direction: column;
   min-width: 0;
 }
 
 .nomination-board-name {
-  overflow: hidden;
+  font-family: var(--font-family-print);
+  overflow-wrap: anywhere;
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 
 .nomination-submitter {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  white-space: normal;
 }
 
 .nomination-stats {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight);
 }
 
 .nomination-player-badge {
   padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-tight);
+  border: var(--border-width) solid currentColor;
   background: var(--color-primary-a12);
   color: var(--color-primary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
 .nomination-stat-summary {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .nomination-roles {
-  padding: var(--space-tight) var(--space-small) var(--space-small);
-}
-
-.nomination-role-hint {
-  margin: var(--space-micro) 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  text-align: center;
+  padding: calc(var(--space-medium) - var(--space-tight)) var(--space-small) var(--space-medium);
 }
 
 .nomination-actions {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   align-items: center;
   gap: var(--space-small);
   padding: var(--space-small);
+}
+
+.nomination-scene {
+  display: none;
+}
+
+.nomination-card details[open] .nomination-card-header {
+  position: relative;
+  isolation: isolate;
+  padding: calc(var(--space-small) + var(--space-tight));
+  background: var(--night-forest);
+}
+
+.nomination-card details[open] .nomination-card-title {
+  flex-basis: 5em;
+}
+
+.nomination-card details[open] .nomination-board-name {
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+}
+
+.nomination-card details[open] .nomination-player-badge {
+  padding: 0;
+}
+
+.nomination-card details[open] .nomination-scene {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.35;
+}
+
+.nomination-card
+  details[open]
+  .nomination-card-header
+  > :not(.nomination-card-title, .nomination-stats, .nomination-scene) {
+  display: none;
+}
+
+.nomination-card
+  details[open]
+  .nomination-card-header
+  :is(
+    .nomination-board-name,
+    .nomination-submitter,
+    .nomination-player-badge,
+    .nomination-stat-summary
+  ) {
+  color: var(--night-forest-paper);
+  border: none;
+  background: transparent;
 }

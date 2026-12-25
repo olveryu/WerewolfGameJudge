@@ -24,9 +24,9 @@ describe('DrawGuessGuessPeek', () => {
     const peek = screen.getByTestId(TESTIDS.drawGuessGuessPeek);
     expect(peek).toHaveAccessibleName('查看全部猜词记录，共 3 条');
     expect(peek).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(peek).toHaveTextContent('玩家3：猫🎯 玩家4 猜中了3 条');
+    expect(peek).toHaveTextContent('玩家3：猫玩家4 猜中了3 条');
     expect(peek).not.toHaveTextContent('熊');
-    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('🎯 玩家4 猜中了');
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('玩家4 猜中了');
   });
 
   it('reads 还没有人猜 before the first guess', () => {
@@ -51,7 +51,7 @@ describe('DrawGuessGuessPeek', () => {
       within(log)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['玩家2：熊', '玩家3：猫', '🎉 你猜中了！']);
+    ).toEqual(['玩家2：熊', '玩家3：猫', '你猜中了！']);
 
     await user.click(within(sheet).getByRole('button', { name: '关闭猜词记录' }));
     await waitFor(() =>

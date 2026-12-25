@@ -18,9 +18,9 @@ function armedVotingSession() {
     parse: parseSecrethitlerState,
   });
   session.send({ type: 'room.seat.fillBots' });
-  session.send({ type: 'secrethitler.roles.assign' });
-  session.send({ type: 'secrethitler.bots.markAllBotsViewed' });
-  session.send({ type: 'secrethitler.game.begin' });
+  session.send({ type: 'secrethitler.roles.assign', gameSequence: 0 });
+  session.send({ type: 'secrethitler.bots.markAllBotsViewed', gameSequence: 1 });
+  session.send({ type: 'secrethitler.game.begin', gameSequence: 1 });
   // The reveal narration plays before anyone may view.
   session.send({ type: 'secrethitler.audio.ack', audioBatchId: session.state.audioBatchId });
   for (const seat of getSecrethitlerNightParticipants(session.state)) {

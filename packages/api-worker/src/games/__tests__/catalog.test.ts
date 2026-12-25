@@ -22,19 +22,29 @@ import {
   WORKER_GAME_CATALOG,
   WORKER_GAME_HTTP_ROUTES,
 } from '../catalog';
+import { decryptoAssistantRoute } from '../decrypto/assistant';
 import { decryptoWordRoutes } from '../decrypto/wordRoutes';
+import { drawbluffAssistantRoute } from '../drawbluff/assistant';
 import { drawbluffMediaRoutes } from '../drawbluff/mediaRoutes';
+import { drawguessAssistantRoute } from '../drawguess/assistant';
 import { drawGuessMediaRoutes } from '../drawguess/mediaRoutes';
+import { fibkingAssistantRoute } from '../fibking/assistant';
 import { fibEffectSchema } from '../fibking/effects';
 import {
   fibCreateConfigSchema,
   fibInternalCommandSchema,
   fibPublicCommandSchema,
 } from '../fibking/schemas';
+import { foreheadAssistantRoute } from '../forehead/assistant';
+import { pictionaryAssistantRoute } from '../pictionary/assistant';
 import { pictionaryMediaRoutes } from '../pictionary/mediaRoutes';
 import { WORKER_GAME_REGISTRY } from '../registry';
 import { secrethitlerAssistantRoute } from '../secrethitler/assistant/routes';
+import { spotmatchAssistantRoute } from '../spotmatch/assistant';
+import { storyrelayAssistantRoute } from '../storyrelay/assistant';
+import { toolboxAssistantRoute } from '../toolbox/assistant';
 import { toolboxPresetRoutes } from '../toolbox/routes';
+import { undercoverAssistantRoute } from '../undercover/assistant';
 import { werewolfAssistantRoute } from '../werewolf/assistant/routes';
 import { werewolfEffectSchema } from '../werewolf/effects';
 import {
@@ -78,7 +88,7 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
     type: 'room.profile.update',
     profile: { displayName: '新名字' },
   },
-  'werewolf.roles.assign': { type: 'werewolf.roles.assign' },
+  'werewolf.roles.assign': { type: 'werewolf.roles.assign', gameSequence: 0 },
   'werewolf.game.restart': { type: 'werewolf.game.restart', gameSequence: 0, wasEnded: false },
   'werewolf.mvp.select': {
     type: 'werewolf.mvp.select',
@@ -101,7 +111,7 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
     type: 'werewolf.config.update',
     templateRoles: ['villager'],
   },
-  'werewolf.review.share': { type: 'werewolf.review.share', allowedSeats: [0] },
+  'werewolf.review.share': { type: 'werewolf.review.share', gameSequence: 0, allowedSeats: [0] },
   'werewolf.lastNightInfo.confirm': { type: 'werewolf.lastNightInfo.confirm', gameSequence: 0 },
   'werewolf.board.nominate': {
     type: 'werewolf.board.nominate',
@@ -110,17 +120,25 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
   },
   'werewolf.board.upvote': { type: 'werewolf.board.upvote', targetUserId: 'user-1' },
   'werewolf.board.withdraw': { type: 'werewolf.board.withdraw' },
-  'werewolf.game.begin': { type: 'werewolf.game.begin' },
-  'werewolf.sheriff.register': { type: 'werewolf.sheriff.register' },
-  'werewolf.sheriff.cancelRegistration': { type: 'werewolf.sheriff.cancelRegistration' },
-  'werewolf.sheriff.withdraw': { type: 'werewolf.sheriff.withdraw' },
-  'werewolf.sheriff.vote': { type: 'werewolf.sheriff.vote', targetSeat: null },
-  'werewolf.sheriff.advance': { type: 'werewolf.sheriff.advance' },
+  'werewolf.game.begin': { type: 'werewolf.game.begin', gameSequence: 0 },
+  'werewolf.sheriff.register': { type: 'werewolf.sheriff.register', decisionId: '1:sheriff:1' },
+  'werewolf.sheriff.cancelRegistration': {
+    type: 'werewolf.sheriff.cancelRegistration',
+    decisionId: '1:sheriff:1',
+  },
+  'werewolf.sheriff.withdraw': { type: 'werewolf.sheriff.withdraw', decisionId: '1:sheriff:2' },
+  'werewolf.sheriff.vote': {
+    type: 'werewolf.sheriff.vote',
+    targetSeat: null,
+    decisionId: '1:sheriff:3',
+  },
+  'werewolf.sheriff.advance': { type: 'werewolf.sheriff.advance', decisionId: '1:sheriff:1' },
   'werewolf.sheriff.endBySelfDestruct': {
     type: 'werewolf.sheriff.endBySelfDestruct',
+    decisionId: '1:sheriff:2',
   },
   'werewolf.audio.ack': { type: 'werewolf.audio.ack', audioBatchId: 0 },
-  'werewolf.phase.retrySettle': { type: 'werewolf.phase.retrySettle' },
+  'werewolf.phase.retrySettle': { type: 'werewolf.phase.retrySettle', decisionId: '2:Day:3:6000' },
 } as const satisfies {
   readonly [Type in WerewolfPublicCommand['type']]: Extract<
     WerewolfPublicCommand,
@@ -159,9 +177,9 @@ const VALID_FIB_PUBLIC_COMMAND_BY_TYPE = {
   'fibking.roles.assign': { type: 'fibking.roles.assign' },
   'fibking.role.viewed': { type: 'fibking.role.viewed', roundId: 'round-1' },
   'fibking.bots.markAllBotsViewed': { type: 'fibking.bots.markAllBotsViewed' },
-  'fibking.game.begin': { type: 'fibking.game.begin' },
-  'fibking.round.guess': { type: 'fibking.round.guess', seat: 0 },
-  'fibking.round.reveal': { type: 'fibking.round.reveal' },
+  'fibking.game.begin': { type: 'fibking.game.begin', roundId: 'round' },
+  'fibking.round.guess': { type: 'fibking.round.guess', seat: 0, roundId: 'round', guessIndex: 0 },
+  'fibking.round.reveal': { type: 'fibking.round.reveal', roundId: 'round' },
 } as const satisfies {
   readonly [Type in FibPublicCommand['type']]: Extract<FibPublicCommand, { readonly type: Type }>;
 };
@@ -201,6 +219,16 @@ describe('Worker game catalog', () => {
 
   it('projects game-owned HTTP routes from the same catalog', () => {
     const routerByPath: Readonly<Record<string, RegisteredWorkerGameHttpRoute['router']>> = {
+      '/api/games/fibking/assistant': fibkingAssistantRoute.router,
+      '/api/games/undercover/assistant': undercoverAssistantRoute.router,
+      '/api/games/pictionary/assistant': pictionaryAssistantRoute.router,
+      '/api/games/drawguess/assistant': drawguessAssistantRoute.router,
+      '/api/games/drawbluff/assistant': drawbluffAssistantRoute.router,
+      '/api/games/storyrelay/assistant': storyrelayAssistantRoute.router,
+      '/api/games/spotmatch/assistant': spotmatchAssistantRoute.router,
+      '/api/games/decrypto/assistant': decryptoAssistantRoute.router,
+      '/api/games/forehead/assistant': foreheadAssistantRoute.router,
+      '/api/games/toolbox/assistant': toolboxAssistantRoute.router,
       '/api/games/werewolf/assistant': werewolfAssistantRoute.router,
       '/api/games/avalon/assistant': avalonAssistantRoute.router,
       '/api/games/secrethitler/assistant': secrethitlerAssistantRoute.router,
@@ -303,8 +331,13 @@ describe('Worker game catalog', () => {
     }
   });
 
-  it('requires a valid game sequence for last-night acknowledgement', () => {
+  it('rejects unscoped host actions instead of applying them to the current game', () => {
     for (const command of [
+      { type: 'werewolf.roles.assign' },
+      { type: 'werewolf.game.begin' },
+      { type: 'werewolf.review.share', allowedSeats: [0] },
+      { type: 'werewolf.phase.retrySettle' },
+      { type: 'werewolf.phase.retrySettle', decisionId: '' },
       { type: 'werewolf.lastNightInfo.confirm' },
       { type: 'werewolf.lastNightInfo.confirm', gameSequence: -1 },
       { type: 'werewolf.lastNightInfo.confirm', gameSequence: 1.5 },
@@ -334,6 +367,13 @@ describe('Worker game catalog', () => {
   it('requires the round identity and completion boundary for FibKing restart', () => {
     for (const command of [
       { type: 'fibking.game.returnToLobby' },
+      { type: 'fibking.game.begin' },
+      { type: 'fibking.round.guess', seat: 0 },
+      { type: 'fibking.round.guess', seat: 0, roundId: 'current' },
+      { type: 'fibking.round.guess', seat: 0, roundId: 'current', guessIndex: -1 },
+      { type: 'fibking.round.guess', seat: 0, roundId: '', guessIndex: 0 },
+      { type: 'fibking.round.guess', seat: 0, roundId: 'current', guessIndex: 0, extra: true },
+      { type: 'fibking.round.reveal' },
       { type: 'fibking.round.cancelPreparing' },
       { type: 'fibking.game.restart', roundId: '', wasEnded: false },
       { type: 'fibking.game.restart', roundId: 'round-1' },
@@ -392,12 +432,20 @@ describe('Worker game catalog', () => {
     expect(() =>
       werewolfPublicCommandSchema.parse({
         type: 'werewolf.sheriff.vote',
+        targetSeat: 0,
+      }),
+    ).toThrow();
+    expect(() =>
+      werewolfPublicCommandSchema.parse({
+        type: 'werewolf.sheriff.vote',
+        decisionId: '1:sheriff:3',
         targetSeat: -1,
       }),
     ).toThrow();
     expect(() =>
       werewolfPublicCommandSchema.parse({
         type: 'werewolf.sheriff.register',
+        decisionId: '1:sheriff:1',
         actorSeat: 2,
       }),
     ).toThrow();

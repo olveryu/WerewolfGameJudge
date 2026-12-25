@@ -15,6 +15,7 @@ function renderControls(initial: UndercoverState) {
   return renderHook(
     ({ state }: { state: UndercoverState }) =>
       useUndercoverRoundControls({
+        selectionTask: undefined,
         state,
         userId: 'host',
         controlledSeat: null,
@@ -26,6 +27,16 @@ function renderControls(initial: UndercoverState) {
 }
 
 describe('useUndercoverRoundControls word-card reveal', () => {
+  it('keeps a reopened card when a previous close callback fires', () => {
+    const { result } = renderControls(playUndercoverTestRound('viewing'));
+    act(() => result.current.openCard());
+    const previous = result.current.closeCard;
+    act(() => previous());
+    act(() => result.current.openCard());
+    act(() => previous());
+    expect(result.current.card).not.toBeNull();
+  });
+
   it('opens an unconfirmed card with the first entrance and keeps it after the close', () => {
     const hook = renderControls(playUndercoverTestRound('viewing'));
 

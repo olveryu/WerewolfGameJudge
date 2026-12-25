@@ -55,7 +55,7 @@ export class FibRoomPage extends RoomPage {
   async openRules(): Promise<void> {
     const roomUrl = this.page.url();
     await this.clickRoomAction(TESTIDS.fibRulesButton);
-    await expect(this.page.getByTestId(TESTIDS.gameGuideScreenRoot('fibking'))).toBeVisible();
+    await this.expectGuideFits('fibking');
     await expect(this.page).toHaveURL(roomUrl);
   }
 

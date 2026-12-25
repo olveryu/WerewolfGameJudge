@@ -1,52 +1,34 @@
 .notepad-public {
-  flex-shrink: 0;
-  padding: var(--space-small) 0 var(--space-tight);
-  border-top: var(--border-width) solid var(--color-border);
-}
-
-.notepad-public-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
-  margin: 0 0 var(--space-tight);
-  color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
-}
-
-.notepad-public-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-small);
-}
-
-.notepad-legend {
-  display: flex;
   flex-shrink: 0;
-  justify-content: center;
-  gap: var(--space-medium);
-  padding: var(--space-small);
-  border-top: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
+  margin-inline: calc(-1 * (var(--space-small) + var(--space-micro)));
+  margin-block-end: calc(-1 * var(--space-small));
 }
 
-.notepad-legend-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+.notepad-public label {
+  min-inline-size: 0;
+  padding: var(--space-tight) var(--space-small);
+  border-inline-start: var(--border-width-highlight) solid currentColor;
+  color: color-mix(in srgb, var(--color-pine), var(--color-text-secondary));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-pine) 10%, var(--color-background)),
+    var(--color-background)
+  );
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
 }
 
-.notepad-legend-dot {
-  width: var(--space-small);
-  height: var(--space-small);
-  border-radius: var(--radius-round);
-  background: var(--faction-color);
+.notepad-public label:last-child {
+  color: color-mix(in srgb, var(--color-seal), var(--color-text-secondary));
+  background: linear-gradient(90deg, var(--color-wolf-a12), var(--color-background));
 }
 
 .notepad-actions {
+  padding-inline: var(--space-micro);
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;

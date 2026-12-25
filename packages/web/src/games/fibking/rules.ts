@@ -5,7 +5,6 @@ import {
   FIB_ROLES,
 } from '@game-judge/game-engine/games/fibking/public';
 
-import fibkingArt from '@/assets/game-art/fibking.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatChineseCount } from '@/utils/formatChineseNumeral';
 import { formatRange } from '@/utils/formatRange';
@@ -17,7 +16,6 @@ export const FIBKING_RULES = defineGameRules({
   title: '瞎掰王玩法',
   heading: '真假释义，只能相信描述',
   intro: '每轮所有玩家看到同一个词。老实人知道真实释义，瞎掰王编造释义，大聪明根据描述判断真相。',
-  cover: fibkingArt,
   facts: [{ label: '人数', value: formatRange(FIB_MIN_PLAYERS, FIB_MAX_PLAYERS, '人') }],
   quickStart: {
     flow: {
@@ -35,24 +33,24 @@ export const FIBKING_RULES = defineGameRules({
         title: '大聪明',
         art: getRolePortrait('guesser'),
         rows: [
-          ['知道', '有词，没有释义'],
-          ['要做', '听完找出老实人，由房主代点'],
+          ['knowledge', '知道', '有词，没有释义'],
+          ['action', '要做', { before: '听完', focus: '找出老实人', after: '，由房主代点' }],
         ],
       },
       {
         title: '老实人',
         art: getRolePortrait('honest'),
         rows: [
-          ['知道', '词和真释义'],
-          ['要做', '用自己的话讲，别念原文'],
+          ['knowledge', '知道', '词和真释义'],
+          ['action', '要做', { focus: '用自己的话讲', after: '，别念原文' }],
         ],
       },
       {
         title: '瞎掰王',
         art: getRolePortrait('fibber'),
         rows: [
-          ['知道', '有词，没有释义'],
-          ['要做', '编得像真的'],
+          ['knowledge', '知道', '有词，没有释义'],
+          ['action', '要做', { focus: '编得像真的' }],
         ],
       },
     ],
@@ -69,7 +67,11 @@ export const FIBKING_RULES = defineGameRules({
         {
           icon: 'checkmark-circle-outline',
           title: '老实人',
-          description: '能看到词语和真实释义。用自己的话准确描述，但不能直接念出答案。',
+          description: {
+            before: '能看到词语和真实释义。用自己的话准确描述，但',
+            focus: '不能直接念出答案',
+            after: '。',
+          },
         },
         {
           icon: 'sparkles-outline',
@@ -94,8 +96,13 @@ export const FIBKING_RULES = defineGameRules({
         {
           icon: 'locate-outline',
           title: '大聪明选人',
-          description:
-            '房主代大聪明点选座位，被选中的座位身份立即公开；可以一直选，选中老实人直接公布答案并结束本轮。',
+          description: {
+            rows: [
+              ['指认', '房主代大聪明点选座位，被选中的座位身份立即公开。'],
+              ['选中老实人', '直接公布答案并结束本轮。'],
+              ['其他身份', '可以继续指认。'],
+            ],
+          },
         },
         {
           icon: 'refresh-outline',

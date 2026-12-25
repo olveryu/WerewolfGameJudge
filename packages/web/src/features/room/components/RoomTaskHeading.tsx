@@ -10,7 +10,7 @@ import { TESTIDS } from '@/testids';
 /**
  * A stage's task heading: a stage icon, the step title, an optional one-line description, and
  * optionally the screen's lead text (`content`, e.g. the sentence to draw). With `content` the
- * title steps down to a kicker so the screen has one largest line. No frame, no tone.
+ * title becomes the instruction under the lead text. A byline credits a supplied source.
  *
  * The title is a placed heading: the stage's first heading (h2), and a level down when the caller
  * places the stage under a titled surface.
@@ -18,6 +18,7 @@ import { TESTIDS } from '@/testids';
 export function RoomTaskHeading({
   icon,
   title,
+  source,
   description,
   descriptionId,
   content,
@@ -25,6 +26,7 @@ export function RoomTaskHeading({
 }: {
   readonly icon: ReactNode;
   readonly title: string;
+  readonly source?: string;
   readonly description?: string;
   readonly descriptionId?: string;
   readonly content?: ReactNode;
@@ -37,30 +39,29 @@ export function RoomTaskHeading({
       data-has-content={content === undefined ? undefined : true}
       data-testid={TESTIDS.roomTaskHeading}
     >
-      <div className="room-task-heading-row">
-        <span className="room-task-heading-icon" aria-hidden>
-          {icon}
-        </span>
-        <div className="room-task-heading-copy">
-          <PlacedHeading
-            id={titleId}
-            className="room-task-heading-title"
-            data-testid={TESTIDS.roomTaskHeadingTitle}
-          >
-            {title}
-          </PlacedHeading>
-          {description !== undefined && (
-            <p id={descriptionId} className="room-task-heading-description">
-              {description}
-            </p>
-          )}
-        </div>
+      <span className="room-task-heading-icon" aria-hidden>
+        {icon}
+      </span>
+      <div className="room-task-heading-copy">
+        {source !== undefined && <span className="room-task-heading-source">{source}</span>}
+        {content !== undefined && (
+          <div className="room-task-heading-content" data-testid={TESTIDS.roomTaskHeadingContent}>
+            {content}
+          </div>
+        )}
+        <PlacedHeading
+          id={titleId}
+          className="room-task-heading-title"
+          data-testid={TESTIDS.roomTaskHeadingTitle}
+        >
+          {title}
+        </PlacedHeading>
+        {description !== undefined && (
+          <p id={descriptionId} className="room-task-heading-description">
+            {description}
+          </p>
+        )}
       </div>
-      {content !== undefined && (
-        <div className="room-task-heading-content" data-testid={TESTIDS.roomTaskHeadingContent}>
-          {content}
-        </div>
-      )}
     </div>
   );
 }

@@ -47,7 +47,7 @@ runs=$(gh api "$repo/actions/workflows/ci-pr.yml/runs?event=pull_request&head_sh
 if ! run=$(jq -ce --argjson pr "$pr" '
   [.workflow_runs[] | select(.head_repository.id == $pr.head.repo.id
     and .head_branch == $pr.head.ref and .head_sha == $pr.head.sha and .event == "pull_request")]
-  | max_by(.run_number) | select(.conclusion == "success" and (.id | type) == "number"
+  | max_by(.run_number) | select((.conclusion == "success" or .conclusion == "failure") and (.id | type) == "number"
     and (.run_attempt | type) == "number")
 ' <<< "$runs"); then
   echo "::error::The latest PR CI run for the reviewed fork commit must have succeeded" >&2
@@ -58,6 +58,14 @@ run_id=$(jq -r .id <<< "$run")
 attempt=$(jq -r .run_attempt <<< "$run")
 if [[ "$run_id" != "$CI_RUN_ID" || "$attempt" != "$CI_ATTEMPT" ]]; then
   echo "::error::CI $CI_RUN_ID attempt $CI_ATTEMPT superseded by $run_id attempt $attempt" >&2
+  exit 1
+fi
+jobs=$(gh api "$repo/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100")
+if ! jq -e '
+  def passed($name): [.jobs[] | select(.name == $name) | .conclusion] == ["success"];
+  (.jobs | length) == .total_count and passed("ci-gate") and passed("fork-preview-build")
+' <<< "$jobs" >/dev/null; then
+  echo "::error::Missing successful ci-gate or fork-preview-build for $run_id attempt $attempt; rerun all CI jobs" >&2
   exit 1
 fi
 # Maintainers can also update a fork branch. Never transfer trust to another pusher.

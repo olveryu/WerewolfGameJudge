@@ -1,3 +1,8 @@
+import { reactionGifts } from '@/components/reactionGifts';
+import { decodedImage, prepareImages } from '@/platform/assets/preload';
+import { handleError } from '@/utils/errorPipeline';
+import { roomScreenLog } from '@/utils/logger';
+
 import {
   type DrawingReactionAnimation,
   type DrawingReactionMessage,
@@ -9,9 +14,16 @@ export interface DrawingReactionPlayer {
   readonly dispose: () => void;
 }
 
-function createAnimation(message: DrawingReactionMessage, now: number): DrawingReactionAnimation {
+const STILL_DURATION_MS = 2400;
+
+function createAnimation(
+  message: DrawingReactionMessage,
+  image: HTMLImageElement,
+  now: number,
+): DrawingReactionAnimation {
   return {
     ...message,
+    image,
     startedAt: now,
     particles: Array.from({ length: 22 }, (_, index) => {
       const angle = (index / 22) * Math.PI * 2 + (index % 3) * 0.06;
@@ -34,8 +46,9 @@ export function createDrawingReactionPlayer(
 ): DrawingReactionPlayer {
   const context = canvas.getContext('2d');
   if (context === null) throw new Error('Canvas 2D is unavailable for drawing reaction effects');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const queue: DrawingReactionMessage[] = [];
+  let preparing: ReturnType<typeof prepareImages> | null = null;
   let active: DrawingReactionAnimation | null = null;
   let frame: number | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -44,27 +57,53 @@ export function createDrawingReactionPlayer(
   const schedule = (): void => {
     if (!disposed && frame === null) frame = requestAnimationFrame(render);
   };
+  // Decode only the next accepted gift. Independent decodes must not reorder the queue.
+  const advance = async (): Promise<void> => {
+    if (disposed || active !== null || preparing !== null || timer !== null) return;
+    const next = queue.shift();
+    if (next === undefined) return;
+    const url = reactionGifts[next.kind];
+    preparing = prepareImages([url], 'drawing reaction', 'current');
+    try {
+      await preparing.ready();
+      if (disposed) return;
+      const image = decodedImage(url);
+      if (image === undefined) throw new Error('[FAIL-FAST] Prepared reaction image is missing');
+      active = createAnimation(next, image, performance.now());
+      schedule();
+    } catch (error: unknown) {
+      if (disposed) return;
+      handleError(error, { label: '加载互动插画', logger: roomScreenLog });
+      // Keep the same announcement window even when the painting could not be decoded.
+      timer = setTimeout(() => {
+        timer = null;
+        onChange(null);
+        void advance();
+      }, STILL_DURATION_MS);
+    } finally {
+      if (!disposed) preparing.release();
+      preparing = null;
+    }
+    onChange(next);
+  };
   const render = (now: number): void => {
     frame = null;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     context.clearRect(0, 0, width, height);
-    if (active === null) {
-      const next = queue.shift();
-      if (next === undefined) return;
-      active = createAnimation(next, now);
-      onChange(next);
-    }
-    const elapsed = now - active.startedAt;
-    const duration = reducedMotion.matches ? 2400 : 3050;
+    if (active === null) return;
+    const elapsed = Math.max(0, now - active.startedAt);
+    const duration = motion.matches ? 3050 : STILL_DURATION_MS;
     if (elapsed >= duration) {
       active = null;
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
       onChange(null);
-      if (queue.length > 0) schedule();
+      void advance();
       return;
     }
-    paintDrawingReaction(context, active, elapsed, width, height, reducedMotion.matches);
-    if (reducedMotion.matches) {
+    paintDrawingReaction(context, active, elapsed, width, height, !motion.matches);
+    if (!motion.matches) {
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(schedule, duration - elapsed);
     } else {
@@ -79,25 +118,28 @@ export function createDrawingReactionPlayer(
     if (active !== null) schedule();
   };
   const changeMotion = (): void => {
+    if (active === null) return;
     if (timer !== null) clearTimeout(timer);
-    if (active !== null) schedule();
+    timer = null;
+    schedule();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  reducedMotion.addEventListener('change', changeMotion);
+  motion.addEventListener('change', changeMotion);
   resize();
 
   return {
     enqueue(message) {
       queue.push(message);
-      if (active === null) schedule();
+      void advance();
     },
     dispose() {
       disposed = true;
+      preparing?.release();
       if (frame !== null) cancelAnimationFrame(frame);
       if (timer !== null) clearTimeout(timer);
       observer.disconnect();
-      reducedMotion.removeEventListener('change', changeMotion);
+      motion.removeEventListener('change', changeMotion);
       queue.length = 0;
       context.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     },

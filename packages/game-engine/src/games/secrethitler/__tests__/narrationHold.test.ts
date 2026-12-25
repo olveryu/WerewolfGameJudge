@@ -56,11 +56,11 @@ const PROBES = {
     hold: 'held',
   },
   'secrethitler.roles.assign': {
-    build: () => [{ type: 'secrethitler.roles.assign' }, 'host'],
+    build: () => [{ type: 'secrethitler.roles.assign', gameSequence: 0 }, 'host'],
     hold: 'held',
   },
   'secrethitler.game.begin': {
-    build: () => [{ type: 'secrethitler.game.begin' }, 'host'],
+    build: () => [{ type: 'secrethitler.game.begin', gameSequence: 1 }, 'host'],
     hold: 'held',
   },
   // The settle clock decides by its own guards; no narrated window carries a settle deadline.
@@ -84,7 +84,7 @@ const PROBES = {
     hold: 'held',
   },
   'secrethitler.bots.markAllBotsViewed': {
-    build: () => [{ type: 'secrethitler.bots.markAllBotsViewed' }, 'host'],
+    build: () => [{ type: 'secrethitler.bots.markAllBotsViewed', gameSequence: 1 }, 'host'],
     hold: 'held',
   },
   'secrethitler.bots.markAllBotsGroupConfirmed': {
@@ -242,7 +242,7 @@ const PROBES = {
 function inNightNarration(): SecrethitlerTestGame {
   const current = game(7);
   assignAndViewAll(current);
-  current.send({ type: 'secrethitler.game.begin' });
+  current.send({ type: 'secrethitler.game.begin', gameSequence: 1 });
   expect(current.session.state.phase.kind).toBe('night');
   expect(current.session.state.isAudioPlaying).toBe(true);
   return current;

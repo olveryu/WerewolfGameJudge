@@ -2,12 +2,13 @@ import '@/features/room/components/RoomRecord.css';
 import './SecrethitlerHistory.css';
 
 import type {
-  SecrethitlerState,
+  SecrethitlerView,
   SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 import { useState } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { SeatDot } from '@/components/SeatDot';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
@@ -15,8 +16,6 @@ import { WholeTermsText } from '@/components/WholeTermsText';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import { RoomTracks } from '@/features/room/components/RoomTracks';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconClose from '~icons/ion/close';
 
 import { getSecrethitlerIdentityName } from '../components/SecrethitlerRoleCardAdapter';
 import {
@@ -50,7 +49,7 @@ function GovernmentRecord({
 }: {
   readonly record: Government;
   readonly index: number;
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
 }) {
   const isCurrent = record.outcome === 'pending' && index === view.history.governments.length - 1;
@@ -80,8 +79,9 @@ function GovernmentRecord({
           {outcome}
         </span>
       </div>
-      <p>
-        总统 {record.presidentSeat + 1} 号 · 总理 {record.chancellorSeat + 1} 号
+      <p className="reading-tags">
+        <span>总统 {record.presidentSeat + 1} 号</span>
+        <span>总理 {record.chancellorSeat + 1} 号</span>
       </p>
       {isVoting && view.pendingVoteSeats !== null && (
         <>
@@ -110,12 +110,12 @@ function GovernmentRecord({
               aria-label={`${seat + 1}号，${vote === 'ja' ? '赞成' : '反对'}`}
             >
               <SeatDot seat={seat} size="sm" />
-              {vote === 'ja' ? <IconCheckmark aria-hidden /> : <IconClose aria-hidden />}
+              {vote === 'ja' ? <InkIcon name="check" /> : <InkIcon name="close" />}
             </li>
           ))}
         </ul>
       ) : record.voteCounts !== null ? (
-        <p>暗投模式不公布逐人票</p>
+        <p className="ink-aside">暗投模式不公布逐人票</p>
       ) : null}
     </article>
   );
@@ -126,7 +126,7 @@ function TerminalResults({
   view,
   mySeat,
 }: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
   readonly mySeat: number | null;
 }) {
@@ -137,8 +137,10 @@ function TerminalResults({
       <PlacedHeading className="secrethitler-record-result-title">
         {phase.winner === 'liberal' ? '自由派' : '法西斯阵营'}获胜
       </PlacedHeading>
-      <p>{SECRETHITLER_END_COPY[phase.reason]}</p>
       <p>
+        <strong className="ink-focus">{SECRETHITLER_END_COPY[phase.reason]}</strong>
+      </p>
+      <p className="ink-aside">
         至少 5 名真人开局并正常结束时，注册玩家获得 {GAME_COMPLETION_REWARDS.secrethitler.xpEarned}{' '}
         经验和 {GAME_PACK_REWARD_TEXT}；游客不领取。
       </p>
@@ -170,7 +172,7 @@ export function SecrethitlerMatchDetails({
   view,
   mySeat,
 }: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly view: SecrethitlerViewModel;
   readonly mySeat: number | null;
 }) {
@@ -196,7 +198,9 @@ export function SecrethitlerMatchDetails({
           本次权力：{SECRETHITLER_POWER_COPY[state.phase.power]}
         </p>
       )}
-      <PlacedHeading className="secrethitler-record-section-title">公开对局记录</PlacedHeading>
+      <PlacedHeading className="secrethitler-record-section-title ink-underline">
+        公开对局记录
+      </PlacedHeading>
       <Tabs value={section} onValueChange={(value) => setSection(parseRecordSection(value))}>
         <TabList
           label="记录分类"
@@ -209,7 +213,10 @@ export function SecrethitlerMatchDetails({
             <div className="secrethitler-record-list">
               {section === 'governments' &&
                 (view.history.governments.length === 0 ? (
-                  <p className="room-record-empty">暂无政府投票记录。</p>
+                  <p className="room-record-empty">
+                    <InkIcon name="book" className="ink-empty-mark" />
+                    暂无政府投票记录。
+                  </p>
                 ) : (
                   view.history.governments.map((record, index) => (
                     <GovernmentRecord
@@ -223,7 +230,10 @@ export function SecrethitlerMatchDetails({
                 ))}
               {section === 'policies' &&
                 (view.history.policies.length === 0 ? (
-                  <p className="room-record-empty">暂无政策记录。</p>
+                  <p className="room-record-empty">
+                    <InkIcon name="papers" className="ink-empty-mark" />
+                    暂无政策记录。
+                  </p>
                 ) : (
                   view.history.policies.map((record, index) => (
                     <article
@@ -234,13 +244,22 @@ export function SecrethitlerMatchDetails({
                       <PlacedHeading className="secrethitler-record-card-title">
                         第 {index + 1} 张 · {record.policy === 'liberal' ? '自由派' : '法西斯'}政策
                       </PlacedHeading>
-                      <p>{record.source === 'chaos' ? '三次失败自动施行' : '政府施行'}</p>
+                      <p>
+                        <span className="secrethitler-record-source">
+                          {record.source === 'chaos'
+                            ? '三次失败自动施行 · 不触发总统权力'
+                            : '政府施行'}
+                        </span>
+                      </p>
                     </article>
                   ))
                 ))}
               {section === 'actions' &&
                 (view.history.actions.length === 0 ? (
-                  <p className="room-record-empty">暂无总统行动记录。</p>
+                  <p className="room-record-empty">
+                    <InkIcon name="pen" className="ink-empty-mark" />
+                    暂无总统行动记录。
+                  </p>
                 ) : (
                   view.history.actions.map((record, index) => (
                     <article
@@ -248,7 +267,7 @@ export function SecrethitlerMatchDetails({
                       className="room-record-card secrethitler-record-card"
                       data-outcome="pending"
                     >
-                      <PlacedHeading className="secrethitler-record-card-title">
+                      <PlacedHeading className="secrethitler-record-card-title ink-underline">
                         {SECRETHITLER_POWER_COPY[record.action]}
                       </PlacedHeading>
                       <p>

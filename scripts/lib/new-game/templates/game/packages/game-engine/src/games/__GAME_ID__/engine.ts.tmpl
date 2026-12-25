@@ -456,18 +456,23 @@ function decideCommand(
       return decide__GAME_PASCAL__Room(state, command, context);
 //#cap identityViewing
     case '__GAME_ID__.roles.assign':
+      if (command.gameSequence !== state.gameSequence) return reject(__GAME_UPPER___REASONS.phase);
       return startGame(state, context);
     case '__GAME_ID__.game.begin':
+      if (command.gameSequence !== state.gameSequence) return reject(__GAME_UPPER___REASONS.phase);
       return beginGame(state, context);
     case '__GAME_ID__.role.viewed':
+      if (command.gameSequence !== state.gameSequence) return reject(__GAME_UPPER___REASONS.phase);
       return markRoleViewed(state, context);
 //#end
 //#cap botBulkViewing
     case '__GAME_ID__.bots.markAllBotsViewed':
+      if (command.gameSequence !== state.gameSequence) return reject(__GAME_UPPER___REASONS.phase);
       return markAllBotsViewed(state, context);
 //#end
 //#cap !identityViewing
     case '__GAME_ID__.game.begin':
+      if (command.gameSequence !== state.gameSequence) return reject(__GAME_UPPER___REASONS.phase);
       return startGame(state, context);
 //#end
 //#cap stageDeadline

@@ -4,9 +4,15 @@
  */
 import './AvalonDialogs.css';
 
+import { ActionArt } from '@/components/ActionArt';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { IntelVerdict } from '@/features/room/components/PrivateIntel';
+import {
+  requireSeatPlayer,
+  type RoomSeatDataSource,
+} from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
 import { getAvalonCheckedFactionDisplayName } from '../../model/avalonRoleDisplay';
@@ -17,13 +23,18 @@ export function AvalonLadyResultModal({
   acknowledgeKey,
 }: {
   /** The check shown; null closes the dialog. */
-  readonly result: { readonly targetName: string; readonly faction: 'good' | 'evil' } | null;
+  readonly result: {
+    readonly seats: RoomSeatDataSource;
+    readonly targetSeat: number;
+    readonly faction: 'good' | 'evil';
+  } | null;
   /** 「知道了」: acknowledges the check (a room submit key), the dialog's only way out. */
   readonly acknowledgeKey: SubmitKey;
 }) {
   const shown = useOverlayContent(result);
   if (shown.content === null) return null;
-  const { targetName, faction } = shown.content;
+  const { seats, targetSeat, faction } = shown.content;
+  const player = requireSeatPlayer(seats, targetSeat);
   return (
     <DecisionDialog
       logName="AvalonLadyResultModal"
@@ -46,10 +57,26 @@ export function AvalonLadyResultModal({
         },
       }}
     >
-      <p className="avalon-dialog-body" data-testid={TESTIDS.avalonLadyResultText}>
-        {targetName} 是{getAvalonCheckedFactionDisplayName(faction)}人。
+      <div className="intel-caption">
+        <ActionArt name="lake" />
+        湖中仙女
+      </div>
+      <IntelVerdict
+        player={player}
+        subjectLabel={`${targetSeat + 1} 号 · ${player.displayName}`}
+        link=" 是"
+        punctuation="。"
+        testId={TESTIDS.avalonLadyResultText}
+        verdict={{
+          seat: targetSeat,
+          label: `${getAvalonCheckedFactionDisplayName(faction)}人`,
+          tone: faction === 'good' ? 'positive' : 'negative',
+        }}
+      />
+      <p className="intel-notice">
+        令牌交给 <strong className="ink-focus">{targetSeat + 1} 号</strong>。
       </p>
-      <p className="avalon-dialog-hint">查验结果只有你能看到，可在讨论中透露、隐瞒或误导。</p>
+      <p className="ink-aside">查验结果只有你能看到，可在讨论中透露、隐瞒或误导。</p>
     </DecisionDialog>
   );
 }

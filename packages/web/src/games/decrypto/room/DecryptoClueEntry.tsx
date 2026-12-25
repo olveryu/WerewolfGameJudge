@@ -44,6 +44,7 @@ export function DecryptoClueEntry({
   readonly notice: ReactNode;
 }) {
   const [clues, setClues] = useState<Clues>(['', '', '']);
+  const [showMissing, setShowMissing] = useState(false);
   const inputId = useId();
   const boardId = useId();
   const { game } = view;
@@ -78,6 +79,7 @@ export function DecryptoClueEntry({
   return (
     <DecryptoTaskFrame
       task={task}
+      code={code}
       notice={notice}
       scroll="board"
       footer={
@@ -89,7 +91,12 @@ export function DecryptoClueEntry({
             size="lg"
             data-testid={TESTIDS.decryptoSubmitClues}
             {...(missing > 0
-              ? { onClick: () => showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`) }
+              ? {
+                  onClick: () => {
+                    setShowMissing(true);
+                    showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`);
+                  },
+                }
               : { submit: send })}
             disabled={screen.isTakeoverLoading}
             // Missing clues keep the key focusable: its press says what is still missing.
@@ -102,7 +109,7 @@ export function DecryptoClueEntry({
     >
       <DecryptoClueCards
         cards={cards}
-        layout="rows"
+        showMissing={showMissing}
         pastClues={pastClues}
         onChange={(index, value) => setClues((current) => withClue(current, index, value))}
       />

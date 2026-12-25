@@ -92,7 +92,12 @@ describe('Undercover Worker effects', () => {
     for (let seat = 0; decision.state.phase === 'ongoing'; seat += 1) {
       decision = applyCommand(
         decision.state,
-        { type: 'undercover.round.reveal', roundId, seat },
+        {
+          type: 'undercover.round.reveal',
+          revelationIndex: decision.state.round.revelations.length,
+          roundId,
+          seat,
+        },
         `reveal-${seat}`,
       );
     }

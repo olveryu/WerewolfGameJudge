@@ -6,6 +6,7 @@ import { useId } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import { type KeyGroup, KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
@@ -17,7 +18,6 @@ import type { AdminUser } from '@/features/admin/model/adminContracts';
 import { useAdminRewardGrant } from '@/features/admin/queries/useAdminRewardGrant';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
-import IconCopyOutline from '~icons/ion/copy-outline';
 
 import { AsyncBoundary, DateLabel, StatTile } from '../components/Primitives';
 
@@ -88,7 +88,7 @@ export function UserDetails({
               variant="plain"
               size="sm"
               label="复制用户 ID"
-              icon={<IconCopyOutline aria-hidden />}
+              icon={<InkIcon name="copy" />}
               submit={{
                 key: 'copy' satisfies UserDetailsKey,
                 label: '复制用户 ID',

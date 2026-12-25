@@ -107,7 +107,7 @@ function fallbackTint(userId: string): string {
 
 /** How an avatar renders. */
 export type AvatarSource =
-  | { kind: 'image'; url: string }
+  | { kind: 'image'; origin: 'upload' | 'portrait'; url: string }
   | { kind: 'generated'; seed: string }
   | { kind: 'fallback'; maskUrl: string; tint: string };
 
@@ -117,13 +117,13 @@ export type AvatarSource =
  */
 export function resolveAvatarSource(userId: string, avatarUrl: string | null): AvatarSource {
   if (avatarUrl !== null && !avatarUrl.startsWith(BUILTIN_AVATAR_PREFIX)) {
-    return { kind: 'image', url: avatarUrl };
+    return { kind: 'image', origin: 'upload', url: avatarUrl };
   }
   if (avatarUrl !== null) {
     const id = avatarUrl.slice(BUILTIN_AVATAR_PREFIX.length);
     if (isGeneratedAvatar(id)) return { kind: 'generated', seed: id };
     const portrait = PORTRAIT_URLS.get(id);
-    if (portrait !== undefined) return { kind: 'image', url: portrait };
+    if (portrait !== undefined) return { kind: 'image', origin: 'portrait', url: portrait };
   }
   return { kind: 'fallback', maskUrl: wolfPawUrl, tint: fallbackTint(userId) };
 }

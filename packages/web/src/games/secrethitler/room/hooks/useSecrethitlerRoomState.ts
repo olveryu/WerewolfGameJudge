@@ -2,18 +2,16 @@
  * 组装共享房间控制器；秘密希特勒只负责身份查看与阶段投影。
  */
 
-import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerOccupiedSeatCount,
-  getSecrethitlerUserSeat,
-  getSecrethitlerViewModel,
   isBotSeat,
   type SecrethitlerCommand,
-  type SecrethitlerState,
+  type SecrethitlerView,
   type SecrethitlerViewModel,
+  selectSecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import type { KeyGroup } from '@/components/keyGroup';
 import {
@@ -34,7 +32,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
+import { taskSubmit, useRoomTasks, viewingTasks } from '@/features/room/hooks/useRoomTasks';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
@@ -44,22 +42,23 @@ import {
   createShareRoomCapability,
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
-import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import type { RoomInteractionTask, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
-import { getBoardRevealArtUrls } from '@/games/secrethitler/assets/revealArt';
-import { getBoardRolePortraits } from '@/games/secrethitler/assets/roleAvatars';
-import { SECRETHITLER_POLICY_IMAGES } from '@/games/secrethitler/assets/secrethitlerPolicyImages';
-import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitlerVoteImages';
+import { secrethitlerRoomImages } from '@/games/secrethitler/assets/revealArt';
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 import { useWarmImages } from '@/utils/useWarmImages';
 
 import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from '../secrethitlerActionKeys';
-import { SECRETHITLER_POWER_COPY, shouldShowMatchSummary } from '../secrethitlerPresentation';
+import {
+  governmentTask,
+  SECRETHITLER_POWER_COPY,
+  shouldShowMatchSummary,
+} from '../secrethitlerPresentation';
 import {
   createSecrethitlerHostManagement,
   createSecrethitlerRoomShellModel,
@@ -76,20 +75,13 @@ import {
 import { useSecrethitlerNightInteraction } from './useSecrethitlerNightInteraction';
 
 const SECRETHITLER_AUDIO_LOCK_EXEMPT_ACTION_KEYS: ReadonlySet<string> = new Set();
-/** 进房间一次预加载的全部公开图片：立绘 + 开牌线稿与卡内背景 + 投票 4 张 + 法案牌 2 张。 */
-const SECRETHITLER_ROOM_IMAGES: readonly string[] = [
-  ...getBoardRolePortraits(),
-  ...getBoardRevealArtUrls(),
-  ...SECRETHITLER_VOTE_IMAGES,
-  ...SECRETHITLER_POLICY_IMAGES,
-];
 
 /**
  * 秘密希特勒房间 Screen 的显式契约：领域推导（视图模型、身份卡锚点）
  * 全部在本 hook 内组装，Screen 只消费本接口渲染。末尾 return 不许 spread。
  */
 export interface SecrethitlerRoomScreenState {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly shellModel: RoomShellModel;
   /** 当前视角的视图模型（按有效席位裁剪）；大厅为 null。 */
   readonly viewModel: SecrethitlerViewModel | null;
@@ -102,7 +94,7 @@ export interface SecrethitlerRoomScreenState {
   readonly bgm: RoomBgmControlState;
   readonly audioResume: RoomAudioResume;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
-  readonly submit: ReadyRoomSession<SecrethitlerState, SecrethitlerCommand>['submit'];
+  readonly submit: ReadyRoomSession<SecrethitlerView, SecrethitlerCommand>['submit'];
   /** The room's key group (`useReadyRoomSession` `commands`). */
   readonly commands: KeyGroup;
   readonly session: SecrethitlerRoomSession;
@@ -129,20 +121,28 @@ export interface SecrethitlerRoomScreenState {
 /** 把当前就绪 session 绑定到房间壳控制器与命令上。 */
 export function useSecrethitlerRoomState(
   props: GameRoomScreenProps<'secrethitler'> & {
+    readonly readingInformation?: boolean;
     readonly audio: SecrethitlerAudioRuntime;
     readonly session: SecrethitlerRoomSession;
-    readonly review: RoomReviewContribution<SecrethitlerState>;
+    readonly review: RoomReviewContribution<SecrethitlerView>;
     readonly entryController: RoomEntryController;
   },
 ): SecrethitlerRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getSecrethitlerRoomCommandFailureMessage,
-  );
-  useWarmImages(SECRETHITLER_ROOM_IMAGES, 'secrethitler room');
+  const {
+    user,
+    state,
+    revision,
+    submit: dispatch,
+    commands,
+    submitOperation,
+  } = useReadyRoomSession(session, getSecrethitlerRoomCommandFailureMessage);
+  useWarmImages(secrethitlerRoomImages(), 'secrethitler room', 'current');
   const isHost = state.hostUserId === user.id;
-  const mySeat = getSecrethitlerUserSeat(state, user.id);
+  useEffect(() => {
+    if (isHost) props.audio.preload();
+  }, [props.audio, isHost, props.room.roomCode]);
+  const mySeat = state.model.mySeat;
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
   const isLobby = state.phase.kind === 'lobby';
   // 机器人接管：房主随时可接管；失去房主身份或座位不再是机器人时由共享守卫释放。
@@ -152,7 +152,7 @@ export function useSecrethitlerRoomState(
     gameName: 'Secrethitler',
   });
   const { controlledSeat, effectiveSeat } = bots;
-  const viewModel = isLobby ? null : getSecrethitlerViewModel(state, effectiveSeat);
+  const viewModel = isLobby ? null : selectSecrethitlerViewModel(state, controlledSeat);
   const showHistory = viewModel !== null && shouldShowMatchSummary(state);
   const hasSettledRecord = viewModel !== null && hasSecrethitlerSettledRecord(viewModel);
   const history = useRoundRecordPanel({
@@ -172,28 +172,11 @@ export function useSecrethitlerRoomState(
   });
   const orchestration = useSecrethitlerAudioOrchestration({ session, isHost, audio: props.audio });
   const audioResume = useRoomAudioResume({
+    recovery: orchestration.recovery,
     isResumeRequired: orchestration.isResumeRequired,
     resume: orchestration.resumeAfterRejoin,
     onResumed: bgm.startBgmIfEnabled,
   });
-  const nightInteraction = useSecrethitlerNightInteraction({
-    state,
-    viewModel,
-    userId: user.id,
-    roomId: room.roomId,
-    effectiveSeat,
-    controlledSeat,
-    submit,
-    narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
-    commands,
-    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
-  });
-  const privateActions = useSecrethitlerPrivateActions(
-    state,
-    submit,
-    effectiveSeat,
-    controlledSeat,
-  );
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
     roomCode: room.roomCode,
     gameDisplayName: '秘密希特勒',
@@ -218,6 +201,55 @@ export function useSecrethitlerRoomState(
     configureGame: props.onOpenRoomSettings,
     shareRoom: share.open,
   });
+  const audioGate = {
+    narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
+  };
+  const reading = history.isOpen || props.readingInformation === true || profile.selection !== null;
+  const interactionTasks = useRoomTasks(
+    {
+      roomId: room.roomId,
+      roomCode: room.roomCode,
+      gameType: state.gameType,
+      revision,
+      viewer,
+      controlledSeat,
+      commands,
+      connection: entryController.connection,
+      ...audioGate,
+      reading,
+    },
+    state.phase.kind === 'viewing'
+      ? viewingTasks(
+          state.gameSequence,
+          effectiveSeat !== null && !state.roleViewedSeats.includes(effectiveSeat),
+          'view-identity',
+          'secrethitler.role.viewed',
+          isHost ? 'secrethitler.game.begin' : null,
+          state.roleViewedSeats.length === state.config.numberOfPlayers,
+        )
+      : [governmentTask(state, viewModel)],
+  );
+  const submit = taskSubmit(dispatch, interactionTasks);
+  const nightInteraction = useSecrethitlerNightInteraction({
+    state,
+    viewModel,
+    userId: user.id,
+    roomId: room.roomId,
+    effectiveSeat,
+    controlledSeat,
+    submit,
+    ...audioGate,
+    isReadingRoomInformation: reading,
+    commands,
+    connection: entryController.connection,
+  });
+  const privateActions = useSecrethitlerPrivateActions(
+    state,
+    submit,
+    viewModel,
+    controlledSeat,
+    interactionTasks.find((task) => task.entry === 'seat'),
+  );
   const gameDetails = useGameProfileDetails(profile.selection, '秘密希特勒战绩', '本游戏局数');
   // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
   const review = useRoomReview({
@@ -292,14 +324,13 @@ export function useSecrethitlerRoomState(
     isSelecting: privateActions.isSelecting,
     history: { hasSettledRecord, onPress: history.open },
   });
-  useRoomActionReadiness(shellModel, room.roomId, revision, nightInteraction.readiness);
   return {
     state,
-    shellModel,
+    shellModel: { ...shellModel, interactionTasks },
     viewModel,
     zone: {
       interaction: nightInteraction.interaction ?? privateActions.zone.interaction,
-      heading: resolveZoneHeading(nightInteraction.heading, privateActions.zone.title),
+      heading: nightInteraction.heading ?? privateActions.zone.heading,
       seatHint: nightInteraction.seatHint ?? privateActions.zone.seatHint,
     },
     roomCode: room.roomCode,
@@ -315,7 +346,7 @@ export function useSecrethitlerRoomState(
     session,
     reviewOverlay: review.overlay,
     roleViewing: privateActions.roleViewing,
-    actionModalOpen: privateActions.actionModalOpen,
+    actionModalOpen: privateActions.actionModalOpen && !reading,
     isSelecting: privateActions.isSelecting,
     closeAction: privateActions.closeAction,
     showHistory,
@@ -336,15 +367,18 @@ const TARGET_SEAT_HINT = {
   execute: '点座位处决',
 } as const;
 
-function useSecrethitlerPrivateActions(
-  state: SecrethitlerState,
+/** Binds a president's current power and the private answer sheet to the acting seat. */
+export function useSecrethitlerPrivateActions(
+  state: SecrethitlerView,
   submit: SecrethitlerRoomScreenState['submit'],
-  effectiveSeat: number | null,
+  view: SecrethitlerViewModel | null,
   controlledSeat: number | null,
+  seatTask: RoomInteractionTask | undefined,
 ) {
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [dismissedVoteKey, setDismissedVoteKey] = useState<string | null>(null);
-  const actionId = secrethitlerActionId(state);
+  const effectiveSeat = controlledSeat ?? state.model.mySeat;
+  const { actionId } = state;
   const currentActionKey = secrethitlerActionScope(state, effectiveSeat);
   if (actionKey !== null && actionKey !== currentActionKey) setActionKey(null);
   const mustResolveHand =
@@ -354,25 +388,34 @@ function useSecrethitlerPrivateActions(
   const targetAction =
     phase.kind === 'executive' && phase.power !== 'policyPeek' ? phase.power : null;
   // A targeted power must be used, so the president's seats are pickable as soon as it is theirs.
-  const isSelecting =
-    targetAction !== null && phase.kind === 'executive' && phase.presidentSeat === effectiveSeat;
+  const isSelecting = seatTask !== undefined;
+  const heading: RoomStepHeading | null =
+    !isSelecting || targetAction === null
+      ? null
+      : {
+          title: SECRETHITLER_POWER_COPY[targetAction],
+          portrait: null,
+          illustration: {
+            drawing:
+              targetAction === 'investigate'
+                ? 'lens'
+                : targetAction === 'specialElection'
+                  ? 'seal'
+                  : 'sword',
+          },
+        };
   // The question is anchored to the action: a changed action drops it instead of answering late.
-  const confirmation = useZoneConfirmation(currentActionKey);
-  const view = getSecrethitlerViewModel(state, effectiveSeat);
-  const eligibleSeats =
-    targetAction === null
-      ? []
-      : state.livingSeats.filter(
-          (seat) =>
-            seat !== view.presidentSeat &&
-            (targetAction !== 'investigate' || !state.investigatedSeats.includes(seat)),
-        );
+  const confirmation = useZoneConfirmation(
+    seatTask?.scope ?? currentActionKey,
+    seatTask?.isCurrent,
+  );
+  const eligibleSeats = phase.kind === 'executive' ? phase.eligibleSeats : [];
   const seatPicking = useSeatPicking({
-    active: isSelecting,
+    active: seatTask?.canSelect === true,
     mode: 'trigger',
     eligibleSeats,
     ineligibleTap: 'swallow',
-    anchorKey: currentActionKey,
+    anchorKey: seatTask?.scope,
     storage: { kind: 'local' },
     onPick: (seat) => {
       if (targetAction === null) return;
@@ -406,9 +449,7 @@ function useSecrethitlerPrivateActions(
   const roleViewing = useRoleViewing({
     effectiveSeat,
     identityKey: state.phase.kind === 'lobby' ? null : state.gameSequence,
-    hasViewed:
-      state.phase.kind === 'ended' ||
-      (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
+    hasViewed: state.phase.kind === 'ended' || view?.hasViewedRole === true,
     submitViewed: (actionKey) =>
       submit(
         '查看身份',
@@ -423,13 +464,16 @@ function useSecrethitlerPrivateActions(
       (!isSelecting && actionKey === currentActionKey) ||
       (phase.kind === 'voting' &&
         effectiveSeat !== null &&
-        state.livingSeats.includes(effectiveSeat) &&
-        phase.votes[effectiveSeat] === undefined &&
+        view?.livingSeats.includes(effectiveSeat) === true &&
+        view.myVote === null &&
         dismissedVoteKey !== currentActionKey),
     isSelecting,
     zone: {
-      interaction: confirmation.interaction,
-      title: isSelecting && targetAction !== null ? SECRETHITLER_POWER_COPY[targetAction] : null,
+      interaction:
+        confirmation.interaction === null
+          ? null
+          : { ...confirmation.interaction, illustration: heading?.illustration },
+      heading,
       seatHint: isSelecting && targetAction !== null ? TARGET_SEAT_HINT[targetAction] : null,
     },
     handleSeatTap: seatPicking.handleSeatTap,
@@ -439,16 +483,4 @@ function useSecrethitlerPrivateActions(
       setActionKey((current) => (current === currentActionKey ? null : current));
     },
   };
-}
-
-/**
- * The zone's heading: the night step's, or a day power's title. A day power is not a role's
- * step, so it is headed without a portrait.
- */
-function resolveZoneHeading(
-  nightHeading: RoomStepHeading | null,
-  powerTitle: string | null,
-): RoomStepHeading | null {
-  if (nightHeading !== null) return nightHeading;
-  return powerTitle === null ? null : { title: powerTitle, portrait: null };
 }

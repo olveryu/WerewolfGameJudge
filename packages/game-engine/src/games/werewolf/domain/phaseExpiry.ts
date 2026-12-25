@@ -13,10 +13,8 @@
  */
 
 import { type CommandContext, commit, type Decision, reject } from '../../../platform/engine';
-import {
-  guardPhaseExpiry,
-  type PhaseExpiryActorChannel,
-} from '../../../platform/room/phaseDeadline';
+import { guardPhaseExpiry } from '../../../platform/room/phaseDeadline';
+import type { WerewolfPublicCommand } from '../commands/types';
 import type { WerewolfDeadlinePhase, WerewolfEffect } from '../effects/types';
 import { isNightStepId } from '../roles/nightStepOrder';
 import { runInlineProgression } from './inlineProgression';
@@ -32,6 +30,7 @@ export const REASON_DEADLINE_NOT_REACHED = 'deadline_not_reached' as const;
 /** The deadline currently armed on the state, if any. */
 export interface ArmedDeadline {
   readonly phase: WerewolfDeadlinePhase;
+  readonly phaseRevision: number;
   readonly deadlineAt: number;
 }
 
@@ -56,19 +55,30 @@ export function readArmedDeadline(state: GameState): ArmedDeadline | null {
     if (!isNightStepId(current.stepId)) {
       throw new Error(`[FAIL-FAST] Invalid active Werewolf step deadline ${current.stepId}`);
     }
-    return { phase: current.stepId, deadlineAt };
+    return { phase: current.stepId, phaseRevision: current.serial, deadlineAt };
   }
   if (state.status === GameStatus.Day) {
     const election = state.sheriffElection;
     if (election?.phase === 'firstVote' || election?.phase === 'runoffVote') {
       const deadlineAt = election.deadline;
-      return deadlineAt === undefined ? null : { phase: election.phase, deadlineAt };
+      return deadlineAt === undefined
+        ? null
+        : { phase: election.phase, phaseRevision: election.decisionSerial, deadlineAt };
     }
     if (election?.phase === 'result') {
-      return { phase: 'sheriffResult', deadlineAt: election.deadline };
+      return {
+        phase: 'sheriffResult',
+        phaseRevision: election.decisionSerial,
+        deadlineAt: election.deadline,
+      };
     }
   }
   return null;
+}
+
+/** Bind a host retry to one arming without exposing the private step name. */
+export function retryDecisionId(state: GameState, armed: ArmedDeadline): string {
+  return `${state.gameSequence}:${state.status}:${armed.phaseRevision}:${armed.deadlineAt}`;
 }
 
 /**
@@ -81,19 +91,22 @@ export function readArmedDeadline(state: GameState): ArmedDeadline | null {
  * The host retry (`werewolf.phase.retrySettle`) runs the same guard
  * sequence and the same dispatch, only on the uncontrolled-user
  * channel: the decide case gates the host first, then calls this
- * with `actorChannel: 'uncontrolledUser'`. It is not an expire send
+ * with the retry command. It is not an expire send
  * — the retry re-drives the current phase's settle, never a
  * client-sent expiry.
  */
 export function decidePhaseExpiry(
   state: GameState,
   context: CommandContext,
-  actorChannel: PhaseExpiryActorChannel = 'system',
+  retry?: Extract<WerewolfPublicCommand, { type: 'werewolf.phase.retrySettle' }>,
 ): Decision<StateAction, WerewolfEffect> {
   const armed = readArmedDeadline(state);
+  if (retry && armed && retry.decisionId !== retryDecisionId(state, armed)) {
+    return reject(REASON_PHASE_NOT_EXPIRABLE);
+  }
   return guardPhaseExpiry<StateAction, WerewolfEffect>(context, {
     phaseRejection: isExpirablePhase(state) ? null : reject(REASON_PHASE_NOT_EXPIRABLE),
-    actorChannel,
+    actorChannel: retry ? 'uncontrolledUser' : 'system',
     deadlineAt: armed === null ? null : armed.deadlineAt,
     notExpiredReason: REASON_DEADLINE_NOT_REACHED,
     dispatch: () => {

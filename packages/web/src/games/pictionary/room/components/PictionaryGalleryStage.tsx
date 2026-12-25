@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
@@ -27,7 +28,6 @@ import {
   pictionaryReplayOptions,
 } from '@/games/pictionary/services/pictionaryReplayTransport';
 import { TESTIDS } from '@/testids';
-import IconShareOutline from '~icons/ion/share-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryGalleryEntryView } from './PictionaryGalleryEntryView';
@@ -206,7 +206,7 @@ export function PictionaryEndedStage({
         onClick={() => openReview(pictionaryAlbumPageKey(chain))}
         data-testid={TESTIDS.pictionaryGalleryShareButton}
       >
-        <IconShareOutline aria-hidden />
+        <InkIcon name="share" />
         分享本篇画册
       </Button>
       <GalleryPagerControls

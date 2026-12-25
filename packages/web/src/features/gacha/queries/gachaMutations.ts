@@ -100,7 +100,7 @@ export function usePendingGachaOperation() {
     const session = authService.getAuthSession();
     showAlert(
       '操作已超过恢复期限',
-      `无法确认原操作是否成功，不再重发。请核对余额与收藏，必要时通过反馈提供操作号：${pendingOperation.idempotencyKey}`,
+      '无法确认原操作是否成功，不再重发。',
       {
         kind: 'confirm',
         dismiss: { label: '保留待核对', onPress: () => undefined },
@@ -130,6 +130,10 @@ export function usePendingGachaOperation() {
           },
         },
       },
+      [
+        ['请核对', '余额与收藏，必要时通过反馈提供操作号。'],
+        ['操作号', pendingOperation.idempotencyKey],
+      ],
     );
     return false;
   };

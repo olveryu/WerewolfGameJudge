@@ -17,7 +17,7 @@ const seatSchema = z
   .max(FOREHEAD_MAX_PLAYERS - 1);
 const cardIdSchema = z.string().min(1);
 /** The packs a game was dealt from: at least one, none twice, in pack order. */
-export const foreheadThemesSchema = z
+const foreheadThemesSchema = z
   .array(z.enum(FOREHEAD_THEMES))
   .min(1)
   .refine(isForeheadThemeSet, 'Packs must be distinct and in pack order');

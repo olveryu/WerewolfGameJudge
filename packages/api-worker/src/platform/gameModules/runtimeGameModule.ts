@@ -10,10 +10,7 @@ import type {
 } from '@game-judge/game-engine/platform/engine';
 import type { RoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import type {
-  BaseGameState,
-  RoomSnapshot,
-} from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 
 import type { Env } from '../../env';
 
@@ -22,6 +19,7 @@ export interface RuntimeCommittedDecision {
   readonly commandType: string;
   readonly state: BaseGameState<GameType>;
   readonly hasStateEvents: boolean;
+  readonly delta?: object;
   readonly effects: readonly GameEffect[];
   readonly broadcast: 'state' | 'none';
   readonly outcome: CommittedCommandOutcome;
@@ -76,24 +74,23 @@ export interface RuntimeWorkerEffectContext {
   publishUserEvent(userId: string, eventId: string, message: object): Promise<void>;
 }
 
+/** Committed external facts can outlive a room, but cannot read or mutate its old state. */
+export type RetiredEffectContext = Omit<
+  RuntimeWorkerEffectContext,
+  'state' | 'dispatchInternal'
+> & {
+  readonly state: null;
+};
+
 /** Runtime-erased game operations consumed by the generic room authority. */
 export interface RuntimeWorkerGameModule {
   readonly gameType: GameType;
   parseCreateConfig(config: unknown): RuntimeConfigResult;
   createInitialState(config: unknown, context: CreateGameContext): RuntimeCreateResult;
   parseState(value: unknown): BaseGameState<GameType>;
-  readonly snapshotDelivery:
-    | { readonly kind: 'shared' }
-    | {
-        readonly kind: 'perViewer';
-        /**
-         * A repeated command answers with the room as it is now instead of the recorded snapshot,
-         * for a game that takes private information back during a round: the recorded one would be
-         * projected by the rights its viewer held then.
-         */
-        readonly replaysCurrentState?: boolean;
-        prepare(state: BaseGameState<GameType>): (userId: string) => BaseGameState<GameType>;
-      };
+  /** Attach current state to the recorded outcome without deciding the command again. */
+  readonly replaysCurrentState?: boolean;
+  readonly supportsDelta?: boolean;
   parseCommandResult(value: unknown): RoomCommandResult<BaseGameState<GameType>>;
   decidePublic(state: unknown, command: unknown, context: CommandContext): RuntimeDecision;
   decideInternal(state: unknown, command: unknown, context: CommandContext): RuntimeDecision;
@@ -107,17 +104,11 @@ export interface RuntimeWorkerGameModule {
   getEffectDeliveryAt?(effect: unknown, context: WorkerEffectBusinessContext): number | null;
   getEffectFailureCommand(effect: unknown, state: unknown): GameCommand | null;
   canReplayFailedEffect(effect: unknown): boolean;
-  handleEffect(effect: unknown, context: RuntimeWorkerEffectContext): Promise<void>;
+  expiresWithRoom(effect: unknown, creationId: string): boolean;
+  handleEffect(
+    effect: unknown,
+    context: RuntimeWorkerEffectContext | RetiredEffectContext,
+  ): Promise<void>;
 }
 
 export type WorkerGameModuleResolver = (gameType: GameType) => RuntimeWorkerGameModule;
-
-export function projectSnapshotForUser(
-  delivery: RuntimeWorkerGameModule['snapshotDelivery'],
-  snapshot: RoomSnapshot<BaseGameState<GameType>>,
-  userId: string,
-) {
-  return delivery.kind === 'shared'
-    ? snapshot
-    : { ...snapshot, state: delivery.prepare(snapshot.state)(userId) };
-}

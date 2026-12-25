@@ -1,12 +1,15 @@
-import { lighten, mix, withAlpha } from './colorUtils';
+import { mix, withAlpha } from './colorUtils';
 
-const PRIMARY = '#285F86';
-const PRIMARY_DARK = '#1A405D';
-/**
- * The tonal key's fill (M3 primary container): primary lightened to the 26% step, the lightest that
- * stays 1.2:1 apart from the secondary key's surfaceHover fill, under primaryDark text (7.25:1).
- */
-const PRIMARY_CONTAINER = lighten(PRIMARY, 0.74);
+const PRIMARY = '#24211F';
+const PRIMARY_DARK = '#060504';
+const BLUE = '#285F86';
+const SEAL = '#A22F21';
+const STAGE_ACCENT_DARK = '#681E15';
+const INK = '#16191F';
+const PAPER = '#EEE7D7';
+const IVORY = '#FFFDF8';
+/** Deeper paper keeps tonal keys distinct from the secondary sheet. */
+const PRIMARY_CONTAINER = '#D9CFBA';
 /** M3 state layers: the on-container colour at 8% (hover) and 12% (pressed) over the container. */
 const STATE_LAYER_HOVER = 0.08;
 /** The pressed layer; theme/pressColors.ts derives every pressed look from it. */
@@ -22,7 +25,7 @@ const HAND_HOST_PAPER = '#EEE5F8';
 export type TeamTone = 'teamA' | 'teamB';
 
 /**
- * App colour palette: cool neutrals and a restrained blue for primary actions.
+ * Pine ink on warm paper. Vermilion marks stamps and selected index tabs.
  *
  * The single source for colours: `applyColorTokens` (theme/colorTokenSheet.ts) publishes it as
  * `--color-*` CSS custom properties for stylesheets, and TypeScript reads it directly where
@@ -30,32 +33,34 @@ export type TeamTone = 'teamA' | 'teamB';
  */
 export const colors = {
   primary: PRIMARY,
-  primaryLight: '#3B6D91',
+  pine: '#1D453D',
+  primaryLight: '#554F48',
+  seal: SEAL,
   primaryDark: PRIMARY_DARK,
   /** The tonal (`soft`) key's fill and its hover state (pressed: the `soft` press scheme); primaryDark text. */
   primaryContainer: PRIMARY_CONTAINER,
   primaryContainerHover: mix(PRIMARY_CONTAINER, PRIMARY_DARK, STATE_LAYER_HOVER),
 
-  background: '#EDF2F7',
-  surface: '#FFFFFF',
-  surfaceHover: '#E0E9F1',
-  card: '#FFFFFF',
+  background: '#FAF6E9',
+  surface: IVORY,
+  surfaceHover: '#EEE8DC',
+  card: IVORY,
 
-  text: '#1A3149',
-  textSecondary: '#526779',
-  textMuted: '#5B6E80',
+  text: PRIMARY,
+  textSecondary: '#554F48',
+  textMuted: '#6B6258',
   textInverse: '#FFFFFF',
 
-  border: '#C4D2DE',
-  borderLight: '#DEE7EE',
+  border: '#CFC2A9',
+  borderLight: '#ECE2CE',
   /**
    * The unfilled part of a track a filled part moves along (a spinner's ring, a progress or timer
    * bar, a switch turned off, a bar chart's rail) and a placeholder fill. The same greys as the
    * edges, but its own role: `prefers-contrast: more` reinforces edges, and a track darkened to
    * the edge ink would lose its filled part.
    */
-  track: '#C4D2DE',
-  trackLight: '#DEE7EE',
+  track: '#CFC2A9',
+  trackLight: '#E5DBC7',
 
   success: '#1A9A4A',
   /** Success-hued text and the fill behind white text (AA 4.5:1 on the surface; --color-success misses it). */
@@ -80,13 +85,9 @@ export const colors = {
   handResourcePaper: '#E0F1E7',
   handHostInk: HAND_HOST_INK,
   handHostPaper: HAND_HOST_PAPER,
-  /**
-   * Two-team games (Decrypto, its review): team A is the primary blue, team B the host purple.
-   * Ink is the team's text and mark colour, paper its tint behind content. `teamAPaper` equals the
-   * published `--color-primary-a8`.
-   */
-  teamAInk: PRIMARY,
-  teamAPaper: withAlpha(PRIMARY, 0.08),
+  /** Decrypto names the teams blue and purple, independently of the page ink. */
+  teamAInk: BLUE,
+  teamAPaper: mix(IVORY, BLUE, 0.08),
   teamBInk: HAND_HOST_INK,
   teamBPaper: HAND_HOST_PAPER,
   handDangerInk: '#9A2529',
@@ -106,35 +107,21 @@ export const colors = {
   wolfText: '#9E1F1F',
   godText: '#62309A',
 
-  overlay: 'rgba(26, 49, 73, 0.6)',
-  overlayLight: 'rgba(26, 49, 73, 0.25)',
+  overlay: withAlpha(INK, 0.6),
+  overlayLight: withAlpha(INK, 0.25),
 } as const;
 
-/** Illustration palette for the animated DrawGuess gifts, not UI status colors. */
+/** Pigments left by the shared painted gifts, not UI status colors. */
 export const reactionArtColors = {
-  tomato: '#DC3C32',
-  tomatoLight: '#F35443',
-  tomatoHighlight: '#FFB19A',
-  tomatoStain: '#E34432',
-  tomatoSplatLight: '#F36949',
-  leaf: '#30844A',
-  stem: '#246A3D',
-  flowerStem: '#328657',
-  flowerLeaf: '#47A56B',
-  petal: '#DF547D',
-  petalLight: '#F394AD',
-  petalParticle: '#DA4D7B',
-  petalParticleLight: '#EE8CAD',
-  pollen: '#F8CC55',
-  pollenHighlight: '#FFE8A3',
-  shell: '#E9D8B7',
-  shellLight: '#FFF3DA',
-  shellHighlight: '#FFFDF5',
+  tomatoStain: '#BB503B',
+  tomatoSplatLight: '#D47B58',
+  petalParticle: '#B9534C',
+  petalParticleLight: '#DD9584',
   shellParticle: '#EAD6B0',
   white: '#FFF8DF',
-  yolk: '#F5AD22',
-  yolkLight: '#FFD96A',
-  yolkParticle: '#F5B52F',
+  yolk: '#D79432',
+  yolkLight: '#F1CC75',
+  yolkParticle: '#E2B151',
 } as const;
 
 function toCustomPropertyName(prefix: string, token: string): string {
@@ -142,17 +129,16 @@ function toCustomPropertyName(prefix: string, token: string): string {
 }
 
 /**
- * The review report's own flat palette (white "verdict ticket"): flat colors only, because the
+ * The review report's own flat palette (ivory "verdict ticket"): flat colors only, because the
  * mini-program capture stitches bands and a gradient would seam.
  */
 export const reportColors = {
-  background: '#FFFFFF',
-  cardBorder: '#E4E4EC',
-  divider: '#ECECF2',
-  text: '#17171F',
-  textSecondary: '#55566B',
-  /** The one auxiliary grey: AA on white (4.60:1) and still apart from textSecondary (7.17:1). */
-  textMuted: '#747483',
+  background: IVORY,
+  cardBorder: colors.border,
+  divider: colors.borderLight,
+  text: INK,
+  textSecondary: colors.textSecondary,
+  textMuted: colors.textMuted,
   danger: '#D92D20',
   outMedalBg: '#FDECEA',
   outMedalBorder: '#EFA9A3',
@@ -176,12 +162,14 @@ export const reportColors = {
  * The identity reveal's own palette: ink and paper, the same for every role and every game so no
  * colour gives a faction away (the faction is written, never coloured). Only for the reveal's
  * dark ground: the warning and success hues are lifted there (the theme's `warning` reaches only
- * ~3.6:1 on the ink). The reveal's accent is the theme `primary`, not a copy.
+ * ~3.6:1 on the ink). The seal marks the primary action, never a faction.
  */
-const REVEAL_PAPER = '#EEE7D7';
+const REVEAL_PAPER = PAPER;
 export const revealColors = {
+  accent: SEAL,
+  accentDark: STAGE_ACCENT_DARK,
   /** The ink: line art, the backdrop the card sits on. */
-  ink: '#16191F',
+  ink: INK,
   /** The paper: the sheet the ink blooms on, and the main text on the ink. */
   paper: REVEAL_PAPER,
   /**
@@ -193,7 +181,7 @@ export const revealColors = {
   keyFillHover: withAlpha(REVEAL_PAPER, 0.2),
   keyEdge: withAlpha(REVEAL_PAPER, 0.45),
   /** Secondary text on the ink. */
-  muted: '#B7C2CC',
+  muted: '#D4C5A7',
   /** The "limits" section label on the ink. */
   warnText: '#D9A13A',
   /** The "win condition" trophy on the ink (an icon: 3:1). */
@@ -201,9 +189,9 @@ export const revealColors = {
   /** The card back's outermost ring, just lighter than the ink. */
   backRing: '#2C313B',
   /** The dealt card's frame: a diagonal from a lit edge through the dark middle to a dim edge. */
-  frameLit: '#262A31',
-  frameDark: '#111317',
-  frameDim: '#1F2228',
+  frameLit: '#544839',
+  frameDark: '#191715',
+  frameDim: '#332D25',
   /** The shade laid over the card's scene (translucent: 10% at the top, 40% at the foot). */
   sceneShade: '#0A0A0E',
 } as const;
@@ -211,55 +199,23 @@ export const revealColors = {
 /**
  * The card-pack opening's own palette (its full-screen ink stage), the same role as
  * `revealColors` for the identity reveal and kept apart from it: only the pack stage reads it.
- * The theme's secondary key is a light paper chip that would outweigh the stage's one primary key
- * there, so the stage's secondary key is a translucent veil of the stage's own type colour, and the
- * theme's primary focus ring (2.7:1 on the ink) gives way to the ivory type. Published as
+ * The secondary key is ink on paper beside the vermilion primary action. Published as
  * `--pack-stage-*`; the pack stage root hands them to the shared `Button`'s `stage-secondary` key
  * and to its focus ring through the stage-scoped `--stage-key-*` / `--stage-focus` properties.
  */
 const PACK_STAGE_TEXT = '#F2E8D5';
 export const packStageColors = {
+  accent: SEAL,
+  accentDark: STAGE_ACCENT_DARK,
   /** The stage's ground (the pack opening's ink). */
-  ground: '#16141A',
-  /** Type on the stage, and the secondary key's label. */
+  ground: '#252E28',
+  /** Type on the stage. */
   text: PACK_STAGE_TEXT,
-  /** The secondary key's fill: the type colour at 12% over the ground. */
-  keyFill: withAlpha(PACK_STAGE_TEXT, 0.12),
-  /** The secondary key's fill under a hover. */
-  keyFillHover: withAlpha(PACK_STAGE_TEXT, 0.2),
-  /** The secondary key's edge: the type colour at 45% (3:1 against the ground). */
-  keyEdge: withAlpha(PACK_STAGE_TEXT, 0.45),
+  keyInk: PRIMARY,
+  keyFill: PACK_STAGE_TEXT,
+  keyFillHover: PAPER,
   /** The focus ring on the stage: the ivory type (WCAG 1.4.11 asks 3:1 against the ground). */
   focus: PACK_STAGE_TEXT,
-} as const;
-
-/**
- * The game picker's cabinet (routes/games/GameCabinet.css): a grey-blue lacquered board-game
- * shelf, cool to sit on the page's cool ground. Its own material, like `revealColors`: only the
- * cabinet reads it. The shade is the cabinet's own shadow (inside the bays, under each board); its
- * shadow on the page takes the theme's text colour (`--color-text-a16`). Published as
- * `--cabinet-*`.
- */
-const CABINET_SHADE = '#182C42';
-const cabinetColors = {
-  /** The carcass and its side panels. */
-  frame: '#9DB0C2',
-  /** The side panels' outer edges and the plinth's foot. */
-  frameDark: '#879CB0',
-  /** The back panel inside each bay. */
-  back: '#C6D3DF',
-  /** A shelf board's top face. */
-  board: '#AABDCE',
-  /** A shelf board's front edge, and the crown's highlight. */
-  boardEdge: '#CFDBE6',
-  /** A shelf board's underside. */
-  boardUnder: '#738A9F',
-  /** The count printed on an entry shelf's board: the underside's grey-blue at 55%, toward black. */
-  boardLabel: '#3F4C57',
-  shadeA25: withAlpha(CABINET_SHADE, 0.25),
-  shadeA30: withAlpha(CABINET_SHADE, 0.3),
-  shadeA32: withAlpha(CABINET_SHADE, 0.32),
-  shadeA35: withAlpha(CABINET_SHADE, 0.35),
 } as const;
 
 /**
@@ -293,8 +249,7 @@ const ALPHA_VARIANTS: readonly (readonly [keyof typeof colors, number])[] = [
   ['info', 8],
   ['background', 85],
   ['text', 3],
-  /* The game picker cabinet's drop shadow on the page (routes/games). */
-  ['text', 16],
+  ['text', 6],
   ['textInverse', 20],
   ['textInverse', 65],
   ['textMuted', 30],
@@ -327,7 +282,6 @@ const SURFACE_TINTS: readonly (readonly [keyof typeof colors, number])[] = [
   ),
   ...(['primaryLight', 'textSecondary', 'textMuted'] as const).map((token) => [token, 12] as const),
   ['error', 10],
-  ['primary', 8],
   /* SegmentedLinks' current page: an opaque selected fill (Tabs.css, pressColors tab-segmented-current). */
   ['primary', 15],
 ];
@@ -346,7 +300,7 @@ export const moreContrastColors = {
 
 /**
  * Every palette as its custom properties: `--color-*` with its alpha variants and surface tints,
- * `--report-*`, `--reveal-*`, `--pack-stage-*` and `--cabinet-*`.
+ * `--report-*`, `--reveal-*` and `--pack-stage-*`.
  */
 export function colorCustomProperties(): Record<string, string> {
   const properties: Record<string, string> = {};
@@ -374,9 +328,6 @@ export function colorCustomProperties(): Record<string, string> {
   }
   for (const [token, value] of Object.entries(packStageColors)) {
     properties[toCustomPropertyName('pack-stage', token)] = value;
-  }
-  for (const [token, value] of Object.entries(cabinetColors)) {
-    properties[toCustomPropertyName('cabinet', token)] = value;
   }
   return properties;
 }

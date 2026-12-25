@@ -40,6 +40,35 @@ export function buildDrawbluffRevealModel(
   match: Pick<DrawbluffMatchView, 'pictureIndex' | 'currentPicture' | 'choices' | 'votes'>,
   person: (seat: number) => DrawbluffPerson,
 ): DrawbluffRevealModel {
+  return groupRevealedAnswers(match, person);
+}
+
+/** The report supplies only completed pictures, whose null author identifies the truth. */
+export function completedPictureAnswers(
+  picture: DrawbluffMatchView['history'][number],
+  pictureIndex: number,
+  person: (seat: number) => DrawbluffPerson,
+): DrawbluffRevealModel {
+  return groupRevealedAnswers(
+    {
+      pictureIndex,
+      currentPicture: picture,
+      votes: picture.votes,
+      choices: picture.choices.map((choice) => ({
+        ...choice,
+        isTruth: choice.authorSeat === null,
+      })),
+    },
+    person,
+  );
+}
+
+function groupRevealedAnswers(
+  match: Pick<DrawbluffMatchView, 'pictureIndex' | 'currentPicture' | 'votes'> & {
+    readonly choices: readonly Omit<DrawbluffMatchView['choices'][number], 'ownSeats'>[];
+  },
+  person: (seat: number) => DrawbluffPerson,
+): DrawbluffRevealModel {
   const fail = (problem: string): never => {
     throw new Error(`[FAIL-FAST] drawbluff(reveal): picture ${match.pictureIndex} ${problem}`);
   };

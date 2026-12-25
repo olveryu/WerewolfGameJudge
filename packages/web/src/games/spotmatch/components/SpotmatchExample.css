@@ -1,0 +1,11 @@
+.spotmatch-pair {
+  display: block;
+  inline-size: min(100%, 15rem);
+  margin-inline: auto;
+}
+
+.spotmatch-example {
+  display: grid;
+  gap: var(--space-small);
+  margin-bottom: var(--space-medium);
+}

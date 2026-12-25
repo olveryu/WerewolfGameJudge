@@ -4,6 +4,7 @@ import {
   type FibPhase,
   type FibPreparationFailureCode,
   type FibPreparationStage,
+  type FibPublicCommand,
   type FibRoundView,
   type FibState,
   getFibOccupiedSeatCount,
@@ -12,16 +13,24 @@ import {
   isBotSeat,
 } from '@game-judge/game-engine/games/fibking/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
-import { useReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import {
+  type ReadyRoomSession,
+  useReadyRoomSession,
+} from '@/features/room/controllers/useReadyRoomSession';
 import { type RoleViewing, useRoleViewing } from '@/features/room/controllers/useRoleViewing';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
-import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
+import {
+  type TaskOffer,
+  taskSubmit,
+  useRoomTasks,
+  viewingTasks,
+} from '@/features/room/hooks/useRoomTasks';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
@@ -32,13 +41,12 @@ import {
   createAdultWordsSettingRow,
   type RoomGameSetting,
 } from '@/features/room/model/RoomGameSetting';
-import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import type { RoomInteractionTask, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
-import { getBoardRevealArtUrls } from '@/games/fibking/assets/revealArt';
-import { FIBKING_ROLE_PORTRAITS } from '@/games/fibking/assets/roleAvatars';
+import { fibRoomImages } from '@/games/fibking/assets/revealArt';
 import type { FibRoomSession } from '@/games/fibking/model/FibRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import { useWarmImages } from '@/utils/useWarmImages';
@@ -58,12 +66,98 @@ import { getFibRoomCommandFailureMessage } from '../fibRoomCommandFailureMessage
 /** The guesser's pick: the `actionKey` its zone confirmation submits with (commandSubmitKey). */
 const FIB_GUESS_ACTION_KEY = 'fibking-guess';
 
+/** Each public guess opens a fresh pick; revealing remains an independent host option. */
+export function fibTasks(
+  state: FibState,
+  effectiveSeat: number | null,
+  isHost: boolean,
+): TaskOffer[] {
+  if (state.phase === 'viewing')
+    return viewingTasks(
+      state.round.roundId,
+      effectiveSeat !== null && !state.round.viewedSeats.includes(effectiveSeat),
+      'view-identity',
+      'fibking.role.viewed',
+      isHost ? 'fibking.game.begin' : null,
+      state.round.viewedSeats.length === state.config.numberOfPlayers,
+    );
+  if (!isHost || state.phase !== 'ongoing') return [];
+  const { roundId, guesses } = state.round;
+  return [
+    {
+      decision: roundId,
+      step: guesses.length,
+      action: 'guess',
+      entry: 'seat',
+      host: true,
+      commands: ['fibking.round.guess'],
+    },
+    {
+      decision: roundId,
+      action: 'reveal',
+      entry: 'zone',
+      host: true,
+      keys: ['reveal-round'],
+      commands: ['fibking.round.reveal'],
+      answered: true,
+    },
+  ];
+}
+
+/** A host pick captures the round and the exact guess window before asking for confirmation. */
+export function useFibGuess(
+  state: FibState,
+  task: RoomInteractionTask | undefined,
+  submit: ReadyRoomSession<FibState, FibPublicCommand>['submit'],
+) {
+  const confirmation = useZoneConfirmation(task?.scope ?? 'no-round', task?.isCurrent);
+  const picking = useSeatPicking({
+    active: task?.canSelect === true,
+    mode: 'trigger',
+    eligibleSeats:
+      state.phase === 'ongoing'
+        ? Array.from({ length: state.config.numberOfPlayers }, (_, seat) => seat).filter(
+            (seat) =>
+              state.roster[seat] != null &&
+              !state.round.guesses.some((guess) => guess.seat === seat),
+          )
+        : [],
+    ineligibleTap: 'swallow',
+    anchorKey: task?.scope,
+    storage: { kind: 'local' },
+    onPick: (seat) => {
+      if (state.phase !== 'ongoing') throw new Error('[FAIL-FAST] Guess requires ongoing play');
+      const { roundId } = state.round;
+      const guessIndex = state.round.guesses.length;
+      confirmation.ask({
+        context: '大聪明选人',
+        title: `指认${formatSeat(seat)}为老实人？`,
+        body: '选择后将公开该座位的身份。',
+        facts: [
+          ['选中老实人', '公布答案，直接结束本轮。'],
+          ['其他身份', '可以继续指认。'],
+        ],
+        confirmLabel: '确认指认',
+        actionKey: FIB_GUESS_ACTION_KEY,
+        onConfirm: (actionKey) =>
+          submit(
+            '大聪明选人',
+            { type: 'fibking.round.guess', roundId, guessIndex, seat },
+            { actionKey, transportFailure: 'toastAndRethrow' },
+          ),
+      });
+    },
+  });
+  return { handleSeatTap: picking.handleSeatTap, interaction: confirmation.interaction };
+}
+
 interface UseFibRoomScreenStateParams {
   readonly room: GameRoomScreenProps<'fibking'>['room'];
   readonly entryReason: GameRoomScreenProps<'fibking'>['entryReason'];
   readonly onOpenUserSettings: () => void;
   readonly onOpenRoomSettings: () => void;
   readonly entryController: RoomEntryController;
+  readonly readingInformation?: boolean;
   readonly session: FibRoomSession;
   readonly review: RoomReviewContribution<FibState>;
 }
@@ -96,6 +190,7 @@ export interface FibRoomScreenState {
 }
 
 export function useFibRoomState({
+  readingInformation,
   room,
   entryReason,
   onOpenUserSettings,
@@ -104,11 +199,15 @@ export function useFibRoomState({
   session,
   review: reviewContribution,
 }: UseFibRoomScreenStateParams): FibRoomScreenState {
-  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
-    session,
-    getFibRoomCommandFailureMessage,
-  );
-  useWarmImages([...FIBKING_ROLE_PORTRAITS, ...getBoardRevealArtUrls()], 'fibking room');
+  const {
+    user,
+    state,
+    revision,
+    submit: dispatch,
+    commands,
+    submitOperation,
+  } = useReadyRoomSession(session, getFibRoomCommandFailureMessage);
+  useWarmImages(fibRoomImages(), 'fibking room', 'current');
   const isHost = state.hostUserId === user.id;
   const mySeat = getFibUserSeat(state, user.id);
   const viewer = useMemo(
@@ -139,6 +238,22 @@ export function useFibRoomState({
     entryReason,
   });
   const roundView = useMemo(() => getFibRoundView(state, effectiveSeat), [effectiveSeat, state]);
+  const isGuessing = isHost && state.phase === 'ongoing';
+  const interactionTasks = useRoomTasks(
+    {
+      gameType: state.gameType,
+      roomId: room.roomId,
+      roomCode: room.roomCode,
+      revision,
+      viewer,
+      controlledSeat,
+      commands,
+      connection: entryController.connection,
+      reading: readingInformation || profile.selection !== null,
+    },
+    fibTasks(state, effectiveSeat, isHost),
+  );
+  const submit = taskSubmit(dispatch, interactionTasks);
 
   // ── 身份查看协议 ──
   // 在座玩家：查看阶段首看先发 role.viewed，确认后弹卡；其余阶段直接弹。
@@ -168,7 +283,7 @@ export function useFibRoomState({
     if (!isPublicSurface) setIsPublicViewRequested(false);
   }
   const isPublicViewOpen = isPublicViewRequested && isPublicSurface;
-  const openIdentity = useCallback(() => {
+  const openIdentity = () => {
     if (isPublicSurface) {
       if (roundView === null) {
         throw new Error('[FAIL-FAST] FibKing public view requires an active or ended round');
@@ -177,7 +292,7 @@ export function useFibRoomState({
       return;
     }
     roleViewing.open();
-  }, [isPublicSurface, roleViewing, roundView]);
+  };
 
   // ── 房主流程 ──
   const startRound = (actionKey: string) => {
@@ -190,13 +305,23 @@ export function useFibRoomState({
     return submit(label, { type: 'fibking.roles.assign' }, { actionKey });
   };
   const beginRound = (actionKey: string) => {
-    return submit('开始游戏', { type: 'fibking.game.begin' }, { actionKey });
+    if (state.phase !== 'viewing') throw new Error('[FAIL-FAST] Begin requires viewing');
+    return submit(
+      '开始游戏',
+      { type: 'fibking.game.begin', roundId: state.round.roundId },
+      { actionKey },
+    );
   };
   const markAllBotsViewed = (actionKey: string) => {
     return submit('标记机器人已查看', { type: 'fibking.bots.markAllBotsViewed' }, { actionKey });
   };
   const revealRound = (actionKey: string) => {
-    return submit('公布答案', { type: 'fibking.round.reveal' }, { actionKey });
+    if (state.phase !== 'ongoing') throw new Error('[FAIL-FAST] Reveal requires ongoing play');
+    return submit(
+      '公布答案',
+      { type: 'fibking.round.reveal', roundId: state.round.roundId },
+      { actionKey },
+    );
   };
   const redrawRound = (actionKey: string) => {
     return submit('重新抽词', { type: 'fibking.roles.assign' }, { actionKey });
@@ -221,42 +346,8 @@ export function useFibRoomState({
   };
 
   // ── 大聪明选人：对局中房主必须做的事，座位直接可点，确认在行动区就地完成 ──
-  const isGuessing = isHost && state.phase === 'ongoing';
-  const guessAnchorKey =
-    state.phase === 'ongoing' ? `${state.round.roundId}:${state.round.guesses.length}` : 'no-round';
-  const guessConfirmation = useZoneConfirmation(guessAnchorKey);
-  const guessSeat = (seat: number) => {
-    guessConfirmation.ask({
-      context: '大聪明选人',
-      title: `指认${formatSeat(seat)}为老实人？`,
-      body: '选择后将公开该座位的身份；选中老实人将直接结束本轮。',
-      confirmLabel: '确认指认',
-      actionKey: FIB_GUESS_ACTION_KEY,
-      onConfirm: (actionKey) =>
-        submit(
-          '大聪明选人',
-          { type: 'fibking.round.guess', seat },
-          { actionKey, transportFailure: 'toastAndRethrow' },
-        ),
-    });
-  };
-  // 资格 = 已入座且尚未被猜过的座位；选人模式内不合资格的点按静默吞掉。
-  const guessPicking = useSeatPicking({
-    active: isGuessing,
-    mode: 'trigger',
-    eligibleSeats:
-      state.phase === 'ongoing'
-        ? Array.from({ length: state.config.numberOfPlayers }, (_, seat) => seat).filter(
-            (seat) =>
-              state.roster[seat] != null &&
-              !state.round.guesses.some((guess) => guess.seat === seat),
-          )
-        : [],
-    ineligibleTap: 'swallow',
-    anchorKey: guessAnchorKey,
-    storage: { kind: 'local' },
-    onPick: guessSeat,
-  });
+  const guessTask = interactionTasks.find((task) => task.entry === 'seat');
+  const guessPicking = useFibGuess(state, guessTask, submit);
 
   // ── 本局复盘 ──
   const review = useRoomReview({
@@ -351,16 +442,15 @@ export function useFibRoomState({
       gameName: 'FibKing',
     }),
   });
-  useRoomActionReadiness(shellModel, room.roomId, revision);
 
   return {
-    shellModel,
+    shellModel: { ...shellModel, interactionTasks },
     roundView,
     roleViewing,
     effectiveSeat,
     isPublicViewOpen,
     closePublicView: () => setIsPublicViewRequested(false),
-    zoneInteraction: guessConfirmation.interaction,
+    zoneInteraction: guessPicking.interaction,
     playerCount: state.config.numberOfPlayers,
     settings: [createAdultWordsSettingRow(state.config)],
     occupiedSeatCount: getFibOccupiedSeatCount(state),

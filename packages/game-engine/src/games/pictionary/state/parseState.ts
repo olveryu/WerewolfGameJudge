@@ -177,10 +177,6 @@ function parseGallery(value: unknown, path: string): PictionaryGalleryState {
 }
 
 export function parsePictionaryState(value: unknown): PictionaryState {
-  return decodePictionaryState(value, false);
-}
-
-export function decodePictionaryState(value: unknown, isView: boolean): PictionaryState {
   const raw = parseObject(value, 'PictionaryState');
   return normalizePictionaryState(
     finishObject(
@@ -232,6 +228,5 @@ export function decodePictionaryState(value: unknown, isView: boolean): Pictiona
       },
       'PictionaryState',
     ),
-    isView,
   );
 }

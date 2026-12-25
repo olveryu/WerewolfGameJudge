@@ -1042,6 +1042,15 @@ describe('PanelSubpage stack', () => {
     );
   });
 
+  it('keeps the current step when Escape has already been consumed', async () => {
+    render(<Picker onClose={vi.fn()} />);
+    const opener = await screen.findByRole('button', { name: '狼王守卫攻略' });
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    escape.preventDefault();
+    fireEvent(opener, escape);
+    expect(opener).toBeVisible();
+  });
+
   it('goes back one step on Escape, uncovering the page below with focus on its opener', async () => {
     const onClose = vi.fn();
     render(<Picker onClose={onClose} />);

@@ -13,12 +13,18 @@ import {
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import pines from '@/assets/journal/pines.svg';
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
-import { FactionRoleList, FactionStatBadges } from '@/games/werewolf/components/FactionRoleList';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
+import { RolePortrait } from '@/components/RolePortrait';
+import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
+import { createWerewolfBoardInfoSections } from '@/games/werewolf/boardRoles';
+import { FactionStatBadges } from '@/games/werewolf/components/FactionStatBadges';
 import { getKeyRoles } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
-import IconBookOutline from '~icons/ion/book-outline';
 
 import { KeyRoleRow } from './KeyRoleRow';
 
@@ -49,55 +55,71 @@ export function BoardCard({
     <article className="board-card" data-expanded={isOpen}>
       <Disclosure
         variant="header"
+        customMarker
         open={isOpen}
         onOpenChange={(open) => onOpenChange(template.name, open)}
         name={null}
         testId={TESTIDS.boardCardHeader(template.name)}
         header={(headOpen) => (
-          <span className="board-card-header">
-            <span className="board-card-title-row">
-              <span className="board-card-title">{template.name}</span>
-              <span className="board-card-players">{getPlayerCount(template.roles)}人</span>
-            </span>
-            <FactionStatBadges roles={template.roles} />
-            {!headOpen && firstKeyRole !== undefined && (
-              <KeyRoleRow keyRoles={[firstKeyRole, ...otherKeyRoles]} specialCount={specialCount} />
+          <span className={`board-card-header ink-scene${headOpen ? ' board-paper' : ''}`}>
+            {headOpen && <InkWash src={pines} className="ink-landscape" />}
+            {firstKeyRole && (
+              <span className="board-card-art">
+                <RolePortrait
+                  image={getRolePortrait(firstKeyRole.roleId)}
+                  size="fill"
+                  loading="lazy"
+                />
+              </span>
             )}
+            <span className="board-card-details">
+              <span className="board-card-title-row">
+                <span className="board-card-title">{template.name}</span>
+                <span className="board-card-fold">
+                  {headOpen ? '收起' : '展开'}
+                  <InkIcon name="down" />
+                </span>
+              </span>
+              <span className="board-card-stats">
+                <span>{getPlayerCount(template.roles)}人</span>
+                <FactionStatBadges roles={template.roles} />
+              </span>
+              {!headOpen && firstKeyRole !== undefined && (
+                <KeyRoleRow
+                  keyRoles={[firstKeyRole, ...otherKeyRoles]}
+                  specialCount={specialCount}
+                />
+              )}
+            </span>
           </span>
         )}
       >
         <div className="board-card-expanded">
           <hr className="board-card-divider" />
-          <FactionRoleList
-            roles={template.roles}
-            showStats={false}
+          <BoardInfoContent
+            sections={createWerewolfBoardInfoSections(template.roles)}
+            footer={null}
             onRolePress={onRolePress}
-            showChevrons
+            brush
           />
-          <div
-            className="board-card-actions"
-            data-layout={onSelect === undefined ? 'guide' : 'pair'}
+        </div>
+        <div className="board-card-actions" data-layout={onSelect === undefined ? 'guide' : 'pair'}>
+          <Button
+            variant={onSelect === undefined ? 'primary' : 'secondary'}
+            data-testid={TESTIDS.boardCardStrategyButton(template.name)}
+            onClick={() => onStrategyPress(template.name)}
           >
+            <InkIcon name="book" /> 查看攻略
+          </Button>
+          {onSelect !== undefined && (
             <Button
-              variant={onSelect === undefined ? 'primary' : 'secondary'}
-              size="sm"
-              data-testid={TESTIDS.boardCardStrategyButton(template.name)}
-              onClick={() => onStrategyPress(template.name)}
+              variant="primary"
+              data-testid={TESTIDS.boardCardSelectButton(template.name)}
+              onClick={() => onSelect(template.name)}
             >
-              <IconBookOutline aria-hidden />
-              查看攻略
+              以此为基础
             </Button>
-            {onSelect !== undefined && (
-              <Button
-                variant="primary"
-                size="sm"
-                data-testid={TESTIDS.boardCardSelectButton(template.name)}
-                onClick={() => onSelect(template.name)}
-              >
-                以此为基础
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       </Disclosure>
     </article>

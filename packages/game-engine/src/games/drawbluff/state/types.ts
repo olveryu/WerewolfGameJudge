@@ -21,6 +21,7 @@ export const DRAWBLUFF_GAME_TYPE = 'drawbluff' as const;
 export const DRAWBLUFF_MIN_PLAYERS = 4;
 export const DRAWBLUFF_MAX_PLAYERS = 15;
 export const DRAWBLUFF_DEFAULT_PLAYERS = 6;
+export const DRAWBLUFF_ROUNDS = { min: 1, max: 3 } as const;
 
 export interface DrawbluffConfig {
   readonly numberOfPlayers: number;
@@ -46,8 +47,7 @@ export const DRAWBLUFF_CONFIG_SCHEMA: GameConfigSchema<DrawbluffConfig> = {
     rounds: {
       kind: 'count',
       label: '每人作画轮数',
-      min: 1,
-      max: 3,
+      ...DRAWBLUFF_ROUNDS,
       unit: '轮',
     },
     includesAdultWords: ADULT_WORDS_FIELD,

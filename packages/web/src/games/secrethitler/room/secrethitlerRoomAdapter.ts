@@ -1,18 +1,15 @@
 /**
- * 把秘密希特勒权威状态投影到共享座位表与房间外壳，不暴露他人身份。
+ * 把秘密希特勒玩家视图映射到共享座位表与房间外壳。
  */
 
 import {
-  getSecrethitlerNightParticipants,
   getSecrethitlerOccupiedSeatCount,
   getSecrethitlerUserSeat,
   getSecrethitlerViewingParticipants,
-  getSecrethitlerViewModel,
-  hasViewedSecrethitlerNightStep,
-  isBotSeat,
   type SecrethitlerCommand,
-  type SecrethitlerState,
+  type SecrethitlerView,
   type SecrethitlerViewModel,
+  selectSecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
@@ -44,6 +41,7 @@ import {
   hostActionTask,
   hostMovesTask,
   projectViewingProgress,
+  restartConfirmation,
   seatShortageReason,
   viewedProgressReason,
   type ViewingProgress,
@@ -78,12 +76,12 @@ const SECRETHITLER_GAME_ACTION_KEY = 'game-action';
 export const SECRETHITLER_HISTORY_KEY = 'history';
 
 const getSecrethitlerProfileTarget = (
-  state: SecrethitlerState,
+  state: SecrethitlerView,
   seat: number,
 ): RoomProfileTarget | null => getRoomProfileTarget(state.roster, seat);
 
 export interface SecrethitlerSeatSourceInput {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly revision: number;
   readonly userId: string;
   readonly controlledSeat: number | null;
@@ -98,8 +96,7 @@ export function createSecrethitlerSeatDataSource(
   input: SecrethitlerSeatSourceInput,
 ): RoomSeatDataSource {
   const { state, revision, userId, controlledSeat } = input;
-  const viewerSeat = controlledSeat ?? getSecrethitlerUserSeat(state, userId);
-  const view = getSecrethitlerViewModel(state, viewerSeat);
+  const view = selectSecrethitlerViewModel(state, controlledSeat);
   return createRoomSeatDataSource({
     seatCount: state.config.numberOfPlayers,
     revision,
@@ -110,8 +107,8 @@ export function createSecrethitlerSeatDataSource(
     gameName: 'Secrethitler',
     resolveSecondaryLabel: (seat, player) => {
       if (state.hostUserId !== userId || player?.occupant.kind !== 'bot') return null;
-      const identity = state.identities[seat];
-      return identity === undefined ? null : getSecrethitlerIdentityName(identity);
+      const identity = state.controlled.find((panel) => panel.mySeat === seat)?.myIdentity;
+      return identity == null ? null : getSecrethitlerIdentityName(identity);
     },
     // 已查看勾只属于查看阶段（展示契约）：开始即消失。
     resolveShowReadyBadge: (seat) =>
@@ -119,7 +116,7 @@ export function createSecrethitlerSeatDataSource(
     resolveHighlight: (seat) =>
       state.phase.kind === 'night' &&
       view.mySeat !== null &&
-      !hasViewedSecrethitlerNightStep(state, view.mySeat) &&
+      !view.hasViewedNight &&
       view.knownFascistSeats.includes(seat)
         ? 'danger'
         : undefined,
@@ -137,7 +134,7 @@ export function createSecrethitlerSeatDataSource(
           ? { kind: 'preselected', label: '预选' }
           : null,
       progressLabel:
-        state.phase.kind !== 'lobby' && !state.livingSeats.includes(seat) ? '已处决' : null,
+        state.phase.kind !== 'lobby' && !view.livingSeats.includes(seat) ? '已处决' : null,
     }),
   });
 }
@@ -154,7 +151,7 @@ export interface SecrethitlerRoomShellModelInput extends Omit<
   | 'playerActions'
   | 'controlledSeat'
 > {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly revision: number;
   readonly controlledSeat: number | null;
   readonly seatController: RoomSeatController;
@@ -181,7 +178,7 @@ export function hasSecrethitlerSettledRecord(view: SecrethitlerViewModel): boole
 }
 
 export interface SecrethitlerHostManagementInput {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly capabilities: Pick<
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
@@ -201,7 +198,7 @@ const SECRETHITLER_VIEWED_NOUN = '身份';
  * Viewing progress for the begin gate and the host wait line: one
  * definition, so the line can never disagree with the gate.
  */
-function getSecrethitlerViewingProgress(state: SecrethitlerState): ViewingProgress {
+function getSecrethitlerViewingProgress(state: SecrethitlerView): ViewingProgress {
   return projectViewingProgress(getSecrethitlerViewingParticipants(state), state.roleViewedSeats);
 }
 
@@ -228,7 +225,11 @@ export function createSecrethitlerHostManagement(
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
     const submitAssign = (actionKey: string) =>
-      input.submit('分配角色', { type: 'secrethitler.roles.assign' }, { actionKey });
+      input.submit(
+        '分配角色',
+        { type: 'secrethitler.roles.assign', gameSequence: state.gameSequence },
+        { actionKey },
+      );
     const assignAction = buildAssignRolesAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.assignTitle,
@@ -257,7 +258,11 @@ export function createSecrethitlerHostManagement(
       ),
     });
     const submitBegin = (actionKey: string) =>
-      input.submit('开始游戏', { type: 'secrethitler.game.begin' }, { actionKey });
+      input.submit(
+        '开始游戏',
+        { type: 'secrethitler.game.begin', gameSequence: state.gameSequence },
+        { actionKey },
+      );
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
@@ -296,15 +301,7 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
   const { state } = input;
   return buildResetToLobbyAction({
     category: state.phase.kind === 'ended' ? 'host' : 'danger',
-    confirmation: {
-      title: '重新开始？',
-      body:
-        state.phase.kind === 'ended'
-          ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-          : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
-      tone: 'danger',
-      confirmLabel: '重新开始',
-    },
+    confirmation: restartConfirmation(state.phase.kind === 'ended', {}),
     submit: (actionKey) =>
       input.submit(
         '重新开始',
@@ -336,6 +333,7 @@ function createSecrethitlerHostTools(
               '标记机器人已查看',
               {
                 type: 'secrethitler.bots.markAllBotsViewed',
+                gameSequence: state.gameSequence,
               },
               { actionKey },
             ),
@@ -344,9 +342,7 @@ function createSecrethitlerHostTools(
     const phase = state.phase;
     if (
       phase.kind === 'night' &&
-      getSecrethitlerNightParticipants(state).some(
-        (seat) => isBotSeat(state.roster, seat) && !hasViewedSecrethitlerNightStep(state, seat),
-      )
+      state.controlled.some((panel) => panel.step?.isActor && !panel.hasViewedNight)
     )
       actions.push(
         buildCommandHostAction(
@@ -379,7 +375,7 @@ export function createSecrethitlerRoomShellModel(
 ): RoomShellModel {
   const { state } = input;
   const effectiveSeat = input.controlledSeat ?? input.viewer.seat;
-  const view = getSecrethitlerViewModel(state, effectiveSeat);
+  const view = selectSecrethitlerViewModel(state, input.controlledSeat);
   const instruction = secrethitlerInstruction(state, view);
   // 查看阶段房主看过本人身份（或无座位）后等全员，与开始门读同一份查看进度；
   // 全员看齐后让开始键自己说话。房主未看、非房主、观战者仍走 secrethitlerInstruction。
@@ -414,6 +410,16 @@ export function createSecrethitlerRoomShellModel(
       ? null
       : {
           key: SECRETHITLER_GAME_ACTION_KEY,
+          drawing:
+            state.phase.kind === 'voting'
+              ? 'ballot'
+              : state.phase.kind === 'election'
+                ? 'seal'
+                : state.phase.kind === 'executive'
+                  ? 'lens'
+                  : state.phase.kind === 'vetoResponse'
+                    ? 'lock'
+                    : 'cards',
           label: instruction.action,
           testID: TESTIDS.secrethitlerGameAction,
           audience: 'participant',
@@ -436,7 +442,7 @@ export function createSecrethitlerRoomShellModel(
     isAudioPlaying: state.isAudioPlaying,
     seatSource,
     phase: state.phase.kind,
-    step: state.phase.kind === 'night' ? (state.phase.steps.current?.stepId ?? null) : null,
+    step: view.step?.stepId ?? null,
     seatConfirmation: createRoomSeatConfirmationModel(input.seatController),
     profile: createRoomProfileCardModel({
       selection: input.profileSelection,
@@ -512,7 +518,7 @@ const SELECTION_PROMPT = {
   execute: '请选择要处决的玩家',
 } as const;
 
-function selectionPrompt(state: SecrethitlerState): string {
+function selectionPrompt(state: SecrethitlerView): string {
   if (state.phase.kind !== 'executive' || state.phase.power === 'policyPeek') {
     throw new Error('[FAIL-FAST] Seat selection outside a targeted presidential power');
   }

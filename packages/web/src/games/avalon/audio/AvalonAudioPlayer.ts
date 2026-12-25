@@ -3,7 +3,7 @@
  * 语义层，实际播放走平台 AudioService。
  */
 
-import type { AudioClip } from '@/features/product/model/AudioClip';
+import type { AudioClip, PlaybackObserver } from '@/features/product/model/AudioClip';
 
 import {
   getAvalonPreloadAudio,
@@ -12,12 +12,18 @@ import {
 } from './avalonAudioRegistry';
 
 export interface AvalonAudioRuntime {
-  readonly playEffect: (audioKey: string, isEndAudio?: boolean) => Promise<void>;
+  readonly playEffect: (
+    audioKey: string,
+    isEndAudio?: boolean,
+    observe?: PlaybackObserver,
+  ) => Promise<void>;
   /** Starts buffering all first-night clips. */
   readonly preload: () => void;
   readonly stopNarration: () => void;
   /** Starts background music: one URL loops, several shuffle; no-op while playing. */
   readonly startBgm: (urls: readonly string[]) => void;
+  readonly prepareBgm: (urls: readonly string[]) => () => void;
+  readonly clearPreloaded: () => void;
   /** Stops host BGM; the shared audio core calls it right before the dawn narration. */
   readonly stopBgm: () => void;
   /** Actual BGM playback state, for `useSyncExternalStore`. */
@@ -29,10 +35,12 @@ export interface AvalonAudioRuntime {
 
 /** The platform playback primitives the Avalon player drives. */
 export interface AvalonAudioPlaybackPort {
-  playClip(clip: AudioClip): Promise<void>;
+  playClip(clip: AudioClip, observe?: PlaybackObserver): Promise<void>;
   preloadClips(clips: readonly AudioClip[]): void;
   stop(): void;
   startBgm(urls: readonly string[]): void;
+  prepareBgm(urls: readonly string[]): () => void;
+  clearPreloaded(): void;
   stopBgm(): void;
   isBgmPlaying(): boolean;
   subscribeBgm(listener: () => void): () => void;
@@ -47,11 +55,15 @@ export class AvalonAudioPlayer implements AvalonAudioRuntime {
     this.#audioService = audioService;
   }
 
-  readonly playEffect = (audioKey: string, isEndAudio?: boolean): Promise<void> => {
+  readonly playEffect = (
+    audioKey: string,
+    isEndAudio?: boolean,
+    observe?: PlaybackObserver,
+  ): Promise<void> => {
     const clip = isEndAudio
       ? resolveAvalonEndingAudio(audioKey)
       : resolveAvalonBeginningAudio(audioKey);
-    return this.#audioService.playClip(clip);
+    return this.#audioService.playClip(clip, observe);
   };
 
   readonly preload = (): void => this.#audioService.preloadClips(getAvalonPreloadAudio());
@@ -59,6 +71,8 @@ export class AvalonAudioPlayer implements AvalonAudioRuntime {
   readonly stopNarration = (): void => this.#audioService.stop();
 
   readonly startBgm = (urls: readonly string[]): void => this.#audioService.startBgm(urls);
+  readonly prepareBgm = (urls: readonly string[]) => this.#audioService.prepareBgm(urls);
+  readonly clearPreloaded = () => this.#audioService.clearPreloaded();
 
   readonly stopBgm = (): void => this.#audioService.stopBgm();
 

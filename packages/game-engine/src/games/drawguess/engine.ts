@@ -36,6 +36,7 @@ import {
   computeDeadlineAfterGuess,
   computeDrawerRoundGain,
   computeGuesserScore,
+  computeRevealedCount,
   computeScoringRemainingMs,
   createRevealOrder,
   isCorrectGuess,
@@ -47,6 +48,7 @@ import { normalizeDrawGuessState } from './state/normalize';
 import {
   DRAWGUESS_DRAWING_DURATION_SECONDS,
   DRAWGUESS_GAME_TYPE,
+  DRAWGUESS_GUESS_TEXT_MAX_LENGTH,
   DRAWGUESS_MAX_STROKES_PER_TURN,
   DRAWGUESS_MIN_PLAYERS,
   DRAWGUESS_REACTIONS,
@@ -222,6 +224,79 @@ function settleDueEffect(
   });
 }
 
+/** One outstanding hint at most. The round deadline remains independently armed. */
+function nextHintAt(
+  state: DrawGuessState,
+  start: number,
+  length: number,
+  count: number,
+  end: number,
+) {
+  const next = start + (count + 1) * state.config.hintRevealIntervalSeconds * 1000;
+  return count + 1 < length && next < end ? next : null;
+}
+
+export function drawGuessHintDeadline(state: DrawGuessState): number | null {
+  const phase = state.phase;
+  return phase.kind === 'drawing'
+    ? nextHintAt(
+        state,
+        phase.phaseStartAt,
+        phase.word.length,
+        phase.revealedCount,
+        phase.deadlineAt,
+      )
+    : null;
+}
+
+function hintEffects(
+  state: DrawGuessState,
+  phaseRevision: number,
+  deadlineAt: number | null,
+): DrawGuessEffect[] {
+  return deadlineAt === null
+    ? []
+    : [
+        {
+          type: 'drawguess.hint.due',
+          payload: {
+            gameSequence: state.gameSequence,
+            turnIndex: state.turnIndex,
+            phaseRevision,
+            deadlineAt,
+          },
+        },
+      ];
+}
+
+function revealHint(state: DrawGuessState, context: CommandContext): DrawGuessDecision {
+  const phase = state.phase;
+  if (phase.kind !== 'drawing' || context.nowMs >= phase.deadlineAt)
+    return reject(DRAWGUESS_REASONS.phase);
+  return guardPhaseExpiry(context, {
+    phaseRejection: null,
+    actorChannel: 'system',
+    deadlineAt: drawGuessHintDeadline(state),
+    notExpiredReason: DRAWGUESS_REASONS.deadline,
+    dispatch: () => {
+      const count = computeRevealedCount(
+        phase.phaseStartAt,
+        context.nowMs,
+        state.config.hintRevealIntervalSeconds,
+        phase.word.length,
+      );
+      return commitDrawGuess(
+        [{ type: 'drawguess.hint.revealed', count }],
+        hintEffects(
+          state,
+          state.phaseRevision,
+          nextHintAt(state, phase.phaseStartAt, phase.word.length, count, phase.deadlineAt),
+        ),
+      );
+    },
+  });
+}
+
 function dealWords(
   state: DrawGuessState,
   turnIndex: number,
@@ -280,6 +355,11 @@ function beginDrawing(
     // recorded as seen; the unchosen candidates stay drawable.
     [
       settleDueEffect(state, state.phaseRevision + 1, deadlineAt),
+      ...hintEffects(
+        state,
+        state.phaseRevision + 1,
+        nextHintAt(state, phaseStartAt, choice.word.length, 0, deadlineAt),
+      ),
       {
         type: 'drawguess.word.recordSeen',
         payload: {
@@ -345,6 +425,30 @@ function resolveDrawerCommand(
   return { seat: resolved.value };
 }
 
+const GUESS_WINDOW_MS = 10_000;
+const GUESSES_PER_WINDOW = 5;
+const MESSAGE_BUDGET_BYTES = 1_000_000;
+const textEncoder = new TextEncoder();
+
+/** Reserve the remaining chat, score changes, media reservation and wire envelope before accepting ink. */
+function fitsDrawingBudget(state: DrawGuessState, stroke: DrawGuessStroke): boolean {
+  const { phase } = state;
+  if (phase.kind !== 'drawing') throw new Error('Expected a drawing for the stroke budget');
+  const attempts =
+    (state.config.numberOfPlayers - 1) *
+    GUESSES_PER_WINDOW *
+    Math.ceil((DRAWGUESS_DRAWING_DURATION_SECONDS * 1000) / GUESS_WINDOW_MS);
+  // A JSON-escaped UTF-16 unit costs at most six bytes. 64 includes the timestamp, seat and delimiters.
+  const chatReserve =
+    Math.max(0, attempts - phase.guessLog.length) * (64 + 6 * DRAWGUESS_GUESS_TEXT_MAX_LENGTH);
+  const envelopeReserve = 16 * 1024;
+  const next = { ...state, phase: { ...phase, strokes: [...phase.strokes, stroke] } };
+  return (
+    textEncoder.encode(JSON.stringify(next)).byteLength + chatReserve + envelopeReserve <=
+    MESSAGE_BUDGET_BYTES
+  );
+}
+
 function addStroke(
   state: DrawGuessState,
   stroke: DrawGuessStroke,
@@ -356,7 +460,10 @@ function addStroke(
   if ('kind' in resolved) return resolved;
   if (!isValidStrokeInput(stroke, resolved.seat)) return reject(DRAWGUESS_REASONS.invalidStroke);
   if (state.phase.kind !== 'drawing') return reject(DRAWGUESS_REASONS.phase);
-  if (state.phase.strokes.length >= DRAWGUESS_MAX_STROKES_PER_TURN)
+  if (
+    state.phase.strokes.length >= DRAWGUESS_MAX_STROKES_PER_TURN ||
+    !fitsDrawingBudget(state, stroke)
+  )
     return reject(DRAWGUESS_REASONS.strokeLimit);
   if (state.phase.strokes.some((existing) => existing.id === stroke.id))
     return reject(DRAWGUESS_REASONS.invalidStroke);
@@ -423,9 +530,9 @@ function submitGuess(
   // Uses the turn-scoped guessLog timestamps so no extra state or codec fields are
   // needed; rejected guesses are never logged.
   const recentAttempts = state.phase.guessLog.filter(
-    (entry) => entry.seat === resolved.value && entry.at > context.nowMs - 10000,
+    (entry) => entry.seat === resolved.value && entry.at > context.nowMs - GUESS_WINDOW_MS,
   ).length;
-  if (recentAttempts >= 5) {
+  if (recentAttempts >= GUESSES_PER_WINDOW) {
     return reject(DRAWGUESS_REASONS.rateLimited);
   }
   const correct = isCorrectGuess(text, state.phase.word);
@@ -719,6 +826,8 @@ function decideInternalCommand(
         command.byteLength,
         command.sha256,
       );
+    case 'drawguess.hint.reveal':
+      return revealHint(state, context);
     case 'drawguess.phase.settleExpired':
       return expirePhase(state, context);
     default:
@@ -742,6 +851,7 @@ function isDrawGuessInternalCommand(
 ): command is DrawGuessInternalCommand {
   return (
     command.type === 'drawguess.words.dealt' ||
+    command.type === 'drawguess.hint.reveal' ||
     command.type === 'drawguess.drawing.committed' ||
     command.type === 'drawguess.phase.settleExpired'
   );

@@ -1,9 +1,4 @@
 {
-  "penalty": {
-    "file": "penalty.svg",
-    "source": "Original drawing for this repository",
-    "sha256": "a361f561e848abc559bfadba619ddfe2a2c47b751c2abcce995b05614282f653"
-  },
   "cards": [
     {
       "id": "A01",

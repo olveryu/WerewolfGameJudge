@@ -11,7 +11,7 @@ function readApiBaseUrl(): string {
   const url = import.meta.env.VITE_CF_API_URL;
   if (url === 'full-stack-preview') {
     const match =
-      /^https:\/\/(wwgj-pr-[1-9]\d*-[1-9]\d*-[1-9]\d*)-web\.([a-z0-9-]+)\.workers\.dev$/.exec(
+      /^https:\/\/(wwgj-pv-[1-9]\d*-[1-9]\d*-[1-9]\d*-wwgj-sandbox)-web\.([a-z0-9-]+)\.workers\.dev$/.exec(
         location.origin,
       );
     if (!match) throw new Error('[FAIL-FAST] Unexpected full-stack preview origin');

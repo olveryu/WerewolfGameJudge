@@ -46,7 +46,7 @@ export class DecryptoRoomPage extends RoomPage {
     const trigger = this.page.getByTestId(field);
     await trigger.click();
     const row = this.page.getByTestId(TESTIDS.selectOption(field, String(seat)));
-    const label = (await row.innerText()).trim();
+    const name = await row.getByTestId(TESTIDS.decryptoEncryptorName(seat)).innerText();
     // A pick in the drop-down's sheet sends the command (DecryptoTeamSetup.tsx), not a key press.
     const since = commandFramesOf(this.page).mark();
     await row.click();
@@ -54,7 +54,11 @@ export class DecryptoRoomPage extends RoomPage {
       since,
       emitBudgetMs: UI_SETTLE_MS,
     });
-    await expect(trigger, receipt.uiMessage(`encryptor seat ${seat}`)).toHaveText(label);
+    const selected = expect(trigger, receipt.uiMessage(`encryptor seat ${seat}`));
+    await selected.toHaveText(`出题人 · ${name}`);
+    await selected.toHaveAccessibleName(
+      `${team === 'blue' ? '蓝队' : '紫队'}出题人 ${seat + 1}号 · ${name}`,
+    );
     return receipt;
   }
 
@@ -269,9 +273,8 @@ export class DecryptoRoomPage extends RoomPage {
    */
   async expectAwaitingHostJudgement(words: readonly string[]) {
     const stage = this.page.getByTestId(TESTIDS.decryptoStage);
-    await expect(this.page.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveText(
-      '房主正在判：蓝队猜紫队',
-    );
+    await expect(stage).toContainText('房主正在判');
+    await expect(this.page.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveText('蓝队猜紫队');
     const board = stage.getByTestId(TESTIDS.decryptoPublicJudgement);
     for (const word of words) await expect(board).toContainText(`正确词：${word}`);
     await expect(stage.getByTestId(TESTIDS.decryptoSubmitJudgement)).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { getDrawGuessViewModel } from '@game-judge/game-engine/games/drawguess/public';
 import { render, screen } from '@testing-library/react';
 
+import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
 import { playDrawGuessTestGame, playDrawGuessTestRoundEnd } from '@/test-utils/drawguessState';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
@@ -19,20 +20,21 @@ describe('drawguess ranking', () => {
       { guessers: [1, 2], filesDrawing: false },
       { guessers: [0, 3], filesDrawing: false },
     ]);
-    const viewModel = getDrawGuessViewModel(ended, 0, 0);
+    const viewModel = getDrawGuessViewModel(ended, 0);
     const rows = buildDrawGuessFinalRanking({ viewModel, effectiveSeat: 0, seats });
     expect(rows).toHaveLength(4);
     expect(rows[0]!.rank).toBe(1);
     for (const row of rows) expect(row.value).toMatch(/^\d+ 分$/);
-    render(<>{rows[3]!.detail}</>);
-    expect(screen.getAllByRole('img').length).toBeGreaterThan(0);
+    render(<DrawingReactionSummary kind="drawers" rows={rows} />);
+    expect(screen.getAllByRole('term')).toHaveLength(4);
+    expect(screen.getAllByRole('img', { name: '鲜花 0' })).toHaveLength(4);
   });
 
   it('marks guessers who missed this round, not the drawer or the guessers who got it', () => {
     const roundEnd = playDrawGuessTestRoundEnd([{ guessers: [1, 2], filesDrawing: false }]);
     const { phase } = roundEnd;
     if (phase.kind !== 'roundEnd') throw new Error('expected roundEnd');
-    const viewModel = getDrawGuessViewModel(roundEnd, 0, 0);
+    const viewModel = getDrawGuessViewModel(roundEnd, 0);
     const rows = buildDrawGuessRoundRanking({ viewModel, phase, effectiveSeat: 0, seats });
     const detailOf = (seat: number) => rows.find((row) => row.seat === seat)?.detail;
     const missed = [0, 1, 2, 3].filter(
@@ -46,7 +48,7 @@ describe('drawguess ranking', () => {
 
   it('ties an all-zero table at first place, every value 0 分', () => {
     const ended = playDrawGuessTestGame([]);
-    const viewModel = getDrawGuessViewModel(ended, 0, 0);
+    const viewModel = getDrawGuessViewModel(ended, 0);
     const ranked = rankDrawGuessTotals(viewModel, () => 0);
     expect(ranked.every((entry) => entry.rank === 1)).toBe(true);
     const rows = toDrawGuessStandingsRows({ ranked, viewModel, effectiveSeat: null, seats });

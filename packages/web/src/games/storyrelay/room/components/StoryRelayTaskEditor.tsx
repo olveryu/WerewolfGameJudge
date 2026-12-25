@@ -11,6 +11,7 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { useId, useState } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { Disclosure } from '@/components/Disclosure';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { TextArea } from '@/components/TextArea';
@@ -23,8 +24,6 @@ import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
-import IconCreateOutline from '~icons/ion/create-outline';
-import IconFlagOutline from '~icons/ion/flag-outline';
 
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 
@@ -38,7 +37,7 @@ function getEditorCopy(state: StoryRelayState, task: StoryRelayTask) {
     return {
       label: '故事开头',
       placeholder: '故事从这里开始',
-      icon: <IconCreateOutline />,
+      icon: <ActionArt name="quill" />,
       description: task.promptChoices.length > 0 ? '开头须完整包含所选题词。' : undefined,
     };
   }
@@ -46,11 +45,11 @@ function getEditorCopy(state: StoryRelayState, task: StoryRelayTask) {
     return {
       label: '故事结局',
       placeholder: '写下故事的结局',
-      icon: <IconFlagOutline />,
+      icon: <ActionArt name="book" />,
       description: '这是最后一棒，请为故事写一个结尾。',
     };
   }
-  return { label: '故事续写', placeholder: '写下接下来的故事', icon: <IconCreateOutline /> };
+  return { label: '故事续写', placeholder: '写下接下来的故事', icon: <ActionArt name="quill" /> };
 }
 
 /**
@@ -169,22 +168,24 @@ export function StoryRelayTaskEditor({
           onChange={(prompt) => updateDraft({ ...draft, prompt })}
         />
       )}
-      {previous !== null && (
-        <PreviousPassage text={previous.kind === 'text' ? previous.text : '上一段留白'} />
-      )}
       <div className="storyrelay-editor-field">
-        <TextArea
-          height="fill"
-          data-testid={TESTIDS.storyRelayEditor}
-          aria-labelledby={titleId}
-          aria-describedby={editorCopy.description ? `${descriptionId} ${countId}` : countId}
-          value={draft.text}
-          onChange={(event) =>
-            updateDraft({ ...draft, text: truncateStoryRelayText(event.target.value) })
-          }
-          readOnly={!canEdit}
-          placeholder={editorCopy.placeholder}
-        />
+        <div className="storyrelay-writing">
+          {previous !== null && (
+            <PreviousPassage text={previous.kind === 'text' ? previous.text : '上一段留白'} />
+          )}
+          <TextArea
+            height="fill"
+            data-testid={TESTIDS.storyRelayEditor}
+            aria-labelledby={titleId}
+            aria-describedby={editorCopy.description ? `${descriptionId} ${countId}` : countId}
+            value={draft.text}
+            onChange={(event) =>
+              updateDraft({ ...draft, text: truncateStoryRelayText(event.target.value) })
+            }
+            readOnly={!canEdit}
+            placeholder={editorCopy.placeholder}
+          />
+        </div>
         <span id={countId} className="storyrelay-editor-count">
           {count} / {STORY_RELAY_TEXT_MAX_LENGTH}
         </span>

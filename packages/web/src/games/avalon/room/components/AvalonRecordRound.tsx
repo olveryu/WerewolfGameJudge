@@ -10,20 +10,21 @@ import './AvalonRecord.css';
 
 import type {
   AvalonBallot,
-  AvalonLadyCheckRecordView,
   AvalonRoundRecordView,
 } from '@game-judge/game-engine/games/avalon/public';
-import type { ReactElement } from 'react';
 
+import ballotArt from '@/assets/journal/ballot.webp';
+import shield from '@/assets/journal/shield.webp';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { WholeTermsText } from '@/components/WholeTermsText';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
+import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
+import type { ReviewParticipant, ReviewTransfer } from '@/features/room/review/types';
 import { TESTIDS } from '@/testids';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconClose from '~icons/ion/close';
-import IconHourglassOutline from '~icons/ion/hourglass-outline';
-import IconPeopleOutline from '~icons/ion/people-outline';
 
+import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
 import {
   AVALON_INTERRUPTED_LABEL,
   AVALON_INTERRUPTED_NOTE,
@@ -40,29 +41,6 @@ function ballotLabel(ballot: AvalonBallot): string {
   return ballot === 'approve' ? '赞成' : '反对';
 }
 
-function QuestCard({
-  label,
-  count,
-  kind,
-}: {
-  readonly label: string;
-  readonly count: number;
-  readonly kind: 'success' | 'fail';
-}) {
-  return (
-    <div
-      className="avalon-quest-card"
-      data-kind={kind}
-      data-empty={count === 0}
-      role="group"
-      aria-label={`${label} ${count} 张`}
-    >
-      <span className="avalon-quest-card-count">×{count}</span>
-      <span className="avalon-quest-card-label">{label}</span>
-    </div>
-  );
-}
-
 type BannerTone = 'success' | 'fail' | 'active';
 
 function AvalonQuestBanner({
@@ -73,7 +51,7 @@ function AvalonQuestBanner({
   readonly ended: boolean;
 }) {
   const questLabel = formatAvalonQuestLabel(record.round);
-  let icon: ReactElement = <IconPeopleOutline aria-hidden />;
+  let illustration = ballotArt;
   let title = `${questLabel} · 组队投票中`;
   let subtitle =
     record.currentProposal !== null
@@ -83,22 +61,21 @@ function AvalonQuestBanner({
 
   if (record.quest !== null) {
     const isSuccess = record.quest.result === 'success';
-    icon = isSuccess ? <IconCheckmark aria-hidden /> : <IconClose aria-hidden />;
+    illustration = isSuccess ? avalonVoteSuccessImage : avalonVoteFailImage;
     title = `${questLabel} · ${AVALON_QUEST_RESULT_LABELS[record.quest.result]}`;
-    subtitle = '任务出牌结果（出了什么牌不公开）';
+    subtitle = '只公开总数，不公开出牌人';
     tone = isSuccess ? 'success' : 'fail';
   } else if (record.vetoEnded) {
-    icon = <IconClose aria-hidden />;
     title = AVALON_VETO_ENDED_LABEL;
     subtitle = formatAvalonVetoEndedNote(record.proposals.length);
     tone = 'fail';
   } else if (ended) {
     // 否决终局轮已在上一分支处理；走到这里的终局未结算轮只能是被刺杀打断。
-    icon = <IconClose aria-hidden />;
+    illustration = shield;
     title = `${questLabel} · ${AVALON_INTERRUPTED_LABEL}`;
     subtitle = AVALON_INTERRUPTED_NOTE;
   } else if (record.questProgress !== null) {
-    icon = <IconHourglassOutline aria-hidden />;
+    illustration = shield;
     title = `${questLabel} · 任务执行中`;
     subtitle = `已出牌 ${record.questProgress.playedCount}/${record.questProgress.teamSize}`;
   }
@@ -108,14 +85,18 @@ function AvalonQuestBanner({
       className="avalon-round-banner"
       data-tone={tone}
       role="group"
-      aria-label={`${title}。${subtitle}`}
+      aria-label={title}
       data-testid={TESTIDS.avalonHistoryRoundBanner(record.round)}
     >
-      <span className="avalon-round-banner-medal" data-tone={tone}>
-        {icon}
-      </span>
+      <InkWash src={illustration} className="avalon-round-art" />
       <div className="avalon-round-banner-copy">
         <PlacedHeading className="avalon-round-banner-title">{title}</PlacedHeading>
+        {record.quest !== null && (
+          <strong className="avalon-quest-cards">
+            {record.quest.successCount} 张{AVALON_QUEST_CARD_LABELS.success}，
+            {record.quest.failCount} 张{AVALON_QUEST_CARD_LABELS.fail}
+          </strong>
+        )}
         <p className="avalon-round-banner-subtitle">{subtitle}</p>
         {record.questProgress !== null && record.questProgress.pendingSeats.length > 0 && (
           <p className="avalon-round-banner-subtitle">
@@ -125,20 +106,6 @@ function AvalonQuestBanner({
           </p>
         )}
       </div>
-      {record.quest !== null && (
-        <div className="avalon-quest-cards">
-          <QuestCard
-            label={AVALON_QUEST_CARD_LABELS.success}
-            count={record.quest.successCount}
-            kind="success"
-          />
-          <QuestCard
-            label={AVALON_QUEST_CARD_LABELS.fail}
-            count={record.quest.failCount}
-            kind="fail"
-          />
-        </div>
-      )}
     </div>
   );
 }
@@ -146,12 +113,16 @@ function AvalonQuestBanner({
 /** 一轮记录：结论横幅在前，提案与表决时间线在后，湖仙节在末。 */
 export function AvalonRecordRound({
   record,
+  participant,
+  avatarForSeat,
   completedLadyCheck,
   inProgressLadyHolderSeat,
   ended,
 }: {
   readonly record: AvalonRoundRecordView;
-  readonly completedLadyCheck: AvalonLadyCheckRecordView | null;
+  readonly participant: (seat: number) => ReviewParticipant;
+  readonly avatarForSeat: (seat: number) => RoomRankingAvatar;
+  readonly completedLadyCheck: ReviewTransfer | null;
   readonly inProgressLadyHolderSeat: number | null;
   readonly ended: boolean;
 }) {
@@ -162,13 +133,17 @@ export function AvalonRecordRound({
       <AvalonQuestBanner record={record} ended={ended} />
       <NestedHeadings>
         {(record.proposals.length > 0 || currentProposal !== null) && (
-          <PlacedHeading className="avalon-round-section-title">提案与表决</PlacedHeading>
+          <PlacedHeading className="avalon-round-section-title">
+            <InkWash src={ballotArt} className="avalon-record-mark" />
+            提案与表决
+          </PlacedHeading>
         )}
-        <div className="avalon-round-timeline">
+        <div className="avalon-round-timeline" role="group" aria-label="提案与表决">
           {record.proposals.map((proposal, index) => (
             <AvalonRecordProposal
               key={`${record.round}-${index}`}
-              round={record.round}
+              participant={participant}
+              avatarForSeat={avatarForSeat}
               proposal={proposal}
               index={index}
               testIdPrefix={`${prefix}-proposal-${record.round}-${index + 1}`}
@@ -180,7 +155,7 @@ export function AvalonRecordRound({
               data-testid={`${prefix}-current-proposal-${record.round}`}
             >
               <p className="avalon-current-proposal-header">
-                <IconHourglassOutline className="avalon-current-proposal-icon" aria-hidden />
+                <InkIcon name="time" className="avalon-current-proposal-icon" />
                 <span>
                   第{record.proposals.length + 1}次提案 · 进行中（已投 {currentProposal.castCount}/
                   {currentProposal.totalCount}）

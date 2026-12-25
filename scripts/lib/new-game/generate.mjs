@@ -31,6 +31,7 @@ import {
   editMigrationManifest,
   editNightCatalogueRegistry,
   editNightCatalogueIndex,
+  editPreviewCoverage,
   editPreviewGames,
   editProductionGameTypes,
   editRegistry,
@@ -188,6 +189,10 @@ export const SHARED_EDITS = [
   {
     file: 'packages/web/preview/previewGames.ts',
     apply: (content, ctx) => editPreviewGames(content, ctx),
+  },
+  {
+    file: 'packages/web/src/__tests__/gamePreviewCoverage.test.ts',
+    apply: (content, ctx) => editPreviewCoverage(content, ctx),
   },
   { file: 'contracts/d1MigrationManifest.json', apply: editMigrationManifest },
 ];
@@ -442,7 +447,7 @@ function createGenerationContext(options) {
     __GAME_TEST_BEGIN__: [
       capabilities.identityViewing
         ? 'viewAllAndBegin(session);'
-        : `session.send({ type: '${gameId}.game.begin' });`,
+        : `session.send({ type: '${gameId}.game.begin', gameSequence: session.state.gameSequence });`,
       ...(capabilities.nightPhase && !capabilities.identityViewing
         ? ['finishScaffoldNight(session.session);']
         : []),

@@ -31,7 +31,7 @@ passes its own reporter list and must re-name the bundle reporter),
 `trace: retain-on-failure`, `screenshot: only-on-failure`. Projects:
 `chromium` (ignores `fibking-responsive.spec`) and `small-mobile`
 (320×640, matches `home` / `config` / `fibking-responsive` specs). A new player screen also
-joins the `visual-viewports` screenshot matrix (`e2e/visual/visual.spec.ts`, tag `@viewports`).
+joins the `visual-viewports` screenshot matrix (`e2e/visual/viewports.spec.ts`, tag `@viewports`).
 Two web servers (API on :8787, web on :8081); base URL single
 source `E2E_BASE_URL`, default `http://localhost:8081`.
 

@@ -73,23 +73,22 @@
   right: calc(-1 * var(--space-tight));
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width-thick) solid var(--color-surface);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--tier-color);
   color: var(--color-text-inverse);
-  font-size: var(--font-caption-small);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
 }
 
 .profile-name {
-  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--font-family-print);
   margin: var(--space-small) var(--space-large) 0;
   color: var(--color-text);
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .profile-title {
@@ -97,10 +96,10 @@
   margin-top: var(--space-tight);
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tight) var(--radius-inset);
   color: var(--tier-color);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -112,8 +111,8 @@
   display: flex;
   justify-content: space-between;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   margin-bottom: var(--space-tight);
 }
 
@@ -167,15 +166,15 @@
 }
 
 .profile-stats[data-game-scope='true'] .profile-stat dt {
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .profile-stat dt {
   margin-top: var(--space-micro);
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* The link text inside its Pressable. */

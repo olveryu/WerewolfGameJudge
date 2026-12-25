@@ -35,15 +35,26 @@ Do not swallow rejections, focus or skip tests. Attach evidence with `testInfo.a
 
 Run CI browsers in the official image matching `@playwright/test` via `scripts/lib/playwrightImage.mjs` and existing wrappers. Merge blob reports on the runner; do not install browser dependencies there.
 
+On macOS the visual wrapper builds the cross-origin web bundle before starting Docker. Docker initializes ownership of an empty anonymous volume for the hoisted dependencies, then runs the frozen Linux install and tests as the caller. Keep this tree off tmpfs so multi-player browsers can use the memory. Wrangler bundles private copies of the Worker and engine sources, not the macOS share. The Worker database stays private to the run. `--rm` removes the volume. Allow registry access and group related comparisons in one invocation. Linux CI reuses its installed dependencies.
+
+Prebuilt comparisons start their own Worker, Web and asset servers. The Worker uses the setup
+script's local D1 with file watching disabled; live development keeps hot reload. An occupied port is a
+setup error, not permission to compare another worktree's running app.
+Playwright stops the API process group with SIGTERM. Miniflare runs its own cleanup and exits
+with status 143 on that signal. Check port release after shutdown, not a zero exit status.
+
 ## Screenshot gate
 
+- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval) before inspecting, comparing or updating baselines, including when fixing CI. The approved design is the reference, not the old screenshots.
 - Run `pnpm run e2e:visual` through the pinned image, not host browsers. Preserve `playwright.visual.config.ts` zero pixel budget, zero threshold and no retries. Anti-aliasing can still mask edge changes.
 - Check 390×844 and the `visual-viewports` matrix (tag `@viewports`: 320×568, 466×600, 700×900, 806×540, 890×580; room screenshots also at 844×390, 1024×768 and 840×900). Exercise intermediate sizes on one mounted room in the live resize journey, including 806×580, 890×626 and 669×868. Tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.
 - Use `/__bench/ui` for shared controls, dedicated room-menu and stage-HUD routes for real geometry. Verify pressed keys with motion and axe contrast. Keep `GALLERY_REST_CONTRAST_GAPS` accurate; report existing exclusions.
-- Use fixed snapshots or HTTP fixtures for randomness, delayed data and protected media. Keep screenshot masks limited to known random text; use `randomText: 'hide'` under open sheets.
+- Put isolated controls in `components.spec.ts`, geometry in `layout.spec.ts` / `viewports.spec.ts`, and live flows in `journeys.spec.ts`. The visual config discovers every `e2e/visual/*.spec.ts`; do not maintain a second list in CI.
+- Build full engine states through `room-fixtures.ts`. Set `identity.viewerUserId` for a non-host viewer; let the production client project the state. Use `roomScene.ts` to enter through the production route with a fixed directory and socket, not a second live game. Compare the actual title. Keep genuinely random fields confined to live journeys; use `randomText: 'hide'` under open sheets.
 - Keep test-ID exceptions local to existing measurements: reveal readiness, HUD fit, Decrypto pinned geometry, sheet scroll rows and avatar probes. Wait for avatar geometry and image decoding; do not hide clipping, missing assets or timeouts.
-- For intentional visible changes, inspect expected, actual and diff images. Regenerate affected baselines in the same PR via `pnpm run e2e:visual:update` or `gh workflow run e2e-visual.yml --ref <branch> --field update=true` and the `visual-baselines` artifact. Do not hand-edit or partially regenerate to pass. Include before/after evidence.
+- CI renders once. After all shards and the duplicate/missing checks pass, `baselines` publishes `visual-baselines` before comparing. On pixel drift inspect `visual-diff-review` (expected/actual/diff plus grouped review); on render failure inspect the shard instead. Grouping is not approval.
+- Reuse the complete reviewed candidate from that run and SHA in the same PR; do not dispatch another render for the same inputs. `pnpm run e2e:visual:update` and manual `update=true` are for explicit regeneration without a usable candidate. Do not hand-edit or partially regenerate to pass. Include before/after evidence.
 
 ## Investigate a failure
 

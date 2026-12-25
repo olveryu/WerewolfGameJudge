@@ -29,7 +29,7 @@ interface ViewerProps extends HistoryProps {
 function Retry({ onRetry }: { readonly onRetry: () => Promise<unknown> }) {
   return (
     <div className="match-retry">
-      <span role="status">加载失败</span>
+      <span role="alert">战绩加载失败</span>
       <Button variant="secondary" submit={{ key: 'retry', label: '重试', action: onRetry }}>
         重试
       </Button>
@@ -115,7 +115,7 @@ function MatchList({ section, userId, viewerId }: ViewerProps) {
       <PanelOrSubpage
         open={matchId !== null}
         title="对局详情"
-        height="expandable"
+        height="page"
         unsavedChanges={null}
         onClose={() => setMatchId(null)}
         footer={null}

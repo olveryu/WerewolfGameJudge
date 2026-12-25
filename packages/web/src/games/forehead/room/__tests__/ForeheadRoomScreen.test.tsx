@@ -11,7 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 
 import { ZONE_CONFIRM_ARM_DELAY_MS } from '@/features/room/components/RoomActionZone';
-import { FOREHEAD_PENALTY_ART, getForeheadCardArt } from '@/games/forehead/model/cardArt';
+import { getForeheadCardArt } from '@/games/forehead/model/cardArt';
 import type { AccountInboxDeps } from '@/platform/inbox/AccountInbox';
 import {
   answerForeheadTestAsk,
@@ -328,7 +328,7 @@ describe('the information bar', () => {
     expect(chip('lap')).toHaveTextContent('第 2 圈');
     expect(chip('turn')).toHaveTextContent('轮到你');
     // One question and one wrong guess; the wrong card is locked.
-    expect(chip('penalty')).toHaveTextContent('我的 🍅 2');
+    expect(chip('penalty')).toHaveTextContent('我的罚签 2');
     expect(chip('selectable')).toHaveTextContent('可选 23/24');
     expect(chip('solved')).toHaveTextContent('已猜中 1/4');
   });
@@ -341,15 +341,15 @@ describe('the information bar', () => {
       await screen.findByTestId(TESTIDS.foreheadCard(getForeheadTestMiss(state, 0))),
     );
     expect(chip('selectable')).toHaveTextContent('可选 23/24');
-    expect(chip('penalty')).toHaveTextContent('我的 🍅 0');
+    expect(chip('penalty')).toHaveTextContent('我的罚签 0');
     expect(chip('solved')).toHaveTextContent('已猜中 0/4');
   });
 
-  it('keeps the 🍅 of a solved player, who has nothing left to choose', async () => {
+  it('keeps the penalty of a solved player, who has nothing left to choose', async () => {
     renderForeheadRoom(secondLap(), 'u1');
     await screen.findByTestId(TESTIDS.roomStageHud);
     expect(chip('turn')).toHaveTextContent('轮到 1 号房主');
-    expect(chip('penalty')).toHaveTextContent('我的 🍅 1');
+    expect(chip('penalty')).toHaveTextContent('我的罚签 1');
     expect(hasChip('selectable')).toBe(false);
     expect(chip('solved')).toHaveTextContent('已猜中 1/4');
   });
@@ -360,7 +360,7 @@ describe('the information bar', () => {
     renderForeheadRoom(playForeheadTestMove(table, 'miss'), 'host');
     await user.click(await screen.findByRole('button', { name: /名单 4/ }));
     await user.click(await screen.findByTestId(TESTIDS.roomStageTakeOverButton(2)));
-    await waitFor(() => expect(chip('penalty')).toHaveTextContent('3 号的 🍅 2'));
+    await waitFor(() => expect(chip('penalty')).toHaveTextContent('3 号的罚签 2'));
     // The host may not see its own card, so a test seat's panel holds one card more.
     expect(chip('selectable')).toHaveTextContent('可选 24/25');
     expect(chip('turn')).toHaveTextContent('轮到 机器人4号');
@@ -444,7 +444,7 @@ describe('host management during a game', () => {
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole('button', { name: '跳过本回合' }));
     const question = await screen.findByRole('alertdialog', { name: '跳过 3 号本回合？' });
-    expect(question).toHaveTextContent('本回合已加的 🍅 保留，下圈仍可行动。');
+    expect(question).toHaveTextContent('保留本回合已记的罚签，下圈仍可行动。');
     await user.click(within(question).getByRole('button', { name: '跳过' }));
     await waitFor(() =>
       expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent('轮到 4 号小雨'),
@@ -473,7 +473,7 @@ describe('host management during a game', () => {
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole('button', { name: '重新开始' }));
     const question = await screen.findByRole('alertdialog', { name: '重新开始？' });
-    expect(question).toHaveTextContent('本局不会计入战绩和奖励');
+    expect(question).toHaveTextContent('不结算战绩与奖励');
     await user.click(within(question).getByRole('button', { name: '重新开始' }));
     expect(await screen.findByRole('checkbox', { name: '动物' })).toBeChecked();
     expect(room.sent()).toEqual([
@@ -602,11 +602,9 @@ describe('the news of a solved seat', () => {
     return dialog;
   }
 
-  /** The card pictures in the news, beside the 🍅 that counts the cost. */
+  /** The card pictures in the news. */
   const cardPictures = (dialog: HTMLElement) =>
-    [...dialog.querySelectorAll('img')]
-      .map((picture) => picture.getAttribute('src'))
-      .filter((url) => url !== FOREHEAD_PENALTY_ART);
+    [...dialog.querySelectorAll('img')].map((picture) => picture.getAttribute('src'));
 
   it('celebrates the viewer’s own guess until they close it', async () => {
     const state = answerForeheadTestAsk(humanTable(), true);
@@ -779,10 +777,13 @@ describe('the news of a solved seat', () => {
     const state = humanTable(0);
     const room = await openRoom(state, 'host');
     await solveTurn(room);
-    fireEvent.click(screen.getByRole('button', { name: '继续帮大家回答' }));
+    const close = screen.getByRole('button', { name: '继续帮大家回答' });
+    expect(close).toHaveAttribute('data-armed', 'false');
+    fireEvent.click(close);
     expect(await hasNews()).toBe(true);
     await elapse(NEWS_SETTLE_MS);
-    fireEvent.click(screen.getByRole('button', { name: '继续帮大家回答' }));
+    expect(close).toHaveAttribute('data-armed', 'true');
+    fireEvent.click(close);
     expect(await hasNews()).toBe(false);
   });
 
@@ -903,9 +904,9 @@ describe('results', () => {
       .getAllByTestId(TESTIDS.roomRankingRow)
       .map((row) => within(row));
     const ranks = [
-      ['第 1 名', '房主', `${cardName(0)} · 提问 1 · 猜错 0`, '1 🍅'],
-      ['第 2 名', '小明', `${cardName(1)} · 提问 3 · 猜错 0`, '3 🍅'],
-      ['第 2 名', '小雨', `${cardName(3)} · 提问 2 · 猜错 1`, '3 🍅'],
+      ['第 1 名', '房主', `${cardName(0)} · 提问 1 · 猜错 0`, '1 枚罚签'],
+      ['第 2 名', '小明', `${cardName(1)} · 提问 3 · 猜错 0`, '3 枚罚签'],
+      ['第 2 名', '小雨', `${cardName(3)} · 提问 2 · 猜错 1`, '3 枚罚签'],
     ] as const;
     expect(ranking).toHaveLength(ranks.length);
     for (const [index, [rank, name, cost, value]] of ranks.entries()) {
@@ -952,7 +953,7 @@ describe('results', () => {
     const room = renderForeheadRoom(endForeheadTestGame(humanTable()), 'host');
     await confirmInZone(user, '重新开始', {
       title: '重新开始？',
-      body: '本局已结算，奖励不会撤销',
+      body: '已结算的战绩和奖励保留',
     });
     expect(await screen.findByRole('checkbox', { name: '动物' })).toBeChecked();
     expect(room.sent()).toEqual([
@@ -1044,7 +1045,10 @@ describe('results', () => {
     renderForeheadRoom(endForeheadTestGame(humanTable()), 'visitor');
     await user.click(await screen.findByRole('button', { name: /复盘/ }));
     const review = within(await screen.findByTestId(TESTIDS.roomReviewDialog));
-    expect(await review.findByText(/房主 夺冠/)).toBeInTheDocument();
+    expect(await review.findByRole('heading', { name: '冠军' })).toBeVisible();
+    const winner = review.getByTestId(TESTIDS.roomReviewRosterRow(0));
+    expect(winner).toHaveTextContent('房主');
+    expect(winner).toHaveTextContent('第 1 名');
   });
 });
 

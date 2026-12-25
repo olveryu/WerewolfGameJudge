@@ -1,0 +1,78 @@
+.dawn-report {
+  display: grid;
+  gap: var(--space-medium);
+}
+
+.dawn-report-heading {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  gap: var(--space-tight);
+  min-block-size: calc(2 * var(--size-avatar-lg));
+  padding: var(--space-seat-grid) var(--space-medium);
+  text-align: start;
+  background: color-mix(in srgb, var(--color-background), var(--color-border-light) 45%);
+}
+
+.dawn-report-scene {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(
+    to right,
+    transparent 12%,
+    color-mix(in srgb, var(--color-text) 33%, transparent) 53%,
+    var(--color-text) 95%
+  );
+}
+
+.dawn-report-heading small {
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  color: var(--color-seal);
+}
+
+.dawn-report-heading strong {
+  font-size: var(--font-heading);
+  color: var(--color-text);
+}
+
+.dawn-report-seat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-small);
+  font-size: var(--font-subtitle);
+  overflow-wrap: anywhere;
+}
+
+.dawn-report-face {
+  display: grid;
+  flex: none;
+  inline-size: var(--size-avatar-lg);
+  block-size: var(--size-avatar-lg);
+}
+
+.dawn-report-face > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.dawn-report-number {
+  flex: none;
+  padding: var(--space-tight) var(--space-small);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  rotate: -3deg;
+  font-size: var(--font-body);
+  line-height: var(--line-caption);
+}
+
+.dawn-report-seat bdi {
+  font-weight: var(--weight-bold);
+}

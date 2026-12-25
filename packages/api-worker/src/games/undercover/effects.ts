@@ -11,7 +11,7 @@ import {
 
 import { publishGameRewards } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { undercoverStatsSettlement } from './publicUserStats';
 import {
   getOrCreateUndercoverWordSelection,
@@ -44,7 +44,7 @@ export function getUndercoverEffectFailureCommand(
 /** Persist selected pairs before dispatch; settle rewards from the immutable completion payload. */
 export async function handleUndercoverEffect(
   effect: UndercoverEffect,
-  context: WorkerEffectContext<UndercoverState, UndercoverInternalCommand>,
+  context: WorkerEffectDelivery<UndercoverState, UndercoverInternalCommand>,
 ): Promise<void> {
   if (effect.type === 'undercover.game.completed') {
     await publishGameRewards(
@@ -54,6 +54,7 @@ export async function handleUndercoverEffect(
     );
     return;
   }
+  if (context.state === null) return;
   if (
     context.state.phase !== 'preparing' ||
     context.state.pendingRound.roundId !== effect.payload.roundId

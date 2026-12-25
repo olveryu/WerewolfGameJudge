@@ -60,13 +60,16 @@ export function FibRoomScreen(props: FibRoomScreenProps) {
 function FibRoomContent(
   props: FibRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const screen = useFibRoomState(props);
   // BoardInfo 角色预览（纯展示状态）：只显示种类说明，不走身份查看协议。
   const [previewRole, setPreviewRole] = useState<FibRole | null>(null);
   const rolePreview = useOverlayContent(previewRole);
+  const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = useFibRoomState({
+    ...props,
+    readingInformation: information !== null || previewRole !== null,
+  });
   // The public round (spectator / ended): leaves showing the round it showed.
   const publicView = useOverlayContent(screen.isPublicViewOpen ? screen.roundView : null);
-  const [information, setInformation] = useState<RoomInformation>(null);
   const hasStarted = screen.phase === 'ongoing' || screen.phase === 'ended';
   const board = (
     <BoardInfoContent
@@ -133,11 +136,11 @@ function FibRoomContent(
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="瞎掰王玩法"
+            gameTitle="瞎掰王"
+            playerCount={screen.playerCount}
             guide={<GameRules doc={FIBKING_RULES} placement="room" room={null} />}
             configuration={
               <>
-                <p>{`瞎掰王（${screen.playerCount}人）`}</p>
                 {board}
                 <RoomGameSettings settings={screen.settings} />
               </>

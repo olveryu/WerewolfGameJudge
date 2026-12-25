@@ -1,7 +1,7 @@
 /** Pictionary drawing media transport (shared factory instance). */
 
 import {
-  PICTIONARY_VIEW_CODEC,
+  PICTIONARY_STATE_CODEC,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
@@ -14,5 +14,5 @@ export const pictionaryMediaTransport: DrawingMediaTransport<PictionaryState> =
   createDrawingMediaTransport({
     gameId: 'pictionary',
     gameName: 'Pictionary',
-    stateCodec: PICTIONARY_VIEW_CODEC,
+    stateCodec: PICTIONARY_STATE_CODEC,
   });

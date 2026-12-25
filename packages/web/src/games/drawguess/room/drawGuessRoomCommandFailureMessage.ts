@@ -8,7 +8,7 @@ import {
   DRAWGUESS_MAX_PLAYERS,
   DRAWGUESS_MIN_PLAYERS,
   DRAWGUESS_REASONS,
-  type DrawGuessState,
+  type DrawGuessView,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import {
@@ -19,8 +19,8 @@ import {
 } from '@/features/room/link/createRoomCommandFailureMessage';
 
 /** 把房间命令的失败原因翻译成用户可读的中文。 */
-export const getDrawGuessRoomCommandFailureMessage =
-  createRoomCommandFailureMessage<DrawGuessState>({
+export const getDrawGuessRoomCommandFailureMessage = createRoomCommandFailureMessage<DrawGuessView>(
+  {
     [DRAWGUESS_REASONS.config]: `配置无效，请检查人数设置（${DRAWGUESS_MIN_PLAYERS} 至 ${DRAWGUESS_MAX_PLAYERS} 人）`,
     [DRAWGUESS_REASONS.phase]: ROOM_COMMAND_FAILURE_WRONG_PHASE,
     [DRAWGUESS_REASONS.stale]: '对局已推进，请稍后重试',
@@ -41,4 +41,5 @@ export const getDrawGuessRoomCommandFailureMessage =
     [DRAWGUESS_REASONS.full]: ROOM_COMMAND_FAILURE_SEATS_NOT_FULL,
     [DRAWGUESS_REASONS.occupied]: ROOM_COMMAND_FAILURE_OCCUPIED_OUT_OF_RANGE,
     [DRAWGUESS_REASONS.deadline]: '当前阶段尚未结束',
-  });
+  },
+);

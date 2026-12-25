@@ -25,9 +25,12 @@
   align-items: center;
   min-inline-size: 0;
   padding: var(--space-medium) var(--space-small);
-  border: var(--border-width-thick) solid var(--color-primary);
-  border-radius: var(--radius-card);
+  border: var(--border-width-thick) solid var(--color-seal);
+  border-radius: var(--radius-tight);
+  outline: var(--border-width) solid var(--color-seal);
+  outline-offset: calc(-1 * var(--space-tight));
   background: var(--color-surface);
+  background-image: var(--surface-card-texture);
   color: var(--color-text);
   text-align: center;
 }
@@ -106,21 +109,13 @@
 }
 
 .forehead-unranked-name {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--font-body);
   line-height: var(--line-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.forehead-unranked-cost,
-.forehead-result-note {
+.forehead-unranked-cost {
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-}
-
-.forehead-result-note {
-  margin: 0;
-  text-align: center;
 }

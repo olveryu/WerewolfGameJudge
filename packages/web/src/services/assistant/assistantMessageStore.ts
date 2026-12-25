@@ -1,5 +1,5 @@
 /**
- * Local persistence for assistant messages, per game, user and room instance: a read is pure and
+ * Local persistence for assistant messages, per game, user, room and perspective: a read is pure and
  * returns the discard of a corrupt or outdated entry for the caller's Effect, a write of an
  * invalid conversation fails fast (`services/infra/discardableEntry.ts`).
  */
@@ -31,12 +31,14 @@ export interface AssistantStorageOwner {
   readonly gameType: GameType;
   readonly userId: string;
   readonly roomId: string;
+  readonly isSeated: boolean;
 }
 
 function getStorageKey(owner: AssistantStorageOwner): string {
   if (owner.userId.length === 0) throw new Error('Assistant user ID must not be empty');
   const roomId = parseRoomId(owner.roomId);
-  return `${STORAGE_KEY_PREFIX}${owner.gameType}:${encodeURIComponent(owner.userId)}:${encodeURIComponent(roomId)}`;
+  const key = `${STORAGE_KEY_PREFIX}${owner.gameType}:${encodeURIComponent(owner.userId)}:${encodeURIComponent(roomId)}`;
+  return owner.isSeated ? key : `${key}:public`;
 }
 
 const storedAssistantMessagesSchema = z.strictObject({

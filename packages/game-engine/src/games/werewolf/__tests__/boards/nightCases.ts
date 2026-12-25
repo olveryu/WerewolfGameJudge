@@ -250,13 +250,16 @@ function playPoisonedTreasureMaster(card: RoleId): NightRun {
   });
 }
 
+/** Replay a fixed deal with or without a storage round trip between commands. */
+export function playPresetNight(name: string, restoreAfterCommit: boolean): NightRun {
+  const context = createGame(name, undefined, { randomSeed: BOTTOM_CARD_SEED, restoreAfterCommit });
+  return playScenarioNight(context, createPresetChoices(context.getGameState()));
+}
+
 const CASES: readonly NightCase[] = [
   ...PRESET_TEMPLATES.map((preset) => ({
     name: `${preset.name} preset: ordinary night`,
-    play: () => {
-      const context = createGame(preset.name, undefined, { randomSeed: BOTTOM_CARD_SEED });
-      return playScenarioNight(context, createPresetChoices(context.getGameState()));
-    },
+    play: () => playPresetNight(preset.name, false),
   })),
   ...NIGHT_SCENARIOS.map((scenario) => ({
     name: scenario.name,

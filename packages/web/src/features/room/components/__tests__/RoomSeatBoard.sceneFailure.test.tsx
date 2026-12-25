@@ -126,6 +126,7 @@ function seat(index: number, player: Partial<RoomSeatPlayer>): RoomSeatViewModel
 function board(seats: readonly RoomSeatViewModel[]): RoomSeatBoardModel {
   return {
     source: { count: seats.length, revision: 1, getSeat: (index) => seats[index]! },
+    emptySeatAction: 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
     onBotSeatLongPress: null,

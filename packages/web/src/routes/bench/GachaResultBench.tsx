@@ -1,48 +1,62 @@
-import { RARITIES, REWARD_POOL } from '@game-judge/game-engine/product/rewards';
+import { RARITIES, REWARD_POOL, SHARD_VALUES } from '@game-judge/game-engine/product/rewards';
 import { Suspense, use } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { pickPackLook } from '@/features/gacha/pack/packLook';
 import { PackReveal } from '@/features/gacha/pack/PackReveal';
+import { PackSummary } from '@/features/gacha/pack/PackSummary';
 import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { TESTIDS } from '@/testids';
 
-/** Shards a duplicate awards in the fixture (any fixed number would do). */
-const DUPLICATE_SHARDS = 5;
-
-/**
- * A fixed five-card pack: the first avatar of every rarity from the reward pool in its catalog order,
- * the rare one a duplicate and the epic one a pity hit. Avatars are still images, so the result
- * renders identically on every run.
- */
-const FIXED_CARDS: readonly GachaCard[] = RARITIES.map((rarity) => {
+function fixedCard(rarity: (typeof RARITIES)[number], duplicate: boolean): GachaCard {
   const item = REWARD_POOL.find((reward) => reward.type === 'avatar' && reward.rarity === rarity);
   if (item === undefined) throw new Error(`[FAIL-FAST] No ${rarity} avatar in the reward pool`);
-  const duplicate = rarity === 'rare';
   return {
     rarity,
     rewardType: item.type,
     rewardId: item.id,
     isNew: !duplicate,
     isDuplicate: duplicate,
-    isPityTriggered: rarity === 'epic',
-    shardsAwarded: duplicate ? DUPLICATE_SHARDS : 0,
+    isPityTriggered: false,
+    shardsAwarded: duplicate ? SHARD_VALUES[rarity] : 0,
   };
-});
+}
 
-/** The bag's look in the fixture: the first portrait and palette, like the cards, fixed. */
+const FIXED_CARDS = RARITIES.map((rarity) =>
+  fixedCard(rarity, rarity === 'rare' || rarity === 'epic'),
+);
+const SUMMARY_CARDS = Array.from({ length: 3 }, (_, index) =>
+  RARITIES.map((rarity) => fixedCard(rarity, index > 0)),
+).flat();
+
+/** The fixture always shows the first portrait on normal paper. */
 const FIXED_LOOK = pickPackLook('normal', () => 0);
 
 const FIXED_PACK: GachaOpenResponse = {
   packId: 'bench-pack',
   packType: 'normal',
   cards: FIXED_CARDS,
-  totalShardsAwarded: DUPLICATE_SHARDS,
+  totalShardsAwarded: FIXED_CARDS.reduce((total, card) => total + card.shardsAwarded, 0),
   remaining: { normalPacks: 0, goldenPacks: 0 },
 };
 
 function GachaResultBenchContent() {
+  const [params] = useSearchParams();
   const productUi = use(loadClientProductUi());
+  if (params.has('summary')) {
+    return (
+      <PackSummary
+        open
+        onExitComplete={() => {}}
+        title="3 包 · 15 张"
+        cards={SUMMARY_CARDS}
+        productUi={productUi}
+        onTake={() => {}}
+        onDress={() => {}}
+      />
+    );
+  }
   // Shown again (`reopened`): the cards are landed, so the page is the result layout itself.
   return (
     <PackReveal
@@ -51,7 +65,7 @@ function GachaResultBenchContent() {
       look={FIXED_LOOK}
       chain={{ index: 0, size: 1 }}
       pack={FIXED_PACK}
-      reopened
+      reopened={!params.has('sealed')}
       productUi={productUi}
       onLanded={() => {}}
       onNext={() => {}}

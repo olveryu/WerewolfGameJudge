@@ -1,65 +1,86 @@
+.drawing-reaction-summary {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-small) + var(--space-tight));
+  padding-block: var(--space-small);
+  color: var(--color-text);
+  font-size: calc((var(--font-secondary) + var(--font-body)) / 2);
+  line-height: var(--line-body);
+}
+
+.drawing-reaction-drawers {
+  inline-size: 100%;
+  margin: 0;
+  display: grid;
+  gap: var(--space-small);
+}
+
+.drawing-reaction-drawers > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.drawing-reaction-drawers dt {
+  flex: 1 1 5em;
+  overflow-wrap: anywhere;
+}
+
+.drawing-reaction-drawers dd {
+  margin: 0;
+  margin-inline-start: auto;
+  min-inline-size: 0;
+}
+
 .drawing-reaction-count-list {
+  --reaction-gift-size: var(--size-icon-md);
   display: inline-flex;
   align-items: center;
   gap: var(--space-tight);
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  white-space: nowrap;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+
+.drawing-reaction-drawers .drawing-reaction-count-list {
+  font-size: inherit;
+  gap: calc(var(--space-small) + var(--space-micro));
 }
 .drawing-reaction-count-list-item {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-micro);
   color: var(--color-text);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
-.drawing-reaction-count-list-item svg {
-  inline-size: var(--size-icon-xs);
-  block-size: var(--size-icon-xs);
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.drawing-reaction-count-list-item[data-kind='flower'] svg {
-  color: var(--color-success);
-}
-.drawing-reaction-count-list-item[data-kind='egg'] svg {
-  color: var(--color-warning);
-}
-.drawing-reaction-count-list-item[data-kind='tomato'] svg {
-  color: var(--color-error);
+
+.drawing-reaction-summary .drawing-reaction-count-list-item {
+  gap: calc(var(--space-small) + var(--space-micro));
+  font-weight: var(--weight-medium);
 }
 
-/* labeled: a standalone summary line; the names read secondary, the counts in the text ink. */
 .drawing-reaction-count-list[data-look='labeled'] {
+  --reaction-gift-size: calc(var(--size-icon-lg) + var(--space-tight));
+  justify-content: space-around;
   gap: var(--space-small);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: inherit;
+  line-height: var(--line-body);
 }
-.drawing-reaction-count-list[data-look='labeled'] .drawing-reaction-count-list-item {
-  color: var(--color-text-secondary);
-  font-weight: var(--weight-normal);
-}
-.drawing-reaction-count-list[data-look='labeled'] .drawing-reaction-count-list-item svg {
-  inline-size: var(--size-icon-sm);
-  block-size: var(--size-icon-sm);
-}
+
 .drawing-reaction-count-list-count {
-  color: var(--color-text);
-  font-weight: var(--weight-bold);
+  margin-inline-start: var(--space-tight);
 }
 
 /*
  * On a solid primary surface (a champion banner marks itself data-surface='primary'), the counts
- * and icons read in the inverse ink: the reaction hues fall below contrast on primary.
+ * read in the inverse ink.
  */
 [data-surface='primary'] .drawing-reaction-count-list,
-[data-surface='primary'] .drawing-reaction-count-list-item,
-[data-surface='primary'] .drawing-reaction-count-list-item[data-kind] svg {
+[data-surface='primary'] .drawing-reaction-count-list-item {
   color: var(--color-text-inverse);
 }

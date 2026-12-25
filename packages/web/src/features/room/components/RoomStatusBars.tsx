@@ -9,15 +9,16 @@ import { memo } from 'react';
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useNowMs } from '@/features/room/hooks/useNowMs';
 import { getLinkCloseMessage } from '@/features/room/model/linkCloseMessages';
 import type { RoomSeatConfirmationModel } from '@/features/room/model/RoomSeatConfirmation';
+import { SEAT_ACTION_LABELS } from '@/features/room/model/RoomSeatTap';
 import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
 import type { LinkStatus } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
-import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 
 const COUNTDOWN_TICK_MS = 250;
 /** The seat confirmation's one submit key (its group is the dialog's own). */
@@ -76,7 +77,10 @@ function ConnectionStatusBarComponent({
   if (status.kind === 'waiting') {
     return (
       <div className="connection-bar" role="status" data-testid={TESTIDS.connectionStatusContainer}>
-        <span className="connection-bar-text">{text}</span>
+        <span className="connection-bar-text">
+          <InkIcon name="alert" />
+          {text}
+        </span>
         <Button
           variant="secondary"
           size="sm"
@@ -92,13 +96,17 @@ function ConnectionStatusBarComponent({
   return (
     <div
       className="connection-bar"
+      data-pending={isAnimating}
       role="status"
       data-testid={isLive ? TESTIDS.connectionPendingContainer : TESTIDS.connectionStatusContainer}
     >
-      <span className="connection-bar-text">{text}</span>
+      <span className="connection-bar-text">
+        <InkIcon name={isAnimating ? 'time' : 'alert'} />
+        {text}
+      </span>
       {isAnimating && (
         <div className="connection-bar-progress">
-          <IndeterminateProgressBar tone="error" />
+          <IndeterminateProgressBar />
         </div>
       )}
     </div>
@@ -112,7 +120,7 @@ export function ControlledSeatBanner({ model }: { readonly model: RoomControlled
   return (
     <div className="controlled-seat-banner" data-testid={TESTIDS.controlledSeatBanner}>
       <span className="controlled-seat-banner-text">
-        <IconGameControllerOutline aria-hidden />
+        <InkIcon name="bot" />
         {` 正在操控 ${model.seat + 1} 号位（${model.displayName}）`}
       </span>
       <Button
@@ -130,22 +138,17 @@ export function ControlledSeatBanner({ model }: { readonly model: RoomControlled
 }
 
 function seatConfirmationCopy(model: RoomSeatConfirmationModel) {
-  switch (model.action.kind) {
-    case 'take':
-      return {
-        title: '入座',
-        message: `确定在${model.action.toSeat + 1}号位入座？`,
-        confirmText: '入座',
-        submittingText: '入座中',
-      };
-    case 'move':
-      return {
-        title: '换座',
-        message: `确定从${model.action.fromSeat + 1}号位换到${model.action.toSeat + 1}号位？`,
-        confirmText: '换座',
-        submittingText: '换座中',
-      };
-  }
+  const { action } = model;
+  const label = SEAT_ACTION_LABELS[action.kind];
+  return {
+    title: label,
+    message:
+      action.kind === 'take'
+        ? `确定在${action.toSeat + 1}号位入座？`
+        : `确定从${action.fromSeat + 1}号位换到${action.toSeat + 1}号位？`,
+    confirmText: label,
+    submittingText: `${label}中`,
+  };
 }
 
 /** Confirmation for taking or moving to a seat; cannot be dismissed while submitting. */

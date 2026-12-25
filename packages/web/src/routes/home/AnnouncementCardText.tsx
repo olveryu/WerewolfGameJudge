@@ -1,6 +1,6 @@
 import { IconTile } from '@/components/IconTile';
+import { InkSketch } from '@/components/InkSketch';
 import { TESTIDS } from '@/testids';
-import IconMegaphoneOutline from '~icons/ion/megaphone-outline';
 
 interface AnnouncementCardTextProps {
   readonly onOpen: () => void;
@@ -22,7 +22,7 @@ export function AnnouncementCardText({
       onClick={onOpen}
       data-testid={TESTIDS.homeAnnouncementButton}
       shape="tall"
-      icon={<IconMegaphoneOutline aria-hidden />}
+      icon={<InkSketch motif="letter" wash />}
       mark={unread && <span className="home-tile-dot" aria-hidden />}
       label={
         <>

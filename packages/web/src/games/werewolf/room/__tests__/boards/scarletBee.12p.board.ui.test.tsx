@@ -1,4 +1,4 @@
-import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { sheriffCommand } from '@game-judge/game-engine/games/werewolf/public';
 import { act, waitFor, within } from '@testing-library/react';
 
 import { getRequiredUiDialogTypes } from '@/games/werewolf/room/__tests__/harness/boardDialogCoverage';
@@ -7,6 +7,7 @@ import {
   mountBoardNightState,
   pressStepAction,
 } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { boardSnapshot } from '@/games/werewolf/room/__tests__/harness/boardTestUtils';
 import {
   createWerewolfRoomMock,
   mountWerewolfRoom,
@@ -129,20 +130,23 @@ describe('WerewolfRoomScreen UI: 猩红蜂舞', () => {
     }
     game.dispatchAsSeatOrThrow(
       0,
-      { type: 'werewolf.sheriff.register' },
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.register' }),
       'register first candidate',
     );
     game.dispatchAsSeatOrThrow(
       1,
-      { type: 'werewolf.sheriff.register' },
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.register' }),
       'register second candidate',
     );
-    game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, 'advance sheriff election');
+    game.dispatchAsHostOrThrow(
+      sheriffCommand(game.getGameState(), { type: 'werewolf.sheriff.advance' }),
+      'advance sheriff election',
+    );
     const electionState = game.getGameState();
     expect(electionState.sheriffElection?.phase).not.toBe(state.sheriffElection?.phase);
     act(() =>
       mock.session.publishRoom(
-        createRoomSnapshot(
+        boardSnapshot(
           {
             ...electionState,
             roster: { ...electionState.roster, 7: { ...occupant, userId: TEST_USER_ID } },

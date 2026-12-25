@@ -7,7 +7,7 @@
 import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerNightParticipants,
-  getSecrethitlerViewModel,
+  projectSecrethitlerStateForUser,
   SECRETHITLER_PHASES,
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
@@ -28,6 +28,7 @@ import {
   buildSecrethitlerPhaseStates,
   buildSecrethitlerTestLobby,
   secrethitlerNightViewCommand,
+  secrethitlerTestScreen,
   sendSecrethitlerSeatCommand,
   startSecrethitlerTestGame,
 } from '@/test-utils/secrethitlerState';
@@ -82,6 +83,7 @@ function roomShellModel(
     : null,
   viewer: RoomViewer = viewerFor(audience),
 ) {
+  const projection = projectSecrethitlerStateForUser(state, viewer.userId);
   const model = createSecrethitlerRoomShellModel({
     roomCode: '1234',
     commands: testKeyGroup(),
@@ -97,7 +99,7 @@ function roomShellModel(
       pendingDurableCount: 0,
       onRetryNow: vi.fn(),
     },
-    state,
+    state: projection,
     revision: 5,
     controlledSeat,
     seatsVisuallyDisabled: false,
@@ -129,8 +131,7 @@ function roomShellModel(
     // The record key shows once the first government settled (the shared record rule).
     history: {
       hasSettledRecord:
-        state.phase.kind !== 'lobby' &&
-        hasSecrethitlerSettledRecord(getSecrethitlerViewModel(state, controlledSeat)),
+        state.phase.kind !== 'lobby' && hasSecrethitlerSettledRecord(projection.model),
       onPress: vi.fn(),
     },
   });
@@ -208,7 +209,8 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
     });
     expect(nights).toHaveLength(1);
     for (const state of nights) {
-      expect(secrethitlerInstruction(state, getSecrethitlerViewModel(state, null))).toEqual({
+      const spectator = secrethitlerTestScreen(state, null);
+      expect(secrethitlerInstruction(spectator.state, spectator.viewModel)).toEqual({
         message: '等待首夜互认完成',
         action: null,
       });
@@ -217,7 +219,8 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
       expect(model.playerActions.progress).toEqual({ current: 1, total: 1, label: '坏人互认' });
       const participants = getSecrethitlerNightParticipants(state);
       for (const seat of state.livingSeats) {
-        const instruction = secrethitlerInstruction(state, getSecrethitlerViewModel(state, seat));
+        const screen = secrethitlerTestScreen(state, seat);
+        const instruction = secrethitlerInstruction(screen.state, screen.viewModel);
         expect(instruction.action).toBe(participants.includes(seat) ? '查看夜间信息' : null);
         if (!participants.includes(seat)) expect(instruction.message).toContain('保持闭眼');
       }
@@ -228,7 +231,8 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
         first,
         secrethitlerNightViewCommand(state, first),
       );
-      const instruction = secrethitlerInstruction(viewed, getSecrethitlerViewModel(viewed, first));
+      const screen = secrethitlerTestScreen(viewed, first);
+      const instruction = secrethitlerInstruction(screen.state, screen.viewModel);
       expect(instruction.action).toBeNull();
       expect(instruction.message).toContain('等待本步其他玩家查看');
       let closing = state;
@@ -244,10 +248,8 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
         'night_end',
       ]);
       expect(roomShellModel(closing, 'host').playerActions.progress).toBeNull();
-      const closingInstruction = secrethitlerInstruction(
-        closing,
-        getSecrethitlerViewModel(closing, 0),
-      );
+      const closingView = projectSecrethitlerStateForUser(closing, 'host');
+      const closingInstruction = secrethitlerInstruction(closingView, closingView.model);
       expect(closingInstruction.action).toBeNull();
       expect(closingInstruction.message).toContain('闭眼');
     }
@@ -349,7 +351,7 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
     expect(
       owner.playerActions.actions.some((button) => button.key === 'investigation-result'),
     ).toBe(false);
-    expect(getSecrethitlerViewModel(state, ownerSeat).myInvestigation).toBeNull();
+    expect(secrethitlerTestScreen(state, ownerSeat).viewModel.myInvestigation).toBeNull();
     for (const audience of ['host', 'seated', 'spectator'] as const) {
       if (audience === 'host' && ownerSeat === 0) continue;
       if (audience === 'seated' && ownerSeat === 1) continue;
@@ -438,7 +440,7 @@ describe('viewing phase host line', () => {
     const points = viewing.livingSeats.map((_, index) => {
       const state = viewedThrough(viewing, viewing.livingSeats.slice(0, index + 1));
       const { actions } = createSecrethitlerHostManagement({
-        state,
+        state: projectSecrethitlerStateForUser(state, 'host'),
         capabilities: capabilities(),
         submit: vi.fn(async () => true),
         onMusicSettings: vi.fn(),

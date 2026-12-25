@@ -197,7 +197,7 @@ describe('Forehead host controls', () => {
     assertRoomKeyKind(action, 'ready');
     expect(action.confirmation).toMatchObject({
       title: '跳过 2 号本回合？',
-      body: '本回合已加的 🍅 保留，下圈仍可行动。',
+      body: '保留本回合已记的罚签，下圈仍可行动。',
       confirmLabel: '跳过',
     });
     pressRoomKey(action);
@@ -269,7 +269,7 @@ describe('Forehead host controls', () => {
     const state = asHost(askingGame());
     const action = hostAction(state, HOST_ACTION_KEYS.restart);
     assertRoomKeyKind(action, 'ready');
-    expect(action.confirmation?.body).toContain('本局不会计入战绩和奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算战绩与奖励。']);
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledExactlyOnceWith(
       '重新开始',

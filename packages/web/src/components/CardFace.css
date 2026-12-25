@@ -13,7 +13,7 @@
   --press-shadow: var(--surface-button-shadow-pressed);
   --press-grey-muted: var(--press-surface-text-muted-grey);
   --press-grey-secondary: var(--press-surface-text-secondary-grey);
-  --card-face-corner: var(--radius-card-nested);
+  --card-face-corner: var(--radius-tight) var(--radius-inset);
 
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--card-face-corner);
@@ -27,10 +27,8 @@
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
-/* `data-standalone`: a card that stands alone in a page's list (a match-history card): the card
-   corner, not the nested one, and a panel's flat face (its shadow, no paper texture). */
+/* Standalone list cards use the same paper stock as a panel. */
 .card-face[data-standalone] {
-  --card-face-corner: var(--radius-card);
   --rest-shadow: var(--surface-panel-shadow);
-  --rest-texture: none;
+  --rest-texture: var(--surface-panel-texture);
 }

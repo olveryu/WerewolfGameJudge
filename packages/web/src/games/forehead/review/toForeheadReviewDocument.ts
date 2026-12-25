@@ -23,7 +23,7 @@ function toRosterRow(seat: ForeheadResultSeat): ReviewRosterRow {
     seatTone: row.rank === 1 ? 'highlight' : 'neutral',
     name: displayName,
     role: cardName,
-    status: `${place} · ${describeForeheadCost(row)} · 共 ${penalty} 🍅`,
+    status: `${place} · ${describeForeheadCost(row)} · 共 ${penalty} 枚罚签`,
     statusTone: row.rank === null ? 'muted' : 'neutral',
     isOut: false,
   };
@@ -43,7 +43,7 @@ export function toForeheadReviewDocument(input: {
   if (champion === undefined) throw new Error('[FAIL-FAST] Forehead review without a champion');
   return {
     roundKey: `game-${state.gameSequence}`,
-    kicker: `🍅 第 ${state.gameSequence} 局 · ${nameForeheadThemes(state.phase.result.themes)}`,
+    kicker: `第 ${state.gameSequence} 局 · ${nameForeheadThemes(state.phase.result.themes)}`,
     fileStem: `${FOREHEAD_GAME_TYPE}-${roomCode}-${state.gameSequence}`,
     footer: REVIEW_GENERATED_FOOTER,
     pages: [
@@ -56,9 +56,8 @@ export function toForeheadReviewDocument(input: {
             headline: [
               {
                 kind: 'text',
-                text: `${result.champions.map((seat) => seat.displayName).join('、')} ${
-                  result.champions.length > 1 ? '并列第一' : '夺冠'
-                }`,
+                text:
+                  result.champions.length > 1 ? `${result.champions.length} 人并列第一` : '冠军',
               },
             ],
             tone: 'highlight',
@@ -70,8 +69,8 @@ export function toForeheadReviewDocument(input: {
               note: null,
             })),
             byline: result.isTest
-              ? `${champion.penalty} 🍅 · 测试局，不计战绩和奖励`
-              : `${champion.penalty} 🍅 · 越少越靠前，同数并列`,
+              ? `${champion.penalty} 枚罚签 · 测试局，不计战绩和奖励`
+              : `${champion.penalty} 枚罚签 · 越少越靠前，同数并列`,
           },
           { kind: 'section', title: '每个人的身份' },
           { kind: 'roster', columns: 1, rows: result.seats.map(toRosterRow) },

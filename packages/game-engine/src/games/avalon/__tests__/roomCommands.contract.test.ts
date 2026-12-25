@@ -97,7 +97,7 @@ function makeSession(): RoomCommandsSession {
       }
       const decision = avalonEngine.decide(
         state,
-        { type: 'avalon.roles.assign' },
+        { type: 'avalon.roles.assign', gameSequence: 0 },
         context({ userId: 'host', controlledSeat: null }),
       );
       if (decision.kind === 'reject')

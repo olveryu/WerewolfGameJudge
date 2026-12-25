@@ -1,4 +1,11 @@
-import type { Availability, CardOption, Resolution, SeatOption, StepActionStance } from './types';
+import type {
+  Availability,
+  CardOption,
+  Resolution,
+  SeatOption,
+  StepActionStance,
+  StepViewContent,
+} from './types';
 
 interface ActionBase<TContext> {
   readonly key: string;
@@ -41,7 +48,7 @@ export interface ViewAction<TContext> extends ActionBase<TContext> {
   readonly kind: 'view';
   readonly title: string;
   readonly contentTitle?: string;
-  readonly content: (context: TContext) => string;
+  readonly content: (context: TContext) => string | StepViewContent;
   readonly reviewPhrase?: (context: TContext) => string | null;
 }
 

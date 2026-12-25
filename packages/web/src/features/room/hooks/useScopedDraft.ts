@@ -31,6 +31,7 @@ import {
   scopedDraftStorageKey,
   writeScopedDraft,
 } from '../services/scopedDraftStore';
+import { usePickerLifetime } from './usePickerLifetime';
 
 export type { ScopedDraftStorage } from '../services/scopedDraftStore';
 
@@ -66,6 +67,7 @@ export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T
   const draftStorage = options.draftStorage ?? defaultScopedDraftStorage;
   const storageKey = scopedDraftStorageKey({ namespace, userId, roomId });
   const scopeKey = canonicalJson(scope);
+  const { openingKey, isCurrentPicker } = usePickerLifetime(JSON.stringify([storageKey, scopeKey]));
   const initialKey = canonicalJson(initial);
 
   // The read is pure (render must be); removing a stale or discarded slot is
@@ -77,39 +79,51 @@ export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T
   // The in-memory edit belongs to one scope; a scope change drops it so the
   // storage slot (already cleared as stale) is the only truth for the new
   // scope — and for the old one, should it come back.
-  const [edited, setEdited] = useState<{ readonly scopeKey: string; readonly value: T } | null>(
+  const [edited, setEdited] = useState<{ readonly openingKey: number; readonly value: T } | null>(
     null,
   );
-  if (edited !== null && edited.scopeKey !== scopeKey) setEdited(null);
-  const draft = edited !== null && edited.scopeKey === scopeKey ? edited.value : loaded.value;
+  if (edited !== null && edited.openingKey !== openingKey) setEdited(null);
+  const draft = edited !== null && edited.openingKey === openingKey ? edited.value : loaded.value;
 
   useEffect(() => {
     if (loaded.discard !== null) loaded.discard();
   }, [loaded]);
 
   useEffect(() => {
-    if (edited === null || edited.scopeKey !== scopeKey) return;
+    if (edited === null || edited.openingKey !== openingKey) return;
     if (canonicalJson(edited.value) === initialKey) {
       draftStorage.remove(storageKey);
       return;
     }
     writeScopedDraft(draftStorage, { namespace, userId, roomId }, scopeKey, edited.value, schema);
-  }, [draftStorage, edited, initialKey, namespace, roomId, schema, scopeKey, storageKey, userId]);
+  }, [
+    draftStorage,
+    edited,
+    initialKey,
+    namespace,
+    openingKey,
+    roomId,
+    schema,
+    scopeKey,
+    storageKey,
+    userId,
+  ]);
 
   const updateDraft = useCallback(
     (update: (current: T) => T) => {
+      if (!isCurrentPicker()) return;
       setEdited((current) => {
         const base =
-          current !== null && current.scopeKey === scopeKey ? current.value : loaded.value;
-        return { scopeKey, value: update(base) };
+          current !== null && current.openingKey === openingKey ? current.value : loaded.value;
+        return { openingKey, value: update(base) };
       });
     },
-    [loaded.value, scopeKey],
+    [isCurrentPicker, loaded.value, openingKey],
   );
 
-  const setDraft = useCallback((value: T) => setEdited({ scopeKey, value }), [scopeKey]);
+  const setDraft = useCallback((value: T) => updateDraft(() => value), [updateDraft]);
 
-  const clear = useCallback(() => setEdited({ scopeKey, value: initial }), [initial, scopeKey]);
+  const clear = useCallback(() => setDraft(initial), [initial, setDraft]);
 
   return { draft, setDraft, updateDraft, clear };
 }

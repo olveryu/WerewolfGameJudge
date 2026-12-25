@@ -3,14 +3,27 @@ import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler
 import {
   getSecrethitlerNightParticipants,
   getSecrethitlerViewModel,
+  isBotOccupant,
+  projectSecrethitlerStateForUser,
   SECRETHITLER_NIGHT_VIEW_ACTION_KEY,
   type SecrethitlerCommand,
   secrethitlerEngine,
   type SecrethitlerPhaseKind,
   type SecrethitlerState,
+  type SecrethitlerView,
+  selectSecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
+
+/** Use the real user projection and the same controlled-seat selector as the room. */
+export function secrethitlerTestScreen(state: SecrethitlerState, seat: number | null) {
+  const occupant = seat === null ? null : state.roster[seat];
+  const controlled = isBotOccupant(occupant);
+  const userId = controlled ? state.hostUserId : (occupant?.userId ?? 'spectator');
+  const view = projectSecrethitlerStateForUser(state, userId);
+  return { state: view, viewModel: selectSecrethitlerViewModel(view, controlled ? seat : null) };
+}
 
 /** Applies a command through the authoritative engine; rejects fail the fixture immediately. */
 function driveSecrethitlerTestCommand(
@@ -129,14 +142,20 @@ export function startSecrethitlerTestGame(
   from: SecrethitlerState,
   onState: (state: SecrethitlerState) => void = () => undefined,
 ): SecrethitlerState {
-  let state = driveSecrethitlerTestCommand(from, { type: 'secrethitler.roles.assign' });
+  let state = driveSecrethitlerTestCommand(from, {
+    type: 'secrethitler.roles.assign',
+    gameSequence: from.gameSequence,
+  });
   onState(state);
   for (const seat of state.livingSeats)
     state = sendSecrethitlerSeatCommand(state, seat, {
       type: 'secrethitler.role.viewed',
       gameSequence: state.gameSequence,
     });
-  state = driveSecrethitlerTestCommand(state, { type: 'secrethitler.game.begin' });
+  state = driveSecrethitlerTestCommand(state, {
+    type: 'secrethitler.game.begin',
+    gameSequence: state.gameSequence,
+  });
   onState(state);
   // The reveal narration plays before anyone may view.
   state = driveSecrethitlerTestCommand(state, {
@@ -374,8 +393,16 @@ export function playSecrethitlerToPolicyPeek(): SecrethitlerState {
   throw new Error(`Policy-peek fixture stopped at ${state.phase.kind}`);
 }
 
-export const SECRETHITLER_REVIEW_ROUNDS: ReviewTestRounds<SecrethitlerState> = {
-  lobby: buildSecrethitlerTestLobby,
-  ended: () => endSecrethitlerTestGame(startSecrethitlerTestGame(buildSecrethitlerTestLobby())),
-  nextRound: (ended) => ({ ...ended, gameSequence: ended.gameSequence + 1 }),
+function endedReview(gameSequence: number) {
+  const lobby = { ...buildSecrethitlerTestLobby(), gameSequence };
+  return projectSecrethitlerStateForUser(
+    endSecrethitlerTestGame(startSecrethitlerTestGame(lobby)),
+    'host',
+  );
+}
+
+export const SECRETHITLER_REVIEW_ROUNDS: ReviewTestRounds<SecrethitlerView> = {
+  lobby: () => projectSecrethitlerStateForUser(buildSecrethitlerTestLobby(), 'host'),
+  ended: () => endedReview(0),
+  nextRound: (ended) => endedReview(ended.gameSequence),
 };

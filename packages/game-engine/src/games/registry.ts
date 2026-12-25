@@ -35,37 +35,37 @@ export const GAME_REGISTRY = {
   drawguess: {
     gameType: 'drawguess',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.drawguess },
   },
   fibking: {
     gameType: 'fibking',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.fibking },
   },
   pictionary: {
     gameType: 'pictionary',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.pictionary },
   },
   undercover: {
     gameType: 'undercover',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.undercover },
   },
   storyrelay: {
     gameType: 'storyrelay',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.storyrelay },
   },
   spotmatch: {
     gameType: 'spotmatch',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.spotmatch },
   },
   secrethitler: {
@@ -77,25 +77,25 @@ export const GAME_REGISTRY = {
   decrypto: {
     gameType: 'decrypto',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.decrypto },
   },
   toolbox: {
     gameType: 'toolbox',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'none' },
   },
   drawbluff: {
     gameType: 'drawbluff',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.drawbluff },
   },
   forehead: {
     gameType: 'forehead',
     isProduction: true,
-    hasAssistant: false,
+    hasAssistant: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.forehead },
   },
 } as const satisfies { readonly [TGameType in GameType]: GameRegistration<TGameType> };

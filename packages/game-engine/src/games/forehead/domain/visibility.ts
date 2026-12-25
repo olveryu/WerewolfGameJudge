@@ -108,7 +108,7 @@ function projectPhase(state: ForeheadState, userId: string): ForeheadViewPhase {
   }
 }
 
-/** The complete network view of one signed-in account; nothing else leaves the Worker. */
+/** Derive the signed-in account's display from the shared room state. */
 export function projectForeheadStateForUser(state: ForeheadState, userId: string): ForeheadView {
   return {
     gameType: state.gameType,

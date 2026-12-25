@@ -23,15 +23,17 @@ export interface DrawbluffReactionScene {
 
 /**
  * The picture being guessed, shared by the answer and vote screens: the artist caption (null for
- * the artist's own view) and the 4:3 frame filling the room the body leaves, reactions playing
+ * the artist's own view) and the picture filling the room the body leaves, reactions playing
  * over it.
  */
 export function DrawbluffArtworkCard({
+  layout = 'vote',
   caption,
   picture,
   alt,
   reactions,
 }: {
+  readonly layout?: 'answer' | 'vote';
   readonly caption: {
     readonly seat: number;
     readonly displayName: string;
@@ -41,16 +43,21 @@ export function DrawbluffArtworkCard({
   readonly alt: string;
   readonly reactions: DrawbluffReactionScene;
 }) {
+  const artist = caption !== null && (
+    <DrawingArtistCaption
+      seat={caption.seat}
+      displayName={caption.displayName}
+      suffix="的画"
+      trailing={caption.trailing}
+    />
+  );
   return (
-    <div className="drawbluff-artwork-card" data-testid={TESTIDS.drawbluffArtworkCard}>
-      {caption !== null && (
-        <DrawingArtistCaption
-          seat={caption.seat}
-          displayName={caption.displayName}
-          suffix="的画"
-          trailing={caption.trailing}
-        />
-      )}
+    <div
+      className="drawbluff-artwork-card"
+      data-layout={layout}
+      data-testid={TESTIDS.drawbluffArtworkCard}
+    >
+      {layout === 'answer' && artist}
       <div className="drawbluff-artwork-frame">
         <DrawbluffPictureFrame picture={picture} alt={alt} size="md" />
         <DrawingReactionEffects
@@ -59,6 +66,7 @@ export function DrawbluffArtworkCard({
           seats={reactions.seats}
         />
       </div>
+      {layout === 'vote' && artist}
     </div>
   );
 }

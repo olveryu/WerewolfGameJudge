@@ -120,7 +120,7 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
       >
         <KeyGroupProvider group={keys}>
           <form className="admin-maintenance-form" onSubmit={submit}>
-            <p>
+            <p className="ink-aside">
               到指定时间自动结束维护。时间按当前设备时区 （
               {Intl.DateTimeFormat().resolvedOptions().timeZone}）设置。
             </p>

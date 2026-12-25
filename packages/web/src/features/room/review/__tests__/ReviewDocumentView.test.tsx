@@ -54,9 +54,36 @@ function renderPage(
 }
 
 describe('ReviewDocumentView page chrome', () => {
+  it.each(['screen', 'export'] as const)('prints the journal art and one kicker on %s', (mode) => {
+    const document = reviewDocument({
+      presentation: 'journal',
+      pages: [
+        page('only', null, [
+          {
+            kind: 'hero',
+            headline: [{ kind: 'text', text: '胜利' }],
+            illustration: '/landscape.webp',
+            tone: 'good',
+            stamps: [],
+            byline: null,
+          },
+          {
+            kind: 'stats',
+            items: [{ label: '得分', value: '3', illustration: '/medal.webp' }],
+          },
+        ]),
+      ],
+    });
+    const { container } = renderPage(document, { mode });
+    expect(screen.getByText(document.kicker)).toBeTruthy();
+    expect(
+      Array.from(container.querySelectorAll('img'), (image) => image.getAttribute('src')),
+    ).toEqual(['/landscape.webp', '/medal.webp']);
+  });
+
   it('prints the kicker and footer on screen, without the image-only share title', () => {
     renderPage(reviewDocument());
-    expect(screen.getByText('🌙 第一夜 · 夜报')).toBeTruthy();
+    expect(screen.getByText('第一夜 · 夜报')).toBeTruthy();
     expect(screen.getByText('本局复盘由对局记录自动生成')).toBeTruthy();
     expect(screen.queryByText(SHARE_TITLE)).toBeNull();
   });

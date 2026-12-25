@@ -1,5 +1,6 @@
 import { Badge } from '@/components/Badge';
 import { GameCover } from '@/components/GameCover';
+import { InkIcon } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait } from '@/components/RolePortrait';
 import type { OptionMedia } from '@/components/Select';
@@ -11,7 +12,6 @@ import {
   presentMatchSeat,
 } from '@/games/model/MatchResult';
 import { TESTIDS } from '@/testids';
-import IconChevronForward from '~icons/ion/chevron-forward';
 
 import { formatMatchDay, formatMatchTime } from './matchDate';
 
@@ -53,9 +53,7 @@ export function MatchCard({
     >
       <span className="card-face match-card" data-standalone data-tone={seat.team?.tone ?? 'none'}>
         <span className="match-card-art">
-          <span className="match-card-seat">
-            <Badge tone="surface" size="xs">{`${item.seat + 1}号`}</Badge>
-          </span>
+          <span className="match-card-seat match-mark">{`${item.seat + 1}号`}</span>
           {seat.portrait === null ? (
             <GameCover media={media} className="match-card-cover" />
           ) : result.portraitIsPicture ? (
@@ -94,7 +92,7 @@ export function MatchCard({
               <br />
               {time}
             </time>
-            <IconChevronForward aria-hidden />
+            <InkIcon name="next" />
           </span>
         ) : (
           <span className="match-card-side">

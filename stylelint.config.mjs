@@ -266,7 +266,14 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/GameRules.css': ['game-rules[\\w-]*'],
   'packages/web/src/components/GameSettings.css': ['game-settings[\\w-]*'],
   'packages/web/src/components/GameStatsPanel.css': ['game-stats[\\w-]*'],
-  'packages/web/src/components/HeaderSurface.css': ['page-header-band', 'page-header-surface'],
+  'packages/web/src/components/HeaderSurface.css': [
+    'page-header-band',
+    'page-header-surface',
+    'ink-divider',
+  ],
+  'packages/web/src/components/InkNotes.css': [
+    'ink-(card|note|underline|aside|ticks|steps|number|circle|focus|empty-mark)',
+  ],
   'packages/web/src/components/IconTile.css': ['icon-tile[\\w-]*'],
   'packages/web/src/components/IndeterminateProgressBar.css': ['indeterminate-progress[\\w-]*'],
   'packages/web/src/components/inlineScroller.css': ['inline-scroller'],
@@ -823,6 +830,7 @@ export default {
     {
       files: [TOKEN_SHEET],
       rules: {
+        'at-rule-allowed-list': ['font-face', 'property'],
         'scale-unlimited/declaration-strict-value': null,
         'declaration-property-unit-allowed-list': null,
         'color-no-hex': null,

@@ -5,7 +5,7 @@ import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
-import { Spinner } from '@/components/Spinner';
+import { LoadingScreen } from '@/components/LoadingScreen';
 import {
   fetchMaintenance,
   MAINTENANCE_POLL_MS,
@@ -112,21 +112,19 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   if (status.isError && status.data === undefined) {
     return (
       <section className="maintenance-page">
-        <h1>暂时无法连接服务</h1>
-        <p role="alert">无法读取系统状态，请稍后重试。</p>
-        <KeyGroupProvider group={keys}>
-          <Button submit={checkKey}>重试</Button>
-        </KeyGroupProvider>
+        <div className="maintenance-card">
+          <h1>暂时无法连接服务</h1>
+          <p role="alert">无法读取系统状态，请稍后重试。</p>
+          <KeyGroupProvider group={keys}>
+            <Button submit={checkKey}>重试</Button>
+          </KeyGroupProvider>
+        </div>
       </section>
     );
   }
 
   if (status.isPending) {
-    return (
-      <div className="maintenance-page">
-        <Spinner label="正在检查系统状态" size="lg" />
-      </div>
-    );
+    return <LoadingScreen message="正在检查系统状态" />;
   }
 
   return children;

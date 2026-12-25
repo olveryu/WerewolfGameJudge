@@ -46,7 +46,7 @@ export function WerewolfBoardAnnouncementTab() {
         return (
           <section key={version} className="board-announcements-group" data-latest={isLatest}>
             <div className="board-announcements-header">
-              <PlacedHeading className="board-announcements-title">
+              <PlacedHeading className="board-announcements-title ink-underline">
                 {version === 'v1.0.0' ? 'v1.0.0 首发' : `${version} 新增`}
               </PlacedHeading>
               {isLatest && <span className="board-announcements-new">NEW</span>}

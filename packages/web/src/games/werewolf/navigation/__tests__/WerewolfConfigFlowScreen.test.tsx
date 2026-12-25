@@ -1,7 +1,7 @@
 /** The werewolf config flow host: step history, kept-alive ConfigScreen, and the room boundary. */
 import type {
-  GameState,
   WerewolfPublicCommand,
+  WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, render, screen } from '@testing-library/react';
@@ -17,7 +17,7 @@ import {
   readyLinkSnapshot,
   testIdentity,
 } from '@/test-utils/linkSnapshot';
-import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 
 interface BoardPickerProbeProps {
   readonly exitPath: string;
@@ -91,11 +91,11 @@ function RoomProbe() {
 }
 
 function renderFlow(initialEntries: string[], dialog?: GameConfigDialog) {
-  const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
-    idleLinkSnapshot<GameState>(),
+  const session = createFakeRoomLink<WerewolfView, WerewolfPublicCommand>(
+    idleLinkSnapshot<WerewolfView>(),
   );
   if (dialog !== undefined) {
-    const state = buildWerewolfTestState({
+    const state = buildWerewolfTestView({
       roomCode: dialog.roomCode,
       hostUserId: 'host',
       templateRoles: ['wolf', 'seer', 'villager'],

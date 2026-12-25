@@ -91,10 +91,6 @@ function gallery(value: unknown, path: string): NonNullable<StoryRelayState['gal
  * @throws If the state identity, shape or domain invariants are invalid.
  */
 export function parseStoryRelayState(value: unknown): StoryRelayState {
-  return decodeStoryRelayState(value, false);
-}
-
-export function decodeStoryRelayState(value: unknown, isView: boolean): StoryRelayState {
   const path = 'StoryRelayState';
   const raw = parseObject(value, path);
   return normalizeStoryRelayState(
@@ -129,6 +125,5 @@ export function decodeStoryRelayState(value: unknown, isView: boolean): StoryRel
       },
       path,
     ),
-    isView,
   );
 }

@@ -1,495 +1,161 @@
-/* Avalon match-record parts: quest track, round banner, proposals, lady section. */
-
-/* Quest track */
-.avalon-track {
-  display: flex;
-  align-items: flex-start;
-  padding: 0 var(--space-tight);
-}
-
-.avalon-track-node {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-tight);
-  width: var(--size-avatar-md);
-}
-
-.avalon-track-dot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-avatar-sm);
-  height: var(--size-avatar-sm);
-  border: var(--border-width-thick) solid var(--color-border);
-  border-radius: var(--radius-round);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-secondary);
-}
-
-.avalon-track-dot[data-state='success'],
-.avalon-track-dot[data-state='fail'] {
-  color: var(--color-text-inverse);
-  font-size: var(--size-icon-sm);
-}
-
-.avalon-track-dot[data-state='success'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-}
-
-.avalon-track-dot[data-state='fail'] {
-  border-color: var(--color-error);
-  background: var(--color-error);
-}
-
-.avalon-track-dot[data-state='current'] {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.avalon-track-dot[data-state='interrupted'] {
-  border-style: dashed;
-  border-color: var(--color-text-secondary);
-}
-
-.avalon-track-label {
-  color: var(--color-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
-  text-align: center;
-}
-
-.avalon-track-label[data-active='true'] {
-  color: var(--color-text);
-  font-weight: var(--weight-semibold);
-}
-
-.avalon-track-label[data-state='current'] {
-  color: var(--color-primary);
-  font-weight: var(--weight-semibold);
-}
-
-.avalon-track-link {
-  flex: 1;
-  height: var(--border-width-thick);
-  margin-top: var(--space-medium);
-  border-radius: var(--radius-pill);
-  background: var(--color-track-light);
-}
-
-.avalon-track-link[data-done='true'] {
-  background: var(--color-primary-a55);
-}
-
-/* Round */
 .avalon-round,
-.avalon-round-timeline {
+.avalon-round-timeline,
+.avalon-proposal-head {
   display: flex;
   flex-direction: column;
-  gap: var(--space-small);
+  gap: calc(var(--space-small) + var(--space-tight));
 }
 
 .avalon-round-banner {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: var(--space-small);
-  padding: var(--space-small);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-primary-a8);
-}
-
-.avalon-round-banner[data-tone='success'] {
-  background: var(--color-primary-a12);
+  gap: calc(var(--space-small) + var(--space-tight));
+  min-height: 100px;
+  padding: var(--space-small) var(--space-tight);
+  color: var(--color-primary);
 }
 
 .avalon-round-banner[data-tone='fail'] {
-  background: var(--color-error-a10);
+  color: var(--color-error);
 }
 
-.avalon-round-banner-medal {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-button-md);
-  height: var(--size-button-md);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
-  font-size: var(--size-icon-md);
+.avalon-round-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  mask: var(--brush-mask);
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, currentColor 12%, transparent),
+    var(--color-warning-a12)
+  );
 }
 
-.avalon-round-banner-medal[data-tone='fail'] {
-  background: var(--color-error);
+.avalon-round-art {
+  width: 63px;
+  height: 63px;
+  object-fit: contain;
 }
 
 .avalon-round-banner-copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-micro);
+  display: grid;
+  gap: var(--space-tight);
   min-width: 0;
 }
 
-.avalon-round-banner-title {
+.avalon-round-banner-title,
+.avalon-lake-title {
   margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-body);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-body);
-}
-
-.avalon-round-banner-subtitle {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font: var(--font-body) var(--font-family-print);
 }
 
 .avalon-quest-cards {
-  display: flex;
-  flex-shrink: 0;
-  gap: var(--space-tight);
+  color: var(--color-text);
+  font-size: var(--font-title);
 }
 
-.avalon-quest-card {
+.avalon-round-section-title,
+.avalon-proposal-label,
+.avalon-lake-line,
+.avalon-current-proposal-header {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  width: var(--size-button-md);
-  min-height: var(--size-button-md);
-  padding: var(--space-tight);
-  border: var(--border-width) solid var(--color-primary);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-panel-shadow);
-}
-
-.avalon-quest-card[data-kind='fail'] {
-  border-color: var(--color-error);
-}
-
-.avalon-quest-card[data-empty='true'] {
-  border-color: var(--color-border);
-  background: var(--color-surface-hover);
-  box-shadow: none;
-}
-
-.avalon-quest-card-count {
-  color: var(--color-primary);
-  font-size: var(--font-body);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-body);
-}
-
-.avalon-quest-card[data-kind='fail'] .avalon-quest-card-count {
-  color: var(--color-error);
-}
-
-.avalon-quest-card[data-empty='true'] .avalon-quest-card-count {
-  color: var(--color-text-muted);
-}
-
-.avalon-quest-card-label {
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
-  text-align: center;
+  gap: var(--space-small);
+  margin: 0;
 }
 
 .avalon-round-section-title {
-  margin: var(--space-tight) 0 0;
-  padding: 0 var(--space-tight);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
-  letter-spacing: var(--letter-wide);
+  font: var(--font-title) var(--font-family-print);
 }
 
-.avalon-current-proposal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
-  padding: var(--space-small);
-  border: var(--border-width) solid var(--color-primary-a40);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-primary-a6);
-}
-
-.avalon-current-proposal-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-.avalon-current-proposal-icon {
-  flex-shrink: 0;
-  color: var(--color-primary);
-  font-size: var(--size-icon-sm);
-}
-
-.avalon-current-proposal-line {
-  margin: 0;
-  padding-left: calc(var(--size-icon-sm) + var(--space-small));
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-/* Proposals */
-.avalon-proposer-row,
-.avalon-team-row {
-  display: flex;
-  align-items: center;
-}
-
-.avalon-proposer-row {
-  gap: var(--space-small);
-}
-
-.avalon-team-row {
-  gap: var(--space-tight);
-}
-
-.avalon-proposer-text {
+.avalon-round-section-title::after {
+  content: '';
   flex: 1;
-  min-width: 0;
-  color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  height: var(--border-width);
+  background: linear-gradient(to right, var(--color-text-secondary), transparent);
 }
 
-.avalon-proposer-text strong {
-  font-weight: var(--weight-bold);
+.avalon-record-mark {
+  width: 31px;
+  height: 31px;
 }
 
-.avalon-proposer-meta {
-  color: var(--color-text-secondary);
+.avalon-proposal,
+.avalon-current-proposal,
+.avalon-lake {
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-tight);
+  background: var(--paper-texture) var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
 
-.avalon-adopted-badge {
-  flex-shrink: 0;
-  padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-round);
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-caption);
+.avalon-proposal {
+  padding: var(--space-tight);
 }
 
-.avalon-team-label {
-  width: var(--size-avatar-sm);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+.avalon-static-proposal {
+  padding: var(--space-small);
 }
 
-.avalon-vote-bar {
-  display: flex;
-  height: var(--space-small);
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--color-error-a12);
-}
-
-.avalon-vote-bar-segment {
-  flex-basis: 0;
-}
-
-.avalon-vote-bar-segment[data-kind='approve'] {
-  background: var(--color-primary);
-}
-
-.avalon-vote-bar-segment[data-kind='reject'] {
-  background: var(--color-error);
-}
-
-.avalon-vote-bar-segment[data-kind='abstain'] {
-  background: var(--color-track);
-}
-
-.avalon-vote-counts {
-  display: flex;
-  align-items: center;
+.avalon-proposal-label {
   justify-content: space-between;
-  gap: var(--space-small);
-}
-
-.avalon-vote-count,
-.avalon-secret-note {
-  margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
 }
 
-.avalon-vote-count strong {
+.avalon-proposal-label strong {
   color: var(--color-text);
-  font-weight: var(--weight-bold);
+  font: calc(var(--font-body) * 1.125) var(--font-family-print);
 }
 
-.avalon-ballot-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight);
+.avalon-ballots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  row-gap: var(--space-small);
   margin: 0;
-  padding: 0;
+  padding: var(--space-tight) 0 var(--space-small);
   list-style: none;
 }
 
-.avalon-ballot-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
-  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-micro);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-primary);
-  font-size: var(--size-icon-xs);
-}
-
-.avalon-ballot-chip[data-ballot='reject'] {
-  color: var(--color-error);
-}
-
-.avalon-rejected-proposal {
-  border: var(--border-width) dashed var(--color-border);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-text-a3);
-}
-
-/* A rejection's summary row: the leader, the team and tally, the badge. */
-.avalon-rejected-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-}
-
-/* A secret-ballot rejection has nothing to unfold: its summary stands alone, inset like the fold's
-   head (the shared Disclosure, header variant) of the other rejections. */
-.avalon-rejected-header {
-  padding: var(--space-small);
-}
-
-.avalon-rejected-summary {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-tight);
-  min-width: 0;
-}
-
-.avalon-rejected-title {
-  color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-.avalon-rejected-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-small);
-}
-
-.avalon-mini-team {
-  display: flex;
-  align-items: center;
+.avalon-ballots li {
+  display: grid;
+  justify-items: center;
   gap: var(--space-micro);
+  overflow-wrap: anywhere;
 }
 
-.avalon-rejected-badge {
-  flex-shrink: 0;
-  padding: var(--space-micro) var(--space-small);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-round);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
-}
-
-.avalon-rejected-details {
-  padding: 0 var(--space-small) var(--space-small);
-}
-
-/* Lady of the Lake */
+.avalon-current-proposal,
 .avalon-lake {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
-  padding: var(--space-small);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-primary-a6);
+  display: grid;
+  gap: var(--space-small);
+  padding: calc(var(--space-small) + var(--space-tight));
 }
 
+.avalon-current-proposal-icon,
 .avalon-lake-title {
+  color: var(--color-primary);
+}
+
+.avalon-round-banner-subtitle,
+.avalon-current-proposal-line,
+.avalon-history-header p {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
-}
-
-.avalon-lake-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-tight);
-  margin: 0;
-  color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
 
-.avalon-lake-note {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-/* History summary strip */
-/* History sheet */
 .avalon-history-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  display: grid;
   gap: var(--space-small);
+  margin-top: var(--space-small);
+  padding: var(--space-small);
 }
 
-.avalon-history-score,
-.avalon-history-config {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-.avalon-history-score-success {
-  color: var(--color-primary);
-  font-weight: var(--weight-bold);
-}
-
-.avalon-history-score-fail {
-  color: var(--color-error);
-  font-weight: var(--weight-bold);
-}
-
-.avalon-history-round {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
+.avalon-history .avalon-quest-plan {
+  box-shadow: none;
 }

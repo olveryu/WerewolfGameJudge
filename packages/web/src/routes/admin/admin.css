@@ -38,9 +38,7 @@
 }
 .admin-filter-value {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .admin-row-actions {
   display: inline-flex;
@@ -69,6 +67,7 @@
 }
 .admin-bulk-selection-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-medium);
@@ -83,7 +82,6 @@
 .admin-word-library-page .admin-bulk-select-all {
   min-width: 0;
   justify-content: flex-end;
-  white-space: nowrap;
 }
 .admin-word-library-page .admin-bulk-note {
   margin: 0;
@@ -120,6 +118,7 @@
 }
 .admin-library-status {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-small);
@@ -140,27 +139,24 @@
   padding: var(--space-small) var(--space-large);
   text-align: center;
 }
-.admin-brand-mark {
+.admin-login-lock {
   display: grid;
   place-items: center;
   width: var(--size-avatar-md);
   height: var(--size-avatar-md);
   flex-shrink: 0;
 }
-.admin-brand-mark svg {
-  width: var(--size-icon-lg);
-  height: var(--size-icon-lg);
-}
 .admin-navigation {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   max-width: var(--size-admin-content);
   margin: 0 auto;
   padding: var(--space-small) var(--space-large);
   gap: var(--space-tight);
 }
 .admin-navigation > * {
-  flex-shrink: 0;
-  white-space: nowrap;
+  min-block-size: var(--size-min-touch-target);
 }
 .admin-page-menu-heading {
   margin-bottom: var(--space-small);
@@ -204,6 +200,7 @@
 }
 .admin-page-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-medium);
@@ -218,9 +215,6 @@
   margin: var(--space-large) auto 0;
   padding: 0 var(--space-large);
 }
-.admin-updated {
-  white-space: nowrap;
-}
 .admin-content {
   max-width: var(--size-admin-content);
   margin: 0 auto;
@@ -234,6 +228,11 @@
 }
 .admin-span-3 {
   grid-column: span 3;
+}
+.admin-overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: var(--space-medium);
 }
 .admin-span-4 {
   grid-column: span 4;
@@ -262,6 +261,7 @@
 }
 .admin-panel-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-small);
@@ -272,10 +272,12 @@
 }
 .admin-panel-heading > :first-child {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 10em;
+  overflow-wrap: anywhere;
 }
 .admin-panel-choice {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-inline-size: 100%;
   min-width: min(100%, calc(var(--size-button-md) * 4));
 }
 .admin-panel-body {
@@ -306,9 +308,6 @@
   display: block;
   overflow-wrap: anywhere;
 }
-.admin-stat-value {
-  min-height: var(--size-min-touch-target);
-}
 .admin-stat strong {
   display: block;
   overflow-wrap: anywhere;
@@ -318,13 +317,10 @@
   margin-top: var(--space-small);
 }
 /*
- * Compact: a few small counts side by side in one row at every width (a detail panel's summary),
- * each a bordered tile whose whole face opens the exact value.
+ * A detail panel's counts share a row when space allows. Each value opens its exact figure.
  */
 .admin-stats-grid.admin-stats-compact {
-  grid-template-columns: none;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
   gap: var(--space-small);
 }
 .admin-stats-grid.admin-stats-compact > .admin-stat {
@@ -335,10 +331,12 @@
   gap: var(--space-micro);
   padding: var(--space-small) var(--space-medium);
 }
-.admin-stats-compact .admin-stat-value {
-  min-height: 0;
-  /* A count and its「+」, or a short word, read as one token. */
-  white-space: nowrap;
+.admin-timeline-source > .admin-stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0;
+  gap: var(--space-micro);
 }
 .admin-toolbar {
   display: flex;
@@ -401,6 +399,7 @@
 .admin-table-scroll {
   /* A table arranges itself by the width it is given (`@container admin-table`), not the window. */
   container: admin-table / inline-size;
+  inline-size: 100%;
   overflow-x: auto;
 }
 .admin-table {
@@ -411,7 +410,7 @@
 .admin-table th {
   position: sticky;
   top: 0;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .admin-table th,
 .admin-table td {
@@ -539,12 +538,10 @@
   white-space: nowrap;
   text-align: left;
 }
-/* A game's name stays one word: it never breaks inside the name. */
 .admin-room-game {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .admin-room-code {
   display: inline-flex;
@@ -560,6 +557,7 @@
 
 .admin-pagination {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-small);
   align-items: center;
@@ -577,7 +575,7 @@
 .admin-room-detail {
   position: sticky;
   left: 0;
-  width: min(100%, calc(100vw - 2 * var(--space-medium) - 2 * var(--space-small)));
+  max-inline-size: 100%;
 }
 .admin-meter {
   display: grid;
@@ -589,14 +587,12 @@
 }
 .admin-meter > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-small);
 }
 .admin-meter > div > span:last-child {
   overflow-wrap: anywhere;
-}
-.admin-meter > div > :last-child {
-  flex-shrink: 0;
 }
 .admin-numeric-detail {
   white-space: nowrap;
@@ -609,14 +605,13 @@
   flex-wrap: wrap;
 }
 .admin-quota-layout > div:last-child {
-  flex: 1;
-  min-width: 150px;
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 .admin-quota-ring {
   position: relative;
-  width: 132px;
-  height: 132px;
-  flex-shrink: 0;
+  inline-size: min(100%, 8.25rem);
+  aspect-ratio: 1;
 }
 .admin-quota-ring svg {
   width: 100%;
@@ -671,6 +666,7 @@
 }
 .admin-chart-labels {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-medium);
 }
@@ -689,7 +685,7 @@
 }
 .admin-link-list {
   list-style: none;
-  padding: 0;
+  padding: var(--space-small) var(--space-medium);
   margin: var(--space-small) 0;
 }
 .admin-maintenance-form {
@@ -711,6 +707,8 @@
 }
 .admin-link-list li {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
   align-items: center;
   justify-content: space-between;
   padding: var(--space-small) 0;
@@ -720,10 +718,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-small);
-}
-.admin-section-divider {
-  height: var(--border-width);
-  margin: var(--space-large) 0;
 }
 .admin-route-path {
   display: flex;
@@ -792,6 +786,7 @@
 
 .admin-login {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-height: calc(100dvh - var(--size-header-band));
   padding: var(--space-large);
@@ -823,9 +818,6 @@
   overflow-wrap: anywhere;
 }
 .admin-details .admin-copy-value {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   padding-inline-end: var(--space-xxlarge);
 }
 .admin-copy-value > :last-child {
@@ -843,6 +835,8 @@
 }
 .admin-reward-form fieldset {
   display: flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
   gap: var(--space-medium);
   padding: 0;
   margin: 0 0 var(--space-small);
@@ -877,6 +871,7 @@
 }
 .admin-reward-history p {
   margin: var(--space-small) 0;
+  overflow-wrap: anywhere;
 }
 .admin-reward-history small {
   overflow-wrap: anywhere;
@@ -1031,7 +1026,6 @@
   .admin-panel-heading {
     padding: var(--space-medium);
     align-items: flex-start;
-    flex-wrap: wrap;
   }
   .admin-panel-choice {
     flex-basis: 100%;
@@ -1044,14 +1038,13 @@
     gap: var(--space-medium);
   }
   .admin-quota-ring {
-    width: 112px;
-    height: 112px;
+    inline-size: min(100%, 7rem);
   }
   .admin-login-panel {
     padding: var(--space-large);
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 48rem) {
   .admin-navigation {
     display: none;
   }
@@ -1065,7 +1058,7 @@
   }
   .admin-word-library-page .admin-page-title-row > .admin-row-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
     width: 100%;
   }
   .admin-word-library-page .admin-library-filter-toolbar {
@@ -1090,6 +1083,6 @@
     justify-self: end;
   }
   .admin-word-library-page .admin-library-status-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
   }
 }

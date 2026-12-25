@@ -5,7 +5,8 @@
  * its own content scrolls and the lookup bar stays pinned to its bottom edge (pinnedEndRow.css),
  * so the reference keys are always in view. */
 .room-action-zone {
-  --pinned-end-inset: max(var(--space-medium), env(safe-area-inset-bottom));
+  --zone-block-padding: var(--space-medium);
+  --pinned-end-inset: max(var(--zone-block-padding), env(safe-area-inset-bottom));
 
   display: flex;
   flex-shrink: 0;
@@ -13,20 +14,31 @@
   gap: var(--space-small);
   inline-size: 100%;
   max-block-size: 45dvh;
-  padding: var(--space-medium) var(--space-screen-h) var(--pinned-end-inset);
-  border-top: var(--border-width-thick) solid var(--color-primary);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: var(--color-surface);
-  box-shadow: var(--surface-sheet-shadow);
+  padding: var(--zone-block-padding) var(--space-screen-h) var(--pinned-end-inset);
+  border-top: var(--border-width) solid var(--color-text-muted);
+  background: var(--color-background);
+  background-image: var(--surface-panel-texture);
   overflow-y: auto;
   overscroll-behavior: contain;
   /* A shadow scroller (scrollEdge.ts): the gap beside its shadows and the padding around them. */
   --shadow-scroller-gap: var(--space-small);
-  --shadow-scroller-inset-start: var(--space-medium);
+  --shadow-scroller-inset-start: var(--zone-block-padding);
   --shadow-scroller-inset: var(--pinned-end-inset);
 
   /* Ends under the last whole unit the window holds (scrollEdge.ts `fitWholeUnits`). */
   block-size: var(--whole-unit-fit, auto);
+}
+
+.room-action-zone[data-zone-state='notice'] .room-zone-head[data-illustrated] {
+  background: var(--note-paper);
+  padding: var(--space-small);
+  text-align: center;
+  justify-content: space-evenly;
+}
+
+.room-action-zone[data-zone-state='notice'] .room-zone-notice-text {
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* The split room's zone: a card in the side column, on the same surface as the information
@@ -40,7 +52,14 @@
   padding-inline: var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-top: var(--border-width-thick) solid var(--color-primary);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
+}
+
+/* Keep the first action above the pinned row's shadow without shrinking its target. */
+@container room-content (height < 480px) {
+  .room-action-zone[data-placement='side'] {
+    --zone-block-padding: var(--space-small);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -70,13 +89,14 @@
 
 .room-zone-kicker {
   margin: 0;
-  color: var(--color-primary-dark);
-  font-size: var(--font-caption);
+  color: var(--color-seal);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+  line-height: var(--line-secondary);
 }
 
 .room-zone-title {
+  font-family: var(--font-family-print);
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-title);
@@ -102,6 +122,7 @@
 }
 
 .room-zone-portrait-slot {
+  inline-size: var(--size-avatar-lg);
   flex-shrink: 0;
   scale: 1;
 }
@@ -147,11 +168,255 @@
 
 .room-zone-message,
 .room-zone-notice-text {
+  font-family: var(--font-family-system);
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
   white-space: pre-line;
+}
+
+.room-zone-head[data-illustrated] {
+  position: relative;
+  isolation: isolate;
+  padding-block-end: var(--space-small);
+}
+
+.room-zone-head[data-illustrated]::before {
+  position: absolute;
+  content: '';
+  inset: 0 0 var(--space-tight);
+  mask: var(--mountain-scroll);
+  background: var(--color-primary);
+  opacity: 0.08;
+  pointer-events: none;
+}
+
+.room-zone-head[data-illustrated] > * {
+  position: relative;
+}
+
+.room-zone-head[data-illustrated]::after {
+  position: absolute;
+  content: '';
+  inset: auto 0 0;
+  block-size: var(--space-tight);
+  mask: var(--ink-rule);
+  background: var(--color-text-muted);
+}
+
+.room-action-art {
+  flex: none;
+  inline-size: min(21%, var(--size-avatar-xl));
+  block-size: auto;
+}
+
+.room-zone-head[data-illustrated] .room-zone-title {
+  font-size: var(--font-heading);
+  overflow-wrap: anywhere;
+}
+
+.room-action-zone[data-scene-tone] {
+  --zone-block-padding: var(--space-small);
+  gap: calc(var(--space-tight) + var(--space-micro));
+}
+
+.room-action-zone[data-scene-tone='danger'] {
+  border-block-start: var(--border-width-thick) solid var(--color-seal);
+  background: linear-gradient(color-mix(in srgb, var(--color-seal) 6%, transparent), transparent)
+    var(--color-surface);
+}
+
+.room-zone-head[data-scene] {
+  position: relative;
+  isolation: isolate;
+  gap: calc(var(--space-small) + var(--space-micro));
+  padding: calc(var(--space-tight) + var(--space-micro)) var(--space-seat-grid);
+  background: color-mix(in srgb, var(--color-border) 35%, var(--color-background));
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+.room-zone-landscape {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(95deg, transparent 20%, var(--color-text));
+}
+
+.room-zone-head[data-scene] .room-action-art {
+  max-inline-size: min(16%, var(--space-xxlarge));
+}
+
+.room-zone-emblem {
+  width: min(17%, var(--size-avatar-lg));
+  rotate: 12deg;
+}
+
+.room-zone-head[data-scene] .room-zone-head-text {
+  gap: 0;
+}
+
+.room-zone-head[data-scene] .room-zone-kicker {
+  font-size: var(--font-secondary);
+}
+
+.room-action-zone[data-scene-tone] .room-zone-hint {
+  color: var(--color-text);
+  text-align: start;
+}
+
+.room-zone-consequence {
+  color: var(--color-seal);
+  font-weight: var(--weight-bold);
+}
+
+.room-action-zone[data-scene-tone] .reading-rows {
+  border-inline-start: var(--border-width-thick) solid
+    color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning) 6%, transparent);
+  padding: var(--space-tight) var(--space-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-body);
+}
+
+.room-action-zone[data-scene-tone] .reading-rows > div {
+  padding-block: var(--space-micro);
+}
+
+.room-zone-lookups[data-scene]:not(:only-child) {
+  padding-block-start: calc(var(--space-small) + var(--space-micro));
+}
+
+.room-zone-wait,
+.room-zone-hint.room-seat-guide,
+.room-action-target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-small);
+  margin: 0;
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.room-action-target strong {
+  font: var(--font-heading) / var(--line-heading) var(--font-family-print);
+  flex: none;
+  max-inline-size: 55%;
+}
+
+.room-seat-guide > svg,
+.room-key-art {
+  flex: none;
+  inline-size: var(--size-icon-xl);
+  block-size: auto;
+}
+
+.room-seat-guide > span {
+  min-inline-size: 0;
+  text-wrap: balance;
+}
+
+.room-seat-cue {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-tight);
+}
+
+.room-seat-cue > svg {
+  flex: none;
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-lg);
+}
+
+.room-key-art {
+  inline-size: var(--size-icon-lg);
+}
+
+.room-zone-wait[data-headed] {
+  justify-content: flex-start;
+  gap: calc(var(--space-small) + var(--space-micro));
+  padding: var(--space-small) var(--space-seat-grid);
+  border-block: var(--border-width) solid var(--color-border);
+  background: linear-gradient(to right, var(--color-warning-a13), transparent);
+}
+
+.room-zone-wait[data-headed] .room-key-art {
+  flex: none;
+  inline-size: var(--space-xxlarge);
+  block-size: var(--space-xxlarge);
+}
+
+.room-zone-wait[data-headed] small {
+  display: block;
+  color: var(--color-seal);
+  font-size: calc((var(--font-caption) + var(--font-secondary)) / 2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
+}
+
+.room-zone-wait[data-headed] strong {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+}
+
+[data-fit-seats] + .room-action-zone:has(.room-zone-head[data-illustrated]) {
+  --zone-block-padding: var(--space-small);
+  gap: var(--space-tight);
+}
+
+[data-fit-seats] + .room-action-zone .room-zone-section:has(.room-action-art) {
+  gap: var(--space-tight);
+}
+
+[data-fit-seats] + .room-action-zone .room-zone-head[data-illustrated] {
+  padding-block-end: var(--space-tight);
+}
+
+[data-fit-seats] + .room-action-zone .room-action-art {
+  inline-size: var(--size-avatar-lg);
+}
+
+/* Keep the instruction or verdict in the first scroll stop on short tables. */
+@container room-content (height < 40rem) {
+  .room-action-zone:has(.room-zone-head[data-illustrated]) {
+    --zone-block-padding: var(--space-small);
+    gap: var(--space-tight);
+  }
+
+  .room-zone-head[data-illustrated] {
+    padding-block-end: var(--space-tight);
+    gap: var(--space-small);
+  }
+
+  .room-zone-head[data-illustrated] .room-zone-head-text {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--space-small);
+  }
+
+  .room-zone-head[data-illustrated] .room-zone-title {
+    font-size: var(--font-title);
+  }
+
+  .room-action-art,
+  .room-zone-head[data-illustrated] .room-zone-portrait-slot {
+    inline-size: var(--size-avatar-sm);
+  }
+
+  .room-zone-section:has(.room-action-art) {
+    gap: var(--space-tight);
+  }
+
+  .room-seat-guide > svg {
+    inline-size: var(--size-icon-lg);
+  }
 }
 
 .room-zone-hint {
@@ -194,12 +459,12 @@
 }
 
 /*
- * The lookup bar: one row under this step, a cell per lookup (dense cell keys, one line each),
+ * The lookup bar: one row under this step, a cell per lookup (dense cell keys),
  * split off by a divider. It holds up to five cells (`LOOKUP_BAR_MAX_CELLS`); every cell stands
  * its icon over its label while the bar is too narrow for five cells to set a four-character label
  * beside the icon, whatever the number of cells it shows, so the bar never changes form with its
- * count. One inline cell needs 4 × 12px caption + 14.4px icon (1.2em) + 2px gap + 2 × 4px padding
- * + 2 × 1px border = 74.4px; five of them and four 4px gaps need 388px. A 390px screen's bar
+ * count. One inline cell needs 4 × 14px text + 16.8px icon (1.2em) + 2px gap + 2 × 4px padding
+ * + 2 × 1px border = 84.8px; five of them and four 4px gaps need 440px. A 390px screen's bar
  * (350px) stacks; an unfolded foldable's (560px) stays inline.
  */
 .room-zone-lookups {
@@ -217,8 +482,17 @@
   border-block-start: none;
 }
 
-@container lookup-bar (inline-size < 388px) {
+@container lookup-bar (inline-size < 27.5rem) {
   .room-zone-cell {
     --cell-layout: stacked;
+  }
+}
+
+/* Five keys share the remaining width beside the floating assistant. */
+@container lookup-bar (inline-size < 20.375rem) {
+  .room-zone-lookup-label {
+    padding-block: var(--space-micro);
+    font-size: var(--font-caption);
+    line-height: var(--line-caption);
   }
 }

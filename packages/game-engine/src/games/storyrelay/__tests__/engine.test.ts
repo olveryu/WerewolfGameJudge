@@ -4,7 +4,6 @@ import { createEngineSession } from '../../../platform/engine/__tests__/engineSe
 import type { StoryRelayCommand } from '../commands/types';
 import { getStoryRelayTaskForSeat, projectStoryRelayStateForUser } from '../domain/relay';
 import { storyRelayEngine } from '../engine';
-import { STORY_RELAY_VIEW_CODEC } from '../state/codec';
 import { parseStoryRelayState } from '../state/parseState';
 import { DEFAULT_STORY_RELAY_CONFIG, truncateStoryRelayText } from '../state/types';
 
@@ -101,7 +100,7 @@ describe('Story Relay engine', () => {
     ).toBe('reject');
     session.sendAs(dealt, session.systemContext('deal'));
     const view = (userId: string) =>
-      STORY_RELAY_VIEW_CODEC.parse(projectStoryRelayStateForUser(session.state, userId));
+      projectStoryRelayStateForUser(parseStoryRelayState(session.state), userId);
     expect(getStoryRelayTaskForSeat(view('host'), 3)?.promptChoices).toEqual(words.slice(9));
     expect(view('other').promptWords.filter(Boolean)).toEqual(words.slice(3, 6));
     expect(() =>

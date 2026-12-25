@@ -172,7 +172,7 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
             waitForRoleTurn(pages[wolfGirlPageIndex]!, 'wolfGirlConfess', pages));
 
           // Confessing is the step's only seat action: the seats take it, and the zone names it.
-          await new RoomPage(pages[wolfGirlPageIndex]!).expectSeatPickHint('点座位表白');
+          await new RoomPage(pages[wolfGirlPageIndex]!).expectSeatPickHint('点选座位表白');
 
           await test.step('Wolf Girl cannot select a wolf but can confirm a civilian', () =>
             confirmConfession(pages[wolfGirlPageIndex]!, wolfSeats[0]!, confessTargetSeat));
@@ -196,9 +196,14 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
             const player = roleMap.get(pageIndex);
             if (!player) throw new Error(`Missing captured role for page ${pageIndex}`);
 
-            const message = await driveGroupConfirmAck(pages[pageIndex]!, '查看表白信息', '知道了');
+            const message = await driveGroupConfirmAck(
+              pages[pageIndex]!,
+              '查看表白信息',
+              '知道了',
+              player.seat === confessTargetSeat ? [wolfGirlSeat] : [],
+            );
             if (player.seat === confessTargetSeat) {
-              expect(message).toContain(`狼女孩是：${formatSeat(wolfGirlSeat)}`);
+              expect(message).toContain('狼女孩是：');
               disclosedSeatCount++;
             } else {
               expect(message).not.toContain('狼女孩是：');
@@ -278,7 +283,12 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
             const player = roleMap.get(pageIndex);
             if (!player) throw new Error(`Missing captured role for page ${pageIndex}`);
 
-            const message = await driveGroupConfirmAck(pages[pageIndex]!, '查看表白信息', '知道了');
+            const message = await driveGroupConfirmAck(
+              pages[pageIndex]!,
+              '查看表白信息',
+              '知道了',
+              [],
+            );
             expect(message).not.toContain('狼女孩是：');
             if (player.seat === seerSeat) {
               expect(message).toContain('你被表白了');

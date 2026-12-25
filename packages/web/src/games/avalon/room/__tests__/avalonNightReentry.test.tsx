@@ -6,7 +6,9 @@ import {
   avalonEngine,
   type AvalonPublicCommand,
   type AvalonState,
+  type AvalonView,
   DEFAULT_AVALON_CONFIG,
+  projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { fireEvent, render, waitFor } from '@testing-library/react';
@@ -69,10 +71,10 @@ function quietFirstNight(): AvalonState {
   for (let seat = 0; seat < 5; seat += 1) {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
   }
-  send({ type: 'avalon.roles.assign' });
+  send({ type: 'avalon.roles.assign', gameSequence: 0 });
   for (let seat = 0; seat < 5; seat += 1)
     send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
-  send({ type: 'avalon.game.begin' });
+  send({ type: 'avalon.game.begin', gameSequence: 1 });
   send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   if (state.phase.kind !== 'night' || state.isAudioPlaying) {
     throw new Error(`expected a quiet night, got ${state.phase.kind}`);
@@ -82,8 +84,8 @@ function quietFirstNight(): AvalonState {
 
 describe('Avalon host night re-entry', () => {
   it('asks the host to continue and starts music only from that gesture', async () => {
-    const state = quietFirstNight();
-    const session = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
+    const state = projectAvalonStateForUser(quietFirstNight(), 'host');
+    const session = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
       readyLinkSnapshot({ room: ROOM, userId: 'host' }, createRoomSnapshot(state, 1)),
       async () => successfulRoomCommand(state),
     );

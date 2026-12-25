@@ -1,0 +1,21 @@
+.journal-flag {
+  flex: none;
+  inline-size: var(--size-avatar-sm);
+  block-size: var(--size-avatar-sm);
+}
+
+.journal-flag[data-tone='teamA'] {
+  color: var(--color-team-a-ink);
+}
+
+.journal-flag[data-tone='teamB'] {
+  color: var(--color-team-b-ink);
+}
+
+.journal-flag[data-tone='good'] {
+  color: var(--color-success-text);
+}
+
+.journal-flag[data-tone='evil'] {
+  color: var(--color-error-text);
+}

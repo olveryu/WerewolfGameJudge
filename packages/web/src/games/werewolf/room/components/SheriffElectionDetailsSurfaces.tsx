@@ -54,6 +54,7 @@ export function SheriffElectionResultDialog({
 }) {
   const shown = useOverlayContent(model);
   if (shown.content === null) return null;
+  const { finalResult, phaseDescription } = shown.content.view;
   return (
     <DecisionDialog
       logName="SheriffResultDialog"
@@ -61,7 +62,8 @@ export function SheriffElectionResultDialog({
       onExitComplete={shown.onExitComplete}
       onClose={null}
       title="警长竞选结果"
-      subtitle={shown.content.view.phaseDescription}
+      density={finalResult === null ? 'regular' : 'compact'}
+      subtitle={finalResult === null ? phaseDescription : undefined}
       subtitleTone="lead"
       testId={TESTIDS.sheriffResultDialog}
       actions={{

@@ -1,39 +1,46 @@
 name: Preview · PR
 run-name: >-
-  Preview · ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.display_title ||
-  github.event.workflow_run && format('{0} · {1}', github.event.workflow_run.event, github.event.workflow_run.head_branch) ||
-  github.event.pull_request && format('Retire PR #{0}', github.event.number) || 'Retire unused previews' }}
+  Preview · ${{ inputs.operation }} PR #${{ inputs.pr }} · ${{ inputs.run_id }}-${{ inputs.attempt }}
 
 on:
-  workflow_run:
-    workflows: [CI · PR, Internal · Preview Build]
-    types: [completed]
-  pull_request_target:
-    branches: [main]
-    types: [unlabeled, closed]
-  schedule:
-    - cron: '37 * * * *'
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        required: true
+        options: [fork, stack, cleanup]
+      pr:
+        type: string
+        required: true
+      run_id:
+        type: string
+      attempt:
+        type: string
+      sha:
+        type: string
 
 permissions:
   contents: read
   pull-requests: read
   actions: read
 
+# Serialize duplicate dispatches without blocking a different revision or cleanup.
+concurrency:
+  group: preview-${{ inputs.operation }}-${{ inputs.pr }}-${{ inputs.run_id }}-${{ inputs.attempt }}
+  queue: max
+
 env:
-  APPROVED_SHA: ${{ github.event.workflow_run.head_sha }}
-  CI_RUN_ID: ${{ github.event.workflow_run.id }}
-  CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+  APPROVED_SHA: ${{ inputs.sha }}
+  CI_RUN_ID: ${{ inputs.run_id }}
+  CI_ATTEMPT: ${{ inputs.attempt }}
   TRUSTED_FORK_USER_IDS: ${{ vars.TRUSTED_FORK_USER_IDS || '[]' }}
 
 jobs:
   full-stack:
     if: >-
-      github.event_name == 'workflow_run' &&
+      github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      (github.event.workflow_run.path == '.github/workflows/ci-pr.yml' ||
-       github.event.workflow_run.path == '.github/workflows/preview-build.yml')
+      inputs.operation == 'stack'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -41,7 +48,7 @@ jobs:
       artifact: ${{ steps.check.outputs.artifact }}
       ci: ${{ steps.check.outputs.ci }}
       build: ${{ steps.check.outputs.build }}
-      automatic: ${{ steps.check.outputs.automatic }}
+      label_id: ${{ steps.check.outputs.label_id }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
@@ -68,11 +75,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}
 
   publish-stack:
-    name: 'Publish full-stack PR #${{ needs.full-stack.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
+    name: 'Publish full-stack PR #${{ needs.full-stack.outputs.pr }} at ${{ inputs.sha }}'
     needs: [full-stack, preflight]
     if: needs.full-stack.outputs.pr != ''
     environment:
-      name: ${{ needs.full-stack.outputs.automatic == 'true' && 'full-stack-owner' || 'full-stack-preview' }}
+      name: full-stack-owner
       url: ${{ steps.deploy.outputs.url }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -83,22 +90,27 @@ jobs:
       PR_NUMBER: ${{ needs.full-stack.outputs.pr }}
       CI_REVISION: ${{ needs.full-stack.outputs.ci }}
       BUILD_ID: ${{ needs.full-stack.outputs.build }}
-      PREVIEW_AUTOMATIC: ${{ needs.full-stack.outputs.automatic }}
+      PREVIEW_LABEL_ID: ${{ needs.full-stack.outputs.label_id }}
       ARTIFACT_ID: ${{ needs.full-stack.outputs.artifact }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-      - run: node scripts/stack-review.mjs
+      - id: current
+        run: node scripts/stack-review.mjs
         env:
           GH_TOKEN: ${{ github.token }}
-      - uses: pnpm/action-setup@v5.0.0
-      - uses: actions/setup-node@v6.5.0
+      - if: steps.current.outputs.pr != ''
+        uses: pnpm/action-setup@v5.0.0
+      - if: steps.current.outputs.pr != ''
+        uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v8.0.2
+      - if: steps.current.outputs.pr != ''
+        run: pnpm install --frozen-lockfile
+      - if: steps.current.outputs.pr != ''
+        uses: actions/download-artifact@v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: ${{ needs.full-stack.outputs.build }}
@@ -106,8 +118,10 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/stack
           digest-mismatch: error
-      - run: bash scripts/prepare-fork-preview.sh "$RUNNER_TEMP/stack/site"
+      - if: steps.current.outputs.pr != ''
+        run: bash scripts/prepare-fork-preview.sh "$RUNNER_TEMP/stack/site"
       - id: deploy
+        if: steps.current.outputs.pr != ''
         run: node scripts/stack-cloud.mjs publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,10 +134,7 @@ jobs:
     if: >-
       always() && github.ref == 'refs/heads/main' &&
       (needs.publish-stack.result == 'success' || needs.publish-stack.result == 'failure' ||
-       github.event_name == 'schedule' ||
-       (github.event_name == 'pull_request_target' &&
-        (github.event.label.name == 'full-stack-preview' ||
-         (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')))))
+       inputs.operation == 'cleanup')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -145,12 +156,9 @@ jobs:
 
   identify:
     if: >-
-      github.event_name == 'workflow_run' &&
+      github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
-      github.event.workflow_run.path == '.github/workflows/ci-pr.yml' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.id != github.event.repository.id
+      inputs.operation == 'fork'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -164,12 +172,22 @@ jobs:
       - name: Verify the fork revision and preview artifact
         id: preview
         run: |
-          bash scripts/check-fork-preview.sh >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          evidence=$(bash scripts/check-fork-preview.sh)
+          marker="<!-- wwgj-pages:$CI_RUN_ID-$CI_ATTEMPT -->"
+          comments=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100")
+          published=$(jq -r --arg marker "$marker" 'any(.[][]; .user.login == "github-actions[bot]" and (.body | startswith($marker)))' <<< "$comments")
+          if [[ "$published" == true ]]; then
+            echo "::notice::Already published $CI_RUN_ID attempt $CI_ATTEMPT"
+          else
+            echo "$evidence" >> "$GITHUB_OUTPUT"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr }}
 
   publish:
-    name: 'Publish frontend PR #${{ needs.identify.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
+    name: 'Publish frontend PR #${{ needs.identify.outputs.pr }} at ${{ inputs.sha }}'
     needs: identify
     if: needs.identify.outputs.pr != ''
     runs-on: ubuntu-latest
@@ -204,7 +222,7 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ inputs.run_id }}
           artifact-ids: ${{ needs.identify.outputs.artifact_id }}
           merge-multiple: true
           path: ${{ runner.temp }}/preview
@@ -234,10 +252,11 @@ jobs:
           fi
           echo "$PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --silent \
-            -f body="**Cloudflare Pages 前端预览** · \`${APPROVED_SHA:0:7}\`
+            -f body="<!-- wwgj-pages:$CI_RUN_ID-$CI_ATTEMPT -->
+          **Cloudflare Pages 前端预览** · \`${APPROVED_SHA:0:7}\`
 
           **Preview URL:** $PREVIEW_URL
 
           仅预览前端，未部署本 PR 的 Worker 或数据库迁移。请勿使用真实账号或敏感数据。
 
-          💡 需要独立后端和数据库试玩？添加 \`full-stack-preview\` 标签即可。"
+          💡 需要独立后端和数据库试玩？请仓库所有者添加 \`full-stack-preview\` 标签。"

@@ -4,6 +4,7 @@
  * share controls. It owns no export state — the controls arrive resolved.
  */
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -12,7 +13,6 @@ import {
   GalleryPagerControls,
 } from '@/features/room/components/RoomControls';
 import { TESTIDS } from '@/testids';
-import IconShareOutline from '~icons/ion/share-outline';
 
 import { REVIEW_TITLE } from '../reviewCopy';
 import type { RoomReviewDocument } from '../types';
@@ -94,7 +94,7 @@ function ShareControls({
             <Button submit={controls.shareAllKey} data-testid={TESTIDS.roomReviewShareButton}>
               {controls.preparing ?? (
                 <>
-                  <IconShareOutline aria-hidden />
+                  <InkIcon name="share" />
                   {label}
                 </>
               )}
@@ -132,7 +132,7 @@ export function RoomReviewDialog({
   }
   return (
     <PanelDialog
-      height="expandable"
+      height={document.presentation === 'journal' ? 'full' : 'expandable'}
       unsavedChanges={null}
       open={shown.open}
       onExitComplete={shown.onExitComplete}
@@ -140,6 +140,10 @@ export function RoomReviewDialog({
       {...(page.label === null ? {} : { subtitle: page.label })}
       testId={TESTIDS.roomReviewDialog}
       isContentFlush
+      {...(document.nightReport &&
+      (shareControls.kind === 'available' || document.nightReport.layout === 'spectator')
+        ? { footerInset: 'flush' as const }
+        : {})}
       onClose={onClose}
       footer={
         <>

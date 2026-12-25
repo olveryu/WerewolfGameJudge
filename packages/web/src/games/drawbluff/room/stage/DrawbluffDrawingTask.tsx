@@ -1,7 +1,9 @@
+import paint from '@/assets/journal/paint.webp';
+import { InkWash } from '@/components/InkWash';
 import { useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
-import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
+import { DrawingFit } from '@/features/drawing/components/DrawingFit';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
   DRAWING_PALETTE,
@@ -17,7 +19,6 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { TESTIDS } from '@/testids';
-import IconBrushOutline from '~icons/ion/brush-outline';
 
 export interface DrawbluffDrawingTaskProps {
   readonly prompt: string;
@@ -67,43 +68,43 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
     <RoomTaskFrame
       gameType="drawbluff"
       header={
-        <RoomTaskHeading icon={<IconBrushOutline />} title="画出你的题目" content={props.prompt} />
+        <RoomTaskHeading
+          icon={<InkWash src={paint} />}
+          title="画出你的题目"
+          source="私密题签 · 仅自己可见"
+          content={props.prompt}
+        />
       }
       inset="wide"
       testId={TESTIDS.drawbluffDrawingTask}
       body="canvas"
+      tools={toolbar}
       footer={
-        <>
-          {toolbar}
-          <SubmissionControls
-            remainingSeconds={props.remainingSeconds}
-            editing
-            busy={drawingInFlight}
-            disabled={props.elements.length === 0}
-            submitKey={props.submitKey}
-          />
-        </>
+        <SubmissionControls
+          remainingSeconds={props.remainingSeconds}
+          editing
+          busy={drawingInFlight}
+          disabled={props.elements.length === 0}
+          submitKey={props.submitKey}
+          submitTestId={TESTIDS.drawbluffDrawingSubmit}
+        />
       }
     >
-      <div className="drawbluff-canvas-area">
-        <div className={`drawbluff-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>
-          <div className={DRAWING_FIT_CLASS}>
-            <DrawingCanvas
-              elements={props.elements}
-              tool={props.tool}
-              color={props.color}
-              strokeWidth={props.width}
-              isEnabled={!locked}
-              onElementChange={props.onElementChange}
-              onElementComplete={props.onElementComplete}
-              onFill={props.onFill}
-              painter={props.painter}
-              testId={TESTIDS.drawbluffCanvas}
-              ariaLabel="我的画布"
-            />
-          </div>
-        </div>
-      </div>
+      <DrawingFit>
+        <DrawingCanvas
+          elements={props.elements}
+          tool={props.tool}
+          color={props.color}
+          strokeWidth={props.width}
+          isEnabled={!locked}
+          onElementChange={props.onElementChange}
+          onElementComplete={props.onElementComplete}
+          onFill={props.onFill}
+          painter={props.painter}
+          testId={TESTIDS.drawbluffCanvas}
+          ariaLabel="我的画布"
+        />
+      </DrawingFit>
     </RoomTaskFrame>
   );
 }

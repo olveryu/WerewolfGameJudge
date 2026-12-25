@@ -1,11 +1,84 @@
 import type {
   SecrethitlerEndReason,
   SecrethitlerPhaseKind,
-  SecrethitlerState,
+  SecrethitlerView,
   SecrethitlerViewModel,
   SecrethitlerVoteMode,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import { hasViewedSecrethitlerNightStep } from '@game-judge/game-engine/games/secrethitler/public';
+
+import { stepOffer, type TaskOffer } from '@/features/room/hooks/useRoomTasks';
+
+/** The actor may owe an input even when there is no button (board powers and private results). */
+export function governmentTask(
+  state: SecrethitlerView,
+  view: SecrethitlerViewModel | null,
+): TaskOffer | null {
+  if (!view || view.mySeat === null) return null;
+  const { phase, actionId: decision } = state;
+  const seat = view.mySeat;
+  const zone = { decision, entry: 'zone', keys: ['game-action'] } as const;
+  switch (phase.kind) {
+    case 'night':
+      return stepOffer(state.gameSequence, view.step, 'secrethitler.step.submit');
+    case 'voting':
+      return view.livingSeats.includes(seat)
+        ? {
+            ...zone,
+            action: 'vote',
+            commands: ['secrethitler.government.castVote'],
+            answered: view.myVote !== null,
+          }
+        : null;
+    case 'legislativeChancellor':
+      return phase.chancellorSeat === seat
+        ? { ...zone, action: 'resolve', commands: ['secrethitler.policy.chancellorResolve'] }
+        : null;
+    case 'election': {
+      if (phase.presidentSeat !== seat) return null;
+      const step = phase.preselectedChancellorSeat === null ? 'preselect' : 'final';
+      return {
+        ...zone,
+        action: 'nominate',
+        step,
+        commands: [
+          step === 'preselect'
+            ? 'secrethitler.government.preselect'
+            : 'secrethitler.government.nominate',
+        ],
+      };
+    }
+    case 'legislativePresident':
+      return phase.presidentSeat === seat
+        ? { ...zone, action: 'discard', commands: ['secrethitler.policy.presidentDiscard'] }
+        : null;
+    case 'vetoResponse':
+      return phase.presidentSeat === seat
+        ? { ...zone, action: 'veto', commands: ['secrethitler.policy.vetoRespond'] }
+        : null;
+    case 'executive':
+      if (phase.presidentSeat !== seat) return null;
+      return phase.power === 'policyPeek'
+        ? { ...zone, action: phase.power, commands: ['secrethitler.action.acknowledgePolicyPeek'] }
+        : {
+            decision,
+            action: phase.power,
+            entry: 'seat',
+            commands: [`secrethitler.action.${phase.power}`],
+            disabled: phase.eligibleSeats.length === 0,
+          };
+    case 'investigationResult':
+      return phase.presidentSeat === seat && view.myInvestigation != null
+        ? {
+            decision,
+            action: 'investigationResult',
+            entry: 'result',
+            commands: ['secrethitler.action.acknowledgeInvestigation'],
+          }
+        : null;
+    default:
+      return null;
+  }
+}
 
 export const SECRETHITLER_PHASE_LABELS: Readonly<Record<SecrethitlerPhaseKind, string>> = {
   lobby: '等待入座',
@@ -55,17 +128,16 @@ export function getSecrethitlerNightStepLabel(): string {
 }
 
 function nightInstruction(
-  state: SecrethitlerState,
+  state: SecrethitlerView,
   view: SecrethitlerViewModel,
 ): { readonly message: string; readonly action: string | null } {
   if (state.phase.kind !== 'night') throw new Error('Night instruction requires night phase');
   if (view.mySeat === null) return { message: '等待首夜互认完成', action: null };
   const viewAction = view.step?.actions.find((action) => action.kind === 'view');
-  const hasViewed = hasViewedSecrethitlerNightStep(state, view.mySeat);
   const canView = view.step?.isActor === true && viewAction?.availability.kind === 'available';
   return {
     message: !canView
-      ? hasViewed
+      ? view.hasViewedNight
         ? '信息已查看，等待本步其他玩家查看'
         : '请保持闭眼，等待本步玩家查看'
       : '请点击「查看夜间信息」',
@@ -81,7 +153,7 @@ export function secrethitlerSeatLabel(view: SecrethitlerViewModel, seat: number)
 
 /** Personal guidance and the protected action entry for the current viewer. */
 export function secrethitlerInstruction(
-  state: SecrethitlerState,
+  state: SecrethitlerView,
   view: SecrethitlerViewModel,
 ): { readonly message: string; readonly action: string | null } {
   const seat = view.mySeat;
@@ -105,8 +177,12 @@ export function secrethitlerInstruction(
       return {
         message:
           state.phase.preselectedChancellorSeat === null
-            ? `等待 ${secrethitlerSeatLabel(view, state.phase.presidentSeat)} 预选总理`
-            : '总统已预选，正在确定最终总理',
+            ? seat === state.phase.presidentSeat
+              ? '请选择一位候选人'
+              : '等待总统预选'
+            : seat === state.phase.presidentSeat
+              ? '请确认最终人选'
+              : '等待总统确认最终人选',
         action:
           seat === state.phase.presidentSeat
             ? state.phase.preselectedChancellorSeat === null
@@ -168,7 +244,7 @@ export function secrethitlerInstruction(
 }
 
 /** The public match status and tracks wait until roles are viewed and first-night narration ends. */
-export function shouldShowMatchSummary(state: SecrethitlerState): boolean {
+export function shouldShowMatchSummary(state: SecrethitlerView): boolean {
   return (
     state.phase.kind !== 'lobby' &&
     state.phase.kind !== 'viewing' &&

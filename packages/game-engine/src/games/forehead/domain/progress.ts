@@ -2,8 +2,7 @@
 
 import type { ForeheadProgress } from '../state/types';
 
-export const FOREHEAD_SEAT_STATUSES = ['active', 'solved', 'exited'] as const;
-export type ForeheadSeatStatus = (typeof FOREHEAD_SEAT_STATUSES)[number];
+export type ForeheadSeatStatus = 'active' | 'solved' | 'exited';
 
 /** A solved seat stays solved after a removal. */
 export function getForeheadSeatStatus(progress: ForeheadProgress): ForeheadSeatStatus {
@@ -11,7 +10,7 @@ export function getForeheadSeatStatus(progress: ForeheadProgress): ForeheadSeatS
   return progress.isRemoved ? 'exited' : 'active';
 }
 
-/** The 🍅 total: one per question asked, one more per rejected guess. */
+/** The penalty total: one per question asked, one more per rejected guess. */
 export function getForeheadPenalty(askCount: number, wrongCount: number): number {
   return askCount + wrongCount;
 }

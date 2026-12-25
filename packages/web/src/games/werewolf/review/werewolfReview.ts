@@ -8,21 +8,23 @@
  */
 
 import {
-  type GameState,
   GameStatus,
-  getWerewolfNightReview,
+  readWerewolfReview,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
+import { resolveRoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 
 import { toWerewolfReviewDocument } from './toWerewolfReviewDocument';
 
 /** Whether the host has granted the review to at least one seated player. */
-export function isWerewolfReviewShared(state: GameState): boolean {
+export function isWerewolfReviewShared(state: WerewolfView): boolean {
   return (state.nightReviewAllowedSeats ?? []).some((seat) => state.roster[seat] !== undefined);
 }
 
-export const werewolfReview: RoomReviewContribution<GameState> = {
+export const werewolfReview: RoomReviewContribution<WerewolfView> = {
   resolve: ({ state, viewer, roomCode }) => {
     if (state.status !== GameStatus.Day && state.status !== GameStatus.Ended) {
       return { kind: 'notEnded' };
@@ -38,21 +40,23 @@ export const werewolfReview: RoomReviewContribution<GameState> = {
     if (viewer.isHost && !isWerewolfReviewShared(state)) {
       return { kind: 'notPermitted', reason: '请先授权至少一名玩家' };
     }
-    const mayRead = viewer.isHost || viewer.seat === null || isGrantedSeat;
+    const isSpectator = resolveRoomViewerAudience(viewer) === 'spectator';
+    const mayRead = viewer.isHost || isSpectator || isGrantedSeat;
     if (!mayRead) {
       return { kind: 'notPermitted', reason: '房主尚未向你开放复盘' };
     }
     return {
       kind: 'available',
       document: toWerewolfReviewDocument({
-        review: getWerewolfNightReview(state),
+        isSpectator,
+        nameForSeat: (seat) => getRoomProfileTarget(state.roster, seat)?.rosterName ?? null,
+        review: readWerewolfReview(state),
         roomCode,
         gameSequence: state.gameSequence,
       }),
-      sharing:
-        viewer.seat === null && !viewer.isHost
-          ? { isAllowed: false, reason: '观众可查看，但不能保存／分享复盘' }
-          : { isAllowed: true },
+      sharing: isSpectator
+        ? { isAllowed: false, reason: '观众可查看，但不能保存／分享复盘' }
+        : { isAllowed: true },
       confirmation: {
         label: '查看本局复盘',
         body: isEnded

@@ -53,3 +53,17 @@ Settlement continues to use its original deterministic reward seed, participant 
 ## Verification
 
 Real DO tests cover final-attempt interruption, failure before the game handler, terminal write rollback, durable watchdog recovery, incompatible schema discard, administrator authorization, and replay acceptance through audited completion. Settlement tests verify exact replay, participant mismatch rejection, concurrency, and corrupt-ledger rejection.
+
+### Incompatible room cutover
+
+For unmarked, same-schema rooms the original outbox drains against the immutable initialization
+and directory identity, without decoding old state. Settlement, stats, MVP, rewards, inbox events,
+word records, participation and game starts keep their payload checks and idempotency keys.
+Room-only timers, deals, reveals and roster writes expire. The old Werewolf timer is identified by
+its matching stored and payload type before applying the new timer schema. Drawbluff discard checks
+the key and creation scope but leaves deletion to the bucket lifecycle. Unknown effects fail visibly.
+Retries and game replay permissions are unchanged; terminal failures do not issue old room commands.
+Only matching game-scoped room actions expire, including failed or interrupted deliveries. Retain
+replay audits; an unfinished replay for an expired action is marked failed, not successful.
+Remaining rows, including external and unknown failures, block deletion. Investigate non-replayable
+failures operationally rather than resetting the room or synthesizing a receipt.

@@ -6,14 +6,14 @@
 
 import {
   buildWerewolfAssistantContext,
-  type GameState,
   GameStatus,
   getRoleCard,
   getWerewolfUserSeat,
-  getWerewolfViewModel,
+  readWerewolfView,
   type RoleId,
   type WerewolfAssistantAsk,
   type WerewolfAssistantContext,
+  type WerewolfView,
   type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
 
@@ -21,18 +21,18 @@ import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import { confirmAction } from '@/features/room/confirm';
 import { requestAssistantAsk } from '@/services/assistant/assistantBridge';
 
+import { WEREWOLF_PHASE_LABELS } from '../werewolfPhaseLabels';
 import { generateQuickQuestions } from './quickQuestions';
 
-/** The viewer's own view model; null while the viewer has no seat. */
-function viewerViewModel(state: GameState, userId: string): WerewolfViewModel {
+function viewerViewModel(state: WerewolfView, userId: string): WerewolfViewModel {
   const seat = getWerewolfUserSeat(state, userId);
-  if (seat === null) throw new Error('[FAIL-FAST] Werewolf assistant needs a seated viewer');
-  return getWerewolfViewModel(state, { seat, isHost: false });
+  return readWerewolfView(state, { seat, isHost: false });
 }
 
-export const werewolfAssistant: GameAssistant<GameState, WerewolfAssistantContext> = {
+export const werewolfAssistant: GameAssistant<WerewolfView, WerewolfAssistantContext> = {
   title: '狼人杀助手',
   greeting: '可以问我游戏规则、策略建议等',
+  phaseLabel: (state) => WEREWOLF_PHASE_LABELS[state.status],
   isSeated: (state, userId) => getWerewolfUserSeat(state, userId) !== null,
   buildContext: (state, userId) => buildWerewolfAssistantContext(viewerViewModel(state, userId)),
   quickQuestions: (state, userId) => generateQuickQuestions(viewerViewModel(state, userId)),

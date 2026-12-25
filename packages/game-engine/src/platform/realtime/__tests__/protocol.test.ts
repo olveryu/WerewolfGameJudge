@@ -19,6 +19,7 @@ import {
   parseClientFrame,
   parseServerFrame,
   RealtimeProtocolError,
+  ROOM_CONTRACT_VERSION,
 } from '../protocol';
 
 const TEMPLATE: GameTemplate = {
@@ -147,8 +148,10 @@ describe('realtime protocol v3 — client frames', () => {
       'Unrecognized key: "extra"',
     ],
   ])('rejects malformed client frame %j', (frame, message) => {
-    expect(() => parseClientFrame(frame)).toThrow(RealtimeProtocolError);
-    expect(() => parseClientFrame(frame)).toThrow(`ClientFrame is malformed:\n✖ ${message}`);
+    const current =
+      typeof frame === 'string' ? frame : { ...frame, contract: ROOM_CONTRACT_VERSION };
+    expect(() => parseClientFrame(current)).toThrow(RealtimeProtocolError);
+    expect(() => parseClientFrame(current)).toThrow(`ClientFrame is malformed:\n✖ ${message}`);
   });
 
   it('rejects constructing COMMAND with an invalid room code or seat', () => {

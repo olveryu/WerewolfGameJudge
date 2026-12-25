@@ -4,7 +4,7 @@ import type { PictionaryState } from '@game-judge/game-engine/games/pictionary/p
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { GameRules } from '@/components/GameRules';
+import { GameRules, roomSettingsRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings } from '@/features/room/components/RoomGameSummary';
 import {
@@ -57,8 +57,12 @@ interface PictionaryRoomContentProps extends PictionaryRoomScreenProps {
 }
 
 function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomContentProps) {
-  const screen = usePictionaryRoomState({ ...props, entryController });
   const [information, setInformation] = useState<RoomInformation>(null);
+  const screen = usePictionaryRoomState({
+    ...props,
+    entryController,
+    readingInformation: information !== null,
+  });
   const config = screen.state.config;
   const isLobby = screen.state.phase === 'lobby';
   const openGuide = () => setInformation('guide');
@@ -125,13 +129,20 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="画画接龙玩法"
-            guide={<GameRules doc={PICTIONARY_RULES} placement="room" room={null} />}
+            gameTitle="画画接龙"
+            playerCount={config.numberOfPlayers}
+            guide={
+              <GameRules
+                doc={PICTIONARY_RULES}
+                placement="room"
+                room={roomSettingsRules(createPictionaryRoomSummarySettings(config))}
+              />
+            }
             configuration={
-              <>
-                <p>{`画画接龙（${config.numberOfPlayers}人）`}</p>
-                <RoomGameSettings settings={createPictionaryRoomSummarySettings(config)} />
-              </>
+              <RoomGameSettings
+                settings={createPictionaryRoomSummarySettings(config)}
+                flow={PICTIONARY_RULES.quickStart.flow}
+              />
             }
             onClose={() => setInformation(null)}
           />

@@ -1,7 +1,7 @@
 /**
  * One card pack's opening (docs/gacha-system-design.md §7, approved prototype v4): the pack
  * appears the moment it is asked for, is torn open by a drag along its crimped top (or a tap /
- * Enter / Space, which plays the same tear), and deals its five cards into a 2-1-2 spread that is
+ * Enter / Space, which plays the same tear), and deals its five cards into a 2-2-1 spread that is
  * the result page itself. Cards tilt under the finger once landed. Everything is DOM with CSS 3D
  * and Web Animations, moving only transform and opacity; the stage never depends on WebGL.
  *
@@ -13,11 +13,15 @@
 import './PackReveal.css';
 
 import { PACK_FLOOR, PACK_SIZE, type PackType } from '@game-judge/game-engine/product/rewards';
-import type { MouseEvent, PointerEvent } from 'react';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { MouseEvent, PointerEvent, RefObject } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import gem from '@/assets/journal/gem.svg';
+import sky from '@/assets/journal/sky.webp';
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
+import { InkWash } from '@/components/InkWash';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { applyPackPalette } from '@/features/gacha/gachaPalette';
 import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
@@ -29,18 +33,11 @@ import { readWindowSize } from '@/theme/windowClass';
 import { gachaLog } from '@/utils/logger';
 
 import { dropShreds, scatterAsh } from './packAsh';
-import { applyPackLook, packName, PackPrint, PackSkin } from './PackBag';
-import { cardLabel, PackCardFace, slotSide } from './PackCard';
-import {
-  dealEndMs,
-  PACK_SPREAD,
-  PACK_TIMELINE,
-  type PackPlacement,
-  placeCards,
-  rarityRank,
-} from './packChoreography';
+import { packName, PackPrint, PackSkin } from './PackBag';
+import { cardLabel, PackCardFace } from './PackCard';
+import { dealEndMs, PACK_TIMELINE, placeCards, rarityRank } from './packChoreography';
 import { PACK_EASE_DROP, PACK_EASE_OUT, PACK_EASE_STRIP, PACK_SPRING } from './packEasing';
-import { cardColorOf, type PackLook } from './packLook';
+import type { PackLook } from './packLook';
 import { playPackSound } from './packSound';
 import { type PackGeometry, packGeometry, tearFrame } from './packTear';
 import { useCardTilt } from './useCardTilt';
@@ -98,17 +95,6 @@ function packLabel(packType: PackType): string {
   return `${name}：${PACK_SIZE} 张，至少 1 张${RARITY_VISUAL[PACK_FLOOR[packType]].label}以上`;
 }
 
-function slotTransform(
-  placement: PackPlacement,
-  index: number,
-  cardWidth: number,
-  cardHeight: number,
-) {
-  const slot = placement.slots[index];
-  if (slot === undefined) throw new Error(`[FAIL-FAST] Card ${index} has no slot`);
-  return `translate(${slot.x * cardWidth}px, ${slot.y * cardHeight}px) rotate(${slot.rot}deg)`;
-}
-
 function element<T extends Element>(ref: { readonly current: T | null }, what: string): T {
   if (ref.current === null) throw new Error(`[FAIL-FAST] Pack ${what} is not mounted`);
   return ref.current;
@@ -120,10 +106,12 @@ function element<T extends Element>(ref: { readonly current: T | null }, what: s
  */
 export function PackReveal(props: PackRevealProps) {
   const { open, onExitComplete, pack, onTake } = props;
+  const firstKeyRef = useRef<HTMLButtonElement>(null);
   return (
     <AppDialog.Root
       open={open}
       logName="PackReveal"
+      initialFocusEl={props.reopened ? () => firstKeyRef.current : undefined}
       onOpenChange={(details) => {
         // Before the pack is confirmed there is nothing to keep: the pack stays until it is.
         if (!details.open && pack !== null) onTake();
@@ -138,7 +126,7 @@ export function PackReveal(props: PackRevealProps) {
           {/* The dialog's surface stays mounted for the whole chain: the dialog layer tracks this
               one node (remounting it leaves the new surface behind the modal's pointer block). */}
           <AppDialog.Content className="pack-reveal">
-            <PackStage key={props.chain.index} {...props} />
+            <PackStage key={props.chain.index} firstKeyRef={firstKeyRef} {...props} />
           </AppDialog.Content>
         </AppDialog.Positioner>
       </AppDialog.Portal>
@@ -147,6 +135,7 @@ export function PackReveal(props: PackRevealProps) {
 }
 
 function PackStage({
+  firstKeyRef,
   open,
   look,
   chain,
@@ -156,7 +145,7 @@ function PackStage({
   onLanded,
   onNext,
   onTake,
-}: PackRevealProps) {
+}: PackRevealProps & { readonly firstKeyRef: RefObject<HTMLButtonElement | null> }) {
   const gradientId = useId();
   const reducedMotion = usePrefersReducedMotion();
   const results = pack?.cards ?? null;
@@ -181,7 +170,6 @@ function PackStage({
   const tearSvgRef = useRef<SVGSVGElement>(null);
   const lightRef = useRef<HTMLDivElement>(null);
   const floorRef = useRef<HTMLDivElement>(null);
-  const cardsRef = useRef<HTMLDivElement>(null);
   const keyRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const glareRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -219,7 +207,7 @@ function PackStage({
     return animation;
   };
 
-  const drawTear = (p: number): void => {
+  const drawTear = useCallback((p: number): void => {
     const geometry = geometryRef.current;
     if (geometry === null)
       throw new Error('[FAIL-FAST] Pack tear drawn before the pack was measured');
@@ -250,7 +238,7 @@ function PackStage({
     leak.setAttribute('rx', glow.rx.toFixed(1));
     leak.setAttribute('ry', glow.ry.toFixed(1));
     element(leakStopRef, 'leak stop').setAttribute('stop-opacity', glow.opacity.toFixed(2));
-  };
+  }, []);
 
   const advanceTear = (p: number): void => {
     const previous = tearPeakRef.current;
@@ -270,16 +258,27 @@ function PackStage({
     }
   };
 
+  const landed = stage === 'landed';
   useLayoutEffect(() => {
     const stageRoot = element(rootRef, 'stage');
     applyPackPalette(stageRoot);
-    if (stage === 'landed') return;
-    const pack = element(packRef, 'pack');
-    applyPackLook(pack, look);
-    geometryRef.current = packGeometry(pack.offsetWidth, pack.offsetHeight);
-    drawTear(0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- measured once on mount: the tear's geometry belongs to the pack as it first appeared
   }, []);
+
+  useLayoutEffect(() => {
+    if (landed) return;
+    const pack = element(packRef, 'pack');
+    const measure = () => {
+      const { offsetWidth, offsetHeight } = pack;
+      const previous = geometryRef.current;
+      if (previous?.width === offsetWidth && previous.height === offsetHeight) return;
+      geometryRef.current = packGeometry(offsetWidth, offsetHeight);
+      drawTear(tearPeakRef.current);
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(pack);
+    return () => resize.disconnect();
+  }, [drawTear, landed]);
 
   const finishTear = (): void => {
     setStage('tearing');
@@ -370,7 +369,6 @@ function PackStage({
       msToOpen: Math.round(performance.now() - openedAt),
     });
     const packElement = element(packRef, 'pack');
-    const cards = element(cardsRef, 'cards');
     if (reducedMotion) {
       track(
         packElement.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -404,10 +402,19 @@ function PackStage({
       ),
     );
     const packBox = packElement.getBoundingClientRect();
-    const cardsBox = cards.getBoundingClientRect();
-    const packCentreY = packBox.top + packBox.height / 2 - cardsBox.top;
-    const stackFromY = packCentreY + 20;
-    const stackToY = packCentreY - packBox.height * 0.42;
+    // The grid owns the landing positions. Move each card back to the bag, then deal to rest.
+    const flights = placement.order.map((resultIndex) => {
+      const card = cardRefs.current[resultIndex];
+      if (!card) throw new Error(`[FAIL-FAST] Card ${resultIndex} is not mounted`);
+      const box = card.getBoundingClientRect();
+      return {
+        resultIndex,
+        card,
+        x: packBox.left + packBox.width / 2 - box.left - box.width / 2,
+        y: packBox.top + packBox.height / 2 - box.top - box.height / 2,
+        rest: getComputedStyle(card).transform,
+      };
+    });
     track(
       packElement.animate(
         [
@@ -437,34 +444,30 @@ function PackStage({
         fill: 'forwards',
       }),
     );
-    placement.order.forEach((resultIndex, rank) => {
-      const card = cardRefs.current[resultIndex];
-      if (card === undefined || card === null)
-        throw new Error(`[FAIL-FAST] Card ${resultIndex} is not mounted`);
+    flights.forEach(({ card, resultIndex, x, y, rest }, rank) => {
       const jitter = (rank - 2) * 3;
       const dealtAt = PACK_TIMELINE.dealAt + rank * PACK_TIMELINE.dealGap;
-      const stackTop = `translate(${jitter}px, ${stackToY}px) rotate(${jitter * 0.6}deg)`;
-      const landedAt = slotTransform(placement, resultIndex, card.offsetWidth, card.offsetHeight);
+      const stackTop = `translate(${x + jitter}px, ${y - packBox.height * 0.42}px) rotate(${jitter * 0.6}deg)`;
       track(
         card.animate(
           [
-            { transform: `translate(${jitter}px, ${stackFromY}px) rotate(${jitter}deg)` },
+            { transform: `translate(${x + jitter}px, ${y + 20}px) rotate(${jitter}deg)` },
             { transform: stackTop },
           ],
           {
             duration: PACK_TIMELINE.rise,
             delay: PACK_TIMELINE.riseDelay,
             easing: PACK_EASE_OUT,
-            fill: 'backwards',
+            fill: 'both',
           },
         ),
       );
       track(
-        card.animate([{ transform: stackTop }, { transform: landedAt }], {
+        card.animate([{ transform: stackTop }, { transform: rest }], {
           duration: PACK_TIMELINE.deal,
           delay: dealtAt,
           easing: PACK_SPRING,
-          fill: 'both',
+          fill: 'forwards',
         }),
       );
       track(
@@ -603,7 +606,9 @@ function PackStage({
     if (stage === 'sealed') element(swayRef, 'sway').dataset['paused'] = 'false';
   };
 
-  const landed = stage === 'landed';
+  useLayoutEffect(() => {
+    if (landed) element(firstKeyRef, 'primary action').focus({ preventScroll: true });
+  }, [firstKeyRef, landed]);
   const announcement = landed && results !== null ? `开包完成，${results.length} 张卡已展开` : '';
   const remaining = chain.size - chain.index - 1;
 
@@ -616,6 +621,7 @@ function PackStage({
       data-chain={chain.size > 1}
     >
       <AppDialog.Title className="pack-sr">{packName(look)}</AppDialog.Title>
+      <InkWash className="pack-scenery" src={sky} />
       {chain.size > 1 && (
         <div className="pack-chain">
           {chain.size <= CHAIN_DOTS_MAX && (
@@ -637,16 +643,11 @@ function PackStage({
         </div>
       )}
       {!landed && (
-        <div
-          ref={packRef}
-          className="pack"
-          data-pack-type={look.packType}
-          data-palette={look.palette}
-        >
+        <div ref={packRef} className="pack" data-pack-type={look.packType}>
           <div ref={lightRef} className="pack-light" aria-hidden />
           <div ref={swayRef} className="pack-sway" data-paused="false">
             <div ref={bagRef} className="pack-bag">
-              <PackSkin />
+              <PackSkin type={look.packType} />
             </div>
             <svg ref={tearSvgRef} className="pack-tear" aria-hidden data-torn="false">
               <defs>
@@ -673,12 +674,12 @@ function PackStage({
               <polyline ref={slitFrontRef} className="pack-slit-front" />
             </svg>
             <div ref={stripRef} className="pack-strip" aria-hidden data-torn="false">
-              <PackSkin strip />
+              <PackSkin type={look.packType} strip />
               <svg className="pack-strip-edge">
                 <polyline ref={stripEdgeRef} />
               </svg>
             </div>
-            <PackPrint look={look} gradientId={gradientId} />
+            <PackPrint look={look} />
           </div>
           <div ref={floorRef} className="pack-floor" aria-hidden />
           <button
@@ -696,76 +697,122 @@ function PackStage({
         </div>
       )}
       <div
-        ref={cardsRef}
-        className="pack-cards"
-        style={{
-          '--pack-spread-up': String(PACK_SPREAD.up),
-          '--pack-spread-down': String(PACK_SPREAD.down),
-        }}
+        role="group"
+        className="pack-spread"
+        data-testid={TESTIDS.gachaResults}
+        aria-label="本包奖励"
+        inert={!landed}
+        tabIndex={landed ? 0 : undefined}
       >
-        {results !== null &&
-          placement !== null &&
-          results.map((item, index) => {
-            const slot = placement.slots[index];
-            if (slot === undefined) throw new Error(`[FAIL-FAST] Card ${index} has no slot`);
-            const name = nameOf(item);
-            return (
-              <div
-                key={`${item.rewardType}:${item.rewardId}:${index}`}
-                ref={(node) => {
-                  cardRefs.current[index] = node;
-                }}
-                className="pack-card"
-                data-rarity={item.rarity}
-                data-color={cardColorOf(item.rarity, item.rewardId) ?? undefined}
-                data-landed={landed}
-                data-dragging="false"
-                data-side={slotSide(slot.x)}
-                role="img"
-                aria-label={cardLabel(item, name)}
-                style={{
-                  '--slot-x': String(slot.x),
-                  '--slot-y': String(slot.y),
-                  '--slot-rot': String(slot.rot),
-                  '--card-layer': String(layerOf(index)),
-                  '--card-index': String(index),
-                }}
-                onPointerDown={tilt.onPointerDown}
-                onPointerMove={tilt.onPointerMove}
-                onPointerUp={tilt.onPointerUp}
-                onPointerCancel={tilt.onPointerCancel}
-                onLostPointerCapture={tilt.onPointerCancel}
-              >
-                <PackCardFace
-                  item={item}
-                  name={name}
-                  productUi={productUi}
-                  glareRef={(node) => {
-                    glareRefs.current[index] = node;
+        {(stage === 'dealing' || landed) && chain.size === 1 && (
+          <div className="pack-result-heading">
+            <PlacedHeading className="pack-result-title">本次获得</PlacedHeading>
+            <p className="pack-result-sub">
+              {look.packType === 'golden' ? '黄金卡包' : '普通卡包'} · 1 包 / {PACK_SIZE} 张
+            </p>
+          </div>
+        )}
+        <div className="pack-cards">
+          {results !== null &&
+            placement !== null &&
+            results.map((item, index) => {
+              const slot = placement.slots[index];
+              if (slot === undefined) throw new Error(`[FAIL-FAST] Card ${index} has no slot`);
+              const name = nameOf(item);
+              return (
+                <div
+                  key={`${item.rewardType}:${item.rewardId}:${index}`}
+                  ref={(node) => {
+                    cardRefs.current[index] = node;
                   }}
-                />
-              </div>
-            );
-          })}
+                  className="pack-card"
+                  data-rarity={item.rarity}
+                  data-landed={landed}
+                  data-dragging="false"
+                  data-side={slot.side}
+                  role="img"
+                  aria-label={cardLabel(item, name)}
+                  style={{
+                    '--slot-row': String(slot.row),
+                    '--slot-rot': String(slot.rot),
+                    '--card-layer': String(layerOf(index)),
+                    '--card-index': String(index),
+                  }}
+                  onPointerDown={tilt.onPointerDown}
+                  onPointerMove={tilt.onPointerMove}
+                  onPointerUp={tilt.onPointerUp}
+                  onPointerCancel={tilt.onPointerCancel}
+                  onLostPointerCapture={tilt.onPointerCancel}
+                >
+                  <PackCardFace
+                    item={item}
+                    name={name}
+                    productUi={productUi}
+                    glareRef={(node) => {
+                      glareRefs.current[index] = node;
+                    }}
+                  />
+                </div>
+              );
+            })}
+        </div>
+        {(stage === 'dealing' || landed) && pack !== null && (
+          <p className="pack-totals">
+            <span>
+              新获得 <strong>{pack.cards.filter((card) => card.isNew).length}</strong> 件
+            </span>
+            <span>
+              <InkWash src={gem} />
+              碎片合计 <strong>+{pack.totalShardsAwarded}</strong>
+            </span>
+          </p>
+        )}
       </div>
-      <div ref={keyRef} className="pack-key">
-        {/* The opener is gone once the cards land: the first key takes focus as it mounts. */}
-        {landed &&
+      <div
+        ref={keyRef}
+        className="pack-key"
+        data-testid={TESTIDS.gachaActions}
+        inert={!landed}
+        aria-hidden={!landed}
+      >
+        {/* Lay out the real keys before measuring the flight, but expose them only on landing. */}
+        {(stage === 'dealing' || landed) &&
           (reopened || chain.size === 1 ? (
-            <Button autoFocus size="lg" fullWidth onClick={onTake}>
+            <Button
+              ref={firstKeyRef}
+              variant="stage-primary"
+              data-brush="fill"
+              size="lg"
+              fullWidth
+              onClick={onTake}
+            >
               收下
             </Button>
           ) : remaining > 0 ? (
             <>
-              <Button autoFocus size="lg" fullWidth onClick={onNext}>
+              <Button
+                ref={firstKeyRef}
+                variant="stage-primary"
+                data-brush="fill"
+                size="lg"
+                fullWidth
+                onClick={onNext}
+              >
                 下一包 · 剩 {remaining}
               </Button>
-              <Button size="lg" fullWidth variant="stage-secondary" onClick={onTake}>
+              <Button size="lg" fullWidth variant="stage-secondary" data-brush onClick={onTake}>
                 先收下，剩下的以后开
               </Button>
             </>
           ) : (
-            <Button autoFocus size="lg" fullWidth onClick={onTake}>
+            <Button
+              ref={firstKeyRef}
+              variant="stage-primary"
+              data-brush="fill"
+              size="lg"
+              fullWidth
+              onClick={onTake}
+            >
               查看汇总
             </Button>
           ))}

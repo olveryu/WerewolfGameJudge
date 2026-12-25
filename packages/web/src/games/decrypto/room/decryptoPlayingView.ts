@@ -10,8 +10,11 @@
 import type {
   DecryptoGame,
   DecryptoSubmissions,
+  DecryptoTeam,
   DecryptoView,
 } from '@game-judge/game-engine/games/decrypto/public';
+
+import { isDecryptoGuessDone } from '../model/decryptoTask';
 
 export interface DecryptoPlayingView {
   /** The game as its reader sees it (see `requireDecryptoPlayingView`). */
@@ -19,6 +22,25 @@ export interface DecryptoPlayingView {
   readonly submissions: DecryptoSubmissions;
   readonly keywords: NonNullable<DecryptoGame['keywords']>;
   readonly encryptors: NonNullable<DecryptoGame['encryptors']>;
+}
+
+/** A public progress label for the roster and the waiting screen, never inferred from answers. */
+export function decryptoTeamStatus(view: DecryptoPlayingView, team: DecryptoTeam): string | null {
+  const { game, submissions } = view;
+  const submitted = submissions[team];
+  switch (game.step) {
+    case 'encrypt':
+      return submitted.clues ? '线索已交' : '写线索中';
+    case 'guess':
+      if (isDecryptoGuessDone(submissions, team, game.round)) return '已交';
+      return submitted.decode ? '拦截中' : '解码中';
+    case 'tiebreakSubmit':
+      return submitted.tiebreak ? '已交' : '写答案中';
+    case 'reveal':
+    case 'continue':
+    case 'tiebreakJudge':
+      return null;
+  }
 }
 
 /**

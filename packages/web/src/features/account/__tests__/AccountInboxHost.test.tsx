@@ -65,8 +65,8 @@ it('raises a level-up as a success arrival and a plain reward as an info arrival
     new AbortController().signal,
   );
   expect(vi.mocked(toast.arrival).mock.calls).toEqual([
-    ['success', '升级 Lv.3！', { description: '+40 经验 · +1 普通卡包', duration: 10_000 }],
-    ['info', 'MVP 奖励到账', { description: '+0 经验 · +1 普通卡包', duration: 10_000 }],
+    ['success', '升级 Lv.3！', { description: '+40 经验\n+1 普通卡包', duration: 10_000 }],
+    ['info', 'MVP 奖励到账', { description: '+0 经验\n+1 普通卡包', duration: 10_000 }],
   ]);
 });
 

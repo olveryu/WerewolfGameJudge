@@ -8,7 +8,8 @@
 }
 
 .admin-reward-history li {
-  border-bottom: var(--border-width) solid var(--color-border-light);
+  border-bottom: var(--border-width) dashed var(--color-border);
+  background: var(--note-lines);
 }
 
 .admin-reward-history small {

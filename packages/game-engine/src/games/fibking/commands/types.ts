@@ -23,9 +23,14 @@ export type FibPublicCommand =
   | { readonly type: 'fibking.roles.assign' }
   | { readonly type: 'fibking.role.viewed'; readonly roundId: string }
   | { readonly type: 'fibking.bots.markAllBotsViewed' }
-  | { readonly type: 'fibking.game.begin' }
-  | { readonly type: 'fibking.round.guess'; readonly seat: number }
-  | { readonly type: 'fibking.round.reveal' };
+  | { readonly type: 'fibking.game.begin'; readonly roundId: string }
+  | {
+      readonly type: 'fibking.round.guess';
+      readonly roundId: string;
+      readonly guessIndex: number;
+      readonly seat: number;
+    }
+  | { readonly type: 'fibking.round.reveal'; readonly roundId: string };
 
 export interface FibCompleteRoundCommand {
   readonly type: 'fibking.round.complete';

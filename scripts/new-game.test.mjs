@@ -217,7 +217,7 @@ const GAME_BOX_SIZES_JSON = 'packages/web/src/assets/game-box/sizes.json';
 /**
  * Write the scaffold art a generated game must supply itself (the generator borrows no other
  * game's files) as clearly named test fixtures, only inside the private repository copy: box
- * pictures as 1×1 WebPs entered in the copy's sizes.json at an upright box's cut size, card
+ * pictures, banners and squares as 1×1 WebPs (only the box enters sizes.json), card
  * portraits as a 1024×1024 WebP, line art as an 864×1536 WebP, role portraits as a 1×1 WebP.
  * `kinds` limits which kinds are written.
  */
@@ -609,21 +609,18 @@ const FEATURE_SCENARIOS = [
   },
 ];
 
-const FULL_TOOLCHAIN_SCENARIOS = [
-  { name: 'no optional features', features: featureProfile() },
-  { name: 'private identities', features: featureProfile({ identity: 'private' }) },
-  { name: 'narrated night actions', features: featureProfile({ night: 'narrated' }) },
-  { name: 'non-night guided narration', features: featureProfile({ guidedNarration: 'narrated' }) },
-  { name: 'stage deadlines', features: featureProfile({ stageDeadline: 'enabled' }) },
-  {
-    name: 'all declared features',
-    features: FEATURE_SCENARIOS.find((scenario) => scenario.name === 'all declared features')
-      .features,
-  },
-  ...FEATURE_SCENARIOS.filter(
-    (scenario) => scenario.features.stats === 'none' || scenario.features.bots === 'none',
-  ),
-];
+// Each independent tree needs a private identity and a narrated catalogue.
+// Keep the non-private night role with the isolated identity probe.
+const FULL_TOOLCHAIN_SCENARIOS = FEATURE_SCENARIOS.filter(
+  (scenario) => scenario.name !== 'in-game word supply',
+);
+const nightProfiles = new Set([
+  'no optional features',
+  'private identities',
+  'narrated night actions',
+  'non-night guided narration',
+  'stage deadlines',
+]);
 
 it('keeps one game template tree beside the shared template tree', () => {
   const templatesDir = path.join(REPO_ROOT, 'scripts/lib/new-game/templates');
@@ -1225,8 +1222,9 @@ for (const scenario of FEATURE_SCENARIOS) {
         'the reveal runs on the one shared viewing-protocol reveal',
       );
       assert.ok(
-        reviewHook.includes('...getBoardRevealArtUrls()'),
-        'the room preload warms the public board reveal art',
+        reviewHook.includes('...getBoardRevealArtUrls()') &&
+          clientModule.includes('...getBoardRevealArtUrls()'),
+        'configuration and direct room entry both warm public board reveal art',
       );
       assert.ok(
         !reviewHook.includes('Object.values(state.identities)'),
@@ -1461,7 +1459,8 @@ it('night narration derives audio orchestration and renders its full wiring', ()
     __GAME_FEATURE_REWARDS__: 'flat',
     __GAME_COMPLETION_TYPE__: 'DemoprotoCompletionPayload | ',
     __GAME_REQUIREMENT_COUNT__: '11',
-    __GAME_TEST_BEGIN__: "session.send({ type: 'demoproto.game.begin' });",
+    __GAME_TEST_BEGIN__:
+      "session.send({ type: 'demoproto.game.begin', gameSequence: session.state.gameSequence });",
   };
   const withDerivedCapabilities = (features) => ({
     ...deriveCapabilities(features),
@@ -1618,7 +1617,7 @@ it('night narration derives audio orchestration and renders its full wiring', ()
 
   const root = makeRealRepoCopy();
   try {
-    generateNewGame({ rootDir: root, gameId: 'demoproto' });
+    generateNewGame({ rootDir: root, gameId: 'demoproto', features: onFeatures });
     for (const [file, content] of on) {
       const destination = path.join(root, file);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
@@ -1851,9 +1850,14 @@ it('missing documentation index anchors fail before registering or creating any 
   assert.equal(fs.existsSync(path.join(root, 'docs/demoproto-game-design.md')), false);
 });
 
-it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
-  'generated output passes format, lint, typecheck, engine and client tests with tooling present',
-  () => {
+it
+  .skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))
+  .each(['night', 'combined'])(
+  '%s toolchain: generated output passes format, lint, typecheck, engine and client tests',
+  (group) => {
+    const scenarios = FULL_TOOLCHAIN_SCENARIOS.filter(
+      ({ name }) => nightProfiles.has(name) === (group === 'night'),
+    );
     // The fixture-repo cases above structurally cannot catch shaping
     // defects: without node_modules both shaping passes skip silently.
     // This case generates in a copy of the real tree (dependencies
@@ -1867,13 +1871,14 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
     // keep the full generated-project checks to representative profiles.
     const root = makeRealRepoCopy();
     try {
-      const generatedGames = FULL_TOOLCHAIN_SCENARIOS.map((scenario, index) => {
+      const generatedGames = scenarios.map((scenario, index) => {
         const gameId = `aaprobe${index}`;
         const summary = generateNewGame({
           rootDir: root,
           gameId,
           features: scenario.features,
-          production: index === 0,
+          // A scaffold has no assistant yet. Only the dedicated visibility test opts into production.
+          production: false,
           displayName: `探针${index}`,
         });
         assert.equal(summary.formatted, true, `prettier must run for ${scenario.name}`);
@@ -1932,14 +1937,11 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
 
       // A generated game draws only its own art. Before it exists, its home module fails at load
       // naming its missing box picture; with it, the reveal module fails at load naming the
-      // missing line art, then (with line art) the missing card portrait, and with both but no
-      // role portraits the portrait import fails to resolve — never a silent borrow. Then the
-      // clearly named fixtures go in.
+      // missing line art, then the missing card portrait and each missing role portrait.
       const identityProbe = generatedGames.find(({ features }) => features.identity === 'private');
-      const nightProbe = generatedGames.find(
-        ({ features }) => features.night === 'narrated' && features.identity !== 'private',
-      );
-      assert.ok(identityProbe !== undefined && nightProbe !== undefined);
+      const nightProbe = generatedGames.find(({ features }) => features.night === 'narrated');
+      assert.ok(identityProbe !== undefined);
+      assert.ok(nightProbe !== undefined);
       expectMissingArtFailures(root, [
         {
           testPath: 'src/games/__tests__/homeProductionFilter.contract.test.ts',
@@ -1965,23 +1967,33 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
         },
       ]);
       for (const { gameId, features } of generatedGames) {
-        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['cardPortrait']);
+        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), [
+          'cardPortrait',
+          'portrait',
+        ]);
       }
-      expectMissingArtFailures(
-        root,
-        [identityProbe, nightProbe].map(({ gameId, features }) => ({
-          testPath: `src/games/${gameId}/room/__tests__/${gameId}GuidanceMatrix.test.ts`,
-          message: `assets/avatars/web/${gameId}-${features.identity === 'private' ? SCAFFOLD_IDENTITY_ID : SCAFFOLD_NIGHT_ROLE_ID}.webp`,
-        })),
-      );
-      for (const { gameId, features } of generatedGames) {
-        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['portrait']);
+      // Both roles can share one game. Leave exactly one import unresolved per run.
+      for (const [gameId, roleId] of [
+        [identityProbe.gameId, SCAFFOLD_IDENTITY_ID],
+        [nightProbe.gameId, SCAFFOLD_NIGHT_ROLE_ID],
+      ]) {
+        const message = `assets/avatars/web/${gameId}-${roleId}.webp`;
+        const target = path.join(root, message);
+        fs.unlinkSync(target);
+        expectMissingArtFailures(root, [
+          {
+            testPath: `src/games/${gameId}/room/__tests__/${gameId}GuidanceMatrix.test.ts`,
+            message,
+          },
+        ]);
+        fs.writeFileSync(target, FIXTURE_PORTRAIT_WEBP);
       }
 
       const webTestPaths = [
         ...generatedGames.map(({ gameId }) => `src/games/${gameId}`),
         'src/__tests__',
         'src/games/__tests__/homeProductionFilter.contract.test.ts',
+        'src/games/__tests__/accountStatsMedia.test.ts',
         // The generated rules.ts must pass the rules contract (one doc per game type, quick start,
         // no bot copy) like a shipped game's.
         'src/games/__tests__/gameRules.contract.test.ts',
@@ -1999,6 +2011,7 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
       const unimplementedCatalogues = generatedGames
         .filter(({ features }) => features.night === 'narrated')
         .map(({ gameId }) => `src/games/${gameId}/__tests__/nightCatalogue.integration.test.ts`);
+      assert.ok(unimplementedCatalogues.length > 0);
       const incomplete = spawnSync(
         process.execPath,
         [
@@ -2036,7 +2049,9 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
       // The generated tree must keep the root D1 contracts green: the registration migration
       // adds only the game_types row, so word_games still equals GAME_WORD_GAMES (a word-library
       // probe is among the scenarios).
-      assert.ok(generatedGames.some(({ features }) => features.wordSupply !== 'none'));
+      if (group === 'combined') {
+        assert.ok(generatedGames.some(({ features }) => features.wordSupply !== 'none'));
+      }
       execFileSync(
         process.execPath,
         [

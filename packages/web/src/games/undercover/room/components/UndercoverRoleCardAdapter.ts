@@ -12,9 +12,9 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 
 import type {
-  IdentityIntroContent,
   IdentityRevealContent,
   IdentityRevealRole,
+  PortraitIntroContent,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
@@ -48,7 +48,7 @@ export function isUndercoverRole(roleId: string): roleId is UndercoverRole {
  * BoardInfo 角色介绍：只有种类级公开信息——不含本局词语，
  * 不触发身份查看协议（介绍不播动画、不落确认记录，与阿瓦隆/瞎掰王一致）。
  */
-export function toUndercoverRoleIntro(role: UndercoverRole): IdentityIntroContent {
+export function toUndercoverRoleIntro(role: UndercoverRole): PortraitIntroContent {
   const description = UNDERCOVER_ROLE_DESCRIPTIONS[role];
   return {
     role: {
@@ -76,6 +76,7 @@ const UNDERCOVER_UNKNOWN_PLAY: IdentityRevealRole = {
   description: [
     {
       label: '玩法',
+      drawing: 'speech',
       content:
         '你不知道自己是平民还是卧底；轮流描述你的词，别直接说出来；听大家的描述，找出词和你不一样的人',
     },
@@ -87,6 +88,7 @@ const UNDERCOVER_BLANK_PLAY: IdentityRevealRole = {
   description: [
     {
       label: '玩法',
+      drawing: 'speech',
       content: '没有词语，但知道自己是白板；根据其他人的描述寻找线索；争取留到最后',
     },
   ],

@@ -248,8 +248,12 @@ it('takes one status change per press: the resolve keys hold while the request r
   const resolve = vi.mocked(feedbackApi.resolveFeedback).mockReturnValue(resolved.promise);
   renderFeedbackTab();
 
+  expect(await screen.findByText('已回复')).toBeInTheDocument();
   await user.click(await screen.findByText('反馈内容'));
+  expect(screen.getByText('我')).toBeInTheDocument();
+  expect(screen.getByText('开发者')).toBeInTheDocument();
   const chip = screen.getByTestId(TESTIDS.feedbackResolveButton);
+  expect(chip).toHaveTextContent('进行中');
   const answer = screen.getByRole('button', { name: /问题解决了/ });
   await user.click(chip);
   await user.click(chip);

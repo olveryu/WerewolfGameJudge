@@ -1,3 +1,4 @@
+import { projectWerewolfStateForUser } from '@game-judge/game-engine/games/werewolf/public';
 import {
   type GameState,
   getWerewolfViewModel,
@@ -15,7 +16,7 @@ import { useWerewolfNightInteraction } from '../useWerewolfNightInteraction';
 
 const STATE = buildWerewolfTestState();
 const STEP: StepPresentation = {
-  stepId: 'vote',
+  stepId: 'wolfKill',
   serial: 1,
   title: '投票',
   isActor: true,
@@ -35,7 +36,7 @@ function renderNight(step: StepPresentation, isAudioPlaying = false) {
   };
   return renderHook(() =>
     useWerewolfNightInteraction({
-      state: STATE,
+      state: projectWerewolfStateForUser(STATE, STATE.hostUserId),
       viewModel,
       userId: 'user',
       roomId: 'room',
@@ -45,12 +46,21 @@ function renderNight(step: StepPresentation, isAudioPlaying = false) {
       narration: { isAudioPlaying, isResumeDue: false },
       isReadingRoomInformation: false,
       commands: testKeyGroup(),
-      hasPendingDurable: false,
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
     }),
   );
 }
 
 describe('Werewolf step progress', () => {
+  it('omits the owner portrait when everyone reads a reveal', () => {
+    const { result } = renderNight({
+      ...STEP,
+      stepId: 'cupidLoversReveal',
+      portraitRoleId: 'cupid',
+    });
+    expect(result.current.interaction.heading?.portrait).toBeNull();
+  });
+
   it('shows the confirmed vote count to an actor', () => {
     expect(renderNight(STEP).result.current.actionMessage).toBe('已投 1/2');
   });
@@ -85,7 +95,7 @@ describe('Werewolf step portrait for the host controlling a seat', () => {
   function controlling(state: GameState, seat: number) {
     return renderHook(() =>
       useWerewolfNightInteraction({
-        state,
+        state: projectWerewolfStateForUser(state, state.hostUserId),
         viewModel: getWerewolfViewModel(state, { seat, isHost: true }),
         userId: 'host-uid',
         roomId: 'room',
@@ -95,7 +105,7 @@ describe('Werewolf step portrait for the host controlling a seat', () => {
         narration: { isAudioPlaying: false, isResumeDue: false },
         isReadingRoomInformation: false,
         commands: testKeyGroup(),
-        hasPendingDurable: false,
+        connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
       }),
     );
   }

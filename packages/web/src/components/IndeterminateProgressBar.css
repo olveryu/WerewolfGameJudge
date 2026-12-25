@@ -1,7 +1,8 @@
 .indeterminate-progress {
   display: block;
   width: 100%;
-  height: var(--space-micro);
+  height: var(--space-tight);
+  mask: var(--brush-mask);
   overflow: hidden;
   border-radius: var(--radius-pill);
   background: var(--color-track);

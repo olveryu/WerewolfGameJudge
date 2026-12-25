@@ -95,12 +95,10 @@ const hypnotizedRevealStep = createGroupConfirmStep({
         .map((selection) => selection.landingSeat),
     );
     if (!hypnotizedSeats.has(viewerSeat)) return COPY.notHypnotized;
-    return COPY.hypnotized.replace(
-      '{seats}',
-      [...hypnotizedSeats]
-        .sort((first, second) => first - second)
-        .map(formatSeat)
-        .join(COPY.seatSeparator),
+    return recognizeSeats(
+      COPY.hypnotized,
+      [...hypnotizedSeats].sort((first, second) => first - second),
+      COPY.seatSeparator,
     );
   },
 });
@@ -118,3 +116,4 @@ export const piper = defineRole({
   traits: { faction: 'special', team: 'third' },
   steps: [hypnotizeStep, hypnotizedRevealStep],
 });
+import { recognizeSeats } from './roleSteps';

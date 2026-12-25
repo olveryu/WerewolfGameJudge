@@ -19,12 +19,14 @@ export function formatPendingSeats(label: string, seats: readonly number[]): str
 export function PendingSeatsRow({
   label,
   seats,
+  size = 'sm',
   testId,
 }: {
   /** Caller-owned label, e.g. '未投票'. */
   readonly label: string;
   /** 0-based pending seats, ascending. */
   readonly seats: readonly number[];
+  readonly size?: 'sm' | 'ticket';
   readonly testId?: string;
 }) {
   if (seats.length === 0) return null;
@@ -35,13 +37,14 @@ export function PendingSeatsRow({
         className="pending-seats-label"
         data-testid={testId === undefined ? undefined : `${testId}-label`}
       >
-        {label}：
+        {label}
+        {size === 'ticket' ? <span className="visually-hidden">：</span> : '：'}
       </span>
       {seats.map((seat) => (
         <SeatDot
           key={seat}
           seat={seat}
-          size="sm"
+          size={size}
           {...(testId === undefined ? {} : { testId: `${testId}-seat-${seat}` })}
         />
       ))}

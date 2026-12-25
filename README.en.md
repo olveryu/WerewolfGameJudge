@@ -101,7 +101,7 @@ Play in a phone browser or in the WeChat Mini Program, in the same room. The Min
     <td>
       <img src="packages/web/src/assets/game-art/forehead.webp" alt="Guess Who I Am key art" width="100%">
       <br><b>🤔 Guess Who I Am</b> · 2–8 players
-      <br>Everyone is dealt an identity card that only they cannot see; players take turns asking the table yes-or-no questions and pick their own card out of their candidates. Each question asked and each wrong guess costs one 🍅, and the solver with the fewest 🍅 wins
+      <br>Everyone is dealt an identity card that only they cannot see; players take turns asking the table yes-or-no questions and pick their own card out of their candidates. Each question asked and each wrong guess costs one penalty, and the solver with the fewest penalties wins
     </td>
   </tr>
   <tr>

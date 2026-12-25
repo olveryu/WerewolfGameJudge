@@ -1,5 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 
+import { GameCover } from '@/components/GameCover';
+import { InkIcon } from '@/components/InkIcon';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
@@ -9,15 +11,18 @@ import {
   type RecentRoomIdentity,
   RecentRoomIntegrityError,
 } from '@/features/room/services/recentRooms';
+import { gameModePresentation } from '@/games/catalog';
+import type { GameModePresentation } from '@/games/model/GameHome';
 import { TESTIDS } from '@/testids';
-import IconAlertCircle from '~icons/ion/alert-circle';
-import IconChevronForward from '~icons/ion/chevron-forward';
-import IconCloudOfflineOutline from '~icons/ion/cloud-offline-outline';
-import IconGameController from '~icons/ion/game-controller';
-import IconHomeOutline from '~icons/ion/home-outline';
 
-function formatRoomCode(code: string): string {
-  return code.split('').join(' ');
+/** The same square game illustration on the home shortcut and in the room list. */
+export function RecentRoomCover({ mode }: { readonly mode: GameModePresentation }) {
+  return (
+    <GameCover
+      media={{ src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill }}
+      className="home-recent-cover"
+    />
+  );
 }
 
 /** "今天 14:32" / "昨天 20:15" / "05/07 09:30". */
@@ -61,33 +66,37 @@ function RecentRoomList({
   return (
     <ul className="recent-rooms">
       {visible.map(({ identity, result }) => {
+        const mode = gameModePresentation(identity.gameType);
         const online = result?.data?.status === 'online' ? result.data : null;
         const state = online ? 'online' : result?.isError ? 'error' : 'checking';
         return (
           <li key={identity.roomId}>
             <Pressable
               fullWidth
-
+              pressFeedback="face"
               disabled={online === null}
               data-testid={TESTIDS.recentRoomJoin(identity.roomCode)}
               onClick={() => onJoin(identity)}
             >
-              <span className="recent-room" data-state={state}>
-                <span className="recent-room-icon" aria-hidden>
-                  {state === 'online' && <IconGameController />}
-                  {state === 'error' && <IconAlertCircle />}
-                  {state === 'checking' && <Spinner size="sm" inKey />}
-                </span>
-                <span className="recent-room-body">
-                  <span className="recent-room-code">{formatRoomCode(identity.roomCode)}</span>
-                  <span className="recent-room-status">
-                    {state === 'online' ? '房间在线' : state === 'error' ? '网络异常' : '检查中...'}
+              <span className="card-face recent-room" data-state={state}>
+                <span className="recent-room-identity">
+                  <RecentRoomCover mode={mode} />
+                  <span className="recent-room-body">
+                    <span className="recent-room-game">{mode.displayName}</span>
+                    <span className="recent-room-code">{identity.roomCode}</span>
                   </span>
                 </span>
-                {online && (
+                {online ? (
                   <span className="recent-room-time">
-                    {formatRelativeTime(online.createdAt)}
-                    <IconChevronForward aria-hidden />
+                    <time dateTime={online.createdAt.toISOString()}>
+                      {formatRelativeTime(online.createdAt)}
+                    </time>
+                    <InkIcon name="next" />
+                  </span>
+                ) : (
+                  <span className="recent-room-status">
+                    {state === 'error' ? <InkIcon name="alert" /> : <Spinner size="sm" inKey />}
+                    {state === 'error' ? '网络异常' : '检查中...'}
                   </span>
                 )}
               </span>
@@ -97,14 +106,14 @@ function RecentRoomList({
       })}
       {allSettled && !anyOnline && !allFailed && (
         <li className="recent-rooms-empty">
-          <IconHomeOutline aria-hidden />
+          <InkIcon name="gate" className="ink-empty-mark" />
           <span>暂无可用房间</span>
           <span className="recent-rooms-empty-hint">之前的房间已关闭</span>
         </li>
       )}
       {allFailed && (
         <li className="recent-rooms-empty">
-          <IconCloudOfflineOutline aria-hidden />
+          <InkIcon name="offline" />
           <span>网络异常，请稍后重试</span>
         </li>
       )}

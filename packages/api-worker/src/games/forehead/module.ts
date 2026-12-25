@@ -2,13 +2,12 @@
 
 import {
   FOREHEAD_STATE_CODEC,
-  FOREHEAD_VIEW_CODEC,
   foreheadEngine,
   parseForeheadPublicStats,
-  projectForeheadStateForUser,
 } from '@game-judge/game-engine/games/forehead/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { foreheadAssistantRoute } from './assistant';
 import { foreheadEffectSchema, handleForeheadEffect } from './effects';
 import { getForeheadPublicUserStats } from './publicUserStats';
 import {
@@ -23,20 +22,14 @@ export const foreheadWorkerModule = defineWorkerGameModule({
   stateCodec: FOREHEAD_STATE_CODEC,
   // Crossing cards out is frequent and moves no phase: its successes stay out of the room log.
   quietSuccessCommands: ['forehead.marks.set'],
-  snapshotDelivery: {
-    kind: 'perViewer',
-    viewCodec: FOREHEAD_VIEW_CODEC,
-    projectStateForUser: projectForeheadStateForUser,
-    // A removed player loses sight of the cards, on an old receipt too.
-    replaysCurrentState: true,
-  },
+  replaysCurrentState: true,
   createConfigSchema: foreheadCreateConfigSchema,
   publicCommandSchema: foreheadPublicCommandSchema,
   internalCommandSchema: foreheadInternalCommandSchema,
   effectSchema: foreheadEffectSchema,
   parsePublicUserStats: parseForeheadPublicStats,
   getPublicUserStats: getForeheadPublicUserStats,
-  httpRoutes: [],
+  httpRoutes: [foreheadAssistantRoute],
   getEffectBusinessKey: (effect, context) =>
     `forehead:game-completed:${context.createdRevision}:${effect.payload.roundId}`,
   handleEffect: handleForeheadEffect,

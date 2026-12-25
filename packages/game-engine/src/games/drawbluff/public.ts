@@ -14,7 +14,7 @@ export {
 } from './domain/decision';
 export { DRAWBLUFF_WORD_CHOICE_COUNT, type DrawbluffMedia } from './domain/match';
 export type { DrawbluffMatchView } from './domain/matchView';
-export { DRAWBLUFF_ANSWER_MAX_LENGTH } from './domain/rules';
+export { DRAWBLUFF_ANSWER_MAX_LENGTH, DRAWBLUFF_POINTS } from './domain/rules';
 export {
   type DrawbluffSeatView,
   type DrawbluffViewModel,
@@ -33,7 +33,7 @@ export {
   type DrawbluffPublicStats,
   parseDrawbluffPublicStats,
 } from './publicStats';
-export { DRAWBLUFF_STATE_CODEC, DRAWBLUFF_VIEW_CODEC } from './state/codec';
+export { DRAWBLUFF_STATE_CODEC } from './state/codec';
 export { parseDrawbluffState } from './state/parseState';
 export {
   DEFAULT_DRAWBLUFF_CONFIG,
@@ -43,6 +43,7 @@ export {
   DRAWBLUFF_MAX_PLAYERS,
   DRAWBLUFF_MIN_PLAYERS,
   DRAWBLUFF_PHASES,
+  DRAWBLUFF_ROUNDS,
   type DrawbluffConfig,
   type DrawbluffHumanSeat,
   type DrawbluffPhase,
@@ -53,4 +54,17 @@ export {
   isDrawbluffOccupiedSeat,
   isValidDrawbluffConfig,
 } from './state/types';
-export { type DrawbluffView, parseDrawbluffView } from './state/view';
+export { type DrawbluffView } from './state/view';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const DRAWBLUFF_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  waitingWords: '准备题目',
+  wordError: '准备失败',
+  wordSelect: '选题',
+  drawing: '作画',
+  writing: '编写假答案',
+  voting: '投票',
+  reveal: '揭晓答案',
+  ended: '本局结束',
+} as const;

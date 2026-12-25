@@ -1,5 +1,5 @@
 import { formatSeat } from '../../../platform/room/formatSeat';
-import type { StepLock } from '../../../platform/steps';
+import type { StepLock, StepResultContent, StepViewContent } from '../../../platform/steps';
 import { defineCopy, renderCopy } from '../../../platform/steps';
 import { defineWerewolfStepAudio } from './audio';
 import { resolveTargetSelection, type TargetSelection } from './location';
@@ -75,7 +75,7 @@ export interface SingleTargetStepOptions {
   readonly renderResult?: (
     context: WerewolfRoleStepContext,
     result: WerewolfRoleStepResult,
-  ) => { readonly title: string; readonly text: string };
+  ) => StepResultContent;
   readonly reviewSuffix?: (context: WerewolfRoleStepContext, chosenSeat: number) => string | null;
 }
 
@@ -207,15 +207,18 @@ export function createIdentityCheckResult(
 export function renderFactionCheckResult(
   result: WerewolfRoleStepResult,
   title: string,
-): { readonly title: string; readonly text: string } {
+): StepResultContent {
   if (result.kind !== 'factionCheck') {
     throw new Error('[FAIL-FAST] Expected a faction-check result');
   }
+  const isWolf = result.faction === 'wolf';
+  const faction = isWolf ? ROLE_STEP_COPY.wolf : ROLE_STEP_COPY.good;
   return {
     title,
+    verdict: { seat: result.chosenSeat, label: faction, tone: isWolf ? 'negative' : 'positive' },
     text: renderCopy(ROLE_STEP_COPY.factionCheckResult, {
       seat: formatSeat(result.chosenSeat),
-      faction: result.faction === 'wolf' ? ROLE_STEP_COPY.wolf : ROLE_STEP_COPY.good,
+      faction,
     }),
   };
 }
@@ -224,15 +227,17 @@ export function renderIdentityCheckResult(
   context: WerewolfRoleStepContext,
   result: WerewolfRoleStepResult,
   title: string,
-): { readonly title: string; readonly text: string } {
+): StepResultContent {
   if (result.kind !== 'identityCheck') {
     throw new Error('[FAIL-FAST] Expected an identity-check result');
   }
+  const role = context.roleNameOf(result.roleId);
   return {
     title,
+    verdict: { seat: result.chosenSeat, label: role, tone: 'neutral' },
     text: renderCopy(ROLE_STEP_COPY.identityCheckResult, {
       seat: formatSeat(result.chosenSeat),
-      role: context.roleNameOf(result.roleId),
+      role,
     }),
   };
 }
@@ -327,7 +332,23 @@ export interface GroupConfirmStepOptions {
   readonly id: string;
   readonly roleName: string;
   readonly title: string;
-  readonly content: (context: WerewolfRoleStepContext) => string;
+  readonly content: (context: WerewolfRoleStepContext) => string | StepViewContent;
+}
+
+/** Preserve the reviewed sentence while exposing just the seats it already names. */
+export function recognizeSeats(
+  template: string,
+  seats: readonly number[],
+  separator = '、',
+): StepViewContent {
+  const list = seats.map(formatSeat).join(separator);
+  return {
+    text: renderCopy(template, { seat: list, seats: list }),
+    recognition: {
+      notice: renderCopy(template, { seat: '', seats: '' }),
+      people: seats.map((seat) => ({ seat })),
+    },
+  };
 }
 
 export function createGroupConfirmStep(
@@ -395,6 +416,7 @@ export function createCardSelectionStep(
           return cards.map((card) => ({
             index: card.index,
             label: card.label,
+            portraitRoleId: card.roleId,
             unavailableReason: getCardUnavailableReason(context, options, card, cards),
           }));
         },

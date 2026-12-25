@@ -31,33 +31,33 @@
 
 /* ─── ruled: a run of folds in reading content ─── */
 .disclosure[data-variant='ruled'] {
-  border-block-end: var(--border-width) solid var(--color-border-light);
+  container: ruled / inline-size;
 }
 
-.disclosure[data-variant='ruled']:first-child {
-  border-block-start: var(--border-width) solid var(--color-border-light);
+.disclosure[data-variant='ruled']::after {
+  content: '';
+  display: block;
+  block-size: var(--border-width-thick);
+  background: var(--color-primary-a40);
+  mask: var(--ink-rule);
 }
 
 .disclosure[data-tone='good'] {
-  --disclosure-accent: var(--color-villager);
   --disclosure-tone: var(--color-villager-text);
   --press-tone-ink: var(--color-text);
 }
 
 .disclosure[data-tone='evil'] {
-  --disclosure-accent: var(--color-wolf);
   --disclosure-tone: var(--color-wolf-text);
   --press-tone-ink: initial;
 }
 
 .disclosure[data-tone='third'] {
-  --disclosure-accent: var(--color-third);
   --disclosure-tone: var(--color-third-text);
   --press-tone-ink: var(--color-text);
 }
 
 .disclosure[data-tone='warning'] {
-  --disclosure-accent: var(--color-warning);
   --disclosure-tone: var(--color-warning-text);
   --press-tone-ink: var(--color-text);
 }
@@ -87,19 +87,11 @@
   rotate: 0deg;
 }
 
-.disclosure-accent {
-  flex: none;
-  inline-size: var(--space-tight);
-  block-size: var(--font-secondary);
-  margin-block-start: calc(
-    (var(--font-secondary) * var(--line-secondary) - var(--font-secondary)) / 2
-  );
-  border-radius: var(--radius-pill);
-  background: var(--disclosure-accent);
-}
-
 .disclosure[data-variant='ruled'] .disclosure-label {
-  flex: none;
+  flex: 0 1 auto;
+  max-inline-size: 42%;
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   color: var(--_press-tone-ink, var(--disclosure-tone));
   font-weight: var(--weight-semibold);
 }
@@ -107,6 +99,20 @@
 .disclosure-gist {
   flex: 1;
   min-width: 0;
+  font-family: var(--font-family-system);
+  line-height: var(--line-reading);
+  overflow-wrap: anywhere;
+  padding-block-start: var(--space-micro);
+}
+
+@container ruled (width < 16rem) {
+  .disclosure-summary {
+    flex-wrap: wrap;
+  }
+
+  .disclosure-gist {
+    flex-basis: 100%;
+  }
 }
 
 .disclosure[data-variant='ruled'] > .disclosure-body {
@@ -150,7 +156,16 @@
 
 .disclosure-state {
   flex: none;
-  color: var(--_press-primary-ink, var(--color-primary));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+  font-family: var(--font-family-print);
+  color: var(--_press-text-ink, var(--color-pine));
+  background-image: var(--fold-wash);
+}
+
+.disclosure[open] > .disclosure-summary > .disclosure-state {
+  color: var(--_press-text-ink, var(--color-seal));
 }
 
 /* The folded content keeps the column of what sits around the fold (a stats table above it lines

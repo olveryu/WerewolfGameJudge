@@ -6,9 +6,14 @@
  */
 import './ForeheadStage.css';
 
-import { getForeheadCard } from '@game-judge/game-engine/games/forehead/public';
+import {
+  type ForeheadCommand,
+  type ForeheadTurnStep,
+  getForeheadCard,
+} from '@game-judge/game-engine/games/forehead/public';
 import { type ReactNode, type Ref, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { ActionArt } from '@/components/ActionArt';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
@@ -17,6 +22,7 @@ import { PlacedHeading } from '@/components/SectionHeading';
 import { ZONE_CONFIRM_ARM_DELAY_MS } from '@/features/room/components/RoomActionZone';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { taskSubmit, useMountedTasks, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { ForeheadCardArt, ForeheadPenalty } from '@/games/forehead/components/ForeheadCardArt';
 import { TESTIDS } from '@/testids';
@@ -44,6 +50,12 @@ const ACTION_KEYS = {
   guess: 'forehead-guess',
   pass: 'forehead-pass',
 } as const;
+
+/** The commands that answer each step of a turn. */
+const STEP_COMMANDS = {
+  ask: ['forehead.turn.ask'],
+  guess: ['forehead.turn.guess', 'forehead.turn.pass'],
+} satisfies Readonly<Record<ForeheadTurnStep, readonly ForeheadCommand['type'][]>>;
 
 interface ForeheadStageProps {
   readonly screen: ForeheadRoomScreenState;
@@ -107,6 +119,18 @@ function TaskHead({
 }) {
   return (
     <div className="forehead-head">
+      <ActionArt
+        name={
+          stage.isMyTurn
+            ? 'mask'
+            : stage.panel.kind === 'solved'
+              ? 'seal'
+              : stage.panel.kind === 'active'
+                ? 'speech'
+                : 'eye'
+        }
+        className="forehead-head-art"
+      />
       <div className="forehead-head-copy">
         <PlacedHeading className="forehead-head-title">{title}</PlacedHeading>
         {(stage.isControlled || note !== null) && (
@@ -271,12 +295,12 @@ function describeTask(
   if (stage.board.step === 'ask') {
     return {
       title: stage.isControlled ? `轮到 ${seat}了，问个是非问题` : '轮到你了，问个是非问题',
-      note: '问了 +1 🍅，不问不加',
+      note: '问了 +1 罚签，不问不加',
     };
   }
   return {
     title: stage.isControlled ? `${seat}要猜自己是谁吗？` : '要猜自己是谁吗？',
-    note: '猜错 +1 🍅，不猜不加',
+    note: '猜错 +1 罚签，不猜不加',
   };
 }
 
@@ -290,7 +314,7 @@ function ForeheadGuessing({
   readonly marks: ForeheadMarks;
 }) {
   const { board, isMyTurn, gameSequence } = stage;
-  const { controlledSeat, submit, commands } = screen;
+  const { controlledSeat, commands } = screen;
   const [pick, setPick] = useState<Pick | null>(null);
   const candidates = useRef<HTMLDivElement>(null);
 
@@ -320,6 +344,15 @@ function ForeheadGuessing({
     isMyTurn && !isCovered ? `${board.turnSequence}:${board.step}` : null,
     ZONE_CONFIRM_ARM_DELAY_MS,
   );
+  // Each answer of a turn is a task of its own: the room records when it opened and what sent it.
+  const tasks = useStageTask(
+    screen,
+    `${gameSequence}:${board.turnSequence}:${board.step}`,
+    isMyTurn ? 'ready' : null,
+    STEP_COMMANDS[board.step],
+  );
+  useMountedTasks(tasks);
+  const submit = taskSubmit(screen.submit, tasks);
   const isPicking =
     isMyTurn && board.step === 'guess' && pick !== null && pick.turnSequence === board.turnSequence;
   const isGuessable = (cardId: string) =>
@@ -375,7 +408,10 @@ function ForeheadGuessing({
       after.panel.seat === panel.seat &&
       after.panel.wrongIds.includes(cardId)
     ) {
-      showNoticeToast(`${getForeheadCard(cardId).name}猜错了，+1 🍅`, '这张牌已锁定，本局不能再选');
+      showNoticeToast(
+        `${getForeheadCard(cardId).name}猜错了，+1 罚签`,
+        '这张牌已锁定，本局不能再选',
+      );
     }
   };
 
@@ -418,6 +454,7 @@ function ForeheadGuessing({
                   await guess(pickedId, actionKey);
                 })}
                 data-testid={TESTIDS.foreheadGuess}
+                data-armed={isStepSettled}
               >
                 {pickedId === null ? '确认猜测' : `确认猜${getForeheadCard(pickedId).name}`}
               </Button>
@@ -435,6 +472,7 @@ function ForeheadGuessing({
                 asked: true,
               })}
               data-testid={TESTIDS.foreheadAsked}
+              data-armed={isStepSettled}
             >
               我问完了
             </Button>
@@ -448,6 +486,7 @@ function ForeheadGuessing({
                 asked: false,
               })}
               data-testid={TESTIDS.foreheadNotAsked}
+              data-armed={isStepSettled}
             >
               不问
             </Button>
@@ -462,6 +501,7 @@ function ForeheadGuessing({
                 if (isStepSettled) startPicking();
               }}
               data-testid={TESTIDS.foreheadPick}
+              data-armed={isStepSettled}
             >
               我要猜
             </Button>
@@ -471,6 +511,7 @@ function ForeheadGuessing({
               disabled={!isLive}
               submit={answerKey(ACTION_KEYS.pass, '不猜', { type: 'forehead.turn.pass', ...turn })}
               data-testid={TESTIDS.foreheadPass}
+              data-armed={isStepSettled}
             >
               不猜
             </Button>

@@ -42,10 +42,12 @@ import {
 } from '@/features/admin/services/adminCredentialStore';
 import { fetchWordCategories } from '@/features/admin/services/wordCategoriesApi';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
+import { gameModePresentation } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
 import { AdminPage } from '../AdminPage';
+import { AreaChart } from '../components/Charts';
 import { StatTile } from '../components/Primitives';
 import { D1UsagePage } from '../pages/D1UsagePage';
 import { MaintenanceSettingsPage } from '../pages/MaintenanceSettingsPage';
@@ -452,24 +454,27 @@ describe('admin workspace', () => {
     view.client.clear();
   });
 
-  it('returns to the room after changing D1 time ranges', async () => {
-    const view = mount('/room/1234');
-    await userEvent.click(screen.getByRole('button', { name: '进入后台' }));
-    await screen.findByRole('navigation', { name: '管理后台导航' });
-    await userEvent.click(screen.getByRole('link', { name: 'D1 用量' }));
-    await screen.findByRole('heading', { name: 'D1 用量' });
-    await userEvent.click(screen.getByRole('tab', { name: '用量分析' }));
+  it.each(['D1 用量', '查看用量 →'])(
+    'returns to the room after opening %s and changing D1 time ranges',
+    async (link) => {
+      const view = mount('/room/1234');
+      await userEvent.click(screen.getByRole('button', { name: '进入后台' }));
+      await screen.findByRole('navigation', { name: '管理后台导航' });
+      await userEvent.click(screen.getByRole('link', { name: link }));
+      await screen.findByRole('heading', { name: 'D1 用量' });
+      await userEvent.click(screen.getByRole('tab', { name: '用量分析' }));
 
-    await userEvent.click(await screen.findByRole('radio', { name: '24 小时' }));
-    await waitFor(() => expect(view.router.state.location.search).toContain('range=24h'));
-    await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
-    await waitFor(() => expect(view.router.state.location.search).toContain('range=7d'));
+      await userEvent.click(await screen.findByRole('radio', { name: '24 小时' }));
+      await waitFor(() => expect(view.router.state.location.search).toContain('range=24h'));
+      await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
+      await waitFor(() => expect(view.router.state.location.search).toContain('range=7d'));
 
-    await userEvent.click(screen.getByRole('button', { name: '返回' }));
-    await waitFor(() => expect(view.router.state.location.pathname).toBe('/room/1234'));
-    view.unmount();
-    view.client.clear();
-  });
+      await userEvent.click(screen.getByRole('button', { name: '返回' }));
+      await waitFor(() => expect(view.router.state.location.pathname).toBe('/room/1234'));
+      view.unmount();
+      view.client.clear();
+    },
+  );
 
   it('returns home after admin navigation replaces a direct entry', async () => {
     const view = mount('/admin');
@@ -844,6 +849,25 @@ describe('admin workspace', () => {
     },
   );
 
+  it('does not label a small nonzero AI error rate as zero', async () => {
+    vi.mocked(fetchAIUsage).mockResolvedValueOnce({
+      totalRequests: 10000,
+      avgTtfrMs: 1,
+      errorRate: 0.01,
+      providers: [],
+      models: [],
+      countries: [],
+      statuses: [],
+      topUsers: [],
+    });
+    const view = mount('/admin/ai');
+    expect(
+      await screen.findByRole('button', { name: '错误率：0.01%，查看完整数值' }),
+    ).toHaveTextContent('0.01%');
+    view.unmount();
+    view.client.clear();
+  });
+
   it('loads all populated countries only on opening and reuses cached choices after filtering', async () => {
     const view = mount();
     await screen.findByText('测试用户');
@@ -920,6 +944,12 @@ describe('admin workspace', () => {
     expect(fetchStats).toHaveBeenCalledTimes(1);
     view.unmount();
     view.client.clear();
+  });
+
+  it('reports a zero peak, not the minimum graph scale, for an idle period', () => {
+    render(<AreaChart points={[{ timestamp: '2026-11-11T08:00:00Z', count: 0 }]} />);
+    expect(screen.getByRole('img', { name: /最高 0 次/ })).toBeInTheDocument();
+    expect(screen.getByText('最高 0 次')).toBeVisible();
   });
 
   it('starts request-route sorting in ascending order on the first click', async () => {
@@ -1088,7 +1118,17 @@ describe('admin workspace', () => {
     );
     const view = mount('/admin/rooms');
     await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
-    const panel = await screen.findByRole('dialog', { name: '#1234 房间诊断' });
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
+    expect(await within(panel).findByText(/本地时间建房/)).toBeVisible();
+    expect(panel).toHaveTextContent('#1234');
+    await userEvent.click(within(panel).getByRole('button', { name: '北京时间' }));
+    const created = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(room.createdAt));
+    expect(within(panel).getByText(/北京时间建房/)).toHaveTextContent(created);
     expect(fetchRoomDiagnosticsPage).toHaveBeenCalledWith(
       { roomCode: '1234', roomId, since: room.createdAt },
       'client',
@@ -1098,11 +1138,16 @@ describe('admin workspace', () => {
     );
     // A rule refusal is ordinary play; only the 1006 counts.
     expect(await within(panel).findByRole('button', { name: /只看异常 1/ })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: '客户端：2+，查看完整数值' })).toBeVisible();
+    expect(within(panel).getByText('连接异常断开 1006')).toHaveTextContent(
+      /服务端.*异常.*连接异常断开 1006/,
+    );
     expect(within(panel).getAllByText('玩家 abcdef').length).toBeGreaterThan(0);
     expect(within(panel).getByText(/之前的还没读取/)).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole('button', { name: /加载更早/ }));
     expect(await within(panel).findByRole('button', { name: /只看异常 2/ })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: '客户端：3，查看完整数值' })).toBeVisible();
     expect(fetchRoomDiagnosticsPage).toHaveBeenLastCalledWith(
       { roomCode: '1234', roomId, since: room.createdAt },
       'client',
@@ -1115,6 +1160,102 @@ describe('admin workspace', () => {
     await userEvent.click(within(panel).getByRole('button', { name: /只看异常 2/ }));
     expect(within(panel).queryByText('可以操作')).not.toBeInTheDocument();
     expect(within(panel).getByText('连接异常断开 1006')).toBeInTheDocument();
+    view.unmount();
+    view.client.clear();
+  });
+
+  it('shows task evidence across pages, scopes it to one player and retains recovery under the anomaly filter', async () => {
+    const roomId = 'a'.repeat(64);
+    const taskId = crypto.randomUUID();
+    const commandId = crypto.randomUUID();
+    const base = Date.parse(room.createdAt);
+    const actor = { roomId, userId: 'u-abcdef' };
+    const task = { ...actor, taskId, revision: 7 };
+    const interaction = 'room.interaction.checkpoint';
+    vi.mocked(fetchRooms).mockResolvedValue({
+      rooms: [{ ...room, id: roomId }],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+    vi.mocked(fetchRoomPlayers).mockResolvedValue({ players: [] });
+    vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(async (target, source, until, cursor) =>
+      withOldest({
+        roomCode: target.roomCode,
+        roomId,
+        source,
+        status: 'ok',
+        from: base,
+        to: Date.parse(until),
+        next: source === 'client' && cursor === null ? 'older' : null,
+        events:
+          source === 'server'
+            ? [
+                {
+                  ...actor,
+                  commandId,
+                  event: 'room.command.decided',
+                  time: base + 10,
+                  outcome: 'success',
+                  isReplay: true,
+                },
+              ]
+            : cursor === null
+              ? [
+                  {
+                    ...task,
+                    event: 'room.action.blocked',
+                    time: base + 10000,
+                    reason: 'offline',
+                    userId: 'u-123456',
+                  },
+                  {
+                    ...task,
+                    commandId,
+                    event: 'room.command.settled',
+                    time: base + 8000,
+                    outcome: 'success',
+                  },
+                  { ...task, commandId, event: 'room.command.replayed', time: base + 7000 },
+                  { ...task, commandId, event: 'room.command.sent', time: base + 3000 },
+                  { ...task, event: interaction, stage: 'armed', time: base + 2400 },
+                ]
+              : [
+                  { ...task, event: interaction, stage: 'guarded', time: base + 2050 },
+                  { ...task, event: interaction, stage: 'confirm', time: base + 2000 },
+                  { ...task, event: 'room.action.ready', time: base + 1500 },
+                  { ...task, event: 'room.action.blocked', reason: 'disabled', time: base + 1000 },
+                  { ...task, event: interaction, stage: 'reading', time: base + 1000 },
+                ],
+      }),
+    );
+    const view = mount('/admin/rooms');
+    await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
+    const diagnosis = await screen.findByRole('dialog', { name: '房间诊断' });
+    expect(diagnosis).toHaveTextContent('#1234');
+    const panel = within(diagnosis);
+    const history = await panel.findByRole('group', { name: '玩家操作排查' });
+    expect(history).toHaveTextContent('日志尚不完整');
+    expect(history).toHaveTextContent('疑似卡在操作入口：离线受阻');
+    await userEvent.click(panel.getByRole('button', { name: /加载更早/ }));
+    await waitFor(() => expect(history).toHaveTextContent('正在阅读资料，随后恢复可操作'));
+    expect(history).not.toHaveTextContent('日志尚不完整');
+    await userEvent.click(panel.getByRole('button', { name: /玩家.*全部玩家/ }));
+    await userEvent.click(await screen.findByRole('option', { name: '玩家 abcdef' }));
+    expect(history).not.toHaveTextContent('玩家 123456');
+    expect(panel.getByRole('list', { name: '诊断时间线' })).not.toHaveTextContent('玩家 123456');
+    await userEvent.click(panel.getByRole('button', { name: /只看异常/ }));
+    await userEvent.click(panel.getByRole('button', { name: '北京时间' }));
+    await userEvent.click(within(history).getByText('玩家 abcdef'));
+    const process = await within(history).findByRole('list', { name: '操作与确认过程' });
+    expect(process).toHaveTextContent(
+      /打开确认.*防误触首次拦截.*防误触保护已解除.*发出命令.*命令重发.*命令结果：成功/,
+    );
+    expect(process).toHaveTextContent('08:00:02.050');
+    expect(within(history).getByRole('list', { name: '关联的服务端记录' })).toHaveTextContent(
+      '服务端判定：成功（重放）',
+    );
+    expect(history).not.toHaveTextContent('疑似卡点');
     view.unmount();
     view.client.clear();
   });
@@ -1193,7 +1334,7 @@ describe('admin workspace', () => {
     );
     const view = mount('/admin/rooms');
     await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
-    const panel = await screen.findByRole('dialog', { name: '#1234 房间诊断' });
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
     const more = await within(panel).findByTestId(TESTIDS.adminRoomTimelineMore);
 
     // A page without rows still pages on.
@@ -1255,7 +1396,9 @@ describe('admin workspace', () => {
     const field = await screen.findByLabelText('已删除的房间（近 7 天）');
     await userEvent.type(field, '9579');
     await userEvent.click(screen.getByRole('button', { name: '按房号查诊断' }));
-    const panel = await screen.findByRole('dialog', { name: '#9579 房间诊断' });
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
+    expect(await within(panel).findByText(/可能包含同号的其他房间/)).toBeVisible();
+    expect(panel).toHaveTextContent('#9579');
     expect(fetchRoomDiagnosticsPage).toHaveBeenCalledWith(
       { roomCode: '9579', roomId: null },
       'server',
@@ -1288,7 +1431,7 @@ describe('admin workspace', () => {
     }));
     const view = mount('/admin/rooms');
     await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
-    const panel = await screen.findByRole('dialog', { name: '#1234 房间诊断' });
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
     const alert = await within(panel).findByRole('alert');
     expect(alert).toHaveTextContent('客户端日志');
     expect(alert).toHaveTextContent('服务端日志查询超时');
@@ -1354,6 +1497,28 @@ describe('admin workspace', () => {
     },
   );
 
+  it('pairs each room with its own catalogue artwork without reading participants', async () => {
+    vi.mocked(fetchRooms).mockResolvedValue({
+      rooms: [room, { ...room, id: 'other-room', code: '5678', gameType: 'drawguess' }],
+      total: 2,
+      page: 1,
+      limit: 50,
+    });
+    const view = mount('/admin/rooms');
+    for (const [code, game] of [
+      ['1234', 'werewolf'],
+      ['5678', 'drawguess'],
+    ] as const) {
+      const row = await screen.findByRole('row', { name: `房间 ${code}，展开参与者` });
+      const mode = gameModePresentation(game);
+      expect(row).toHaveTextContent(mode.displayName);
+      expect(within(row).getByAltText('')).toHaveAttribute('src', mode.artUrl);
+    }
+    expect(fetchRoomPlayers).not.toHaveBeenCalled();
+    view.unmount();
+    view.client.clear();
+  });
+
   it('reads room participants only after expansion and supports retry', async () => {
     vi.mocked(fetchRooms).mockResolvedValue({
       rooms: [room, { ...room, id: 'other-room', code: '5678', status: 'active' }],
@@ -1415,6 +1580,51 @@ describe('admin workspace', () => {
     await waitFor(() => expect(view.router.state.location.search).toBe('?page=2'));
     await userEvent.click(screen.getByRole('button', { name: '返回' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/'));
+    view.unmount();
+    view.client.clear();
+  });
+
+  it('spans an expanded room across only the columns the table draws', async () => {
+    vi.mocked(fetchRooms).mockResolvedValue({ rooms: [room], total: 1, page: 1, limit: 50 });
+    vi.mocked(fetchRoomPlayers).mockResolvedValue({ players: [] });
+    let resize: (() => void) | undefined;
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe(target: Element): void {
+          observed.push(target);
+        }
+        disconnect(): void {}
+      },
+    );
+    // A narrow window's stylesheet, the secondary columns stepped aside (admin.css).
+    const narrow = document.createElement('style');
+    narrow.textContent = '.admin-secondary-column { display: none; }';
+    document.head.append(narrow);
+    onTestFinished(() => {
+      narrow.remove();
+      vi.unstubAllGlobals();
+    });
+    const view = mount('/admin/rooms');
+    fireEvent.click(await screen.findByRole('button', { name: '#1234' }));
+    const detail = (await screen.findByRole('heading', { name: '#1234 · 参与者' })).closest('td');
+    if (detail === null) throw new Error('Details cell not found');
+    const table = screen.getByRole('table', { name: '房间目录' });
+    // The header row, whose box the span leaves alone (Primitives.tsx spanDrawnColumns).
+    expect(observed).toContain(table.querySelector('thead tr'));
+    const declared = table.querySelectorAll('thead th').length;
+    const secondary = table.querySelectorAll('thead th.admin-secondary-column').length;
+    expect(secondary).toBeGreaterThan(0);
+    expect(detail.colSpan).toBe(declared - secondary);
+    narrow.remove();
+    const notify = resize;
+    if (notify === undefined) throw new Error('The details cell observes no resize');
+    act(notify);
+    expect(detail.colSpan).toBe(declared);
     view.unmount();
     view.client.clear();
   });

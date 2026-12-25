@@ -63,7 +63,7 @@ export function isValidForeheadConfig(config: ForeheadConfig): boolean {
 
 /** What one seat did in a game; the status and the penalty are derived from it. */
 export interface ForeheadProgress {
-  /** Questions the seat said it asked, at most one a turn: each costs 1 🍅. */
+  /** Questions the seat said it asked, at most one a turn: each costs 1 penalty. */
   readonly askCount: number;
   /** The lap in which the seat guessed its card, or null. */
   readonly solvedLap: number | null;
@@ -138,10 +138,9 @@ export type ForeheadPhase =
   | { readonly kind: 'playing'; readonly match: ForeheadMatch }
   | { readonly kind: 'ended'; readonly result: ForeheadResult };
 
-export const FOREHEAD_PHASES = ['lobby', 'playing', 'ended'] as const;
-export type ForeheadPhaseKind = (typeof FOREHEAD_PHASES)[number];
+export type ForeheadPhaseKind = 'lobby' | 'playing' | 'ended';
 
-/** Room facts shared by the authoritative state and every network view. */
+/** Room facts shared by the authoritative state and local display models. */
 export interface ForeheadRoomBase extends BaseGameState<typeof FOREHEAD_GAME_TYPE> {
   readonly config: ForeheadConfig;
   readonly roster: RosterMap<RoomHumanSeat>;

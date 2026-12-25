@@ -63,7 +63,7 @@
   opacity: 0;
 }
 
-.forehead-solved-piece[data-tone='tomato'] {
+.forehead-solved-piece[data-tone='seal'] {
   background: var(--color-error);
 }
 

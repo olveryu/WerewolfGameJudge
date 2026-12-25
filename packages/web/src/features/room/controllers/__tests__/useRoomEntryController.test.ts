@@ -58,10 +58,13 @@ function readySnapshot(identity: RoomIdentity<'werewolf'>): LinkSnapshot<TestSta
   return readyLinkSnapshot<TestState>(identity, roomSnapshotFor(identity));
 }
 
-function closedSnapshot(identity: RoomIdentity<'werewolf'>): LinkSnapshot<TestState> {
+function closedSnapshot(
+  identity: RoomIdentity<'werewolf'>,
+  reason: 'roomDeleted' | 'protocol',
+): LinkSnapshot<TestState> {
   return {
     epoch: 1,
-    status: { kind: 'closed', reason: 'roomDeleted' },
+    status: { kind: 'closed', reason },
     lastCommand: null,
     pendingDurableCount: 0,
     phase: 'closed',
@@ -145,42 +148,48 @@ describe('useRoomEntryController', () => {
     expect(connect).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the close message and retries only after an explicit retry from a closed link', async () => {
-    const room = createRoom();
-    const identity = { room, userId: 'host-user' };
-    const testLink = createLink();
-    testLink.connect
-      .mockImplementationOnce(async () => {
-        testLink.emit(closedSnapshot(identity));
-        throw new RoomLinkClosedError('roomDeleted');
-      })
-      .mockImplementationOnce(async () => {
-        testLink.emit(readySnapshot(identity));
-      });
-    const { result } = renderHook(() =>
-      useRoomEntryController({
-        room,
-        link: testLink.link,
-        authUserId: 'host-user',
-        onExit: vi.fn(),
-      }),
-    );
+  it.each([
+    ['roomDeleted', '房间已过期关闭'],
+    ['protocol', '版本已更新，请刷新页面'],
+  ] as const)(
+    'shows the %s message and retries only after an explicit retry',
+    async (reason, message) => {
+      const room = createRoom();
+      const identity = { room, userId: 'host-user' };
+      const testLink = createLink();
+      testLink.connect
+        .mockImplementationOnce(async () => {
+          testLink.emit(closedSnapshot(identity, reason));
+          throw new RoomLinkClosedError(reason);
+        })
+        .mockImplementationOnce(async () => {
+          testLink.emit(readySnapshot(identity));
+        });
+      const { result } = renderHook(() =>
+        useRoomEntryController({
+          room,
+          link: testLink.link,
+          authUserId: 'host-user',
+          onExit: vi.fn(),
+        }),
+      );
 
-    await waitFor(() => expect(result.current.showRetryButton).toBe(true));
-    expect(result.current.loadingMessage).toBe('房间已过期关闭');
-    expect(testLink.connect).toHaveBeenCalledTimes(1);
-    expect(mockAddRecentRoom).not.toHaveBeenCalled();
-    // A terminal close is presented from the link status, never as an unexpected error.
-    expect(mockHandleError).not.toHaveBeenCalled();
+      await waitFor(() => expect(result.current.showRetryButton).toBe(true));
+      expect(result.current.loadingMessage).toBe(message);
+      expect(testLink.connect).toHaveBeenCalledTimes(1);
+      expect(mockAddRecentRoom).not.toHaveBeenCalled();
+      // A terminal close is presented from the link status, never as an unexpected error.
+      expect(mockHandleError).not.toHaveBeenCalled();
 
-    act(() => result.current.retry());
+      act(() => result.current.retry());
 
-    await waitFor(() => expect(result.current.isReady).toBe(true));
-    // Retry releases the closed epoch before connecting again.
-    expect(testLink.close).toHaveBeenCalledTimes(1);
-    expect(testLink.connect).toHaveBeenCalledTimes(2);
-    expect(mockAddRecentRoom).toHaveBeenCalledTimes(1);
-  });
+      await waitFor(() => expect(result.current.isReady).toBe(true));
+      // Retry releases the closed epoch before connecting again.
+      expect(testLink.close).toHaveBeenCalledTimes(1);
+      expect(testLink.connect).toHaveBeenCalledTimes(2);
+      expect(mockAddRecentRoom).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('reports an unexpected connect failure through the error pipeline', async () => {
     const testLink = createLink();

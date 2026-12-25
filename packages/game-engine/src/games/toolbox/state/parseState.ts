@@ -56,7 +56,7 @@ export function parseToolboxIdentityConfig(value: unknown, path: string): Toolbo
   );
 }
 
-export function parseToolboxConfig(value: unknown, path: string): ToolboxConfig {
+function parseToolboxConfig(value: unknown, path: string): ToolboxConfig {
   const raw = parseObject(value, path);
   return finishObject(
     raw,
@@ -83,7 +83,7 @@ function parseDie(value: unknown, path: string): ToolboxDie {
   );
 }
 
-export function parseToolboxDiceCup(value: unknown, path: string): ToolboxDiceCup {
+function parseToolboxDiceCup(value: unknown, path: string): ToolboxDiceCup {
   const raw = parseObject(value, path);
   return finishObject(
     raw,

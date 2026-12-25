@@ -3,13 +3,6 @@
  * snap settling are AppDialog.css's; this file draws the surface for each placement and height.
  */
 
-/* A panel sets its width from the viewport (sheetSize.ts); other sheets fill up to the content width. */
-@property --bottom-sheet-width {
-  syntax: '<length-percentage>';
-  inherits: false;
-  initial-value: 100%;
-}
-
 /* Set inline on the content by zag's drawer: how far a snap point below full height sits down. */
 @property --drawer-snap-point-offset-y {
   syntax: '<length>';
@@ -21,17 +14,18 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: var(--bottom-sheet-width);
-  max-width: var(--size-max-content-width);
+  inline-size: 100%;
+  max-inline-size: var(--size-max-content-width);
   border: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
+  background-image: var(--surface-panel-texture);
 }
 
 /* Docked to the bottom edge: rounded only on top, never taller than the full-height sheet. */
 .bottom-sheet[data-placement='bottom'] {
   max-height: var(--size-sheet-full);
   border-bottom: none;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  border-radius: var(--radius-inset) var(--radius-inset) 0 0;
   box-shadow: var(--surface-sheet-shadow);
 }
 
@@ -46,6 +40,18 @@
   padding-block-end: var(--drawer-snap-point-offset-y);
 }
 
+.bottom-sheet[data-placement='bottom'][data-height='page'] {
+  max-height: none;
+  height: 100dvh;
+  border: none;
+  border-radius: 0;
+  background: var(--paper-texture) var(--color-background);
+}
+
+.bottom-sheet[data-height='page'] > .bottom-sheet-page > .bottom-sheet-body {
+  padding-block-start: var(--space-medium);
+}
+
 /* Dragged up past its top, the sheet's surface keeps going instead of showing the page (Ark drawer docs). */
 .bottom-sheet[data-placement='bottom']::after {
   position: absolute;
@@ -58,19 +64,20 @@
 
 /* Lifted off the edge into a card: rounded all round, as tall as its content up to the cap. */
 .bottom-sheet[data-placement='center'] {
+  max-inline-size: var(--sheet-card-limit, var(--size-max-content-width));
   max-height: var(--size-sheet-card-max);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tight) var(--radius-inset);
   box-shadow: var(--surface-card-shadow);
 }
 
 /* A record's detail docked to the inline-end edge at full height, rounded on the side facing the page. */
 .bottom-sheet[data-placement='end'] {
-  width: min(var(--size-side-panel), 100%);
+  inline-size: min(var(--size-side-panel), 100%);
   max-width: none;
   border-block: none;
   border-inline-end: none;
-  border-start-start-radius: var(--radius-card);
-  border-end-start-radius: var(--radius-card);
+  border-start-start-radius: var(--radius-inset);
+  border-end-start-radius: var(--radius-inset);
   box-shadow: var(--surface-card-shadow);
 }
 
@@ -129,22 +136,20 @@
 .bottom-sheet-header {
   display: flex;
   flex-shrink: 0;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-small);
   padding: var(--space-small) var(--space-medium) var(--space-small) var(--space-large);
 }
 
-/* Long content and forms scroll under a divided heading; a short look or pick runs on from it. */
-.bottom-sheet:is([data-height='expandable'], [data-height='full'])
-  > .bottom-sheet-page
-  > .bottom-sheet-header {
-  border-bottom: var(--border-width) solid var(--color-border);
+.bottom-sheet-header:has(.bottom-sheet-description) {
+  align-items: flex-start;
 }
 
-/* A row placed under the heading (a panel's tab bar) draws the divider under itself instead. */
+/* A short sheet needs no divider. A panel with tabs paints it under the tabs instead. */
+.bottom-sheet[data-height='fit'] > .bottom-sheet-page > .bottom-sheet-header,
 .bottom-sheet-page:has(> .bottom-sheet-below-header > * > *) > .bottom-sheet-header {
-  border-bottom: none;
+  --ink-divider-content: none;
 }
 
 .bottom-sheet-below-header {
@@ -153,9 +158,11 @@
 
 .bottom-sheet-heading {
   min-width: 0;
+  flex: 1 1 auto;
 }
 
-.bottom-sheet-title {
+:where(.bottom-sheet-title) {
+  font-family: var(--font-family-print);
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-subtitle);
@@ -163,11 +170,15 @@
   line-height: var(--line-subtitle);
 }
 
+.bottom-sheet-title:only-child {
+  text-box: trim-both cap alphabetic;
+}
+
 .bottom-sheet-description {
   margin: var(--space-micro) 0 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* Under the sheet's own heading row: the children's scrolling column. */
@@ -186,6 +197,11 @@
   padding: 0 var(--space-large) max(var(--space-xlarge), env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* A screen with its own gutters keeps the sheet's scrolling and safe area. */
+.bottom-sheet-body:has(> .panel-page-content) {
+  padding-inline: 0;
 }
 
 .bottom-sheet:is([data-height='expandable'], [data-height='full'])

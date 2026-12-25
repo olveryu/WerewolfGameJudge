@@ -7,6 +7,28 @@
   display: flex;
   flex-direction: column;
 }
+
+.room-stage-step-marks {
+  display: flex;
+  gap: var(--space-tight);
+  padding-block-start: var(--space-small);
+}
+
+.room-stage-step-marks > span {
+  flex: 1;
+  block-size: var(--space-tight);
+  background: var(--color-border);
+  mask: var(--brush-mask);
+}
+
+.room-stage-step-marks > [data-state='past'] {
+  background: var(--color-primary-dark);
+}
+
+.room-stage-step-marks > [data-state='current'] {
+  background: var(--color-seal);
+}
+
 .room-stage-hud[data-embedded] {
   margin: 0;
 }
@@ -193,7 +215,7 @@
 
 .room-stage-chip-detail {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-medium);
   letter-spacing: normal;
 }
@@ -203,8 +225,8 @@
 }
 
 .room-stage-hud-summary .room-stage-chip {
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* An entry chip is the face of its Pressable; the Pressable is the flex item and never shrinks. */
@@ -213,8 +235,8 @@
 }
 
 .room-stage-entry-chip {
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
 }
 
@@ -326,10 +348,10 @@
 }
 
 .room-stage-timer-bar {
+  mask: var(--brush-mask);
   overflow: hidden;
   height: var(--border-width-thick);
   margin: var(--space-tight) 0;
-  border-radius: var(--radius-pill);
   background: var(--color-track-light);
 }
 
@@ -385,9 +407,78 @@
   gap: var(--space-tight);
   margin: 0 0 var(--space-small);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
+}
+
+.room-stage-roster-ledger {
+  display: grid;
+  grid-template-columns: var(--size-avatar-xl) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-small);
+  padding: var(--space-small);
+  background: var(--note-paper);
+}
+
+.room-stage-roster-ledger > svg {
+  grid-row: span 2;
+  width: 100%;
+  height: auto;
+}
+
+.room-stage-roster-marks {
+  display: flex;
+  gap: var(--space-tight);
+}
+
+.room-stage-roster-marks > span {
+  flex: 1;
+  height: var(--space-large);
+  background: var(--color-text-secondary);
+  mask: var(--ink-frame);
+}
+
+.room-stage-roster-marks > span[data-done='true'] {
+  background: var(--color-success-text);
+  mask: var(--brush-mask);
+}
+
+[data-ledger] .room-stage-roster-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9rem, 45%)), 1fr));
+  column-gap: var(--space-small);
+  background: none;
+}
+
+[data-ledger] .room-stage-roster-row {
+  border-block-end: var(--border-width) dashed var(--color-border);
+  border-block-start: 0;
+  gap: var(--space-tight);
+  padding-inline: 0;
+}
+
+[data-ledger] .room-stage-roster-face {
+  width: var(--size-avatar-sm);
+  height: var(--size-avatar-sm);
+}
+
+[data-ledger] .room-stage-roster-who {
+  flex-basis: 3em;
+}
+[data-ledger] .room-stage-roster-seat {
+  min-width: 1.5em;
+  min-height: 1.5em;
+  background: none;
+  border: none;
+  color: var(--color-text);
+}
+[data-ledger] .room-stage-roster-seat[data-self='true'] {
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+}
+[data-ledger] .room-stage-roster-status svg {
+  font-size: var(--font-title);
 }
 
 /* A team section's colour mark before its title. */
@@ -408,20 +499,27 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border-radius: var(--radius-card-nested);
-  background: var(--color-background);
+  border-radius: var(--radius-tight) var(--radius-inset);
+  background: var(--surface-card-texture) var(--color-background);
   list-style: none;
+}
+
+.room-stage-roster-face {
+  display: grid;
+  inline-size: var(--size-avatar-md);
+  block-size: var(--size-avatar-md);
 }
 
 .room-stage-roster-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-small);
   min-height: calc(var(--size-min-touch-target) + var(--space-small));
-  padding: 0 var(--space-small);
+  padding: var(--space-tight) var(--space-small);
 }
 
-.room-stage-roster-row + .room-stage-roster-row {
+.room-stage-roster-body:not([data-ledger]) .room-stage-roster-row + .room-stage-roster-row {
   border-top: var(--border-width) solid var(--color-border-light);
 }
 
@@ -430,9 +528,10 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--size-button-sm);
-  height: var(--size-button-sm);
-  border-radius: var(--radius-round);
+  min-width: var(--size-button-sm);
+  min-height: var(--size-button-sm);
+  border-radius: var(--radius-tight);
+  border: var(--border-width) solid currentColor;
   background: var(--color-primary-a12);
   color: var(--color-primary);
   font-size: var(--font-secondary);
@@ -441,19 +540,18 @@
 
 .room-stage-roster-who {
   display: flex;
-  flex: 1;
+  flex: 1 1 5em;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
 }
 
 .room-stage-roster-name {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .room-stage-roster-tag {
@@ -462,8 +560,8 @@
   border-radius: var(--radius-inset);
   background: var(--color-text-muted-a12);
   color: var(--color-text-secondary);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 
@@ -480,8 +578,8 @@
 .room-stage-roster-status {
   flex-shrink: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
 

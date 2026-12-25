@@ -6,7 +6,11 @@
  * showed is still the current one (`onShown`) and the host closes only the alert a key answered.
  */
 
+import type { ReactNode } from 'react';
+
+import type { ActionDrawing } from '@/components/ActionArt';
 import type { DialogKey } from '@/components/DialogKeys';
+import type { ReadingFacts } from '@/components/ReadingRows';
 
 /**
  * A queued alert's key only answers: its press is synchronous and the alert closes at once. Work
@@ -52,10 +56,13 @@ export type AlertBody =
     };
 
 export interface AlertConfig {
+  readonly detail?: ReactNode;
+  readonly drawing?: ActionDrawing;
   /** Identity of this alert; a replacement alert carries a new generation. */
   readonly generation: number;
   readonly title: string;
   readonly message?: string;
+  readonly facts?: ReadingFacts;
   readonly body: AlertBody;
 }
 
@@ -99,8 +106,13 @@ const OK_KEYS: AlertKeys = {
 };
 
 /** Shows an alert; defaults to a single 确定 key. Dropped while alerts are blocked. */
-export function showAlert(title: string, message?: string, keys?: AlertKeys): void {
-  showAlertWithGeneration(title, message, keys);
+export function showAlert(
+  title: string,
+  message?: string,
+  keys?: AlertKeys,
+  facts?: ReadingFacts,
+): void {
+  showAlertWithGeneration(title, message, keys, facts);
 }
 
 /** Shows an alert and returns its identity for state-scoped dismissal. */
@@ -108,10 +120,21 @@ export function showAlertWithGeneration(
   title: string,
   message?: string,
   keys: AlertKeys = OK_KEYS,
+  facts?: ReadingFacts,
+  drawing?: ActionDrawing,
+  detail?: ReactNode,
 ): number | null {
   if (blocked) return null;
   generation += 1;
-  publish({ generation, title, message, body: { kind: 'keys', keys } });
+  publish({
+    generation,
+    title,
+    message,
+    facts,
+    drawing,
+    detail,
+    body: { kind: 'keys', keys },
+  });
   return generation;
 }
 

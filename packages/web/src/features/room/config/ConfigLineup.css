@@ -1,0 +1,62 @@
+.config-lineup {
+  display: grid;
+  gap: var(--space-small);
+}
+
+.config-lineup-title {
+  margin: 0;
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+}
+
+.config-lineup-roles {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(4.5em, calc(var(--size-avatar-lg) + var(--space-medium)))), 1fr)
+  );
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.config-lineup-roles > li {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.config-lineup-role {
+  position: relative;
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-tight);
+  padding-block: var(--space-small);
+  background: var(--surface-panel-texture), var(--color-surface);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.config-lineup-role::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-primary-a55);
+  mask: var(--ink-frame);
+  pointer-events: none;
+}
+
+.config-lineup-count {
+  color: var(--color-seal);
+}
+
+.config-lineup-tip {
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}

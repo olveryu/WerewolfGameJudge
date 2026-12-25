@@ -32,7 +32,7 @@ let unregisterAssistant: (() => void) | null = null;
 
 function mountWerewolfAssistant(listener: (request: AssistantBridgeAsk) => void): void {
   act(() => {
-    unregisterAssistant = registerAssistantBridge('werewolf', listener);
+    unregisterAssistant = registerAssistantBridge('werewolf', listener, vi.fn());
   });
 }
 
@@ -113,7 +113,7 @@ describe('RoleCardSimple', () => {
     expect(keys.map((key) => key.dataset.variant)).toEqual([
       'stage-secondary',
       'stage-secondary',
-      'primary',
+      'stage-primary',
     ]);
   });
 

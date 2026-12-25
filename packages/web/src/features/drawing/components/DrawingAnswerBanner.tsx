@@ -157,8 +157,8 @@ export function DrawingAnswerBanner({
             <span className="drawing-answer-banner-answer">{answer}</span>
           </div>
           <div className="drawing-answer-banner-meta">
-            <div className="drawing-answer-banner-facts">{facts}</div>
             {thumb}
+            <div className="drawing-answer-banner-facts">{facts}</div>
           </div>
         </>
       ) : (

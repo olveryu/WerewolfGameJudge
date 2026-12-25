@@ -158,7 +158,7 @@ function lobbyState(fillRemainingSeats = true): __GAME_PASCAL__State {
 //#cap identityViewing
 
 function viewingState(): __GAME_PASCAL__State {
-  const state = drive(lobbyState(), { type: '__GAME_ID__.roles.assign' });
+  const state = drive(lobbyState(), { type: '__GAME_ID__.roles.assign', gameSequence: 0 });
   if (state.phase.kind !== 'viewing') throw new Error('expected viewing');
   return state;
 }
@@ -167,19 +167,19 @@ function viewingState(): __GAME_PASCAL__State {
 function startedState(): __GAME_PASCAL__State {
 //#cap identityViewing
   let state = viewingState();
-  state = drive(state, { type: '__GAME_ID__.role.viewed' });
-  state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
+  state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 });
+  state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u1' });
 //#cap botBulkViewing
-  state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed' });
+  state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: state.gameSequence });
 //#end
 //#cap !botBulkViewing
-  state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u2' });
-  state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u3' });
+  state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u2' });
+  state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u3' });
 //#end
-  state = drive(state, { type: '__GAME_ID__.game.begin' });
+  state = drive(state, { type: '__GAME_ID__.game.begin', gameSequence: 1 });
 //#end
 //#cap !identityViewing
-  const state = drive(lobbyState(), { type: '__GAME_ID__.game.begin' });
+  const state = drive(lobbyState(), { type: '__GAME_ID__.game.begin', gameSequence: 0 });
 //#end
   return state;
 }
@@ -354,14 +354,14 @@ describe('__GAME_PASCAL__ host controls', () => {
         .find((entry) => entry.key === HOST_ACTION_KEYS.startGame);
     expect(roomKeyState(getBeginAction())?.kind).toBe('blocked');
 
-    state = drive(state, { type: '__GAME_ID__.role.viewed' });
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u1' });
 //#cap botBulkViewing
-    state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed' });
+    state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: state.gameSequence });
 //#end
 //#cap !botBulkViewing
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u2' });
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u3' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u2' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u3' });
 //#end
     expect(roomKeyState(getBeginAction())?.kind).toBe('ready');
   });
@@ -369,15 +369,15 @@ describe('__GAME_PASCAL__ host controls', () => {
   it('waits on every seat once the host has viewed, then yields to the start key', () => {
     let state = viewingState();
     expect(bottomMessage(state, 'host')).toBeNull();
-    state = drive(state, { type: '__GAME_ID__.role.viewed' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 });
     expect(bottomMessage(state, 'host')).toBe('等待全员查看身份');
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u1' });
 //#cap botBulkViewing
-    state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed' });
+    state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: state.gameSequence });
 //#end
 //#cap !botBulkViewing
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u2' });
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u3' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u2' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u3' });
 //#end
     expect(bottomMessage(state, 'host')).toBeNull();
   });
@@ -390,18 +390,18 @@ describe('__GAME_PASCAL__ host controls', () => {
       const botMark = actions.find((action) => action.key === HOST_ACTION_KEYS.markBotsViewed);
       return { hostLine: bottomMessage(state, 'host'), begin, botMark };
     };
-    let state = drive(viewingState(), { type: '__GAME_ID__.role.viewed' });
+    let state = drive(viewingState(), { type: '__GAME_ID__.role.viewed', gameSequence: 1 });
     const points = [point(state)];
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u1' });
     points.push(point(state));
 //#cap botBulkViewing
-    state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed' });
+    state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: state.gameSequence });
     points.push(point(state));
 //#end
 //#cap !botBulkViewing
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u2' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u2' });
     points.push(point(state));
-    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u3' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u3' });
     points.push(point(state));
 //#end
 //#cap botBulkViewing
@@ -416,7 +416,7 @@ describe('__GAME_PASCAL__ host controls', () => {
   it('marks start pending only after the host has viewed their own identity', () => {
     const viewing = viewingState();
     expect(hostModel(viewing).pendingActionKeys).toEqual([]);
-    const hostViewed = drive(viewing, { type: '__GAME_ID__.role.viewed' });
+    const hostViewed = drive(viewing, { type: '__GAME_ID__.role.viewed', gameSequence: 1 });
     expect(hostModel(hostViewed).pendingActionKeys).toEqual([HOST_ACTION_KEYS.startGame]);
     const begin = hostModel(hostViewed).actions
       .find((action) => action.key === HOST_ACTION_KEYS.startGame);
@@ -434,7 +434,7 @@ describe('__GAME_PASCAL__ host controls', () => {
       { userId: 'u0' },
     );
 //#end
-    unseated = drive(unseated, { type: '__GAME_ID__.roles.assign' });
+    unseated = drive(unseated, { type: '__GAME_ID__.roles.assign', gameSequence: 0 });
     expect(hostModel(unseated).pendingActionKeys).toEqual([HOST_ACTION_KEYS.startGame]);
   });
 //#end
@@ -490,7 +490,7 @@ describe('__GAME_PASCAL__ host controls', () => {
     expect(action.confirmation).toMatchObject({ body: '所有座位已满，将为每位玩家分配身份' });
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
-      '分配角色', { type: '__GAME_ID__.roles.assign' }, { actionKey: HOST_ACTION_KEYS.assignRoles },
+      '分配角色', { type: '__GAME_ID__.roles.assign', gameSequence: 0 }, { actionKey: HOST_ACTION_KEYS.assignRoles },
     );
   });
 //#end
@@ -504,7 +504,7 @@ describe('__GAME_PASCAL__ host controls', () => {
     expect(action.confirmation).toMatchObject({ body: '将开始本局对局' });
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
-      '开始游戏', { type: '__GAME_ID__.game.begin' }, { actionKey: HOST_ACTION_KEYS.startGame },
+      '开始游戏', { type: '__GAME_ID__.game.begin', gameSequence: 0 }, { actionKey: HOST_ACTION_KEYS.startGame },
     );
   });
 //#end
@@ -575,10 +575,10 @@ describe('__GAME_PASCAL__ host controls', () => {
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '标记机器人已查看',
-      { type: '__GAME_ID__.bots.markAllBotsViewed' },
+      { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: state.gameSequence },
       { actionKey: HOST_ACTION_KEYS.markBotsViewed },
     );
-    const marked = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed' });
+    const marked = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: state.gameSequence });
     expect(hostModel(marked).actions.some((entry) => entry.key === 'mark-bots-viewed')).toBe(false);
   });
 //#end
@@ -722,7 +722,7 @@ it('asks, shows and acknowledges a night view in the action zone, then removes t
       submit,
       narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: false },
       commands: testKeyGroup(),
-      hasPendingDurable: false,
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0 },
       resolvePortrait: getRolePortrait,
       progress: step === null ? null : { current: 1, total: 1, label: step.title },
     });
@@ -822,7 +822,7 @@ describe('__GAME_PASCAL__ identity action', () => {
     if (submit === undefined) throw new Error('Expected the first view to acknowledge by submit');
     await act(() => submit.action());
     expect(session.dispatch).toHaveBeenCalledWith(
-      { type: '__GAME_ID__.role.viewed' },
+      { type: '__GAME_ID__.role.viewed', gameSequence: 1 },
 //#cap botsAndTakeover
       expect.objectContaining({ controlledSeat: 2 }),
 //#end
@@ -847,23 +847,23 @@ describe('__GAME_PASCAL__ identity action', () => {
 //#cap !botsAndTakeover
   it('tracks identity viewing on each viewer seat', () => {
 //#end
-    const viewed = drive(viewingState(), { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
+    const viewed = drive(viewingState(), { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u1' });
     const playerButtons = shellModel(viewed, 'seated').playerActions.actions;
     expect(playerButtons.find((button) => button.key === 'view-identity')).toMatchObject({ standing: 'available', slot: { kind: 'identity' } });
 //#cap !botsAndTakeover
     expect(shellModel(viewed, 'host').playerActions.actions.find((button) => button.key === 'view-identity'))
       .toMatchObject({ standing: 'awaited' });
-    const hostViewed = drive(viewed, { type: '__GAME_ID__.role.viewed' });
+    const hostViewed = drive(viewed, { type: '__GAME_ID__.role.viewed', gameSequence: 1 });
     expect(shellModel(hostViewed, 'host').playerActions.actions.find((button) => button.key === 'view-identity'))
       .toMatchObject({ standing: 'available', slot: { kind: 'identity' } });
 //#end
 //#cap botsAndTakeover
 
-    const hostViewed = drive(viewed, { type: '__GAME_ID__.role.viewed' });
+    const hostViewed = drive(viewed, { type: '__GAME_ID__.role.viewed', gameSequence: 1 });
     const botModel = shellModel(hostViewed, 'host', undefined, { controlledSeat: 2 });
     expect(botModel.playerActions.actions.find((button) => button.key === 'view-identity'))
       .toMatchObject({ standing: 'awaited' });
-    const botViewed = drive(hostViewed, { type: '__GAME_ID__.role.viewed' }, { controlledSeat: 2 });
+    const botViewed = drive(hostViewed, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { controlledSeat: 2 });
     const viewedBotModel = shellModel(botViewed, 'host', undefined, { controlledSeat: 2 });
     expect(viewedBotModel.playerActions.actions.find((button) => button.key === 'view-identity'))
       .toMatchObject({ standing: 'available', slot: { kind: 'identity' } });

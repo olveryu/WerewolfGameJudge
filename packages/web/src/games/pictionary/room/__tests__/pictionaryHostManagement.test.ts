@@ -116,7 +116,7 @@ describe('createPictionaryHostManagement task body', () => {
     });
     if (roomKeyState(action).kind !== 'ready') throw new Error('expected an enabled restart');
     expect(action.confirmation).toMatchObject({ tone: 'danger', confirmLabel: '重新开始' });
-    expect(action.confirmation?.body).toContain('不结算完成奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
     pressRoomKey(action);
     expect(restartRound).toHaveBeenCalledOnce();
     expect(restartRound).toHaveBeenCalledWith('restart');
@@ -126,7 +126,7 @@ describe('createPictionaryHostManagement task body', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 3, phase: 'transition' } });
     const action = build(state).model.actions[0];
     assertRoomKeyKind(action, 'ready');
-    expect(action.confirmation?.body).toContain('不结算完成奖励');
+    expect(action.confirmation?.facts).toContainEqual(['结算', '不结算完成奖励。']);
   });
 
   it('blocks game start in a non-full lobby without a remedy action', () => {
@@ -163,6 +163,6 @@ describe('createPictionaryHostManagement task body', () => {
     expect(model.pendingActionKeys).toEqual([]);
     const [restart] = model.actions;
     assertRoomKeyKind(restart, 'ready');
-    expect(restart.confirmation?.body).toContain('本局已结算');
+    expect(restart.confirmation?.facts).toContainEqual(['结算', '本局已结算，奖励不会撤销。']);
   });
 });

@@ -5,7 +5,11 @@
  */
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
-import { type GameBoxArt, gameBoxArt } from '@/features/navigation/model/gameBoxArt';
+import {
+  type GameBoxArt,
+  gameBoxArt,
+  gameGuideCover,
+} from '@/features/navigation/model/gameBoxArt';
 import {
   gameConfigCreatePath,
   gameGuidePath,
@@ -163,16 +167,14 @@ export function gamePickerTierEntryImages(
 }
 
 /**
- * The covers of the guides a tier's guide shelf opens (GameRules shows the game's `artUrl`, not
- * its box): the shelf warms them, as no picture on it is the guide's cover. The create shelves
- * open configurations, which show no images.
+ * The shelf warms guide panoramas, not boxes or square thumbnails. During creation only
+ * the opened box offers a direct link to its guide.
  */
 export function gamePickerGuideCovers(
   purpose: GamePickerPurpose,
   tier: GameHomeTier,
+  selected: GameType | undefined,
 ): readonly string[] {
-  if (purpose === 'create') return [];
-  return gamePickerOptions(purpose, tier).flatMap((option) =>
-    option.artUrl === undefined ? [] : [option.artUrl],
-  );
+  if (purpose === 'create') return selected === undefined ? [] : [gameGuideCover(selected)];
+  return gamePickerOptions(purpose, tier).map((option) => gameGuideCover(option.gameType));
 }

@@ -23,14 +23,15 @@ import { type AnimationEvent, type RefObject, useEffect, useId, useRef, useState
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { InkIcon } from '@/components/InkIcon';
 import { useSubmitKey } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { SegmentedChoice } from '@/components/Tabs';
+import { decodedImage } from '@/platform/assets/preload';
 import { TESTIDS } from '@/testids';
 import { createCorsImage } from '@/utils/corsImage';
 import { assetLog, log } from '@/utils/logger';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
 import type { DescriptionField } from '../../model/DescriptionField';
 import { IdentitySkillBox } from './IdentitySkillBox';
@@ -92,7 +93,7 @@ export type RevealEntry =
 export interface RevealTextDetail {
   readonly kind: 'text';
   readonly label: string;
-  readonly value: string;
+  readonly value: string | readonly string[];
   /** The e2e handle on the value, where a game's page object reads it (the fibking word). */
   readonly valueTestId: string | null;
   readonly emphasis: 'plain' | 'word';
@@ -119,13 +120,13 @@ export type RevealDetail = RevealTextDetail | RevealVariantDetail;
 /**
  * What a glyph card's plate says. `name`: the identity's name. `label`: a fixed word, for names
  * that run past the plate's one line (a toolbox identity's runs to 20 characters); the dialog is
- * still named by the identity, which the left column then writes out.
+ * still named by the identity, which the information area then writes out.
  */
 export type GlyphPlate =
   { readonly kind: 'name' } | { readonly kind: 'label'; readonly text: string };
 
 /**
- * The card face and left column: a role card, a glyph card (an identity with no portrait: a
+ * The card face and its facts: a role card, a glyph card (an identity with no portrait: a
  * fibking public view, a toolbox identity), or the undercover word card (a civilian and the
  * undercover see the same card; the blank knows it is blank). `takeover` is the undercover card's
  * one extra row, shown while the viewer drives a bot's seat.
@@ -134,7 +135,7 @@ export type RevealFace =
   | {
       readonly kind: 'role';
       readonly portrait: RolePortraitImage;
-      /** The left column's rows beside the card, as the game declares them. */
+      /** Facts beside or below the card, as the game declares them. */
       readonly details: readonly RevealDetail[];
       /**
        * The row the plate does not say and the dialog announces (its description): the round's
@@ -176,6 +177,11 @@ export interface IdentityIntroContent {
   readonly role: IdentityRevealRole;
   readonly background: RevealAssetImage;
   readonly face: RevealFace;
+}
+
+/** Public role introductions whose portrait also identifies a configuration card. */
+export interface PortraitIntroContent extends IdentityIntroContent {
+  readonly face: Extract<RevealFace, { kind: 'role' }>;
 }
 
 export interface IdentityRevealDialogProps {
@@ -247,7 +253,7 @@ interface FaceText {
 interface TextRow {
   readonly kind: 'text';
   readonly label: string;
-  readonly value: string;
+  readonly value: string | readonly string[];
   readonly emphasis: 'plain' | 'word' | 'long-word';
   readonly testId: string | null;
 }
@@ -285,7 +291,10 @@ function textRow(detail: RevealTextDetail): TextRow {
     kind: 'text',
     label: detail.label,
     value: detail.value,
-    emphasis: detail.emphasis === 'word' ? wordEmphasis(detail.value) : 'plain',
+    emphasis:
+      detail.emphasis === 'word' && typeof detail.value === 'string'
+        ? wordEmphasis(detail.value)
+        : 'plain',
     testId: detail.valueTestId,
   };
 }
@@ -420,7 +429,7 @@ const CARD_CORNER_TRANSFORMS = [
   `translate(${CARD_VIEW.width} ${CARD_VIEW.height}) scale(-1 -1)`,
 ] as const;
 
-/** The card frame's four corner ornaments (the approved v6 design), ids per instance. */
+/** Four inked corners printed from one stamp, with an id scoped to the card. */
 function IdentityRevealCorners() {
   const corner = `${useId()}-corner`;
   return (
@@ -432,9 +441,9 @@ function IdentityRevealCorners() {
     >
       <defs>
         <symbol id={corner} viewBox="0 0 40 40">
-          <path d="M2 38 V10 Q2 2 10 2 H38" fill="none" stroke="currentColor" strokeWidth={2} />
+          <path d="M3 38 1 3 39 1 32 4 4 5Z" fill="currentColor" />
           <path
-            d="M8 30 V14 Q8 8 14 8 H30"
+            d="M7 32 9 9 32 7M6 17 14 16 16 6"
             fill="none"
             stroke="currentColor"
             strokeWidth={1}
@@ -445,7 +454,7 @@ function IdentityRevealCorners() {
             fill="currentColor"
             transform="translate(1 1) rotate(45 4 4)"
           />
-          <circle cx={16} cy={16} r={2} fill="currentColor" />
+          <path d="M12 21 18 19 21 12 23 18 29 20 22 22 19 29 17 23Z" fill="currentColor" />
         </symbol>
       </defs>
       {CARD_CORNER_TRANSFORMS.map((transform) => (
@@ -620,7 +629,7 @@ function useRevealArtReady(
       images.push({ kind: 'portrait', assetId: portraitId, url: portraitUrl });
     }
     const decodes = images.map((image) => {
-      const probe = createCorsImage(image.url);
+      const probe = decodedImage(image.url) ?? createCorsImage(image.url);
       if (kind !== 'review' && !probe.complete) {
         revealLog.info(kind === 'first' ? '开牌等待图片解码' : '角色介绍等待图片解码', {
           gameType,
@@ -702,6 +711,8 @@ function AcknowledgeKey({
       <Button
         ref={keyRef}
         fullWidth
+        variant="stage-primary"
+        data-brush
         look={submitPress?.look}
         aria-disabled={!enabled}
         onClick={() => {
@@ -736,6 +747,7 @@ function IntroKeys({
         <Button
           ref={keyRef}
           variant="stage-secondary"
+          data-brush
           fullWidth
           onClick={entry.onClose}
           data-testid={TESTIDS.roleIntroCloseButton}
@@ -747,11 +759,12 @@ function IntroKeys({
         <span className="identity-reveal-confirm-key">
           <Button
             variant="stage-secondary"
+            data-brush
             fullWidth
             onClick={onAskAI}
             data-testid={TESTIDS.roleIntroAskAIButton}
           >
-            <IconSparklesOutline aria-hidden />
+            <InkIcon name="spark" />
             AI 攻略
           </Button>
         </span>
@@ -761,6 +774,8 @@ function IntroKeys({
           <DraftFieldset legend="板子角色">
             <Button
               fullWidth
+              variant="stage-primary"
+              data-brush
               onClick={actions.onToggle}
               data-testid={TESTIDS.configRoleBoardAction}
             >
@@ -813,7 +828,15 @@ function infoValue(row: InfoRow, order: number) {
       data-testid={row.testId}
       style={{ '--identity-reveal-order': order }}
     >
-      {row.value}
+      {typeof row.value === 'string' ? (
+        row.value
+      ) : (
+        <span className="reading-tags">
+          {row.value.map((tag) => (
+            <span key={tag}>{tag}</span>
+          ))}
+        </span>
+      )}
     </dd>
   );
 }
@@ -887,53 +910,55 @@ function IdentityRevealScene({
               );
             })}
           </dl>
-          {/* Before the card, so the dealt card leaves over the deck. */}
-          <div className="identity-reveal-deck" aria-hidden>
-            <span className="identity-reveal-back" />
-            <span className="identity-reveal-back" />
-            <span className="identity-reveal-back" />
-          </div>
-          <div className="identity-reveal-card">
-            <div className="identity-reveal-flip">
-              <div className="identity-reveal-front">
-                <div className="identity-reveal-art">
-                  {/* An element, not a CSS background: a CSS url() loads no-cors, and the room
+          <div className="identity-reveal-pile">
+            {/* Before the card, so the dealt card leaves over the deck. */}
+            <div className="identity-reveal-deck" aria-hidden>
+              <span className="identity-reveal-back" />
+              <span className="identity-reveal-back" />
+              <span className="identity-reveal-back" />
+            </div>
+            <div className="identity-reveal-card">
+              <div className="identity-reveal-flip">
+                <div className="identity-reveal-front">
+                  <div className="identity-reveal-art">
+                    {/* An element, not a CSS background: a CSS url() loads no-cors, and the room
                       preload decodes this same asset in CORS mode. */}
-                  <span className="identity-reveal-scenery" aria-hidden>
-                    <img
-                      className="identity-reveal-scenery-image"
-                      crossOrigin="anonymous"
-                      src={background.url}
-                      alt=""
-                    />
-                  </span>
-                  {face.kind === 'role' ? (
-                    <RolePortrait image={face.portrait} size="reveal" />
-                  ) : (
-                    <span className="identity-reveal-glyph" aria-hidden>
-                      {text.glyph}
+                    <span className="identity-reveal-scenery" aria-hidden>
+                      <img
+                        className="identity-reveal-scenery-image"
+                        crossOrigin="anonymous"
+                        src={background.url}
+                        alt=""
+                      />
                     </span>
-                  )}
-                  <span className="identity-reveal-glint" aria-hidden />
+                    {face.kind === 'role' ? (
+                      <RolePortrait image={face.portrait} size="reveal" />
+                    ) : (
+                      <span className="identity-reveal-glyph" aria-hidden>
+                        {text.glyph}
+                      </span>
+                    )}
+                    <span className="identity-reveal-glint" aria-hidden />
+                  </div>
+                  <IdentityRevealCorners />
+                  <AppDialog.Title
+                    className="identity-reveal-plate"
+                    data-face={text.plateFace}
+                    data-testid={text.plateTestId}
+                  >
+                    {text.plateLabel === null ? (
+                      text.plate
+                    ) : (
+                      // The plate's word is seen; the identity's name is what is read.
+                      <>
+                        <span aria-hidden>{text.plate}</span>
+                        <span className="visually-hidden">{text.plateLabel}</span>
+                      </>
+                    )}
+                  </AppDialog.Title>
                 </div>
-                <IdentityRevealCorners />
-                <AppDialog.Title
-                  className="identity-reveal-plate"
-                  data-face={text.plateFace}
-                  data-testid={text.plateTestId}
-                >
-                  {text.plateLabel === null ? (
-                    text.plate
-                  ) : (
-                    // The plate's word is seen; the identity's name is what is read.
-                    <>
-                      <span aria-hidden>{text.plate}</span>
-                      <span className="visually-hidden">{text.plateLabel}</span>
-                    </>
-                  )}
-                </AppDialog.Title>
+                <div className="identity-reveal-back" aria-hidden />
               </div>
-              <div className="identity-reveal-back" aria-hidden />
             </div>
           </div>
         </div>

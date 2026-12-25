@@ -1,8 +1,10 @@
 import {
   type GameState,
   GameStatus,
+  getPresetBoard,
   getWerewolfViewModel,
   PRESET_TEMPLATES,
+  projectWerewolfStateForUser,
   type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
 
@@ -14,8 +16,8 @@ import { createSheriffElectionViewModel } from '@/games/werewolf/room/day/sherif
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { assertRoomKeyKind, pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
 
+import { createWerewolfBoardInfoSections } from '../../boardRoles';
 import {
-  createWerewolfBoardInfoSections,
   createWerewolfPlayerActions,
   createWerewolfSeatDataSource,
   createWerewolfStepActionList,
@@ -85,7 +87,7 @@ describe('Werewolf seat data source', () => {
   it('marks the real wolf pack and a controlled seat without exposing it to a villager', () => {
     const wolfView = getWerewolfViewModel(activeNight, { seat: 4, isHost: false });
     const source = createWerewolfSeatDataSource({
-      state: activeNight,
+      state: projectWerewolfStateForUser(activeNight, activeNight.hostUserId),
       viewModel: wolfView,
       controlledSeat: 2,
       sheriffElectionView: null,
@@ -100,7 +102,7 @@ describe('Werewolf seat data source', () => {
 
     const villagerView = getWerewolfViewModel(activeNight, { seat: 0, isHost: true });
     const villagerSource = createWerewolfSeatDataSource({
-      state: activeNight,
+      state: projectWerewolfStateForUser(activeNight, activeNight.hostUserId),
       viewModel: villagerView,
       controlledSeat: null,
       sheriffElectionView: null,
@@ -112,7 +114,7 @@ describe('Werewolf seat data source', () => {
   it('renders selected and available seats from the shared selection state', () => {
     const viewModel = getWerewolfViewModel(activeNight, { seat: 4, isHost: false });
     const source = createWerewolfSeatDataSource({
-      state: activeNight,
+      state: projectWerewolfStateForUser(activeNight, activeNight.hostUserId),
       viewModel,
       controlledSeat: null,
       sheriffElectionView: null,
@@ -145,7 +147,7 @@ describe('Werewolf seat data source', () => {
     const state = game.getGameState();
     const packView = getWerewolfViewModel(state, { seat: 4, isHost: false });
     const packSource = createWerewolfSeatDataSource({
-      state,
+      state: projectWerewolfStateForUser(state, state.hostUserId),
       viewModel: packView,
       controlledSeat: null,
       sheriffElectionView: null,
@@ -155,7 +157,7 @@ describe('Werewolf seat data source', () => {
 
     const villagerView = getWerewolfViewModel(state, { seat: 0, isHost: true });
     const villagerSource = createWerewolfSeatDataSource({
-      state,
+      state: projectWerewolfStateForUser(state, state.hostUserId),
       viewModel: villagerView,
       controlledSeat: null,
       sheriffElectionView: null,
@@ -176,13 +178,17 @@ describe('Werewolf seat data source', () => {
     const state = { ...activeNight, status };
     const viewModel = getWerewolfViewModel(state, { seat: 0, isHost: true });
     const source = createWerewolfSeatDataSource({
-      state,
+      state: projectWerewolfStateForUser(state, state.hostUserId),
       viewModel,
       controlledSeat: null,
       sheriffElectionView: null,
       revision: 1,
     });
     expect(source.getSeat(0)).toMatchObject({ showLevel, decorationsEnabled });
+    expect(source.getSeat(0).isHost).toBe(
+      status === GameStatus.Unseated || status === GameStatus.Seated,
+    );
+    expect(source.getSeat(1).isHost).toBe(false);
   });
 });
 
@@ -327,17 +333,48 @@ function personalViewList(
 }
 
 describe('Werewolf room progress and board information', () => {
+  it('keeps the printed roster after dealing, without reordering custom boards', () => {
+    const { roles } = getPresetBoard('吹笛者');
+    expect(createWerewolfBoardInfoSections(roles.toReversed())).toEqual(
+      createWerewolfBoardInfoSections(roles),
+    );
+    const custom = createWerewolfBoardInfoSections(['hunter', 'witch', 'seer', 'wolf']);
+    expect(custom[1].items.map((item) => item.roleId)).toEqual(['hunter', 'witch', 'seer']);
+  });
+
+  it('lists the counted villagers before the special role on a four-faction board', () => {
+    const sections = createWerewolfBoardInfoSections([
+      'piper',
+      'villager',
+      'seer',
+      'wolf',
+      'villager',
+    ]);
+    expect(
+      sections.map(({ items }) => items.map(({ displayName, count }) => [displayName, count])),
+    ).toEqual([[['狼人', 1]], [['预言家', 1]], [['平民', 2]], [['吹笛者', 1]]]);
+  });
+
   it('derives the active night progress from the real plan', () => {
-    const progress = deriveWerewolfBottomProgress(activeNight);
+    const progress = deriveWerewolfBottomProgress(
+      projectWerewolfStateForUser(activeNight, activeNight.hostUserId),
+    );
     expect(progress?.label).toBe('狼人');
-    expect(deriveWerewolfBottomProgress({ ...activeNight, status: GameStatus.Day })).toBeNull();
+    expect(
+      deriveWerewolfBottomProgress(
+        projectWerewolfStateForUser(
+          { ...activeNight, status: GameStatus.Day },
+          activeNight.hostUserId,
+        ),
+      ),
+    ).toBeNull();
   });
 
   it('groups board roles and counts the seated players', () => {
     const sections = createWerewolfBoardInfoSections(activeNight.templateRoles);
-    expect(sections.map((section) => section.title)).toEqual(['狼人', '神职', '特殊', '村民']);
+    expect(sections.map((section) => section.title)).toEqual(['狼人', '神职', '村民', '特殊']);
     expect(sections[0]?.items).toEqual([{ roleId: 'wolf', displayName: '狼人', count: 4 }]);
-    expect(sections[3]?.items).toEqual([{ roleId: 'villager', displayName: '村民', count: 4 }]);
+    expect(sections[2]?.items).toEqual([{ roleId: 'villager', displayName: '平民', count: 4 }]);
     expect(
       deriveWerewolfSeatCounts(
         activeNight,
@@ -350,7 +387,7 @@ describe('Werewolf room progress and board information', () => {
     const viewModel = getWerewolfViewModel(activeNight, { seat: 4, isHost: false });
     const actions = actionsFor(activeNight, 4, false, { isAudioPlaying: true });
     const playerActions = createWerewolfPlayerActions({
-      state: activeNight,
+      state: projectWerewolfStateForUser(activeNight, activeNight.hostUserId),
       viewModel,
       isHost: false,
       isAudioPlaying: true,
@@ -392,7 +429,11 @@ function maskedManElectionDayZone(isWounded: boolean) {
     throw new Error(`[FAIL-FAST] The masked man day is ${state.status}, not on registration`);
   }
   const viewModel = getWerewolfViewModel(state, { seat: 0, isHost: true });
-  const view = createSheriffElectionViewModel({ gameState: state, effectiveSeat: 0, isHost: true });
+  const view = createSheriffElectionViewModel({
+    gameState: projectWerewolfStateForUser(state, state.hostUserId),
+    effectiveSeat: 0,
+    isHost: true,
+  });
   if (view === null) throw new Error('[FAIL-FAST] The masked man day has no election');
   const election: SheriffElectionPanelModel = {
     view,
@@ -406,7 +447,7 @@ function maskedManElectionDayZone(isWounded: boolean) {
     endBySelfDestruct: vi.fn(async () => undefined),
   };
   const playerActions = createWerewolfPlayerActions({
-    state,
+    state: projectWerewolfStateForUser(state, state.hostUserId),
     viewModel,
     isHost: true,
     isAudioPlaying: false,

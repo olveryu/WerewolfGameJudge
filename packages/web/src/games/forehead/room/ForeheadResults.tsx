@@ -7,6 +7,7 @@ import type {
 } from '@game-judge/game-engine/games/forehead/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
+import { ActionArt } from '@/components/ActionArt';
 import { Badge } from '@/components/Badge';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
@@ -22,7 +23,6 @@ import {
   toForeheadResultModel,
 } from '@/games/forehead/model/foreheadResult';
 import { TESTIDS } from '@/testids';
-import IconTrophy from '~icons/ion/trophy';
 
 /** From the frozen row: a player who left the room has no live seat to read. */
 function toAvatar(row: ForeheadResultRow): RoomRankingAvatar {
@@ -94,11 +94,11 @@ export function ForeheadResults({
     avatar: toAvatar(seat.row),
     ...(seat.row.isRemoved ? { tag: '已退出' } : {}),
     detail: `${seat.cardName} · ${describeForeheadCost(seat.row)}`,
-    value: `${seat.penalty} 🍅`,
+    value: `${seat.penalty} 枚罚签`,
   }));
   return (
     <section className="forehead-result" data-testid={TESTIDS.foreheadResult}>
-      <RoomTaskHeading icon={<IconTrophy />} title="本局结束" />
+      <RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />
       <NestedHeadings>
         <ul className="forehead-champions" role="list" aria-label="冠军">
           {champions.map((seat) => (
@@ -117,7 +117,7 @@ export function ForeheadResults({
           </section>
         )}
       </NestedHeadings>
-      <p className="forehead-result-note">
+      <p className="ink-aside">
         {isTest
           ? '测试局，不计战绩和奖励'
           : `在本局猜过牌的注册玩家获得 ${GAME_COMPLETION_REWARDS.forehead.xpEarned} XP 和 ${GAME_PACK_REWARD_TEXT}`}

@@ -76,7 +76,10 @@ export function currentPhase(current: SecrethitlerTestGame): SecrethitlerPhase {
 }
 
 export function assignAndViewAll(current: SecrethitlerTestGame): void {
-  current.send({ type: 'secrethitler.roles.assign' });
+  current.send({
+    type: 'secrethitler.roles.assign',
+    gameSequence: current.session.state.gameSequence,
+  });
   for (let seat = 0; seat < current.session.state.config.numberOfPlayers; seat += 1) {
     if (isBotSeat(current.session.state.roster, seat)) {
       current.send(
@@ -103,7 +106,10 @@ export function acknowledgeAudio(current: SecrethitlerTestGame): void {
 
 export function enterElection(current: SecrethitlerTestGame): void {
   assignAndViewAll(current);
-  current.send({ type: 'secrethitler.game.begin' });
+  current.send({
+    type: 'secrethitler.game.begin',
+    gameSequence: current.session.state.gameSequence,
+  });
   finishNight(current);
 }
 

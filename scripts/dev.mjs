@@ -105,7 +105,7 @@ async function main() {
     [
       {
         name: 'worker',
-        command: `pnpm --filter @game-judge/api-worker run dev --port ${port} --ip ${workerHost} --inspector-port ${inspectorPort}`,
+        command: `pnpm --filter @game-judge/api-worker run dev --port ${port} --ip ${workerHost} --inspector-port ${inspectorPort} --no-infer-origin-from-routes`,
       },
       {
         name: 'web',

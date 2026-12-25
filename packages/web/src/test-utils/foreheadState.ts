@@ -1,7 +1,7 @@
 /**
  * 猜猜我是谁 games played through the real engine for client tests and the offline preview. Turns
  * are always played by whichever seat acts. A turn is two answers, 问 and then 猜; a fixture's turn
- * asks its question unless told otherwise, so it costs one 🍅 before the guess.
+ * asks its question unless told otherwise, so it costs 1 penalty before the guess.
  */
 
 import {
@@ -217,8 +217,8 @@ export function removeForeheadTestSeat(state: ForeheadState, seat: number): Fore
 /**
  * Plays a fresh game to its end: seat 0 guesses right in its first turn, seat 1 in its third, the
  * last seat misses once and then solves, and the host removes every other seat as its turn comes.
- * Everyone asks every turn, so whoever starts, four seats collect 1, 3 and 3 🍅 and rank 1, 2, 2,
- * with one seat out of the ranking.
+ * Everyone asks every turn, so whoever starts, four seats collect penalties of 1, 3 and 3 and rank
+ * 1, 2, 2, with one seat out of the ranking.
  */
 export function endForeheadTestGame(playing: ForeheadState): ForeheadState {
   const lastSeat = matchOf(playing).players.length - 1;

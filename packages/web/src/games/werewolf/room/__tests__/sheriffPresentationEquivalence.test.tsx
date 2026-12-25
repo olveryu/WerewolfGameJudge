@@ -34,6 +34,7 @@ import {
 } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { createSheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
+import { werewolfSeatView } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
 
 /** Ten seats: 1号 wolf, the rest villagers. */
@@ -82,7 +83,7 @@ function makeLocalState(
 
 function presentationOf(state: GameState) {
   const view = createSheriffElectionViewModel({
-    gameState: state,
+    gameState: werewolfSeatView(state, 0),
     effectiveSeat: 0,
     isHost: false,
   });
@@ -104,6 +105,7 @@ const SCENARIOS: {
     name: 'registration',
     election: {
       phase: 'registration',
+      decisionSerial: 1,
       registeredSeats: [1, 2],
       withdrawnSeats: [],
       completedRounds: [],
@@ -113,6 +115,7 @@ const SCENARIOS: {
     name: 'candidate speech with a withdrawal',
     election: {
       phase: 'candidateSpeech',
+      decisionSerial: 2,
       registeredSeats: [2, 5, 9],
       withdrawnSeats: [9],
       // No closed round exists yet at this phase in a real election: the
@@ -128,6 +131,7 @@ const SCENARIOS: {
     name: 'open first vote',
     election: {
       phase: 'firstVote',
+      decisionSerial: 3,
       registeredSeats: [2, 5],
       withdrawnSeats: [],
       completedRounds: [],
@@ -140,6 +144,7 @@ const SCENARIOS: {
     name: 'runoff speech',
     election: {
       phase: 'runoffSpeech',
+      decisionSerial: 5,
       registeredSeats: [2, 5, 9],
       withdrawnSeats: [9],
       completedRounds: [FIRST_ROUND],
@@ -152,6 +157,7 @@ const SCENARIOS: {
     name: 'completed election, first-round win',
     election: {
       phase: 'completed',
+      decisionSerial: 8,
       registeredSeats: [2, 5],
       withdrawnSeats: [],
       completedRounds: [FIRST_ROUND],
@@ -162,6 +168,7 @@ const SCENARIOS: {
     name: 'completed election, runoff win',
     election: {
       phase: 'completed',
+      decisionSerial: 8,
       registeredSeats: [2, 5],
       withdrawnSeats: [],
       completedRounds: [FIRST_ROUND, RUNOFF_ROUND],
@@ -172,6 +179,7 @@ const SCENARIOS: {
     name: 'completed election, no sheriff',
     election: {
       phase: 'completed',
+      decisionSerial: 8,
       registeredSeats: [2, 5],
       withdrawnSeats: [],
       completedRounds: [FIRST_ROUND],
@@ -190,6 +198,7 @@ describe('sheriff presentation equivalence', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND, RUNOFF_ROUND],
@@ -197,7 +206,7 @@ describe('sheriff presentation equivalence', () => {
       { kind: 'elected', sheriffSeat: 2 },
     );
     const view = createSheriffElectionViewModel({
-      gameState: state,
+      gameState: werewolfSeatView(state, 0),
       effectiveSeat: 0,
       isHost: false,
     });
@@ -231,6 +240,7 @@ describe('sheriff presentation equivalence', () => {
     // Review: the same election, the [当选] tag sits in the runoff step
     // only, and the result step names the same sheriff.
     const document = toWerewolfReviewDocument({
+      nameForSeat: () => null,
       review: getWerewolfNightReview(state),
       roomCode: '1234',
       gameSequence: state.gameSequence,
@@ -261,6 +271,7 @@ describe('sheriff presentation equivalence', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND],
@@ -271,6 +282,7 @@ describe('sheriff presentation equivalence', () => {
     const mutated = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND],
@@ -299,6 +311,7 @@ describe('sheriff presentation equivalence', () => {
     const state = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [FIRST_ROUND, RUNOFF_ROUND],
@@ -313,6 +326,7 @@ describe('sheriff presentation equivalence', () => {
     const reordered = makeLocalState(
       {
         phase: 'completed',
+        decisionSerial: 8,
         registeredSeats: [2, 5],
         withdrawnSeats: [],
         completedRounds: [RUNOFF_ROUND, FIRST_ROUND],

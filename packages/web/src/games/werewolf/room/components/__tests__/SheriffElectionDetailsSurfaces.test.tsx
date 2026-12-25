@@ -2,11 +2,16 @@
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { SheriffElectionDialog } from '@/games/werewolf/room/components/SheriffElectionDetailsSurfaces';
+import {
+  SheriffElectionDialog,
+  SheriffElectionResultDialog,
+} from '@/games/werewolf/room/components/SheriffElectionDetailsSurfaces';
 import { buildSheriffElectionBoardStatus } from '@/games/werewolf/room/day/sheriffElectionBoardStatus';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
 import { TESTIDS } from '@/testids';
+
+import { createModel } from './sheriffElectionModel';
 
 const model: SheriffElectionPanelModel = {
   view: {
@@ -39,6 +44,29 @@ const model: SheriffElectionPanelModel = {
 };
 
 describe('sheriff-election details', () => {
+  it('announces the next speech only for an intermediate result', () => {
+    const phaseDescription = '首轮平票，接下来进行平票发言';
+    const tie = createModel({
+      phase: 'result',
+      phaseDescription,
+      candidateRecords: {
+        registeredSeats: [1, 2],
+        withdrawnSeats: [],
+        activeCandidateSeats: [1, 2],
+      },
+    });
+    const { rerender } = render(<SheriffElectionResultDialog model={tie} remainingSeconds={3} />);
+    expect(screen.getByText(phaseDescription)).toBeVisible();
+
+    const elected = createModel({
+      ...tie.view,
+      finalResult: { kind: 'elected', sheriffSeat: 1 },
+    });
+    rerender(<SheriffElectionResultDialog model={elected} remainingSeconds={3} />);
+    expect(screen.queryByText(phaseDescription)).toBeNull();
+    expect(screen.getByText('2号 · 当选警长')).toBeVisible();
+  });
+
   it('shows a compact privacy-safe HUD without a details control', () => {
     render(<BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false)} />);
 

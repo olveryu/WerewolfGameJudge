@@ -20,6 +20,7 @@ export const TESTIDS = {
   decryptoTeam: (team: string) => `decrypto-team-${team}`,
   decryptoTeamMember: (seat: number) => `decrypto-team-member-${seat}`,
   decryptoEncryptorSelect: (team: string) => `decrypto-encryptor-select-${team}`,
+  decryptoEncryptorName: (seat: number) => `decrypto-encryptor-name-${seat}`,
   decryptoNumberOption: (number: number) => `decrypto-number-option-${number}`,
   decryptoRevealedAnswer: (team: string, kind: string) => `decrypto-revealed-${team}-${kind}`,
   decryptoConfirmTeams: 'decrypto-confirm-teams',
@@ -49,6 +50,12 @@ export const TESTIDS = {
   spotmatchSymbol: (symbolId: number) => `spotmatch-symbol-${symbolId}`,
   spotmatchResult: 'spotmatch-result',
   toolboxIdentitySelect: 'toolbox-identity-select',
+  toolboxOpenDice: 'toolbox-open-dice',
+  toolboxRoll: 'toolbox-roll',
+  toolboxCup: 'toolbox-cup',
+  toolboxDie: 'toolbox-die',
+  toolboxHand: 'toolbox-hand',
+  toolboxEndIdentity: 'toolbox-end-identity',
   toolboxIdentityNameField: 'toolbox-identity-name-field',
   toolboxIdentityAddButton: 'toolbox-identity-add-button',
   toolboxDiceCount: 'toolbox-dice-count',
@@ -92,6 +99,7 @@ export const TESTIDS = {
   gamePickerEntryBox: (tier: string) => `game-picker-entry-box-${tier}`,
   gamePickerTierPage: (tier: string) => `game-picker-tier-page-${tier}`,
   gameModePickerOption: (gameType: string) => `game-mode-picker-option-${gameType}`,
+  gamePickerSelect: 'game-picker-select',
 
   // User bar / login (HomeScreen)
   homeUserName: 'home-user-name',
@@ -108,6 +116,7 @@ export const TESTIDS = {
   settingsBackButton: 'settings-back-button',
   settingsSeatDecorationsSwitch: 'settings-seat-decorations-switch',
   settingsBindEmailButton: 'settings-bind-email-button',
+  settingsStatsEntry: 'settings-stats-entry',
   settingsStatsCard: 'settings-stats-card',
   settingsStatsGameSelect: 'settings-stats-game-select',
   matchHistoryTab: 'match-history-tab',
@@ -131,7 +140,7 @@ export const TESTIDS = {
   shardExchangeScreen: 'shard-exchange-screen',
   /** The shard page's item grid, drawn once the product UI loads. */
   shardExchangeGrid: 'shard-exchange-grid',
-  /** The rarity drop-down (RarityFilterBar) of the appearance, unlocks and shard pages. */
+  /** The shared rarity drop-down of the appearance, unlocks and shard pages. */
   raritySelect: 'rarity-select',
 
   configScreenRoot: 'config-screen-root',
@@ -220,6 +229,8 @@ export const TESTIDS = {
   /** The title of the question or notice the zone presents in place (absent while it shows keys). */
   roomActionZonePromptTitle: 'room-action-zone-prompt-title',
   roomActionZonePromptMessage: 'room-action-zone-prompt-message',
+  promptFacts: 'prompt-facts',
+  recognitionSeat: 'recognition-seat',
   roomMenuButton: 'room-menu-button',
   roomMenuSheet: 'room-menu-sheet',
   roomMenuSheetBody: 'room-menu-sheet-body',
@@ -506,6 +517,7 @@ export const TESTIDS = {
   foreheadScroll: 'forehead-scroll',
   foreheadCard: (cardId: string) => `forehead-card-${cardId}`,
   foreheadPlayer: (seat: number) => `forehead-player-${seat}`,
+  foreheadIdentity: 'forehead-identity',
   foreheadShowIdentities: 'forehead-show-identities',
   foreheadIdentitiesSheet: 'forehead-identities-sheet',
   foreheadRestoreMarks: 'forehead-restore-marks',
@@ -518,6 +530,7 @@ export const TESTIDS = {
   foreheadGuess: 'forehead-guess',
   foreheadOwnCard: 'forehead-own-card',
   foreheadSolvedDialog: 'forehead-solved-dialog',
+  foreheadSolvedClose: 'forehead-solved-close',
   foreheadResult: 'forehead-result',
   foreheadChampion: (seat: number) => `forehead-champion-${seat}`,
   foreheadUnranked: (seat: number) => `forehead-unranked-${seat}`,
@@ -560,6 +573,10 @@ export const TESTIDS = {
   drawbluffWaitingFrame: 'drawbluff-waiting-frame',
   drawbluffWaitingCard: 'drawbluff-waiting-card',
   drawbluffWordSelectTask: 'drawbluff-word-select-task',
+  drawbluffWordChoice: (index: number) => `drawbluff-word-choice-${index}`,
+  drawbluffDrawingSubmit: 'drawbluff-drawing-submit',
+  drawbluffVoteSubmit: 'drawbluff-vote-submit',
+  drawbluffNext: 'drawbluff-next',
   drawbluffViewerNotice: 'drawbluff-viewer-notice',
   drawbluffDrawingTask: 'drawbluff-drawing-task',
   drawbluffAnswerTask: 'drawbluff-answer-task',
@@ -584,6 +601,8 @@ export const TESTIDS = {
   drawGuessRoundPicture: 'drawguess-round-picture',
   drawGuessGuessPeek: 'drawguess-guess-peek',
   drawingReactionChips: 'drawing-reaction-chips',
+  drawingReactionChoice: (kind: string) => `drawing-reaction-${kind}`,
+  drawingReactionAnnouncement: 'drawing-reaction-announcement',
   drawGuessGuessLogSheet: 'drawguess-guess-log-sheet',
   drawGuessWordChoice: (index: number) => `drawguess-word-choice-${index}`,
   drawGuessWordSelectTitle: 'drawguess-word-select-title',
@@ -621,6 +640,7 @@ export const TESTIDS = {
   roomReviewImage: 'room-review-image',
   roomReviewStagePage: (pageKey: string) => `room-review-stage-page-${pageKey}`,
   roomReviewRosterRow: (seat: number) => `room-review-roster-row-${seat}`,
+  roomReviewTransfer: (from: number, to: number) => `room-review-transfer-${from}-${to}`,
 
   // Music settings page
   musicSettingsBack: 'music-settings-back',
@@ -675,7 +695,12 @@ export const TESTIDS = {
   /** The room title (房间 + code): masked by the visual gate, the code is random. */
   roomHeaderTitle: 'room-header-title',
   adminLoginScreen: 'admin-login-screen',
-  /** The admin rooms directory: a row's diagnose key, and the look-up of a code no longer listed. */
+  /**
+   * The admin rooms directory: a row's code key (expands its participants) and that details row,
+   * a row's diagnose key, and the look-up of a code no longer listed.
+   */
+  adminRoomToggle: (code: string) => `admin-room-toggle-${code}`,
+  adminRoomDetail: (code: string) => `admin-room-detail-${code}`,
   adminRoomDiagnose: (code: string) => `admin-room-diagnose-${code}`,
   adminRoomLookupCode: 'admin-room-lookup-code',
   adminRoomLookupSubmit: 'admin-room-lookup-submit',
@@ -706,6 +731,8 @@ export const TESTIDS = {
   gachaPackReveal: 'gacha-pack-reveal',
   /** The summary after a run of two or more packs. */
   gachaPackSummary: 'gacha-pack-summary',
+  gachaResults: 'gacha-results',
+  gachaActions: 'gacha-actions',
   /** The card-pack page, and its empty state when the chosen pool has no packs. */
   gachaScreen: 'gacha-screen',
   gachaEmpty: 'gacha-empty',

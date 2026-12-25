@@ -96,7 +96,7 @@ export function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: n
         .filter((seat) => isAvalonEvilRole(session.state.roles[seat]!));
     },
     startGame() {
-      send({ type: 'avalon.roles.assign' });
+      send({ type: 'avalon.roles.assign', gameSequence: session.state.gameSequence });
       // 身份查看协议：真人各自查看角色，机器人由房主标记已查看，
       // 否则房主的开始命令不放行。按当前状态的人数扫全部座位
       // （config 中途改人数后新入座的真人也要查看）。
@@ -113,9 +113,13 @@ export function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: n
         { length: session.state.config.numberOfPlayers },
         (_, seat) => seat,
       ).some((seat) => isBotSeat(session.state.roster, seat));
-      if (hasBotSeat) send({ type: 'avalon.bots.markAllBotsViewed' }, 'host');
+      if (hasBotSeat)
+        send(
+          { type: 'avalon.bots.markAllBotsViewed', gameSequence: session.state.gameSequence },
+          'host',
+        );
       // 三段式：全员查看齐后房主开始游戏，才进夜晚并排开局播报。
-      send({ type: 'avalon.game.begin' });
+      send({ type: 'avalon.game.begin', gameSequence: session.state.gameSequence });
       // 开局播报由房主 ack（测试模拟房主已播完）。
       if (session.state.isAudioPlaying) send(currentAck(), 'host');
     },

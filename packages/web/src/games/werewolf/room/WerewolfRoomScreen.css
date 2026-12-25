@@ -1,14 +1,430 @@
+.werewolf-dawn-scene {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(
+    to right,
+    transparent 3%,
+    var(--color-primary-a12) 39%,
+    var(--boot-splash-ink-muted) 91%
+  );
+}
+
+.room-shell[data-game='werewolf'] .room-status-gesture {
+  flex: none;
+  inline-size: var(--size-button-sm);
+  block-size: auto;
+  margin-inline-start: var(--space-small);
+  color: var(--boot-splash-ink);
+}
+
+.werewolf-board-cover,
+.room-shell[data-game='werewolf'] .room-status-scene[data-light='night'] {
+  background: var(--night-forest);
+  color: var(--boot-splash-ink);
+}
+
+.werewolf-board-cover {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--space-small);
+  padding: var(--space-medium);
+  text-align: start;
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+}
+
+.werewolf-board-cover strong {
+  letter-spacing: 0.03em;
+}
+
+.werewolf-board-cover small {
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  color: var(--night-forest-accent);
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene[data-light='night'] .room-status-scenery {
+  object-position: center 45%;
+  opacity: 1;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--color-primary-a12) 39%,
+    var(--boot-splash-ink-muted)
+  );
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene:has(.room-night-step) {
+  --night-caption: var(--font-secondary);
+  --night-label-weight: var(--weight-medium);
+  min-block-size: calc(var(--size-avatar-lg) + var(--space-medium));
+  padding-inline: var(--space-medium);
+  background: linear-gradient(
+    90deg,
+    var(--night-forest) 2%,
+    color-mix(in srgb, var(--night-forest), var(--boot-splash-ink) 3%) 39%,
+    var(--night-forest)
+  );
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene:has(.room-night-step) .room-status-scenery {
+  mask-image: linear-gradient(
+    to right,
+    transparent 2%,
+    var(--color-primary-a10) 39%,
+    var(--color-text) 126%
+  );
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene:has(.room-night-step) .room-compact-status {
+  padding: var(--space-seat-grid) var(--space-tight) var(--space-small) var(--space-seat-grid);
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene[data-light='dawn'] .room-status-emblem {
+  margin-inline-end: var(--space-small);
+}
+
+.room-shell[data-game='werewolf']
+  .room-status-scene[data-light='dawn']:not([data-heading-emblem]):not(:has(.room-status-emblem))
+  .room-compact-status {
+  padding: var(--space-small) var(--space-medium);
+}
+
+.room-shell[data-game='werewolf']
+  .room-status-scene[data-light='dawn']:has(.room-status-emblem):not(
+    :has(.room-compact-status-message)
+  ) {
+  padding-block: 0;
+}
+
+.room-shell[data-game='werewolf']
+  .room-status-scene[data-light='night']:not(:has(.room-night-step))
+  .room-status-gesture {
+  display: none;
+}
+
+.room-shell[data-game='werewolf']
+  .room-status-scene[data-light='night']:not(:has(.room-night-step))
+  .room-compact-status {
+  min-block-size: calc(
+    var(--size-avatar-lg) + var(--space-large) + var(--space-tight) + var(--space-micro)
+  );
+  padding: var(--space-medium);
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene[data-light='dawn'] .room-compact-status {
+  padding-block: calc(var(--space-tight) + var(--space-micro));
+}
+
+.room-shell[data-game='werewolf']:has(> :is([data-phase='Assigned'], [data-phase='Ready']))
+  .room-status-scene[data-light='night']
+  .room-status-scenery {
+  object-position: center 43%;
+  mask-image: linear-gradient(
+    to right,
+    transparent 3%,
+    var(--color-primary-a12) 39%,
+    var(--boot-splash-ink-muted) 91%
+  );
+}
+
+.room-shell[data-game='werewolf']:has(> :is([data-phase='Assigned'], [data-phase='Ready']))
+  .room-status-scene[data-light='night']
+  .room-compact-status {
+  display: grid;
+  align-content: center;
+  gap: var(--space-tight);
+  padding: var(--space-seat-grid) var(--space-medium);
+}
+
+.room-shell[data-game='werewolf']:has(> :is([data-phase='Assigned'], [data-phase='Ready']))
+  .room-status-scene
+  .room-compact-status-context {
+  color: var(--night-forest-accent);
+  font-weight: var(--weight-normal);
+  text-shadow: none;
+}
+
+.room-shell[data-game='werewolf']:has(> :is([data-phase='Assigned'], [data-phase='Ready']))
+  .room-status-scene
+  .room-compact-status-message {
+  margin: 0;
+  color: var(--night-forest-paper);
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+  text-shadow: none;
+}
+
+.room-shell[data-game='werewolf'] .room-night-step {
+  padding-inline-end: 0;
+  gap: var(--space-tight);
+  text-wrap: balance;
+  font-size: var(--font-secondary);
+  font-weight: var(--night-label-weight);
+  line-height: normal;
+  text-shadow: 0 1px 3px var(--night-forest);
+  color: var(--night-forest-paper);
+}
+
+.room-shell[data-game='werewolf'] .room-night-step small {
+  font-size: var(--night-caption);
+  line-height: var(--line-body);
+  color: var(--night-forest-accent);
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene .room-compact-status {
+  padding: var(--space-small);
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene .room-compact-status-tracks {
+  margin-block-start: 0;
+}
+
+.room-shell[data-game='werewolf']
+  .room-status-scene:has(.room-night-step)
+  .room-compact-status-message {
+  margin-block: 0;
+  font-size: var(--font-title);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+  text-shadow: none;
+}
+
+.room-shell[data-game='werewolf'] .room-status-scene:has(.room-night-step) .room-status-gesture {
+  inline-size: var(--size-avatar-md);
+  margin-inline-start: 0;
+}
+
+.room-shell[data-game='werewolf'] .room-zone-head-text .room-zone-hint {
+  text-align: start;
+  font-weight: var(--weight-normal);
+}
+
+.room-shell[data-game='werewolf']:has(.room-night-step)
+  .room-zone-head[data-illustrated]:has(.room-zone-hint)
+  .room-zone-title {
+  font-size: var(--font-title);
+  line-height: var(--line-display);
+  font-weight: var(--weight-semibold);
+  font-family: var(--font-family-system);
+}
+
+.room-shell[data-game='werewolf']:has(.room-night-step)
+  .room-zone-head[data-illustrated]:not(:has(.room-zone-hint))
+  .room-zone-title {
+  font-size: var(--font-card-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-semibold);
+}
+
+.room-shell[data-game='werewolf']:has(.room-night-step) .room-zone-head-text:has(.room-zone-hint) {
+  gap: var(--space-micro);
+}
+
+.room-shell[data-game='werewolf']:has(.room-night-step)
+  .room-zone-section
+  .room-zone-head-text:has(.room-zone-hint) {
+  gap: calc(var(--space-tight) + var(--space-micro));
+}
+
+.room-shell[data-game='werewolf']:has(.room-night-step) .room-zone-head-text .room-zone-hint {
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* A rule accompanying a seat instruction belongs below both illustrations. */
+@container room-content (height >= 40rem) {
+  .room-shell[data-game='werewolf'] .room-zone-head:has(.room-seat-cue + .room-zone-hint) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+    padding-block-end: 0;
+
+    &::before {
+      grid-row: 1 / 3;
+    }
+
+    &::after {
+      grid-row: 1 / 3;
+      inset-block-end: calc(-1 * var(--space-tight));
+    }
+
+    & .room-zone-head-text {
+      display: contents;
+    }
+
+    & .room-action-art,
+    & .room-zone-portrait-slot {
+      grid-row: 1 / 3;
+    }
+
+    & .room-zone-portrait-slot {
+      grid-column: 3;
+    }
+
+    & .room-zone-title {
+      align-self: end;
+      margin-block-end: calc(var(--space-tight) + var(--space-micro));
+    }
+
+    & .room-seat-cue {
+      align-self: start;
+    }
+
+    & .room-seat-cue + .room-zone-hint {
+      grid-column: 1 / -1;
+      margin-block-start: var(--space-small);
+      padding: var(--space-tight) calc(var(--space-tight) + var(--space-micro));
+      line-height: var(--line-body);
+      text-align: center;
+    }
+  }
+
+  .room-shell[data-game='werewolf']
+    .room-zone-head-text:has(.room-zone-kicker + .room-zone-title + .room-seat-cue) {
+    gap: var(--space-tight);
+    padding-block-end: var(--space-micro);
+  }
+}
+
+.room-shell[data-game='werewolf']
+  .room-board-column[data-fit-seats]:has(.room-night-step)
+  > .room-board-seats {
+  padding-block-start: var(--space-large);
+}
+
+.room-shell[data-game='werewolf']
+  .room-board-column[data-fit-seats]:has(.room-night-step, .room-status-scene[data-light='dawn'])
+  .seat-grid[data-fit='column'] {
+  row-gap: var(--space-small);
+}
+
+.room-shell[data-game='werewolf']
+  .room-board-column[data-fit-seats]:has(.room-status-scene[data-light='dawn']):not(
+    :has(.seat-labels .seat-status-badge)
+  )
+  > .room-board-seats {
+  padding-block-start: var(--space-seat-grid);
+}
+
+.room-shell[data-game='werewolf']:has(> [data-phase='Ended'])
+  .room-board-column[data-fit-seats]:has(.room-status-scene[data-light='dawn'])
+  > .room-board-seats:has(.seat-secondary-label):not(:has(.seat-status-badge)) {
+  padding-block-start: var(--space-small);
+}
+
+/* Keep room for vote and sheriff badges without changing the seat hit areas. */
+.room-shell[data-game='werewolf']
+  .room-board-column[data-fit-seats]:has(.room-night-step, .room-status-scene[data-light='dawn'])
+  .seat-grid[data-fit='column']:has(.seat-labels .seat-status-badge) {
+  row-gap: var(--space-tight);
+}
+
+.room-shell[data-game='werewolf']
+  .room-board-column[data-fit-seats]:has(.room-night-step, .room-status-scene[data-light='dawn'])
+  .seat-grid[data-fit='column']:has(.seat-labels .seat-status-badge)
+  .seat-art-space {
+  justify-self: center;
+  inline-size: calc(100% - var(--space-tight));
+}
+
+.room-shell[data-game='werewolf']
+  .room-board-column[data-fit-seats]:has(.room-night-step):has(.seat-labels .seat-status-badge)
+  > .room-board-seats {
+  padding-block-start: var(--space-screen-h);
+}
+
+.room-shell[data-game='werewolf']
+  .room-status-scene:has(.room-night-step)
+  .room-compact-status-context {
+  font-size: var(--night-caption);
+  line-height: var(--line-body);
+  font-weight: var(--night-label-weight);
+  text-shadow: none;
+  color: var(--night-forest-accent);
+}
+
+.room-shell[data-game='werewolf'] .room-action-target > .room-key-art {
+  flex: none;
+  inline-size: var(--size-icon-lg);
+  block-size: var(--size-icon-xl);
+}
+
+.room-shell[data-game='werewolf'] .room-compact-status-message,
+.room-shell[data-game='werewolf'] .room-compact-status-footnote {
+  margin-block: var(--space-micro);
+}
+
+.room-shell[data-game='werewolf']
+  .room-status-scene[data-light='night']
+  .room-compact-status-footnote {
+  color: var(--boot-splash-ink);
+  font-family: var(--font-family-system);
+}
+
+.room-shell[data-game='werewolf'] .room-zone-section + .room-zone-section {
+  border-block-start: var(--border-width) dashed var(--color-border);
+  padding-block-start: var(--space-small);
+}
+
+.room-shell[data-game='werewolf'] .room-action-target:has(> .room-key-art) {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: calc(var(--space-tight) + var(--space-micro));
+  margin-block-start: var(--space-tight);
+  padding: var(--space-tight) var(--space-small);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-title);
+  background: linear-gradient(96deg, var(--color-wolf-a12), transparent);
+  border-inline-start: var(--border-width-thick) solid var(--color-seal);
+  color: var(--color-wolf-text);
+}
+
+.room-shell[data-game='werewolf'] .room-action-target > .room-key-art + span {
+  border-inline-end: var(--border-width) solid var(--color-border);
+  padding-inline-end: var(--space-seat-grid);
+  margin-inline-end: calc(var(--space-tight) + var(--space-micro));
+}
+
+.room-shell[data-game='werewolf'] .room-action-target:has(> .room-key-art) strong {
+  color: var(--color-text);
+  font-family: var(--font-family-system);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+}
+
+.room-shell[data-game='werewolf'] .room-action-target:has(> .room-key-art) bdi {
+  color: var(--color-text-secondary);
+  font-size: var(--font-body);
+  font-weight: var(--weight-normal);
+}
+
+.room-shell[data-game='werewolf'] .room-target-reason {
+  margin-inline-start: auto;
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+}
+
 .werewolf-nomination-button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-micro);
   padding: var(--space-micro) var(--space-small);
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight) var(--radius-inset);
   background: var(--color-primary-a10);
+  background-image: var(--surface-card-texture);
   color: var(--color-primary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }

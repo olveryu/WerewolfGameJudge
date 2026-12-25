@@ -16,6 +16,7 @@ vi.mock('../audio/BgmPlayer', () => ({
       resume = vi.fn();
       setVolume = vi.fn();
       isPlaying = vi.fn(() => false);
+      isActive = vi.fn(() => false);
       subscribe = vi.fn(() => () => undefined);
     },
   ),
@@ -27,7 +28,7 @@ vi.mock('../audio/WebAudioStrategy', () => ({
       stop = vi.fn();
       pause = vi.fn();
       resume = vi.fn();
-      preloadFile = vi.fn();
+      preload = vi.fn();
       clearPreloaded = vi.fn();
       setVolume = vi.fn();
     },
@@ -62,7 +63,7 @@ it('registers the gesture unlock synchronously during construction', () => {
   expect(setupWebAudioUnlock).toHaveBeenCalledTimes(1);
 });
 
-it('plays and preloads clips by url under their keys', async () => {
+it('replaces the board in one batch using the same URLs as playback', async () => {
   const audioService = new AudioService();
   const strategy = latestStrategy();
 
@@ -72,11 +73,8 @@ it('plays and preloads clips by url under their keys', async () => {
     { key: 'night_end', url: '/night_end.mp3' },
   ]);
 
-  expect(strategy.play).toHaveBeenCalledWith('/night.mp3', 'night');
-  expect(strategy.preloadFile.mock.calls).toEqual([
-    ['night', '/night.mp3'],
-    ['night_end', '/night_end.mp3'],
-  ]);
+  expect(strategy.play).toHaveBeenCalledWith('/night.mp3', undefined);
+  expect(strategy.preload).toHaveBeenCalledWith(['/night.mp3', '/night_end.mp3']);
 });
 
 it('pauses while the page is hidden and resumes when it is visible again', () => {
@@ -133,6 +131,7 @@ it('hands preview BGM to the game without letting the preview stop it afterwards
   const preview = service.createPreviewPlayback();
   preview.startBgm(['/preview.m4a']);
   bgm.isPlaying.mockReturnValue(true);
+  bgm.isActive.mockReturnValue(true);
   expect(preview.isBgmPlaying()).toBe(true);
   expect(service.isBgmPlaying()).toBe(false);
 
@@ -155,5 +154,5 @@ it('stops preview BGM when game narration begins', async () => {
   await service.playClip({ key: 'game', url: '/game.mp3' });
 
   expect(bgm.stop).toHaveBeenCalledOnce();
-  expect(latestStrategy().play).toHaveBeenCalledWith('/game.mp3', 'game');
+  expect(latestStrategy().play).toHaveBeenCalledWith('/game.mp3', undefined);
 });

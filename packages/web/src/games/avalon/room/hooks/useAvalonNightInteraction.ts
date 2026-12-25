@@ -1,8 +1,7 @@
-import {
-  type AvalonPublicCommand,
-  type AvalonState,
-  type AvalonViewModel,
-  describeAvalonStepConfirmation,
+import type {
+  AvalonPublicCommand,
+  AvalonView,
+  AvalonViewModel,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -20,16 +19,17 @@ const NIGHT_SUBMIT_LABEL = '查看夜间信息';
  * Narration holds the view keys through the shared playback lock until its line has played.
  */
 export function useAvalonNightInteraction(input: {
-  readonly state: AvalonState;
+  readonly state: AvalonView;
   readonly viewModel: AvalonViewModel | null;
   readonly userId: string;
   readonly roomId: string;
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
-  readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
+  readonly submit: ReadyRoomSession<AvalonView, AvalonPublicCommand>['submit'];
   readonly narration: UseStepInteractionInput['narration'];
+  readonly isReadingRoomInformation?: boolean;
   readonly commands: UseStepInteractionInput['commands'];
-  readonly hasPendingDurable: boolean;
+  readonly connection: UseStepInteractionInput['connection'];
 }): StepInteraction {
   const { state, effectiveSeat } = input;
   return useStepInteraction({
@@ -39,9 +39,9 @@ export function useAvalonNightInteraction(input: {
       roomId: `${input.roomId}:${state.gameSequence}:${effectiveSeat ?? 'spectator'}`,
     },
     resolvePortrait: getRolePortrait,
-    describeConfirmation: (selection) => {
-      if (effectiveSeat === null) throw new Error('[FAIL-FAST] Step confirmation without a seat');
-      return describeAvalonStepConfirmation(state, effectiveSeat, selection);
+    illustrate: ({ stepId }) => ({ drawing: 'eye', uncertainPair: stepId === 'percivalReveal' }),
+    describeConfirmation: () => {
+      throw new Error('[FAIL-FAST] Avalon night only has view actions');
     },
     submit: (submission) =>
       input.submit(
@@ -55,7 +55,8 @@ export function useAvalonNightInteraction(input: {
         },
       ),
     narration: input.narration,
+    isReadingRoomInformation: input.isReadingRoomInformation,
     commands: input.commands,
-    hasPendingDurable: input.hasPendingDurable,
+    connection: input.connection,
   });
 }

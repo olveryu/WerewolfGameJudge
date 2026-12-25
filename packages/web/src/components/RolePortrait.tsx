@@ -49,6 +49,7 @@ export function RolePortrait({
   image,
   size,
   loading,
+  fetchPriority,
   testId,
 }: {
   readonly image: RolePortraitImage;
@@ -60,6 +61,8 @@ export function RolePortrait({
   readonly size: 'md' | 'lg' | 'card' | 'fill' | 'cover' | 'reveal';
   /** `lazy` for a portrait below a pushed page's first screen; eager otherwise. */
   readonly loading?: 'lazy';
+  /** Home's one above-the-fold cover image. */
+  readonly fetchPriority?: 'high';
   readonly testId?: string;
 }) {
   return (
@@ -73,6 +76,7 @@ export function RolePortrait({
       height={PORTRAIT_INTRINSIC_PX}
       decoding="async"
       loading={loading}
+      fetchPriority={fetchPriority}
       data-testid={testId}
       onError={() => logRolePortraitFailure(image)}
     />

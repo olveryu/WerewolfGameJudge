@@ -1,4 +1,4 @@
-import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
+import type { WerewolfView } from '@game-judge/game-engine/games/werewolf/public';
 import {
   ASSISTANT_MAX_HISTORY_CONTENT_LENGTH,
   type AssistantHistoryMessage,
@@ -27,6 +27,7 @@ import {
   writeAssistantMessages,
 } from '@/services/assistant/assistantMessageStore';
 import { idleLinkSnapshot, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 import { showDestructiveAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 vi.mock('@/utils/alertPresets', () => ({
@@ -44,11 +45,12 @@ interface FakeState {
 }
 
 const USER = 'user-1';
-const OWNER = { gameType: 'avalon', userId: USER, roomId: 'room-1' } as const;
+const OWNER = { gameType: 'avalon', userId: USER, roomId: 'room-1', isSeated: true } as const;
 const STATE: FakeState = { gameType: 'avalon', roomCode: '1234', hostUserId: 'host' };
 const fakeAssistant: GameAssistant<FakeState, { readonly seat: number }> = {
   title: '测试助手',
   greeting: '你好',
+  phaseLabel: () => '等待入座',
   isSeated: () => true,
   buildContext: () => ({ seat: 0 }),
   quickQuestions: () => [],
@@ -129,6 +131,47 @@ describe('useAssistantMessages', () => {
     vi.mocked(showErrorToast).mockClear();
     vi.mocked(showNoticeToast).mockClear();
     vi.mocked(showDestructiveAlert).mockClear();
+  });
+
+  it('sends a public question without reusing private history and blocks a stale player window', async () => {
+    const player = { ...OWNER, gameType: 'werewolf' } as const;
+    writeAssistantMessages(player, [
+      { id: 'private', role: 'user', content: '我是预言家', timestamp: 1 },
+    ]);
+    const source = {
+      getSnapshot: () =>
+        readyLinkSnapshot<WerewolfView>(
+          testIdentity('werewolf', { userId: USER, roomId: OWNER.roomId }),
+          createRoomSnapshot(
+            buildWerewolfTestView(
+              { templateRoles: ['seer', 'wolf'], roster: {}, players: {} },
+              USER,
+            ),
+            1,
+          ),
+        ),
+    };
+    const stale = renderHook(() =>
+      useAssistantMessages(source, werewolfAssistant, true, player, vi.fn()),
+    );
+    act(() => stale.result.current.setInputText('继续'));
+    await act(() => stale.result.current.handleSend());
+    expect(askAssistant).not.toHaveBeenCalled();
+    expect(showErrorToast).toHaveBeenCalled();
+    stale.unmount();
+
+    const viewer = { ...player, isSeated: false };
+    const { result } = renderHook(() =>
+      useAssistantMessages(source, werewolfAssistant, true, viewer, vi.fn()),
+    );
+    answerWith({ kind: 'cancelled' });
+    act(() => result.current.setInputText('怎么获胜？'));
+    await act(() => result.current.handleSend());
+    expect(sentBody()).toMatchObject({
+      context: { mySeat: null, myRoleId: null, boardRoleIds: ['seer', 'wolf'] },
+      history: [],
+      ask: { kind: 'chat', text: '怎么获胜？' },
+    });
   });
 
   it('sends an earlier reply longer than the history limit cut to the shared length', async () => {
@@ -213,9 +256,25 @@ describe('useAssistantMessages', () => {
     );
   });
 
+  it('does not refresh suggestions for the old perspective after unmount aborts a request', async () => {
+    const refresh = vi.fn();
+    answerUntilAborted();
+    const { result, unmount } = renderHook(() =>
+      useAssistantMessages(readySource, fakeAssistant, true, OWNER, refresh),
+    );
+    act(() => result.current.setInputText('分析当前局势'));
+    act(() => void result.current.handleSend());
+    unmount();
+    await act(async () => {
+      await vi.mocked(askAssistant).mock.results[0]?.value;
+    });
+    expect(sentSignal().aborted).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it('refuses an ask from a stale room owner before changing chat or persistence state', async () => {
     const source = {
-      getSnapshot: (): LinkSnapshot<GameState> => idleLinkSnapshot<GameState>(),
+      getSnapshot: (): LinkSnapshot<WerewolfView> => idleLinkSnapshot<WerewolfView>(),
     };
     const onReplySettled = vi.fn();
     const fetchMock = vi.fn();
@@ -225,7 +284,7 @@ describe('useAssistantMessages', () => {
         source,
         werewolfAssistant,
         true,
-        { gameType: 'werewolf', userId: 'user-1', roomId: 'room-1' },
+        { gameType: 'werewolf', userId: 'user-1', roomId: 'room-1', isSeated: true },
         onReplySettled,
       ),
     );

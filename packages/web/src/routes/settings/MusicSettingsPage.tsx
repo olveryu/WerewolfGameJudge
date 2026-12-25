@@ -5,8 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useParams } from 'react-router';
 
+import gramophone from '@/assets/journal/gram.svg';
+import score from '@/assets/journal/score.svg';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PlacedHeading } from '@/components/SectionHeading';
@@ -16,22 +20,19 @@ import {
   BGM_TRACKS,
   type BgmTrackEntry,
   type BgmTrackSetting,
+  playbackSource,
+  resolveBgmTrackUrls,
 } from '@/features/product/model/BgmCatalog';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { reportAudioPreviewFailure } from '@/features/settings/audioPreviewFailure';
 import { audioSettings } from '@/features/settings/audioSettings';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
 import { type ClientGameAudioPreview, loadClientGameAudioPreviews } from '@/games/catalog';
+import { prepareAudio } from '@/platform/assets/preload';
 import type { AudioPreviewPlayback, AudioService } from '@/services/infra/AudioService';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { createLogger } from '@/utils/logger';
-import IconMusicalNotes from '~icons/ion/musical-notes';
-import IconPlayCircle from '~icons/ion/play-circle';
-import IconShuffle from '~icons/ion/shuffle';
-import IconStopCircle from '~icons/ion/stop-circle';
-import IconVolumeHigh from '~icons/ion/volume-high';
-import IconVolumeLow from '~icons/ion/volume-low';
 
 const musicSettingsLog = createLogger('MusicSettings');
 const VOLUME_STEPS = 100;
@@ -82,7 +83,7 @@ function VolumeSlider({
     <div className="music-volume">
       <span className="music-volume-label">音量</span>
       <span className="music-volume-row">
-        <IconVolumeLow aria-hidden />
+        <InkIcon name="voice" />
         {/* eslint-disable-next-line react/forbid-elements -- native range slider primitive */}
         <input
           type="range"
@@ -98,7 +99,9 @@ function VolumeSlider({
           onKeyUp={onCommit}
           onBlur={onCommit}
         />
-        <IconVolumeHigh aria-hidden />
+        <span className="music-volume-value" aria-hidden>
+          {percent}%
+        </span>
       </span>
     </div>
   );
@@ -124,7 +127,12 @@ function TrackRow({
         data-press
         data-testid={TESTIDS.musicBgmTrack(track.id)}
       >
-        <Radio name="bgm-track" checked={isSelected} onChange={onSelect} />
+        <span className="visually-hidden">
+          <Radio name="bgm-track" checked={isSelected} onChange={onSelect} />
+        </span>
+        <span className="music-track-number" aria-hidden>
+          {isSelected && <InkIcon name="check" />}
+        </span>
         <span className="music-track-info">
           <span className="music-track-label">{track.label}</span>
           <span className="music-track-meta">
@@ -136,9 +144,15 @@ function TrackRow({
       {isPreviewing && <EqualizerBars />}
       <IconButton
         size="lg"
+        variant="plain"
         active={isPreviewing}
         label={isPreviewing ? `停止试听 ${track.label}` : `试听 ${track.label}`}
-        icon={isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
+        icon={
+          <span className="music-audition">
+            <InkIcon name={isPreviewing ? 'stop' : 'play'} />
+            <span>{isPreviewing ? '停止' : '试听'}</span>
+          </span>
+        }
         onClick={onPreviewToggle}
       />
     </div>
@@ -159,6 +173,17 @@ function BgmSection({
   const previewingTrack = isBgmPlaying ? requestedPreview : null;
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
   const previewActiveRef = useRef(false);
+
+  useEffect(() => {
+    if (!settings.bgmEnabled) return;
+    const probe = document.createElement('audio');
+    const candidates = resolveBgmTrackUrls(settings.bgmTrack).slice(0, 2);
+    return prepareAudio(
+      candidates.map((url) => playbackSource(probe, url)),
+      'music preview',
+      'later',
+    ).release;
+  }, [settings.bgmEnabled, settings.bgmTrack]);
 
   useEffect(
     () => () => {
@@ -214,19 +239,18 @@ function BgmSection({
   const disabled = !settings.bgmEnabled;
   return (
     <section className="settings-card">
-      <div className="music-card-header">
-        <PlacedHeading className="settings-card-title">
-          <IconMusicalNotes aria-hidden className="music-title-icon" /> 背景音乐
-        </PlacedHeading>
+      <div className="music-card-header ink-scene">
+        <InkWash src={score} className="ink-landscape" />
+        <InkWash src={gramophone} className="music-gramophone" />
+        <PlacedHeading className="music-heading">背景音乐</PlacedHeading>
         <Switch
+          variant="seal"
           checked={settings.bgmEnabled}
           aria-label="背景音乐"
           data-testid={TESTIDS.musicBgmSwitch}
           onChange={(event) => toggleBgm(event.target.checked)}
         />
-      </div>
-      <div className="music-bgm-body" data-disabled={disabled || undefined}>
-        <fieldset className="music-track-fieldset" disabled={disabled} aria-label="曲目">
+        <div className="music-mode">
           <label
             className="music-random"
             data-press
@@ -234,12 +258,20 @@ function BgmSection({
           >
             <Radio
               name="bgm-track"
+              disabled={disabled}
               checked={settings.bgmTrack === 'random'}
               onChange={() => selectTrack('random')}
             />
-            <IconShuffle aria-hidden />
+            <InkIcon name="swap" />
             <span>随机播放</span>
           </label>
+          <span className="music-mode-summary">
+            {settings.bgmTrack === 'random' ? '已选随机' : '已选单曲'} · 共 {BGM_TRACKS.length} 首
+          </span>
+        </div>
+      </div>
+      <div className="music-bgm-body">
+        <fieldset className="music-track-fieldset" disabled={disabled} aria-label="曲目">
           <div className="music-track-list">
             {BGM_TRACKS.map((track) => (
               <TrackRow
@@ -253,19 +285,6 @@ function BgmSection({
             ))}
           </div>
         </fieldset>
-        {previewingTrack !== null && (
-          <div className="music-now-playing">
-            <EqualizerBars />
-            <span className="music-now-playing-label">{previewingTrack.label}</span>
-            <IconButton
-              size="lg"
-              active
-              label="停止试听"
-              icon={<IconStopCircle aria-hidden />}
-              onClick={stopPreview}
-            />
-          </div>
-        )}
         <VolumeSlider
           label="背景音乐音量"
           value={volumeDraft ?? settings.bgmVolume}
@@ -291,6 +310,15 @@ function GameAudioSection({
   >(null);
   // A fresh object per invocation, so a stopped invocation's completion cannot clear a restart.
   const activePlaybackRef = useRef<{ readonly preview: ClientGameAudioPreview } | null>(null);
+  useEffect(
+    () =>
+      prepareAudio(
+        previews.map((preview) => preview.url),
+        'voice preview',
+        'current',
+      ).release,
+    [previews],
+  );
 
   useEffect(
     () => () => {
@@ -341,7 +369,7 @@ function GameAudioSection({
   return (
     <section className="settings-card">
       <PlacedHeading className="settings-card-title">
-        <IconVolumeHigh aria-hidden className="music-title-icon" /> 游戏音效
+        <InkIcon name="voice" className="music-title-icon" /> 游戏音效
       </PlacedHeading>
       <VolumeSlider
         label="游戏音效音量"
@@ -359,7 +387,7 @@ function GameAudioSection({
               size="sm"
               onClick={() => togglePreview(preview)}
             >
-              {isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
+              <InkIcon name={isPreviewing ? 'stop' : 'play'} />
               <span>{isPreviewing ? '停止试听' : preview.label}</span>
             </Button>
           );
@@ -385,7 +413,12 @@ export function MusicSettingsContent() {
     staleTime: Infinity,
   });
   const location = useLocation();
-  if (audio.isPending) return <p className="settings-content">正在加载音频</p>;
+  if (audio.isPending)
+    return (
+      <p role="status" className="settings-content">
+        正在加载音频
+      </p>
+    );
   if (audio.isError) {
     // The audio service load is cached for the page's lifetime (`cacheLoad`) and the rest of the
     // load is synchronous, so running it again fails the same way; the way out is a reload.
@@ -405,7 +438,7 @@ export function MusicSettingsContent() {
     );
   }
   return (
-    <div className="settings-content">
+    <div className="settings-content settings-sheet music-sheet">
       <BgmSection audioService={audio.data.audioService} preview={audio.data.preview} />
       <GameAudioSection audioService={audio.data.audioService} previews={audio.data.previews} />
     </div>

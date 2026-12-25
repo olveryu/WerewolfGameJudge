@@ -9,6 +9,7 @@
  * hover, as a list row does.
  */
 span.select-trigger {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-tight);
@@ -22,7 +23,7 @@ span.select-trigger {
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
   --rest-fill: var(--color-surface);
   --rest-ink: var(--color-text);
-  --rest-shadow: var(--surface-inset-shadow);
+  --rest-shadow: none;
   --press-fill: var(--press-surface-text-fill);
   --press-ink: var(--press-surface-text-ink);
   --press-shadow: var(--surface-inset-shadow);
@@ -30,6 +31,21 @@ span.select-trigger {
   --press-grey-secondary: var(--press-surface-text-secondary-grey);
   --press-depth: var(--space-micro);
   --press-hover-lift: calc(0 * var(--press-depth));
+}
+
+@media (forced-colors: none) {
+  span.select-trigger {
+    border-color: transparent;
+  }
+
+  .select-trigger::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--border-width));
+    background: currentColor;
+    mask: var(--ink-frame);
+    pointer-events: none;
+  }
 }
 
 /* Unavailable (disabled, or frozen by its fieldset): the field skin's disabled look. */
@@ -44,8 +60,7 @@ span.select-trigger {
 /*
  * The shown value and, in a fitted trigger, every label laid out unseen in the same cell
  * (Select.tsx `SelectTrigger` `sizers`): the cell, and so the trigger, is as wide as the widest
- * label as drawn, in any engine and font. Narrower than that (the row shrinks it), the shown value
- * ends in an ellipsis.
+ * label as drawn. When the row shrinks, only the visible value needs to contribute height.
  */
 .select-trigger-values {
   display: grid;
@@ -57,15 +72,16 @@ span.select-trigger {
 .select-trigger-value {
   grid-area: 1 / 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
   text-align: start;
 }
 
 /* Held for its width only: not drawn, not in the accessibility tree. */
 .select-trigger-sizer {
   visibility: hidden;
+  block-size: 0;
+  overflow: clip;
 }
 
 /* Nothing picked yet: the placeholder, in the colour of every field's placeholder. */
@@ -89,6 +105,46 @@ span.select-trigger {
   min-width: 0;
 }
 
+span.select-trigger[data-cover] {
+  --rest-fill: var(--color-pine);
+  --rest-ink: var(--color-text-inverse);
+  --press-fill: var(--press-pine-fill);
+  --press-ink: var(--press-pine-ink);
+  isolation: isolate;
+  inline-size: 100%;
+  min-block-size: var(--size-icon-tile-tall-min);
+  padding: var(--space-medium) var(--space-screen-h);
+  font: var(--font-heading) / var(--line-heading) var(--font-family-print);
+  mask: var(--brush-mask);
+}
+
+.select-trigger[data-cover]::after {
+  content: none;
+}
+
+.select-cover {
+  position: absolute;
+  z-index: var(--layer-brush);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--color-primary-a40) 34%,
+    currentColor 58%
+  );
+}
+
+.select-trigger[data-cover] .select-trigger-values {
+  flex: 0 1 auto;
+  text-shadow: 0 var(--border-width) var(--space-tight) var(--color-primary-dark);
+}
+
+.select-trigger[data-cover] .select-trigger-icon {
+  color: inherit;
+}
+
 /* `LabeledSelect`: the label at the start of its own row, the drop-down at the end. */
 .select-row {
   display: flex;
@@ -104,4 +160,23 @@ span.select-trigger {
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
+}
+
+.select-row[data-section] {
+  gap: var(--space-small);
+  margin-block-start: var(--space-small);
+}
+
+.select-row-section {
+  margin-inline-end: auto;
+  font: var(--font-title) / var(--line-title) var(--font-family-print);
+}
+
+.select-row[data-section] .select-trigger {
+  --rest-fill: transparent;
+  padding-inline: var(--space-tight);
+}
+
+.select-row[data-section] .select-trigger::after {
+  content: none;
 }

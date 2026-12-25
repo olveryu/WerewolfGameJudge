@@ -29,7 +29,7 @@ export {
   type DecryptoPublicStats,
   parseDecryptoPublicStats,
 } from './publicStats';
-export { DECRYPTO_STATE_CODEC, DECRYPTO_VIEW_CODEC } from './state/codec';
+export { DECRYPTO_STATE_CODEC } from './state/codec';
 export { parseDecryptoState } from './state/parseState';
 export {
   DECRYPTO_CODE_LENGTH,
@@ -74,3 +74,17 @@ export {
   getDecryptoSubmissions,
   parseDecryptoView,
 } from './state/view';
+
+/** Allowlisted public stages shared by the client and Worker. */
+export const DECRYPTO_ASSISTANT_PHASES = {
+  lobby: '等待开局',
+  teams: '分队',
+  preparing: '准备题目',
+  encrypt: '写线索',
+  guess: '解码与拦截',
+  reveal: '揭晓密码',
+  continue: '本轮结束',
+  tiebreakSubmit: '加赛猜词',
+  tiebreakJudge: '加赛判定',
+  ended: '本局结束',
+} as const;

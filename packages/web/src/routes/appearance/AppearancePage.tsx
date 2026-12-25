@@ -15,22 +15,18 @@ import { ScreenHeader, useScreenBack } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { rarityStarLabel } from '@/config/rarityVisual';
+import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
 import { useUpdateProfile, useUploadAvatar } from '@/features/account/accountMutations';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
-import {
-  CosmeticTabList,
-  parseCosmeticTab,
-  RarityFilterBar,
-} from '@/features/product/components/CosmeticTabs';
+import { CosmeticTabList, parseCosmeticTab } from '@/features/product/components/CosmeticTabs';
 import { ResidentSceneLayer } from '@/features/product/components/ResidentPreview';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { useActiveRoomAccount } from '@/games/clientModules';
 import { TESTIDS } from '@/testids';
 
-import { AppearanceFooter, HeroPreview, PetHeroPreview } from './AppearanceHero';
+import { AppearanceBenefits, AppearanceFooter, HeroPreview } from './AppearanceHero';
 import { AppearancePickerGrid } from './AppearancePickers';
 import { useAppearanceSave } from './useAppearanceSave';
 import { type AppearanceState, useAppearanceState } from './useAppearanceState';
@@ -67,7 +63,7 @@ function AvatarPreviewSheet({
       onClose={() => state.setPreviewAvatarId(null)}
       onExitComplete={preview.onExitComplete}
       header={{
-        description: rarityStarLabel(getItemRarity(avatarId)),
+        description: `稀有度：${RARITY_VISUAL[getItemRarity(avatarId)].label}`,
         closeLabel: `关闭${name}预览`,
       }}
     >
@@ -101,7 +97,6 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
   const state = useAppearanceState({ user, unlockedIds, productUi });
   const save = useAppearanceSave({
     ...state,
-    heroPetOptionLabel: state.heroPetPresentation.label,
     updateProfile: (patch) => updateProfile.mutateAsync(patch),
     uploadAvatar: (file) => uploadAvatar.mutateAsync(file),
     refreshUser,
@@ -159,33 +154,26 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
                   藏品刷新失败，重试
                 </Button>
               )}
-              {state.activeTab === 'effect' ? (
-                <PetHeroPreview
-                  state={state}
-                  userId={userId}
-                  sceneHostRef={sceneHostRef}
-                  scrollRootRef={scrollRootRef}
-                  equipKey={{ key: 'equip', label: '装备宠物', action: save.handleEquipPet }}
-                  onEquipUnavailable={save.handleEquipPetUnavailable}
-                />
-              ) : (
-                <HeroPreview
-                  state={state}
-                  userId={userId}
-                  displayName={user?.displayName ?? '玩家'}
-                  sceneHostRef={sceneHostRef}
-                  scrollRootRef={scrollRootRef}
-                />
-              )}
-              <CosmeticTabList />
-              <RarityFilterBar value={state.rarityFilter} onChange={state.setRarityFilter} />
+              <HeroPreview
+                state={state}
+                userId={userId}
+                displayName={user?.displayName ?? '玩家'}
+                sceneHostRef={sceneHostRef}
+                scrollRootRef={scrollRootRef}
+              />
+              {state.readOnly && <AppearanceBenefits hasUser={user !== null} />}
+              <CosmeticTabList
+                activeTab={state.activeTab}
+                value={state.rarityFilter}
+                onChange={state.setRarityFilter}
+              />
             </div>
             <TabPanel value={state.activeTab} fill>
               <div className="appearance-panel" data-testid={TESTIDS.appearancePanel}>
-                {/* The picks are the draft 确认使用 and 装备宠物 submit. The upload cell sits inside the
+                {/* The picks are the draft 确认使用 submits. The upload cell sits inside the
                   grid and must keep its focus while its own upload runs, so an upload does not
                   freeze the grid; a pick made meanwhile is left behind when the upload saves. */}
-                <DraftFieldset legend="外观选择" submittedBy={['confirm', 'equip']}>
+                <DraftFieldset legend="外观选择" submittedBy={['confirm']}>
                   <AppearancePickerGrid
                     state={state}
                     productUi={productUi}
@@ -199,11 +187,6 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
         </div>
         <footer className="appearance-footer">
           <div className="appearance-footer-content">
-            {state.hasSelection && (
-              <p className="appearance-status" aria-live="polite">
-                有未保存的更改
-              </p>
-            )}
             <AppearanceFooter
               readOnly={state.readOnly}
               hasSelection={state.hasSelection}
@@ -277,8 +260,8 @@ function AppearanceSession() {
 /**
  * Appearance: pick an avatar (or upload a custom one), frame, seat flair, name style, seat pet
  * and seat entrance, previewed with the room's own scene code. The preview, category tabs
- * and rarity filter stay in place while the grid scrolls (on short screens the whole page
- * scrolls), and nothing above the grid changes height once loaded. Opened from a room
+ * and rarity filter stay in place when they fit above the scrolling grid. Taller previews
+ * scroll with the outer page, as does the entire grid on short screens. Opened from a room
  * (`/appearance/:roomCode`), it returns to that room's settings and applies saves to the room.
  */
 export function AppearancePage() {

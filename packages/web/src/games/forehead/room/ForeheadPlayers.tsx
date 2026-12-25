@@ -13,9 +13,9 @@ import { useState } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { ForeheadCardArt, ForeheadPenalty } from '@/games/forehead/components/ForeheadCardArt';
 import { TESTIDS } from '@/testids';
-import IconHelp from '~icons/ion/help';
 
 import {
   describeForeheadProgress,
@@ -58,7 +58,7 @@ function PlayerItem({
       )}
       {identity.kind === 'hidden' && (
         <span className="forehead-player-picture" data-hidden aria-hidden="true">
-          <IconHelp />
+          <InkIcon name="question" />
         </span>
       )}
       <span className="forehead-player-copy">
@@ -72,7 +72,9 @@ function PlayerItem({
           )}
         </span>
         {identity.kind === 'shown' && (
-          <strong className="forehead-player-word">{getForeheadCard(identity.cardId).name}</strong>
+          <strong className="forehead-player-word" data-testid={TESTIDS.foreheadIdentity}>
+            {getForeheadCard(identity.cardId).name}
+          </strong>
         )}
         {identity.kind === 'hidden' && (
           <strong className="forehead-player-word">

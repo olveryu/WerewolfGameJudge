@@ -38,6 +38,33 @@ beforeEach(async () => {
   await env.DB.exec('DELETE FROM drawbluff_words');
 });
 
+it('leaves retired drawings to the bucket lifecycle without accepting foreign or malformed keys', async () => {
+  const context = {
+    bindings: env,
+    effectId: 'discard',
+    state: null,
+    roomIdentity: { roomId: 'room', roomCode: '4321', creationId: 'creation' },
+    createdRevision: 1,
+    deliveryAttemptCount: 1,
+    publishUserEvent: vi.fn(),
+  };
+  const discard = (objectKey: string) =>
+    drawbluffWorkerModule.handleEffect(
+      { type: 'drawbluff.drawing.discard', payload: { objectKey } },
+      context,
+    );
+  const key = 'drawbluff/creation/drawing.png';
+  await env.GAME_MEDIA.put(key, 'drawing');
+  try {
+    await discard(key);
+    expect(await env.GAME_MEDIA.head(key)).not.toBeNull();
+    await expect(discard('drawbluff/other/drawing.png')).rejects.toThrow('Invalid superseded');
+    await expect(discard('')).rejects.toThrow();
+  } finally {
+    await env.GAME_MEDIA.delete(key);
+  }
+});
+
 it('rejects fake answers beyond the shared length limit at the command boundary', () => {
   const command = {
     type: 'drawbluff.answer.submit',

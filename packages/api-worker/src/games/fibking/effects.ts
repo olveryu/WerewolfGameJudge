@@ -21,7 +21,10 @@ import {
   publishGameRewards,
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
-import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import type {
+  WorkerEffectContext,
+  WorkerEffectDelivery,
+} from '../../platform/gameModules/workerModule';
 import { fibStatsSettlement } from './publicUserStats';
 import { FibWordInventoryExhaustedError, getOrCreateFibWordSelection } from './wordSelection';
 import { recordFibWordUsage } from './wordUsage';
@@ -179,7 +182,7 @@ async function handleFibSelectWordEffect(
 
 async function handleFibRecordWordUsageEffect(
   effect: FibRecordWordUsageEffect,
-  context: WorkerEffectContext<FibState, FibInternalCommand>,
+  context: WorkerEffectDelivery<FibState, FibInternalCommand>,
 ): Promise<void> {
   await recordFibWordUsage({
     db: context.bindings.DB,
@@ -191,10 +194,11 @@ async function handleFibRecordWordUsageEffect(
 /** Deliver one validated Fibking effect through the Worker runtime. */
 export async function handleFibEffect(
   effect: FibEffect,
-  context: WorkerEffectContext<FibState, FibInternalCommand>,
+  context: WorkerEffectDelivery<FibState, FibInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
     case 'fibking.word.select':
+      if (context.state === null) return;
       await handleFibSelectWordEffect(effect, context);
       return;
     case 'fibking.word.recordUsage':

@@ -19,7 +19,8 @@ export function FactionTabs({ tabs }: { readonly tabs: readonly FactionTabItem[]
   return (
     <TabList
       label="阵营"
-      variant="underline"
+      variant="seal"
+      layout="wrap"
       scope="section"
       items={tabs.map((tab) => ({
         value: tab.key,

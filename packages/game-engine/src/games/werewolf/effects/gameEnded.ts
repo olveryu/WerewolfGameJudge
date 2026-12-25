@@ -6,12 +6,14 @@ import { getRoleCamp } from '../domain/models/roles/camp';
 import type { GameState } from '../domain/protocol/types';
 import type { WerewolfGameEndedEffect } from './types';
 
-function startedWithBots(state: GameState): boolean {
+type OpeningSeats = Pick<GameState, 'startingParticipants' | 'templateRoles'>;
+
+function startedWithBots(state: OpeningSeats): boolean {
   if (!state.startingParticipants) throw new Error('Missing Werewolf starting participants');
   return state.startingParticipants.length !== getPlayerCount(state.templateRoles);
 }
 
-export function werewolfMvpPacks(state: GameState): number {
+export function werewolfMvpPacks(state: OpeningSeats): number {
   return startedWithBots(state) ? 0 : getMvpGoldenPacks(getPlayerCount(state.templateRoles));
 }
 

@@ -1,4 +1,7 @@
 import {
+  projectSecrethitlerStateForUser,
+  SECRETHITLER_STATE_CODEC,
+  secrethitlerActionId,
   secrethitlerEngine,
   type SecrethitlerPhaseKind,
 } from '@game-judge/game-engine/games/secrethitler/public';
@@ -24,7 +27,10 @@ import { SECRETHITLER_RULES } from '@/games/secrethitler/rules';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
-import { buildSecrethitlerPhaseStates } from '@/test-utils/secrethitlerState';
+import {
+  buildSecrethitlerPhaseStates,
+  sendSecrethitlerSeatCommand,
+} from '@/test-utils/secrethitlerState';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { createPreviewRoomLink, createPreviewServices, previewAudio } from './offlineServices';
@@ -32,7 +38,18 @@ import type { PreviewGame, PreviewPage } from './previewGames';
 
 const SecrethitlerRulesPage = createRulesGuideScreen(SECRETHITLER_RULES);
 
-const states = buildSecrethitlerPhaseStates();
+const states = new Map(buildSecrethitlerPhaseStates());
+const vote = states.get('voting');
+if (!vote) throw new Error('缺少投票场景');
+const countdown = vote.livingSeats.reduce(
+  (state, seat) =>
+    sendSecrethitlerSeatCommand(state, seat, {
+      type: 'secrethitler.government.castVote',
+      actionId: secrethitlerActionId(state),
+      vote: 'ja',
+    }),
+  vote,
+);
 const phaseOptions = Array.from(states.keys());
 const ConfigScreen = defineSecrethitlerConfig(
   createGameConfigDefiner('secrethitler', gameConfigFrame(secrethitlerHome.mode)),
@@ -53,37 +70,47 @@ function unsupported() {
   showNoticeToast('离线预览', '此入口尚未接入预览，不会连接真实服务。');
 }
 
+function buildState(phase: string) {
+  if (phase !== 'countdown' && !isPhase(phase))
+    throw new Error(`Unknown Secret Hitler preview phase: ${phase}`);
+  const fixture = phase === 'countdown' ? countdown : states.get(phase);
+  if (fixture === undefined) throw new Error(`Missing preview state: ${phase}`);
+  const roster = { ...fixture.roster };
+  for (let seat = 2; seat < fixture.config.numberOfPlayers; seat++) {
+    roster[seat] = { seat, userId: viewerId(seat), profile: { displayName: `玩家 ${seat + 1}` } };
+  }
+  return { ...fixture, roster };
+}
+
 function PreviewRoutes({
   phase,
   viewerSeat,
 }: {
-  readonly phase: SecrethitlerPhaseKind;
+  readonly phase: SecrethitlerPhaseKind | 'countdown';
   readonly viewerSeat: number;
 }) {
   const navigate = useNavigate();
-  const fixture = states.get(phase);
-  if (fixture === undefined) throw new Error(`Missing preview state: ${phase}`);
   const userId = viewerId(viewerSeat);
-  const state = useMemo(
-    () =>
-      viewerSeat < 2
-        ? fixture
-        : {
-            ...fixture,
-            roster: {
-              ...fixture.roster,
-              [viewerSeat]: { seat: viewerSeat, userId, profile: { displayName: '预览玩家' } },
-            },
-          },
-    [fixture, userId, viewerSeat],
-  );
+  const state = useMemo(() => buildState(phase), [phase]);
   const link = useMemo(
     () =>
       createPreviewRoomLink({
         initialState: state,
         identity: { room, userId },
         engine: secrethitlerEngine,
-        project: (authorityState) => authorityState,
+        codec: SECRETHITLER_STATE_CODEC,
+        describe: ({ phase, livingSeats }) => ({
+          stage: phase.kind,
+          pending:
+            phase.kind === 'voting'
+              ? livingSeats.filter((seat) => phase.votes[seat] === undefined).map(String)
+              : [],
+          timer:
+            'deadlineAt' in phase && phase.deadlineAt !== null
+              ? { at: phase.deadlineAt, command: { type: 'secrethitler.phase.settleExpired' } }
+              : undefined,
+        }),
+        project: (authorityState) => projectSecrethitlerStateForUser(authorityState, userId),
       }),
     [state, userId],
   );
@@ -119,7 +146,7 @@ function viewerId(seat: number): string {
 }
 
 function AuthenticatedPreviewRoutes(props: {
-  readonly phase: SecrethitlerPhaseKind;
+  readonly phase: SecrethitlerPhaseKind | 'countdown';
   readonly viewerSeat: number;
 }) {
   const { loading, error, user } = useAuthContext();
@@ -150,7 +177,8 @@ function SecrethitlerPreviewScreen({
   readonly viewer: string;
   readonly page: PreviewPage;
 }) {
-  if (!isPhase(phase)) throw new Error(`Unknown Secret Hitler preview phase: ${phase}`);
+  if (phase !== 'countdown' && !isPhase(phase))
+    throw new Error(`Unknown Secret Hitler preview phase: ${phase}`);
   const viewerSeat = Number(viewer);
   if (!Number.isInteger(viewerSeat) || viewerSeat < 0 || viewerSeat >= 8)
     throw new Error(`Unknown Secret Hitler preview viewer: ${viewer}`);
@@ -180,9 +208,14 @@ function SecrethitlerPreviewScreen({
 /** Secret Hitler's real screens and deterministic scenarios for the shared preview host. */
 export const secrethitlerPreview: PreviewGame = {
   id: 'secrethitler',
+  buildState,
   label: '秘密希特勒',
-  phases: phaseOptions.map((phase) => ({ id: phase, label: SECRETHITLER_PHASE_LABELS[phase] })),
+  phases: [
+    ...phaseOptions.map((phase) => ({ id: phase, label: SECRETHITLER_PHASE_LABELS[phase] })),
+    { id: 'countdown', label: '投票揭晓前' },
+  ],
   viewers: (phase) => {
+    if (phase === 'countdown') phase = 'voting';
     if (!isPhase(phase)) throw new Error(`Unknown Secret Hitler preview phase: ${phase}`);
     const state = states.get(phase);
     if (state === undefined) throw new Error(`Missing preview state: ${phase}`);

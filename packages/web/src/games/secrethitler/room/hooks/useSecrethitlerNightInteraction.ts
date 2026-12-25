@@ -1,8 +1,7 @@
-import {
-  describeSecrethitlerStepConfirmation,
-  type SecrethitlerPublicCommand,
-  type SecrethitlerState,
-  type SecrethitlerViewModel,
+import type {
+  SecrethitlerPublicCommand,
+  SecrethitlerView,
+  SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -17,16 +16,17 @@ const NIGHT_SUBMIT_LABEL = '查看夜间信息';
 
 /** Connects Secret Hitler's first-night reveal to the shared step controls. */
 export function useSecrethitlerNightInteraction(input: {
-  readonly state: SecrethitlerState;
+  readonly state: SecrethitlerView;
   readonly viewModel: SecrethitlerViewModel | null;
   readonly userId: string;
   readonly roomId: string;
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
-  readonly submit: ReadyRoomSession<SecrethitlerState, SecrethitlerPublicCommand>['submit'];
+  readonly submit: ReadyRoomSession<SecrethitlerView, SecrethitlerPublicCommand>['submit'];
   readonly narration: UseStepInteractionInput['narration'];
+  readonly isReadingRoomInformation?: boolean;
   readonly commands: UseStepInteractionInput['commands'];
-  readonly hasPendingDurable: boolean;
+  readonly connection: UseStepInteractionInput['connection'];
 }): StepInteraction {
   const { state, effectiveSeat } = input;
   return useStepInteraction({
@@ -36,10 +36,9 @@ export function useSecrethitlerNightInteraction(input: {
       roomId: `${input.roomId}:${state.gameSequence}:${effectiveSeat ?? 'spectator'}`,
     },
     resolvePortrait: getRolePortrait,
-    describeConfirmation: (selection) => {
-      if (effectiveSeat === null)
-        throw new Error('[FAIL-FAST] Secret Hitler step confirmation without a seat');
-      return describeSecrethitlerStepConfirmation(state, effectiveSeat, selection);
+    illustrate: () => ({ drawing: 'lens' }),
+    describeConfirmation: () => {
+      throw new Error('[FAIL-FAST] Secret Hitler night has only a view action');
     },
     submit: (submission) =>
       input.submit(
@@ -53,7 +52,8 @@ export function useSecrethitlerNightInteraction(input: {
         },
       ),
     narration: input.narration,
+    isReadingRoomInformation: input.isReadingRoomInformation,
     commands: input.commands,
-    hasPendingDurable: input.hasPendingDurable,
+    connection: input.connection,
   });
 }

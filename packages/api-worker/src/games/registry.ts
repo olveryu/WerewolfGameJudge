@@ -31,7 +31,7 @@ export const WORKER_GAME_REGISTRY = {
         modulePath: './games/drawguess/wordSupplyWorkflow',
       },
     ],
-    httpRoutes: ['/api/games/drawguess/rooms'],
+    httpRoutes: ['/api/games/drawguess/assistant', '/api/games/drawguess/rooms'],
   },
   fibking: {
     workerWorkflows: [
@@ -42,11 +42,11 @@ export const WORKER_GAME_REGISTRY = {
         modulePath: './games/fibking/wordSupplyWorkflow',
       },
     ],
-    httpRoutes: [],
+    httpRoutes: ['/api/games/fibking/assistant'],
   },
   pictionary: {
     workerWorkflows: [],
-    httpRoutes: ['/api/games/pictionary/rooms'],
+    httpRoutes: ['/api/games/pictionary/assistant', '/api/games/pictionary/rooms'],
   },
   undercover: {
     workerWorkflows: [
@@ -57,15 +57,15 @@ export const WORKER_GAME_REGISTRY = {
         modulePath: './games/undercover/wordSupplyWorkflow',
       },
     ],
-    httpRoutes: [],
+    httpRoutes: ['/api/games/undercover/assistant'],
   },
   storyrelay: {
     workerWorkflows: [],
-    httpRoutes: [],
+    httpRoutes: ['/api/games/storyrelay/assistant'],
   },
   spotmatch: {
     workerWorkflows: [],
-    httpRoutes: [],
+    httpRoutes: ['/api/games/spotmatch/assistant'],
   },
   secrethitler: {
     workerWorkflows: [],
@@ -80,11 +80,11 @@ export const WORKER_GAME_REGISTRY = {
         modulePath: './games/decrypto/wordSupplyWorkflow',
       },
     ],
-    httpRoutes: ['/api/games/decrypto/rooms'],
+    httpRoutes: ['/api/games/decrypto/assistant', '/api/games/decrypto/rooms'],
   },
   toolbox: {
     workerWorkflows: [],
-    httpRoutes: ['/api/games/toolbox/presets'],
+    httpRoutes: ['/api/games/toolbox/assistant', '/api/games/toolbox/presets'],
   },
   drawbluff: {
     workerWorkflows: [
@@ -95,7 +95,7 @@ export const WORKER_GAME_REGISTRY = {
         modulePath: './games/drawbluff/wordSupplyWorkflow',
       },
     ],
-    httpRoutes: ['/api/games/drawbluff/rooms'],
+    httpRoutes: ['/api/games/drawbluff/assistant', '/api/games/drawbluff/rooms'],
   },
-  forehead: { workerWorkflows: [], httpRoutes: [] },
+  forehead: { workerWorkflows: [], httpRoutes: ['/api/games/forehead/assistant'] },
 } as const satisfies { readonly [T in GameType]: WorkerGameRegistration<T> };

@@ -17,7 +17,7 @@ import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/c
 import { DurableObject } from 'cloudflare:workers';
 
 import type { Env } from '../../env';
-import { publicCommandId } from '../commands/commandDiagnostics';
+import { publicCommandId, rejectionFacts } from '../commands/commandDiagnostics';
 import { type CommandDispatch, CommandPipeline } from '../commands/CommandPipeline';
 import { EffectOutbox, OUTBOX_MAX_ATTEMPTS } from '../commands/EffectOutbox';
 import { RoomStateStore } from '../commands/RoomStateStore';
@@ -33,7 +33,12 @@ import { RoomGateway } from '../realtime/RoomGateway';
 import { enqueueUserEvent } from '../userInbox/inbox';
 import type { IGameRoomRPC } from './IGameRoomRPC';
 import { handlePlatformRoomEffect, parsePlatformRoomEffect } from './platformEffects';
-import { assertRoomEffectDirectory, findRoomByCreationId, isDeleteSaga } from './roomDirectory';
+import {
+  assertRoomEffectDirectory,
+  findRoomByCreationId,
+  isDeleteSaga,
+  retireIncompatibleRoom,
+} from './roomDirectory';
 import type {
   AuthorizeRoomDeletionCommand,
   AuthorizeRoomDeletionResult,
@@ -57,13 +62,17 @@ const DELETION_KEY = 'room.deleting';
 
 const log = createLogger('GameRoom');
 
+function matchesEffectType(effect: PendingOutboxEffect): boolean {
+  return (
+    typeof effect.payload === 'object' &&
+    effect.payload !== null &&
+    'type' in effect.payload &&
+    effect.payload.type === effect.effectType
+  );
+}
+
 function assertEffectType(effect: PendingOutboxEffect): void {
-  if (
-    typeof effect.payload !== 'object' ||
-    effect.payload === null ||
-    !('type' in effect.payload) ||
-    effect.payload.type !== effect.effectType
-  ) {
+  if (!matchesEffectType(effect)) {
     throw new Error(`Outbox effect ${effect.id} type does not match its payload`);
   }
 }
@@ -81,6 +90,8 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   readonly #gateway: RoomGateway;
   readonly #gameModuleResolver: WorkerGameModuleResolver;
   #isDeleting = false;
+  #retired = false;
+  #needsRetirement = false;
   #isStorageDeleted = false;
 
   protected abstract resolveGameModule(gameType: GameType): RuntimeWorkerGameModule;
@@ -97,10 +108,10 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       resolveGameModule: this.#gameModuleResolver,
     });
     this.#gateway = new RoomGateway(ctx, env, {
-      resolveGameModule: this.#gameModuleResolver,
-      readSnapshot: () => (this.#isStorageDeleted ? null : this.#roomState.readSnapshot()),
+      readSnapshot: () =>
+        this.#isStorageDeleted || this.#retired ? null : this.#roomState.readSnapshot(),
       readRoomIdentity: () => {
-        if (this.#isStorageDeleted) return null;
+        if (this.#isStorageDeleted || this.#retired) return null;
         const room = this.#roomState.read();
         return room === null
           ? null
@@ -118,7 +129,26 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       if (deleting !== undefined && deleting !== true) {
         throw new Error('Invalid room deletion marker');
       }
-      this.#isDeleting = deleting === true;
+      this.#retired = initialization === 'retired';
+      this.#isDeleting = deleting === true || this.#retired;
+      if (this.#retired) {
+        this.#gateway.closeAll(REALTIME_CLOSE_CODE.ROOM_DELETED, 'room_deleted');
+        const room = this.#roomState.readInitialization();
+        if (room && this.#outbox.hasOutstandingEffects()) {
+          const module = this.#gameModuleResolver(room.gameType);
+          const count = this.#outbox.expireRoomActions(
+            room.gameType,
+            (effect) =>
+              matchesEffectType(effect) && module.expiresWithRoom(effect.payload, room.creationId),
+            Date.now(),
+          );
+          if (count) log.info('expired room-only effects', { roomId: ctx.id.toString(), count });
+        }
+        this.#needsRetirement = deleting !== true;
+        if (this.#needsRetirement) {
+          log.info('retiring incompatible room', { roomId: ctx.id.toString() });
+        }
+      }
       if (initialization === 'discarded') {
         log.warn('discarded room storage with an unsupported schema', {
           roomId: ctx.id.toString(),
@@ -158,7 +188,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     if (command.actorUserId.length === 0) {
       throw new Error('dispatchUserCommand.actorUserId must be non-empty');
     }
-    const dispatch = toRpcResult(
+    return toRpcResult(
       await this.#dispatchExternal(command, {
         roomCode: command.roomCode,
         commandId: command.commandId,
@@ -167,14 +197,6 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         command: command.command,
       }),
     );
-    if (dispatch.kind !== 'decided' || dispatch.result.kind !== 'committed') return dispatch;
-    return {
-      ...dispatch,
-      result: {
-        ...dispatch.result,
-        snapshot: this.#gateway.projectSnapshot(dispatch.result.snapshot, command.actorUserId),
-      },
-    };
   }
 
   async dispatchInternalCommand(command: DispatchInternalRoomCommand): Promise<DispatchRoomResult> {
@@ -194,7 +216,9 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
 
   /** Requeue only effects whose owning game explicitly permits audited recovery. */
   async replayFailedEffect(command: ReplayFailedEffectCommand): Promise<void> {
-    const room = this.#readRoomInstance(command);
+    const room = this.#retired
+      ? this.#readRoomInitialization(command)
+      : this.#readRoomInstance(command);
     if (room === null) throw new Error('Cannot replay an effect without its room');
     if (command.id.trim().length === 0 || command.reason.trim().length === 0) {
       throw new Error('Replay requires a request ID and reason');
@@ -216,14 +240,15 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   async readEffectReplay(
     command: ReadEffectReplayCommand,
   ): Promise<Record<string, SqlStorageValue> | null> {
-    this.#readRoomInstance(command);
+    if (this.#retired) this.#readRoomInitialization(command);
+    else this.#readRoomInstance(command);
     return this.#outbox.readReplay(command.id);
   }
 
   async getSnapshot(
     command: ReadRoomCommand,
   ): Promise<RoomSnapshot<BaseGameState<GameType>> | null> {
-    if (this.#isStorageDeleted) return null;
+    if (this.#isStorageDeleted || this.#retired) return null;
     this.#readRoomInstance(command);
     return this.#roomState.readSnapshot();
   }
@@ -256,7 +281,11 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     // keep committing commands (and new effects) while outstanding effects delay the deletion.
     this.#gateway.closeAll(REALTIME_CLOSE_CODE.ROOM_DELETED, 'room_deleted');
     if (this.#outbox.hasOutstandingEffects()) {
-      if (!command.shouldDiscardFailedEffects || this.#outbox.hasPendingEffects()) {
+      if (
+        this.#retired ||
+        !command.shouldDiscardFailedEffects ||
+        this.#outbox.hasPendingEffects()
+      ) {
         return { success: false, reason: REASON_ROOM_EFFECTS_PENDING };
       }
       const discardedFailedEffectCount = this.#outbox.discardFailedEffects();
@@ -277,7 +306,13 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
 
   async alarm(): Promise<void> {
     if (this.#isStorageDeleted) return;
-    this.#gateway.sweep(Date.now());
+    if (this.#needsRetirement) {
+      await retireIncompatibleRoom(this.env, this.ctx.id.toString(), Date.now());
+      if (this.#isStorageDeleted) return;
+      this.ctx.storage.kv.put(DELETION_KEY, true);
+      this.#needsRetirement = false;
+    }
+    if (!this.#retired) this.#gateway.sweep(Date.now());
     for (let processed = 0; processed < OUTBOX_DRAIN_BATCH_SIZE; processed += 1) {
       const claim = await this.#outbox.claimNextDue(Date.now());
       if (claim.kind === 'empty') break;
@@ -400,19 +435,23 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         userId: command.actor.kind === 'user' ? command.actor.userId : undefined,
       });
     } else {
-      this.#afterDecision(dispatch);
+      this.#afterDecision(dispatch, command.command);
     }
     return dispatch;
   }
 
   /** Called only after storage.transaction resolves, including effect and terminal commands. */
-  #afterDecision(dispatch: Extract<CommandDispatch, { kind: 'decided' }>): void {
+  #afterDecision(dispatch: Extract<CommandDispatch, { kind: 'decided' }>, command?: unknown): void {
     const { result, isReplay, shouldBroadcast, diagnostic } = dispatch;
     const { quietSuccess, ...context } = diagnostic;
     const roomId = this.ctx.id.toString();
     if (!quietSuccess) {
+      const decision = result.kind === 'committed' ? result.outcome : result;
       log.info('room command decided', {
         ...context,
+        ...(context.source === 'user' && decision.kind !== 'success'
+          ? rejectionFacts(context.gameType, command, decision.reason)
+          : {}),
         roomId,
         isReplay,
         decision: result.kind,
@@ -430,6 +469,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         result.snapshot,
         dispatch.commandType,
         context.commandId,
+        dispatch.delta,
       );
       if (!quietSuccess) {
         log.info('room state delivery', { ...context, roomId, delivered });
@@ -438,6 +478,10 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   }
 
   async #terminalizeEffect(effect: PendingOutboxEffect, cause: Error): Promise<void> {
+    if (this.#retired) {
+      this.#outbox.markFailed(effect, cause, Date.now());
+      return;
+    }
     const commandId = await createEffectCommandId('outbox:terminal-failure', effect.id);
     assertEffectType(effect);
     // The failure command and the terminal outbox mark commit together; broadcast only after.
@@ -482,7 +526,8 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
 
   async #executeEffect(effect: PendingOutboxEffect): Promise<void> {
     assertEffectType(effect);
-    const room = this.#roomState.read();
+    const activeRoom = this.#retired ? null : this.#roomState.read();
+    const room = this.#retired ? this.#roomState.readInitialization() : activeRoom;
     if (room === null) throw new Error(`Room effect ${effect.id} has no room state`);
     if (room.gameType !== effect.gameType) {
       throw new Error(`Game effect ${effect.id} does not match its room`);
@@ -503,13 +548,24 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       return;
     }
 
-    await this.#gameModuleResolver(room.gameType).handleEffect(effect.payload, {
+    const delivery = {
       bindings: this.env,
       effectId: effect.id,
-      state: room.state,
       roomIdentity: directoryIdentity,
       createdRevision: effect.createdRevision,
       deliveryAttemptCount: effect.attemptCount,
+      publishUserEvent: async (userId: string, eventId: string, message: object) => {
+        await enqueueUserEvent(this.env.DB, { userId, eventId, message });
+        this.#gateway.notifyInbox(userId);
+      },
+    };
+    const module = this.#gameModuleResolver(room.gameType);
+    if (activeRoom === null) {
+      return module.handleEffect(effect.payload, { ...delivery, state: null });
+    }
+    await module.handleEffect(effect.payload, {
+      ...delivery,
+      state: activeRoom.state,
       dispatchInternal: async (commandId, command, isCurrent) => {
         const nowMs = Date.now();
         const dispatched = await this.ctx.storage.transaction(async () => {
@@ -536,19 +592,17 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         this.#afterDecision(dispatched);
         return dispatched.result;
       },
-      publishUserEvent: async (userId, eventId, message) => {
-        await enqueueUserEvent(this.env.DB, { userId, eventId, message });
-        this.#gateway.notifyInbox(userId);
-      },
     });
   }
 
   /** The DO has one alarm; it fires at the earliest of the next outbox effect and the next sweep. */
   async #scheduleAlarm(): Promise<void> {
     const nowMs = Date.now();
-    const dueAt = [this.#outbox.readNextAvailableAt(), this.#gateway.nextSweepAt(nowMs)].filter(
-      (at): at is number => at !== null,
-    );
+    const dueAt = [
+      this.#outbox.readNextAvailableAt(),
+      this.#retired ? null : this.#gateway.nextSweepAt(nowMs),
+      this.#needsRetirement ? nowMs : null,
+    ].filter((at): at is number => at !== null);
     if (dueAt.length === 0) {
       await this.ctx.storage.deleteAlarm();
       return;

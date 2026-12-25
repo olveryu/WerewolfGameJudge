@@ -11,7 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 
 import { ZONE_CONFIRM_ARM_DELAY_MS } from '@/features/room/components/RoomActionZone';
-import { FOREHEAD_PENALTY_ART, getForeheadCardArt } from '@/games/forehead/model/cardArt';
+import { getForeheadCardArt } from '@/games/forehead/model/cardArt';
 import {
   answerForeheadTestAsk,
   buildForeheadTestLobby,
@@ -59,11 +59,9 @@ function keysBeside(testId: string): (string | null)[] {
     .map((button) => button.textContent);
 }
 
-/** The pictures inside `element`, apart from the mark of its 🍅 count. */
+/** The pictures inside `element`. */
 const picturesIn = (element: HTMLElement) =>
-  [...element.querySelectorAll('img')]
-    .map((picture) => picture.getAttribute('src'))
-    .filter((url) => url !== FOREHEAD_PENALTY_ART);
+  [...element.querySelectorAll('img')].map((picture) => picture.getAttribute('src'));
 
 /** The cards a human seat still guesses from, in the order they stand on its screen. */
 function candidatesOf(state: ForeheadState, seat = 0): readonly string[] {
@@ -173,10 +171,10 @@ describe('my turn, the question', () => {
     await openTable(humanTable());
     expect(within(grid()).getAllByRole('button')).toHaveLength(24);
     expect(screen.getByRole('heading', { name: '轮到你了，问个是非问题' })).toBeInTheDocument();
-    expect(screen.getByText('问了 +1 🍅，不问不加')).toBeInTheDocument();
+    expect(screen.getByText('问了 +1 罚签，不问不加')).toBeInTheDocument();
     expect(keysBeside(TESTIDS.foreheadAsked)).toEqual(['我问完了', '不问']);
     // Opening a turn costs nothing.
-    expect(screen.getByText('我的 🍅 0')).toBeInTheDocument();
+    expect(screen.getByText('我的罚签 0')).toBeInTheDocument();
     expect(screen.queryByText(/工具|认输/)).not.toBeInTheDocument();
   });
 
@@ -189,9 +187,9 @@ describe('my turn, the question', () => {
     const room = await openSettledTable(state);
     await user.click(key(testId));
     expect(await screen.findByRole('heading', { name: '要猜自己是谁吗？' })).toBeInTheDocument();
-    expect(screen.getByText('猜错 +1 🍅，不猜不加')).toBeInTheDocument();
+    expect(screen.getByText('猜错 +1 罚签，不猜不加')).toBeInTheDocument();
     expect(keysBeside(TESTIDS.foreheadPick)).toEqual(['我要猜', '不猜']);
-    expect(screen.getByText(`我的 🍅 ${penalty}`)).toBeInTheDocument();
+    expect(screen.getByText(`我的罚签 ${penalty}`)).toBeInTheDocument();
     expect(room.dispatch).toHaveBeenCalledExactlyOnceWith(
       { type: 'forehead.turn.ask', ...turnOf(state), asked },
       expect.objectContaining({ controlledSeat: null }),
@@ -275,7 +273,7 @@ describe('my turn, the guess', () => {
     expect(
       await screen.findByRole('heading', { name: '点牌排除不可能的选项' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('我的 🍅 0')).toBeInTheDocument();
+    expect(screen.getByText('我的罚签 0')).toBeInTheDocument();
     expect(room.dispatch).toHaveBeenCalledExactlyOnceWith(
       { type: 'forehead.turn.pass', ...turnOf(state) },
       expect.objectContaining({ controlledSeat: null }),
@@ -450,12 +448,12 @@ describe('my turn, the guess', () => {
     await user.click(key(TESTIDS.foreheadPick));
     await user.click(card(wrongId));
     await user.click(key(TESTIDS.foreheadGuess));
-    expect(await screen.findByText(`${wordOf(wrongId)}猜错了，+1 🍅`)).toBeInTheDocument();
+    expect(await screen.findByText(`${wordOf(wrongId)}猜错了，+1 罚签`)).toBeInTheDocument();
     expect(card(wrongId)).toHaveAccessibleName(`${wordOf(wrongId)}，猜错`);
     expect(card(wrongId)).toBeDisabled();
     expect(screen.queryByTestId(TESTIDS.foreheadPick)).not.toBeInTheDocument();
     expect(screen.getByText('可选 23/24')).toBeInTheDocument();
-    expect(screen.getByText('我的 🍅 1')).toBeInTheDocument();
+    expect(screen.getByText('我的罚签 1')).toBeInTheDocument();
   });
 
   it('offers no card that was crossed out or guessed wrong', async () => {
@@ -747,14 +745,14 @@ describe('a controlled test seat', () => {
     expect(within(grid()).getAllByRole('button')).toHaveLength(25);
     expect(card(answerOf(state, 0))).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '轮到 3 号了，问个是非问题' })).toBeInTheDocument();
-    expect(screen.getByText('3 号的 🍅 0')).toBeInTheDocument();
+    expect(screen.getByText('3 号的罚签 0')).toBeInTheDocument();
 
     await settleStep();
     await user.click(key(TESTIDS.foreheadAsked));
     expect(
       await screen.findByRole('heading', { name: '3 号要猜自己是谁吗？' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('3 号的 🍅 1')).toBeInTheDocument();
+    expect(screen.getByText('3 号的罚签 1')).toBeInTheDocument();
     await settleStep();
     await user.click(key(TESTIDS.foreheadPass));
     expect(

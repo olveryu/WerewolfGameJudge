@@ -35,7 +35,7 @@ function nameOf(module: RankingModule, viewModel: DrawbluffViewModel, seat: numb
 }
 
 /** Every match seat with its total, ranked; the match keeps a score for every seat from the start. */
-function rankTotals(module: RankingModule, match: DrawbluffMatchView) {
+export function rankDrawbluffTotals(module: RankingModule, match: DrawbluffMatchView) {
   const ranked = rankByScore(
     match.seats.map((seat) => {
       const total = match.scores[seat];
@@ -99,7 +99,7 @@ export function buildDrawbluffRoundRanking({
   readonly reveal: DrawbluffRoundReveal;
   readonly pictureReactions: Readonly<Record<number, DrawingReaction>>;
 }): readonly RoomRankingRoundRow[] {
-  const ranked = rankTotals('drawbluff:round', match);
+  const ranked = rankDrawbluffTotals('drawbluff:round', match);
   const artistSeat = reveal.truth.artist.seat;
   return ranked.map(({ seat, total, rank }) => {
     // The reveal projection carries every seat's gain; a missing one is a projection bug.
@@ -139,7 +139,7 @@ export function buildDrawbluffFinalRanking({
   effectiveSeat,
   seats,
 }: DrawbluffRankingInput): readonly RoomRankingRow[] {
-  const ranked = rankTotals('drawbluff:final', match);
+  const ranked = rankDrawbluffTotals('drawbluff:final', match);
   return ranked.map(({ seat, total, rank }) => ({
     seat,
     rank,
@@ -147,5 +147,6 @@ export function buildDrawbluffFinalRanking({
     isSelf: seat === effectiveSeat,
     avatar: toRankingAvatar(seats, seat, 'drawbluff'),
     value: `${total} 分`,
+    points: total,
   }));
 }

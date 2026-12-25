@@ -74,7 +74,15 @@ describe('createPictionaryStageHud', () => {
   it('shows the step, the submission roster without a prompt countdown on the opening step', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
     expect(hud(state, null)).toEqual({
-      chips: [{ key: 'step', label: `第 1/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
+      chips: [
+        {
+          key: 'step',
+          label: `第 1/${STEP_COUNT} 棒`,
+          detail: null,
+          tone: 'neutral',
+          progress: { current: 1, total: STEP_COUNT },
+        },
+      ],
       roster: { ...SUBMISSION_ROSTER, chipLabel: '已交 0/4', settlementSeconds: null },
       timer: null,
       secondaryChips: [],
@@ -105,7 +113,15 @@ describe('createPictionaryStageHud', () => {
   it('counts down the handoff without a roster', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'transition' } });
     expect(hud(state, 4)).toEqual({
-      chips: [{ key: 'step', label: `第 1/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
+      chips: [
+        {
+          key: 'step',
+          label: `第 1/${STEP_COUNT} 棒`,
+          detail: null,
+          tone: 'neutral',
+          progress: { current: 1, total: STEP_COUNT },
+        },
+      ],
       roster: null,
       timer: { label: '换棒', remainingSeconds: 4, totalSeconds: 5 },
       secondaryChips: [],

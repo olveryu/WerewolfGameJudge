@@ -14,6 +14,7 @@ function renderNotepad(onClose: () => void = () => undefined) {
   render(
     <>
       <NotepadDialog
+        isSeated
         activeNotepadRoom={{
           userId: 'user-1',
           roomId: 'room-1234',
@@ -46,13 +47,11 @@ describe('NotepadDialog', () => {
     await user.type(screen.getByRole('textbox', { name: '2号发言' }), '跳预言家');
     await user.click(screen.getByRole('button', { name: '2号上警' }));
     await user.click(screen.getByRole('button', { name: '2号 角色猜测：未选择' }));
-    const picker = screen.getByRole('dialog', { name: '座位 2 · 角色猜测' });
-    await user.click(within(picker).getByRole('button', { name: '预' }));
+    const picker = screen.getByRole('dialog', { name: '2号 · 猜身份' });
+    await user.click(within(picker).getByRole('button', { name: '预言家' }));
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: '座位 2 · 角色猜测' })).toBeNull(),
-    );
-    expect(screen.getByRole('button', { name: '2号 角色猜测：预' })).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '2号 · 猜身份' })).toBeNull());
+    expect(screen.getByRole('button', { name: '2号 角色猜测：预言家' })).toBeVisible();
     expect(screen.getByRole('button', { name: '2号上警' })).toHaveAttribute('aria-pressed', 'true');
     expect(readWerewolfNotepad(owner, roundId, 3)).toMatchObject({
       kind: 'found',
@@ -84,13 +83,11 @@ describe('NotepadDialog', () => {
     const panel = screen.getByRole('dialog', { name: '笔记' });
     const seat = screen.getByRole('button', { name: '2号 角色猜测：未选择' });
     await user.click(seat);
-    expect(screen.getByRole('dialog', { name: '座位 2 · 角色猜测' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '2号 · 猜身份' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: '座位 2 · 角色猜测' })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '2号 · 猜身份' })).toBeNull());
     expect(screen.getByRole('dialog', { name: '笔记' })).toBe(panel);
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() => expect(seat).toHaveFocus());

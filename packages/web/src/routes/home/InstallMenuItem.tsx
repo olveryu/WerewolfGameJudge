@@ -4,13 +4,11 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
+import { InkIcon } from '@/components/InkIcon';
 import { usePWAInstall } from '@/features/home/usePWAInstall';
 import { handleError } from '@/utils/errorPipeline';
 import { homeLog } from '@/utils/logger';
-import IconDownloadOutline from '~icons/ion/download-outline';
 import IconShareOutline from '~icons/ion/share-outline';
-
-const STEP_NUMBERS = ['①', '②', '③'] as const;
 
 function ShareIcon() {
   return <IconShareOutline className="install-guide-share" aria-label="分享" role="img" />;
@@ -54,7 +52,7 @@ export function InstallMenuItem() {
   return (
     <>
       <Button variant="ghost" onClick={handleClick}>
-        <IconDownloadOutline aria-hidden="true" />
+        <InkIcon name="download" />
         安装到主屏幕
       </Button>
       <InfoSheet
@@ -66,12 +64,9 @@ export function InstallMenuItem() {
           closeLabel: '关闭添加到主屏幕',
         }}
       >
-        <ol className="install-guide-steps">
+        <ol className="ink-steps" role="list">
           {steps.map((step, index) => (
-            <li key={STEP_NUMBERS[index]} className="install-guide-step">
-              <span className="install-guide-number" aria-hidden="true">
-                {STEP_NUMBERS[index]}
-              </span>
+            <li key={index}>
               <span>{step}</span>
             </li>
           ))}

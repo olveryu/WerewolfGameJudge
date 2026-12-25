@@ -9,30 +9,29 @@ import '@/features/room/config/GameConfigPage.css';
 import '@/games/werewolf/components/faction.css';
 import './ConfigScreen.css';
 
-import {
-  type Faction,
-  getRoleCard,
-  type RoleId,
-} from '@game-judge/game-engine/games/werewolf/public';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Faction, getRoleCard, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
+import { type ReactNode, useState } from 'react';
 
+import pines from '@/assets/journal/pines.svg';
+import { ActionArt } from '@/components/ActionArt';
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
 import { DraftFieldset } from '@/components/DraftFieldset';
-import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
+import { InkWash } from '@/components/InkWash';
 import { KeyGroupProvider } from '@/components/keyGroup';
-import { PanelDialog, PanelSubpage } from '@/components/PanelDialog';
+import { PanelDialog, PanelHeaderActions, PanelSubpage } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
+import { RolePortrait } from '@/components/RolePortrait';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
 import { TESTIDS } from '@/testids';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconTrashOutline from '~icons/ion/trash-outline';
 
 import { FactionTabs } from './components/FactionTabs';
 import { RoleChip } from './components/RoleChip';
@@ -56,6 +55,7 @@ function BulkRoleStepper({
   const label = getRoleCard(roleId).displayName;
   return (
     <div className="config-stepper-row">
+      <RolePortrait image={getRolePortrait(roleId)} size="md" />
       <Stepper
         label={label}
         entry={{ kind: 'readonly', value: count }}
@@ -135,21 +135,31 @@ export function ConfigScreen({
     keepNominationOpen: nominationDialog !== undefined,
   });
   const { activeGroup } = state;
+  const selectable = activeGroup.sections.filter(
+    (section) => !section.roles.some((slot) => slot.isBulk),
+  );
+  const hasVariants = selectable.some((section) =>
+    section.roles.some((slot) => slot.variants?.length),
+  );
 
   const templateControl = (
     <span className="config-header-center">
       {/* Picking a board replaces the draft's roles: it freezes with the draft. */}
       <DraftFieldset legend="板子">
-        <Chip
+        <Pressable
           onClick={state.pickBoard}
           data-testid={TESTIDS.configTemplatePill}
           aria-label={`选择板子：${state.selectedTemplateLabel}`}
         >
-          {state.selectedTemplateLabel}
-          <IconChevronDown aria-hidden />
-        </Chip>
+          <span className="config-template-key">
+            {state.selectedTemplateLabel}
+            <InkIcon name="down" />
+          </span>
+        </Pressable>
       </DraftFieldset>
-      <span className="config-player-count">{state.totalCount}人</span>
+      <span className="config-player-count" aria-live="polite" aria-atomic="true">
+        {state.totalCount}人
+      </span>
     </span>
   );
   const reset = (
@@ -157,7 +167,7 @@ export function ConfigScreen({
       <IconButton
         label="清空角色"
         variant="plain"
-        icon={<IconTrashOutline aria-hidden />}
+        icon={<InkIcon name="trash" />}
         onClick={state.clearRoles}
         data-testid={TESTIDS.configClearRoles}
       />
@@ -174,50 +184,68 @@ export function ConfigScreen({
         <div className="config-card-tabs">
           <FactionTabs tabs={state.tabItems} />
         </div>
-        <p className="config-hint">
-          <span className="config-hint-icon" aria-hidden="true">
-            i
-          </span>
-          点按选角色 · 长按看介绍 · 变体在卡里换
-        </p>
         <TabPanel value={state.activeTab} fill>
-          <div className="config-scroll">
+          <div className="config-scroll ink-scene">
+            {activeGroup.faction === Faction.Special && (
+              <InkWash src={pines} className="ink-landscape" />
+            )}
+            {selectable.length > 0 && (
+              <ul className="config-hint" aria-label="选角操作" role="list">
+                <li>
+                  <strong>
+                    <ActionArt name="tap" />
+                    点按
+                  </strong>
+                  <span>选中或移除</span>
+                </li>
+                <li>
+                  <strong>
+                    <ActionArt name="hold" />
+                    长按
+                  </strong>
+                  <span>查看介绍</span>
+                </li>
+                {hasVariants && (
+                  <li>
+                    <strong>
+                      <ActionArt name="swap" />
+                      变体
+                    </strong>
+                    <span>在介绍中切换</span>
+                  </li>
+                )}
+              </ul>
+            )}
             <DraftFieldset legend="板子角色">
-              <div className="config-card-roles">
-                {activeGroup.sections.map((section, index) => {
+              <div className="config-card-roles board-paper">
+                {activeGroup.sections.map((section) => {
                   const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
                   const bulkSlot = section.roles.find((slot) => slot.isBulk === true);
-                  return (
-                    <Fragment key={section.title}>
-                      {index > 0 && <hr className="config-card-divider" />}
-                      {bulkSlot !== undefined ? (
-                        <BulkRoleStepper
-                          roleId={bulkSlot.roleId}
-                          count={state.getBulkCount(bulkSlot.roleId, bulkSlot.count ?? 1)}
-                          maxCount={bulkSlot.count ?? 1}
-                          onCountChange={state.handleBulkCountChange}
-                        />
-                      ) : (
-                        <Section title={section.title}>
-                          {section.roles
-                            .flatMap((slot) =>
-                              expandSlotToChipEntries(slot, state.variantOverrides),
-                            )
-                            .map((entry) => (
-                              <RoleChip
-                                key={entry.key}
-                                id={entry.key}
-                                label={entry.label}
-                                selected={state.selection[entry.key] === true}
-                                onToggle={state.toggleRole}
-                                faction={faction}
-                                hasVariants={entry.hasVariants}
-                                onInfoPress={state.handleChipInfoPress}
-                              />
-                            ))}
-                        </Section>
-                      )}
-                    </Fragment>
+                  return bulkSlot !== undefined ? (
+                    <BulkRoleStepper
+                      key={section.title}
+                      roleId={bulkSlot.roleId}
+                      count={state.getBulkCount(bulkSlot.roleId, bulkSlot.count ?? 1)}
+                      maxCount={bulkSlot.count ?? 1}
+                      onCountChange={state.handleBulkCountChange}
+                    />
+                  ) : (
+                    <Section key={section.title} title={section.title}>
+                      {section.roles
+                        .flatMap((slot) => expandSlotToChipEntries(slot, state.variantOverrides))
+                        .map((entry) => (
+                          <RoleChip
+                            key={entry.key}
+                            id={entry.key}
+                            roleId={entry.roleId}
+                            selected={state.selection[entry.key] === true}
+                            onToggle={state.toggleRole}
+                            faction={faction}
+                            hasVariants={entry.hasVariants}
+                            onInfoPress={state.handleChipInfoPress}
+                          />
+                        ))}
+                    </Section>
                   );
                 })}
               </div>
@@ -244,7 +272,6 @@ export function ConfigScreen({
       {settingsDialog !== undefined && !state.canEdit && (
         <p role="status">房间状态或权限已变化，不能保存设置。</p>
       )}
-      <GameSettingsSummary>已选 {state.totalCount} 人</GameSettingsSummary>
       <Button
         size="lg"
         fullWidth
@@ -267,6 +294,7 @@ export function ConfigScreen({
         <PanelDialog
           open={dialog.open}
           title={nominationDialog?.title ?? '房间设置'}
+          pageTitle
           height="full"
           unsavedChanges={{
             isDirty: state.isDirty || settingsDialog?.rulesDirty === true,
@@ -276,14 +304,15 @@ export function ConfigScreen({
           onExitComplete={dialog.onExitComplete}
           footer={submit}
         >
-          <div className="config-dialog-tools">
-            {templateControl}
-            {reset}
+          <PanelHeaderActions>{reset}</PanelHeaderActions>
+          <div className="panel-page-content">
+            <div className="config-dialog-template">{templateControl}</div>
+            {fields}
           </div>
-          {fields}
           {isPickerOpen && (
             <PanelSubpage
               title="选择板子"
+              pageTitle
               unsavedChanges={null}
               onBack={() => setIsPickerOpen(false)}
               footer={null}

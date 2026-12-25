@@ -1,4 +1,5 @@
 .board-picker-page {
+  background-image: var(--paper-texture);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -18,13 +19,13 @@
   align-items: center;
   justify-content: center;
   min-width: calc(var(--space-medium) + var(--space-tight));
-  height: calc(var(--space-medium) + var(--space-tight));
+  min-height: calc(var(--space-medium) + var(--space-tight));
   padding: 0 var(--space-micro);
-  border-radius: var(--radius-round);
-  background: var(--color-primary);
+  border-radius: var(--radius-tight);
+  background: var(--color-seal);
   color: var(--color-text-inverse);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
   pointer-events: none;
 }
@@ -37,33 +38,71 @@
 /* The categories share one row while it holds them and wrap when it does not: a choice never
  * scrolls sideways (docs/DESIGN.md), and the content, not a breakpoint, decides. They come in
  * pairs that wrap whole, so a short row is two and two, never one category alone on a line.
- * Each pair and each category takes an equal share, never narrower than its label (the grid's
- * minmax(max-content, 1fr) this replaces). */
+ * Each pair prefers the space for two equal labels, but can shrink to fit a line at large type. */
 .board-picker-tabs {
   display: flex;
   flex-wrap: wrap;
   flex-shrink: 0;
-  gap: var(--space-small);
-  margin: var(--space-small) 0;
-  padding: 0 var(--space-screen-h);
+  column-gap: var(--space-tight);
+  margin: var(--space-small) var(--space-screen-h) 0;
 }
 
 .board-picker-tab-pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-small);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 1 max-content;
+  min-inline-size: 0;
+  column-gap: var(--space-tight);
 }
 
-.board-picker-tab-pair,
-.board-picker-tab-pair > * {
-  flex: 1 0 0;
-  min-inline-size: max-content;
+.board-picker-index {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-micro);
+  inline-size: 100%;
+  min-block-size: var(--size-min-touch-target);
+  padding-inline: var(--space-tight);
+  isolation: isolate;
+  font-family: var(--font-family-print);
+  font-size: var(--font-subtitle);
+  font-synthesis: none;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+[aria-pressed='true'] > .board-picker-index {
+  color: var(--color-seal);
+}
+
+[aria-pressed='true'] > .board-picker-index::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight) 0;
+  z-index: var(--layer-brush);
+  background: currentColor;
+  mask: var(--ink-ring);
+}
+
+@media (forced-colors: active) {
+  [aria-pressed='true'] > .board-picker-index {
+    outline: var(--border-width-thick) solid Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
+  }
+}
+
+.board-picker-count {
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  min-inline-size: var(--size-icon-sm);
+  text-align: center;
 }
 
 .board-picker-list {
   flex: 1;
   min-height: 0;
-  padding-bottom: calc(var(--space-xxlarge) + var(--space-xlarge));
+  padding-bottom: var(--space-medium);
   overflow-y: auto;
   overscroll-behavior-x: contain;
   overscroll-behavior-y: var(--in-panel-overscroll, contain);
@@ -118,8 +157,8 @@
 
 .board-picker-filter-section-count {
   color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
 }
 
@@ -128,12 +167,4 @@
   flex-wrap: wrap;
   gap: var(--space-tight);
   padding: 0 var(--space-small) var(--space-small);
-}
-
-.board-picker-filter-hint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  text-align: center;
 }

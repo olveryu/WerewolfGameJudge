@@ -4,10 +4,8 @@ import './RoomWaitingCard.css';
 
 import type { ReactNode } from 'react';
 
+import { InkIcon } from '@/components/InkIcon';
 import { PlacedHeading } from '@/components/SectionHeading';
-import IconCheckmark from '~icons/ion/checkmark';
-import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
-import IconInformationCircleOutline from '~icons/ion/information-circle-outline';
 
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
 
@@ -21,6 +19,7 @@ export type RoomKeepOnlineLook = 'icon-inline' | 'icon-above';
 
 /** A full waiting card: the stage's only content while the viewer waits. */
 export interface RoomWaitingCardBody {
+  readonly artwork?: ReactNode;
   readonly tone: RoomWaitingCardTone;
   readonly icon: ReactNode;
   readonly title: string;
@@ -56,7 +55,7 @@ export function RoomWaitingCard(props: RoomWaitingCardProps) {
     return (
       <RoomStagePanel tone="success" density="compact" data-testid={props.testId}>
         <p className="room-waiting-card-inline">
-          <IconCheckmarkCircle aria-hidden />
+          <InkIcon name="check" />
           {props.title}
         </p>
       </RoomStagePanel>
@@ -67,24 +66,29 @@ export function RoomWaitingCard(props: RoomWaitingCardProps) {
     // The stage body does not scroll: a tall card (large text, short screen) scrolls in here.
     <div className="room-waiting-card-scroller">
       <RoomStagePanel tone={tone} data-testid={testId}>
-        <div className="room-waiting-card" data-tone={tone}>
+        <div
+          className="room-waiting-card"
+          data-tone={tone}
+          data-illustrated={props.artwork ? true : undefined}
+        >
+          {props.artwork}
           <div className="room-waiting-card-status">
             <span className="room-waiting-card-icon" aria-hidden>
               {icon}
             </span>
             <PlacedHeading className="room-waiting-card-title">{title}</PlacedHeading>
-            {detail !== undefined && <p className="room-waiting-card-detail">{detail}</p>}
             {selfStatus !== undefined && (
               <p className="room-waiting-card-self">
-                <IconCheckmark aria-hidden />
+                <InkIcon name="check" />
                 {selfStatus}
               </p>
             )}
+            {detail !== undefined && <p className="room-waiting-card-detail">{detail}</p>}
           </div>
           {action !== undefined && <div className="room-waiting-card-action">{action}</div>}
           {keepOnline !== false && (
             <p className="room-waiting-card-keep-online" data-look={keepOnline}>
-              <IconInformationCircleOutline aria-hidden />
+              <InkIcon name="info" />
               {ROOM_KEEP_ONLINE_TEXT}
             </p>
           )}

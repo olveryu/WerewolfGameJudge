@@ -24,7 +24,9 @@ export function PackCardArt({ rewardType, rewardId, productUi }: PackCardArtProp
     case 'avatar':
       return (
         <span className="pack-card-art" data-art="avatar">
-          <Avatar userId={rewardId} avatarUrl={makeBuiltinAvatarUrl(rewardId)} size="fill" />
+          <span className="pack-portrait">
+            <Avatar userId={rewardId} avatarUrl={makeBuiltinAvatarUrl(rewardId)} size="fill" />
+          </span>
         </span>
       );
     case 'nameStyle':

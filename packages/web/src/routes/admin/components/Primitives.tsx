@@ -5,6 +5,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Fragment, type ReactNode, useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { keyLookOf } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
@@ -12,8 +13,6 @@ import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconChevronUp from '~icons/ion/chevron-up';
 
 import { usePageSwitcher } from '../AdminShell';
 
@@ -66,7 +65,7 @@ export function PageHeading({
               onClick={switcher.open}
             >
               <span>{title}</span>
-              <IconChevronDown aria-hidden className="admin-page-title-chevron" />
+              <InkIcon name="down" className="admin-page-title-chevron" />
             </Pressable>
           </PlacedHeading>
         )}
@@ -112,7 +111,9 @@ export function Panel({
       {title !== undefined && (
         <header className="admin-panel-heading">
           <div>
-            <PlacedHeading className="admin-panel-title">{title}</PlacedHeading>
+            <PlacedHeading className="admin-panel-title">
+              <span className="ink-focus">{title}</span>
+            </PlacedHeading>
             {description !== undefined && <p>{description}</p>}
           </div>
           {action}
@@ -145,8 +146,8 @@ export function StatTile({
   label: string;
   value: string | number;
   hint?: string;
-  /** `error`: the measure reports a failure (the tile turns red). */
-  tone?: 'error';
+  /** Circle a failure or work awaiting an operator's decision. */
+  tone?: 'error' | 'pending' | undefined;
   /** The value is a lower bound: more exists than was counted (drawn as a trailing「+」). */
   partial?: boolean;
 }) {
@@ -158,7 +159,10 @@ export function StatTile({
         aria-label={`${label}：${shown}，查看完整数值`}
         onClick={() => showAlert(label, shown, ACKNOWLEDGE_KEYS)}
       >
-        <strong className="admin-stat-value" data-figure={typeof value === 'number' || undefined}>
+        <strong
+          className={tone ? 'admin-stat-value ink-circle' : 'admin-stat-value'}
+          data-figure={typeof value === 'number' || undefined}
+        >
           {compactMetric(value)}
           {partial && <small className="admin-stat-partial">+</small>}
         </strong>
@@ -233,6 +237,40 @@ export interface TableColumn<T> {
   onSort?: () => void;
 }
 
+/**
+ * Spans a details row's one cell across the columns the table draws now. Columns step aside with
+ * `display: none` (`.admin-secondary-column` by the window, a table's own rules by its container
+ * query), so a span over every declared column would put their tracks back into the grid, empty,
+ * and `table-layout: fixed` would hand them a share of the width. The header row decides: its
+ * displayed cells are the drawn columns, and they change only when the width the table is given
+ * does. The observer watches that header row, whose box the span written here leaves alone: the
+ * table is fixed-layout at full width and its cells carry no inline borders, so its width is the
+ * width it is given, and the header cells' content sets its height. (With inline borders under
+ * `border-collapse`, WebKit widens the table by a pixel when the details cell's outer border
+ * moves, and the row would be notified again.) The scroll box and the table are the wrong targets:
+ * their height follows the details row, so a span change notifies them again, and a second
+ * notification in one frame is a ResizeObserver loop error. Callback ref; returns its cleanup
+ * (React 19 callback refs).
+ */
+function spanDrawnColumns(cell: HTMLTableCellElement | null): () => void {
+  if (cell === null) throw new Error('[FAIL-FAST] details cell ref called without its element');
+  const header = cell.closest('table')?.tHead?.rows[0];
+  if (header === undefined) {
+    throw new Error('[FAIL-FAST] details cell rendered outside a table with a header row');
+  }
+  const span = () => {
+    let drawn = 0;
+    for (const column of header.cells) {
+      if (getComputedStyle(column).display !== 'none') drawn += column.colSpan;
+    }
+    cell.colSpan = drawn;
+  };
+  span();
+  const observer = new ResizeObserver(span);
+  observer.observe(header);
+  return () => observer.disconnect();
+}
+
 /** Native table semantics, accessible sortable headings, and compact responsive rows. */
 export function DataTable<T>({
   caption,
@@ -295,8 +333,8 @@ export function DataTable<T>({
                   >
                     {column.label}
                     <span className="admin-sort-indicator" aria-hidden="true">
-                      <IconChevronUp />
-                      <IconChevronDown />
+                      <InkIcon name="up" />
+                      <InkIcon name="down" />
                     </span>
                   </Pressable>
                 ) : (
@@ -351,7 +389,7 @@ export function DataTable<T>({
                 </tr>
                 {details != null && (
                   <tr>
-                    <td colSpan={columns.length}>{details}</td>
+                    <td ref={spanDrawnColumns}>{details}</td>
                   </tr>
                 )}
               </Fragment>

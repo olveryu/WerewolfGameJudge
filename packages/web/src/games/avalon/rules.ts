@@ -5,11 +5,7 @@
 import {
   AVALON_BOARDS,
   AVALON_DEFAULT_VETO_LIMIT,
-  AVALON_DOUBLE_FAIL_QUEST_ROUND,
-  AVALON_DOUBLE_FAILS_NEEDED,
-  AVALON_FOURTH_QUEST_DOUBLE_FAIL_MIN_PLAYERS,
   AVALON_LADY_MIN_PLAYERS,
-  AVALON_LADY_ROUNDS,
   AVALON_MAX_PLAYERS,
   AVALON_MIN_PLAYERS,
   AVALON_PLAYER_COUNTS,
@@ -18,17 +14,20 @@ import {
   AVALON_ROLES,
   AVALON_VETO_LIMIT_MAX,
   AVALON_VETO_LIMIT_MIN,
+  type AvalonConfig,
+  type AvalonPlayerCount,
   type AvalonRoleId,
   getAvalonRoleDisplayName,
   isAvalonEvilRole,
 } from '@game-judge/game-engine/games/avalon/public';
 import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
-import avalonArt from '@/assets/game-art/avalon.webp';
-import { defineGameRules } from '@/components/GameRules';
+import { defineGameRules, type RuleItem, type RuleSection } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
 
 import { getRolePortrait } from './assets/roleAvatars';
+import { avalonQuestPlan, LADY_STEPS, QUEST_PLAY } from './questPlan';
+import { formatAvalonVoteMode } from './room/avalonRecordCopy';
 
 /** 结算揭晓倒计时（秒）：全平台唯一的结算口径，毫秒常量换算。 */
 const SETTLE_COUNTDOWN_SECONDS = SETTLE_COUNTDOWN_MS / 1000;
@@ -73,27 +72,61 @@ function describeBoardDelta(
 }
 
 /** 板子说明：首张板子全量列出，其余只写相对首张板子的变化。 */
-function describeAvalonBoards(): string {
-  const parts: string[] = [];
+function describeAvalonBoards() {
+  const parts: [string, string][] = [];
   let baseRoles: readonly AvalonRoleId[] | null = null;
   for (const playerCount of AVALON_PLAYER_COUNTS) {
     const roles = AVALON_BOARDS[playerCount];
     if (baseRoles === null) {
       baseRoles = roles;
-      parts.push(`${playerCount} 人：${describeBoardComposition(roles)}`);
+      parts.push([`${playerCount} 人`, describeBoardComposition(roles)]);
     } else {
-      parts.push(`${playerCount} 人：${describeBoardDelta(baseRoles, roles)}`);
+      parts.push([`${playerCount} 人`, describeBoardDelta(baseRoles, roles)]);
     }
   }
-  return `${parts.join('；')}。`;
+  return { rows: parts };
+}
+
+function missionRule(count: AvalonPlayerCount): RuleItem {
+  const { rounds, threshold } = avalonQuestPlan(count);
+  return {
+    icon: 'trophy-outline',
+    title: `${count} 人局 · 任务人数`,
+    description: { track: rounds.map(({ size }) => `${size} 人`), note: `${threshold}。` },
+  };
+}
+
+const ladyRule: RuleItem = {
+  icon: 'water-outline',
+  title: `湖中仙女（${formatRange(AVALON_LADY_MIN_PLAYERS, AVALON_MAX_PLAYERS, '人局')}）`,
+  description: { steps: LADY_STEPS },
+};
+
+/** Only the public settings and rules applicable to this table. */
+export function avalonRoomRules(config: AvalonConfig): RuleSection {
+  return {
+    title: '本局任务与组队',
+    items: [
+      missionRule(config.numberOfPlayers),
+      {
+        icon: 'checkbox-outline',
+        title: `组队 · ${formatAvalonVoteMode(config.voteMode)}`,
+        description: {
+          before: config.voteMode === 'public' ? '同时公开每人选票。' : '只公布票数。',
+          focus: `第 ${config.vetoLimit} 次组队自动通过`,
+          after: `，不再投票。${QUEST_PLAY}`,
+        },
+      },
+      ...(avalonQuestPlan(config.numberOfPlayers).hasLady ? [ladyRule] : []),
+    ],
+  };
 }
 
 export const AVALON_RULES = defineGameRules({
   gameType: 'avalon',
   title: '阿瓦隆玩法',
   heading: '好人做任务，坏人搞破坏',
-  intro: `${formatRange(AVALON_MIN_PLAYERS, AVALON_MAX_PLAYERS, '人')}身份推理：好人阵营轮流组队执行 ${AVALON_QUEST_COUNT} 轮任务，先拿下 ${AVALON_QUESTS_TO_WIN} 个任务获胜；坏人混在队伍里出失败牌破坏任务，或在终局刺杀梅林获胜。`,
-  cover: avalonArt,
+  intro: `${formatRange(AVALON_MIN_PLAYERS, AVALON_MAX_PLAYERS, '人')}身份推理：玩家轮流组队，最多执行 ${AVALON_QUEST_COUNT} 轮任务。好人先完成 ${AVALON_QUESTS_TO_WIN} 个任务，还要保护梅林不被刺中才获胜；坏人让 ${AVALON_QUESTS_TO_WIN} 个任务失败或刺中梅林即可获胜。`,
   facts: [
     { label: '人数', value: formatRange(AVALON_MIN_PLAYERS, AVALON_MAX_PLAYERS, '人') },
     { label: '任务', value: `${AVALON_QUEST_COUNT} 轮` },
@@ -117,24 +150,32 @@ export const AVALON_RULES = defineGameRules({
         title: '好人',
         art: getRolePortrait('loyalServant'),
         rows: [
-          ['目标', `拿下 ${AVALON_QUESTS_TO_WIN} 个任务，且梅林不被刺中`],
-          ['要做', '只能出成功；梅林看得到坏人，看不到莫德雷德'],
+          [
+            'goal',
+            '目标',
+            { before: `拿下 ${AVALON_QUESTS_TO_WIN} 个任务，`, focus: '且梅林不被刺中' },
+          ],
+          ['action', '要做', '只能出成功；梅林看得到坏人，看不到莫德雷德'],
         ],
       },
       {
         title: '坏人',
         art: getRolePortrait('minion'),
         rows: [
-          ['目标', `让 ${AVALON_QUESTS_TO_WIN} 个任务失败，或刺中梅林`],
-          ['要做', '可出失败；互相认识，奥伯伦除外'],
+          [
+            'goal',
+            '目标',
+            { before: `让 ${AVALON_QUESTS_TO_WIN} 个任务失败，`, focus: '或刺中梅林' },
+          ],
+          ['action', '要做', '可出失败；互相认识，奥伯伦除外'],
         ],
       },
       {
         title: '刺客',
         art: getRolePortrait('assassin'),
         rows: [
-          ['要做', '终局刺梅林，夜晚结束后也可提前刺'],
-          ['小心', '提前刺错，好人直接获胜'],
+          ['action', '要做', '终局刺梅林，夜晚结束后也可提前刺'],
+          ['caution', '小心', { before: '提前刺错，', focus: '好人直接获胜' }],
         ],
       },
     ],
@@ -146,8 +187,14 @@ export const AVALON_RULES = defineGameRules({
         {
           icon: 'moon-outline',
           title: '晚上：睁眼认人',
-          description:
-            '天黑后坏人先睁眼互认（奥伯伦不参与互认，谁也看不见），梅林睁眼看到坏人（看不见莫德雷德），派西维尔睁眼看到梅林和莫甘娜（分不清谁是谁）。每人点确认推进。',
+          description: {
+            rows: [
+              ['坏人', '先睁眼互认，奥伯伦不参与互认。'],
+              ['梅林', '能看到坏人，但看不见莫德雷德。'],
+              ['派西维尔', '看到梅林和莫甘娜，分不清谁是谁。'],
+              ['推进', '每人点确认推进。'],
+            ],
+          },
         },
         {
           icon: 'people-outline',
@@ -157,14 +204,28 @@ export const AVALON_RULES = defineGameRules({
         {
           icon: 'checkbox-outline',
           title: '投票：赞成 / 反对',
-          description: `全员对队伍投票，可改票。全员投完武装 ${SETTLE_COUNTDOWN_SECONDS} 秒倒计时、到期自动结算：赞成多于反对则通过，否则否决（含平票）。每轮最多组队 ${formatRange(AVALON_VETO_LIMIT_MIN, AVALON_VETO_LIMIT_MAX, '次')}（建房时设置，默认 ${AVALON_DEFAULT_VETO_LIMIT}）；最后一次组队自动通过，不再投票。公投模式同时亮票，暗投模式只公布赞成 / 反对数量。`,
+          description: {
+            ticks: [
+              `全员对队伍投票，可改票。全员投完武装 ${SETTLE_COUNTDOWN_SECONDS} 秒倒计时、到期自动结算：赞成多于反对则通过，否则否决（含平票）。`,
+              `每轮最多组队 ${formatRange(AVALON_VETO_LIMIT_MIN, AVALON_VETO_LIMIT_MAX, '次')}（建房时设置，默认 ${AVALON_DEFAULT_VETO_LIMIT}）。`,
+              '最后一次组队自动通过，不再投票。',
+              '公投模式同时亮票，暗投模式只公布赞成 / 反对数量。',
+            ],
+          },
         },
         {
           icon: 'trophy-outline',
           title: '任务：秘密出牌',
-          description: `队员秘密出牌：好人只能出成功，坏人可出成功或失败。出完可改牌；全员出完武装 ${SETTLE_COUNTDOWN_SECONDS} 秒倒计时、到期自动结算，洗混亮牌，只公布成功 / 失败数量，不揭晓出牌人。${AVALON_FOURTH_QUEST_DOUBLE_FAIL_MIN_PLAYERS} 人及以上第 ${AVALON_DOUBLE_FAIL_QUEST_ROUND} 轮需要 ${AVALON_DOUBLE_FAILS_NEEDED} 张失败牌才算失败。`,
+          description: {
+            focus: QUEST_PLAY,
+            after: `出完可改牌；全员出完后倒计时 ${SETTLE_COUNTDOWN_SECONDS} 秒，自动洗混亮牌，只公布成功 / 失败数量，不揭晓出牌人。`,
+          },
         },
       ],
+    },
+    {
+      title: '每轮派几人 · 几张失败牌才失败',
+      items: AVALON_PLAYER_COUNTS.map(missionRule),
     },
     {
       title: '板子：人数即板子',
@@ -179,15 +240,15 @@ export const AVALON_RULES = defineGameRules({
     {
       title: '湖中仙女与刺杀',
       items: [
-        {
-          icon: 'water-outline',
-          title: `湖中仙女（${formatRange(AVALON_LADY_MIN_PLAYERS, AVALON_MAX_PLAYERS, '人局')}）`,
-          description: `开局 token 给首任组队者右手边的玩家。第 ${AVALON_LADY_ROUNDS.join('、')} 轮任务结算后，持有人私下查验一名没当过湖仙的玩家，只能看到阵营（好 / 坏），然后 token 传给被查验者，共 ${AVALON_LADY_ROUNDS.length} 次。`,
-        },
+        ladyRule,
         {
           icon: 'locate-outline',
           title: '终局刺杀',
-          description: `好人拿下 ${AVALON_QUESTS_TO_WIN} 个任务后进入刺杀：坏人线下口头商量，刺客在 App 内点选一名玩家指认（除自己外任意座位），二次确认后结算。指认出梅林坏人翻盘，否则好人获胜。`,
+          description: {
+            before: `好人拿下 ${AVALON_QUESTS_TO_WIN} 个任务后进入刺杀：坏人线下口头商量，刺客在 App 内点选一名玩家指认（除自己外任意座位），二次确认后结算。`,
+            focus: '指认出梅林坏人翻盘',
+            after: '，否则好人获胜。',
+          },
         },
         {
           icon: 'warning-outline',

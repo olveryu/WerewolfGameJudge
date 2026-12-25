@@ -11,6 +11,10 @@ Werewolf is the primary UI reference. Preserve its established configuration con
 room hierarchy and interaction patterns; other games align with that reference. Do not
 redesign Werewolf merely to make a new abstraction easier to introduce.
 
+`statusScene` dresses the single resolved status, without replacing narration, deadlines or
+the current prompt. Werewolf uses a night landscape with one moon per actual step and a dawn
+landscape after the night. Only the public election panel supplies the sheriff emblem.
+
 UI consistency includes configuration, every room phase, game-owned panels, dialogs,
 drawers, loading, empty, error, selected, disabled and submitting states. Sharing a header
 or importing the same component is not evidence that the complete UI is consistent.
@@ -46,8 +50,9 @@ component owns the complete geometry, including the value area, not just its out
   创建房间 / 保存设置. Out-of-range counts disable the stepper at the bounds and report typed
   text inline; they do not alert. Fields marked `isRemembered` seed the next new room through
   `SettingsService.getRememberedGameConfig` and persist on change.
-- Content the schema cannot express goes in an `Extra` block below the form (e.g. the Avalon
-  board preview). It may not bypass schema validation.
+- When a short setup needs context, pass `flow` from the game's quick-start rules or an
+  `Example` based on the public configuration. Keep longer `Extra` blocks below the form
+  (e.g. the Avalon board preview). None may bypass schema validation.
 - `Stepper` (`components/Stepper.tsx`) takes `label`, an `entry` (`{ kind: 'text', value,
 onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived one), the three
   test ids, `onDecrement`, `onIncrement`, `isDecrementDisabled` and `isIncrementDisabled`. `GameSettingsChoice` is the radio-pill group
@@ -129,7 +134,13 @@ Bind `useRoomAudioResume` and the existing `RoomAudioResumeDialog` to the shared
 reactive `isResumeRequired` signal. Re-entry and playback failure require a gesture
 to replay the complete pending batch, preserving engine-resolved cue keys and order.
 Preload, missing-asset, playback and cancellation failures leave the batch
-unacknowledged, log room/batch/cue context and keep recovery available.
+unacknowledged. Report the room, batch and playback stage, never cue keys or URLs.
+The shared foreground player bounds loading to 15 seconds and checks the media clock
+once a second. Ten seconds without foreground progress during start or playback
+rejects the clip, never acknowledges it. A visibility pause suspends these checks;
+returning starts a new check interval. There is no overall narration length limit.
+The host retries playback with “重新播放” or a completed batch's confirmation
+with “重新确认”; rejoining still uses “继续游戏”.
 Only completed narration may be acknowledged; an acknowledgement retry does not
 replay completed clips. Same-page connection-status changes do not create a new
 resume prompt, including while a durable acknowledgement is pending.
@@ -256,7 +267,9 @@ disclosure control.
 
 The guide body opens in `PanelDialog` without page navigation.
 After dealing, rooms can move the public board into `本局配置`, reusing
-`BoardInfoContent` and `RoomGameSettings`. Keep live status outside that dialog.
+`BoardInfoContent` and `RoomGameSettings`. The guide stays expandable; the public
+reference fits its contents and scrolls at the sheet limit. Use `GameFlowStrip` via
+`RoomGameSettings.flow` when the parameters refer to stages. Keep live status outside that dialog.
 
 Seat content has exactly one status bar above the seats. Games describe their
 stage status as `boardStatus` data (`RoomBoardStatusModel`) — Werewolf's sheriff
@@ -311,8 +324,17 @@ portrait as one value, or an explicit `null`).
 board as exactly one `RoomCompactStatus` (context, one status line carrying `actionMessage`,
 optional progress, pending seats, public notice lines, then score tracks and a footnote below a
 divider). The model holds data only: the icon is an `IoniconName`, tracks are `RoomTrack` cells
-(state, title, lines and an optional read-only rule detail) rendered by the shared `RoomTracks`,
-and no field takes React content. `resolveRoomBoardStatus` merges the inputs as a pure function.
+(state, title, lines and an optional read-only rule detail), dots or a non-interactive lineup
+(leader's public portrait, required positions and public selections only) rendered by the shared `RoomTracks`.
+Avalon shows the confirmed preselection during nomination and replaces it with the actual
+proposal during voting. The task paper annotates the illustrated mission track with the latest
+public result. Lady checks, assassination and the local early-strike decision (including confirmation)
+keep the mission track without a proposal counter. Only the acting player sees their unconfirmed
+target. At game end the cover states the verdict and reason, without a next proposal.
+Secret Hitler shows one chancellor slot during
+election after narration and the nominated government during voting. Neither local drafts
+nor votes enter this diagram, and it is absent from history and policy previews.
+No field takes React content. `resolveRoomBoardStatus` merges the inputs as a pure function.
 The game's `boardStatus` supplies its data, falling back to the shell's `statusIcon` and phase label;
 without one the shell shows the phase or lobby status. `statusNotices` are public text lines (e.g.
 dawn announcements) the shell keeps inside that same bar in every phase, with or without a

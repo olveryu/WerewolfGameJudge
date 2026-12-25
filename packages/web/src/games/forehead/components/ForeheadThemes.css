@@ -30,8 +30,8 @@
 
 .forehead-theme-count {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 /* The host's own copy of the packs in the lobby card: tiles to tick, under one line of help. */

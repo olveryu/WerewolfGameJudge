@@ -22,6 +22,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import type { StageTaskContext } from '@/features/room/hooks/useRoomTasks';
 import {
   createViewProfilesCapability,
   type RoomCapabilities,
@@ -58,9 +59,9 @@ import { type ForeheadSolvedAnnouncer, useForeheadSolvedNews } from './useForehe
  * 猜猜我是谁房间 Screen 的显式契约：领域推导（当前视角的牌桌、信息条、排除标记）
  * 全部在本 hook 内组装，Screen 只消费本接口渲染。末尾 return 不许 spread。
  */
-export interface ForeheadRoomScreenState {
+export interface ForeheadRoomScreenState extends StageTaskContext {
   readonly state: ForeheadView;
-  readonly shellModel: RoomShellModel;
+
   /** 进行中的牌桌，按本人或代控席位裁剪；大厅与终局为 null。 */
   readonly stage: ForeheadStageModel | null;
   /** 舞台信息条；与 stage 同时有无。 */
@@ -93,6 +94,7 @@ export function useForeheadRoomState(
     readonly session: ForeheadRoomSession;
     readonly review: RoomReviewContribution<ForeheadView>;
     readonly entryController: RoomEntryController;
+    readonly readingInformation?: boolean;
   },
 ): ForeheadRoomScreenState {
   const { session, room, entryController } = props;
@@ -216,6 +218,9 @@ export function useForeheadRoomState(
   return {
     state,
     shellModel,
+    roomId: room.roomId,
+    reading: props.readingInformation || profile.selection !== null,
+    revision,
     stage,
     stageHud:
       stage === null

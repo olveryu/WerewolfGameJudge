@@ -52,6 +52,13 @@
 .admin-submission-audit,
 .admin-submission-instructions {
   padding-left: var(--space-large);
+  background: var(--note-lines);
+  line-height: var(--line-reading);
+}
+
+.admin-submission-instructions li::marker {
+  color: var(--color-seal);
+  font-weight: var(--weight-bold);
 }
 .admin-submission-audit li,
 .admin-submission-instructions li {

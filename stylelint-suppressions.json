@@ -1,23 +1,13 @@
 {
-  "packages/web/src/global.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    }
-  },
-  "packages/web/src/components/GameGuide.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 4
-    }
-  },
   "packages/web/src/theme/nightArt.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 5
-    },
-    "color-no-hex": {
       "count": 2
     },
+    "color-no-hex": {
+      "count": 1
+    },
     "function-disallowed-list": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/web/src/components/nameStyles/nameStyles.css": {
@@ -33,35 +23,7 @@
       "count": 2
     }
   },
-  "packages/web/src/routes/settings/SettingsPage.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/components/ProfileEquipmentShowcase.css": {
-    "csstools/value-no-unknown-custom-properties": {
-      "count": 3
-    }
-  },
-  "packages/web/src/features/room/components/RoomActionHand.css": {
-    "csstools/value-no-unknown-custom-properties": {
-      "count": 6
-    }
-  },
-  "packages/web/src/features/room/components/RoomSeatBoard.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    },
-    "csstools/value-no-unknown-custom-properties": {
-      "count": 1
-    }
-  },
   "packages/web/src/games/toolbox/room/ToolboxDiceCup.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    }
-  },
-  "packages/web/src/games/werewolf/components/NotepadPanel.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 1
     }
@@ -72,11 +34,6 @@
     }
   },
   "packages/web/src/games/werewolf/screens/ConfigScreen/ConfigScreen.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 2
-    }
-  },
-  "packages/web/src/boot/WechatBrowserGuide.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 1
     }

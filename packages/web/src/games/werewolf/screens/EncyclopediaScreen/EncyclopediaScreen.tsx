@@ -4,15 +4,16 @@
  * header search and tag filter actions.
  */
 import {
-  type GameState,
   getAllRoleIds,
   isValidRoleId,
   PRESET_TEMPLATES,
+  type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
+import { InkIcon } from '@/components/InkIcon';
 import {
   type EncyclopediaRoleIntroActions,
   EncyclopediaRolesContent,
@@ -31,9 +32,6 @@ import type { WerewolfGuideRouteParams } from '@/games/werewolf/navigation/types
 import { parseWerewolfGuideRouteParams } from '@/games/werewolf/navigation/werewolfGameNavigation';
 import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
-import IconClose from '~icons/ion/close';
-import IconFilter from '~icons/ion/filter';
-import IconSearch from '~icons/ion/search';
 
 import { BoardsGuideContent } from './BoardsGuideContent';
 import { WEREWOLF_ENCYCLOPEDIA_SOURCE } from './werewolfEncyclopediaSource';
@@ -77,7 +75,7 @@ function useWerewolfGuideRouteParams() {
 export function EncyclopediaScreen({ session }: { readonly session: WerewolfRoomSession }) {
   const routeParams = useWerewolfGuideRouteParams();
   const room = useRoomLinkSnapshot(session);
-  const gameState: GameState | null =
+  const gameState: WerewolfView | null =
     room.phase === 'ready' && room.identity.room.roomCode === routeParams.roomCode
       ? room.room.state
       : null;
@@ -100,7 +98,7 @@ export function WerewolfEncyclopedia({
   hasRoomContext,
   route = null,
 }: {
-  readonly gameState: GameState | null;
+  readonly gameState: WerewolfView | null;
   readonly isHost: boolean;
   readonly hasRoomContext: boolean;
   readonly route?: WerewolfGuideRouteParams | null;
@@ -124,13 +122,15 @@ export function WerewolfEncyclopedia({
     <>
       <IconButton
         label="标签筛选"
-        icon={<IconFilter aria-hidden />}
+        variant="plain"
+        icon={<InkIcon name="filter" />}
         active={boardsTagFilter !== null}
         onClick={() => setBoardsTagFilterVisible(true)}
       />
       <IconButton
         label="搜索板子"
-        icon={boardsSearchVisible ? <IconClose aria-hidden /> : <IconSearch aria-hidden />}
+        variant="plain"
+        icon={boardsSearchVisible ? <InkIcon name="close" /> : <InkIcon name="search" />}
         onClick={toggleBoardsSearch}
       />
     </>

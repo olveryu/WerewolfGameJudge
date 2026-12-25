@@ -88,9 +88,17 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
             value={formatNumber(data.http.totalRequests)}
             hint={`与平台口径差 ${formatNumber(data.requestCountDelta)}`}
           />
-          <StatTile label="Worker 错误" value={formatNumber(data.platform.errors)} />
+          <StatTile
+            label="Worker 错误"
+            value={formatNumber(data.platform.errors)}
+            tone={data.platform.errors > 0 ? 'error' : undefined}
+          />
           <StatTile label="HTTP 4xx" value={formatNumber(data.http.clientErrorRequests)} />
-          <StatTile label="HTTP 5xx" value={formatNumber(data.http.serverErrorRequests)} />
+          <StatTile
+            label="HTTP 5xx"
+            value={formatNumber(data.http.serverErrorRequests)}
+            tone={data.http.serverErrorRequests > 0 ? 'error' : undefined}
+          />
         </div>
       </Panel>
       <Panel
@@ -115,7 +123,11 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
       <Panel title="WebSocket" className="admin-span-4">
         <div className="admin-stats-grid">
           <StatTile label="连接成功" value={formatNumber(connections)} />
-          <StatTile label="握手失败" value={formatNumber(data.http.failedWebSocketConnections)} />
+          <StatTile
+            label="握手失败"
+            value={formatNumber(data.http.failedWebSocketConnections)}
+            tone={data.http.failedWebSocketConnections > 0 ? 'error' : undefined}
+          />
           <StatTile label="状态恢复" value={formatNumber(data.realtime.stateSyncRequests)} />
           <StatTile label="状态广播" value={formatNumber(data.realtime.stateUpdateBroadcasts)} />
         </div>
@@ -193,10 +205,15 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
               key: 'status',
               label: '状态码',
               secondary: true,
-              render: (row) =>
-                row.statusCounts
-                  .map((status) => `${status.status}: ${formatNumber(status.count)}`)
-                  .join(' · '),
+              render: (row) => (
+                <span className="reading-tags">
+                  {row.statusCounts.map(({ status, count }) => (
+                    <span key={status}>
+                      <strong>{status}</strong>: {formatNumber(count)}
+                    </span>
+                  ))}
+                </span>
+              ),
             },
           ]}
         />

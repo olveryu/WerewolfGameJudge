@@ -11,11 +11,11 @@ import {
   type WerewolfAssistantAsk,
   type WerewolfAssistantContext,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import {
   ASSISTANT_CHAT_MAX_TOKENS,
   type AssistantTurn,
+  assistantViewerLine,
 } from '../../../features/assistant/assistantRoute';
 
 const ROLE_INTRO_MAX_TOKENS = 1024;
@@ -44,7 +44,7 @@ function renderContext(context: WerewolfAssistantContext): string {
     '## 当前游戏状态（玩家视角）',
     '',
     `- 游戏状态: ${STATUS_TEXT[context.status]}`,
-    `- 我的座位: ${formatSeat(context.mySeat)}`,
+    assistantViewerLine(context.mySeat),
   ];
   if (context.myRoleId !== null) {
     lines.push(`- 我的身份: ${getRoleCard(context.myRoleId).displayName}`);

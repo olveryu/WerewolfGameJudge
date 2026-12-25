@@ -7,6 +7,7 @@ import {
 } from '@game-judge/game-engine/games/fibking/public';
 
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { fibkingAssistantRoute } from './assistant';
 import { fibEffectSchema, getFibEffectFailureCommand, handleFibEffect } from './effects';
 import { getFibPublicUserStats } from './publicUserStats';
 import { fibCreateConfigSchema, fibInternalCommandSchema, fibPublicCommandSchema } from './schemas';
@@ -15,12 +16,12 @@ export const fibWorkerModule = defineWorkerGameModule({
   gameType: 'fibking',
   engine: fibEngine,
   stateCodec: FIB_STATE_CODEC,
-  snapshotDelivery: { kind: 'shared' },
   createConfigSchema: fibCreateConfigSchema,
   publicCommandSchema: fibPublicCommandSchema,
   internalCommandSchema: fibInternalCommandSchema,
   effectSchema: fibEffectSchema,
-  httpRoutes: [],
+  isRoomOnlyEffect: (effect) => effect.type === 'fibking.word.select',
+  httpRoutes: [fibkingAssistantRoute],
   parsePublicUserStats: parseFibPublicStats,
   getPublicUserStats: getFibPublicUserStats,
   handleEffect: handleFibEffect,

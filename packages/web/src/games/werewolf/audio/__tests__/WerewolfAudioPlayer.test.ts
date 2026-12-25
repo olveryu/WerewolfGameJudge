@@ -13,6 +13,7 @@ function createPlayback(): Mocked<WerewolfAudioPlaybackPort> {
     preloadClips: vi.fn((_clips: readonly AudioClip[]) => undefined),
     stop: vi.fn(),
     startBgm: vi.fn(),
+    prepareBgm: vi.fn(),
     stopBgm: vi.fn(),
     isBgmPlaying: vi.fn(() => false),
     subscribeBgm: vi.fn(() => () => undefined),
@@ -35,15 +36,22 @@ describe('WerewolfAudioPlayer', () => {
     expect(playback.playClip).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ key: 'role_begin_wolf' }),
+      undefined,
     );
     expect(playback.playClip).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({ key: 'role_end_wolf' }),
+      undefined,
     );
-    expect(playback.playClip).toHaveBeenNthCalledWith(3, expect.objectContaining({ key: 'night' }));
+    expect(playback.playClip).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ key: 'night' }),
+      undefined,
+    );
     expect(playback.playClip).toHaveBeenNthCalledWith(
       4,
       expect.objectContaining({ key: 'night_end' }),
+      undefined,
     );
   });
 

@@ -62,6 +62,16 @@ function expectedContext(state: GameState, seat: number): WerewolfAssistantConte
 }
 
 describe('Werewolf assistant context visibility', () => {
+  it('shows an unseated host the public board without a dealt role', () => {
+    for (const state of states) {
+      const context = werewolfAssistantContextSchema.parse(
+        buildWerewolfAssistantContext(getWerewolfViewModel(state, { seat: null, isHost: true })),
+      );
+      expect(context).toMatchObject({ mySeat: null, myRoleId: null, status: state.status });
+      expect(context.boardRoleIds.sort()).toEqual([...new Set(DISGUISED_BOARD)].sort());
+    }
+  });
+
   it('the fixture covers the dealt night and its end, with both disguised seers dealt', () => {
     expect(states.map((state) => state.status)).toEqual([GameStatus.Ongoing, GameStatus.Ended]);
     const [dealt] = states;
