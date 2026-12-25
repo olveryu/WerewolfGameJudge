@@ -133,9 +133,30 @@ describe('RoomRanking', () => {
     const banner = banners[0]!;
     expect(within(banner).getByText('并列第 1')).toBeInTheDocument();
     expect(within(banner).getByText('你')).toBeInTheDocument();
-    expect(within(banner).getByText('玩家0、玩家1')).toBeInTheDocument();
+    expect(banner).toHaveTextContent('玩家0、玩家1你');
     expect(within(banner).queryByText('甲')).toBeNull();
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it.each([0, 1, 2, null])('attaches the self badge to the right tied name for seat %s', (self) => {
+    render(
+      <RoomRanking
+        kind="final"
+        title="最终排名"
+        rows={[
+          ...[0, 1, 2].map((seat) => ({
+            ...finalRow(seat, 1, 120, seat === self),
+            displayName: '同名',
+          })),
+          finalRow(3, 4, 60),
+        ]}
+      />,
+    );
+    const banner = screen.getByRole('group', { name: '冠军' });
+    expect(banner).toHaveTextContent(
+      [0, 1, 2].map((seat) => (seat === self ? '同名你' : '同名')).join('、'),
+    );
+    expect(within(banner).queryAllByText('你')).toHaveLength(self === null ? 0 : 1);
   });
 
   it('draws no banner when everyone ties for first', () => {

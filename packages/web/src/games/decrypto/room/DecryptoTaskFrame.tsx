@@ -168,19 +168,12 @@ function DecryptoTaskHead({ task, code, waitingArt }: TaskHeaderProps) {
   const writing = work.kind === 'clues';
   const judging = work.kind === 'tiebreakJudge' || work.kind === 'tiebreakPublic';
   const team = judging ? work.team : role?.team;
-  const [instruction, comparison] = judging ? task.sentence.split('：') : [];
   const label = writing
     ? `出题人 · ${DECRYPTO_TEAM_NAMES[work.team]}`
     : judging
-      ? instruction
-      : work.kind === 'tiebreakSubmit'
-        ? '比分持平 · 加赛'
-        : role?.label;
-  const detail = writing
-    ? '每个词写一条线索'
-    : work.kind === 'tiebreakSubmit'
-      ? task.sub?.replace('比分持平 · ', '')
-      : task.sub;
+      ? null
+      : role?.label;
+  const detail = writing ? '每个词写一条线索' : task.sub;
   return (
     <>
       <section className="decrypto-task-head" data-team={team ?? undefined} aria-live="polite">
@@ -202,7 +195,7 @@ function DecryptoTaskHead({ task, code, waitingArt }: TaskHeaderProps) {
             className="decrypto-task-sentence"
             data-testid={TESTIDS.decryptoTaskSentence}
           >
-            {comparison ?? task.sentence}
+            {task.sentence}
           </PlacedHeading>
           {detail && <p className="decrypto-task-sub">{detail}</p>}
         </div>
@@ -284,17 +277,19 @@ export function DecryptoTaskFrame({
       role="group"
       aria-label="解码战舞台"
     >
-      <RoomTaskFrame
-        gameType="decrypto"
-        maxWidth={DECRYPTO_STAGE_MAX_WIDTH}
-        inset="wide"
-        header={
-          <DecryptoStageHeader task={task} notice={notice} code={code} waitingArt={waitingArt} />
-        }
-        footer={footer}
-      >
-        <DecryptoStageBody scroll={scroll}>{children}</DecryptoStageBody>
-      </RoomTaskFrame>
+      <div className="decrypto-task-area">
+        <RoomTaskFrame
+          gameType="decrypto"
+          maxWidth={DECRYPTO_STAGE_MAX_WIDTH}
+          inset="wide"
+          header={
+            <DecryptoStageHeader task={task} notice={notice} code={code} waitingArt={waitingArt} />
+          }
+          footer={footer}
+        >
+          <DecryptoStageBody scroll={scroll}>{children}</DecryptoStageBody>
+        </RoomTaskFrame>
+      </div>
     </div>
   );
 }

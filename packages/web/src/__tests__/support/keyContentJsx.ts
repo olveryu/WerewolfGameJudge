@@ -71,10 +71,19 @@ function classTokens(node: JsxNode): string[] {
   const attribute = attrs(node).find((a) => a.name.getText() === 'className');
   if (attribute?.initializer === undefined) return [];
   const out: string[] = [];
+  const expanded = new Set<ts.Expression>();
   const visit = (x: ts.Node): void => {
+    if (ts.isPropertyAccessExpression(x)) {
+      // In `const ledger = sections.ledger`, only `sections` can reference a local binding.
+      visit(x.expression);
+      return;
+    }
     if (ts.isIdentifier(x)) {
       const declared = constIn(x.getSourceFile(), x.text);
-      if (declared !== undefined) visit(declared);
+      if (declared !== undefined && !expanded.has(declared)) {
+        expanded.add(declared);
+        visit(declared);
+      }
       return;
     }
     if (ts.isStringLiteral(x) || ts.isNoSubstitutionTemplateLiteral(x)) out.push(x.text);

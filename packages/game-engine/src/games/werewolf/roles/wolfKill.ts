@@ -15,14 +15,15 @@ const COPY = defineCopy({
   actualLanding: '（实际为{seat}）',
   unanimousHint: '投票不一致将视为放弃袭击',
   majorityHint: '平票将随机刀人',
-  reviewShared: '狼队（{voters}号）袭击{seat}',
+  reviewTeam: '狼队',
+  reviewShared: '（{voters}号）袭击{seat}',
   reviewMajority: '按多数票击杀{seat}',
   reviewTiePicked: '平票抽中{seat}',
   reviewSplit: '狼队放弃袭击',
-  reviewDisagreement: '狼队投票不一致（{votes}），{verdict}',
+  reviewDisagreement: '投票不一致（{votes}），{verdict}',
   reviewVote: '{actor}投{target}',
   reviewVoteSeparator: '、',
-  reviewAbstained: '狼队放弃袭击',
+  reviewAbstained: '放弃袭击',
   voterSeparator: '、',
 });
 
@@ -121,6 +122,7 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
       : renderCopy(COPY.actualLanding, { seat: formatSeat(landingSeat) });
   },
   reviewSummary: (context) => {
+    const summary = (phrase: string) => [{ subject: COPY.reviewTeam, phrase }];
     const verdict = context.resolvedWolfKillVerdict;
     if (verdict === undefined) return [];
     if (verdict === null) {
@@ -131,16 +133,16 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
       if (stoppedBy === undefined) {
         throw new Error('[FAIL-FAST] The wolf attack was disabled without a recorded reason');
       }
-      return [context.wolfAttackLockOf(stoppedBy).review];
+      return summary(context.wolfAttackLockOf(stoppedBy).review);
     }
-    if (verdict.type === 'allAbstain') return [COPY.reviewAbstained];
+    if (verdict.type === 'allAbstain') return summary(COPY.reviewAbstained);
     if (verdict.type === 'splitTied') {
-      return [
+      return summary(
         renderCopy(COPY.reviewDisagreement, {
           votes: formatReviewVotes(context),
           verdict: COPY.reviewSplit,
         }),
-      ];
+      );
     }
     const template =
       verdict.type === 'sharedTarget'
@@ -161,14 +163,14 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
       landing === verdict.targetSeat
         ? chosen
         : chosen + renderCopy(COPY.actualLanding, { seat: formatSeat(landing) });
-    return [
+    return summary(
       verdict.type === 'sharedTarget'
         ? outcome
         : renderCopy(COPY.reviewDisagreement, {
             votes: formatReviewVotes(context),
             verdict: outcome,
           }),
-    ];
+    );
   },
   completion: (context) =>
     hasAllWolfVotes(context) ? { kind: 'armCountdown' } : { kind: 'pending' },

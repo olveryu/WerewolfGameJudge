@@ -54,44 +54,32 @@
   width: 100%;
 }
 
-.room-shell[data-game='werewolf'] [data-fit-seats] > .room-board-seats {
+.room-shell [data-fit-seats|='compact'] > .room-board-seats {
   flex: 1 1 0;
   min-block-size: 0;
 }
 
-.room-shell[data-game='werewolf'] [data-fit-seats] .seat-grid[data-fit='column'] {
+.room-shell [data-fit-seats|='compact'] .seat-grid[data-fit='column'] {
   flex: 0 1 auto;
   min-block-size: 0;
   align-content: start;
   row-gap: calc(var(--space-tight) + var(--space-micro));
 }
 
-.room-shell[data-game='werewolf'] [data-fit-seats] .seat-art-space {
+.room-shell [data-fit-seats|='compact'] .seat-art-space {
   aspect-ratio: 1;
   min-block-size: 0;
   max-block-size: 100%;
 }
 
-.room-shell[data-game='werewolf'] .seat-ready-badge {
-  background: var(--color-seal);
-}
-
 /* Reserve one name line from the board width. The subgrid measures each row's
    actual labels before distributing the remaining height to portraits. */
-.room-shell[data-game='werewolf']:has(
-    > :is([data-phase='Assigned'], [data-phase='Ready'], [data-phase='Ended'])
-  )
-  [data-fit-seats]
+[data-fit-seats='compact-with-labels']
   .seat-grid[data-fit='column']:has(.seat-secondary-label):not(:has(.seat-status-badge)) {
   row-gap: var(--space-small);
   max-block-size: calc(
     100cqi - 2 * var(--space-medium) - var(--font-secondary) * var(--line-secondary)
   );
-}
-
-.room-shell[data-game='werewolf']:has(> :is([data-phase='Assigned'], [data-phase='Ready']))
-  .seat-ready-badge {
-  border-radius: var(--radius-round);
 }
 
 :is(.seat-grid[data-fit='pane'], [data-fit-seats] .seat-grid) .seat-art-space {
@@ -523,6 +511,8 @@
 
 .seat-number-badge[data-mine='true'] {
   background: var(--color-seal);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--border-width-thick));
 }
 
 .seat-stamp {

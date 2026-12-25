@@ -244,11 +244,11 @@ function ZoneLookupKey({
 /** The lookup bar: one row, a cell per lookup, under this step's keys and any interaction. */
 function ZoneLookupBar({
   lookups,
-  scene,
+  compact,
   onPress,
 }: {
   readonly lookups: readonly RoomZoneLookupKey[];
-  readonly scene: boolean;
+  readonly compact: boolean;
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
   if (lookups.length === 0) return null;
@@ -256,14 +256,14 @@ function ZoneLookupBar({
     <div
       ref={trackPinnedEndRow}
       className={`room-zone-lookups ${PINNED_END_ROW_CLASS}`}
-      data-scene={scene ? true : undefined}
+      data-compact={compact || undefined}
       data-testid={TESTIDS.roomActionZoneLookups}
     >
       {lookups.map((lookup) => (
         <ZoneLookupKey
           key={lookup.id}
           lookup={lookup}
-          compactLabel={scene && lookups.length === 5}
+          compactLabel={compact && lookups.length === 5}
           onPress={onPress}
         />
       ))}
@@ -436,14 +436,14 @@ function ZoneSection({
 }
 
 function ZoneChoices({
-  scene,
+  compact,
   seats,
   zone,
   onPress,
 }: {
   readonly seats: RoomSeatDataSource;
   readonly zone: Extract<RoomActionZoneModel, { readonly kind: 'choices' }>;
-  readonly scene: boolean;
+  readonly compact: boolean;
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
   const hasBothOwners = zone.sections.length > 1;
@@ -464,7 +464,7 @@ function ZoneChoices({
           key={section.owner}
           section={section}
           isFollowing={index > 0}
-          heading={scene ? null : resolveHeading(section)}
+          heading={compact ? null : resolveHeading(section)}
           seatHint={section.owner === 'player' ? zone.seatHint : null}
           onPress={onPress}
         />
@@ -765,7 +765,7 @@ export type RoomWaitingMessage = string | { readonly heading: string; readonly m
 /** Renders the projected zone; nothing at all while the game asks nothing of the viewer. */
 export function RoomActionZone({
   waitingMessage,
-  scene = false,
+  compact = false,
   tasks,
   seats,
   zone,
@@ -776,7 +776,7 @@ export function RoomActionZone({
   readonly seats: RoomSeatDataSource;
   readonly zone: RoomActionZoneModel;
   readonly waitingMessage?: RoomWaitingMessage | null;
-  readonly scene?: boolean;
+  readonly compact?: boolean;
   readonly onKeyPress: (key: RoomZonePressable) => void;
   /**
    * `dock`: a sheet across the bottom of the column room. `side`: a card at the foot of the split
@@ -819,7 +819,7 @@ export function RoomActionZone({
       data-testid={TESTIDS.roomActionZone}
     >
       {zone.kind === 'choices' ? (
-        <ZoneChoices scene={scene} zone={zone} onPress={onKeyPress} seats={seats} />
+        <ZoneChoices compact={compact} zone={zone} onPress={onKeyPress} seats={seats} />
       ) : (
         <ZoneInteraction interaction={zone.interaction} seats={seats} />
       )}
@@ -839,7 +839,7 @@ export function RoomActionZone({
           )}
         </div>
       )}
-      <ZoneLookupBar scene={scene} lookups={zone.lookups} onPress={onKeyPress} />
+      <ZoneLookupBar compact={compact} lookups={zone.lookups} onPress={onKeyPress} />
     </div>
   );
 }

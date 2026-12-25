@@ -300,6 +300,7 @@ function ControlledSeatChip({
 function RosterRow({
   entry,
   ledger,
+  statusInHeading,
   portrait,
   controlledSeat,
   takeOver,
@@ -307,6 +308,7 @@ function RosterRow({
 }: {
   readonly entry: RoomStageRosterEntry;
   readonly ledger: boolean;
+  readonly statusInHeading: boolean;
   readonly portrait: ReturnType<typeof publicSeatPortrait> | null;
   readonly controlledSeat: number | null;
   /** Present when the viewer may take this bot over now. */
@@ -341,8 +343,10 @@ function RosterRow({
       </span>
       {entry.status !== null && (
         <span className="room-stage-roster-status" data-tone={entry.status.tone}>
-          {entry.group === 'done' && ledger && <InkIcon name="check" />}
-          <span className={ledger ? 'visually-hidden' : undefined}>{entry.status.label}</span>
+          {entry.group === 'done' && statusInHeading && <InkIcon name="check" />}
+          <span className={statusInHeading ? 'visually-hidden' : undefined}>
+            {entry.status.label}
+          </span>
         </span>
       )}
       {openProfile !== null && (
@@ -393,6 +397,7 @@ function RosterSheet({
   readonly onClose: () => void;
 }) {
   const sections = sectionRoomStageRoster(seats, roster);
+  const ledger = roster.sections.kind === 'progress' ? roster.sections.ledger : undefined;
   const handIns =
     roster.progressArt &&
     sections.flatMap((section) => section.entries).filter((entry) => entry.group !== 'acting');
@@ -419,7 +424,7 @@ function RosterSheet({
           onClick={onClose}
         />
       </header>
-      <div className="room-stage-roster-body" data-ledger={roster.progressArt ? true : undefined}>
+      <div className="room-stage-roster-body" data-ledger={ledger ? true : undefined}>
         {roster.progressArt && handIns && (
           <div className="room-stage-roster-ledger">
             <ActionArt name={roster.progressArt} />
@@ -447,7 +452,12 @@ function RosterSheet({
                 <RosterRow
                   key={entry.seat}
                   entry={entry}
-                  ledger={roster.progressArt !== undefined}
+                  ledger={ledger !== undefined}
+                  statusInHeading={
+                    ledger !== undefined &&
+                    entry.group !== 'acting' &&
+                    entry.status?.label === ledger[entry.group]
+                  }
                   portrait={roster.illustrated ? publicSeatPortrait(seats, entry.seat) : null}
                   controlledSeat={controlledSeat}
                   takeOver={takeOverFor(entry)}

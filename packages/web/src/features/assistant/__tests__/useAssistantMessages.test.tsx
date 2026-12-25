@@ -4,10 +4,19 @@ import {
   type AssistantHistoryMessage,
 } from '@game-judge/game-engine/platform/assistant';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import { type KeyGroup, pressSubmitKey } from '@/components/keyGroup';
 import { KeyLook, type SubmitKey } from '@/components/keyPress';
+import { AssistantWindow } from '@/features/assistant/components/AssistantWindow';
 import {
   ASSISTANT_SAVE_DEBOUNCE_MS,
   type AssistantWindowKey,
@@ -26,7 +35,12 @@ import {
   readAssistantMessages,
   writeAssistantMessages,
 } from '@/services/assistant/assistantMessageStore';
-import { idleLinkSnapshot, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import {
+  createFakeRoomLink,
+  idleLinkSnapshot,
+  readyLinkSnapshot,
+  testIdentity,
+} from '@/test-utils/linkSnapshot';
 import { buildWerewolfTestView } from '@/test-utils/werewolfState';
 import { showDestructiveAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
@@ -131,6 +145,56 @@ describe('useAssistantMessages', () => {
     vi.mocked(showErrorToast).mockClear();
     vi.mocked(showNoticeToast).mockClear();
     vi.mocked(showDestructiveAlert).mockClear();
+  });
+
+  it('replaces restored follow-ups during an ask and disables refreshed ones until cooldown ends', async () => {
+    writeAssistantMessages(OWNER, [
+      { id: 'question', role: 'user', content: '怎么玩', timestamp: 1 },
+      { id: 'answer', role: 'assistant', content: '先组队', timestamp: 2 },
+    ]);
+    const quickQuestions = vi
+      .fn(fakeAssistant.quickQuestions)
+      .mockReturnValueOnce([{ id: 'team', text: '怎样组队', art: '/team.png' }])
+      .mockReturnValue([
+        { id: 'team', text: '怎样组队', art: '/team.png' },
+        { id: 'vote', text: '怎样投票', art: '/vote.png' },
+        { id: 'leader', text: '谁是队长', art: '/leader.png' },
+        { id: 'quest', text: '任务怎么做', art: '/quest.png' },
+        { id: 'role', text: '我是什么角色', art: '/role.png' },
+        { id: 'win', text: '怎么赢', art: '/win.png' },
+        { id: 'round', text: '一共几轮', art: '/round.png' },
+      ]);
+    answerWith({ kind: 'answered' }, ['队长选人']);
+    render(
+      <AssistantWindow
+        {...OWNER}
+        session={createFakeRoomLink(readySource.getSnapshot())}
+        assistant={{ ...fakeAssistant, quickQuestions }}
+        triggerPulse={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '小助手' }));
+    const log = within(await screen.findByRole('log', { name: '聊天记录' }));
+    fireEvent.click(log.getByRole('button', { name: '怎样组队' }));
+    expect(sentBody().ask).toEqual({ kind: 'chat', text: '怎样组队' });
+    expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
+    const followUp = await log.findByRole('button', { name: '怎样投票' });
+    const grid = log.getByRole('group', { name: '快捷追问' });
+    const replies = log.getAllByRole('article', { name: '小助手回复' });
+    expect(replies).toHaveLength(2);
+    const reply = replies[1]!;
+    expect(reply).toHaveTextContent('队长选人');
+    expect(reply).toAppearBefore(grid);
+    expect(within(grid).getAllByRole('button')).toHaveLength(6);
+    expect(followUp.querySelector('img')).toHaveAttribute('src', '/vote.png');
+    expect(log.getByText('队长选人')).toAppearBefore(followUp);
+    expect(followUp).toBeDisabled();
+    expect(log.queryByRole('button', { name: '怎样组队' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '清空对话' }));
+    act(confirmClearHistory);
+    expect(log.getByText('这一轮，想问什么？')).toBeInTheDocument();
+    expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
+    expect(log.getByRole('button', { name: '怎样投票' })).toBeDisabled();
   });
 
   it('sends a public question without reusing private history and blocks a stale player window', async () => {
@@ -248,6 +312,10 @@ describe('useAssistantMessages', () => {
     act(() => result.current.setInputText('你好'));
     await act(() => result.current.handleSend());
 
+    expect(result.current.inputText).toBe('');
+    act(() => result.current.setInputText('冷却中写的新问题'));
+    await act(() => result.current.handleSend());
+    expect(result.current.inputText).toBe('冷却中写的新问题');
     await waitFor(() =>
       expect(result.current.messages.map(({ role, content }) => ({ role, content }))).toEqual([
         { role: 'user', content: '你好' },
@@ -453,7 +521,9 @@ describe('useAssistantMessages', () => {
   it('holds every window key while an ask from outside the window runs', async () => {
     answerUntilAborted(['一二']);
     const { result } = renderReadyHook();
+    act(() => result.current.setInputText('未写完'));
     act(() => result.current.sendAsk({ kind: 'chat' }, '外部提问'));
+    expect(result.current.inputText).toBe('未写完');
 
     await waitFor(() => expect(askAssistant).toHaveBeenCalledOnce());
     expect(lookOf(result.current, 'send')).toBe(KeyLook.held);
@@ -468,7 +538,9 @@ describe('useAssistantMessages', () => {
   it('keeps a quick question busy and holds the send key while its ask runs', () => {
     answerUntilAborted(['一二']);
     const { result } = renderReadyHook();
+    act(() => result.current.setInputText('  手写草稿  '));
     act(() => pressSubmitKey(result.current.keys, result.current.keyOf('quick:怎么玩')));
+    expect(result.current.inputText).toBe('  手写草稿  ');
 
     expect(askAssistant).toHaveBeenCalledOnce();
     expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.busy);

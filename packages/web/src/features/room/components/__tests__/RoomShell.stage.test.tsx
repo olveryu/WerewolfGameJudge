@@ -421,6 +421,39 @@ describe('RoomShell stage content', () => {
     expect(onUserActionPress).toHaveBeenCalledOnce();
   });
 
+  it('keeps the illustrated lobby menu before the account in the shared header', () => {
+    render(
+      <TestRoomShell
+        model={createRoomShellModel(
+          shellInput({
+            onUserActionPress: vi.fn(),
+            capabilities: {
+              ...deniedCapabilities,
+              canShareRoom: { isAllowed: true, execute: vi.fn() },
+            },
+          }),
+        )}
+        content={{
+          kind: 'seats',
+          lobbyIllustration: '/wolf.png',
+          contextHeader: null,
+          beforeSeatBoard: <p>本局板子</p>,
+        }}
+        phaseLabel="待开局"
+        round={roomLobby({ label: '分配角色', occupiedSeats: 2 })}
+        leadingExtraActions={null}
+        gameOverlays={null}
+      />,
+    );
+    const menu = screen.getByTestId(TESTIDS.roomMenuButton);
+    expect(screen.getByTestId(TESTIDS.roomHeader)).toContainElement(menu);
+    expect(menu).toAppearBefore(screen.getByTestId(TESTIDS.roomUserSettingsButton));
+    expect(screen.queryByText('狼人杀')).not.toBeInTheDocument();
+    const status = screen.getByTestId(TESTIDS.roomBoardStatus);
+    expect(status).toHaveTextContent('待开局 · 2 人 · 座位已满');
+    expect(status.querySelector('img[src="/wolf.png"]')).toBeInTheDocument();
+  });
+
   it('updates the lobby status for empty seats, the host and other players', () => {
     const makeRoom = (occupiedSeats: number, isHost: boolean, isEnabled = true) => (
       <TestRoomShell

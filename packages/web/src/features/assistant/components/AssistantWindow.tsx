@@ -131,18 +131,40 @@ function AssistantIntro({
           {greeting}
         </span>
       </p>
-      <div className="assistant-quick-questions">
-        {chat.suggestions?.questions.slice(0, MAX_QUICK_QUESTIONS).map(({ id, text, art }) => (
-          <Pressable fill key={id} submit={chat.keyOf(`quick:${text}`)}>
-            <span className="assistant-prompt">
-              <InkIcon name="next" className="assistant-arrow" />
-              <InkWash src={art} className="assistant-question-art" />
-              <span>{text}</span>
-            </span>
-          </Pressable>
-        ))}
-      </div>
     </>
+  );
+}
+
+function AssistantQuestions({ chat }: { readonly chat: AssistantChat }) {
+  const intro = chat.messages.length === 0;
+  if (chat.isLoading || (!intro && chat.messages.at(-1)?.role !== 'assistant')) return null;
+  const lastQuestion = chat.messages.at(-2);
+  const questions = chat.suggestions?.questions.filter(
+    ({ text }) => lastQuestion?.role !== 'user' || text !== lastQuestion.content,
+  );
+  if (!questions?.length) return null;
+  return (
+    <div
+      className="assistant-quick-questions"
+      data-follow-up={!intro || undefined}
+      role="group"
+      aria-label={intro ? '快捷提问' : '快捷追问'}
+    >
+      {questions.slice(0, MAX_QUICK_QUESTIONS).map(({ id, text, art }) => (
+        <Pressable
+          fill
+          key={id}
+          submit={chat.keyOf(`quick:${text}`)}
+          disabled={chat.cooldownRemaining > 0}
+        >
+          <span className="assistant-prompt">
+            <InkIcon name="next" className="assistant-arrow" />
+            <InkWash src={art} className="assistant-question-art" />
+            <span>{text}</span>
+          </span>
+        </Pressable>
+      ))}
+    </div>
   );
 }
 
@@ -183,11 +205,14 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
     setScrolledAwayAt(distanceFromBottom > SCROLL_THRESHOLD ? messages.length : null);
   };
 
-  // Follow new and streaming content unless the user scrolled away.
+  // Follow the typewriter, not the grid appended below the answer when it settles.
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list === null || showScrollButton) return;
-    list.scrollTop = intro ? 0 : list.scrollHeight;
+    if (intro) list.scrollTop = 0;
+    else if (pendingReply !== null || messages.at(-1)?.role === 'user') {
+      list.scrollTop = list.scrollHeight;
+    }
   }, [messages, pendingReply, showScrollButton, intro]);
 
   const attachList = useCallback(
@@ -279,6 +304,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                       ))
                     )}
                     {pendingReply?.content === '' && <TypingIndicator />}
+                    <AssistantQuestions chat={chat} />
                   </div>
 
                   {showScrollButton && (

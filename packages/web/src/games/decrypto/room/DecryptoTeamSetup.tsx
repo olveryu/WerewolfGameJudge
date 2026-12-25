@@ -13,7 +13,7 @@ import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { pressSubmitKey, useKeyGroupContext } from '@/components/keyGroup';
-import { OptionRow } from '@/components/OptionRow';
+import { OptionList } from '@/components/OptionList';
 import { PanelDialog } from '@/components/PanelDialog';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
@@ -173,22 +173,32 @@ function TeamColumn({
               title={title}
               header={{ description: null, closeLabel: `关闭${title}` }}
               onClose={() => setOpen(false)}
-              initialFocus={() =>
-                choices.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
-                choices.current?.querySelector('button') ??
-                null
-              }
+              initialFocus={() => choices.current}
               finalFocus={() => trigger.current}
               testId={TESTIDS.selectSheet(testId)}
             >
-              <div ref={choices} data-team={team} className="decrypto-writer-choices">
-                {members.map((player) => (
-                  <OptionRow
-                    key={player.seat}
-                    testId={TESTIDS.selectOption(testId, String(player.seat))}
-                    selected={player.seat === encryptorSeat}
-                    showCheck={false}
-                    label={
+              <div data-team={team} className="decrypto-writer-choices">
+                <OptionList
+                  look="grouped"
+                  listRef={choices}
+                  label={title}
+                  name={title}
+                  testId={testId}
+                  options={members.map((player) => ({
+                    value: String(player.seat),
+                    label: seatLabel(player),
+                  }))}
+                  value={encryptor ? String(encryptor.seat) : null}
+                  onKeep={() => setOpen(false)}
+                  onPick={(value) => {
+                    setOpen(false);
+                    pressSubmitKey(commands, pickEncryptor(Number(value)));
+                  }}
+                  renderLabel={({ value }) => {
+                    const player = members.find((member) => String(member.seat) === value);
+                    if (!player)
+                      throw new Error(`[FAIL-FAST] Missing ${team} encryptor option ${value}`);
+                    return (
                       <span className="decrypto-player-choice">
                         <DecryptoFace roster={screen.state.roster} seat={player.seat} />
                         <span className="decrypto-seat-number">{player.seat + 1}</span>
@@ -204,14 +214,9 @@ function TeamColumn({
                           </span>
                         )}
                       </span>
-                    }
-                    onPress={() => {
-                      setOpen(false);
-                      if (player.seat !== encryptorSeat)
-                        pressSubmitKey(commands, pickEncryptor(player.seat));
-                    }}
-                  />
-                ))}
+                    );
+                  }}
+                />
               </div>
             </PickerSheet>
           </div>

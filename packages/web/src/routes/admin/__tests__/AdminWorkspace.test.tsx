@@ -1372,6 +1372,27 @@ describe('admin workspace', () => {
     view.client.clear();
   });
 
+  it('keeps the queried code and reuse warning through loading and failure', async () => {
+    vi.mocked(fetchRooms).mockResolvedValue({ rooms: [room], total: 1, page: 1, limit: 50 });
+    let fail!: (error: Error) => void;
+    const reading = new Promise<never>((_, reject) => {
+      fail = reject;
+    });
+    vi.mocked(fetchRoomDiagnosticsPage).mockReturnValue(reading);
+    const view = mount('/admin/rooms');
+    await userEvent.type(await screen.findByLabelText('已删除的房间（近 7 天）'), '9579');
+    await userEvent.click(screen.getByRole('button', { name: '按房号查诊断' }));
+    const panel = await screen.findByRole('dialog', { name: '房间诊断' });
+    expect(panel).toHaveTextContent('#9579 · 按房号查询');
+    expect(within(panel).getByText(/可能包含同号的其他房间/)).toBeVisible();
+    fail(new Error('offline'));
+    expect(await within(panel).findByRole('button', { name: /重试/ })).toBeVisible();
+    expect(panel).toHaveTextContent('#9579 · 按房号查询');
+    expect(within(panel).getByText(/可能包含同号的其他房间/)).toBeVisible();
+    view.unmount();
+    view.client.clear();
+  });
+
   it('looks a deleted code up over the look-back and reports a failed source apart from the rows', async () => {
     vi.mocked(fetchRooms).mockResolvedValue({ rooms: [room], total: 1, page: 1, limit: 50 });
     vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(async (target, source, until) =>
@@ -1397,7 +1418,7 @@ describe('admin workspace', () => {
     await userEvent.type(field, '9579');
     await userEvent.click(screen.getByRole('button', { name: '按房号查诊断' }));
     const panel = await screen.findByRole('dialog', { name: '房间诊断' });
-    expect(await within(panel).findByText(/可能包含同号的其他房间/)).toBeVisible();
+    expect(within(panel).getByText(/可能包含同号的其他房间/)).toBeVisible();
     expect(panel).toHaveTextContent('#9579');
     expect(fetchRoomDiagnosticsPage).toHaveBeenCalledWith(
       { roomCode: '9579', roomId: null },

@@ -72,6 +72,7 @@ export function RoomCompactStatus({
   const pending = pendingSeats === null ? '' : formatPendingSeats(pendingLabel, pendingSeats);
   const hasMessage = (message !== null && message.length > 0) || stepDeadlineAt !== null;
   const brief = paper?.kind === 'brief';
+  const annotateTrack = brief && tracks.some((track) => track.layout === 'cells');
   const tally = progress !== null && (
     <span
       className="room-compact-status-progress"
@@ -197,7 +198,7 @@ export function RoomCompactStatus({
           {tracks.length > 0 && (
             <RoomTracks tracks={tracks} brief={brief} annotation={brief ? footnote : null} />
           )}
-          {!brief && footnote !== null && (
+          {!annotateTrack && footnote !== null && (
             <p
               className={`room-compact-status-footnote ${WHOLE_UNIT_CLASS}`}
               data-testid={footnoteTestId}

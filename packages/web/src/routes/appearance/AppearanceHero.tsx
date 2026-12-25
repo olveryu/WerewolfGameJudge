@@ -59,6 +59,7 @@ export function HeroPreview({
         <p className="appearance-hero-meta" aria-live="polite">
           {status}
           <span className="appearance-hero-item">{state.previewLabel}</span>
+          {state.changeCount > 0 && <span>未保存 {state.changeCount} 项</span>}
           {showPet && state.heroPetRarity !== null && (
             <span
               className="appearance-hero-rarity"
@@ -84,7 +85,7 @@ interface AppearanceFooterProps {
   /** Saves the draft (the page's write group). */
   readonly confirmKey: SubmitKey;
   readonly onConfirmUnavailable: () => void;
-  readonly onUpgrade: () => void;
+  readonly upgradeKey: SubmitKey;
 }
 
 /** Account benefits scroll with the preview, leaving only the action pinned. */
@@ -109,11 +110,11 @@ export function AppearanceFooter({
   hasUser,
   confirmKey,
   onConfirmUnavailable,
-  onUpgrade,
+  upgradeKey,
 }: AppearanceFooterProps) {
   if (readOnly) {
     return (
-      <Button fullWidth onClick={onUpgrade}>
+      <Button fullWidth submit={upgradeKey}>
         {hasUser ? '立即绑定' : '立即注册'}
       </Button>
     );

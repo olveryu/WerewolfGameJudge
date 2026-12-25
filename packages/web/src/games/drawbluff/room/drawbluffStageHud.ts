@@ -86,6 +86,7 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
     title: ROSTER_TITLE,
     sections: {
       kind: 'progress',
+      ledger: { pending: labels.pending, done: labels.done },
       groupTitles: {
         acting: ARTIST_GROUP_TITLE,
         pending: labels.pendingGroup,

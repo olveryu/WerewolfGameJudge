@@ -1,6 +1,6 @@
 import './OptionList.css';
 
-import { type RefObject, useLayoutEffect, useMemo } from 'react';
+import { type ReactNode, type RefObject, useLayoutEffect, useMemo } from 'react';
 
 import { AppListbox, createListCollection } from '@/components/AppListbox';
 import { OptionRow } from '@/components/OptionRow';
@@ -61,6 +61,7 @@ export function OptionList<V extends string>({
   label,
   name,
   options,
+  renderLabel,
   value,
   onPick,
   onKeep,
@@ -73,6 +74,8 @@ export function OptionList<V extends string>({
   /** Names the field in a fail-fast error and in the log. */
   readonly name: string;
   readonly options: readonly SelectOption<V>[];
+  /** Rich visual label; the plain option label remains available to typeahead. */
+  readonly renderLabel?: (option: SelectOption<V>) => ReactNode;
   readonly value: V | null;
   readonly onPick: (value: string) => void;
   readonly onKeep: () => void;
@@ -121,7 +124,7 @@ export function OptionList<V extends string>({
             key={option.value}
             option={option}
             look={look}
-            label={option.label}
+            label={renderLabel ? renderLabel(option) : option.label}
             media={option.media}
             testId={testId === undefined ? undefined : TESTIDS.selectOption(testId, option.value)}
           />

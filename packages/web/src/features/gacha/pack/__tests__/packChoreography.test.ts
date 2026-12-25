@@ -1,4 +1,4 @@
-/** Card placement: the highest card lands last on top of the 2-2-1 spread. */
+/** Card placement: the highest card lands last on top of the 2-1-2 spread. */
 import { dealOrder, placeCards } from '../packChoreography';
 
 describe('pack choreography', () => {
@@ -9,8 +9,8 @@ describe('pack choreography', () => {
   it('puts the highest card on top of a pack, every card in its own slot', () => {
     const placement = placeCards(['common', 'common', 'legendary', 'rare', 'common']);
     expect(placement.top).toBe(2);
-    expect(placement.slots[placement.top]).toMatchObject({ side: 'centre', row: 3 });
-    expect(placement.order.map((index) => placement.slots[index]?.row)).toEqual([1, 1, 2, 2, 3]);
+    expect(placement.slots[placement.top]).toMatchObject({ side: 'centre', row: 2 });
+    expect(placement.order.map((index) => placement.slots[index]?.row)).toEqual([1, 1, 3, 3, 2]);
     expect(Math.max(...placement.layers)).toBe(placement.layers[2]);
     expect(new Set(placement.slots).size).toBe(5);
   });

@@ -438,6 +438,10 @@ function AvalonRoomContent(
           : {
               kind: 'seats',
               boardStatus: historyStatus,
+              seatFit:
+                historyStatus && (specialAction || phase === 'nominate' || phase === 'vote')
+                  ? 'balanced'
+                  : undefined,
               contextHeader: null,
               beforeSeatBoard: <>{isPreGame && gameConfiguration}</>,
             }

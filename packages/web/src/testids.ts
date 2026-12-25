@@ -305,7 +305,6 @@ export const TESTIDS = {
   // Avalon vote / quest modals
   avalonVoteModal: 'avalon-vote-modal',
   avalonVoteTeam: (seat: number) => `avalon-vote-team-${seat}`,
-  avalonVotePendingSeats: 'avalon-vote-pending-seats',
   avalonVoteApprove: 'avalon-vote-approve',
   avalonVoteReject: 'avalon-vote-reject',
   avalonVoteClose: 'avalon-vote-close',

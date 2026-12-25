@@ -185,6 +185,7 @@ export function RoomTracks({
 }) {
   const [openDetail, setOpenDetail] = useState<RoomTrackDetail | null>(null);
   const shownDetail = useOverlayContent(openDetail);
+  const annotatedTrack = tracks.find((track) => track.layout === 'cells');
   return (
     <>
       <div className="room-track-group" data-annotated={brief}>
@@ -205,7 +206,7 @@ export function RoomTracks({
             ) : (
               <TrackCells track={track} onOpenDetail={setOpenDetail} />
             )}
-            {track.layout === 'cells' && annotation && (
+            {track === annotatedTrack && annotation && (
               <span className="room-track-annotation">{annotation}</span>
             )}
           </div>

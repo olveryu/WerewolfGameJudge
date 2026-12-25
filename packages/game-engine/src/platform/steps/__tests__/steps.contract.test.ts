@@ -150,7 +150,14 @@ describe('platform step runtime', () => {
     });
     expect(presentStep(runtime, submittedState, 0)?.actions).toEqual([]);
     expect(buildStepReviewLines(runtime, submittedState)).toEqual([
-      { stepId: 'pick', seat: 0, text: 'Player0inspect2号', isDone: true },
+      {
+        stepId: 'pick',
+        seat: 0,
+        actionKey: 'inspect',
+        subject: 'Player0',
+        phrase: 'inspect2号',
+        isDone: true,
+      },
     ]);
 
     const acknowledgement = decideStepSubmission(runtime, submittedState, 0, {

@@ -111,6 +111,8 @@ export interface RoomStageHudModel {
 export type RoomStageRosterSections =
   | {
       readonly kind: 'progress';
+      /** The ledger marks self by seat number. Its headings cover only these hand-in labels. */
+      readonly ledger?: { readonly pending: string; readonly done: string };
       readonly groupTitles: {
         readonly acting: string;
         readonly pending: string;
