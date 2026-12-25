@@ -1,5 +1,5 @@
 /**
- * 组装共享房间控制器；猜猜我是谁只加当前视角的牌桌、本机排除标记和局中移出玩家。
+ * 组装共享房间控制器；猜猜我是谁只加当前视角的牌桌、排除标记、猜中播报和局中移出玩家。
  */
 
 import {
@@ -10,7 +10,7 @@ import {
   getForeheadUserSeat,
   isBotSeat,
 } from '@game-judge/game-engine/games/forehead/public';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import type { KeyGroup } from '@/components/keyGroup';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
@@ -26,6 +26,7 @@ import {
   createViewProfilesCapability,
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
+import type { RoomMenuEntryAction } from '@/features/room/model/RoomMenu';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -40,6 +41,7 @@ import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import { useWarmImages } from '@/utils/useWarmImages';
 
 import {
+  buildForeheadRestoreMarksEntry,
   createForeheadHostManagement,
   createForeheadRoomShellModel,
   createForeheadSeatRemoval,
@@ -50,6 +52,7 @@ import { getForeheadRoomCommandFailureMessage } from '../foreheadRoomCommandFail
 import { buildForeheadStageHud } from '../foreheadStageHud';
 import { type ForeheadStageModel, toForeheadStageModel } from '../foreheadStageModel';
 import { type ForeheadMarks, useForeheadMarks } from './useForeheadMarks';
+import { type ForeheadSolvedAnnouncer, useForeheadSolvedNews } from './useForeheadSolvedNews';
 
 /**
  * 猜猜我是谁房间 Screen 的显式契约：领域推导（当前视角的牌桌、信息条、排除标记）
@@ -62,13 +65,14 @@ export interface ForeheadRoomScreenState {
   readonly stage: ForeheadStageModel | null;
   /** 舞台信息条；与 stage 同时有无。 */
   readonly stageHud: RoomStageHudModel | null;
-  /** 当前席位的本机排除标记；没有候选牌时为 null。 */
+  /** 当前席位的排除标记（存在房间里）；没有候选牌时为 null。 */
   readonly marks: ForeheadMarks | null;
+  /** 右上角菜单的「恢复全部排除」；只有还在猜的席位有。 */
+  readonly restoreMarksEntry: RoomMenuEntryAction | null;
+  /** 刚猜中的席位：本人看到庆祝，其他人看到播报。 */
+  readonly solved: ForeheadSolvedAnnouncer;
   /** 本人有战绩可结算时，传入该局的标识。 */
   readonly finishedRound: GameStatsRound | null;
-  /** 房主正在为下一局选词库（开始游戏的最后一步）。 */
-  readonly isPickingThemes: boolean;
-  readonly closeThemePicker: () => void;
   /** 从名单打开一位在座玩家的资料卡。 */
   readonly openSeatProfile: (seat: number) => void;
   readonly roomCode: string;
@@ -105,8 +109,6 @@ export function useForeheadRoomState(
   const mySeat = getForeheadUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
   const isLobby = state.phase.kind === 'lobby';
-  // 选词库只属于打开它的那个大厅：开局或重开后，旧的选择不会再弹出来。
-  const [pickingGame, setPickingGame] = useState<number | null>(null);
   // 机器人接管：房主随时可接管；失去房主身份或座位不再是机器人时由共享守卫释放。
   const bots = useBotTakeover({
     viewer,
@@ -142,15 +144,15 @@ export function useForeheadRoomState(
   const gameDetails = useGameProfileDetails(profile.selection, '猜猜我是谁战绩', '本游戏局数');
   const stage = toForeheadStageModel(state, controlledSeat);
   const marks = useForeheadMarks({
-    userId: user.id,
-    roomId: room.roomId,
+    session,
     gameSequence: state.gameSequence,
-    themes: stage === null ? state.config.themes : stage.board.themes,
+    controlledSeat,
     panel:
       stage !== null && (stage.panel.kind === 'active' || stage.panel.kind === 'solved')
         ? stage.panel
         : null,
   });
+  const solved = useForeheadSolvedNews(state, user.id, controlledSeat);
   // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
   const review = useRoomReview({
     contribution: props.review,
@@ -161,7 +163,7 @@ export function useForeheadRoomState(
   });
   const capabilities: RoomCapabilities = {
     ...setupCapabilities,
-    // 名单在局中和终局都能打开资料卡，房主从那里移出玩家。
+    // 局中从名单打开资料卡，房主从那里移出玩家。
     canViewProfiles: createViewProfilesCapability(true, profile.open),
     canTakeOverBots: bots.capability,
   };
@@ -181,13 +183,7 @@ export function useForeheadRoomState(
     if (target === null) throw new Error(`[FAIL-FAST] Forehead seat ${seat} is empty`);
     if (capabilities.canViewProfiles.isAllowed) capabilities.canViewProfiles.execute(target);
   };
-  const buildHostManagement = () =>
-    createForeheadHostManagement({
-      state,
-      capabilities,
-      submit,
-      openThemePicker: () => setPickingGame(state.gameSequence),
-    });
+  const buildHostManagement = () => createForeheadHostManagement({ state, capabilities, submit });
 
   const shellModel: RoomShellModel = createForeheadRoomShellModel({
     roomCode: room.roomCode,
@@ -226,14 +222,14 @@ export function useForeheadRoomState(
         ? null
         : buildForeheadStageHud(stage, marks, getForeheadOccupiedSeatCount(state)),
     marks,
+    restoreMarksEntry: buildForeheadRestoreMarksEntry(stage, marks),
+    solved,
     finishedRound:
       state.phase.kind === 'ended' &&
       !user.isAnonymous &&
       countsForForeheadStats(state.phase.result, user.id)
         ? { roomId: room.roomId, roundId: getForeheadCompletionRoundId(state.gameSequence) }
         : null,
-    isPickingThemes: isLobby && isHost && pickingGame === state.gameSequence,
-    closeThemePicker: () => setPickingGame(null),
     openSeatProfile,
     roomCode: room.roomCode,
     userId: user.id,

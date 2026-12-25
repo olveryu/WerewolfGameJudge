@@ -54,9 +54,9 @@ onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived o
   for choice and duration fields; options are announced by their bare label. `OptionTiles` is the
   check-box grid of a `choiceSet` field (one or several options, never none); a game supplies the
   tiles' pictures through `optionPictures`.
-- A game whose host picks something for the round as it starts opens that pick from the shared
-  开始游戏 key (`buildStartGameAction({ onPress, opensDialog: true })`). The pick replaces the
-  start confirmation, and its confirm key sends the choice and the start as one command.
+- A game whose host picks something for the round before it starts (猜猜我是谁's word packs) puts
+  that pick in the lobby summary card: each change is the game's own config command, and the shared
+  开始游戏 key starts the round with what the card shows.
 - Werewolf keeps its role-selection `ConfigScreen` and `BoardPickerScreen`; its rules step renders
   `WEREWOLF_RULES_SCHEMA` through the same `GameConfigForm`.
 - Preserve each game's input capabilities and validation. Do not silently change limits or
@@ -351,9 +351,9 @@ shared kick-seat or leave-seat actions. A game's account-based participation act
 separate from those numbered-seat commands.
 
 `room.seat.kick` is a lobby command. A game whose host may also remove a seated player while a
-round runs or after it ends passes a `RoomSeatRemoval` to its room controller: for one profile
-target it returns the consequence to print, the subject of the question and the game's own command.
-The profile card then offers the removal in those phases; every other game keeps the lobby limit.
+round runs passes a `RoomSeatRemoval` to its room controller: for one profile target it returns the
+consequence to print, the subject of the question and the game's own command. The profile card
+then offers the removal wherever the game returns one; every other game keeps the lobby limit.
 A stage opens the card from the roster sheet through the content's `onOpenRosterProfile`; omitted,
 roster rows have no profile key.
 

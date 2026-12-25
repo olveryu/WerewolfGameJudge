@@ -68,13 +68,17 @@ const context = {
 };
 
 const seats = [
-  { userId: 'solver', role: 'A28', outcome: 'win', asks: 1, mistakes: 0, rank: 1 },
-  { userId: 'loser', role: 'A13', outcome: null, asks: 0, mistakes: 1, surrendered: 1 },
+  // Guessed right away without a question: a solver may finish without a single 🍅.
+  { userId: 'solver', role: 'A28', outcome: 'win', asks: 0, mistakes: 0, rank: 1 },
+  { userId: 'loser', role: 'A13', outcome: null, asks: 2, mistakes: 1, exited: 1 },
   { userId: 'asker', role: 'A23', outcome: null, asks: 2, mistakes: 0, exited: 1 },
   { userId: 'guest', role: 'A25', outcome: 'loss', asks: 0, mistakes: 2, rank: 2 },
 ] as const;
 
-/** The effect a finished four-human game writes; the third seat only ever asked. */
+/**
+ * The effect a finished four-human game writes. The host removed the second and the third seat:
+ * one had guessed wrong, the other only ever asked.
+ */
 function completed(roundId: string, completedAt: number): ForeheadEffect {
   const facts = seats.map((seat): Fact => ({
     userId: seat.userId,
@@ -134,11 +138,11 @@ describe('Forehead settlement', () => {
       gamesPlayed: 1,
       solved: 1,
       wins: 1,
-      asks: 1,
     });
     expect(await getForeheadPublicUserStats('loser', env)).toEqual({
       ...zero,
       gamesPlayed: 1,
+      asks: 2,
       mistakes: 1,
     });
     for (const userId of ['asker', 'guest']) {
@@ -163,6 +167,7 @@ describe('Forehead settlement', () => {
       ['A23', null],
       ['A25', 'loss'],
     ]);
+    expect(detail?.players[0]?.details).toEqual({ asks: 0, mistakes: 0, rank: 1, penalty: 0 });
     expect(detail?.players[2]?.details).toEqual({ asks: 2, mistakes: 0, exited: 1, penalty: 2 });
     // A guest's seat stays anonymous and never links back, also after they register.
     await env.DB.prepare("UPDATE users SET is_anonymous = 0 WHERE id = 'guest'").run();
@@ -234,7 +239,7 @@ describe('Forehead cumulative statistics', () => {
     const roundId = 'forehead:game:1';
     expect(await (await read(roundId)).json()).toEqual({ stats: zero, settlement: 'pending' });
     await deliver(completed(roundId, 1));
-    const actual = { ...zero, gamesPlayed: 1, solved: 1, asks: 1, wins: 1 };
+    const actual = { ...zero, gamesPlayed: 1, solved: 1, wins: 1 };
     expect(await (await read(roundId)).json()).toEqual({ stats: actual, settlement: 'settled' });
     expect(await (await read('forehead:game:2')).json()).toEqual({
       stats: actual,

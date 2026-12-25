@@ -29,13 +29,13 @@ it('has one recorded picture for every card and nothing else', () => {
     });
   }
   expect(new Set(catalog.cards.map((entry) => entry.sha256)).size).toBe(cards.length);
-  expect(readFileSync(join(ASSETS, catalog.source.licenseFile), 'utf8')).toContain('MIT License');
 });
 
 it('serves local files only, and a whole theme in pack order', () => {
   for (const entry of catalog.cards) {
     expect(getForeheadCardArt(entry.id).split('?')[0]).toContain(`/${entry.file}`);
   }
+  expect(FOREHEAD_PENALTY_ART.split('?')[0]).toContain(`/${catalog.penalty.file}`);
   for (const theme of FOREHEAD_THEMES) {
     expect(getForeheadThemeArt(theme)).toEqual(
       getForeheadDeck(theme).map((card) => getForeheadCardArt(card.id)),

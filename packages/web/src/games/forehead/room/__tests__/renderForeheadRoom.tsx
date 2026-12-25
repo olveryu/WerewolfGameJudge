@@ -158,6 +158,13 @@ export function renderForeheadRoom(
         for (const [listener] of subscribe.mock.calls) listener();
       });
     },
+    /** Brings a dropped connection back: the page gets the room as it stands now, in one snapshot. */
+    reconnect: () => {
+      vi.mocked(link.getSnapshot).mockRestore();
+      act(() => {
+        for (const [listener] of subscribe.mock.calls) listener();
+      });
+    },
     /** The authoritative state, which the page never sees. */
     authority: () => authority,
     /** Moves the authoritative state on as other devices would: `next` returns their command. */

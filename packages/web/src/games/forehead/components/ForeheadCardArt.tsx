@@ -45,7 +45,7 @@ export function ForeheadCardArt({
   );
 }
 
-/** A 💩 count: the picture and the number to the eye, a full phrase to a screen reader. */
+/** A 🍅 count: the picture and the number to the eye, a full phrase to a screen reader. */
 export function ForeheadPenalty({ count }: { readonly count: number }) {
   return (
     <span className="forehead-penalty">

@@ -58,6 +58,10 @@ export function MatchCard({
           </span>
           {seat.portrait === null ? (
             <GameCover media={media} className="match-card-cover" />
+          ) : result.portraitIsPicture ? (
+            <span className="match-card-cover">
+              <RolePortrait image={seat.portrait} size="cover" />
+            </span>
           ) : (
             <span className="match-card-portrait">
               <RolePortrait image={seat.portrait} size="fill" />

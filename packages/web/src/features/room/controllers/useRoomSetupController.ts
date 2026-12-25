@@ -35,8 +35,8 @@ type UseRoomSetupControllerParams<TState extends BaseGameState<string>> = Pick<
     /** The room's key group; the profile card's seat actions are submit keys of it. */
     readonly commands: KeyGroup;
     /**
-     * The game's own removal while a round runs or has ended; null in the lobby, where the standard
-     * kick applies. Omitted, seats stay fixed outside the lobby.
+     * The game's own removal while a round runs (`RoomSeatRemoval`); null in every other phase. The
+     * lobby uses the standard kick. Omitted, seats stay fixed outside the lobby.
      */
     readonly seatRemoval?: RoomSeatRemoval<TState> | null;
   };

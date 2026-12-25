@@ -4,7 +4,7 @@
 
 **The in-person party-game platform that needs no judge**
 
-11 games · one room · one 4-digit code, and the whole table plays
+12 games · one room · one 4-digit code, and the whole table plays
 
 [![Live](https://img.shields.io/badge/▶_Play_Now-werewolfgamer.com-blue?style=for-the-badge)](https://werewolfgamer.com)
 [![CI](https://github.com/olveryu/WerewolfGameJudge/actions/workflows/ci.yml/badge.svg)](https://github.com/olveryu/WerewolfGameJudge/actions/workflows/ci.yml)
@@ -99,15 +99,20 @@ Play in a phone browser or in the WeChat Mini Program, in the same room. The Min
       <br>Everyone secretly picks one of three prompts and draws at the same time; as each drawing is shown, the others write fake answers to mix in with the real one, then vote for the real prompt. Guessing right, having your drawing guessed, and fooling others with a fake answer all score, ranked by total
     </td>
     <td>
+      <img src="packages/web/src/assets/game-art/forehead.webp" alt="Guess Who I Am key art" width="100%">
+      <br><b>🤔 Guess Who I Am</b> · 2–8 players
+      <br>Everyone is dealt an identity card that only they cannot see; players take turns asking the table yes-or-no questions and pick their own card out of their candidates. Each question asked and each wrong guess costs one 🍅, and the solver with the fewest 🍅 wins
+    </td>
+  </tr>
+  <tr>
+    <td>
       <img src="packages/web/src/assets/game-art/toolbox.webp" alt="Party Toolbox key art" width="100%">
       <br><b>🎲 Party Toolbox</b> · auto-seated unless an identity-card round is under way
       <br>Roll dice, deal identities, keep party props at hand; no winner, no match history or rewards
     </td>
-  </tr>
-  <tr>
-    <td colspan="2">
+    <td>
       <br><b>…all on the same room system</b>
-      <br>All 11 games share the same rooms, seats, reconnection, and match history, and the Party Toolbox runs in the same rooms, all in one app.
+      <br>All 12 games share the same rooms, seats, reconnection, and match history, and the Party Toolbox runs in the same rooms, all in one app.
     </td>
   </tr>
 </table>
@@ -221,7 +226,7 @@ Choose local checks for the affected area from [AGENTS.md](AGENTS.md#commands). 
 The full index is [docs/README.md](docs/README.md). Common entry points:
 
 - [Multi-game Platform Design](docs/multigame-platform-design.md) · [Room Shell Contract](docs/room-shell-contract.md) · [Deployment Guide](docs/DEPLOYMENT.md)
-- Game designs: [Avalon](docs/avalon-game-design.md) · [FibKing Word Supply](docs/fibking-word-supply.md) · [Undercover](docs/undercover-game-design.md) · [Pictionary Relay](docs/pictionary-game-design.md) · [Draw & Guess](docs/drawguess-game-design.md) · [Story Relay](docs/story-relay-game-design.md) · [Spot Match](docs/spotmatch-game-design.md) · [Secret Hitler](docs/secrethitler-game-design.md) · [Decrypto](docs/decoding-battle-game-design.md) · [Draw Bluff](docs/drawbluff-game-design.md) · [Party Toolbox](docs/tabletop-toolbox-proposal.md)
+- Game designs: [Avalon](docs/avalon-game-design.md) · [FibKing Word Supply](docs/fibking-word-supply.md) · [Undercover](docs/undercover-game-design.md) · [Pictionary Relay](docs/pictionary-game-design.md) · [Draw & Guess](docs/drawguess-game-design.md) · [Story Relay](docs/story-relay-game-design.md) · [Spot Match](docs/spotmatch-game-design.md) · [Secret Hitler](docs/secrethitler-game-design.md) · [Decrypto](docs/decoding-battle-game-design.md) · [Draw Bluff](docs/drawbluff-game-design.md) · [Guess Who I Am](docs/forehead-game-design.md) · [Party Toolbox](docs/tabletop-toolbox-proposal.md)
 - [Design System](docs/DESIGN.md) · [Realtime Link](docs/realtime-link-redesign.md) · [Werewolf Offline Gameplay SOP](docs/offline-sop.md)
 - [Card Pack System](docs/gacha-system-design.md) · [Growth System](docs/growth-system-design.md)
 - AI coding agent configuration: [AGENTS.md](AGENTS.md) · [docs/agent-config.md](docs/agent-config.md)
@@ -240,7 +245,7 @@ In the WeChat Mini Program you sign in with WeChat — no separate registration.
 <details>
 <summary><b>Is every game auto-judged?</b></summary>
 
-Yes. In all 11 games the server advances phases and settles results, and decides the winner in games that have one (Werewolf has no winner decision; the app hosts only Night 1, dawn, and the sheriff election), on the same room and reconnection machinery. Steps that belong at the table (Undercover descriptions, Werewolf daytime discussion) stay with the players, with the app prompting each phase.
+Yes. In all 12 games the server advances phases and settles results, and decides the winner in games that have one (Werewolf has no winner decision; the app hosts only Night 1, dawn, and the sheriff election), on the same room and reconnection machinery. Steps that belong at the table (Undercover descriptions, Werewolf daytime discussion) stay with the players, with the app prompting each phase.
 
 </details>
 

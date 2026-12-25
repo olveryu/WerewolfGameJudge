@@ -30,8 +30,10 @@ import {
   FOREHEAD_MAX_PLAYERS,
   FOREHEAD_MIN_PLAYERS,
   FOREHEAD_PHASES,
+  FOREHEAD_TURN_STEPS,
   type ForeheadResult,
   type ForeheadRoomBase,
+  type ForeheadTurnStep,
 } from './types';
 
 /** One participant as everyone sees it. */
@@ -41,16 +43,22 @@ export interface ForeheadBoardSeat {
   readonly isBot: boolean;
   readonly status: ForeheadSeatStatus;
   readonly isRemoved: boolean;
-  /** 💩 so far. The lap tells how many are misses; which cards were missed is never on the board. */
+  /** 🍅 so far: questions asked and rejected guesses together. */
   readonly penalty: number;
+  /**
+   * Cards the seat has put aside, crossed out by hand or guessed wrong. Only the count is public;
+   * which cards they are is never on the board.
+   */
+  readonly ruledOutCount: number;
 }
 
 export interface ForeheadBoard {
   readonly themes: readonly ForeheadTheme[];
-  readonly isTest: boolean;
   readonly lap: number;
   readonly turnSequence: number;
   readonly currentSeat: number;
+  /** Where the acting seat stands in its turn. */
+  readonly step: ForeheadTurnStep;
   readonly seats: readonly ForeheadBoardSeat[];
 }
 
@@ -59,29 +67,23 @@ export interface ForeheadIdentity {
   readonly cardId: string;
 }
 
-/** The private part of one seat the viewer may act for. */
+/** The cards of one seat the viewer may act for, and everyone else's identity. */
+interface ForeheadSeatCards {
+  readonly seat: number;
+  readonly candidateIds: readonly string[];
+  readonly wrongIds: readonly string[];
+  /** The cards the seat crossed out for itself. */
+  readonly excludedIds: readonly string[];
+  readonly others: readonly ForeheadIdentity[];
+}
+
+/**
+ * The private part of one seat the viewer may act for. Once solved, the cards it guessed from
+ * stay on screen as it left them while it helps the others; no guess is left.
+ */
 export type ForeheadSeatPanel =
-  | {
-      readonly kind: 'active';
-      readonly seat: number;
-      readonly candidateIds: readonly string[];
-      readonly wrongIds: readonly string[];
-      readonly others: readonly ForeheadIdentity[];
-    }
-  | {
-      readonly kind: 'solved';
-      readonly seat: number;
-      readonly cardId: string;
-      /** The cards it guessed from stay on screen while it helps the others; no guess is left. */
-      readonly candidateIds: readonly string[];
-      readonly wrongIds: readonly string[];
-      readonly others: readonly ForeheadIdentity[];
-    }
-  | {
-      readonly kind: 'surrendered';
-      readonly seat: number;
-      readonly others: readonly ForeheadIdentity[];
-    };
+  | (ForeheadSeatCards & { readonly kind: 'active' })
+  | (ForeheadSeatCards & { readonly kind: 'solved'; readonly cardId: string });
 
 /** What the viewer's own account may see: a seat panel, or public progress only. */
 export type ForeheadSelfView =
@@ -117,31 +119,23 @@ const candidateIdsSchema = z
   .min(FOREHEAD_CANDIDATE_COUNT)
   // A shielded test seat holds one card more.
   .max(FOREHEAD_CANDIDATE_COUNT + 1);
-const wrongIdsSchema = z.array(cardIdSchema).max(FOREHEAD_CANDIDATE_COUNT);
+const seatCardsShape = {
+  seat: seatSchema,
+  candidateIds: candidateIdsSchema,
+  wrongIds: z.array(cardIdSchema).max(FOREHEAD_CANDIDATE_COUNT),
+  excludedIds: z.array(cardIdSchema).max(FOREHEAD_CANDIDATE_COUNT + 1),
+  others: othersSchema,
+};
 const seatPanelSchema = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('active'),
-    seat: seatSchema,
-    candidateIds: candidateIdsSchema,
-    wrongIds: wrongIdsSchema,
-    others: othersSchema,
-  }),
-  z.strictObject({
-    kind: z.literal('solved'),
-    seat: seatSchema,
-    cardId: cardIdSchema,
-    candidateIds: candidateIdsSchema,
-    wrongIds: wrongIdsSchema,
-    others: othersSchema,
-  }),
-  z.strictObject({ kind: z.literal('surrendered'), seat: seatSchema, others: othersSchema }),
+  z.strictObject({ kind: z.literal('active'), ...seatCardsShape }),
+  z.strictObject({ kind: z.literal('solved'), cardId: cardIdSchema, ...seatCardsShape }),
 ]);
 const boardSchema = z.strictObject({
   themes: foreheadThemesSchema,
-  isTest: z.boolean(),
   lap: z.int().positive(),
   turnSequence: z.int().positive(),
   currentSeat: seatSchema,
+  step: z.enum(FOREHEAD_TURN_STEPS),
   seats: z
     .array(
       z.strictObject({
@@ -151,6 +145,7 @@ const boardSchema = z.strictObject({
         status: z.enum(FOREHEAD_SEAT_STATUSES),
         isRemoved: z.boolean(),
         penalty: z.int().nonnegative(),
+        ruledOutCount: z.int().nonnegative(),
       }),
     )
     .min(FOREHEAD_MIN_PLAYERS)
@@ -176,24 +171,25 @@ function assertPanel(panel: ForeheadSeatPanel, board: ForeheadBoard): void {
       otherSeats.every((seat) => seat !== panel.seat && seats.has(seat)),
     'panel others',
   );
-  const cards = [
-    ...panel.others.map((entry) => entry.cardId),
-    ...(panel.kind === 'surrendered' ? [] : panel.candidateIds),
-  ];
+  const cards = [...panel.others.map((entry) => entry.cardId), ...panel.candidateIds];
   invariant(
     new Set(cards).size === cards.length &&
       cards.every((cardId) => isForeheadThemeCard(board.themes, cardId)),
     'panel cards',
   );
-  if (panel.kind === 'surrendered') return;
+  const marked = [...panel.wrongIds, ...panel.excludedIds];
   invariant(
-    new Set(panel.wrongIds).size === panel.wrongIds.length &&
-      panel.wrongIds.every((cardId) => panel.candidateIds.includes(cardId)),
-    'panel wrong cards',
+    new Set(marked).size === marked.length &&
+      marked.every((cardId) => panel.candidateIds.includes(cardId)),
+    'panel marked cards',
+  );
+  invariant(
+    board.seats.find((entry) => entry.seat === panel.seat)?.ruledOutCount === marked.length,
+    'panel marked count',
   );
   if (panel.kind === 'active') return;
   invariant(
-    panel.candidateIds.includes(panel.cardId) && !panel.wrongIds.includes(panel.cardId),
+    panel.candidateIds.includes(panel.cardId) && !marked.includes(panel.cardId),
     'panel own card',
   );
 }

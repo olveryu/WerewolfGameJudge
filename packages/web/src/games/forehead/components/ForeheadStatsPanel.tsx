@@ -6,6 +6,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 
 import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameStatsPanel';
+import { getForeheadCardArt } from '@/games/forehead/model/cardArt';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 import type { MatchResult } from '@/games/model/MatchResult';
 import {
@@ -16,12 +17,17 @@ import {
 /** One seat in the match history: its card, how it finished, then what it cost. */
 export const foreheadMatchResult = {
   role: (cardId) => getForeheadCard(cardId).name,
+  portrait: (cardId) => ({
+    gameType: 'forehead',
+    roleId: cardId,
+    url: getForeheadCardArt(cardId),
+  }),
+  portraitIsPicture: true,
   showOutcome: true,
   metrics: {
     rank: '第 {} 名',
-    surrendered: '已认输',
     exited: '已退出',
-    penalty: '累计 {} 💩',
+    penalty: '累计 {} 🍅',
     asks: '提问 {} 次',
     mistakes: '猜错 {} 次',
   },
@@ -29,7 +35,7 @@ export const foreheadMatchResult = {
 
 /** 「—」 when there is no completed game to divide by. */
 function average(total: number, games: number): string {
-  return games === 0 ? '—' : `${(total / games).toFixed(1)}枚／局`;
+  return games === 0 ? '—' : `${(total / games).toFixed(1)}个／局`;
 }
 
 function winRate({ wins, gamesPlayed }: ForeheadPublicStats): string {
@@ -77,8 +83,8 @@ export function ForeheadStatsPanel({
           <GameStatsRow label="胜率" value={winRate(data)} />
           <GameStatsRow label="提问" value={`${data.asks}次`} />
           <GameStatsRow label="猜错" value={`${data.mistakes}次`} />
-          <GameStatsRow label="累计 💩" value={`${penalty}枚`} />
-          <GameStatsRow label="平均每局 💩" value={average(penalty, data.gamesPlayed)} />
+          <GameStatsRow label="累计 🍅" value={`${penalty}个`} />
+          <GameStatsRow label="平均每局 🍅" value={average(penalty, data.gamesPlayed)} />
           <GameStatsNote>只记录猜过牌的正式局；含测试席或中途重开的局不计入。</GameStatsNote>
         </>
       )}

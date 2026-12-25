@@ -1,6 +1,6 @@
 /**
  * 猜猜我是谁本局复盘文档：一页——冠军结论，再按座位号列出每席身份、结果和费用。
- * 事实全部取自终局快照；题目对话、逐次猜牌和手动排除从不记录，因此也不出现在复盘里。
+ * 事实全部取自终局快照；题目对话从不记录，逐次猜牌和手动排除不进终局快照，都不出现在复盘里。
  */
 
 import type { ForeheadView } from '@game-judge/game-engine/games/forehead/public';
@@ -23,7 +23,7 @@ function toRosterRow(seat: ForeheadResultSeat): ReviewRosterRow {
     seatTone: row.rank === 1 ? 'highlight' : 'neutral',
     name: displayName,
     role: cardName,
-    status: `${place} · ${describeForeheadCost(row)} · 共 ${penalty} 💩`,
+    status: `${place} · ${describeForeheadCost(row)} · 共 ${penalty} 🍅`,
     statusTone: row.rank === null ? 'muted' : 'neutral',
     isOut: false,
   };
@@ -43,7 +43,7 @@ export function toForeheadReviewDocument(input: {
   if (champion === undefined) throw new Error('[FAIL-FAST] Forehead review without a champion');
   return {
     roundKey: `game-${state.gameSequence}`,
-    kicker: `💩 第 ${state.gameSequence} 局 · ${nameForeheadThemes(state.phase.result.themes)}`,
+    kicker: `🍅 第 ${state.gameSequence} 局 · ${nameForeheadThemes(state.phase.result.themes)}`,
     fileStem: `${FOREHEAD_GAME_TYPE}-${roomCode}-${state.gameSequence}`,
     footer: REVIEW_GENERATED_FOOTER,
     pages: [
@@ -70,8 +70,8 @@ export function toForeheadReviewDocument(input: {
               note: null,
             })),
             byline: result.isTest
-              ? `${champion.penalty} 💩 · 测试局，不计战绩和奖励`
-              : `${champion.penalty} 💩 · 越少越靠前，同数并列`,
+              ? `${champion.penalty} 🍅 · 测试局，不计战绩和奖励`
+              : `${champion.penalty} 🍅 · 越少越靠前，同数并列`,
           },
           { kind: 'section', title: '每个人的身份' },
           { kind: 'roster', columns: 1, rows: result.seats.map(toRosterRow) },

@@ -6,14 +6,11 @@ import type {
   ForeheadResultRow,
 } from '@game-judge/game-engine/games/forehead/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
-import { useState } from 'react';
 
 import { Badge } from '@/components/Badge';
-import { Button } from '@/components/Button';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
-import { RosterSheet } from '@/features/room/components/RoomStageHud';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
 import { getRoomOccupantAvatarSeed } from '@/features/room/model/RoomOccupant';
@@ -27,9 +24,7 @@ import {
 import { TESTIDS } from '@/testids';
 import IconTrophy from '~icons/ion/trophy';
 
-import type { ForeheadRoomScreenState } from './hooks/useForeheadRoomState';
-
-/** From the frozen row: a player removed after the game has no live seat to read. */
+/** From the frozen row: a player who left the room has no live seat to read. */
 function toAvatar(row: ForeheadResultRow): RoomRankingAvatar {
   return {
     seed: getRoomOccupantAvatarSeed(
@@ -82,50 +77,12 @@ function Unranked({ seat }: { readonly seat: ForeheadResultSeat }) {
   );
 }
 
-/** The players still seated, opened from the results: the host removes a player from there. */
-function SeatedPlayers({ screen }: { readonly screen: ForeheadRoomScreenState }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const { shellModel } = screen;
-  return (
-    <>
-      <Button
-        variant="secondary"
-        size="sm"
-        aria-haspopup="dialog"
-        onClick={() => setIsOpen(true)}
-        data-testid={TESTIDS.foreheadSeatedPlayers}
-      >
-        在座玩家
-      </Button>
-      <RosterSheet
-        open={isOpen}
-        roster={{
-          chipLabel: '在座玩家',
-          title: '在座玩家',
-          sections: {
-            kind: 'progress',
-            groupTitles: { acting: '行动中', pending: '未上榜', done: '已猜中' },
-            actingSeat: null,
-          },
-          pendingLabel: '在座',
-          isUrgent: false,
-        }}
-        seats={shellModel.seats.source}
-        // Nobody acts after the end, so there is nothing to take a test seat over for.
-        canTakeOverBots={{ isAllowed: false, reason: null }}
-        controlledSeat={screen.controlledSeat}
-        onOpenProfile={screen.openSeatProfile}
-        onClose={() => setIsOpen(false)}
-      />
-    </>
-  );
-}
-
 export function ForeheadResults({
-  screen,
+  userId,
   result,
 }: {
-  readonly screen: ForeheadRoomScreenState;
+  /** The viewer, whose row the ranking marks. */
+  readonly userId: string;
   readonly result: ForeheadResult;
 }) {
   const { isTest, ranked, champions, unranked } = toForeheadResultModel(result);
@@ -133,11 +90,11 @@ export function ForeheadResults({
     seat: seat.row.seat,
     rank: seat.rank,
     displayName: seat.displayName,
-    isSelf: seat.row.userId === screen.userId,
+    isSelf: seat.row.userId === userId,
     avatar: toAvatar(seat.row),
     ...(seat.row.isRemoved ? { tag: '已退出' } : {}),
     detail: `${seat.cardName} · ${describeForeheadCost(seat.row)}`,
-    value: `${seat.penalty} 💩`,
+    value: `${seat.penalty} 🍅`,
   }));
   return (
     <section className="forehead-result" data-testid={TESTIDS.foreheadResult}>
@@ -165,7 +122,6 @@ export function ForeheadResults({
           ? '测试局，不计战绩和奖励'
           : `在本局猜过牌的注册玩家获得 ${GAME_COMPLETION_REWARDS.forehead.xpEarned} XP 和 ${GAME_PACK_REWARD_TEXT}`}
       </p>
-      <SeatedPlayers screen={screen} />
     </section>
   );
 }

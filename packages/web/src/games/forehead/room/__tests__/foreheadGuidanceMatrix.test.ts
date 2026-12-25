@@ -5,6 +5,7 @@
  */
 import {
   type ForeheadPhaseKind,
+  type ForeheadState,
   type ForeheadView,
   getForeheadOccupiedSeatCount,
 } from '@game-judge/game-engine/games/forehead/public';
@@ -20,11 +21,14 @@ import {
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import {
+  answerForeheadTestAsk,
   buildForeheadTestLobby,
   driveForeheadTestCommand,
   endForeheadTestGame,
+  playForeheadTestMove,
   startForeheadTestGame,
   viewForeheadAs,
+  voidForeheadTestGame,
 } from '@/test-utils/foreheadState';
 import { assertRoomKeyKind, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
@@ -36,28 +40,29 @@ vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showDismissAle
 
 const PHASES = ['lobby', 'playing', 'ended'] as const satisfies readonly ForeheadPhaseKind[];
 
-/** Every projection here is the host's: the shell model reads only what all viewers share. */
-const asHost = (state: Parameters<typeof viewForeheadAs>[0]) => viewForeheadAs(state, 'host');
+const openLobby = () =>
+  driveForeheadTestCommand(buildForeheadTestLobby(), { type: 'room.seat.kick', seat: 3 });
+const askingGame = (firstSeat?: number) =>
+  startForeheadTestGame(buildForeheadTestLobby(), firstSeat);
+const guessingGame = (firstSeat?: number) => answerForeheadTestAsk(askingGame(firstSeat), true);
+const endedGame = () => endForeheadTestGame(askingGame());
 
-function lobbyState(fillRemainingSeats = true): ForeheadView {
-  const full = buildForeheadTestLobby();
-  return asHost(
-    fillRemainingSeats ? full : driveForeheadTestCommand(full, { type: 'room.seat.kick', seat: 3 }),
-  );
-}
+/** Every way a phase can stand: a running game waits for one of a turn's two answers. */
+const STATES = [
+  ['lobby', 'with every seat taken', () => buildForeheadTestLobby()],
+  ['lobby', 'with a seat open', openLobby],
+  [
+    'lobby',
+    'after a game nobody solved',
+    () => voidForeheadTestGame(startForeheadTestGame(buildForeheadTestLobby({ humans: 0 }))),
+  ],
+  ['playing', 'at the question of a turn', () => askingGame()],
+  ['playing', 'at the guess of a turn', () => guessingGame()],
+  ['ended', 'with its ranking', endedGame],
+] as const satisfies readonly (readonly [ForeheadPhaseKind, string, () => ForeheadState])[];
 
-const playingState = () => asHost(startForeheadTestGame(buildForeheadTestLobby()));
-
-function stateFor(phase: ForeheadPhaseKind): ForeheadView {
-  switch (phase) {
-    case 'lobby':
-      return lobbyState();
-    case 'playing':
-      return playingState();
-    case 'ended':
-      return asHost(endForeheadTestGame(startForeheadTestGame(buildForeheadTestLobby())));
-  }
-}
+/** Host controls are built on the host's device only. */
+const asHost = (state: ForeheadState) => viewForeheadAs(state, 'host');
 
 function capabilities(isSetup = true, isRoomFull = true): RoomCapabilities {
   return {
@@ -84,45 +89,59 @@ function capabilities(isSetup = true, isRoomFull = true): RoomCapabilities {
 
 describe('Forehead host controls', () => {
   const submit = vi.fn(async () => true);
-  const openThemePicker = vi.fn();
-  function hostModel(
-    state: ForeheadView,
-    roomCapabilities = capabilities(
-      state.phase.kind === 'lobby',
-      getForeheadOccupiedSeatCount(state) === state.config.numberOfPlayers,
-    ),
-  ) {
+  beforeEach(() => submit.mockClear());
+
+  function hostModel(state: ForeheadView, roomCapabilities?: RoomCapabilities) {
+    const isRoomFull = getForeheadOccupiedSeatCount(state) === state.config.numberOfPlayers;
     return createForeheadHostManagement({
       state,
       submit,
-      openThemePicker,
-      capabilities: roomCapabilities,
+      capabilities: roomCapabilities ?? capabilities(state.phase.kind === 'lobby', isRoomFull),
     });
   }
-  it.each(PHASES)('exposes only the expected host actions in %s', (phase) => {
-    const actions = hostModel(stateFor(phase)).actions;
-    const actualKeys = actions.map((action) => action.key).sort();
-    const expectedKeys: string[] = [];
-    if (phase === 'lobby') {
-      expectedKeys.push(
+  const hostAction = (state: ForeheadView, key: string) =>
+    hostModel(state).actions.find((action) => action.key === key);
+
+  it.each([
+    [
+      'a full lobby',
+      buildForeheadTestLobby,
+      [HOST_ACTION_KEYS.startGame, HOST_ACTION_KEYS.configureGame, HOST_ACTION_KEYS.clearSeats],
+    ],
+    [
+      'a lobby with a seat open',
+      openLobby,
+      [
         HOST_ACTION_KEYS.startGame,
         HOST_ACTION_KEYS.configureGame,
+        HOST_ACTION_KEYS.fillBots,
         HOST_ACTION_KEYS.clearSeats,
-      );
-    }
-    if (phase === 'playing') expectedKeys.push(HOST_ACTION_KEYS.skipTurn, HOST_ACTION_KEYS.restart);
+      ],
+    ],
+    [
+      'a game at the question of a turn',
+      askingGame,
+      [HOST_ACTION_KEYS.skipTurn, HOST_ACTION_KEYS.restart],
+    ],
+    [
+      'a game at the guess of a turn',
+      guessingGame,
+      [HOST_ACTION_KEYS.skipTurn, HOST_ACTION_KEYS.restart],
+    ],
     // The ended host keeps restart only: the review is everyone's lookup (design A23).
-    if (phase === 'ended') expectedKeys.push(HOST_ACTION_KEYS.restart);
-    expect(actualKeys).toEqual(expectedKeys.sort());
+    ['an ended game', endedGame, [HOST_ACTION_KEYS.restart]],
+  ] as const)('exposes only the expected host actions in %s', (_state, build, expected) => {
+    const keys = hostModel(asHost(build())).actions.map((action) => action.key);
+    expect(keys.toSorted()).toEqual(expected.toSorted());
   });
 
   it('marks the lobby host task as pending even when seats are missing', () => {
-    expect(hostModel(lobbyState(false)).pendingActionKeys).toEqual([HOST_ACTION_KEYS.startGame]);
+    expect(hostModel(asHost(openLobby())).pendingActionKeys).toEqual([HOST_ACTION_KEYS.startGame]);
   });
 
-  it('offers fill-bots only for an open lobby and runs each setup action through its capability', () => {
+  it('runs each setup action through its capability', () => {
     const roomCapabilities = capabilities(true, false);
-    const actions = hostModel(lobbyState(false), roomCapabilities).actions;
+    const actions = hostModel(asHost(openLobby()), roomCapabilities).actions;
     for (const [actionKey, capability, expectedArgs] of [
       [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame, []],
       [HOST_ACTION_KEYS.fillBots, roomCapabilities.canFillBots, [HOST_ACTION_KEYS.fillBots]],
@@ -136,34 +155,75 @@ describe('Forehead host controls', () => {
       expect(capability.execute).toHaveBeenCalledOnce();
       expect(capability.execute).toHaveBeenCalledWith(...expectedArgs);
     }
-    expect(actions.map((action) => action.key)).toContain(HOST_ACTION_KEYS.fillBots);
   });
 
-  // The pick of the packs is the start's own question: no confirmation stands before it.
-  it('opens the pack picker from the start key and submits nothing itself', () => {
-    submit.mockClear();
-    const action = hostModel(lobbyState()).actions.find(
-      (entry) => entry.key === HOST_ACTION_KEYS.startGame,
-    );
+  // The packs are ticked in the lobby card, so the room already holds them: the question repeats
+  // what will be dealt, and the command says nothing about them.
+  it('asks before the deal with every ticked pack in the question, then starts the game', () => {
+    const state = asHost(buildForeheadTestLobby({ themes: ['animals', 'jobs'] }));
+    const action = hostAction(state, HOST_ACTION_KEYS.startGame);
     assertRoomKeyKind(action, 'ready');
-    expect(action).toMatchObject({ category: 'host', opensDialog: true });
-    expect(action.confirmation).toBeUndefined();
+    expect(action.confirmation).toEqual({
+      title: '开始游戏？',
+      body: '词库：动物、职业，共 72 张',
+    });
     pressRoomKey(action);
-    expect(openThemePicker).toHaveBeenCalledOnce();
-    expect(submit).not.toHaveBeenCalled();
-    const short = hostModel(lobbyState(false)).actions.find(
-      (entry) => entry.key === HOST_ACTION_KEYS.startGame,
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      '开始游戏',
+      {
+        type: 'forehead.game.begin',
+        gameSequence: state.gameSequence,
+        expectedPhase: 'lobby',
+      },
+      { actionKey: HOST_ACTION_KEYS.startGame },
     );
-    expect(roomKeyState(short)).toEqual({
+  });
+
+  it('says how many players are missing before the game can start', () => {
+    expect(roomKeyState(hostAction(asHost(openLobby()), HOST_ACTION_KEYS.startGame))).toEqual({
       kind: 'blocked',
-      reason: expect.stringMatching(/^座位尚未坐满/) as unknown,
+      reason: '座位尚未坐满（还差 1 人）',
     });
   });
 
+  it.each([
+    ['question', askingGame],
+    ['guess', guessingGame],
+  ] as const)('skips the named seat at the %s of its turn', (_step, build) => {
+    const state = asHost(build(1));
+    if (state.phase.kind !== 'playing') throw new Error('expected a running game');
+    const { turnSequence } = state.phase.board;
+    const action = hostAction(state, HOST_ACTION_KEYS.skipTurn);
+    assertRoomKeyKind(action, 'ready');
+    expect(action.confirmation).toMatchObject({
+      title: '跳过 2 号本回合？',
+      body: '本回合已加的 🍅 保留，下圈仍可行动。',
+      confirmLabel: '跳过',
+    });
+    pressRoomKey(action);
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      '跳过本回合',
+      { type: 'forehead.turn.skip', gameSequence: state.gameSequence, turnSequence, seat: 1 },
+      { actionKey: HOST_ACTION_KEYS.skipTurn },
+    );
+  });
+
+  // The seat answers its question while the host reads the dialog: the turn is still the same one.
+  it('keeps the skip question open for the whole turn and asks a new one for the next', () => {
+    const asking = askingGame();
+    const guessing = answerForeheadTestAsk(asking, false);
+    const nextTurn = playForeheadTestMove(guessing, 'pass');
+    const [first, sameTurn, next] = [asking, guessing, nextTurn].map(
+      (state) => hostAction(asHost(state), HOST_ACTION_KEYS.skipTurn)?.confirmation?.subject,
+    );
+    expect(first).toEqual(expect.any(String));
+    expect(sameTurn).toBe(first);
+    expect(next).not.toBe(first);
+  });
+
   it('declares a dangerous confirmation for terminal restart', () => {
-    submit.mockClear();
-    const state = stateFor('ended');
-    const action = hostModel(state).actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
+    const state = asHost(endedGame());
+    const action = hostAction(state, HOST_ACTION_KEYS.restart);
     assertRoomKeyKind(action, 'ready');
     expect(action.confirmation).toMatchObject({
       title: '重新开始？',
@@ -171,7 +231,7 @@ describe('Forehead host controls', () => {
       confirmLabel: '重新开始',
     });
     pressRoomKey(action);
-    expect(submit).toHaveBeenCalledWith(
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
       '重新开始',
       {
         type: 'forehead.game.restart',
@@ -183,7 +243,7 @@ describe('Forehead host controls', () => {
   });
 
   it('closes on a secondary restart; the review is a lookup, never a host move', () => {
-    const model = hostModel(stateFor('ended'));
+    const model = hostModel(asHost(endedGame()));
     expect(model.task).toEqual({
       kind: 'moves',
       moves: [{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }],
@@ -192,15 +252,13 @@ describe('Forehead host controls', () => {
     expect(model.pendingActionKeys).toEqual([]);
   });
 
-  it('holds every command key while the start is in flight', () => {
+  it('holds every other command key while the start is in flight', () => {
     const flight = { inFlight: true, pendingKey: HOST_ACTION_KEYS.startGame };
-    const actions = hostModel(lobbyState()).actions;
-    expect(
-      roomKeyState(
-        actions.find((entry) => entry.key === HOST_ACTION_KEYS.clearSeats),
-        flight,
-      ),
-    ).toEqual({
+    const state = asHost(buildForeheadTestLobby());
+    expect(roomKeyState(hostAction(state, HOST_ACTION_KEYS.startGame), flight)).toEqual({
+      kind: 'busy',
+    });
+    expect(roomKeyState(hostAction(state, HOST_ACTION_KEYS.clearSeats), flight)).toEqual({
       kind: 'blocked',
       reason: COMMAND_IN_FLIGHT_REASON,
     });
@@ -208,13 +266,12 @@ describe('Forehead host controls', () => {
 
   // The restart declares its confirmation; the menu asks it and only then presses it.
   it('submits in-game restart only after confirmation', () => {
-    submit.mockClear();
-    const state = playingState();
-    const action = hostModel(state).actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
+    const state = asHost(askingGame());
+    const action = hostAction(state, HOST_ACTION_KEYS.restart);
     assertRoomKeyKind(action, 'ready');
     expect(action.confirmation?.body).toContain('本局不会计入战绩和奖励');
     pressRoomKey(action);
-    expect(submit).toHaveBeenCalledWith(
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
       '重新开始',
       {
         type: 'forehead.game.restart',
@@ -235,15 +292,14 @@ const seatController: RoomSeatController = {
   cancel: vi.fn(),
 };
 
+/** What the shell shows `audience`, built from the view that viewer's own device receives. */
 function shellModel(
-  state: ForeheadView,
+  authority: ForeheadState,
   audience: RoomViewerAudience,
   buildHostManagement = () => ({ task: null, actions: [] }),
-  options: {
-    controlledSeat?: number | null;
-  } = {},
 ) {
   const viewer = viewerFor(audience);
+  const state = viewForeheadAs(authority, viewer.userId);
   const model = createForeheadRoomShellModel({
     roomCode: '1234',
     commands: testKeyGroup(),
@@ -261,7 +317,7 @@ function shellModel(
     },
     state,
     revision: 5,
-    controlledSeat: options.controlledSeat ?? null,
+    controlledSeat: null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
     onBotSeatLongPress: null,
@@ -288,27 +344,21 @@ function shellModel(
   return model;
 }
 
-function bottomMessage(
-  state: ForeheadView,
-  audience: RoomViewerAudience,
-  buildHostManagement = () => ({ task: null, actions: [] }),
-): string | null {
-  return shellModel(state, audience, buildHostManagement).playerActions.message;
-}
-
 describe('FOREHEAD_GUIDANCE_MATRIX', () => {
   it('builds host controls only for the host viewer', () => {
     const buildHostManagement = vi.fn(() => ({ task: null, actions: [] }));
-    bottomMessage(lobbyState(), 'seated', buildHostManagement);
-    bottomMessage(lobbyState(), 'spectator', buildHostManagement);
+    const lobby = buildForeheadTestLobby();
+    shellModel(lobby, 'seated', buildHostManagement);
+    shellModel(lobby, 'spectator', buildHostManagement);
     expect(buildHostManagement).not.toHaveBeenCalled();
 
-    bottomMessage(lobbyState(), 'host', buildHostManagement);
+    shellModel(lobby, 'host', buildHostManagement);
     expect(buildHostManagement).toHaveBeenCalledOnce();
   });
 
   it('covers exactly the engine phase list, each exempt cell with a reason', () => {
-    expect(Object.keys(FOREHEAD_GUIDANCE_MATRIX).sort()).toEqual([...PHASES].sort());
+    expect(Object.keys(FOREHEAD_GUIDANCE_MATRIX).toSorted()).toEqual(PHASES.toSorted());
+    expect(new Set(STATES.map(([phase]) => phase))).toEqual(new Set(PHASES));
     for (const row of Object.values(FOREHEAD_GUIDANCE_MATRIX)) {
       for (const cell of Object.values(row)) {
         if (cell.kind === 'exempt') expect(cell.reason.length).toBeGreaterThan(0);
@@ -316,11 +366,12 @@ describe('FOREHEAD_GUIDANCE_MATRIX', () => {
     }
   });
 
-  it.each(PHASES)('holds every viewer cell in phase %s', (phase) => {
-    const state = stateFor(phase);
+  it.each(STATES)('holds every viewer cell in %s %s', (phase, _standing, build) => {
+    const state = build();
+    expect(state.phase.kind).toBe(phase);
     for (const viewer of ['host', 'seated', 'spectator'] as const) {
       const cell = FOREHEAD_GUIDANCE_MATRIX[phase][viewer];
-      const message = bottomMessage(state, viewer);
+      const { message } = shellModel(state, viewer).playerActions;
       if (cell.kind === 'message') {
         if (typeof message !== 'string' || message === '') {
           throw new Error(

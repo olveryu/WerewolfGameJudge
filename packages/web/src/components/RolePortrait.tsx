@@ -31,7 +31,8 @@ function logRolePortraitFailure(image: RolePortraitImage): void {
 
 /**
  * Every portrait is square: 512px (assets/avatars/web), or 1024px on the identity reveal's dealt
- * card (assets/reveal/portrait). The attributes give the browser the square ratio to reserve the box
+ * card (assets/reveal/portrait); a game whose art is whole pictures (`cover`) may use smaller
+ * squares. The attributes give the browser the square ratio to reserve the box
  * before the bytes arrive (no CLS); CSS sets the rendered size.
  */
 const PORTRAIT_INTRINSIC_PX = 512;
@@ -53,9 +54,10 @@ export function RolePortrait({
   readonly image: RolePortraitImage;
   /**
    * `fill`: the width of the box the caller places it in (the gacha pack's cover).
+   * `cover`: the whole box, cropped to it; for art that is a picture, not a cut-out figure.
    * `reveal`: the identity reveal's dealt card, filling its height.
    */
-  readonly size: 'md' | 'lg' | 'card' | 'fill' | 'reveal';
+  readonly size: 'md' | 'lg' | 'card' | 'fill' | 'cover' | 'reveal';
   /** `lazy` for a portrait below a pushed page's first screen; eager otherwise. */
   readonly loading?: 'lazy';
   readonly testId?: string;

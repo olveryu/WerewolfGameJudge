@@ -7,6 +7,7 @@ import { expect, it, vi } from 'vitest';
 
 import { presentMatchSeat } from '@/games/model/MatchResult';
 
+import { getForeheadCardArt } from '../../model/cardArt';
 import { foreheadMatchResult, ForeheadStatsPanel } from '../ForeheadStatsPanel';
 
 interface Reading<T> {
@@ -68,8 +69,8 @@ it('derives the total, the average and the win rate from the recorded counts', (
   expect(valueOf('胜率')).toContain('33.3%');
   expect(valueOf('提问')).toContain('5次');
   expect(valueOf('猜错')).toContain('2次');
-  expect(valueOf('累计 💩')).toContain('7枚');
-  expect(valueOf('平均每局 💩')).toContain('2.3枚／局');
+  expect(valueOf('累计 🍅')).toContain('7个');
+  expect(valueOf('平均每局 🍅')).toContain('2.3个／局');
 });
 
 it('leaves the game count to a profile that already shows it', () => {
@@ -80,18 +81,44 @@ it('leaves the game count to a profile that already shows it', () => {
   expect(onGamesPlayedChange).toHaveBeenLastCalledWith(2);
 });
 
-it('presents a match-history seat by its card, how it finished and what it cost', () => {
+describe('a match-history seat', () => {
   const [card] = getForeheadDeck('animals');
-  const seat = { seat: 0, role: card?.id ?? null, team: null, score: null };
-  expect(
-    presentMatchSeat(foreheadMatchResult, {
-      ...seat,
-      outcome: 'win',
-      details: { rank: 1, penalty: 3, asks: 2, mistakes: 1 },
-    }),
-  ).toMatchObject({
-    headline: card?.name,
-    outcome: 'win',
-    facts: ['第 1 名', '累计 3 💩', '提问 2 次', '猜错 1 次'],
-  });
+  if (card === undefined) throw new Error('The animal pack is empty');
+  /** What every seat shows: the card it was, by name and by picture. */
+  const identity = {
+    headline: card.name,
+    portrait: { gameType: 'forehead', roleId: card.id, url: getForeheadCardArt(card.id) },
+    team: null,
+  };
+  const seat = { seat: 0, role: card.id, team: null, score: null };
+
+  it.each([
+    [
+      'the winner',
+      'win',
+      { penalty: 3, rank: 1, solved: 1, wins: 1, asks: 2, mistakes: 1 },
+      ['第 1 名', '累计 3 🍅', '提问 2 次', '猜错 1 次'],
+    ],
+    [
+      'a win that cost nothing',
+      'win',
+      { penalty: 0, rank: 1, solved: 1, wins: 1, asks: 0, mistakes: 0 },
+      ['第 1 名', '累计 0 🍅', '提问 0 次', '猜错 0 次'],
+    ],
+    [
+      'a player the host removed, without a rank or an outcome',
+      null,
+      { penalty: 1, exited: 1, solved: 0, wins: 0, asks: 0, mistakes: 1 },
+      ['已退出', '累计 1 🍅', '提问 0 次', '猜错 1 次'],
+    ],
+  ] as const)(
+    'shows the card, how it finished and what it cost: %s',
+    (_who, outcome, details, facts) => {
+      expect(presentMatchSeat(foreheadMatchResult, { ...seat, outcome, details })).toEqual({
+        ...identity,
+        outcome,
+        facts,
+      });
+    },
+  );
 });

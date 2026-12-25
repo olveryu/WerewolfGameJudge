@@ -21,7 +21,7 @@
  */
 
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { z } from 'zod';
 
 import {
@@ -47,8 +47,6 @@ export interface ScopedDraftOptions<T> {
   readonly initial: T;
   /** Strict schema for a stored value: rejects anything this build would not write. */
   readonly schema: z.ZodType<T>;
-  /** Runs once when a stored draft was unreadable and is gone; a stale one is no loss. */
-  readonly onDiscarded?: () => void;
   /** Storage override for tests. */
   readonly draftStorage?: ScopedDraftStorage;
 }
@@ -85,9 +83,8 @@ export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T
   if (edited !== null && edited.scopeKey !== scopeKey) setEdited(null);
   const draft = edited !== null && edited.scopeKey === scopeKey ? edited.value : loaded.value;
 
-  const reportDiscarded = useEffectEvent(() => options.onDiscarded?.());
   useEffect(() => {
-    if (loaded.discard?.() === true) reportDiscarded();
+    if (loaded.discard !== null) loaded.discard();
   }, [loaded]);
 
   useEffect(() => {

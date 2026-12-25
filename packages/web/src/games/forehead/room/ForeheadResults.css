@@ -65,6 +65,14 @@
   gap: var(--space-small);
 }
 
+.forehead-section-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+}
+
 .forehead-unranked-list {
   display: flex;
   flex-direction: column;

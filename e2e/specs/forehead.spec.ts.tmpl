@@ -13,11 +13,27 @@
  *    （toHaveText / toContainText / toHaveAccessibleName），缺 test id 先在
  *    `packages/web/src/testids.ts` 注册并接到组件上。
  *
+ * 流程与定位（两步回合，见任务书第 4 节）：
+ * - 大厅选词库：房主在配置卡上点 `foreheadThemeOption(theme)`，每点一次提交
+ *   `forehead.config.update`；其他人只读 `foreheadThemes`。
+ * - 开局：`startGameButton` 后确认「开始游戏？」，提交 `forehead.game.begin`（不带词库）。
+ * - 第一步「问」：`foreheadAsked` 或 `foreheadNotAsked`，提交 `forehead.turn.ask`。
+ * - 第二步「猜」：`foreheadPass` 提交 `forehead.turn.pass`；或 `foreheadPick` 后点
+ *   `foreheadCard(cardId)` 选牌，再由 `foreheadGuess` 提交 `forehead.turn.guess`。
+ * - 每一步的按键出现后 0.4 秒内（`ZONE_CONFIRM_ARM_DELAY_MS`）点了不提交，按键外观不变：
+ *   等上一步的回执后再点，没看到本步命令就重点，不要用固定等待。
+ * - 整理：非选牌时点 `foreheadCard(cardId)`，提交 `forehead.marks.set`；房间菜单的
+ *   `foreheadRestoreMarks` 恢复全部。
+ * - 身份与猜中播报：`foreheadShowIdentities` 打开 `foreheadIdentitiesSheet`，逐席是
+ *   `foreheadPlayer(seat)`；有人猜中时每台设备出现 `foreheadSolvedDialog`。
+ *
  * 启用时要覆盖的场景（技术设计第 9 节，helper 优先复用 e2e/helpers 既有件）：
- * - 两名真人：建房（勾两个词库）→ 坐满 → 开始游戏时改选词库 → 开局 → 猜错 → 本轮不猜 →
- *   双方猜中 → 名次 → 复盘 → 重新开始；
- * - 四名真人：当前席被跳过、等待席被移出、一人认输，终局出现并列与未上榜；
- * - 未参赛房主、旁观者和被移出者各自的页面没有不该看到的牌；
+ * - 两名真人：建房 → 坐满 → 大厅勾第二个词库，另一台设备看到同样的词库 → 确认开局 →
+ *   问了再猜错（+2）→ 不问不猜（+0）→ 双方猜中，各自的庆祝和对方的播报 → 名次 →
+ *   复盘 → 重新开始；
+ * - 四名真人：当前席在两步中各被跳过一次、等待席被移出，终局出现并列与未上榜；
+ * - 排除：划掉几张后刷新仍在，同桌的页面只看到「已排除 N 张」，菜单恢复全部后归零；
+ * - 未参赛房主、旁观者和被移出者各自的页面没有不该看到的牌，「看身份」里自己那行是问号；
  * - 参赛房主代控两个测试席，切换后候选与标记互不串席；
  * - 猜测确认打开时断线重连、回到后台，未发送的选择被清空。
  */

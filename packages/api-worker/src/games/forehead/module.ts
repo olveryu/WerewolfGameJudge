@@ -21,6 +21,8 @@ export const foreheadWorkerModule = defineWorkerGameModule({
   gameType: 'forehead',
   engine: foreheadEngine,
   stateCodec: FOREHEAD_STATE_CODEC,
+  // Crossing cards out is frequent and moves no phase: its successes stay out of the room log.
+  quietSuccessCommands: ['forehead.marks.set'],
   snapshotDelivery: {
     kind: 'perViewer',
     viewCodec: FOREHEAD_VIEW_CODEC,
