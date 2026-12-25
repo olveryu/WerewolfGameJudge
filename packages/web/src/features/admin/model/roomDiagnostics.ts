@@ -1,4 +1,6 @@
 /** Admin room diagnostics: the page contract and the one reading of it the panel renders. */
+import { ROOM_COMMAND_KINDS } from '@game-judge/game-engine/platform/protocol/commands';
+import { ROOM_REJECTION_CODES } from '@game-judge/game-engine/platform/protocol/reasons';
 import { ROOM_CODE_PATTERN } from '@game-judge/game-engine/platform/protocol/roomCode';
 import * as z from 'zod/mini';
 
@@ -25,6 +27,7 @@ const EVENTS = [
   'room.bgm.changed',
   'room.bgm.released',
   'room.socket.closed',
+  'room.protocol.mismatch',
   'room.command.decided',
   'room.command.unavailable',
   'room.state.delivery',
@@ -43,6 +46,9 @@ const checkpoint = z
     /** The player the checkpoint belongs to (the client's Sentry user, the server's socket user). */
     userId: z.optional(z.string().check(z.minLength(1))),
     commandId: z.optional(z.uuidv4()),
+    clientBuild: z.optional(z.string().check(z.regex(/^[a-f0-9]{12}$/))),
+    commandKind: z.optional(z.enum(ROOM_COMMAND_KINDS)),
+    rejectionCode: z.optional(z.enum(ROOM_REJECTION_CODES)),
     taskId: z.optional(z.uuidv4()),
     stage: z.optional(z.enum(STAGES)),
     revision: z.nullish(integer),
@@ -284,6 +290,7 @@ export function isAnomaly(row: RoomCheckpoint): boolean {
     case 'room.socket.closed':
       return row.code === ABNORMAL_CLOSURE_CODE;
     case 'room.command.throttled':
+    case 'room.protocol.mismatch':
     case 'room.command.unavailable':
     case 'room.command.replayed':
     case 'room.audio.stalled':
@@ -311,7 +318,7 @@ export function headline(row: RoomCheckpoint): string {
       return row.cause == null ? `连接：${phase}` : `连接：${phase}（${causeName(row.cause)}）`;
     }
     case 'room.visibility.changed':
-      return row.visible ? '回到前台' : '切到后台';
+      return row.visible == null ? '页面可见性未知' : row.visible ? '回到前台' : '切到后台';
     case 'room.sync.completed':
       return row.durationMs == null ? '已同步' : `已同步 · ${formatDuration(row.durationMs)}`;
     case 'room.command.sent':
@@ -362,6 +369,8 @@ export function headline(row: RoomCheckpoint): string {
         : `连接关闭 ${row.code ?? ''}`;
     case 'room.command.unavailable':
       return '命令不可用';
+    case 'room.protocol.mismatch':
+      return '页面协议版本不匹配，需刷新页面';
     case 'room.state.delivery':
       return row.delivered == null ? '推送状态' : `推送状态 → ${row.delivered} 个连接`;
     case 'room.command.throttled':

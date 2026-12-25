@@ -7,6 +7,8 @@
  * runs at the provider, not after it), so a page's rows are a page of checkpoints and its `next`
  * continues them. A row the query should not have returned fails the page as `invalid`.
  */
+import { ROOM_COMMAND_KINDS } from '@game-judge/game-engine/platform/protocol/commands';
+import { ROOM_REJECTION_CODES } from '@game-judge/game-engine/platform/protocol/reasons';
 import { ROOM_CODE_PATTERN } from '@game-judge/game-engine/platform/protocol/roomCode';
 import type { Handler } from 'hono';
 import { z } from 'zod';
@@ -78,6 +80,7 @@ const serverEvents = new Map([
   ['room state delivery', 'room.state.delivery'],
   ['command throttled: too many pending commands', 'room.command.throttled'],
   ['websocket peer already left; delivery skipped', 'room.delivery.skipped'],
+  ['room protocol mismatch', 'room.protocol.mismatch'],
 ]);
 
 const count = z.int().nonnegative();
@@ -131,6 +134,8 @@ const fields = z.object({
   durationMs: numericAttribute.nullish(),
 });
 const workerFields = fields.omit({ reason: true }).extend({
+  commandKind: z.enum(ROOM_COMMAND_KINDS).optional(),
+  rejectionCode: z.enum(ROOM_REJECTION_CODES).optional(),
   userId: z.string().min(1).nullish(),
   code: count.optional(),
   isReplay: z.boolean().optional(),
@@ -141,12 +146,25 @@ const workerFields = fields.omit({ reason: true }).extend({
 const interactionStage = z.enum(['mounted', 'confirm', 'guarded', 'armed', 'reading', 'resume']);
 const interactionFields = fields.pick({ roomId: true, revision: true });
 const taskIdSchema = z.uuidv4();
+const clientBuildSchema = z.string().regex(/^[a-f0-9]{12}$/);
+
+// Bare Sentry columns select strings, even when a numeric or boolean tag has the same name.
+const sentryColumns = new Map([
+  ...['revision', 'audioBatchId', 'durationMs', 'retryCount', 'positionMs', 'mediaReadyState'].map(
+    (key) => [key, `tags[${key},number]`] as const,
+  ),
+  ...['visible', 'mediaPaused'].map((key) => [key, `tags[${key},boolean]`] as const),
+]);
+
+function sentryColumn(key: string): string {
+  return sentryColumns.get(key) ?? key;
+}
 
 /** Sentry returns empty columns for attributes absent on this particular log line. */
 function clientFacts(event: string, row: Record<string, unknown>) {
   const values = Object.fromEntries(
     Object.keys(fields.shape).flatMap((key) => {
-      const value = row[key];
+      const value = row[sentryColumn(key)];
       return value == null || value === '' ? [] : [[key, value]];
     }),
   );
@@ -216,6 +234,7 @@ function checkpoint(
     reason?: string | null;
     stage?: z.output<typeof interactionStage>;
     taskId?: string;
+    clientBuild?: string;
   },
   userId: string | null | undefined,
 ) {
@@ -275,7 +294,8 @@ async function sentry(env: Env, window: Window, cursor: string | undefined, sign
     'user.id',
     'stage',
     'taskId',
-    ...Object.keys(fields.shape),
+    'clientBuild',
+    ...Object.keys(fields.shape).map(sentryColumn),
   ])
     url.searchParams.append('field', key);
   const response = await fetch(url, {
@@ -298,7 +318,15 @@ async function sentry(env: Env, window: Window, cursor: string | undefined, sign
     return checkpoint(
       time,
       event,
-      row.module === 'RoomDiagnostics' && row.event === event ? clientFacts(event, row) : {},
+      row.module === 'RoomDiagnostics' && row.event === event
+        ? {
+            ...clientFacts(event, row),
+            clientBuild:
+              row.clientBuild == null || row.clientBuild === ''
+                ? undefined
+                : clientBuildSchema.parse(row.clientBuild),
+          }
+        : {},
       row['user.id'] || undefined,
     );
   });

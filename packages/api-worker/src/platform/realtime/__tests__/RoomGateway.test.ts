@@ -275,6 +275,30 @@ describe('RoomGateway COMMAND', () => {
     expect(calls).toEqual([]);
   });
 
+  it.each([
+    { type: 'SYNC', requestId: 'old', knownRevision: null },
+    {
+      type: 'COMMAND',
+      roomCode: '1234',
+      commandId: 'old',
+      command: { type: 'werewolf.roles.assign' },
+      controlledSeat: null,
+    },
+    { ...createSyncFrame('future', 11), contract: -1 },
+    { ...createCommandFrame('future', '1234', { type: 'room.seat.leave' }, null), contract: -1 },
+  ])('stops incompatible $type before room dispatch', async (frame) => {
+    const socket = createSocketPair();
+    const { gateway, calls } = createGateway([socket.server]);
+    await gateway.accept(socket.server, 'user-a', 1000);
+    await gateway.handleMessage(socket.server, JSON.stringify(frame));
+    await waitFor('close', () => socket.closes.length === 1);
+    expect(socket.closes[0]).toEqual({
+      code: REALTIME_CLOSE_CODE.PROTOCOL_ERROR,
+      reason: 'version_mismatch',
+    });
+    expect(calls).toEqual([]);
+  });
+
   it('closes 1002 for a malformed frame', async () => {
     const socket = createSocketPair();
     const { gateway } = createGateway([socket.server]);

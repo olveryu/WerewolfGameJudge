@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  /** Short commit identifier injected by the CI build. */
+  readonly VITE_ROOM_BUILD?: string;
   /** Sentry DSN; set by the deploy build. */
   readonly VITE_SENTRY_DSN?: string;
   /** Deploy environment name reported to Sentry (Cloudflare Pages branch). */
