@@ -247,6 +247,7 @@ test.describe(
     test('werewolf seer choosing, status card', async ({ app }) => {
       const { page } = app;
       await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
+      await expect(page.getByTestId(TESTIDS.bgmToggleButton)).toHaveAccessibleName('暂停音乐');
       const zone = new RoomPage(page).actionZone;
       await expect(zone).toBeVisible();
       // The instruction stays clear of the status card's edge at the capture height.
@@ -392,7 +393,8 @@ test.describe(
   'Visual — docked zone in a short window, WebKit iPhone',
   { tag: '@webkit-iphone' },
   () => {
-    test.use({ viewport: { width: 320, height: 568 } });
+    // Measure the resting dock, not a fractional translation during its entrance.
+    test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
 
     test('werewolf sheriff vote, host section past the zone', async ({ app }) => {
       const { page } = app;

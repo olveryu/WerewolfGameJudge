@@ -57,6 +57,21 @@ export class PlaygroundPage {
     if (scene === 'login' || scene === 'signup')
       await expect(this.page.getByTestId(TESTIDS.loginDialog)).toBeVisible();
     if (scene === 'join') await expect(this.page.getByTestId(TESTIDS.joinRoomDialog)).toBeVisible();
+    if (group === 'ui-components' && scene === 'controls') {
+      const gallery = this.page.getByTestId(TESTIDS.uiGalleryRoot);
+      await expect(gallery).toBeVisible();
+      const tabs = await gallery.evaluate((element) =>
+        [...element.querySelectorAll('[role="tab"][aria-selected="true"]')].map((tab) => {
+          const panel = document.getElementById(tab.getAttribute('aria-controls') ?? '');
+          return {
+            id: tab.id,
+            linked: panel?.role === 'tabpanel' && panel.getAttribute('aria-labelledby') === tab.id,
+          };
+        }),
+      );
+      expect(tabs.length).toBeGreaterThan(0);
+      expect(tabs.filter((tab) => !tab.linked)).toEqual([]);
+    }
     await this.page.evaluate(async () => {
       await document.fonts.ready;
     });
