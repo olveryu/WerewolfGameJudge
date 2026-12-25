@@ -273,9 +273,8 @@ export class DecryptoRoomPage extends RoomPage {
    */
   async expectAwaitingHostJudgement(words: readonly string[]) {
     const stage = this.page.getByTestId(TESTIDS.decryptoStage);
-    await expect(this.page.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveText(
-      '房主正在判：蓝队猜紫队',
-    );
+    await expect(stage).toContainText('房主正在判');
+    await expect(this.page.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveText('蓝队猜紫队');
     const board = stage.getByTestId(TESTIDS.decryptoPublicJudgement);
     for (const word of words) await expect(board).toContainText(`正确词：${word}`);
     await expect(stage.getByTestId(TESTIDS.decryptoSubmitJudgement)).toHaveCount(0);

@@ -392,8 +392,8 @@ test.describe('Visual — decrypto stage', () => {
       await enterDecryptoStage(page, fixture);
       await takeOverDecryptoBot(page, fixture.botSeat);
       if (answer === 'failed') {
-        await expect(page.getByTestId(TESTIDS.decryptoStage)).toContainText(
-          '无法读取接管席位的游戏信息。',
+        await expect(page.getByTestId(TESTIDS.decryptoStage)).toHaveText(
+          '无法读取接管席位的最新信息重试',
         );
       } else {
         await expect(page.getByTestId(TESTIDS.decryptoStage)).toContainText(

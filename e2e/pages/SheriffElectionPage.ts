@@ -40,7 +40,9 @@ export class SheriffElectionPage {
         ? '白天 · 警长竞选 · 报名进行中'
         : phaseTitle === '竞选结束'
           ? /^(?:白天|本局结束) · 警长竞选 · (?:\d+号 当选警长|本局没有警长)$/
-          : `白天 · 警长竞选 · ${phaseTitle}${phaseTitle.endsWith('投票') ? '中' : ''}`;
+          : phaseTitle.endsWith('投票')
+            ? `白天 · 警长竞选${phaseTitle}中`
+            : `白天 · 警长竞选 · ${phaseTitle}`;
     await expect(this.page.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveText(hudPhase, {
       timeout: TIMED_ADVANCE_MS,
     });
@@ -348,10 +350,10 @@ export class SheriffElectionPage {
     });
   }
 
-  /** Assert the HUD names a seat that has not voted yet (0-based seat). */
+  /** Assert the HUD shows the sole remaining voter (0-based seat). */
   async expectPendingSeatVisible(seat: number): Promise<void> {
-    await expect(this.page.getByTestId(TESTIDS.sheriffHudPendingSeats)).toContainText(
-      `${seat + 1}号`,
+    await expect(this.page.getByTestId(TESTIDS.sheriffHudPendingSeats)).toHaveText(
+      `未投票：${seat + 1}`,
       { timeout: BROADCAST_SETTLE_MS },
     );
   }

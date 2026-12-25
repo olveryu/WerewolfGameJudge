@@ -172,7 +172,7 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
             waitForRoleTurn(pages[wolfGirlPageIndex]!, 'wolfGirlConfess', pages));
 
           // Confessing is the step's only seat action: the seats take it, and the zone names it.
-          await new RoomPage(pages[wolfGirlPageIndex]!).expectSeatPickHint('点座位表白');
+          await new RoomPage(pages[wolfGirlPageIndex]!).expectSeatPickHint('点选座位表白');
 
           await test.step('Wolf Girl cannot select a wolf but can confirm a civilian', () =>
             confirmConfession(pages[wolfGirlPageIndex]!, wolfSeats[0]!, confessTargetSeat));

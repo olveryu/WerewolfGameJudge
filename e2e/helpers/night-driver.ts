@@ -635,8 +635,13 @@ export async function viewLastNightInfo(hostPage: Page): Promise<string> {
     buttonLabel: '查看',
     command: null,
   });
-  const info = await readPromptText(hostPage, '昨夜信息');
-  return info.slice(info.indexOf('\n') + 1);
+  // The dawn report is dialog detail, not the optional message. Keep the seat rows and announcements.
+  const dialog = hostPage.getByTestId(TESTIDS.alertModal);
+  await expect(dialog.getByTestId(TESTIDS.alertTitle)).toHaveText('昨夜信息');
+  const text = await dialog.innerText();
+  const report = /第一夜\s*(昨夜(?:平安夜|死亡 \d+ 人)[\s\S]*?)\s*知道了\s*$/.exec(text);
+  if (!report) throw new Error(`Unexpected dawn report: ${text}`);
+  return report[1]!;
 }
 
 // ---------------------------------------------------------------------------

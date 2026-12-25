@@ -1024,16 +1024,15 @@ test.describe('Avalon full game', () => {
         failerSeat: failer2,
         questResult: { round: 2, success: false, successCount: 3, failCount: 1, nextPhase: 'lady' },
       });
-      await expect(hostPage.getByTestId(TESTIDS.avalonHistorySummary)).toContainText(
-        '任务二 · 失败（失败牌 1）',
-      );
-
       const lady1 = await test.step('湖中仙女查验一：查中坏人、令牌转移', async () =>
         runLadyCheck(
           pages,
           (holderSeat) => evilSeats.find((seat) => seat !== holderSeat)!,
           '是坏人',
         ));
+      await expect(hostPage.getByTestId(TESTIDS.avalonHistorySummary)).toContainText(
+        '任务二 · 失败（失败牌 1）',
+      );
 
       await test.step('对局记录：按任务分 tab 回看已结算轮次', async () => {
         // The match record is the round's record: a standing key of the action zone (用户 2026-12-05).
@@ -1044,18 +1043,11 @@ test.describe('Avalon full game', () => {
         await hostPage.getByTestId(TESTIDS.avalonHistoryTab(1)).click();
         const round1Banner = hostPage.getByTestId(TESTIDS.avalonHistoryRoundBanner(1));
         await expect(round1Banner).toContainText('任务一 · 成功');
-        // 横幅牌面（v4 起计数与标题分开渲染）：成功牌 ×3、失败牌 ×0。
-        await expect(round1Banner).toContainText('成功牌');
-        await expect(round1Banner).toContainText('×3');
-        await expect(round1Banner).toContainText('失败牌');
-        await expect(round1Banner).toContainText('×0');
+        await expect(round1Banner).toContainText('3 张成功牌，0 张失败牌');
         await hostPage.getByTestId(TESTIDS.avalonHistoryTab(2)).click();
         const round2Banner = hostPage.getByTestId(TESTIDS.avalonHistoryRoundBanner(2));
         await expect(round2Banner).toContainText('任务二 · 失败');
-        await expect(round2Banner).toContainText('成功牌');
-        await expect(round2Banner).toContainText('×3');
-        await expect(round2Banner).toContainText('失败牌');
-        await expect(round2Banner).toContainText('×1');
+        await expect(round2Banner).toContainText('3 张成功牌，1 张失败牌');
         await hostPage
           .getByTestId(TESTIDS.avalonHistoryOverlay)
           .getByTestId(TESTIDS.roomDialogCloseButton)
@@ -1141,7 +1133,9 @@ test.describe('Avalon full game', () => {
           const review = page.getByTestId(TESTIDS.roomReviewDialog);
           await expect(review).toBeVisible();
           await expect(review).toContainText('坏人获胜');
-          await expect(review).toContainText(/刺客 \d+ 号指认 \d+ 号（梅林）→ 命中/);
+          await expect(review).toContainText(
+            `刺杀结局${assassinSeat + 1} 刺客命中${merlinSeat + 1} 梅林`,
+          );
           const closeReview = page.getByTestId(TESTIDS.roomDialogCloseButton);
           await expect(closeReview).toHaveAccessibleName('关闭详情');
           await closeReview.click();

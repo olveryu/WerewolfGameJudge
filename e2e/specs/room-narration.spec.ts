@@ -18,9 +18,8 @@ import { RoomPage } from '../pages/RoomPage';
 
 test.setTimeout(180_000);
 
-const NIGHT_PROGRESS = /第\d+步 \/ 共\d+步/;
-
 for (const gameId of ['werewolf', 'avalon'] as const) {
+  const nightProgress = gameId === 'werewolf' ? /^第 \d+ 步 \/ 共 \d+ 步$/ : /^第\d+步 \/ 共\d+步/;
   test(`${gameId}: shared narration for host, player and spectator`, async ({
     browser,
   }, testInfo) => {
@@ -83,10 +82,9 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
       // Every other page has the night as a broadcast of the host's begin receipt; its anchor is
       // the night progress (第N步 / 共M步) both games show.
       for (const page of [...playerPages.slice(1), spectatorPage]) {
-        await expect(page.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(
-          NIGHT_PROGRESS,
-          { timeout: BROADCAST_SETTLE_MS },
-        );
+        await expect(page.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(nightProgress, {
+          timeout: BROADCAST_SETTLE_MS,
+        });
       }
       await test.step('桌面房主与手机玩家、观察者显示同一播报状态', async () => {
         const viewers = [
@@ -105,7 +103,7 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
             'The narration label renders exactly once in the room',
           ).toBe(2);
           await expect(page.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(
-            NIGHT_PROGRESS,
+            nightProgress,
           );
           await testInfo.attach(`${gameId}-${name}`, {
             body: await page.screenshot(),

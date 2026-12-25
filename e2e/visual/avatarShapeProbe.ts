@@ -260,6 +260,15 @@ export async function expectPageArtDecoded(page: Page, expectAvatars: boolean): 
     // Keep it in the same timed pending set until the request and decode both finish.
     async function decode(image: HTMLImageElement): Promise<void> {
       if (image.loading === 'lazy' && !image.complete) {
+        // A closed disclosure can give its body a box without starting lazy requests.
+        // Verify the asset now; the opened capture still waits for the rendered image.
+        if (image.closest('details:not([open])') && !image.checkVisibility()) {
+          const asset = new Image();
+          asset.crossOrigin = image.crossOrigin;
+          asset.src = image.src;
+          await asset.decode();
+          return;
+        }
         await new Promise<void>((resolve, reject) => {
           const controller = new AbortController();
           const options = { signal: controller.signal };

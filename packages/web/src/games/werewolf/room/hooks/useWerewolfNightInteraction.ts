@@ -4,7 +4,7 @@ import {
   type WerewolfView,
   type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { defineCopy } from '@game-judge/game-engine/platform/steps';
+import { defineCopy, renderCopy } from '@game-judge/game-engine/platform/steps';
 
 import { formatStepCompletion } from '@/features/room/steps/formatStepCompletion';
 import {
@@ -20,9 +20,13 @@ import { deriveWerewolfBottomProgress } from '../werewolfRoomAdapter';
 const COPY = defineCopy({
   action: '操作',
   attacked: '今晚遇袭',
+  cannotSaveSelf: '本局不可自救',
+  chooseSeat: '点选座位{action}',
+  chooseSecondLover: '再选一名玩家，可选自己',
   faction: '点选座位查验阵营',
   identity: '点选座位查验身份',
   poison: '点选座位选择毒杀目标',
+  usePotion: '用药',
 });
 
 /** Connect the shared step controls to the current room and its authoritative command. */
@@ -72,11 +76,12 @@ export function useWerewolfNightInteraction(input: {
                 reason:
                   antidote?.availability.kind === 'unavailable'
                     ? target === effectiveSeat && !restriction
-                      ? '本局不可自救'
+                      ? COPY.cannotSaveSelf
                       : antidote.availability.reason
                     : undefined,
               },
-        seatInstruction: SEAT_GUIDES[art.stepId] ?? (pick && `点选座位${pick.label}`),
+        seatInstruction:
+          SEAT_GUIDES[art.stepId] ?? (pick && renderCopy(COPY.chooseSeat, { action: pick.label })),
       };
     },
     actionDrawing: (action) =>
@@ -120,7 +125,7 @@ export function useWerewolfNightInteraction(input: {
       ...interaction,
       heading:
         interaction.heading && step?.stepId === 'witchAction'
-          ? { ...interaction.heading, title: '用药' }
+          ? { ...interaction.heading, title: COPY.usePotion }
           : interaction.heading,
       interaction:
         active?.kind === 'confirm'
@@ -138,7 +143,7 @@ export function useWerewolfNightInteraction(input: {
                     step?.stepId === 'cupidChooseLovers' &&
                     interaction.seatSelection?.selected.length === 1 &&
                     !active.canConfirm
-                      ? '再选一名玩家，可选自己'
+                      ? COPY.chooseSecondLover
                       : undefined,
                 },
               }

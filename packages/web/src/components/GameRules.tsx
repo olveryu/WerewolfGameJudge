@@ -129,7 +129,12 @@ interface ScoringExample {
 function ExampleName({ player }: { readonly player: ExamplePlayer }) {
   return (
     <span className="game-rules-example-name">
-      <Avatar userId={`example-${player.seat}`} avatarUrl={player.avatarUrl} size={31} />
+      <Avatar
+        userId={`example-${player.seat}`}
+        avatarUrl={player.avatarUrl}
+        size={31}
+        loading="lazy"
+      />
       <b>{player.seat + 1}</b>
       {player.name}
     </span>

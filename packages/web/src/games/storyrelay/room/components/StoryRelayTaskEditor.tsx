@@ -168,22 +168,24 @@ export function StoryRelayTaskEditor({
           onChange={(prompt) => updateDraft({ ...draft, prompt })}
         />
       )}
-      {previous !== null && (
-        <PreviousPassage text={previous.kind === 'text' ? previous.text : '上一段留白'} />
-      )}
       <div className="storyrelay-editor-field">
-        <TextArea
-          height="fill"
-          data-testid={TESTIDS.storyRelayEditor}
-          aria-labelledby={titleId}
-          aria-describedby={editorCopy.description ? `${descriptionId} ${countId}` : countId}
-          value={draft.text}
-          onChange={(event) =>
-            updateDraft({ ...draft, text: truncateStoryRelayText(event.target.value) })
-          }
-          readOnly={!canEdit}
-          placeholder={editorCopy.placeholder}
-        />
+        <div className="storyrelay-writing">
+          {previous !== null && (
+            <PreviousPassage text={previous.kind === 'text' ? previous.text : '上一段留白'} />
+          )}
+          <TextArea
+            height="fill"
+            data-testid={TESTIDS.storyRelayEditor}
+            aria-labelledby={titleId}
+            aria-describedby={editorCopy.description ? `${descriptionId} ${countId}` : countId}
+            value={draft.text}
+            onChange={(event) =>
+              updateDraft({ ...draft, text: truncateStoryRelayText(event.target.value) })
+            }
+            readOnly={!canEdit}
+            placeholder={editorCopy.placeholder}
+          />
+        </div>
         <span id={countId} className="storyrelay-editor-count">
           {count} / {STORY_RELAY_TEXT_MAX_LENGTH}
         </span>

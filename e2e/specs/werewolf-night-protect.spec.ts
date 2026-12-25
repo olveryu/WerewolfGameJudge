@@ -1,3 +1,5 @@
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
+
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect, test } from '../fixtures/app.fixture';
 import {
@@ -255,9 +257,9 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
         await waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages);
 
         // The attack and the unavailable antidote are visible without an interrupting prompt.
-        await expect(pages[witchIdx]!.getByTestId(TESTIDS.actionMessage)).toContainText(
-          '你被狼人袭击，本局规则不允许自救',
-        );
+        const zone = pages[witchIdx]!.getByTestId(TESTIDS.roomActionZone);
+        await expect(zone).toContainText(`今晚遇袭${formatSeat(witchSeat)}`);
+        await expect(zone).toContainText('本局不可自救');
         await expectUnavailableNightAction(pages[witchIdx]!, 'antidote', '本局规则不允许自救');
         await expectNoPrompt(pages[witchIdx]!);
 
