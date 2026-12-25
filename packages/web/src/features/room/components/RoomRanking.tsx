@@ -1,6 +1,6 @@
 import './RoomRanking.css';
 
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import cup from '@/assets/journal/cup.svg';
 import medal from '@/assets/journal/medal.webp';
@@ -186,13 +186,20 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
         <span className="room-ranking-champion-label">
           <span className="room-ranking-stamp">{isTie ? '并列第 1' : '冠军'}</span>
           <span className="room-ranking-champion-name">
-            {champions.map(({ row }) => row.displayName).join('、')}
+            {champions.map(({ row }, index) => (
+              <Fragment key={row.seat}>
+                {index > 0 && '、'}
+                <span aria-current={row.isSelf || undefined}>
+                  <bdi>{row.displayName}</bdi>
+                  {row.isSelf && (
+                    <Badge tone="inverse" size="xs">
+                      你
+                    </Badge>
+                  )}
+                </span>
+              </Fragment>
+            ))}
           </span>
-          {champions.some(({ row }) => row.isSelf) && (
-            <Badge tone="inverse" size="xs">
-              你
-            </Badge>
-          )}
         </span>
         {lead.numbers}
         {!isTie && lead.row.detail !== undefined && (

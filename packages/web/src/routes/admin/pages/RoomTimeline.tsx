@@ -194,6 +194,9 @@ export function RoomTimelinePanel({
     enabled: room !== null,
   });
   const phone = isSheetDocked(useViewportWidth());
+  const [beijing, setBeijing] = useState(false);
+  const format = timeFormat(beijing ? BEIJING : undefined);
+  const created = room === null ? null : new Date(room.createdAt);
   return (
     <PanelDialog
       open={open}
@@ -207,13 +210,24 @@ export function RoomTimelinePanel({
       testId={TESTIDS.adminRoomDiagnosis}
       footer={null}
     >
+      <div className="admin-timeline-room">
+        <strong>
+          #{target.roomCode} · {room === null ? '按房号查询' : gameDisplayName(room.gameType)}
+        </strong>
+        {room !== null && <strong>{room.participantCount} 人</strong>}
+        <span>
+          {created === null
+            ? '近 7 天，可能包含同号的其他房间'
+            : `${format.day.format(created)} · ${format.time.format(created).slice(0, 5)} ${beijing ? '北京时间' : '本地时间'}建房`}
+        </span>
+      </div>
       <AsyncBoundary query={client.boundary}>
         {(clientReading) => (
           <AsyncBoundary query={server.boundary}>
             {(serverReading) => (
               <TimelineBody
-                room={room}
-                roomCode={target.roomCode}
+                beijing={beijing}
+                setBeijing={setBeijing}
                 timeline={{ client: clientReading, server: serverReading }}
                 earlierFailures={{
                   client: client.earlierFailure,
@@ -247,16 +261,16 @@ export function RoomTimelinePanel({
 }
 
 function TimelineBody({
-  room,
-  roomCode,
+  beijing,
+  setBeijing,
   timeline,
   earlierFailures,
   players,
   reread,
   readEarlier,
 }: {
-  readonly room: DiagnosisRoom | null;
-  readonly roomCode: string;
+  readonly beijing: boolean;
+  readonly setBeijing: (value: boolean) => void;
   readonly timeline: RoomTimeline;
   /** Per source, why its latest earlier page could not be read. */
   readonly earlierFailures: Readonly<Record<RoomLogSource, string | null>>;
@@ -268,7 +282,6 @@ function TimelineBody({
 }) {
   const keys = useKeyGroup('房间诊断');
   const [onlyAnomalies, setOnlyAnomalies] = useState(false);
-  const [beijing, setBeijing] = useState(false);
   const [player, setPlayer] = useState('all');
   const [openKey, setOpenKey] = useState<string | null>(null);
   const selected = player === 'all' ? undefined : player;
@@ -296,7 +309,6 @@ function TimelineBody({
   const shown = entries.filter((entry) => !onlyAnomalies || entry.anomaly);
   const zone = beijing ? BEIJING : undefined;
   const format = timeFormat(zone);
-  const created = room === null ? null : new Date(room.createdAt);
   const failed = sources.flatMap(([source, reading]) =>
     reading.status === 'ok' ? [] : [`${SOURCE_NAME[source]}日志${SOURCE_FAILURE[reading.status]}`],
   );
@@ -311,17 +323,6 @@ function TimelineBody({
   return (
     <KeyGroupProvider group={keys}>
       <div className="admin-timeline">
-        <div className="admin-timeline-room">
-          <strong>
-            #{roomCode} · {room === null ? '按房号查询' : gameDisplayName(room.gameType)}
-          </strong>
-          {room !== null && <strong>{room.participantCount} 人</strong>}
-          <span>
-            {created === null
-              ? '近 7 天，可能包含同号的其他房间'
-              : `${format.day.format(created)} · ${format.time.format(created).slice(0, 5)} ${beijing ? '北京时间' : '本地时间'}建房`}
-          </span>
-        </div>
         <search className="admin-timeline-filters" aria-label="筛选诊断记录">
           {userIds.length > 0 && (
             <div className="admin-timeline-player">

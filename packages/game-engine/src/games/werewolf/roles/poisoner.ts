@@ -12,7 +12,7 @@ const COPY = defineCopy({
   specialText: '被毒杀的角色无法开枪；有毒师在场时首夜狼人无法袭击',
   action: '毒杀',
   wolfAttackLocked: '本局有毒师在场，首夜无法袭击',
-  wolfAttackReview: '狼队放弃袭击，毒师在场',
+  wolfAttackReview: '放弃袭击，毒师在场',
 });
 
 export const poisonerPresence = [

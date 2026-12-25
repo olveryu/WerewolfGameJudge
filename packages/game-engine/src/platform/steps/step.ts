@@ -43,7 +43,9 @@ export interface StepDefinition<TStepId extends string, TContext, TFacts, TResul
   readonly reviewSubject: (context: TContext, seat: number) => string;
   readonly reviewSuffix?: (context: TContext, entry: SeatSubmissionForReview) => string | null;
   /** Replace the individual action lines with the step's own summary. */
-  readonly reviewSummary?: (context: TContext) => readonly string[];
+  readonly reviewSummary?: (
+    context: TContext,
+  ) => readonly { readonly subject: string; readonly phrase: string }[];
   readonly isSeatSettled?: (context: TContext, record: SeatRecord<TResult>) => boolean;
   readonly completion?: (context: TContext) => StepCompletion;
 }

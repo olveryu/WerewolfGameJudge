@@ -68,6 +68,8 @@ type RoomShellContent =
        */
       readonly boardStatus?: RoomBoardStatusModel | null;
       readonly statusScene?: RoomBoardStatusInput['scene'];
+      readonly seatFit?: 'balanced' | 'compact' | 'compact-with-labels';
+      readonly compactActions?: boolean;
       /** The current actor's step countdown, shown in the prompt instead of a tally. */
       readonly stepDeadlineAt?: number | null;
       /** The shell's status icon, used when the game's status sets none. */
@@ -393,12 +395,7 @@ export function RoomShell({
           {content.kind === 'seats' ? (
             <div
               className="room-board-column"
-              data-fit-seats={
-                (arrangement === 'column' &&
-                  (content.statusScene !== undefined ||
-                    content.boardStatus?.paper?.kind === 'brief')) ||
-                undefined
-              }
+              data-fit-seats={arrangement === 'column' ? content.seatFit : undefined}
             >
               {content.contextHeader !== null && (
                 <div className="room-context-header">{content.contextHeader}</div>
@@ -468,7 +465,7 @@ export function RoomShell({
           )}
           <RoomActionZone
             waitingMessage={waitingMessage}
-            scene={content.kind === 'seats' && content.statusScene !== undefined}
+            compact={content.kind === 'seats' && content.compactActions}
             tasks={model.interactionTasks}
             seats={model.seats.source}
             zone={zone}

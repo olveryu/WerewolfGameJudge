@@ -87,14 +87,6 @@
   padding: var(--space-small) var(--space-medium) 0;
 }
 
-.room-resume-art {
-  display: block;
-  inline-size: calc(var(--size-avatar-lg) + var(--space-tight) + var(--space-micro));
-  block-size: auto;
-  flex: none;
-  margin-inline: auto;
-}
-
 .room-board-seats {
   padding: var(--space-medium) var(--space-medium) var(--space-xlarge);
 }

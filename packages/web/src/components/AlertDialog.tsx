@@ -2,6 +2,7 @@ import './AlertDialog.css';
 
 import type { ReactNode } from 'react';
 
+import { ActionArt, type ActionDrawing } from '@/components/ActionArt';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import type { AlertKeysSpec, DialogKey } from '@/components/DialogKeys';
 import { TESTIDS } from '@/testids';
@@ -65,7 +66,7 @@ export function AlertDialog({
   titleHidden = false,
   message,
   media,
-  afterTitle,
+  drawing,
   actions,
   onDismiss = null,
   size = 'md',
@@ -83,7 +84,7 @@ export function AlertDialog({
   /** Centered above the heading (a progress spinner). */
   readonly media?: ReactNode;
   /** Decorative content between the accessible title and the description. */
-  readonly afterTitle?: ReactNode;
+  readonly drawing?: ActionDrawing;
   readonly actions: AlertDialogActions;
   /** Escape; `null`: the alert can only be answered by its actions. */
   readonly onDismiss?: (() => void) | null;
@@ -108,7 +109,7 @@ export function AlertDialog({
       beforeTitle={
         media === undefined ? undefined : <span className="alert-dialog-media">{media}</span>
       }
-      afterTitle={afterTitle}
+      afterTitle={drawing && <ActionArt name={drawing} className="alert-title-art" />}
       size={size}
       testId={testIds.content}
       positionerTestId={testIds.positioner}

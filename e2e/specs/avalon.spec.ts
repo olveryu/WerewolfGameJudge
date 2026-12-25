@@ -652,7 +652,7 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
     for (let seat = 0; seat < pages.length; seat += 1) {
       const receipt = await castVote(pages[seat]!, script.ballots.get(seat)!);
       if (seat === 0) {
-        // 已投人数和未投票名单分别展示，名单也可在投票弹窗中查看。
+        // 实时投票进度只在顶部展示，弹窗保留自己的选择。
         const pending = Array.from(
           { length: PLAYER_COUNT - 1 },
           (_, index) => `${index + 2}号`,
@@ -662,9 +662,9 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
           receipt.uiMessage('the vote count'),
         ).toHaveText(`已投 1/${PLAYER_COUNT}`);
         await expect(
-          pages[0]!.getByTestId(TESTIDS.avalonVotePendingSeats),
-          receipt.uiMessage('the pending seats'),
-        ).toBeVisible();
+          pages[0]!.getByTestId(TESTIDS.avalonVoteModal),
+          receipt.uiMessage('the ballot does not repeat public voting progress'),
+        ).not.toContainText('未投票');
         await expect(
           pages[0]!.getByTestId(TESTIDS.avalonHistorySummaryPendingSeats),
           receipt.uiMessage('the pending seats in the summary'),

@@ -1,3 +1,11 @@
+.alert-title-art {
+  display: block;
+  inline-size: calc(var(--size-avatar-lg) + var(--space-tight) + var(--space-micro));
+  block-size: auto;
+  flex: none;
+  margin-inline: auto;
+}
+
 .alert-dialog-media {
   display: flex;
   justify-content: center;

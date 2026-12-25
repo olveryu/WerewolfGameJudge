@@ -39,6 +39,7 @@ export interface NightReviewIdentityEntry {
 export type NightReviewLine =
   | {
       readonly kind: 'action';
+      readonly actionKey: string;
       readonly stepId: string;
       readonly seat: number;
       readonly roleId: RoleId;
@@ -48,6 +49,7 @@ export type NightReviewLine =
     }
   | {
       readonly kind: 'explanation';
+      readonly summary: { readonly subject: string; readonly phrase: string } | null;
       /** The step whose outcome the sentence sums up; null when it explains the night as a whole. */
       readonly stepId: string | null;
       readonly text: string;
@@ -148,6 +150,7 @@ export function getWerewolfNightReview(state: GameState): WerewolfNightReview {
       ...actionLines,
       ...[...explanationLines].map((text) => ({
         kind: 'explanation' as const,
+        summary: null,
         stepId: null,
         text,
       })),
@@ -242,10 +245,6 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
       for (const line of buildStepReviewLines(runtime, reviewState)) {
         const result = record.bySeat[line.seat]?.result;
         const actorContext = runtime.createContext(reviewState, facts, line.seat, record);
-        const subject = definition.reviewSubject(actorContext, line.seat);
-        if (!line.text.startsWith(subject)) {
-          throw new Error(`[FAIL-FAST] Review line for ${stepId} has no actor subject`);
-        }
         let renderedResult: string | null = null;
         if (
           result != null &&
@@ -267,14 +266,15 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
           stepId,
           seat: line.seat,
           roleId: findStepRole(state.templateRoles, stepId),
-          subject,
-          phrase: `${line.text.slice(subject.length)}${isVoidedByConversion && conversionRule != null ? conversionRule.declaration.review.voidedSuffix : ''}`,
+          actionKey: line.actionKey,
+          subject: line.subject,
+          phrase: `${line.phrase}${isVoidedByConversion && conversionRule != null ? conversionRule.declaration.review.voidedSuffix : ''}`,
           result: renderedResult,
         });
       }
     }
-    for (const text of definition.reviewSummary?.(context) ?? []) {
-      lines.push({ kind: 'explanation', stepId, text });
+    for (const summary of definition.reviewSummary?.(context) ?? []) {
+      lines.push({ kind: 'explanation', stepId, summary, text: summary.subject + summary.phrase });
     }
     for (const emission of night.emissions.filter((entry) => entry.stepId === stepId)) {
       roles = applyWerewolfRoleFacts(roles, emission.facts);

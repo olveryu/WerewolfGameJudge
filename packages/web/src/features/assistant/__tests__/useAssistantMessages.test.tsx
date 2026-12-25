@@ -307,6 +307,10 @@ describe('useAssistantMessages', () => {
     act(() => result.current.setInputText('你好'));
     await act(() => result.current.handleSend());
 
+    expect(result.current.inputText).toBe('');
+    act(() => result.current.setInputText('冷却中写的新问题'));
+    await act(() => result.current.handleSend());
+    expect(result.current.inputText).toBe('冷却中写的新问题');
     await waitFor(() =>
       expect(result.current.messages.map(({ role, content }) => ({ role, content }))).toEqual([
         { role: 'user', content: '你好' },
@@ -512,7 +516,9 @@ describe('useAssistantMessages', () => {
   it('holds every window key while an ask from outside the window runs', async () => {
     answerUntilAborted(['一二']);
     const { result } = renderReadyHook();
+    act(() => result.current.setInputText('未写完'));
     act(() => result.current.sendAsk({ kind: 'chat' }, '外部提问'));
+    expect(result.current.inputText).toBe('未写完');
 
     await waitFor(() => expect(askAssistant).toHaveBeenCalledOnce());
     expect(lookOf(result.current, 'send')).toBe(KeyLook.held);
@@ -527,7 +533,9 @@ describe('useAssistantMessages', () => {
   it('keeps a quick question busy and holds the send key while its ask runs', () => {
     answerUntilAborted(['一二']);
     const { result } = renderReadyHook();
+    act(() => result.current.setInputText('  手写草稿  '));
     act(() => pressSubmitKey(result.current.keys, result.current.keyOf('quick:怎么玩')));
+    expect(result.current.inputText).toBe('  手写草稿  ');
 
     expect(askAssistant).toHaveBeenCalledOnce();
     expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.busy);

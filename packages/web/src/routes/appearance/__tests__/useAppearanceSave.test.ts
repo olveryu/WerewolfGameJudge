@@ -23,6 +23,7 @@ function createParams(): Parameters<typeof useAppearanceSave>[0] {
     customAvatarUrl: null,
     updateProfile: vi.fn().mockResolvedValue(undefined),
     uploadAvatar: vi.fn().mockResolvedValue('uploaded'),
+    onAvatarUploaded: vi.fn(),
     refreshUser: vi.fn().mockResolvedValue(undefined),
     activeRoom: { phase: 'idle', isSeated: false, canSwitchAccount: true, canSyncProfile: false },
     goBack: vi.fn(),
@@ -102,15 +103,21 @@ it('reports account success with room-sync failure without retrying the account 
   expect(showErrorToast).not.toHaveBeenCalled();
 });
 
-it('uploads the picked file, then refreshes the account and leaves the page', async () => {
+it('keeps the draft after an upload failure and updates only the avatar on retry', async () => {
   const params = createParams();
+  vi.mocked(params.uploadAvatar).mockRejectedValueOnce(new Error('offline'));
   const { result } = renderHook(() => useAppearanceSave(params));
   const file = new File(['avatar'], 'avatar.png', { type: 'image/png' });
+  await act(() => result.current.handleUpload(file));
+  expect(showErrorToast).toHaveBeenCalledOnce();
+  expect(params.onAvatarUploaded).not.toHaveBeenCalled();
   await act(async () => {
     await result.current.handleUpload(file);
   });
   expect(params.uploadAvatar).toHaveBeenCalledWith(file);
   expect(params.refreshUser).toHaveBeenCalledTimes(1);
   expect(toast.success).toHaveBeenCalledWith('头像已更新');
-  expect(params.goBack).toHaveBeenCalledTimes(1);
+  expect(params.onAvatarUploaded).toHaveBeenCalledExactlyOnceWith('uploaded');
+  expect(params.updateProfile).not.toHaveBeenCalled();
+  expect(params.goBack).not.toHaveBeenCalled();
 });

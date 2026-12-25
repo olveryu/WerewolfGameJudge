@@ -23,6 +23,7 @@ import { SEAT_ACTION_LABELS } from '@/features/room/model/RoomSeatTap';
 import { ROOM_ENTRANCE_EFFECT_SCALE } from '@/scene/entrance';
 import { type ResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
 import { RoomSeatResidents } from './RoomSeatScene';
@@ -164,7 +165,14 @@ function RoomSeatTileComponent({
             onPointerCancel={longPress.onPointerCancel}
             onContextMenu={longPress.onContextMenu}
             onClick={() => {
-              if (longPress.consumeLongPress() || model.isSelectionUnavailable) return;
+              if (longPress.consumeLongPress()) return;
+              if (model.isSelectionUnavailable) {
+                if (unavailableReason === undefined) {
+                  throw new Error(`[FAIL-FAST] Missing selection restriction for seat ${seat}`);
+                }
+                showNoticeToast('暂不可选', unavailableReason);
+                return;
+              }
               onPress(seat, model.disabledReason);
             }}
           >

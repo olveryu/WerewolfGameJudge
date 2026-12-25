@@ -277,7 +277,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       content: displayText,
       timestamp: Date.now(),
     };
-    setInputText('');
+    if (key === 'send') setInputText((draft) => (draft.trim() === displayText ? '' : draft));
     loadingRef.current = true;
     if (key === 'bridge') setIsBridgeAsking(true);
 

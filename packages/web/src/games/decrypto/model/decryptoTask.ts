@@ -446,9 +446,9 @@ function deriveTiebreakSubmit(input: DecryptoTaskInput): DecryptoTask {
     };
   return {
     steps: null,
-    role: { label: '加赛', team: opponent },
+    role: { label: '比分持平 · 加赛', team: opponent },
     sentence: `写出${DECRYPTO_TEAM_NAMES[opponent]}的 4 个词`,
-    sub: `比分持平 · ${DECRYPTO_TEAM_NAMES[opponent]}${submissions[opponent].tiebreak ? '已交' : '还没交'}`,
+    sub: `${DECRYPTO_TEAM_NAMES[opponent]}${submissions[opponent].tiebreak ? '已交' : '还没交'}`,
     help: null,
     waitingFor: null,
     work: { kind: 'tiebreakSubmit', team: myTeam },

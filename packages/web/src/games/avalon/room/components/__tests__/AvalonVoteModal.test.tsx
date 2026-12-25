@@ -162,18 +162,9 @@ describe('AvalonVoteModal', () => {
     expect(getByTestId(TESTIDS.avalonVoteReject)).toBeDisabled();
   });
 
-  it('shows the pending seats while voting is incomplete', () => {
-    const { getByTestId, queryByTestId } = renderModal({ pendingVoteSeats: [1, 3] });
-    const pendingRow = getByTestId('avalon-vote-pending-seats');
-    expect(pendingRow).toBeTruthy();
-    expect(getByTestId('avalon-vote-pending-seats-seat-1')).toBeTruthy();
-    expect(getByTestId('avalon-vote-pending-seats-seat-3')).toBeTruthy();
-    expect(queryByTestId('avalon-vote-pending-seats-seat-0')).toBeNull();
-  });
-
-  it('hides the pending row once every ballot is in', () => {
-    const { queryByTestId } = renderModal({ pendingVoteSeats: [] }, 4);
-    expect(queryByTestId('avalon-vote-pending-seats')).toBeNull();
+  it('leaves live public voting progress to the board', () => {
+    const { getByTestId } = renderModal({ pendingVoteSeats: [1, 3] });
+    expect(getByTestId(TESTIDS.avalonVoteModal)).not.toHaveTextContent(/未投票|已投 \d+\//);
   });
 
   it('shows the settle rescue to the host once overdue', () => {

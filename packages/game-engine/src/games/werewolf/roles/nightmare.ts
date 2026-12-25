@@ -15,7 +15,7 @@ const COPY = defineCopy({
   locked: '被噩梦之影恐惧，本夜无法使用技能',
   lockedStatus: '你被噩梦之影恐惧，本夜无法使用技能',
   wolfAttackLocked: '被噩梦之影恐惧，本夜无法袭击',
-  wolfAttackReview: '狼队放弃袭击，被噩梦之影恐惧',
+  wolfAttackReview: '放弃袭击，被噩梦之影恐惧',
 });
 
 export const nightmare = defineRole({

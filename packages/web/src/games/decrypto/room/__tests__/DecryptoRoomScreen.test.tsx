@@ -288,7 +288,12 @@ it('hands the shell’s menu the guide and the configuration while playing and a
   expect(screen.getByRole('button', { name: '本局配置' })).toBeInTheDocument();
 });
 
-it('selects fixed encryptors from the team dropdowns without radios in the member rows', async () => {
+it('selects fixed encryptors from the team dropdowns without radios in the member rows', async ({
+  onTestFinished,
+}) => {
+  // As in Select, zag requires a non-zero layout box before moving focus in jsdom.
+  const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(320);
+  onTestFinished(() => width.mockRestore());
   const user = userEvent.setup();
   const lobby = buildDecryptoTestLobby();
   state = startDecryptoTestGame({ ...lobby, config: { ...lobby.config, encryptorMode: 'fixed' } });
@@ -301,16 +306,34 @@ it('selects fixed encryptors from the team dropdowns without radios in the membe
   expect(screen.getByTestId(TESTIDS.decryptoEncryptorSelect('purple'))).toBeInTheDocument();
   expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   await user.click(trigger);
-  await user.click(
-    await screen.findByTestId(
-      TESTIDS.selectOption(TESTIDS.decryptoEncryptorSelect('blue'), blueSeat),
-    ),
-  );
+  const list = await screen.findByRole('listbox', { name: '选择蓝队出题人' });
+  await waitFor(() => expect(list).toHaveFocus());
+  await user.keyboard('{Home}{ArrowDown}{ArrowUp}{Enter}');
   expect(submit).toHaveBeenCalledWith(
     '选择出题人',
     { type: 'decrypto.teams.encryptor', team: 'blue', seat: Number(blueSeat) },
     { actionKey: 'encryptor:blue' },
   );
+  await waitFor(() => expect(trigger).toHaveFocus());
+  cleanup();
+  state = {
+    ...state,
+    phase: {
+      ...state.phase,
+      encryptors: { ...state.phase.encryptors, blue: Number(blueSeat) },
+    },
+  };
+  renderRoom();
+  const selectedTrigger = screen.getByTestId(TESTIDS.decryptoEncryptorSelect('blue'));
+  await user.click(selectedTrigger);
+  const current = await screen.findByRole('option', { selected: true });
+  expect(current).toHaveAttribute(
+    'data-testid',
+    TESTIDS.selectOption(TESTIDS.decryptoEncryptorSelect('blue'), blueSeat),
+  );
+  await user.click(current);
+  await waitFor(() => expect(selectedTrigger).toHaveFocus());
+  expect(submit).toHaveBeenCalledTimes(1);
 });
 
 it('allows a long player name to be expanded by touch or keyboard and never names a bot', async () => {
