@@ -28,11 +28,6 @@
       "count": 1
     }
   },
-  "packages/web/src/games/werewolf/components/NotepadPanel.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    }
-  },
   "packages/web/src/routes/gacha/components/RewardPreview.css": {
     "csstools/value-no-unknown-custom-properties": {
       "count": 2

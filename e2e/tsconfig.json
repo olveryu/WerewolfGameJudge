@@ -10,7 +10,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node", "unplugin-icons/types/react"],
+    "types": ["node", "vite/client", "unplugin-icons/types/react"],
     "paths": {
       "@/*": ["../packages/web/src/*"],
       "@game-judge/game-engine/*": ["../packages/game-engine/src/*"]
