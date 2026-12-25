@@ -74,6 +74,7 @@ export interface Scenario<T> {
   readonly id: string;
   readonly label: string;
   readonly build: () => T;
+  readonly actorSeat?: () => number;
 }
 
 /** Reuse the actual client factory, including its wire decoder and per-user projection. */
@@ -110,6 +111,14 @@ export function enginePreview<T extends SeatedState, E>(
         if (member.userId === state.hostUserId)
           viewers[0] = { id: state.hostUserId, label: `${label} 房主` };
         else viewers.push({ id: member.userId, label });
+      }
+      const seat = scenarios.find((item) => item.id === phase)?.actorSeat?.();
+      if (seat !== undefined) {
+        const actor = state.roster[seat];
+        if (!actor || !('userId' in actor) || typeof actor.userId !== 'string') {
+          throw new Error(`${phase}: missing actor at seat ${seat}`);
+        }
+        viewers.sort((a, b) => Number(b.id === actor.userId) - Number(a.id === actor.userId));
       }
       return [...viewers, { id: 'preview-observer', label: '观众' }];
     },

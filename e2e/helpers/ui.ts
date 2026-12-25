@@ -126,7 +126,7 @@ export async function gotoWithRetry(page: Page, url: string = '/'): Promise<void
   const maxRetries = NAVIGATION_MAX_ATTEMPTS;
   let lastError: Error | undefined;
   let lastProbeResult: HealthProbeResult | undefined;
-  const baseURL = getBaseURL();
+  const baseURL = new URL(url, getBaseURL()).origin;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     const isLastAttempt = attempt === maxRetries;

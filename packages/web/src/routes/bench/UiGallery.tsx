@@ -48,6 +48,8 @@ import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
 import IconSettings from '~icons/ion/settings-outline';
 
+import { GALLERY_OVERLAY_KEYS } from './galleryCases';
+
 const BUTTON_VARIANTS = [
   'primary',
   'secondary',
@@ -177,19 +179,7 @@ function GallerySelects() {
  * `interaction` block's targets, so no component carries a test-only state hook.
  */
 /** The overlay classes (docs/DESIGN.md「浮层」), each opened from one key in the overlay block. */
-type GalleryOverlay = 'decision' | 'decision-icon' | 'picker' | 'info' | 'info-tall' | 'panel';
-
-export const GALLERY_OVERLAY_KEYS: readonly {
-  readonly overlay: GalleryOverlay;
-  readonly label: string;
-}[] = [
-  { overlay: 'decision', label: '决定' },
-  { overlay: 'decision-icon', label: '带图标标题' },
-  { overlay: 'picker', label: '挑选' },
-  { overlay: 'info', label: '看一眼' },
-  { overlay: 'info-tall', label: '看一眼·长' },
-  { overlay: 'panel', label: '面板' },
-];
+type GalleryOverlay = (typeof GALLERY_OVERLAY_KEYS)[number]['overlay'];
 
 const GALLERY_SEATS = ['1号 阿青', '2号 小周', '3号 老王', '4号 若溪'].map((label, seat) => ({
   seat,

@@ -1,6 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page } from '@playwright/test';
 
+import {
+  GALLERY_OVERLAY_KEYS,
+  GALLERY_RANKING_CASES,
+  GALLERY_ROOM_MENU_BLOCKS,
+} from '../../packages/web/src/routes/bench/galleryCases';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { suppressVersionAnnouncement } from '../helpers/home';
@@ -254,14 +259,7 @@ test.describe('Visual — UI gallery', () => {
   }
 
   // Overlay classes (docs/DESIGN.md「浮层」): each opens over the gallery; the page is the shot.
-  for (const overlay of [
-    'decision',
-    'decision-icon',
-    'picker',
-    'info',
-    'info-tall',
-    'panel',
-  ] as const) {
+  for (const { overlay } of GALLERY_OVERLAY_KEYS) {
     test(`gallery overlay ${overlay}`, async ({ page }) => {
       await page.getByTestId(TESTIDS.uiGalleryTarget(`overlay-${overlay}`)).click();
       await expect(page.getByTestId(TESTIDS.uiGalleryOverlay(overlay))).toBeVisible();
@@ -370,14 +368,6 @@ test.describe('Visual — UI gallery, wide window', () => {
     await expect(page).toHaveScreenshot('gallery-overlay-info-1024.png');
   });
 });
-
-const GALLERY_ROOM_MENU_BLOCKS = [
-  'host-lobby',
-  'host-ended',
-  'host-locked',
-  'player',
-  'spectator',
-] as const;
 
 type GalleryRoomMenu = (typeof GALLERY_ROOM_MENU_BLOCKS)[number];
 
@@ -687,19 +677,6 @@ test.describe('Visual — room menu (UI gallery), more contrast', () => {
 test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}`);
 });
-
-const GALLERY_RANKING_CASES = [
-  'round-6',
-  'round-15',
-  'round-20',
-  'round-all-zero',
-  'standings-8',
-  'final-6',
-  'final-tie-first',
-  'final-all-zero',
-  'final-20',
-  'spotmatch-final',
-] as const;
 
 /** Opens one gallery ranking (an unknown id fails fast on the page) and shoots the whole page. */
 async function expectGalleryRanking(page: Page, id: string, name: string): Promise<void> {

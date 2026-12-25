@@ -4,11 +4,14 @@ import { createRoot } from 'react-dom/client';
 
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
+import { TESTIDS } from '@/testids';
 import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
 
+import { installAdminPreview } from './adminPreview';
 import { previewDrawingMedia } from './drawing';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
+import { previewCatalogue } from './previewGames';
 
 const fetchAsset = window.fetch.bind(window);
 window.fetch = async (input, init) => {
@@ -17,7 +20,7 @@ window.fetch = async (input, init) => {
   if (
     request.method === 'GET' &&
     url.origin === location.origin &&
-    url.pathname.startsWith('/@fs/') &&
+    (url.pathname.startsWith('/@fs/') || url.pathname.startsWith('/assets/')) &&
     /\.(mp3|m4a)$/i.test(url.pathname)
   ) {
     return fetchAsset(request);
@@ -49,6 +52,7 @@ applyAvatarShapeTokens(document.documentElement);
 applyMotionTokens(document.documentElement);
 const root = document.getElementById('root');
 if (root === null) throw new Error('预览页面缺少根节点');
+root.dataset.testid = TESTIDS.playgroundRoot;
 const embedded = new URLSearchParams(window.location.search).has('embedded');
 // Ark's outside-interaction detector also observes the parent window. Workbench presses
 // must not dismiss a player's sheet or return focus to a now-hidden client.
@@ -77,7 +81,6 @@ if (embedded && window.parent !== window) {
 }
 const parameters = new URLSearchParams(location.search);
 if (embedded && parameters.get('game') === 'ui-admin') {
-  const { installAdminPreview } = await import('./adminPreview');
   installAdminPreview(parameters.get('phase') === 'admin-login');
 }
 const app = createRoot(root);
@@ -85,7 +88,11 @@ window.addEventListener('pagehide', (event) => {
   if (!event.persisted) app.unmount();
 });
 app.render(
-  embedded ? (
+  parameters.has('catalogue') ? (
+    <pre data-testid={TESTIDS.playgroundCatalogue}>
+      {JSON.stringify(previewCatalogue(), null, 2)}
+    </pre>
+  ) : embedded ? (
     <PreviewScreen {...readPreviewScreenParameters(window.location.search)} />
   ) : (
     <PreviewApp />

@@ -71,3 +71,27 @@ export function getPreviewGame(id: string): PreviewGame {
   if (game === undefined) throw new Error(`Unknown preview game: ${id}`);
   return game;
 }
+
+/** Enumerate the same links as the workbench without importing React modules in Node. */
+export function previewCatalogue() {
+  return previewGames.flatMap((game) =>
+    game.phases.map((phase) => {
+      const viewer = game.viewers(phase.id)[0];
+      if (!viewer) throw new Error(`${game.id}/${phase.id}: missing initial viewer`);
+      const query = new URLSearchParams({
+        game: game.id,
+        phase: phase.id,
+        viewer: viewer.id,
+        page: 'room',
+        embedded: '1',
+      });
+      return {
+        group: game.id,
+        scene: phase.id,
+        label: phase.label,
+        link: `/preview/?${query}`,
+        room: !game.product,
+      };
+    }),
+  );
+}

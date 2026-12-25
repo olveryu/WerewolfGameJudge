@@ -7,6 +7,7 @@ import {
   GameStatus,
   getRoleDisplayName,
   getWerewolfViewModel,
+  NIGHT_STEP_ORDER,
   type RoleId,
   werewolfEngine,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -16,6 +17,7 @@ import {
   createEngineGame,
 } from '@/games/werewolf/room/__tests__/harness/engineGame';
 import { playBoardNight } from '@/games/werewolf/room/__tests__/harness/engineNight';
+import { nightScene } from '@/games/werewolf/room/__tests__/harness/nightScenes';
 import { buildStoryRelayTestState, playStoryRelayTestRound } from '@/test-utils/storyrelayState';
 
 import { enginePreview } from './enginePreview';
@@ -102,6 +104,17 @@ export const wolfPreview = enginePreview(
       build: () => playBoardNight(roles, { stopAtStepId: 'seerCheck' }),
     },
     { id: 'dawn', label: '天亮 · 首夜结算', build: () => playBoardNight(roles) },
+    ...NIGHT_STEP_ORDER.map((stepId) => ({
+      id: `night-${stepId}`,
+      get label() {
+        const { state, viewerSeat, action } = nightScene(stepId);
+        const role = state.players[viewerSeat]?.role;
+        if (!role) throw new Error(`Missing actor for ${stepId}`);
+        return `首夜 · ${getRoleDisplayName(role)} · ${action.label}`;
+      },
+      actorSeat: () => nightScene(stepId).viewerSeat,
+      build: () => nightScene(stepId).state,
+    })),
     {
       id: 'sheriff',
       label: '天亮 · 警长竞选',

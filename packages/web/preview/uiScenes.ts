@@ -12,8 +12,11 @@ import {
   gamePickerTierPath,
 } from '@/features/navigation/model/gamePaths';
 import { GAME_MODE_OPTIONS } from '@/games/catalog';
-import { GALLERY_RANKING_IDS } from '@/routes/bench/galleryRankings';
-import { GALLERY_OVERLAY_KEYS } from '@/routes/bench/UiGallery';
+import {
+  GALLERY_OVERLAY_KEYS,
+  GALLERY_RANKING_CASES,
+  GALLERY_ROOM_MENU_BLOCKS,
+} from '@/routes/bench/galleryCases';
 
 interface UiScene {
   readonly id: string;
@@ -67,13 +70,30 @@ export const uiGroups = [
         scene(`overlay-${overlay}`, `弹窗 · ${label}`, `/__bench/ui?overlay=${overlay}`),
       ),
       scene('scene', '座位装饰', '/__bench/scene'),
-      ...GALLERY_RANKING_IDS.map((id) =>
+      ...GALLERY_RANKING_CASES.map((id) =>
         scene(`ranking-${id}`, `排名 · ${id}`, `/__bench/ui/ranking?case=${id}`),
       ),
       scene('decrypto-hud', '解码战状态栏', '/__bench/ui/stage-hud/decrypto'),
+      scene('decrypto-urgent', '解码战 · 最后倒计时', '/__bench/ui/stage-hud/decrypto?urgent=1'),
+      scene('decrypto-takeover', '解码战 · 接管座位', '/__bench/ui/stage-hud/decrypto?takeover=1'),
       scene('spotmatch-hud', '一眼成对状态栏', '/__bench/ui/stage-hud/spotmatch'),
+      scene(
+        'spotmatch-success',
+        '一眼成对 · 成功',
+        '/__bench/ui/stage-hud/spotmatch?feedback=success',
+      ),
+      scene(
+        'spotmatch-wrong',
+        '一眼成对 · 误点锁定',
+        '/__bench/ui/stage-hud/spotmatch?feedback=wrong',
+      ),
+      scene(
+        'spotmatch-longest',
+        '一眼成对 · 最长昵称',
+        '/__bench/ui/stage-hud/spotmatch?feedback=longest',
+      ),
       scene('pack-result', '开包结果', '/__bench/gacha-result'),
-      ...['host-lobby', 'host-ended', 'host-locked', 'player', 'spectator'].map((menu) =>
+      ...GALLERY_ROOM_MENU_BLOCKS.map((menu) =>
         scene(`menu-${menu}`, `房间菜单 · ${menu}`, `/__bench/ui/room-menu?menu=${menu}&open=1`),
       ),
     ],
