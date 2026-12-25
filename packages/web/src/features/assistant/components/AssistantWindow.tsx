@@ -146,6 +146,7 @@ function AssistantQuestions({ chat }: { readonly chat: AssistantChat }) {
   return (
     <div
       className="assistant-quick-questions"
+      data-follow-up={!intro || undefined}
       role="group"
       aria-label={intro ? '快捷提问' : '快捷追问'}
     >

@@ -1486,9 +1486,12 @@ Spectators and unseated hosts can ask about rules and public play. Only a seated
 their own private information, never a controlled seat's. Changing between those perspectives
 ends the current request and switches to a separate conversation, including saved history.
 The paper seal starts and resets near the bottom right. A tap opens the shared reading panel
-with the game cover, illustrated questions and a pinned composer. Replies use the full reading
-width. Below the latest settled answer, reuse the welcome grid of up to six illustrated questions
-without scrolling past the answer. Remove that grid as soon as the next question is sent.
+with the game cover, illustrated questions and a pinned composer. Replies use a full-width paper
+card with a quill, a fine rule and a red answer seal. Below the latest settled answer, reuse up to
+six illustrated questions as compact horizontal keys. Use spare space above the keys to place
+them near the composer for short answers. For long answers they scroll with the conversation,
+never covering the answer or scrolling past it. Keep the larger illustrations on the welcome
+screen. Remove follow-ups as soon as the next question is sent.
 Drag the seal or use the arrow keys; each user retains their own position and visibility settings. The room
 menu always opens the same window without adding a sixth lookup key. Its settings offer left,
 right, reset and hide/restore. Its only bound is the screen's safe area;

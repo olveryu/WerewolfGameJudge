@@ -180,6 +180,11 @@ describe('useAssistantMessages', () => {
     expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
     const followUp = await log.findByRole('button', { name: '怎样投票' });
     const grid = log.getByRole('group', { name: '快捷追问' });
+    const replies = log.getAllByRole('article', { name: '小助手回复' });
+    expect(replies).toHaveLength(2);
+    const reply = replies[1]!;
+    expect(reply).toHaveTextContent('队长选人');
+    expect(reply).toAppearBefore(grid);
     expect(within(grid).getAllByRole('button')).toHaveLength(6);
     expect(followUp.querySelector('img')).toHaveAttribute('src', '/vote.png');
     expect(log.getByText('队长选人')).toAppearBefore(followUp);
