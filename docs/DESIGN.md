@@ -30,7 +30,7 @@ colors:
   third: '#B87D08'
 typography:
   heading:
-    fontFamily: "'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, system-ui, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
     fontSize: '24px'
     lineHeight: '34px'
   body:
@@ -344,9 +344,9 @@ download. The native progress bar reports bytes and milestones, not simulated pr
 
 ## Typography
 
-Use `--font-family-print` for headings, role names, seat marks, seals and primary keys.
-Use `--font-family-system` for instructions, messages, prices, probabilities, progress
-and ordinary nicknames. Preserve equipped name styles. Align numeric columns with
+Use `--font-family-system` throughout the UI, including headings, role names, seat marks,
+seals and primary keys. `--font-family-print` aliases that same system stack. Preserve
+equipped name styles. Align numeric columns with
 `font-variant-numeric: tabular-nums`. At the default root size, page and
 decision titles are 24px, board names 22px, regular actions 20px and role labels 18px.
 Use 16px for body copy and 14px for supporting text. Reserve smaller steps for compact
@@ -356,8 +356,7 @@ form fields and reading text start-aligned; a sheet's navigation header has its 
 Pair filled brush strokes with ink outlines. Board summaries show an explicit 展开 / 收起
 marker; the entire summary toggles. Both the summary and the expanded roster use framed paper
 labels, but only the expanded roles open a preview. The local Ma Shan Zheng subsets
-([SIL OFL](../packages/web/src/theme/MaShanZheng-OFL.txt)) separate Home glyphs from the
-remaining game and UI glyphs, falling back to local Kai and system type for missing glyphs.
+([SIL OFL](../packages/web/src/theme/MaShanZheng-OFL.txt)) are for offline box artwork only.
 Keep the pack and identity reveal stages independent. Headings,
 body text and secondary text follow the fixed token scale; avoid copying sizes into components.
 Sizes are rem, so text follows the reader's text size (16px at the default root), and line heights
@@ -514,8 +513,8 @@ framing, and the surrounding paper stays quiet.
   Use a distinct outer red stroke for faction highlights, not a warning icon. Show the full
   代控 stamp with the seat markers so it never competes with the seat number or ownership stamp.
   Keep the existing avatar geometry, scene, pets, name styles and entrance timing. Show ownership
-  separately from level and readiness. In werewolf setup the host stamp takes precedence over
-  the self stamp; the viewer's seat number remains vermilion.
+  separately from level and readiness. Mark the viewer with a vermilion seat number and an
+  accessible label, not a separate 「我」 stamp. Keep the host's 「主」 even for the viewer.
 - **Configuration:** a checked seal marks a picked role opposite its variant control. Preserve
   faction colours, tap to toggle and long press for details.
 - **Action affordance:** distinguish interactive cards primarily through depth: they should look
@@ -1095,7 +1094,7 @@ like a stack of result cards. What each game records and how it is worded is the
   The banner says who won (「X获胜」, 「平局」); a game without an outcome names the game
   and the player count and lists each side's head count. Seats follow in one block per side, the
   winners first, three a row; a block whose last row would hold one seat alone runs four a row.
-  Each seat shows its avatar with the seat stamp, the viewer's vermilion 「我」 and the role art on its corner,
+  Each seat shows its avatar with the seat number (vermilion for the viewer) and the role art on its corner,
   the full name and the role in its side's ink. The player whose history is open is outlined
   (`aria-current`).
 - **Empty.** The game's cover and 「还没有{游戏}对局」, nothing more.

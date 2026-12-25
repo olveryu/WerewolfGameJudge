@@ -100,7 +100,8 @@ describe('RoomSeatBoard scene layer', () => {
     ]);
     const controlled = screen.getByTestId(TESTIDS.seatTile(0));
     expect(controlled).toContainElement(screen.getByText('代控'));
-    expect(controlled).toContainElement(screen.getByText('我'));
+    expect(controlled).toContainElement(screen.getByTestId(TESTIDS.mySeatBadge));
+    expect(screen.queryByText('我')).toBeNull();
     expect(controlled).toContainElement(screen.getByText('袭击10号'));
     expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/代控中/);
     expect(screen.getByTestId(TESTIDS.seatTilePressable(1))).toHaveAccessibleName(/红框标记/);
@@ -114,7 +115,10 @@ describe('RoomSeatBoard scene layer', () => {
       { ...seat(3, null), disabledReason: '座位已锁定' },
     ]);
     expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/房主/);
-    expect(screen.getByTestId(TESTIDS.seatTile(1))).toContainElement(screen.getByText('我'));
+    expect(screen.getByTestId(TESTIDS.seatTile(0))).toContainElement(screen.getByText('主'));
+    expect(screen.getByTestId(TESTIDS.mySeatBadge)).toHaveTextContent('2');
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(1))).toHaveAccessibleName(/我的座位/);
+    expect(screen.queryByText('我')).toBeNull();
     const openSeat = screen.getByTestId(TESTIDS.seatTilePressable(2));
     expect(openSeat).not.toHaveTextContent('换座');
     expect(openSeat).toHaveAccessibleName(/换座/);

@@ -4,20 +4,6 @@
  * applyColorTokens; the boot splash palette below is the exception, as the splash paints before
  * the app runs. Component CSS uses these custom properties, not literal values.
  */
-@font-face {
-  font-family: 'Ma Shan Zheng Home';
-  src: url('./MaShanZhengHome.woff2') format('woff2');
-  font-display: swap;
-  unicode-range: U+0020-007E, U+00D7, U+2000-206F, U+3000-9FFF, U+FF00-FFEF;
-}
-
-@font-face {
-  font-family: 'Ma Shan Zheng';
-  src: url('./MaShanZheng.woff2') format('woff2');
-  font-display: swap;
-  unicode-range: U+3000-9FFF, U+FF00-FFEF;
-}
-
 :root {
   /*
    * Control density of a region. `compact` (the admin workspace root) lets the shared controls
@@ -53,8 +39,7 @@
   /* Code, ids and copied values: the one monospace stack. */
   --font-family-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-family-system: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --font-family-print:
-    'Ma Shan Zheng Home', 'Ma Shan Zheng', 'Kaiti SC', KaiTi, var(--font-family-system);
+  --font-family-print: var(--font-family-system);
   --font-pack-card-name: clamp(1.0625rem, calc(var(--size-pack-card-width) * 0.14), 1.375rem);
   --line-pack-card-name: calc(23 / 20);
   /* The pack wordmark's line box is its own glyph height (the size is fitted to the bag). */

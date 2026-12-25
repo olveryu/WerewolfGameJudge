@@ -495,10 +495,6 @@
   pointer-events: none;
 }
 
-.seat-stamp[data-mine='true'] {
-  background: var(--color-seal);
-}
-
 .seat-labels {
   display: flex;
   flex-direction: column;

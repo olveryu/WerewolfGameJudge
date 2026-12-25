@@ -62,10 +62,14 @@ function MatchTile({
         <span className="match-tile-avatar">
           <Avatar userId={`${matchId}:${player.seat}`} avatarUrl={player.avatarUrl} size="fill" />
         </span>
-        <span className="match-tile-seat match-mark" role="img" aria-label={`${player.seat + 1}号`}>
+        <span
+          className="match-tile-seat match-mark"
+          data-mine={player.isSelf}
+          role="img"
+          aria-label={`${player.seat + 1}号${player.isSelf ? '，我的座位' : ''}`}
+        >
           {player.seat + 1}
         </span>
-        {player.isSelf && <span className="match-tile-self match-mark">我</span>}
         {seat.portrait !== null && (
           <span className="match-tile-role">
             <RolePortrait image={seat.portrait} size="fill" />

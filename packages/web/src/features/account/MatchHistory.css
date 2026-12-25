@@ -511,11 +511,8 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   left: calc(-1 * var(--space-tight));
 }
 
-.match-tile-self {
+.match-tile-seat[data-mine='true'] {
   background: var(--color-seal);
-  position: absolute;
-  top: calc(-1 * var(--space-tight));
-  right: calc(-1 * var(--space-tight));
 }
 
 .match-tile-role {

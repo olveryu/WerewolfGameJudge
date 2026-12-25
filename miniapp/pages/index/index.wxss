@@ -38,7 +38,7 @@
 }
 
 .status-title {
-  font: 600 26px/1.4 'Songti SC', serif;
+  font: 600 26px/1.4 system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   letter-spacing: 1px;
   margin: 14px 0 4px;
 }
@@ -54,7 +54,7 @@
   margin: 24px auto 0;
   color: #f4d8a2;
   background: #0c1622;
-  font: 600 18px/1.5 'Songti SC', serif;
+  font: 600 18px/1.5 system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   display: flex;
   align-items: center;
   justify-content: center;

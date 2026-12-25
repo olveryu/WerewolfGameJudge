@@ -34,6 +34,7 @@ function describeSeat(model: RoomSeatViewModel, actionLabel: string | null): str
       ? `${formatRoomSeat(seat)}座位`
       : `${formatRoomSeat(seat)}座位 ${player.displayName}`,
     actionLabel,
+    model.isSelf && player !== null ? '我的座位' : null,
     model.isHost ? '房主' : null,
     model.highlight === 'controlled' ? '代控中' : null,
     model.highlight === 'danger' ? '红框标记' : null,
@@ -217,9 +218,9 @@ function RoomSeatTileComponent({
           >
             {seat + 1}
           </span>
-          {player !== null && (model.isHost || isMySeat) && (
-            <span className="seat-stamp" data-mine={isMySeat} aria-hidden>
-              {model.isHost ? '主' : '我'}
+          {player !== null && model.isHost && (
+            <span className="seat-stamp" aria-hidden>
+              主
             </span>
           )}
         </div>
