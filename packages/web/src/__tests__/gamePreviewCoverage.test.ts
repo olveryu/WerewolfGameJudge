@@ -10,7 +10,11 @@ import { SPOTMATCH_STATE_CODEC } from '@game-judge/game-engine/games/spotmatch/p
 import { STORY_RELAY_STATE_CODEC } from '@game-judge/game-engine/games/storyrelay/public';
 import { TOOLBOX_STATE_CODEC } from '@game-judge/game-engine/games/toolbox/public';
 import { UNDERCOVER_STATE_CODEC } from '@game-judge/game-engine/games/undercover/public';
-import { WEREWOLF_STATE_CODEC } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  getWerewolfViewModel,
+  NIGHT_STEP_ORDER,
+  WEREWOLF_STATE_CODEC,
+} from '@game-judge/game-engine/games/werewolf/public';
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type {
   BaseGameState,
@@ -19,8 +23,16 @@ import type {
 import { matchRoutes, type RouteObject } from 'react-router';
 
 import { routes } from '@/app/routes';
+import { GALLERY_RANKING_CASES, GALLERY_ROOM_MENU_BLOCKS } from '@/routes/bench/galleryCases';
+import { GALLERY_RANKING_IDS } from '@/routes/bench/galleryRankings';
+import { GALLERY_MENU_IDS } from '@/routes/bench/galleryRoomMenus';
 
-import { defaultPreviewPopulation, getPreviewGame, previewGames } from '../../preview/previewGames';
+import {
+  defaultPreviewPopulation,
+  getPreviewGame,
+  previewCatalogue,
+  previewGames,
+} from '../../preview/previewGames';
 import { uiScenes } from '../../preview/uiScenes';
 
 const codecs = {
@@ -64,7 +76,14 @@ const coverage: Coverage = {
     Seated: null,
     Assigned: ['assigned'],
     Ready: null,
-    Ongoing: ['wolf', 'vote', 'witch', 'hunter', 'seer'],
+    Ongoing: [
+      'wolf',
+      'vote',
+      'witch',
+      'hunter',
+      'seer',
+      ...NIGHT_STEP_ORDER.map((step) => `night-${step}`),
+    ],
     Day: ['sheriff'],
     Ended: ['dawn'],
   },
@@ -142,10 +161,29 @@ const coverage: Coverage = {
 };
 
 describe('Game Playground coverage', () => {
+  it('includes every ranking and menu fixture in both the preview and visual gate', () => {
+    expect([...GALLERY_RANKING_CASES].sort()).toEqual([...GALLERY_RANKING_IDS].sort());
+    expect([...GALLERY_ROOM_MENU_BLOCKS].sort()).toEqual([...GALLERY_MENU_IDS].sort());
+  });
+  it.each(NIGHT_STEP_ORDER)('opens %s at the acting player, not just an ongoing room', (stepId) => {
+    const game = getPreviewGame('werewolf');
+    const id = `night-${stepId}`;
+    const state = WEREWOLF_STATE_CODEC.parse(game.buildState?.(id, defaultPreviewPopulation));
+    const viewer = game.viewers(id)[0]?.id;
+    const seat = Object.entries(state.roster).find(
+      ([, member]) => member && 'userId' in member && member.userId === viewer,
+    )?.[0];
+    if (seat === undefined) throw new Error(`${id} has no initial player`);
+    expect(
+      getWerewolfViewModel(state, { seat: Number(seat), isHost: viewer === state.hostUserId }).step,
+    ).toMatchObject({ stepId, isActor: true });
+  });
   it('reaches every registered route through a unique product or room scene', () => {
     expect(new Set(uiScenes.map((scene) => scene.id)).size).toBe(uiScenes.length);
     expect(new Set(previewGames.map((game) => game.id)).size).toBe(previewGames.length);
     const reached = new Set<RouteObject>();
+    const registered = new Set(previewCatalogue().map((entry) => entry.scene));
+    for (const scene of uiScenes) expect(registered.has(scene.id), scene.id).toBe(true);
     for (const path of [...uiScenes.map((scene) => scene.path), '/room/1234']) {
       const leaf = matchRoutes(routes, path)?.at(-1)?.route;
       if (!leaf) throw new Error(`No production route for ${path}`);

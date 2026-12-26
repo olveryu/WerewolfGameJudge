@@ -197,6 +197,8 @@ const GALLERY_ROOM_MENUS: readonly {
   },
 ];
 
+export const GALLERY_MENU_IDS = GALLERY_ROOM_MENUS.map((entry) => entry.id);
+
 /**
  * The gallery menu the page opens (`?menu=<id>`). A missing or unknown id is a broken link from
  * the visual gate, so it throws naming the id and the ids there are.
@@ -204,7 +206,7 @@ const GALLERY_ROOM_MENUS: readonly {
 export function selectGalleryRoomMenu(id: string | null): RoomMenuModel {
   const entry = GALLERY_ROOM_MENUS.find((candidate) => candidate.id === id);
   if (entry === undefined) {
-    const known = GALLERY_ROOM_MENUS.map((candidate) => candidate.id).join(', ');
+    const known = GALLERY_MENU_IDS.join(', ');
     throw new Error(`[FAIL-FAST] UI gallery room menu: no menu "${id}" (?menu= one of: ${known})`);
   }
   return entry.menu;

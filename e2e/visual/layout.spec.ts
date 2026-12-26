@@ -1,6 +1,8 @@
 import { type Locator, type Page } from '@playwright/test';
 
 import { TemplateCategory } from '../../packages/game-engine/src/games/werewolf/public';
+import { USER_SETTINGS_KEY } from '../../packages/web/src/config/storageKeys';
+import { prefixedStorageKey } from '../../packages/web/src/platform/storage/localStorage';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { startRoomCreation } from '../helpers/home';
@@ -33,6 +35,18 @@ import {
 } from './room-fixtures';
 import { enterWerewolfFixtureRoom, enterWerewolfNightFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
+
+/** Use one real track rather than a shuffled playlist for both seer layout captures. */
+async function openSeerChoosing(page: Page) {
+  await page.evaluate((key) => {
+    const settings: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings))
+      throw new Error('Invalid visual account settings');
+    localStorage.setItem(key, JSON.stringify({ ...settings, bgmTrack: 'theGodfatherWaltz' }));
+  }, prefixedStorageKey(USER_SETTINGS_KEY));
+  await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
+  await expect(page.getByTestId(TESTIDS.bgmToggleButton)).toHaveAccessibleName('暂停音乐');
+}
 
 /**
  * A pinned last row (components/pinnedEndRow.css) under WebKit, the iPhone WeChat web view's
@@ -246,7 +260,7 @@ test.describe(
 
     test('werewolf seer choosing, status card', async ({ app }) => {
       const { page } = app;
-      await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
+      await openSeerChoosing(page);
       const zone = new RoomPage(page).actionZone;
       await expect(zone).toBeVisible();
       // The instruction stays clear of the status card's edge at the capture height.
@@ -403,6 +417,7 @@ test.describe(
         await document.fonts.ready;
       });
       await expect.poll(() => zone.evaluate((element) => element.scrollTop)).toBe(0);
+      await settleFiniteAnimations(page);
       // The docked zone ends under the vote key, the height the host's section would leave empty
       // going to the seats.
       await expectEndsUnderWholeUnit(zone, 'pinned-row');
@@ -508,9 +523,8 @@ const SPLIT_SEATS_CASES: readonly {
     seats: 12,
     columns: 4,
     open: async (page) => {
-      await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
+      await openSeerChoosing(page);
       await expect(page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
-      await expect(page.getByTestId(TESTIDS.bgmToggleButton)).toHaveAccessibleName('暂停音乐');
     },
   },
   {

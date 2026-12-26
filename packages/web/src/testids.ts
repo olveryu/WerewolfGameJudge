@@ -11,6 +11,11 @@
  */
 
 export const TESTIDS = {
+  playgroundRoot: 'playground-root',
+  playgroundCatalogue: 'playground-catalogue',
+  playgroundFrame: 'playground-frame',
+  playgroundViewer: 'playground-viewer',
+  playgroundReset: 'playground-reset',
   decryptoStage: 'decrypto-stage',
   decryptoSteps: 'decrypto-steps',
   decryptoStep: (key: string) => `decrypto-step-${key}`,

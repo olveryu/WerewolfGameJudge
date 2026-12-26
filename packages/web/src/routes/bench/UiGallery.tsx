@@ -33,7 +33,7 @@ import { LabeledSelect, Select, type SelectOption } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { Stepper } from '@/components/Stepper';
 import { Switch } from '@/components/Switch';
-import { SegmentedChoice, TabList, Tabs } from '@/components/Tabs';
+import { SegmentedChoice, TabList, type TabListProps, TabPanel, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -47,6 +47,8 @@ import { GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
 import IconSettings from '~icons/ion/settings-outline';
+
+import { GALLERY_OVERLAY_KEYS } from './galleryCases';
 
 const BUTTON_VARIANTS = [
   'primary',
@@ -96,6 +98,26 @@ const AVATAR_SOURCES: readonly (string | null)[] = [
   ...pickHandDrawnAvatarUrls(1),
 ];
 const AVATAR_SIZES = [24, 48, 80] as const;
+
+/** The gallery frames the strip alone; reveal its sample panel when keyboard focus enters it. */
+function GalleryTabs({ initial, ...list }: TabListProps & { readonly initial: string }) {
+  const [value, setValue] = useState(initial);
+  const [focused, setFocused] = useState(false);
+  const selected = list.items.find((item) => item.value === value);
+  if (!selected) throw new Error(`Unknown gallery tab: ${value}`);
+  return (
+    <Tabs value={value} onValueChange={setValue}>
+      <TabList {...list} />
+      <div
+        className={focused ? undefined : 'visually-hidden'}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+      >
+        <TabPanel value={value}>{selected.label} · 页签内容示例</TabPanel>
+      </div>
+    </Tabs>
+  );
+}
 
 /** The drop-down's states: resting (fill and fitted), placeholder, disabled, and with covers. */
 function GallerySelects() {
@@ -177,19 +199,7 @@ function GallerySelects() {
  * `interaction` block's targets, so no component carries a test-only state hook.
  */
 /** The overlay classes (docs/DESIGN.md「浮层」), each opened from one key in the overlay block. */
-type GalleryOverlay = 'decision' | 'decision-icon' | 'picker' | 'info' | 'info-tall' | 'panel';
-
-export const GALLERY_OVERLAY_KEYS: readonly {
-  readonly overlay: GalleryOverlay;
-  readonly label: string;
-}[] = [
-  { overlay: 'decision', label: '决定' },
-  { overlay: 'decision-icon', label: '带图标标题' },
-  { overlay: 'picker', label: '挑选' },
-  { overlay: 'info', label: '看一眼' },
-  { overlay: 'info-tall', label: '看一眼·长' },
-  { overlay: 'panel', label: '面板' },
-];
+type GalleryOverlay = (typeof GALLERY_OVERLAY_KEYS)[number]['overlay'];
 
 const GALLERY_SEATS = ['1号 阿青', '2号 小周', '3号 老王', '4号 若溪'].map((label, seat) => ({
   seat,
@@ -557,54 +567,51 @@ export function UiGallery() {
         </section>
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('tabs')}>
-          <Tabs value="wolf" onValueChange={() => {}}>
-            <TabList
-              label="分段页签"
-              variant="segmented"
-              items={[
-                { value: 'wolf', label: '角色' },
-                { value: 'god', label: '板子' },
-              ]}
-            />
-          </Tabs>
-          <Tabs value="god" onValueChange={() => {}}>
-            <TabList
-              label="下划线页签"
-              variant="underline"
-              items={[
-                { value: 'wolf', label: '狼人', tone: 'wolf' },
-                { value: 'god', label: '神职', tone: 'god' },
-                { value: 'villager', label: '平民', tone: 'villager' },
-                { value: 'third', label: '第三方', tone: 'third' },
-              ]}
-            />
-          </Tabs>
-          <Tabs value="all" onValueChange={() => {}}>
-            <TabList
-              label="滚动页签"
-              variant="underline"
-              layout="scroll"
-              testId={TESTIDS.uiGalleryScrollTabs}
-              items={[
-                {
-                  value: 'all',
-                  label: '全部',
-                  testId: TESTIDS.uiGalleryTarget('tab-scroll-selected'),
-                },
-                {
-                  value: 'classic',
-                  label: '经典',
-                  testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
-                },
-                { value: 'advanced', label: '进阶板子' },
-                { value: 'party', label: '娱乐板子' },
-                { value: 'third', label: '第三方板子' },
-                { value: 'beginner', label: '新手推荐' },
-                { value: 'custom', label: '自定义板子' },
-                { value: 'saved', label: '我的收藏' },
-              ]}
-            />
-          </Tabs>
+          <GalleryTabs
+            initial="wolf"
+            label="分段页签"
+            variant="segmented"
+            items={[
+              { value: 'wolf', label: '角色' },
+              { value: 'god', label: '板子' },
+            ]}
+          />
+          <GalleryTabs
+            initial="god"
+            label="下划线页签"
+            variant="underline"
+            items={[
+              { value: 'wolf', label: '狼人', tone: 'wolf' },
+              { value: 'god', label: '神职', tone: 'god' },
+              { value: 'villager', label: '平民', tone: 'villager' },
+              { value: 'third', label: '第三方', tone: 'third' },
+            ]}
+          />
+          <GalleryTabs
+            initial="all"
+            label="滚动页签"
+            variant="underline"
+            layout="scroll"
+            testId={TESTIDS.uiGalleryScrollTabs}
+            items={[
+              {
+                value: 'all',
+                label: '全部',
+                testId: TESTIDS.uiGalleryTarget('tab-scroll-selected'),
+              },
+              {
+                value: 'classic',
+                label: '经典',
+                testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
+              },
+              { value: 'advanced', label: '进阶板子' },
+              { value: 'party', label: '娱乐板子' },
+              { value: 'third', label: '第三方板子' },
+              { value: 'beginner', label: '新手推荐' },
+              { value: 'custom', label: '自定义板子' },
+              { value: 'saved', label: '我的收藏' },
+            ]}
+          />
           <SegmentedChoice
             label="分段单选"
             value="60"
@@ -786,16 +793,15 @@ export function UiGallery() {
         </section>
         {/* A two-team game's sides (Decrypto): the team segmented control and a team card's link fold. */}
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('team-tones')}>
-          <Tabs value="blue" onValueChange={() => {}}>
-            <TabList
-              label="队伍分段页签"
-              variant="segmented"
-              items={[
-                { value: 'blue', label: '蓝队 · 我方', tone: 'teamA' },
-                { value: 'purple', label: '紫队', tone: 'teamB' },
-              ]}
-            />
-          </Tabs>
+          <GalleryTabs
+            initial="blue"
+            label="队伍分段页签"
+            variant="segmented"
+            items={[
+              { value: 'blue', label: '蓝队 · 我方', tone: 'teamA' },
+              { value: 'purple', label: '紫队', tone: 'teamB' },
+            ]}
+          />
           <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamA">
             <p>第 1 条 黑白键 · 猜 4 · 正确 4</p>
           </Disclosure>

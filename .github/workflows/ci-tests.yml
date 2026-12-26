@@ -273,6 +273,8 @@ jobs:
             specs: 'undercover.spec.ts werewolf-seating.spec.ts fibking.spec.ts fibking-responsive.spec.ts storyrelay.spec.ts drawguess.spec.ts app-entry-flow.spec.ts app-home.spec.ts werewolf-config.spec.ts werewolf-sheriff-election.spec.ts app-room-lifecycle.spec.ts room-narration.spec.ts resilience-rejoin.spec.ts'
           - shard: '10'
             specs: 'secrethitler.spec.ts toolbox.spec.ts'
+          - shard: '11'
+            specs: 'playground.spec.ts'
     uses: ./.github/workflows/e2e-run.yml
     with:
       specs: ${{ matrix.specs }}

@@ -141,6 +141,14 @@ jobs:
       - name: Setup D1 migrations
         run: node scripts/setup-d1-migrations.mjs
 
+      - name: Compare mobile advisories with the last successful sweep
+        if: inputs.specs == 'playground.spec.ts'
+        uses: actions/cache@v6.1.0
+        with:
+          path: .mobile-quality.json
+          key: mobile-quality-v1-${{ inputs.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mobile-quality-v1-${{ inputs.shard }}-
+
       - name: Run E2E tests (shard ${{ inputs.shard }})
         id: run-e2e
         if: inputs.suite == 'e2e'

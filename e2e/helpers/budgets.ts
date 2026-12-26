@@ -150,6 +150,9 @@ export const ROLE_CHIP_LONG_PRESS_HOLD_MS = 600;
  * dev server's first compile locally; the CI static serve answers at once when up.
  */
 export const SERVER_PROBE_TIMEOUT_MS = 60_000;
+/** One isolated web build, then a serial mobile layout pass per registered scene. */
+export const PLAYGROUND_BUILD_MS = 3 * 60_000;
+export const PLAYGROUND_SWEEP_MS = 25 * 60_000;
 
 /** Navigation attempts before the server is reported unreachable. */
 export const NAVIGATION_MAX_ATTEMPTS = 5;

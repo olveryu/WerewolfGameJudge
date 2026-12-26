@@ -11,6 +11,7 @@ import { Button } from '@/components/Button';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
+import { TESTIDS } from '@/testids';
 
 import { previewGames } from './previewGames';
 import type { Session } from './session';
@@ -173,6 +174,7 @@ function Clients({ source, viewer, device, scale }: FrameProps) {
         return (
           <iframe
             key={id}
+            data-testid={inactive ? undefined : TESTIDS.playgroundFrame}
             hidden={inactive}
             inert={inactive}
             className="preview-screen"

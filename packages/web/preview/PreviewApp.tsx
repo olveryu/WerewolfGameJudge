@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
+import { TESTIDS } from '@/testids';
 
 import {
   defaultPreviewPopulation,
@@ -95,7 +96,8 @@ export function PreviewApp() {
   const changePhase = (nextPhase: string) => {
     const viewers = game.viewers(nextPhase);
     setPhase(nextPhase);
-    if (!viewers.some((option) => option.id === viewer)) setViewer(firstOption(viewers, 'viewers'));
+    if (nextPhase.startsWith('night-') || !viewers.some((option) => option.id === viewer))
+      setViewer(firstOption(viewers, 'viewers'));
   };
   return (
     <>
@@ -148,6 +150,7 @@ export function PreviewApp() {
                 <span id="preview-viewer-label">视角</span>
                 <Select
                   id="preview-viewer"
+                  data-testid={TESTIDS.playgroundViewer}
                   labelId="preview-viewer-label"
                   name="preview-viewer"
                   title="选择视角"
@@ -198,7 +201,11 @@ export function PreviewApp() {
               setDevice={setDevice}
               setScale={setScale}
             />
-            <Button variant="secondary" onClick={() => setReset((value) => value + 1)}>
+            <Button
+              data-testid={TESTIDS.playgroundReset}
+              variant="secondary"
+              onClick={() => setReset((value) => value + 1)}
+            >
               {game.product ? '重置界面' : '重置本局'}
             </Button>
           </>
