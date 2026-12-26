@@ -2,6 +2,8 @@
 
 These are procedural checks, not repository enforcement. Stop on missing evidence. A hold overrides previously granted merge permission.
 
+For a strictly [read-only assessment](../SKILL.md#close-a-read-only-assessment), use `--close-assessment CODE` after the report, follow-up and scheduled retrospective instead of implementation delivery below. Never switch an implementation to read-only to clear a hold.
+
 - [ ] Verified baseline, actual implementation and every incoming ledger ID. Main-chat initial response includes engineering judgments, alternatives and acceptance criteria before implementation.
 - [ ] Findings have explicit dispositions. Reproduce before claiming a defect. Include a counterexample and a positive control when meaningful. A change to a gate preserves or improves its original protection.
 - [ ] Compare baseline, targets and actual outcomes. Explain why to stop or continue. Record significant decisions, trade-offs and reopening triggers. Confirm rollback and data recovery feasibility, mixed-version impact and observable failure signals for high risk.

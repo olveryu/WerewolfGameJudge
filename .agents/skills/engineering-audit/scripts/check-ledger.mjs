@@ -11,11 +11,13 @@ if (
   extra.length ||
   !(
     (!mode && !code && !head) ||
-    (mode === '--close' && code && !head) ||
+    (['--close', '--close-assessment'].includes(mode) && code && !head) ||
     (mode === '--before-merge' && code && head && /^[a-f0-9]{40}$/.test(head))
   )
 ) {
-  fail('Usage: node check-ledger.mjs LEDGER [--close CODE | --before-merge CODE HEAD]');
+  fail(
+    'Usage: node check-ledger.mjs LEDGER [--close CODE | --close-assessment CODE | --before-merge CODE HEAD]',
+  );
 }
 
 const lines = readFileSync(file, 'utf8').split(/\r?\n/);
@@ -63,11 +65,13 @@ const reviews = table(
 if (!directions.size) fail('No directions');
 let unfinished = false;
 for (const [id, row] of directions) {
-  if (missing(row.Direction) || !['pending', 'active', 'done'].includes(row.Status)) {
+  if (missing(row.Direction) || !['pending', 'active', 'assessed', 'done'].includes(row.Status)) {
     fail(`${id}: invalid direction or status`);
   }
   if (unfinished && row.Status !== 'pending') fail(`${id}: previous direction unfinished`);
-  unfinished = row.Status !== 'done';
+  unfinished = !['done', 'assessed'].includes(row.Status);
+  if (row.Status === 'assessed' && reviews.has(id))
+    fail(`${id}: read-only direction has implementation review`);
   if (
     !unfinished &&
     (missing(row.Assessment) || missing(row.Delivery) || row.Checkpoint === 'due')
@@ -78,14 +82,26 @@ for (const [id, row] of directions) {
 if (missing([...directions.values()].at(-1).Checkpoint)) fail('Schedule a final retrospective');
 
 const open = [];
+const tracked = [];
 for (const [id, row] of items) {
   if (!directions.has(row.Owner) || [row.Origin, row.Reason, row.Acceptance].some(missing)) {
     fail(`${id}: check owner, origin, reason and acceptance`);
   }
+  const owner = directions.get(row.Owner);
+  if (owner.Status === 'assessed' && row.Status === 'resolved') {
+    fail(`${id}: read-only assessment cannot resolve findings`);
+  }
   if (['resolved', 'retained'].includes(row.Status)) {
     if (missing(row.Proof)) fail(`${id}: missing closure evidence`);
   } else if (['open', 'blocked'].includes(row.Status)) {
-    if (directions.get(row.Owner).Status === 'done') fail(`${id}: unfinished in ${row.Owner}`);
+    if (owner.Status === 'done') fail(`${id}: unfinished in ${row.Owner}`);
+    if (owner.Status === 'assessed') {
+      const followUp = /^owner: ([^;]+); evidence: (.+)$/.exec(row.Proof);
+      if (!followUp || followUp.slice(1).some((value) => missing(value.trim()))) {
+        fail(`${id}: missing follow-up owner or evidence`);
+      }
+      tracked.push(`${id} (${row.Status}, ${row.Proof})`);
+    }
     if (row.Owner === code) open.push(id);
   } else fail(`${id}: invalid finding status`);
 }
@@ -129,6 +145,10 @@ if (mode === '--before-merge') {
   if (open.length) fail(`${code}: open items ${open.join(', ')}`);
 }
 if (mode === '--close' && directions.get(code)?.Status !== 'done') fail(`${code}: not delivered`);
+if (mode === '--close-assessment' && directions.get(code)?.Status !== 'assessed') {
+  fail(`${code}: not assessed`);
+}
+if (tracked.length) process.stdout.write(`Unresolved: ${tracked.join(', ')}\n`);
 process.stdout.write(
   `${mode ?? 'Structure'} OK: ${directions.size} directions, ${items.size} items\n`,
 );

@@ -1,102 +1,103 @@
 #!/bin/bash
-# ============================================
-# 发版脚本：版本号 + commit + tag + push
-# ============================================
-#
-# 用法：
-#   bash scripts/release.sh          # patch (1.0.0 → 1.0.1)
-#   bash scripts/release.sh minor    # minor (1.0.1 → 1.1.0)
-#   bash scripts/release.sh major    # major (1.1.0 → 2.0.0)
-#
-# ============================================
-
-set -e
-
+set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
-BUMP_TYPE="${1:-patch}"
+fail() { echo "Release blocked: $*" >&2; exit 1; }
+trap 'echo "Release failed at line $LINENO; inspect status, HEAD and remote refs before retrying. Do not bump twice." >&2' ERR
 
-if [[ "$BUMP_TYPE" != "patch" && "$BUMP_TYPE" != "minor" && "$BUMP_TYPE" != "major" ]]; then
-  echo "❌ 无效版本类型: $BUMP_TYPE"
-  echo "   用法: bash scripts/release.sh [patch|minor|major]"
+require_clean() {
+  local changes
+  changes=$(git status --porcelain --untracked-files=all --ignore-submodules=none)
+  [[ -z "$changes" ]] || fail "Unexpected changes: $changes"
+}
+
+bump=${1-patch}
+[[ $# -le 1 && "$bump" =~ ^(patch|minor|major)$ ]] || fail "Usage: bash scripts/release.sh [patch|minor|major]"
+branch=$(git symbolic-ref HEAD)
+base=$(git rev-parse HEAD)
+require_clean
+shallow=$(git rev-parse --is-shallow-repository)
+[[ "$shallow" == false ]] || fail "Fetch full history first"
+previous=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD)
+current=$(node -p "require('./package.json').version")
+[[ "$previous" == "v$current" ]] || fail "Previous tag $previous does not match v$current"
+
+tag=$(node --input-type=module - "$current" "$bump" <<'NODE'
+import { ANNOUNCEMENTS } from './packages/web/src/config/announcements.ts';
+const [, , current, bump] = process.argv;
+if (!/^\d+\.\d+\.\d+$/.test(current)) throw Error(`Unsupported version ${current}`);
+const parts = current.split('.').map(Number);
+const index = ['major', 'minor', 'patch'].indexOf(bump);
+parts[index]++;
+parts.fill(0, index + 1);
+const tag = `v${parts.join('.')}`;
+const entry = ANNOUNCEMENTS[tag];
+if (!entry?.title?.trim() || !Array.isArray(entry.items) || !entry.items.length ||
+    !entry.items.every(item => item.trim())) throw Error(`Missing or empty announcement: ${tag}`);
+console.log(tag);
+NODE
+)
+ref="refs/tags/$tag"
+local_tag=$(git tag --list "$tag")
+remote_tag=$(git ls-remote --refs origin "$ref")
+[[ -z "$local_tag$remote_tag" ]] || fail "Tag already exists: $tag"
+
+pnpm version "$bump" --no-git-tag-version
+git diff --quiet "$base" -- CHANGELOG.md || fail "Changelog changed during version bump"
+node - "$previous" "$tag" "$base" <<'NODE'
+const { execFileSync } = require('node:child_process');
+const { readFileSync, writeFileSync } = require('node:fs');
+const [, , previous, tag, base] = process.argv;
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+const before = JSON.parse(git('show', `${base}:package.json`));
+require('node:assert/strict').deepEqual(require('./package.json'), { ...before, version: tag.slice(1) });
+const log = git('log', '--format=- %s', `${previous}..${base}`).trimEnd();
+const changes = log.split('\n').filter(line => !line.startsWith('- release:')).join('\n');
+const text = readFileSync('CHANGELOG.md', 'utf8');
+const start = text.search(/^## /m);
+const heading = `## [${tag.slice(1)}]`;
+if (!changes || start < 0 || text.includes(heading)) throw Error(`Invalid changelog or empty range for ${tag}`);
+const date = new Date().toISOString().slice(0, 10);
+writeFileSync('CHANGELOG.md', text.slice(0, start) + `${heading} - ${date}\n\n${changes}\n\n` + text.slice(start));
+NODE
+
+# Apply the same formatting as lint-staged before freezing the tested tree.
+pnpm exec prettier --write package.json CHANGELOG.md
+git add -- package.json CHANGELOG.md
+paths=$(git diff --cached --name-only --no-renames "$base")
+[[ "$paths" == $'CHANGELOG.md\npackage.json' ]] || fail "Unexpected release scope: $paths"
+tree=$(git write-tree)
+
+check_candidate() {
+  local head revision_tree
+  head=$(git rev-parse HEAD)
+  revision_tree=$(git write-tree)
+  [[ "$base" == "$head" && "$tree" == "$revision_tree" ]] || fail "Release candidate changed"
+  git diff --quiet --ignore-submodules=none || fail "Unstaged changes in release candidate"
+  local untracked
+  untracked=$(git ls-files --others --exclude-standard)
+  [[ -z "$untracked" ]] || fail "Untracked files: $untracked"
+}
+
+check_candidate
+# Keep local development overrides out of the Worker's test bindings.
+CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false pnpm run test:all
+check_candidate
+git commit -m "release: $tag"
+commit=$(git rev-parse HEAD)
+actual=$(git show -s --format='%P %T' "$commit")
+active=$(git symbolic-ref HEAD)
+[[ "$actual" == "$base $tree" && "$branch" == "$active" ]] || fail "Commit differs from tested candidate"
+require_clean
+git tag "$tag" "$commit"
+tag_object=$(git rev-parse "$ref")
+echo "Publishing $commit to $branch and $ref. On failure inspect both refs; do not bump again."
+if ! git push --atomic --no-follow-tags origin "$commit:$branch" "$tag_object:$ref"; then
+  echo "Push failed; local $tag and $commit retained. Do not bump twice. Remote refs:" >&2
+  git ls-remote --refs origin "$branch" "$ref" >&2
   exit 1
 fi
-
-# 先检查是否有未提交的非版本文件改动（在 bump 之前，避免取消时版本号已变）
-OTHER_CHANGES=$(git diff --name-only HEAD | grep -v -E '^(package\.json|pnpm-lock\.yaml)$' | head -5)
-STAGED_OTHER=$(git diff --cached --name-only | grep -v -E '^(package\.json|pnpm-lock\.yaml)$' | head -5)
-ALL_OTHER="${OTHER_CHANGES}${STAGED_OTHER}"
-if [ -n "$ALL_OTHER" ]; then
-  echo ""
-  echo "⚠️  检测到版本文件之外的未提交改动："
-  echo "$ALL_OTHER"
-  echo ""
-  read -p "是否一起提交？(y/N) " -n 1 -r
-  echo
-  if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-    echo "❌ 已取消。请先 commit 其他改动，再运行 release。"
-    exit 1
-  fi
-fi
-
-echo "📦 Bumping $BUMP_TYPE version..."
-pnpm version "$BUMP_TYPE" --no-git-tag-version
-
-VERSION=$(node -p "require('./package.json').version")
-
-echo "✅ Version: v$VERSION"
-
-# ── 检查 announcements 是否有当前版本条目 ──
-ANNOUNCEMENTS=packages/web/src/config/announcements.ts
-if ! grep -q "'v$VERSION'" "$ANNOUNCEMENTS"; then
-  echo ""
-  echo "⚠️  $ANNOUNCEMENTS 缺少 v$VERSION 条目"
-  echo "   请先添加 What's New 内容，再重新运行 release。"
-  echo ""
-  exit 1
-fi
-
-# ── 自动更新 CHANGELOG.md ──
-PREV_TAG=$(git describe --tags --abbrev=0 HEAD 2>/dev/null || echo "")
-TODAY=$(date +%Y-%m-%d)
-
-if [ -n "$PREV_TAG" ]; then
-  # 收集自上个 tag 以来的非 release commit
-  CHANGES=$(git log --format='- %s' "$PREV_TAG..HEAD" | grep -v '^- release:')
-else
-  CHANGES="- Initial release"
-fi
-
-if [ -n "$CHANGES" ]; then
-  HEADER="## [$VERSION] - $TODAY"
-  # 在 CHANGELOG.md 的第一个 "## " 之前插入新条目
-  if [ -f CHANGELOG.md ] && grep -q '^## ' CHANGELOG.md; then
-    # 用 node 做文本插入（避免 sed 跨平台差异）
-    node -e "
-const fs = require('fs');
-const cl = fs.readFileSync('CHANGELOG.md', 'utf8');
-const entry = '$HEADER\n\n' + $(echo "$CHANGES" | node -e "
-  const lines = require('fs').readFileSync('/dev/stdin','utf8').trim();
-  process.stdout.write(JSON.stringify(lines));
-") + '\n\n';
-const idx = cl.indexOf('\n## ');
-const updated = cl.slice(0, idx + 1) + entry + cl.slice(idx + 1);
-fs.writeFileSync('CHANGELOG.md', updated);
-"
-    echo "📋 CHANGELOG.md updated"
-  fi
-fi
-
-echo "📝 Committing..."
-git add -A
-
-git commit -m "release: v$VERSION"
-git tag "v$VERSION"
-
-echo "🚀 Pushing..."
-if git push origin HEAD --tags; then
-  echo "✅ Released v$VERSION"
-else
-  echo "⚠️  Push 失败（可能是网络问题），本地 tag 已创建。"
-  echo "   稍后手动: git push origin HEAD --tags"
-fi
+remote=$(git ls-remote --refs origin "$branch" "$ref")
+grep -Fxq "$commit"$'\t'"$branch" <<<"$remote" || fail "Remote mismatch: $branch expected $commit; got $remote"
+grep -Fxq "$tag_object"$'\t'"$ref" <<<"$remote" || fail "Remote mismatch: $ref expected $tag_object; got $remote"
+echo "Released $tag ($commit)"

@@ -38,7 +38,9 @@ Allowed keys: `name`, `description`, `license`, `compatibility`, `metadata`, `al
 Run `pnpm run validate:agents` from the repository root. Fix the source, not the limits.
 
 - **Failures:** missing root instructions, budget or frontmatter violations, forbidden tool-specific files and provenance phrasing. Prose checks cover instructions, local skill Markdown, [design conventions](DESIGN.md) and this guide, excluding vendored skills.
-- **Warnings:** missing recognized paths rooted at `src/`, `packages/`, `scripts/`, `e2e/`, `docs/`, `agents/` or `.agents/`, plus skill-relative reference paths. Bare filenames, placeholders, globs and parent traversal are not a reliable link check.
+- **Reference failures:** in the same maintained scope, use Markdown links or code spans/blocks for concrete files under `src/`, `packages/`, `scripts/`, `contracts/`, `e2e/`, `docs/`, `agents/` or `.agents/`. Local Markdown links resolve from the document. Bare `references/` paths resolve from the skill; `scripts/` may refer to a repository or skill script. The generated `packages/web/dist` directory need not exist.
+- **Command failures:** literal `pnpm run <script>` (including `corepack`), `npm run <script>` and exact `pnpm --filter <workspace-name> run <script>` in code are checked against root or package manifests. This does not interpret shell variables, arbitrary filters, shorthand or `exec` binaries.
+- **Warnings:** ambiguous path mentions in prose and other documents. Avoid relying on bare filenames, placeholders or globs for validation. Archive and vendored findings are counted separately, not promoted to failures or mixed with current warnings.
 - **Information:** duplicate top-level headings. The validator does not prove symbol names, counts, Markdown anchors, product intent or actual skill discovery.
 
 Change [the validator](../scripts/validate-agent-files.mjs) only for a documented contract. Update [its tests](../scripts/validate-agent-files.test.mjs) and run `pnpm run test scripts/validate-agent-files.test.mjs` when changing behavior.

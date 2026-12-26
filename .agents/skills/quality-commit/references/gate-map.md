@@ -14,6 +14,10 @@ Gate split, verified against `package.json` scripts, `.husky/pre-commit`, `.husk
 
 The scoped set covers the changed area; `tsc --noEmit` and `knip` also run automatically before push (see below).
 
+## Before pushing
+
+Apply the [local test gate](../../../../AGENTS.md#verify-and-report) on the final revision, including after merge or rebase. `pnpm run test:all` runs root and workspace test scripts, not builds, full quality or E2E. It is not run by the hook. Record any permitted exception; releases have none.
+
 ## Automatically, on commit and push
 
 Commit-time automation (`.husky/pre-commit`) runs the staged-file formatter and linter over staged files only:

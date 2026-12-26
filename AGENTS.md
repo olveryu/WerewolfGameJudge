@@ -16,10 +16,10 @@ This is a multi-game judge for in-person play. The same web client runs in brows
 | Playwright, visual baselines, test workflows     | [E2E](e2e/AGENTS.md)                      |
 | Instructions or skills                           | [Maintenance guide](docs/agent-config.md) |
 
-Open the matching `.agents/skills/<name>/SKILL.md` for a workflow:
+Choose the primary workflow by task. Diagnose defects with `debug-issue` before fixing. Apply specialist guidance only to the relevant step; it never expands scope or grants approval.
 
 - New playable game → `new-game`. Werewolf character → `new-role`. Preset of existing roles → `new-board`. Read-only role or board audit → `review-werewolf-addition`.
-- Bug investigation → `debug-issue`. Playwright spec → `new-e2e-spec`. Production lookup → `query-prod-data` (read-only).
+- Playwright spec → `new-e2e-spec`. Production lookup → `query-prod-data` (read-only).
 - Staged engineering or architecture audit → [engineering-audit](.agents/skills/engineering-audit/SKILL.md). Resume from the project ledger, not a chat summary.
 - Checks, commit or push → `quality-commit`, only through the requested step. Minor release → `minor-release`.
 - Remote CI diagnosis or repair → [ci-recovery](.agents/skills/ci-recovery/SKILL.md).
@@ -75,11 +75,15 @@ Run from the worktree root using `.nvmrc` and the package manager pinned in `pac
 | Single spec                                 | `gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>`                                                  |
 | Scaffold game                               | `pnpm new-game <gameId> <features>` (see `new-game`)                                                                      |
 | Release                                     | `bash scripts/release.sh [patch\|minor\|major]` (commits, tags and pushes)                                                |
-| CI only                                     | `pnpm run quality`, `pnpm run test:all`, `pnpm run e2e`                                                                   |
+| Local non-E2E suite before push             | `pnpm run test:all`                                                                                                       |
+| CI only                                     | `pnpm run quality`, `pnpm run e2e`                                                                                        |
 
 Use only local D1 for development. Keep local auth keys in ignored Worker files; do not print or commit them. The dev launcher selects available ports; use its reported URLs.
 
 ## Verify and report
+
+- Before pushing, run `pnpm run test:all` locally on the final revision. Repeat after changes, merge or rebase. Stop on failure or incomplete execution. Only ordinary documentation-only or visual-baseline-only pushes may skip it. Releases always test the prepared version and changelog. Scoped checks, hooks and past CI do not replace this suite; it does not replace CI.
+- For local tests set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` so development `.env.local` does not override Worker test bindings. Do not edit local secrets.
 
 - After implementation, run targeted tests and affected typechecks/builds, changed-file lint/format, `tsc --noEmit` and Knip for code changes. Use the relevant document checks for documentation-only work. Full quality and E2E belong in CI.
 - Changed files include `git diff --name-only --diff-filter=d origin/main...HEAD` plus `git status --short`, including untracked files. After merging or rebasing onto main, repeat lint, format and affected typechecks for the entire set.

@@ -13,7 +13,8 @@ explicit approval. Do not weaken checks or accept an unintended change into the 
 Finish the whole UI batch, then run the nonvisual checks. If more edits are planned, defer visual checks.
 List the pending steps and wait for explicit approval for each, in order:
 
-1. Inspect ordinary play and populated secondary views first. Leave narrow, compact, landscape and 200% text adaptations for the final viewport pass.
+1. Prefer [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches. Use `/preview/?catalogue` to find scenes; record gaps. Mobile checks do not prove real service commits, persistence, reconnection or multi-device sync, or replace Docker comparisons.
+   Inspect ordinary play and populated secondary views first. Leave narrow, compact, landscape and 200% text adaptations for the final viewport pass.
    Judge the content against the approved design, including open folds, not just component use.
    Compare actual text and guide widths to the parent content box (excluding padding and scrollbars).
    Check for collapsed columns, clipped lines and horizontal overflow in sheets, tabs and subpages.
@@ -23,8 +24,7 @@ List the pending steps and wait for explicit approval for each, in order:
 3. Present the intended differences for design sign-off. Only after explicit baseline approval
    update baselines locally or through CI. Never regenerate just to make a test pass.
 
-Approval for one step does not authorize the others. Report deferred steps as not run.
-Once authorized, follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate).
+Approval for one step does not authorize the others. Report deferred steps as not run. Once authorized, follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate).
 
 ## Choose the viewport
 

@@ -14,28 +14,9 @@
  *       nested files are plain markdown — frontmatter is NOT required
  *       on AGENTS.md files;
  *   (c) forbidden tool-specific files/directories are absent;
- *   (d) dead-reference scan (warnings only): in markdown files only,
- *       substrings matching one of three forms are checked for
- *       existence and reported as WARNINGS only (never failures):
- *       (i) paths rooted at src/, packages/, scripts/, e2e/, docs/,
- *       or agents/; (ii) paths rooted at .agents/; (iii)
- *       references/... paths, resolved against the mentioning
- *       file's skill root (the nearest ancestor directory holding
- *       a SKILL.md, or, under .agents/skills/, the skill directory
- *       itself) and checked only when such a skill root exists.
- *       Because the match is a substring, a longer mention
- *       containing a form as a suffix is checked as the matched
- *       suffix only. The patterns match only path characters, so
- *       mentions with placeholders (<...>), braces ({...}), or
- *       globs (*) never yield a candidate; a matched candidate
- *       containing a '..' segment is skipped. Also skipped: bare
- *       filenames with no directory; a rooted-path match preceded
- *       by '.' (the tail of a dotted path); a .agents/ match
- *       preceded by a word character, '.', '/', or '-'; and a
- *       references/... match preceded by a word character, '.',
- *       '/', or '-'. Any other path form is never matched, hence
- *       never checked, including references/... mentions in files
- *       with no skill root.
+ *   (d) explicit project file and script references in maintained
+ *       instructions must resolve. Report ambiguous Markdown mentions
+ *       separately from archive and vendor findings (docs/agent-config.md).
  *   (e) duplicate-heading report: identical top-level headings across
  *       files are reported, never failed;
  *   (f) provenance phrasing: every AGENTS.md, every local skill
@@ -43,7 +24,7 @@
  *       PROSE_CHECKED_FILES must state rules directly; a phrasing in
  *       PROVENANCE_PATTERNS outside code fails with file:line.
  *
- * Exit code is 0 only when (a), (b), (c), and (f) all pass. Warnings and
+ * Exit code is 0 only when (a), (b), (c), (d) and (f) pass. Warnings and
  * the duplicate-heading report do not change the exit code.
  *
  * Usage: node validate-agent-files.mjs [root]
@@ -542,20 +523,8 @@ function checkForbiddenFiles(files, dirs, failures) {
   }
 }
 
-// Path-like patterns for the dead-reference scan (warnings only).
-// PATH_LIKE_PATTERN matches substrings rooted at a known top-level
-// directory, containing only path characters, and ending in a path
-// segment. DOT_AGENTS_PATTERN matches substrings rooted at .agents/.
-// SKILL_RELATIVE_PATTERN matches bare references/... mentions, which
-// extractPathCandidates resolves against the mentioning file's skill
-// root (passed as skillRoot) and ignores when no skill root is given.
-// Placeholders (<...>), braces ({...}), and globs (*) contain
-// characters outside the patterns, so they never match; candidates
-// with a '..' segment, bare filenames, and the guarded suffix forms
-// described in extractPathCandidates are skipped. See the script
-// header for the exact scan scope.
 const PATH_LIKE_PATTERN =
-  /\b(?:src|packages|scripts|e2e|docs|agents)\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_]/g;
+  /\b(?:src|packages|scripts|contracts|e2e|docs|agents)\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_]/g;
 const DOT_AGENTS_PATTERN = /\.agents\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_]/g;
 const SKILL_RELATIVE_PATTERN = /\breferences\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_]/g;
 
@@ -569,12 +538,19 @@ function cleanCandidate(raw) {
 }
 
 export function extractPathCandidates(line, skillRoot = null) {
+  // Do not validate the prefix of a template or glob as a standalone file.
+  line = line.replace(/[\w./-]+\/(?:<[^>]*>|\{[^}]*\}|\*)[\w./*-]*/g, '');
   const candidates = [];
   for (const match of line.matchAll(PATH_LIKE_PATTERN)) {
     // A match immediately preceded by '.' is the tail of a hidden
     // directory path (e.g. `.agents/skills/...`); the scan is
     // root-relative and the leading dot is part of the real path.
-    if (match.index > 0 && line[match.index - 1] === '.') continue;
+    if (
+      match.index > 0 &&
+      /[./-]/.test(line[match.index - 1]) &&
+      !/(?:^|[\s`])\.\/$/.test(line.slice(0, match.index))
+    )
+      continue;
     const candidate = cleanCandidate(match[0]);
     if (candidate !== null) candidates.push(candidate);
   }
@@ -618,7 +594,36 @@ function skillRootForFile(rel, skillRoots) {
   return agentsMatch === null ? null : agentsMatch[0];
 }
 
-function scanDeadReferences(root, files, warnings) {
+function projectScripts(root, files) {
+  const scripts = new Map();
+  for (const file of files) {
+    if (file !== 'package.json' && !/^packages\/[^/]+\/package\.json$/.test(file)) continue;
+    const manifest = JSON.parse(readText(root, file));
+    scripts.set(
+      file === 'package.json' ? '' : manifest.name,
+      new Set(Object.keys(manifest.scripts ?? {})),
+    );
+  }
+  return scripts;
+}
+
+function checkCommands(code, scripts, report) {
+  const command =
+    /\b(?:pnpm|npm)\s+(?:--filter\s+((?:@[\w.-]+\/)?[\w-]+)\s+)?run\s+(?:--silent\s+)?([\w:][\w.:-]*)(?=\s|$|[;&|])/g;
+  for (const [, scope = '', name] of code.matchAll(command)) {
+    if (!scripts.get(scope)?.has(name))
+      report('missing-command', `unknown script: ${scope || 'root'} ${name}`);
+  }
+}
+
+function reportGroup(rel) {
+  if (rel.startsWith('docs/archive/')) return 'archive';
+  if (VENDORED_SKILL_DIRS.some((dir) => rel.startsWith(dir))) return 'vendor';
+  return null;
+}
+
+function scanDeadReferences(root, files, failures, warnings, reports) {
+  const scripts = projectScripts(root, files);
   const skillRoots = new Set(
     files
       .filter((rel) => path.posix.basename(rel) === 'SKILL.md')
@@ -628,24 +633,60 @@ function scanDeadReferences(root, files, warnings) {
     if (!isMarkdown(rel)) continue;
     const text = readText(root, rel);
     const skillRoot = skillRootForFile(rel, skillRoots);
+    const maintained = isProseChecked(rel);
+    const group = reportGroup(rel);
+    if (group) reports[group].files++;
+    let fenced = false;
     const lines = text.split('\n');
     lines.forEach((line, index) => {
-      for (const candidate of extractPathCandidates(line, skillRoot)) {
-        let exists = false;
-        try {
-          statSync(path.join(root, candidate));
-          exists = true;
-        } catch {
-          exists = false;
+      if (/^\s*```/.test(line)) fenced = !fenced;
+      const report = (check, message, explicit = true) => {
+        const destination = group
+          ? reports[group].findings
+          : maintained && explicit
+            ? failures
+            : warnings;
+        destination.push({ check, file: rel, line: index + 1, message });
+      };
+      const code =
+        fenced || /^\s*(?:corepack )?(?:pnpm|npm|node|bash|sh)\s/.test(line)
+          ? [line]
+          : Array.from(line.matchAll(/`([^`]+)`/g), (match) => match[1]);
+      const explicit = new Set();
+      for (const snippet of code) {
+        if (maintained || group) checkCommands(snippet, scripts, report);
+        for (const candidate of extractPathCandidates(snippet, skillRoot)) explicit.add(candidate);
+        if (skillRoot) {
+          for (const [, script] of snippet.matchAll(
+            /^(?:node|bash|sh)\s+([\w.-]+\.(?:mjs|js|sh))\b/g,
+          )) {
+            explicit.add(`${skillRoot}/scripts/${script}`);
+          }
         }
-        if (!exists) {
-          warnings.push({
-            check: 'dead-reference',
-            file: rel,
-            line: index + 1,
-            message: `mentioned path does not exist: ${candidate}`,
-          });
-        }
+      }
+      const paths = new Set([...extractPathCandidates(line, skillRoot), ...explicit]);
+      for (const [, link] of line.matchAll(/\]\(([\w./-]+)(?:#[^)]*)?\)/g)) {
+        if (!maintained || link.startsWith('/')) continue;
+        const target = path.posix.join(path.posix.dirname(rel), link);
+        if (target.startsWith('../')) continue;
+        paths.delete(link);
+        paths.add(target);
+        explicit.add(target);
+      }
+      for (const candidate of paths) {
+        if (candidate === 'packages/web/dist') continue;
+        if (statSync(path.join(root, candidate), { throwIfNoEntry: false })) continue;
+        if (
+          skillRoot &&
+          candidate.startsWith('scripts/') &&
+          statSync(path.join(root, skillRoot, candidate), { throwIfNoEntry: false })
+        )
+          continue;
+        report(
+          'dead-reference',
+          `mentioned path does not exist: ${candidate}`,
+          explicit.has(candidate) && Boolean(path.posix.extname(candidate)),
+        );
       }
     });
   }
@@ -745,6 +786,7 @@ function findDuplicateHeadings(root, files) {
 export function validate(root) {
   const failures = [];
   const warnings = [];
+  const reports = { archive: { files: 0, findings: [] }, vendor: { files: 0, findings: [] } };
   const { files, dirs } = walkTree(root);
   if (!files.includes('AGENTS.md')) {
     failures.push({ check: 'budget', file: 'AGENTS.md', message: 'root AGENTS.md is missing' });
@@ -753,11 +795,12 @@ export function validate(root) {
   checkSkillFrontmatter(root, files, failures);
   checkForbiddenFiles(files, dirs, failures);
   checkProvenance(root, files, failures);
-  scanDeadReferences(root, files, warnings);
+  scanDeadReferences(root, files, failures, warnings, reports);
   const duplicateHeadings = findDuplicateHeadings(root, files);
   return {
     failures,
     warnings,
+    reports,
     duplicateHeadings,
     counts: { ...counts, files: files.length, markdownFiles: files.filter(isMarkdown).length },
   };
@@ -777,7 +820,7 @@ function main() {
   const root = path.resolve(rootArg ?? process.cwd());
   const result = validate(root);
   printSection(
-    'FAILURES (budget / frontmatter / forbidden files / provenance):',
+    'FAILURES (budget / frontmatter / forbidden files / provenance / references / commands):',
     result.failures,
     (f) => `${f.check}: ${f.line === undefined ? f.file : `${f.file}:${f.line}`}: ${f.message}`,
   );
@@ -786,6 +829,11 @@ function main() {
     result.warnings,
     (w) => `${w.file}:${w.line}: ${w.message}`,
   );
+  for (const [group, { files, findings }] of Object.entries(result.reports)) {
+    console.log(
+      `${group}: ${files} Markdown file(s), ${findings.length} reference finding(s) (report only)`,
+    );
+  }
   printSection(
     'DUPLICATE TOP-LEVEL HEADINGS (report only; exit code unchanged):',
     result.duplicateHeadings,
