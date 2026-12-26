@@ -21,7 +21,7 @@ export const getForeheadRoomCommandFailureMessage = createRoomCommandFailureMess
   [FOREHEAD_REASONS.deck]: '所选词库暂时无法开局',
   [FOREHEAD_REASONS.turn]: '回合已变化，请查看最新牌桌',
   [FOREHEAD_REASONS.notYourTurn]: '还没轮到你',
-  [FOREHEAD_REASONS.card]: '这张牌现在不能选',
+  [FOREHEAD_REASONS.card]: '这张牌现在不能猜',
   [FOREHEAD_REASONS.skipTarget]: '行动玩家已变化，请重新确认',
   [FOREHEAD_REASONS.finished]: '你已结束本局猜测',
   [FOREHEAD_REASONS.removeTarget]: '该玩家已不在原座位',

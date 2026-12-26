@@ -151,11 +151,6 @@
   list-style: none;
 }
 
-/* A square portrait grows with its column: with few matches it stays the size of a card's art. */
-.match-recent-strip:has(.match-recent-portrait) {
-  grid-auto-columns: minmax(0, var(--size-match-card-art));
-}
-
 .match-recent-cell {
   display: flex;
   flex-direction: column;

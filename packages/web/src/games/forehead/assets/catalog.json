@@ -1,4 +1,18 @@
 {
+  "source": {
+    "project": "Microsoft Fluent UI Emoji",
+    "repository": "https://github.com/microsoft/fluentui-emoji",
+    "commit": "1ffb34c752ecf5d402f04cfb4b392c77f57c54bc",
+    "style": "Color SVG",
+    "license": "MIT",
+    "licenseFile": "LICENSE",
+    "changes": "Files renamed to card IDs; contents unmodified."
+  },
+  "penalty": {
+    "file": "penalty.svg",
+    "path": "assets/Pile of poo/Color/pile_of_poo_color.svg",
+    "sha256": "fe0d4e5c2bd08ad9eb2ff734fb70973d5d2db5ac25b0fd61bd2c3f2cbe53ed84"
+  },
   "cards": [
     {
       "id": "A01",

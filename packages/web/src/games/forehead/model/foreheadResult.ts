@@ -17,7 +17,7 @@ export interface ForeheadResultSeat {
   readonly cardName: string;
   readonly penalty: number;
   /** Why a seat has no rank; null for a ranked seat. */
-  readonly unrankedReason: '退出' | null;
+  readonly unrankedReason: '认输' | '退出' | null;
 }
 
 export type ForeheadRankedSeat = ForeheadResultSeat & { readonly rank: number };
@@ -36,6 +36,8 @@ function unrankedReason(row: ForeheadResultRow): ForeheadResultSeat['unrankedRea
   switch (getForeheadSeatStatus(row)) {
     case 'solved':
       return null;
+    case 'surrendered':
+      return '认输';
     case 'exited':
       return '退出';
     case 'active':

@@ -1,8 +1,7 @@
 /**
  * Which modal dialogs are open: the one registry, written only by `AppDialog.Root` and
  * `AppDrawer.Root` (`AppDialog.tsx`), the app's only entry to Ark's dialog and drawer. The toast
- * host reads it to hold an arrival notice while a modal is open (`AppToaster.tsx`), and the
- * 猜猜我是谁 stage to keep its turn keys from answering the press that closes one (`ForeheadStage`).
+ * host reads it to hold an arrival notice while a modal is open (`AppToaster.tsx`).
  */
 import { log } from '@/utils/logger';
 

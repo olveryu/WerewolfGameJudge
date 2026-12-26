@@ -8,20 +8,19 @@ import {
   reject,
   requireHost,
 } from '../../platform/engine';
-import { REASON_SEAT_EMPTY } from '../../platform/protocol/reasons';
 import { secureRng } from '../../platform/random';
 import { resolveActingSeat } from '../../platform/room/actingSeat';
-import { isBotOccupant, isRoomFull } from '../../platform/room/seating';
+import { isRoomFull } from '../../platform/room/seating';
 import type {
   ForeheadBeginCommand,
   ForeheadCommand,
-  ForeheadMarksCommand,
   ForeheadRemoveCommand,
   ForeheadRestartCommand,
   ForeheadSkipCommand,
+  ForeheadSurrenderCommand,
   ForeheadTurnCommand,
 } from './commands/types';
-import { type ForeheadCard, mixForeheadDecks } from './domain/cards';
+import { type ForeheadCard, isSameForeheadThemes, mixForeheadDecks } from './domain/cards';
 import { buildForeheadCompletion } from './domain/completion';
 import { dealForeheadMatch } from './domain/deal';
 import {
@@ -35,7 +34,7 @@ import { evolveForeheadState } from './domain/evolve';
 import { findForeheadHostPlayer, getForeheadCandidatePanel } from './domain/panel';
 import { getForeheadSeatStatus } from './domain/progress';
 import { buildForeheadResult } from './domain/result';
-import { decideForeheadRoom } from './domain/seating';
+import { decideForeheadRoom, rejectForeheadRemoval } from './domain/seating';
 import { findNextForeheadTurn, getForeheadCurrentSeat, requireForeheadPlayer } from './domain/turn';
 import { normalizeForeheadState } from './state/normalize';
 import {
@@ -61,12 +60,12 @@ function createInitialState(config: ForeheadConfig, context: CreateGameContext):
 }
 
 /**
- * Host deals the one hand of a new game from the room's packs and opens the first turn.
- * @param deck The cards to deal from; the room's packs mixed as one when omitted.
+ * Host picks the packs, deals the one hand of a new game and opens the first turn.
+ * @param deck The cards to deal from; the chosen packs mixed as one when omitted.
  */
 export function startForeheadGame(
   state: ForeheadState,
-  { gameSequence }: Pick<ForeheadBeginCommand, 'gameSequence'>,
+  { gameSequence, themes }: Pick<ForeheadBeginCommand, 'gameSequence' | 'themes'>,
   context: CommandContext,
   deck?: readonly ForeheadCard[],
 ): ForeheadDecision {
@@ -75,8 +74,9 @@ export function startForeheadGame(
   if (state.phase.kind !== 'lobby' || gameSequence !== state.gameSequence) {
     return reject(FOREHEAD_REASONS.phase);
   }
+  const config: ForeheadConfig = { ...state.config, themes };
+  if (!isValidForeheadConfig(config)) return reject(FOREHEAD_REASONS.config);
   if (!isRoomFull(state.roster, state.config.numberOfPlayers)) return reject(FOREHEAD_REASONS.full);
-  const { themes } = state.config;
   const match = dealForeheadMatch({
     themes,
     deck: deck ?? mixForeheadDecks(themes),
@@ -88,6 +88,9 @@ export function startForeheadGame(
   });
   if (match === null) return reject(FOREHEAD_REASONS.deck);
   return commitForehead([
+    ...(isSameForeheadThemes(themes, state.config.themes)
+      ? []
+      : [{ type: 'forehead.config.updated' as const, config }]),
     { type: 'forehead.game.started', gameSequence: state.gameSequence + 1, match },
   ]);
 }
@@ -129,7 +132,7 @@ function commitAction(
   );
 }
 
-/** The acting seat answers the step its turn stands at, in the exact turn the command was meant for. */
+/** The acting seat guesses or passes, in the exact turn the command was meant for. */
 function takeTurn(
   state: ForeheadState,
   command: ForeheadTurnCommand,
@@ -148,11 +151,6 @@ function takeTurn(
   const seat = getForeheadCurrentSeat(match);
   if (actor.value !== seat) return reject(FOREHEAD_REASONS.notYourTurn);
   if (command.seat !== seat) return reject(FOREHEAD_REASONS.turn);
-  if (command.type === 'forehead.turn.ask') {
-    if (match.step !== 'ask') return reject(FOREHEAD_REASONS.turn);
-    return commitForehead([{ type: 'forehead.turn.askSettled', seat, asked: command.asked }]);
-  }
-  if (match.step !== 'guess') return reject(FOREHEAD_REASONS.turn);
   switch (command.type) {
     case 'forehead.turn.pass':
       return commitAction(state, [], true, context);
@@ -196,14 +194,10 @@ function skipTurn(
   return commitAction(state, [], true, context);
 }
 
-/**
- * A seat that is still guessing replaces the cards it crossed out, on anyone's turn. Any card it
- * may guess can be crossed out, its own included: refusing one would tell which it is. A card that
- * was guessed wrong meanwhile is locked already and drops out of the list.
- */
-function setMarks(
+/** A seat that is still guessing gives up, on anyone's turn. */
+function surrender(
   state: ForeheadState,
-  command: ForeheadMarksCommand,
+  command: ForeheadSurrenderCommand,
   context: CommandContext,
 ): ForeheadDecision {
   const actor = resolveActingSeat(state, state.config.numberOfPlayers, context);
@@ -216,48 +210,32 @@ function setMarks(
     return reject(FOREHEAD_REASONS.phase);
   }
   const { match } = state.phase;
-  const player = requireForeheadPlayer(match, actor.value);
-  if (getForeheadSeatStatus(player) !== 'active') return reject(FOREHEAD_REASONS.finished);
-  const panel = getForeheadCandidatePanel(player, findForeheadHostPlayer(match, state.hostUserId));
-  const { excludedIds } = command;
-  if (
-    new Set(excludedIds).size !== excludedIds.length ||
-    !excludedIds.every((cardId) => panel.includes(cardId))
-  ) {
-    return reject(FOREHEAD_REASONS.card);
+  const seat = actor.value;
+  if (getForeheadSeatStatus(requireForeheadPlayer(match, seat)) !== 'active') {
+    return reject(FOREHEAD_REASONS.finished);
   }
-  const kept = excludedIds.filter((cardId) => !player.wrongIds.includes(cardId));
-  const isUnchanged =
-    kept.length === player.excludedIds.length &&
-    kept.every((cardId, index) => cardId === player.excludedIds[index]);
-  return commitForehead(
-    isUnchanged ? [] : [{ type: 'forehead.marks.changed', seat: player.seat, excludedIds: kept }],
+  return commitAction(
+    state,
+    [{ type: 'forehead.player.surrendered', seat }],
+    seat === getForeheadCurrentSeat(match),
+    context,
   );
 }
 
-/**
- * Host takes someone else's seat out of the running game; the occupant must still be the one the
- * host confirmed.
- */
+/** Host clears a seat: during a game it also leaves the game, after one only the seat. */
 function removePlayer(
   state: ForeheadState,
   command: ForeheadRemoveCommand,
   context: CommandContext,
 ): ForeheadDecision {
-  const denied = requireHost<ForeheadEvent, ForeheadEffect>(context, state.hostUserId);
-  if (denied !== null) return denied;
-  if (state.phase.kind !== 'playing' || command.gameSequence !== state.gameSequence) {
-    return reject(FOREHEAD_REASONS.phase);
-  }
+  const rejection = rejectForeheadRemoval(state, command, context);
+  if (rejection !== null) return rejection;
   const { seat } = command;
-  const occupant = state.roster[seat] ?? null;
-  if (occupant === null) return reject(REASON_SEAT_EMPTY);
-  const userId = isBotOccupant(occupant) ? null : occupant.userId;
-  if (userId !== command.expectedUserId) return reject(FOREHEAD_REASONS.removeTarget);
-  if (userId === state.hostUserId) return reject(FOREHEAD_REASONS.removeSelf);
+  const removed: ForeheadEvent = { type: 'forehead.player.removed', seat };
+  if (state.phase.kind !== 'playing') return commitForehead([removed]);
   return commitAction(
     state,
-    [{ type: 'forehead.player.removed', seat }],
+    [removed],
     seat === getForeheadCurrentSeat(state.phase.match),
     context,
   );
@@ -294,14 +272,13 @@ export function decideForeheadCommand(
       return decideForeheadRoom(state, command, context);
     case 'forehead.game.begin':
       return startForeheadGame(state, command, context);
-    case 'forehead.turn.ask':
     case 'forehead.turn.guess':
     case 'forehead.turn.pass':
       return takeTurn(state, command, context);
     case 'forehead.turn.skip':
       return skipTurn(state, command, context);
-    case 'forehead.marks.set':
-      return setMarks(state, command, context);
+    case 'forehead.player.surrender':
+      return surrender(state, command, context);
     case 'forehead.player.remove':
       return removePlayer(state, command, context);
     case 'forehead.game.restart':

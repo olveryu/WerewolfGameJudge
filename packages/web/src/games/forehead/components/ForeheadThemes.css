@@ -33,17 +33,3 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
-
-/* The host's own copy of the packs in the lobby card: tiles to tick, under one line of help. */
-.forehead-theme-pick {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
-}
-
-.forehead-theme-pick-hint {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}

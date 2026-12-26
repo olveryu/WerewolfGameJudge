@@ -25,36 +25,28 @@ export type ForeheadConfigCommand = GameScope<'lobby'> & {
   readonly config: ForeheadConfig;
 };
 
-/** Host only: deal from the room's packs. */
+/** Host only: deal from these packs. They become the room's choice in the same step. */
 export type ForeheadBeginCommand = GameScope<'lobby'> & {
   readonly type: 'forehead.game.begin';
+  readonly themes: ForeheadConfig['themes'];
 };
 
-/**
- * The acting seat's own turn, one answer a step: first whether it asked its question (asking
- * costs), then a guess or leaving the card for this turn. Either answer to the second ends the turn.
- */
+/** What ends the acting seat's own turn: a guess, or leaving the card for this turn. */
 export type ForeheadTurnCommand =
-  | (TurnScope & { readonly type: 'forehead.turn.ask'; readonly asked: boolean })
   | (TurnScope & { readonly type: 'forehead.turn.guess'; readonly cardId: string })
   | (TurnScope & { readonly type: 'forehead.turn.pass' });
 
 /** Host only: end the acting seat's turn, keeping what it already cost. */
 export type ForeheadSkipCommand = TurnScope & { readonly type: 'forehead.turn.skip' };
 
-/**
- * The acting account's own seat (or the controlled test seat) replaces the cards it crossed out.
- * The whole list every time, so a repeat settles on the same marks. When two devices of one player
- * change them at once, the list that arrives last stands.
- */
-export type ForeheadMarksCommand = GameScope<'playing'> & {
-  readonly type: 'forehead.marks.set';
+/** The acting account's own seat (or the controlled test seat) stops guessing. */
+export type ForeheadSurrenderCommand = GameScope<'playing'> & {
+  readonly type: 'forehead.player.surrender';
   readonly seat: number;
-  readonly excludedIds: readonly string[];
 };
 
-/** Host only: take a seat out of the running game. The lobby clears seats with the room's kick. */
-export type ForeheadRemoveCommand = GameScope<'playing'> & {
+/** Host only: clear a seat during or after a game. */
+export type ForeheadRemoveCommand = GameScope<'playing' | 'ended'> & {
   readonly type: 'forehead.player.remove';
   readonly seat: number;
   /** The occupant the host confirmed; null for a test seat. */
@@ -72,7 +64,7 @@ export type ForeheadPublicCommand =
   | ForeheadBeginCommand
   | ForeheadTurnCommand
   | ForeheadSkipCommand
-  | ForeheadMarksCommand
+  | ForeheadSurrenderCommand
   | ForeheadRemoveCommand
   | ForeheadRestartCommand;
 

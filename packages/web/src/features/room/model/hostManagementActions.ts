@@ -178,13 +178,17 @@ export function buildHostPressAction(
   }
 }
 
-/** "开始游戏" — every game has it. The label is chassis vocabulary: no per-game override. */
-export function buildStartGameAction(input: ConfirmableActionInput): RoomHostAction {
+/**
+ * "开始游戏" — every game has it. The label is chassis vocabulary: no per-game override. A game
+ * whose host chooses something for the round as it starts opens that choice (`onPress`), whose own
+ * confirm key then starts the game; every other game asks its confirmation and submits.
+ */
+export function buildStartGameAction(input: ConfirmableActionInput | ActionInput): RoomHostAction {
   return buildAction(
     'start-game',
     '开始游戏',
     'play-outline',
-    hostKind(input),
+    'submit' in input ? hostKind(input) : { category: 'host' },
     TESTIDS.startGameButton,
     input,
   );

@@ -3,10 +3,12 @@
  */
 
 import {
+  type ForeheadBoardSeat,
   type ForeheadCommand,
   type ForeheadConfig,
   type ForeheadView,
   getForeheadOccupiedSeatCount,
+  getForeheadSeatStatus,
 } from '@game-judge/game-engine/games/forehead/public';
 
 import type {
@@ -31,7 +33,6 @@ import {
   buildSkipTurnAction,
   buildStartGameAction,
   HOST_ACTION_KEYS,
-  HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMovesTask,
   restartConfirmation,
@@ -41,7 +42,6 @@ import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import type { RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
-import type { RoomMenuEntryAction } from '@/features/room/model/RoomMenu';
 import { getRoomOccupantUserId } from '@/features/room/model/RoomOccupant';
 import {
   buildEndedWaitingMessage,
@@ -58,11 +58,9 @@ import {
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import type { ForeheadRoomSession } from '@/games/forehead/model/ForeheadRoomSession';
-import { countForeheadCards, nameForeheadThemes } from '@/games/forehead/model/themes';
-import { TESTIDS } from '@/testids';
+import { countForeheadCards } from '@/games/forehead/model/themes';
 
-import { type ForeheadStageModel, getForeheadBoardSeat } from './foreheadStageModel';
-import type { ForeheadMarks } from './hooks/useForeheadMarks';
+import { getForeheadBoardSeat } from './foreheadStageModel';
 
 /** 为共享资料卡控件返回公开的席位身份。 */
 export const getForeheadProfileTarget = (
@@ -90,15 +88,34 @@ function createForeheadSeatDataSource(input: ForeheadSeatSourceInput): RoomSeatD
     controlledSeat,
     isLobby: state.phase.kind === 'lobby',
     gameName: 'Forehead',
-    resolveStatusBadge: (seat) => resolveSeatBadge(state, seat),
+    resolveStatusBadge: (seat) => {
+      const status = getSeatProgress(state, seat);
+      return status === null ? null : PROGRESS_BADGES[status];
+    },
   });
 }
 
-/** The roster's word for a seated player who is done; only a running game's roster shows one. */
-function resolveSeatBadge({ phase }: ForeheadView, seat: number): RoomSeatStatusBadge | null {
-  return phase.kind === 'playing' && getForeheadBoardSeat(phase.board, seat).status === 'solved'
-    ? { label: '已猜中', tone: 'success' }
-    : null;
+type SeatProgress = ForeheadBoardSeat['status'];
+
+/** The roster's word for a seat that is done; a seat still guessing carries none. */
+const PROGRESS_BADGES: Readonly<Record<SeatProgress, RoomSeatStatusBadge | null>> = {
+  active: null,
+  solved: { label: '已猜中', tone: 'success' },
+  surrendered: { label: '已认输', tone: 'muted' },
+  exited: { label: '已退出', tone: 'muted' },
+};
+
+function getSeatProgress({ phase }: ForeheadView, seat: number): SeatProgress | null {
+  switch (phase.kind) {
+    case 'lobby':
+      return null;
+    case 'playing':
+      return phase.board.seats.find((entry) => entry.seat === seat)?.status ?? null;
+    case 'ended': {
+      const row = phase.result.rows.find((entry) => entry.seat === seat);
+      return row === undefined ? null : getForeheadSeatStatus(row);
+    }
+  }
 }
 
 /** The settings rows of the lobby summary and the in-game configuration. */
@@ -108,30 +125,30 @@ export function createForeheadSummarySettings(config: ForeheadConfig): readonly 
 }
 
 /** Why the room cannot start yet; null once every seat is taken. */
-function getForeheadSeatShortage(state: ForeheadView): string | null {
+export function getForeheadSeatShortage(state: ForeheadView): string | null {
   const { numberOfPlayers } = state.config;
   const occupied = getForeheadOccupiedSeatCount(state);
   return occupied === numberOfPlayers ? null : seatShortageReason(numberOfPlayers, occupied);
 }
 
-type ForeheadPlayingPhase = Extract<ForeheadView['phase'], { kind: 'playing' }>;
-
 /** What removing a seated player changes, by where that player stands in the game. */
-function describeRemoval({ board }: ForeheadPlayingPhase, seat: number) {
-  switch (getForeheadBoardSeat(board, seat).status) {
+function describeRemoval(phase: Exclude<ForeheadView['phase'], { kind: 'lobby' }>, seat: number) {
+  if (phase.kind === 'ended') return '只清空座位，本局成绩、名次和奖励不变。';
+  switch (getForeheadBoardSeat(phase.board, seat).status) {
     case 'active':
       return '移出后转为旁观，本局不能再入座，也不参加排名。';
     case 'solved':
       return '移出后转为旁观，已猜中的成绩和名次保留。';
+    case 'surrendered':
+      return '移出后转为旁观；本局已认输，仍不参加排名。';
     case 'exited':
       throw new Error(`[FAIL-FAST] Forehead seat ${seat} has already left`);
   }
 }
 
 /**
- * The host's removal of a seated player while a game runs; the lobby uses the platform's kick, and
- * an ended game goes back to the lobby first. Null for a target whose seat has changed hands since
- * the card opened.
+ * The host's removal of a seated player while a game runs or has ended; the lobby uses the
+ * platform's kick. Null for a target whose seat has changed hands since the card opened.
  */
 export function createForeheadSeatRemoval({
   state,
@@ -143,7 +160,7 @@ export function createForeheadSeatRemoval({
   readonly session: Pick<ForeheadRoomSession, 'dispatch'>;
 }): RoomSeatRemoval<ForeheadView> | null {
   const { phase, gameSequence, roster } = state;
-  if (!isHost || phase.kind !== 'playing') return null;
+  if (!isHost || phase.kind === 'lobby') return null;
   return ({ seat, occupant }) => {
     const live = getRoomProfileTarget(roster, seat);
     const expectedUserId = getRoomOccupantUserId(occupant);
@@ -151,14 +168,14 @@ export function createForeheadSeatRemoval({
     const consequence = describeRemoval(phase, seat);
     return {
       // With the consequence in it: a player who solves meanwhile makes the question a new one.
-      subject: [gameSequence, seat, expectedUserId ?? 'bot', consequence].join(':'),
+      subject: [gameSequence, phase.kind, seat, expectedUserId ?? 'bot', consequence].join(':'),
       consequence,
       execute: () =>
         session.dispatch(
           {
             type: 'forehead.player.remove',
             gameSequence,
-            expectedPhase: 'playing',
+            expectedPhase: phase.kind,
             seat,
             expectedUserId,
           },
@@ -205,19 +222,21 @@ export interface ForeheadHostManagementInput {
     command: ForeheadCommand,
     options: { readonly actionKey: string | null },
   ) => Promise<boolean>;
+  /** Opens the pack picker, whose confirm key starts the game. */
+  readonly openThemePicker: () => void;
 }
 
 /** The question names the seat; another turn, or the end of the game, withdraws it. */
 function buildForeheadSkipAction(
   input: ForeheadHostManagementInput,
-  board: ForeheadPlayingPhase['board'],
+  board: Extract<ForeheadView['phase'], { kind: 'playing' }>['board'],
 ): RoomHostAction {
   const { gameSequence } = input.state;
   const { turnSequence, currentSeat } = board;
   return buildSkipTurnAction({
     confirmation: {
       title: `跳过 ${currentSeat + 1} 号本回合？`,
-      body: '保留本回合已记的罚签，下圈仍可行动。',
+      body: '保留本回合已记的 1 枚罚签，下圈仍可行动。',
       confirmLabel: '跳过',
       subject: `${gameSequence}:${turnSequence}`,
     },
@@ -266,21 +285,10 @@ export function createForeheadHostManagement(
   if (capabilities.canClearSeats.isAllowed)
     roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
   if (state.phase.kind === 'lobby') {
-    const { gameSequence } = state;
-    const { themes } = state.config;
     const shortage = getForeheadSeatShortage(state);
     const startAction = buildStartGameAction({
-      // The packs are ticked in the lobby card; the question repeats what will be dealt.
-      confirmation: {
-        title: HOST_FLOW_CONFIRM.startTitle,
-        body: `词库：${nameForeheadThemes(themes)}，${countForeheadCards(themes)}`,
-      },
-      submit: (actionKey) =>
-        input.submit(
-          '开始游戏',
-          { type: 'forehead.game.begin', gameSequence, expectedPhase: 'lobby' },
-          { actionKey },
-        ),
+      onPress: input.openThemePicker,
+      opensDialog: true,
       isEnabled: shortage === null,
       disabledReason: shortage,
     });
@@ -306,36 +314,6 @@ export function createForeheadHostManagement(
       buildForeheadSkipAction(input, state.phase.board),
       buildForeheadRestartAction(input, 'playing'),
     ],
-  };
-}
-
-/**
- * 「恢复全部排除」 in the room menu, for a seat that is still guessing: every card it crossed out
- * by hand comes back; a card it guessed wrong stays locked. Null for every other viewer.
- */
-export function buildForeheadRestoreMarksEntry(
-  stage: ForeheadStageModel | null,
-  marks: ForeheadMarks | null,
-): RoomMenuEntryAction | null {
-  if (stage === null || marks === null || stage.panel.kind !== 'active') return null;
-  const count = marks.excludedIds.size;
-  return {
-    key: 'restore-marks',
-    label: '恢复全部排除',
-    icon: 'arrow-undo-outline',
-    category: 'resource',
-    testID: TESTIDS.foreheadRestoreMarks,
-    confirmation: {
-      title: '恢复全部排除？',
-      body: `手动排除的 ${count} 张牌回到可选；猜错的牌不变。`,
-      confirmLabel: '恢复',
-      // Another seat or another count is another question.
-      subject: [stage.gameSequence, stage.panel.seat, count].join(':'),
-    },
-    press:
-      count === 0
-        ? { kind: 'blocked', reason: '没有手动排除的牌' }
-        : { kind: 'open', onPress: marks.restoreAll },
   };
 }
 

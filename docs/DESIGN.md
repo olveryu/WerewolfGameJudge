@@ -734,12 +734,11 @@ alone, laid over the viewer's own avatar. A pulsing layer is baked at the moment
 (`LayerNode.stillAt`), so a mythic frame's still keeps its glow.
 
 Role portraits (a role's art, never a user's avatar) render only through
-`components/RolePortrait.tsx` (`RolePortrait`, sizes `md`, `lg`, `card`, `fill`, `cover` and
-`reveal`), fed a `RolePortraitImage` from the game's `getRolePortrait` (512px); the identity
-reveal's dealt card alone is fed the game's `getRevealCardPortrait` (1024px,
-`assets/reveal/portrait`, the same identities as the line art). `cover` crops an opaque picture to
-the caller's box, for a game that sets `portraitIsPicture` and feeds its own card art (猜猜我是谁,
-320px). `--size-role-portrait-card` is the portrait's width on a role card. Its sheet is locked (`SHARED_COMPONENT_CLASSES`). Web production code draws no native `<img>`
+`components/RolePortrait.tsx` (`RolePortrait`, sizes `md`, `lg`, `card`, `fill` and `reveal`), fed a
+`RolePortraitImage` from the game's `getRolePortrait` (512px); the identity reveal's dealt card
+alone is fed the game's `getRevealCardPortrait` (1024px, `assets/reveal/portrait`, the same
+identities as the line art); `--size-role-portrait-card` is the
+portrait's width on a role card. Its sheet is locked (`SHARED_COMPONENT_CLASSES`). Web production code draws no native `<img>`
 (`react/forbid-elements`) except in the files registered in `IMAGE_OWNERS` (`eslint.config.mjs`),
 each with what it draws. A failed load is a warning in the `Asset` log
 (`logRolePortraitFailure`, shared with the reveal card face), with no substitute image.
@@ -1126,8 +1125,7 @@ like a stack of result cards. What each game records and how it is worded is the
 
 - **Card.** One card face (`CardFace.css`, `data-standalone`) per match, the whole card one
   key. Left: the seat's role art on its side's tint, or the game's cover when the game has no role
-  art, with the seat number in a pine stamp. Art that is a whole picture rather than a cut-out
-  figure (`portraitIsPicture`) fills the slot like a cover. Middle: the headline (the role; else the
+  art, with the seat number in a pine stamp. Middle: the headline (the role; else the
   outcome, the score or the first count the game records) and a row of facts (the side as a
   `Badge` in its tone, the other counts, the player count, 「练习局」). Right: the result stamp
   over the date; a game that records no outcome shows the date on two lines and a chevron.
@@ -1135,8 +1133,7 @@ like a stack of result cards. What each game records and how it is worded is the
   `good`/`evil`, `teamA`/`teamB`). An outcome is a word and a shape in a hue no side uses: win is
   filled primary, loss a muted outline, draw a warning outline.
 - **Recent form.** For a game that records outcomes, a primary card above the list counts the
-  first page's outcomes (at most ten) and shows one cell per match; a cell with role art is never
-  wider than a card's art. Loading more never changes it.
+  first page's outcomes (at most ten) and shows one cell per match. Loading more never changes it.
 - **Table.** Open the table as a `page` in `PanelOrSubpage`, preserving the list and its loaded pages.
   Use the panoramic art, not the square thumbnail, for both the game picker and the table banner.
   The banner says who won (「X获胜」, 「平局」); a game without an outcome names the game
@@ -1240,9 +1237,8 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   carries the same `submit`. Editable room tasks use `SubmissionControls` instead: only the
   completion key submits, not Enter in the field. A gesture surface that is not a
   key calls `pressSubmitKey` itself: the WeChat entry's automatic attempt in its mount effect
-  (`WechatLoginEntry`), and two choices that submit on change inside a `DraftFieldset` that freezes
-  them while the room group runs: the decrypto encryptor drop-down (`DecryptoTeamSetup`) and the
-  猜猜我是谁 lobby packs (`ForeheadLobbyThemes`).
+  (`WechatLoginEntry`) and the decrypto encryptor drop-down, which submits on pick inside a
+  `DraftFieldset` that freezes it while the room group runs (`DecryptoTeamSetup`).
 - **A draft freezes with its work.** The fields a submit key sends sit in `DraftFieldset` (a
   `<fieldset disabled>` named by its visually hidden `<legend>`), which reads the group from
   context and freezes while the group runs, or only while one of `submittedBy` runs when only some
@@ -1289,7 +1285,7 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
 - **Room commands outside the room group, registered.** A room command sent through the room
   submission (`useRoomCommandSubmission`, by a room key or by stage work such as a night step)
   runs in the room's group. Every room command sent around it, as of this change, is listed
-  below, each with its reason. They are found with
+  below, each with its reason; each was sent around it on main as well. They are found with
   `grep -rniE "(session|link)\.dispatch\(" packages/web/src --include=*.ts --include=*.tsx`
   (excluding tests): every hit other than the room submission's own (`useReadyRoomSession`) and the
   seat-command contexts (`useRoomSeatCommands`: 移出, 离座, 清空座位 and 填充机器人 run through the
@@ -1322,11 +1318,6 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
     - The drawguess canvas (`useDrawGuessStrokeSync`): strokes from the drawing gesture and the
       drawing toolbar's undo and clear are sent optimistically and never wait (the canvas shows
       them at once; a failure is presented).
-    - The 猜猜我是谁 marks (`useForeheadMarks`): crossing a candidate out or putting it back shows
-      at once and the seat's whole list is sent behind it (`durable: false`), one command at a
-      time, a newer list replacing one still waiting. A list the room did not take falls back to
-      the room's; one that never arrived is presented. 恢复全部排除 in the room menu sends the
-      same command.
   - Sent by a stage effect, not a key:
     - The room audio acknowledgement (`useRoomAudioOrchestration`), when a narration batch ends.
     - The drawguess drawing upload reservation (`DrawGuessRoomScreen`), while the drawer has no
@@ -1549,9 +1540,8 @@ the caller's meaning, which lint cannot tell: every new notice raised from a bac
 uses `toast.arrival`. Open modals register through `AppDialog.Root` / `AppDrawer.Root`
 (`components/modalPresence.ts`); every `DecisionDialog` and root names itself with `logName` (the
 component name, followed by `「…」` with its title or kind when one component shows different
-content, e.g. `BottomSheet「本局配置」`), so debug logs identify what held a notice. The 猜猜我是谁
-turn keys read the same registry: a turn can open under a dialog, and they start taking presses
-0.4 s after nothing covers them. A session change drops the waiting notices.
+content, e.g. `BottomSheet「本局配置」`), so debug logs identify what held a notice. A
+session change drops the waiting notices.
 
 **A command waiting for the link.** A room command sent while the room link is not live is held and
 goes out by itself once the link is live (`CommandOutbox`); the key that sent it stays busy. One

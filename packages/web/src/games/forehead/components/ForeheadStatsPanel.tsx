@@ -12,7 +12,6 @@ import {
   GameStatsRow,
   GameStatsWinRate,
 } from '@/components/GameStatsPanel';
-import { getForeheadCardArt } from '@/games/forehead/model/cardArt';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 import type { MatchResult } from '@/games/model/MatchResult';
 import {
@@ -23,16 +22,9 @@ import {
 /** One seat in the match history: its card, how it finished, then what it cost. */
 export const foreheadMatchResult = {
   role: (cardId) => getForeheadCard(cardId).name,
-  portrait: (cardId) => ({
-    gameType: 'forehead',
-    roleId: cardId,
-    url: getForeheadCardArt(cardId),
-  }),
-  portraitIsPicture: true,
   showOutcome: true,
   metrics: {
     rank: '第 {} 名',
-    // Only in the records of games played before giving up was removed.
     surrendered: '已认输',
     exited: '已退出',
     penalty: '累计 {} 枚罚签',

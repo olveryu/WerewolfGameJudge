@@ -1,10 +1,11 @@
-/** The one deal of a game: distinct answers, shared distractors and a drawn first seat. */
+/** The one deal of a game: distinct answers, shared distractors, a drawn first seat and its turn. */
 
 import { randomIntInclusive, type Rng, shuffleArray } from '../../../platform/random';
 import type { RoomHumanSeat } from '../../../platform/room/roster';
 import { type BotSeatOccupant, isBotOccupant } from '../../../platform/room/seating';
 import { FOREHEAD_DISTRACTOR_COUNT, type ForeheadMatch, type ForeheadPlayer } from '../state/types';
 import { type ForeheadCard, type ForeheadTheme, isDistinctForeheadDeck } from './cards';
+import { beginForeheadTurn } from './turn';
 
 export interface ForeheadDealInput {
   readonly themes: readonly ForeheadTheme[];
@@ -47,16 +48,16 @@ export function dealForeheadMatch(input: ForeheadDealInput): ForeheadMatch | nul
       answerId,
       candidateIds: shuffleArray([answerId, ...distractors], rng),
       wrongIds: [],
-      excludedIds: [],
       askCount: 0,
       solvedLap: null,
+      hasSurrendered: false,
       isRemoved: false,
     };
   });
   const seats = players.map((player) => player.seat);
   const first = randomIntInclusive(0, seats.length - 1, rng);
   const order = [...seats.slice(first), ...seats.slice(0, first)];
-  return {
+  return beginForeheadTurn({
     themes,
     startedAt: input.startedAt,
     players,
@@ -64,6 +65,5 @@ export function dealForeheadMatch(input: ForeheadDealInput): ForeheadMatch | nul
     cursor: 0,
     lap: 1,
     turnSequence: 1,
-    step: 'ask',
-  };
+  });
 }

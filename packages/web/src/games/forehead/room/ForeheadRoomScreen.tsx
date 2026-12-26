@@ -31,11 +31,10 @@ import { TESTIDS } from '@/testids';
 import { ForeheadStatsPanel } from '../components/ForeheadStatsPanel';
 import { ForeheadThemes } from '../components/ForeheadThemes';
 import { FOREHEAD_RULES } from '../rules';
-import { ForeheadLobbyThemes } from './ForeheadLobbyThemes';
 import { ForeheadResults } from './ForeheadResults';
 import { createForeheadSummarySettings } from './foreheadRoomAdapter';
-import { ForeheadSolvedDialog } from './ForeheadSolvedDialog';
 import { ForeheadStage } from './ForeheadStage';
+import { ForeheadThemePicker } from './ForeheadThemePicker';
 import { type ForeheadRoomScreenState, useForeheadRoomState } from './hooks/useForeheadRoomState';
 
 type ForeheadRoomScreenProps = GameRoomScreenProps<'forehead'> & {
@@ -82,7 +81,7 @@ function ForeheadRoomContent(
       // No shared night steps in this game.
       stepHeading={null}
       directory={{
-        main: screen.restoreMarksEntry === null ? [] : [screen.restoreMarksEntry],
+        main: [],
         guide: buildGuideAction({
           testID: TESTIDS.roomGuideButton('forehead'),
           onPress: openGuide,
@@ -121,7 +120,7 @@ function ForeheadRoomContent(
             }
             onClose={() => setInformation(null)}
           />
-          <ForeheadSolvedDialog announcer={screen.solved} />
+          <ForeheadThemePicker screen={screen} />
           {screen.reviewOverlay}
         </>
       }
@@ -152,7 +151,7 @@ function toShellContent(
             playerCount={config.numberOfPlayers}
             settings={createForeheadSummarySettings(config)}
           >
-            <ForeheadLobbyThemes screen={screen} />
+            <ForeheadThemes themes={config.themes} />
           </RoomGameSummary>
           {hasTestSeat && (
             <RoomViewerNotice testId={TESTIDS.foreheadTestNotice}>
@@ -166,7 +165,7 @@ function toShellContent(
   if (phase.kind === 'ended') {
     return {
       kind: 'workspace',
-      element: <ForeheadResults userId={screen.userId} result={phase.result} />,
+      element: <ForeheadResults screen={screen} result={phase.result} />,
     };
   }
   if (stage === null || stageHud === null) {

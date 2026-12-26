@@ -1,12 +1,12 @@
 /** Strict external schemas for the Forehead Worker module boundary. */
 
 import {
-  FOREHEAD_CANDIDATE_COUNT,
   FOREHEAD_CONFIG_SCHEMA,
   FOREHEAD_MAX_PLAYERS,
   type ForeheadConfig,
   type ForeheadInternalCommand,
   type ForeheadPublicCommand,
+  foreheadThemesSchema,
 } from '@game-judge/game-engine/games/forehead/public';
 import { z } from 'zod';
 
@@ -27,11 +27,10 @@ const lobbyScope = {
   gameSequence: z.int().nonnegative(),
   expectedPhase: z.literal('lobby'),
 };
-const playingScope = {
+const startedGameScope = {
   gameSequence: z.int().positive(),
-  expectedPhase: z.literal('playing'),
+  expectedPhase: z.enum(['playing', 'ended']),
 };
-const cardIdSchema = z.string().min(1).max(8);
 /** The exact turn a command was meant for. */
 const turnScope = {
   gameSequence: z.int().positive(),
@@ -46,29 +45,31 @@ const foreheadPublicCommandOptions = definePublicCommandOptions<ForeheadPublicCo
     ...lobbyScope,
     config: foreheadConfigSchema,
   }),
-  z.strictObject({ type: z.literal('forehead.game.begin'), ...lobbyScope }),
-  z.strictObject({ type: z.literal('forehead.turn.ask'), ...turnScope, asked: z.boolean() }),
-  z.strictObject({ type: z.literal('forehead.turn.guess'), ...turnScope, cardId: cardIdSchema }),
+  z.strictObject({
+    type: z.literal('forehead.game.begin'),
+    ...lobbyScope,
+    themes: foreheadThemesSchema,
+  }),
+  z.strictObject({
+    type: z.literal('forehead.turn.guess'),
+    ...turnScope,
+    cardId: z.string().min(1).max(8),
+  }),
   z.strictObject({ type: z.literal('forehead.turn.pass'), ...turnScope }),
   z.strictObject({ type: z.literal('forehead.turn.skip'), ...turnScope }),
   z.strictObject({
-    type: z.literal('forehead.marks.set'),
-    ...playingScope,
+    type: z.literal('forehead.player.surrender'),
+    gameSequence: z.int().positive(),
+    expectedPhase: z.literal('playing'),
     seat: seatSchema,
-    // A shielded test seat chooses among one card more.
-    excludedIds: z.array(cardIdSchema).max(FOREHEAD_CANDIDATE_COUNT + 1),
   }),
   z.strictObject({
     type: z.literal('forehead.player.remove'),
-    ...playingScope,
+    ...startedGameScope,
     seat: seatSchema,
     expectedUserId: z.string().min(1).nullable(),
   }),
-  z.strictObject({
-    type: z.literal('forehead.game.restart'),
-    gameSequence: z.int().positive(),
-    expectedPhase: z.enum(['playing', 'ended']),
-  }),
+  z.strictObject({ type: z.literal('forehead.game.restart'), ...startedGameScope }),
 ]);
 
 export const foreheadPublicCommandSchema: z.ZodType<ForeheadPublicCommand> = z.discriminatedUnion(

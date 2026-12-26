@@ -375,8 +375,8 @@ function RosterRow({
   );
 }
 
-/** Every seated player in the game's sections, opened from the stage's roster chip. */
-function RosterSheet({
+/** Every seated player in the game's sections; the stage's roster chip and a game's results open it. */
+export function RosterSheet({
   open,
   onExitComplete,
   roster,

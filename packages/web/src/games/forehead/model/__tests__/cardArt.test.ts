@@ -22,13 +22,14 @@ it('has one recorded picture for every card and nothing else', () => {
   expect(readdirSync(join(ASSETS, 'cards')).toSorted()).toEqual(
     catalog.cards.map((entry) => basename(entry.file)).toSorted(),
   );
-  for (const entry of catalog.cards) {
+  for (const entry of [...catalog.cards, catalog.penalty]) {
     expect({ file: entry.file, sha256: sha256(entry.file) }).toEqual({
       file: entry.file,
       sha256: entry.sha256,
     });
   }
   expect(new Set(catalog.cards.map((entry) => entry.sha256)).size).toBe(cards.length);
+  expect(readFileSync(join(ASSETS, catalog.source.licenseFile), 'utf8')).toContain('MIT License');
 });
 
 it('serves local files only, and a whole theme in pack order', () => {

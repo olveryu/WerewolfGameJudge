@@ -58,9 +58,6 @@ function renderDialog(state: ForeheadState) {
   return { session, onClose };
 }
 
-/** A room of test seats: only a host who does not play can remove everyone, which voids a game. */
-const testSeatLobby = () => buildForeheadTestLobby({ humans: 0 });
-
 beforeEach(() => {
   localStorage.clear();
 });
@@ -68,7 +65,7 @@ beforeEach(() => {
 it('ticks one or several packs and saves them for this lobby', async () => {
   const user = userEvent.setup();
   // A lobby after a void game: the save names the game the host is looking at, not the first one.
-  const lobby = voidForeheadTestGame(startForeheadTestGame(testSeatLobby()));
+  const lobby = voidForeheadTestGame(startForeheadTestGame(buildForeheadTestLobby()));
   const { session, onClose } = renderDialog(lobby);
   const packs = screen.getByRole('group', { name: '词库' });
   const tile = (name: string) => within(packs).getByRole('checkbox', { name });
@@ -123,7 +120,7 @@ it('cannot save once the game has started', () => {
 
 it('rejects an old draft when the first snapshot after reconnect is a newer lobby', async () => {
   const user = userEvent.setup();
-  const lobby = testSeatLobby();
+  const lobby = buildForeheadTestLobby();
   const { session } = renderDialog(lobby);
   await user.click(screen.getByRole('checkbox', { name: '职业' }));
   expect(screen.getByTestId(TESTIDS.gameConfigSubmit('forehead'))).toBeEnabled();

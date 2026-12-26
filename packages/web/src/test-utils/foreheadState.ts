@@ -1,7 +1,7 @@
 /**
  * 猜猜我是谁 games played through the real engine for client tests and the offline preview. Turns
- * are always played by whichever seat acts. A turn is two answers, 问 and then 猜; a fixture's turn
- * asks its question unless told otherwise, so it costs 1 penalty before the guess.
+ * are always played by whichever seat acts; a fixture that reads 💩 names its first seat, because
+ * every turn costs one.
  */
 
 import {
@@ -42,10 +42,7 @@ function foreheadTestUser(seat: number): string {
 
 const HUMAN_NAMES = ['房主', '小明', '小林', '小雨', '小周', '小吴', '小郑', '小王'] as const;
 
-/**
- * A full lobby: four seats with the host, `u1` and two bots unless told otherwise. Without humans
- * every seat is a test seat and the host only runs the room.
- */
+/** A full lobby: four seats with the host, `u1` and two bots unless told otherwise. */
 export function buildForeheadTestLobby({
   players = 4,
   humans = 2,
@@ -89,6 +86,7 @@ export function startForeheadTestGame(from: ForeheadState, firstSeat?: number): 
       type: 'forehead.game.begin',
       gameSequence: lobby.gameSequence,
       expectedPhase: 'lobby',
+      themes: lobby.config.themes,
     });
     if (firstSeat === undefined || getForeheadTestTurn(started) === firstSeat) return started;
   }
@@ -132,34 +130,16 @@ function driveAsSeat(state: ForeheadState, seat: number, command: ForeheadComman
     : driveForeheadTestCommand(state, command, foreheadTestUser(seat));
 }
 
-function turnOf(state: ForeheadState) {
-  return {
-    gameSequence: state.gameSequence,
-    turnSequence: matchOf(state).turnSequence,
-    seat: getForeheadTestTurn(state),
-  };
-}
-
-/** The first answer of the acting seat's turn: whether it asked. The turn moves on to its guess. */
-export function answerForeheadTestAsk(state: ForeheadState, asked: boolean): ForeheadState {
-  const turn = turnOf(state);
-  return driveAsSeat(state, turn.seat, { type: 'forehead.turn.ask', ...turn, asked });
-}
-
 export type ForeheadTestMove = 'pass' | 'solve' | 'miss';
 
-/**
- * One whole turn of the seat whose turn it is: its question (asked unless `asked` is false, and
- * skipped when the turn already stands at its guess), then how it ends.
- */
-export function playForeheadTestMove(
-  from: ForeheadState,
-  move: ForeheadTestMove,
-  asked = true,
-): ForeheadState {
-  const state = matchOf(from).step === 'ask' ? answerForeheadTestAsk(from, asked) : from;
-  const turn = turnOf(state);
-  const { seat } = turn;
+/** One move by the seat whose turn it is. */
+export function playForeheadTestMove(state: ForeheadState, move: ForeheadTestMove): ForeheadState {
+  const seat = getForeheadTestTurn(state);
+  const turn = {
+    gameSequence: state.gameSequence,
+    turnSequence: matchOf(state).turnSequence,
+    seat,
+  };
   switch (move) {
     case 'pass':
       return driveAsSeat(state, seat, { type: 'forehead.turn.pass', ...turn });
@@ -188,27 +168,22 @@ export function passForeheadTurnTo(state: ForeheadState, seat: number): Forehead
   throw new Error(`Forehead seat ${seat} never acts`);
 }
 
-/** A seat crosses out exactly these cards, whoever's turn it is. */
-export function setForeheadTestMarks(
-  state: ForeheadState,
-  seat: number,
-  excludedIds: readonly string[],
-): ForeheadState {
+export function surrenderForeheadTestSeat(state: ForeheadState, seat: number): ForeheadState {
   return driveAsSeat(state, seat, {
-    type: 'forehead.marks.set',
+    type: 'forehead.player.surrender',
     gameSequence: state.gameSequence,
     expectedPhase: 'playing',
     seat,
-    excludedIds,
   });
 }
 
-/** The host removes a seat from the running game. */
+/** The host removes a seat, in a running or a finished game. */
 export function removeForeheadTestSeat(state: ForeheadState, seat: number): ForeheadState {
+  if (state.phase.kind === 'lobby') throw new Error('The lobby removes seats with room.seat.kick');
   return driveForeheadTestCommand(state, {
     type: 'forehead.player.remove',
     gameSequence: state.gameSequence,
-    expectedPhase: 'playing',
+    expectedPhase: state.phase.kind,
     seat,
     expectedUserId: isBotSeat(state.roster, seat) ? null : foreheadTestUser(seat),
   });
@@ -216,9 +191,8 @@ export function removeForeheadTestSeat(state: ForeheadState, seat: number): Fore
 
 /**
  * Plays a fresh game to its end: seat 0 guesses right in its first turn, seat 1 in its third, the
- * last seat misses once and then solves, and the host removes every other seat as its turn comes.
- * Everyone asks every turn, so whoever starts, four seats collect penalties of 1, 3 and 3 and rank
- * 1, 2, 2, with one seat out of the ranking.
+ * last seat misses once and then solves, and every other seat surrenders. Whoever starts, four
+ * seats collect 1, 3 and 3 💩 and rank 1, 2, 2, with one surrender.
  */
 export function endForeheadTestGame(playing: ForeheadState): ForeheadState {
   const lastSeat = matchOf(playing).players.length - 1;
@@ -226,30 +200,27 @@ export function endForeheadTestGame(playing: ForeheadState): ForeheadState {
   while (state.phase.kind === 'playing') {
     const seat = getForeheadTestTurn(state);
     const { askCount, wrongIds } = playerOf(state, seat);
-    if (seat === 1 && askCount < 2) state = playForeheadTestMove(state, 'pass');
+    if (seat === 1 && askCount < 3) state = playForeheadTestMove(state, 'pass');
     else if (seat === lastSeat && seat > 1 && wrongIds.length === 0)
       state = playForeheadTestMove(state, 'miss');
     else if (seat <= 1 || seat === lastSeat) state = playForeheadTestMove(state, 'solve');
-    else state = removeForeheadTestSeat(state, seat);
+    else state = surrenderForeheadTestSeat(state, seat);
   }
   return state;
 }
 
-/** Everyone asks once and guesses right in their first turn: all of them share first place. */
+/** Everyone guesses right in their first turn: all of them share first place. */
 export function tieForeheadTestGame(playing: ForeheadState): ForeheadState {
   let state = playing;
   while (state.phase.kind === 'playing') state = playForeheadTestMove(state, 'solve');
   return state;
 }
 
-/**
- * The host removes every seat before anyone solves: the game is void and the room is back in its
- * lobby. Only a host who does not play can empty the table (`buildForeheadTestLobby({ humans: 0 })`).
- */
+/** Everyone surrenders: the game is void and the room is back in its lobby. */
 export function voidForeheadTestGame(playing: ForeheadState): ForeheadState {
   let state = playing;
   while (state.phase.kind === 'playing')
-    state = removeForeheadTestSeat(state, getForeheadTestTurn(state));
+    state = surrenderForeheadTestSeat(state, getForeheadTestTurn(state));
   return state;
 }
 

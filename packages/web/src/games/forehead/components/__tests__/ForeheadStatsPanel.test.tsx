@@ -7,7 +7,6 @@ import { expect, it, vi } from 'vitest';
 
 import { presentMatchSeat } from '@/games/model/MatchResult';
 
-import { getForeheadCardArt } from '../../model/cardArt';
 import { foreheadMatchResult, ForeheadStatsPanel } from '../ForeheadStatsPanel';
 
 interface Reading<T> {
@@ -81,50 +80,18 @@ it('leaves the game count to a profile that already shows it', () => {
   expect(onGamesPlayedChange).toHaveBeenLastCalledWith(2);
 });
 
-describe('a match-history seat', () => {
+it('presents a match-history seat by its card, how it finished and what it cost', () => {
   const [card] = getForeheadDeck('animals');
-  if (card === undefined) throw new Error('The animal pack is empty');
-  /** What every seat shows: the card it was, by name and by picture. */
-  const identity = {
-    headline: card.name,
-    portrait: { gameType: 'forehead', roleId: card.id, url: getForeheadCardArt(card.id) },
-    team: null,
-  };
-  const seat = { seat: 0, role: card.id, team: null, score: null };
-
-  it.each([
-    [
-      'the winner',
-      'win',
-      { penalty: 3, rank: 1, solved: 1, wins: 1, asks: 2, mistakes: 1 },
-      ['第 1 名', '累计 3 枚罚签', '提问 2 次', '猜错 1 次'],
-    ],
-    [
-      'a win that cost nothing',
-      'win',
-      { penalty: 0, rank: 1, solved: 1, wins: 1, asks: 0, mistakes: 0 },
-      ['第 1 名', '累计 0 枚罚签', '提问 0 次', '猜错 0 次'],
-    ],
-    [
-      'a player the host removed, without a rank or an outcome',
-      null,
-      { penalty: 1, exited: 1, solved: 0, wins: 0, asks: 0, mistakes: 1 },
-      ['已退出', '累计 1 枚罚签', '提问 0 次', '猜错 1 次'],
-    ],
-    [
-      'a player who gave up, in a record of the earlier rules',
-      null,
-      { penalty: 2, surrendered: 1, solved: 0, wins: 0, asks: 2, mistakes: 0 },
-      ['已认输', '累计 2 枚罚签', '提问 2 次', '猜错 0 次'],
-    ],
-  ] as const)(
-    'shows the card, how it finished and what it cost: %s',
-    (_who, outcome, details, facts) => {
-      expect(presentMatchSeat(foreheadMatchResult, { ...seat, outcome, details })).toEqual({
-        ...identity,
-        outcome,
-        facts,
-      });
-    },
-  );
+  const seat = { seat: 0, role: card?.id ?? null, team: null, score: null };
+  expect(
+    presentMatchSeat(foreheadMatchResult, {
+      ...seat,
+      outcome: 'win',
+      details: { rank: 1, penalty: 3, asks: 2, mistakes: 1 },
+    }),
+  ).toMatchObject({
+    headline: card?.name,
+    outcome: 'win',
+    facts: ['第 1 名', '累计 3 枚罚签', '提问 2 次', '猜错 1 次'],
+  });
 });

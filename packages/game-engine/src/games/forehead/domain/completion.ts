@@ -46,6 +46,7 @@ export function buildForeheadCompletion(
         details: {
           penalty: getForeheadPenalty(row.askCount, row.wrongCount),
           ...(row.rank === null ? {} : { rank: row.rank }),
+          ...(status === 'surrendered' ? { surrendered: 1 } : {}),
           ...(status === 'exited' ? { exited: 1 } : {}),
         },
       };

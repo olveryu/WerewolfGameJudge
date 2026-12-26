@@ -19,7 +19,7 @@ export const FOREHEAD_REASONS = {
   occupied: 'forehead_occupied_seat_out_of_range',
   /** The chosen packs cannot serve this table. */
   deck: 'forehead_deck_unavailable',
-  /** The turn, or the step of it, the command was meant for is over. */
+  /** The turn the command was meant for is over. */
   turn: 'forehead_turn_stale',
   notYourTurn: 'forehead_not_your_turn',
   /** One reason for every refused card, so it never tells what kind of card it was. */
@@ -41,18 +41,12 @@ export type ForeheadEvent =
       readonly gameSequence: number;
       readonly match: ForeheadMatch;
     }
-  /** The acting seat settled its question; one it asked is recorded, and its guess comes next. */
-  | { readonly type: 'forehead.turn.askSettled'; readonly seat: number; readonly asked: boolean }
   | { readonly type: 'forehead.card.missed'; readonly seat: number; readonly cardId: string }
   | { readonly type: 'forehead.card.solved'; readonly seat: number }
-  | {
-      readonly type: 'forehead.marks.changed';
-      readonly seat: number;
-      readonly excludedIds: readonly string[];
-    }
-  /** Clears the live seat and ends the participant's access to the game. */
+  | { readonly type: 'forehead.player.surrendered'; readonly seat: number }
+  /** Clears the live seat; during a game it also ends the participant's access. */
   | { readonly type: 'forehead.player.removed'; readonly seat: number }
-  /** Opens the next turn at its question. */
+  /** Opens the next turn; its seat's question is recorded with it. */
   | { readonly type: 'forehead.turn.advanced'; readonly cursor: number; readonly lap: number }
   | { readonly type: 'forehead.game.ended'; readonly result: ForeheadResult }
   | { readonly type: 'forehead.game.returnedToLobby'; readonly endedWithoutSolver: boolean };

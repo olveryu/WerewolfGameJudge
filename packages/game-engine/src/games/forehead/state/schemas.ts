@@ -4,12 +4,7 @@ import { z } from 'zod';
 
 import { parseRoomSeatProfile } from '../../../platform/room/roster';
 import { FOREHEAD_THEMES, isForeheadThemeSet } from '../domain/cards';
-import {
-  FOREHEAD_CANDIDATE_COUNT,
-  FOREHEAD_MAX_PLAYERS,
-  FOREHEAD_MIN_PLAYERS,
-  FOREHEAD_TURN_STEPS,
-} from './types';
+import { FOREHEAD_CANDIDATE_COUNT, FOREHEAD_MAX_PLAYERS, FOREHEAD_MIN_PLAYERS } from './types';
 
 const seatSchema = z
   .int()
@@ -17,7 +12,7 @@ const seatSchema = z
   .max(FOREHEAD_MAX_PLAYERS - 1);
 const cardIdSchema = z.string().min(1);
 /** The packs a game was dealt from: at least one, none twice, in pack order. */
-const foreheadThemesSchema = z
+export const foreheadThemesSchema = z
   .array(z.enum(FOREHEAD_THEMES))
   .min(1)
   .refine(isForeheadThemeSet, 'Packs must be distinct and in pack order');
@@ -27,6 +22,7 @@ const profileSchema = z
 const progressShape = {
   askCount: z.int().nonnegative(),
   solvedLap: z.int().positive().nullable(),
+  hasSurrendered: z.boolean(),
   isRemoved: z.boolean(),
 };
 
@@ -42,8 +38,6 @@ export const foreheadMatchSchema = z.strictObject({
         answerId: cardIdSchema,
         candidateIds: z.array(cardIdSchema).length(FOREHEAD_CANDIDATE_COUNT),
         wrongIds: z.array(cardIdSchema).max(FOREHEAD_CANDIDATE_COUNT),
-        // A shielded test seat chooses among one card more.
-        excludedIds: z.array(cardIdSchema).max(FOREHEAD_CANDIDATE_COUNT + 1),
         ...progressShape,
       }),
     )
@@ -53,7 +47,6 @@ export const foreheadMatchSchema = z.strictObject({
   cursor: z.int().nonnegative(),
   lap: z.int().positive(),
   turnSequence: z.int().positive(),
-  step: z.enum(FOREHEAD_TURN_STEPS),
 });
 
 export const foreheadResultSchema = z.strictObject({
@@ -70,6 +63,7 @@ export const foreheadResultSchema = z.strictObject({
         askCount: progressShape.askCount,
         wrongCount: z.int().min(0).max(FOREHEAD_CANDIDATE_COUNT),
         solvedLap: progressShape.solvedLap,
+        hasSurrendered: progressShape.hasSurrendered,
         isRemoved: progressShape.isRemoved,
         rank: z.int().positive().nullable(),
       }),

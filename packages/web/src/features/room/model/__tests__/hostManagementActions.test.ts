@@ -46,6 +46,20 @@ describe('host management action builders', () => {
     expect(submit).toHaveBeenCalledWith(HOST_ACTION_KEYS.startGame);
   });
 
+  it('opens a choice from the same start key when a game picks something for the round', () => {
+    const onPress = vi.fn();
+    const action = buildStartGameAction({ onPress, opensDialog: true });
+    expect(action).toMatchObject({
+      key: 'start-game',
+      label: '开始游戏',
+      category: 'host',
+      testID: 'start-game-button',
+      press: { kind: 'open' },
+    });
+    pressRoomKey(action);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('builds the chassis assign action with the fixed vocabulary', () => {
     const action = buildAssignRolesAction({ submit: noop });
     expect(action).toMatchObject({

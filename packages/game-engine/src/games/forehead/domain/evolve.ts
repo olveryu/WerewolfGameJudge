@@ -1,7 +1,4 @@
-/**
- * Applies Forehead domain events; every reset clears all game-owned state. Every event moves the
- * phase revision except a seat's marks, which change nothing anyone else acts on.
- */
+/** Applies Forehead domain events; every reset clears all game-owned state. */
 
 import type { RoomHumanSeat } from '../../../platform/room/roster';
 import {
@@ -11,6 +8,7 @@ import {
 } from '../../../platform/room/seating';
 import type { ForeheadMatch, ForeheadPlayer, ForeheadState } from '../state/types';
 import type { ForeheadEvent } from './decision';
+import { beginForeheadTurn } from './turn';
 
 function requireMatch(state: ForeheadState, event: ForeheadEvent): ForeheadMatch {
   if (state.phase.kind !== 'playing') {
@@ -66,67 +64,57 @@ export function evolveForeheadState(state: ForeheadState, event: ForeheadEvent):
         phase: { kind: 'playing', match: event.match },
         xpSettled: false,
       };
-    case 'forehead.turn.askSettled': {
-      const match = requireMatch(state, event);
-      return withMatch(bumped, {
-        ...(event.asked
-          ? updatePlayer(match, event.seat, (player) => ({
-              ...player,
-              askCount: player.askCount + 1,
-            }))
-          : match),
-        step: 'guess',
-      });
-    }
     case 'forehead.card.missed':
       return withMatch(
         bumped,
         updatePlayer(requireMatch(state, event), event.seat, (player) => ({
           ...player,
           wrongIds: [...player.wrongIds, event.cardId],
-          excludedIds: player.excludedIds.filter((cardId) => cardId !== event.cardId),
         })),
       );
     case 'forehead.card.solved': {
       const match = requireMatch(state, event);
       return withMatch(
         bumped,
-        updatePlayer(match, event.seat, (player) => ({
-          ...player,
-          solvedLap: match.lap,
-          excludedIds: player.excludedIds.filter((cardId) => cardId !== player.answerId),
-        })),
+        updatePlayer(match, event.seat, (player) => ({ ...player, solvedLap: match.lap })),
       );
     }
-    case 'forehead.marks.changed':
+    case 'forehead.player.surrendered':
       return withMatch(
-        state,
+        bumped,
         updatePlayer(requireMatch(state, event), event.seat, (player) => ({
           ...player,
-          excludedIds: event.excludedIds,
+          hasSurrendered: true,
         })),
       );
     case 'forehead.player.removed': {
-      const match = requireMatch(state, event);
       const previous = state.roster[event.seat];
       if (previous == null) throw new Error(`[FAIL-FAST] Forehead seat ${event.seat} is empty`);
-      return withMatch(
-        {
-          ...bumped,
-          roster: applyRosterChanges(state.roster, [{ seat: event.seat, previous, next: null }]),
-        },
-        updatePlayer(match, event.seat, (player) => ({ ...player, isRemoved: true })),
-      );
+      const cleared = {
+        ...bumped,
+        roster: applyRosterChanges(state.roster, [{ seat: event.seat, previous, next: null }]),
+      };
+      return state.phase.kind === 'playing'
+        ? withMatch(
+            cleared,
+            updatePlayer(state.phase.match, event.seat, (player) => ({
+              ...player,
+              isRemoved: true,
+            })),
+          )
+        : cleared;
     }
     case 'forehead.turn.advanced': {
       const match = requireMatch(state, event);
-      return withMatch(bumped, {
-        ...match,
-        cursor: event.cursor,
-        lap: event.lap,
-        turnSequence: match.turnSequence + 1,
-        step: 'ask',
-      });
+      return withMatch(
+        bumped,
+        beginForeheadTurn({
+          ...match,
+          cursor: event.cursor,
+          lap: event.lap,
+          turnSequence: match.turnSequence + 1,
+        }),
+      );
     }
     case 'forehead.game.ended':
       return { ...bumped, phase: { kind: 'ended', result: event.result }, xpSettled: true };

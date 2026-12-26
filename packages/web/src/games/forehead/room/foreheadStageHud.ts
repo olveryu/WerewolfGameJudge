@@ -1,7 +1,4 @@
-/**
- * The stage HUD's model: the lap, whose turn it is and the roster; below them the acting seat's own
- * counts and how many have solved.
- */
+/** The stage HUD's model: the lap, whose turn it is, the roster, and the acting seat's own counts. */
 
 import type { RoomStageChip, RoomStageHudModel } from '@/features/room/model/RoomStage';
 
@@ -54,17 +51,6 @@ function buildOwnChips(stage: ForeheadStageModel, marks: ForeheadMarks | null): 
   ];
 }
 
-/** How many have solved, on the bar at all times: nobody has to open the roster to notice. */
-function buildSolvedChip({ board }: ForeheadStageModel): RoomStageChip {
-  const solved = board.seats.filter((entry) => entry.status === 'solved').length;
-  return {
-    key: 'solved',
-    label: `已猜中 ${solved}/${board.seats.length}`,
-    detail: null,
-    tone: solved === 0 ? 'neutral' : 'accent',
-  };
-}
-
 /** @param seatedCount Players in seats now; the roster sheet lists exactly those. */
 export function buildForeheadStageHud(
   stage: ForeheadStageModel,
@@ -77,7 +63,7 @@ export function buildForeheadStageHud(
       { key: 'lap', label: `第 ${stage.board.lap} 圈`, detail: null, tone: 'neutral' },
       buildTurnChip(stage),
     ],
-    secondaryChips: [...buildOwnChips(stage, marks), buildSolvedChip(stage)],
+    secondaryChips: buildOwnChips(stage, marks),
     timer: null,
     roster: {
       chipLabel: `名单 ${seatedCount}`,

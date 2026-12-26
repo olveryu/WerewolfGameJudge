@@ -26,8 +26,6 @@ export interface MatchResult {
   readonly role?: (id: string) => string;
   /** The role's portrait, for a game whose roles have art: a history card's anchor. */
   readonly portrait?: (id: string) => RolePortraitImage;
-  /** Its portraits are whole pictures, not cut-out figures: a history card shows one edge to edge. */
-  readonly portraitIsPicture?: true;
   readonly teams?: Readonly<Record<string, MatchTeam>>;
   readonly metrics?: Readonly<Record<string, string>>;
   readonly showScore?: true;

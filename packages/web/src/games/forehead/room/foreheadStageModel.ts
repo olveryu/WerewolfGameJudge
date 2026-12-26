@@ -48,12 +48,8 @@ export function getForeheadBoardSeat(board: ForeheadBoard, seat: number): Forehe
   return entry;
 }
 
-/** 「3 号小林」; a test seat's own name already has the number. */
-export function nameForeheadSeat({
-  seat,
-  displayName,
-  isBot,
-}: Pick<ForeheadBoardSeat, 'seat' | 'displayName' | 'isBot'>): string {
+/** 「3 号小林」 */
+export function nameForeheadSeat({ seat, displayName, isBot }: ForeheadBoardSeat): string {
   return isBot ? displayName : `${seat + 1} 号${displayName}`;
 }
 
@@ -64,6 +60,8 @@ export function describeForeheadProgress(board: ForeheadBoard, entry: ForeheadBo
       return entry.seat === board.currentSeat ? '行动中' : '等待';
     case 'solved':
       return entry.isRemoved ? '已猜中 · 已退出' : '已猜中';
+    case 'surrendered':
+      return '已认输';
     case 'exited':
       return '已退出';
   }
