@@ -11,7 +11,7 @@
 
 ## Development
 
-开发、测试与检查命令只维护一份，见根 [`AGENTS.md` 的 Commands 表](AGENTS.md#commands)；本地起服务用其中的 `pnpm run dev`（Worker + Vite）。全量 `pnpm run quality` 与 E2E 在 CI 跑，本地只跑改动范围对应的检查。
+开发、测试与检查命令见根 [`AGENTS.md` 的 Commands 表](AGENTS.md#commands)。本地用 `pnpm run dev`（Worker + Vite），按改动范围选测并检查脚本和源码。PR 与 main 的 `ci-gate` 汇总[静态检查](.github/workflows/ci-static.yml)和[测试分片](.github/workflows/ci-tests.yml)，不调用本地聚合命令。
 
 ## Commit Convention
 

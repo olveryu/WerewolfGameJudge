@@ -11,15 +11,18 @@ const head = { object: { sha } };
 
 it('detects net tree changes and releases anywhere since the successful upload', () => {
   const readGit =
-    (tree, subjects) =>
+    (tree, version) =>
     (...args) => {
       if (args[0] === 'rev-parse') return args[1] === `${previous}:miniapp` ? 'old' : tree;
-      expect(args).toEqual(['log', '--format=%s', `${previous}..${sha}`]);
-      return subjects;
+      expect(args[0]).toBe('show');
+      return JSON.stringify({
+        version: args[1] === `${previous}:package.json` ? '1.0.0' : version,
+      });
     };
-  expect(needsUpload(previous, sha, readGit('new', 'docs'))).toBe(true);
-  expect(needsUpload(previous, sha, readGit('old', 'docs\nrelease: v1.2.3\nfix'))).toBe(true);
-  expect(needsUpload(previous, sha, readGit('old', 'docs\nfix: release: notes'))).toBe(false);
+  expect(needsUpload(previous, sha, readGit('new', '1.0.0'))).toBe(true);
+  expect(needsUpload(previous, sha, readGit('old', '1.2.0'))).toBe(true);
+  expect(needsUpload(previous, sha, readGit('old', '1.0.0'))).toBe(false);
+  expect(() => needsUpload(previous, sha, readGit('old', undefined))).toThrow(/Missing version/);
 });
 
 function uploadHarness(state, current = head) {

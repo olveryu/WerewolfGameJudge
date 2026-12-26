@@ -4,6 +4,21 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    typescript:
+      specifier: ~6.0.3
+      version: 6.0.3
+    vitest:
+      specifier: ~4.1.10
+      version: 4.1.10
+    wrangler:
+      specifier: ^4.160.1
+      version: 4.160.1
+    zod:
+      specifier: ^4.6.7
+      version: 4.6.7
+
 patchedDependencies:
   '@zag-js/drawer@1.47.0':
     hash: 0c1bd15987f42167287240a425b2bda0e58a10d22e91996955b23b1dbf51c08a
@@ -61,9 +76,6 @@ importers:
       eslint-plugin-testing-library:
         specifier: ^7.16.2
         version: 7.16.2(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
-      glob:
-        specifier: ^13.0.6
-        version: 13.0.6
       globals:
         specifier: ^17.14.0
         version: 17.14.0
@@ -104,7 +116,7 @@ importers:
         specifier: ^2.11.11
         version: 2.11.11
       typescript:
-        specifier: ~6.0.3
+        specifier: 'catalog:'
         version: 6.0.3
       typescript-eslint:
         specifier: ^8.72.2
@@ -113,16 +125,16 @@ importers:
         specifier: ^24.0.0
         version: 24.0.0(@svgr/core@8.1.0(typescript@6.0.3))(esbuild@0.28.2)(rolldown@1.2.19)(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1))
       vitest:
-        specifier: ~4.1.10
+        specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@25.9.1)(jsdom@31.0.0)(msw@3.0.6(@types/node@25.9.1)(typescript@6.0.3)(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1))
       wrangler:
-        specifier: ^4.160.1
+        specifier: 'catalog:'
         version: 4.160.1(@types/node@25.9.1)
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
       zod:
-        specifier: ^4.6.7
+        specifier: 'catalog:'
         version: 4.6.7
 
   packages/api-worker:
@@ -155,7 +167,7 @@ importers:
         specifier: ^7.0.0
         version: 7.0.0
       zod:
-        specifier: ^4.6.7
+        specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
       '@cloudflare/vitest-plugin':
@@ -168,20 +180,20 @@ importers:
         specifier: ^6.0.5
         version: 6.0.5
       vitest:
-        specifier: ~4.1.10
+        specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@25.9.1)(jsdom@31.0.0)(msw@3.0.6(@types/node@25.9.1)(typescript@6.0.3)(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1))
       wrangler:
-        specifier: ^4.160.1
+        specifier: 'catalog:'
         version: 4.160.1(@types/node@25.9.1)
 
   packages/game-engine:
     dependencies:
       zod:
-        specifier: ^4.6.7
+        specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
       vitest:
-        specifier: ~4.1.10
+        specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@25.9.1)(jsdom@31.0.0)(msw@3.0.6(@types/node@25.9.1)(typescript@6.0.3)(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1))
 
   packages/web:
@@ -226,7 +238,7 @@ importers:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zod:
-        specifier: ^4.6.7
+        specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
       '@csstools/selector-specificity':
@@ -296,7 +308,7 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@25.9.1)
       typescript:
-        specifier: ~6.0.3
+        specifier: 'catalog:'
         version: 6.0.3
       unplugin-icons:
         specifier: ^24.0.0
@@ -305,7 +317,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1)
       vitest:
-        specifier: ~4.1.10
+        specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@25.9.1)(jsdom@31.0.0)(msw@3.0.6(@types/node@25.9.1)(typescript@6.0.3)(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1)))(vite@8.3.8(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.108.1)(terser@5.48.0)(yaml@2.9.1))
 
 packages:
@@ -5215,10 +5227,6 @@ packages:
     resolution: {integrity: sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==}
     engines: {node: '>=10.13.0'}
 
-  glob@13.0.6:
-    resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
-    engines: {node: 18 || 20 || >=22}
-
   glob@14.0.9:
     resolution: {integrity: sha512-b/6Wnp44YaDWEjgsUduPeOq2X/1/ZvhRpSOwKI5+QpCtLKGpCydMXuQDcmiqFOVosTOoI+g7vXwZrmpz9bU9Lw==}
     engines: {node: 18 || 20 || >=22}
@@ -6581,10 +6589,6 @@ packages:
 
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
-
-  path-scurry@2.0.2:
-    resolution: {integrity: sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==}
-    engines: {node: 18 || 20 || >=22}
 
   path-scurry@3.0.3:
     resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
@@ -14027,12 +14031,6 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  glob@13.0.6:
-    dependencies:
-      minimatch: 10.2.5
-      minipass: 7.1.3
-      path-scurry: 2.0.2
-
   glob@14.0.9:
     dependencies:
       minimatch: 11.0.19
@@ -15614,11 +15612,6 @@ snapshots:
   path-key@3.1.1: {}
 
   path-parse@1.0.7: {}
-
-  path-scurry@2.0.2:
-    dependencies:
-      lru-cache: 11.5.3
-      minipass: 7.1.3
 
   path-scurry@3.0.3:
     dependencies:

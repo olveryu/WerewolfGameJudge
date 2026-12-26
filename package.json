@@ -8,7 +8,6 @@
     "test:integration": "ROOT_TEST_GROUP=integration vitest run --config vitest.partition.config.ts --no-file-parallelism",
     "preflight": "node scripts/preflight.mjs",
     "preflight:static": "tsc --noEmit && pnpm run knip && pnpm run lint:css",
-    "test:all": "pnpm -r --include-workspace-root run test",
     "e2e": "playwright test --reporter=list",
     "e2e:core": "pnpm exec playwright test --workers=1 --reporter=line --trace=on --max-failures=1",
     "types:pages": "wrangler types functions/types.d.ts --config wrangler.jsonc --env-file env/pages-types.env --env-interface PagesBindings --strict-vars=false",
@@ -28,13 +27,10 @@
     "e2e:visual": "node scripts/e2e-visual.mjs",
     "e2e:visual:update": "node scripts/e2e-visual.mjs --update",
     "dev": "node scripts/setup-local-dev.mjs && node scripts/dev.mjs",
-    "release": "bash scripts/release.sh",
     "new-game": "node scripts/new-game.mjs",
     "catalogue:check": "node scripts/catalogues.mjs check",
     "catalogue:update": "node scripts/catalogues.mjs update",
     "validate:agents": "node scripts/validate-agent-files.mjs",
-    "badges:generate": "node scripts/generate-badges.mjs",
-    "badges:validate": "node scripts/generate-badges.mjs --validate-only",
     "prepare": "husky"
   },
   "packageManager": "pnpm@10.32.1",
@@ -56,7 +52,7 @@
     "node": ">=22.18.0"
   },
   "lint-staged": {
-    "*.{ts,tsx}": [
+    "*.{ts,tsx,mjs}": [
       "eslint --fix --max-warnings=0 --no-warn-ignored",
       "prettier --write"
     ],
@@ -84,7 +80,6 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-simple-import-sort": "^13.0.0",
     "eslint-plugin-testing-library": "^7.16.2",
-    "glob": "^13.0.6",
     "globals": "^17.14.0",
     "husky": "^9.1.7",
     "jiti": "^2.7.0",
@@ -98,12 +93,12 @@
     "stylelint-declaration-strict-value": "^1.13.0",
     "stylelint-value-no-unknown-custom-properties": "^6.1.1",
     "turbo": "^2.11.11",
-    "typescript": "~6.0.3",
+    "typescript": "catalog:",
     "typescript-eslint": "^8.72.2",
     "unplugin-icons": "^24.0.0",
-    "vitest": "~4.1.10",
-    "wrangler": "^4.160.1",
+    "vitest": "catalog:",
+    "wrangler": "catalog:",
     "yaml": "^2.9.1",
-    "zod": "^4.6.7"
+    "zod": "catalog:"
   }
 }

@@ -2,6 +2,9 @@ name: Internal · Static Checks
 on:
   workflow_call:
     outputs:
+      release-tag:
+        description: Validated version transition, empty on ordinary changes.
+        value: ${{ jobs.quality.outputs.release-tag }}
       required-passed:
         description: Both static checks must run and succeed.
         value: ${{ jobs.quality.result == 'success' && jobs.lint.result == 'success' }}
@@ -11,8 +14,13 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    outputs:
+      release-tag: ${{ steps.candidate.outputs.tag }}
     steps:
       - uses: actions/checkout@v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v5.0.0
 
@@ -20,6 +28,13 @@ jobs:
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
+
+      - name: Check release scope and announcement
+        id: candidate
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/release.mjs check
 
       - run: pnpm install --frozen-lockfile
 

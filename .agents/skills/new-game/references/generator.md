@@ -10,7 +10,10 @@ implementation in `scripts/lib/new-game/` (`generate.mjs`, `edits.mjs`,
 corepack pnpm new-game <gameId> --feature <key=value> ... [--production]
   [--name <text>] [--icon <ionicon-name>]
   [--tier main|mini] [--xp <n>] [--daily-target <n>]
+  [--word-category <id=name> ...]
 ```
+
+Only `--feature` and `--word-category` repeat. Use decimal non-negative safe integers for rewards. Missing, empty, duplicate singleton or unknown options fail before generation.
 
 Declare all eight features exactly once; there are no implicit defaults:
 

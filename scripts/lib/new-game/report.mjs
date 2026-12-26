@@ -166,7 +166,7 @@ ${rewardsAndStatsStep}
 5. **审 migration**：生成器先在 node:sqlite 里按顺序重放现有全部迁移、按得到的实际 schema 做前置检查，再生成并试跑；它的产物只是起点，不是模板。提交前对照当前 schema 与本游戏需求手工审 \`packages/api-worker/migrations/${migrationName}\`：只插 \`game_types\` 一行（\`sort_order\` 追加在末尾，与 \`GAME_TYPES\` 一致），不插词库行（词库游戏的 \`word_games\`/\`word_categories\` 行在第 7 步随供词迁移落地），不重建任何表；改了这份迁移就同步改 \`contracts/d1MigrationManifest.json\` 里它的 sha256；新增累计表的约束与外键按 [注册清单](.agents/skills/new-game/references/registration-checklist.md) 审。迁移规则见 \`packages/api-worker/AGENTS.md\`。
 6. **e2e 启用需用户批准**：\`e2e/specs/${gameId}.spec.ts.tmpl\` 默认不进 CI。批准后按 \`new-e2e-spec\` skill 改为真实多 context 测试，并将 spec 加入 \`.github/workflows/ci-tests.yml\` 分片矩阵。
 ${wordSupplyStep}
-8. **验证**：运行 skill acceptance commands、generator contract、受影响包测试/typecheck、lint/format 和 \`knip\`。覆盖玩法完成、授权/隐私、确认与音频回执顺序、统计原子性/重试及 profile/settings 的加载、错误、空态、真实数量；注册迁移要在完整迁移链上跑 \`contracts/d1Catalog.contract.test.ts\`（查表与代码逐行相等）并检查外键。完整 quality/E2E 由 CI 执行。每一步记录验证证据，或用户批准的不适用理由。
+8. **验证**：运行 skill acceptance commands、generator contract、受影响包测试/typecheck、lint/format 和 \`knip\`。覆盖玩法完成、授权/隐私、确认与音频回执顺序、统计原子性/重试及 profile/settings 的加载、错误、空态、真实数量；注册迁移要在完整迁移链上跑 \`contracts/d1Catalog.contract.test.ts\`（查表与代码逐行相等）并检查外键。完整测试和 E2E 由 CI 分片执行，以 \`ci-gate\` 为准。每一步记录验证证据，或用户批准的不适用理由。
 9. **上线${production ? '（已同步目录名单）' : '（翻生产）'}**：${
     production
       ? '`--production` 已将 registry `isProduction` 设为 true，并更新 `homeProductionFilter.contract.test.ts` 中的 `PRODUCTION_GAME_TYPES`；这不等于部署或玩法验收。先完成其他步骤。'

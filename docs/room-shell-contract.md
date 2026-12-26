@@ -522,9 +522,8 @@ Verification has distinct layers:
 4. Consolidate necessary browser acceptance into one representative mobile/desktop pass;
    do not repeat screenshots after each edit. Verify actual dimensions, content and interaction,
    including input vs text rendering where relevant. Unrun visual checks remain unverified.
-5. Run `pnpm run quality` for the repository gate. It does not run browser E2E and does not
-   establish visual equivalence. `sync:agents:check` checks generated instruction drift only,
-   not whether a new game's UI matches this contract.
+5. Run [scoped checks](../AGENTS.md#verify-and-report) locally. PR CI requires functional and
+   visual coverage through `ci-gate`. `pnpm run validate:agents` checks instruction files, not UI equivalence.
 
 When changing a shared contract, inspect all consumers and update the owner, relevant tests
 and this document together. A new game must not copy a control merely to bypass a missing

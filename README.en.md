@@ -212,7 +212,7 @@ The admin console UI mock signs in with the password `local-admin`. Its data com
 fixtures held in browser memory, and writes last only for the current tab; plain `pnpm run dev`
 and production builds never enable the mock API.
 
-Choose local checks for the affected area from [AGENTS.md](AGENTS.md#commands). CI runs the full quality and E2E gates. New games can start from the generator scaffold with `pnpm run new-game`. See the multi-game platform design doc for the registration checklist.
+Choose local checks for the affected area from [AGENTS.md](AGENTS.md#commands). CI runs the full quality and E2E gates. See [release PRs and recovery](docs/DEPLOYMENT.md#release-process). New games can start from the generator scaffold with `pnpm run new-game`. See the multi-game platform design doc for the registration checklist.
 
 ---
 

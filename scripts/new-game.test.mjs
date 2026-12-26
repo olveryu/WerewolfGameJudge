@@ -507,8 +507,20 @@ it('CLI rejects missing feature declarations and generates from explicit feature
         cwd: root,
         encoding: 'utf8',
       }),
-    /Unknown option: --capability/,
+    /Unknown option.*--capability/,
   );
+  for (const args of [
+    ['--name', '--production'],
+    ['--xp', 'bad', '--xp', '1'],
+    ['--xp=1.2'],
+    ['--name='],
+  ]) {
+    assert.throws(
+      () => execFileSync(process.execPath, [cliPath, 'cliprobe', ...args], { cwd: root }),
+      /--(name|xp)/,
+    );
+    assert.equal(fs.existsSync(path.join(root, 'packages/game-engine/src/games/cliprobe')), false);
+  }
 
   const features = featureProfile({ identity: 'private', night: 'narrated' });
   const featureArguments = FEATURE_KEYS.flatMap((key) => ['--feature', `${key}=${features[key]}`]);

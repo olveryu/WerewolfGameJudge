@@ -519,7 +519,7 @@ Codec 必须用 `z.strictObject` 精确验证，不变量示例：`roles` 覆盖
 
 **不允许修改**（§10.1 禁止清单）：`GameRoom.ts`、`actionPipeline.ts`、`RoomShell.tsx`、Shared room controllers、`HomeScreen.tsx`、`AppNavigator.tsx`、`GameHostRoutes.tsx`、已有游戏 module。如需动其中之一，必须先证明缺失的是多游戏共用能力，且不得加按游戏名判断的条件分支。
 
-### §10.2 Contract test 硬门槛（`pnpm run quality` 前置）
+### §10.2 Contract test 硬门槛（CI 必需）
 
 - `architecture.contract.test.ts`：
   - `src/games/` 下的具体目录必须等于 `GAME_TYPES` 排序后——加 `'avalon'` 就必须建 `src/games/avalon/`。
@@ -641,7 +641,7 @@ Codec 必须用 `z.strictObject` 精确验证，不变量示例：`roles` 覆盖
 
 ### Phase 5：上线
 
-- `pnpm run quality` 全绿；更新隐私说明（明确 UI 级私密含义）；运维指标与告警。
+- CI 的 `ci-gate` 全绿；更新隐私说明（明确 UI 级私密含义）；运维指标与告警。
 - 设计定稿进仓库 `docs/avalon-game-design.md`（SKILL.md Phase 1c 要求；当前 `~/workspace/avalon-game-design.md` 为工作稿，定稿时搬迁）。
 - 最后才在生产 catalog 暴露入口，避免合入半成品游戏。
 
@@ -659,7 +659,7 @@ Codec 必须用 `z.strictObject` 精确验证，不变量示例：`roles` 覆盖
 - 结算时点（D18）：投票/出牌期间不计时；全员完成武装 5 秒揭晓倒计时自动结算（期间可改票/改牌不延长），未完成的座位不会被倒计时自动默认（靠线下催促、房主代打或房主手动结束兜底）。
 - UI 级私密：view model 按 `myRole` 过滤（D6-Q1 已接受抓包可见）。
 - Web、iOS、Android 和 320px Web viewport 均可完成核心流程。
-- `pnpm run quality` 与目标 E2E 全部通过。
+- CI 的 `ci-gate` 与目标 E2E 全部通过。
 
 ## §15 非目标
 

@@ -175,4 +175,4 @@ XP 回算受影响用户的等级，并根据历史 settlement ledger 与确定�
 - 根 `src/growth`、`src/utils` 与旧 package export 必须不存在。
 - RNG 输入、奖池完整性和 selector index 使用 fail-fast tests。
 - 任何结算修改都必须覆盖 effect replay、participant mismatch、并发 effect 和 D1 ledger corruption。
-- 提交前运行 `pnpm run quality`；最终多游戏验收还要运行完整 E2E。
+- 提交前按[根指令](../AGENTS.md#verify-and-report)检查改动范围；CI 执行完整门禁及 E2E。

@@ -231,7 +231,6 @@ fi
   const report = JSON.parse(readFileSync(`${root}/result.json`, 'utf8'));
   expect(report.testResults.map(({ name }) => name.split('/').pop()).sort()).toEqual([
     'consumer.test.mjs',
-    'new-game.test.mjs',
   ]);
 }, 30_000);
 
@@ -255,18 +254,37 @@ test('routes engine sources across projects and adds file-based contracts', () =
   );
 });
 
-test('registration inputs and unknown files take precedence over isolated changes', () => {
-  expect(affectsGenerator(['docs/design.md', 'packages/web/src/routes/admin/Admin.css'])).toBe(
-    false,
-  );
+test('only generator inputs select the generator contract', () => {
+  for (const file of [
+    'docs/design.md',
+    'packages/web/src/routes/admin/Admin.css',
+    'packages/web/src/components/scrollEdge.ts',
+    'scripts/release.mjs',
+    'scripts/dev.mjs',
+    'unknown',
+  ]) {
+    expect(affectsGenerator([file]), file).toBe(false);
+  }
   for (const file of [
     'docs/README.md',
     'docs/catalogues/README.md',
     'packages/web/preview/previewGames.ts',
-    'unknown',
+    'scripts/lib/new-game/templates/game/state.ts',
+    'scripts/new-game.mjs',
+    'packages/api-worker/migrations/0100_change.sql',
+    'contracts/d1MigrationManifest.json',
   ]) {
-    expect(affectsGenerator(['docs/design.md', file])).toBe(true);
+    expect(affectsGenerator(['docs/design.md', file]), file).toBe(true);
   }
+});
+
+test('ordinary web and release edits do not add the generator suite', () => {
+  const suites = relatedSuites(
+    ['packages/web/src/components/scrollEdge.ts', 'scripts/release.mjs'],
+    [],
+  );
+  expect([...suites.get('')]).toEqual(['scripts/release.mjs', 'scripts/release.test.mjs']);
+  expect([...suites.get('web')]).toEqual(['src/components/scrollEdge.ts']);
 });
 
 describe('optional visual diagnostics', { timeout: 30_000 }, () => {

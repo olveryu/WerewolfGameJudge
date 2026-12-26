@@ -605,7 +605,7 @@ UI 组件只接收已按当前用户可见性裁剪的 view model。组件不得
 - 不得在平台文件出现 `if (gameType === 'drawguess')`；新 gameType 只走三处 catalog 注册，平台文件零改动。
 - engine 为纯函数：不得 import Zod（codec 除外）/ React / logger；R2 字节不进入 engine。
 - state codec 必须 `z.strictObject`，拒绝未知字段；normalize 损坏状态 fail-fast。
-- 仓库 contract test 硬门槛（`pnpm run quality` 前置）：新文件禁止字面量样式值（`fontSize: 14` 之类一律走 `@/theme` 的 spacing/typography/borderRadius token）；生产代码禁止普通 `as` 断言（只允许 `as const`），类型收窄用 zod parse。
+- 仓库 contract test 硬门槛（CI 必需）：新文件禁止字面量样式值（`fontSize: 14` 之类一律走 `@/theme` 的 spacing/typography/borderRadius token）；生产代码禁止普通 `as` 断言（只允许 `as const`），类型收窄用 zod parse。
 
 ### 12.2 API Worker
 
@@ -771,7 +771,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 ### Phase 5：上线
 
 - 更新部署脚本、隐私说明、运维指标与告警。
-- 运行 `pnpm run quality` 与完整 E2E。
+- 由 CI 执行完整检查与 E2E。
 - 生产验证 R2 生命周期与私有读取。
 - 最后才在生产 catalog 暴露入口，避免合入半成品游戏。
 
@@ -790,7 +790,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 - 任何客户端都不能通过公开 command 注入 R2 object key、作者座位或答案。
 - 20 人边界在 engine、Worker、客户端与 E2E 均有对应证据。
 - Web、iOS、Android 和 320px Web viewport 均可完成核心流程。
-- `pnpm run quality` 与目标 E2E 全部通过。
+- CI 的 `ci-gate` 与目标 E2E 全部通过。
 
 ## 17. 非目标
 
