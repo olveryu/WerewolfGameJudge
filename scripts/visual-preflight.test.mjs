@@ -191,6 +191,65 @@ if [ -e "$HOME/reject" ]; then exit 1; fi
   expect(git('ls-remote', 'origin', 'main')).toContain(git('rev-parse', 'HEAD'));
 }, 30_000);
 
+test('scoped preflight selects one ESLint path from the whole branch and propagates failure', (t) => {
+  const { git, write, cwd, env, root } = copyRepository(t);
+  write('eslint.config.mjs', 'export default []');
+  write('scripts/lint.test.mjs', '');
+  write('scripts/new-game.test.mjs', '');
+  git('add', '.');
+  git('commit', '-qm', 'baseline');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  write(
+    '../corepack',
+    `#!/bin/sh
+shift
+echo "$*" >> "$HOME/log"
+if [ "$1 $2" = "$REJECT" ]; then exit 1; fi
+`,
+  );
+  function check(reject = '') {
+    write('../log', '');
+    const result = spawnSync(process.execPath, [resolve('scripts/preflight.mjs')], {
+      cwd,
+      env: { ...env, REJECT: reject },
+      encoding: 'utf8',
+    });
+    expect(result.status, result.stderr).toBe(reject ? 1 : 0);
+    const commands = readFileSync(`${root}/log`, 'utf8').trim().split('\n');
+    const lint = commands.filter((command) => /^(run lint|exec eslint)\b/.test(command));
+    if (reject) expect(commands.at(-1)).toBe(lint[0]);
+    return { lint, format: commands.filter((command) => command.startsWith('exec prettier')) };
+  }
+  write('ordinary.ts', 'export const value = 1');
+  git('add', 'ordinary.ts');
+  git('commit', '-qm', 'ordinary change');
+  const incremental = ['exec eslint --no-warn-ignored ./ordinary.ts'];
+  expect(check().lint).toEqual(incremental);
+  expect(check('exec eslint').lint).toEqual(incremental);
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git('rm', '-q', 'eslint.config.mjs');
+  git('commit', '-qm', 'delete config');
+  expect(check()).toEqual({ lint: ['run lint'], format: [] });
+  write('renamed.mjs', 'export default []');
+  git('add', 'renamed.mjs');
+  git('commit', '-qm', 'rename destination');
+  write('ordinary.ts', 'export const value = 2');
+  git('commit', '-qam', 'later source change');
+  expect(check()).toEqual({
+    lint: ['run lint'],
+    format: ['exec prettier --ignore-unknown --check ./ordinary.ts ./renamed.mjs'],
+  });
+  expect(check('run lint').lint).toEqual(['run lint']);
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git('mv', 'renamed.mjs', 'eslint.config.mjs');
+  git('commit', '-qm', 'restore config');
+  expect(check().lint).toEqual(['run lint']);
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  write('eslint.config.mjs', 'export default [{}]');
+  git('commit', '-qam', 'edit config in place');
+  expect(check().lint).toEqual(['run lint']);
+}, 30_000);
+
 test('source edits select importing tests, not unrelated or heavy suites', (t) => {
   const { git, write, cwd, env, root } = copyRepository(t);
   write('scripts/value.mjs', 'export const value = 1');

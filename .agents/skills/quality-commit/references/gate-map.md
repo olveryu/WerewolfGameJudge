@@ -6,6 +6,8 @@ Follow [root commands](../../../../AGENTS.md#commands) for targeted tests, affec
 
 ## Before pushing
 
+Use the whole merge-base-to-HEAD diff, including deleted paths and both sides of renames. A root `eslint.config.mjs` change (or another supported root config extension) can affect untouched files. Preflight then runs `pnpm run lint` once, using the same program groups as CI, **instead of** incremental ESLint. Otherwise lint only surviving changed files. Keep formatting scoped, even on mixed branches. Either lint failure blocks delivery.
+
 Apply [scoped checks](../../../../AGENTS.md#verify-and-report) on the final revision, including after merge or rebase. `pnpm run preflight` requires clean HEAD. It uses Vitest related tests and explicit generator inputs, migrations and tooling contracts. Supply additional ordinary test paths for dynamic or file-based consumers. Real generator copies run separately in CI.
 
 ## Automatically, on commit and push

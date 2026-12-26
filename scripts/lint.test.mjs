@@ -29,6 +29,7 @@ it('forbids direct and destructured randomness without overriding Web property r
     const check = (code) =>
       linter.verify(code, { rules: { 'no-restricted-properties': rule ?? 'off' } });
     const allowed = /\/pack\/|stories\.tsx|__tests__|\.test\.ts/.test(file);
+    expect(check('choose(Math.random);'), file).toHaveLength(allowed ? 0 : 1);
     expect(
       check(`Math . random(); Math['random'](); const { random: pick } = Math;`),
       file,
