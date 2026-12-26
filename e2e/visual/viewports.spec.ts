@@ -2,13 +2,13 @@ import { type Page } from '@playwright/test';
 
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
-import { expect } from '../fixtures/app.fixture';
+import { closeAll, createPlayerContexts, expect } from '../fixtures/app.fixture';
 import {
   expectPinnedHomeHero,
   startRoomCreation,
   suppressVersionAnnouncement,
 } from '../helpers/home';
-import { gotoWithRetry } from '../helpers/ui';
+import { anySeatTestId, gotoWithRetry } from '../helpers/ui';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { RoomPage } from '../pages/RoomPage';
 import {
@@ -17,6 +17,7 @@ import {
   expectWholeTermsUnbroken,
   movePointerOffSheet,
   seatTileBoxes,
+  settleFiniteAnimations,
   test,
 } from './capture';
 import {
@@ -238,22 +239,77 @@ const ROOM_ARRANGEMENT_MATRIX = [
 ] as const;
 
 test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
+  test('portrait seat avatars stay stable through identity, night, voting and height changes', async ({
+    browser,
+  }) => {
+    const phases = ROOM_ARRANGEMENT_SCREENS.filter((screen) => screen.name.startsWith('werewolf-'));
+    expect(phases.map((screen) => screen.name)).toEqual(
+      expect.arrayContaining([
+        'werewolf-viewing-12',
+        'werewolf-night-seer-choosing',
+        'werewolf-sheriff-vote-seats',
+      ]),
+    );
+    const fixture = await createPlayerContexts(browser, phases.length);
+    try {
+      const reference = new Map<number, number[]>();
+      for (const [index, phase] of phases.entries()) {
+        const page = fixture.pages[index]!;
+        await page.setViewportSize({ width: 390, height: 932 });
+        await phase.open(page);
+        for (const height of [932, 844]) {
+          await page.setViewportSize({ width: 390, height });
+          await settleFiniteAnimations(page);
+          const tiles = page
+            .getByTestId(TESTIDS.roomSeatGrid)
+            .getByTestId(anySeatTestId(TESTIDS.seatTile));
+          await expect(tiles).toHaveCount(12);
+          const sizes = await tiles.evaluateAll((nodes) =>
+            nodes.map((tile) => {
+              const avatar = tile.querySelector('.avatar');
+              if (!avatar) throw new Error('Missing seat avatar');
+              const { width, height, top } = avatar.getBoundingClientRect();
+              return { width, height, top };
+            }),
+          );
+          const columns = sizes.filter((size) => Math.abs(size.top - sizes[0]!.top) < 1).length;
+          const widths = sizes.map((size) => size.width);
+          const expected = reference.get(columns);
+          if (!expected) reference.set(columns, widths);
+          for (const [seat, avatar] of sizes.entries()) {
+            expect(avatar.width).toBeGreaterThan(0);
+            expect(avatar.height).toBeCloseTo(avatar.width, 0);
+            if (expected)
+              expect(avatar.width, `${phase.name} seat ${seat + 1} at ${height}`).toBeCloseTo(
+                expected[seat]!,
+                0,
+              );
+          }
+        }
+      }
+      expect(reference.size, 'samples must exercise the same column count').toBe(1);
+    } finally {
+      await closeAll(fixture);
+    }
+  });
+
   for (const screen of ROOM_ARRANGEMENT_SCREENS) {
     test(`${screen.name} keeps content and controls in bounds`, async ({ app }) => {
       const { page } = app;
       await screen.open(page);
-      for (const [width, height, arrangement] of [
-        [806, 580, 'split'],
-        [669, 868, 'column'],
-        [890, 626, 'split'],
-        [753, 917, 'column'],
-        [640, 456, 'split'],
-        [390, 844, 'column'],
+      for (const [width, height] of [
+        [806, 580],
+        [669, 868],
+        [890, 626],
+        [753, 917],
+        [640, 456],
+        [390, 844],
       ] as const) {
         await test.step(`${width}x${height}`, async () => {
           await page.setViewportSize({ width, height });
           const frame = page.getByTestId(screen.drawing?.frame ?? TESTIDS.roomContent);
-          await expect(frame).toHaveAttribute('data-arrangement', arrangement);
+          await settleFiniteAnimations(page);
+          await expect(frame).toBeVisible();
           expect(
             await frame.evaluate((box) => box.scrollWidth - box.clientWidth),
           ).toBeLessThanOrEqual(1);

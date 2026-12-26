@@ -8,6 +8,7 @@ import { TESTIDS } from '../../packages/web/src/testids';
 import type { PlaygroundScene } from '../pages/PlaygroundPage';
 import { expectPageArtDecoded } from '../visual/avatarShapeProbe';
 import { expectWholeTermsUnbroken, settleFiniteAnimations } from '../visual/capture';
+import { probeTargets } from './reachability';
 
 interface Finding {
   rule: string;
@@ -164,8 +165,8 @@ function measureMobile(ids: readonly string[]) {
         }
       }
     }
-    const min = primary ? 44 : 36;
-    if (Math.min(box.width, box.height) < min) {
+    const min = 44;
+    if (!critical && !primary && Math.min(box.width, box.height) < min) {
       const close = controls.some(
         (other) =>
           other.node !== node &&
@@ -176,12 +177,12 @@ function measureMobile(ids: readonly string[]) {
             Math.max(0, other.box.top - box.bottom, box.top - other.box.bottom),
           ) < 8,
       );
-      if (primary || close)
+      if (close)
         warnings.push({
           rule: 'touch-size',
           target,
           actual: `${Math.round(box.width)}×${Math.round(box.height)}`,
-          expected: `${min}×${min}${primary ? '' : ' or 8px gap'}`,
+          expected: `${min}×${min} hit area (verify extended target)`,
         });
     }
     const font = parseFloat(getComputedStyle(node).fontSize);
@@ -196,22 +197,57 @@ export class MobileQuality {
   private readonly warnings = new Map<string, Set<string>>();
   private readonly failures = new Map<string, Set<string>>();
   private readonly samples = new Map<string, Finding>();
+  private readonly defaultActions = new Map<string, string[]>();
 
   async check(page: Page, entry: PlaygroundScene, scale = 100) {
     await expectPageArtDecoded(page, false);
     await settleFiniteAnimations(page);
     await expectWholeTermsUnbroken(page);
-    const result = await page.evaluate(measureMobile, [
+    const ids: string[] = [
       TESTIDS.homeCreateRoomButton,
       TESTIDS.homeEnterRoomButton,
       TESTIDS.storyRelayReady,
       TESTIDS.roomActionZoneConfirm,
       TESTIDS.roomActionZoneCancel,
       TESTIDS.sheriffOpenVoteButton,
-    ]);
+    ];
+    const result = await page.evaluate(measureMobile, ids);
+    const actions = await page.evaluateHandle(
+      (critical) =>
+        [...document.querySelectorAll<HTMLElement>('button:enabled,a[href]')].filter(
+          (node) =>
+            (critical.includes(node.dataset.testid ?? '') ||
+              ['primary', 'stage-primary'].includes(node.dataset.variant ?? '')) &&
+            !node.closest('[inert],[aria-hidden="true"],[aria-disabled="true"]') &&
+            node.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+        ),
+      ids,
+    );
+    const active = await actions.evaluate((nodes) =>
+      nodes.map((node) => node.dataset.testid ?? node.innerText),
+    );
+    const blocked = await actions.evaluate(probeTargets, true);
+    await actions.dispose();
     const viewport = page.viewportSize();
     if (!viewport) throw new Error('Mobile gate requires a fixed viewport');
     const scene = `${entry.link} ${viewport.width}×${viewport.height} ${scale}%`;
+    const key = `${entry.link} ${viewport.width}×${viewport.height}`;
+    if (scale === 100) this.defaultActions.set(key, active);
+    else {
+      const original = this.defaultActions.get(key);
+      if (!original) throw new Error(`Missing default-text sample: ${key}`);
+      for (const action of original) {
+        if (!active.includes(action)) blocked.push(`${action}: missing after enlargement`);
+      }
+    }
+    for (const problem of blocked) {
+      result.failures.push({
+        rule: 'action-reachability',
+        target: problem,
+        actual: problem,
+        expected: 'focusable and unobstructed 44px target',
+      });
+    }
     if (viewport.width === 390 && scale === 100) {
       const { violations } = await new AxeBuilder({ page })
         .withRules(['color-contrast', 'target-size'])
@@ -226,7 +262,13 @@ export class MobileQuality {
           });
         }
     }
-    if (scale > 100) result.warnings.push(...result.failures.splice(0));
+    if (scale > 100) {
+      const advisory = result.failures.filter(({ rule }) =>
+        ['horizontal-overflow', 'dialog-bounds'].includes(rule),
+      );
+      result.warnings.push(...advisory);
+      result.failures = result.failures.filter((issue) => !advisory.includes(issue));
+    }
     for (const [issues, groups] of [
       [result.failures, this.failures],
       [result.warnings, this.warnings],

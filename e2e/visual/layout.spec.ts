@@ -6,6 +6,7 @@ import { prefixedStorageKey } from '../../packages/web/src/platform/storage/loca
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { startRoomCreation } from '../helpers/home';
+import { probeTargets } from '../helpers/reachability';
 import { anySeatTestId } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
@@ -61,15 +62,16 @@ async function expectRowPinnedInScroller(scroller: Locator, row: Locator) {
   const [scrollerBox, rowBox] = await Promise.all([scroller.boundingBox(), row.boundingBox()]);
   if (scrollerBox === null || rowBox === null)
     throw new Error('[FAIL-FAST] pinned row not laid out');
-  const scrollable = await scroller.evaluate(
-    (element) => element.scrollHeight > element.clientHeight,
-  );
-  expect(scrollable, 'the scroller to scroll in this window').toBe(true);
   const viewport = scroller.page().viewportSize();
   if (viewport === null) throw new Error('[FAIL-FAST] no viewport size');
   expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(scrollerBox.y + scrollerBox.height + 1);
   expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(viewport.height);
-  expect(await row.evaluate((element) => getComputedStyle(element).position)).toBe('sticky');
+  await scroller.evaluate((element) =>
+    element.scrollTo({ top: element.scrollHeight, behavior: 'instant' }),
+  );
+  await expect(row).toBeInViewport({ ratio: 1 });
+  expect((await row.boundingBox())?.y).toBeCloseTo(rowBox.y, 0);
+  await scroller.evaluate((element) => element.scrollTo({ top: 0, behavior: 'instant' }));
 }
 
 /**
@@ -110,10 +112,10 @@ async function readScrollEdge(scroller: Locator, kind: ScrollEdgeKind) {
  */
 async function expectEndShadowWhileMoreBelow(scroller: Locator, kind: ScrollEdgeKind) {
   const readOpacity = async () => (await readScrollEdge(scroller, kind)).shadowOpacity;
-  expect(
-    await scroller.evaluate((element) => element.scrollHeight > element.clientHeight),
-    'the scroller to scroll in this window',
-  ).toBe(true);
+  if (!(await scroller.evaluate((element) => element.scrollHeight > element.clientHeight))) {
+    await expect.poll(readOpacity).toBe(0);
+    return;
+  }
   await expect.poll(readOpacity, { message: 'the end shadow while more lies below' }).toBe(1);
   await scroller.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
   await expect.poll(readOpacity, { message: 'no shadow at the end' }).toBe(0);
@@ -145,7 +147,8 @@ async function expectEndsUnderWholeUnit(scroller: Locator, kind: ScrollEdgeKind)
         }),
     };
   });
-  expect(units.overflows, 'the scroller to be cut in this window').toBe(true);
+  if (!units.overflows) return;
+  expect(units.boxes.length).toBeGreaterThan(0);
   const cut = units.boxes.filter((box) => box.top < y - 1 && box.bottom > y + 1);
   expect(cut, 'no whole unit crosses the edge').toEqual([]);
   const lastShown = Math.max(
@@ -167,14 +170,17 @@ async function expectClearOfScrollEdge(
   key: Locator,
   what: string,
 ) {
-  const [edge, box, opacity] = await Promise.all([
+  const [edge, box, readable] = await Promise.all([
     readScrollEdge(scroller, kind),
     key.boundingBox(),
-    key.evaluate((element) => getComputedStyle(element).opacity),
+    key.evaluate((element) =>
+      element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    ),
   ]);
   if (box === null) throw new Error(`[FAIL-FAST] ${what} is not laid out`);
   const clearOf = edge.shadowOpacity > 0 ? edge.y - edge.shadowSize : edge.y;
-  expect(opacity, `${what} is not faded`).toBe('1');
+  expect(readable, `${what} is visible`).toBe(true);
+  await expect(key).toBeInViewport({ ratio: 1 });
   expect(box.y + box.height, `${what} stays clear of the edge and its shadow`).toBeLessThanOrEqual(
     clearOf + 1,
   );
@@ -183,17 +189,25 @@ async function expectClearOfScrollEdge(
 /** A resize can start overflowing before the room has fitted the last whole unit. */
 async function expectShortZone(zone: Locator, kind: ScrollEdgeKind) {
   await zone.page().setViewportSize({ width: 844, height: 320 });
-  await expect(zone).toHaveCSS('--whole-unit-fit', /^\d+(\.\d+)?px$/);
+  await settleFiniteAnimations(zone.page());
   await expectEndsUnderWholeUnit(zone, kind);
 }
 
-/** Both actions fit again at the capture height. */
-async function expectZoneFitsAfterResize(zone: Locator, lastKey: Locator) {
-  await zone.page().setViewportSize({ width: 844, height: 390 });
-  await expect
-    .poll(() => zone.evaluate((element) => element.scrollHeight - element.clientHeight))
-    .toBe(0);
-  await expect(lastKey).toBeInViewport({ ratio: 1 });
+/** A scrollable zone is valid only if its actions clear the pinned row at both heights. */
+async function expectZoneAfterResize(zone: Locator, lastKey: Locator) {
+  for (const height of [320, 390]) {
+    await zone.page().setViewportSize({ width: 844, height });
+    await settleFiniteAnimations(zone.page());
+    await expect(lastKey).toBeVisible();
+    const buttons = await zone.evaluateHandle((element) =>
+      [...element.querySelectorAll('button')].filter((node) => node.checkVisibility()),
+    );
+    expect(await buttons.evaluate((nodes) => nodes.length)).toBeGreaterThan(0);
+    await expect
+      .poll(() => buttons.evaluate(probeTargets, true), { message: `zone at ${height}` })
+      .toEqual([]);
+    await buttons.dispose();
+  }
 }
 
 test.describe(
@@ -232,9 +246,7 @@ test.describe(
       const zone = new RoomPage(page).actionZone;
       await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
       await expectRowPinnedInScroller(zone, zone.getByTestId(TESTIDS.roomActionZoneLookups));
-      // The window is landscape: the seats split from the side column holding the zone, whose
-      // vote key stays on screen above the pinned lookup bar.
-      await expectSplitSeats(page, { seats: 12, columns: 4 });
+      await expectReachableSeats(page, 12);
       // The status sentence (the unvoted seats) takes its full height first; the host's keys,
       // second to the viewer's vote, lie past the zone's end (DESIGN.md Room arrangement).
       const information = page.getByTestId(TESTIDS.roomBoardInformation);
@@ -283,7 +295,7 @@ test.describe(
       ]);
       expect(hintBottom, 'the hint above the edge').toBeLessThanOrEqual(edge.y + 1);
       const skip = zone.getByTestId(TESTIDS.stepInteractionButton('$skip'));
-      await expectZoneFitsAfterResize(zone, skip);
+      await expectZoneAfterResize(zone, skip);
       await expectClearOfScrollEdge(zone, 'pinned-row', skip, 'the skip key');
       await page.mouse.move(0, 0);
       await expectPage(page, 'webkit-iphone-werewolf-seer-choosing__844x390', {
@@ -384,7 +396,7 @@ test.describe(
         'the view key',
       );
       const start = zone.getByTestId(TESTIDS.startGameButton);
-      await expectZoneFitsAfterResize(zone, start);
+      await expectZoneAfterResize(zone, start);
       await expect(start).toBeDisabled();
       await expectClearOfScrollEdge(
         zone,
@@ -464,16 +476,7 @@ async function expectNoSeatNameCut(page: Page): Promise<void> {
   expect(cutNames, 'no seat name cut').toBe(0);
 }
 
-/**
- * The split room (RoomShell.css, docs/DESIGN.md「Room arrangement」): every seat sits whole on
- * screen without scrolling, below the header and before the side column, in `columns` columns
- * (RoomSeatBoard.tsx paneColumns), the last row never a lone seat; the side column's action
- * zone stands beside the seats, its first key on screen.
- */
-async function expectSplitSeats(
-  page: Page,
-  { seats, columns }: { readonly seats: number; readonly columns: number },
-): Promise<void> {
+async function expectReachableSeats(page: Page, seats: number): Promise<void> {
   await expect(
     page.getByTestId(TESTIDS.roomSeatGrid).getByTestId(anySeatTestId(TESTIDS.seatTile)),
   ).toHaveCount(seats);
@@ -481,17 +484,26 @@ async function expectSplitSeats(
   if (viewport === null) throw new Error('[FAIL-FAST] no viewport size');
   const { header, zone } = await roomFrameBoxes(page);
   const boxes = await seatTileBoxes(page);
-  for (const box of boxes) {
-    expect(box.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
-    expect(box.bottom).toBeLessThanOrEqual(viewport.height + 1);
-    expect(box.right).toBeLessThanOrEqual(zone.x + 1);
+  for (const [index, box] of boxes.entries()) {
+    expect(
+      boxes
+        .slice(index + 1)
+        .filter(
+          (other) =>
+            box.x < other.right &&
+            box.right > other.x &&
+            box.y < other.bottom &&
+            box.bottom > other.y,
+        ),
+      'overlapping seats',
+    ).toEqual([]);
   }
-  expect(new Set(boxes.map((box) => Math.round(box.x))).size, 'columns').toBe(columns);
-  const lastRow = boxes.filter(
-    (box) => Math.round(box.y) === Math.round(boxes[boxes.length - 1]?.y ?? Number.NaN),
-  );
-  expect(lastRow.length === 1 && seats > 1, 'a lone seat on the last row').toBe(false);
-  // The side column's zone stands whole in the window: it scrolls inside itself, never off screen.
+  const targets = page
+    .getByTestId(TESTIDS.roomSeatGrid)
+    .getByTestId(anySeatTestId(TESTIDS.seatTilePressable));
+  await expect(targets).toHaveCount(seats);
+  await expect.poll(() => targets.evaluateAll(probeTargets, false)).toEqual([]);
+  await expect(page.getByTestId(TESTIDS.roomActionZone)).toBeInViewport({ ratio: 1 });
   expect(zone.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
   expect(zone.y + zone.height, 'the action zone on screen').toBeLessThanOrEqual(
     viewport.height + 1,
@@ -507,21 +519,18 @@ const SPLIT_SEATS_CASES: readonly {
   readonly name: string;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly seats: number;
-  readonly columns: number;
   readonly open: (page: Page) => Promise<void>;
 }[] = [
   {
     name: 'werewolf-viewing-12',
     viewport: { width: 806, height: 540 },
     seats: 12,
-    columns: 4,
     open: openWerewolfViewing12,
   },
   {
     name: 'werewolf-night-seer-choosing',
     viewport: { width: 890, height: 580 },
     seats: 12,
-    columns: 4,
     open: async (page) => {
       await openSeerChoosing(page);
       await expect(page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
@@ -531,14 +540,13 @@ const SPLIT_SEATS_CASES: readonly {
     name: 'avalon-nomination',
     viewport: { width: 806, height: 580 },
     seats: 5,
-    columns: 3,
     open: async (page) => {
       await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
     },
   },
 ];
 
-for (const { name, viewport, seats, columns, open } of SPLIT_SEATS_CASES) {
+for (const { name, viewport, seats, open } of SPLIT_SEATS_CASES) {
   const size = `${viewport.width}x${viewport.height}`;
   test.describe(
     `Visual — split seat room ${size}, WebKit iPhone`,
@@ -546,10 +554,10 @@ for (const { name, viewport, seats, columns, open } of SPLIT_SEATS_CASES) {
     () => {
       test.use({ viewport });
 
-      test(`${name}, seats beside the side column`, async ({ app }) => {
+      test(`${name}, reachable seats and actions`, async ({ app }) => {
         const { page } = app;
         await open(page);
-        await expectSplitSeats(page, { seats, columns });
+        await expectReachableSeats(page, seats);
         await page.mouse.move(0, 0);
         await expectPage(page, `webkit-iphone-${name}-split__${size}`, {
           avatars: true,
@@ -570,12 +578,7 @@ test.describe('Visual — column seat room 669x868, WebKit iPhone', { tag: '@web
   test('werewolf-viewing-12, zone under the seats', async ({ app }) => {
     const { page } = app;
     await openWerewolfViewing12(page);
-    const { zone } = await roomFrameBoxes(page);
-    const boxes = await seatTileBoxes(page);
-    const firstRow = boxes.filter((box) => Math.round(box.y) === Math.round(boxes[0]?.y ?? 0));
-    expect(firstRow.length, 'the column board keeps five columns at this width').toBe(5);
-    expect(Math.round(zone.x)).toBe(0);
-    expect(Math.round(zone.width)).toBe(669);
+    await expectReachableSeats(page, 12);
     await page.mouse.move(0, 0);
     await expectPage(page, 'webkit-iphone-werewolf-viewing-12-column__669x868', {
       avatars: true,

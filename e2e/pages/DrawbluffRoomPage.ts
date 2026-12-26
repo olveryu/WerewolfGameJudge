@@ -7,6 +7,37 @@ import { RoomPage } from './RoomPage';
 
 /** Actions from a single seated artist's or guesser's screen. */
 export class DrawbluffRoomPage extends RoomPage {
+  /** Verify each named score and the viewer marker, including the separate final champion. */
+  async expectRanking(
+    scores: readonly { seat: number; name: string; delta: number; total: number }[],
+    viewer: number,
+    final: boolean,
+  ) {
+    const root = final ? this.page.getByTestId(TESTIDS.drawbluffEnded) : this.reveal;
+    const rows = root.getByTestId(TESTIDS.roomRankingRow);
+    await expect(rows).toHaveCount(scores.length - Number(final));
+    for (const [index, score] of scores.entries()) {
+      const champion = final && index === 0;
+      const row = champion
+        ? root.getByTestId(TESTIDS.roomRankingChampion)
+        : rows.nth(index - Number(final));
+      await expect(row).toContainText(score.name);
+      if (!champion) {
+        if (viewer === score.seat) await expect(row).toHaveAttribute('aria-current', 'true');
+        else await expect(row).not.toHaveAttribute('aria-current', 'true');
+      }
+      if (final) {
+        const points = score.total.toLocaleString('zh-CN');
+        await expect(row).toContainText(new RegExp(`(?:^|[^\\d,])${points}\\s*分(?:$|[^\\d])`));
+      } else {
+        const number = (value: number) => `(?:${value}|${value.toLocaleString('zh-CN')})`;
+        await expect(row).toContainText(
+          new RegExp(`本张\\s*\\+${number(score.delta)}\\s*总分\\s*${number(score.total)}\\s*$`),
+        );
+      }
+    }
+  }
+
   get answerTask() {
     return this.page.getByTestId(TESTIDS.drawbluffAnswerTask);
   }

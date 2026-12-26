@@ -350,13 +350,26 @@ jobs:
     # appends the same digest to the job step summary. On push-to-main runs
     # there is no PR, so the digest goes to the step summary only. Fork PRs
     # also use summary-only mode because their token is read-only. Runs even
-    # when e2e failed; skipped when e2e itself was skipped or the whole run was
-    # cancelled (a superseded run must not post a misleading digest).
-    if: ${{ !cancelled() && needs.e2e.result != 'skipped' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+    # when a dependency blocked test execution; never post a superseded run.
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
     # Waits for the unit-test jobs as well as e2e: their result artifacts
     # must exist before the downloads below run, or unit failures would be
     # recorded only when the test jobs happened to finish first.
-    needs: [e2e, test-root, test-web, test-api-worker]
+    needs:
+      [
+        e2e,
+        test-root,
+        test-web,
+        test-api-worker,
+        e2e-visual,
+        build-web,
+        links,
+        actions-lock,
+        catalogues,
+      ]
+    env:
+      CI_TEST_JOBS: ${{ toJSON(needs) }}
+      CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     permissions:
       contents: read
       pull-requests: write

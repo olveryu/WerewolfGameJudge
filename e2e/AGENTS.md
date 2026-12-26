@@ -58,6 +58,11 @@ with status 143 on that signal. Check port release after shutdown, not a zero ex
 
 ## Investigate a failure
 
+Start with the same-head failure digest and run summary. Check build, functional,
+render/geometry, complete candidate and comparison separately. Categories are triage
+hints; a missing result is not a pass. Successful shards list byte changes only,
+not a pixel verdict or an approvable candidate. Inspect the named artifact and attempt.
+
 Read the failure bundle or PR digest, then the trace, then CI logs for infrastructure failures. Separate regressions, intentional behavior changes, flakes and failures outside tests.
 Preserve per-shard bundles and blob reports on every attempt. Keep attempt-specific artifact names and paths; use `scripts/lib/latestAttempt.mjs` per file and flag older evidence.
 Keep failed and flaky tests distinct. Maintain one same-repository PR digest, summary only for forks, no mentions or issue changes.

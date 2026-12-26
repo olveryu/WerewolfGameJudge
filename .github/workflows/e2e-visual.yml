@@ -10,6 +10,17 @@ run-name: E2E · ${{ inputs.update && 'Update baselines' || 'Compare screenshots
 
 on:
   workflow_call:
+    outputs:
+      build:
+        value: ${{ jobs.build-visual.result }}
+      render:
+        value: ${{ jobs.visual.result }}
+      candidate:
+        value: ${{ jobs.baselines.outputs.candidate }}
+      comparison:
+        value: ${{ jobs.baselines.outputs.comparison }}
+      differences:
+        value: ${{ jobs.baselines.outputs.differences }}
     inputs:
       update:
         type: boolean
@@ -79,6 +90,10 @@ jobs:
 
   baselines:
     needs: visual
+    outputs:
+      candidate: ${{ steps.publish.outcome }}
+      comparison: ${{ steps.compare.outcome }}
+      differences: ${{ steps.review.outputs.differences }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -109,6 +124,7 @@ jobs:
             fi
           done
       - uses: actions/upload-artifact@v7.0.2
+        id: publish
         with:
           name: visual-baselines
           path: baselines/
@@ -123,8 +139,11 @@ jobs:
         if: ${{ !inputs.update }}
         run: node scripts/playwright-image.mjs -- test --config=e2e/visual-comparison/playwright.config.ts
       - name: Summarize changed regions
+        id: review
         if: failure() && steps.compare.outcome == 'failure'
-        run: cat test-results-visual/*/review.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          cat test-results-visual/*/review.md >> "$GITHUB_STEP_SUMMARY"
+          echo "differences=$(grep -c '^- ' test-results-visual/*/review.md)" >> "$GITHUB_OUTPUT"
       - name: Upload expected, actual, diff and grouped review
         if: failure() && steps.compare.outcome == 'failure'
         uses: actions/upload-artifact@v7.0.2

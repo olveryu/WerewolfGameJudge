@@ -3,12 +3,38 @@ import { expect } from '../fixtures/app.fixture';
 import { test } from '../fixtures/playground.fixture';
 import { PLAYGROUND_SWEEP_MS } from '../helpers/budgets';
 import { MobileQuality } from '../helpers/mobileQuality';
+import { probeTargets } from '../helpers/reachability';
 import { PlaygroundPage, type PlaygroundScene } from '../pages/PlaygroundPage';
 
 test.describe.configure({ mode: 'default' });
 test.use({ viewport: { width: 1440, height: 1080 }, hasTouch: true, isMobile: true });
 
 const weekly = process.env.E2E_BUNDLE_SHARD === 'mobile-weekly';
+
+test('extended targets work in a scroll pane but not behind a neighbour or a clip', async ({
+  page,
+}) => {
+  const id = TESTIDS.roomActionZoneConfirm;
+  await page.setContent(`<style>
+    main { height:100px; overflow:auto; padding:12px }
+    button { display:block; position:relative; width:32px; height:32px; margin:150px 12px 12px }
+    button::before { content:""; position:absolute; inset:-10px }
+    aside { position:absolute; left:69px; top:0; width:8px; height:140px }
+  </style><main><button data-testid="${id}">OK</button></main><aside hidden></aside>`);
+  const key = page.getByTestId(id);
+  expect(await key.evaluateAll(probeTargets, true)).toEqual([]);
+  await page.evaluate(() => document.querySelector('aside')?.removeAttribute('hidden'));
+  expect(await key.evaluateAll(probeTargets, true)).toContain(`${id}: blocked at 21,0`);
+  await page.evaluate(() => document.querySelector('main')?.setAttribute('style', 'overflow:clip'));
+  expect(await key.evaluateAll(probeTargets, true)).toContain(`${id}: blocked at 0,0`);
+  await key.evaluate((button) => button.setAttribute('tabindex', '-1'));
+  expect(await key.evaluateAll(probeTargets, true)).toContain(`${id}: focus`);
+  await page.setContent(
+    `<button data-testid="${id}" style="margin-top:150vh;width:60px;height:60px">OK</button>`,
+  );
+  expect(await key.evaluateAll(probeTargets, true)).toEqual([]);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
 
 /** Reuse the dedicated gallery captures, whose camera and focus differ from a direct link. */
 function galleryBaseline({ group, scene }: PlaygroundScene) {
@@ -83,7 +109,7 @@ test.describe('Mobile catalogue', () => {
                 body: await page.screenshot(),
               });
           }
-          if (weekly) {
+          {
             await page.setViewportSize({ width: 390, height: 844 });
             await page.evaluate(() =>
               document.documentElement.style.setProperty('--preview-scale', '200%'),
@@ -136,6 +162,41 @@ if (weekly) {
     });
   });
 }
+
+test('rotation preserves the selected seat and keyboard and touch access', async ({
+  openScene,
+  playground,
+}) => {
+  await openScene(async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await new PlaygroundPage(page, playground).openScene({
+      group: 'werewolf',
+      scene: 'witch',
+      label: '女巫',
+      room: true,
+      link: '/preview/?game=werewolf&phase=witch&viewer=player_9&page=room&embedded=1',
+    });
+    const seat = page.getByTestId(TESTIDS.seatTilePressable(2));
+    const cancel = page.getByTestId(TESTIDS.roomActionZoneCancel);
+    const confirm = page.getByTestId(TESTIDS.roomActionZoneConfirm);
+    await seat.tap();
+    for (const viewport of [
+      { width: 844, height: 390 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(seat).toHaveAttribute('aria-pressed', 'true');
+      await cancel.focus();
+      await page.keyboard.press('Tab');
+      await expect(confirm).toBeFocused();
+      await expect(confirm).toBeInViewport({ ratio: 1 });
+      await expect(confirm).toHaveCSS('outline-style', /^(?!none$).+/);
+      await confirm.tap({ trial: true });
+    }
+    await cancel.tap();
+    await expect(seat).toHaveAttribute('aria-pressed', 'false');
+  });
+});
 
 test('a witch owns her seat confirmation across viewer switches and can cancel or commit', async ({
   openScene,

@@ -16,7 +16,7 @@ Distinguish files to check from files authorized for edits or staging. Preserve 
 
 Use [root commands](../../../AGENTS.md#commands) and the [gate map](references/gate-map.md). For delivery run targeted tests, affected typechecks/builds and changed-file checks. Include Worker, web or engine checks where root TypeScript does not reach.
 
-For visible changes (including copy and tokens), follow the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Include reviewed baselines and before/after evidence in the same PR.
+For visible changes (including copy and tokens), apply [push readiness](../ui-design/SKILL.md#push-readiness) and the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Include reviewed baselines and before/after evidence in the same PR.
 
 ## 3. Resolve failures within scope
 
