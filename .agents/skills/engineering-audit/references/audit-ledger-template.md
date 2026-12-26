@@ -42,7 +42,7 @@ node check-ledger.mjs LEDGER --before-merge CODE HEAD
 node check-ledger.mjs LEDGER --close CODE
 ```
 
-The first command checks recorded structure and sequencing, not readiness. Assessment closure permits the next direction, not remediation closure or merge. Use `--before-merge` on active implementation and `--close` for delivery. Exit code 1 means blocked. Fix the missing evidence, never fill it with placeholders. The checker cannot verify omitted history, judgment quality, a live PR, or reviewer independence.
+The first command checks recorded structure and sequencing, not readiness. The checker cannot read a hold in the header or verify authorization, omitted history, judgment quality, a live PR or reviewer independence. Check these before advancing. Follow [read-only closure](../SKILL.md#close-a-read-only-assessment) for assessment only, `--before-merge` for active implementation and `--close` for delivery. Exit code 1 means blocked. Fix the missing evidence, never fill it with placeholders.
 
 ## Direction history
 

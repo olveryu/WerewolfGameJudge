@@ -18,10 +18,11 @@ description: Start or resume a staged engineering and architecture audit with ma
 ## Start or resume
 
 1. Read the applicable project instructions and locate the project's existing Markdown ledger. Prefer the path supplied by the user or the current session's files; check for a matching `*-audit.md` and confirm the repository identity. If resuming and the ledger is missing or ambiguous, ask for its location. Never silently restart. For a new audit agree on scope and use the [ledger template](references/audit-ledger-template.md).
-2. Read the current hold, last delivered revision, open work, and **all** incoming IDs for this direction. Check live branch, PR, CI and active chat state. Resolve contradictions before advancing. Do not duplicate an active implementation or restart a paused one.
+2. Read the current hold, last delivered revision, open work, and **all** incoming IDs for this direction. Reconcile the latest user instructions with the actual worktree, branch, PR, CI and active chat state. Resolve contradictions before advancing. A handoff, successful check or older permission cannot release a hold.
 3. Confirm the mandate: read-only vs implementation, model and isolation requirements, budget, product boundaries, and separate permissions for commits, pushes, PRs and merges. The skill grants none. Respect existing authorization within its scope. Stop at any missing permission, unavailable required capability or explicit hold.
-4. Work one direction at a time. For authorized side work use [coordination and handoffs](../parallel-orchestration/SKILL.md) within that direction only. Keep the audit ledger and required main-chat reports; a completion notice replaces neither. The main chat reads the current implementation, contracts, tests and relevant design itself. Start from the verified previous merge, not a stale checkout. Recheck this after compaction or a handoff.
-5. Run the ledger checker as described in the [ledger template](references/audit-ledger-template.md). On first use, plan phase checkpoints after related directions and at campaign end. They are not additional directions.
+4. Work one direction at a time. Start a new delivery from the verified previous merge. To resume a milestone, verify the last agreed revision and any uncommitted changes before continuing in the same worktree. Recheck after compaction or handoff. Do not duplicate ongoing work.
+5. For authorized side work use [coordination and handoffs](../parallel-orchestration/SKILL.md) within that direction only. A side assessment hands off evidence and limits, not acceptance. The main chat reads the current implementation, contracts, tests and relevant design itself.
+6. Run the ledger checker as described in the [ledger template](references/audit-ledger-template.md). On first use, plan phase checkpoints after related directions and at campaign end. They are not additional directions.
 
 For a direction involving UI, [calibrate the review](../ui-design/SKILL.md#calibrate-the-review) against the current checkout before assessing or reusing visual evidence, including after a handoff. This does not request new captures.
 
@@ -32,16 +33,19 @@ For a direction involving UI, [calibrate the review](../ui-design/SKILL.md#calib
 - Define intended outcomes and non-goals before coding. Name the measurable behavior or design boundary that would justify the change and what would disprove the hypothesis. Do not inflate scope to improve a rating.
 - Classify the actual change, not its size. Treat core architecture, concurrency, transactions, persistent data, migrations, rules and settlement as **high risk**. Escalate uncertainty. Record baseline → target → verification, preserved behavior, rollback feasibility and a stop condition. Reclassify if scope changes.
 - Record the marginal cost and expected benefit of further work. Never defer a blocker to improve the score.
-- Publish the **full initial assessment in a main-chat final response** before handing off implementation. Never substitute progress commentary, a side chat, a link, or a table of contents. Verify the actual assessment content and record its location; a missing assessment must be published, not backdated.
+- Publish the **full initial assessment in a main-chat final response** before implementation. Never substitute progress commentary, a side chat, a link, or a table of contents. Verify the actual assessment content and record its location; a missing assessment must be published, not backdated. Publication does not authorize implementation. Check the user's mandate separately.
 
 ## Close a read-only assessment
 
-Only when the mandate is assessment without implementation, publish the verdict, evidence, limitations and follow-up owners. Record `assessed` and run `--close-assessment CODE` per the template, including any scheduled retrospective. This completes the assessment only. Keep unresolved IDs open or blocked, not retained just to advance. Never use this path for a direction with implementation, a PR or a review hold. If remediation is later authorized, transfer the same IDs with history to an ordered implementation direction and apply all delivery gates.
+Use this path only for assessment without implementation or a PR. While awaiting required review or release of a hold, keep the direction `active` and record the hold and next action in the ledger header. Do not add an implementation review row or run a closure check.
+
+Include the verdict, evidence, limitations and follow-up owners in the main-chat assessment. Only after publication, release of any holds and completion of any scheduled [retrospective](#decisions-and-phase-retrospective), mark `assessed` and run `--close-assessment CODE`. This completes the assessment only. Keep unresolved IDs open or blocked, not retained just to advance. If remediation is later authorized, transfer the same IDs with history to an ordered implementation direction and apply all delivery gates.
 
 ## Implement and deliver
 
 - Follow the approved workflow. If an isolated side chat is required, allow readiness only until the initial report is visible. Verify actual requested model settings when required using authorized metadata, not just a label. Give the same chat the baseline, IDs, acceptance criteria, stop conditions and reporting requirements. Do not allow further delegation unless authorized.
 - Use a dedicated worktree for project changes. Reproduce risky hypotheses with real boundaries and controlled ordering when possible. Prefer the simplest design that fixes the root cause, preserve invariants, and surface actionable errors. Finish implementation before formal validation. Never weaken checks to pass.
+- Keep milestones for one PR in one `active` delivery direction. In its history, link each milestone's evidence, review outcome and authorized commit, if any. A commit is not delivery or permission to start the next milestone. Check the agreed scope and holds before continuing.
 - At PR creation publish a **complete main-chat update** with original findings, actual evidence, design decisions, delivery and gaps. Preserve the repository PR template and include the full assessment and outcomes in the PR itself. If material changes follow, update both. Report no-change findings without manufacturing a PR.
 - Apply the [delivery checklist](references/delivery-checklist.md). Do not advance to the next direction until final main-chat delivery and ledger reconciliation. Report progress during long work, separately from formal reports.
 
@@ -54,6 +58,8 @@ Review every changed file and affected interaction on the first pass. For each s
 3. Repeat a full review only when architecture, core invariants or the affected scope change materially, or when the impact cannot be bounded reliably. Record the trigger before expanding the review.
 
 ## High-risk review
+
+Keep any required domain review at its own stage. A pre-PR review cannot satisfy the post-CI review below, even on the same commit. Reuse relevant findings, not sign-off.
 
 After green CI and implementer self-review, the main chat arranges a distinct, authorized, non-author reviewer in a fresh read-only context. Give the exact base/head/tree, requirements, invariants and relevant project rules, not a desired verdict. Require the approved model if specified. No edits, publishing, delegation or merge by the reviewer. If unavailable, report the blocker; do not substitute self-review.
 

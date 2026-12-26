@@ -86,6 +86,6 @@ corepack pnpm run knip
 
 Audit the integration report, preview checklist and sibling comparison row by row. Require `file:line`, a test name or browser evidence per applicable row. Missing evidence means unfinished work.
 
-Before claiming completion or opening a PR, obtain a fresh read-only adversarial review from an agent that did not implement the game. Require severity, location and impact. Fix findings or resolve their disposition with the user, then rerun affected checks.
+Before claiming completion or opening a PR, obtain a fresh read-only adversarial review from an authorized agent that did not implement the game. If unavailable, report the blocker; self-review cannot substitute. Give the reviewer the exact base, head and any uncommitted changes. Require severity, location and impact. Fix findings or resolve their disposition with the user, then rerun affected checks. Do not carry sign-off to a changed candidate.
 
 Report generation command, capabilities, decisions, dispositions, migration costs, evidence and remaining blockers. Include them in any requested PR. After merge verify main CI before closing.
