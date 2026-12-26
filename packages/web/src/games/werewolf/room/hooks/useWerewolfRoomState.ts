@@ -219,7 +219,7 @@ export interface WerewolfRoomScreenState {
   readonly roleCard: WerewolfRoleCard;
   readonly audioResume: RoomAudioResume;
   readonly night: StepInteraction;
-  readonly nightStatusLine: string | null;
+  readonly nightStatusLine: ReturnType<typeof useWerewolfNightInteraction>['completion'];
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly isSheriffDetailsVisible: boolean;
   readonly closeSheriffDetails: () => void;
@@ -616,7 +616,7 @@ export function useWerewolfRoomState(
     isHost,
     remainingSeconds,
     voteDeadlineAt: nightState.voteDeadlineAt,
-    nightStatusLine: nightState.nightStatusLine,
+    nightStatusLine: nightState.completion,
     isOverdue,
     submit,
     bgm,

@@ -226,11 +226,6 @@
      shows both cards' 135px art and labels above the pinned keys; on a portrait phone the card's
      width is smaller and decides. */
   --size-choice-image-max: 25dvh;
-  /* A seat tile's width cap in the one-column room (RoomSeatBoard.css): a landscape window too
-     narrow for the split arrangement (a small phone held sideways) keeps its tiles from growing
-     with the width past what its height shows; in a portrait window the columns are narrower
-     than this and decide. */
-  --size-seat-tile-max: 16dvh;
   /* The gap between seat tiles (RoomSeatBoard.css). */
   --space-seat-grid: calc(var(--space-small) + var(--space-tight));
   /* The split room's side column (status, configuration and actions beside the seats or the
@@ -334,6 +329,7 @@
   --mountain-scroll: url('./mountain-scroll.svg?inline') left bottom / auto 100% repeat-x;
   --ink-frame: url('./ink-frame.svg?inline') center / 100% 100% no-repeat;
   --ink-square: url('./ink-square.svg?inline') center / 100% 100% no-repeat;
+  --faction-seal: url('./faction-seal.svg?inline') center / 100% 100% no-repeat;
   --surface-panel-texture:
     var(--paper-texture),
     linear-gradient(

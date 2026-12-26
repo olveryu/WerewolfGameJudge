@@ -321,7 +321,9 @@ test.describe('Werewolf Night — Special Roles: Poisoner Override Feedback', ()
             wolfPage.getByTestId(TESTIDS.actionMessage),
             'Settle countdown should be visible after all empty votes',
           ).toContainText('秒后结算', { timeout: BROADCAST_SETTLE_MS });
-          await expect(wolfPage.getByTestId(TESTIDS.actionMessage)).not.toContainText('已投 2/2');
+          await expect(wolfPage.getByTestId(TESTIDS.actionMessage)).not.toContainText(
+            '已投 2 / 2 票',
+          );
           await expect(wolfPage.getByTestId(TESTIDS.roomActionZone)).not.toContainText('秒后结算');
         });
 

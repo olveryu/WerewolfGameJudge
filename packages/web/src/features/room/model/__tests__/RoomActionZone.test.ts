@@ -492,7 +492,7 @@ describe('buildRoomActionZone', () => {
     });
 
     // Before the round deals the guide and the board's strategy are lookups, cells drawn like every
-    // other cell (ghost); once it has dealt the configuration is, in the last cell.
+    // other cell (ghost); the configuration stays in the menu.
     it('holds the room’s own entries of the moment the shell passes them in', () => {
       const lobby = input({
         roomLookups: roomEntriesAt('lobby'),
@@ -508,17 +508,13 @@ describe('buildRoomActionZone', () => {
       expect(lookupsOf(input({ roomLookups: roomEntriesAt('lobby').slice(0, 1) }))).toEqual([
         'guide:玩法',
       ]);
-      // Dealt: the configuration follows the round's own cells whatever the declaration order.
+      // Dealt: the configuration never joins the lookup cells.
       const dealt = input({
         roomLookups: roomEntriesAt('round'),
         playerActions: playersOf([review(), identity('view-identity')]),
       });
-      expect(lookupsOf(dealt)).toEqual([
-        'identity:查看身份',
-        'review:本局复盘',
-        'configuration:本局配置',
-      ]);
-      expect([...listRoomZoneKeyIds(dealt)]).toContain(CONFIGURATION_KEY_ID);
+      expect(lookupsOf(dealt)).toEqual(['identity:查看身份', 'review:本局复盘']);
+      expect([...listRoomZoneKeyIds(dealt)]).not.toContain(CONFIGURATION_KEY_ID);
       expect([...listRoomZoneKeyIds(dealt)]).not.toContain(GUIDE_KEY_ID);
       // A stage: the shell passes none, so the zone neither shows nor owns them.
       expect(roomEntriesAt('stage')).toEqual([]);
@@ -589,7 +585,7 @@ describe('buildRoomActionZone', () => {
     });
 
     // Contract 6: the host's read 昨夜信息 is the host's record cell, before the table's record.
-    it('stands the host’s read last-night info in the record cell, first, up to five cells', () => {
+    it('stands the host’s read last-night info in the record cell, first, ahead of the review', () => {
       const zoneInput = input({
         playerActions: playersOf([
           identity('view-identity'),
@@ -607,7 +603,6 @@ describe('buildRoomActionZone', () => {
         'record:昨夜信息',
         'record:警长详情',
         'review:本局复盘',
-        'configuration:本局配置',
       ]);
     });
 
@@ -690,7 +685,7 @@ describe('buildRoomActionZone', () => {
               review(),
             ]),
             hostManagement: { task: null, actions: [lastNight(true)] },
-            roomLookups: roomEntriesAt('round'),
+            roomLookups: roomEntriesAt('lobby').slice(0, 1),
           }),
         ),
       ).toHaveLength(5);
@@ -704,7 +699,7 @@ describe('buildRoomActionZone', () => {
               review(),
             ]),
             hostManagement: { task: null, actions: [lastNight(true)] },
-            roomLookups: [...roomEntriesAt('round'), ...roomEntriesAt('lobby').slice(0, 1)],
+            roomLookups: roomEntriesAt('lobby'),
           }),
         ),
       ).toThrow('Lookup bar holds more than 5 cells');

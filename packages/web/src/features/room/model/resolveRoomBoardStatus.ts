@@ -1,18 +1,42 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
+import { resolveHostTaskView } from './resolveHostTaskView';
 import type { RoomBoardStatusModel, RoomStatusNotice, RoomTrack } from './RoomBoardStatus';
+import { resolveRoomKeyState } from './roomKeyState';
+import type { RoomShellModel } from './RoomShellModel';
+
+/** Numbered tables and free rosters use the actual host action, including pending commands. */
+export function resolveLobbyTitle(model: RoomShellModel, label: string, waitingForSeats: boolean) {
+  if (waitingForSeats) return '等待玩家入座';
+  const task =
+    model.hostManagement &&
+    resolveHostTaskView(model.hostManagement, {
+      gameType: model.gameType,
+      phase: model.phase,
+      step: model.step,
+    });
+  const ready =
+    model.viewer.isHost &&
+    task?.body.kind === 'moves' &&
+    task.body.moves.some(
+      (move) =>
+        move.standing === 'awaited' &&
+        resolveRoomKeyState(model.commands, move.action.press).kind === 'ready',
+    );
+  return ready ? `可以${label}` : `等待房主${label}`;
+}
 
 /** Everything the shell knows about the bar above the seats before it is drawn. */
 export interface RoomBoardStatusInput {
   readonly scene?: {
-    readonly light: 'night' | 'dawn' | 'identity';
+    readonly light: 'night' | 'dawn';
     readonly landscape: string;
     readonly emblem?: string;
     readonly gesture?: 'tap' | 'moon';
   };
   readonly phaseLabel: string | null;
   readonly lobbyTitle: string | null;
-  readonly lobbyDetail: string | null;
+  readonly lobbyDetail: RoomBoardStatusModel['progress'];
   readonly icon: IoniconName | null;
   readonly gameStatus: RoomBoardStatusModel | null;
   readonly notices: readonly RoomStatusNotice[];
@@ -30,7 +54,6 @@ export interface ResolvedRoomBoardStatus {
   readonly notices: readonly RoomStatusNotice[];
   readonly tracks: readonly RoomTrack[];
   readonly footnote: string | null;
-  readonly inline: boolean;
   readonly testId?: string;
   readonly contextTestId?: string;
   readonly footnoteTestId?: string;
@@ -59,8 +82,6 @@ export function resolveRoomBoardStatus(
           notices: board.notices,
           tracks: [],
           footnote: null,
-          inline:
-            board.lobbyTitle !== null && board.scene?.light !== 'identity' && !isPromptOverride,
         }
       : {
           context: gameStatus.context ?? board.phaseLabel,
@@ -68,7 +89,12 @@ export function resolveRoomBoardStatus(
           paper: isPromptOverride && gameStatus.paper ? { kind: 'plain' } : gameStatus.paper,
           message: isPromptOverride ? promptMessage : gameStatus.message,
           progress:
-            isPromptOverride && typeof gameStatus.progress === 'string'
+            isPromptOverride &&
+            !(
+              gameStatus.progress &&
+              typeof gameStatus.progress === 'object' &&
+              'deadlineAt' in gameStatus.progress
+            )
               ? null
               : gameStatus.progress,
           pendingSeats: isPromptOverride ? null : gameStatus.pendingSeats,
@@ -76,7 +102,6 @@ export function resolveRoomBoardStatus(
           notices: board.notices,
           tracks: gameStatus.tracks,
           footnote: gameStatus.footnote,
-          inline: false,
           ...(gameStatus.testId === undefined ? {} : { testId: gameStatus.testId }),
           ...(gameStatus.contextTestId === undefined
             ? {}

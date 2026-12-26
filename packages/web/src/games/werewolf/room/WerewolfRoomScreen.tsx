@@ -310,7 +310,6 @@ function WerewolfRoomContent(
         identityBoard:
           isSetup || viewing
             ? {
-                landscape: forest,
                 progress:
                   viewing && !judgeMessage ? deriveWerewolfSeatCounts(state, viewModel) : null,
               }

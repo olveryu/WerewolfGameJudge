@@ -63,8 +63,8 @@ test('Drawbluff plays all four drawings, reveals votes and resets the table', as
             await expect(scores).toHaveCount(4);
             // Two correct votes, one successful bluff, no streak bonus yet.
             expect(
-              (await scores.allTextContents()).map((row) => row.match(/\+\d+/)?.[0]).sort(),
-            ).toEqual(['+0', '+1000', '+1500', '+2000']);
+              (await scores.allTextContents()).map((row) => row.match(/\+[\d,]+/)?.[0]).sort(),
+            ).toEqual(['+0', '+1,000', '+1,500', '+2,000']);
           }
           if (room !== host) await expect(room.next).toHaveCount(0);
         }

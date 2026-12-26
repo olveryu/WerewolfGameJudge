@@ -200,6 +200,7 @@ export const TESTIDS = {
   roomConfigurationButton: 'room-configuration-button',
   roomStrategyButton: 'room-strategy-button',
   roomGameSummaryTitle: 'room-game-summary-title',
+  roomGameSummary: 'room-game-summary',
 
   roomScreenRoot: 'room-screen-root',
   roomBackButton: 'room-back-button',

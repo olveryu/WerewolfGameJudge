@@ -372,13 +372,14 @@ describe('offline game preview', () => {
     ['undercover', 'undercover', '卧底'],
   ])('opens the configured roles before dealing in %s', async (id, roleId, name) => {
     const status = await mountRoomPreview(id, 'lobby');
-    expect(status).toHaveTextContent('待开局');
+    expect(status).toHaveTextContent(/已入座 \d+ \/ \d+ 人/);
+    expect(status).not.toHaveTextContent(/待开局|座位已满/);
     expect(status).not.toHaveTextContent('已发牌');
     expect(status.querySelector('img')).toHaveAttribute(
       'src',
       expect.stringContaining(`${id}.webp`),
     );
-    expect(screen.getByRole('button', { name: '本局板子' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: '收起板子' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
@@ -392,8 +393,8 @@ describe('offline game preview', () => {
 
   it('keeps the seat call and actual settings in the six-seat Avalon lobby', async () => {
     const status = await mountRoomPreview('avalon', 'lobby');
-    expect(status).toHaveTextContent('待开局 · 6 人');
-    expect(status).toHaveTextContent('还差 6 人');
+    expect(status).not.toHaveTextContent(/待开局|座位已满/);
+    expect(status).toHaveTextContent('已入座 0 / 6 人');
     expect(status).toHaveTextContent('等待玩家入座');
     const board = screen.getByRole('group', { name: '阿瓦隆（6人）' });
     expect(board).toHaveTextContent('坏人');
@@ -413,9 +414,9 @@ describe('offline game preview', () => {
       'src',
       flagArt,
     );
-    fireEvent.click(within(board).getByRole('button', { name: '收起配置' }));
+    fireEvent.click(within(board).getByRole('button', { name: '收起板子' }));
     expect(board).not.toHaveTextContent('忠臣');
-    expect(status).toHaveTextContent('还差 6 人');
+    expect(status).toHaveTextContent('已入座 0 / 6 人');
   });
 
   it.each([
@@ -428,10 +429,16 @@ describe('offline game preview', () => {
     'storyrelay',
   ])('uses a plain lobby with public settings and no identity in %s', async (id) => {
     const status = await mountRoomPreview(id, 'lobby');
-    expect(status).toHaveTextContent('待开局');
-    expect(status.querySelector('img')).toBeNull();
+    expect(status).not.toHaveTextContent(/待开局|座位已满/);
+    const art = status.querySelector('img');
+    expect(art).toHaveAttribute('src', expect.stringContaining(`game-art/${id}.webp`));
+    expect(art).toHaveAttribute('alt', '');
+    expect(within(status).queryByRole('img')).toBeNull();
     const heading = screen.getByTestId(TESTIDS.roomGameSummaryTitle);
-    expect(heading).toHaveTextContent(/（\d+人）/);
+    expect(heading).toHaveTextContent('配置');
+    const seats = screen.getAllByTestId(/^seat-tile-pressable-\d+$/);
+    const occupied = seats.filter((seat) => seat.dataset.empty === 'false');
+    expect(status).toHaveTextContent(`已入座 ${occupied.length} / ${seats.length} 人`);
     expect(heading.querySelector('img')).toBeNull();
     expect(screen.queryByText('本局板子')).toBeNull();
     expect(screen.queryByTestId(TESTIDS.roomViewIdentityButton)).toBeNull();
@@ -441,10 +448,10 @@ describe('offline game preview', () => {
   it('switches the same unnumbered roster to plain settings when identities are disabled', async () => {
     const { session, initialState } = renderLiveToolbox(0, 'preparing');
     const status = await screen.findByTestId(TESTIDS.roomBoardStatus);
-    expect(status.querySelector('img')).toHaveAttribute(
-      'src',
-      expect.stringContaining('toolbox.webp'),
-    );
+    const art = status.querySelector('img');
+    expect(art).toHaveAttribute('src', expect.stringContaining('toolbox.webp'));
+    expect(status).toHaveTextContent('已入座 2 人');
+    expect(status).toHaveTextContent('可以开始游戏');
     expect(screen.getByRole('button', { name: '侦探' })).toBeVisible();
     await act(async () => {
       await session.dispatch(
@@ -456,9 +463,13 @@ describe('offline game preview', () => {
         { controlledSeat: null, label: '设置工具', durable: false },
       );
     });
-    expect(status.querySelector('img')).toBeNull();
+    expect(status.querySelector('img')).toBe(art);
+    expect(status).toHaveTextContent('已入座 2 人');
+    expect(status).toHaveTextContent('工具可用');
+    expect(status).not.toHaveTextContent('可以开始游戏');
+    expect(within(status).queryByRole('img')).toBeNull();
     expect(screen.queryByText('本局板子')).toBeNull();
-    expect(screen.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('聚会工具（3人）');
+    expect(screen.getByRole('group', { name: '聚会工具（3人）' })).toHaveTextContent('配置');
     expect(
       within(screen.getByRole('list', { name: '已入座' })).getAllByRole('listitem'),
     ).toHaveLength(2);
@@ -474,20 +485,20 @@ describe('offline game preview', () => {
     'keeps the public lineup separate from the first private view in %s',
     async (id, phase, count, label) => {
       const status = await mountRoomPreview(id, phase);
-      expect(status).toHaveTextContent(`已发牌 · ${count} 人`);
-      expect(status).not.toHaveTextContent('已查看');
+      expect(status).toHaveTextContent('已发牌');
+      expect(status).toHaveTextContent(`已查看 0 / ${count} 人`);
       expect(status.querySelector('img')).toHaveAttribute(
         'src',
         expect.stringContaining(`${id}.webp`),
       );
-      const toggle = screen.getByRole('button', { name: '本局板子' });
+      const toggle = screen.getByRole('button', { name: '展开板子' });
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
       fireEvent.click(toggle);
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      fireEvent.click(screen.getByRole('button', { name: '收起配置' }));
+      fireEvent.click(screen.getByRole('button', { name: '收起板子' }));
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
       expect(screen.getByTestId(TESTIDS.roomViewIdentityButton)).toHaveAccessibleName(label);
-      expect(status).not.toHaveTextContent('已查看');
+      expect(status).toHaveTextContent(`已查看 0 / ${count} 人`);
     },
   );
 
@@ -564,7 +575,7 @@ describe('offline game preview', () => {
     expect(screen.getByRole('button', { name: '骰子' })).toBeInTheDocument();
   });
 
-  it('stands the guide in the lookup bar before tools start, and the configuration after', async () => {
+  it('stands the guide in the lookup bar before tools start, and configuration in the menu after', async () => {
     const game = getPreviewGame('toolbox');
     const guideTestID = TESTIDS.roomGuideButton('toolbox');
     const { unmount } = render(
@@ -580,10 +591,12 @@ describe('offline game preview', () => {
 
     render(<PreviewScreen game={game} phase="active" viewer="host" page="room" />);
     const dealtLookups = await screen.findByTestId(TESTIDS.roomActionZoneLookups);
-    expect(within(dealtLookups).getByTestId(TESTIDS.roomConfigurationButton)).toBeInTheDocument();
+    expect(within(dealtLookups).queryByTestId(TESTIDS.roomConfigurationButton)).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.roomGameSummaryTitle)).toBeNull();
     expect(within(dealtLookups).queryByTestId(guideTestID)).toBeNull();
     fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
     const dealtMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);
+    expect(within(dealtMenu).getByTestId(TESTIDS.roomConfigurationButton)).toBeVisible();
     const manual = within(roomMenuSection(within(dealtMenu), '手册'));
     expect(manual.getByTestId(guideTestID)).toHaveTextContent('玩法');
   });
@@ -652,8 +665,7 @@ describe('offline game preview', () => {
     expect(within(seated).getAllByRole('listitem')).toHaveLength(97);
     expect(screen.getByRole('group', { name: '聚会工具（123人）' })).toBeVisible();
     const status = screen.getByTestId(TESTIDS.roomBoardStatus);
-    expect(status).toHaveTextContent('待开局 · 123 人');
-    expect(status).toHaveTextContent('已入座 97 人');
+    expect(status).toHaveTextContent(/^已入座 97 人等待房主开始游戏$/);
   });
 
   it('lets an unseated member use dice before identity starts', async () => {
@@ -743,7 +755,7 @@ describe('offline game preview', () => {
     expect(
       within(screen.getByRole('list', { name: '未入座' })).getByText('小明'),
     ).toBeInTheDocument();
-    expect(screen.getByText('聚会工具（6人）')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '聚会工具（6人）' })).toBeInTheDocument();
   });
 
   it('prevents identity from starting when the configured deck is too small', async () => {

@@ -127,14 +127,14 @@ describe('RoomGameSummary', () => {
       />,
     );
 
-    const header = container.querySelector<HTMLElement>('.room-game-summary-row');
+    const header = container.querySelector<HTMLElement>('.room-game-summary-title');
     expect(header).not.toBeNull();
     if (!header) throw new Error('Missing board header');
     expect(
       within(header)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['本局板子', '收起']);
+    ).toEqual(['板子']);
     expect(screen.getByRole('group', { name: '测试游戏（9人）' })).toContainElement(header);
 
     await user.click(screen.getByRole('button', { name: '预言家' }));
@@ -142,18 +142,18 @@ describe('RoomGameSummary', () => {
     expect(container.querySelector('.board-info-footer')).toBeNull();
 
     expect(screen.getByRole('button', { name: '预言家' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '收起配置' }));
-    expect(screen.getByRole('button', { name: '展开配置' })).toHaveTextContent('展开');
+    await user.click(screen.getByRole('button', { name: '收起板子' }));
+    expect(screen.getByRole('button', { name: '展开板子' })).toHaveTextContent('板子');
     expect(screen.queryByRole('button', { name: '预言家' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '本局板子' }));
-    expect(screen.getByRole('button', { name: '收起配置' })).toHaveAttribute(
+    await user.click(screen.getByRole('button', { name: '展开板子' }));
+    expect(screen.getByRole('button', { name: '收起板子' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
     expect(screen.getByRole('button', { name: '预言家' })).toBeInTheDocument();
   });
 
-  it('gives games without roles the same card and preserves manual collapse across phase defaults', async () => {
+  it('gives games without roles the same card and resets manual collapse at the viewing checkpoint', async () => {
     const user = userEvent.setup();
     const { rerender } = render(
       <RoomGameSummary
@@ -164,11 +164,13 @@ describe('RoomGameSummary', () => {
     );
     expect(screen.getByRole('term')).toHaveTextContent('每轮时限');
     expect(screen.getByRole('definition')).toHaveTextContent('60 秒');
-    const title = screen.getByRole('button', { name: '测试游戏（6人）' });
+    const title = screen.getByRole('button', { name: '收起配置' });
     const panelId = title.getAttribute('aria-controls');
     expect(panelId).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '收起配置' }));
     expect(screen.queryByRole('term')).not.toBeInTheDocument();
+    await user.click(title);
+    expect(title).toHaveAttribute('aria-expanded', 'true');
     rerender(
       <RoomGameSummary
         title="测试游戏"
@@ -181,12 +183,12 @@ describe('RoomGameSummary', () => {
       'aria-expanded',
       'false',
     );
-    await user.tab();
-    await user.click(title);
+    const nextTitle = screen.getByRole('button', { name: '展开配置' });
+    await user.click(nextTitle);
     expect(screen.getByRole('definition')).toHaveTextContent('60 秒');
     expect(screen.getByRole('button', { name: '收起配置' })).toHaveAttribute(
       'aria-controls',
-      panelId,
+      nextTitle.getAttribute('aria-controls'),
     );
   });
 

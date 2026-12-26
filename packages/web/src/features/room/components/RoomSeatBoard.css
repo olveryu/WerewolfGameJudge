@@ -6,15 +6,12 @@
 
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--seat-columns), minmax(0, var(--seat-cap, 1fr)));
+  grid-template-columns: repeat(var(--seat-columns), minmax(0, 1fr));
   /* An auto label track can shrink to the reserved minimum even when the
      nickname wraps. Size it at the full content height before sharing space. */
   grid-auto-rows: minmax(
       var(--size-button-lg),
-      min(
-        var(--seat-cap, 100cqi),
-        calc((100cqi + var(--seat-gutter)) / var(--seat-columns) - var(--seat-gutter))
-      )
+      calc((100cqi + var(--seat-gutter)) / var(--seat-columns) - var(--seat-gutter))
     )
     max-content;
   align-content: start;
@@ -26,7 +23,8 @@
 }
 
 .seat-grid[data-fit='column'] {
-  --seat-cap: var(--size-seat-tile-max);
+  grid-auto-rows: calc((100cqi + var(--seat-gutter)) / var(--seat-columns) - var(--seat-gutter))
+    max-content;
 }
 
 .seat-grid[data-fit='pane'] {
@@ -508,6 +506,12 @@
   width: 100%;
   overflow-wrap: anywhere;
   text-align: center;
+}
+
+@container room-content (height < 480px) {
+  .seat-grid[data-fit='pane'] .seat-labels {
+    margin-block: var(--space-micro) var(--space-tight);
+  }
 }
 
 .seat-name-row {

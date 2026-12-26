@@ -395,14 +395,14 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     },
   );
 
-  it('moves configuration from the board to the lookup bar only after play begins', async () => {
+  it('moves configuration from the board to the menu only after play begins', async () => {
     const game = drivenGame(5, []);
     const { session, push } = createMutableSession(game.viewingState, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 
-    expect(view.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('本局板子');
+    expect(view.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('板子');
     expect(view.getByRole('group', { name: '阿瓦隆（5人）' })).toBeVisible();
-    expect(view.getByTestId(TESTIDS.roomBoardStatus)).toHaveTextContent('已发牌 · 5 人');
+    expect(view.getByTestId(TESTIDS.roomBoardStatus)).toHaveTextContent('已查看 0 / 5 人');
     // Collapsed once roles are dealt (docs/room-shell-contract.md).
     expect(
       within(view.getByTestId(TESTIDS.roomGameSummaryTitle)).getByRole('button'),
@@ -413,13 +413,12 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
 
     await pushState(push, game.state);
     expect(view.queryByTestId(TESTIDS.roomGameSummaryTitle)).not.toBeInTheDocument();
-    // The open menu leaves the page behind it inert, so the lookup is found by its test id.
     expect(
-      within(view.getByTestId(TESTIDS.roomActionZoneLookups)).getByTestId(
+      within(view.getByTestId(TESTIDS.roomActionZoneLookups)).queryByTestId(
         TESTIDS.roomConfigurationButton,
       ),
-    ).toHaveTextContent('本局配置');
-    expect(menu.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
+    ).toBeNull();
+    expect(menu.getByRole('button', { name: '本局配置' })).toBeVisible();
   });
 
   it('asks in the action zone before revealing an identity card and records the view after acknowledgement', async () => {
@@ -553,10 +552,11 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       expect(checkpoints).toEqual(expect.arrayContaining(['mounted', 'confirm', 'armed']));
       const zone = within(view.getByTestId(TESTIDS.roomActionZone));
       expect(zone.getByRole('button', { name: '对局记录' })).toBeVisible();
-      fireEvent.click(zone.getByRole('button', { name: '本局配置' }));
-      expect(view.getByRole('dialog', { name: '本局配置' })).toBeVisible();
       const menu = await openMenu(view);
       expect(menu.getByTestId(TESTIDS.roomGuideButton('avalon'))).toBeVisible();
+      fireEvent.click(menu.getByRole('button', { name: '本局配置' }));
+      await runExitFrames();
+      expect(view.getByRole('dialog', { name: '本局配置' })).toBeVisible();
     },
   );
 
@@ -584,12 +584,8 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       expect(view.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
     }
 
-    expect(
-      within(view.getByTestId(TESTIDS.roomActionZoneLookups)).getByRole('button', {
-        name: '本局配置',
-      }),
-    ).toBeVisible();
     const menu = await openMenu(view);
+    expect(menu.getByRole('button', { name: '本局配置' })).toBeVisible();
     expect(menu.getByTestId(TESTIDS.restartButton)).toBeVisible();
   });
 
@@ -785,7 +781,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     await pushState(push, game.state);
     const modal = view.getByTestId(TESTIDS.avalonVoteModal);
     expect(within(modal).getByRole('timer')).toHaveTextContent('5 秒后揭晓');
-    expect(view.queryByText('已投 5/5')).toBeNull();
+    expect(view.container).not.toHaveTextContent('已投 5 / 5 票');
     await act(() => vi.advanceTimersByTimeAsync(2000));
     game.actAs(0, {
       actionId: avalonActionId(game.state),
@@ -797,7 +793,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     fireEvent.click(view.getByTestId(TESTIDS.avalonVoteClose));
     await runExitFrames();
     expect(view.getByRole('timer')).toHaveTextContent('3 秒后揭晓');
-    expect(view.queryByText('已投 5/5')).toBeNull();
+    expect(view.container).not.toHaveTextContent('已投 5 / 5 票');
   });
 
   it('replaces an open voting dialog with the result without closing the new dialog', async () => {

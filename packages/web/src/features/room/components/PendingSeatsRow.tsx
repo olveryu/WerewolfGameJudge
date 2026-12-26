@@ -10,11 +10,7 @@ export function PendingSeatsRow(props: PendingSubmissions) {
   const { seats, testId } = props;
   if (!seats.length) return null;
   if (props.kind === 'vote' && props.eligibleCount === seats.length) {
-    return (
-      <span className="pending-seats-row" data-testid={testId}>
-        全员待投
-      </span>
-    );
+    return null;
   }
   return (
     <span className="pending-seats-row" data-testid={testId}>

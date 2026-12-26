@@ -5,7 +5,7 @@
  *
  * Games declare these through the directory (`RoomMenuDirectory`); the builders below fix each
  * entry's key, label, icon and lookup cell. Each entry names the moment the action zone's lookup
- * bar holds it — the lobby, or the dealt round — and at any other moment it is a row of its menu
+ * bar holds it — the lobby, or never — and at any other moment it is a row of its menu
  * section. No game decides where an entry stands.
  */
 
@@ -32,7 +32,7 @@ export const GUIDE_KEY_ID = 'manual:guide';
 /** The id the board's strategy carries in the zone and the menu. */
 export const STRATEGY_KEY_ID = 'manual:strategy';
 
-/** The id the round's configuration carries in the zone and the menu. */
+/** Stable menu id for the round's configuration. */
 export const CONFIGURATION_KEY_ID = 'room-entry:configuration';
 
 export function buildGuideAction(input: {
@@ -122,7 +122,7 @@ export interface RoomDirectoryEntry {
   /** The menu section that lists the entry whenever the lookup bar does not hold it. */
   readonly menuSection: 'round' | 'manual';
   /** The moment the lookup bar holds the entry instead of the menu. */
-  readonly lookupAt: Exclude<RoomEntryMoment, 'stage'>;
+  readonly lookupAt: 'lobby' | null;
 }
 
 /**
@@ -157,7 +157,7 @@ export function listRoomDirectoryEntries(
             id: CONFIGURATION_KEY_ID,
             action: buildConfigurationAction(directory.openConfiguration),
             menuSection: 'round',
-            lookupAt: 'round',
+            lookupAt: null,
           },
         ];
   return [guide, ...strategy, ...configuration];

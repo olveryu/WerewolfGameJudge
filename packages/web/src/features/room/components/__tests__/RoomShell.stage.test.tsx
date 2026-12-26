@@ -3,7 +3,7 @@
  * takeover banner, reaches everything else through the header's menu, and rejects models carrying
  * bottom content.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 
@@ -435,7 +435,7 @@ describe('RoomShell stage content', () => {
         )}
         content={{
           kind: 'seats',
-          identityBoard: { landscape: '/wolf.png', progress: null },
+          identityBoard: { progress: null },
           contextHeader: null,
           beforeSeatBoard: <p>本局板子</p>,
         }}
@@ -450,8 +450,12 @@ describe('RoomShell stage content', () => {
     expect(menu).toAppearBefore(screen.getByTestId(TESTIDS.roomUserSettingsButton));
     expect(screen.queryByText('狼人杀')).not.toBeInTheDocument();
     const status = screen.getByTestId(TESTIDS.roomBoardStatus);
-    expect(status).toHaveTextContent('待开局 · 2 人 · 座位已满');
-    expect(status.querySelector('img[src="/wolf.png"]')).toBeInTheDocument();
+    expect(status).toHaveTextContent('已入座 2 / 2 人');
+    expect(status).not.toHaveTextContent(/待开局|座位已满/);
+    expect(status.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('game-art/werewolf.webp'),
+    );
   });
 
   it('shows the public viewing checkpoint independently of private actions and hides it during narration', () => {
@@ -467,7 +471,7 @@ describe('RoomShell stage content', () => {
         phaseLabel="已发牌"
         content={{
           kind: 'seats',
-          identityBoard: { landscape: '/scene.webp', progress: { viewedCount, totalSeats: 2 } },
+          identityBoard: { progress: { viewedCount, totalSeats: 2 } },
           contextHeader: null,
           beforeSeatBoard: <p>本局板子</p>,
         }}
@@ -477,10 +481,11 @@ describe('RoomShell stage content', () => {
     );
     const view = render(room(0));
     const status = screen.getByTestId(TESTIDS.roomBoardStatus);
-    expect(status).toHaveTextContent('已发牌 · 2 人');
-    expect(status).not.toHaveTextContent('已查看');
+    expect(status).toHaveTextContent('已发牌');
+    expect(status).toHaveTextContent('已查看 0 / 2 人');
     view.rerender(room(1));
-    expect(status).toHaveTextContent('已查看 1/2 · 等待玩家查看身份');
+    expect(status).toHaveTextContent('已查看 1 / 2 人');
+    expect(status).toHaveTextContent('等待玩家查看身份');
     expect(screen.queryByTestId(TESTIDS.roomViewIdentityButton)).toBeNull();
     view.rerender(room(1, true));
     expect(status).not.toHaveTextContent('已查看');
@@ -521,29 +526,26 @@ describe('RoomShell stage content', () => {
       />
     );
     const view = render(makeRoom(1, true));
-    expect(screen.getByText('待开局 · 2 人')).toBeVisible();
+    expect(screen.getByTestId(TESTIDS.roomBoardStatus)).not.toHaveTextContent(/待开局|座位已满/);
     expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待玩家入座');
-    expect(screen.getByText('还差 1 人')).toBeVisible();
+    expect(screen.getByTestId(TESTIDS.roomBoardStatus)).toHaveTextContent('已入座 1 / 2 人');
     const statusCard = screen.getByTestId(TESTIDS.actionMessage).closest('.room-compact-status');
-    expect(statusCard).toContainElement(screen.getByText('待开局 · 2 人'));
-    expect(statusCard).toContainElement(screen.getByText('还差 1 人'));
+    expect(statusCard).toHaveTextContent('已入座 1 / 2 人');
     expect(statusCard).not.toContainElement(screen.getByText('角色配置'));
     expect(screen.getByText('角色配置').closest('.room-board-information')).toContainElement(
       screen.getByTestId(TESTIDS.actionMessage),
     );
     view.rerender(makeRoom(2, true));
-    expect(screen.getByTestId(TESTIDS.roomBoardStatus)).toHaveTextContent(
-      '待开局 · 2 人 · 座位已满',
-    );
+    expect(screen.getByTestId(TESTIDS.roomBoardStatus)).not.toHaveTextContent(/待开局|座位已满/);
     expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('可以分配角色');
-    expect(screen.queryByText('还差 1 人')).toBeNull();
+    expect(statusCard).toHaveTextContent('已入座 2 / 2 人');
     view.rerender(makeRoom(2, false));
     expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
     view.rerender(makeRoom(2, true, false));
     expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
   });
 
-  it('stands the guide and the strategy in the lookup bar before the round deals, the configuration after', async () => {
+  it('stands the guide and the strategy in the lookup bar before the round deals, the configuration in the menu after', async () => {
     const guideTestID = TESTIDS.roomGuideButton('werewolf');
     const onOpenConfiguration = vi.fn();
     // As every game declares it: the configuration opens once the round has dealt.
@@ -580,20 +582,14 @@ describe('RoomShell stage content', () => {
 
     view.unmount();
     render(makeRoom(false));
-    const dealtLookups = screen.getByTestId(TESTIDS.roomActionZoneLookups);
-    fireEvent.click(within(dealtLookups).getByTestId(TESTIDS.roomConfigurationButton));
-    expect(onOpenConfiguration).toHaveBeenCalledOnce();
-    expect(
-      within(dealtLookups)
-        .getAllByRole('button')
-        .map((key) => key.textContent),
-    ).toEqual(['本局配置']);
+    expect(screen.queryByTestId(TESTIDS.roomConfigurationButton)).toBeNull();
     fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
     const dealtMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);
     const manual = within(roomMenuSection(within(dealtMenu), '手册'));
     expect(manual.getByTestId(guideTestID)).toHaveTextContent('玩法');
     expect(manual.getByRole('button', { name: '攻略' })).toBeInTheDocument();
-    expect(within(dealtMenu).queryByRole('button', { name: '本局配置' })).toBeNull();
+    fireEvent.click(within(dealtMenu).getByRole('button', { name: '本局配置' }));
+    await waitFor(() => expect(onOpenConfiguration).toHaveBeenCalledOnce());
   });
 
   it('stands the guide in the lookup bar in a lobby without a seat call, and no seat status', () => {

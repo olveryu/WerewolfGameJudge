@@ -125,26 +125,7 @@
   padding-block: calc(var(--space-tight) + var(--space-micro));
 }
 
-.room-shell[data-game='werewolf'] .room-night-step {
-  padding-inline-end: 0;
-  gap: var(--space-tight);
-  text-wrap: balance;
-  font-size: var(--font-secondary);
-  font-weight: var(--night-label-weight);
-  line-height: normal;
-  text-shadow: 0 1px 3px var(--night-forest);
-  color: var(--night-forest-paper);
-}
-
-.room-shell[data-game='werewolf'] .room-night-step small {
-  font-size: var(--night-caption);
-  line-height: var(--line-body);
-  color: var(--night-forest-accent);
-}
-
-.room-shell[data-game='werewolf']
-  .room-status-scene:where(:not([data-light='identity']))
-  .room-compact-status {
+.room-shell[data-game='werewolf'] .room-status-scene .room-compact-status {
   padding: var(--space-small);
 }
 

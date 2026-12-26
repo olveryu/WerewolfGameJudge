@@ -10,7 +10,6 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import landscape from '@/assets/game-art/avalon.webp';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -195,7 +194,12 @@ function AvalonRoomContent(
                 ? null
                 : isVotePending
                   ? boardRevealProgress(
-                      `已投 ${eligibleCount - historyPendingSeats.length}/${eligibleCount}`,
+                      {
+                        label: '已投',
+                        current: eligibleCount - historyPendingSeats.length,
+                        total: eligibleCount,
+                        unit: '票',
+                      },
                       deadlineAt,
                       screen.voteModalOpen,
                     )
@@ -435,7 +439,7 @@ function AvalonRoomContent(
         kind: 'seats',
         identityBoard:
           isPreGame && lineup
-            ? { landscape, progress: isLobby ? null : getAvalonViewingProgress(screen.state) }
+            ? { progress: isLobby ? null : getAvalonViewingProgress(screen.state) }
             : null,
         boardStatus: isPreGame ? null : historyStatus,
         contextHeader: null,

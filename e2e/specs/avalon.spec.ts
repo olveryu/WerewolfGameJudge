@@ -202,7 +202,7 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       await expect(
         hostPage.getByTestId(TESTIDS.roomProgressIndicator),
         confirmed.uiMessage('the night moved to step 2'),
-      ).toContainText(/第2步/);
+      ).toContainText('2 / 3 步');
       await expect(hostPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveAccessibleName('播放音乐');
       await hostPage.getByTestId(TESTIDS.bgmToggleButton).click();
       await expect
@@ -656,11 +656,14 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
         await expect(
           pages[0]!.getByTestId(TESTIDS.actionMessage),
           receipt.uiMessage('the vote count'),
-        ).toHaveText(`已投 1/${PLAYER_COUNT}`);
+        ).toHaveText(`已投 1 / ${PLAYER_COUNT} 票`);
         await expect(
           pages[0]!.getByTestId(TESTIDS.avalonVoteModal),
           receipt.uiMessage('the ballot does not repeat public voting progress'),
         ).not.toContainText('未投票');
+        // The open ballot excludes the underlying room from the accessibility tree.
+        await pages[0]!.getByTestId(TESTIDS.avalonVoteClose).click();
+        await expect(pages[0]!.getByTestId(TESTIDS.avalonVoteModal)).toBeHidden();
         await expect(
           pages[0]!.getByTestId(TESTIDS.avalonHistorySummaryPendingSeats),
           receipt.uiMessage('the pending seats in the summary'),
@@ -899,11 +902,9 @@ test.describe('Avalon full game', () => {
         // 开始游戏 queues the night-start narration (engine.ts beginGame).
         const since = await markBeforeNarration(hostPage);
         const begun = await rooms[0]!.startGame();
-        // 夜晚状态条是进度形态：第1步 / 共3步 · 坏人互认。
+        // 夜晚状态条是进度形态：1 / 3 步 · 坏人互认。
         const progress = hostPage.getByTestId(TESTIDS.roomProgressIndicator);
-        await expect(progress, begun.uiMessage('the night progress')).toContainText(
-          '第1步 / 共3步',
-        );
+        await expect(progress, begun.uiMessage('the night progress')).toContainText('1 / 3 步');
         await expect(progress).toContainText('坏人互认');
         await awaitNarrationReleased(hostPage, since);
       });

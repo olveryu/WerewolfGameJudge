@@ -1,0 +1,23 @@
+.room-count {
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.room-count > strong,
+.room-count > span {
+  font-family: var(--font-family-song);
+  font-size: var(--font-title);
+}
+
+.room-count > strong {
+  font-weight: var(--weight-bold);
+}
+
+.room-count > span {
+  font-weight: var(--weight-normal);
+  opacity: 0.8;
+}
+
+.room-count > small {
+  font-size: var(--font-secondary);
+}

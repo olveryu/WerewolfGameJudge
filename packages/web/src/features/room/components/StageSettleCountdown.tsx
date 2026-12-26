@@ -1,6 +1,7 @@
 import './StageSettleCountdown.css';
 
 import { useStageDeadline } from '../hooks/useStageDeadline';
+import { RoomCount } from './RoomCount';
 
 interface StageSettleCountdownProps {
   readonly deadlineAt: number | null;
@@ -23,7 +24,13 @@ export function SettlementTime({
 }) {
   return (
     <span className="stage-settle-countdown" role="timer">
-      {seconds === 0 ? `${verb}中…` : `${seconds} 秒后${verb}`}
+      {seconds === 0 ? (
+        `${verb}中…`
+      ) : (
+        <>
+          <RoomCount current={seconds} unit="秒" />后{verb}
+        </>
+      )}
     </span>
   );
 }

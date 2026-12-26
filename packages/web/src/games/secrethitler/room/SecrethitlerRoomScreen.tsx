@@ -12,7 +12,6 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import landscape from '@/assets/game-art/secrethitler.webp';
 import { ActionArt } from '@/components/ActionArt';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { GameRules } from '@/components/GameRules';
@@ -177,7 +176,7 @@ function SecrethitlerRoomContent(
       content={{
         kind: 'seats',
         identityBoard: isPreGame
-          ? { landscape, progress: isLobby ? null : getSecrethitlerViewingProgress(screen.state) }
+          ? { progress: isLobby ? null : getSecrethitlerViewingProgress(screen.state) }
           : null,
         boardStatus: matchStatus,
         statusIcon: screen.state.phase.kind === 'night' ? 'moon-outline' : 'time-outline',
@@ -547,7 +546,12 @@ export function buildSecrethitlerBoardStatus({
     progress:
       phase.kind === 'voting' && pending !== null
         ? boardRevealProgress(
-            `已投 ${view.livingSeats.length - pending.length}/${view.livingSeats.length}`,
+            {
+              label: '已投',
+              current: view.livingSeats.length - pending.length,
+              total: view.livingSeats.length,
+              unit: '票',
+            },
             phase.deadlineAt,
             voteDialogOpen,
           )

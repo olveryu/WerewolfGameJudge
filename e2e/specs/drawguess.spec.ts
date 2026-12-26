@@ -84,9 +84,10 @@ async function expectEveryPageInLobby(fixture: MultiPlayerFixture): Promise<void
   }
 }
 
-/** The lobby shows the room's game summary title, e.g. 「你画我猜（4人）」. */
+/** The group names the game and seat count; the bookmark is the only visible title. */
 async function expectLobbySummary(page: Page): Promise<void> {
-  await expect(page.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveText('你画我猜（4人）');
+  await expect(page.getByTestId(TESTIDS.roomGameSummary)).toHaveAccessibleName('你画我猜（4人）');
+  await expect(page.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveText('配置');
 }
 
 /**

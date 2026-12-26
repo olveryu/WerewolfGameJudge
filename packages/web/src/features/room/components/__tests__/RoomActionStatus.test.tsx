@@ -38,8 +38,31 @@ it('keeps the current lunar step accessible when narration replaces the action p
   const progress = screen.getByRole('progressbar', { name: '女巫' });
   expect(progress).toHaveAttribute('value', '2');
   expect(progress).toHaveAttribute('max', '4');
+  expect(progress).toHaveAttribute('aria-valuetext', '第 2 步，共 4 步');
+  expect(screen.getByTestId(TESTIDS.roomProgressIndicator)).toHaveTextContent('2 / 4 步');
   expect(screen.queryByText('请选择目标')).toBeNull();
   expect(screen.getByTestId(TESTIDS.audioWaitingMessage)).toBeVisible();
+});
+
+it('hides the only step without hiding a zero ballot count', () => {
+  render(
+    <RoomActionStatus
+      board={{
+        ...SHELL_BOARD,
+        scene: { light: 'night', landscape: '/forest.webp' },
+        gameStatus: {
+          ...GAME_STATUS,
+          pendingSeats: null,
+          progress: { label: '已投', current: 0, total: 3, unit: '票' },
+        },
+      }}
+      isAudioPlaying={false}
+      model={{ ...EMPTY_ACTIONS, progress: { current: 1, total: 1, label: '狼人' } }}
+    />,
+  );
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  expect(screen.queryByTestId(TESTIDS.roomProgressIndicator)).toBeNull();
+  expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('已投 0 / 3 票');
 });
 
 const GAME_STATUS: RoomBoardStatusModel = {
@@ -145,7 +168,7 @@ it('shows a status message and progress outside the board', () => {
     />,
   );
   expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待下一阶段');
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+  expect(screen.getByRole('progressbar')).toHaveAttribute('value', '1');
 });
 
 it('falls back to the shell phase label and icon when the game status leaves them empty', () => {
@@ -185,7 +208,7 @@ it('replaces only the game message line during audio, keeping context, tracks an
   expect(pending.getByRole('img', { name: '2号' })).toBeVisible();
   expect(pending.getByRole('img', { name: '3号' })).toBeVisible();
   expect(screen.getByTestId('footnote')).toHaveTextContent('任务一 · 成功');
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+  expect(screen.getByRole('progressbar')).toHaveAttribute('value', '1');
 
   rerender(<RoomActionStatus {...props} isAudioPlaying />);
   expect(container.querySelectorAll('.room-compact-status')).toHaveLength(1);

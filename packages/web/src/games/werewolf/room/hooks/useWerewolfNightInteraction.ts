@@ -124,12 +124,15 @@ export function useWerewolfNightInteraction(input: {
     viewModel.step?.isActor && viewModel.stepProgressKind === 'vote'
       ? viewModel.step.deadlineMs
       : null;
-  const completionMessage = formatStepCompletion({
+  const completion = formatStepCompletion({
     isActor: isStepActor,
     voteDeadlineAt,
     progressKind: viewModel.stepProgressKind,
     progress: interaction.completionProgress,
   });
+  const completionMessage = completion
+    ? `${completion.label} ${completion.current} / ${completion.total} ${completion.unit}`
+    : null;
   return {
     interaction: {
       ...interaction,
@@ -156,6 +159,7 @@ export function useWerewolfNightInteraction(input: {
     actionMessage:
       [interaction.message, completionMessage].filter((part) => part !== null).join(' ') || null,
     nightStatusLine: completionMessage,
+    completion,
   };
 }
 

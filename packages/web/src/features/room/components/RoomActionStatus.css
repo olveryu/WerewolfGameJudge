@@ -80,123 +80,46 @@
   text-shadow: 0 1px 4px var(--color-text);
 }
 
-.room-status-scene[data-light='identity'] {
-  background: var(--night-forest);
-  color: var(--boot-splash-ink);
-}
-
-.room-status-scene[data-light='identity'] .room-status-scenery {
-  object-position: center 43%;
-  opacity: 1;
-  mask-image: linear-gradient(
-    to right,
-    transparent 3%,
-    var(--color-primary-a12) 39%,
-    var(--boot-splash-ink-muted) 91%
-  );
-}
-
-.room-status-scene[data-light='identity'] .room-compact-status {
-  display: grid;
-  align-content: center;
-  gap: var(--space-tight);
-  min-block-size: calc(
-    var(--size-avatar-lg) + var(--space-large) + var(--space-tight) + var(--space-micro)
-  );
-  padding: var(--space-seat-grid) var(--space-medium);
-}
-
-.room-status-scene[data-light='identity'] .room-compact-status-heading {
-  justify-content: flex-start;
-  color: var(--night-forest-accent);
-  font-weight: var(--weight-normal);
-}
-
-.room-status-scene[data-light='identity'] .room-compact-status-progress {
-  background: transparent;
-  padding-inline: 0;
-  color: inherit;
-}
-
-.room-status-scene[data-light='identity'] .room-compact-status-message {
-  margin: 0;
-  color: var(--night-forest-paper);
-  font-size: var(--font-title);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-title);
-}
-
-.room-moon-value {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-}
-
 .room-night-step {
-  display: grid;
-  gap: var(--space-tight);
-  padding-inline-end: var(--space-medium);
-  text-align: end;
-  font-weight: var(--weight-bold);
-  color: var(--boot-splash-ink);
+  flex: 0 1 42%;
+  min-inline-size: max-content;
+  color: var(--night-forest-accent);
+  text-shadow: 0 1px 3px var(--night-forest);
 }
-
-.room-night-step small {
-  font-size: var(--font-secondary);
-}
-
 .room-progress {
-  margin-bottom: var(--space-small);
-  padding-top: var(--space-small);
-}
-
-.room-progress-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-small);
-  margin-bottom: var(--space-tight);
+  color: var(--paper-gold);
   font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
 }
-
-.room-progress-step {
-  color: var(--color-seal);
-  font-weight: var(--weight-semibold);
+.room-night-step .room-progress {
+  color: inherit;
 }
-
-.room-progress-label {
-  color: var(--color-text-secondary);
-  font-weight: var(--weight-semibold);
-}
-
 .room-progress-track {
-  mask: var(--brush-mask);
-  overflow: hidden;
-  height: var(--border-width-highlight);
-  border-radius: var(--radius-pill);
-  background: var(--color-track-light);
+  position: relative;
+  flex: 1;
+  margin-inline: var(--space-tight);
+  min-inline-size: var(--space-medium);
+  block-size: var(--border-width);
+  background: currentColor;
 }
-
-.room-progress-fill {
-  /* The filled share, 0 to 1 (RoomActionStatus sets it inline). */
-  --fill-ratio: 0;
-
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary);
-  /* Full width, slid back by the unfilled share: the bar moves on the compositor, never relayouts. */
-  translate: calc((var(--fill-ratio) - 1) * 100%) 0;
+.room-progress-track::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(var(--fill-ratio) * 100%);
+  translate: -50% -50%;
+  rotate: 45deg;
+  inline-size: var(--space-small);
+  aspect-ratio: 1;
+  background: currentColor;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .room-progress-fill {
-    transition: translate var(--duration-base) ease-out;
-  }
+.room-status-scene[data-light='night'] .room-compact-status-progress {
+  color: var(--night-forest-accent);
+  background: transparent;
+  padding-inline: 0;
 }
-
 @keyframes bottom-message-in {
   from {
     opacity: 0;
@@ -209,10 +132,5 @@
 @media (max-height: 560px) {
   .bottom-action-message {
     margin-bottom: var(--space-tight);
-  }
-
-  .room-progress {
-    margin-bottom: var(--space-tight);
-    padding-top: var(--space-tight);
   }
 }

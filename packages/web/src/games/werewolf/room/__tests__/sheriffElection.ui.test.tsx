@@ -74,7 +74,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
         ),
       );
       expect(screen.getByRole('timer')).toHaveTextContent(expected);
-      expect(screen.queryByText('已投 2/2')).toBeNull();
+      expect(document.body).not.toHaveTextContent('已投 2 / 2 票');
       expect(screen.queryByTestId(TESTIDS.sheriffOpenVoteButton)).toBeNull();
       expect(screen.queryByText('等待推进…')).toBeNull();
       if (offset >= 0) {
@@ -215,10 +215,8 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     });
     const screen = await mountWerewolfRoom(mock);
     expect(screen.queryByText('等待投票完成')).not.toBeInTheDocument();
-    expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toHaveTextContent('已投 0/2');
-    const pending = screen.getByTestId(TESTIDS.sheriffHudPendingSeats);
-    expect(pending).toHaveTextContent('全员待投');
-    expect(within(pending).queryByRole('img')).toBeNull();
+    expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toHaveTextContent('已投 0 / 2 票');
+    expect(screen.queryByTestId(TESTIDS.sheriffHudPendingSeats)).toBeNull();
     expect(screen.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
   });
 

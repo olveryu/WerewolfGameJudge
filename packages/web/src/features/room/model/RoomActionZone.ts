@@ -199,7 +199,7 @@ export interface RoomActionZoneInput {
   readonly seatHint: string | null;
   /**
    * The room's own entries the lookup bar holds at this moment (`selectRoomEntryLookups`): the
-   * guide and the strategy before the round deals, the configuration once it has dealt.
+   * guide and the strategy before the round deals.
    */
   readonly roomLookups: readonly RoomDirectoryEntry[];
 }

@@ -1612,15 +1612,13 @@ state).
 
 - **Column.** The context header, the information (status bar, configuration card, history
   tracks) and the seats scroll together in one column, the action zone docked below it across the
-  window's width. No block is hidden by the window's height, and only the seat tiles size to it; a
+  window's width. No block or portrait shrinks with the window's height; a
   short window scrolls the column. The seat board's column count and pagination follow its own
   width after gutters (`useSeatColumns`), not the player count. A phone's four-column
-  board keeps four columns for five or six seats. A tile is at most `--size-seat-tile-max` (16dvh)
-  wide, the spare width set between the tiles
-  so the first and last stay against the board's edges. Both arrangements cap portrait tracks
-  at the width of a square seat. Each row reserves a nickname and one status line, even before
+  board keeps four columns for five or six seats. Portraits are square at the column width
+  (82px with a 136px row pitch at 390px). Each row reserves a nickname and one status line, even before
   a seat fills. Markers and progress share that line where possible. Longer content wraps and
-  grows its own row. Extra height does not stretch row spacing. Only an actual shortage of space
+  grows its own row. Extra height does not stretch row spacing. Only a shortage in **split** mode
   reduces the portraits, down to the large button size or the available width if narrower, then
   the board scrolls. Games, phases, badges and the acting seat do not select geometry.
 - **Split (seats rooms).** The seat pane takes the window's height under the header on the
@@ -1628,7 +1626,9 @@ state).
   header and the information at its top and the action zone, a card, at its foot
   (`RoomShell.css`, a subgrid of the room content). The seat count decides the columns (three up to
   six seats, five as three and two; four up to twelve; five beyond). Each row of seats shares a
-  label track with the same minimum and wrapping rules as the column. In the side
+  label track with the same minimum and wrapping rules as the column. Short split rooms
+  tighten the seat pane's vertical padding, label margins and action card's bottom margin
+  without shrinking tap targets or clipping labels. In the side
   column height goes by need, in whole units
   (`useRoomWholeUnitFit`, measured on resize): the lead units of the information and then of the
   zone (the status sentence, the viewer's own step) are placed first, then the rest (the records,
@@ -1651,7 +1651,7 @@ state).
   unless a wider content cap is supplied. Games supply content, not window measurements.
 
 The configuration card is collapsed by default once roles are dealt and opens with one tap.
-Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside
+Height-derived caps such as `--size-choice-image-max` are tokens beside
 their reason in `tokens.css`, not window breakpoints.
 
 A dialog answered with choice cards (a vote, a quest card, a policy) lays its body out with

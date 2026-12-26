@@ -60,11 +60,36 @@
 }
 
 .board-info-category-label {
+  position: relative;
+  flex: none;
+  inline-size: fit-content;
+  max-inline-size: 30%;
   color: var(--board-ink);
   overflow-wrap: anywhere;
-  background: none;
-  font-family: var(--font-family-system);
-  font-size: calc((var(--font-secondary) + var(--font-body)) / 2);
-  font-weight: var(--weight-semibold);
+  text-align: center;
+  font-family: var(--font-family-song);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-bold);
   min-inline-size: calc(var(--size-button-sm) + var(--space-micro));
+}
+
+/* The broken ink sits in the existing gutter, outside the text's layout box. */
+@supports (mask-image: none) {
+  .board-info-category-label::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--space-tight));
+    inset-block-end: calc(var(--border-width) - var(--space-tight));
+    background: currentColor;
+    mask: var(--faction-seal);
+    pointer-events: none;
+  }
+}
+
+@container board-roles (inline-size < 15rem) {
+  .board-info-category-label {
+    max-inline-size: 100%;
+    margin-block: var(--space-tight);
+  }
 }

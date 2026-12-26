@@ -56,7 +56,12 @@ export function buildSheriffElectionBoardStatus(
       progress === null
         ? null
         : boardRevealProgress(
-            `已投 ${progress.submittedCount}/${progress.eligibleCount}`,
+            {
+              label: '已投',
+              current: progress.submittedCount,
+              total: progress.eligibleCount,
+              unit: '票',
+            },
             model.deadlineAt,
             voteDialogOpen && view.canVote,
           ),

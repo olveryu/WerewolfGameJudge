@@ -93,27 +93,6 @@
   color: var(--color-text);
 }
 
-.room-compact-status[data-inline='true'] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-tight) var(--space-small);
-}
-
-.room-compact-status[data-inline='true'] .room-compact-status-message {
-  flex: 1 1 auto;
-  order: 2;
-  margin: 0;
-}
-
-.room-compact-status[data-inline='true'] .room-compact-status-heading {
-  display: contents;
-}
-
-.room-compact-status[data-inline='true'] .room-compact-status-progress {
-  order: 3;
-}
-
 .room-compact-status-message {
   margin: var(--space-tight) 0 0;
   color: var(--color-text);
@@ -138,15 +117,17 @@
 }
 
 .room-board-status[data-lobby] > .room-compact-status {
-  display: block;
-  flex: 1;
-  padding: var(--space-small);
+  /* Align short titles with six-character prompts even on narrow boards. */
+  flex: 0 1 max-content;
+  min-inline-size: clamp(46%, 6 * var(--font-title), 65%);
+  max-inline-size: max(65%, 100% - var(--lobby-height));
+  padding: var(--space-seat-grid) 0;
+  font-family: var(--font-family-song);
 }
 
 .room-board-status[data-lobby] > .room-compact-status .room-compact-status-heading {
-  display: flex;
   justify-content: flex-start;
-  color: var(--color-seal);
+  color: var(--lobby-accent);
   font-weight: var(--weight-normal);
 }
 
@@ -157,9 +138,17 @@
 }
 
 .room-board-status[data-lobby] > .room-compact-status .room-compact-status-message {
-  margin-block-start: var(--space-tight);
-  color: var(--color-primary-dark);
+  color: var(--lobby-title);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
   font-weight: var(--weight-bold);
+  text-wrap: balance;
+}
+
+/* Wrap the action and its quoted label as separate runs before breaking either one. */
+.room-board-status[data-lobby] .room-compact-status-message:has(> .whole-term) {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .room-compact-status[data-paper] {

@@ -240,12 +240,18 @@ commands are rejected at the public boundary.
 
 Every game, including non-identity games, uses the same `RoomGameSummary`
 card wherever its room information is shown. In Werewolf, Avalon, Secret Hitler,
-FibKing and Undercover the `lineup` heading is `本局板子`; the game name and
-count label its accessible group. `RoomBoardHeader` uses the same dark, full-width
-game artwork in the **unstarted lobby** and the viewing phase. The lobby still
-shows `待开局`, the configured seat count, missing seats or `座位已满`, and the
-real seat/start prompt. A `RoomLineup` supplies public sections and a preview
-callback, not a layout flag. The expanded lobby uses compact faction labels,
+FibKing and Undercover the `lineup` bookmark reads `板子`; the game name and
+count label its accessible group. `RoomBoardHeader` uses one layout for all
+unstarted lobbies and the viewing phase. Identity lineups use pine ink and
+other configurations use paper with a `配置` bookmark; only the palette changes.
+Both share the Song tally and title, wordless game panorama, brush edge and
+bookmark placement. The lobby shows
+one `已入座 7 / 12 人` count (without a denominator for a free roster) above the
+seat/start prompt, never a redundant `待开局` or `座位已满`. Keep the actual
+blocked reason accessible on the action. A `RoomLineup` supplies public sections
+and a preview callback, not a layout flag. Faction labels are non-interactive
+Song text with an upright, broken-ink frame in the faction color. The frame
+uses the existing gutter, not role space or extra row height. The board keeps
 clickable role names and counts, then public settings, without large portraits
 or a second illustration. It defaults to collapsed only once dealt.
 The dealt header reads the same `ViewingProgress` as the host start gate, never
@@ -258,8 +264,15 @@ can contain several cards. Disabling identity cards switches the same roster to
 the plain configuration. Forehead's theme packs are ordinary public settings,
 not a lineup; it never exposes a self-view.
 
-Other configurations retain the light lobby, game name, `（N人）` and the collapse
-control, with no per-game heading artwork. `玩法` is a cell of the action zone's lookup bar before dealing and
+Toolbox uses the same actual host start action to determine readiness when
+identities are enabled, and shows `工具可用` for independent tools.
+Keep the header within the parent grid's content width. The panorama from
+`gameGuideCover` fades on all four edges between text and bookmark. It adds no
+accessible label. Longer instructions can take more width and grow the
+header beyond its usual 86px rather than being clipped or shrinking the type.
+When an action and its quoted label do not fit together, wrap between them
+before breaking either phrase.
+`玩法` is a cell of the action zone's lookup bar before dealing and
 an entry of the menu's manual section afterwards (see
 `docs/room-action-zone-design.md`). There is no separate title above a
 second configuration card.
@@ -280,11 +293,12 @@ Its private explanation stays in the host's `玩法` → `本局` entry.
 Do not combine settings, introductions,
 board names and live status into a subtitle. Werewolf starts directly with its
 role composition, without the preset name. Game introductions stay in the guide.
-The header follows the original configuration card on main: the game name and
-full parenthesized player count share 18px semibold dark text. The transparent
-collapse button retains a 44px touch target and native focus/pressed behavior.
-A narrow window wraps the header; do not shrink approved typography, hide icons,
-or remove punctuation to fit it (packages/web/AGENTS.md「Choose the viewport」).
+The vermilion bookmark overlays the top right of the scene with a 44px touch
+target, an action name and `aria-expanded`. It does not add a title row.
+The scene blends into the paper carrying the public roles and settings.
+Use the same Song numerals for `已查看 8 / 12 人`, `2 / 4 步`, `已投 0 / 4 票`
+and `5 秒后结算`. Only multi-step nights show the gold line and one marker.
+The denominator counts eligible voters. List remaining seats only after the first vote.
 `BoardInfoContent` renders public role counts without another frame. A role has one
 preview button with its name and multiplicity, whether or not it includes a portrait.
 Labels wrap and narrow containers stack the group above its roles. Drawing games use the
@@ -304,7 +318,7 @@ A card without settings or role content keeps its title but has no empty
 disclosure control.
 
 The guide body opens in `PanelDialog` without page navigation.
-After dealing, rooms can move the public board into `本局配置`, reusing
+From actual play through the end, only the header menu opens `本局配置`, reusing
 `BoardInfoContent` and `RoomGameSettings`. The guide stays expandable; the public
 reference fits its contents and scrolls at the sheet limit. Use `GameFlowStrip` via
 `RoomGameSettings.flow` when the parameters refer to stages. Keep live status outside that dialog.
@@ -335,8 +349,8 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
   bottom edge: pending player actions and the current step's actions (a group is laid out flat,
   with no sub-level) and the host task's moves form the upper tier; below it the **lookup bar**
   holds what the viewer looks up — every action declaring a `slot` (identity → record → review →
-  configuration → guide → strategy: a viewed identity card, 警长详情 / 对局记录 once the round has
-  a settled record, 本局复盘, 本局配置 once the round has dealt, 玩法 / 攻略 before it deals), one
+  guide → strategy: a viewed identity card, 警长详情 / 对局记录 once the round has
+  a settled record, 本局复盘, 玩法 / 攻略 before it deals), one
   row of equal cells, at most five. The zone is absent when there is nothing to do and nothing
   to look up; narration hides it whole, lookup bar included. Every row (a section's keys, the
   confirm row, the lookup bar) is arranged by one function, `arrangeZoneRows`; a blocked key

@@ -254,8 +254,7 @@ test.describe('Visual — fixed-state rooms', () => {
     await expectPage(page, 'werewolf-ended-review-access-end', { avatars: true });
   });
 
-  // The fullest lookup bar, five cells (身份, 昨夜信息, 警长详情, 复盘, 本局配置): icon over label at
-  // 390 and 360, icon beside label on an unfolded foldable (720).
+  // Four endgame lookups at phone and unfolded widths. Configuration lives only in the menu.
   for (const width of [390, 360, 720] as const) {
     test(`werewolf ended with a sheriff at ${width}px`, async ({ app }) => {
       if (width !== 390) await app.page.setViewportSize({ width, height: 780 });
@@ -266,10 +265,17 @@ test.describe('Visual — fixed-state rooms', () => {
         TESTIDS.lastNightInfoButton,
         TESTIDS.sheriffDetailsButton,
         TESTIDS.roomReviewOpenButton,
-        TESTIDS.roomConfigurationButton,
       ]) {
         await expect(lookups.getByTestId(cell)).toBeVisible();
       }
+      await expect(lookups.getByTestId(TESTIDS.roomConfigurationButton)).toHaveCount(0);
+      const room = new RoomPage(app.page);
+      const menu = await room.openMenu();
+      await expect(app.page.getByTestId(TESTIDS.roomConfigurationButton)).toHaveCount(1);
+      await expect(menu.getByTestId(TESTIDS.roomConfigurationButton)).toBeVisible();
+      await room.closeMenu();
+      await room.expectMenuClosed();
+      await expect(lookups).toBeVisible();
       await expectPage(app.page, `werewolf-ended-sheriff-${width}`, { avatars: true });
     });
   }

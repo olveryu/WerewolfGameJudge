@@ -84,7 +84,7 @@ describe('sheriff election board status pending row', () => {
     expect(screen.getByTestId(TESTIDS.sheriffHudPendingSeats)).toHaveTextContent('未投票：');
     expect(screen.getByLabelText('2号')).toBeVisible();
     expect(screen.getByLabelText('4号')).toBeVisible();
-    expect(screen.getByText('已投 2/4')).toBeInTheDocument();
+    expect(document.body).toHaveTextContent('已投 2 / 4 票');
   });
 
   it('shows the voter the countdown only when the ballot is closed', () => {
@@ -99,12 +99,12 @@ describe('sheriff election board status pending row', () => {
       <BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false)} />,
     );
     expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
-    expect(screen.queryByText('已投 4/4')).toBeNull();
+    expect(document.body).not.toHaveTextContent('已投 4 / 4 票');
     rerender(
       <BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false, '白天', true)} />,
     );
     expect(screen.queryByRole('timer')).toBeNull();
-    expect(screen.queryByText('已投 4/4')).toBeNull();
+    expect(document.body).not.toHaveTextContent('已投 4 / 4 票');
   });
 
   it.each([false, true])(
@@ -121,7 +121,7 @@ describe('sheriff election board status pending row', () => {
       );
 
       expect(screen.queryByTestId(TESTIDS.sheriffHudPendingSeats)).toBeNull();
-      expect(screen.queryByText('已投 4/4')).toBeNull();
+      expect(document.body).not.toHaveTextContent('已投 4 / 4 票');
       expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
     },
   );

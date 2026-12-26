@@ -44,12 +44,11 @@ describe('Werewolf shared-step non-actor perspective', () => {
     if (viewerSeat === undefined) throw new Error(`[TEST] No non-actor for ${stepId}`);
     const { mock, view } = await mountBoardNightState(scenario.state, viewerSeat);
     expect(view.queryByTestId(TESTIDS.stepInteractionButton(actionKey))).not.toBeInTheDocument();
-    // A non-actor's zone holds only lookups: their own identity card and the round's configuration
-    // (A6, A8).
+    expect(view.queryByText('已投')).toBeNull();
+    expect(view.queryByRole('timer')).toBeNull();
     const zoneKeys = within(view.getByTestId(TESTIDS.roomActionZone)).getAllByRole('button');
     expect(zoneKeys.map((key) => key.getAttribute('data-testid'))).toEqual([
       TESTIDS.roomViewIdentityButton,
-      TESTIDS.roomConfigurationButton,
     ]);
     expect(harness.events()).toEqual([]);
     await tapSeat(view, scenario.viewerSeat);

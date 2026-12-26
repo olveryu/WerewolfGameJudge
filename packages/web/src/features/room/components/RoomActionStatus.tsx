@@ -1,7 +1,10 @@
 import './RoomActionStatus.css';
 
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+
 import { ActionArt } from '@/components/ActionArt';
 import { InkWash } from '@/components/InkWash';
+import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import type { ViewingProgress } from '@/features/room/model/hostManagementActions';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import {
@@ -15,46 +18,42 @@ import {
 import { TESTIDS } from '@/testids';
 
 import { RoomCompactStatus } from './RoomCompactStatus';
+import { RoomCount } from './RoomCount';
 
 export interface RoomIdentityBoard {
-  readonly landscape: string;
   /** Only numbered seats at the viewing checkpoint have a tally. */
   readonly progress: ViewingProgress | null;
 }
 
 /** The same public header for numbered seats and a free-form identity roster. */
 export function RoomBoardHeader({
+  gameType,
   model,
   isAudioPlaying,
   board,
   identityBoard,
   stepDeadlineAt,
 }: {
+  readonly gameType: GameType;
   readonly model: RoomPlayerActionModel;
   readonly isAudioPlaying: boolean;
   readonly board: RoomBoardStatusInput;
   readonly identityBoard?: RoomIdentityBoard | null;
   readonly stepDeadlineAt?: number | null;
 }) {
-  const plainLobby = board.lobbyTitle !== null && !identityBoard;
+  const illustrated =
+    identityBoard != null || board.lobbyTitle !== null || board.lobbyDetail !== null;
   const progress = identityBoard?.progress;
   const awaited =
     progress &&
     model.actions.find(
       (action) => action.slot?.kind === 'identity' && action.standing === 'awaited',
     );
-  const message = progress
-    ? [
-        progress.viewedCount > 0 ? `已查看 ${progress.viewedCount}/${progress.totalSeats}` : null,
-        model.message ?? (awaited ? `请点击「${awaited.label}」` : null),
-      ]
-        .filter(Boolean)
-        .join(' · ') || null
-    : model.message;
+  const message = model.message ?? (awaited ? `请点击「${awaited.label}」` : null);
   return (
     <div
-      className={plainLobby ? 'room-board-status ink-scene' : 'room-board-status'}
-      data-lobby={plainLobby || undefined}
+      className="room-board-status"
+      data-lobby={illustrated ? (identityBoard ? 'ink' : 'paper') : undefined}
       data-testid={TESTIDS.roomBoardStatus}
     >
       <RoomActionStatus
@@ -65,39 +64,53 @@ export function RoomBoardHeader({
           identityBoard
             ? {
                 ...board,
-                phaseLabel: progress
-                  ? `${board.phaseLabel} · ${progress.totalSeats} 人`
-                  : board.phaseLabel,
+                lobbyDetail: progress
+                  ? {
+                      label: '已查看',
+                      current: progress.viewedCount,
+                      total: progress.totalSeats,
+                      unit: '人',
+                    }
+                  : board.lobbyDetail,
                 icon: null,
-                scene: { light: 'identity', landscape: identityBoard.landscape },
+                scene: undefined,
               }
             : board
         }
       />
+      {illustrated && <InkWash className="room-lobby-art" src={gameGuideCover(gameType)} />}
     </div>
   );
 }
 
-/** Progress of the active step sequence: "第n步 / 共m步", an optional label, and a bar. */
-function RoomProgressIndicator({ progress }: { readonly progress: NightStepProgress }) {
-  const ratio = progress.total > 0 ? progress.current / progress.total : 0;
+/** The marker spans the first and last step; the accessible value is one-based. */
+function RoomProgressIndicator({
+  progress,
+  showLabel = true,
+}: {
+  readonly progress: NightStepProgress;
+  readonly showLabel?: boolean;
+}) {
+  const { current, total, label } = progress;
+  if (total <= 1) return null;
   return (
     <div className="room-progress" data-testid={TESTIDS.roomProgressIndicator}>
-      <div className="room-progress-header">
-        <span className="room-progress-step">
-          第{progress.current}步 / 共{progress.total}步
-        </span>
-        {progress.label !== '' && <span className="room-progress-label">{progress.label}</span>}
-      </div>
-      <div
+      <progress
+        className="visually-hidden"
+        aria-label={label || '夜间进度'}
+        aria-valuetext={`第 ${current} 步，共 ${total} 步`}
+        value={current}
+        max={total}
+      />
+      {showLabel && label && <span aria-hidden>{label}</span>}
+      <span
         className="room-progress-track"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={progress.total}
-        aria-valuenow={progress.current}
-      >
-        <span className="room-progress-fill" style={{ '--fill-ratio': ratio }} />
-      </div>
+        aria-hidden
+        style={{ '--fill-ratio': (current - 1) / (total - 1) }}
+      />
+      <span aria-hidden>
+        <RoomCount current={current} total={total} unit="步" />
+      </span>
     </div>
   );
 }
@@ -127,7 +140,6 @@ export function RoomActionStatus({
       <RoomCompactStatus
         {...status}
         headingEmblem={headingEmblem}
-        progress={night ? null : status.progress}
         stepDeadlineAt={isAudioPlaying ? null : stepDeadlineAt}
         statusTestId={isAudioPlaying ? TESTIDS.audioWaitingMessage : TESTIDS.actionMessage}
       />
@@ -148,16 +160,9 @@ export function RoomActionStatus({
               <InkWash className="room-status-emblem" src={board.scene.emblem} />
             )}
             {bar}
-            {night && (
-              <div className="room-night-step" data-testid={TESTIDS.roomProgressIndicator}>
-                <progress
-                  className="room-moon-value"
-                  aria-label={night.label}
-                  max={night.total}
-                  value={night.current}
-                />
-                第 {night.current} 步 / 共 {night.total} 步
-                {typeof status?.progress === 'string' && <small>{status.progress}</small>}
+            {night && night.total > 1 && (
+              <div className="room-night-step">
+                <RoomProgressIndicator progress={night} showLabel={false} />
               </div>
             )}
           </div>

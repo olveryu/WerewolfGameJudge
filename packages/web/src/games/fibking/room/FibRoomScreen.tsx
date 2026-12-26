@@ -3,7 +3,6 @@ import type { FibRole, FibState } from '@game-judge/game-engine/games/fibking/pu
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import landscape from '@/assets/game-art/fibking.webp';
 import { GameRules } from '@/components/GameRules';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -120,7 +119,7 @@ function FibRoomContent(
         kind: 'seats',
         identityBoard:
           screen.phase === 'lobby' || screen.viewingProgress
-            ? { landscape, progress: screen.viewingProgress }
+            ? { progress: screen.viewingProgress }
             : null,
         contextHeader: null,
         beforeSeatBoard: (

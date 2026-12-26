@@ -11,7 +11,7 @@
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
-  gap: var(--space-small);
+  gap: var(--shadow-scroller-gap);
   inline-size: 100%;
   max-block-size: 45dvh;
   padding: var(--zone-block-padding) var(--space-screen-h) var(--pinned-end-inset);
@@ -59,6 +59,7 @@
 @container room-content (height < 480px) {
   .room-action-zone[data-placement='side'] {
     --zone-block-padding: var(--space-small);
+    margin-block-end: var(--space-small);
   }
 }
 
@@ -214,7 +215,7 @@
 
 .room-action-zone[data-scene-tone] {
   --zone-block-padding: var(--space-small);
-  gap: calc(var(--space-tight) + var(--space-micro));
+  --shadow-scroller-gap: calc(var(--space-tight) + var(--space-micro));
 }
 
 .room-action-zone[data-scene-tone='danger'] {
@@ -384,7 +385,7 @@
 
 [data-arrangement='column'] > .room-board-column + .room-action-zone:has(.room-zone-head) {
   --zone-block-padding: var(--space-small);
-  gap: var(--space-tight);
+  --shadow-scroller-gap: var(--space-tight);
 }
 
 [data-arrangement='column'] > .room-board-column + .room-action-zone .room-zone-section {
@@ -484,7 +485,7 @@
 @container room-content (height < 40rem) {
   .room-action-zone:has(.room-zone-head) {
     --zone-block-padding: var(--space-small);
-    gap: var(--space-tight);
+    --shadow-scroller-gap: var(--space-tight);
   }
 
   .room-zone-head {

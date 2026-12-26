@@ -345,7 +345,7 @@ export class SheriffElectionPage {
     const match = /^(\d+)\/(\d+) 已提交$/.exec(progress);
     if (match === null) throw new Error(`Unexpected sheriff vote progress: ${progress}`);
     const [, submitted, eligible] = match;
-    await expect(this.hud).toContainText(`已投 ${submitted}/${eligible}`, {
+    await expect(this.hud).toContainText(`已投 ${submitted} / ${eligible} 票`, {
       timeout: BROADCAST_SETTLE_MS,
     });
   }

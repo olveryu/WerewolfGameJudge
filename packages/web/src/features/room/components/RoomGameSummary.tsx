@@ -34,7 +34,11 @@ export interface RoomLineup {
 }
 
 /** Games supply public content and intents, never another header or configuration frame. */
-export function RoomGameSummary({
+export function RoomGameSummary(props: RoomGameSummaryProps) {
+  return <RoomSummaryPanel key={props.collapsed ? 'dealt' : 'lobby'} {...props} />;
+}
+
+function RoomSummaryPanel({
   title,
   lineup,
   playerCount,
@@ -42,68 +46,38 @@ export function RoomGameSummary({
   collapsed = false,
   children,
   testId,
-}: {
-  /** Game name only; the shared card formats the player count. */
-  readonly title: string;
-  readonly lineup?: RoomLineup | null;
-  readonly playerCount: number;
-  /** Public settings only; introductions belong in the guide. */
-  readonly settings?: readonly RoomGameSetting[];
-  /** Phase default; a manual choice overrides it for the rest of the visit. */
-  readonly collapsed?: boolean;
-  readonly children?: ReactNode;
-  readonly testId?: string;
-}) {
+}: RoomGameSummaryProps) {
   const contentId = useId();
-  const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null);
-  const isCollapsed = userCollapsed ?? collapsed;
+  const [isCollapsed, setUserCollapsed] = useState(collapsed);
   const roles = lineup?.sections.some((section) => section.items.length > 0) ? lineup : null;
   const hasContent = roles !== null || settings.length > 0 || children != null;
-  const toggle = () => setUserCollapsed(!isCollapsed);
   const gameTitle = formatRoomGameTitle(title, playerCount);
-  const heading = roles ? '本局板子' : gameTitle;
+  const label = roles ? '板子' : '配置';
   return (
     <div
-      role={roles ? 'group' : undefined}
+      role="group"
       className="room-game-summary"
-      data-layout={roles ? 'lineup' : 'card'}
-      data-testid={testId}
-      aria-label={roles ? gameTitle : undefined}
+      data-testid={testId ?? TESTIDS.roomGameSummary}
+      aria-label={gameTitle}
     >
-      <div className="room-game-summary-row ink-scene">
-        <PlacedHeading
-          className="room-game-summary-title"
-          data-testid={TESTIDS.roomGameSummaryTitle}
-        >
-          {hasContent ? (
-            <Pressable
-              pressFeedback="face"
-              fullWidth
-              aria-expanded={!isCollapsed}
-              aria-controls={contentId}
-              onClick={toggle}
-            >
-              <span className="room-game-summary-toggle">{heading}</span>
-            </Pressable>
-          ) : (
-            heading
-          )}
-        </PlacedHeading>
-        {hasContent && (
+      <PlacedHeading className="room-game-summary-title" data-testid={TESTIDS.roomGameSummaryTitle}>
+        {hasContent ? (
           <Pressable
             pressFeedback="face"
-            aria-label={isCollapsed ? '展开配置' : '收起配置'}
+            aria-label={`${isCollapsed ? '展开' : '收起'}${label}`}
             aria-expanded={!isCollapsed}
             aria-controls={contentId}
-            onClick={toggle}
+            onClick={() => setUserCollapsed(!isCollapsed)}
           >
             <span className="room-game-summary-chevron" aria-hidden>
-              {isCollapsed ? '展开' : '收起'}
-              {isCollapsed ? <InkIcon name="down" /> : <InkIcon name="up" />}
+              <span>{label}</span>
+              <InkIcon name={isCollapsed ? 'down' : 'up'} />
             </span>
           </Pressable>
+        ) : (
+          gameTitle
         )}
-      </div>
+      </PlacedHeading>
       <div id={contentId} hidden={isCollapsed}>
         {!isCollapsed && hasContent && (
           <div className="room-game-summary-content">
@@ -115,6 +89,19 @@ export function RoomGameSummary({
       </div>
     </div>
   );
+}
+
+interface RoomGameSummaryProps {
+  /** Game name only; the shared card formats the player count. */
+  readonly title: string;
+  readonly lineup?: RoomLineup | null;
+  readonly playerCount: number;
+  /** Public settings only; introductions belong in the guide. */
+  readonly settings?: readonly RoomGameSetting[];
+  /** A manual choice lasts only until the next phase default. */
+  readonly collapsed?: boolean;
+  readonly children?: ReactNode;
+  readonly testId?: string;
 }
 
 const settingArt = {

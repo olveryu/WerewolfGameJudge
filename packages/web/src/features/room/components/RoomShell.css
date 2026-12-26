@@ -101,8 +101,7 @@
 .room-content[data-arrangement='column'] .room-board-seats {
   display: flex;
   flex-direction: column;
-  flex: 1 1 0;
-  min-block-size: 0;
+  flex: none;
   padding-block: var(--space-seat-grid) 0;
 }
 
@@ -132,52 +131,59 @@
   padding: var(--space-medium) var(--space-medium) 0;
 }
 
-.room-board-information > .room-game-summary {
-  margin-bottom: 0;
-}
-
 .room-board-information:has(> .room-game-summary) {
+  position: relative;
+  /* Scroll the expanded board without shrinking the header below its wrapped prompt. */
+  grid-auto-rows: max-content;
   gap: 0;
-  --room-summary-separator: var(--border-width) dashed var(--color-border);
-  --room-status-frame-opacity: 0;
-  --room-status-paper: var(--surface-panel-texture) var(--color-surface);
+  --shadow-scroller-gap: 0;
 }
-
-.room-board-information:has(.room-board-status[data-lobby]) {
-  padding-block-start: calc(var(--space-small) + var(--space-tight));
-  --room-status-paper: transparent;
-}
-
-.room-board-status[data-lobby] {
-  display: flex;
-  align-items: center;
-  padding-inline-start: var(--space-small);
-  min-block-size: calc(var(--size-avatar-xl) - var(--space-tight));
-  background: linear-gradient(to right, var(--color-surface) 55%, var(--color-primary-a6));
-}
-
-.room-board-status[data-lobby]::before {
+.room-board-information:has(> .room-game-summary) > .room-board-status[data-lobby]::after {
   content: '';
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 42%;
-  inline-size: var(--size-avatar-lg);
-  block-size: calc(var(--space-small) + var(--space-micro));
-  transform: translateY(-50%) rotate(-4deg);
-  background: var(--color-warning-a30);
+  inset: auto 0 0;
+  height: var(--space-small);
+  background: var(--note-paper) var(--color-surface);
+  mask: var(--brush-mask);
+  mask-position: top;
+  mask-size: 110% 210%;
   pointer-events: none;
 }
-
-.room-content[data-arrangement='column'] .room-board-column:has(.room-board-status[data-lobby]) {
-  container: lobby-column / size;
+.room-board-status[data-lobby] {
+  --lobby-height: calc(var(--size-avatar-xl) + var(--space-tight) + var(--space-micro));
+  --room-status-frame-opacity: 0;
+  --room-status-paper: transparent;
+  --lobby-accent: var(--color-seal);
+  --lobby-title: var(--night-forest);
+  --lobby-surface: var(--note-paper);
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--lobby-surface);
+  padding-inline-start: var(--space-medium);
+  min-inline-size: 0;
+  min-block-size: var(--lobby-height);
 }
-
-@container lobby-column (block-size < 39rem) {
-  .room-board-status[data-lobby] {
-    min-block-size: var(--size-avatar-lg);
-  }
+.room-board-status[data-lobby='ink'] {
+  --lobby-accent: var(--night-forest-accent);
+  --lobby-title: var(--night-forest-paper);
+  --lobby-surface: var(--night-forest);
 }
-
+.room-lobby-art {
+  flex: 1 0 0;
+  min-inline-size: 0;
+  max-inline-size: calc(3 * var(--lobby-height));
+  block-size: var(--lobby-height);
+  object-fit: cover;
+  mask-image:
+    linear-gradient(to right, transparent, var(--color-text) 28% 72%, transparent),
+    linear-gradient(to bottom, transparent, var(--color-text) 14% 86%, transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+.room-board-information:has(.room-game-summary-chevron) > .room-board-status[data-lobby] {
+  padding-inline-end: calc(var(--size-min-touch-target) + var(--space-small));
+}
 .room-workspace {
   flex: 1;
   min-height: 0;
@@ -276,4 +282,15 @@
 .room-content[data-arrangement='split'] > .room-action-zone {
   grid-row: 4;
   grid-column: 2;
+}
+
+@container room-content (height < 480px) {
+  .room-content[data-arrangement='split'] .room-board-information {
+    --shadow-scroller-inset-start: var(--space-small);
+    padding-block-start: var(--shadow-scroller-inset-start);
+  }
+
+  .room-content[data-arrangement='split'] .room-board-seats {
+    padding-block: var(--space-small);
+  }
 }

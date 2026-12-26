@@ -9,7 +9,6 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import landscape from '@/assets/game-art/undercover.webp';
 import { GameRules } from '@/components/GameRules';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -162,7 +161,6 @@ function UndercoverRoomContent(
         identityBoard:
           state.phase === 'lobby' || state.phase === 'viewing'
             ? {
-                landscape,
                 progress: state.phase === 'viewing' ? getUndercoverViewingProgress(state) : null,
               }
             : null,

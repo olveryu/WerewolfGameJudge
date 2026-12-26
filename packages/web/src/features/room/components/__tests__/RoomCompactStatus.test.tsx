@@ -13,7 +13,6 @@ const EMPTY_EXTRAS = {
   notices: [],
   tracks: [],
   footnote: null,
-  inline: false,
 } as const;
 
 describe('RoomCompactStatus status line', () => {

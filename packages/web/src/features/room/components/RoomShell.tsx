@@ -18,8 +18,10 @@ import { useRoomArrangement } from '@/features/room/hooks/useRoomLayout';
 import { useMountedTasks } from '@/features/room/hooks/useRoomTasks';
 import { useRoomWholeUnitFit } from '@/features/room/hooks/useRoomWholeUnitFit';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
-import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
-import type { RoomBoardStatusInput } from '@/features/room/model/resolveRoomBoardStatus';
+import {
+  resolveLobbyTitle,
+  type RoomBoardStatusInput,
+} from '@/features/room/model/resolveRoomBoardStatus';
 import {
   buildRoomActionZone,
   listRoomZoneKeyIds,
@@ -222,29 +224,9 @@ export function RoomShell({
     ),
   );
   const seatCall = round.seatCall;
-  const seatsMissing = seatCall === null ? 0 : model.seats.source.count - seatCall.occupiedSeats;
-  const lobbyTask =
-    seatCall === null || hostManagement === null
-      ? null
-      : resolveHostTaskView(hostManagement, {
-          gameType: model.gameType,
-          phase: model.phase,
-          step: model.step,
-        });
   const lobbyTitle =
-    seatCall === null
-      ? null
-      : seatsMissing > 0
-        ? '等待玩家入座'
-        : model.viewer.isHost &&
-            lobbyTask?.body.kind === 'moves' &&
-            lobbyTask.body.moves.some(
-              (move) =>
-                move.standing === 'awaited' &&
-                resolveRoomKeyState(model.commands, move.action.press).kind === 'ready',
-            )
-          ? `可以${seatCall.label}`
-          : `等待房主${seatCall.label}`;
+    seatCall &&
+    resolveLobbyTitle(model, seatCall.label, seatCall.occupiedSeats < model.seats.source.count);
   const share = model.capabilities.canShareRoom;
   const profile = useOverlayContent(model.profile);
   if (isStage) {
@@ -404,24 +386,22 @@ export function RoomShell({
                 data-testid={TESTIDS.roomBoardInformation}
               >
                 <RoomBoardHeader
+                  gameType={model.gameType}
                   identityBoard={content.identityBoard}
                   model={model.playerActions}
                   isAudioPlaying={model.isAudioPlaying}
                   stepDeadlineAt={content.stepDeadlineAt ?? null}
                   board={{
-                    phaseLabel:
-                      seatCall !== null
-                        ? [
-                            phaseLabel,
-                            `${model.seats.source.count} 人`,
-                            seatsMissing === 0 ? '座位已满' : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')
-                        : phaseLabel,
+                    phaseLabel: seatCall === null ? phaseLabel : null,
                     lobbyTitle,
-                    lobbyDetail:
-                      seatCall !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
+                    lobbyDetail: seatCall
+                      ? {
+                          label: '已入座',
+                          current: seatCall.occupiedSeats,
+                          total: model.seats.source.count,
+                          unit: '人',
+                        }
+                      : null,
                     icon: content.statusIcon ?? null,
                     gameStatus: content.boardStatus ?? null,
                     scene: content.statusScene,

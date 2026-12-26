@@ -1,68 +1,63 @@
-.room-game-summary {
-  position: relative;
-  margin-bottom: var(--space-medium);
-  padding: 0 var(--space-medium) var(--space-tight);
-  background: var(--surface-panel-texture) var(--color-surface);
-  border-block: var(--border-width) solid var(--color-border-light);
-  border-block-start: var(
-    --room-summary-separator,
-    var(--border-width) solid var(--color-border-light)
-  );
-}
-
-.room-game-summary-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-small);
-}
-
 .room-game-summary-title {
-  font-family: var(--font-family-print);
-  flex: 1 1 7em;
-  min-width: 0;
-  overflow-wrap: anywhere;
   margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
-  font-weight: var(--weight-semibold);
 }
-
-/* The title row inside its Pressable (the summary's expand head). */
-.room-game-summary-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--size-min-touch-target);
-  overflow-wrap: anywhere;
+.room-game-summary-title:has(.room-game-summary-chevron) {
+  position: absolute;
+  grid-area: 1 / 1;
+  inset-block-start: 0;
+  inset-inline-end: var(--space-small);
+  z-index: var(--layer-raised);
+}
+.room-game-summary-chevron {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-micro);
+  padding-block: var(--space-small) var(--space-seat-grid);
+  min-inline-size: var(--size-min-touch-target);
+  min-block-size: var(--size-min-touch-target);
+  font-family: var(--font-family-song);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
-  transition:
-    translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    color var(--_press-duration, var(--duration-fast)) ease-out;
-  --rest-fill: transparent;
-  --press-fill: var(--press-clear-hoverable-text-secondary-fill);
-  --press-ink: var(--press-clear-hoverable-text-secondary-ink);
+  transition: translate var(--_press-motion) ease-out;
+  --rest-fill: var(--color-seal);
+  --rest-ink: var(--night-forest-paper);
+  --press-fill: var(--color-seal);
+  --press-ink: var(--night-forest-accent);
   --press-depth: var(--space-micro);
   --press-hover-lift: calc(0 * var(--press-depth));
-  /* The title's own colour (the heading's): no ink of its own at rest. */
-  --rest-ink: initial;
+  clip-path: polygon(12% 0, 88% 0, 88% 100%, 50% 88%, 12% 100%);
 }
-
-@media (hover: hover) {
-  :hover > .room-game-summary-toggle {
-    --rest-fill: var(--color-surface-hover);
-  }
-
-  :hover > .room-game-summary-chevron {
-    --rest-ink: var(--color-text);
-  }
+.room-game-summary-chevron::before {
+  content: '';
+  position: absolute;
+  inset: 0 19% 14%;
+  border-inline: var(--border-width) solid var(--night-forest-accent);
 }
-
+.room-game-summary-chevron > span {
+  writing-mode: vertical-rl;
+}
+.room-game-summary-chevron svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+.room-game-summary {
+  padding-inline: var(--space-small);
+  background: var(--note-paper);
+}
+.room-game-summary-content .room-game-summary-settings::before,
+.room-game-summary-content .room-game-summary-setting:first-child::before {
+  content: none;
+}
+.room-game-summary-content .faction-brush::before {
+  mask: var(--brush-mask);
+  mask-size: 100% 125%;
+  clip-path: none;
+}
 .room-game-summary-content {
   display: flex;
   flex-direction: column;
@@ -225,72 +220,4 @@
   border-color: var(--color-seal);
   color: var(--color-text-inverse);
   rotate: -4deg;
-}
-
-.room-game-summary-chevron {
-  font-family: var(--font-family-print);
-  background-image: var(--summary-wash, var(--fold-wash));
-  display: inline-flex;
-  gap: var(--space-tight);
-  font-size: var(--font-subtitle);
-  padding-inline: var(--space-small);
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--size-min-touch-target);
-  min-height: var(--size-min-touch-target);
-  background-color: var(--_press-fill, var(--rest-fill));
-  color: var(--_press-ink, var(--rest-ink));
-  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
-  transition:
-    translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    color var(--_press-duration, var(--duration-fast)) ease-out;
-  --rest-fill: transparent;
-  --press-fill: var(--press-clear-hoverable-text-secondary-fill);
-  --press-ink: var(--press-clear-hoverable-text-secondary-ink);
-  --press-depth: var(--space-micro);
-  --press-hover-lift: calc(0 * var(--press-depth));
-  --rest-ink: var(--color-text-secondary);
-}
-
-[aria-expanded='true'] > .room-game-summary-chevron {
-  --rest-ink: var(--color-seal);
-}
-
-.room-game-summary-chevron svg {
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
-}
-
-.room-game-summary[data-layout='lineup'] {
-  padding: 0 calc(var(--space-tight) + var(--space-micro));
-  background: transparent;
-  border-block: none;
-}
-
-.room-game-summary[data-layout='lineup'] .room-game-summary-title {
-  font-size: var(--font-title);
-  font-weight: var(--weight-normal);
-  line-height: var(--line-title);
-}
-
-.room-game-summary[data-layout='lineup'] .room-game-summary-toggle::after {
-  content: '';
-  flex: 1;
-  margin-inline-start: var(--space-small);
-  block-size: var(--border-width);
-  background: linear-gradient(to right, var(--color-text-muted), transparent);
-}
-
-.room-game-summary[data-layout='lineup'] .room-game-summary-chevron {
-  --rest-ink: var(--color-seal);
-  padding-inline: 0;
-  font-family: var(--font-family-system);
-  font-size: var(--font-secondary);
-  --summary-wash: none;
-}
-
-.room-game-summary[data-layout='lineup'] .room-game-summary-content {
-  padding-block: 0 var(--space-small);
 }

@@ -5,7 +5,6 @@ import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
 import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import landscape from '@/assets/game-art/toolbox.webp';
 import { GameRules } from '@/components/GameRules';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -24,6 +23,7 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { resolveLobbyTitle } from '@/features/room/model/resolveRoomBoardStatus';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
@@ -111,26 +111,39 @@ function ToolboxRoomContent(
           <div className="toolbox-room">
             <div className="room-board-information">
               <RoomBoardHeader
+                gameType={screen.shellModel.gameType}
                 model={screen.shellModel.playerActions}
                 isAudioPlaying={screen.shellModel.isAudioPlaying}
-                identityBoard={lineup ? { landscape, progress: null } : null}
+                identityBoard={lineup ? { progress: null } : null}
                 board={{
-                  phaseLabel: `${isPreparing ? (lineup ? '待开局' : '工具可用') : '已发牌'} · ${view.memberCount} 人`,
+                  phaseLabel: isPreparing ? null : '已发牌',
                   lobbyTitle:
-                    view.phase.kind === 'preparing' ? `已入座 ${view.phase.seatedCount} 人` : null,
-                  lobbyDetail: null,
+                    view.phase.kind !== 'preparing'
+                      ? null
+                      : lineup
+                        ? resolveLobbyTitle(
+                            screen.shellModel,
+                            '开始游戏',
+                            view.phase.seatedCount === 0,
+                          )
+                        : '工具可用',
+                  lobbyDetail:
+                    view.phase.kind === 'preparing'
+                      ? { label: '已入座', current: view.phase.seatedCount, unit: '人' }
+                      : null,
                   icon: null,
                   gameStatus: null,
                   notices: [],
                 }}
               />
-              <RoomGameSummary
-                lineup={lineup}
-                title="聚会工具"
-                playerCount={view.memberCount}
-                settings={settings}
-                collapsed={!isPreparing}
-              />
+              {isPreparing && (
+                <RoomGameSummary
+                  lineup={lineup}
+                  title="聚会工具"
+                  playerCount={view.memberCount}
+                  settings={settings}
+                />
+              )}
             </div>
             {screen.membershipFailed && (
               <div role="alert">

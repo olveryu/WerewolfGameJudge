@@ -16,6 +16,7 @@ import type {
 } from '@/features/room/model/RoomBoardStatus';
 
 import { PendingSeatsRow } from './PendingSeatsRow';
+import { RoomCount } from './RoomCount';
 import { RoomTracks } from './RoomTracks';
 import { StageSettleCountdown } from './StageSettleCountdown';
 
@@ -39,7 +40,6 @@ export function RoomCompactStatus({
   notices,
   tracks,
   footnote,
-  inline,
   testId,
   statusTestId,
   contextTestId,
@@ -57,7 +57,6 @@ export function RoomCompactStatus({
   readonly notices: readonly RoomStatusNotice[];
   readonly tracks: readonly RoomTrack[];
   readonly footnote: string | null;
-  readonly inline: boolean;
   readonly testId?: string;
   readonly statusTestId: string;
   readonly contextTestId?: string;
@@ -75,8 +74,10 @@ export function RoomCompactStatus({
     >
       {typeof progress === 'string' ? (
         progress
-      ) : (
+      ) : 'deadlineAt' in progress ? (
         <StageSettleCountdown deadlineAt={progress.deadlineAt} verb="揭晓" />
+      ) : (
+        <RoomCount {...progress} />
       )}
     </span>
   );
@@ -137,12 +138,7 @@ export function RoomCompactStatus({
     </>
   );
   return (
-    <div
-      className="room-compact-status"
-      data-inline={inline}
-      data-paper={paper?.kind}
-      data-testid={testId}
-    >
+    <div className="room-compact-status" data-paper={paper?.kind} data-testid={testId}>
       {brief ? (
         <div className="room-compact-status-brief">
           {paper.drawing ? (
