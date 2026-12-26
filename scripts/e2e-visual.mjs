@@ -47,6 +47,13 @@ process.exit(
       ...(update ? ['--update-snapshots=all'] : []),
       ...passThrough,
     ],
-    envNames: ['CI', 'GITHUB_ACTIONS', 'E2E_ASSET_ORIGIN_PORT'],
+    envNames: [
+      'CI',
+      'GITHUB_ACTIONS',
+      'E2E_ASSET_ORIGIN_PORT',
+      'E2E_BUNDLE_RUN_ID',
+      'E2E_BUNDLE_SHARD',
+      'E2E_BUNDLE_DIR',
+    ],
   }),
 );

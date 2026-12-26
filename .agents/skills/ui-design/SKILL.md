@@ -76,6 +76,25 @@ controls. Preserve necessary adaptations for real content, accessibility and saf
 Finish implementation before running nonvisual checks. Follow the
 [repository checks](../../../AGENTS.md#verify-and-report) for the affected scope.
 
+## Push readiness
+
+Map affected consumers, not just edited files. Group each approved stage into one run:
+
+- Docs only: document checks. Internal only: affected behavior and engineering checks.
+- Local copy/control: targeted browser journey and affected visual scenes.
+- One game's UI: critical journeys, shared control states and that game's visual comparisons.
+- Shared UI, font, theme or room layout: targeted functional journeys, cross-game captures
+  and full Docker comparison. Trace seats through phases and rotation, progress through public
+  and private actions, directories through lobby/stage/dialog, rankings through ties and review,
+  controls through disabled, keyboard and enlarged text states. Playground cannot prove commits.
+- Approved baseline only: reuse the complete reviewed candidate for the matching run and SHA.
+  Targeted comparisons are diagnostic only.
+
+Record [readiness](../../../.github/PULL_REQUEST_TEMPLATE.md) before push. Stop on missing
+required evidence unless the user explicitly accepts the named deferral and risk for this revision.
+Never waive failed checks, mandatory pre-push tests, design or baseline approval. Recheck invalidated
+evidence after changes; leave full quality and functional suites to CI.
+
 ## Verify the result
 
 Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) in order. At each

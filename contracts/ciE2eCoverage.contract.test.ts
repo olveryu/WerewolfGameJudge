@@ -317,7 +317,7 @@ describe('CI production deployment gates', () => {
       "!cancelled() && needs.tests.outputs.pages-artifact != '' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
     'merge-reports': "${{ !cancelled() && needs.e2e.result != 'skipped' }}",
     'failure-digest':
-      "${{ !cancelled() && needs.e2e.result != 'skipped' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}",
+      "${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}",
   };
 
   it.each(Object.entries(JOB_CONDITIONS))(
@@ -713,6 +713,11 @@ describe('CI production deployment gates', () => {
       'test-root',
       'test-web',
       'test-api-worker',
+      'e2e-visual',
+      'build-web',
+      'links',
+      'actions-lock',
+      'catalogues',
     ]);
     expect(tests.on.workflow_call).toMatchObject({
       outputs: {
@@ -1321,7 +1326,11 @@ describe('CI Playwright environment', () => {
           step.uses?.startsWith('actions/upload-artifact@') &&
           String(step.with?.name).startsWith(family),
       );
-      expect(`${family}: ${upload?.if}`).toBe(`${family}: ${RAN_TESTS}`);
+      const condition =
+        family === 'blob-report-'
+          ? RAN_TESTS
+          : "${{ !cancelled() && (steps.run-e2e.outcome == 'success' || steps.run-e2e.outcome == 'failure' || steps.run-visual.outcome == 'success' || steps.run-visual.outcome == 'failure') }}";
+      expect(`${family}: ${upload?.if}`).toBe(`${family}: ${condition}`);
     }
     const downloads = ciSteps('failure-digest').filter((step) =>
       step.uses?.startsWith('actions/download-artifact@'),

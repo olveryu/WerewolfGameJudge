@@ -10,7 +10,7 @@ example, wait for the approved font before measuring text instead of switching t
 If a fix would change an approved decision, show the evidence and proposed change, then wait for
 explicit approval. Do not weaken checks or accept an unintended change into the baselines.
 
-Finish the whole UI batch, then run the nonvisual checks. If more edits are planned, defer visual checks.
+Finish implementation, map shared consumers via imports, test IDs, scenes and journeys, then run nonvisual checks. Follow [impact tiers](../../.agents/skills/ui-design/SKILL.md#push-readiness); defer visual checks while edits are planned.
 List the pending steps and wait for explicit approval for each, in order:
 
 1. Prefer [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches. Use `/preview/?catalogue` to find scenes; record gaps. Mobile checks do not prove real service commits, persistence, reconnection or multi-device sync, or replace Docker comparisons.

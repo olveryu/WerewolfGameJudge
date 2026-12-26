@@ -67,6 +67,43 @@ components:
 
 # Design System: WerewolfGameJudge
 
+## Design authority
+
+The latest confirmed product decision governs intent, not a mock's measurements.
+Preserve permissions, privacy, readable content and accessible operation independently.
+This document owns shared language and experience; game documents own differences.
+Instructions and skills govern delivery. Component algorithms describe implementation,
+tests verify outcomes and screenshots record reviewed results. Report conflicts and
+update the affected layers together; none of them grants design or baseline approval.
+
+### Room decisions
+
+**Current product contracts (not an implementation claim):**
+
+- At equal available width and column count, keep avatar dimensions stable across
+  lobby disclosure, identity, night, voting and results, even at reduced height.
+  Keep every seat, name, public state and permitted action readable and reachable
+  without overlap. Preserve selections on rotation. Prioritize the current action;
+  the lookup row must not cover the first or last action, including at enlarged text.
+- In the lobby use a vermilion swallowtail bookmark with a disclosure arrow,
+  板子 for identity games and 配置 otherwise. Reflect expansion accessibly and
+  provide a real 44×44px target. During ordinary play use the upper-right menu,
+  including stages, and keep it there after play. One entry per context; show only the viewer's authorized live
+  configuration and restore the invoking view and focus on close.
+- Use shared Song-style numerals for seating, identity checks, night steps, votes
+  and countdowns. Keep the correct value, total where applicable and business unit
+  (人、步、票、秒) together, announced once. Night progress uses a fine gold line
+  with one position diamond regardless of length. Check digit changes for shifts,
+  font loading/fallback and enlarged text in both browser engines.
+
+**Superseded:** height-based avatar compression, prescribed seat counts per row,
+universal first-screen fit, the in-play configuration lookup cell and system-only
+progress digits. **Pending:** landscape arrangement (including overflow strategy),
+configuration during narration. Do not infer these from existing locks.
+**In flight:** [room redesign #743](https://github.com/olveryu/WerewolfGameJudge/pull/743);
+main at `5be6a5e` still uses the historical layout, directory and font tokens.
+Neither the candidate at `cb719a446` nor later unpublished work is the mainline reference.
+
 ## Overview
 
 **墨绘手札** takes its ink, light paper and printed titles from the existing identity card and
@@ -375,7 +412,7 @@ download. The native progress bar reports bytes and milestones, not simulated pr
 
 ## Typography
 
-Use `--font-family-system` throughout the UI, including headings, role names, seat marks,
+Except for [room progress](#room-decisions), use `--font-family-system` for headings, role names, seat marks,
 seals and primary keys. `--font-family-print` aliases that same system stack. Preserve
 equipped name styles. Align numeric columns with
 `font-variant-numeric: tabular-nums`. At the default root size, page and
@@ -1598,7 +1635,7 @@ large type. A visible text node or a page without horizontal scroll does not pro
 
 ### Room layout
 
-In a split room with less than 480px of content height, the side action zone uses small
+**Current implementation, not a landscape decision.** In a split room with less than 480px of content height, the side action zone uses small
 block padding. Its shadow and pinned row share those insets, keeping the first action clear
 without shrinking the keys or the safe area.
 
@@ -1610,30 +1647,10 @@ from `data-arrangement`, never from their own orientation query, and one DOM tre
 rotation never remounts the room (a folded card, an in-flight key and the seat scene keep their
 state).
 
-- **Column.** The context header, the information (status bar, configuration card, history
-  tracks) and the seats scroll together in one column, the action zone docked below it across the
-  window's width. No block is hidden by the window's height, and only the seat tiles size to it; a
-  short window scrolls the column. The seat board's column count and pagination follow its own
-  width after gutters (`useSeatColumns`), not the player count. A phone's four-column
-  board keeps four columns for five or six seats. A tile is at most `--size-seat-tile-max` (16dvh)
-  wide, the spare width set between the tiles
-  so the first and last stay against the board's edges.
-- **Split (seats rooms).** The seat pane takes the window's height under the header on the
-  inline-start side; a side column `--size-room-side-column` wide stands beside it, the context
-  header and the information at its top and the action zone, a card, at its foot
-  (`RoomShell.css`, a subgrid of the room content). The seat count decides the columns (three up to
-  six seats, five as three and two; four up to twelve; five beyond). Each row of seats shares a
-  label track sized to its actual names, markers and state. The portrait tracks share the remaining
-  height; when the labels and minimum targets need more room, the pane scrolls. In the side
-  column height goes by need, in whole units
-  (`useRoomWholeUnitFit`, measured on resize): the lead units of the information and then of the
-  zone (the status sentence, the viewer's own step) are placed first, then the rest (the records,
-  the host's section), each region stopping at the first unit that does not fit; a region that
-  holds none of its units takes what the other leaves. The information then scrolls under its
-  shadows and the zone under its pinned lookup row (or, with no lookup row, under a shadow), each
-  ending under its last whole unit; the height no unit takes goes to the space between the two
-  cards, the zone staying at the column's foot. In the column arrangement the docked zone does the
-  same within its height cap, the height it leaves going to the seats.
+- **Seat rooms (current implementation).** Column rooms dock the action zone below
+  the board. Split rooms place information and actions beside it. `useRoomWholeUnitFit`
+  allocates space on resize. These are implementation choices, not required geometry;
+  see [room decisions](#room-decisions) for the acceptance criteria.
 - **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
   the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
   guess log) and the footer in the side column. Each canvas fits its box at 4:3
@@ -1646,9 +1663,7 @@ state).
   The shared canvas column grows up to 960px. Text tasks stay in a 430px reading column
   unless a wider content cap is supplied. Games supply content, not window measurements.
 
-The configuration card is collapsed by default once roles are dealt and opens with one tap.
-Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside
-their reason in `tokens.css`, not window breakpoints.
+For configuration access, follow [room decisions](#room-decisions).
 
 A dialog answered with choice cards (a vote, a quest card, a policy) lays its body out with
 `ChoiceDialogBody`: what the choice is about, then the cards, in the dialog's column; in a
