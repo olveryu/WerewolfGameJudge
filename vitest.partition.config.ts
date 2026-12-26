@@ -2,7 +2,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 import root from './vitest.config';
 
-// Only explicitly partitioned runs read this variable. Nested fixture runs and releases
+// Only explicitly partitioned runs read this variable. Nested fixture runs
 // use the unfiltered default config, even when they inherit the parent's environment.
 const night = 'scripts/integration/new-game-night.test.mjs';
 const integration = 'scripts/integration/**/*.test.mjs';

@@ -146,7 +146,7 @@ disposition in the PR description.
    migration, not the registration migration.
 8. Re-run scoped engine/Worker/web tests and affected contracts, root
    `tsc --noEmit`, changed-package typechecks, `knip`, the skill check, and
-   changed-file prettier/eslint. Full suites/quality/E2E belong to CI.
+   changed-file Prettier/ESLint including scripts. CI runs the full test matrix and requires `ci-gate`.
    Include gameplay and privacy behavior, statistics eligibility, strict
    legacy/v2, atomic rollback/replay, HTTP/profile/settings loading/error/
    empty/count/unlock/cache, and D1 migration data/index/foreign-key evidence.

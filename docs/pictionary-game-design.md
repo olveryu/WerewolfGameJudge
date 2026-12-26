@@ -785,7 +785,7 @@ V1 不新增 D1 作品表。游戏权威状态保存在 DO SQLite，R2 保存图
 ### Phase 5：上线
 
 - 更新部署脚本、隐私说明、运维指标和告警。
-- 运行 `pnpm run quality` 与完整 E2E。
+- 由 CI 执行完整检查与 E2E。
 - 生产验证 R2 生命周期和私有读取。
 - 最后才在生产 catalog 暴露入口，避免合入半成品游戏。
 
@@ -802,4 +802,4 @@ V1 不新增 D1 作品表。游戏权威状态保存在 DO SQLite，R2 保存图
 - 任何客户端都不能通过公开 command 注入 R2 object key 或作者座位。
 - 20 人边界在 engine、Worker、客户端和 E2E 均有对应证据。
 - Web、iOS、Android 和 320px Web viewport 均可完成核心流程。
-- `pnpm run quality` 和目标 E2E 全部通过。
+- CI 的 `ci-gate` 和目标 E2E 全部通过。

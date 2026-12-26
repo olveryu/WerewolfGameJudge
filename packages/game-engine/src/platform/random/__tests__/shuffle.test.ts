@@ -28,6 +28,11 @@ describe('shuffleArray', () => {
     expect(result.sort()).toEqual([...input].sort());
   });
 
+  it('takes each swap from the supplied random source', () => {
+    expect(shuffleArray([1, 2, 3], () => 0)).toEqual([2, 3, 1]);
+    expect(shuffleArray([1, 2, 3], () => 0.99)).toEqual([1, 2, 3]);
+  });
+
   it('uses deterministic rng for predictable output', () => {
     // Fixed sequence: 0.1, 0.9, 0.5, 0.3, 0.7
     const values = [0.1, 0.9, 0.5, 0.3, 0.7];

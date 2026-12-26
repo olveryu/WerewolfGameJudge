@@ -21,7 +21,7 @@ Choose the primary workflow by task. Diagnose defects with `debug-issue` before 
 - New playable game → `new-game`. Werewolf character → `new-role`. Preset of existing roles → `new-board`. Read-only role or board audit → `review-werewolf-addition`.
 - Playwright spec → `new-e2e-spec`. Production lookup → `query-prod-data` (read-only).
 - Staged engineering or architecture audit → [engineering-audit](.agents/skills/engineering-audit/SKILL.md). Resume from the project ledger, not a chat summary.
-- Checks, commit or push → `quality-commit`, only through the requested step. Minor release → `minor-release`.
+- Checks, commit or push → `quality-commit`, only through the requested step. Minor release PR → `minor-release`. For other bumps use [release procedure](docs/DEPLOYMENT.md#release-process). Drafting copy does not authorize a release.
 - Remote CI diagnosis or repair → [ci-recovery](.agents/skills/ci-recovery/SKILL.md).
 - Browser platform work → `modern-web-guidance`. Use [the docs index](docs/README.md) to locate the relevant design, not as a reading list.
 - New UI, shared components, redesign or visual acceptance → [ui-design](.agents/skills/ui-design/SKILL.md). Scale the workflow to the change.
@@ -59,26 +59,25 @@ Report every changed line, separating counts from sentences. Get confirmation fo
 
 Run from the worktree root using `.nvmrc` and the package manager pinned in `package.json`. Use `corepack pnpm` if the shell's `pnpm` differs. Replace placeholders; `<package>` is `@game-judge/game-engine`, `@game-judge/api-worker` or `@game-judge/web`.
 
-| Task                                        | Command                                                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Local Worker + Vite                         | `pnpm run dev`                                                                                                            |
-| Local D1 setup (automatic on dev startup)   | `pnpm --filter @game-judge/api-worker run db:migrate:local` then `pnpm --filter @game-judge/api-worker run db:seed:local` |
-| Root contracts or scripts                   | `pnpm run test <paths>`                                                                                                   |
-| Package tests                               | `pnpm --filter <package> run test <paths>`                                                                                |
-| Root, web or Worker types                   | `pnpm run typecheck` or `pnpm --filter <package> run typecheck`                                                           |
-| Engine build or web build with gzip budgets | `pnpm --filter <package> run build`                                                                                       |
-| Changed files                               | `pnpm exec eslint --no-warn-ignored <files>` and `pnpm exec prettier --ignore-unknown --check <files>`                    |
-| Types and unused code                       | `pnpm exec tsc --noEmit` and `pnpm run knip`                                                                              |
-| Styles                                      | `pnpm run lint:css`                                                                                                       |
-| Instructions                                | `pnpm run validate:agents`                                                                                                |
-| After workflow `uses:` edits                | `gh actions-lock` then `gh actions-lock --verify`                                                                         |
-| Single spec                                 | `gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>`                                                  |
-| Scaffold game                               | `pnpm new-game <gameId> <features>` (see `new-game`)                                                                      |
-| Release                                     | `bash scripts/release.sh [patch\|minor\|major]` (commits, tags and pushes)                                                |
-| Scoped local checks on clean HEAD           | `pnpm run preflight` followed by any additional related test paths relative to the repository root                        |
-| Optional local suite                        | `pnpm run test:local` (three packages and ordinary root tests); `pnpm run test:integration` (real generator copies)       |
-| Full non-E2E suite (required for releases)  | `pnpm run test:all`                                                                                                       |
-| CI only                                     | `pnpm run quality`, `pnpm run e2e`                                                                                        |
+| Task                                        | Command                                                                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Local Worker + Vite                         | `pnpm run dev`                                                                                                                  |
+| Local D1 setup (automatic on dev startup)   | `pnpm --filter @game-judge/api-worker run db:migrate:local` then `pnpm --filter @game-judge/api-worker run db:seed:local`       |
+| Root contracts or scripts                   | `pnpm run test <paths>`                                                                                                         |
+| Package tests                               | `pnpm --filter <package> run test <paths>`                                                                                      |
+| Root, web or Worker types                   | `pnpm run typecheck` or `pnpm --filter <package> run typecheck`                                                                 |
+| Engine build or web build with gzip budgets | `pnpm --filter <package> run build`                                                                                             |
+| Changed files                               | `pnpm exec eslint --no-warn-ignored <files>` and `pnpm exec prettier --ignore-unknown --check <files>`                          |
+| Types and unused code                       | `pnpm exec tsc --noEmit` and `pnpm run knip`                                                                                    |
+| Styles                                      | `pnpm run lint:css`                                                                                                             |
+| Instructions                                | `pnpm run validate:agents`                                                                                                      |
+| After workflow `uses:` edits                | `gh actions-lock` then `gh actions-lock --verify`                                                                               |
+| Single spec                                 | `gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>`                                                        |
+| Scaffold game                               | `pnpm new-game <gameId> <features>` (see `new-game`)                                                                            |
+| Release PR                                  | [Confirm the Chinese announcement and review the version and changelog together](docs/DEPLOYMENT.md#release-process)            |
+| Scoped local checks on clean HEAD           | `pnpm run preflight` followed by any additional related test paths relative to the repository root                              |
+| Optional local suite                        | `pnpm run test:local` (three packages and ordinary root tests); `pnpm run test:integration` (real generator copies)             |
+| Full CI                                     | [Static checks](.github/workflows/ci-static.yml) and [test matrix](.github/workflows/ci-tests.yml), not local aggregate scripts |
 
 Use only local D1 for development. Keep local auth keys in ignored Worker files; do not print or commit them. The dev launcher selects available ports; use its reported URLs.
 
@@ -88,10 +87,10 @@ Use only local D1 for development. Keep local auth keys in ignored Worker files;
 
 - For design changes use [design authority](docs/DESIGN.md#design-authority), not historical tests or screenshots. Before pushing, report [impact and readiness](packages/web/AGENTS.md#visual-approval) in the PR template. Push permission does not waive pending acceptance or approve visual differences.
 - Ordinary pushes require the scoped local checks below, not local full suites or browser evidence. Use [visual diagnostics](e2e/AGENTS.md#visual-preflight) only for investigation or deliberate acceptance. Report known failures and unrun checks. PR CI must pass full unit/integration, functional and visual checks through `ci-gate` before merge. Design changes, baseline acceptance or updates and merging need separate explicit permission.
-- Releases always run `pnpm run test:all` on the prepared version and changelog. Stop on failure or incomplete execution; never substitute scoped checks or earlier CI.
-- Preflight uses `vitest related --run` for static imports and changed tests, plus explicit generator, migration and tooling contracts. Supply extra test paths for dynamic or file-based dependencies; check affected package types and builds separately. Only static checks use Turbo's local cache. CI never consumes local evidence.
+- Release PRs require full PR and main CI. Only the main push workflow publishes the verified merge after its `ci-gate`. Never tag locally or substitute another revision.
+- Preflight uses `vitest related --run` for static imports and changed tests. Generator templates, shared edits, formatting inputs and migrations select the generator contract; unrelated UI does not. Supply extra paths for dynamic or file-based dependencies. Lint Node scripts as well as TypeScript. Check affected package types and builds separately. Only static checks use Turbo's local cache. CI never consumes local evidence.
 - For local tests set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` so development `.env.local` does not override Worker test bindings. Do not edit local secrets.
 
-- After implementation, run targeted tests and affected typechecks/builds, changed-file lint/format, `tsc --noEmit` and Knip for code changes. Use the relevant document checks for documentation-only work. Full quality and E2E belong in CI.
+- After implementation, run targeted tests and affected typechecks/builds, changed-file lint/format, `tsc --noEmit` and Knip for code changes. If the branch changes a root ESLint config (including removal or rename), preflight runs CI's `pnpm run lint` instead of changed-file ESLint. Formatting and test selection stay scoped. Use the relevant document checks for documentation-only work. Full quality and E2E belong in CI.
 - Changed files include `git diff --name-only --diff-filter=d origin/main...HEAD` plus `git status --short`, including untracked files. After merging or rebasing onto main, repeat lint, format and affected typechecks for the entire set.
 - Judge commands by their own exit status and CI by `conclusion`, not a pipe's last stage. Summarize in text. For failures, keep full logs on disk, print the path and read only the failure section. Report counts, excerpts and `file:line` references. Distinguish failed from not run.

@@ -345,6 +345,8 @@ function renderDestination(relativeTemplatePath, names, capabilities, extraToken
  * and template literals across the skeleton; reject characters that
  * would break out of those contexts instead of emitting broken code.
  */
+// Control characters are the point of this check.
+// eslint-disable-next-line no-control-regex
 const UNSAFE_DISPLAY_CHARACTER = /['"`\\<>]|\$\{|[\u0000-\u001f]/;
 
 function assertSafeDisplayValue(label, value) {

@@ -16,6 +16,8 @@ Distinguish files to check from files authorized for edits or staging. Preserve 
 
 Use [root commands](../../../AGENTS.md#commands) and the [gate map](references/gate-map.md). On clean HEAD run `pnpm run preflight` with additional test paths for dependencies Vitest cannot trace, such as dynamic imports or files read at runtime. Include affected Worker, web or engine types and builds where root TypeScript does not reach.
 
+When the branch changes the root ESLint config, use `pnpm run lint` instead of changed-file ESLint, including for removal or rename. Do not expand other checks.
+
 Use [visual preflight](../../../e2e/AGENTS.md#visual-preflight) only for diagnosis or active acceptance. For visible changes report [push readiness](../ui-design/SKILL.md#push-readiness) and follow the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Local browser evidence is not required for an ordinary push.
 
 ## 3. Resolve failures within scope

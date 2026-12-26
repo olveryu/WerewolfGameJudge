@@ -450,7 +450,7 @@ export function editStatsTableOwner(content, { gameId, features }) {
   if (features.stats !== 'enabled') return content;
   const file = 'contracts/architecture.contract.test.ts';
   const table = `${gameId}_user_stats`;
-  const pattern = /(const expectedOwners = new Map<string, string>\(\[\n)([\s\S]*?)(    \]\);)/;
+  const pattern = /(const expectedOwners = new Map<string, string>\(\[\n)([\s\S]*?)( {4}\]\);)/;
   return replaceOnce(file, content, pattern, (_match, head, body, tail) => {
     if (body.includes(`'${table}'`)) fail(file, `${table} is already registered.`);
     const lines = body.trimEnd().split('\n');

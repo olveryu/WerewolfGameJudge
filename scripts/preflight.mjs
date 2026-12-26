@@ -38,10 +38,10 @@ function scoped(tests) {
   const suites = relatedSuites(changes, tests);
   engineering(sha);
   const changed = changes.filter((file) => existsSync(file)).map((file) => `./${file}`);
-  if (changed.length) {
-    run(['exec', 'eslint', '--no-warn-ignored', ...changed]);
-    run(['exec', 'prettier', '--ignore-unknown', '--check', ...changed]);
-  }
+  // A removed or renamed root config can change the rules for untouched files.
+  if (changes.some((file) => /^eslint\.config\.[cm]?[jt]s$/.test(file))) run(['run', 'lint']);
+  else if (changed.length) run(['exec', 'eslint', '--no-warn-ignored', ...changed]);
+  if (changed.length) run(['exec', 'prettier', '--ignore-unknown', '--check', ...changed]);
   for (const [owner, paths] of suites) {
     const project = owner ? ['--filter', `@game-judge/${owner}`] : [];
     const config = owner ? [] : ['--config', 'vitest.partition.config.ts'];

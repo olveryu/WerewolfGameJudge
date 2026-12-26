@@ -928,6 +928,18 @@ const WEB_PRODUCTION = {
   ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
 };
 
+const RANDOM_PROPERTY = {
+  object: 'Math',
+  property: 'random',
+  message: 'Inject an engine RNG or use platform/identifiers for IDs.',
+};
+
+const IMAGE_PROPERTIES = ['window', 'globalThis', 'self'].map((object) => ({
+  object,
+  property: 'Image',
+  message: IMAGE_LOAD_MESSAGE,
+}));
+
 /** Whether a file is a registered button primitive (a BUTTON_PRIMITIVES glob matches it). */
 function isButtonPrimitive(file) {
   return Object.keys(BUTTON_PRIMITIVES).some((pattern) => path.matchesGlob(file, pattern));
@@ -952,7 +964,7 @@ export default tseslint.config(
       '**/*.config.js',
       '**/*.config.mjs',
       'miniapp/',
-      'scripts/',
+      'scripts/**/*.ts',
       'functions/',
       '**/worker-configuration.d.ts',
     ],
@@ -1199,6 +1211,16 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
 
+  // Repository scripts run on Node: its globals are defined, anything else is an undefined name.
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+    rules: {
+      'no-undef': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', UNUSED_VARS_OPTIONS],
+    },
+  },
+
   // Standalone browser prototypes are not covered by the TypeScript web config.
   {
     files: ['mockups/**/*.js'],
@@ -1295,19 +1317,14 @@ export default tseslint.config(
     ignores: [...WEB_PRODUCTION.ignores, CORS_IMAGE_MODULE],
     rules: {
       'no-restricted-globals': ['error', { name: 'Image', message: IMAGE_LOAD_MESSAGE }],
-      'no-restricted-properties': [
-        'error',
-        { object: 'window', property: 'Image', message: IMAGE_LOAD_MESSAGE },
-        { object: 'globalThis', property: 'Image', message: IMAGE_LOAD_MESSAGE },
-        { object: 'self', property: 'Image', message: IMAGE_LOAD_MESSAGE },
-      ],
+      'no-restricted-properties': ['error', ...IMAGE_PROPERTIES],
     },
   },
   {
     files: [CORS_IMAGE_MODULE],
     rules: {
       'no-restricted-globals': ['error', ...VIEWPORT_READ.globals],
-      'no-restricted-properties': ['error', ...VIEWPORT_READ.properties],
+      'no-restricted-properties': ['error', ...VIEWPORT_READ.properties, RANDOM_PROPERTY],
     },
   },
   // The viewport is read in theme/windowClass.ts alone (VIEWPORT_READ).
@@ -1325,12 +1342,34 @@ export default tseslint.config(
         { name: 'Image', message: IMAGE_LOAD_MESSAGE },
         ...VIEWPORT_READ.globals,
       ],
+      'no-restricted-properties': ['error', ...IMAGE_PROPERTIES, ...VIEWPORT_READ.properties],
+    },
+  },
+  {
+    files: ['packages/{api-worker,game-engine}/src/**/*.{ts,tsx}'],
+    ignores: [...WEB_PRODUCTION.ignores, '**/*.stories.tsx'],
+    rules: { 'no-restricted-properties': ['error', RANDOM_PROPERTY] },
+  },
+  {
+    files: [VIEWPORT_MODULE, TEST_ENVIRONMENT_SETUP],
+    rules: { 'no-restricted-properties': ['error', ...IMAGE_PROPERTIES, RANDOM_PROPERTY] },
+  },
+  {
+    files: ['packages/web/src/**/*.{ts,tsx}'],
+    ignores: [
+      ...WEB_PRODUCTION.ignores,
+      '**/*.stories.tsx',
+      '**/features/gacha/pack/**',
+      VIEWPORT_MODULE,
+      CORS_IMAGE_MODULE,
+      TEST_ENVIRONMENT_SETUP,
+    ],
+    rules: {
       'no-restricted-properties': [
         'error',
-        { object: 'window', property: 'Image', message: IMAGE_LOAD_MESSAGE },
-        { object: 'globalThis', property: 'Image', message: IMAGE_LOAD_MESSAGE },
-        { object: 'self', property: 'Image', message: IMAGE_LOAD_MESSAGE },
+        ...IMAGE_PROPERTIES,
         ...VIEWPORT_READ.properties,
+        RANDOM_PROPERTY,
       ],
     },
   },

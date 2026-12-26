@@ -2,6 +2,7 @@ import './HomePage.css';
 import '@/components/CardFace.css';
 import '@/components/HeaderSurface.css';
 
+import { secureRng } from '@game-judge/game-engine/platform/random';
 import { Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -147,7 +148,7 @@ export function HomePage() {
   };
 
   // This opening's create-card picture, final from the first frame; coming back to Home keeps it.
-  const [hero] = useState(() => homeHeroOfThisLoad(Math.random));
+  const [hero] = useState(() => homeHeroOfThisLoad(secureRng));
   // Recorded once Home has been shown, so the next opening shows another one.
   useEffect(() => rememberHomeHero(hero), [hero]);
   // The pages Home pushes most open on images of their own: warmed here so the push does not

@@ -15,17 +15,18 @@
  *     model/prompt/review versions; incomplete runs save their results and exit nonzero.
  *
  * Real runs are manual only: they spend the Gemini project quota and bypass the Worker's
- * editorial request ledger, so this script must never run from tests, quality checks or CI.
+ * editorial request ledger. Tests may import the parser but must never start the evaluation.
  *
  * Data lives in scripts/word-review-eval/data/<game>.items.json (sampled production material and
  * verdicts) and <game>.labels.tsv (label: y = belongs in the pool, n = does not, ? = unsure).
  * The supplied labels are AI reference judgments, not human gold labels. See data/README.md.
  * Never copy evaluation words into a prompt; related calibration terms are not independent holdouts.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 import { createViteServer } from 'vitest/node';
 
@@ -188,11 +189,10 @@ const GAMES = {
 };
 
 function fail(message) {
-  console.error(message);
-  process.exit(1);
+  throw new Error(message);
 }
 
-function parseArguments(argv) {
+export function parseArguments(argv) {
   const [game, ...rest] = argv;
   if (!Object.hasOwn(GAMES, game ?? ''))
     fail(
@@ -207,24 +207,43 @@ function parseArguments(argv) {
     delaySeconds: 5,
     dataDir: DEFAULT_DATA_DIR,
   };
-  for (let index = 0; index < rest.length; index += 1) {
-    const flag = rest[index];
+  const { tokens } = parseArgs({
+    args: rest,
+    tokens: true,
+    options: {
+      run: { type: 'boolean' },
+      thinking: { type: 'string' },
+      batch: { type: 'string' },
+      repeat: { type: 'string' },
+      delay: { type: 'string' },
+      data: { type: 'string' },
+    },
+  });
+  const seen = new Set();
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue;
+    const flag = `--${token.name}`;
+    if (seen.has(flag)) fail(`重复参数：${flag}`);
+    seen.add(flag);
     const readNumber = (minimum) => {
-      const value = Number(rest[(index += 1)]);
-      if (!Number.isInteger(value) || value < minimum) fail(`${flag} 需要不小于 ${minimum} 的整数`);
+      const value = Number(token.value);
+      if (!/^\d+$/.test(token.value) || !Number.isSafeInteger(value) || value < minimum)
+        fail(`${flag} 需要不小于 ${minimum} 的整数`);
       return value;
     };
     if (flag === '--run') options.run = true;
     else if (flag === '--thinking') {
-      options.thinking = rest[(index += 1)];
+      options.thinking = token.value;
       if (!THINKING_LEVELS.includes(options.thinking))
         fail(`--thinking 只能是 ${THINKING_LEVELS.join(' / ')}`);
     } else if (flag === '--batch') options.batch = readNumber(1);
     else if (flag === '--repeat') options.repeat = readNumber(1);
     else if (flag === '--delay') options.delaySeconds = readNumber(0);
     else if (flag === '--data') {
-      options.dataDir = path.resolve(rest[(index += 1)] ?? '');
-      if (!existsSync(options.dataDir)) fail(`--data 目录不存在：${options.dataDir}`);
+      if (!token.value.trim()) fail('--data 目录不能为空');
+      options.dataDir = path.resolve(token.value);
+      if (!statSync(options.dataDir, { throwIfNoEntry: false })?.isDirectory())
+        fail(`--data 不是有效目录：${options.dataDir}`);
     } else fail(`未知参数：${flag}`);
   }
   if (options.run && options.delaySeconds < 5)
@@ -600,4 +619,4 @@ async function main() {
   }
 }
 
-await main();
+if (import.meta.main) await main();

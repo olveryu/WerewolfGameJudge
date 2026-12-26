@@ -11,6 +11,7 @@
  */
 
 import path from 'node:path';
+import { parseArgs as parseCli } from 'node:util';
 
 import { FEATURE_KEYS, parseFeatureDeclarations } from './lib/new-game/features.mjs';
 import { DEFAULT_REWARDS, generateNewGame } from './lib/new-game/generate.mjs';
@@ -35,62 +36,62 @@ Options:
 
 /** Reward values must be plain non-negative integers — no partial parses. */
 function parseRewardValue(option, raw) {
-  if (!/^\d+$/.test(raw))
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))
     throw new Error(`${option} expects a non-negative integer, got "${raw}".`);
   return Number.parseInt(raw, 10);
 }
 
 export function parseArgs(argv) {
-  const options = { rewardOverrides: {}, featureDeclarations: [] };
-  const positional = [];
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-    const next = () => {
-      index += 1;
-      if (index >= argv.length) throw new Error(`Option ${arg} needs a value.`);
-      return argv[index];
-    };
-    switch (arg) {
-      case '--feature':
-        options.featureDeclarations.push(next());
-        break;
-      case '--name':
-        options.displayName = next();
-        break;
-      case '--icon':
-        options.iconName = next();
-        break;
-      case '--tier':
-        options.tier = next();
-        break;
-      case '--xp':
-        options.rewardOverrides.xpEarned = parseRewardValue('--xp', next());
-        break;
-      case '--daily-target':
-        options.rewardOverrides.dailyCompletionTarget = parseRewardValue('--daily-target', next());
-        break;
-      case '--word-category': {
-        const raw = next();
-        const separator = raw.indexOf('=');
-        if (separator <= 0) throw new Error(`--word-category expects <id>=<name>, got "${raw}".`);
-        options.wordCategories ??= [];
-        options.wordCategories.push({
-          id: raw.slice(0, separator),
-          name: raw.slice(separator + 1),
-        });
-        break;
-      }
-      case '--production':
-        options.production = true;
-        break;
-      case '--help':
-      case '-h':
-        options.help = true;
-        break;
-      default:
-        if (arg.startsWith('--')) throw new Error(`Unknown option: ${arg}`);
-        positional.push(arg);
-    }
+  const options = { rewardOverrides: {} };
+  const {
+    values,
+    positionals: positional,
+    tokens,
+  } = parseCli({
+    args: argv,
+    allowPositionals: true,
+    tokens: true,
+    options: {
+      feature: { type: 'string', multiple: true },
+      'word-category': { type: 'string', multiple: true },
+      name: { type: 'string' },
+      icon: { type: 'string' },
+      tier: { type: 'string' },
+      xp: { type: 'string' },
+      'daily-target': { type: 'string' },
+      production: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+  const seen = new Set();
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue;
+    if (token.value?.trim() === '') throw new Error(`Empty --${token.name}`);
+    if (['feature', 'word-category'].includes(token.name)) continue;
+    if (seen.has(token.name)) throw new Error(`Duplicate --${token.name}`);
+    seen.add(token.name);
+  }
+  options.featureDeclarations = values.feature ?? [];
+  if (values.name !== undefined) options.displayName = values.name;
+  if (values.icon !== undefined) options.iconName = values.icon;
+  if (values.tier !== undefined) options.tier = values.tier;
+  if (values.production) options.production = true;
+  if (values.help) options.help = true;
+  if (values.xp !== undefined)
+    options.rewardOverrides.xpEarned = parseRewardValue('--xp', values.xp);
+  if (values['daily-target'] !== undefined)
+    options.rewardOverrides.dailyCompletionTarget = parseRewardValue(
+      '--daily-target',
+      values['daily-target'],
+    );
+  for (const raw of values['word-category'] ?? []) {
+    const separator = raw.indexOf('=');
+    if (separator <= 0) throw new Error(`--word-category expects <id>=<name>, got "${raw}".`);
+    options.wordCategories ??= [];
+    options.wordCategories.push({
+      id: raw.slice(0, separator),
+      name: raw.slice(separator + 1),
+    });
   }
   if (positional.length > 1)
     throw new Error(`Expected exactly one game id, got: ${positional.join(', ')}`);

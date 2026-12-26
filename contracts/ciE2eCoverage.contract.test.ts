@@ -298,10 +298,10 @@ function writeScopes(permissions: z.infer<typeof permissionsSchema> | undefined)
 describe('CI production deployment gates', () => {
   const { on, permissions, jobs } = ciWorkflow;
 
-  it.each(['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp'])(
-    '%s waits for the complete CI gate',
+  it.each(['deploy-api-worker', 'deploy-miniapp'])(
+    '%s depends only on the main workflow gate',
     (deploymentJob) => {
-      expect(jobNeeds(ciJob(deploymentJob)), deploymentJob).toContain('ci-gate');
+      expect(requireJob(main.jobs, deploymentJob, 'ci.yml').needs).toEqual(['ci-gate']);
     },
   );
 
@@ -309,6 +309,8 @@ describe('CI production deployment gates', () => {
   // that a rewrite such as an added `|| github.event_name == 'pull_request'` or a negated term
   // fails instead of still containing the expected substring.
   const JOB_CONDITIONS: Readonly<Record<string, string>> = {
+    'github-release':
+      "needs.ci-gate.result == 'success' && needs.static-checks.outputs.release-tag != '' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'olveryu/WerewolfGameJudge'",
     'deploy-api-worker':
       "needs.ci-gate.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
     'publish-frontend-assets':
@@ -334,7 +336,6 @@ describe('CI production deployment gates', () => {
   );
 
   it('publishes release assets on main ahead of the gate and deploys that exact build', () => {
-    const publishJob = ciJob('publish-frontend-assets');
     const upload = ciSteps('publish-frontend-assets').find((step) =>
       step.uses?.startsWith('actions/upload-artifact@'),
     );
@@ -344,7 +345,7 @@ describe('CI production deployment gates', () => {
     );
 
     // The condition of both jobs is pinned in JOB_CONDITIONS.
-    expect(publishJob.needs).toBe('static-checks');
+    expect(requireJob(main.jobs, 'publish-frontend-assets', 'ci.yml').needs).toBe('static-checks');
     // Without hidden files the artifact drops dist/.well-known from production.
     expect(upload?.with).toMatchObject({
       name: 'frontend-release-dist',
@@ -369,6 +370,7 @@ describe('CI production deployment gates', () => {
       'stages a commit-versioned package under candidate; deploy-frontend alone promotes latest',
   };
   const NON_DEPLOY_JOBS = [
+    'github-release',
     'quality',
     'lint',
     'links',
@@ -456,6 +458,7 @@ describe('CI production deployment gates', () => {
   // write scopes (its own block, or the workflow block it inherits) are exactly the ones its
   // steps use (docs/DEPLOYMENT.md, "GitHub Actions Secrets").
   const JOB_WRITE_SCOPES: Readonly<Record<string, readonly string[]>> = {
+    'github-release': ['contents'],
     tests: ['issues', 'pull-requests'],
     'publish-frontend-assets': ['id-token'],
     'deploy-frontend': ['deployments', 'id-token'],
@@ -470,6 +473,33 @@ describe('CI production deployment gates', () => {
       expect(Object.keys(jobs), `JOB_WRITE_SCOPES['${name}']`).toContain(name);
     },
   );
+
+  it('only publishes the validated tag behind the main gate', () => {
+    expect(main.jobs['github-release']).toMatchObject({
+      needs: ['ci-gate', 'static-checks'],
+      permissions: { contents: 'write', actions: 'read', 'pull-requests': 'read' },
+    });
+    expect(rawCiJob('github-release').steps).toContainEqual(
+      expect.objectContaining({
+        run: 'node scripts/release.mjs publish',
+        env: {
+          GH_TOKEN: '${{ github.token }}',
+          BASE_SHA: '${{ github.event.before }}',
+          RELEASE_TAG: '${{ needs.static-checks.outputs.release-tag }}',
+        },
+      }),
+    );
+    expect(staticChecks.on.workflow_call).toMatchObject({
+      outputs: { 'release-tag': { value: '${{ jobs.quality.outputs.release-tag }}' } },
+    });
+    expect(rawCiJob('quality').steps).toContainEqual(
+      expect.objectContaining({
+        id: 'candidate',
+        run: 'node scripts/release.mjs check',
+        if: "github.event_name == 'pull_request' || github.event_name == 'push'",
+      }),
+    );
+  });
 
   it('grants only contents: read at the workflow level', () => {
     expect(permissions).toEqual({ contents: 'read' });
@@ -659,7 +689,7 @@ describe('CI production deployment gates', () => {
       expect(nonGithubTokenSecretMentions(file)).toBe(0);
     }
     expect(rawCiJob('ci-gate').name ?? 'ci-gate').toBe('ci-gate');
-    expect(ciJob('ci-gate').needs).toEqual(['static-checks', 'tests']);
+    expect(requireJob(main.jobs, 'ci-gate', 'ci.yml').needs).toEqual(['static-checks', 'tests']);
     for (const [file, required] of [
       [staticChecks, ['quality', 'lint']],
       [
@@ -874,36 +904,31 @@ describe('CI production deployment gates', () => {
         ),
       })
       .parse(report);
-    const requiredTasks = [
-      '//#format',
+    const engineConsumers = [
       '//#knip',
       '//#lint',
       '//#test',
       '//#typecheck',
       '@game-judge/api-worker#test',
       '@game-judge/api-worker#typecheck',
-      '@game-judge/game-engine#build',
       '@game-judge/game-engine#test',
+    ];
+    const requiredTasks = [
+      ...engineConsumers,
+      '//#format',
+      '@game-judge/game-engine#build',
+      '@game-judge/game-engine#typecheck',
+      '@game-judge/web#build',
+      '@game-judge/web#typecheck',
+      '@game-judge/web#test',
     ];
     for (const taskId of requiredTasks) {
       const task = tasks.find((candidate) => candidate.taskId === taskId);
       expect(task).toBeDefined();
       expect(task?.command).not.toBe('<NONEXISTENT>');
-      if (taskId !== '//#format' && taskId !== '@game-judge/game-engine#build') {
+      if (engineConsumers.includes(taskId)) {
         expect(task?.dependencies).toContain('@game-judge/game-engine#build');
       }
-    }
-  });
-
-  it('keeps deployment prerequisites acyclic and points to existing jobs', () => {
-    const visitJob = (jobName: string, ancestors: readonly string[]): void => {
-      expect(ancestors).not.toContain(jobName);
-      for (const prerequisite of jobNeeds(ciJob(jobName))) {
-        visitJob(prerequisite, [...ancestors, jobName]);
-      }
-    };
-    for (const deploymentJob of ['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp']) {
-      visitJob(deploymentJob, []);
     }
   });
 });
@@ -1072,7 +1097,7 @@ describe('CI Playwright shard coverage', () => {
   });
 
   it('verifies CDN bytes before Pages deployment after the complete CI gate', () => {
-    const frontend = ciJob('deploy-frontend');
+    const frontend = requireJob(main.jobs, 'deploy-frontend', 'ci.yml');
     const steps = ciSteps('deploy-frontend');
     const verifyIndex = steps.findIndex(
       (step) =>

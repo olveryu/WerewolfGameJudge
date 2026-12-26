@@ -321,10 +321,6 @@ export function parseFrontmatter(text) {
   return { ok: true, data, body, error: null };
 }
 
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join('/');
-}
-
 /**
  * Walk `root`, returning { files, dirs } with POSIX relative paths.
  * Skips node_modules, .git, and worktrees directories at any depth.
@@ -524,9 +520,9 @@ function checkForbiddenFiles(files, dirs, failures) {
 }
 
 const PATH_LIKE_PATTERN =
-  /\b(?:src|packages|scripts|contracts|e2e|docs|agents)\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_]/g;
-const DOT_AGENTS_PATTERN = /\.agents\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_]/g;
-const SKILL_RELATIVE_PATTERN = /\breferences\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_]/g;
+  /\b(?:src|packages|scripts|contracts|e2e|docs|agents)\/[A-Za-z0-9_./-]*[A-Za-z0-9_]/g;
+const DOT_AGENTS_PATTERN = /\.agents\/[A-Za-z0-9_./-]*[A-Za-z0-9_]/g;
+const SKILL_RELATIVE_PATTERN = /\breferences\/[A-Za-z0-9_./-]*[A-Za-z0-9_]/g;
 
 function cleanCandidate(raw) {
   let candidate = raw.replace(/[.,;:!?)"'\]]+$/, '');

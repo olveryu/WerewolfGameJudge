@@ -65,14 +65,17 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - uses: pnpm/action-setup@v5.0.0
+      - &setup-pnpm
+        uses: pnpm/action-setup@v5.0.0
 
-      - uses: actions/setup-node@v6.5.0
+      - &setup-node
+        uses: actions/setup-node@v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
 
-      - run: pnpm install --frozen-lockfile
+      - &install
+        run: pnpm install --frozen-lockfile
 
       - name: Build game-engine
         id: build-engine
@@ -122,12 +125,9 @@ jobs:
         shard: [1, 2]
     steps:
       - uses: actions/checkout@v6.1.0
-      - uses: pnpm/action-setup@v5.0.0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
       - name: Build game-engine
         run: pnpm --filter @game-judge/game-engine run build
       - name: Test web (shard ${{ matrix.shard }}/2)
@@ -145,12 +145,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.1.0
-      - uses: pnpm/action-setup@v5.0.0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
       - run: pnpm --filter @game-judge/game-engine run build
       - name: Generate catalogue candidates and reviewed-baseline differences
         run: pnpm run catalogue:check
@@ -173,14 +170,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
 
       - name: Test api-worker (shard ${{ matrix.shard }}/3)
         id: test-api
@@ -204,14 +196,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
 
       - name: Build web
         run: |
@@ -291,14 +278,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
 
       # Every artifact extracts into one tree keyed by attempt-<n>/; the
       # selection copies each blob's highest attempt into the directory

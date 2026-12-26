@@ -33,6 +33,36 @@ jobs:
           echo "Static checks: $STATIC_RESULT; required tests passed: $TESTS_PASSED"
           [[ "$STATIC_RESULT" == true && "$TESTS_PASSED" == true ]]
 
+  github-release:
+    needs: [ci-gate, static-checks]
+    if: >-
+      needs.ci-gate.result == 'success' && needs.static-checks.outputs.release-tag != '' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'olveryu/WerewolfGameJudge'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    concurrency:
+      group: source-release-${{ needs.static-checks.outputs.release-tag }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Publish the checked merge, never a moving branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.before }}
+          RELEASE_TAG: ${{ needs.static-checks.outputs.release-tag }}
+        run: node scripts/release.mjs publish
+
   deploy-api-worker:
     runs-on: ubuntu-latest
     if: |

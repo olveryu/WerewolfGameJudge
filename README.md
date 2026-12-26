@@ -205,7 +205,7 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 
 管理后台 UI 模拟模式登录密码为 `local-admin`。数据由浏览器内存中的 MSW fixtures 提供，写操作仅在当前标签页有效；普通 `pnpm run dev` 和生产构建不会启用模拟 API。
 
-本地按改动范围运行检查，完整质量门禁和 E2E 由 CI 执行。命令和代码约定见 [AGENTS.md](AGENTS.md#commands)。新游戏可用 `pnpm run new-game` 从生成器脚手架起步，接入清单见多游戏平台设计文档。
+本地按改动范围运行检查，完整质量门禁和 E2E 由 CI 执行。命令和代码约定见 [AGENTS.md](AGENTS.md#commands)，[发布 PR 与恢复](docs/DEPLOYMENT.md#release-process)另有说明。新游戏可用 `pnpm run new-game` 从生成器脚手架起步，接入清单见多游戏平台设计文档。
 
 ---
 

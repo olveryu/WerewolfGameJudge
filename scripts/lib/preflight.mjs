@@ -34,18 +34,14 @@ export function requireClean(sha) {
 }
 
 const inputs = new Set(SHARED_EDITS.map(({ file }) => file));
+for (const file of ['.prettierrc.json', '.prettierignore', 'eslint.config.mjs']) inputs.add(file);
 
-/** A recommendation, never permission to skip PR integration coverage. */
+const GENERATOR_INPUT =
+  /^(?:scripts\/(?:lib\/new-game\/|lib\/catalogues\/registry\.mjs$|new-game\.mjs$)|packages\/api-worker\/migrations\/|contracts\/d1MigrationManifest\.json$)/;
+
+/** Files the generator renders, edits, replays or formats with; other changes never alter its output. */
 export function affectsGenerator(changes) {
-  return changes.some(
-    (file) =>
-      inputs.has(file) ||
-      !(
-        /^(?:docs\/.*|[^/]+|\.agents\/.*)\.md$/.test(file) ||
-        /^packages\/web\/src\/(?:routes|features|games)\/.*\.css$/.test(file) ||
-        /^e2e\/(?:specs|visual)\//.test(file)
-      ),
-  );
+  return changes.some((file) => inputs.has(file) || GENERATOR_INPUT.test(file));
 }
 
 /** Give each Vitest project its sources and explicit tests in one related run. */
@@ -59,6 +55,7 @@ export function relatedSuites(changes, tests) {
   const required = new Set(tests);
   if (affectsGenerator(changes)) required.add('scripts/new-game.test.mjs');
   for (const file of changes) {
+    if (file === 'eslint.config.mjs') required.add('scripts/lint.test.mjs');
     if (/^packages\/api-worker\/migrations\/|^contracts\/d1MigrationManifest\.json$/.test(file)) {
       for (const name of ['d1Catalog', 'd1MigrationRules', 'd1MigrationSetup', 'architecture'])
         required.add(`contracts/${name}.contract.test.ts`);
@@ -67,7 +64,14 @@ export function relatedSuites(changes, tests) {
       required.add('contracts/ciE2eCoverage.contract.test.ts');
     if (/^scripts\/(?:visual-)?preflight\.mjs$|^\.husky\/pre-push$/.test(file))
       required.add('scripts/visual-preflight.test.mjs');
-    if (file === 'scripts/release.sh') required.add('scripts/release.test.mjs');
+    if (
+      [
+        '.github/workflows/ci.yml',
+        '.github/workflows/ci-static.yml',
+        'scripts/release.mjs',
+      ].includes(file)
+    )
+      required.add('scripts/release.test.mjs');
     if (!existsSync(file) || file.startsWith('scripts/integration/')) continue;
     const owner = file.match(/^packages\/(api-worker|game-engine|web)\//)?.[1];
     if (!owner && !/^(scripts|contracts|e2e\/helpers)\//.test(file)) continue;
