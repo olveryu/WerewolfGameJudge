@@ -174,9 +174,10 @@ jobs:
       - *setup-node
       - *install
 
+      # Each file starts a Workers runtime and migrates D1. Keep setup off other files' test clocks.
       - name: Test api-worker (shard ${{ matrix.shard }}/3)
         id: test-api
-        run: pnpm --filter @game-judge/api-worker run test --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/api/attempt-${{ github.run_attempt }}/test-results-api-${{ matrix.shard }}.json
+        run: pnpm --filter @game-judge/api-worker run test --shard=${{ matrix.shard }}/3 --no-file-parallelism --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/api/attempt-${{ github.run_attempt }}/test-results-api-${{ matrix.shard }}.json
 
       # Named per run attempt, as the root job's results above.
       - name: Upload unit test results (shard ${{ matrix.shard }}/3)
