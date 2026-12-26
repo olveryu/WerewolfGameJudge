@@ -41,10 +41,8 @@ export const PINNED_HOME_HERO = 'werewolf:villager';
 
 /**
  * Make every page load draw the first Home picture, so screenshots of Home are stable. Before
- * each load this forgets the last picture shown (else the pick skips it) and answers with 0 the
- * one `Math.random()` call that follows Home reading that key: the pick reads the key, then
- * draws, synchronously. Libraries draw from `Math.random` earlier in the load, so pinning a
- * fixed call number would not hold. `expectPinnedHomeHero` proves the pick took the 0.
+ * each load forget the last picture, then pin only the synchronous secureRng draw immediately
+ * following Home's read. All other reads and random requests keep their native behavior.
  */
 export async function pinHomeHero(page: Page): Promise<void> {
   await page.addInitScript(
@@ -54,23 +52,36 @@ export async function pinHomeHero(page: Page): Promise<void> {
       // restoration reads it); only Home's read of the key in localStorage arms the pin.
       // eslint-disable-next-line @typescript-eslint/unbound-method -- Forwarded below with its original receiver.
       const getItem = Storage.prototype.getItem;
-      const random = Math.random.bind(Math);
-      let armed = false;
       Storage.prototype.getItem = function (this: Storage, key: string) {
-        if (this === window.localStorage && key === storageKey) armed = true;
-        return getItem.call(this, key);
-      };
-      Math.random = () => {
-        if (!armed) return random();
-        armed = false;
-        return 0;
+        const value = getItem.call(this, key);
+        if (this === window.localStorage && key === storageKey) {
+          const previous = Object.getOwnPropertyDescriptor(crypto, 'getRandomValues');
+          const restore = () => {
+            if (crypto.getRandomValues !== pickPortrait) return;
+            if (previous) Object.defineProperty(crypto, 'getRandomValues', previous);
+            else Reflect.deleteProperty(crypto, 'getRandomValues');
+          };
+          function pickPortrait<T extends Exclude<BufferSource, ArrayBuffer>>(array: T): T {
+            restore();
+            if (!(array instanceof Uint32Array) || array.length !== 1)
+              return crypto.getRandomValues(array);
+            array[0] = 0;
+            return array;
+          }
+          Object.defineProperty(crypto, 'getRandomValues', {
+            configurable: true,
+            value: pickPortrait,
+          });
+          queueMicrotask(restore);
+        }
+        return value;
       };
     },
     { storageKey: prefixedStorageKey(LAST_HOME_HERO_KEY) },
   );
 }
 
-/** Home drew the pinned picture: no other `Math.random()` caller took the pinned 0 first. */
+/** Verify Home consumed the pinned draw. */
 export async function expectPinnedHomeHero(page: Page): Promise<void> {
   await expect(page.getByTestId(TESTIDS.homeHeroImage)).toHaveAttribute(
     'data-hero',

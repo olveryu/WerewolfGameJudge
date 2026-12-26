@@ -260,15 +260,23 @@ export async function expectPageArtDecoded(page: Page, expectAvatars: boolean): 
     // Keep it in the same timed pending set until the request and decode both finish.
     async function decode(image: HTMLImageElement): Promise<void> {
       if (image.loading === 'lazy' && !image.complete) {
-        // A closed disclosure can give its body a box without starting lazy requests.
-        // Verify the asset now; the opened capture still waits for the rendered image.
-        if (image.closest('details:not([open])') && !image.checkVisibility()) {
+        // A box inside the viewport may still be clipped by a nested scroller or closed fold.
+        // Check its asset now; a capture after scrolling must decode the rendered element.
+        const intersects = await new Promise<boolean>((resolve) => {
+          const observer = new IntersectionObserver(([entry]) => {
+            observer.disconnect();
+            resolve(entry!.intersectionRatio > 0);
+          });
+          observer.observe(image);
+        });
+        if (!intersects) {
           const asset = new Image();
           asset.crossOrigin = image.crossOrigin;
           asset.src = image.src;
           await asset.decode();
           return;
         }
+        if (image.complete) return image.decode();
         await new Promise<void>((resolve, reject) => {
           const controller = new AbortController();
           const options = { signal: controller.signal };

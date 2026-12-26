@@ -11,6 +11,9 @@ export const FEATURE_VALUES = Object.freeze({
 
 export const FEATURE_KEYS = Object.freeze(Object.keys(FEATURE_VALUES));
 
+/** Flat completion amounts; every finished game's normal pack is the engine's GAME_NORMAL_PACKS. */
+export const DEFAULT_REWARDS = { xpEarned: 5, dailyCompletionTarget: 5 };
+
 const ENGINE_TEST = 'packages/game-engine/src/games/__GAME_ID__/__tests__/engine.test.ts';
 const GUIDANCE_TEST =
   'packages/web/src/games/__GAME_ID__/room/__tests__/__GAME_CAMEL__GuidanceMatrix.test.ts';

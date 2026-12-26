@@ -43,6 +43,7 @@ import {
 } from './edits.mjs';
 import {
   BASE_TEST_REQUIREMENTS,
+  DEFAULT_REWARDS,
   DERIVED_CAPABILITY_KEYS,
   deriveCapabilities,
   FEATURE_KEYS,
@@ -102,9 +103,6 @@ export const FILE_CAPABILITY_GATES = {
   'packages/web/src/games/__GAME_ID__/audio/__tests__/__GAME_CAMEL__AudioRuntime.test.ts':
     'audioOrchestration',
 };
-
-/** Flat completion amounts; the normal pack every finished game gives is the engine's one `GAME_NORMAL_PACKS`. */
-export const DEFAULT_REWARDS = { xpEarned: 5, dailyCompletionTarget: 5 };
 
 export const SHARED_EDITS = [
   { file: 'scripts/lib/catalogues/registry.mjs', apply: editNightCatalogueRegistry },

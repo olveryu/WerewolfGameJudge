@@ -13,8 +13,11 @@
 import path from 'node:path';
 import { parseArgs as parseCli } from 'node:util';
 
-import { FEATURE_KEYS, parseFeatureDeclarations } from './lib/new-game/features.mjs';
-import { DEFAULT_REWARDS, generateNewGame } from './lib/new-game/generate.mjs';
+import {
+  DEFAULT_REWARDS,
+  FEATURE_KEYS,
+  parseFeatureDeclarations,
+} from './lib/new-game/features.mjs';
 
 const USAGE = `Usage: pnpm new-game <gameId> [options]
 
@@ -99,7 +102,7 @@ export function parseArgs(argv) {
   return options;
 }
 
-function main() {
+async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help === true || options.gameId === undefined) {
     process.stdout.write(USAGE);
@@ -119,6 +122,8 @@ function main() {
     options.rewards = { ...DEFAULT_REWARDS, ...options.rewardOverrides };
   }
   delete options.rewardOverrides;
+  // Invalid CLI input should not load the TypeScript generator.
+  const { generateNewGame } = await import('./lib/new-game/generate.mjs');
   const summary = generateNewGame({ rootDir: process.cwd(), ...options });
   process.stdout.write(
     [
@@ -141,7 +146,7 @@ function main() {
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   // Print the whole cause chain: preflight and replay errors wrap the
   // original SQLite/IO error as `cause`.
