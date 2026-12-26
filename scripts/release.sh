@@ -80,7 +80,8 @@ check_candidate() {
 }
 
 check_candidate
-pnpm run test:all
+# Keep local development overrides out of the Worker's test bindings.
+CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false pnpm run test:all
 check_candidate
 git commit -m "release: $tag"
 commit=$(git rev-parse HEAD)
