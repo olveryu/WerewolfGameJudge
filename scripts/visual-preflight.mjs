@@ -53,7 +53,7 @@ function requireClean(sha) {
   }
 }
 
-function runSuite(kind, specs, full) {
+function runSuite(kind, specs, full, groups) {
   const visual = kind === 'visual';
   const report = resolve(`test-results/preflight-${kind}-${process.pid}.json`);
   rmSync(report, { force: true });
@@ -70,6 +70,7 @@ function runSuite(kind, specs, full) {
   if (!visual) {
     env.WEB_PORT = '18091';
     env.E2E_BASE_URL = 'http://localhost:18091';
+    env.E2E_PREFLIGHT_GROUPS = groups.join(',');
   }
   execFileSync(
     process.execPath,
@@ -103,7 +104,7 @@ function runSuite(kind, specs, full) {
 }
 
 function verify(request, mode) {
-  const { sha, base, scope, specs, journeys } = request;
+  const { sha, base, scope, specs, journeys, groups } = request;
   console.log(`[preflight] ${sha} base=${base} visual=${scope}`, ...journeys, ...specs);
   if (scope === 'full' && !specs.length) throw new Error('Missing visual spec inventory');
   for (const [kind, required] of [
@@ -113,11 +114,11 @@ function verify(request, mode) {
     if (!required.length) continue;
     const full = kind === 'visual' && scope === 'full';
     if (mode === '--worktree') {
-      runSuite(kind, required, full);
+      runSuite(kind, required, full, groups);
       continue;
     }
     const path = git('rev-parse', '--git-path', `preflight-${sha}-${kind}.json`).trim();
-    const profile = environment();
+    const profile = kind === 'visual' ? environment() : `${environment()}:${groups.join(',')}`;
     const receipt = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
     if (
       receipt?.sha === sha &&
@@ -141,7 +142,7 @@ function verify(request, mode) {
     }
     requireClean(sha);
     rmSync(path, { force: true });
-    const tests = runSuite(kind, required, full);
+    const tests = runSuite(kind, required, full, groups);
     requireClean(sha);
     writeFileSync(
       path,

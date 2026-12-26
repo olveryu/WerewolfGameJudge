@@ -43,6 +43,10 @@ setup error, not permission to compare another worktree's running app.
 Playwright stops the API process group with SIGTERM. Miniflare runs its own cleanup and exits
 with status 143 on that signal. Check port release after shutdown, not a zero exit status.
 
+## Test admission
+
+Name the regression, existing overlap and lowest reliable layer. Justify real browsers, each pixel reference, special dimensions and per-PR frequency separately. Prefer shared representatives over page × size products. Keep permissions, cross-player state, critical WebKit and accessibility blocking. Put extra breakpoints and resource trends in the scheduled and manually runnable mobile sweep; never silently skip missing coverage.
+
 ## Visual preflight
 
 Run `node scripts/visual-preflight.mjs` to plan for committed HEAD. Keep `origin/main` current.
@@ -66,7 +70,7 @@ accept baselines. CI and the final local non-E2E suite remain required.
 
 - Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. Compare and inspect automatically; obtain separate approval for design changes and baseline acceptance or updates. The approved design is the reference, not the old screenshots.
 - Run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
-- Check 390×844 and the `visual-viewports` matrix (tag `@viewports`: 320×568, 466×600, 700×900, 806×540, 890×580; room screenshots also at 844×390, 1024×768 and 840×900). Exercise intermediate sizes on one mounted room in the live resize journey, including 806×580, 890×626 and 669×868. Tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
+- Follow the [representative matrix](../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Tag secondary references `@viewports` and iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.
 - Use `/__bench/ui` for shared controls, dedicated room-menu and stage-HUD routes for real geometry. Verify pressed keys with motion and axe contrast. Keep `GALLERY_REST_CONTRAST_GAPS` accurate; report existing exclusions.
 - Put isolated controls in `components.spec.ts`, geometry in `layout.spec.ts` / `viewports.spec.ts`, and live flows in `journeys.spec.ts`. The visual config discovers every `e2e/visual/*.spec.ts`; do not maintain a second list in CI.

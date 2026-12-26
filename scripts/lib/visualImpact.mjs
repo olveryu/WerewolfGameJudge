@@ -38,6 +38,11 @@ const games = {
 export function visualImpact(changes, inventory) {
   const targets = new Set();
   const journeys = new Set();
+  const groups = new Set();
+  const preview = (...names) => {
+    journeys.add('e2e/specs/playground.spec.ts');
+    for (const name of names) groups.add(name);
+  };
   let full = false;
   const cover = (names) => names.forEach((name) => targets.add(`e2e/visual/${name}.spec.ts`));
   const exercise = (...names) => names.forEach((name) => journeys.add(`e2e/specs/${name}.spec.ts`));
@@ -54,6 +59,7 @@ export function visualImpact(changes, inventory) {
       continue;
     if (/^e2e\/specs\/[\w-]+\.spec\.ts$/.test(file)) {
       if (inventory.includes(file)) journeys.add(file);
+      if (file === 'e2e/specs/playground.spec.ts') groups.add('*');
       continue;
     }
     if (/^e2e\/visual\/[\w-]+\.spec\.ts$/.test(file)) {
@@ -63,6 +69,9 @@ export function visualImpact(changes, inventory) {
     const game = /^packages\/(?:web|game-engine)\/src\/games\/([\w-]+)\//.exec(file)?.[1];
     const area = /^packages\/web\/src\/(?:routes|features)\/([\w-]+)\//.exec(file)?.[1];
     if (game && Object.hasOwn(games, game)) {
+      preview(game, 'ui-home');
+      if (game === 'werewolf') preview('ui-roles');
+      if (game === 'toolbox') preview('toolbox-independent');
       cover([...games[game], 'journeys', 'components']);
       if (game === 'werewolf')
         exercise(
@@ -75,6 +84,8 @@ export function visualImpact(changes, inventory) {
       if (game === 'fibking') exercise('fibking-responsive');
     } else if (area && Object.hasOwn(local, area)) {
       cover(local[area]);
+      if (area === 'drawing') preview('drawbluff', 'drawguess', 'pictionary');
+      else preview(area === 'admin' ? 'ui-admin' : 'ui-home');
       if (area === 'drawing') exercise('drawbluff', 'drawguess', 'pictionary');
       else if (area !== 'admin') exercise('app-home');
     } else if (
@@ -83,21 +94,24 @@ export function visualImpact(changes, inventory) {
       /^packages\/web\/src\/components\/(?:Seat|Avatar|Layout|scrollEdge|pinnedEndRow)/.test(file)
     ) {
       cover(room);
-      exercise('werewolf-seating', 'avalon', 'playground');
+      exercise('werewolf-seating', 'avalon');
+      preview('werewolf', 'avalon', 'storyrelay', 'ui-components');
     } else if (/^packages\/web\/src\/components\/.*(?:dialog|sheet|overlay|modal)/i.test(file)) {
       cover(dialogs);
-      exercise('app-entry-flow', 'avalon', 'playground');
+      exercise('app-entry-flow', 'avalon');
+      preview('ui-components', 'ui-home', 'ui-admin', 'avalon');
     } else if (file === 'e2e/helpers/reachability.ts' || file === 'e2e/helpers/mobileQuality.ts') {
       if (file.endsWith('/reachability.ts')) cover(['layout', 'viewports']);
-      exercise('playground');
+      preview('*');
     } else {
       full = true;
     }
   }
-  if (full && !journeys.size) exercise('playground');
   const specs = inventory.filter((file) => file.startsWith('e2e/visual/'));
   if ([...targets].some((file) => !specs.includes(file))) full = true;
+  if (full) preview('*');
   return {
+    groups: groups.has('*') ? ['*'] : [...groups].sort(),
     scope: full ? 'full' : targets.size ? 'targeted' : 'skip',
     specs: full ? specs : [...targets].sort(),
     journeys: [...journeys].sort(),

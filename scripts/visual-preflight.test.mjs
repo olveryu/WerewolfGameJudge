@@ -97,11 +97,19 @@ test('maps isolated, shared and global changes to actual consumers', () => {
   const plan = (...changes) => visualImpact(changes, inventory);
   expect(plan('docs/a.md', 'packages/api-worker/src/platform/observability/logger.ts')).toEqual({
     scope: 'skip',
+    groups: [],
     journeys: [],
     specs: [],
   });
   const game = plan('packages/web/src/games/avalon/room/AvalonRoomScreen.tsx');
   expect(game.scope).toBe('targeted');
+  expect(game.groups).toEqual(['avalon', 'ui-home']);
+  expect(
+    plan(
+      'packages/web/src/theme/tokens.css',
+      'packages/web/src/games/avalon/room/AvalonRoomScreen.tsx',
+    ).groups,
+  ).toEqual(['*']);
   expect(game.journeys).toContain('e2e/specs/avalon.spec.ts');
   expect(game.specs).toEqual(
     expect.arrayContaining(['e2e/visual/rooms.spec.ts', 'e2e/visual/viewports.spec.ts']),

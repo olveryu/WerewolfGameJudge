@@ -9,6 +9,8 @@ Communicate in Chinese. Use English spec names and test titles. Follow [E2E inst
 
 ## 1. Decide whether to add a spec
 
+Apply [test admission](../../../e2e/AGENTS.md#test-admission) before adding cases or devices.
+
 Find the closest existing journey. Update that spec if it covers the flow. Otherwise explain the gap, why a lower-level test cannot prove it, the seat count and setup pattern before creating a file.
 
 ## 2. Choose the setup

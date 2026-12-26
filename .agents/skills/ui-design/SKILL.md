@@ -78,6 +78,8 @@ Finish implementation before running nonvisual checks. Follow the
 
 ## Push readiness
 
+Use [representative windows](../../../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Review new design and differences, reusing matching evidence instead of manually repeating automated sizes. A resized browser cannot validate a physical hinge.
+
 Map affected consumers, not just edited files. Use the [impact preflight](../../../e2e/AGENTS.md#visual-preflight) after implementation and nonvisual checks:
 
 - Docs only: document checks. Internal only: affected behavior and engineering checks.

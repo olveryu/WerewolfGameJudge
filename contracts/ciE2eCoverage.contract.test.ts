@@ -10,6 +10,8 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { z } from 'zod';
 
+import { layoutSizes, mobileCoverage } from '../e2e/helpers/mobileCoverage';
+
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
 const WORKFLOW_DIR = path.join(ROOT_DIR, '.github/workflows');
@@ -888,6 +890,51 @@ describe('CI production deployment gates', () => {
 describe('CI Playwright shard coverage', () => {
   const visual = readCiFile('e2e-visual.yml');
   const visualJob = requireJob(visual.jobs, 'visual', 'e2e-visual.yml');
+
+  it('runs extended mobile coverage on schedule and by manual dispatch without filtering PR scenes', () => {
+    const workflow = readCiFile('e2e-single-spec.yml');
+    z.array(z.object({ cron: z.string().min(1) }))
+      .min(1)
+      .parse(workflow.on.schedule);
+    expect(workflow.on.workflow_dispatch).toMatchObject({
+      inputs: { weekly: { type: 'boolean', default: false } },
+    });
+    expect(workflow.jobs['e2e-single']).toMatchObject({
+      uses: './.github/workflows/e2e-run.yml',
+      with: {
+        specs:
+          "${{ (github.event_name == 'schedule' || inputs.weekly) && 'playground.spec.ts' || inputs.spec }}",
+        shard:
+          "${{ (github.event_name == 'schedule' || inputs.weekly) && 'mobile-weekly' || 'single' }}",
+      },
+    });
+    expect(layoutSizes(false)).toEqual(
+      expect.arrayContaining([
+        [320, 568],
+        [360, 800],
+        [430, 932],
+        [844, 390],
+        [768, 1024],
+      ]),
+    );
+    expect(layoutSizes(true)).toEqual(
+      expect.arrayContaining([
+        ...layoutSizes(false),
+        [599, 844],
+        [600, 844],
+        [839, 900],
+        [840, 900],
+      ]),
+    );
+    const entries = [
+      { group: 'avalon', scene: 'vote' },
+      { group: 'storyrelay', scene: 'writing' },
+    ];
+    expect(mobileCoverage(entries, 'avalon', false).scenes).toEqual([entries[0]]);
+    expect(() => mobileCoverage(entries, 'werewolf', false)).toThrow('Missing Playground group');
+    expect(() => mobileCoverage(entries, 'avalon', true)).toThrow('Missing mobile scene');
+    expect(() => mobileCoverage(entries, undefined, false)).toThrow('Missing mobile scene');
+  });
 
   it('shares one cross-origin visual build across manual and CI shards, never functional specs', () => {
     expect(rawCiJob('e2e-visual')).toEqual({ uses: './.github/workflows/e2e-visual.yml' });

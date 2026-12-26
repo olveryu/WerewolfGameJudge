@@ -1,5 +1,5 @@
 name: E2E · Single Spec
-run-name: E2E · ${{ inputs.spec || 'Mobile UI weekly' }} · ${{ github.ref_name }}
+run-name: E2E · ${{ inputs.weekly && 'Mobile UI weekly' || inputs.spec || 'Mobile UI weekly' }} · ${{ github.ref_name }}
 
 # Manual workflow for debugging a single e2e spec quickly.
 # Skips quality and api-worker tests; only builds web and runs the specified spec.
@@ -19,13 +19,17 @@ on:
     inputs:
       spec:
         description: 'Spec filename (e.g. pictionary.spec.ts)'
-        required: true
+        default: 'playground.spec.ts'
         type: string
+      weekly:
+        description: 'Run the extended mobile matrix and resource journey instead of the single spec'
+        type: boolean
+        default: false
 
 # A repeated dispatch for the same branch + spec supersedes the previous
 # run instead of queueing a second full build behind it.
 concurrency:
-  group: e2e-single-spec-${{ github.ref }}-${{ inputs.spec }}
+  group: e2e-single-spec-${{ github.ref }}-${{ inputs.spec }}-${{ inputs.weekly }}
   cancel-in-progress: true
 
 permissions:
@@ -35,6 +39,6 @@ jobs:
   e2e-single:
     uses: ./.github/workflows/e2e-run.yml
     with:
-      specs: ${{ github.event_name == 'schedule' && 'playground.spec.ts' || inputs.spec }}
-      shard: ${{ github.event_name == 'schedule' && 'mobile-weekly' || 'single' }}
+      specs: ${{ (github.event_name == 'schedule' || inputs.weekly) && 'playground.spec.ts' || inputs.spec }}
+      shard: ${{ (github.event_name == 'schedule' || inputs.weekly) && 'mobile-weekly' || 'single' }}
       build-web: true

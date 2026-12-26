@@ -13,7 +13,7 @@ export function probeTargets(elements: Element[], focus: boolean) {
       const pinned = parent.querySelector(':scope > .pinned-end-row');
       if (pinned?.contains(element)) continue;
       const top = viewport ? 0 : parent.getBoundingClientRect().top + parent.clientTop;
-      const usableHeight = parent.clientHeight - (pinned?.getBoundingClientRect().height ?? 0);
+      const usableHeight = pinned ? pinned.getBoundingClientRect().top - top : parent.clientHeight;
       const box = element.getBoundingClientRect();
       saved.set(parent, parent.scrollTop);
       parent.scrollTo({
@@ -39,8 +39,19 @@ export function probeTargets(elements: Element[], focus: boolean) {
       [0, 21],
       [0, -21],
     ] as const) {
-      if (!element.contains(document.elementFromPoint(x + dx, y + dy)))
+      const hit = document.elementFromPoint(x + dx, y + dy);
+      if (!element.contains(hit)) {
         problems.push(`${id}: blocked at ${dx},${dy}`);
+        const scroller = element.closest('[data-pinned-end-scroller]');
+        if (scroller) {
+          const edge = scroller
+            .querySelector(':scope > .pinned-end-row')
+            ?.getBoundingClientRect().top;
+          problems.push(
+            `${id}: y=${y + dy}, edge=${edge}, hit=${hit?.tagName}.${hit?.getAttribute('class')}, scroll=${scroller.scrollTop}/${scroller.scrollHeight - scroller.clientHeight}`,
+          );
+        }
+      }
     }
     for (const [parent, top] of saved) parent.scrollTo({ top, behavior: 'instant' });
   }

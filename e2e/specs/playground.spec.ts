@@ -2,6 +2,7 @@ import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { test } from '../fixtures/playground.fixture';
 import { PLAYGROUND_SWEEP_MS } from '../helpers/budgets';
+import { layoutSizes, mobileCoverage } from '../helpers/mobileCoverage';
 import { MobileQuality } from '../helpers/mobileQuality';
 import { probeTargets } from '../helpers/reachability';
 import { PlaygroundPage, type PlaygroundScene } from '../pages/PlaygroundPage';
@@ -63,37 +64,24 @@ test.describe('Mobile catalogue', () => {
     playground,
   }, info) => {
     test.setTimeout(PLAYGROUND_SWEEP_MS);
-    let scenes: PlaygroundScene[] = [];
+    let catalogue: PlaygroundScene[] = [];
     await openScene(async (page) => {
-      scenes = await new PlaygroundPage(page, playground).catalogue();
+      catalogue = await new PlaygroundPage(page, playground).catalogue();
     });
+    const { scenes, sample } = mobileCoverage(
+      catalogue,
+      process.env.E2E_PREFLIGHT && !process.env.CI ? process.env.E2E_PREFLIGHT_GROUPS : undefined,
+      weekly,
+    );
     expect(scenes.length).toBeGreaterThan(0);
     const quality = new MobileQuality();
-    const sample = new Set([
-      'ui-home/home',
-      'ui-home/join',
-      'ui-home/config-werewolf',
-      'ui-components/overlay-decision',
-      'ui-components/overlay-info-tall',
-      'werewolf/sheriff',
-      'storyrelay/writing',
-    ]);
-    const widths = weekly
-      ? ([
-          [430, 932],
-          [599, 844],
-          [600, 844],
-          [700, 900],
-          [768, 1024],
-          [839, 900],
-          [840, 900],
-          [1024, 768],
-        ] as const)
-      : [];
     await info.attach('coverage.json', {
       contentType: 'application/json',
       body: JSON.stringify(
-        scenes.map((entry) => ({ ...entry, visual: galleryBaseline(entry) ?? 'candidate' })),
+        scenes.map((entry) => ({
+          ...entry,
+          visual: galleryBaseline(entry) ?? 'diagnostic on failure',
+        })),
         null,
         2,
       ),
@@ -106,14 +94,14 @@ test.describe('Mobile catalogue', () => {
           const screen = new PlaygroundPage(page, playground);
           await screen.openScene(entry);
           const failed = await quality.check(page, entry);
-          if (failed || !galleryBaseline(entry)) {
+          if (failed) {
             await info.attach(`${name}.png`, {
               contentType: 'image/png',
               body: await page.screenshot({ animations: 'disabled', scale: 'css' }),
             });
           }
           if (!sample.delete(`${entry.group}/${entry.scene}`)) return;
-          for (const [width, height] of [[320, 568], [466, 600], [844, 390], ...widths] as const) {
+          for (const [width, height] of layoutSizes(weekly)) {
             await page.setViewportSize({ width, height });
             if (await quality.check(page, entry))
               await info.attach(`${name}-${width}x${height}.png`, {
@@ -121,13 +109,13 @@ test.describe('Mobile catalogue', () => {
                 body: await page.screenshot(),
               });
           }
-          {
-            await page.setViewportSize({ width: 390, height: 844 });
+          for (const width of weekly ? [390, 320] : [390]) {
+            await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
             await page.evaluate(() =>
               document.documentElement.style.setProperty('--preview-scale', '200%'),
             );
             if (await quality.check(page, entry, 200))
-              await info.attach(`${name}-200.png`, {
+              await info.attach(`${name}-${width}-200.png`, {
                 contentType: 'image/png',
                 body: await page.screenshot(),
               });
@@ -192,21 +180,60 @@ test('rotation preserves the selected seat and keyboard and touch access', async
     const cancel = page.getByTestId(TESTIDS.roomActionZoneCancel);
     const confirm = page.getByTestId(TESTIDS.roomActionZoneConfirm);
     await seat.tap();
+    await cancel.focus();
     for (const viewport of [
       { width: 844, height: 390 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 512, height: 768 },
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(viewport);
       await expect(seat).toHaveAttribute('aria-pressed', 'true');
-      await cancel.focus();
+      await expect(cancel).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(confirm).toBeFocused();
       await expect(confirm).toBeInViewport({ ratio: 1 });
       await expect(confirm).toHaveCSS('outline-style', /^(?!none$).+/);
       await confirm.tap({ trial: true });
+      await page.keyboard.press('Shift+Tab');
+      await expect(cancel).toBeFocused();
     }
     await cancel.tap();
     await expect(seat).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+test('a long story draft keeps focus and remains editable across folding and tablet split view', async ({
+  openScene,
+  playground,
+}) => {
+  await openScene(async (page) => {
+    const screen = new PlaygroundPage(page, playground);
+    const entry = (await screen.catalogue()).find(
+      ({ group, scene }) => group === 'storyrelay' && scene === 'writing',
+    );
+    if (!entry) throw new Error('Missing story editor scene');
+    await page.setViewportSize({ width: 360, height: 800 });
+    await screen.openScene(entry);
+    const editor = page.getByTestId(TESTIDS.storyRelayEditor);
+    const draft = '沿着海边一直走，直到看见远处灯塔的光。'.repeat(2);
+    await editor.fill(draft);
+    for (const [width, height] of [
+      [768, 1024],
+      [1024, 768],
+      [512, 768],
+      [430, 932],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(editor).toBeFocused();
+      await expect(editor).toHaveValue(draft);
+      await expect(editor).toBeEditable();
+      await page.getByTestId(TESTIDS.storyRelayReady).tap({ trial: true });
+    }
+    await editor.press('End');
+    await editor.press('Backspace');
+    await expect(editor).toHaveValue(draft.slice(0, -1));
   });
 });
 

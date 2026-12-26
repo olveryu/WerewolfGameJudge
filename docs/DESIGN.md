@@ -1596,6 +1596,8 @@ confirmation squeezed into an `InfoSheet`'s content is a decision: ask through `
 decision that must stay centred (the Avalon quest card, the MVP and review-access picks)
 stays class 1 even though it lists seats.
 
+Use 390×844 as the player design reference. [Representative checks](game-ui-mock-design.md#mobile-ui-quality-gate) are not additional design breakpoints. Size to available container space, including split view and foldable segments; keep focus, selections, drafts and active tasks when the window changes. Keep essential controls clear of a physical hinge. A wide screenshot is not evidence of hinge support.
+
 **Window classes.** A window is classed by `theme/windowClass.ts`, the one copy: compact below
 600px wide, expanded from 840px (Material 3), and compact-height below 480px. Every viewport media
 query, `matchMedia` query and script comparison of a viewport measure with a constant uses these

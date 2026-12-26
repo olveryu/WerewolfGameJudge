@@ -15,7 +15,6 @@ import { RoomPage } from '../pages/RoomPage';
 import {
   expectDrawingAtFourThree,
   expectPage,
-  movePointerOffSheet,
   seatTileBoxes,
   settleFiniteAnimations,
   stableGeometry,
@@ -438,12 +437,7 @@ test.describe(
         zone.getByTestId(TESTIDS.sheriffOpenVoteButton),
         'the vote key',
       );
-      await page.mouse.move(0, 0);
-      await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-docked__320x568', {
-        avatars: true,
-        extent: 'viewport',
-        scrollDriven: true,
-      });
+      await zone.getByTestId(TESTIDS.sheriffOpenVoteButton).tap({ trial: true });
     });
   },
 );
@@ -513,7 +507,7 @@ async function expectReachableSeats(page: Page, seats: number): Promise<void> {
 const openWerewolfViewing12 = (page: Page) =>
   enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
 
-/** Landscape windows, which split the seat room (docs/DESIGN.md「Room arrangement」). */
+/** Landscape seats must remain reachable regardless of the chosen arrangement. */
 const SPLIT_SEATS_CASES: readonly {
   readonly name: string;
   readonly viewport: { readonly width: number; readonly height: number };
@@ -522,13 +516,13 @@ const SPLIT_SEATS_CASES: readonly {
 }[] = [
   {
     name: 'werewolf-viewing-12',
-    viewport: { width: 806, height: 540 },
+    viewport: { width: 844, height: 390 },
     seats: 12,
     open: openWerewolfViewing12,
   },
   {
     name: 'werewolf-night-seer-choosing',
-    viewport: { width: 890, height: 580 },
+    viewport: { width: 844, height: 390 },
     seats: 12,
     open: async (page) => {
       await openSeerChoosing(page);
@@ -557,32 +551,25 @@ for (const { name, viewport, seats, open } of SPLIT_SEATS_CASES) {
         const { page } = app;
         await open(page);
         await expectReachableSeats(page, seats);
-        await page.mouse.move(0, 0);
-        await expectPage(page, `webkit-iphone-${name}-split__${size}`, {
-          avatars: true,
-          extent: 'viewport',
-        });
+        if (name === 'avalon-nomination') {
+          await page.mouse.move(0, 0);
+          await expectPage(page, `webkit-iphone-${name}-split__${size}`, {
+            avatars: true,
+            extent: 'viewport',
+          });
+        }
       });
     },
   );
 }
 
-/**
- * A tall foldable window keeps the column (it is not landscape): the action zone docks under the
- * seats across the window's width.
- */
-test.describe('Visual — column seat room 669x868, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
-  test.use({ viewport: { width: 669, height: 868 } });
+test.describe('Layout — portrait tablet, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
 
-  test('werewolf-viewing-12, zone under the seats', async ({ app }) => {
+  test('werewolf-viewing-12, reachable seats and actions', async ({ app }) => {
     const { page } = app;
     await openWerewolfViewing12(page);
     await expectReachableSeats(page, 12);
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'webkit-iphone-werewolf-viewing-12-column__669x868', {
-      avatars: true,
-      extent: 'viewport',
-    });
   });
 });
 
@@ -590,102 +577,82 @@ test.describe('Visual — column seat room 669x868, WebKit iPhone', { tag: '@web
  * A canvas task in a landscape window (RoomTaskFrame.css): the canvas stands on the left at the
  * frame's height, the guess log and the composer in the side column beside it.
  */
-test.describe(
-  'Visual — split canvas task 806x540, WebKit iPhone',
-  { tag: '@webkit-iphone' },
-  () => {
-    test.use({ viewport: { width: 806, height: 540 } });
+test.describe('Layout — landscape canvas task, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  test.use({ viewport: { width: 844, height: 390 } });
 
-    test('drawguess answering, canvas beside the side column', async ({ app }) => {
-      const { page } = app;
-      await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
-      const [canvas, header, aside, footer] = await Promise.all([
-        page.getByTestId(TESTIDS.roomTaskFrameBody).boundingBox(),
-        page.getByTestId(TESTIDS.roomTaskFrameHeader).boundingBox(),
-        page.getByTestId(TESTIDS.roomTaskFrameAside).boundingBox(),
-        page.getByTestId(TESTIDS.roomTaskFrameFooter).boundingBox(),
-      ]);
-      if (canvas === null || aside === null || footer === null) {
-        throw new Error('[FAIL-FAST] the split canvas task is not laid out');
-      }
-      // The canvas spans the side column's height: from its top (the heading, or the guess log when
-      // the heading is empty) to its footer's foot.
-      expect(canvas.x + canvas.width).toBeLessThanOrEqual(aside.x + 1);
-      expect(Math.round(canvas.y)).toBe(Math.round((header ?? aside).y));
-      expect(Math.round(canvas.y + canvas.height)).toBe(Math.round(footer.y + footer.height));
-      await page.mouse.move(0, 0);
-      await expectPage(page, 'webkit-iphone-drawguess-answering-split__806x540', {
-        avatars: true,
-        extent: 'viewport',
-      });
-    });
-  },
-);
+  test('drawguess answering, canvas beside the side column', async ({ app }) => {
+    const { page } = app;
+    await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
+    const [canvas, header, aside, footer] = await Promise.all([
+      page.getByTestId(TESTIDS.roomTaskFrameBody).boundingBox(),
+      page.getByTestId(TESTIDS.roomTaskFrameHeader).boundingBox(),
+      page.getByTestId(TESTIDS.roomTaskFrameAside).boundingBox(),
+      page.getByTestId(TESTIDS.roomTaskFrameFooter).boundingBox(),
+    ]);
+    if (canvas === null || aside === null || footer === null) {
+      throw new Error('[FAIL-FAST] the split canvas task is not laid out');
+    }
+    // The canvas spans the side column's height: from its top (the heading, or the guess log when
+    // the heading is empty) to its footer's foot.
+    expect(canvas.x + canvas.width).toBeLessThanOrEqual(aside.x + 1);
+    expect(Math.round(canvas.y)).toBe(Math.round((header ?? aside).y));
+    expect(Math.round(canvas.y + canvas.height)).toBe(Math.round(footer.y + footer.height));
+    await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
+    await expect(page.getByTestId(TESTIDS.roomTaskFrameFooter)).toBeInViewport({ ratio: 1 });
+  });
+});
 
 /**
  * The column arrangement lets the canvas grow with the stage, the latest guesses peeking under
  * it; no guess log beside the canvas.
  */
-for (const viewport of [
-  { width: 840, height: 900 },
-  { width: 768, height: 1024 },
-] as const) {
-  const size = `${viewport.width}x${viewport.height}`;
-  test.describe(`Visual — DrawGuess answering, column ${size}`, { tag: '@viewports' }, () => {
-    test.use({ viewport });
-    for (const [state, fixture] of [
-      ['empty', { numberOfPlayers: 10 }],
-      [
-        'eight-long-guesses',
-        { numberOfPlayers: 10, wrongGuesses: DRAWGUESS_EIGHT_LONG_WRONG_GUESSES },
-      ],
-      // The worst case under the canvas: the latest guess from a thirty-character nickname,
-      // itself a long guess.
-      [
-        'max-name-long-guess',
-        {
-          numberOfPlayers: 10,
-          thirdPlayerName: DRAWGUESS_MAX_NAME,
-          wrongGuesses: DRAWGUESS_EIGHT_LONG_WRONG_GUESSES.slice(0, 1),
-        },
-      ],
-    ] as const) {
-      test(`drawguess answering, ${state}, ${size}`, async ({ app }) => {
-        const { page } = app;
-        await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture(fixture));
-        await expect(page.getByTestId(TESTIDS.drawGuessTaskFrame)).toHaveAttribute(
-          'data-arrangement',
-          'column',
-        );
-        await expect(page.getByTestId(TESTIDS.drawGuessGuessPeek)).toBeVisible();
-        await expect(page.getByTestId(TESTIDS.roomTaskFrameAside)).toHaveCount(0);
-        await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
-        await page.mouse.move(0, 0);
-        await expectPage(page, `drawguess-answering-${state}-column__${size}`, {
-          avatars: true,
-          extent: 'viewport',
-        });
+test.describe('Visual — DrawGuess answering, portrait tablet', { tag: '@viewports' }, () => {
+  const size = '768x1024';
+  test.use({ viewport: { width: 768, height: 1024 } });
+  for (const [state, fixture] of [
+    ['empty', { numberOfPlayers: 10 }],
+    [
+      'eight-long-guesses',
+      { numberOfPlayers: 10, wrongGuesses: DRAWGUESS_EIGHT_LONG_WRONG_GUESSES },
+    ],
+    // The worst case under the canvas: the latest guess from a thirty-character nickname,
+    // itself a long guess.
+    [
+      'max-name-long-guess',
+      {
+        numberOfPlayers: 10,
+        thirdPlayerName: DRAWGUESS_MAX_NAME,
+        wrongGuesses: DRAWGUESS_EIGHT_LONG_WRONG_GUESSES.slice(0, 1),
+      },
+    ],
+  ] as const) {
+    test(`drawguess answering, ${state}, ${size}`, async ({ app }) => {
+      const { page } = app;
+      await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture(fixture));
+      await expect(page.getByTestId(TESTIDS.drawGuessTaskFrame)).toHaveAttribute(
+        'data-arrangement',
+        'column',
+      );
+      await expect(page.getByTestId(TESTIDS.drawGuessGuessPeek)).toBeVisible();
+      await expect(page.getByTestId(TESTIDS.roomTaskFrameAside)).toHaveCount(0);
+      await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
+      await page.mouse.move(0, 0);
+      await expectPage(page, `drawguess-answering-${state}-column__${size}`, {
+        avatars: true,
+        extent: 'viewport',
       });
-    }
-  });
-}
+    });
+  }
+});
 
-/** The board picker's four categories in two rows of two at 320px wide, never three and one. */
-async function expectCategoryTabsTwoByTwo(page: Page) {
-  const top = async (category: TemplateCategory): Promise<number> => {
-    const box = await page.getByTestId(TESTIDS.boardPickerCategoryTab(category)).boundingBox();
-    if (box === null) throw new Error(`[FAIL-FAST] category tab ${category} not laid out`);
-    return Math.round(box.y);
-  };
-  const [classic, advanced, special, thirdParty] = await Promise.all([
-    top(TemplateCategory.Classic),
-    top(TemplateCategory.Advanced),
-    top(TemplateCategory.Special),
-    top(TemplateCategory.ThirdParty),
-  ]);
-  expect(advanced).toBe(classic);
-  expect(thirdParty).toBe(special);
-  expect(special).toBeGreaterThan(classic);
+async function expectReachableCategories(page: Page) {
+  for (const category of Object.values(TemplateCategory)) {
+    const tab = page.getByTestId(TESTIDS.boardPickerCategoryTab(category));
+    await expect(tab).toBeVisible();
+    await tab.tap({ trial: true });
+    await expect(tab).toBeInViewport({ ratio: 1 });
+    expect(await tab.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  }
 }
 
 test.describe('Visual — board picker at 320px, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
@@ -695,12 +662,7 @@ test.describe('Visual — board picker at 320px, WebKit iPhone', { tag: '@webkit
     const { page } = app;
     await startRoomCreation(page, 'werewolf');
     await new BoardPickerPage(page).waitForReady();
-    await expectCategoryTabsTwoByTwo(page);
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'webkit-iphone-werewolf-board-picker__320x568', {
-      avatars: false,
-      extent: 'viewport',
-    });
+    await expectReachableCategories(page);
   });
 
   test('room settings with the board picker pushed', async ({ app }) => {
@@ -718,12 +680,7 @@ test.describe('Visual — board picker at 320px, WebKit iPhone', { tag: '@webkit
     await config.waitForEditDialog();
     await config.clickTemplatePill();
     await boardPicker.waitForReady();
-    await expectCategoryTabsTwoByTwo(page);
-    await movePointerOffSheet(page);
-    await expectPage(page, 'webkit-iphone-werewolf-room-settings-board-picker__320x568', {
-      avatars: true,
-      extent: 'viewport',
-    });
+    await expectReachableCategories(page);
   });
 });
 
@@ -746,10 +703,9 @@ async function expectToastTitleOnOneLine(toast: Locator): Promise<void> {
   expect(lines, 'the toast title must stay on one line').toBe(1);
 }
 
-/** The daily reward toast at two foldable widths above sonner's 600px break, and a phone below it. */
+/** Check both sides of sonner's 600px break; only the phone needs a pixel reference. */
 const TOAST_VIEWPORTS = [
-  { width: 890, height: 626 },
-  { width: 669, height: 868 },
+  { width: 768, height: 1024 },
   { width: 375, height: 667 },
 ] as const;
 
@@ -780,12 +736,8 @@ test.describe(
         const { page } = app;
         await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture({ wrongGuesses }));
         await expectReactionChipsBelowGuessPeek(page);
-        await page.mouse.move(0, 0);
-        await expectPage(
-          page,
-          `webkit-iphone-drawguess-answering-${state.replace(' ', '-')}__320x568`,
-          { avatars: true, extent: 'viewport' },
-        );
+        await expect(page.getByTestId(TESTIDS.drawingReactionChips)).toBeInViewport({ ratio: 1 });
+        await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
       });
     }
   },
@@ -807,6 +759,8 @@ test.describe('Visual — daily reward toast, WebKit iPhone', { tag: '@webkit-ip
         // sonner holds its timer while the pointer is on the toast.
         await toast.hover();
         await expectToastTitleOnOneLine(toast);
+        await expect(toast).toBeInViewport({ ratio: 1 });
+        if (viewport.width !== 375) return;
         // The toast's rounded corners show the page behind it, where the account's email (random
         // each run) sits; it is hidden so only the toast is compared.
         await page.addStyleTag({

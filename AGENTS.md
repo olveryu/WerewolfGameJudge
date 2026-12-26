@@ -82,6 +82,8 @@ Use only local D1 for development. Keep local auth keys in ignored Worker files;
 
 ## Verify and report
 
+- Justify new browser coverage against the [risk and frequency rules](e2e/AGENTS.md#test-admission); do not multiply pages by devices.
+
 - For design changes use [design authority](docs/DESIGN.md#design-authority), not historical tests or screenshots. Before pushing, report [impact and readiness](packages/web/AGENTS.md#visual-approval) in the PR template. Push permission does not waive pending acceptance or approve visual differences.
 - After implementation and nonvisual checks, run the [impact preflight](e2e/AGENTS.md#visual-preflight) and inspect differences automatically. The push hook only verifies evidence for each outgoing revision. Design changes, baseline acceptance or updates and merging need separate explicit permission.
 
