@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { globSync, readFileSync, rmSync } from 'node:fs';
+import { globSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { gitFixture } from './lib/gitFixture.mjs';
-import { affectsGenerator } from './lib/preflight.mjs';
+import { affectsGenerator, relatedSuites } from './lib/preflight.mjs';
 import { visualImpact } from './lib/visualImpact.mjs';
 
 const gate = resolve('scripts/visual-preflight.mjs');
@@ -125,22 +125,53 @@ test('ordinary pushes keep engineering checks independent of browser and visual 
   expect(hook).toContain('node scripts/preflight.mjs --hook');
   expect(hook).not.toMatch(/visual-preflight|playwright|docker|test:all|e2e:/i);
   const { git, write, env, cwd, root } = copyRepository(t);
+  const turbo = JSON.parse(readFileSync('turbo.json', 'utf8'));
+  const { packageManager } = JSON.parse(readFileSync('package.json', 'utf8'));
+  write(
+    'turbo.json',
+    JSON.stringify({ tasks: { '//#preflight:static': turbo.tasks['//#preflight:static'] } }),
+  );
+  write(
+    'package.json',
+    JSON.stringify({
+      name: 'fixture',
+      packageManager,
+      scripts: { 'preflight:static': 'echo static' },
+    }),
+  );
+  write('pnpm-workspace.yaml', "packages: ['packages/*']\n");
+  write('pnpm-lock.yaml', "lockfileVersion: '9.0'\nimporters:\n  .: {}\n");
+  write('.gitignore', 'node_modules/\n.turbo/\n');
+  git('add', '.');
+  git('commit', '-qm', 'static task');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   git('init', '--bare', '-q', '../remote');
   git('remote', 'add', 'origin', '../remote');
   write('.git/hooks/pre-push', `#!/bin/sh\nnode "${resolve('scripts/preflight.mjs')}" --hook\n`);
   write(
     '../corepack',
     `#!/bin/sh
+if [ "$2" = "--version" ]; then echo 10; exit 0; fi
+if [ "$3" = "turbo" ]; then
+  shift 3
+  exec "${resolve('node_modules/.bin/turbo')}" "$@"
+fi
+shift
+exec pnpm "$@"
+`,
+  );
+  write(
+    '../pnpm',
+    `#!/bin/sh
 echo "$*" >> "$HOME/log"
-if [ "$2" = "--version" ]; then echo 10; fi
-if [ "$3" = "knip" ] && [ -e "$HOME/reject" ]; then exit 1; fi
+if [ -e "$HOME/reject" ]; then exit 1; fi
 `,
   );
   const push = (...refs) => git('push', '-q', 'origin', ...refs);
   const checks = () =>
     readFileSync(`${root}/log`, 'utf8')
       .split('\n')
-      .filter((line) => line.includes('knip')).length;
+      .filter((line) => line.includes('preflight:static')).length;
   write('../reject', 'fail');
   expect(() => push('main')).toThrow();
   expect(git('ls-remote', 'origin')).toBe('');
@@ -159,6 +190,70 @@ if [ "$3" = "knip" ] && [ -e "$HOME/reject" ]; then exit 1; fi
   expect(checks()).toBe(4);
   expect(git('ls-remote', 'origin', 'main')).toContain(git('rev-parse', 'HEAD'));
 }, 30_000);
+
+test('source edits select importing tests, not unrelated or heavy suites', (t) => {
+  const { git, write, cwd, env, root } = copyRepository(t);
+  write('scripts/value.mjs', 'export const value = 1');
+  write('scripts/importer.mjs', "export { value } from './value.mjs'");
+  write(
+    'scripts/consumer.test.mjs',
+    "import {value} from './importer.mjs'; it('consumer',()=>expect(value).toBe(2))",
+  );
+  write('scripts/new-game.test.mjs', "it('generator',()=>{})");
+  write('scripts/unrelated.test.mjs', "it('unrelated',()=>{throw Error('unrelated')})");
+  write(
+    'scripts/integration/heavy.test.mjs',
+    "import '../value.mjs'; it('heavy',()=>{throw Error('heavy')})",
+  );
+  write('vitest.partition.config.ts', readFileSync('vitest.partition.config.ts', 'utf8'));
+  write('vitest.config.ts', readFileSync('vitest.config.ts', 'utf8'));
+  symlinkSync(resolve('node_modules/vitest'), `${cwd}/node_modules/vitest`, 'dir');
+  git('add', '.');
+  git('commit', '-qm', 'graph');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  write('scripts/value.mjs', 'export const value = 2');
+  git('commit', '-qam', 'source only');
+  write(
+    '../corepack',
+    `#!/bin/sh
+if [ "$3" = vitest ]; then
+  shift 3
+  exec node node_modules/vitest/vitest.mjs "$@" --reporter=json --outputFile="$HOME/result.json"
+fi
+`,
+  );
+  const result = spawnSync(process.execPath, [resolve('scripts/preflight.mjs')], {
+    cwd,
+    env,
+    encoding: 'utf8',
+  });
+  expect(result.status, result.stderr).toBe(0);
+  const report = JSON.parse(readFileSync(`${root}/result.json`, 'utf8'));
+  expect(report.testResults.map(({ name }) => name.split('/').pop()).sort()).toEqual([
+    'consumer.test.mjs',
+    'new-game.test.mjs',
+  ]);
+}, 30_000);
+
+test('routes engine sources across projects and adds file-based contracts', () => {
+  const engine = 'packages/game-engine/src/games/catalog.ts';
+  const suites = relatedSuites(
+    [engine, 'packages/api-worker/migrations/change.sql'],
+    ['packages/web/src/components/__tests__/scrollEdge.test.ts'],
+  );
+  expect([...suites.get('game-engine')]).toContain('src/games/catalog.ts');
+  expect([...suites.get('api-worker')]).toContain('../game-engine/src/games/catalog.ts');
+  expect([...suites.get('web')]).toEqual([
+    '../game-engine/src/games/catalog.ts',
+    'src/components/__tests__/scrollEdge.test.ts',
+  ]);
+  expect([...suites.get('')]).toEqual(
+    expect.arrayContaining([engine, 'contracts/d1MigrationRules.contract.test.ts']),
+  );
+  expect(() => relatedSuites([], ['scripts/integration/new-game-audio.test.mjs'])).toThrow(
+    'ordinary test',
+  );
+});
 
 test('registration inputs and unknown files take precedence over isolated changes', () => {
   expect(affectsGenerator(['docs/design.md', 'packages/web/src/routes/admin/Admin.css'])).toBe(

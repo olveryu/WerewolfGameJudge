@@ -30,7 +30,7 @@ The configuration for that staged-file behaviour lives in the `lint-staged` sect
 
 The commit-message check (`.husky/commit-msg`) runs the commit-message linter over the message being committed. See `references/commit-rules.md` for the enforced rules.
 
-`pnpm run preflight` checks changed files and selected tests and records successful engineering checks. The push hook reuses them only for clean matching HEAD, main ref, tool environment and pushed commits. Otherwise it runs these checks without browser or test suites:
+`pnpm run preflight` checks changed files and runs `vitest related --run` per affected project, excluding real generator copies. Explicit test paths join the same run. The push hook uses Turbo's local cache for `preflight:static` only on clean matching pushed commits, keyed by task inputs, HEAD, main ref and tool environment. Otherwise it runs these checks directly without browser or test suites:
 
 ```bash
 pnpm exec tsc --noEmit
