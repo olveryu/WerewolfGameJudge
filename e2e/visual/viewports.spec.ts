@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
-import { expect } from '../fixtures/app.fixture';
+import { closeAll, createPlayerContexts, expect } from '../fixtures/app.fixture';
 import { probeTargets } from '../helpers/reachability';
 import { anySeatTestId, gotoWithRetry } from '../helpers/ui';
 import { RoomPage } from '../pages/RoomPage';
@@ -12,6 +12,7 @@ import {
   expectWholeTermsUnbroken,
   seatTileBoxes,
   settleFiniteAnimations,
+  stableGeometry,
   test,
 } from './capture';
 import {
@@ -163,6 +164,62 @@ const ROOM_ARRANGEMENT_MATRIX = [
 ];
 
 test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
+  test('portrait seat avatars stay stable through identity, night, voting and height changes', async ({
+    browser,
+  }) => {
+    const phases = ROOM_ARRANGEMENT_SCREENS.filter((screen) => screen.name.startsWith('werewolf-'));
+    expect(phases.map((screen) => screen.name)).toEqual(
+      expect.arrayContaining([
+        'werewolf-viewing-12',
+        'werewolf-night-seer-choosing',
+        'werewolf-sheriff-vote-seats',
+      ]),
+    );
+    const fixture = await createPlayerContexts(browser, phases.length);
+    try {
+      const reference = new Map<number, number[]>();
+      for (const [index, phase] of phases.entries()) {
+        const page = fixture.pages[index]!;
+        await page.setViewportSize({ width: 390, height: 932 });
+        await phase.open(page);
+        for (const height of [932, 844]) {
+          await page.setViewportSize({ width: 390, height });
+          await settleFiniteAnimations(page);
+          const tiles = page
+            .getByTestId(TESTIDS.roomSeatGrid)
+            .getByTestId(anySeatTestId(TESTIDS.seatTile));
+          await expect(tiles).toHaveCount(12);
+          const sizes = await stableGeometry(page, () =>
+            tiles.evaluateAll((nodes) =>
+              nodes.map((tile) => {
+                const avatar = tile.querySelector('.avatar');
+                if (!avatar) throw new Error('Missing seat avatar');
+                const { width, height, top } = avatar.getBoundingClientRect();
+                return { width, height, top };
+              }),
+            ),
+          );
+          const columns = sizes.filter((size) => Math.abs(size.top - sizes[0]!.top) < 1).length;
+          const widths = sizes.map((size) => size.width);
+          const expected = reference.get(columns);
+          if (!expected) reference.set(columns, widths);
+          for (const [seat, avatar] of sizes.entries()) {
+            expect(avatar.width).toBeGreaterThan(0);
+            expect(avatar.height).toBeCloseTo(avatar.width, 0);
+            if (expected)
+              expect(avatar.width, `${phase.name} seat ${seat + 1} at ${height}`).toBeCloseTo(
+                expected[seat]!,
+                0,
+              );
+          }
+        }
+      }
+      expect(reference.size, 'samples must exercise the same column count').toBe(1);
+    } finally {
+      await closeAll(fixture);
+    }
+  });
+
   for (const screen of ROOM_ARRANGEMENT_SCREENS) {
     test(`${screen.name} keeps content and controls in bounds`, async ({ app }) => {
       const { page } = app;
