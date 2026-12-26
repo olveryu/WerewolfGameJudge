@@ -7,7 +7,10 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { defineCopy, renderCopy } from '@game-judge/game-engine/platform/steps';
 
-import { formatStepCompletion } from '@/features/room/steps/formatStepCompletion';
+import {
+  formatStepCompletion,
+  formatStepCompletionMessage,
+} from '@/features/room/steps/formatStepCompletion';
 import {
   useStepInteraction,
   type UseStepInteractionInput,
@@ -130,9 +133,7 @@ export function useWerewolfNightInteraction(input: {
     progressKind: viewModel.stepProgressKind,
     progress: interaction.completionProgress,
   });
-  const completionMessage = completion
-    ? `${completion.label} ${completion.current} / ${completion.total} ${completion.unit}`
-    : null;
+  const completionMessage = formatStepCompletionMessage(completion);
   return {
     interaction: {
       ...interaction,
