@@ -14,10 +14,15 @@ describe('getForeheadRoomCommandFailureMessage', () => {
     const messages = Object.values(FOREHEAD_REASONS).map(messageFor);
     for (const message of messages) expect(message).toMatch(/[\u4e00-\u9fff]/);
     expect(new Set(messages).size).toBe(messages.length);
+    // A code this game forgot would read like any unknown one.
+    expect(messages).not.toContain(messageFor('forehead_unknown_reason'));
   });
 
   it.each([
-    [FOREHEAD_REASONS.card, '这张牌现在不能猜'],
+    // Guessing and crossing out refuse a card with one code, so one sentence covers both.
+    [FOREHEAD_REASONS.card, '这张牌现在不能选'],
+    // The turn moved on, or this turn's question is already answered.
+    [FOREHEAD_REASONS.turn, '回合已变化，请查看最新牌桌'],
     [FOREHEAD_REASONS.skipTarget, '行动玩家已变化，请重新确认'],
     [FOREHEAD_REASONS.removeTarget, '该玩家已不在原座位'],
   ])('explains %s', (reason, message) => {

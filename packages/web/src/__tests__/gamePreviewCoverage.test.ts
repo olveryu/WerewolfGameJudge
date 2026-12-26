@@ -118,7 +118,17 @@ const coverage: Coverage = {
   },
   forehead: {
     lobby: ['lobby', 'packs', 'void'],
-    playing: ['playing', 'missed', 'solved', 'surrendered', 'removed', 'botTurn', 'eight'],
+    playing: [
+      'playing',
+      'guessing',
+      'marked',
+      'waiting',
+      'missed',
+      'solved',
+      'removed',
+      'botTurn',
+      'eight',
+    ],
     ended: ['ended', 'tie'],
   },
   spotmatch: { lobby: ['lobby'], playing: ['playing'], ended: ['ended'] },

@@ -38,6 +38,9 @@ describe('Forehead statistics contracts', () => {
       stats: [fact, other],
     };
     expect(foreheadCompletionPayloadSchema.parse(payload)).toEqual(payload);
+    // The cheapest win the rules allow: solved without a question or a wrong guess.
+    const freeWin = { ...payload, stats: [{ ...fact, asks: 0 }, other] };
+    expect(foreheadCompletionPayloadSchema.parse(freeWin)).toEqual(freeWin);
     for (const facts of [
       [fact],
       [other, fact],
@@ -46,7 +49,7 @@ describe('Forehead statistics contracts', () => {
       [{ ...fact, solved: 0 }, other],
       [{ ...fact, asks: -1 }, other],
       [{ ...fact, score: 1 }, other],
-      // Had turns but never guessed: not eligible.
+      // Asked in three turns but never guessed: not eligible.
       [fact, { ...other, asks: 3, mistakes: 0 }],
     ]) {
       expect(foreheadCompletionPayloadSchema.safeParse({ ...payload, stats: facts }).success).toBe(

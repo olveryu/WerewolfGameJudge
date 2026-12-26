@@ -1,4 +1,4 @@
-/** The turn ring: who acts now, who acts next, and what a new turn costs. */
+/** The turn ring: who acts now and who acts next. */
 
 import type { ForeheadMatch, ForeheadPlayer } from '../state/types';
 import { getForeheadSeatStatus } from './progress';
@@ -14,20 +14,6 @@ export function getForeheadCurrentSeat(match: ForeheadMatch): number {
   const seat = match.order[match.cursor];
   if (seat === undefined) throw new Error('[FAIL-FAST] Forehead cursor is outside the turn ring');
   return seat;
-}
-
-/**
- * Opens the turn the match points at: it counts as asked at once, so the acting seat's question is
- * recorded without a command of its own.
- */
-export function beginForeheadTurn(match: ForeheadMatch): ForeheadMatch {
-  const seat = getForeheadCurrentSeat(match);
-  return {
-    ...match,
-    players: match.players.map((player) =>
-      player.seat === seat ? { ...player, askCount: player.askCount + 1 } : player,
-    ),
-  };
 }
 
 /**

@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
+import { AppToaster } from '@/components/AppToaster';
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
@@ -24,13 +25,15 @@ import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
 import {
+  answerForeheadTestAsk,
   buildForeheadTestLobby,
   endForeheadTestGame,
+  getForeheadTestMiss,
   passForeheadTurnTo,
   playForeheadTestMove,
   removeForeheadTestSeat,
+  setForeheadTestMarks,
   startForeheadTestGame,
-  surrenderForeheadTestSeat,
   tieForeheadTestGame,
   voidForeheadTestGame,
 } from '@/test-utils/foreheadState';
@@ -44,6 +47,15 @@ const ForeheadGuidePage = createRulesGuideScreen(FOREHEAD_RULES);
 /** 1号 (the host) acts, 2号 is `u1`, 3号 and 4号 are test seats the host can control. */
 const buildHostTurn = () => startForeheadTestGame(buildForeheadTestLobby(), 0);
 
+/** Three seats have crossed cards out: the count shows beside each of them in 看身份. */
+function buildMarkedTable(): ForeheadState {
+  const playing = buildHostTurn();
+  return [0, 1, 2].reduce(
+    (state, seat) => setForeheadTestMarks(state, seat, [getForeheadTestMiss(state, seat)]),
+    playing,
+  );
+}
+
 const scenarios = new Map<string, { readonly label: string; readonly build: () => ForeheadState }>([
   ['lobby', { label: '准备中', build: () => buildForeheadTestLobby() }],
   [
@@ -53,7 +65,10 @@ const scenarios = new Map<string, { readonly label: string; readonly build: () =
       build: () => buildForeheadTestLobby({ themes: ['animals', 'objects', 'jobs'] }),
     },
   ],
-  ['playing', { label: '1号行动', build: buildHostTurn }],
+  ['playing', { label: '1号行动：问', build: buildHostTurn }],
+  ['guessing', { label: '1号行动：猜', build: () => answerForeheadTestAsk(buildHostTurn(), true) }],
+  ['marked', { label: '三人排除过牌', build: buildMarkedTable }],
+  ['waiting', { label: '2号行动，1号等待', build: () => passForeheadTurnTo(buildHostTurn(), 1) }],
   [
     'missed',
     {
@@ -62,10 +77,6 @@ const scenarios = new Map<string, { readonly label: string; readonly build: () =
     },
   ],
   ['solved', { label: '1号已猜中', build: () => playForeheadTestMove(buildHostTurn(), 'solve') }],
-  [
-    'surrendered',
-    { label: '1号已认输', build: () => surrenderForeheadTestSeat(buildHostTurn(), 0) },
-  ],
   ['removed', { label: '2号被移出', build: () => removeForeheadTestSeat(buildHostTurn(), 1) }],
   ['botTurn', { label: '3号测试席行动', build: () => passForeheadTurnTo(buildHostTurn(), 2) }],
   [
@@ -92,7 +103,14 @@ const scenarios = new Map<string, { readonly label: string; readonly build: () =
         tieForeheadTestGame(startForeheadTestGame(buildForeheadTestLobby({ humans: 4 }))),
     },
   ],
-  ['void', { label: '无人猜中', build: () => voidForeheadTestGame(buildHostTurn()) }],
+  [
+    'void',
+    {
+      label: '无人猜中',
+      build: () =>
+        voidForeheadTestGame(startForeheadTestGame(buildForeheadTestLobby({ humans: 0 }))),
+    },
+  ],
 ]);
 const viewerOptions = [
   { id: 'host', label: '1号（房主）' },
@@ -193,12 +211,12 @@ function ForeheadPreviewScreen({
         codec: FOREHEAD_STATE_CODEC,
         describe: ({ phase, roster }) => {
           if (phase.kind !== 'playing') return { stage: phase.kind };
-          const { order, cursor, turnSequence } = phase.match;
+          const { order, cursor, turnSequence, step } = phase.match;
           const seat = order[cursor];
           if (seat === undefined) throw new Error('缺少行动座位');
           const member = roster[seat];
           return {
-            stage: `playing:${turnSequence}`,
+            stage: `playing:${turnSequence}:${step}`,
             pending: member && 'userId' in member ? [member.userId] : ['host'],
           };
         },
@@ -215,6 +233,7 @@ function ForeheadPreviewScreen({
               <AuthenticatedPreviewRoutes link={link} />
             </div>
             <AlertHostSlot />
+            <AppToaster />
           </AuthProvider>
         </MemoryRouter>
       </ServiceProvider>

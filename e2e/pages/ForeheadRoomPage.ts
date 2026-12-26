@@ -1,6 +1,7 @@
 import {
   FOREHEAD_CANDIDATE_COUNT,
   FOREHEAD_THEMES,
+  type ForeheadTheme,
   getForeheadCard,
   getForeheadDeck,
 } from '@game-judge/game-engine/games/forehead/public';
@@ -23,11 +24,23 @@ export class ForeheadRoomPage extends RoomPage {
   get stage() {
     return this.page.getByTestId(TESTIDS.foreheadStage);
   }
+  get asked() {
+    return this.page.getByTestId(TESTIDS.foreheadAsked);
+  }
   get pick() {
     return this.page.getByTestId(TESTIDS.foreheadPick);
   }
   get candidates() {
     return this.page.getByTestId(new RegExp(`^${TESTIDS.foreheadCard('')}`));
+  }
+  get themes() {
+    return this.page.getByTestId(TESTIDS.foreheadThemes);
+  }
+  get identities() {
+    return this.page.getByTestId(TESTIDS.foreheadIdentitiesSheet);
+  }
+  get news() {
+    return this.page.getByTestId(TESTIDS.foreheadSolvedDialog);
   }
   get result() {
     return this.page.getByTestId(TESTIDS.foreheadResult);
@@ -35,6 +48,7 @@ export class ForeheadRoomPage extends RoomPage {
   card(id: string) {
     return this.page.getByTestId(TESTIDS.foreheadCard(id));
   }
+  /** A seat's row: in the 看身份 sheet for a player, on the stage itself for a public viewer. */
   player(seat: number) {
     return this.page.getByTestId(TESTIDS.foreheadPlayer(seat));
   }
@@ -62,19 +76,16 @@ export class ForeheadRoomPage extends RoomPage {
     await this.expectSeatCount(size);
   }
 
-  async deal(changeThemes = false) {
-    await this.clickRoomAction(TESTIDS.startGameButton);
-    const animals = this.page.getByTestId(TESTIDS.foreheadThemeOption('animals'));
-    await expect(animals).toBeChecked();
-    if (changeThemes) {
-      await expect(this.page.getByTestId(TESTIDS.foreheadThemeOption('objects'))).toBeChecked();
-      await animals.uncheck();
-    }
-    const begun = await awaitCommit(
-      this.page,
-      'forehead.game.begin',
-      this.page.getByTestId(TESTIDS.foreheadThemeConfirm),
-    );
+  /** The host unticks a pack in the lobby card; the room has it at once. */
+  async dropPack(theme: ForeheadTheme) {
+    const tile = this.page.getByTestId(TESTIDS.foreheadThemeOption(theme));
+    await expect(tile).toBeChecked();
+    const sent = await awaitCommit(this.page, 'forehead.config.update', tile);
+    await expect(tile, sent.uiMessage('pack dropped')).not.toBeChecked();
+  }
+
+  async deal() {
+    const begun = await this.startGame();
     await expect(this.stage, begun.uiMessage('dealt board')).toBeVisible();
   }
 
@@ -82,17 +93,47 @@ export class ForeheadRoomPage extends RoomPage {
     await expect(this.stage).toContainText(message, { timeout: BROADCAST_SETTLE_MS });
     await expect(this.candidates).toHaveCount(0);
     await expect(this.stage.getByTestId(TESTIDS.foreheadIdentity)).toHaveCount(0);
+    await expect(this.page.getByTestId(TESTIDS.foreheadShowIdentities)).toHaveCount(0);
     await expect(this.page.getByTestId(TESTIDS.foreheadOwnCard)).toHaveCount(0);
-    await expect(this.pick).toHaveCount(0);
+    await expect(this.asked).toHaveCount(0);
+  }
+
+  /** Reads the 看身份 sheet and closes it again. */
+  async readIdentities<T>(read: () => Promise<T>): Promise<T> {
+    await this.page.getByTestId(TESTIDS.foreheadShowIdentities).click();
+    await expect(this.identities).toBeVisible();
+    const found = await read();
+    await this.page.keyboard.press('Escape');
+    await expect(this.identities).toBeHidden();
+    return found;
   }
 
   async identity(seat: number) {
-    const word = this.player(seat).getByTestId(TESTIDS.foreheadIdentity);
-    await expect(word).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
-    const name = await word.innerText();
+    const name = await this.readIdentities(() =>
+      this.player(seat).getByTestId(TESTIDS.foreheadIdentity).innerText(),
+    );
     const card = cards.find((entry) => entry.name === name);
     if (!card) throw new Error(`Unknown displayed card for seat ${seat}`);
     return card;
+  }
+
+  /** The sheet lists every seat, with a question mark where this viewer may not look. */
+  async expectHiddenIdentities(seats: number, ...hidden: readonly number[]) {
+    await this.readIdentities(async () => {
+      await expect(this.identities.getByTestId(TESTIDS.foreheadIdentity)).toHaveCount(
+        seats - hidden.length,
+      );
+      for (const seat of hidden) await expect(this.player(seat)).toContainText('身份保密');
+    });
+  }
+
+  /** What the table may know about a seat: its penalty and how many cards it put aside. */
+  async expectProgress(seat: number, penalty: number, ruledOut: number) {
+    await this.readIdentities(async () => {
+      const row = this.player(seat);
+      await expect(row).toContainText(`累计惩罚 ${penalty} 次`, { timeout: BROADCAST_SETTLE_MS });
+      await expect(row).toContainText(`已排除 ${ruledOut} 张`, { timeout: BROADCAST_SETTLE_MS });
+    });
   }
 
   async candidateIds(count = FOREHEAD_CANDIDATE_COUNT) {
@@ -104,8 +145,36 @@ export class ForeheadRoomPage extends RoomPage {
     );
   }
 
+  /** Crosses a card out: the room keeps the mark. */
+  async crossOut(id: string) {
+    const sent = await awaitCommit(this.page, 'forehead.marks.set', this.card(id));
+    await expect(this.card(id), sent.uiMessage('card crossed out')).toHaveAccessibleName(/已排除/);
+  }
+
+  async restoreMarks() {
+    await this.clickRoomActionAndConfirm(
+      TESTIDS.foreheadRestoreMarks,
+      '恢复全部排除？',
+      'forehead.marks.set',
+    );
+  }
+
+  /** A key that can appear under a tapping finger answers only after a moment on screen. */
+  private async armedKey(testId: string) {
+    const key = this.page.getByTestId(testId);
+    await expect(key).toHaveAttribute('data-armed', 'true', { timeout: BROADCAST_SETTLE_MS });
+    return key;
+  }
+
+  /** The first answer of a turn: 我问完了 or 不问. */
+  async ask(asked: boolean) {
+    const key = await this.armedKey(asked ? TESTIDS.foreheadAsked : TESTIDS.foreheadNotAsked);
+    const sent = await awaitCommit(this.page, 'forehead.turn.ask', key);
+    await expect(this.pick, sent.uiMessage('the guess is asked for')).toBeVisible();
+  }
+
   async select(id: string) {
-    await this.pick.click();
+    await (await this.armedKey(TESTIDS.foreheadPick)).click();
     await this.card(id).click();
     await expect(this.card(id)).toHaveAccessibleName(/已选中/);
   }
@@ -126,27 +195,59 @@ export class ForeheadRoomPage extends RoomPage {
     const sent = await awaitCommit(
       this.page,
       'forehead.turn.guess',
-      this.page.getByTestId(TESTIDS.foreheadGuess),
+      await this.armedKey(TESTIDS.foreheadGuess),
     );
     if (outcome === 'wrong') {
       await expect(this.card(id), sent.uiMessage('wrong guess locked')).toHaveAccessibleName(
         /，猜错$/,
       );
       await expect(this.card(id)).toBeDisabled();
-    } else if (outcome === 'solved') {
-      await expect(
-        this.page.getByTestId(TESTIDS.foreheadOwnCard),
-        sent.uiMessage('own identity'),
-      ).toContainText(getForeheadCard(id).name);
+      return;
+    }
+    // The solver's own celebration stays until they close it.
+    await expect(this.news, sent.uiMessage('own celebration')).toContainText('猜中了！');
+    await expect(this.news).toContainText(`你就是${getForeheadCard(id).name}`);
+    await this.closeNews();
+    if (outcome === 'solved') {
+      await expect(this.page.getByTestId(TESTIDS.foreheadOwnCard)).toContainText(
+        getForeheadCard(id).name,
+      );
     } else {
-      await expect(this.result, sent.uiMessage('final standings')).toBeVisible();
+      await expect(this.result).toBeVisible();
     }
   }
 
+  private async closeNews() {
+    await (await this.armedKey(TESTIDS.foreheadSolvedClose)).click();
+    await expect(this.news).toBeHidden();
+  }
+
+  /**
+   * Somebody else guessed their card: the notice says `text`, without `unknownWord`, and closes
+   * itself. It stands for a few seconds only, so one assertion reads it whole.
+   */
+  async expectNews(text: string, unknownWord: string | null = null) {
+    const reads =
+      unknownWord === null ? text : new RegExp(`^(?![\\s\\S]*${unknownWord})[\\s\\S]*${text}`);
+    await expect(this.news).toContainText(reads, { timeout: BROADCAST_SETTLE_MS });
+    await expect(this.news).toBeHidden({ timeout: BROADCAST_SETTLE_MS });
+  }
+
+  /** The bar counts the solved seats for every viewer. */
+  async expectSolvedCount(solved: number, seats: number) {
+    await expect(this.page.getByTestId(TESTIDS.roomStageHud)).toContainText(
+      `已猜中 ${solved}/${seats}`,
+      { timeout: BROADCAST_SETTLE_MS },
+    );
+  }
+
+  /** The second answer of a turn: 不猜. */
   async passTurn() {
-    const pass = this.page.getByTestId(TESTIDS.foreheadPass);
-    await expect(pass).toHaveAttribute('data-armed', 'true', { timeout: BROADCAST_SETTLE_MS });
-    const sent = await awaitCommit(this.page, 'forehead.turn.pass', pass);
+    const sent = await awaitCommit(
+      this.page,
+      'forehead.turn.pass',
+      await this.armedKey(TESTIDS.foreheadPass),
+    );
     await expect(this.pick, sent.uiMessage('turn passed')).toHaveCount(0);
   }
 
@@ -168,7 +269,7 @@ export class ForeheadRoomPage extends RoomPage {
     );
   }
 
-  async removeWaiting(seat: number) {
+  async removePlayer(seat: number) {
     await this.page.getByTestId(TESTIDS.roomStageRosterChip).click();
     await this.page.getByTestId(TESTIDS.roomStageProfileButton(seat)).click();
     await this.page.getByTestId(TESTIDS.playerProfileKickButton).click();
@@ -178,19 +279,11 @@ export class ForeheadRoomPage extends RoomPage {
     await expect(this.player(seat), removed.uiMessage('removed player')).toContainText('已退出');
   }
 
-  async surrender() {
-    await this.page.getByTestId(TESTIDS.foreheadToolsButton).click();
-    await this.page.getByTestId(TESTIDS.foreheadSurrender).click();
-    const sent = await confirmPrompt(this.page, '认输？', 'forehead.player.surrender');
-    await expect(this.stage, sent.uiMessage('surrendered')).toContainText('已认输，本局不排名');
-  }
-
   async control(seat: number) {
     await this.page.getByTestId(TESTIDS.roomStageRosterChip).click();
     await this.page.getByTestId(TESTIDS.roomStageTakeOverButton(seat)).click();
     await expect(this.page.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
     await expect(this.candidates).toHaveCount(FOREHEAD_CANDIDATE_COUNT + 1);
-    await expect(this.player(0)).toHaveCount(0);
   }
 
   async release() {

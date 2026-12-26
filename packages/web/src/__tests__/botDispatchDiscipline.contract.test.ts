@@ -77,6 +77,8 @@ const DISPATCH_SITES: Record<GameType, readonly string[]> = {
  *   房主命令，`controlledSeat` 恒 null。
  * - 猜猜我是谁局中移出：座位动作的单飞与忙碌态归共享资料卡（`RoomSeatRemoval.execute`
  *   与大厅的 `kickSeat` 同位），房主命令，`controlledSeat` 恒 null。
+ * - 猜猜我是谁排除标记：点牌即显示，整份列表随后发出（同笔画流：高频、无单飞语义，
+ *   新列表顶替还在等的旧列表）；座位动作，`controlledSeat` 由调用点显式传入。
  */
 const DIRECT_DISPATCH_ALLOW_LIST: Readonly<Record<string, readonly string[]>> = {
   'games/drawguess/room/hooks/useDrawGuessStrokeSync.ts': [
@@ -92,6 +94,7 @@ const DIRECT_DISPATCH_ALLOW_LIST: Readonly<Record<string, readonly string[]>> = 
   'games/werewolf/screens/GameRulesScreen/useGameRulesSubmission.ts': ['werewolf.config.update'],
   'games/toolbox/config/ToolboxConfigScreen.tsx': ['toolbox.config.update'],
   'games/forehead/room/foreheadRoomAdapter.ts': ['forehead.player.remove'],
+  'games/forehead/room/hooks/useForeheadMarks.ts': ['forehead.marks.set'],
 };
 
 function collectProductionFiles(dir: string): string[] {

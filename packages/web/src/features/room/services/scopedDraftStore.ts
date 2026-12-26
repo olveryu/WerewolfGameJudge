@@ -57,9 +57,9 @@ export interface LoadedScopedDraft<T> {
   readonly value: T;
   /**
    * Removes a stale or discarded slot (a discarded one is logged) unless it was rewritten since
-   * the read, and returns whether it removed a discarded one; run it in an Effect.
+   * the read; run it in an Effect.
    */
-  readonly discard: (() => boolean) | null;
+  readonly discard: (() => void) | null;
 }
 
 function envelopeSchema<T>(schema: z.ZodType<T>) {

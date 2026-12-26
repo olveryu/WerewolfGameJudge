@@ -31,7 +31,7 @@ const KEY = '@room:draft:test:u1:room-1';
 function renderDraft(
   draftStorage: ScopedDraftStorage,
   scope: Record<string, string | number>,
-  options: { readonly strict?: boolean; readonly onDiscarded?: () => void } = {},
+  options: { readonly strict?: boolean } = {},
 ) {
   return renderHook(
     (props: { scope: Record<string, string | number> }) =>
@@ -43,7 +43,6 @@ function renderDraft(
         initial: INITIAL,
         schema,
         draftStorage,
-        ...(options.onDiscarded === undefined ? {} : { onDiscarded: options.onDiscarded }),
       }),
     {
       initialProps: { scope },
@@ -237,23 +236,6 @@ describe('useScopedDraft', () => {
     expect(result.current.draft).toEqual(INITIAL);
     expect(draftStorage.map.has(KEY)).toBe(false);
     expect(errorSpy).toHaveBeenCalledTimes(1);
-    errorSpy.mockRestore();
-  });
-
-  it('tells the caller once about an unreadable draft, and never about a stale one', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const onDiscarded = vi.fn();
-    const draftStorage = memoryStorage();
-    draftStorage.map.set(KEY, BAD_SLOT);
-    const bad = renderDraft(draftStorage, { step: 'wolfKill' }, { strict: true, onDiscarded });
-    expect(onDiscarded).toHaveBeenCalledTimes(1);
-    act(() => bad.result.current.setDraft({ seats: [4] }));
-    bad.unmount();
-
-    // The slot now belongs to another scope: its normal end, nothing lost.
-    renderDraft(draftStorage, { step: 'seerCheck' }, { strict: true, onDiscarded });
-    expect(draftStorage.map.has(KEY)).toBe(false);
-    expect(onDiscarded).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
   });
 

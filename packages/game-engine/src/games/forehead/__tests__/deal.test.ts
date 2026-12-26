@@ -161,12 +161,27 @@ describe('Forehead deal', () => {
     }
   });
 
-  it('opens the first turn with the drawn seat already charged for it', () => {
+  it('opens the first turn at its question, with nothing asked, guessed or crossed out yet', () => {
     for (let round = 0; round < 20; round += 1) {
       const match = deal(getForeheadDeck('animals'), 5, `first:${round}`)!;
-      expect(match.players.filter((player) => player.askCount > 0)).toEqual([
-        expect.objectContaining({ seat: match.order[0], askCount: 1 }),
-      ]);
+      expect(match).toMatchObject({ cursor: 0, lap: 1, turnSequence: 1, step: 'ask' });
+      expect(
+        match.players.map(({ askCount, solvedLap, isRemoved, wrongIds, excludedIds }) => ({
+          askCount,
+          solvedLap,
+          isRemoved,
+          wrongIds,
+          excludedIds,
+        })),
+      ).toEqual(
+        match.players.map(() => ({
+          askCount: 0,
+          solvedLap: null,
+          isRemoved: false,
+          wrongIds: [],
+          excludedIds: [],
+        })),
+      );
     }
   });
 
@@ -199,9 +214,13 @@ describe('Forehead deal', () => {
 
     const table = createTable({ config: { numberOfPlayers: 2 } });
     const before = table.state;
-    const begin = { gameSequence: 0, themes: ['animals'] } as const;
     expect(
-      startForeheadGame(before, begin, table.session.context('host'), deck.slice(0, 24)),
+      startForeheadGame(
+        before,
+        { gameSequence: 0 },
+        table.session.context('host'),
+        deck.slice(0, 24),
+      ),
     ).toEqual({ kind: 'reject', reason: FOREHEAD_REASONS.deck });
     expect(table.state).toBe(before);
   });
@@ -209,14 +228,14 @@ describe('Forehead deal', () => {
   it('draws a game from the secure source, never from the seed of its command', () => {
     const table = createTable();
     const context = table.session.context('host');
-    const begin = { gameSequence: 0, themes: table.state.config.themes };
+    const begin = { gameSequence: 0 };
     const first = startForeheadGame(table.state, begin, context);
     expect(first.kind).toBe('commit');
     // The same context again: a deal that followed the seed would repeat.
     expect(startForeheadGame(table.state, begin, context)).not.toEqual(first);
   });
 
-  it('deals from the chosen packs and only once per game', () => {
+  it('deals from the room’s packs and only once per game', () => {
     const packsOf = (themes: readonly ForeheadTheme[]) => {
       const { match } = startTable({ config: { numberOfPlayers: 8, themes } });
       const ids = match.players.flatMap((player) => player.candidateIds);
@@ -227,10 +246,15 @@ describe('Forehead deal', () => {
     expect(packsOf(['animals', 'objects', 'jobs'])).toEqual(['A', 'I', 'J']);
 
     const table = startTable({ config: { numberOfPlayers: 2, themes: ['objects', 'jobs'] } });
-    const hands = table.match.players.map((player) => player.candidateIds);
-    table.miss();
-    table.pass();
-    table.miss();
-    expect(table.match.players.map((player) => player.candidateIds)).toEqual(hands);
+    const hands = table.match.players.map(({ answerId, candidateIds }) => [answerId, candidateIds]);
+    // Neither a wrong guess nor a crossed-out card moves, swaps or replaces a card.
+    table.turn({ asked: true, guess: 'wrong' });
+    table.marks(0, table.distractorsOf(0).slice(0, 5));
+    table.turn({ asked: false, guess: 'none' });
+    table.turn({ asked: false, guess: 'wrong' });
+    table.marks(0, []);
+    expect(
+      table.match.players.map(({ answerId, candidateIds }) => [answerId, candidateIds]),
+    ).toEqual(hands);
   });
 });

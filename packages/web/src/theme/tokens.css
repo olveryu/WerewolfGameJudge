@@ -25,6 +25,9 @@
   --size-forehead-card-gap: 6px;
   --size-forehead-art: 48px;
   --size-forehead-champion-min: 144px;
+  /* A guessed card's announcement: the band it stands in and the card itself. */
+  --size-forehead-solved-hero: 176px;
+  --size-forehead-solved-card: 112px;
   /* Spacing */
   --space-micro: 2px;
   --space-tight: 4px;
@@ -483,6 +486,10 @@
   /* The gacha draw key's shimmer sweep, faster on the golden ticket. */
   --duration-gacha-shimmer: 3000ms;
   --duration-gacha-shimmer-golden: 2200ms;
+  /* 猜猜我是谁: a guessed card pops in, its confetti flies out once, the rays behind it turn. */
+  --duration-forehead-solved-pop: 500ms;
+  --duration-forehead-solved-burst: 1100ms;
+  --duration-forehead-solved-rays: 16000ms;
   /* Music settings: the equalizer's three bars, deliberately out of step. */
   --duration-equalizer-1: 400ms;
   --duration-equalizer-2: 550ms;

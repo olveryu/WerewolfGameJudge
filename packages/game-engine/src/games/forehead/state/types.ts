@@ -63,11 +63,10 @@ export function isValidForeheadConfig(config: ForeheadConfig): boolean {
 
 /** What one seat did in a game; the status and the penalty are derived from it. */
 export interface ForeheadProgress {
-  /** Turns the seat has begun: each one counts as a question asked and costs 1 💩. */
+  /** Questions the seat said it asked, at most one a turn: each costs 1 penalty. */
   readonly askCount: number;
   /** The lap in which the seat guessed its card, or null. */
   readonly solvedLap: number | null;
-  readonly hasSurrendered: boolean;
   /** The host removed the seat during the game; a solved seat keeps its result. */
   readonly isRemoved: boolean;
 }
@@ -84,7 +83,17 @@ export interface ForeheadPlayer extends ForeheadProgress {
   readonly candidateIds: readonly string[];
   /** Rejected guesses in guess order; they never unlock. */
   readonly wrongIds: readonly string[];
+  /**
+   * Cards the seat crossed out for itself, in the order its client listed them; the order only
+   * tells a repeated list from a changed one. A note that changes no rule: the seat may still guess
+   * one. A rejected guess leaves this list for `wrongIds`.
+   */
+  readonly excludedIds: readonly string[];
 }
+
+/** A turn settles its question first (asked or not), then its guess (a card or none). */
+export const FOREHEAD_TURN_STEPS = ['ask', 'guess'] as const;
+export type ForeheadTurnStep = (typeof FOREHEAD_TURN_STEPS)[number];
 
 export interface ForeheadMatch {
   readonly themes: readonly ForeheadTheme[];
@@ -98,6 +107,8 @@ export interface ForeheadMatch {
   readonly lap: number;
   /** Changes with every new turn, also when the same seat acts again. */
   readonly turnSequence: number;
+  /** Where the acting seat stands in its turn. */
+  readonly step: ForeheadTurnStep;
 }
 
 export interface ForeheadResultRow extends ForeheadProgress {

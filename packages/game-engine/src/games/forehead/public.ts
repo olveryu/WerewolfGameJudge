@@ -36,7 +36,6 @@ export {
   parseForeheadPublicStats,
 } from './publicStats';
 export { FOREHEAD_STATE_CODEC } from './state/codec';
-export { foreheadThemesSchema } from './state/schemas';
 export {
   DEFAULT_FOREHEAD_CONFIG,
   FOREHEAD_CANDIDATE_COUNT,
@@ -49,6 +48,7 @@ export {
   type ForeheadResult,
   type ForeheadResultRow,
   type ForeheadState,
+  type ForeheadTurnStep,
   getForeheadOccupiedSeatCount,
   getForeheadUserSeat,
 } from './state/types';

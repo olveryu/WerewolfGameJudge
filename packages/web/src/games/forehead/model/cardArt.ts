@@ -19,7 +19,10 @@ export function themeSamples(): readonly string[] {
   );
 }
 
-/** Files stay separate from the app's code (`no-inline`), so only a room of this game loads them. */
+/**
+ * Files stay separate from the app's code (`no-inline`). A room loads whole themes
+ * (`getForeheadThemeArt`), the match history only the cards it lists.
+ */
 const files = import.meta.glob<string>('../assets/cards/*.webp', {
   eager: true,
   query: '?no-inline',

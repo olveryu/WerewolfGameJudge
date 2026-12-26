@@ -29,8 +29,8 @@ export interface RoomSeatRemovalAction<TState extends BaseGameState<string>> {
 }
 
 /**
- * A game's removal of seated players while a round runs or has ended, where `room.seat.kick` does
- * not apply. Returns null for a target its seat no longer holds.
+ * A game's removal of seated players while a round runs, where `room.seat.kick` does not apply.
+ * Returns null for a target its seat no longer holds.
  */
 export type RoomSeatRemoval<TState extends BaseGameState<string>> = (
   target: RoomProfileTarget & { readonly seat: number },

@@ -2,16 +2,15 @@
 
 import type { ForeheadProgress } from '../state/types';
 
-export type ForeheadSeatStatus = 'active' | 'solved' | 'surrendered' | 'exited';
+export type ForeheadSeatStatus = 'active' | 'solved' | 'exited';
 
-/** A solved seat stays solved after a removal; a removal outranks an earlier surrender. */
+/** A solved seat stays solved after a removal. */
 export function getForeheadSeatStatus(progress: ForeheadProgress): ForeheadSeatStatus {
   if (progress.solvedLap !== null) return 'solved';
-  if (progress.isRemoved) return 'exited';
-  return progress.hasSurrendered ? 'surrendered' : 'active';
+  return progress.isRemoved ? 'exited' : 'active';
 }
 
-/** The 💩 total: one per turn begun, one more per rejected guess. */
+/** The penalty total: one per question asked, one more per rejected guess. */
 export function getForeheadPenalty(askCount: number, wrongCount: number): number {
   return askCount + wrongCount;
 }
