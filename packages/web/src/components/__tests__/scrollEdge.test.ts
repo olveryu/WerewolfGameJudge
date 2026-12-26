@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fitWholeUnits, measureWholeUnits, type WholeUnitScroller } from '../scrollEdge';
 
@@ -11,7 +11,16 @@ const scroller = (
 });
 
 describe('fitWholeUnits', () => {
-  it('keeps the next unit below a fractional pinned row during dock entrance', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { ratio: 1, height: 230 },
+    { ratio: 3, height: 229 },
+  ])('fits the painted pinned row at $ratio× during dock entrance', ({ ratio, height }) => {
+    vi.stubGlobal('devicePixelRatio', ratio);
     const zone = document.createElement('div');
     const style = getComputedStyle(zone);
     Object.defineProperties(style, {
@@ -43,7 +52,7 @@ describe('fitWholeUnits', () => {
         );
         vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(box);
       }
-      expect(fitWholeUnits(255.6, [measureWholeUnits(zone, 12)])).toEqual([229]);
+      expect(fitWholeUnits(255.6, [measureWholeUnits(zone, 12)])).toEqual([height]);
     }
   });
   it('lets every scroller take its content when the column holds them all', () => {

@@ -104,9 +104,11 @@ export function measureWholeUnits(scroller: HTMLElement, shadowSize: number): Wh
   const borderEnd = parseComputedPx(style.borderBlockEndWidth);
   const pinnedRow = scroller.querySelector<HTMLElement>(':scope > .pinned-end-row');
   // What covers content at the scroller's end: the border, and the pinned row over its padding.
-  // Keep the same subpixel precision as the unit boxes until the final floor/ceil.
-  // offsetHeight rounds a 75.797px row up to 76px, exposing part of the next unit.
-  const cover = borderEnd + (pinnedRow?.getBoundingClientRect().height ?? 0);
+  // Snap the pinned surface to painted pixels, not whole CSS pixels (offsetHeight).
+  // At 3x a fractional gap can expose a physical pixel that isn't visible at 1x.
+  const ratio = window.devicePixelRatio;
+  const rowHeight = pinnedRow?.getBoundingClientRect().height ?? 0;
+  const cover = borderEnd + Math.round(rowHeight * ratio) / ratio;
   // Past the last unit shown: the shadow's reach, then the pinned row (its height spans the
   // scroller's bottom padding, pinnedEndRow.css) or the bottom padding, then the border.
   const tail =
