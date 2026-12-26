@@ -11,7 +11,7 @@ If a fix would change an approved decision, show the evidence and proposed chang
 explicit approval. Do not weaken checks or accept an unintended change into the baselines.
 
 Finish implementation, map shared consumers via imports, test IDs, scenes and journeys, then run nonvisual checks. Follow [impact tiers](../../.agents/skills/ui-design/SKILL.md#push-readiness); defer visual checks while edits are planned.
-Proceed with local verification in order without asking at each step. Respect explicit holds.
+Use the following for diagnosis or requested visual acceptance. Ordinary pushes follow the [scoped local checks](../../AGENTS.md#verify-and-report); PR CI owns the full matrix. Respect explicit holds.
 
 1. Apply [scene reuse and test admission](../../e2e/AGENTS.md#test-admission) first. Prefer [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches; record gaps. Mobile checks do not replace Docker comparisons.
    Inspect ordinary play and populated secondary views first. Leave narrow, compact, landscape and 200% text adaptations for the final viewport pass.
@@ -19,7 +19,7 @@ Proceed with local verification in order without asking at each step. Respect ex
    Compare actual text and guide widths to the parent content box (excluding padding and scrollbars).
    Check for collapsed columns, clipped lines and horizontal overflow in sheets, tabs and subpages.
    Resolve defects and recheck the affected views before comparison.
-2. Run the [impact preflight](../../e2e/AGENTS.md#visual-preflight). Compare screenshots in Docker. Review expected, actual and diff images. Separate intended
+2. Use CI comparisons or [optional local diagnostics](../../e2e/AGENTS.md#visual-preflight). Review expected, actual and diff images. Separate intended
    changes from regressions; fix regressions instead of accepting them.
 3. Present the intended differences for design sign-off. Only after explicit baseline approval
    update baselines locally or through CI. Never regenerate just to make a test pass.

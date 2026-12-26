@@ -18,7 +18,7 @@
 - **P2 提醒**：普通控件视觉框小且间距不足、标签小于 12px、放大后未阻断操作的容器尺寸问题。axe 仅用于对比度和触控目标提醒。报告 `mobile-quality.json` 按规则和目标合并，列出直链、设备和测量样例；与最近成功扫描的缓存比较，首次或缓存失效时列出现存项。修复后再次出现会重新提示。对比度无法自动判定的纹理背景仍需实看。
 - **P3 人审**：配色、信息层级、字号、留白、插画、动画节奏和沉浸感由设计确认，不以自动评分改设计。发布前用微信 iOS、Android 与平板实测安全区、软键盘、音频恢复、弱网和横竖屏。模拟器不能代替真机。
 
-本地预检按消费者选择目录分组，未知影响和 CI 扫全目录；保留清单，异常才附图。每周额外检查 320 宽放大、1024×768 和 599/600、839/840 断点两侧，记录切换视角的耗时、堆和节点趋势，不直接判为泄漏。手动复现：`gh workflow run e2e-single-spec.yml --ref <branch> --field weekly=true` 或 `E2E_BUNDLE_SHARD=mobile-weekly pnpm exec playwright test playground.spec.ts --workers=1`。
+本地仅在诊断或主动验收时按消费者选测，不作为推送前提。未知影响和 PR CI 扫全目录；保留清单，异常才附图。每周额外检查 320 宽放大、1024×768 和 599/600、839/840 断点两侧，记录切换视角的耗时、堆和节点趋势，不直接判为泄漏。手动复现：`gh workflow run e2e-single-spec.yml --ref <branch> --field weekly=true` 或 `E2E_BUNDLE_SHARD=mobile-weekly pnpm exec playwright test playground.spec.ts --workers=1`。
 
 #### 代表覆盖与退役记录
 

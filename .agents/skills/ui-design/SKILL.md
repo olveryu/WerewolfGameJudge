@@ -80,7 +80,7 @@ Finish implementation before running nonvisual checks. Follow the
 
 Use [representative windows](../../../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Review new design and differences, reusing matching evidence instead of manually repeating automated sizes. A resized browser cannot validate a physical hinge.
 
-Map affected consumers, not just edited files. Use the [impact preflight](../../../e2e/AGENTS.md#visual-preflight) after implementation and nonvisual checks:
+Map affected consumers, not just edited files. PR CI runs the full matrix. For diagnosis or active acceptance only, scope [optional local checks](../../../e2e/AGENTS.md#visual-preflight) as follows:
 
 - Docs only: document checks. Internal only: affected behavior and engineering checks.
 - Local copy/control: targeted browser journey and affected visual scenes.
@@ -93,16 +93,15 @@ Map affected consumers, not just edited files. Use the [impact preflight](../../
 - Approved baseline only: reuse the complete reviewed candidate for the matching run and SHA.
   Targeted comparisons are diagnostic only.
 
-Record [readiness](../../../.github/PULL_REQUEST_TEMPLATE.md) before push. Stop on missing
-required evidence unless the user explicitly accepts the named deferral and risk for this revision.
-Never waive failed checks, mandatory pre-push tests, design or baseline approval. Recheck invalidated
-evidence after changes; leave full quality and functional suites to CI.
+Record [readiness](../../../.github/PULL_REQUEST_TEMPLATE.md) before push. Report known differences
+and unrun checks without implying acceptance. Local visual evidence is not a push prerequisite.
+Never waive required local checks, CI, design or baseline approval.
 
 ## Verify the result
 
 Apply [scene reuse and test admission](../../../e2e/AGENTS.md#test-admission) first.
-Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) in order. Run affected
-browser journeys, Docker comparisons and diff inspection automatically. Prefer
+Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) for requested acceptance
+or diagnosis, using CI evidence before repeating comparisons locally. Prefer
 [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline
 scenes. Record catalogue links, viewer switches and missing cases. Mobile checks and local
 interactions cannot prove server commits, persistence or reconnect, replace formal Docker

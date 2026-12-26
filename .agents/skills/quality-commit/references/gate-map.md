@@ -16,7 +16,7 @@ The scoped set covers the changed area; `tsc --noEmit` and `knip` also run autom
 
 ## Before pushing
 
-Apply the [local test gate](../../../../AGENTS.md#verify-and-report) on the final revision, including after merge or rebase. `pnpm run test:all` runs root and workspace test scripts, not builds, full quality or E2E. It is not run by the hook. Record any permitted exception; releases have none.
+Apply [scoped local checks](../../../../AGENTS.md#verify-and-report) on the final revision, including after merge or rebase. PR CI owns full unit/integration, functional and visual coverage. Local `pnpm run test:all` is optional for ordinary pushes and mandatory on release candidates.
 
 ## Automatically, on commit and push
 
@@ -30,13 +30,12 @@ The configuration for that staged-file behaviour lives in the `lint-staged` sect
 
 The commit-message check (`.husky/commit-msg`) runs the commit-message linter over the message being committed. See `references/commit-rules.md` for the enforced rules.
 
-Push-time automation (`.husky/pre-push`) verifies [visual evidence](../../../../e2e/AGENTS.md#visual-preflight) from Git's ref updates before the existing checks:
+`pnpm run preflight` checks changed files and selected tests and records successful engineering checks. The push hook reuses them only for clean matching HEAD, main ref, tool environment and pushed commits. Otherwise it runs these checks without browser or test suites:
 
 ```bash
-node scripts/visual-preflight.mjs --pre-push
-npx tsc --noEmit
-npx knip
-npm run --silent lint:css
+pnpm exec tsc --noEmit
+pnpm run knip
+pnpm run lint:css
 ```
 
 All three run; the hook stops at the first failure. `lint:css` runs Stylelint over `packages/web/**/*.css` with `stylelint.config.mjs` (`stylelint-declaration-strict-value`, `stylelint-value-no-unknown-custom-properties` and built-in rules); existing problems are recorded per file and rule in `stylelint-suppressions.json` (Stylelint bulk suppressions), and more problems than recorded fail. The web TSX rules of the UI drift lock (inline style keys, script style writes, `CSSProperties`, prop spreading onto DOM elements, package adapters through `no-restricted-imports`) are part of `eslint.config.mjs` and run with every ESLint run; their existing problems are in `eslint-suppressions.json` (ESLint bulk suppressions), and an entry no longer needed fails `pnpm run lint` until pruned with `--prune-suppressions`. Neither file may gain entries: fix the code.

@@ -4,6 +4,9 @@
   "private": true,
   "scripts": {
     "test": "vitest run",
+    "test:local": "pnpm -r --filter './packages/*' run test && ROOT_TEST_GROUP=local vitest run --config vitest.partition.config.ts",
+    "test:integration": "ROOT_TEST_GROUP=integration vitest run --config vitest.partition.config.ts --no-file-parallelism",
+    "preflight": "node scripts/preflight.mjs",
     "test:all": "pnpm -r --include-workspace-root run test",
     "e2e": "playwright test --reporter=list",
     "e2e:core": "pnpm exec playwright test --workers=1 --reporter=line --trace=on --max-failures=1",

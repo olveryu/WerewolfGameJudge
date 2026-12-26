@@ -14,11 +14,9 @@ Distinguish files to check from files authorized for edits or staging. Preserve 
 
 ## 2. Check
 
-Follow [visual preflight](../../../e2e/AGENTS.md#visual-preflight); reuse only matching scope including Playground groups. Do not substitute a local sample for the full CI catalogue.
+Use [root commands](../../../AGENTS.md#commands) and the [gate map](references/gate-map.md). On clean HEAD run `pnpm run preflight` with related test paths not selected by the diff. Include affected Worker, web or engine types and builds where root TypeScript does not reach.
 
-Use [root commands](../../../AGENTS.md#commands) and the [gate map](references/gate-map.md). For delivery run targeted tests, affected typechecks/builds and changed-file checks. Include Worker, web or engine checks where root TypeScript does not reach.
-
-After implementation and nonvisual checks run the [impact preflight](../../../e2e/AGENTS.md#visual-preflight) automatically, including for test-only changes. Inspect differences; reuse matching evidence. For visible changes apply [push readiness](../ui-design/SKILL.md#push-readiness) and the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Include approved baselines and before/after evidence in the same PR.
+Use [visual preflight](../../../e2e/AGENTS.md#visual-preflight) only for diagnosis or active acceptance. For visible changes report [push readiness](../ui-design/SKILL.md#push-readiness) and follow the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Local browser evidence is not required for an ordinary push.
 
 ## 3. Resolve failures within scope
 
@@ -29,7 +27,7 @@ After implementation and nonvisual checks run the [impact preflight](../../../e2
 ## 4. Deliver only the requested steps
 
 - **Commit:** follow [commit rules](references/commit-rules.md). Use the supplied message or derive it from the diff. Stage only agreed paths with `git add -- <paths>`. Inspect `git diff --cached` before committing. Respect the 100-character header limit and hooks.
-- **Push:** confirm branch, remote and commits. Apply the [final local test requirement](../../../AGENTS.md#verify-and-report) before invoking Git. Stop on failed or incomplete `pnpm run test:all`. Keep `.husky/pre-push` enabled and verify the remote result.
+- **Push:** confirm branch, remote and commits. Stop on failed or incomplete [required local checks](../../../AGENTS.md#verify-and-report). Keep `.husky/pre-push` enabled and verify the remote SHA and CI link. Releases retain the full local suite.
 - **Report:** give scope, checks and results, fixes, commit hash if created, push status and blockers. Say explicitly which steps were not requested or not completed when relevant.
 
 If remote CI follow-up was also requested, continue with [CI recovery](../ci-recovery/SKILL.md) on the verified head. A push alone does not authorize repairs.

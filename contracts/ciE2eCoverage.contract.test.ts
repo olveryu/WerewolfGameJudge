@@ -11,6 +11,8 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 
 import { layoutSizes, mobileCoverage } from '../e2e/helpers/mobileCoverage';
+import rootConfig from '../vitest.config';
+import { rootPartition } from '../vitest.partition.config';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
@@ -729,27 +731,46 @@ describe('CI production deployment gates', () => {
     });
   });
 
-  it('runs complementary generator profiles without filtering the engine shards', () => {
-    const { matrix } = z
-      .object({
-        matrix: z.object({
-          include: z.array(z.object({ shard: z.number(), 'root-pattern': z.string() })),
-        }),
-      })
-      .parse(ciJob('test-root').strategy);
-    const selected = (title: string) =>
-      matrix.include
-        .filter((entry) => new RegExp(entry['root-pattern']).test(title))
-        .map(({ shard }) => shard);
-    expect(selected('night toolchain: generated output')).toEqual([2]);
-    expect(selected('combined toolchain: generated output')).toEqual([1]);
-    expect(selected('unrelated root test')).toEqual([1]);
+  it('partitions all root files exactly once locally and in CI without filtering engine shards', () => {
+    expect(ciJob('test-root').strategy).toMatchObject({ matrix: { shard: [1, 2] } });
+    const all = fs
+      .globSync(z.array(z.string()).parse(rootConfig.test?.include), { cwd: ROOT_DIR })
+      .sort();
+    const files = (group: string) => {
+      const { include, exclude } = rootPartition(group);
+      return all.filter((file) =>
+        include
+          ? include.some((pattern) => path.matchesGlob(file, pattern))
+          : !exclude.some((pattern) => path.matchesGlob(file, pattern)),
+      );
+    };
+    expect([...files('1'), ...files('2')].sort()).toEqual(all);
+    expect([...files('local'), ...files('integration')].sort()).toEqual(all);
+    expect(files('2')).toEqual(['scripts/integration/new-game-night.test.mjs']);
+    expect(files('integration')).toEqual(
+      ['audio', 'combined', 'night'].map((name) => `scripts/integration/new-game-${name}.test.mjs`),
+    );
+    expect(files('local')).toEqual(
+      expect.arrayContaining([
+        'scripts/new-game.test.mjs',
+        'scripts/release.test.mjs',
+        'scripts/visual-preflight.test.mjs',
+      ]),
+    );
+    expect(() => rootPartition('3')).toThrow('Unknown ROOT_TEST_GROUP');
     const steps = ciSteps('test-root');
     expect(steps.find(({ id }) => id === 'test-engine')?.run).toContain(
       '--shard=${{ matrix.shard }}/2',
     );
     const root = steps.find(({ id }) => id === 'test-root')?.run;
-    expect(root).toContain('--testNamePattern="$ROOT_PATTERN"');
+    expect(rawCiJob('test-root').steps).toContainEqual(
+      expect.objectContaining({
+        id: 'test-root',
+        env: { ROOT_TEST_GROUP: '${{ matrix.shard }}' },
+      }),
+    );
+    expect(root).toContain('--config vitest.partition.config.ts');
+    expect(root).not.toContain('--testNamePattern');
     expect(root).not.toContain('--shard');
   });
 

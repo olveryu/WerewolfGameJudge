@@ -1,33 +1,15 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { globSync, readFileSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
+import { gitFixture } from './lib/gitFixture.mjs';
+import { affectsGenerator } from './lib/preflight.mjs';
 import { visualImpact } from './lib/visualImpact.mjs';
 
 const gate = resolve('scripts/visual-preflight.mjs');
-const zero = '0'.repeat(40);
-const update = (id, old = zero) => `refs/heads/topic ${id} refs/heads/topic ${old}\n`;
 
-function repository(t) {
-  const cwd = mkdtempSync(join(tmpdir(), 'visual-preflight-'));
-  t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
-  const env = { PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_NOSYSTEM: '1' };
-  const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
-  const write = (file, content) => {
-    mkdirSync(dirname(join(cwd, file)), { recursive: true });
-    writeFileSync(join(cwd, file), content);
-  };
-  const commit = (file, content = 'changed') => {
-    write(file, content);
-    git('add', '.');
-    git('commit', '-qm', 'fixture');
-    return git('rev-parse', 'HEAD');
-  };
-  git('init', '-q');
-  git('config', 'user.name', 'Test');
-  git('config', 'user.email', 'test@example.invalid');
+const copyRepository = gitFixture(({ git, write }) => {
   write('.gitignore', 'test-results/\nnode_modules/\n');
   write('e2e/visual/layout.spec.ts', 'original');
   write('e2e/visual/rooms.spec.ts', 'original');
@@ -43,7 +25,7 @@ function repository(t) {
     }));
   `,
   );
-  const base = commit(
+  write(
     'scripts/e2e-visual.mjs',
     `
     import { mkdirSync, writeFileSync } from 'node:fs';
@@ -63,11 +45,21 @@ function repository(t) {
     }));
   `,
   );
-  git('update-ref', 'refs/remotes/origin/main', base);
-  function run(args, input, extra) {
+  git('add', '.');
+  git('commit', '-qm', 'fixture');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+});
+
+function repository(t) {
+  const { cwd, env, git, write } = copyRepository(t);
+  const commit = (file, content = 'changed') => {
+    write(file, content);
+    git('add', '.');
+    git('commit', '-qm', 'fixture');
+  };
+  function run(args, extra) {
     return spawnSync(process.execPath, [gate, ...args], {
       cwd,
-      input,
       encoding: 'utf8',
       env: { ...env, ...extra },
     });
@@ -76,19 +68,8 @@ function repository(t) {
     git,
     write,
     commit,
-    base,
     scope: () => JSON.parse(run([]).stdout).scope,
-    push: (input) => run(['--pre-push'], input).status,
-    compare: (scope, fail, extra) =>
-      run(['--run'], '', { SCOPE: scope, FAIL: fail, ...extra }).status,
-    localPush: () => {
-      git('init', '--bare', '-q', '.git/local-remote');
-      write('.git/hooks/pre-push', `#!/bin/sh\nexec "${process.execPath}" "${gate}" --pre-push\n`);
-      chmodSync(join(cwd, '.git/hooks/pre-push'), 0o755);
-      return () =>
-        spawnSync('git', ['push', '.git/local-remote', 'HEAD:refs/heads/test'], { cwd, env })
-          .status;
-    },
+    compare: (scope, fail, mode = '--run') => run([mode], { SCOPE: scope, FAIL: fail }).status,
   };
 }
 
@@ -139,51 +120,89 @@ test('maps isolated, shared and global changes to actual consumers', () => {
   expect(plan('packages/web/src/theme/tokens.css', 'e2e/visual/rooms.spec.ts').scope).toBe('full');
 });
 
-describe('isolated visual preflight', { timeout: 30_000 }, () => {
-  test('checks every outgoing commit, including new refs and an earlier visual change below a docs tip', (t) => {
+test('ordinary pushes keep engineering checks independent of browser and visual diagnostics', (t) => {
+  const hook = readFileSync('.husky/pre-push', 'utf8');
+  expect(hook).toContain('node scripts/preflight.mjs --hook');
+  expect(hook).not.toMatch(/visual-preflight|playwright|docker|test:all|e2e:/i);
+  const { git, write, env, cwd, root } = copyRepository(t);
+  git('init', '--bare', '-q', '../remote');
+  git('remote', 'add', 'origin', '../remote');
+  write('.git/hooks/pre-push', `#!/bin/sh\nnode "${resolve('scripts/preflight.mjs')}" --hook\n`);
+  write(
+    '../corepack',
+    `#!/bin/sh
+echo "$*" >> "$HOME/log"
+if [ "$2" = "--version" ]; then echo 10; fi
+if [ "$3" = "knip" ] && [ -e "$HOME/reject" ]; then exit 1; fi
+`,
+  );
+  const push = (...refs) => git('push', '-q', 'origin', ...refs);
+  const checks = () =>
+    readFileSync(`${root}/log`, 'utf8')
+      .split('\n')
+      .filter((line) => line.includes('knip')).length;
+  write('../reject', 'fail');
+  expect(() => push('main')).toThrow();
+  expect(git('ls-remote', 'origin')).toBe('');
+  rmSync(`${root}/reject`);
+  const check = () =>
+    spawnSync(process.execPath, [resolve('scripts/preflight.mjs')], { cwd, env, encoding: 'utf8' });
+  const result = check();
+  expect(result.status, result.stderr).toBe(0);
+  git('tag', '-a', 'same', '-m', 'same');
+  push('main', 'same');
+  expect(checks()).toBe(2);
+  push(':refs/tags/same');
+  expect(checks()).toBe(3);
+  git('commit', '--allow-empty', '-qm', 'new head');
+  push('main');
+  expect(checks()).toBe(4);
+  expect(git('ls-remote', 'origin', 'main')).toContain(git('rev-parse', 'HEAD'));
+}, 30_000);
+
+test('registration inputs and unknown files take precedence over isolated changes', () => {
+  expect(affectsGenerator(['docs/design.md', 'packages/web/src/routes/admin/Admin.css'])).toBe(
+    false,
+  );
+  for (const file of [
+    'docs/README.md',
+    'docs/catalogues/README.md',
+    'packages/web/preview/previewGames.ts',
+    'unknown',
+  ]) {
+    expect(affectsGenerator(['docs/design.md', file])).toBe(true);
+  }
+});
+
+describe('optional visual diagnostics', { timeout: 30_000 }, () => {
+  test('plans across commits without running comparisons or caching previous results', (t) => {
     const repo = repository(t);
-    const docs = repo.commit('docs/design.md');
-    const visual = repo.commit('e2e/visual/layout.spec.ts');
-    const tip = repo.commit('README.md');
-    const push = repo.localPush();
-    expect(push()).toBe(1);
-    expect(repo.push(update(docs) + update(zero, tip))).toBe(0);
-    expect(repo.push(update(docs) + update(tip, visual))).toBe(1);
+    repo.commit('docs/design.md');
+    expect(repo.scope()).toBe('skip');
+    repo.commit('e2e/visual/layout.spec.ts');
+    repo.commit('README.md');
     expect(repo.scope()).toBe('targeted');
     expect(repo.compare('targeted')).toBe(0);
-    expect(push()).toBe(0);
-    expect(repo.compare('targeted', 'exit')).toBe(0);
-    expect(repo.push(update(tip))).toBe(0);
-    expect(repo.push(update(tip, visual))).toBe(0);
-    expect(repo.push(update(visual))).toBe(1);
-    expect(repo.push(update(docs, tip))).toBe(1);
-    repo.git('update-ref', 'refs/remotes/origin/main', docs);
-    expect(repo.push(update(tip))).toBe(1);
+    expect(repo.compare('targeted', 'exit')).toBe(1);
+    repo.write('docs/edit.md', 'uncommitted');
+    expect(repo.compare('targeted')).toBe(1);
+    expect(repo.compare('targeted', undefined, '--worktree')).toBe(0);
   });
 
-  test('shared inputs require full evidence, never a dirty checkout or partial, failed or stale run', (t) => {
+  test('explicit diagnostics still fail on browser errors and incomplete comparisons', (t) => {
     const repo = repository(t);
-    const tip = repo.commit('playwright.visual.config.ts');
+    repo.commit('playwright.visual.config.ts');
     expect(repo.compare('full', 'browser')).toBe(1);
-    expect(repo.push(update(tip))).toBe(1);
-    expect(repo.compare('full', undefined, { DOCKER_DEFAULT_PLATFORM: 'linux/amd64' })).toBe(0);
-    expect(repo.push(update(tip))).toBe(1);
     expect(repo.compare('full')).toBe(0);
-    expect(repo.push(update(tip))).toBe(0);
     for (const fail of ['exit', 'partial', 'skip', 'dirty']) {
-      repo.commit('docs/change.md', fail);
       expect(repo.compare('full', fail)).toBe(1);
-      expect(repo.push(update(repo.git('rev-parse', 'HEAD')))).toBe(1);
     }
-    repo.write('unexpected.ts', 'still dirty');
-    expect(repo.compare('full')).toBe(1);
-    expect(repo.push(update(tip))).toBe(0);
   });
 
   test('isolated admin routes target both consumers; shared config, deletions and unknown changes escalate', (t) => {
     const repo = repository(t);
-    repo.commit('e2e/visual/admin.spec.ts');
-    repo.commit('e2e/visual/journeys.spec.ts');
+    repo.write('e2e/visual/admin.spec.ts', 'fixture');
+    repo.write('e2e/visual/journeys.spec.ts', 'fixture');
     repo.commit('packages/web/src/routes/admin/AdminShell.css');
     expect(repo.scope()).toBe('targeted');
     repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -193,9 +212,7 @@ describe('isolated visual preflight', { timeout: 30_000 }, () => {
       'packages/web/src/theme/tokens.css',
       'unknown',
     ]) {
-      repo.commit(file);
-      expect(repo.scope()).toBe('full');
-      repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      expect(visualImpact([file], ['e2e/visual/layout.spec.ts']).scope).toBe('full');
     }
     repo.write('docs/other.md', 'initial');
     repo.git('mv', 'e2e/visual/layout.spec.ts', 'docs/moved.md');

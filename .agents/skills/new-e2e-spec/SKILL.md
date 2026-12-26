@@ -28,6 +28,6 @@ Follow [server-confirmed actions](../../../e2e/AGENTS.md#server-confirmed-action
 
 ## 4. Verify and classify
 
-Run `.agents/skills/new-e2e-spec/scripts/check-e2e.sh .` and `pnpm run test contracts/ciE2eCoverage.contract.test.ts`. Then follow [single-spec verification](../../../e2e/AGENTS.md#verify-one-functional-spec) for the changed file only. See [examples](references/rules-and-verification.md).
+Run `.agents/skills/new-e2e-spec/scripts/check-e2e.sh .` and `pnpm run test contracts/ciE2eCoverage.contract.test.ts`. Use PR CI for the full run. For diagnosis or explicit acceptance follow [single-spec verification](../../../e2e/AGENTS.md#verify-one-functional-spec) for the changed file only. See [examples](references/rules-and-verification.md).
 
 Report file, branch, SHA, run and conclusion. Mark unpublished or unverified revisions pending. On failure, distinguish a product regression from an intentional flow change, flake or infrastructure issue before editing. Record the exact error rather than loosening a wait.

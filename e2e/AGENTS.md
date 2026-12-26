@@ -28,6 +28,8 @@ Do not swallow rejections, focus or skip tests. Attach evidence with `testInfo.a
 
 ## Verify one functional spec
 
+Use PR CI by default. The local and manual single-spec paths below are for diagnosis or explicit acceptance, not extra runs required on each push.
+
 1. Register each spec exactly once in the `e2e` matrix in `.github/workflows/ci-tests.yml`. Run `pnpm run test contracts/ciE2eCoverage.contract.test.ts` for matrix changes.
 2. With local servers available, use `pnpm exec playwright test e2e/specs/<file>` for local feedback. Desktop and small-mobile projects are functional checks, not design targets. The desktop window (1280×720) renders the split room arrangement; a spec whose flow differs in the one-column arrangement gives one player a portrait phone window (`page.setViewportSize`, as in `pictionary.spec.ts`) so one room covers both. Branch on the rendered `data-arrangement` (`RoomPage.arrangement()`: the room content, or a canvas task frame for a drawing step), never on a copy of the viewport rule.
 3. On the published branch run `gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>` with the bare filename. Do not push without authorization.
@@ -53,26 +55,22 @@ Name the regression, existing overlap and lowest reliable layer. Justify real br
 
 ## Visual preflight
 
-Run `node scripts/visual-preflight.mjs` to plan for committed HEAD. Keep `origin/main` current.
-The push hook checks every outgoing commit against its merge base with `origin/main` and
-the outgoing remote delta, including removals. It does not use the working diff or run Docker.
+Local Playground, browser journeys and Docker comparisons are optional diagnostics or explicit
+acceptance, not push gates. PR CI runs the full core matrix. To plan diagnostics for committed
+HEAD against the merge base, keep `origin/main` current and run `node scripts/visual-preflight.mjs`.
 
 - Ordinary Markdown, unit tests and known non-UI Worker observability changes skip visual comparison.
 - Run changed functional journeys, local UI and game consumers, and edited visual specs across their browser projects. Shared seats, dialogs and layouts require related cross-game captures.
 - Global fonts, theme, rendering infrastructure, deleted specs and unclassified impact require full comparison. Keep the [impact map](../scripts/lib/visualImpact.mjs) current when adding consumers.
 
-After implementation and nonvisual checks run `node scripts/visual-preflight.mjs --run` on
-the clean final commit. For extra remote changes append `--against=<remote SHA>` from the
-hook. The runner executes affected browser journeys then pinned Docker comparisons with one
-worker, no retries or baseline writes. Inspect differences immediately; no separate prompt
-is needed for verification. Use `--worktree` for unpublished dirty diagnostics only.
-Successful reports are reused separately by commit, base, environment and coverage. Missing,
-stale, incomplete or failing evidence blocks push. Do not invent receipts, weaken checks or
-accept baselines. CI and the final local non-E2E suite remain required.
+For an explicit local run after scoped checks, append `--run` for clean HEAD or `--worktree`
+to include local edits. This runs the selected journeys then pinned Docker comparisons with
+one worker, no retries or baseline writes. Inspect and report failures. Local diagnostics
+cannot replace CI, authorize changes or approve baselines.
 
 ## Screenshot gate
 
-- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. Compare and inspect automatically; obtain separate approval for design changes and baseline acceptance or updates. The approved design is the reference, not the old screenshots.
+- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. Inspect CI or requested local differences; obtain separate approval for design changes and baseline acceptance or updates. The approved design is the reference, not the old screenshots.
 - Run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
 - Follow the [representative matrix](../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Tag secondary references `@viewports` and iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.

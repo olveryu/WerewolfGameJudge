@@ -1,20 +1,11 @@
-/**
- * Generator tests: run the real generator against a fixture repository
- * assembled from the real shared files it edits, across representative feature
- * profiles. A real-tree copy validates representative selections with the
- * generated output's formatting, lint (ESLint and Stylelint), types and package tests. Run with
- * `corepack pnpm run test scripts/new-game.test.mjs`.
- */
-
+/** Generator contracts. Real-tree checks run separately via pnpm run test:integration. */
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
 import { afterAll, it } from 'vitest';
 
 import {
@@ -25,7 +16,6 @@ import {
   editWorkerRegistry,
 } from './lib/new-game/edits.mjs';
 import {
-  FILE_CAPABILITY_GATES,
   generateNewGame as generateNewGameWithProfile,
   generatorFacts,
   SHARED_EDITS,
@@ -36,7 +26,6 @@ import {
   deriveCapabilities,
   FEATURE_KEYS,
   FEATURE_TEST_REQUIREMENTS,
-  FEATURE_VALUES,
   normalizeFeatureProfile,
   parseFeatureDeclarations,
   resolveFeatureTestRequirements,
@@ -49,19 +38,17 @@ import {
   replayMigrations,
   wordLibraryRowsSql,
 } from './lib/new-game/migration.mjs';
-import {
-  applyCapabilityBlocks,
-  deriveGameNames,
-  renderTemplateFile,
-} from './lib/new-game/render.mjs';
-import { scaffoldArtFiles } from './lib/new-game/report.mjs';
-import {
-  SCAFFOLD_ID_TOKENS,
-  SCAFFOLD_IDENTITY_ID,
-  SCAFFOLD_NIGHT_ROLE_ID,
-} from './lib/new-game/scaffoldIds.mjs';
 
-const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+import { applyCapabilityBlocks } from './lib/new-game/render.mjs';
+import {
+  DEFAULT_FEATURE_PROFILE,
+  FEATURE_SCENARIOS,
+  featureProfile,
+  generateNewGame,
+  renderAudioFixture,
+  REPO_ROOT,
+  TEST_WORD_CATEGORIES,
+} from './lib/new-game/testFixtures.mjs';
 
 /** Every shared file the generator edits; the fixture copies the real ones. */
 const SHARED_FILES = SHARED_EDITS.map(({ file }) => file);
@@ -86,9 +73,7 @@ it('requires narrated-night registration anchors and leaves non-night registrati
   );
   assert.equal(editNightCatalogueIndex('no index anchor', withoutNight), 'no index anchor');
 });
-const DEFAULT_FEATURE_PROFILE = Object.freeze(
-  Object.fromEntries(FEATURE_KEYS.map((key) => [key, FEATURE_VALUES[key][0]])),
-);
+
 afterAll(() => {
   for (const root of fixtureRoots) fs.rmSync(root, { recursive: true, force: true });
 });
@@ -110,199 +95,6 @@ function makeFixtureRepo() {
     }
   }
   return root;
-}
-
-/** An approved category list for word-library profiles; the generator never invents one. */
-const TEST_WORD_CATEGORIES = Object.freeze([
-  { id: 'animals', name: '动物' },
-  { id: 'objects', name: "物品'引号" },
-]);
-
-function generateNewGame(options) {
-  const features = options.features ?? DEFAULT_FEATURE_PROFILE;
-  return generateNewGameWithProfile({
-    ...options,
-    features,
-    wordCategories:
-      options.wordCategories ?? (features.wordSupply === 'none' ? undefined : TEST_WORD_CATEGORIES),
-  });
-}
-
-/**
- * A private copy of the real repository tree with the heavy read-only
- * trees (dependencies, media assets) symlinked back in instead of
- * copied. Generation inside the copy sees the real prettier/eslint
- * environment without ever mutating the shared tree, so this is safe
- * to run in parallel with other suites.
- */
-function makeRealRepoCopy() {
-  const root = fs.mkdtempSync(path.join(tmpdir(), 'wgj-new-game-real-repo-'));
-  fixtureRoots.add(root);
-  for (const name of fs.readdirSync(REPO_ROOT)) {
-    if (
-      name === '.git' ||
-      name === 'assets' ||
-      name.startsWith('.new-game-') ||
-      name === 'node_modules'
-    ) {
-      continue;
-    }
-    const sourcePath = path.join(REPO_ROOT, name);
-    fs.cpSync(sourcePath, path.join(root, name), {
-      recursive: true,
-      filter: (source) =>
-        !path.relative(REPO_ROOT, source).split(path.sep).includes('node_modules'),
-    });
-  }
-  for (const linked of [
-    'assets',
-    'node_modules',
-    'packages/game-engine/node_modules',
-    'packages/api-worker/node_modules',
-    'packages/web/node_modules',
-  ]) {
-    const real = path.join(REPO_ROOT, linked);
-    if (fs.existsSync(real)) fs.symlinkSync(real, path.join(root, linked), 'dir');
-  }
-  return root;
-}
-
-/**
- * Turn the symlinked path `relativeDir` of a makeRealRepoCopy tree into real directories, one
- * level at a time, whose entries link back to the real repository's. A file written there then
- * lands in the private copy only — never in the shared tree the whole `assets` link points at.
- */
-function unshareLinkedDir(root, relativeDir) {
-  let current = root;
-  for (const segment of relativeDir.split('/')) {
-    current = path.join(current, segment);
-    if (!fs.lstatSync(current).isSymbolicLink()) continue;
-    const target = fs.realpathSync(current);
-    fs.unlinkSync(current);
-    fs.mkdirSync(current);
-    for (const name of fs.readdirSync(target)) {
-      fs.symlinkSync(path.join(target, name), path.join(current, name));
-    }
-  }
-  return current;
-}
-
-/** A 1×1 lossless WebP: the fixture role portrait. */
-const FIXTURE_PORTRAIT_WEBP = Buffer.from(
-  'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==',
-  'base64',
-);
-/** A transparent 864×1536 lossless WebP: the fixture line art, at the size the coverage contract requires. */
-const FIXTURE_LINEART_WEBP = Buffer.from(
-  'UklGRlgAAABXRUJQVlA4TEsAAAAvX8N/EQcQEREQkCT9/09G9D/jP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//83wQA',
-  'base64',
-);
-/** A transparent 1024×1024 lossless WebP: the fixture card portrait, at the size the coverage contract requires. */
-const FIXTURE_CARD_PORTRAIT_WEBP = Buffer.from(
-  'UklGRkwAAABXRUJQVlA4TEAAAAAv/8P/EAcQEREQCCT7m09QRP8z/vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z/8N',
-  'base64',
-);
-/** The fixture file written for each scaffold art kind. */
-const FIXTURE_ART_WEBP = {
-  boxArt: FIXTURE_PORTRAIT_WEBP,
-  lineart: FIXTURE_LINEART_WEBP,
-  cardPortrait: FIXTURE_CARD_PORTRAIT_WEBP,
-  portrait: FIXTURE_PORTRAIT_WEBP,
-};
-
-/** The cut size a fixture box picture is entered under in the export's sizes.json (px). */
-const FIXTURE_BOX_ART_SIZE = [884, 1092];
-const GAME_BOX_SIZES_JSON = 'packages/web/src/assets/game-box/sizes.json';
-
-/**
- * Write the scaffold art a generated game must supply itself (the generator borrows no other
- * game's files) as clearly named test fixtures, only inside the private repository copy: box
- * pictures, banners and squares as 1×1 WebPs (only the box enters sizes.json), card
- * portraits as a 1024×1024 WebP, line art as an 864×1536 WebP, role portraits as a 1×1 WebP.
- * `kinds` limits which kinds are written.
- */
-function writeScaffoldArtFixtures(
-  root,
-  gameId,
-  capabilities,
-  kinds = ['boxArt', 'lineart', 'cardPortrait', 'portrait'],
-) {
-  for (const { kind, file } of scaffoldArtFiles(gameId, capabilities)) {
-    if (!kinds.includes(kind)) continue;
-    const target =
-      kind === 'portrait'
-        ? path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file))
-        : path.join(root, file);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, FIXTURE_ART_WEBP[kind]);
-  }
-  if (kinds.includes('boxArt')) {
-    const sizesPath = path.join(root, GAME_BOX_SIZES_JSON);
-    const sizes = JSON.parse(fs.readFileSync(sizesPath, 'utf8'));
-    fs.writeFileSync(
-      sizesPath,
-      `${JSON.stringify({ ...sizes, [gameId]: FIXTURE_BOX_ART_SIZE }, null, 2)}\n`,
-    );
-  }
-}
-
-/**
- * Run web vitest over `testPaths` in a generated copy that still lacks some of its own art, and
- * require every file to fail with its expected message: the skeleton never falls back to another
- * game's file.
- */
-function expectMissingArtFailures(root, expectations) {
-  const run = spawnSync(
-    process.execPath,
-    [
-      resolveVitestBin(root, 'packages/web'),
-      'run',
-      ...expectations.map(({ testPath }) => testPath),
-      '--reporter=json',
-    ],
-    { cwd: path.join(root, 'packages/web'), encoding: 'utf8' },
-  );
-  if (run.error !== undefined) throw run.error;
-  assert.equal(run.status, 1, `Missing art must fail:\n${run.stdout}\n${run.stderr}`);
-  const results = JSON.parse(run.stdout);
-  assert.equal(results.numFailedTestSuites, expectations.length, run.stdout);
-  for (const { testPath, message } of expectations) {
-    const result = results.testResults.find(({ name }) => name.endsWith(testPath));
-    assert.ok(result !== undefined, `no result for ${testPath}:\n${run.stdout}`);
-    assert.equal(result.status, 'failed', testPath);
-    const failure = [
-      result.message,
-      ...result.assertionResults.flatMap(({ failureMessages }) => failureMessages),
-    ].join('\n');
-    assert.ok(failure.includes(message), `${testPath} must fail with "${message}":\n${failure}`);
-  }
-}
-
-/** The vitest CLI a workspace package of `root` resolves. */
-function resolveVitestBin(root, packageDir) {
-  const vitestPackageJson = createRequire(path.join(root, packageDir, 'package.json')).resolve(
-    'vitest/package.json',
-  );
-  return path.resolve(
-    path.dirname(vitestPackageJson),
-    JSON.parse(fs.readFileSync(vitestPackageJson, 'utf8')).bin.vitest,
-  );
-}
-
-function typecheckFixture(root, project) {
-  const require = createRequire(path.join(root, 'package.json'));
-  try {
-    execFileSync(
-      process.execPath,
-      [require.resolve('typescript/bin/tsc'), '--noEmit', '--project', project],
-      { cwd: root, stdio: 'pipe', encoding: 'utf8' },
-    );
-  } catch (error) {
-    throw new Error(
-      `Fixture typecheck failed (${project}, ${root})\n${error.stdout ?? ''}${error.stderr ?? ''}`,
-      { cause: error },
-    );
-  }
 }
 
 /**
@@ -565,62 +357,6 @@ it('capability blocks keep lines only for enabled capabilities and fail fast on 
     /Unterminated capability block/,
   );
 });
-
-const featureProfile = (overrides = {}) =>
-  Object.freeze({ ...DEFAULT_FEATURE_PROFILE, ...overrides });
-
-const FEATURE_SCENARIOS = [
-  { name: 'no optional features', features: featureProfile() },
-  { name: 'private identities', features: featureProfile({ identity: 'private' }) },
-  { name: 'narrated night actions', features: featureProfile({ night: 'narrated' }) },
-  {
-    name: 'non-night guided narration',
-    features: featureProfile({ guidedNarration: 'narrated' }),
-  },
-  { name: 'stage deadlines', features: featureProfile({ stageDeadline: 'enabled' }) },
-  { name: 'in-game word supply', features: featureProfile({ wordSupply: 'in-game' }) },
-  {
-    name: 'all declared features',
-    features: featureProfile({
-      identity: 'private',
-      night: 'narrated',
-      guidedNarration: 'narrated',
-      stageDeadline: 'enabled',
-      wordSupply: 'both',
-    }),
-  },
-  {
-    name: 'rewards without statistics',
-    features: featureProfile({ stats: 'none' }),
-  },
-  {
-    name: 'no bots, statistics or rewards',
-    features: featureProfile({ bots: 'none', stats: 'none', rewards: 'none' }),
-  },
-  {
-    name: 'identities and deadlines without bots, statistics or rewards',
-    features: featureProfile({
-      identity: 'private',
-      stageDeadline: 'enabled',
-      bots: 'none',
-      stats: 'none',
-      rewards: 'none',
-    }),
-  },
-];
-
-// Each independent tree needs a private identity and a narrated catalogue.
-// Keep the non-private night role with the isolated identity probe.
-const FULL_TOOLCHAIN_SCENARIOS = FEATURE_SCENARIOS.filter(
-  (scenario) => scenario.name !== 'in-game word supply',
-);
-const nightProfiles = new Set([
-  'no optional features',
-  'private identities',
-  'narrated night actions',
-  'non-night guided narration',
-  'stage deadlines',
-]);
 
 it('keeps one game template tree beside the shared template tree', () => {
   const templatesDir = path.join(REPO_ROOT, 'scripts/lib/new-game/templates');
@@ -1432,82 +1168,10 @@ for (const scenario of FEATURE_SCENARIOS) {
 }
 
 it('night narration derives audio orchestration and renders its full wiring', () => {
-  // Render the complete template tree from feature profiles so both
-  // derived audio states use the generator's whole-file gates and
-  // destination rendering.
-  const names = deriveGameNames('demoproto');
-  const extraTokens = {
-    ...SCAFFOLD_ID_TOKENS,
-    __GAME_DISPLAY_NAME__: '演示原型',
-    __GAME_ICON_NAME__: 'game-controller-outline',
-    __GAME_ICON_COMPONENT__: 'IconGameControllerOutline',
-    __GAME_TIER__: 'mini',
-    __GAME_FEATURE_ARGS__: FEATURE_KEYS.map(
-      (key) => ` --feature ${key}=${DEFAULT_FEATURE_PROFILE[key]}`,
-    ).join(''),
-    __GAME_FEATURES__: FEATURE_KEYS.map((key) => `${key}=${DEFAULT_FEATURE_PROFILE[key]}`).join(
-      '、',
-    ),
-    __GAME_CAPABILITIES__: '无（基础接线）',
-    __GAME_FEATURE_IDENTITY__: '无',
-    __GAME_FEATURE_NIGHT__: '无',
-    __GAME_FEATURE_GUIDED_NARRATION__: '无',
-    __GAME_FEATURE_STAGE_DEADLINE__: '无',
-    __GAME_FEATURE_WORD_SUPPLY__: '无',
-    __GAME_FEATURE_BOTS__: 'enabled',
-    __GAME_FEATURE_STATS__: 'enabled',
-    __GAME_FEATURE_REWARDS__: 'flat',
-    __GAME_COMPLETION_TYPE__: 'DemoprotoCompletionPayload | ',
-    __GAME_REQUIREMENT_COUNT__: '11',
-    __GAME_TEST_BEGIN__:
-      "session.send({ type: 'demoproto.game.begin', gameSequence: session.state.gameSequence });",
-  };
-  const withDerivedCapabilities = (features) => ({
-    ...deriveCapabilities(features),
-    sharedSteps: features.night === 'narrated',
-    armDeadlineAtBegin: false,
-    stageDeadlineAtStart: false,
-    completion: features.rewards !== 'none',
-    businessStats: features.stats === 'enabled',
-  });
-  const renderTree = (capabilities) => {
-    const rendered = new Map();
-    for (const layer of ['shared', 'game']) {
-      const layerDir = path.join(REPO_ROOT, 'scripts/lib/new-game/templates', layer);
-      const walk = (current) => {
-        for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-          const entryPath = path.join(current, entry.name);
-          if (entry.isDirectory()) {
-            walk(entryPath);
-          } else if (entry.name.endsWith('.tmpl')) {
-            const relative = path.relative(layerDir, entryPath).slice(0, -'.tmpl'.length);
-            const gate = FILE_CAPABILITY_GATES[relative];
-            if (gate !== undefined && capabilities[gate] !== true) continue;
-            const destination = renderTemplateFile(relative.split(path.sep).join('/'), {
-              names,
-              capabilities,
-              extraTokens,
-            });
-            rendered.set(
-              destination,
-              renderTemplateFile(fs.readFileSync(entryPath, 'utf8'), {
-                names,
-                capabilities,
-                extraTokens,
-              }),
-            );
-          }
-        }
-      };
-      walk(layerDir);
-    }
-    return rendered;
-  };
-
   const hookFile = 'packages/web/src/games/demoproto/room/hooks/useDemoprotoAudioOrchestration.ts';
-  const onFeatures = featureProfile({ night: 'narrated' });
-  const on = renderTree(withDerivedCapabilities(onFeatures));
-  const off = renderTree(withDerivedCapabilities(DEFAULT_FEATURE_PROFILE));
+
+  const on = renderAudioFixture(featureProfile({ night: 'narrated' }));
+  const off = renderAudioFixture(DEFAULT_FEATURE_PROFILE);
 
   const audioFiles = CAPABILITY_FILE_ADDITIONS.find(
     (addition) => addition.capability === 'audioOrchestration',
@@ -1614,26 +1278,7 @@ it('night narration derives audio orchestration and renders its full wiring', ()
       .includes('isAudioPlaying: false'),
     'audio-off shell explicitly declares no narration',
   );
-
-  const root = makeRealRepoCopy();
-  try {
-    generateNewGame({ rootDir: root, gameId: 'demoproto', features: onFeatures });
-    for (const [file, content] of on) {
-      const destination = path.join(root, file);
-      fs.mkdirSync(path.dirname(destination), { recursive: true });
-      fs.writeFileSync(destination, content);
-    }
-    for (const project of [
-      'packages/web/tsconfig.json',
-      'packages/game-engine/tsconfig.test.json',
-    ]) {
-      typecheckFixture(root, project);
-    }
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-}, 120_000);
-
+});
 it('generator facts track feature test obligations and migration numbering uses physical migrations', () => {
   const facts = generatorFacts();
   assert.deepEqual(facts.sharedFiles, SHARED_FILES);
@@ -1849,232 +1494,6 @@ it('missing documentation index anchors fail before registering or creating any 
   assert.equal(fs.existsSync(path.join(root, 'packages/game-engine/src/games/demoproto')), false);
   assert.equal(fs.existsSync(path.join(root, 'docs/demoproto-game-design.md')), false);
 });
-
-it
-  .skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))
-  .each(['night', 'combined'])(
-  '%s toolchain: generated output passes format, lint, typecheck, engine and client tests',
-  (group) => {
-    const scenarios = FULL_TOOLCHAIN_SCENARIOS.filter(
-      ({ name }) => nightProfiles.has(name) === (group === 'night'),
-    );
-    // The fixture-repo cases above structurally cannot catch shaping
-    // defects: without node_modules both shaping passes skip silently.
-    // This case generates in a copy of the real tree (dependencies
-    // symlinked in; see makeRealRepoCopy) so prettier and eslint --fix
-    // really run. The probe id's PascalCase name sorts ahead of fixed
-    // identifier prefixes (Aaprobe before e.g. handle/commit), so
-    // simple-import-sort must reorder import/export members — the exact
-    // input that used to leave unformatted text behind when the lint
-    // pass ran after the format pass with nothing re-formatting after.
-    // Fixture cases cover each feature and its required generated files;
-    // keep the full generated-project checks to representative profiles.
-    const root = makeRealRepoCopy();
-    try {
-      const generatedGames = scenarios.map((scenario, index) => {
-        const gameId = `aaprobe${index}`;
-        const summary = generateNewGame({
-          rootDir: root,
-          gameId,
-          features: scenario.features,
-          // A scaffold has no assistant yet. Only the dedicated visibility test opts into production.
-          production: false,
-          displayName: `探针${index}`,
-        });
-        assert.equal(summary.formatted, true, `prettier must run for ${scenario.name}`);
-        return { gameId, summary, features: scenario.features };
-      });
-      const require = createRequire(path.join(root, 'package.json'));
-      const createdFiles = generatedGames.flatMap(({ summary }) => summary.createdFiles);
-      const prettierBin = require.resolve('prettier/bin/prettier.cjs');
-      // Same scope the generator's format pass claims: formattable
-      // extensions, templates excluded (their rendered outputs are the
-      // other entries in the list).
-      const formatTargets = createdFiles.filter(
-        (file) => /\.(?:ts|tsx|js|mjs|json|md|css)$/.test(file) && !file.endsWith('.tmpl'),
-      );
-      execFileSync(process.execPath, [prettierBin, '--check', ...formatTargets], {
-        cwd: root,
-        stdio: 'pipe',
-      });
-      for (const project of [
-        'packages/web/tsconfig.json',
-        'packages/game-engine/tsconfig.test.json',
-        'packages/api-worker/tsconfig.json',
-      ]) {
-        typecheckFixture(root, project);
-      }
-      const eslintBin = path.join(
-        path.dirname(require.resolve('eslint/package.json')),
-        'bin',
-        'eslint.js',
-      );
-      const lintTargets = createdFiles.filter((file) => /\.(?:ts|tsx)$/.test(file));
-      execFileSync(process.execPath, [eslintBin, '--max-warnings', '0', ...lintTargets], {
-        cwd: root,
-        stdio: 'pipe',
-        env: {
-          ...process.env,
-          NODE_OPTIONS: [process.env.NODE_OPTIONS, '--max-old-space-size=4096']
-            .filter(Boolean)
-            .join(' '),
-        },
-      });
-
-      // Generated stylesheets meet the Stylelint rules with no recorded debt: the copy's
-      // stylelint-suppressions.json has no entry for a file that did not exist.
-      const stylelintBin = path.join(
-        path.dirname(require.resolve('stylelint/package.json')),
-        'bin',
-        'stylelint.mjs',
-      );
-      const styleTargets = createdFiles.filter((file) => file.endsWith('.css'));
-      assert.ok(styleTargets.length > 0, 'the generator emits stylesheets');
-      execFileSync(process.execPath, [stylelintBin, '--max-warnings', '0', ...styleTargets], {
-        cwd: root,
-        stdio: 'pipe',
-      });
-
-      // A generated game draws only its own art. Before it exists, its home module fails at load
-      // naming its missing box picture; with it, the reveal module fails at load naming the
-      // missing line art, then the missing card portrait and each missing role portrait.
-      const identityProbe = generatedGames.find(({ features }) => features.identity === 'private');
-      const nightProbe = generatedGames.find(({ features }) => features.night === 'narrated');
-      assert.ok(identityProbe !== undefined);
-      assert.ok(nightProbe !== undefined);
-      expectMissingArtFailures(root, [
-        {
-          testPath: 'src/games/__tests__/homeProductionFilter.contract.test.ts',
-          message: `[FAIL-FAST] Missing game box art size ${generatedGames[0].gameId} in assets/game-box/sizes.json`,
-        },
-      ]);
-      for (const { gameId, features } of generatedGames) {
-        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['boxArt']);
-      }
-      expectMissingArtFailures(root, [
-        {
-          testPath: `src/games/${identityProbe.gameId}/assets/__tests__/revealArt.test.ts`,
-          message: `[FAIL-FAST] Missing reveal line art assets/reveal/lineart/${identityProbe.gameId}/${SCAFFOLD_IDENTITY_ID}`,
-        },
-      ]);
-      for (const { gameId, features } of generatedGames) {
-        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['lineart']);
-      }
-      expectMissingArtFailures(root, [
-        {
-          testPath: `src/games/${identityProbe.gameId}/assets/__tests__/revealArt.test.ts`,
-          message: `[FAIL-FAST] Missing reveal portrait assets/reveal/portrait/${identityProbe.gameId}/${SCAFFOLD_IDENTITY_ID}.webp`,
-        },
-      ]);
-      for (const { gameId, features } of generatedGames) {
-        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), [
-          'cardPortrait',
-          'portrait',
-        ]);
-      }
-      // Both roles can share one game. Leave exactly one import unresolved per run.
-      for (const [gameId, roleId] of [
-        [identityProbe.gameId, SCAFFOLD_IDENTITY_ID],
-        [nightProbe.gameId, SCAFFOLD_NIGHT_ROLE_ID],
-      ]) {
-        const message = `assets/avatars/web/${gameId}-${roleId}.webp`;
-        const target = path.join(root, message);
-        fs.unlinkSync(target);
-        expectMissingArtFailures(root, [
-          {
-            testPath: `src/games/${gameId}/room/__tests__/${gameId}GuidanceMatrix.test.ts`,
-            message,
-          },
-        ]);
-        fs.writeFileSync(target, FIXTURE_PORTRAIT_WEBP);
-      }
-
-      const webTestPaths = [
-        ...generatedGames.map(({ gameId }) => `src/games/${gameId}`),
-        'src/__tests__',
-        'src/games/__tests__/homeProductionFilter.contract.test.ts',
-        'src/games/__tests__/accountStatsMedia.test.ts',
-        // The generated rules.ts must pass the rules contract (one doc per game type, quick start,
-        // no bot copy) like a shipped game's.
-        'src/games/__tests__/gameRules.contract.test.ts',
-      ];
-      execFileSync(
-        process.execPath,
-        [resolveVitestBin(root, 'packages/web'), 'run', ...webTestPaths],
-        { cwd: path.join(root, 'packages/web'), stdio: 'inherit' },
-      );
-      const engineTestPaths = [
-        ...generatedGames.map(({ gameId }) => `src/games/${gameId}`),
-        'src/platform/__tests__/phaseDeadlineVariants.contract.test.ts',
-        'src/platform/__tests__/gameRegistry.contract.test.ts',
-      ];
-      const unimplementedCatalogues = generatedGames
-        .filter(({ features }) => features.night === 'narrated')
-        .map(({ gameId }) => `src/games/${gameId}/__tests__/nightCatalogue.integration.test.ts`);
-      assert.ok(unimplementedCatalogues.length > 0);
-      const incomplete = spawnSync(
-        process.execPath,
-        [
-          resolveVitestBin(root, 'packages/game-engine'),
-          'run',
-          ...unimplementedCatalogues,
-          '--reporter=json',
-        ],
-        { cwd: path.join(root, 'packages/game-engine'), encoding: 'utf8' },
-      );
-      if (incomplete.error !== undefined) throw incomplete.error;
-      assert.equal(
-        incomplete.status,
-        1,
-        `Unimplemented catalogues must fail:\n${incomplete.stdout}\n${incomplete.stderr}`,
-      );
-      const catalogueResults = JSON.parse(incomplete.stdout);
-      assert.equal(catalogueResults.numFailedTests, unimplementedCatalogues.length * 2);
-      for (const result of catalogueResults.testResults) {
-        for (const assertion of result.assertionResults) {
-          assert.equal(assertion.status, 'failed');
-          assert.ok(assertion.failureMessages.join('\n').includes('[GAMEPLAY INCOMPLETE]'));
-        }
-      }
-      execFileSync(
-        process.execPath,
-        [
-          resolveVitestBin(root, 'packages/game-engine'),
-          'run',
-          ...engineTestPaths,
-          ...unimplementedCatalogues.flatMap((file) => ['--exclude', file]),
-        ],
-        { cwd: path.join(root, 'packages/game-engine'), stdio: 'inherit' },
-      );
-      // The generated tree must keep the root D1 contracts green: the registration migration
-      // adds only the game_types row, so word_games still equals GAME_WORD_GAMES (a word-library
-      // probe is among the scenarios).
-      if (group === 'combined') {
-        assert.ok(generatedGames.some(({ features }) => features.wordSupply !== 'none'));
-      }
-      execFileSync(
-        process.execPath,
-        [
-          resolveVitestBin(root, '.'),
-          'run',
-          'contracts/d1Catalog.contract.test.ts',
-          'contracts/d1MigrationRules.contract.test.ts',
-          'contracts/revealArtOwnership.contract.test.ts',
-        ],
-        { cwd: root, stdio: 'inherit' },
-      );
-      const workerTestPaths = generatedGames.map(({ gameId }) => `src/games/${gameId}`);
-      execFileSync(
-        process.execPath,
-        [resolveVitestBin(root, 'packages/api-worker'), 'run', ...workerTestPaths],
-        { cwd: path.join(root, 'packages/api-worker'), stdio: 'inherit' },
-      );
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  },
-  900_000,
-);
 
 it('refuses to generate the same game id twice', () => {
   const root = makeFixtureRepo();
