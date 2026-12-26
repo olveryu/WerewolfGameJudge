@@ -140,10 +140,7 @@ export function RoomReviewDialog({
       {...(page.label === null ? {} : { subtitle: page.label })}
       testId={TESTIDS.roomReviewDialog}
       isContentFlush
-      {...(document.nightReport &&
-      (shareControls.kind === 'available' || document.nightReport.layout === 'spectator')
-        ? { footerInset: 'flush' as const }
-        : {})}
+      {...(document.nightReport ? { footerInset: 'flush' as const } : {})}
       onClose={onClose}
       footer={
         <>

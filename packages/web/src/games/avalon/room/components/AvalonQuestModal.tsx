@@ -18,7 +18,6 @@ import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
@@ -111,13 +110,6 @@ export function AvalonQuestModal({
               {questFailureText(getAvalonFailsNeeded(view.playerCount, round))}
             </strong>
             <AvalonStageTeam stage="quest" view={view} seatSource={seatSource} />
-            {view.pendingPlaySeats !== null && view.pendingPlaySeats.length > 0 && (
-              <PendingSeatsRow
-                label="未出牌"
-                seats={view.pendingPlaySeats}
-                testId={TESTIDS.avalonQuestPendingSeats}
-              />
-            )}
             <StageSettleRescue
               remainingSeconds={remainingSeconds}
               isOverdue={isOverdue}

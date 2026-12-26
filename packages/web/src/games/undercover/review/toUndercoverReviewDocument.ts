@@ -96,6 +96,7 @@ function heroBlock(round: UndercoverRound, winner: UndercoverRole): ReviewBlock 
 function factItems(input: UndercoverReviewInput): readonly ReviewLabeledValue[] {
   const { round, config } = input;
   const { fields } = UNDERCOVER_CONFIG_SCHEMA;
+  const adultWords = createAdultWordsSettingRow(config);
   const blankMode = {
     label: settingLabel(fields.hasBlank),
     value: formatUndercoverBlankMode(config.hasBlank),
@@ -104,7 +105,7 @@ function factItems(input: UndercoverReviewInput): readonly ReviewLabeledValue[] 
     { label: CIVILIAN_WORD_LABEL, value: round.civilianWord },
     { label: UNDERCOVER_WORD_LABEL, value: round.undercoverWord },
     blankMode,
-    createAdultWordsSettingRow(config),
+    { label: adultWords.label, value: adultWords.value },
   ];
 }
 

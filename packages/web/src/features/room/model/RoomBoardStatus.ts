@@ -91,7 +91,6 @@ export interface RoomBoardStatusModel {
   readonly paper?: {
     readonly kind: 'brief' | 'result' | 'plain';
     readonly hint?: string;
-    readonly allPending?: string;
     readonly landscape?: string;
     readonly drawing?: 'lake' | 'sword';
     readonly illustration?: string;
@@ -102,12 +101,8 @@ export interface RoomBoardStatusModel {
   readonly contextHeading?: string;
   readonly message: string | null;
   /** Submission count or its replacement once the reveal is scheduled. */
-  readonly progress: string | { readonly deadlineAt: number } | null;
-  readonly pendingSeats: {
-    readonly seats: readonly number[];
-    readonly label: string;
-    readonly testId?: string;
-  } | null;
+  readonly progress: string | RoomTally | { readonly deadlineAt: number } | null;
+  readonly pendingSeats: PendingSubmissions | null;
   /** Null falls back to the shell's status icon. */
   readonly icon: IoniconName | null;
   /** Public tracks at the bottom of the bar, such as missions or policies. */
@@ -128,12 +123,26 @@ export interface RoomStatusNotice {
   readonly text: string;
 }
 
+export type RoomTally = { readonly current: number } & (
+  | { readonly label: '已入座'; readonly total?: number; readonly unit: '人' }
+  | { readonly label: '已查看'; readonly total: number; readonly unit: '人' }
+  | { readonly label: '已投'; readonly total: number; readonly unit: '票' }
+  | { readonly label?: never; readonly total: number; readonly unit: '步' }
+  | { readonly label?: never; readonly total?: never; readonly unit: '秒' }
+);
+
 /** The open dialog owns the reveal timer; closing it hands the same deadline to the board. */
 export function boardRevealProgress(
-  tally: string,
+  tally: string | RoomTally,
   deadlineAt: number | null,
   dialogOpen: boolean,
 ): RoomBoardStatusModel['progress'] {
   if (deadlineAt === null) return tally;
   return dialogOpen ? null : { deadlineAt };
 }
+
+/** Only votes collapse when every eligible voter is pending. Card plays list the team. */
+export type PendingSubmissions = {
+  readonly seats: readonly number[];
+  readonly testId?: string;
+} & ({ readonly kind: 'vote'; readonly eligibleCount: number } | { readonly kind: 'play' });

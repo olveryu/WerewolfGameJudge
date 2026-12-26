@@ -201,9 +201,10 @@ function GallerySelects() {
 /** The overlay classes (docs/DESIGN.md「浮层」), each opened from one key in the overlay block. */
 type GalleryOverlay = (typeof GALLERY_OVERLAY_KEYS)[number]['overlay'];
 
-const GALLERY_SEATS = ['1号 阿青', '2号 小周', '3号 老王', '4号 若溪'].map((label, seat) => ({
+const GALLERY_SEATS = ['阿青', '小周', '老王', '若溪'].map((displayName, seat) => ({
   seat,
-  label,
+  displayName,
+  isSelf: seat === 0,
   tag: null,
   isPreselected: false,
   disabledReason: null,

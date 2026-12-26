@@ -35,10 +35,14 @@ describe('MvpSelectionModal', () => {
   it('selects a single candidate locally and submits only on confirmation', () => {
     const onSelect = vi.fn<(userId: string) => Promise<void>>().mockResolvedValue(undefined);
     const props = { selection: selectionFor(onSelect), onClose: vi.fn() };
-    const view = render(<MvpSelectionModal {...props} />, { wrapper: keyGroupWrapper() });
+    const view = render(<MvpSelectionModal viewerUserId="player-1" {...props} />, {
+      wrapper: keyGroupWrapper(),
+    });
     const confirm = () => screen.getByRole('button', { name: '确认 MVP' });
 
     expect(screen.getByRole('button', { name: '暂不评选' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: '1号 一号玩家 你' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: '2号 已离房' })).toBeEnabled();
     expect(confirm()).toBeDisabled();
     fireEvent.click(screen.getAllByRole('radio')[0]!);
     expect(onSelect).not.toHaveBeenCalled();
@@ -51,7 +55,9 @@ describe('MvpSelectionModal', () => {
 
     view.unmount();
     // The room group holds the MVP command: its confirm key is busy, and the picker stays open.
-    render(<MvpSelectionModal {...props} />, { wrapper: keyGroupWrapper(MVP_IN_FLIGHT) });
+    render(<MvpSelectionModal viewerUserId="player-1" {...props} />, {
+      wrapper: keyGroupWrapper(MVP_IN_FLIGHT),
+    });
     fireEvent.click(screen.getAllByRole('radio')[1]!);
     expect(confirm()).toHaveAttribute('aria-busy', 'true');
     expect(confirm()).toHaveAttribute('aria-disabled', 'true');
@@ -63,9 +69,16 @@ describe('MvpSelectionModal', () => {
   it('closes without confirming a selected candidate', () => {
     const onSelect = vi.fn<(userId: string) => Promise<void>>().mockResolvedValue(undefined);
     const onClose = vi.fn();
-    render(<MvpSelectionModal selection={selectionFor(onSelect)} onClose={onClose} />, {
-      wrapper: keyGroupWrapper(),
-    });
+    render(
+      <MvpSelectionModal
+        viewerUserId="player-1"
+        selection={selectionFor(onSelect)}
+        onClose={onClose}
+      />,
+      {
+        wrapper: keyGroupWrapper(),
+      },
+    );
     fireEvent.click(screen.getAllByRole('radio')[0]!);
     fireEvent.click(screen.getByRole('button', { name: '暂不评选' }));
     expect(onClose).toHaveBeenCalledTimes(1);

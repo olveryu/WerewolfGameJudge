@@ -8,8 +8,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { GameRules, roomSettingsRules } from '@/components/GameRules';
-import { InkWash } from '@/components/InkWash';
-import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -103,9 +101,6 @@ function DrawbluffRoomContent(
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="画里有话"
-                  illustration={
-                    <InkWash src={gameGuideCover('drawbluff')} className="ink-landscape" />
-                  }
                   playerCount={config.numberOfPlayers}
                   settings={settings}
                 />

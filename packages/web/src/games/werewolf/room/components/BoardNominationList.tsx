@@ -17,11 +17,9 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useId, useState } from 'react';
 
-import forest from '@/assets/game-art/werewolf.webp';
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
 import { InkIcon } from '@/components/InkIcon';
-import { InkWash } from '@/components/InkWash';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { RolePortrait } from '@/components/RolePortrait';
@@ -75,7 +73,6 @@ function NominationCard({
         testId={TESTIDS.boardNominationCardHeader(nomination.userId)}
         header={() => (
           <span className="nomination-card-header">
-            <InkWash src={forest} className="nomination-scene" />
             {getKeyRoles(roles, 1).map(({ roleId }) => (
               <RolePortrait key={roleId} image={getRolePortrait(roleId)} size="lg" />
             ))}
@@ -98,7 +95,6 @@ function NominationCard({
       >
         <div className="nomination-roles">
           <BoardInfoContent
-            brush
             sections={createWerewolfBoardInfoSections(roles)}
             onRolePress={onRolePress}
             footer={null}

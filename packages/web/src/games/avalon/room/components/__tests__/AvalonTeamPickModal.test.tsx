@@ -71,7 +71,9 @@ function renderModal(
   const onClose = vi.fn();
   const utils = render(
     <AvalonTeamPickModal
-      seatSource={seatSource([0, 1, 2, 3, 4].map((seat) => seatViewModel(seat)))}
+      seatSource={seatSource(
+        [0, 1, 2, 3, 4].map((seat) => seatViewModel(seat, { isSelf: seat === 4 })),
+      )}
       open
       viewModel={nominateViewModel(overrides)}
       kind={kind}
@@ -94,7 +96,12 @@ describe('AvalonTeamPickModal', () => {
     const { getByTestId, onConfirm } = renderModal('preselect');
     expect(countText(getByTestId('avalon-team-pick-count'))).toBe('已选 0/2');
     expect(getByTestId('avalon-team-pick-modal')).toBeTruthy();
-    expect(getByTestId('avalon-team-pick-row-0')).toBeTruthy();
+    const leader = getByTestId('avalon-team-pick-row-4');
+    expect(leader).toHaveAccessibleName('5号 玩家5 你 队长');
+    expect(leader).not.toBeChecked();
+    fireEvent.click(leader);
+    expect(leader).toBeChecked();
+    fireEvent.click(leader);
     fireEvent.click(getByTestId('avalon-team-pick-confirm'));
     expect(onConfirm).not.toHaveBeenCalled();
     fireEvent.click(getByTestId('avalon-team-pick-row-0'));

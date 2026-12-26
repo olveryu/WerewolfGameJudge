@@ -1,5 +1,5 @@
 /**
- * What a game supplies to the shared assistant: content only (title, greeting, the viewer's
+ * What a game supplies to the shared assistant: content only (title, the viewer's
  * context, quick questions, when to pulse). The mechanism (bubble, window, messages, the request)
  * is shared and never forks per game.
  *
@@ -30,8 +30,6 @@ export function question(id: string, text: string, art: string): IllustratedQues
 export interface GameAssistant<TState extends BaseGameState<string>, TContext> {
   /** The window title, e.g. 阿瓦隆助手. */
   readonly title: string;
-  /** Guidance displayed beside the cover before the first message. */
-  readonly greeting: string;
   /** Public stage only. Never include the acting seat, a secret step or a role. */
   readonly phaseLabel: (state: TState) => string;
   /** Selects the conversation scope, not whether the bubble is visible. */

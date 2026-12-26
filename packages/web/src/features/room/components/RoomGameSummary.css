@@ -1,74 +1,63 @@
-.room-game-summary {
-  position: relative;
-  margin-bottom: var(--space-medium);
-  padding: 0 var(--space-medium) var(--space-tight);
-  background: var(--surface-panel-texture) var(--color-surface);
-  border-block: var(--border-width) solid var(--color-border-light);
-  border-block-start: var(
-    --room-summary-separator,
-    var(--border-width) solid var(--color-border-light)
-  );
-}
-
-.room-game-summary-row > img:not(.ink-landscape) {
-  width: var(--size-avatar-lg);
-  height: var(--size-avatar-lg);
-  object-fit: contain;
-}
-
-.room-game-summary-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-small);
-}
-
 .room-game-summary-title {
-  font-family: var(--font-family-print);
-  flex: 1 1 7em;
-  min-width: 0;
-  overflow-wrap: anywhere;
   margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
-  font-weight: var(--weight-semibold);
 }
-
-/* The title row inside its Pressable (the summary's expand head). */
-.room-game-summary-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--size-min-touch-target);
-  overflow-wrap: anywhere;
+.room-game-summary-title:has(.room-game-summary-chevron) {
+  position: absolute;
+  grid-area: 1 / 1;
+  inset-block-start: 0;
+  inset-inline-end: var(--space-small);
+  z-index: var(--layer-raised);
+}
+.room-game-summary-chevron {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-micro);
+  padding-block: var(--space-small) var(--space-seat-grid);
+  min-inline-size: var(--size-min-touch-target);
+  min-block-size: var(--size-min-touch-target);
+  font-family: var(--font-family-song);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
-  transition:
-    translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    color var(--_press-duration, var(--duration-fast)) ease-out;
-  --rest-fill: transparent;
-  --press-fill: var(--press-clear-hoverable-text-secondary-fill);
-  --press-ink: var(--press-clear-hoverable-text-secondary-ink);
+  transition: translate var(--_press-motion) ease-out;
+  --rest-fill: var(--color-seal);
+  --rest-ink: var(--night-forest-paper);
+  --press-fill: var(--color-seal);
+  --press-ink: var(--night-forest-accent);
   --press-depth: var(--space-micro);
   --press-hover-lift: calc(0 * var(--press-depth));
-  /* The title's own colour (the heading's): no ink of its own at rest. */
-  --rest-ink: initial;
+  clip-path: polygon(12% 0, 88% 0, 88% 100%, 50% 88%, 12% 100%);
 }
-
-@media (hover: hover) {
-  :hover > .room-game-summary-toggle {
-    --rest-fill: var(--color-surface-hover);
-  }
-
-  :hover > .room-game-summary-chevron {
-    --rest-ink: var(--color-text);
-  }
+.room-game-summary-chevron::before {
+  content: '';
+  position: absolute;
+  inset: 0 19% 14%;
+  border-inline: var(--border-width) solid var(--night-forest-accent);
 }
-
+.room-game-summary-chevron > span {
+  writing-mode: vertical-rl;
+}
+.room-game-summary-chevron svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+.room-game-summary {
+  padding-inline: var(--space-small);
+  background: var(--note-paper);
+}
+.room-game-summary-content .room-game-summary-settings::before,
+.room-game-summary-content .room-game-summary-setting:first-child::before {
+  content: none;
+}
+.room-game-summary-content .faction-brush::before {
+  mask: var(--brush-mask);
+  mask-size: 100% 125%;
+  clip-path: none;
+}
 .room-game-summary-content {
   display: flex;
   flex-direction: column;
@@ -77,138 +66,158 @@
 }
 
 .room-game-summary-settings {
+  container: settings / inline-size;
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8em, 45%)), 1fr));
-  gap: var(--space-small);
-  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-block: var(--space-tight);
+  margin: var(--space-tight) 0;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
+  color: var(--color-text-secondary);
+}
+
+.room-game-summary-settings::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  background: var(--note-paper);
+  mask: var(--brush-mask);
+  mask-size: 100% 160%;
+}
+
+/* Both ends of each hairline are cut from the same strip, outside the text flow. */
+.room-game-summary-setting:first-child::before,
+.room-game-summary-setting:last-child::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--space-micro);
+  block-size: var(--space-small);
+  background-image: linear-gradient(
+    to right,
+    var(--color-seal) var(--space-small),
+    var(--paper-gold) var(--space-small) calc(100% - var(--space-small)),
+    var(--color-seal) 0
+  );
+  clip-path: polygon(
+    0 50%,
+    var(--space-tight) 0,
+    var(--space-small) 42%,
+    calc(100% - var(--space-small)) 42%,
+    calc(100% - var(--space-tight)) 0,
+    100% 50%,
+    calc(100% - var(--space-tight)) 100%,
+    calc(100% - var(--space-small)) 58%,
+    var(--space-small) 58%,
+    var(--space-tight) 100%
+  );
+}
+
+.room-game-summary-setting:first-child::before {
+  inset-block-start: calc(-1 * var(--space-tight));
+}
+
+.room-game-summary-setting:last-child::after {
+  inset-block-end: calc(-1 * var(--space-tight));
 }
 
 .room-game-summary-setting {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-tight) var(--space-small);
+  align-items: center;
+  gap: var(--space-tight);
   min-width: 0;
-  padding: var(--space-small);
-  background: var(--note-paper);
-  border-bottom: var(--border-width) solid var(--color-border);
+  padding: calc(var(--space-medium) - var(--space-tight)) var(--space-small);
+}
+
+.room-game-summary-setting:nth-child(n + 3) {
+  border-block-start: var(--border-width) solid var(--paper-divider);
+}
+
+.room-game-summary-setting:nth-child(even) {
+  background-image: linear-gradient(var(--paper-divider), var(--paper-divider));
+  background-position: left center;
+  background-size: var(--border-width) calc(100% - var(--space-large));
+  background-repeat: no-repeat;
 }
 
 .room-game-summary-setting:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 
+@container settings (inline-size < 21em) {
+  .room-game-summary-setting {
+    grid-column: 1 / -1;
+    padding-block: var(--space-small);
+  }
+
+  .room-game-summary-setting:nth-child(even) {
+    border-block-start: var(--border-width) solid var(--paper-divider);
+    background: none;
+  }
+}
+
 .room-game-summary-setting dt,
 .room-game-summary-setting dd {
   margin: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   overflow-wrap: anywhere;
 }
 
 .room-game-summary-setting dt {
-  color: var(--color-text-secondary);
-  font-family: var(--font-family-system);
-}
-
-.room-game-summary-setting dt:has(img) {
   display: flex;
   align-items: center;
   gap: var(--space-tight);
 }
 
 .room-game-summary-setting dt img {
-  inline-size: var(--size-icon-lg);
+  inline-size: var(--size-icon-xl);
+  block-size: var(--size-icon-xl);
+  object-fit: contain;
+  flex: none;
 }
 
 .room-game-summary-setting dd {
-  font-weight: var(--weight-semibold);
-  font-family: var(--font-family-system);
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
+  margin-inline-start: auto;
+  color: var(--color-pine);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
-.board-info-content + .room-game-summary-settings {
-  padding-top: var(--space-medium);
-  position: relative;
+.room-game-summary-setting dd:has(strong) {
+  font-size: var(--font-secondary);
+  color: var(--color-text-secondary);
 }
 
-.board-info-content + .room-game-summary-settings::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--border-width-thick);
-  background: var(--color-text-muted);
-  mask: var(--ink-rule);
-}
-
-.room-game-summary-chevron {
-  font-family: var(--font-family-print);
-  background-image: var(--summary-wash, var(--fold-wash));
-  display: inline-flex;
-  gap: var(--space-tight);
-  font-size: var(--font-subtitle);
-  padding-inline: var(--space-small);
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--size-min-touch-target);
-  min-height: var(--size-min-touch-target);
-  background-color: var(--_press-fill, var(--rest-fill));
-  color: var(--_press-ink, var(--rest-ink));
-  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
-  transition:
-    translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    color var(--_press-duration, var(--duration-fast)) ease-out;
-  --rest-fill: transparent;
-  --press-fill: var(--press-clear-hoverable-text-secondary-fill);
-  --press-ink: var(--press-clear-hoverable-text-secondary-ink);
-  --press-depth: var(--space-micro);
-  --press-hover-lift: calc(0 * var(--press-depth));
-  --rest-ink: var(--color-text-secondary);
-}
-
-[aria-expanded='true'] > .room-game-summary-chevron {
-  --rest-ink: var(--color-seal);
-}
-
-.room-game-summary-chevron svg {
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
-}
-
-.room-game-summary[data-layout='lineup'] {
-  padding: 0 calc(var(--space-tight) + var(--space-micro));
-  background: transparent;
-  border-block: none;
-}
-
-.room-game-summary[data-layout='lineup'] .room-game-summary-title {
-  font-size: var(--font-title);
-  font-weight: var(--weight-normal);
+.room-game-summary-setting strong,
+.room-game-summary-setting dd[data-enabled] {
+  font-family: var(--font-family-song);
+  font-weight: var(--weight-semibold);
+  color: var(--color-pine);
+  font-size: var(--font-card-title);
   line-height: var(--line-title);
 }
 
-.room-game-summary[data-layout='lineup'] .room-game-summary-toggle::after {
-  content: '';
-  flex: 1;
-  margin-inline-start: var(--space-small);
-  block-size: var(--border-width);
-  background: linear-gradient(to right, var(--color-text-muted), transparent);
+.room-game-summary-setting dd[data-enabled] {
+  font-size: var(--font-subtitle);
+  color: var(--color-text-secondary);
+  text-align: center;
+  min-inline-size: 1.55em;
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-tight);
+  outline: var(--border-width) solid currentColor;
+  outline-offset: calc(-1 * var(--border-width-highlight));
+  rotate: 3deg;
 }
 
-.room-game-summary[data-layout='lineup'] .room-game-summary-chevron {
-  --rest-ink: var(--color-seal);
-  padding-inline: 0;
-  font-family: var(--font-family-system);
-  font-size: var(--font-secondary);
-  --summary-wash: none;
-}
-
-.room-game-summary[data-layout='lineup'] .room-game-summary-content {
-  padding-block: 0 var(--space-small);
+.room-game-summary-setting dd[data-enabled='true'] {
+  background: var(--color-seal);
+  border-color: var(--color-seal);
+  color: var(--color-text-inverse);
+  rotate: -4deg;
 }

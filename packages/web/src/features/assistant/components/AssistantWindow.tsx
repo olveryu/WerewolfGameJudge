@@ -26,7 +26,6 @@ import { useAssistant } from '@/features/assistant/hooks/useAssistant';
 import { withShownReply } from '@/features/assistant/model/AssistantMessage';
 import { BUBBLE_SIZE } from '@/features/assistant/model/bubbleLayout';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
-import { gameArtwork } from '@/features/navigation/model/gameBoxArt';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
 
@@ -103,34 +102,6 @@ function AssistantHeader({
         </div>
         <span role="status">{bubble.announcement}</span>
       </PanelDialog>
-    </>
-  );
-}
-
-function AssistantIntro({
-  gameType,
-  greeting,
-  chat,
-  isSeated,
-}: {
-  readonly gameType: GameType;
-  readonly greeting: string;
-  readonly chat: AssistantChat;
-  readonly isSeated: boolean;
-}) {
-  return (
-    <>
-      <div className="assistant-context">
-        <span>{chat.suggestions?.phaseLabel}</span>
-        <span>{isSeated ? '玩家视角' : '公开视角'}</span>
-      </div>
-      <p className="assistant-empty">
-        <InkWash src={gameArtwork(gameType).artUrl} className="assistant-game-cover" />
-        <span>
-          <strong className="assistant-phase">这一轮，想问什么？</strong>
-          {greeting}
-        </span>
-      </p>
     </>
   );
 }
@@ -287,22 +258,16 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                     aria-busy={chat.isLoading}
                     onScroll={handleScroll}
                   >
-                    {intro ? (
-                      <AssistantIntro
-                        gameType={gameType}
-                        greeting={assistant.greeting}
-                        chat={chat}
-                        isSeated={isSeated}
-                      />
-                    ) : (
-                      shownMessages.map((message) => (
-                        <MessageBubble
-                          key={message.id}
-                          message={message}
-                          isStreaming={message.id === pendingReply?.id}
-                        />
-                      ))
+                    {chat.suggestions?.phaseLabel && (
+                      <p className="assistant-phase">{chat.suggestions.phaseLabel}</p>
                     )}
+                    {shownMessages.map((message) => (
+                      <MessageBubble
+                        key={message.id}
+                        message={message}
+                        isStreaming={message.id === pendingReply?.id}
+                      />
+                    ))}
                     {pendingReply?.content === '' && <TypingIndicator />}
                     <AssistantQuestions chat={chat} />
                   </div>

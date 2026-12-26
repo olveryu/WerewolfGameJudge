@@ -25,7 +25,6 @@ export function DrawbluffWordSelectTask({
     >
       <div className="drawbluff-selection">
         <DrawingWordChoiceButtons
-          slips
           choices={options}
           chooseKey={chooseKey}
           testId={TESTIDS.drawbluffWordChoice}

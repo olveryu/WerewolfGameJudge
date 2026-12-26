@@ -201,10 +201,9 @@ function DecryptoTaskHead({ task, code, waitingArt }: TaskHeaderProps) {
         </div>
         {!writing && task.help !== null && <DecryptoHelp help={task.help} />}
       </section>
-      {writing && (
+      {writing && task.help !== null && (
         <div className="decrypto-private">
-          <span className="decrypto-ring">密码仅你可见</span>
-          {task.help !== null && <DecryptoHelp help={task.help} example />}
+          <DecryptoHelp help={task.help} example />
         </div>
       )}
     </>

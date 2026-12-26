@@ -44,7 +44,6 @@ type RosterBlock = Extract<ReviewBlock, { readonly kind: 'roster' }>;
 /** The document the review contribution builds for a state. */
 function documentOf(state: GameState): RoomReviewDocument {
   return toWerewolfReviewDocument({
-    nameForSeat: (seat) => `玩家${seat + 1}`,
     review: getWerewolfNightReview(state),
     roomCode: ROOM_CODE,
     gameSequence: state.gameSequence,
@@ -58,7 +57,6 @@ function identity(seat: number, roleId: RoleId | null, isAlive = true): NightRev
 /** The document for a hand-built review: the sentences are the engine's, pinned there. */
 function reviewDocument(review: Partial<WerewolfNightReview>): RoomReviewDocument {
   return toWerewolfReviewDocument({
-    nameForSeat: () => null,
     review: { bottomCards: [], lines: [], deaths: [], identities: [], ...review },
     roomCode: ROOM_CODE,
     gameSequence: 0,
@@ -329,7 +327,7 @@ describe('toWerewolfReviewDocument', () => {
         'timeline',
         'divider',
         'section:全员身份',
-        'roster:2',
+        'roster:1',
       ]);
     });
 
@@ -354,7 +352,7 @@ describe('toWerewolfReviewDocument', () => {
         'timeline',
         'divider',
         'section:全员身份',
-        'roster:2',
+        'roster:1',
       ]);
     });
   });
@@ -379,14 +377,14 @@ describe('toWerewolfReviewDocument', () => {
 
     it('lists every seat on the identity wall with exactly one out seat', () => {
       const rows = rosterOf(documentOf(makeSettledNightState())).rows;
-      expect(rows.map((row) => row.name)).toEqual(['玩家1', '玩家2', '玩家3', '玩家4', '玩家5']);
+      expect(rows.every((row) => row.name === null && !row.avatar)).toBe(true);
 
       expect(rows.map((row) => `${row.seat + 1}:${row.role}:${row.status}`)).toEqual([
-        '1:狼人:',
-        '2:守卫:',
-        '3:女巫:',
-        '4:预言家:',
-        '5:平民:',
+        '1:狼人:存活',
+        '2:守卫:存活',
+        '3:女巫:存活',
+        '4:预言家:存活',
+        '5:平民:狼杀出局',
       ]);
       expect(rows.map((row) => row.seatTone)).toEqual([
         'evil',
@@ -452,10 +450,8 @@ describe('toWerewolfReviewDocument', () => {
       expect(toneOf(document, '3号感染失败。')).toBe('neutral');
     });
 
-    it('labels a standalone witch action by key, not its position', () => {
+    it('keeps a standalone witch action with its actor and explicit phrase', () => {
       const document = toWerewolfReviewDocument({
-        isSpectator: true,
-        nameForSeat: () => null,
         roomCode: ROOM_CODE,
         gameSequence: 0,
         review: {
@@ -476,7 +472,7 @@ describe('toWerewolfReviewDocument', () => {
           ],
         },
       });
-      expect(timelineUnder(document, '第一夜').steps[0]?.title).toBe('女巫 · 毒药');
+      expect(nightSentences(document)[0]).toBe('1号女巫未毒杀');
     });
 
     it('prints the bottom cards first, each in its faction tone', () => {
@@ -541,7 +537,11 @@ describe('toWerewolfReviewDocument', () => {
         ['狼杀出局', '狼队 3 票锁定'],
         ['出局', null],
       ]);
-      expect(rosterOf(document).rows.every((row) => row.status === '')).toBe(true);
+      expect(rosterOf(document).rows.map((row) => row.status)).toEqual([
+        '毒杀出局',
+        '狼杀出局',
+        '出局',
+      ]);
     });
 
     it('names an empty seat and an undealt seat on the identity wall', () => {
@@ -643,11 +643,11 @@ describe('toWerewolfReviewDocument', () => {
         'timeline',
         'divider',
         'section:全员身份',
-        'roster:2',
+        'roster:1',
       ]);
     });
 
-    it('renders an in-progress vote with progress counts and pending seats — ballot targets never surface', () => {
+    it('keeps the election phase without live progress, pending seats or ballot targets', () => {
       const document = documentOf(
         electionState({
           sheriffElection: {
@@ -664,15 +664,7 @@ describe('toWerewolfReviewDocument', () => {
       );
       const steps = sheriffSteps(document);
 
-      // The phase step, the public registration and the progress step.
-      // Only the submission count and the pending seats surface (2 of 7,
-      // seats 3–7 still to vote); ballot targets never appear as tally
-      // lines, voter medals, or per-candidate counts.
-      expect(steps.map((step) => step.title)).toEqual(['首轮投票', '上警', '投票进度']);
-      expect(stepNamed(steps, '投票进度').lines.map(lineTokens)).toEqual([
-        ['2/7 已提交'],
-        ['未投票：3号 4号 5号 6号 7号'],
-      ]);
+      expect(steps.map((step) => step.title)).toEqual(['首轮投票', '上警']);
       expect(stepNamed(steps, '上警').lines.map(lineTokens)).toEqual([['3', '6']]);
       const inlines = steps.flatMap((step) => step.lines.flat());
       expect(inlines.flatMap((inline) => (inline.kind === 'seat' ? [inline.seat] : []))).toEqual([

@@ -92,6 +92,47 @@ describe('RoomSeatBoard scene layer', () => {
     expect(openSeat.querySelector('svg')).toBeInTheDocument();
   });
 
+  it.each(['column', 'split'] as const)(
+    'keeps seat focus and labels as indicators change in %s',
+    (arrangement) => {
+      const player = seat(0, { displayName: '一位昵称很长的玩家' });
+      const others = Array.from({ length: 4 }, (_, index) => seat(index + 1, {}));
+      const view = render(
+        <RoomSeatBoard model={board([player, ...others])} arrangement={arrangement} />,
+        {
+          wrapper: keyGroupWrapper(),
+        },
+      );
+      const target = screen.getByTestId(TESTIDS.seatTilePressable(0));
+      target.focus();
+      const active: RoomSeatViewModel = {
+        ...player,
+        indicators: {
+          markers: [{ key: 'leader', tone: 'lead', label: '组队者' }],
+          selection: { kind: 'selected', label: '队员' },
+          progressLabel: '已提交',
+        },
+      };
+      view.rerender(<RoomSeatBoard model={board([active, ...others])} arrangement={arrangement} />);
+      expect(target).toHaveFocus();
+      expect(target).toHaveAccessibleName(/一位昵称很长的玩家.*组队者.*队员.*已提交/);
+      expect(target).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId(TESTIDS.seatProgress(0))).toHaveTextContent('队员已提交');
+      view.rerender(
+        <RoomSeatBoard
+          model={board([
+            { ...player, statusBadge: { tone: 'danger', label: '袭击5号' } },
+            ...others,
+          ])}
+          arrangement={arrangement}
+        />,
+      );
+      expect(target).toHaveFocus();
+      expect(screen.getByTestId(TESTIDS.seatStatusBadge(0))).toHaveTextContent('袭击5号');
+      expect(screen.queryByTestId(TESTIDS.seatProgress(0))).toBeNull();
+    },
+  );
+
   it('distinguishes a controlled bot from a red-ringed player without a warning', () => {
     renderBoard([
       {

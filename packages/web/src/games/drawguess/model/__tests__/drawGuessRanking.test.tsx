@@ -21,7 +21,13 @@ describe('drawguess ranking', () => {
       { guessers: [0, 3], filesDrawing: false },
     ]);
     const viewModel = getDrawGuessViewModel(ended, 0);
-    const rows = buildDrawGuessFinalRanking({ viewModel, effectiveSeat: 0, seats });
+    const rows = buildDrawGuessFinalRanking({
+      viewModel,
+      seats: seatSource(
+        [0, 1, 2, 3].map((seat) => seatViewModel(seat, { isSelf: seat === 2, isBot: seat === 0 })),
+      ),
+    });
+    expect(rows.filter((row) => row.isSelf).map((row) => row.seat)).toEqual([2]);
     expect(rows).toHaveLength(4);
     expect(rows[0]!.rank).toBe(1);
     for (const row of rows) expect(row.value).toMatch(/^\d+ 分$/);
@@ -35,7 +41,7 @@ describe('drawguess ranking', () => {
     const { phase } = roundEnd;
     if (phase.kind !== 'roundEnd') throw new Error('expected roundEnd');
     const viewModel = getDrawGuessViewModel(roundEnd, 0);
-    const rows = buildDrawGuessRoundRanking({ viewModel, phase, effectiveSeat: 0, seats });
+    const rows = buildDrawGuessRoundRanking({ viewModel, phase, seats });
     const detailOf = (seat: number) => rows.find((row) => row.seat === seat)?.detail;
     const missed = [0, 1, 2, 3].filter(
       (seat) => seat !== phase.drawerSeat && !phase.guessedSeats.includes(seat),
@@ -51,7 +57,7 @@ describe('drawguess ranking', () => {
     const viewModel = getDrawGuessViewModel(ended, 0);
     const ranked = rankDrawGuessTotals(viewModel, () => 0);
     expect(ranked.every((entry) => entry.rank === 1)).toBe(true);
-    const rows = toDrawGuessStandingsRows({ ranked, viewModel, effectiveSeat: null, seats });
+    const rows = toDrawGuessStandingsRows({ ranked, viewModel, seats });
     expect(rows.every((row) => row.value === '0 分')).toBe(true);
     expect(rows.some((row) => row.isSelf)).toBe(false);
     expect(rows.some((row) => row.tag !== undefined)).toBe(false);

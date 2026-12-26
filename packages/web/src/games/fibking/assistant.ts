@@ -11,7 +11,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const fibkingAssistant = createRulesAssistant<FibState>({
   title: '瞎掰王助手',
-  greeting: '可以问我身份分工、描述和指认',
   phaseLabel: (state) => FIB_ASSISTANT_PHASES[state.phase],
   getUserSeat: getFibUserSeat,
   questions: [

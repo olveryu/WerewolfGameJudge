@@ -249,7 +249,11 @@ test('a witch owns her seat confirmation across viewer switches and can cancel o
     await test.step('only the witch retains her open configuration panel', async () => {
       await screen.openRoom('werewolf', 'witch', 'player_9');
       const close = screen.active.getByTestId(TESTIDS.roomDialogCloseButton);
-      await screen.active.getByTestId(TESTIDS.roomConfigurationButton).tap();
+      await screen.active.getByTestId(TESTIDS.roomMenuButton).tap();
+      const menu = screen.active.getByTestId(TESTIDS.roomMenuSheet);
+      await expect(menu).toBeVisible();
+      await menu.getByTestId(TESTIDS.roomConfigurationButton).tap();
+      await expect(menu).toBeHidden();
       await expect(close).toBeVisible();
       await screen.switchTo('host-uid');
       await expect(close).toHaveCount(0);

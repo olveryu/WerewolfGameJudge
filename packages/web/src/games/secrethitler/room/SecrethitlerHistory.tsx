@@ -12,9 +12,7 @@ import { InkIcon } from '@/components/InkIcon';
 import { SeatDot } from '@/components/SeatDot';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
-import { WholeTermsText } from '@/components/WholeTermsText';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
-import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import { RoomTracks } from '@/features/room/components/RoomTracks';
 
 import { getSecrethitlerIdentityName } from '../components/SecrethitlerRoleCardAdapter';
@@ -83,18 +81,6 @@ function GovernmentRecord({
         <span>总统 {record.presidentSeat + 1} 号</span>
         <span>总理 {record.chancellorSeat + 1} 号</span>
       </p>
-      {isVoting && view.pendingVoteSeats !== null && (
-        <>
-          <p>
-            已投 {view.livingSeats.length - view.pendingVoteSeats.length}/{view.livingSeats.length}
-          </p>
-          {view.pendingVoteSeats.length > 0 && (
-            <p>
-              <WholeTermsText text={formatPendingSeats('未投票', view.pendingVoteSeats)} />
-            </p>
-          )}
-        </>
-      )}
       {record.voteCounts !== null && (
         <p>
           赞成 {record.voteCounts.ja} · 反对 {record.voteCounts.nein}

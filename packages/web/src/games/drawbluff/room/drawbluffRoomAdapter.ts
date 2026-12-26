@@ -36,6 +36,7 @@ import {
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import {
+  countSetting,
   createAdultWordsSettingRow,
   type RoomGameSetting,
 } from '@/features/room/model/RoomGameSetting';
@@ -59,7 +60,7 @@ export function createDrawbluffRoomSummarySettings(
   config: DrawbluffState['config'],
 ): readonly RoomGameSetting[] {
   return [
-    { label: '每人作画轮数', value: `${config.rounds} 轮` },
+    countSetting('brush', '每人作画轮数', config.rounds, '轮'),
     createAdultWordsSettingRow(config),
   ];
 }

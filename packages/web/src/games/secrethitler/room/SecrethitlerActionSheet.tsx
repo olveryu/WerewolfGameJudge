@@ -32,7 +32,7 @@ import {
 import { VETO_OUTCOMES } from '../policyPlan';
 import type { SecrethitlerRoomScreenState } from './hooks/useSecrethitlerRoomState';
 import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from './secrethitlerActionKeys';
-import { secrethitlerInstruction, secrethitlerSeatLabel } from './secrethitlerPresentation';
+import { secrethitlerInstruction } from './secrethitlerPresentation';
 
 /**
  * Private action surface for the current government or presidential power. Controlled by the
@@ -77,9 +77,10 @@ export function SecrethitlerActionSheet({
         initialSelection={
           phase.preselectedChancellorSeat === null ? [] : [phase.preselectedChancellorSeat]
         }
-        players={view.seats.map(({ seat }) => ({
+        players={view.seats.map(({ seat, displayName }) => ({
           seat,
-          label: secrethitlerSeatLabel(view, seat),
+          displayName,
+          isSelf: seat === screen.state.model.mySeat,
           tag: seat === phase.presidentSeat ? '总统' : null,
           isPreselected: isFinal && seat === phase.preselectedChancellorSeat,
           disabledReason: view.eligibleChancellorSeats.includes(seat)

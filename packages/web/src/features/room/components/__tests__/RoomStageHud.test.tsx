@@ -90,6 +90,9 @@ describe('RoomStageHud', () => {
       expect(screen.queryByText('已交 3/3')).toBeNull();
       await user.click(chip);
       expect(await screen.findByText(ROSTER.title)).toBeInTheDocument();
+      const sheet = within(screen.getByTestId(TESTIDS.roomStageRosterSheet));
+      expect(sheet.getByRole('timer')).toHaveTextContent(text);
+      expect(sheet.queryByText('已交 3/3')).toBeNull();
     },
   );
 
@@ -393,7 +396,8 @@ describe('RoomStageHud', () => {
       await userEvent.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
       const self = within(await screen.findByTestId(TESTIDS.roomStageRosterRow(0)));
       const teammate = within(screen.getByTestId(TESTIDS.roomStageRosterRow(1)));
-      expect(self.getByText('你')).not.toHaveClass('visually-hidden');
+      expect(self.getByText('你')).toHaveClass('visually-hidden');
+      expect(self.getByText('1')).toHaveAttribute('data-self', 'true');
       expect(self.getByText('已完成')).not.toHaveClass('visually-hidden');
       expect(teammate.getByText('作答中')).not.toHaveClass('visually-hidden');
     },

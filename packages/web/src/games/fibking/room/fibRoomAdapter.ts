@@ -221,7 +221,9 @@ const FIB_VIEWED_NOUN = '身份';
  * Viewing progress for the begin gate and the host wait line: one
  * definition, so the line can never disagree with the gate.
  */
-function getFibViewingProgress(state: Extract<FibState, { phase: 'viewing' }>): ViewingProgress {
+export function getFibViewingProgress(
+  state: Extract<FibState, { phase: 'viewing' }>,
+): ViewingProgress {
   return projectViewingProgress(getFibViewingParticipants(state), state.round.viewedSeats);
 }
 

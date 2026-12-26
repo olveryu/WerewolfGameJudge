@@ -8,8 +8,8 @@ it('shows the Spotmatch card count and untimed race rule', () => {
       ...DEFAULT_SPOTMATCH_CONFIG,
       cardsPerPlayer: 15,
     }),
-  ).toEqual([
-    { label: '每人牌数', value: '15 张' },
-    { label: '比赛时限', value: '不限时' },
+  ).toMatchObject([
+    { icon: 'cards', label: '每人牌数', value: '15 张' },
+    { icon: 'sand', label: '比赛时限', value: '不限时' },
   ]);
 });

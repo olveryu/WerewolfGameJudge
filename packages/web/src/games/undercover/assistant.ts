@@ -11,7 +11,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const undercoverAssistant = createRulesAssistant<UndercoverState>({
   title: '谁是卧底助手',
-  greeting: '可以问我描述限制、白板和投票',
   phaseLabel: (state) => UNDERCOVER_ASSISTANT_PHASES[state.phase],
   getUserSeat: getUndercoverUserSeat,
   questions: [

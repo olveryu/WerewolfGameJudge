@@ -7,7 +7,6 @@ import type { GameAssistant, IllustratedQuestion } from './GameAssistant';
 export function createRulesAssistant<T extends BaseGameState<string>>(
   content: {
     title: string;
-    greeting: string;
     phaseLabel: (state: T) => string;
     questions: readonly IllustratedQuestion[];
     shouldPulse: (state: T) => boolean;
@@ -16,10 +15,9 @@ export function createRulesAssistant<T extends BaseGameState<string>>(
     | { isParticipant: (state: T, userId: string) => boolean }
   ),
 ): GameAssistant<T, RulesAssistantContext> {
-  const { title, greeting, phaseLabel, questions, shouldPulse } = content;
+  const { title, phaseLabel, questions, shouldPulse } = content;
   return {
     title,
-    greeting,
     phaseLabel,
     shouldPulse,
     isSeated:

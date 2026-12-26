@@ -151,7 +151,7 @@ describe('buildRoomMenu', () => {
     ]);
   });
 
-  it('leaves the configuration to the lookup bar once the round has dealt, except on a stage', () => {
+  it('keeps configuration in the menu across seats, narration and stage', () => {
     const directory = {
       main: [entry('建议板子')],
       guide: GUIDE,
@@ -159,10 +159,13 @@ describe('buildRoomMenu', () => {
       manual: [],
       openConfiguration: press,
     };
-    expect(outline(menuOf({ directory }))).toEqual(['round: -[建议板子]', 'manual: -[玩法]']);
-    // Narration hides the zone with the configuration in it: the menu does not list it either.
+    expect(outline(menuOf({ directory }))).toEqual([
+      'round: -[建议板子,本局配置]',
+      'manual: -[玩法]',
+    ]);
+    // Narration hides the zone but not the menu.
     expect(outline(menuOf({ directory }, { isHidden: true, interaction: null }))).toEqual([
-      'round: -[建议板子]',
+      'round: -[建议板子,本局配置]',
       'manual: -[玩法]',
     ]);
     // A stage has no zone: the configuration closes the round section, as the menu's row.
@@ -199,7 +202,7 @@ describe('buildRoomMenu', () => {
       },
     });
     expect(outline(menu)).toEqual([
-      'round: -[查看建议,建议板子]',
+      'round: -[查看建议,建议板子,本局配置]',
       'manual: -[玩法,攻略]',
       'room: -[分享房间]',
       'host: -[音乐设置]',

@@ -87,10 +87,6 @@ function rowOf(
 ): Extract<SheriffElectionPresentationRow, { readonly kind: 'speaking' }>;
 function rowOf(
   rows: readonly SheriffElectionPresentationRow[],
-  kind: 'voteProgress',
-): Extract<SheriffElectionPresentationRow, { readonly kind: 'voteProgress' }>;
-function rowOf(
-  rows: readonly SheriffElectionPresentationRow[],
   kind: 'round',
 ): Extract<SheriffElectionPresentationRow, { readonly kind: 'round' }>;
 function rowOf(
@@ -109,7 +105,6 @@ describe('createSheriffElectionPresentation', () => {
       phaseDescription: '想竞选警长的玩家可在手机上报名，系统随后将随机确定发言顺序。',
       records: null,
       speakingText: null,
-      voteProgress: null,
       rounds: [],
       result: null,
     });
@@ -128,7 +123,6 @@ describe('createSheriffElectionPresentation', () => {
       phaseDescription: '想竞选警长的玩家可在手机上报名，系统随后将随机确定发言顺序。',
       records: null,
       speakingText: null,
-      voteProgress: null,
       rounds: [FIRST_ROUND_TALLY],
       result: null,
     };
@@ -143,7 +137,6 @@ describe('createSheriffElectionPresentation', () => {
       phaseDescription: '报名、退水与每轮投票结果均已公开并保留',
       records: { registeredSeats: [2, 5], withdrawnSeats: [], activeCandidateSeats: [2, 5] },
       speakingText: null,
-      voteProgress: null,
       rounds: [FIRST_ROUND_TALLY],
       result: { kind: 'elected', sheriffSeat: 2 },
     });
@@ -190,7 +183,6 @@ describe('createSheriffElectionPresentation', () => {
       phaseDescription: '报名、退水与每轮投票结果均已公开并保留',
       records: { registeredSeats: [2, 5], withdrawnSeats: [], activeCandidateSeats: [2, 5] },
       speakingText: null,
-      voteProgress: null,
       rounds: [FIRST_ROUND_TALLY, runoffTally],
       result: { kind: 'elected', sheriffSeat: 2 },
     });
@@ -214,7 +206,6 @@ describe('createSheriffElectionPresentation', () => {
         phaseDescription: '报名、退水与每轮投票结果均已公开并保留',
         records: { registeredSeats: [2, 5], withdrawnSeats: [], activeCandidateSeats: [2, 5] },
         speakingText: null,
-        voteProgress: null,
         rounds: [FIRST_ROUND_TALLY],
         result: { kind: 'noSheriff', reason },
       });
@@ -238,7 +229,6 @@ describe('createSheriffElectionPresentation', () => {
         activeCandidateSeats: [2, 5],
       },
       speakingText: '从 3号开始，顺时针发言',
-      voteProgress: null,
       rounds: [FIRST_ROUND_TALLY],
       result: null,
     });
@@ -267,7 +257,6 @@ describe('createSheriffElectionPresentation', () => {
       phaseDescription: '候选人依次发言，发言期间可退水',
       records: { registeredSeats: [2, 5], withdrawnSeats: [], activeCandidateSeats: [2, 5] },
       speakingText: null,
-      voteProgress: null,
       rounds: [],
       result: null,
     };
@@ -283,23 +272,16 @@ describe('createSheriffElectionPresentation', () => {
     expect(rowOf(differed.rows, 'candidates').label).toBe('候选');
   });
 
-  it('open vote: progress counts only, never ballot targets', () => {
+  it('open vote: only the phase and registration, not live submissions or targets', () => {
     const { rows } = createSheriffElectionPresentation({
       phase: 'firstVote',
       phaseDescription: '未上警玩家投票，提交前后均可改票或弃票',
       records: { registeredSeats: [2, 5], withdrawnSeats: [], activeCandidateSeats: [2, 5] },
       speakingText: null,
-      voteProgress: { submittedCount: 5, eligibleCount: 7, pendingSeats: [1, 3] },
       rounds: [],
       result: null,
     });
-    expect(rowOf(rows, 'voteProgress')).toEqual({
-      kind: 'voteProgress',
-      submittedCount: 5,
-      eligibleCount: 7,
-      pendingSeats: [1, 3],
-      text: '5/7 已提交',
-    });
+    expect(rowKinds(rows)).toEqual(['phase', 'registration']);
   });
 
   it('empty round: no votes and no abstentions is empty', () => {
@@ -308,7 +290,6 @@ describe('createSheriffElectionPresentation', () => {
       phaseDescription: '报名、退水与每轮投票结果均已公开并保留',
       records: { registeredSeats: [2], withdrawnSeats: [], activeCandidateSeats: [2] },
       speakingText: null,
-      voteProgress: null,
       rounds: [
         {
           key: 'first',

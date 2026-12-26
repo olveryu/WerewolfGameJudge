@@ -14,8 +14,6 @@ import { publicSeatPortrait } from '@/features/room/model/RoomBoardStatus';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
-import { formatAvalonSeatName } from '../../model/avalonSeatName';
-
 export type AvalonTeamPickKind = 'preselect' | 'final';
 
 /** 组队选人弹窗：名单多选、满员确认；确认键是房间提交键，在途时读房间组的外观。 */
@@ -62,7 +60,7 @@ export function AvalonTeamPickModal({
         seat,
         displayName,
         tagIllustration: flag,
-        label: formatAvalonSeatName(viewModel, seat),
+        isSelf: seatSource.getSeat(seat).isSelf,
         portrait: publicSeatPortrait(seatSource, seat),
         tag: seat === viewModel.leaderSeat ? '队长' : null,
         isPreselected: kind === 'final' && preselected.includes(seat),

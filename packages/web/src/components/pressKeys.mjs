@@ -27,7 +27,6 @@ export const PRESS_KEYS = [
   'drawing-swatch',
   'encyclopedia-role-card',
   'feedback-history-item',
-  'room-game-summary-toggle',
   'room-game-summary-chevron',
   'room-player-pick-row',
   'seat-tile-button',

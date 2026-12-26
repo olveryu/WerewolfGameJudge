@@ -8,7 +8,6 @@
  * one competition ranking the in-room board uses; scores, the bot tag and
  * the all-guessed note reuse the game's own copy.
  */
-
 import {
   type DrawGuessTurnRecord,
   type DrawGuessView,
@@ -18,7 +17,7 @@ import {
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 
 import { EMPTY_DRAWING_REACTION_COUNTS } from '@/features/drawing/model/drawingReactions';
-import { rankByScore } from '@/features/room/model/rankByScore';
+import { formatRankingScore, rankByScore } from '@/features/room/model/rankByScore';
 import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewBlock,
@@ -40,7 +39,6 @@ import {
   DRAWGUESS_BOT_TAG,
   DRAWGUESS_DRAWER_ZEROED_DETAIL,
   DRAWGUESS_DRAWER_ZEROED_TITLE,
-  formatDrawGuessScore,
 } from '../model/drawGuessResults';
 
 const STANDINGS_LABEL = '最终排名';
@@ -97,13 +95,13 @@ function standingsPage(standings: readonly Standing[], isOnlyPage: boolean): Roo
       tone: 'highlight',
       title: standing.name,
       caption: `第 ${standing.rank} 名`,
-      note: formatDrawGuessScore(standing.totalScore),
+      note: formatRankingScore(standing.totalScore),
     }));
   const rows: ReviewScoreRow[] = standings.map((standing) => ({
     rank: standing.rank,
     seat: standing.seat,
     name: standing.name,
-    scoreText: formatDrawGuessScore(standing.totalScore),
+    scoreText: formatRankingScore(standing.totalScore),
     detail: `本局收到：${formatDrawGuessReactionCounts(standing.reactionCounts)}`,
     tag: standing.isBot ? { text: DRAWGUESS_BOT_TAG, tone: 'muted' } : null,
   }));
@@ -181,7 +179,7 @@ function guessOrderSteps(
         [
           { kind: 'seat', seat, tone: 'good' },
           { kind: 'text', text: seatName(state, seat), tone: 'neutral' },
-          { kind: 'text', text: ` +${formatDrawGuessScore(score)}`, tone: 'good' },
+          { kind: 'text', text: ` +${formatRankingScore(score)}`, tone: 'good' },
         ],
       ],
     };

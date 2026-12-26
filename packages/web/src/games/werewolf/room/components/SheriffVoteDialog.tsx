@@ -23,7 +23,6 @@ import { SettlementTime } from '@/features/room/components/StageSettleCountdown'
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { publicSeatPortrait } from '@/features/room/model/RoomBoardStatus';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
-import { createSheriffElectionPresentationFromView } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
 
@@ -90,10 +89,7 @@ export function SheriffVoteDialog({
   const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
   const { view, voteKey } = shown.content;
-  const voteProgressRow = createSheriffElectionPresentationFromView(view).rows.find(
-    (row) => row.kind === 'voteProgress',
-  );
-  if (voteProgressRow === undefined) {
+  if (view.voteProgress === null) {
     throw new Error(`[FAIL-FAST] Sheriff vote dialog opened in ${view.phase} without a tally`);
   }
   return (

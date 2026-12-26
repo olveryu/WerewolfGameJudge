@@ -46,7 +46,7 @@ import { TESTIDS } from '@/testids';
 
 import { useMountedTasks } from '../hooks/useRoomTasks';
 import type { RoomInteractionTask } from '../model/RoomShellModel';
-import { AbilityStatus, IntelSubject, IntelVerdict, RecognitionList } from './PrivateIntel';
+import { AbilityStatus, IntelVerdict, RecognitionList } from './PrivateIntel';
 
 /** A confirm key ignores presses this long after it appears, so a double tap cannot submit. */
 export const ZONE_CONFIRM_ARM_DELAY_MS = 400;
@@ -193,11 +193,9 @@ function ZoneRows({
 
 function ZoneLookupKey({
   lookup,
-  compactLabel,
   onPress,
 }: {
   readonly lookup: RoomZoneLookupKey;
-  readonly compactLabel: boolean;
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
   const reasonId = useId();
@@ -205,33 +203,31 @@ function ZoneLookupKey({
   const reason = blockedReason(state);
   return (
     <div className="room-zone-cell">
-      <Button
-        size="md"
-        cell="dense"
-        fullWidth
-        variant="ghost"
-        look={look}
-        aria-disabled={reason === null ? undefined : true}
-        aria-describedby={reason === null ? undefined : reasonId}
-        aria-haspopup={lookup.opensDialog ? 'dialog' : undefined}
-        aria-label={lookup.accessibleLabel ?? undefined}
-        data-testid={lookup.testID}
-        data-slot={lookup.slot}
-        onClick={() => onPress(lookup)}
-      >
-        {reason !== null ? (
-          <InkIcon name="lock" />
-        ) : lookup.drawing ? (
-          <ActionArt name={lookup.drawing} />
-        ) : (
-          <IonIcon name={lookup.icon} />
-        )}
-        {compactLabel ? (
+      <div className="room-zone-cell-content">
+        <Button
+          size="md"
+          cell="dense"
+          fullWidth
+          variant="ghost"
+          look={look}
+          aria-disabled={reason === null ? undefined : true}
+          aria-describedby={reason === null ? undefined : reasonId}
+          aria-haspopup={lookup.opensDialog ? 'dialog' : undefined}
+          aria-label={lookup.accessibleLabel ?? undefined}
+          data-testid={lookup.testID}
+          data-slot={lookup.slot}
+          onClick={() => onPress(lookup)}
+        >
+          {reason !== null ? (
+            <InkIcon name="lock" />
+          ) : lookup.drawing ? (
+            <ActionArt name={lookup.drawing} />
+          ) : (
+            <IonIcon name={lookup.icon} />
+          )}
           <span className="room-zone-lookup-label">{lookup.label}</span>
-        ) : (
-          lookup.label
-        )}
-      </Button>
+        </Button>
+      </div>
       {reason !== null && (
         <p id={reasonId} className="visually-hidden">
           {reason}
@@ -244,11 +240,9 @@ function ZoneLookupKey({
 /** The lookup bar: one row, a cell per lookup, under this step's keys and any interaction. */
 function ZoneLookupBar({
   lookups,
-  compact,
   onPress,
 }: {
   readonly lookups: readonly RoomZoneLookupKey[];
-  readonly compact: boolean;
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
   if (lookups.length === 0) return null;
@@ -256,16 +250,10 @@ function ZoneLookupBar({
     <div
       ref={trackPinnedEndRow}
       className={`room-zone-lookups ${PINNED_END_ROW_CLASS}`}
-      data-compact={compact || undefined}
       data-testid={TESTIDS.roomActionZoneLookups}
     >
       {lookups.map((lookup) => (
-        <ZoneLookupKey
-          key={lookup.id}
-          lookup={lookup}
-          compactLabel={compact && lookups.length === 5}
-          onPress={onPress}
-        />
+        <ZoneLookupKey key={lookup.id} lookup={lookup} onPress={onPress} />
       ))}
     </div>
   );
@@ -273,7 +261,7 @@ function ZoneLookupBar({
 
 /**
  * The kicker and title of a step's zone, with the role the step is shown as at the end of the
- * row. Without a portrait the heading renders exactly as it always has.
+ * row. Heading layout is independent of optional artwork.
  */
 function ZoneHead({
   scene,
@@ -292,7 +280,6 @@ function ZoneHead({
   readonly unitClass: string | null;
   readonly children: ReactNode;
 }) {
-  if (portrait === null && !drawing && !scene) return <>{children}</>;
   return (
     <div
       className={unitClass === null ? 'room-zone-head' : `room-zone-head ${unitClass}`}
@@ -352,43 +339,34 @@ function ZoneSection({
   const textClass = (base: string) => (unitClass === null ? base : `${base} ${unitClass}`);
   const text = (
     <>
-      <ZoneHead
-        drawing={section.illustration?.drawing}
-        portrait={section.portrait}
-        motion="enter"
-        unitClass={unitClass}
-      >
-        {heading !== null && <p className="room-zone-kicker">{heading}</p>}
-        {section.title !== null && (
-          <PlacedHeading className="room-zone-title">{section.title}</PlacedHeading>
-        )}
-        {section.illustration && seatHint && <SeatCue text={seatHint} />}
-        {section.illustration?.detail && (
-          <p className="room-zone-hint">{section.illustration.detail}</p>
-        )}
-      </ZoneHead>
-      {section.illustration?.subject && (
+      {(heading !== null ||
+        section.title !== null ||
+        seatHint !== null ||
+        section.guidance?.detail) && (
+        <ZoneHead
+          drawing={section.illustration?.drawing}
+          portrait={section.portrait}
+          motion="enter"
+          unitClass={unitClass}
+        >
+          {heading !== null && <p className="room-zone-kicker">{heading}</p>}
+          {section.title !== null && (
+            <PlacedHeading className="room-zone-title">{section.title}</PlacedHeading>
+          )}
+          {seatHint !== null && <SeatCue text={seatHint} />}
+          {section.guidance?.detail && <p className="room-zone-hint">{section.guidance.detail}</p>}
+        </ZoneHead>
+      )}
+      {section.guidance?.subject && (
         <div className={textClass('room-action-target')}>
-          {section.illustration.subject.drawing && (
-            <ActionArt name={section.illustration.subject.drawing} className="room-key-art" />
+          {section.guidance.subject.drawing && (
+            <ActionArt name={section.guidance.subject.drawing} className="room-key-art" />
           )}
-          {section.illustration.subject.drawing ? (
-            <>
-              <span>{section.illustration.subject.label}</span>
-              <strong>{formatSeat(section.illustration.subject.seat)}</strong>
-              <bdi>{requireSeatPlayer(seats, section.illustration.subject.seat).displayName}</bdi>
-            </>
-          ) : (
-            <>
-              <IntelSubject
-                seat={section.illustration.subject.seat}
-                player={requireSeatPlayer(seats, section.illustration.subject.seat)}
-              />
-              <strong>{section.illustration.subject.label}</strong>
-            </>
-          )}
-          {section.illustration.subject.reason && (
-            <span className="room-target-reason">{section.illustration.subject.reason}</span>
+          <span className="room-target-label">{section.guidance.subject.label}</span>
+          <strong>{formatSeat(section.guidance.subject.seat)}</strong>
+          <bdi>{requireSeatPlayer(seats, section.guidance.subject.seat).displayName}</bdi>
+          {section.guidance.subject.reason && (
+            <span className="room-target-reason">{section.guidance.subject.reason}</span>
           )}
         </div>
       )}
@@ -400,14 +378,6 @@ function ZoneSection({
       {section.note !== null && (
         <p className={textClass('room-zone-hint')}>
           <WholeTermsText text={section.note} />
-        </p>
-      )}
-      {!section.illustration && seatHint !== null && (
-        <p className={textClass('room-zone-hint room-seat-guide')}>
-          <ActionArt name="tap" />
-          <span>
-            <WholeTermsText text={seatHint} />
-          </span>
         </p>
       )}
     </>
@@ -436,26 +406,15 @@ function ZoneSection({
 }
 
 function ZoneChoices({
-  compact,
   seats,
   zone,
   onPress,
 }: {
   readonly seats: RoomSeatDataSource;
   readonly zone: Extract<RoomActionZoneModel, { readonly kind: 'choices' }>;
-  readonly compact: boolean;
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
   const hasBothOwners = zone.sections.length > 1;
-  const hasRequiredKey = (section: RoomZoneSection) =>
-    section.keys.some((key) => key.role === 'primary' || key.role === 'danger-entry');
-  /** The viewer's turn, whether it is their own move or the one thing the host must do next. */
-  const resolveHeading = (section: RoomZoneSection) => {
-    if (section.owner === 'host') {
-      return hasBothOwners ? '主持' : hasRequiredKey(section) ? '轮到你' : null;
-    }
-    return zone.seatHint !== null || hasRequiredKey(section) ? '轮到你' : null;
-  };
   return (
     <>
       {zone.sections.map((section, index) => (
@@ -464,7 +423,7 @@ function ZoneChoices({
           key={section.owner}
           section={section}
           isFollowing={index > 0}
-          heading={compact ? null : resolveHeading(section)}
+          heading={hasBothOwners && section.owner === 'host' ? '主持' : null}
           seatHint={section.owner === 'player' ? zone.seatHint : null}
           onPress={onPress}
         />
@@ -510,13 +469,9 @@ function ZoneConfirm({
   // whose press then runs the key) is always pressable.
   const submitPress = useSubmitKey(confirmKey.submit);
   const press = submitPress === null ? confirmKey.onClick : submitPress.onClick;
-  const inlineHint = interaction.illustration && interaction.portrait && !interaction.scene;
   const consequence = interaction.scene?.consequence;
   const hint = interaction.body !== null && (
-    <p
-      className={inlineHint ? 'room-zone-hint' : `room-zone-hint ${LEAD_UNIT_CLASS}`}
-      data-testid={TESTIDS.roomActionZonePromptMessage}
-    >
+    <p className="room-zone-hint" data-testid={TESTIDS.roomActionZonePromptMessage}>
       {consequence ? (
         <>
           <WholeTermsText text={consequence.lead} />
@@ -542,9 +497,8 @@ function ZoneConfirm({
         <PlacedHeading className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
           {interaction.title}
         </PlacedHeading>
-        {inlineHint && hint}
+        {hint}
       </ZoneHead>
-      {!inlineHint && hint}
       {interaction.facts && (
         <div className={LEAD_UNIT_CLASS}>
           <ReadingRows rows={interaction.facts} testId={TESTIDS.promptFacts} />
@@ -622,7 +576,6 @@ function ZoneNotice({
         portrait={interaction.portrait}
         motion={interaction.isResult ? 'result' : 'enter'}
       >
-        {interaction.portrait && <p className="room-zone-kicker">仅你可见</p>}
         <PlacedHeading className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
           {interaction.title}
         </PlacedHeading>
@@ -681,9 +634,7 @@ function ZoneSelecting({
       >
         {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
         <PlacedHeading className="room-zone-title">{interaction.title}</PlacedHeading>
-        {interaction.illustration?.seatInstruction && (
-          <SeatCue text={interaction.illustration.seatInstruction} />
-        )}
+        {interaction.seatInstruction && <SeatCue text={interaction.seatInstruction} />}
       </ZoneHead>
       <ZoneRows
         cells={[
@@ -765,7 +716,6 @@ export type RoomWaitingMessage = string | { readonly heading: string; readonly m
 /** Renders the projected zone; nothing at all while the game asks nothing of the viewer. */
 export function RoomActionZone({
   waitingMessage,
-  compact = false,
   tasks,
   seats,
   zone,
@@ -776,7 +726,6 @@ export function RoomActionZone({
   readonly seats: RoomSeatDataSource;
   readonly zone: RoomActionZoneModel;
   readonly waitingMessage?: RoomWaitingMessage | null;
-  readonly compact?: boolean;
   readonly onKeyPress: (key: RoomZonePressable) => void;
   /**
    * `dock`: a sheet across the bottom of the column room. `side`: a card at the foot of the split
@@ -819,7 +768,7 @@ export function RoomActionZone({
       data-testid={TESTIDS.roomActionZone}
     >
       {zone.kind === 'choices' ? (
-        <ZoneChoices compact={compact} zone={zone} onPress={onKeyPress} seats={seats} />
+        <ZoneChoices zone={zone} onPress={onKeyPress} seats={seats} />
       ) : (
         <ZoneInteraction interaction={zone.interaction} seats={seats} />
       )}
@@ -839,7 +788,7 @@ export function RoomActionZone({
           )}
         </div>
       )}
-      <ZoneLookupBar compact={compact} lookups={zone.lookups} onPress={onKeyPress} />
+      <ZoneLookupBar lookups={zone.lookups} onPress={onKeyPress} />
     </div>
   );
 }

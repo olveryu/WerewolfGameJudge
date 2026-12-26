@@ -22,25 +22,19 @@ function IntelFace({ player }: { readonly player: RoomSeatPlayer }) {
 }
 
 /** A public portrait with a numbered seal. No hidden role or alignment is used. */
-export function IntelSubject({
+function IntelSubject({
   seat,
   player,
-  recognized = false,
 }: {
   readonly seat: number;
   readonly player: RoomSeatPlayer;
-  readonly recognized?: boolean;
 }) {
   return (
     <span className="intel-subject">
       <span className="intel-medallion">
         <IntelFace player={player} />
         <span className="intel-seat">
-          <SeatDot
-            seat={seat}
-            size="sm"
-            testId={recognized ? TESTIDS.recognitionSeat : undefined}
-          />
+          <SeatDot seat={seat} size="sm" testId={TESTIDS.recognitionSeat} />
         </span>
       </span>
       <bdi>{player.occupant.kind === 'bot' ? '机器人' : player.displayName}</bdi>
@@ -69,7 +63,7 @@ export function RecognitionList({
         >
           {recognition.people.map(({ seat, identity }) => (
             <li key={seat}>
-              <IntelSubject seat={seat} player={requireSeatPlayer(seats, seat)} recognized />
+              <IntelSubject seat={seat} player={requireSeatPlayer(seats, seat)} />
               {identity && <strong className="ink-focus">{identity}</strong>}
             </li>
           ))}

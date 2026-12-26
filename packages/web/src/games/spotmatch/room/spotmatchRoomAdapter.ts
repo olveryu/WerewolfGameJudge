@@ -34,6 +34,7 @@ import {
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
+import { countSetting, type RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
   buildEndedWaitingMessage,
@@ -50,10 +51,10 @@ import {
 /** Public lobby rules that are not already represented by the card title's player count. */
 export function createSpotmatchRoomSummarySettings(
   config: SpotmatchState['config'],
-): readonly { readonly label: string; readonly value: string }[] {
+): readonly RoomGameSetting[] {
   return [
-    { label: '每人牌数', value: `${config.cardsPerPlayer} 张` },
-    { label: '比赛时限', value: '不限时' },
+    countSetting('cards', '每人牌数', config.cardsPerPlayer, '张'),
+    { icon: 'sand', label: '比赛时限', value: '不限时' },
   ];
 }
 

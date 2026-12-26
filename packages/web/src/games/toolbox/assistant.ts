@@ -10,7 +10,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const toolboxAssistant = createRulesAssistant<ToolboxView>({
   title: '聚会工具助手',
-  greeting: '可以问我参与名单、身份牌和骰盅',
   phaseLabel: (state) => TOOLBOX_ASSISTANT_PHASES[state.phase.kind],
   isParticipant: (state, userId) =>
     state.viewerUserId === userId &&

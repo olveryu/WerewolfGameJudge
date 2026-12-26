@@ -8,7 +8,6 @@
  */
 import './EndPickIntro.css';
 
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 
 import lock from '@/assets/journal/lock.webp';
@@ -69,7 +68,7 @@ export function ShareReviewModal({
         seat,
         displayName,
         portrait: source && publicSeatPortrait(source, seat),
-        label: `${formatSeat(seat)} ${displayName}`,
+        isSelf: false,
         tag: null,
         isPreselected: false,
         disabledReason: null,

@@ -11,7 +11,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const storyrelayAssistant = createRulesAssistant<StoryRelayState>({
   title: '轮流讲故事助手',
-  greeting: '可以问我开头、续写和故事回放',
   phaseLabel: (state) =>
     STORY_RELAY_ASSISTANT_PHASES[
       state.phase === 'answering' ? (state.stepIndex === 0 ? 'opening' : 'writing') : state.phase

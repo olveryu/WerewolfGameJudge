@@ -5,8 +5,6 @@
  * rendered as Markdown, with a blinking cursor ▊ while streaming.
  */
 
-import quill from '@/assets/journal/quill.webp';
-import { InkWash } from '@/components/InkWash';
 import type { AssistantMessage } from '@/features/assistant/model/AssistantMessage';
 
 import { SimpleMarkdown } from './SimpleMarkdown';
@@ -23,15 +21,11 @@ export function MessageBubble({
     <div className="assistant-message-row" data-role={message.role}>
       {message.role === 'user' ? (
         <div className="assistant-message">
+          <span className="visually-hidden">你发送：</span>
           <p className="assistant-message-text">{message.content}</p>
         </div>
       ) : (
         <article className="assistant-message" aria-label="小助手回复">
-          <header className="assistant-reply-heading" aria-hidden>
-            <InkWash src={quill} className="assistant-reply-quill" />
-            小助手
-            <span className="assistant-reply-seal">答</span>
-          </header>
           <SimpleMarkdown content={message.content} />
           {isStreaming && (
             <span className="assistant-cursor" aria-hidden>

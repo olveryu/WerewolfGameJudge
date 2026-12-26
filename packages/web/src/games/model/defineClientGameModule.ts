@@ -68,7 +68,7 @@ interface ClientGameModuleDefinitionBase<
   /** The guide page; receives the session for games whose guide reads the room. */
   readonly GuideScreen: ComponentType<{ readonly session: RoomLink<TState, TCommand> }>;
   /**
-   * The game's assistant content (title, greeting, the viewer's context, quick questions): the
+   * The game's assistant content (title, the viewer's context, quick questions): the
    * shared assistant bubble then shows over every page while its room is ready.
    * Its route must be declared in the engine registry (`/api/games/<game>/assistant`).
    */

@@ -314,6 +314,7 @@ function IndependentToolboxContent(
               playerCount={members.length}
               settings={[
                 {
+                  icon: 'dice',
                   label: '已选工具',
                   value:
                     config.tools.map((tool) => (tool === 'dice' ? '骰子' : '身份牌')).join('、') ||

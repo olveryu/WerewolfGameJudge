@@ -6,16 +6,15 @@ import type {
   FibPreparationFailureCode,
   FibPreparationStage,
 } from '@game-judge/game-engine/games/fibking/public';
-import type { ReactNode } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
 import { InkIcon } from '@/components/InkIcon';
-import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
+import { RoomGameSummary, type RoomLineup } from '@/features/room/components/RoomGameSummary';
 import type { RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import { TESTIDS } from '@/testids';
 
 interface FibRoomSummaryProps {
-  readonly children?: ReactNode;
+  readonly lineup: RoomLineup;
   readonly phase: FibPhase;
   readonly playerCount: number;
   readonly settings: readonly RoomGameSetting[];
@@ -33,7 +32,7 @@ const INVENTORY_EXHAUSTED_LABEL = '本桌新题已用完，请等待题库更新
 
 /** The 瞎掰王 configuration line plus the live word-preparation status. */
 export function FibRoomSummary({
-  children,
+  lineup,
   phase,
   playerCount,
   settings,
@@ -67,13 +66,12 @@ export function FibRoomSummary({
         phase === 'preparationFailed' ||
         phase === 'viewing') && (
         <RoomGameSummary
+          lineup={lineup}
           title="瞎掰王"
           playerCount={playerCount}
           settings={settings}
           collapsed={phase === 'viewing'}
-        >
-          {children}
-        </RoomGameSummary>
+        />
       )}
       {preparationStatus !== null && (
         <p

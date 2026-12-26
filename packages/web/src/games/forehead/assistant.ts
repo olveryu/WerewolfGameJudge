@@ -11,7 +11,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const foreheadAssistant = createRulesAssistant<ForeheadView>({
   title: '猜猜我是谁助手',
-  greeting: '可以问我是非提问、猜牌和罚签',
   phaseLabel: (state) => FOREHEAD_ASSISTANT_PHASES[state.phase.kind],
   getUserSeat: getForeheadUserSeat,
   questions: [

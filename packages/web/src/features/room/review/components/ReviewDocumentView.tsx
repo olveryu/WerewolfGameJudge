@@ -33,7 +33,7 @@ export function ReviewDocumentView(props: ReviewDocumentViewProps) {
       className="review-page"
       data-mode={props.mode}
       data-presentation={document.presentation}
-      data-night-report={document.nightReport?.layout}
+      data-night-report={document.nightReport ? true : undefined}
     >
       <div className="review-chrome">
         {document.presentation !== 'journal' && <div className="review-accent-bar" />}

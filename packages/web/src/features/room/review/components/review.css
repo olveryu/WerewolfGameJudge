@@ -1033,22 +1033,7 @@
   font-size: var(--font-reveal-skill-main);
 }
 
-.review-page[data-night-report='spectator'] .review-section::before {
-  content: '';
-  width: var(--space-small);
-  height: var(--space-small);
-  rotate: 45deg;
-  background: var(--color-seal);
-}
-
-.review-page[data-night-report='spectator']
-  .review-timeline:first-of-type
-  .review-timeline-content {
-  min-block-size: 66px;
-  gap: var(--space-tight);
-}
-
-.review-page[data-night-report='compact'] .review-timeline:first-of-type .review-timeline-content {
+.review-page[data-night-report] .review-timeline:first-of-type .review-timeline-content {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -1056,19 +1041,19 @@
   padding-inline-end: var(--night-inset);
 }
 
-.review-page[data-night-report='compact'] .review-timeline:first-of-type .review-timeline-title {
+.review-page[data-night-report] .review-timeline:first-of-type .review-timeline-title {
   flex: none;
   max-width: 50%;
   margin: 0;
   line-height: var(--line-body);
 }
 
-.review-page[data-night-report='compact'] .review-timeline:first-of-type .review-sentence {
+.review-page[data-night-report] .review-timeline:first-of-type .review-sentence {
   font-size: var(--font-body);
   color: var(--night-forest);
 }
 
-.review-page[data-night-report='compact'] .review-timeline:first-of-type .review-toned {
+.review-page[data-night-report] .review-timeline:first-of-type .review-toned {
   color: inherit;
 }
 
@@ -1159,67 +1144,15 @@
   rotate: -3deg;
 }
 
-.review-page[data-night-report] .review-roster {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small);
+.review-page[data-night-report] .review-roster-art {
+  flex: none;
+  width: var(--size-avatar-lg);
+  height: var(--size-avatar-lg);
 }
 
-.review-page[data-night-report] .review-roster .review-roster-row:has(.review-roster-status:empty) {
-  display: grid;
-  position: relative;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: var(--space-micro) var(--night-line-gap);
-  margin: 0;
-  padding: var(--night-card-gap) var(--space-tight);
-  min-height: 82px;
-  background: color-mix(in srgb, var(--color-surface) 60%, var(--night-forest-paper));
-  border: var(--border-width) solid var(--report-card-border);
-}
-
-.review-page[data-night-report] .review-roster-row .review-medal {
-  position: absolute;
-  inset: 2px auto auto 2px;
-  z-index: var(--layer-raised);
-  font-size: var(--font-reveal-skill-main);
-}
-
-.review-page[data-night-report]
-  .review-roster[data-columns='2']
-  .review-roster-row
-  .review-roster-art {
-  width: 53px;
-  height: 56px;
-}
-
-.review-page[data-night-report] .review-roster-primary {
-  grid-column: 2;
-  font-size: var(--font-reveal-skill-main);
-  line-height: var(--line-body);
-  color: var(--color-text);
-}
-
-.review-page[data-night-report] .review-roster-identity {
-  grid-column: 2;
-}
-
-.review-page[data-night-report] .review-roster-primary:has(~ .review-roster-role) {
-  align-self: end;
-}
-
-.review-page[data-night-report] .review-roster-row .review-roster-role {
-  align-self: start;
-  font-size: var(--font-secondary);
-  line-height: var(--line-body);
-  font-weight: var(--weight-bold);
-  color: var(--report-text);
-}
-
-.review-page[data-night-report] .review-roster-row:has([data-tone='good']) .review-roster-role {
-  color: color-mix(in srgb, var(--color-villager-text) 60%, var(--night-forest));
-}
-
-.review-page[data-night-report] .review-roster-row:has([data-tone='evil']) .review-roster-role {
-  color: var(--color-wolf-text);
+.review-page[data-night-report] .review-roster-status {
+  overflow-wrap: anywhere;
+  max-inline-size: 45%;
 }
 
 .review-roster-art + .review-roster-role {

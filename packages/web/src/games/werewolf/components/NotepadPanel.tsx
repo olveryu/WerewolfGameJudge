@@ -99,7 +99,6 @@ function NotepadCard({
           tone="note"
           rows={1}
           value={noteText}
-          placeholder={seat === 1 ? '例：报 5 号金水' : ''}
           aria-label={`${seat}号发言`}
           onChange={(event) => onNoteChange(seat, event.target.value)}
         />

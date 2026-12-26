@@ -216,7 +216,6 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
             rows={toDrawGuessStandingsRows({
               ranked: rankDrawGuessRunningTotals(screen.viewModel),
               viewModel: screen.viewModel,
-              effectiveSeat: screen.effectiveSeat,
               seats: screen.shellModel.seats.source,
             })}
             onClose={() => setIsRankingOpen(false)}
@@ -767,7 +766,6 @@ function DrawGuessRoundEndView({
         rows={buildDrawGuessRoundRanking({
           viewModel,
           phase,
-          effectiveSeat,
           seats: screen.shellModel.seats.source,
         })}
       />
@@ -791,7 +789,6 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
   const { viewModel, userId, isHost, mySeat } = screen;
   const rows = buildDrawGuessFinalRanking({
     viewModel,
-    effectiveSeat: screen.effectiveSeat,
     seats: screen.shellModel.seats.source,
   });
   const waitingMessage = buildEndedWaitingMessage({

@@ -21,6 +21,7 @@ import {
   type RuleItem,
   type RuleSection,
 } from '@/components/GameRules';
+import { type RoomGameSetting, toggleSetting } from '@/features/room/model/RoomGameSetting';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 
 import { getFactionName } from './components/roleDisplayUtils';
@@ -30,6 +31,16 @@ type WerewolfRoomConfig = Pick<GameState, 'templateRoles' | 'rules'>;
 /** Whether this room runs the first-day sheriff election (an absent override is off, as in the engine). */
 function hasSheriffElection(gameState: WerewolfRoomConfig): boolean {
   return gameState.rules?.isSheriffElectionEnabled === true;
+}
+
+/** Public even on the host's screen. Private rules belong only in the host's guide. */
+export function getWerewolfPublicSettings(
+  gameState: WerewolfRoomConfig,
+): readonly RoomGameSetting[] {
+  return [
+    toggleSetting('star', '首日警长竞选', hasSheriffElection(gameState)),
+    toggleSetting('potion', '女巫可自救', gameState.rules?.witchCanSelfHeal === true),
+  ];
 }
 
 /**

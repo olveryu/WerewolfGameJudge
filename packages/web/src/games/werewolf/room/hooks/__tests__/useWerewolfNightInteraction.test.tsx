@@ -62,7 +62,7 @@ describe('Werewolf step progress', () => {
   });
 
   it('shows the confirmed vote count to an actor', () => {
-    expect(renderNight(STEP).result.current.actionMessage).toBe('已投 1/2');
+    expect(renderNight(STEP).result.current.actionMessage).toBe('已投 1 / 2 票');
   });
 
   it('replaces the completed tally with a timer and preserves the prompt', () => {

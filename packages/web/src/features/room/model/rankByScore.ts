@@ -13,3 +13,13 @@ export function rankByScore<TEntry>(
     return { ...entry, rank };
   });
 }
+
+/** Group score columns identically in the live ranking and the exported review. */
+export function formatRankingNumber(value: number): string {
+  return value.toLocaleString('zh-CN');
+}
+
+/** Points only: remaining cards and penalties retain the game's own units. */
+export function formatRankingScore(value: number): string {
+  return `${formatRankingNumber(value)} 分`;
+}

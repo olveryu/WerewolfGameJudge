@@ -1,6 +1,30 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
+import { resolveHostTaskView } from './resolveHostTaskView';
 import type { RoomBoardStatusModel, RoomStatusNotice, RoomTrack } from './RoomBoardStatus';
+import { resolveRoomKeyState } from './roomKeyState';
+import type { RoomShellModel } from './RoomShellModel';
+
+/** Numbered tables and free rosters use the actual host action, including pending commands. */
+export function resolveLobbyTitle(model: RoomShellModel, label: string, waitingForSeats: boolean) {
+  if (waitingForSeats) return '等待玩家入座';
+  const task =
+    model.hostManagement &&
+    resolveHostTaskView(model.hostManagement, {
+      gameType: model.gameType,
+      phase: model.phase,
+      step: model.step,
+    });
+  const ready =
+    model.viewer.isHost &&
+    task?.body.kind === 'moves' &&
+    task.body.moves.some(
+      (move) =>
+        move.standing === 'awaited' &&
+        resolveRoomKeyState(model.commands, move.action.press).kind === 'ready',
+    );
+  return ready ? `可以${label}` : `等待房主${label}`;
+}
 
 /** Everything the shell knows about the bar above the seats before it is drawn. */
 export interface RoomBoardStatusInput {
@@ -12,7 +36,7 @@ export interface RoomBoardStatusInput {
   };
   readonly phaseLabel: string | null;
   readonly lobbyTitle: string | null;
-  readonly lobbyDetail: string | null;
+  readonly lobbyDetail: RoomBoardStatusModel['progress'];
   readonly icon: IoniconName | null;
   readonly gameStatus: RoomBoardStatusModel | null;
   readonly notices: readonly RoomStatusNotice[];
@@ -30,7 +54,6 @@ export interface ResolvedRoomBoardStatus {
   readonly notices: readonly RoomStatusNotice[];
   readonly tracks: readonly RoomTrack[];
   readonly footnote: string | null;
-  readonly inline: boolean;
   readonly testId?: string;
   readonly contextTestId?: string;
   readonly footnoteTestId?: string;
@@ -39,7 +62,7 @@ export interface ResolvedRoomBoardStatus {
 /**
  * Merges the game's status, the shell's phase/lobby status and the live prompt into the one bar.
  * The game's status wins over the shell's; a prompt (audio narration or seat selection) replaces
- * only the message line and hides progress and pending seats. Notices, tracks and the footnote
+ * the message and hides ordinary tallies and pending seats, not the reveal deadline. Notices, tracks and the footnote
  * stay in every case. Returns null when the bar would be empty.
  */
 export function resolveRoomBoardStatus(
@@ -59,20 +82,26 @@ export function resolveRoomBoardStatus(
           notices: board.notices,
           tracks: [],
           footnote: null,
-          inline: board.lobbyTitle !== null && !isPromptOverride,
         }
       : {
           context: gameStatus.context ?? board.phaseLabel,
           ...(gameStatus.contextHeading && { contextHeading: gameStatus.contextHeading }),
           paper: isPromptOverride && gameStatus.paper ? { kind: 'plain' } : gameStatus.paper,
           message: isPromptOverride ? promptMessage : gameStatus.message,
-          progress: isPromptOverride ? null : gameStatus.progress,
+          progress:
+            isPromptOverride &&
+            !(
+              gameStatus.progress &&
+              typeof gameStatus.progress === 'object' &&
+              'deadlineAt' in gameStatus.progress
+            )
+              ? null
+              : gameStatus.progress,
           pendingSeats: isPromptOverride ? null : gameStatus.pendingSeats,
           icon: gameStatus.icon ?? board.icon,
           notices: board.notices,
           tracks: gameStatus.tracks,
           footnote: gameStatus.footnote,
-          inline: false,
           ...(gameStatus.testId === undefined ? {} : { testId: gameStatus.testId }),
           ...(gameStatus.contextTestId === undefined
             ? {}

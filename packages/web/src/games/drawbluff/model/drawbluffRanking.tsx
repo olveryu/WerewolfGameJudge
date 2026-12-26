@@ -1,5 +1,4 @@
 /** Drawbluff ranking rows for the shared `RoomRanking`: this picture's board and the final. */
-
 import type {
   DrawbluffMatchView,
   DrawbluffViewModel,
@@ -11,7 +10,7 @@ import {
   type DrawingReaction,
 } from '@/features/drawing/model/drawingReactions';
 import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
-import { rankByScore } from '@/features/room/model/rankByScore';
+import { formatRankingScore, rankByScore } from '@/features/room/model/rankByScore';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 
@@ -20,7 +19,6 @@ type RankingModule = 'drawbluff:round' | 'drawbluff:final';
 interface DrawbluffRankingInput {
   readonly match: DrawbluffMatchView;
   readonly viewModel: DrawbluffViewModel;
-  readonly effectiveSeat: number | null;
   readonly seats: RoomSeatDataSource;
 }
 
@@ -91,7 +89,6 @@ function guesserDetail(reveal: DrawbluffRoundReveal, seat: number): string | und
 export function buildDrawbluffRoundRanking({
   match,
   viewModel,
-  effectiveSeat,
   seats,
   reveal,
   pictureReactions,
@@ -109,7 +106,7 @@ export function buildDrawbluffRoundRanking({
       seat,
       rank,
       displayName: nameOf('drawbluff:round', viewModel, seat),
-      isSelf: seat === effectiveSeat,
+      isSelf: seats.getSeat(seat).isSelf,
       avatar: toRankingAvatar(seats, seat, 'drawbluff'),
       ...(seat === artistSeat
         ? {
@@ -136,7 +133,6 @@ function withDetail(detail: string | undefined): { readonly detail?: string } {
 export function buildDrawbluffFinalRanking({
   match,
   viewModel,
-  effectiveSeat,
   seats,
 }: DrawbluffRankingInput): readonly RoomRankingRow[] {
   const ranked = rankDrawbluffTotals('drawbluff:final', match);
@@ -144,9 +140,9 @@ export function buildDrawbluffFinalRanking({
     seat,
     rank,
     displayName: nameOf('drawbluff:final', viewModel, seat),
-    isSelf: seat === effectiveSeat,
+    isSelf: seats.getSeat(seat).isSelf,
     avatar: toRankingAvatar(seats, seat, 'drawbluff'),
-    value: `${total} 分`,
+    value: formatRankingScore(total),
     points: total,
   }));
 }

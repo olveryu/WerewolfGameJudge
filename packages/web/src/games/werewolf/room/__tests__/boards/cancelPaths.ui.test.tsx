@@ -33,6 +33,21 @@ describe('Werewolf shared-step cancellation', () => {
   });
   afterEach(() => detach());
 
+  it('updates the second lover hint when self is selected, deselected or still eligible', async () => {
+    const scenario = requireBoardNightScenario(thief, 'cupidChooseLovers', 'cupidChooseLovers');
+    const self = scenario.viewerSeat;
+    const { view, mock } = await mountBoardNightState(scenario.state, self);
+    const zone = view.getByTestId(TESTIDS.roomActionZone);
+    await tapSeat(view, self);
+    expect(zone).toHaveTextContent('再选一名其他玩家，再点已选座位可取消');
+    expect(zone).not.toHaveTextContent('可选自己');
+    await tapSeat(view, self);
+    expect(zone).toHaveTextContent('点两个座位连接情侣，可选自己');
+    await tapSeat(view, self === 0 ? 1 : 0);
+    expect(zone).toHaveTextContent('再选一名玩家，可选自己');
+    expect(mock.dispatch).not.toHaveBeenCalled();
+  });
+
   it.each([
     { stepId: 'wolfKill', actionKey: 'wolfKill' },
     { stepId: 'seerCheck', actionKey: 'seerCheck' },

@@ -25,6 +25,7 @@ import {
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
+import { countSetting, type RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
   buildViewIdentityButton,
@@ -69,16 +70,14 @@ function createToolboxViewer(view: ToolboxView): RoomViewer {
 }
 
 /** 信息卡的公开设置项；身份种类由信息卡的身份小标签展示。 */
-export function describeToolboxSettings(
-  config: ToolboxConfig,
-): readonly { readonly label: string; readonly value: string }[] {
+export function describeToolboxSettings(config: ToolboxConfig): readonly RoomGameSetting[] {
   const tools =
     config.tools.length === 0
       ? '尚未选择'
       : config.tools.map((tool) => TOOL_LABELS[tool]).join('、');
-  const settings = [{ label: '本次工具', value: tools }];
+  const settings: RoomGameSetting[] = [{ icon: 'dice', label: '本次工具', value: tools }];
   if (!config.tools.includes('identity')) return settings;
-  return [...settings, { label: '每人身份', value: `${config.identity.cardsPerPlayer} 张` }];
+  return [...settings, countSetting('cards', '每人身份', config.identity.cardsPerPlayer, '张')];
 }
 
 /** 开始按钮不可用时的唯一原因；与引擎的开始校验同序。 */

@@ -19,7 +19,7 @@ import { RoomPage } from '../pages/RoomPage';
 test.setTimeout(180_000);
 
 for (const gameId of ['werewolf', 'avalon'] as const) {
-  const nightProgress = gameId === 'werewolf' ? /^第 \d+ 步 \/ 共 \d+ 步$/ : /^第\d+步 \/ 共\d+步/;
+  const nightProgress = '1 / 3 步';
   test(`${gameId}: shared narration for host, player and spectator`, async ({
     browser,
   }, testInfo) => {
@@ -79,12 +79,14 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
         ackGate!.waitForHeld(`${gameId}.audio.ack`, AUDIO_ACK_EMIT_MS),
         hostRoom.startGame(),
       ]);
-      // Every other page has the night as a broadcast of the host's begin receipt; its anchor is
-      // the night progress (第N步 / 共M步) both games show.
       for (const page of [...playerPages.slice(1), spectatorPage]) {
-        await expect(page.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(nightProgress, {
-          timeout: BROADCAST_SETTLE_MS,
-        });
+        await expect(page.getByTestId(TESTIDS.audioWaitingMessage)).toHaveText(
+          AUDIO_WAITING_LABEL,
+          { timeout: BROADCAST_SETTLE_MS },
+        );
+        const progress = page.getByTestId(TESTIDS.roomProgressIndicator);
+        if (gameId === 'werewolf') await expect(progress).toHaveCount(0);
+        else await expect(progress).toContainText(nightProgress);
       }
       await test.step('桌面房主与手机玩家、观察者显示同一播报状态', async () => {
         const viewers = [
@@ -102,9 +104,9 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
             roomText?.split(AUDIO_WAITING_LABEL).length,
             'The narration label renders exactly once in the room',
           ).toBe(2);
-          await expect(page.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(
-            nightProgress,
-          );
+          const progress = page.getByTestId(TESTIDS.roomProgressIndicator);
+          if (gameId === 'werewolf') await expect(progress).toHaveCount(0);
+          else await expect(progress).toContainText(nightProgress);
           await testInfo.attach(`${gameId}-${name}`, {
             body: await page.screenshot(),
             contentType: 'image/png',

@@ -6,7 +6,6 @@ import {
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
 
-import { formatDurationOption } from '@/components/GameSettings';
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
@@ -34,7 +33,7 @@ import {
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
-import { createRelayWordSettings } from '@/features/room/model/RoomGameSetting';
+import { createRelaySettings } from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import { buildLobbyHostStartMessage } from '@/features/room/model/RoomPlayerActions';
 import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
@@ -48,18 +47,12 @@ import {
 } from '@/features/room/review/roomReviewActions';
 
 /** Public lobby values; every configurable field besides the card title's player count is shown. */
-export function createStoryRelayRoomSummarySettings(
-  config: StoryRelayState['config'],
-): readonly { readonly label: string; readonly value: string }[] {
-  return [
-    { label: '总棒数', value: `${config.numberOfPlayers} 棒` },
-    ...createRelayWordSettings(config, '自由出题'),
-    { label: '过渡间隔', value: formatDurationOption(config.transitionDurationSeconds) },
-    {
-      label: '每段停留',
-      value: formatDurationOption(config.galleryItemDurationSeconds, '手动翻页'),
-    },
-  ];
+export function createStoryRelayRoomSummarySettings(config: StoryRelayState['config']) {
+  return createRelaySettings(config, {
+    free: '自由出题',
+    transition: '过渡间隔',
+    gallery: '每段停留',
+  });
 }
 
 /** Returns a public occupant identity for shared profile controls. */

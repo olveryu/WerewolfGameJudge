@@ -31,11 +31,6 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
-  rotate: -3deg;
-}
-
-.seat-dot[data-size='ticket'][data-emphasis='none']:nth-child(odd) {
-  rotate: 3deg;
 }
 
 .seat-dot[data-emphasis='leader'],

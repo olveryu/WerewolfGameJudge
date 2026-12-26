@@ -118,7 +118,7 @@ test('first-day sheriff election resolves a tie with public authoritative histor
 
     await fourthElection.voteFor(1);
     await hostElection.expectVoteProgress('1/2 已提交');
-    // 详情中只剩 5 号没投（0-based 座位 4）。
+    // 顶部状态栏只剩 5 号没投（0-based 座位 4）。
     await hostElection.expectPendingSeatVisible(4);
     // Changing the vote is committed (voteFor returns its receipt) and leaves the tally as is.
     await fourthElection.voteFor(0);
@@ -127,9 +127,11 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await thirdElection.openNoteDraft('未提交的投票笔记');
 
     await fifthElection.voteFor(1);
-    await hostElection.expectVoteProgress('2/2 已提交');
+    await Promise.all([
+      hostElection.expectSettleCountdown(/[1-5] 秒后揭晓/),
+      fifthElection.expectSettleCountdown(/[1-5] 秒后揭晓/),
+    ]);
     await hostElection.expectPendingSeatsHidden();
-    await fifthElection.expectSettleCountdown(/[1-5] 秒后揭晓/);
     await hostElection.expectOpenBallotsHidden();
 
     // The result has a separate server-driven display window: observed on the host; every page
@@ -158,9 +160,11 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await thirdElection.voteFor(0);
     await fourthElection.voteFor(0);
     await fifthElection.voteFor(0);
-    await hostElection.expectVoteProgress('3/3 已提交');
+    await Promise.all([
+      hostElection.expectSettleCountdown(/[1-5] 秒后揭晓/),
+      fifthElection.expectSettleCountdown(/[1-5] 秒后揭晓/),
+    ]);
     await hostElection.expectPendingSeatsHidden();
-    await fifthElection.expectSettleCountdown(/[1-5] 秒后揭晓/);
 
     await hostElection.expectAutomaticResult('runoff');
     await Promise.all(elections.map((election) => election.waitForPhase('竞选结束')));

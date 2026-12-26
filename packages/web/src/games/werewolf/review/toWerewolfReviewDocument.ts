@@ -28,7 +28,6 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import forest from '@/assets/game-art/werewolf.webp';
 import sheriffBadge from '@/assets/journal/sheriff.svg';
 import sunset from '@/assets/journal/sunset.webp';
-import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import type {
   ReviewBlock,
   ReviewInline,
@@ -147,29 +146,10 @@ function deathsSentence(
   return inlines;
 }
 
-function spectatorTitle(line: WerewolfNightReview['lines'][number]): string | null {
-  if (line.stepId === 'wolfKill') return '狼人 · 袭击';
-  if (line.kind === 'explanation') return null;
-  switch (line.stepId) {
-    case 'witchAction': {
-      if (line.actionKey === 'antidote') return `${line.subject} · 解药`;
-      if (line.actionKey === 'poison') return `${line.subject} · 毒药`;
-      throw new Error(`[FAIL-FAST] Unknown witch action ${line.actionKey}`);
-    }
-    case 'hunterConfirm':
-      return `${line.subject} · 技能状态`;
-    case 'seerCheck':
-      return `${line.subject} · 查验`;
-    default:
-      return line.subject;
-  }
-}
-
 /** The night as sentences: bottom cards, every engine line in order, then who is out. */
 function nightSteps(
   review: WerewolfNightReview,
   identities: IdentityIndex,
-  isSpectator: boolean,
 ): readonly ReviewTimelineStep[] {
   const sentence = (
     line: readonly TextInline[],
@@ -181,17 +161,6 @@ function nightSteps(
       : [sentence(bottomCardsSentence(review.bottomCards), 'cards')]),
     ...review.lines.map((line): ReviewTimelineStep => {
       const drawing = line.stepId === null ? 'moon' : nightStepArt(line.stepId).drawing;
-      if (isSpectator) {
-        const words =
-          line.kind === 'explanation'
-            ? [plain(`${line.text}。`)]
-            : [
-                plain(`${formatSeat(line.seat)}${line.subject}`),
-                toned(line.phrase, factionTone(line.roleId)),
-                plain(`${line.result ?? ''}。`),
-              ];
-        return { ...sentence(words, drawing), title: spectatorTitle(line) };
-      }
       if (line.kind === 'explanation') {
         if (line.summary !== null) {
           return {
@@ -214,16 +183,15 @@ function nightSteps(
     }),
     {
       ...sentence(deathsSentence(review.deaths, identities), 'seal'),
-      title: isSpectator ? '天亮 · 结算' : '天亮',
-      ...(isSpectator ? {} : { illustration: sunset }),
+      title: '天亮',
+      illustration: sunset,
     },
   ];
 }
 
 /**
  * The public election record as timeline steps. Registration is
- * status-only (no seats, no counts, for anyone); an open vote shows
- * submission counts only, never a ballot.
+ * status-only. Live submission progress belongs to the board, never the report.
  *
  * The engine decides the outcome. For a tied runoff combine the phase
  * note and result, summarising only the already public rounds.
@@ -301,13 +269,6 @@ function sheriffSteps(section: NightReviewSheriffSection): readonly ReviewTimeli
         return [
           { title: '发言顺序', drawing: 'speech', tone: 'neutral', lines: [[plain(row.text)]] },
         ];
-      case 'voteProgress': {
-        const lines: (readonly ReviewInline[])[] = [[plain(row.text)]];
-        if (row.pendingSeats.length > 0) {
-          lines.push([plain(formatPendingSeats('未投票', row.pendingSeats))]);
-        }
-        return [{ title: '投票进度', tone: 'neutral', lines }];
-      }
       case 'round': {
         const lines: (readonly ReviewInline[])[] = row.candidates.map((candidate) => [
           seatInline(candidate.seat, candidate.isWinner ? 'highlight' : 'neutral'),
@@ -380,19 +341,20 @@ function heroBlock(review: WerewolfNightReview, identities: IdentityIndex): Revi
   };
 }
 
-function rosterRows(
-  review: WerewolfNightReview,
-  nameForSeat: (seat: number) => string | null,
-): readonly ReviewRosterRow[] {
+function rosterRows(review: WerewolfNightReview): readonly ReviewRosterRow[] {
   return review.identities.map((entry) => {
     const isOut = !entry.isAlive;
+    const death = review.deaths.find(({ seat }) => seat === entry.seat);
+    if (isOut !== (death !== undefined)) {
+      throw new Error(`[FAIL-FAST] Night report death mismatch for seat ${entry.seat}`);
+    }
     return {
       seat: entry.seat,
       seatTone: isOut ? 'out' : medalTone(entry.roleId),
-      name: nameForSeat(entry.seat),
+      name: null,
       ...(entry.roleId === null ? {} : { portrait: getRolePortrait(entry.roleId) }),
       role: identityRoleText(entry),
-      status: '',
+      status: death ? deathCause(death.reason) : entry.isEmptySeat ? '' : '存活',
       statusTone: isOut ? 'out' : 'muted',
       isOut,
     };
@@ -400,17 +362,15 @@ function rosterRows(
 }
 
 export function toWerewolfReviewDocument(input: {
-  readonly isSpectator?: boolean;
-  readonly nameForSeat: (seat: number) => string | null;
   readonly review: WerewolfNightReview;
   readonly roomCode: string;
   readonly gameSequence: GameState['gameSequence'];
 }): RoomReviewDocument {
-  const { review, roomCode, gameSequence, isSpectator = false } = input;
+  const { review, roomCode, gameSequence } = input;
   const section = (title: string, ordinal: string): ReviewBlock => ({
     kind: 'section',
     title,
-    ...(isSpectator ? {} : { ordinal }),
+    ordinal,
   });
   const identities: IdentityIndex = new Map(review.identities.map((entry) => [entry.seat, entry]));
   const blocks: ReviewBlock[] = [
@@ -418,7 +378,7 @@ export function toWerewolfReviewDocument(input: {
     section(TIMELINE_TITLE, '壹'),
     {
       kind: 'timeline',
-      steps: nightSteps(review, identities, isSpectator),
+      steps: nightSteps(review, identities),
     },
   ];
   if (review.sheriff !== undefined) {
@@ -429,15 +389,14 @@ export function toWerewolfReviewDocument(input: {
   }
   blocks.push({ kind: 'divider' }, section(IDENTITIES_TITLE, review.sheriff ? '叁' : '贰'), {
     kind: 'roster',
-    columns: 2,
-    rows: rosterRows(review, isSpectator ? () => null : input.nameForSeat),
+    columns: 1,
+    rows: rosterRows(review),
   });
   return {
     presentation: 'journal',
     roundKey: `game-${gameSequence}`,
     kicker: KICKER,
     nightReport: {
-      layout: isSpectator ? 'spectator' : 'compact',
       room: `房间 ${roomCode}\u3000/\u3000第 ${gameSequence + 1} 局`,
       table: `狼人杀 · ${review.identities.length} 人`,
     },

@@ -200,6 +200,7 @@ export const TESTIDS = {
   roomConfigurationButton: 'room-configuration-button',
   roomStrategyButton: 'room-strategy-button',
   roomGameSummaryTitle: 'room-game-summary-title',
+  roomGameSummary: 'room-game-summary',
 
   roomScreenRoot: 'room-screen-root',
   roomBackButton: 'room-back-button',
@@ -314,7 +315,6 @@ export const TESTIDS = {
   avalonVoteReject: 'avalon-vote-reject',
   avalonVoteClose: 'avalon-vote-close',
   avalonQuestModal: 'avalon-quest-modal',
-  avalonQuestPendingSeats: 'avalon-quest-pending-seats',
   avalonQuestSuccess: 'avalon-quest-success',
   avalonQuestFail: 'avalon-quest-fail',
   avalonQuestClose: 'avalon-quest-close',
@@ -340,6 +340,7 @@ export const TESTIDS = {
   avalonHistorySummary: 'avalon-history-summary',
   avalonHistoryButton: 'avalon-history-button',
   avalonHistorySummaryPendingSeats: 'avalon-history-summary-pending-seats',
+  pendingSeat: (row: string, seat: number) => `${row}-seat-${seat}`,
   avalonHistoryOverlay: 'avalon-history-overlay',
   avalonHistoryTab: (round: number) => `avalon-history-tab-${round}`,
   avalonHistoryRound: (round: number) => `avalon-history-round-${round}`,

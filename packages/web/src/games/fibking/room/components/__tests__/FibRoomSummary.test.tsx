@@ -7,32 +7,30 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { TESTIDS } from '@/testids';
 
+import { createFibBoardInfoSections } from '../../fibRoomAdapter';
 import { FibRoomSummary } from '../FibRoomSummary';
+
+const lineup = { sections: createFibBoardInfoSections(4), onRolePress: vi.fn() };
 
 describe('FibRoomSummary', () => {
   it('keeps the public board during identity viewing and removes it when play starts', () => {
     const props = {
+      lineup,
       playerCount: 4,
       settings: [],
       preparationStage: null,
       preparationFailureCode: null,
     } as const;
-    const view = render(
-      <FibRoomSummary {...props} phase="viewing">
-        公开角色
-      </FibRoomSummary>,
-    );
+    const view = render(<FibRoomSummary {...props} phase="viewing" />);
     // Collapsed once roles are dealt (docs/room-shell-contract.md); the content stays one tap away.
     const toggle = within(screen.getByTestId(TESTIDS.roomGameSummaryTitle)).getByRole('button');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
-    expect(screen.getByText('公开角色')).toBeVisible();
-    view.rerender(
-      <FibRoomSummary {...props} phase="ongoing">
-        公开角色
-      </FibRoomSummary>,
-    );
-    expect(screen.queryByText('公开角色')).not.toBeInTheDocument();
+    const role = screen.getByRole('button', { name: '瞎掰王×2' });
+    fireEvent.click(role);
+    expect(lineup.onRolePress).toHaveBeenCalledWith('fibber');
+    view.rerender(<FibRoomSummary {...props} phase="ongoing" />);
+    expect(role).not.toBeInTheDocument();
   });
 
   it.each([
@@ -42,6 +40,7 @@ describe('FibRoomSummary', () => {
   ] as const)('shows the authoritative %s preparation stage', (preparationStage, label) => {
     render(
       <FibRoomSummary
+        lineup={lineup}
         phase="preparing"
         playerCount={4}
         settings={[]}
@@ -57,6 +56,7 @@ describe('FibRoomSummary', () => {
   it('shows the inventory-exhausted failure line', () => {
     render(
       <FibRoomSummary
+        lineup={lineup}
         phase="preparationFailed"
         playerCount={4}
         settings={[]}
@@ -73,6 +73,7 @@ describe('FibRoomSummary', () => {
   it('shows no failure line for a plain selection failure (the retry lives on the host console)', () => {
     render(
       <FibRoomSummary
+        lineup={lineup}
         phase="preparationFailed"
         playerCount={4}
         settings={[]}
@@ -88,6 +89,7 @@ describe('FibRoomSummary', () => {
   it('hides preparation status outside the preparing phases', () => {
     const view = render(
       <FibRoomSummary
+        lineup={lineup}
         phase="preparing"
         playerCount={4}
         settings={[]}
@@ -98,6 +100,7 @@ describe('FibRoomSummary', () => {
 
     view.rerender(
       <FibRoomSummary
+        lineup={lineup}
         phase="ongoing"
         playerCount={4}
         settings={[]}

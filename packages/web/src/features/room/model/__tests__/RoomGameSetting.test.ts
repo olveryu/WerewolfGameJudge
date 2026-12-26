@@ -9,6 +9,8 @@ it.each([
   'shows the adult-words setting whether it is on or off (%s)',
   (includesAdultWords, value) => {
     expect(createAdultWordsSettingRow({ includesAdultWords })).toEqual({
+      icon: 'moon',
+      enabled: includesAdultWords,
       label: ADULT_WORDS_FIELD.label,
       value,
     });

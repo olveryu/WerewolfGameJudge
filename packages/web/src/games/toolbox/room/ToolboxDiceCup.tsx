@@ -54,7 +54,7 @@ const CUP_STATUS: Readonly<Record<CupPresentation, string>> = {
   empty: '还没有摇骰',
   shaking: '正在摇骰…',
   closed: '骰盅已摇好，点击骰盅查看',
-  open: '只有你能看到骰子',
+  open: '骰盅已打开',
 };
 
 export interface ToolboxDiceDialogProps {

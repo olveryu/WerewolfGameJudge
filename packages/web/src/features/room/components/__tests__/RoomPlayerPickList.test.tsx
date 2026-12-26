@@ -12,12 +12,12 @@ import {
   type RoomPlayerPickTitleIcon,
 } from '../RoomPlayerPickList';
 
-const players = [1, 2, 3, 4].map((seat) => ({
+const players = [0, 1, 2, 3].map((seat) => ({
   seat,
-  label: `${seat}号`,
+  isSelf: false,
   tag: null,
   isPreselected: false,
-  disabledReason: seat === 3 ? '已离房' : null,
+  disabledReason: seat === 2 ? '已离房' : null,
 }));
 
 function renderPicker(
@@ -58,7 +58,7 @@ describe('RoomPlayerPickList single pick', () => {
     const view = renderPicker({ kind: 'single' });
     expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual([0, -1, -1, -1]);
     view.unmount();
-    renderPicker({ kind: 'single' }, [4]);
+    renderPicker({ kind: 'single' }, [3]);
     expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual([-1, -1, -1, 0]);
   });
 

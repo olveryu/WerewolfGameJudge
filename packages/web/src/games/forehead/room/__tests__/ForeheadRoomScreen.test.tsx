@@ -115,7 +115,7 @@ describe('lobby', () => {
       expect.stringMatching(/A28/),
       expect.stringMatching(/J02/),
     ]);
-    expect(screen.getByText('共 72 张')).toBeInTheDocument();
+    expect(screen.getByText('词库').nextElementSibling).toHaveTextContent('共 72 张');
     expect(screen.getByTestId(TESTIDS.foreheadTestNotice)).toHaveTextContent(
       '测试局，不计战绩和奖励',
     );

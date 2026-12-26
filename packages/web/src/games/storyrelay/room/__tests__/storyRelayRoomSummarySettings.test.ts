@@ -4,7 +4,7 @@ import { createStoryRelayRoomSummarySettings } from '../storyRelayRoomAdapter';
 
 describe('createStoryRelayRoomSummarySettings', () => {
   it('includes every public lobby setting', () => {
-    expect(createStoryRelayRoomSummarySettings(DEFAULT_STORY_RELAY_CONFIG)).toEqual([
+    expect(createStoryRelayRoomSummarySettings(DEFAULT_STORY_RELAY_CONFIG)).toMatchObject([
       { label: '总棒数', value: '6 棒' },
       { label: '题目来源', value: '正常' },
       { label: '成人内容', value: '关' },
@@ -19,7 +19,7 @@ describe('createStoryRelayRoomSummarySettings', () => {
       includesAdultWords: true,
       wordSource: 'free',
     });
-    expect(rows).toContainEqual({ label: '题目来源', value: '自由出题' });
+    expect(rows).toContainEqual({ icon: 'quill', label: '题目来源', value: '自由出题' });
     expect(rows.map(({ label }) => label)).not.toContain('成人内容');
   });
 
@@ -29,6 +29,6 @@ describe('createStoryRelayRoomSummarySettings', () => {
         ...DEFAULT_STORY_RELAY_CONFIG,
         galleryItemDurationSeconds: null,
       }),
-    ).toEqual(expect.arrayContaining([{ label: '每段停留', value: '手动翻页' }]));
+    ).toContainEqual({ icon: 'scroll', label: '每段停留', value: '手动翻页' });
   });
 });

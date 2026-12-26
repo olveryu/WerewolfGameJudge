@@ -56,12 +56,22 @@ export function buildSheriffElectionBoardStatus(
       progress === null
         ? null
         : boardRevealProgress(
-            `已投 ${progress.submittedCount}/${progress.eligibleCount}`,
-            view.canVote ? model.deadlineAt : null,
-            voteDialogOpen,
+            {
+              label: '已投',
+              current: progress.submittedCount,
+              total: progress.eligibleCount,
+              unit: '票',
+            },
+            model.deadlineAt,
+            voteDialogOpen && view.canVote,
           ),
     pendingSeats: isVoting
-      ? { seats: progress.pendingSeats, label: '未投票', testId: TESTIDS.sheriffHudPendingSeats }
+      ? {
+          seats: progress.pendingSeats,
+          kind: 'vote',
+          eligibleCount: progress.eligibleCount,
+          testId: TESTIDS.sheriffHudPendingSeats,
+        }
       : null,
     icon: isVoting ? 'checkbox-outline' : 'time-outline',
     tracks: [],

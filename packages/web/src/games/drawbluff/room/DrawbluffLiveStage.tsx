@@ -319,7 +319,6 @@ function DrawbluffLiveStage({
   const rankingInput = {
     match,
     viewModel: screen.viewModel,
-    effectiveSeat: seat,
     seats: screen.shellModel.seats.source,
   };
   if (match.stage === 'ended') {

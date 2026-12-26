@@ -1,5 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 
+import { formatRankingScore } from '@/features/room/model/rankByScore';
+
 import { RoomRanking, type RoomRankingRoundRow, type RoomRankingRow } from '../RoomRanking';
 
 function finalRow(seat: number, rank: number, total: number, isSelf = false): RoomRankingRow {
@@ -9,7 +11,7 @@ function finalRow(seat: number, rank: number, total: number, isSelf = false): Ro
     displayName: `玩家${seat}`,
     isSelf,
     avatar: { seed: `user-${seat}`, url: null },
-    value: `${total} 分`,
+    value: formatRankingScore(total),
   };
 }
 
@@ -26,6 +28,16 @@ function roundRow(seat: number, rank: number, delta: number, total: number): Roo
 }
 
 describe('RoomRanking', () => {
+  it('uses the supplied unit even when the row also has a score bar', () => {
+    render(
+      <RoomRanking
+        kind="final"
+        title="排名"
+        rows={[{ ...finalRow(0, 1, 1040), points: 1040, value: '1,040 枚罚签' }]}
+      />,
+    );
+    expect(screen.getByText('1,040 枚罚签')).toBeVisible();
+  });
   it('groups final scores, keeps shared places and skips the stroke for zero', () => {
     render(
       <RoomRanking
