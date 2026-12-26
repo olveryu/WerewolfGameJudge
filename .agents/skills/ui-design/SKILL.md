@@ -100,6 +100,7 @@ evidence after changes; leave full quality and functional suites to CI.
 
 ## Verify the result
 
+Apply [scene reuse and test admission](../../../e2e/AGENTS.md#test-admission) first.
 Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) in order. Run affected
 browser journeys, Docker comparisons and diff inspection automatically. Prefer
 [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline

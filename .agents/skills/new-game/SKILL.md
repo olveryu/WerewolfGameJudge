@@ -68,7 +68,7 @@ Check every `GameWordGame` map, supply flags, workflow bindings, generated Env t
 
 ## 4. Verify before delivery
 
-After nonvisual checks, follow [browser verification](../../../packages/web/AGENTS.md#visual-approval) and prefer [Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline scenes. Check `/preview/?catalogue`, mobile layout, private views, actions across viewer switches and reset. Record gaps. Keep real multiplayer, persistence and reconnect tests separate; mobile quality checks do not replace formal screenshot comparisons or separate baseline approval.
+Apply [scene reuse and test admission](../../../e2e/AGENTS.md#test-admission) first. After nonvisual checks, follow [browser verification](../../../packages/web/AGENTS.md#visual-approval) and prefer [Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline scenes. Check mobile layout, private views, actions across viewer switches and reset. Record gaps. Mobile quality checks do not replace formal screenshot comparisons or separate baseline approval.
 
 Use real IDs and paths. Add affected contracts, changed-file lint and format checks. For generator changes also run `corepack pnpm run test scripts/new-game.test.mjs`.
 

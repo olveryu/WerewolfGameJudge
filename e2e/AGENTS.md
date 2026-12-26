@@ -45,6 +45,10 @@ with status 143 on that signal. Check port release after shutdown, not a zero ex
 
 ## Test admission
 
+First check Playground (`/preview/?catalogue`) and the UI Gallery (`/__bench/ui`). A scene is an entry point, not a screenshot requirement. Reuse deterministic data and viewer setups without making Playwright depend on preview internals or vice versa.
+
+Cover shared control states once in the Gallery; exercise layout and interaction in representative Playground consumers. For example, capture a dialog's disabled confirm state once, then check focus, reachability and dismissal in a room. Add a golden only for a distinct visual risk. Keep real multiplayer, authorization, reconnect and persistence journeys.
+
 Name the regression, existing overlap and lowest reliable layer. Justify real browsers, each pixel reference, special dimensions and per-PR frequency separately. Prefer shared representatives over page × size products. Keep permissions, cross-player state, critical WebKit and accessibility blocking. Put extra breakpoints and resource trends in the scheduled and manually runnable mobile sweep; never silently skip missing coverage.
 
 ## Visual preflight
