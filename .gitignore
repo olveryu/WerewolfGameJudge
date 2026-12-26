@@ -1,6 +1,7 @@
 # Test artifacts
 playwright-report/
 test-results/
+.mobile-quality.json
 test-results-visual/
 failure-bundles/
 playwright-report-visual/

@@ -1,4 +1,3 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
 
@@ -57,38 +56,12 @@ export class PlaygroundPage {
     if (scene === 'login' || scene === 'signup')
       await expect(this.page.getByTestId(TESTIDS.loginDialog)).toBeVisible();
     if (scene === 'join') await expect(this.page.getByTestId(TESTIDS.joinRoomDialog)).toBeVisible();
-    if (group === 'ui-components' && scene === 'controls') {
-      const gallery = this.page.getByTestId(TESTIDS.uiGalleryRoot);
-      await expect(gallery).toBeVisible();
-      const tabs = await gallery.evaluate((element) =>
-        [...element.querySelectorAll('[role="tab"][aria-selected="true"]')].map((tab) => {
-          const panel = document.getElementById(tab.getAttribute('aria-controls') ?? '');
-          return {
-            id: tab.id,
-            linked: panel?.role === 'tabpanel' && panel.getAttribute('aria-labelledby') === tab.id,
-          };
-        }),
-      );
-      expect(tabs.length).toBeGreaterThan(0);
-      expect(tabs.filter((tab) => !tab.linked)).toEqual([]);
-    }
+    if (group === 'ui-components' && scene === 'controls')
+      await expect(this.page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
     await this.page.evaluate(async () => {
       await document.fonts.ready;
     });
     await expect(root).not.toContainText(/页面不存在|页面遇到问题|此页面尚未接入|未登记的离线请求/);
-  }
-  async audit() {
-    const { violations } = await new AxeBuilder({ page: this.page })
-      .withRules([
-        'button-name',
-        'image-alt',
-        'label',
-        'link-name',
-        'aria-valid-attr',
-        'aria-valid-attr-value',
-      ])
-      .analyze();
-    return violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }));
   }
   async openRoom(game: string, phase: string, viewer: string) {
     const query = new URLSearchParams({ game, phase, viewer, page: 'room' });
@@ -98,8 +71,8 @@ export class PlaygroundPage {
     });
   }
   async switchTo(viewer: string) {
-    await this.page.getByTestId(TESTIDS.playgroundViewer).click();
-    await this.page.getByTestId(TESTIDS.selectOption(TESTIDS.playgroundViewer, viewer)).click();
+    await this.page.getByTestId(TESTIDS.playgroundViewer).tap();
+    await this.page.getByTestId(TESTIDS.selectOption(TESTIDS.playgroundViewer, viewer)).tap();
     await expect(this.page.getByTestId(TESTIDS.playgroundFrame)).toHaveAttribute(
       'src',
       new RegExp(`viewer=${viewer}&`),

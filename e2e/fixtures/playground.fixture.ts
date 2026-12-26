@@ -46,11 +46,15 @@ export const test = base.extend<{ openScene: OpenScene }, { playground: string }
     },
     { scope: 'worker', timeout: PLAYGROUND_BUILD_MS },
   ],
-  openScene: async ({ context, playground }, use) => {
+  openScene: async ({ context, playground }, use, info) => {
     await use(async (run) => {
       const page = await context.newPage();
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
+      page.on('response', (response) => {
+        if (response.status() >= 400)
+          errors.push(`${response.status()} ${new URL(response.url()).pathname}`);
+      });
       page.on('console', (message) => {
         if (message.type() === 'error') errors.push(message.text());
       });
@@ -64,6 +68,22 @@ export const test = base.extend<{ openScene: OpenScene }, { playground: string }
       try {
         await run(page);
         expect(errors, 'Offline UI errors').toEqual([]);
+      } catch (error) {
+        if (!page.isClosed()) {
+          await info.attach('failed-scene.json', {
+            contentType: 'application/json',
+            body: JSON.stringify({
+              link: page.url().replace(playground, ''),
+              viewport: page.viewportSize(),
+              errors,
+            }),
+          });
+          await info.attach('failed-scene.png', {
+            contentType: 'image/png',
+            body: await page.screenshot(),
+          });
+        }
+        throw error;
       } finally {
         await page.close();
       }
