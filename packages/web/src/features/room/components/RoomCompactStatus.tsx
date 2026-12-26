@@ -88,7 +88,13 @@ export function RoomCompactStatus({
   const header = (
     <>
       {(context !== null || progress !== null) && (
-        <div className="room-compact-status-heading">
+        <div
+          className={
+            inline
+              ? 'room-compact-status-heading'
+              : `room-compact-status-heading ${LEAD_UNIT_CLASS}`
+          }
+        >
           {context !== null && (
             <span className="room-compact-status-context" data-testid={contextTestId}>
               {headingEmblem ? (

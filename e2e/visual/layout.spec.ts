@@ -293,6 +293,34 @@ test.describe(
       ]);
       expect(hintBottom, 'the hint above the edge').toBeLessThanOrEqual(edge.y + 1);
       const skip = zone.getByTestId(TESTIDS.stepInteractionButton('$skip'));
+      await expectEndsUnderWholeUnit(information, 'shadow-scroller');
+      await information.evaluate((node) =>
+        node.scrollTo({ top: node.scrollHeight, behavior: 'instant' }),
+      );
+      await expectClearOfScrollEdge(
+        information,
+        'shadow-scroller',
+        information.getByTestId(TESTIDS.actionMessage),
+        'the scrolled instruction',
+      );
+      await information.evaluate((node) => node.scrollTo({ top: 0, behavior: 'instant' }));
+      await skip.scrollIntoViewIfNeeded();
+      await expect(skip).toBeInViewport({ ratio: 1 });
+      const bounds = await skip.evaluate((key) => {
+        const parent = key.closest('[data-pinned-end-scroller]');
+        const pinned = parent?.querySelector(':scope > .pinned-end-row');
+        if (!parent || !pinned) throw new Error('Missing action scroller or lookup bar');
+        const box = key.getBoundingClientRect();
+        return {
+          height: box.height,
+          top: box.top - parent.getBoundingClientRect().top - parent.clientTop,
+          bottom: pinned.getBoundingClientRect().top - box.bottom,
+        };
+      });
+      expect(bounds.height).toBeGreaterThanOrEqual(56);
+      expect(bounds.top).toBeGreaterThanOrEqual(0);
+      expect(bounds.bottom).toBeGreaterThanOrEqual(0);
+      await skip.tap({ trial: true });
       await expectZoneAfterResize(zone, skip);
       await expectClearOfScrollEdge(zone, 'pinned-row', skip, 'the skip key');
       await page.mouse.move(0, 0);

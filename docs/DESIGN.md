@@ -1651,7 +1651,10 @@ state).
 
 - **Seat rooms (current implementation).** Column rooms dock the action zone below
   the board. Split rooms place information and actions beside it. `useRoomWholeUnitFit`
-  allocates space on resize. These are implementation choices, not required geometry;
+  allocates space on resize. In a short split column, reserve a whole-unit stop tall
+  enough to scroll one complete player action row above the pinned lookup bar.
+  Let the status heading end a scroll stop; keep instructions and records readable
+  by scrolling, without shrinking type, keys or seats. These are implementation choices, not required geometry;
   see [room decisions](#room-decisions) for the acceptance criteria.
 - **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
   the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
