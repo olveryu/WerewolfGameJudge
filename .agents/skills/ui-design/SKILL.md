@@ -79,7 +79,11 @@ Finish implementation before running nonvisual checks. Follow the
 ## Verify the result
 
 Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) in order. At each
-unapproved gate report pending work and stop. For authorized browser acceptance:
+unapproved gate report pending work and stop. For authorized browser acceptance prefer
+[UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline
+scenes. Record catalogue links, viewer switches and missing cases. Mobile checks and local
+interactions cannot prove server commits, persistence or reconnect, replace formal Docker
+comparisons or authorize baseline updates.
 
 1. Match the expected state before comparing images. A spectator and an authorized player are not
    interchangeable even if the dialogs look alike. Recapture mismatched states rather than

@@ -223,7 +223,7 @@ test('extractPathCandidates resolves references/... against the skill root only'
   );
 });
 
-test('dead references/... path in a skill is a warning only', async (t) => {
+test('plain prose about a missing skill reference remains a warning', async (t) => {
   const root = await makeTree(t, {
     ...passingFiles(),
     '.agents/skills/example-skill/SKILL.md': skillBody(
@@ -261,7 +261,7 @@ test('references/... in a reference file resolves against the skill root, not it
   assert.equal(runCli(root).status, 0);
 });
 
-test('dead .agents/... path is a warning only; an existing .agents/... path is not warned', async (t) => {
+test('ambiguous .agents/... prose is a warning only; an existing path is not warned', async (t) => {
   const root = await makeTree(t, {
     ...passingFiles(),
     'AGENTS.md':
@@ -294,7 +294,7 @@ test('dead-reference warnings and duplicate headings together never change the e
   assert.equal(runCli(root).status, 0);
 });
 
-test('dead-path mention is a warning only and does not fail validation', async (t) => {
+test('dead-path prose is a warning only and does not fail validation', async (t) => {
   const withDeadPath = skillBody('example-skill', '\nSee src/does/not/exist.ts for detail.\n');
   const root = await makeTree(t, {
     ...passingFiles(),
@@ -305,6 +305,73 @@ test('dead-path mention is a warning only and does not fail validation', async (
   assert.equal(result.warnings.length, 1);
   assert.equal(result.warnings[0].check, 'dead-reference');
   assert.ok(result.warnings[0].message.includes('src/does/not/exist.ts'));
+  assert.equal(runCli(root).status, 0);
+});
+
+test('maintained files reject explicit stale paths but resolve skill scripts and generated output', async (t) => {
+  const root = await makeTree(t, {
+    ...passingFiles(),
+    '.agents/skills/example/SKILL.md': skillBody(
+      'example',
+      [
+        '`packages/web/src/test-utils/portedGames.ts`',
+        '[missing](references/absent.md)',
+        '```sh',
+        'bash scripts/gone.sh',
+        '```',
+        '`packages/web/dist` and `packages/web/src/<id>/page.ts`',
+        '`.agents/skills/example/scripts/check-e2e.sh`',
+      ].join('\n'),
+    ),
+    '.agents/skills/example/references/usage.md':
+      '`scripts/check-e2e.sh` and `node scripts/root.mjs`',
+    '.agents/skills/example/scripts/check-e2e.sh': '',
+    'scripts/root.mjs': '',
+  });
+  const { failures, warnings } = validate(root);
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(
+    failures.map((failure) => failure.message),
+    [
+      'mentioned path does not exist: packages/web/src/test-utils/portedGames.ts',
+      'mentioned path does not exist: .agents/skills/example/references/absent.md',
+      'mentioned path does not exist: scripts/gone.sh',
+    ],
+  );
+  assert.equal(runCli(root).status, 1);
+});
+
+test('checks literal root and filtered run commands against their own manifests', async (t) => {
+  const root = await makeTree(t, {
+    'package.json': JSON.stringify({ scripts: { test: 'vitest' } }),
+    'packages/web/package.json': JSON.stringify({
+      name: '@game-judge/web',
+      scripts: { dev: 'vite' },
+    }),
+    'AGENTS.md': [
+      '`corepack pnpm run test` and `pnpm --filter @game-judge/web run dev`',
+      '`pnpm exec eslint` or `pnpm --filter <package> run test`',
+      '```sh',
+      'pnpm run dev && pnpm --filter @game-judge/web run test',
+      '```',
+    ].join('\n'),
+  });
+  assert.deepEqual(
+    validate(root).failures.map((failure) => failure.message),
+    ['unknown script: root dev', 'unknown script: @game-judge/web test'],
+  );
+});
+
+test('archive and vendor references stay visible without affecting maintained warnings or exit', async (t) => {
+  const root = await makeTree(t, {
+    ...passingFiles(),
+    'docs/archive/old.md': '`scripts/old.sh`',
+    '.agents/skills/modern-web-guidance/references/sample.md': '`src/example.ts`',
+  });
+  const { reports, warnings } = validate(root);
+  assert.deepEqual(warnings, []);
+  assert.equal(reports.archive.findings.length, 1);
+  assert.equal(reports.vendor.findings.length, 1);
   assert.equal(runCli(root).status, 0);
 });
 

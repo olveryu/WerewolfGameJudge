@@ -612,20 +612,18 @@ The root `package.json` defines the release version. Run the release script from
 
 ```bash
 pnpm run release            # patch
-pnpm run release -- minor   # minor
-pnpm run release -- major   # major
+pnpm run release minor      # minor
+pnpm run release major      # major
 ```
 
 `scripts/release.sh`:
 
-1. Refuses unsupported bump types and asks before including unrelated changes.
-2. Bumps the root `package.json` version with `pnpm version`.
-3. Requires a matching entry in `packages/web/src/config/announcements.ts`.
-4. Updates `CHANGELOG.md` from commits since the previous tag.
-5. Creates commit `release: v<version>` and tag `v<version>`.
-6. Pushes the commit and tags, which triggers CI and the GitHub Release workflow.
+1. Requires clean full history on the approved branch, matching previous version tag, confirmed nonempty announcement in `packages/web/src/config/announcements.ts` and no existing target tag locally or on origin.
+2. Bumps `package.json`, generates `CHANGELOG.md` from the previous release and stages only those two files.
+3. Runs local `pnpm run test:all` on the candidate without exceptions. Checks the tested tree before and after committing `release: v<version>`.
+4. Tags the verified commit, atomically pushes only the branch and that tag, then checks both remote refs. CI and the GitHub Release workflow are separate.
 
-Do not bypass Git hooks with `--no-verify`.
+Keep hooks enabled. On error stop and follow [release recovery](../.agents/skills/minor-release/references/release-script.md); inspect local and remote state before any approved retry, without another bump.
 
 ## Local Verification
 
