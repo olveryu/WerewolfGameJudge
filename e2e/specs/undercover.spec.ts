@@ -170,8 +170,8 @@ for (const viewport of [
       }
       await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色', BROADCAST_SETTLE_MS);
       // Seated players see the current lobby status above the seats.
-      await expect(joinerPages[0]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
-        '座位已满，等待房主分配角色',
+      await expect(joinerPages[0]!.getByTestId(TESTIDS.roomBoardStatus)).toContainText(
+        /座位已满.*等待房主分配角色/s,
         { timeout: BROADCAST_SETTLE_MS },
       );
 
@@ -327,8 +327,8 @@ for (const viewport of [
       const restarted = await hostRoom.returnToLobby();
       // The review belongs to the concluded round: it is gone after reset. The joiner's lobby
       // status is the positive sync point before the absence check.
-      await expect(reviewPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
-        '座位已满，等待房主分配角色',
+      await expect(reviewPage.getByTestId(TESTIDS.roomBoardStatus)).toContainText(
+        /座位已满.*等待房主分配角色/s,
         { timeout: BROADCAST_SETTLE_MS },
       );
       await new RoomPage(reviewPage).expectRoomActionAbsent(TESTIDS.roomReviewOpenButton);

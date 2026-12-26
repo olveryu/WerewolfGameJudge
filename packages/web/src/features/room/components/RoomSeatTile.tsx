@@ -234,41 +234,43 @@ function RoomSeatTileComponent({
           )}
         </div>
       </div>
-      {player !== null && (
-        <div className="seat-labels">
-          <div
-            className="seat-name-row"
-            data-anonymous={player.isAnonymous}
-            data-testid={TESTIDS.seatNameRow(seat)}
-          >
-            {isBot && <InkIcon name="bot" className="seat-bot-icon" />}
-            <span className="seat-name">
-              <NameStyleText styleId={player.nameStyle}>{player.displayName}</NameStyleText>
-            </span>
-          </div>
-          <SeatMarkers model={model} />
-          {statusBadge !== null && (
-            <span
-              className="seat-status-badge"
-              data-tone={statusBadge.tone}
-              data-testid={TESTIDS.seatStatusBadge(seat)}
+      <div className="seat-labels">
+        {player !== null && (
+          <>
+            <div
+              className="seat-name-row"
+              data-anonymous={player.isAnonymous}
+              data-testid={TESTIDS.seatNameRow(seat)}
             >
-              {statusBadge.label}
-            </span>
-          )}
-          {indicators !== null && <SeatProgress seat={seat} indicators={indicators} />}
-          {model.secondaryLabel !== null && (
-            <div className="seat-secondary-label" data-testid={TESTIDS.seatSecondaryLabel(seat)}>
-              {model.secondaryLabel}
+              {isBot && <InkIcon name="bot" className="seat-bot-icon" />}
+              <span className="seat-name">
+                <NameStyleText styleId={player.nameStyle}>{player.displayName}</NameStyleText>
+              </span>
             </div>
-          )}
-          {unavailableReason !== undefined && (
-            <span hidden id={unavailableReasonId} data-testid={TESTIDS.seatSelectionReason(seat)}>
-              {unavailableReason}
-            </span>
-          )}
-        </div>
-      )}
+            <SeatMarkers model={model} />
+            {statusBadge !== null && (
+              <span
+                className="seat-status-badge"
+                data-tone={statusBadge.tone}
+                data-testid={TESTIDS.seatStatusBadge(seat)}
+              >
+                {statusBadge.label}
+              </span>
+            )}
+            {indicators !== null && <SeatProgress seat={seat} indicators={indicators} />}
+            {model.secondaryLabel !== null && (
+              <div className="seat-secondary-label" data-testid={TESTIDS.seatSecondaryLabel(seat)}>
+                {model.secondaryLabel}
+              </div>
+            )}
+            {unavailableReason !== undefined && (
+              <span hidden id={unavailableReasonId} data-testid={TESTIDS.seatSelectionReason(seat)}>
+                {unavailableReason}
+              </span>
+            )}
+          </>
+        )}
+      </div>
       {residents !== null && (
         <RoomSceneLayerBoundary part={`seat ${seat + 1}`} onFailure={onSceneFailure}>
           <Suspense fallback={null}>

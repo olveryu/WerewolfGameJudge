@@ -83,6 +83,7 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
     illustrated: true,
     progressArt: HAND_IN_ART[stage],
     settlementSeconds: input.remainingSeconds,
+    settlementVerb: stage === 'voting' ? '揭晓' : '结算',
     title: ROSTER_TITLE,
     sections: {
       kind: 'progress',

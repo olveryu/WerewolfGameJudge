@@ -25,9 +25,10 @@ export class FibRoomPage extends RoomPage {
   }
 
   async expectPlayerCountHeading(playerCount: number): Promise<void> {
-    await expect(this.page.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveText(
-      `瞎掰王（${playerCount}人）`,
+    await expect(this.page.getByTestId(TESTIDS.roomBoardStatus)).toContainText(
+      `待开局 · ${playerCount} 人`,
     );
+    await expect(this.page.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveText('本局板子');
   }
 
   async expectShareRoomCode(roomCode: string): Promise<void> {

@@ -1,88 +1,51 @@
-/*
- * In the column room a tile is at most
- * --size-seat-tile-max wide, so a short window's tiles do not grow past what it shows, and the
- * spare width goes between the tiles, keeping the first and last against the board's edges.
- */
+/* One portrait track and one intrinsic label track per row. Only portraits
+   yield to a short board; extra height never pulls the rows apart. */
 .seat-grid {
   --seat-columns: initial;
+  --seat-gutter: calc(var(--space-small) + var(--space-micro));
 
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--seat-columns), minmax(0, var(--size-seat-tile-max)));
+  grid-template-columns: repeat(var(--seat-columns), minmax(0, var(--seat-cap, 1fr)));
+  /* An auto label track can shrink to the reserved minimum even when the
+     nickname wraps. Size it at the full content height before sharing space. */
+  grid-auto-rows: minmax(
+      var(--size-button-lg),
+      min(
+        var(--seat-cap, 100cqi),
+        calc((100cqi + var(--seat-gutter)) / var(--seat-columns) - var(--seat-gutter))
+      )
+    )
+    max-content;
+  align-content: start;
   justify-content: space-between;
-  gap: var(--space-seat-grid);
-  padding-top: var(--space-tight);
+  column-gap: var(--seat-gutter);
+  /* Let the flex item shrink. The tracks, not the grid's intrinsic height,
+     set the floor; excess rows remain visible to the outer scroller. */
+  min-block-size: 0;
 }
 
 .seat-grid[data-fit='column'] {
-  column-gap: calc(var(--space-small) + var(--space-micro));
-  row-gap: var(--space-large);
+  --seat-cap: var(--size-seat-tile-max);
 }
 
-.room-board-information:has(.room-game-summary) + .room-board-seats .seat-grid[data-fit='column'] {
-  row-gap: calc(var(--space-tight) + var(--space-micro));
-  padding-block-start: 0;
-}
-
-/* Each row measures its own labels. Only the portrait spaces share the remaining height. */
 .seat-grid[data-fit='pane'] {
-  flex: 1 0 auto;
-  grid-template-columns: repeat(var(--seat-columns), minmax(0, 1fr));
-  grid-auto-rows: minmax(var(--size-button-lg), 1fr) auto;
+  --seat-gutter: var(--space-seat-grid);
 }
 
-[data-fit-seats] .seat-grid[data-fit='column'] {
-  flex: 1 0 auto;
-  grid-auto-rows: minmax(var(--size-button-lg), 1fr) auto;
-  row-gap: var(--space-tight);
-  padding-block-start: 0;
-  align-content: start;
-}
-
-:is(.seat-grid[data-fit='pane'], [data-fit-seats] .seat-grid) .seat-tile {
+.seat-tile {
+  position: relative;
   display: grid;
+  min-width: 0;
   grid-row: span 2;
   grid-template-rows: subgrid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-  row-gap: 0;
 }
 
 .seat-art-space {
   display: grid;
   place-items: end center;
   width: 100%;
-}
-
-.room-shell [data-fit-seats|='compact'] > .room-board-seats {
-  flex: 1 1 0;
-  min-block-size: 0;
-}
-
-.room-shell [data-fit-seats|='compact'] .seat-grid[data-fit='column'] {
-  flex: 0 1 auto;
-  min-block-size: 0;
-  align-content: start;
-  row-gap: calc(var(--space-tight) + var(--space-micro));
-}
-
-.room-shell [data-fit-seats|='compact'] .seat-art-space {
-  aspect-ratio: 1;
-  min-block-size: 0;
-  max-block-size: 100%;
-}
-
-/* Reserve one name line from the board width. The subgrid measures each row's
-   actual labels before distributing the remaining height to portraits. */
-[data-fit-seats='compact-with-labels']
-  .seat-grid[data-fit='column']:has(.seat-secondary-label):not(:has(.seat-status-badge)) {
-  row-gap: var(--space-small);
-  max-block-size: calc(
-    100cqi - 2 * var(--space-medium) - var(--font-secondary) * var(--line-secondary)
-  );
-}
-
-:is(.seat-grid[data-fit='pane'], [data-fit-seats] .seat-grid) .seat-art-space {
   container-type: size;
 }
 
@@ -90,10 +53,6 @@
   position: relative;
   display: flex;
   justify-content: center;
-  width: 100%;
-}
-
-:is(.seat-grid[data-fit='pane'], [data-fit-seats] .seat-grid) .seat-face {
   width: min(100%, 100cqb);
 }
 
@@ -109,6 +68,7 @@
 
 .seat-pagination {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   min-height: var(--size-button-md);
@@ -128,14 +88,6 @@
 }
 
 /* Tile */
-
-.seat-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-}
 
 /*
  * A seat is concentric with its avatar. `--seat-avatar-offset` is how far inside the button's
@@ -371,6 +323,11 @@
   pointer-events: none;
 }
 
+.room-shell[data-identity-board] .seat-ready-badge {
+  background: var(--color-seal);
+  border-radius: var(--radius-round);
+}
+
 .seat-ready-badge {
   position: absolute;
   bottom: calc(-1 * var(--space-tight));
@@ -429,6 +386,7 @@
   background-image: var(--surface-card-texture);
   color: var(--color-text-inverse);
   font-size: var(--font-caption);
+  line-height: var(--line-caption);
   font-weight: var(--weight-bold);
 }
 
@@ -534,11 +492,19 @@
 }
 
 .seat-labels {
+  /* Reserve a name and one status line, including for currently vacant seats.
+     Long names and simultaneous statuses may wrap beyond this minimum. */
+  min-block-size: calc(
+    var(--font-secondary) * var(--line-secondary) + var(--font-caption) * var(--line-caption) + 3 *
+      var(--space-micro)
+  );
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: start;
   align-items: center;
   gap: var(--space-micro);
-  margin-top: var(--space-tight);
+  margin-block: var(--space-tight) var(--space-small);
   width: 100%;
   overflow-wrap: anywhere;
   text-align: center;
@@ -547,6 +513,7 @@
 .seat-name-row {
   font-family: var(--font-family-system);
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: var(--space-micro);
@@ -576,7 +543,7 @@
   align-items: center;
   justify-content: center;
   column-gap: var(--space-micro);
-  width: calc(100% - var(--space-tight));
+  max-width: 100%;
   font-size: var(--font-caption-small);
   line-height: var(--line-caption-small);
 }

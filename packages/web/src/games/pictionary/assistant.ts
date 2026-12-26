@@ -12,7 +12,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const pictionaryAssistant = createRulesAssistant<PictionaryState>({
   title: '画画接龙助手',
-  greeting: '可以问我出题、换棒和回放',
   phaseLabel: (state) =>
     PICTIONARY_ASSISTANT_PHASES[
       state.phase === 'answering'

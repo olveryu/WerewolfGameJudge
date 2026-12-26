@@ -400,7 +400,9 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const { session, push } = createMutableSession(game.viewingState, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 
-    expect(view.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('阿瓦隆');
+    expect(view.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('本局板子');
+    expect(view.getByRole('group', { name: '阿瓦隆（5人）' })).toBeVisible();
+    expect(view.getByTestId(TESTIDS.roomBoardStatus)).toHaveTextContent('已发牌 · 5 人');
     // Collapsed once roles are dealt (docs/room-shell-contract.md).
     expect(
       within(view.getByTestId(TESTIDS.roomGameSummaryTitle)).getByRole('button'),
@@ -756,6 +758,46 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     });
     expect(getByTestId('avalon-vote-result-panel')).toBeVisible();
     expect(queryByTestId('avalon-vote-result-close')).toBeNull();
+  });
+
+  it('keeps the last ballot deadline across a changed vote and closing the dialog', async () => {
+    const game = drivenGame(5, []);
+    const { session, push } = createMutableSession(game.state, 'host');
+    const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
+    const seats = [0, 1];
+    game.actAs(game.state.leaderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.team.preselect',
+      seats,
+    });
+    game.actAs(game.state.leaderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.team.propose',
+      seats,
+    });
+    await pushState(push, game.state);
+    for (let seat = 0; seat < 5; seat++)
+      game.actAs(seat, {
+        actionId: avalonActionId(game.state),
+        type: 'avalon.team.vote',
+        vote: 'approve',
+      });
+    await pushState(push, game.state);
+    const modal = view.getByTestId(TESTIDS.avalonVoteModal);
+    expect(within(modal).getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+    expect(view.queryByText('已投 5/5')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    game.actAs(0, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.team.vote',
+      vote: 'reject',
+    });
+    await pushState(push, game.state);
+    expect(within(modal).getByRole('timer')).toHaveTextContent('3 秒后揭晓');
+    fireEvent.click(view.getByTestId(TESTIDS.avalonVoteClose));
+    await runExitFrames();
+    expect(view.getByRole('timer')).toHaveTextContent('3 秒后揭晓');
+    expect(view.queryByText('已投 5/5')).toBeNull();
   });
 
   it('replaces an open voting dialog with the result without closing the new dialog', async () => {

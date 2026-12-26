@@ -536,7 +536,7 @@ export function useWerewolfRoomState(
     guideMessage: buildWerewolfGuideMessage({
       isHost,
       roomStatus: status,
-      mySeat,
+      mySeat: effectiveSeat,
       viewModel,
       viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
     }),
@@ -639,7 +639,7 @@ export function useWerewolfRoomState(
       overlay: review.overlay,
       isGrantVisible: modals.isGrantVisible,
       grantSeats: viewModel.seats
-        .filter((seat) => seat.seat !== effectiveSeat)
+        .filter((seat) => seat.seat !== mySeat)
         .map((seat) => {
           const occupant = state.roster[seat.seat];
           if (occupant == null)

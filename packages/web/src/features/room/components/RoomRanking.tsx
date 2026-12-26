@@ -11,6 +11,7 @@ import { InkWash } from '@/components/InkWash';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { TESTIDS } from '@/testids';
 
+import { formatRankingNumber } from '../model/rankByScore';
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
 import { RankingHeading } from './RankingHeading';
 
@@ -97,7 +98,10 @@ function assertRankingContract(props: RoomRankingProps): void {
   } else {
     for (const row of props.rows) {
       if (row.delta < 0 || row.total < row.delta) {
-        fail(props.kind, `seat ${row.seat} delta ${row.delta} total ${row.total}`);
+        fail(
+          props.kind,
+          `seat ${row.seat} delta ${row.delta} total ${formatRankingNumber(row.total)}`,
+        );
       }
     }
   }
@@ -113,11 +117,11 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
         numbers: (
           <span className="room-ranking-scores">
             <span className="room-ranking-delta" data-zero={row.delta === 0 || undefined}>
-              <span className="visually-hidden">{deltaName}</span>+{row.delta}
+              <span className="visually-hidden">{deltaName}</span>+{formatRankingNumber(row.delta)}
             </span>
             <span className="room-ranking-total">
               <span className="visually-hidden">{totalName}</span>
-              {row.total}
+              {formatRankingNumber(row.total)}
             </span>
           </span>
         ),
@@ -132,13 +136,7 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
           top !== undefined && top > 0 && row.points !== undefined && row.points > 0
             ? row.points / top
             : undefined,
-        numbers: (
-          <span className="room-ranking-value">
-            {props.kind === 'final' && row.points !== undefined
-              ? `${row.points.toLocaleString('zh-CN')} 分`
-              : row.value}
-          </span>
-        ),
+        numbers: <span className="room-ranking-value">{row.value}</span>,
       }));
     }
   }
@@ -272,8 +270,7 @@ export function RoomRanking(props: RoomRankingProps) {
                       {row.tag}
                     </Badge>
                   )}
-                  {row.isSelf && props.kind === 'final' && <span className="ink-circle">你</span>}
-                  {row.isSelf && props.kind !== 'final' && (
+                  {row.isSelf && (
                     <Badge tone="self" size="xs">
                       你
                     </Badge>

@@ -15,7 +15,7 @@ import type {
   RoomTrack,
 } from '@/features/room/model/RoomBoardStatus';
 
-import { formatPendingSeats, PendingSeatsRow } from './PendingSeatsRow';
+import { PendingSeatsRow } from './PendingSeatsRow';
 import { RoomTracks } from './RoomTracks';
 import { StageSettleCountdown } from './StageSettleCountdown';
 
@@ -27,7 +27,6 @@ import { StageSettleCountdown } from './StageSettleCountdown';
  * progress. Callers never choose which element carries it.
  */
 export function RoomCompactStatus({
-  seatDots = false,
   paper,
   context,
   contextHeading,
@@ -36,7 +35,6 @@ export function RoomCompactStatus({
   stepDeadlineAt = null,
   progress,
   pendingSeats,
-  pendingLabel = '未投票',
   icon,
   notices,
   tracks,
@@ -45,19 +43,16 @@ export function RoomCompactStatus({
   testId,
   statusTestId,
   contextTestId,
-  pendingTestId,
   footnoteTestId,
 }: {
   readonly paper?: RoomBoardStatusModel['paper'];
-  readonly seatDots?: boolean;
   readonly context: string | null;
   readonly contextHeading?: string;
   readonly headingEmblem?: string;
   readonly message: string | null;
   readonly stepDeadlineAt?: number | null;
   readonly progress: RoomBoardStatusModel['progress'];
-  readonly pendingSeats: readonly number[] | null;
-  readonly pendingLabel?: string;
+  readonly pendingSeats: RoomBoardStatusModel['pendingSeats'];
   readonly icon: IoniconName | null;
   readonly notices: readonly RoomStatusNotice[];
   readonly tracks: readonly RoomTrack[];
@@ -66,10 +61,10 @@ export function RoomCompactStatus({
   readonly testId?: string;
   readonly statusTestId: string;
   readonly contextTestId?: string;
-  readonly pendingTestId?: string;
   readonly footnoteTestId?: string;
 }) {
-  const pending = pendingSeats === null ? '' : formatPendingSeats(pendingLabel, pendingSeats);
+  const pending =
+    pendingSeats && pendingSeats.seats.length > 0 ? <PendingSeatsRow {...pendingSeats} /> : null;
   const hasMessage = (message !== null && message.length > 0) || stepDeadlineAt !== null;
   const brief = paper?.kind === 'brief';
   const annotateTrack = brief && tracks.some((track) => track.layout === 'cells');
@@ -135,26 +130,10 @@ export function RoomCompactStatus({
         <div className="room-compact-status-detail">
           {paper.hint}
           {tally}
-          {pending && (
-            <span data-testid={pendingTestId}>
-              <WholeTermsText text={paper.allPending ?? pending} />
-            </span>
-          )}
+          {pending}
         </div>
       )}
-      {!brief && seatDots && pendingSeats && (
-        <PendingSeatsRow
-          label={pendingLabel}
-          seats={pendingSeats}
-          size={headingEmblem ? 'ticket' : 'sm'}
-          testId={pendingTestId}
-        />
-      )}
-      {!brief && !seatDots && pending.length > 0 && (
-        <p className={`room-compact-status-message ${LEAD_UNIT_CLASS}`} data-testid={pendingTestId}>
-          <WholeTermsText text={pending} />
-        </p>
-      )}
+      {!brief && pending}
     </>
   );
   return (

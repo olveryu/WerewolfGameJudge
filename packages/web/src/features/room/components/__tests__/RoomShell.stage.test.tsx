@@ -266,7 +266,7 @@ describe('RoomShell stage content', () => {
       context: '白天 · 警长竞选',
       message: '等待投票',
       progress: '已投 1/2',
-      pendingSeats: { seats: [1], label: '未投票' },
+      pendingSeats: { seats: [1], kind: 'vote', eligibleCount: 2 },
       icon: null,
       tracks: [
         {
@@ -435,7 +435,7 @@ describe('RoomShell stage content', () => {
         )}
         content={{
           kind: 'seats',
-          lobbyIllustration: '/wolf.png',
+          identityBoard: { landscape: '/wolf.png', progress: null },
           contextHeader: null,
           beforeSeatBoard: <p>本局板子</p>,
         }}
@@ -452,6 +452,39 @@ describe('RoomShell stage content', () => {
     const status = screen.getByTestId(TESTIDS.roomBoardStatus);
     expect(status).toHaveTextContent('待开局 · 2 人 · 座位已满');
     expect(status.querySelector('img[src="/wolf.png"]')).toBeInTheDocument();
+  });
+
+  it('shows the public viewing checkpoint independently of private actions and hides it during narration', () => {
+    const room = (viewedCount: number, isAudioPlaying = false) => (
+      <TestRoomShell
+        model={createRoomShellModel(
+          shellInput({
+            viewer: viewerFor('spectator'),
+            isAudioPlaying,
+            playerActions: { ...EMPTY_STACK, message: '等待玩家查看身份' },
+          }),
+        )}
+        phaseLabel="已发牌"
+        content={{
+          kind: 'seats',
+          identityBoard: { landscape: '/scene.webp', progress: { viewedCount, totalSeats: 2 } },
+          contextHeader: null,
+          beforeSeatBoard: <p>本局板子</p>,
+        }}
+        leadingExtraActions={null}
+        gameOverlays={null}
+      />
+    );
+    const view = render(room(0));
+    const status = screen.getByTestId(TESTIDS.roomBoardStatus);
+    expect(status).toHaveTextContent('已发牌 · 2 人');
+    expect(status).not.toHaveTextContent('已查看');
+    view.rerender(room(1));
+    expect(status).toHaveTextContent('已查看 1/2 · 等待玩家查看身份');
+    expect(screen.queryByTestId(TESTIDS.roomViewIdentityButton)).toBeNull();
+    view.rerender(room(1, true));
+    expect(status).not.toHaveTextContent('已查看');
+    expect(within(status).getByTestId(TESTIDS.audioWaitingMessage)).toBeVisible();
   });
 
   it('updates the lobby status for empty seats, the host and other players', () => {
@@ -488,27 +521,26 @@ describe('RoomShell stage content', () => {
       />
     );
     const view = render(makeRoom(1, true));
-    expect(screen.getByText('待开局')).toBeVisible();
+    expect(screen.getByText('待开局 · 2 人')).toBeVisible();
     expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待玩家入座');
     expect(screen.getByText('还差 1 人')).toBeVisible();
     const statusCard = screen.getByTestId(TESTIDS.actionMessage).closest('.room-compact-status');
-    expect(statusCard).toContainElement(screen.getByText('待开局'));
+    expect(statusCard).toContainElement(screen.getByText('待开局 · 2 人'));
     expect(statusCard).toContainElement(screen.getByText('还差 1 人'));
     expect(statusCard).not.toContainElement(screen.getByText('角色配置'));
     expect(screen.getByText('角色配置').closest('.room-board-information')).toContainElement(
       screen.getByTestId(TESTIDS.actionMessage),
     );
     view.rerender(makeRoom(2, true));
-    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('座位已满，可以分配角色');
+    expect(screen.getByTestId(TESTIDS.roomBoardStatus)).toHaveTextContent(
+      '待开局 · 2 人 · 座位已满',
+    );
+    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('可以分配角色');
     expect(screen.queryByText('还差 1 人')).toBeNull();
     view.rerender(makeRoom(2, false));
-    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent(
-      '座位已满，等待房主分配角色',
-    );
+    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
     view.rerender(makeRoom(2, true, false));
-    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent(
-      '座位已满，等待房主分配角色',
-    );
+    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
   });
 
   it('stands the guide and the strategy in the lookup bar before the round deals, the configuration after', async () => {

@@ -24,7 +24,6 @@ function buildContext(state: SecrethitlerView, userId: string): SecrethitlerAssi
 export const secrethitlerAssistant: GameAssistant<SecrethitlerView, SecrethitlerAssistantContext> =
   {
     title: '秘密希特勒助手',
-    greeting: '可以问我规则、法案和身份推理的思路等',
     phaseLabel: (state) => SECRETHITLER_PHASE_LABELS[state.phase.kind],
     isSeated: (state, userId) => state.userId === userId && state.model.mySeat !== null,
     buildContext,

@@ -11,7 +11,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const decryptoAssistant = createRulesAssistant<DecryptoView>({
   title: '解码战助手',
-  greeting: '可以问我线索限制、解码和拦截',
   phaseLabel: (state) =>
     DECRYPTO_ASSISTANT_PHASES[
       state.phase.kind === 'playing' ? state.phase.game.step : state.phase.kind

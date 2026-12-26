@@ -18,8 +18,6 @@ import shield from '@/assets/journal/shield.webp';
 import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
-import { WholeTermsText } from '@/components/WholeTermsText';
-import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
 import type { ReviewParticipant, ReviewTransfer } from '@/features/room/review/types';
 import { TESTIDS } from '@/testids';
@@ -77,7 +75,7 @@ function AvalonQuestBanner({
   } else if (record.questProgress !== null) {
     illustration = shield;
     title = `${questLabel} · 任务执行中`;
-    subtitle = `已出牌 ${record.questProgress.playedCount}/${record.questProgress.teamSize}`;
+    subtitle = '只公开总数，不公开出牌人';
   }
 
   return (
@@ -98,13 +96,6 @@ function AvalonQuestBanner({
           </strong>
         )}
         <p className="avalon-round-banner-subtitle">{subtitle}</p>
-        {record.questProgress !== null && record.questProgress.pendingSeats.length > 0 && (
-          <p className="avalon-round-banner-subtitle">
-            <WholeTermsText
-              text={formatPendingSeats('未出牌', record.questProgress.pendingSeats)}
-            />
-          </p>
-        )}
       </div>
     </div>
   );
@@ -156,18 +147,8 @@ export function AvalonRecordRound({
             >
               <p className="avalon-current-proposal-header">
                 <InkIcon name="time" className="avalon-current-proposal-icon" />
-                <span>
-                  第{record.proposals.length + 1}次提案 · 进行中（已投 {currentProposal.castCount}/
-                  {currentProposal.totalCount}）
-                </span>
+                <span>第{record.proposals.length + 1}次提案 · 进行中</span>
               </p>
-              {currentProposal.pendingSeats.length > 0 && (
-                <p className="avalon-current-proposal-line">
-                  <WholeTermsText
-                    text={formatPendingSeats('未投票', currentProposal.pendingSeats)}
-                  />
-                </p>
-              )}
               {currentProposal.myBallot !== null && (
                 <p className="avalon-current-proposal-line">
                   你投了：{ballotLabel(currentProposal.myBallot)}

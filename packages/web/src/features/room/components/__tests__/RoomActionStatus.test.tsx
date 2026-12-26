@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
@@ -46,7 +46,7 @@ const GAME_STATUS: RoomBoardStatusModel = {
   context: '任务二 · 投票中',
   message: null,
   progress: '已投 1/5',
-  pendingSeats: { seats: [1, 2], label: '未投票', testId: 'pending' },
+  pendingSeats: { seats: [1, 2], kind: 'vote', eligibleCount: 5, testId: 'pending' },
   icon: null,
   tracks: [
     {
@@ -71,6 +71,23 @@ const GAME_STATUS: RoomBoardStatusModel = {
   testId: 'game-status',
   footnoteTestId: 'footnote',
 };
+
+it('keeps a public deadline during narration without exposing a private step timer', () => {
+  const deadlineAt = Date.now() + 5000;
+  render(
+    <RoomActionStatus
+      isAudioPlaying
+      model={EMPTY_ACTIONS}
+      stepDeadlineAt={deadlineAt}
+      board={{
+        ...SHELL_BOARD,
+        gameStatus: { ...GAME_STATUS, progress: { deadlineAt }, pendingSeats: null },
+      }}
+    />,
+  );
+  expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+  expect(screen.getByTestId(TESTIDS.audioWaitingMessage)).toBeVisible();
+});
 
 it('renders the shell phase status as the one compact status', () => {
   const props = {
@@ -164,7 +181,9 @@ it('replaces only the game message line during audio, keeping context, tracks an
   expect(container.querySelectorAll('.room-compact-status')).toHaveLength(1);
   expect(screen.getByTestId('game-status')).toHaveTextContent('任务二 · 投票中');
   expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('已投 1/5');
-  expect(screen.getByTestId('pending')).toHaveTextContent('未投票：2号 3号');
+  const pending = within(screen.getByTestId('pending'));
+  expect(pending.getByRole('img', { name: '2号' })).toBeVisible();
+  expect(pending.getByRole('img', { name: '3号' })).toBeVisible();
   expect(screen.getByTestId('footnote')).toHaveTextContent('任务一 · 成功');
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
 

@@ -81,7 +81,9 @@ describe('sheriff election board status pending row', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveTextContent('首轮投票');
-    expect(screen.getByTestId(TESTIDS.sheriffHudPendingSeats)).toHaveTextContent('未投票：2号 4号');
+    expect(screen.getByTestId(TESTIDS.sheriffHudPendingSeats)).toHaveTextContent('未投票：');
+    expect(screen.getByLabelText('2号')).toBeVisible();
+    expect(screen.getByLabelText('4号')).toBeVisible();
     expect(screen.getByText('已投 2/4')).toBeInTheDocument();
   });
 
@@ -105,19 +107,24 @@ describe('sheriff election board status pending row', () => {
     expect(screen.queryByText('已投 4/4')).toBeNull();
   });
 
-  it('keeps the public tally without a countdown for a non-voter', () => {
-    const model = createModel(
-      {
-        voteProgress: { submittedCount: 4, eligibleCount: 4, pendingSeats: [] },
-      },
-      5,
-    );
-    render(<BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false)} />);
+  it.each([false, true])(
+    'keeps the public countdown for a non-voter even with a stale open flag (%s)',
+    (open) => {
+      const model = createModel(
+        {
+          voteProgress: { submittedCount: 4, eligibleCount: 4, pendingSeats: [] },
+        },
+        Date.now() + 5000,
+      );
+      render(
+        <BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false, '白天', open)} />,
+      );
 
-    expect(screen.queryByTestId(TESTIDS.sheriffHudPendingSeats)).toBeNull();
-    expect(screen.getByText('已投 4/4')).toBeInTheDocument();
-    expect(screen.queryByRole('timer')).toBeNull();
-  });
+      expect(screen.queryByTestId(TESTIDS.sheriffHudPendingSeats)).toBeNull();
+      expect(screen.queryByText('已投 4/4')).toBeNull();
+      expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+    },
+  );
 });
 
 describe('sheriff election board status registration secrecy', () => {

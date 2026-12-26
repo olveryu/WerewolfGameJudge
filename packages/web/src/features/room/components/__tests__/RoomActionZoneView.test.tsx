@@ -121,13 +121,34 @@ describe('RoomActionZone', () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  it('announces the turn, the step and the seat hint above the keys, and runs a key at once', () => {
+  it('keeps the step and seat hint without a redundant turn label above the keys, and runs a key at once', () => {
     render(<Zone model={choices([zoneKey('对3号用解药')], '点座位用毒药，或选择下方操作')} />);
-    expect(screen.getByText('轮到你')).toBeInTheDocument();
+    expect(screen.queryByText('轮到你')).toBeNull();
     expect(screen.getByRole('heading', { name: '女巫行动' })).toBeInTheDocument();
     expect(screen.getByText('点座位用毒药，或选择下方操作')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '对3号用解药' }));
     expect(press).toHaveBeenCalledOnce();
+  });
+
+  it('shows attack facts and restrictions without any illustration or portrait', () => {
+    const model = choices([zoneKey('不用技能')], '点选座位使用毒药');
+    render(
+      <Zone
+        model={{
+          ...model,
+          sections: model.sections.map((section) => ({
+            ...section,
+            guidance: {
+              detail: '本局不可自救',
+              subject: { seat: 2, label: '今晚遇袭', reason: '不可救' },
+            },
+          })),
+        }}
+      />,
+    );
+    expect(screen.getByText('本局不可自救')).toBeVisible();
+    expect(screen.getByText('点选座位使用毒药')).toBeVisible();
+    expect(screen.getByText('今晚遇袭').parentElement).toHaveTextContent('3号玩家3不可救');
   });
 
   it('lays a step out in rows: the primary key alone, the rest in pairs, an odd last key full', () => {
@@ -650,13 +671,11 @@ describe('RoomActionZone step portrait', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('renders a heading without a portrait exactly as before', () => {
+  it('keeps the same step heading when the portrait is absent', () => {
     const { container } = render(<Zone model={playerSection(null)} />);
-    expect(container.querySelector('.room-zone-head')).toBeNull();
-    const section = container.querySelector('[data-owner="player"]');
     const title = screen.getByRole('heading', { name: '预言家行动' });
-    // Kicker-less title sits directly in the section, as on main.
-    expect(title.parentElement).toBe(section);
+    expect(container.querySelector('.room-zone-head')).toContainElement(title);
+    expect(container.querySelector('img.role-portrait')).toBeNull();
   });
 
   it('asks a host key’s confirmation at night without the step’s portrait', () => {
@@ -690,7 +709,9 @@ describe('RoomActionZone step portrait', () => {
     expect(document.querySelectorAll('img.role-portrait')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: '重新播报' }));
     expect(screen.getByRole('heading', { name: '重新播报？' })).toBeInTheDocument();
-    expect(document.querySelector('.room-zone-head')).toBeNull();
+    expect(document.querySelector('.room-zone-head')).toContainElement(
+      screen.getByRole('heading', { name: '重新播报？' }),
+    );
     expect(document.querySelector('img.role-portrait')).toBeNull();
   });
 });

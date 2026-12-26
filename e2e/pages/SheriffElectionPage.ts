@@ -339,7 +339,7 @@ export class SheriffElectionPage {
   }
 
   /**
-   * Assert the public tally (`'1/2 已提交'`) throughout voting.
+   * Assert the public tally (`'1/2 已提交'`) before the last ballot.
    */
   async expectVoteProgress(progress: string): Promise<void> {
     const match = /^(\d+)\/(\d+) 已提交$/.exec(progress);
@@ -362,7 +362,7 @@ export class SheriffElectionPage {
     await expect(this.page.getByTestId(TESTIDS.sheriffHudPendingSeats)).not.toBeVisible();
   }
 
-  /** Closing the ballot hands the countdown back to the voter's HUD. */
+  /** The public HUD owns the countdown for non-voters and voters with a closed ballot. */
   async expectSettleCountdown(countText: RegExp): Promise<void> {
     await expect(this.hud).toContainText(countText, {
       timeout: BROADCAST_SETTLE_MS,

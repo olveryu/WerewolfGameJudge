@@ -5,7 +5,7 @@ import type { RoomBoardStatusModel, RoomStatusNotice, RoomTrack } from './RoomBo
 /** Everything the shell knows about the bar above the seats before it is drawn. */
 export interface RoomBoardStatusInput {
   readonly scene?: {
-    readonly light: 'night' | 'dawn';
+    readonly light: 'night' | 'dawn' | 'identity';
     readonly landscape: string;
     readonly emblem?: string;
     readonly gesture?: 'tap' | 'moon';
@@ -39,7 +39,7 @@ export interface ResolvedRoomBoardStatus {
 /**
  * Merges the game's status, the shell's phase/lobby status and the live prompt into the one bar.
  * The game's status wins over the shell's; a prompt (audio narration or seat selection) replaces
- * only the message line and hides progress and pending seats. Notices, tracks and the footnote
+ * the message and hides ordinary tallies and pending seats, not the reveal deadline. Notices, tracks and the footnote
  * stay in every case. Returns null when the bar would be empty.
  */
 export function resolveRoomBoardStatus(
@@ -59,14 +59,18 @@ export function resolveRoomBoardStatus(
           notices: board.notices,
           tracks: [],
           footnote: null,
-          inline: board.lobbyTitle !== null && !isPromptOverride,
+          inline:
+            board.lobbyTitle !== null && board.scene?.light !== 'identity' && !isPromptOverride,
         }
       : {
           context: gameStatus.context ?? board.phaseLabel,
           ...(gameStatus.contextHeading && { contextHeading: gameStatus.contextHeading }),
           paper: isPromptOverride && gameStatus.paper ? { kind: 'plain' } : gameStatus.paper,
           message: isPromptOverride ? promptMessage : gameStatus.message,
-          progress: isPromptOverride ? null : gameStatus.progress,
+          progress:
+            isPromptOverride && typeof gameStatus.progress === 'string'
+              ? null
+              : gameStatus.progress,
           pendingSeats: isPromptOverride ? null : gameStatus.pendingSeats,
           icon: gameStatus.icon ?? board.icon,
           notices: board.notices,

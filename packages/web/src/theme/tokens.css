@@ -40,6 +40,7 @@
   --font-family-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-family-system: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-family-print: var(--font-family-system);
+  --font-family-song: 'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', serif;
   --font-pack-card-name: clamp(1.0625rem, calc(var(--size-pack-card-width) * 0.14), 1.375rem);
   --line-pack-card-name: calc(23 / 20);
   /* The pack wordmark's line box is its own glyph height (the size is fitted to the bag). */
@@ -313,6 +314,8 @@
   --paper-texture: url('./paper-texture.svg');
   --brush-mask: url('./brush.svg?inline') center / 100% 100% no-repeat;
   --ink-rule: url('./ink-rule.svg?inline') center / 100% 100% no-repeat;
+  --paper-gold: color-mix(in srgb, var(--color-warning) 40%, var(--color-text-secondary));
+  --paper-divider: color-mix(in srgb, var(--paper-gold) 46%, transparent);
   --ink-ring: url('./ink-ring.svg?inline') center / 100% 100% no-repeat;
   --ink-tick: url('./ink-tick.svg?inline') center / 100% 100% no-repeat;
   --note-paper:

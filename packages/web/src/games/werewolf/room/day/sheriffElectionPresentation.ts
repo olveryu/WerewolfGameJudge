@@ -25,7 +25,6 @@ import type {
   SheriffElectionResult,
   SheriffElectionState,
   SheriffRoundRecord,
-  SheriffVoteProgress,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
@@ -57,8 +56,6 @@ export interface SheriffElectionPresentationInput {
   readonly records: SheriffCandidateRecords | null;
   /** The already-formatted speaking-order sentence, or null. */
   readonly speakingText: string | null;
-  /** Submission counts and pending seats for an open voting round, or null. */
-  readonly voteProgress: SheriffVoteProgress | null;
   readonly rounds: readonly SheriffElectionPresentationRoundInput[];
   /** Null while the election is not completed. */
   readonly result: SheriffElectionResult | null;
@@ -94,15 +91,6 @@ export type SheriffElectionPresentationRow =
       readonly seats: readonly number[];
     }
   | { readonly kind: 'speaking'; readonly text: string }
-  | {
-      readonly kind: 'voteProgress';
-      readonly submittedCount: number;
-      readonly eligibleCount: number;
-      /** Eligible seats that have not submitted yet — submission status only, never ballot targets. */
-      readonly pendingSeats: readonly number[];
-      /** The one formatted progress line: 'x/y 已提交'. */
-      readonly text: string;
-    }
   | {
       readonly kind: 'round';
       readonly key: SheriffRoundRecord['round'];
@@ -203,16 +191,6 @@ export function createSheriffElectionPresentation(
     rows.push({ kind: 'speaking', text: input.speakingText });
   }
 
-  if (input.voteProgress !== null) {
-    rows.push({
-      kind: 'voteProgress',
-      submittedCount: input.voteProgress.submittedCount,
-      eligibleCount: input.voteProgress.eligibleCount,
-      pendingSeats: input.voteProgress.pendingSeats,
-      text: `${input.voteProgress.submittedCount}/${input.voteProgress.eligibleCount} 已提交`,
-    });
-  }
-
   // The deciding round is the last closed round; only its winner is
   // marked, and only when the election elected a sheriff.
   const decidingRoundKey = input.rounds[input.rounds.length - 1]?.key;
@@ -246,7 +224,6 @@ export function createSheriffElectionPresentationFromView(
     | 'phaseDescription'
     | 'candidateRecords'
     | 'speakingInstruction'
-    | 'voteProgress'
     | 'completedRounds'
     | 'finalResult'
   >,
@@ -256,7 +233,6 @@ export function createSheriffElectionPresentationFromView(
     phaseDescription: view.phaseDescription,
     records: view.candidateRecords,
     speakingText: view.speakingInstruction,
-    voteProgress: view.voteProgress,
     rounds: view.completedRounds.map((round) => ({
       key: round.key,
       perCandidate: round.perCandidate,
@@ -276,7 +252,6 @@ export function createSheriffElectionPresentationFromSection(
         phaseDescription: SHERIFF_ELECTION_PHASE_CONTENT.registration.description,
         records: null,
         speakingText: null,
-        voteProgress: null,
         rounds: [],
         result: null,
       });
@@ -291,7 +266,6 @@ export function createSheriffElectionPresentationFromSection(
         },
         speakingText:
           section.speakingOrder === null ? null : formatSpeakingOrder(section.speakingOrder),
-        voteProgress: section.voteProgress,
         rounds: section.closedRounds.map((round) => ({
           key: round.round,
           perCandidate: round.perCandidate,
@@ -309,7 +283,6 @@ export function createSheriffElectionPresentationFromSection(
           activeCandidateSeats: section.activeCandidateSeats,
         },
         speakingText: null,
-        voteProgress: null,
         rounds: section.rounds.map((round) => ({
           key: round.round,
           perCandidate: round.perCandidate,

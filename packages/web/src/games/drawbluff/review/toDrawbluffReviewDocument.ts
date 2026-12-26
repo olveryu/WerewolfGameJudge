@@ -8,6 +8,7 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import landscape from '@/assets/game-art/drawbluff.webp';
 import { rosterSeatPlayer } from '@/features/room/model/createRoomSeatDataSource';
+import { formatRankingScore } from '@/features/room/model/rankByScore';
 import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
 import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
@@ -125,7 +126,7 @@ export function toDrawbluffReviewDocument(input: {
           seat: item.seat,
           name: person(item.seat).displayName,
           avatar: person(item.seat).avatar,
-          scoreText: `${item.total} 分`,
+          scoreText: formatRankingScore(item.total),
           tag: null,
         })),
       },

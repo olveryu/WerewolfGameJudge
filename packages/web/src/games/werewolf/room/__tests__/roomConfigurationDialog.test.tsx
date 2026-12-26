@@ -2,6 +2,7 @@ import {
   GameStatus,
   getPresetBoard,
   type RoleId,
+  werewolfEngine,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { act, waitFor, within } from '@testing-library/react';
@@ -23,7 +24,11 @@ import {
   pressLookupKey,
   pressRoomMenuRow,
 } from './harness';
-import { collectBoardNightScenarios, requireBoardNightScenario } from './harness/engineNight';
+import {
+  collectBoardNightScenarios,
+  playBoardNight,
+  requireBoardNightScenario,
+} from './harness/engineNight';
 
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));
 
@@ -45,6 +50,70 @@ const nextStepState = requireBoardNightScenario(
 ).state;
 
 describe('Werewolf room configuration', () => {
+  it('uses the engine defaults for a newly created room, not saved form preferences', async () => {
+    const state = werewolfEngine.createInitialState(
+      { templateRoles: [...getPresetBoard('预女猎白').roles] },
+      { roomCode: '1234', hostUserId: 'host', nowMs: 0, commandId: 'create' },
+    );
+    const view = await mountRoomFor({
+      ...actorStep('seerCheck', 'seer', 0),
+      gameStateOverrides: { status: GameStatus.Seated, rules: state.rules },
+    });
+    expect(view.getByText('首日警长竞选').nextElementSibling).toHaveTextContent('开');
+    expect(view.getByText('女巫可自救').nextElementSibling).toHaveTextContent('关');
+  });
+
+  it.each([
+    [GameStatus.Seated, true, { isPlagueMode: true }, '关', '关'],
+    [GameStatus.Assigned, false, { isPlagueMode: true, witchCanSelfHeal: true }, '关', '开'],
+    [
+      GameStatus.Ongoing,
+      true,
+      { isSheriffElectionEnabled: false, witchCanSelfHeal: true },
+      '关',
+      '开',
+    ],
+    [
+      GameStatus.Ongoing,
+      false,
+      { isSheriffElectionEnabled: true, witchCanSelfHeal: false },
+      '开',
+      '关',
+    ],
+  ] as const)(
+    'shows only the public rules in %s (host: %s)',
+    async (status, isHost, rules, sheriff, witch) => {
+      const view =
+        status === GameStatus.Ongoing
+          ? await mountWerewolfRoom(
+              createWerewolfRoomMockFromState(
+                playBoardNight(nightRoles, { rules, isQuiet: true, stopAtStepId: 'seerCheck' }),
+                isHost ? 0 : 1,
+              ),
+            )
+          : await mountRoomFor({
+              ...actorStep('seerCheck', 'seer', 0),
+              isHost,
+              gameStateOverrides: { status, rules },
+            });
+      if (status === GameStatus.Assigned)
+        await click(view.getByRole('button', { name: '展开配置' }));
+      if (status === GameStatus.Ongoing) {
+        if (isHost) await click(view.getByRole('button', { name: '继续游戏' }));
+        await pressLookupKey(view, '本局配置');
+      }
+      const board =
+        status === GameStatus.Ongoing
+          ? await view.findByRole('dialog', { name: '本局配置' })
+          : view.getByRole('group', { name: /^狼人杀（/ });
+      const rows = within(board);
+      expect(rows.getAllByRole('term')).toHaveLength(2);
+      expect(rows.getByText('首日警长竞选').nextElementSibling).toHaveTextContent(sheriff);
+      expect(rows.getByText('女巫可自救').nextElementSibling).toHaveTextContent(witch);
+      expect(board).not.toHaveTextContent('黑死病');
+    },
+  );
+
   it('keeps all four factions and counted roles together in the collapsible piper lobby', async () => {
     const view = await mountRoomFor({
       ...actorStep('seerCheck', 'seer', 0),
@@ -58,6 +127,10 @@ describe('Werewolf room configuration', () => {
       '待开局 · 12 人 · 座位已满',
     );
     expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('可以分配角色');
+    expect(view.getByTestId(TESTIDS.roomBoardStatus).querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('werewolf.webp'),
+    );
     const board = within(view.getByRole('group', { name: '狼人杀（12人）' }));
     expect(board.getByRole('button', { name: '狼人×4' })).toBeVisible();
     expect(board.getByRole('button', { name: '预言家' })).toBeVisible();

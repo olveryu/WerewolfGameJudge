@@ -13,7 +13,6 @@ import {
   secrethitlerTestScreen,
   sendSecrethitlerSeatCommand,
 } from '@/test-utils/secrethitlerState';
-import { wholeText } from '@/test-utils/wholeText';
 
 import { SecrethitlerMatchDetails } from '../SecrethitlerHistory';
 import { buildSecrethitlerBoardStatus } from '../SecrethitlerRoomScreen';
@@ -113,7 +112,7 @@ it('shows rejected secret votes as counts without individual ballots', () => {
   expect(screen.queryByRole('list', { name: '逐人投票' })).not.toBeInTheDocument();
 });
 
-it('shows only submission progress during an active vote, never the viewer’s own ballot', () => {
+it('hides submission progress during an active vote, never the viewer’s own ballot', () => {
   const fixture = states.get('voting');
   if (fixture === undefined || fixture.phase.kind !== 'voting') throw new Error('Missing voting');
   const state = {
@@ -123,14 +122,13 @@ it('shows only submission progress during an active vote, never the viewer’s o
   const { rerender } = renderInRecordPanel(
     <SecrethitlerMatchDetails {...detailsProps(state, 0)} />,
   );
-  expect(screen.getByText('已投 2/8')).toBeInTheDocument();
-  expect(screen.getByText(wholeText('未投票：3号 4号 5号 6号 7号 8号'))).toBeInTheDocument();
+  expect(screen.queryByText(/已投|未投票/)).toBeNull();
   // Seat 1 voted ja: the ballot stays in the vote dialog, as in Avalon.
   expect(screen.queryByText(/你投了/)).not.toBeInTheDocument();
   expect(screen.queryByText(/赞成|反对/)).not.toBeInTheDocument();
   expect(screen.queryByRole('list', { name: '逐人投票' })).not.toBeInTheDocument();
   rerender(<SecrethitlerMatchDetails {...detailsProps(state, 2)} />);
-  expect(screen.getByText('已投 2/8')).toBeInTheDocument();
+  expect(screen.queryByText(/已投|未投票/)).toBeNull();
   expect(screen.queryByText(/你投了/)).not.toBeInTheDocument();
   const complete = {
     ...state,

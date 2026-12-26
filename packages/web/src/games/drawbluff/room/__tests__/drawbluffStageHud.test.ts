@@ -72,6 +72,20 @@ it('reads the picture while guessing and leaves the artist out of the count and 
   expect(groups.pending.every((entry) => entry.status?.label === '编答案中')).toBe(true);
 });
 
+it('uses the public reveal countdown during voting even when the viewer is not a voter', () => {
+  const state = playDrawbluffTestGameToStage(playing, 'voting');
+  const projected = projectDrawbluffStateForUser(state, 'spectator');
+  if (!projected.match) throw new Error('Missing vote');
+  const seats = createDrawbluffSeatDataSource({
+    state: projected,
+    revision: 1,
+    userId: 'spectator',
+    controlledSeat: null,
+  });
+  const hud = createDrawbluffStageHud({ match: projected.match, seats, remainingSeconds: 3 });
+  expect(hud.roster).toMatchObject({ settlementSeconds: 3, settlementVerb: '揭晓' });
+});
+
 it('names the roster without a hand-in count at the reveal', () => {
   const { hud, seats } = build(playDrawbluffTestGameToStage(playing, 'reveal'));
   expect(hud.roster).toMatchObject({ chipLabel: '名单 4 人', pendingLabel: '等待' });

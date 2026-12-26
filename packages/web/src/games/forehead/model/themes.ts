@@ -36,13 +36,12 @@ export function nameForeheadThemes(themes: readonly ForeheadTheme[]): string {
   return themes.map((theme) => presentForeheadTheme(theme).label).join('、');
 }
 
-/** 「共 72 张」 */
-export function countForeheadCards(themes: readonly ForeheadTheme[]): string {
-  const cards = themes.reduce((total, theme) => total + presentForeheadTheme(theme).cardCount, 0);
-  return `共 ${cards} 张`;
+/** Total number of cards in the selected packs. */
+export function countForeheadCards(themes: readonly ForeheadTheme[]): number {
+  return themes.reduce((total, theme) => total + presentForeheadTheme(theme).cardCount, 0);
 }
 
 /** 「2 个词库，共 72 张」 */
 export function countForeheadThemes(themes: readonly ForeheadTheme[]): string {
-  return `${themes.length} 个词库，${countForeheadCards(themes)}`;
+  return `${themes.length} 个词库，共 ${countForeheadCards(themes)} 张`;
 }

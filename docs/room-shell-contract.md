@@ -239,9 +239,27 @@ command for returning to preparation; stale `game.abort` and `game.returnToLobby
 commands are rejected at the public boundary.
 
 Every game, including non-identity games, uses the same `RoomGameSummary`
-card wherever its room information is shown. Its one header contains the
-game name, `（N人）` and the collapse control; the card carries no action
-buttons. `玩法` is a cell of the action zone's lookup bar before dealing and
+card wherever its room information is shown. In Werewolf, Avalon, Secret Hitler,
+FibKing and Undercover the `lineup` heading is `本局板子`; the game name and
+count label its accessible group. `RoomBoardHeader` uses the same dark, full-width
+game artwork in the **unstarted lobby** and the viewing phase. The lobby still
+shows `待开局`, the configured seat count, missing seats or `座位已满`, and the
+real seat/start prompt. A `RoomLineup` supplies public sections and a preview
+callback, not a layout flag. The expanded lobby uses compact faction labels,
+clickable role names and counts, then public settings, without large portraits
+or a second illustration. It defaults to collapsed only once dealt.
+The dealt header reads the same `ViewingProgress` as the host start gate, never
+private cards or the currently controlled seat. A judge's instruction replaces
+the tally. The effective seat's awaited identity action supplies the first-view
+prompt when the game has no additional guidance. Opening the public lineup does
+not acknowledge a card. Toolbox with identity enabled uses the same header over
+its member list, not numbered seats or a fictional viewing checkpoint. Its hands
+can contain several cards. Disabling identity cards switches the same roster to
+the plain configuration. Forehead's theme packs are ordinary public settings,
+not a lineup; it never exposes a self-view.
+
+Other configurations retain the light lobby, game name, `（N人）` and the collapse
+control, with no per-game heading artwork. `玩法` is a cell of the action zone's lookup bar before dealing and
 an entry of the menu's manual section afterwards (see
 `docs/room-action-zone-design.md`). There is no separate title above a
 second configuration card.
@@ -249,6 +267,16 @@ The shared component owns the entire frame, responsive header, controls
 and collapse state; callers provide public configuration copy and content.
 Public parameters use its typed `settings` label/value pairs, rendered as a
 read-only two-column description list below the role composition when present.
+The lobby and configuration dialog use the same `RoomGameSettings` sheet:
+one paper wash with gold rules, vermilion endpoints and decorative ink icons.
+Supply an explicit icon, `toggleSetting` for text-bearing on/off seals or
+`countSetting` for Song-style numerals with quieter units. Never infer presentation
+from game IDs or translated strings. The full value stays available to guides.
+An unpaired item spans both columns; narrow sheets stack, and long values wrap.
+Werewolf passes the same public settings to the lineup and `本局配置`: only
+`首日警长竞选` and `女巫可自救`, read from the current room rather than creation
+preferences. Never include `黑死病模式` in these rows, even for the host.
+Its private explanation stays in the host's `玩法` → `本局` entry.
 Do not combine settings, introductions,
 board names and live status into a subtitle. Werewolf starts directly with its
 role composition, without the preset name. Game introductions stay in the guide.
@@ -257,7 +285,17 @@ full parenthesized player count share 18px semibold dark text. The transparent
 collapse button retains a 44px touch target and native focus/pressed behavior.
 A narrow window wraps the header; do not shrink approved typography, hide icons,
 or remove punctuation to fit it (packages/web/AGENTS.md「Choose the viewport」).
-`BoardInfoContent` renders public role counts without another frame.
+`BoardInfoContent` renders public role counts without another frame. A role has one
+preview button with its name and multiplicity, whether or not it includes a portrait.
+Labels wrap and narrow containers stack the group above its roles. Drawing games use the
+same auto-fitting word grid; the stage owns the prompt and the submission action.
+
+Public vote and card collection progress gives way to the server's reveal deadline for
+every viewer of that progress, including spectators. A voting dialog takes over the
+same deadline while open; edits never restart it. Private night votes stay actor-only.
+Seat picks show a numbered seat, optional name and trailing check. The self marker follows
+the viewer, not a controlled seat, a preselection or a vote. Review access excludes the host.
+
 Games without roles put their existing public parameters inside the same
 card. Keep existing phase visibility and stage/canvas layouts. The card
 takes no status input: each game renders its live preparation/error status

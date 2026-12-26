@@ -40,7 +40,7 @@ import {
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
-import type { RoomGameSetting } from '@/features/room/model/RoomGameSetting';
+import { countSetting, type RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import { getRoomOccupantUserId } from '@/features/room/model/RoomOccupant';
 import {
@@ -121,7 +121,7 @@ function getSeatProgress({ phase }: ForeheadView, seat: number): SeatProgress | 
 /** The settings rows of the lobby summary and the in-game configuration. */
 export function createForeheadSummarySettings(config: ForeheadConfig): readonly RoomGameSetting[] {
   // The packs themselves are named in the content beside this row, whose cell is half a card wide.
-  return [{ label: '词库', value: countForeheadCards(config.themes) }];
+  return [countSetting('book', '词库', countForeheadCards(config.themes), '张', '共 ')];
 }
 
 /** Why the room cannot start yet; null once every seat is taken. */

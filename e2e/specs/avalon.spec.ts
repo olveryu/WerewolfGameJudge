@@ -653,10 +653,6 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
       const receipt = await castVote(pages[seat]!, script.ballots.get(seat)!);
       if (seat === 0) {
         // 实时投票进度只在顶部展示，弹窗保留自己的选择。
-        const pending = Array.from(
-          { length: PLAYER_COUNT - 1 },
-          (_, index) => `${index + 2}号`,
-        ).join(' ');
         await expect(
           pages[0]!.getByTestId(TESTIDS.actionMessage),
           receipt.uiMessage('the vote count'),
@@ -668,7 +664,14 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
         await expect(
           pages[0]!.getByTestId(TESTIDS.avalonHistorySummaryPendingSeats),
           receipt.uiMessage('the pending seats in the summary'),
-        ).toHaveText(`未投票：${pending}`);
+        ).toContainText('未投票');
+        for (let index = 0; index < PLAYER_COUNT; index++) {
+          const ticket = pages[0]!.getByTestId(
+            TESTIDS.pendingSeat(TESTIDS.avalonHistorySummaryPendingSeats, index),
+          );
+          if (index === 0) await expect(ticket).toHaveCount(0);
+          else await expect(ticket).toHaveAccessibleName(`${index + 1}号`);
+        }
       }
     }
   });

@@ -24,7 +24,7 @@ export function ToolboxIdentityViewDialog({
     <InfoSheet
       open={open}
       title="我的身份"
-      header={{ description: '只有你能看到自己的身份', closeLabel: '关闭详情' }}
+      header={{ description: null, closeLabel: '关闭详情' }}
       onClose={onClose}
       onExitComplete={onExitComplete}
     >

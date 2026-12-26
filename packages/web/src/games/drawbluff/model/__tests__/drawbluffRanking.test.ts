@@ -13,7 +13,9 @@ import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { buildDrawbluffRevealModel } from '../../room/stage/drawbluffRevealModel';
 import { buildDrawbluffFinalRanking, buildDrawbluffRoundRanking } from '../drawbluffRanking';
 
-const seats = seatSource([0, 1, 2, 3].map((seat) => seatViewModel(seat)));
+const seats = seatSource(
+  [0, 1, 2, 3].map((seat) => seatViewModel(seat, { isSelf: seat === 1, isBot: seat === 0 })),
+);
 
 function input(target: 'reveal' | 'ended') {
   const state = playDrawbluffTestGameToStage(
@@ -23,7 +25,7 @@ function input(target: 'reveal' | 'ended') {
   const projected = projectDrawbluffStateForUser(state, 'host');
   const { match } = projected;
   if (match === null) throw new Error('fixture has no match');
-  return { match, viewModel: getDrawbluffViewModel(state, 0), effectiveSeat: 0, seats };
+  return { match, viewModel: getDrawbluffViewModel(state, 0), seats };
 }
 
 function roundInput() {
@@ -45,7 +47,7 @@ describe('drawbluff ranking', () => {
       expect(row.delta).toBe(round.match.gains[row.seat]);
       expect(row.total).toBe(round.match.scores[row.seat]);
     }
-    expect(rows.filter((row) => row.isSelf).map((row) => row.seat)).toEqual([0]);
+    expect(rows.filter((row) => row.isSelf).map((row) => row.seat)).toEqual([1]);
     rows
       .slice(1)
       .forEach((row, index) => expect(row.rank).toBeGreaterThanOrEqual(rows[index]!.rank));
@@ -55,7 +57,12 @@ describe('drawbluff ranking', () => {
     const final = input('ended');
     const rows = buildDrawbluffFinalRanking(final);
     expect(rows[0]!.rank).toBe(1);
-    for (const row of rows) expect(row.value).toBe(`${final.match.scores[row.seat]} 分`);
+    expect(rows.filter((row) => row.isSelf).map((row) => row.seat)).toEqual([1]);
+    for (const row of rows) {
+      const score = final.match.scores[row.seat];
+      if (score === undefined) throw new Error('Missing final score');
+      expect(row.value).toBe(`${score.toLocaleString('zh-CN')} 分`);
+    }
   });
 
   it('tags the artist with this picture’s reactions and no guesser', () => {

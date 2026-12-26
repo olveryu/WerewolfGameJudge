@@ -113,6 +113,9 @@ export interface UseStepInteractionInput {
   /** A shared reveal may omit the owner's portrait; a card picker still requires one. */
   readonly resolvePortrait: (roleId: string) => RolePortraitImage | null;
   /** Only called with the actor's projection, never with a spectator's step. */
+  readonly guidance?: (
+    step: Extract<StepPresentation, { isActor: true }>,
+  ) => RoomStepHeading['guidance'];
   readonly illustrate?: (
     step: Extract<StepPresentation, { isActor: true }>,
   ) => RoomStepHeading['illustration'];
@@ -250,6 +253,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
       ? null
       : {
           title: presentation.title,
+          guidance: presentation.isActor ? input.guidance?.(presentation) : undefined,
           illustration: presentation.isActor ? input.illustrate?.(presentation) : undefined,
           portrait: presentation.isActor ? resolvePortrait(presentation.portraitRoleId) : null,
         };
@@ -333,7 +337,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
         : { ...interaction, illustration: heading.illustration },
     seatHint:
       soleSeatAction !== null && !isSuspended && interaction === null
-        ? (heading?.illustration?.seatInstruction ??
+        ? (heading?.guidance?.seatInstruction ??
           renderCopy(actions.length > 0 ? COPY.seatHintWithKeys : COPY.seatHint, {
             action: soleSeatAction.label,
           }))

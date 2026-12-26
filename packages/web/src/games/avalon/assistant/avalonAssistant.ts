@@ -24,7 +24,6 @@ function buildContext(state: AvalonView, userId: string): AvalonAssistantContext
 
 export const avalonAssistant: GameAssistant<AvalonView, AvalonAssistantContext> = {
   title: '阿瓦隆助手',
-  greeting: '可以问我规则、组队和投票的思路等',
   phaseLabel: (state) => AVALON_PHASE_LABELS[state.phase],
   isSeated: (state, userId) =>
     state.mySeat !== null && getAvalonUserSeat(state, userId) === state.mySeat,

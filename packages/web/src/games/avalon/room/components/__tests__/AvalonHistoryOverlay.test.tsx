@@ -1,7 +1,7 @@
 /**
  * 对局记录浮层：任务轨道与按任务分 tab 在前，结论横幅居中，提案与
  * 表决时间线在后；明细只用座位号；暗投不给逐人票；未结算提案只露
- * 进度与本人的一票；否决提案默认收起。
+ * 阶段与本人的一票；否决提案默认收起。
  */
 
 import {
@@ -12,7 +12,6 @@ import { fireEvent, render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
-import { wholeText } from '@/test-utils/wholeText';
 
 import { AvalonHistoryOverlay } from '../AvalonHistoryOverlay';
 
@@ -274,18 +273,18 @@ describe('AvalonHistoryOverlay', () => {
     expect(entry.queryByTestId('avalon-history-proposal-1-1-toggle')).toBeNull();
   });
 
-  it('shows only progress and the viewer ballot for the open proposal', () => {
+  it('shows the viewer ballot without public progress for the open proposal', () => {
     const { getByText, queryByTestId, queryByText } = renderOverlay([openRound]);
     expect(getByText('任务二 · 组队投票中')).toBeTruthy();
-    expect(getByText('第1次提案 · 进行中（已投 2/5）')).toBeTruthy();
-    expect(getByText(wholeText('未投票：1号 2号 5号'))).toBeTruthy();
+    expect(getByText('第1次提案 · 进行中')).toBeTruthy();
+    expect(queryByText(/已投|未投票/)).toBeNull();
     expect(getByText('你投了：赞成')).toBeTruthy();
     expect(queryByTestId('avalon-history-current-proposal-2-team')).toBeNull();
     expect(queryByText(/第1次提案 · 组队者/)).toBeNull();
     expect(queryByText(/1号，赞成/)).toBeNull();
   });
 
-  it('renders quest progress while the quest is open', () => {
+  it('omits live quest progress while the quest is open', () => {
     const questRound: AvalonRoundRecordView = {
       round: 1,
       proposals: [settledRound.proposals[1]!],
@@ -294,10 +293,9 @@ describe('AvalonHistoryOverlay', () => {
       questProgress: { playedCount: 1, teamSize: 2, pendingSeats: [1] },
       currentProposal: null,
     };
-    const { getAllByTestId, getByText } = renderOverlay([questRound]);
+    const { getAllByTestId, getByText, queryByText } = renderOverlay([questRound]);
     expect(getByText('任务一 · 任务执行中')).toBeTruthy();
-    expect(getByText('已出牌 1/2')).toBeTruthy();
-    expect(getByText(wholeText('未出牌：2号'))).toBeTruthy();
+    expect(queryByText(/已出牌|未出牌/)).toBeNull();
     expect(getAllByTestId('avalon-history-proposal-1-1-team')).toHaveLength(1);
     const team = within(getAllByTestId('avalon-history-proposal-1-1-team')[0]!);
     expect(team.getByTestId('avalon-history-proposal-1-1-team-seat-2')).toBeTruthy();

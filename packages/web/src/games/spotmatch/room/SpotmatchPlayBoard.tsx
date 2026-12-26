@@ -61,25 +61,25 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
           </span>
         )}
       </div>
-      <PlacedHeading className="spotmatch-card-heading">你的手牌</PlacedHeading>
-      <div className="spotmatch-card-position" ref={ownPosition}>
-        {top === null ? (
-          isOwnSuccess ? (
-            <div className="spotmatch-card spotmatch-empty-card">手牌已出完</div>
-          ) : (
-            <p>你没有本局手牌</p>
-          )
-        ) : (
-          <SymbolCard
-            card={top}
-            kind="own"
-            symbolKey={props.symbolKey}
-            disabled={props.disabled}
-            wrongSymbol={props.wrongSymbol}
-            matchedSymbol={null}
-          />
-        )}
-      </div>
+      {(top !== null || isOwnSuccess) && (
+        <>
+          <PlacedHeading className="spotmatch-card-heading">你的手牌</PlacedHeading>
+          <div className="spotmatch-card-position" ref={ownPosition}>
+            {top === null ? (
+              <div className="spotmatch-card spotmatch-empty-card">手牌已出完</div>
+            ) : (
+              <SymbolCard
+                card={top}
+                kind="own"
+                symbolKey={props.symbolKey}
+                disabled={props.disabled}
+                wrongSymbol={props.wrongSymbol}
+                matchedSymbol={null}
+              />
+            )}
+          </div>
+        </>
+      )}
       {playedCard !== null && !reducedMotion && (
         <div className="spotmatch-played-card" ref={flight} aria-hidden="true">
           <SymbolCard

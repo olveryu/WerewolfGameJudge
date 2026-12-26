@@ -248,7 +248,6 @@ export function SpotmatchStageArea({
       <SpotmatchResults
         state={state}
         viewModel={viewModel}
-        effectiveSeat={screen.effectiveSeat}
         seats={screen.shellModel.seats.source}
       />
     );
