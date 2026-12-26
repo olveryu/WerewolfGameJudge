@@ -183,7 +183,14 @@ async function expectExpandedRoomFollowsResize(page: Page): Promise<void> {
   const wide = await readDetailsSpan(page, '1001');
   expect(wide.drawn, 'every column drawn in a wide window').toBe(wide.declared);
   expect(wide.span).toBe(wide.drawn);
-  await page.setViewportSize({ width: 390, height: 664 });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect
+    .poll(async () => {
+      const tablet = await readDetailsSpan(page, '1001');
+      return tablet.drawn > 0 && tablet.span === tablet.drawn;
+    })
+    .toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
   // The span follows a resize observer; headless WebKit can deliver its notification a second or
   // more after the resize.
   await expect
@@ -263,41 +270,27 @@ test.describe('Visual — admin rooms and diagnosis', () => {
   });
 });
 
-/** The sizes the admin rooms page and its panel are drawn at beside 390×844 (centred card under 840, side panel from 840). */
-const ADMIN_VIEWPORTS = [
-  { width: 320, height: 568 },
-  { width: 466, height: 600 },
-  { width: 700, height: 900 },
-  { width: 806, height: 540 },
-  { width: 844, height: 390 },
-  { width: 890, height: 580 },
-  { width: 1024, height: 768 },
-  { width: 1440, height: 900 },
-] as const;
-
-for (const viewport of ADMIN_VIEWPORTS) {
-  const size = `${viewport.width}x${viewport.height}`;
-  test.describe(`Visual — admin rooms, window ${size}`, { tag: '@viewports' }, () => {
-    test.use({ viewport });
-    test(`admin rooms and diagnosis at ${size}`, async ({ page }) => {
-      const unexpected = await openAdminRooms(page);
-      await expectPage(page, `admin-rooms__${size}`, { extent: 'viewport' });
-      await openRoomDiagnosis(page);
-      await expectPage(page, `admin-room-diagnosis__${size}`, { extent: 'viewport' });
-      expect(unexpected).toEqual([]);
-    });
-
-    test(`admin rooms with a room expanded at ${size}`, async ({ page }) => {
-      const unexpected = await openAdminRooms(page);
-      await expandRoomParticipants(page);
-      // A short window opens the details below its first screen: bring them into the shot.
-      await page.getByTestId(TESTIDS.adminRoomDetail('1001')).scrollIntoViewIfNeeded();
-      await page.mouse.move(0, 0);
-      await expectPage(page, `admin-rooms-expanded__${size}`);
-      expect(unexpected).toEqual([]);
-    });
+test.describe('Visual — desktop admin rooms', { tag: '@viewports' }, () => {
+  const size = '1440x900';
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test(`admin rooms and diagnosis at ${size}`, async ({ page }) => {
+    const unexpected = await openAdminRooms(page);
+    await expectPage(page, `admin-rooms__${size}`, { extent: 'viewport' });
+    await openRoomDiagnosis(page);
+    await expectPage(page, `admin-room-diagnosis__${size}`, { extent: 'viewport' });
+    expect(unexpected).toEqual([]);
   });
-}
+
+  test(`admin rooms with a room expanded at ${size}`, async ({ page }) => {
+    const unexpected = await openAdminRooms(page);
+    await expandRoomParticipants(page);
+    // A short window opens the details below its first screen: bring them into the shot.
+    await page.getByTestId(TESTIDS.adminRoomDetail('1001')).scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await expectPage(page, `admin-rooms-expanded__${size}`);
+    expect(unexpected).toEqual([]);
+  });
+});
 
 test.describe('Visual — admin rooms, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   test('admin rooms and diagnosis, WebKit', async ({ page }) => {

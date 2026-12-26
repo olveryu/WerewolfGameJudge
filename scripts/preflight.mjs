@@ -1,0 +1,67 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+
+import { branchChanges, git, relatedSuites, requireClean } from './lib/preflight.mjs';
+
+function run(args, env = {}) {
+  execFileSync('corepack', ['pnpm', ...args], {
+    stdio: 'inherit',
+    env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false', ...env },
+  });
+}
+
+function engineering(sha) {
+  const main = git('rev-parse', '--verify', 'refs/remotes/origin/main').trim();
+  const pnpm = execFileSync('corepack', ['pnpm', '--version'], { encoding: 'utf8' }).trim();
+  run(['exec', 'turbo', 'run', 'preflight:static', '--cache=local:rw'], {
+    PREFLIGHT_CONTEXT: [sha, main, process.version, process.platform, process.arch, pnpm].join(':'),
+  });
+}
+
+function checkPush() {
+  const sha = git('rev-parse', 'HEAD').trim();
+  const refs = readFileSync(0, 'utf8').trim().split('\n');
+  const matches = refs.every((ref) => {
+    const [, object] = ref.split(' ');
+    return object && !/^0+$/.test(object) && git('rev-parse', `${object}^{commit}`).trim() === sha;
+  });
+  if (!matches || git('status', '--porcelain', '-z', '--untracked-files=all')) {
+    run(['run', 'preflight:static']);
+    return;
+  }
+  engineering(sha);
+}
+
+function scoped(tests) {
+  const { sha, changes } = branchChanges(false);
+  requireClean(sha);
+  const suites = relatedSuites(changes, tests);
+  engineering(sha);
+  const changed = changes.filter((file) => existsSync(file)).map((file) => `./${file}`);
+  if (changed.length) {
+    run(['exec', 'eslint', '--no-warn-ignored', ...changed]);
+    run(['exec', 'prettier', '--ignore-unknown', '--check', ...changed]);
+  }
+  for (const [owner, paths] of suites) {
+    const project = owner ? ['--filter', `@game-judge/${owner}`] : [];
+    const config = owner ? [] : ['--config', 'vitest.partition.config.ts'];
+    const required = [...paths].some((file) => /\.test\.[cm]?[jt]sx?$/.test(file));
+    run(
+      [
+        ...project,
+        'exec',
+        'vitest',
+        'related',
+        '--run',
+        ...config,
+        ...(required ? ['--no-passWithNoTests'] : []),
+        ...paths,
+      ],
+      { ROOT_TEST_GROUP: 'local' },
+    );
+  }
+  requireClean(sha);
+}
+
+if (process.argv[2] === '--hook') checkPush();
+else scoped(process.argv.slice(2));

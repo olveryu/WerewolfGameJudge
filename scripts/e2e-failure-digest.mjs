@@ -89,7 +89,7 @@ const RECORD_FIELDS = {
   durationMs: 'number',
   errorMessage: 'string',
 };
-const OPTIONAL_RECORD_FIELDS = { errorStack: 'string', errorContextFile: 'string' };
+const OPTIONAL_RECORD_FIELDS = { errorStack: 'string', errorContextFile: 'string', line: 'number' };
 
 /** The fields the digest reads, as e2e/reporters/failureBundle.ts writes them. */
 function assertFailureRecord(record, where) {
@@ -188,6 +188,25 @@ function inlineCode(text) {
 function renderFailure({ record, errorContextText, shardIndex, attempt }, runAttempt) {
   const lines = [];
   lines.push(`### ❌ \`${record.specFile}\` — ${record.fullTitle}`);
+  const visual = record.specFile.startsWith('e2e/visual/');
+  const category = /aria|accessible|focus|reachability|无障碍/i.test(record.errorMessage)
+    ? '可访问性'
+    : visual &&
+        /layout\.spec|viewports\.spec/.test(record.specFile) &&
+        /expect|overlap|bounds|clipped/i.test(record.errorMessage)
+      ? '布局几何'
+      : visual
+        ? '截图渲染'
+        : '产品行为';
+  lines.push(
+    `- 分类（初筛）：${category} · ${inlineCode(`${record.specFile}:${record.line ?? '?'}`)} · ${visual ? `visual-diff-${shardIndex}` : 'playwright-report'}`,
+  );
+  for (const line of record.errorMessage
+    .split('\n')
+    .filter((line) => /^(Expected|Received|Actual)/i.test(line.trim()))
+    .slice(0, 2)) {
+    lines.push(`- ${inlineCode(line.slice(0, 240))}`);
+  }
   lines.push(
     `- 状态：${record.status}（retry ${record.retry}）· ${Math.round(record.durationMs / 100) / 10}s`,
   );
@@ -379,13 +398,30 @@ export async function readUnitResultsDir(dir) {
   return entries;
 }
 
-/**
- * Render the full digest comment body.
- * entries: [{ record, errorContextText }] — hard failures and flaky mixed;
- * they are separated here by record.status.
- * unitFailures: parseUnitResults entries — listed in their own section,
- * under the separate unit caliber (failures only, never flaky).
- */
+function stageSummary(jobs, head, runUrl) {
+  const visual = jobs['e2e-visual'];
+  const { build, render, candidate, comparison, differences } = visual.outputs;
+  const status = (value) => (!value || value === 'skipped' ? '未跑或无结果' : value);
+  const lines = [
+    `版本 ${inlineCode(head)} · [运行与证据](${runUrl})`,
+    `功能 ${status(jobs.e2e.result)} · 视觉 ${visual.result}：构建 ${status(build)} → 渲染/几何 ${status(render)} → 完整候选 ${status(candidate)} → 像素比较 ${status(comparison)}`,
+  ];
+  if (candidate !== 'success')
+    lines.push('⛔ 未确认完整候选，比较被阻断。成功分片的文件变化仅供诊断，不得批准或更新。');
+  else {
+    lines.push('同版完整候选：visual-baselines（复用前须审阅，不自动批准）。');
+    if (Number(differences) > 0)
+      lines.push(`截图像素差异：${differences} 项 · visual-diff-review（预期 / 实际 / 差异）`);
+    else if (comparison !== 'success') lines.push('比较未完成或基础设施异常，不能判定像素结果。');
+  }
+  for (const [name, job] of Object.entries(jobs)) {
+    if (job.result !== 'success')
+      lines.push(`- ${name}: ${status(job.result)}（无测试记录时查构建、基础设施或上游阻断）`);
+  }
+  return [...lines, ''];
+}
+
+/** Render one run's stage outcomes, hard failures, flakes and unit failures. */
 export function renderDigest({
   entries,
   runFailures,
@@ -393,10 +429,13 @@ export function renderDigest({
   runUrl,
   runAttempt,
   unitFailures = [],
+  jobs,
+  head,
 }) {
   const failures = entries.filter((e) => e.record.status !== 'flaky');
   const flaky = entries.filter((e) => e.record.status === 'flaky');
   const parts = [DIGEST_MARKER, '## E2E 失败摘要', ''];
+  if (jobs) parts.push(...stageSummary(jobs, head, runUrl));
   const noTestRecord = `⚠️ e2e 结果为 ${e2eResult}，但没有分片记录到失败的测试——失败在测试运行之外（构建、迁移、镜像拉取，或分片没跑到测试步），先看 [run 日志](${runUrl})。`;
   if (
     failures.length === 0 &&
@@ -405,7 +444,11 @@ export function renderDigest({
     unitFailures.length === 0
   ) {
     parts.push(
-      e2eResult === 'success' ? `✅ 本次 e2e 全部通过。（[run](${runUrl})）` : noTestRecord,
+      e2eResult === 'success'
+        ? jobs
+          ? '功能 E2E 通过。'
+          : `✅ 本次 e2e 全部通过。（[run](${runUrl})）`
+        : noTestRecord,
     );
     return parts.join('\n');
   }
@@ -420,7 +463,11 @@ export function renderDigest({
     `${failed ? '❌' : '⚠️'} ${summary.join(' · ')}（[run](${runUrl}) · trace 在同 run 的 playwright-report / blob-report artifact 里）`,
     '',
   );
-  if (entries.length === 0 && runFailures.length === 0 && e2eResult !== 'success') {
+  if (
+    e2eResult !== 'success' &&
+    !entries.some(({ record }) => !record.specFile.startsWith('e2e/visual/')) &&
+    !runFailures.some(({ shardIndex }) => !shardIndex.startsWith('visual-'))
+  ) {
     parts.push(noTestRecord, '');
   }
   if (runFailures.length > 0) {
@@ -486,8 +533,10 @@ export async function readBundleDir(dir) {
   // Error-context files sit under contexts/ next to the bundle JSON and are
   // read from the attempt of their bundle, so only bundles are selected.
   const bundles = await readLatestFiles(dir, (name) => !name.includes(path.sep));
+  let bundleCount = 0;
   for (const { attempt, attemptDir, file } of bundles) {
     const bundle = parseBundle(await readFile(file, 'utf8'), file);
+    if (!bundle.shardIndex.startsWith('visual-')) bundleCount++;
     for (const record of bundle.failures) {
       // The error-context file ships in the same attempt as its bundle.
       const errorContextText = record.errorContextFile
@@ -502,7 +551,7 @@ export async function readBundleDir(dir) {
       runFailures.push({ shardIndex: bundle.shardIndex, runStatus: bundle.runStatus, attempt });
     }
   }
-  return { entries, runFailures, bundleCount: bundles.length };
+  return { entries, runFailures, bundleCount };
 }
 
 /**
@@ -830,8 +879,9 @@ async function githubRequest(token, repo, method, apiPath, body) {
 /** Should the digest be posted as a NEW comment? Failures always post; a
  * green result only updates an existing comment (never creates one — a PR
  * that was never red must not gain a bot comment). */
-export function shouldPostNewComment({ entries, runFailures, e2eResult, unitFailures = [] }) {
+export function shouldPostNewComment({ entries, runFailures, e2eResult, unitFailures = [], jobs }) {
   return (
+    (jobs && Object.values(jobs).some((job) => job.result !== 'success')) ||
     entries.length > 0 ||
     runFailures.length > 0 ||
     unitFailures.length > 0 ||
@@ -888,6 +938,7 @@ async function runLedger({ args, entries, unitFailures }) {
 
 async function main() {
   const args = parseCliArgs(process.argv.slice(2));
+  const jobs = process.env.CI_TEST_JOBS && JSON.parse(process.env.CI_TEST_JOBS);
   const e2eResult = args['e2e-result'];
   const { entries, runFailures, unitFailures } = await readEvidence({
     bundles: args.bundles,
@@ -895,6 +946,8 @@ async function main() {
     e2eResult,
   });
   const body = renderDigest({
+    jobs,
+    head: process.env.CI_HEAD_SHA,
     entries,
     runFailures,
     e2eResult,
@@ -936,7 +989,7 @@ async function main() {
   if (existingId !== null) {
     await githubRequest(token, args.repo, 'PATCH', `/issues/comments/${existingId}`, { body });
     console.log(`Updated digest comment ${existingId} (${counts})`);
-  } else if (shouldPostNewComment({ entries, runFailures, e2eResult, unitFailures })) {
+  } else if (shouldPostNewComment({ entries, runFailures, e2eResult, unitFailures, jobs })) {
     const created = await githubRequest(token, args.repo, 'POST', `/issues/${args.pr}/comments`, {
       body,
     });

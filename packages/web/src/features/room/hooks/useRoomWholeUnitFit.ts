@@ -51,9 +51,15 @@ export function useRoomWholeUnitFit(
         if (zone === null) throw new Error('[FAIL-FAST] column room fits only its action zone');
         available = px(getComputedStyle(zone).maxBlockSize);
       }
+      const priorityRow =
+        isSplit && information && zone
+          ? zone.querySelector<HTMLElement>('.room-zone-row.lead-unit')
+          : null;
       const sizes = fitWholeUnits(
         available,
-        scrollers.map((scroller) => measureWholeUnits(scroller, shadowSize)),
+        scrollers.map((scroller) =>
+          measureWholeUnits(scroller, shadowSize, scroller === zone ? priorityRow : null),
+        ),
       );
       scrollers.forEach((scroller, index) => applyWholeUnitFit(scroller, sizes[index] ?? null));
     };

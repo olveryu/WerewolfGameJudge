@@ -5,6 +5,15 @@ import { DrawbluffRoomPage } from '../pages/DrawbluffRoomPage';
 
 test.setTimeout(180_000);
 
+// Seat order, not rank order. The artist earns two correct guesses; the second
+// guesser fools the first. A turn as artist preserves the correct-answer streak.
+const gains = [
+  [2000, 0, 1500, 1000],
+  [0, 2000, 1750, 1250],
+  [0, 1500, 2000, 1500],
+  [0, 1750, 1500, 2000],
+] as const;
+
 test('Drawbluff plays all four drawings, reveals votes and resets the table', async ({
   browser,
 }) => {
@@ -12,6 +21,8 @@ test('Drawbluff plays all four drawings, reveals votes and resets the table', as
   try {
     const rooms = fixture.pages.map((page) => new DrawbluffRoomPage(page));
     const host = rooms[0]!;
+    const names: string[] = [];
+    const totals = rooms.map(() => 0);
     await test.step('seat four players and deal private prompts', async () => {
       await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
       await host.createFourSeats();
@@ -19,6 +30,7 @@ test('Drawbluff plays all four drawings, reveals votes and resets the table', as
       for (const [seat, room] of rooms.entries()) {
         if (seat !== 0) await room.joinViaCode(code);
         await room.seatAt(seat);
+        names.push(await fixture.pages[seat]!.getByTestId(TESTIDS.seatNameRow(seat)).innerText());
       }
       const begun = await host.startGame();
       await host.expectPhase('playing', begun);
@@ -53,29 +65,31 @@ test('Drawbluff plays all four drawings, reveals votes and resets the table', as
         await Promise.all(
           guessers.map((room, index) => room.vote(lies[index]!, index === 0 ? lies[1]! : word)),
         );
-        for (const room of rooms) {
+        const scores = gains[artist]!.map((delta, seat) => {
+          const total = totals[seat]! + delta;
+          totals[seat] = total;
+          return { seat, name: names[seat]!, delta, total };
+        }).sort((a, b) => b.total - a.total);
+        for (const [viewer, room] of rooms.entries()) {
           await expect(room.reveal).toContainText('真正的题目', { timeout: TIMED_ADVANCE_MS });
           await expect(room.reveal).toContainText(word);
           await expect(room.reveal).toContainText(lies[1]!);
           await expect(room.reveal).toContainText('骗到');
-          if (artist === 0) {
-            const scores = room.reveal.getByTestId(TESTIDS.roomRankingRow);
-            await expect(scores).toHaveCount(4);
-            // Two correct votes, one successful bluff, no streak bonus yet.
-            expect(
-              (await scores.allTextContents()).map((row) => row.match(/\+\d+/)?.[0]).sort(),
-            ).toEqual(['+0', '+1000', '+1500', '+2000']);
-          }
+          await room.expectRanking(scores, viewer, false);
           if (room !== host) await expect(room.next).toHaveCount(0);
         }
         await host.advance(artist === words.length - 1);
       });
     }
     await test.step('show final standings to everyone and return to the same lobby', async () => {
-      for (const page of fixture.pages) {
+      const standings = totals
+        .map((total, seat) => ({ seat, name: names[seat]!, total, delta: 0 }))
+        .sort((a, b) => b.total - a.total);
+      for (const [viewer, page] of fixture.pages.entries()) {
         await expect(page.getByTestId(TESTIDS.drawbluffEnded)).toContainText('最终排名', {
           timeout: BROADCAST_SETTLE_MS,
         });
+        await rooms[viewer]!.expectRanking(standings, viewer, true);
       }
       await rooms[1]!.expectRoomActionAbsent(TESTIDS.restartButton);
       await host.expectPhase('lobby', await host.restart());

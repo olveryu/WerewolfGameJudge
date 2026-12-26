@@ -39,11 +39,14 @@ export interface WholeUnitScroller {
   readonly stops: readonly { readonly size: number; readonly isLead: boolean }[];
   /** The scroller's block size with no unit shown. */
   readonly bare: number;
+  /** Minimum scrollport plus fixed chrome needed to reveal one priority row. */
+  readonly minimum?: number;
 }
 
 /**
  * Shares `available` block size between scrollers stacked in one column, each ending under a
- * whole unit. Lead units come first, scroller by scroller in order; then the other units,
+ * whole unit. Reserve a usable stop for a priority row before distributing lead units,
+ * then the other units,
  * scroller by scroller. A scroller takes its next unit only while the column still holds it, and
  * stops at the first that does not fit. A scroller that holds none of its units takes what the
  * others leave, so it scrolls instead of vanishing. Returns each scroller's block size, or `null`
@@ -62,6 +65,12 @@ export function fitWholeUnits(
     return count === 0 ? scroller.bare : (scroller.stops[count - 1]?.size ?? scroller.bare);
   };
   const used = () => scrollers.reduce((sum, _, index) => sum + sizeOf(index), 0);
+  scrollers.forEach(({ stops, minimum }, index) => {
+    if (minimum === undefined) return;
+    const stop = stops.findIndex(({ size }) => size >= minimum);
+    if (stop >= 0) shown[index] = stop + 1;
+  });
+  if (used() > available) shown.fill(0);
   const take = (leadOnly: boolean) => {
     scrollers.forEach((scroller, index) => {
       while (!stopped[index]) {
@@ -98,7 +107,11 @@ export function parseComputedPx(value: string) {
  * on the block size `applyWholeUnitFit` gives it. `shadowSize` is the reach of the shadow over
  * its edge (`--size-scroll-shadow`), kept clear of the last unit shown.
  */
-export function measureWholeUnits(scroller: HTMLElement, shadowSize: number): WholeUnitScroller {
+export function measureWholeUnits(
+  scroller: HTMLElement,
+  shadowSize: number,
+  priorityRow: HTMLElement | null = null,
+): WholeUnitScroller {
   const style = getComputedStyle(scroller);
   const borderStart = parseComputedPx(style.borderBlockStartWidth);
   const borderEnd = parseComputedPx(style.borderBlockEndWidth);
@@ -151,6 +164,9 @@ export function measureWholeUnits(scroller: HTMLElement, shadowSize: number): Wh
   return {
     stops,
     bare: Math.min(full, Math.ceil(borderStart + parseComputedPx(style.paddingBlockStart) + tail)),
+    ...(priorityRow && {
+      minimum: Math.ceil(borderStart + priorityRow.getBoundingClientRect().height + cover),
+    }),
   };
 }
 

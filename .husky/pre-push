@@ -3,6 +3,4 @@ if [ -f /opt/homebrew/opt/asdf/libexec/asdf.sh ]; then
 	. /opt/homebrew/opt/asdf/libexec/asdf.sh
 fi
 
-npx tsc --noEmit
-npx knip
-npm run --silent lint:css
+node scripts/preflight.mjs --hook

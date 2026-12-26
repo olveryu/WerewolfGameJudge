@@ -75,14 +75,21 @@ Run from the worktree root using `.nvmrc` and the package manager pinned in `pac
 | Single spec                                 | `gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>`                                                  |
 | Scaffold game                               | `pnpm new-game <gameId> <features>` (see `new-game`)                                                                      |
 | Release                                     | `bash scripts/release.sh [patch\|minor\|major]` (commits, tags and pushes)                                                |
-| Local non-E2E suite before push             | `pnpm run test:all`                                                                                                       |
+| Scoped local checks on clean HEAD           | `pnpm run preflight` followed by any additional related test paths relative to the repository root                        |
+| Optional local suite                        | `pnpm run test:local` (three packages and ordinary root tests); `pnpm run test:integration` (real generator copies)       |
+| Full non-E2E suite (required for releases)  | `pnpm run test:all`                                                                                                       |
 | CI only                                     | `pnpm run quality`, `pnpm run e2e`                                                                                        |
 
 Use only local D1 for development. Keep local auth keys in ignored Worker files; do not print or commit them. The dev launcher selects available ports; use its reported URLs.
 
 ## Verify and report
 
-- Before pushing, run `pnpm run test:all` locally on the final revision. Repeat after changes, merge or rebase. Stop on failure or incomplete execution. Only ordinary documentation-only or visual-baseline-only pushes may skip it. Releases always test the prepared version and changelog. Scoped checks, hooks and past CI do not replace this suite; it does not replace CI.
+- Follow [scene reuse and test admission](e2e/AGENTS.md#test-admission) before adding browser coverage.
+
+- For design changes use [design authority](docs/DESIGN.md#design-authority), not historical tests or screenshots. Before pushing, report [impact and readiness](packages/web/AGENTS.md#visual-approval) in the PR template. Push permission does not waive pending acceptance or approve visual differences.
+- Ordinary pushes require the scoped local checks below, not local full suites or browser evidence. Use [visual diagnostics](e2e/AGENTS.md#visual-preflight) only for investigation or deliberate acceptance. Report known failures and unrun checks. PR CI must pass full unit/integration, functional and visual checks through `ci-gate` before merge. Design changes, baseline acceptance or updates and merging need separate explicit permission.
+- Releases always run `pnpm run test:all` on the prepared version and changelog. Stop on failure or incomplete execution; never substitute scoped checks or earlier CI.
+- Preflight uses `vitest related --run` for static imports and changed tests, plus explicit generator, migration and tooling contracts. Supply extra test paths for dynamic or file-based dependencies; check affected package types and builds separately. Only static checks use Turbo's local cache. CI never consumes local evidence.
 - For local tests set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` so development `.env.local` does not override Worker test bindings. Do not edit local secrets.
 
 - After implementation, run targeted tests and affected typechecks/builds, changed-file lint/format, `tsc --noEmit` and Knip for code changes. Use the relevant document checks for documentation-only work. Full quality and E2E belong in CI.

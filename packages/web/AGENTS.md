@@ -10,25 +10,25 @@ example, wait for the approved font before measuring text instead of switching t
 If a fix would change an approved decision, show the evidence and proposed change, then wait for
 explicit approval. Do not weaken checks or accept an unintended change into the baselines.
 
-Finish the whole UI batch, then run the nonvisual checks. If more edits are planned, defer visual checks.
-List the pending steps and wait for explicit approval for each, in order:
+Finish implementation, map shared consumers via imports, test IDs, scenes and journeys, then run nonvisual checks. Follow [impact tiers](../../.agents/skills/ui-design/SKILL.md#push-readiness); defer visual checks while edits are planned.
+Use the following for diagnosis or requested visual acceptance. Ordinary pushes follow the [scoped local checks](../../AGENTS.md#verify-and-report); PR CI owns the full matrix. Respect explicit holds.
 
-1. Prefer [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches. Use `/preview/?catalogue` to find scenes; record gaps. Mobile checks do not prove real service commits, persistence, reconnection or multi-device sync, or replace Docker comparisons.
+1. Apply [scene reuse and test admission](../../e2e/AGENTS.md#test-admission) first. Prefer [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches; record gaps. Mobile checks do not replace Docker comparisons.
    Inspect ordinary play and populated secondary views first. Leave narrow, compact, landscape and 200% text adaptations for the final viewport pass.
    Judge the content against the approved design, including open folds, not just component use.
    Compare actual text and guide widths to the parent content box (excluding padding and scrollbars).
    Check for collapsed columns, clipped lines and horizontal overflow in sheets, tabs and subpages.
    Resolve defects and recheck the affected views before comparison.
-2. Compare screenshots in Docker. Review expected, actual and diff images. Separate intended
+2. Use CI comparisons or [optional local diagnostics](../../e2e/AGENTS.md#visual-preflight). Review expected, actual and diff images. Separate intended
    changes from regressions; fix regressions instead of accepting them.
 3. Present the intended differences for design sign-off. Only after explicit baseline approval
    update baselines locally or through CI. Never regenerate just to make a test pass.
 
-Approval for one step does not authorize the others. Report deferred steps as not run. Once authorized, follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate).
+Follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate). Report deferred checks as not run. Verification never grants permission to change the design, accept or update baselines, publish or merge.
 
 ## Choose the viewport
 
-- Design and present player screens first at **390px portrait with default text** in phone browsers and the mini-program web-view. Do not let compact constraints drive this layout (for example, keep illustrations and labels). After approval, check 320px, other viewports and live resizing.
+- Design player screens at **390×844 with default text**. Follow the [representative matrix](../../docs/game-ui-mock-design.md#mobile-ui-quality-gate) for usable reflow and state retention, not additional aesthetic targets. Inspect new design and intended changes, not every automated combination.
 - Give query containers space from their parent, not their contents. Follow [query container sizing](../../docs/DESIGN.md#query-container-sizing), especially for centered Flex and Grid children.
 - Window classes come only from `theme/windowClass.ts`: width 600 and 840 (Material 3 window classes), compact height 480. Stylelint `media-feature-name-value-allowed-list` rejects any other viewport `width`/`height` media value unless that stylesheet registers it in `stylelint.config.mjs` `WINDOW_MEDIA_THRESHOLDS`; ESLint lets only `theme/windowClass.ts` read the viewport (script uses `useViewportWidth`, `readWindowSize`, `getVisualViewport`). Script thresholds and container query values are not linted: name them beside their reason.
 - Use a scrolling column, the shared seat board or `RoomTaskFrame`. Only seats and canvas tasks split, according to their available box (`useRoomArrangement`, stylesheets read `data-arrangement`; [DESIGN.md](../../docs/DESIGN.md) Room arrangement). Games supply slots, not device or orientation checks. Inside a dialog, only `ChoiceDialogBody` sets its choice cards beside their context, in a compact-height window. Do not shrink controls or type to fit a window.
@@ -96,5 +96,5 @@ For werewolf use the real board harness with `recordAlerts` and one mapped test 
 - Open detail rows from non-control cells or focused Enter/Space. Keep controls independent and rows without details inert.
 - Use shared components, compact density and layout-only `admin.css`. Do not add `--admin-*` tokens. Use fluid action tracks, full-width narrow actions, wrapping labels and 44px touch targets. Only tables scroll horizontally inside their containers.
 - Separate word inventory summaries from submission cards. Filter by category with localized sorting and active counts including zero. Show accessible lifecycle status beside room codes (green active, red otherwise).
-- For admin visual changes, after browser approval run `corepack pnpm --filter @game-judge/web run dev:admin-mock` and inspect affected mobile and desktop widths. This does not replace tests.
+- For admin visual changes, run `corepack pnpm --filter @game-judge/web run dev:admin-mock` and inspect affected mobile and desktop widths. This does not replace tests.
 - Run targeted web tests and typecheck, plus relevant build and style checks. For visible changes follow [visual approval](#visual-approval).

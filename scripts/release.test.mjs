@@ -1,40 +1,14 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+
+import { gitFixture } from './lib/gitFixture.mjs';
 
 const announcement = 'packages/web/src/config/announcements.ts';
 const target = 'v1.1.0';
 
-function repository(t) {
-  const root = mkdtempSync(join(tmpdir(), 'release-test-'));
-  t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const cwd = join(root, 'work');
-  mkdirSync(cwd);
-  const env = {
-    PATH: `${root}:${process.env.PATH}`,
-    HOME: root,
-    GIT_CONFIG_NOSYSTEM: '1',
-    GIT_ALLOW_PROTOCOL: 'file',
-  };
-  const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
-  const write = (file, text) => {
-    const path = join(cwd, file);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, text, { mode: 0o755 });
-  };
-  git('init', '-q', '-b', 'main');
-  git('config', 'user.name', 'Release Test');
-  git('config', 'user.email', 'test@example.invalid');
+const copyRepository = gitFixture(({ cwd, git, write }) => {
   git('config', 'push.followTags', 'true');
   git('init', '--bare', '-q', '../remote');
   git('remote', 'add', 'origin', '../remote');
@@ -53,6 +27,10 @@ function repository(t) {
   );
   git('add', announcement);
   git('commit', '-qm', 'feat: player change');
+});
+
+function repository(t) {
+  const { root, cwd, env, git, write } = copyRepository(t);
   const base = git('rev-parse', 'HEAD');
   const run = (gate = 'exit 0', args = ['minor']) => {
     write(

@@ -522,6 +522,33 @@ async function castVote(page: Page, ballot: Ballot): Promise<CommitReceipt> {
   return receipt;
 }
 
+async function expectPublicVote(page: Page, cast: number) {
+  const pending = page.getByTestId(TESTIDS.avalonHistorySummaryPendingSeats);
+  const progress = page.getByTestId(TESTIDS.actionMessage);
+  await expect(progress).toHaveText(
+    new RegExp(`^已投\\s*${cast}\\s*/\\s*${PLAYER_COUNT}\\s*票?$`),
+    {
+      timeout: BROADCAST_SETTLE_MS,
+    },
+  );
+  await expect
+    .poll(async () => (await progress.ariaSnapshot()).match(/\d+/g))
+    .toEqual([String(cast), String(PLAYER_COUNT)]);
+  // Text and named seat images must expose the same ordered public list.
+  await expect
+    .poll(
+      async () => {
+        const summary = await pending.ariaSnapshot();
+        return summary.match(/未投票|\d+号|赞成|反对/g);
+      },
+      { timeout: BROADCAST_SETTLE_MS },
+    )
+    .toEqual([
+      '未投票',
+      ...Array.from({ length: PLAYER_COUNT - cast }, (_, index) => `${cast + index + 1}号`),
+    ]);
+}
+
 interface VoteResultExpectation {
   readonly approved: boolean;
   readonly rejectStreak?: number;
@@ -652,23 +679,29 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
     for (let seat = 0; seat < pages.length; seat += 1) {
       const receipt = await castVote(pages[seat]!, script.ballots.get(seat)!);
       if (seat === 0) {
-        // 实时投票进度只在顶部展示，弹窗保留自己的选择。
-        const pending = Array.from(
-          { length: PLAYER_COUNT - 1 },
-          (_, index) => `${index + 2}号`,
-        ).join(' ');
-        await expect(
-          pages[0]!.getByTestId(TESTIDS.actionMessage),
-          receipt.uiMessage('the vote count'),
-        ).toHaveText(`已投 1/${PLAYER_COUNT}`);
-        await expect(
-          pages[0]!.getByTestId(TESTIDS.avalonVoteModal),
-          receipt.uiMessage('the ballot does not repeat public voting progress'),
-        ).not.toContainText('未投票');
-        await expect(
-          pages[0]!.getByTestId(TESTIDS.avalonHistorySummaryPendingSeats),
-          receipt.uiMessage('the pending seats in the summary'),
-        ).toHaveText(`未投票：${pending}`);
+        const voter = pages[0]!;
+        const modal = voter.getByTestId(TESTIDS.avalonVoteModal);
+        const approved = script.ballots.get(0) === 'approve';
+        await expect(modal, receipt.uiMessage('private ballot')).toContainText(
+          `已投票（${approved ? '赞成' : '反对'}）`,
+        );
+        await expect(modal).not.toContainText('未投票');
+        for (const [id, selected] of [
+          [TESTIDS.avalonVoteApprove, approved],
+          [TESTIDS.avalonVoteReject, !approved],
+        ] as const) {
+          const choice = modal.getByTestId(id);
+          await expect(choice).toHaveAttribute('aria-pressed', String(selected));
+          if (!selected) await expect(choice).toBeEnabled();
+        }
+        const background = voter.getByTestId(TESTIDS.avalonHistorySummaryPendingSeats);
+        await expect(background).toBeAttached();
+        await expect.poll(() => background.ariaSnapshot()).toBe('');
+        await modal.getByTestId(TESTIDS.avalonVoteClose).click();
+        await expect(modal).toBeHidden();
+        await expectPublicVote(voter, 1);
+      } else if (seat === 1) {
+        await expectPublicVote(pages[0]!, 2);
       }
     }
   });

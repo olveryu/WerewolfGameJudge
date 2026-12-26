@@ -4,6 +4,8 @@ This is the current UI integration contract for new games and changes to existin
 Use [DESIGN.md](DESIGN.md) for the visual baseline and
 [multigame-platform-design.md](multigame-platform-design.md#25-新增游戏接入清单) for module registration.
 Game-specific design documents describe gameplay, not a parallel design system.
+For seat sizing, configuration placement and progress follow [room decisions](DESIGN.md#room-decisions).
+Older card and slot descriptions below document wiring, not product approval.
 
 ## Ownership and Visual Baseline
 
@@ -252,9 +254,9 @@ read-only two-column description list below the role composition when present.
 Do not combine settings, introductions,
 board names and live status into a subtitle. Werewolf starts directly with its
 role composition, without the preset name. Game introductions stay in the guide.
-The header follows the original configuration card on main: the game name and
-full parenthesized player count share 18px semibold dark text. The transparent
-collapse button retains a 44px touch target and native focus/pressed behavior.
+The old transparent collapse control is superseded by the
+[lobby bookmark](DESIGN.md#room-decisions). Preserve native keyboard behavior
+and expose the expanded state.
 A narrow window wraps the header; do not shrink approved typography, hide icons,
 or remove punctuation to fit it (packages/web/AGENTS.md「Choose the viewport」).
 `BoardInfoContent` renders public role counts without another frame.
@@ -266,7 +268,7 @@ A card without settings or role content keeps its title but has no empty
 disclosure control.
 
 The guide body opens in `PanelDialog` without page navigation.
-After dealing, rooms can move the public board into `本局配置`, reusing
+During and after play, open the public board from the menu's `本局配置`, reusing
 `BoardInfoContent` and `RoomGameSettings`. The guide stays expandable; the public
 reference fits its contents and scrolls at the sheet limit. Use `GameFlowStrip` via
 `RoomGameSettings.flow` when the parameters refer to stages. Keep live status outside that dialog.
@@ -297,8 +299,8 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
   bottom edge: pending player actions and the current step's actions (a group is laid out flat,
   with no sub-level) and the host task's moves form the upper tier; below it the **lookup bar**
   holds what the viewer looks up — every action declaring a `slot` (identity → record → review →
-  configuration → guide → strategy: a viewed identity card, 警长详情 / 对局记录 once the round has
-  a settled record, 本局复盘, 本局配置 once the round has dealt, 玩法 / 攻略 before it deals), one
+  guide → strategy: a viewed identity card, 警长详情 / 对局记录 once the round has
+  a settled record, 本局复盘, 玩法 / 攻略 before dealing), one
   row of equal cells, at most five. The zone is absent when there is nothing to do and nothing
   to look up; narration hides it whole, lookup bar included. Every row (a section's keys, the
   confirm row, the lookup bar) is arranged by one function, `arrangeZoneRows`; a blocked key
