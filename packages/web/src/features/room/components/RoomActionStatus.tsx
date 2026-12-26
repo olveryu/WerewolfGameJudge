@@ -5,11 +5,11 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import { ActionArt } from '@/components/ActionArt';
 import { InkWash } from '@/components/InkWash';
 import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
-import type { ViewingProgress } from '@/features/room/model/hostManagementActions';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import {
   resolveRoomBoardStatus,
   type RoomBoardStatusInput,
+  type RoomIdentityBoard,
 } from '@/features/room/model/resolveRoomBoardStatus';
 import {
   AUDIO_WAITING_LABEL,
@@ -19,11 +19,6 @@ import { TESTIDS } from '@/testids';
 
 import { RoomCompactStatus } from './RoomCompactStatus';
 import { RoomCount } from './RoomCount';
-
-export interface RoomIdentityBoard {
-  /** Only numbered seats at the viewing checkpoint have a tally. */
-  readonly progress: ViewingProgress | null;
-}
 
 /** The same public header for numbered seats and a free-form identity roster. */
 export function RoomBoardHeader({
@@ -37,19 +32,12 @@ export function RoomBoardHeader({
   readonly gameType: GameType;
   readonly model: RoomPlayerActionModel;
   readonly isAudioPlaying: boolean;
-  readonly board: RoomBoardStatusInput;
+  readonly board: Omit<RoomBoardStatusInput, 'identityBoard'>;
   readonly identityBoard?: RoomIdentityBoard | null;
   readonly stepDeadlineAt?: number | null;
 }) {
   const illustrated =
     identityBoard != null || board.lobbyTitle !== null || board.lobbyDetail !== null;
-  const progress = identityBoard?.progress;
-  const awaited =
-    progress &&
-    model.actions.find(
-      (action) => action.slot?.kind === 'identity' && action.standing === 'awaited',
-    );
-  const message = model.message ?? (awaited ? `请点击「${awaited.label}」` : null);
   return (
     <div
       className="room-board-status"
@@ -57,26 +45,10 @@ export function RoomBoardHeader({
       data-testid={TESTIDS.roomBoardStatus}
     >
       <RoomActionStatus
-        model={{ ...model, message }}
+        model={model}
         isAudioPlaying={isAudioPlaying}
         stepDeadlineAt={stepDeadlineAt}
-        board={
-          identityBoard
-            ? {
-                ...board,
-                lobbyDetail: progress
-                  ? {
-                      label: '已查看',
-                      current: progress.viewedCount,
-                      total: progress.totalSeats,
-                      unit: '人',
-                    }
-                  : board.lobbyDetail,
-                icon: null,
-                scene: undefined,
-              }
-            : board
-        }
+        board={{ ...board, identityBoard }}
       />
       {illustrated && <InkWash className="room-lobby-art" src={gameGuideCover(gameType)} />}
     </div>
@@ -131,48 +103,52 @@ export function RoomActionStatus({
   readonly board?: RoomBoardStatusInput;
   readonly stepDeadlineAt?: number | null;
 }) {
-  const message = isAudioPlaying ? AUDIO_WAITING_LABEL : model.message;
   if (board !== undefined) {
-    const status = resolveRoomBoardStatus(board, message, isAudioPlaying);
-    const night = board.scene?.light === 'night' ? model.progress : null;
-    const headingEmblem = status?.contextHeading ? board.scene?.emblem : undefined;
+    const {
+      status,
+      scene,
+      nightProgress,
+      stepDeadlineAt: visibleDeadline,
+    } = resolveRoomBoardStatus(board, model, isAudioPlaying, stepDeadlineAt);
+    const headingEmblem = status?.contextHeading ? scene?.emblem : undefined;
     const bar = status !== null && (
       <RoomCompactStatus
         {...status}
         headingEmblem={headingEmblem}
-        stepDeadlineAt={isAudioPlaying ? null : stepDeadlineAt}
+        stepDeadlineAt={visibleDeadline}
         statusTestId={isAudioPlaying ? TESTIDS.audioWaitingMessage : TESTIDS.actionMessage}
       />
     );
     return (
       <>
-        {board.scene && bar ? (
+        {scene && bar ? (
           <div
             className="room-status-scene"
-            data-light={board.scene.light}
+            data-light={scene.light}
             data-heading-emblem={headingEmblem ? true : undefined}
           >
-            <InkWash className="room-status-scenery" src={board.scene.landscape} />
-            {board.scene.gesture && (
-              <ActionArt name={board.scene.gesture} className="room-status-gesture" />
-            )}
-            {board.scene.emblem && !headingEmblem && (
-              <InkWash className="room-status-emblem" src={board.scene.emblem} />
+            <InkWash className="room-status-scenery" src={scene.landscape} />
+            {scene.gesture && <ActionArt name={scene.gesture} className="room-status-gesture" />}
+            {scene.emblem && !headingEmblem && (
+              <InkWash className="room-status-emblem" src={scene.emblem} />
             )}
             {bar}
-            {night && night.total > 1 && (
+            {nightProgress && nightProgress.total > 1 && (
               <div className="room-night-step">
-                <RoomProgressIndicator progress={night} showLabel={false} />
+                <RoomProgressIndicator progress={nightProgress} showLabel={false} />
               </div>
             )}
           </div>
         ) : (
           bar
         )}
-        {model.progress !== null && !night && <RoomProgressIndicator progress={model.progress} />}
+        {model.progress !== null && !nightProgress && (
+          <RoomProgressIndicator progress={model.progress} />
+        )}
       </>
     );
   }
+  const message = isAudioPlaying ? AUDIO_WAITING_LABEL : model.message;
   return (
     <>
       {model.progress !== null && <RoomProgressIndicator progress={model.progress} />}

@@ -21,6 +21,7 @@ import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import {
   resolveLobbyTitle,
   type RoomBoardStatusInput,
+  type RoomIdentityBoard,
 } from '@/features/room/model/resolveRoomBoardStatus';
 import {
   buildRoomActionZone,
@@ -49,7 +50,7 @@ import { openAssistant, useAssistantAvailable } from '@/services/assistant/assis
 import { TESTIDS } from '@/testids';
 
 import { PlayerProfileCard } from './PlayerProfileCard';
-import { RoomActionStatus, RoomBoardHeader, type RoomIdentityBoard } from './RoomActionStatus';
+import { RoomActionStatus, RoomBoardHeader } from './RoomActionStatus';
 import { RoomActionZone, type RoomWaitingMessage } from './RoomActionZone';
 import { RoomMenuSheet } from './RoomMenuSheet';
 import { RoomSeatBoard } from './RoomSeatBoard';

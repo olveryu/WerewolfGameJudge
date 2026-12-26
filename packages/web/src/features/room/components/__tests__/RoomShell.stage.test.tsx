@@ -545,6 +545,59 @@ describe('RoomShell stage content', () => {
     expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
   });
 
+  it('does not treat a ready optional host move as the awaited lobby command', () => {
+    const room = (pendingKey: string | null, awaitsStart: boolean) => (
+      <TestRoomShell
+        model={createRoomShellModel(
+          shellInput({
+            commands: testKeyGroup(
+              pendingKey === null ? IDLE_KEY_GROUP_FLIGHT : { inFlight: true, pendingKey },
+            ),
+            buildHostManagement: () => ({
+              task: {
+                kind: 'moves',
+                moves: [
+                  { actionKey: 'settings', standing: 'available' },
+                  ...(awaitsStart ? [{ actionKey: 'start', standing: 'awaited' } as const] : []),
+                ],
+              },
+              actions: [
+                {
+                  key: 'settings',
+                  category: 'host',
+                  label: '设置',
+                  icon: 'person-outline',
+                  press: { kind: 'open', onPress: vi.fn() },
+                },
+                {
+                  key: 'start',
+                  category: 'host',
+                  label: '开始游戏',
+                  icon: 'person-outline',
+                  press: { kind: 'submit', submit: commandSubmitKey('start', '开始游戏', vi.fn()) },
+                },
+              ],
+            }),
+          }),
+        )}
+        content={{ kind: 'seats', contextHeader: null, beforeSeatBoard: <p>角色配置</p> }}
+        round={roomLobby({ label: '开始游戏', occupiedSeats: 2 })}
+        phaseLabel="待开局"
+        leadingExtraActions={null}
+        gameOverlays={null}
+      />
+    );
+    const view = render(room(null, false));
+    const board = screen.getByTestId(TESTIDS.roomBoardStatus);
+    expect(board).not.toHaveTextContent('可以开始游戏');
+    view.rerender(room('start', true));
+    expect(board).not.toHaveTextContent('可以开始游戏');
+    view.rerender(room('other', true));
+    expect(board).not.toHaveTextContent('可以开始游戏');
+    view.rerender(room(null, true));
+    expect(board).toHaveTextContent('可以开始游戏');
+  });
+
   it('stands the guide and the strategy in the lookup bar before the round deals, the configuration in the menu after', async () => {
     const guideTestID = TESTIDS.roomGuideButton('werewolf');
     const onOpenConfiguration = vi.fn();

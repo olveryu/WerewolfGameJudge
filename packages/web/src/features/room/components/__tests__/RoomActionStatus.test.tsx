@@ -1,11 +1,14 @@
 import { render, screen, within } from '@testing-library/react';
 
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
-import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
+import {
+  buildViewIdentityButton,
+  type RoomPlayerActionModel,
+} from '@/features/room/model/RoomPlayerActions';
 import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 
-import { RoomActionStatus } from '../RoomActionStatus';
+import { RoomActionStatus, RoomBoardHeader } from '../RoomActionStatus';
 
 const EMPTY_ACTIONS: RoomPlayerActionModel = {
   message: null,
@@ -94,6 +97,37 @@ const GAME_STATUS: RoomBoardStatusModel = {
   testId: 'game-status',
   footnoteTestId: 'footnote',
 };
+
+it('only supplies a first-view prompt for a missing instruction outside a game-owned status', () => {
+  const identity = buildViewIdentityButton(
+    { label: '查看身份', onPress: vi.fn() },
+    {
+      key: 'card',
+      standing: 'awaited',
+      audience: 'participant',
+      cellLabel: '查看身份',
+      cellDetail: null,
+    },
+  );
+  const header = (message: string | null, gameStatus: RoomBoardStatusModel | null = null) => (
+    <RoomBoardHeader
+      gameType="werewolf"
+      model={{ ...EMPTY_ACTIONS, actions: [identity], message }}
+      board={{ ...SHELL_BOARD, gameStatus }}
+      isAudioPlaying={false}
+      identityBoard={{ progress: { viewedCount: 1, totalSeats: 2 } }}
+    />
+  );
+  const view = render(header(null));
+  const board = screen.getByTestId(TESTIDS.roomBoardStatus);
+  expect(board).toHaveTextContent('请点击「查看身份」');
+  view.rerender(header(''));
+  expect(board).not.toHaveTextContent('请点击');
+  expect(board).toHaveTextContent('已查看 1 / 2 人');
+  view.rerender(header('请私下查看', GAME_STATUS));
+  expect(board).toHaveTextContent('已投 1/5');
+  expect(board).not.toHaveTextContent(/请私下查看|已查看/);
+});
 
 it('keeps a public deadline during narration without exposing a private step timer', () => {
   const deadlineAt = Date.now() + 5000;
