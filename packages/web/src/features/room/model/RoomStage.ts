@@ -77,6 +77,7 @@ export interface RoomStageRosterModel {
   readonly progressArt?: ActionDrawing;
   /** While settling, replace the progress label without losing access to the roster. */
   readonly settlementSeconds?: number | null;
+  readonly settlementVerb?: '揭晓' | '结算';
   /** The chip text, a game-computed summary such as 「已完成 2/5」. */
   readonly chipLabel: string;
   /** The sheet heading. */

@@ -11,7 +11,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const drawbluffAssistant = createRulesAssistant<DrawbluffView>({
   title: '画里有话助手',
-  greeting: '可以问我作画、编答案和投票计分',
   phaseLabel: (state) => DRAWBLUFF_ASSISTANT_PHASES[state.match?.stage ?? 'lobby'],
   getUserSeat: getDrawbluffUserSeat,
   questions: [

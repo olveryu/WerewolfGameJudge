@@ -2,6 +2,7 @@
 
 import type { SheriffElectionState } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus, sheriffDecisionId } from '@game-judge/game-engine/games/werewolf/public';
+import { botSeatOccupant } from '@game-judge/game-engine/platform/room/seating/roster';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 
 import {
@@ -25,12 +26,13 @@ function createDayRoomMock(
   sheriffElection: SheriffElectionState,
   nightReviewAllowedSeats: readonly number[] = [],
   isHost = false,
+  mySeat = 3,
 ) {
   return createWerewolfRoomMock({
     schemaId: 'seerCheck',
     currentActionRole: 'seer',
     myRole: 'villager',
-    mySeat: 3,
+    mySeat,
     numberOfPlayers: 4,
     isHost,
     gameStateOverrides: {
@@ -55,6 +57,37 @@ const FIRST_VOTE: SheriffElectionState = {
 };
 
 describe('WerewolfRoomScreen sheriff-election composition', () => {
+  it.each([
+    { isHost: false, offset: 5000, expected: '5 秒后揭晓' },
+    { isHost: false, offset: 0, expected: '揭晓中…' },
+    { isHost: false, offset: -5000, expected: '揭晓中…' },
+    { isHost: true, offset: -5000, expected: '揭晓中…' },
+  ])(
+    'shows one reveal for a candidate at $offset ms (host: $isHost)',
+    async ({ isHost, offset, expected }) => {
+      const screen = await mountWerewolfRoom(
+        createDayRoomMock(
+          { ...FIRST_VOTE, ballots: { 2: 0, 3: null }, deadline: Date.now() + offset },
+          [],
+          isHost,
+          0,
+        ),
+      );
+      expect(screen.getByRole('timer')).toHaveTextContent(expected);
+      expect(screen.queryByText('已投 2/2')).toBeNull();
+      expect(screen.queryByTestId(TESTIDS.sheriffOpenVoteButton)).toBeNull();
+      expect(screen.queryByText('等待推进…')).toBeNull();
+      if (offset >= 0) {
+        expect(screen.queryByTestId(TESTIDS.stageSettleRescue)).toBeNull();
+      } else if (isHost) {
+        expect(screen.getByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeEnabled();
+      } else {
+        expect(screen.getByTestId(TESTIDS.stageSettleRescue)).toHaveTextContent('等待房主处理');
+        expect(screen.queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
+      }
+    },
+  );
+
   it('shows the timed result above an open note and preserves its draft', async () => {
     const mock = createDayRoomMock(FIRST_VOTE);
     const screen = await mountWerewolfRoom(mock);
@@ -89,6 +122,12 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(dialog).toHaveTextContent('弃票');
     expect(within(dialog).queryByRole('button', { name: '知道了' })).not.toBeInTheDocument();
     expect(notes).toHaveValue('测试草稿');
+    act(() =>
+      mock.session.publishRoom(
+        boardSnapshot({ ...mock.state, sheriffElection: { ...result, deadline: Date.now() } }, 3),
+      ),
+    );
+    expect(await screen.findByText('等待推进…')).toBeInTheDocument();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.getByRole('dialog', { name: '警长竞选结果' })).toBeInTheDocument();
     act(() =>
@@ -106,7 +145,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
             },
             sheriffElectionResult: { kind: 'elected', sheriffSeat: 0 },
           },
-          3,
+          4,
         ),
       ),
     );
@@ -178,12 +217,8 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(screen.queryByText('等待投票完成')).not.toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toHaveTextContent('已投 0/2');
     const pending = screen.getByTestId(TESTIDS.sheriffHudPendingSeats);
-    expect(pending).toHaveTextContent('未投票：');
-    expect(
-      within(pending)
-        .getAllByLabelText(/号$/)
-        .map((seat) => seat.getAttribute('aria-label')),
-    ).toEqual(['3号', '4号']);
+    expect(pending).toHaveTextContent('全员待投');
+    expect(within(pending).queryByRole('img')).toBeNull();
     expect(screen.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
   });
 
@@ -345,6 +380,64 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       detachAlerts();
     }
   });
+
+  it.each([
+    { isViewerSeated: true, seats: [1, 2, 3] },
+    { isViewerSeated: false, seats: [0, 1, 2, 3] },
+  ])(
+    'keeps review grants across bot takeover and release (seated: $isViewerSeated)',
+    async ({ isViewerSeated, seats }) => {
+      const mock = createWerewolfRoomMock({
+        schemaId: 'seerCheck',
+        currentActionRole: 'seer',
+        myRole: 'villager',
+        mySeat: 0,
+        numberOfPlayers: 4,
+        isHost: true,
+        isViewerSeated,
+        gameStateOverrides: {
+          status: GameStatus.Ended,
+          lastNightInfoConfirmed: true,
+          nightReviewAllowedSeats: [1, 2],
+        },
+      });
+      const screen = await mountWerewolfRoom(mock);
+      act(() =>
+        mock.session.publishRoom(
+          boardSnapshot(
+            { ...mock.state, roster: { ...mock.state.roster, 2: botSeatOccupant(2) } },
+            2,
+          ),
+        ),
+      );
+
+      async function checkGrantPicker() {
+        await click(screen.getByTestId(TESTIDS.shareReviewButton));
+        const picker = within(await screen.findByTestId(TESTIDS.shareReviewModal));
+        const rows = picker.getAllByRole('checkbox');
+        expect(rows.map((row) => row.dataset.testid)).toEqual(seats.map(TESTIDS.shareReviewSeat));
+        expect(rows.filter((row) => row.getAttribute('aria-checked') === 'true')).toEqual([
+          picker.getByTestId(TESTIDS.shareReviewSeat(1)),
+          picker.getByTestId(TESTIDS.shareReviewSeat(2)),
+        ]);
+        expect(picker.getByTestId(TESTIDS.shareReviewConfirmButton)).toHaveTextContent(/^确认$/);
+        await click(picker.getByRole('button', { name: '取消' }));
+        await waitFor(() => expect(screen.queryByTestId(TESTIDS.shareReviewModal)).toBeNull());
+      }
+
+      await checkGrantPicker();
+      const bot = screen.getByTestId(TESTIDS.seatTilePressable(2));
+      fireEvent.pointerDown(bot);
+      const release = await screen.findByTestId(TESTIDS.controlledSeatReleaseButton);
+      fireEvent.pointerUp(bot);
+      await checkGrantPicker();
+      await click(release);
+      await waitFor(() =>
+        expect(screen.queryByTestId(TESTIDS.controlledSeatReleaseButton)).toBeNull(),
+      );
+      await checkGrantPicker();
+    },
+  );
 
   it('restores the host authorization step from an acknowledged room snapshot', async () => {
     const mock = createWerewolfRoomMock({

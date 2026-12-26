@@ -35,6 +35,7 @@ import {
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import {
+  countSetting,
   createAdultWordsSettingRow,
   type RoomGameSetting,
 } from '@/features/room/model/RoomGameSetting';
@@ -57,11 +58,11 @@ export function createDrawGuessRoomSummarySettings(
   config: DrawGuessView['config'],
 ): readonly RoomGameSetting[] {
   return [
-    { label: '每人轮数', value: `${config.roundsPerDrawer} 轮` },
-    { label: '选词时限', value: `${config.wordSelectSeconds} 秒` },
-    { label: '作画时限', value: `${config.drawingDurationSeconds} 秒` },
-    { label: '提示间隔', value: `${config.hintRevealIntervalSeconds} 秒` },
-    { label: '结算展示', value: `${config.roundEndSeconds} 秒` },
+    countSetting('cards', '每人轮数', config.roundsPerDrawer, '轮'),
+    countSetting('sand', '选词时限', config.wordSelectSeconds, '秒'),
+    countSetting('brush', '作画时限', config.drawingDurationSeconds, '秒'),
+    countSetting('lamp', '提示间隔', config.hintRevealIntervalSeconds, '秒'),
+    countSetting('scroll', '结算展示', config.roundEndSeconds, '秒'),
     createAdultWordsSettingRow(config),
   ];
 }

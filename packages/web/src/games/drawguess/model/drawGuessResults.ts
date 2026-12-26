@@ -11,8 +11,3 @@ export const DRAWGUESS_DRAWER_ZEROED_TITLE = '全员猜中';
 
 /** 全员猜中致画手本轮收入清零：提示的说明。 */
 export const DRAWGUESS_DRAWER_ZEROED_DETAIL = '画得太简单了，画手本轮 0 分';
-
-/** 榜单得分文案，如「120 分」。 */
-export function formatDrawGuessScore(score: number): string {
-  return `${score} 分`;
-}

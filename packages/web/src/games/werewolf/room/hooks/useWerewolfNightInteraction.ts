@@ -1,5 +1,6 @@
 import {
   describeWerewolfViewConfirmation,
+  isNightStepId,
   type NightStepId,
   type WerewolfView,
   type WerewolfViewModel,
@@ -23,6 +24,7 @@ const COPY = defineCopy({
   cannotSaveSelf: '本局不可自救',
   chooseSeat: '点选座位{action}',
   chooseSecondLover: '再选一名玩家，可选自己',
+  chooseOtherLover: '再选一名其他玩家，再点已选座位可取消',
   faction: '点选座位查验阵营',
   identity: '点选座位查验身份',
   poison: '点选座位选择毒杀目标',
@@ -54,8 +56,9 @@ export function useWerewolfNightInteraction(input: {
       viewModel.step && nightStepArt(viewModel.step.stepId).sharedReveal
         ? null
         : getRolePortrait(roleId),
-    illustrate: ({ stepId, actions, actionHints }) => {
-      const art = nightStepArt(stepId);
+    illustrate: ({ stepId }) => ({ drawing: nightStepArt(stepId).drawing }),
+    guidance: ({ stepId, actions, actionHints }) => {
+      if (!isNightStepId(stepId)) throw new Error(`[FAIL-FAST] Unknown night step: ${stepId}`);
       const antidote = actions.find(
         (action) => action.kind === 'direct' && action.key === 'antidote',
       );
@@ -64,7 +67,6 @@ export function useWerewolfNightInteraction(input: {
       const restriction =
         pick?.availability.kind === 'unavailable' ? pick.availability.reason : null;
       return {
-        drawing: art.drawing,
         detail: restriction ?? (target === undefined ? actionHints?.join('。') : undefined),
         subject:
           target === undefined
@@ -81,7 +83,7 @@ export function useWerewolfNightInteraction(input: {
                     : undefined,
               },
         seatInstruction:
-          SEAT_GUIDES[art.stepId] ?? (pick && renderCopy(COPY.chooseSeat, { action: pick.label })),
+          SEAT_GUIDES[stepId] ?? (pick && renderCopy(COPY.chooseSeat, { action: pick.label })),
       };
     },
     actionDrawing: (action) =>
@@ -110,6 +112,14 @@ export function useWerewolfNightInteraction(input: {
   const isStepActor = viewModel.step?.isActor === true;
   const step = viewModel.step;
   const active = interaction.interaction;
+  const selection = interaction.seatSelection;
+  const choosingSecondLover =
+    step?.stepId === 'cupidChooseLovers' && selection?.selected.length === 1;
+  const canAddSelf =
+    choosingSecondLover &&
+    effectiveSeat !== null &&
+    selection.eligible.includes(effectiveSeat) &&
+    !selection.selected.includes(effectiveSeat);
   const voteDeadlineAt =
     viewModel.step?.isActor && viewModel.stepProgressKind === 'vote'
       ? viewModel.step.deadlineMs
@@ -134,18 +144,10 @@ export function useWerewolfNightInteraction(input: {
               context: null,
               body: active.body ?? (step?.actionHints?.join('。') || null),
             }
-          : active?.kind === 'selecting' && active.illustration
+          : active?.kind === 'selecting' && choosingSecondLover && !active.canConfirm
             ? {
                 ...active,
-                illustration: {
-                  ...active.illustration,
-                  seatInstruction:
-                    step?.stepId === 'cupidChooseLovers' &&
-                    interaction.seatSelection?.selected.length === 1 &&
-                    !active.canConfirm
-                      ? COPY.chooseSecondLover
-                      : undefined,
-                },
+                seatInstruction: canAddSelf ? COPY.chooseSecondLover : COPY.chooseOtherLover,
               }
             : active,
     },

@@ -3,19 +3,40 @@ import './RoomGameSummary.css';
 
 import { type ReactNode, useId, useState } from 'react';
 
+import ballot from '@/assets/journal/ballot.webp';
+import book from '@/assets/journal/book.webp';
+import dice from '@/assets/journal/dice.svg';
+import flag from '@/assets/journal/flag.svg';
+import quill from '@/assets/journal/quill.webp';
+import brush from '@/assets/journal/setting-brush.webp';
+import cards from '@/assets/journal/setting-cards.webp';
+import lamp from '@/assets/journal/setting-lamp.webp';
+import moon from '@/assets/journal/setting-moon.webp';
+import potion from '@/assets/journal/setting-potion.webp';
+import sand from '@/assets/journal/setting-sand.webp';
+import scroll from '@/assets/journal/setting-scroll.webp';
+import star from '@/assets/journal/setting-star.webp';
 import { GameFlowStrip, type RuleFlow } from '@/components/GameRules';
 import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
+import type { BoardInfoSection } from '@/features/room/model/BoardInfoSection';
 import { formatRoomGameTitle, type RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import { TESTIDS } from '@/testids';
+
+import { BoardInfoContent } from './BoardInfoContent';
+
+/** Only configured public roles select the lineup, never a game name or other summary content. */
+export interface RoomLineup {
+  readonly sections: readonly BoardInfoSection[];
+  readonly onRolePress: (roleId: string) => void;
+}
 
 /** Games supply public content and intents, never another header or configuration frame. */
 export function RoomGameSummary({
   title,
-  layout = 'card',
-  illustration,
+  lineup,
   playerCount,
   settings = [],
   collapsed = false,
@@ -24,8 +45,7 @@ export function RoomGameSummary({
 }: {
   /** Game name only; the shared card formats the player count. */
   readonly title: string;
-  readonly layout?: 'card' | 'lineup';
-  readonly illustration?: ReactNode;
+  readonly lineup?: RoomLineup | null;
   readonly playerCount: number;
   /** Public settings only; introductions belong in the guide. */
   readonly settings?: readonly RoomGameSetting[];
@@ -37,20 +57,20 @@ export function RoomGameSummary({
   const contentId = useId();
   const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null);
   const isCollapsed = userCollapsed ?? collapsed;
-  const hasContent = settings.length > 0 || children != null;
+  const roles = lineup?.sections.some((section) => section.items.length > 0) ? lineup : null;
+  const hasContent = roles !== null || settings.length > 0 || children != null;
   const toggle = () => setUserCollapsed(!isCollapsed);
   const gameTitle = formatRoomGameTitle(title, playerCount);
-  const heading = layout === 'lineup' ? '本局板子' : gameTitle;
+  const heading = roles ? '本局板子' : gameTitle;
   return (
     <div
-      role={layout === 'lineup' ? 'group' : undefined}
+      role={roles ? 'group' : undefined}
       className="room-game-summary"
-      data-layout={layout}
+      data-layout={roles ? 'lineup' : 'card'}
       data-testid={testId}
-      aria-label={layout === 'lineup' ? gameTitle : undefined}
+      aria-label={roles ? gameTitle : undefined}
     >
       <div className="room-game-summary-row ink-scene">
-        {illustration}
         <PlacedHeading
           className="room-game-summary-title"
           data-testid={TESTIDS.roomGameSummaryTitle}
@@ -87,6 +107,7 @@ export function RoomGameSummary({
       <div id={contentId} hidden={isCollapsed}>
         {!isCollapsed && hasContent && (
           <div className="room-game-summary-content">
+            {roles && <BoardInfoContent {...roles} footer={null} />}
             {children}
             <RoomGameSettings settings={settings} />
           </div>
@@ -95,6 +116,22 @@ export function RoomGameSummary({
     </div>
   );
 }
+
+const settingArt = {
+  ballot,
+  book,
+  brush,
+  cards,
+  dice,
+  flag,
+  lamp,
+  moon,
+  potion,
+  quill,
+  sand,
+  scroll,
+  star,
+};
 
 /** Displays public settings in either the lobby summary or the configuration dialog. */
 export function RoomGameSettings({
@@ -109,13 +146,22 @@ export function RoomGameSettings({
     <>
       {flow && <GameFlowStrip flow={flow} />}
       <dl className="room-game-summary-settings">
-        {settings.map(({ label, value, illustration }) => (
+        {settings.map(({ label, value, icon, enabled, quantity }) => (
           <div className="room-game-summary-setting" key={label}>
             <dt>
-              {illustration && <InkWash src={illustration} />}
+              <InkWash src={settingArt[icon]} />
               {label}
             </dt>
-            <dd>{value}</dd>
+            <dd data-enabled={enabled}>
+              {quantity ? (
+                <>
+                  {quantity.prefix}
+                  <strong>{quantity.amount}</strong> {quantity.unit}
+                </>
+              ) : (
+                value
+              )}
+            </dd>
           </div>
         ))}
       </dl>

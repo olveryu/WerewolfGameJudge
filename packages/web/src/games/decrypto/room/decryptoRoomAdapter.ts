@@ -211,7 +211,11 @@ export function createDecryptoRoomSummarySettings(
   config: DecryptoState['config'],
 ): readonly RoomGameSetting[] {
   return [
-    { label: '出题模式', value: config.encryptorMode === 'rotating' ? '随机轮换' : '固定出题' },
+    {
+      icon: 'quill',
+      label: '出题模式',
+      value: config.encryptorMode === 'rotating' ? '随机轮换' : '固定出题',
+    },
     createAdultWordsSettingRow(config),
   ];
 }

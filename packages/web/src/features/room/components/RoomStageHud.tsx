@@ -299,7 +299,6 @@ function ControlledSeatChip({
 
 function RosterRow({
   entry,
-  ledger,
   statusInHeading,
   portrait,
   controlledSeat,
@@ -307,7 +306,6 @@ function RosterRow({
   openProfile,
 }: {
   readonly entry: RoomStageRosterEntry;
-  readonly ledger: boolean;
   readonly statusInHeading: boolean;
   readonly portrait: ReturnType<typeof publicSeatPortrait> | null;
   readonly controlledSeat: number | null;
@@ -330,11 +328,7 @@ function RosterRow({
         <span className="visually-hidden">{`${entry.seat + 1}号位 `}</span>
         <span className="room-stage-roster-name">{entry.displayName}</span>
         {entry.isBot && <span className="room-stage-roster-tag">机器人</span>}
-        {entry.isSelf && (
-          <span className={ledger ? 'visually-hidden' : 'room-stage-roster-tag'} data-kind="self">
-            你
-          </span>
-        )}
+        {entry.isSelf && <span className="visually-hidden">你</span>}
         {entry.seat === controlledSeat && (
           <span className="room-stage-roster-tag" data-kind="controlled">
             你在代
@@ -418,6 +412,9 @@ export function RosterSheet({
     >
       <header className="room-stage-roster-header">
         <SheetTitle className="room-stage-roster-title">{roster.title}</SheetTitle>
+        {roster.settlementSeconds != null && (
+          <SettlementTime seconds={roster.settlementSeconds} verb={roster.settlementVerb} />
+        )}
         <IconButton
           label={`关闭${roster.title}`}
           icon={<InkIcon name="close" />}
@@ -425,7 +422,7 @@ export function RosterSheet({
         />
       </header>
       <div className="room-stage-roster-body" data-ledger={ledger ? true : undefined}>
-        {roster.progressArt && handIns && (
+        {roster.settlementSeconds == null && roster.progressArt && handIns && (
           <div className="room-stage-roster-ledger">
             <ActionArt name={roster.progressArt} />
             <strong>{roster.chipLabel}</strong>
@@ -452,7 +449,6 @@ export function RosterSheet({
                 <RosterRow
                   key={entry.seat}
                   entry={entry}
-                  ledger={ledger !== undefined}
                   statusInHeading={
                     ledger !== undefined &&
                     entry.group !== 'acting' &&
@@ -542,7 +538,7 @@ export function RoomStageHud({
         label={
           settlement != null ? (
             <>
-              <SettlementTime seconds={settlement} />
+              <SettlementTime seconds={settlement} verb={roster.settlementVerb} />
               <span className="visually-hidden">，查看{roster.title}</span>
             </>
           ) : rosterOnPrimaryRow ? (
@@ -564,11 +560,13 @@ export function RoomStageHud({
         onOpen={() => setIsRosterOpen(true)}
         urgent={roster.isUrgent}
         ariaLabel={
-          roster.isUrgent
-            ? `${roster.chipLabel}，有机器人等待接管`
-            : rosterOnPrimaryRow
-              ? roster.chipLabel
-              : undefined
+          settlement != null
+            ? undefined
+            : roster.isUrgent
+              ? `${roster.chipLabel}，有机器人等待接管`
+              : rosterOnPrimaryRow
+                ? roster.chipLabel
+                : undefined
         }
         testId={TESTIDS.roomStageRosterChip}
         leading={

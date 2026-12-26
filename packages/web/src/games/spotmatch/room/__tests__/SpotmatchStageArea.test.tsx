@@ -79,7 +79,7 @@ function fixture() {
       submit,
       shellModel: {
         connection: { status: { kind: 'live' } },
-        seats: { source: seatSource([seatViewModel(0), seatViewModel(1)]) },
+        seats: { source: seatSource([seatViewModel(0), seatViewModel(1, { isSelf: true })]) },
       },
     }) as unknown as SpotmatchRoomScreenState;
   const command = (wrongSide?: 'central' | 'own') => {
@@ -228,6 +228,8 @@ it('holds the winning match before results and expires by server time, not snaps
   const champion = within(ranking).getByRole('group', { name: '冠军' });
   expect(within(champion).getByText('甲')).toBeInTheDocument();
   expect(within(champion).getByText('剩余 0 张')).toBeInTheDocument();
+  expect(within(champion).queryByText('你')).toBeNull();
+  expect(within(ranking).getByRole('listitem', { current: true })).toHaveTextContent('乙');
   expect(within(champion).getByText('率先出完 · 出对 5 · 误点 0')).toBeInTheDocument();
   const rows = within(ranking).getAllByRole('listitem');
   expect(rows).toHaveLength(1);
@@ -332,21 +334,39 @@ it('keeps network feedback out of the game status area and disables both cards o
   );
 });
 
-it('does not make the public card interactive for a spectator', () => {
+it('shows spectators only the public card, including during another player’s success', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(1000);
   const game = fixture();
-  const model = game.model();
-  render(
-    <SpotmatchStageArea
-      screen={{
-        ...model,
-        effectiveSeat: null,
-        viewModel: getSpotmatchViewModel(model.state, null),
-      }}
-      assetsReady
-      assetError={false}
-    />,
-  );
-  expect(screen.queryAllByRole('button')).toHaveLength(0);
+  const spectator = () => {
+    const model = game.model();
+    return (
+      <SpotmatchStageArea
+        screen={{
+          ...model,
+          effectiveSeat: null,
+          viewModel: getSpotmatchViewModel(model.state, null),
+        }}
+        assetsReady
+        assetError={false}
+      />
+    );
+  };
+  const view = render(spectator());
+  expect(screen.getByRole('status')).toHaveTextContent('你正在观战');
+  function expectPublicTable() {
+    expect(screen.getByTestId(TESTIDS.spotmatchCentralCard)).toBeVisible();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByText('你的手牌')).toBeNull();
+    expect(screen.queryByText('你没有本局手牌')).toBeNull();
+    expect(screen.queryByText('手牌已出完')).toBeNull();
+  }
+  expectPublicTable();
+  game.send(game.command());
+  view.rerender(spectator());
+  expect(screen.getByRole('status')).toHaveTextContent('甲 出牌成功');
+  expect(animate).toHaveBeenCalled();
+  expectPublicTable();
 });
 
 it('disables both symbol cards while a submission is pending', () => {

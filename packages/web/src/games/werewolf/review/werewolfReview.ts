@@ -13,7 +13,6 @@ import {
   type WerewolfView,
 } from '@game-judge/game-engine/games/werewolf/public';
 
-import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
 import { resolveRoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 
@@ -48,8 +47,6 @@ export const werewolfReview: RoomReviewContribution<WerewolfView> = {
     return {
       kind: 'available',
       document: toWerewolfReviewDocument({
-        isSpectator,
-        nameForSeat: (seat) => getRoomProfileTarget(state.roster, seat)?.rosterName ?? null,
         review: readWerewolfReview(state),
         roomCode,
         gameSequence: state.gameSequence,

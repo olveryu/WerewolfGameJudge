@@ -80,6 +80,52 @@
   text-shadow: 0 1px 4px var(--color-text);
 }
 
+.room-status-scene[data-light='identity'] {
+  background: var(--night-forest);
+  color: var(--boot-splash-ink);
+}
+
+.room-status-scene[data-light='identity'] .room-status-scenery {
+  object-position: center 43%;
+  opacity: 1;
+  mask-image: linear-gradient(
+    to right,
+    transparent 3%,
+    var(--color-primary-a12) 39%,
+    var(--boot-splash-ink-muted) 91%
+  );
+}
+
+.room-status-scene[data-light='identity'] .room-compact-status {
+  display: grid;
+  align-content: center;
+  gap: var(--space-tight);
+  min-block-size: calc(
+    var(--size-avatar-lg) + var(--space-large) + var(--space-tight) + var(--space-micro)
+  );
+  padding: var(--space-seat-grid) var(--space-medium);
+}
+
+.room-status-scene[data-light='identity'] .room-compact-status-heading {
+  justify-content: flex-start;
+  color: var(--night-forest-accent);
+  font-weight: var(--weight-normal);
+}
+
+.room-status-scene[data-light='identity'] .room-compact-status-progress {
+  background: transparent;
+  padding-inline: 0;
+  color: inherit;
+}
+
+.room-status-scene[data-light='identity'] .room-compact-status-message {
+  margin: 0;
+  color: var(--night-forest-paper);
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+}
+
 .room-moon-value {
   position: absolute;
   width: 1px;

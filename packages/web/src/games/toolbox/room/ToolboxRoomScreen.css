@@ -7,6 +7,14 @@
   padding: var(--space-medium) var(--space-screen-h);
 }
 
+.toolbox-room:has(> .room-board-information) {
+  padding: 0 0 var(--space-medium);
+}
+
+.toolbox-room:has(> .room-board-information) > :not(.room-board-information) {
+  margin-inline: var(--space-screen-h);
+}
+
 .toolbox-room-status {
   position: relative;
   display: flex;

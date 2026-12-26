@@ -11,7 +11,6 @@ import { question } from '@/features/assistant/model/GameAssistant';
 
 export const spotmatchAssistant = createRulesAssistant<SpotmatchState>({
   title: '一眼成对助手',
-  greeting: '可以问我找图、误点和出牌',
   phaseLabel: (state) => SPOTMATCH_ASSISTANT_PHASES[state.phase.kind],
   getUserSeat: getSpotmatchUserSeat,
   questions: [

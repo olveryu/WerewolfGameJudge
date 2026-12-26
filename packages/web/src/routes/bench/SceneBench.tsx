@@ -195,7 +195,7 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
     onBotSeatLongPress: null,
   };
   return (
-    <main className="bench-page">
+    <main className="bench-page bench-seat-board">
       <KeyGroupProvider group={keys}>
         <Suspense fallback={null}>
           <RoomSeatBoard model={model} arrangement="column" />

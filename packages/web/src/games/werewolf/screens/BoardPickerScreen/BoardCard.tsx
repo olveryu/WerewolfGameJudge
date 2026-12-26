@@ -100,7 +100,6 @@ export function BoardCard({
             sections={createWerewolfBoardInfoSections(template.roles)}
             footer={null}
             onRolePress={onRolePress}
-            brush
           />
         </div>
         <div className="board-card-actions" data-layout={onSelect === undefined ? 'guide' : 'pair'}>

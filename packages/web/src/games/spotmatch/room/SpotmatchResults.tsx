@@ -42,12 +42,10 @@ function assertWinnerRanksFirst(rows: readonly RoomRankingRow[], winnerSeat: num
 export function SpotmatchResults({
   state,
   viewModel,
-  effectiveSeat,
   seats,
 }: {
   readonly state: SpotmatchState;
   readonly viewModel: SpotmatchViewModel;
-  readonly effectiveSeat: number | null;
   readonly seats: RoomSeatDataSource;
 }) {
   const winnerSeat = state.round?.winnerSeat ?? null;
@@ -60,7 +58,7 @@ export function SpotmatchResults({
       seat: seat.seat,
       rank: rankOf(seat),
       displayName: seat.displayName,
-      isSelf: seat.seat === effectiveSeat,
+      isSelf: seats.getSeat(seat.seat).isSelf,
       avatar: toRankingAvatar(seats, seat.seat, 'spotmatch'),
       // The winner's line leads with how the game ended.
       detail:

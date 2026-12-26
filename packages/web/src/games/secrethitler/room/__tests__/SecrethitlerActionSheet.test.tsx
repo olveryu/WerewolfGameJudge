@@ -194,6 +194,9 @@ it('preselects an eligible chancellor and explains why the president cannot be s
     screen.getByTestId(`secrethitler-nomination-row-${state.phase.presidentSeat}`),
   ).toBeDisabled();
   expect(screen.getByText('总统不能提名自己')).toBeVisible();
+  expect(
+    screen.getByTestId(`secrethitler-nomination-row-${state.phase.presidentSeat}`),
+  ).toHaveAccessibleName(/你 总统 总统不能提名自己/);
   fireEvent.click(screen.getByTestId(`secrethitler-nomination-row-${candidate}`));
   fireEvent.click(screen.getByTestId('secrethitler-nomination-confirm'));
   expect(input.submit).toHaveBeenCalledWith(

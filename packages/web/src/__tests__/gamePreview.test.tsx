@@ -11,6 +11,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
+import ballotArt from '@/assets/journal/ballot.webp';
+import flagArt from '@/assets/journal/flag.svg';
 import { roomMenuSection } from '@/test-utils/roomMenu';
 import { pickSelectOption, pickSelectValue } from '@/test-utils/select';
 
@@ -61,8 +63,19 @@ function ReadyToolboxRoom({ session }: { readonly session: ToolboxRoomSession })
   );
 }
 
-function renderLiveToolbox(otherPlayers = 0) {
-  const initialState = buildScenario('active', 'host', { otherPlayers, seatedOthers: 0 });
+async function mountRoomPreview(id: string, phase: string) {
+  const game = getPreviewGame(id);
+  const [viewer] = game.viewers(phase);
+  if (!viewer) throw new Error(`Missing viewer for ${id}/${phase}`);
+  // The engine-backed room suspends on use(loadingModule); flush its retry before querying.
+  const mount = () =>
+    render(<PreviewScreen game={game} phase={phase} viewer={viewer.id} page="room" />);
+  await act(mount);
+  return screen.findByTestId(TESTIDS.roomBoardStatus);
+}
+
+function renderLiveToolbox(otherPlayers = 0, phase: 'active' | 'preparing' = 'active') {
+  const initialState = buildScenario(phase, 'host', { otherPlayers, seatedOthers: 0 });
   const session = createPreviewRoomLink({
     initialState,
     identity: { room: toolboxPreviewRoom, userId: 'host' },
@@ -325,7 +338,7 @@ describe('offline game preview', () => {
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole('list', { name: '我的骰子' })).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: '掀开骰盅' }));
-    expect(await within(dialog).findByText('只有你能看到骰子')).toBeInTheDocument();
+    expect(await within(dialog).findByText('骰盅已打开')).toBeInTheDocument();
     expect(within(dialog).getByRole('list', { name: '我的骰子' }).children).toHaveLength(5);
     fireEvent.click(within(dialog).getByRole('button', { name: '盖上骰盅' }));
     expect(within(dialog).queryByRole('list', { name: '我的骰子' })).not.toBeInTheDocument();
@@ -352,9 +365,138 @@ describe('offline game preview', () => {
     expect(within(dialog).getByText('取消固定后可继续减少数量')).toBeInTheDocument();
   });
 
+  it.each([
+    ['avalon', 'loyalServant', '忠臣×2'],
+    ['secrethitler', 'liberal', '自由派×5'],
+    ['fibking', 'fibber', '瞎掰王×2'],
+    ['undercover', 'undercover', '卧底'],
+  ])('opens the configured roles before dealing in %s', async (id, roleId, name) => {
+    const status = await mountRoomPreview(id, 'lobby');
+    expect(status).toHaveTextContent('待开局');
+    expect(status).not.toHaveTextContent('已发牌');
+    expect(status.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining(`${id}.webp`),
+    );
+    expect(screen.getByRole('button', { name: '本局板子' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    const role = screen.getByTestId(TESTIDS.boardInfoRoleChip(roleId));
+    expect(role).toHaveAccessibleName(name);
+    expect(role.querySelector('img')).toBeNull();
+    fireEvent.click(role);
+    expect(await screen.findByTestId(TESTIDS.roleIntroCloseButton)).toBeVisible();
+    expect(status).not.toHaveTextContent('已查看');
+  });
+
+  it('keeps the seat call and actual settings in the six-seat Avalon lobby', async () => {
+    const status = await mountRoomPreview('avalon', 'lobby');
+    expect(status).toHaveTextContent('待开局 · 6 人');
+    expect(status).toHaveTextContent('还差 6 人');
+    expect(status).toHaveTextContent('等待玩家入座');
+    const board = screen.getByRole('group', { name: '阿瓦隆（6人）' });
+    expect(board).toHaveTextContent('坏人');
+    expect(board).toHaveTextContent('好人');
+    expect(board).toHaveTextContent('投票方式');
+    expect(board).toHaveTextContent('最多组队');
+    const roles = within(board)
+      .getAllByRole('button')
+      .filter((button) => button.dataset.testid?.startsWith(TESTIDS.boardInfoRoleChip('')));
+    expect(roles.length).toBeGreaterThan(0);
+    for (const role of roles) expect(role.querySelector('img')).toBeNull();
+    expect(within(board).getByText('投票方式').querySelector('img')).toHaveAttribute(
+      'src',
+      ballotArt,
+    );
+    expect(within(board).getByText('最多组队').querySelector('img')).toHaveAttribute(
+      'src',
+      flagArt,
+    );
+    fireEvent.click(within(board).getByRole('button', { name: '收起配置' }));
+    expect(board).not.toHaveTextContent('忠臣');
+    expect(status).toHaveTextContent('还差 6 人');
+  });
+
+  it.each([
+    'decrypto',
+    'drawbluff',
+    'drawguess',
+    'forehead',
+    'pictionary',
+    'spotmatch',
+    'storyrelay',
+  ])('uses a plain lobby with public settings and no identity in %s', async (id) => {
+    const status = await mountRoomPreview(id, 'lobby');
+    expect(status).toHaveTextContent('待开局');
+    expect(status.querySelector('img')).toBeNull();
+    const heading = screen.getByTestId(TESTIDS.roomGameSummaryTitle);
+    expect(heading).toHaveTextContent(/（\d+人）/);
+    expect(heading.querySelector('img')).toBeNull();
+    expect(screen.queryByText('本局板子')).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.roomViewIdentityButton)).toBeNull();
+    expect(screen.getAllByRole('term').length).toBeGreaterThan(0);
+  });
+
+  it('switches the same unnumbered roster to plain settings when identities are disabled', async () => {
+    const { session, initialState } = renderLiveToolbox(0, 'preparing');
+    const status = await screen.findByTestId(TESTIDS.roomBoardStatus);
+    expect(status.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('toolbox.webp'),
+    );
+    expect(screen.getByRole('button', { name: '侦探' })).toBeVisible();
+    await act(async () => {
+      await session.dispatch(
+        {
+          type: 'toolbox.config.update',
+          config: { ...initialState.config, tools: ['dice'] },
+          configVersion: 0,
+        },
+        { controlledSeat: null, label: '设置工具', durable: false },
+      );
+    });
+    expect(status.querySelector('img')).toBeNull();
+    expect(screen.queryByText('本局板子')).toBeNull();
+    expect(screen.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('聚会工具（3人）');
+    expect(
+      within(screen.getByRole('list', { name: '已入座' })).getAllByRole('listitem'),
+    ).toHaveLength(2);
+  });
+
+  it.each([
+    ['werewolf', 'assigned', 12, '查看身份'],
+    ['avalon', 'viewing', 5, '查看身份'],
+    ['secrethitler', 'viewing', 8, '查看身份'],
+    ['fibking', 'viewing', 4, '查看身份'],
+    ['undercover', 'viewing', 6, '查看词卡'],
+  ] as const)(
+    'keeps the public lineup separate from the first private view in %s',
+    async (id, phase, count, label) => {
+      const status = await mountRoomPreview(id, phase);
+      expect(status).toHaveTextContent(`已发牌 · ${count} 人`);
+      expect(status).not.toHaveTextContent('已查看');
+      expect(status.querySelector('img')).toHaveAttribute(
+        'src',
+        expect.stringContaining(`${id}.webp`),
+      );
+      const toggle = screen.getByRole('button', { name: '本局板子' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(screen.getByRole('button', { name: '收起配置' }));
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByTestId(TESTIDS.roomViewIdentityButton)).toHaveAccessibleName(label);
+      expect(status).not.toHaveTextContent('已查看');
+    },
+  );
+
   it('shows the automatically dealt identity without drawing', async () => {
     const game = getPreviewGame('toolbox');
     render(<PreviewScreen game={game} phase="active" viewer="u1" page="room" />);
+    const status = await screen.findByTestId(TESTIDS.roomBoardStatus);
+    expect(status).toHaveTextContent('已发牌');
+    expect(status).not.toHaveTextContent('已查看');
     fireEvent.click(await screen.findByRole('button', { name: '查看身份' }));
     const dialog = await screen.findByRole('dialog', { name: '我的身份' });
     expect(within(dialog).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
@@ -508,7 +650,10 @@ describe('offline game preview', () => {
     );
     const seated = await screen.findByRole('list', { name: '已入座' });
     expect(within(seated).getAllByRole('listitem')).toHaveLength(97);
-    expect(screen.getByText('聚会工具（123人）')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '聚会工具（123人）' })).toBeVisible();
+    const status = screen.getByTestId(TESTIDS.roomBoardStatus);
+    expect(status).toHaveTextContent('待开局 · 123 人');
+    expect(status).toHaveTextContent('已入座 97 人');
   });
 
   it('lets an unseated member use dice before identity starts', async () => {

@@ -281,7 +281,6 @@ export interface RoomReviewDocument {
   readonly nightReport?: {
     readonly room: string;
     readonly table: string;
-    readonly layout: 'spectator' | 'compact';
   };
   /** Image file name stem `${gameType}-${roomCode}-${roundTag}`; pages append `-p<n>`. */
   readonly fileStem: string;

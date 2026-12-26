@@ -3,7 +3,7 @@
  * entry, and shows the pending seats on a second line while a vote or a
  * quest is open — never on the seat board, never in the details only.
  */
-import { render } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 
 import { buildAvalonBoardStatus } from '@/games/avalon/room/avalonBoardStatus';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
@@ -15,8 +15,7 @@ describe('buildAvalonBoardStatus', () => {
       <BoardStatusPreview
         status={buildAvalonBoardStatus({
           latestResult: '任务一 · 成功',
-          pendingSeats: [1, 3],
-          pendingLabel: '未投票',
+          pendingSeats: { seats: [1, 3], kind: 'vote', eligibleCount: 5 },
           compact: { context: '提案投票中', message: null, progress: '已投 3/5', isVoting: true },
         })}
       />,
@@ -27,7 +26,9 @@ describe('buildAvalonBoardStatus', () => {
     expect(getByText('任务一 · 成功')).toBeTruthy();
     const pendingRow = getByTestId('avalon-history-summary-pending-seats');
     expect(pendingRow).toBeTruthy();
-    expect(pendingRow).toHaveTextContent('未投票：2号 4号');
+    expect(pendingRow).toHaveTextContent('未投票');
+    expect(within(pendingRow).getByRole('img', { name: '2号' })).toBeVisible();
+    expect(within(pendingRow).getByRole('img', { name: '4号' })).toBeVisible();
     expect(getByTestId('avalon-history-summary').tagName).not.toBe('BUTTON');
   });
 
@@ -36,8 +37,7 @@ describe('buildAvalonBoardStatus', () => {
       <BoardStatusPreview
         status={buildAvalonBoardStatus({
           latestResult: null,
-          pendingSeats: [2],
-          pendingLabel: '未出牌',
+          pendingSeats: { seats: [2], kind: 'play' },
           compact: {
             context: '任务执行中',
             message: null,
@@ -48,7 +48,7 @@ describe('buildAvalonBoardStatus', () => {
       />,
     );
 
-    expect(getByTestId('avalon-history-summary-pending-seats')).toHaveTextContent('未出牌：3号');
+    expect(getByTestId('avalon-history-summary-pending-seats')).toHaveTextContent('未出牌：3');
   });
 
   it('renders no second line once every submission is in', () => {
@@ -56,8 +56,7 @@ describe('buildAvalonBoardStatus', () => {
       <BoardStatusPreview
         status={buildAvalonBoardStatus({
           latestResult: null,
-          pendingSeats: [],
-          pendingLabel: '未投票',
+          pendingSeats: { seats: [], kind: 'vote', eligibleCount: 5 },
           compact: {
             context: '提案投票',
             message: '已全部投票，等待揭晓',
@@ -127,8 +126,7 @@ describe('buildAvalonBoardStatus', () => {
             },
           ],
           latestResult: '任务一 · 成功',
-          pendingSeats: [1, 4],
-          pendingLabel: '未出牌',
+          pendingSeats: { seats: [1, 4], kind: 'play' },
           compact: {
             context: '任务二 · 任务执行中',
             message: null,
@@ -140,9 +138,10 @@ describe('buildAvalonBoardStatus', () => {
     );
     expect(getByText('任务二 · 任务执行中')).toBeTruthy();
     expect(getByText('已出牌 1/3')).toBeTruthy();
-    expect(getByTestId('avalon-history-summary-pending-seats')).toHaveTextContent(
-      '未出牌：2号 5号',
-    );
+    const pending = getByTestId(TESTIDS.avalonHistorySummaryPendingSeats);
+    expect(pending).toHaveTextContent('未出牌');
+    expect(within(pending).getByRole('img', { name: '2号' })).toBeVisible();
+    expect(within(pending).getByRole('img', { name: '5号' })).toBeVisible();
     expect(getByText('任务轨道')).toBeTruthy();
     expect(getByRole('img', { name: '任务1，2人，成功' })).toHaveAttribute('data-state', 'success');
     expect(getByText('任务一 · 成功')).toBeTruthy();

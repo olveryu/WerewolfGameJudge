@@ -72,6 +72,10 @@ export interface RoomZoneLookupKey extends RoomZonePressable {
 
 interface ActionIllustration {
   readonly drawing: ActionDrawing;
+  readonly uncertainPair?: boolean;
+}
+
+interface ActionGuidance {
   readonly seatInstruction?: string;
   readonly detail?: string;
   readonly subject?: {
@@ -80,10 +84,10 @@ interface ActionIllustration {
     readonly reason?: string;
     readonly drawing?: ActionDrawing;
   };
-  readonly uncertainPair?: boolean;
 }
 
 export interface RoomZoneSection {
+  readonly guidance?: ActionGuidance;
   readonly illustration?: ActionIllustration;
   readonly owner: 'player' | 'host';
   /** The step or group the keys belong to; null when the keys name themselves. */
@@ -98,6 +102,7 @@ export interface RoomZoneSection {
 
 /** The viewer's current step as the zone heads it: its title and the role it is shown as. */
 export interface RoomStepHeading {
+  readonly guidance?: ActionGuidance;
   readonly illustration?: ActionIllustration;
   readonly title: string;
   /** Null when the viewer is not this step's actor, or the step is not a role's (a day power). */
@@ -150,6 +155,7 @@ export type RoomZoneInteraction = { readonly illustration?: ActionIllustration }
     }
   | {
       readonly kind: 'selecting';
+      readonly seatInstruction?: string;
       readonly portrait: RolePortraitImage | null;
       readonly context: string | null;
       readonly title: string;
@@ -360,6 +366,7 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
     owner: 'player',
     title: group?.label ?? (input.step === null ? null : input.step.title),
     illustration: input.step?.illustration,
+    guidance: input.step?.guidance,
     portrait: input.step === null ? null : input.step.portrait,
     message: null,
     note: null,

@@ -3,6 +3,7 @@ import type { FibRole, FibState } from '@game-judge/game-engine/games/fibking/pu
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import landscape from '@/assets/game-art/fibking.webp';
 import { GameRules } from '@/components/GameRules';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -71,15 +72,13 @@ function FibRoomContent(
   // The public round (spectator / ended): leaves showing the round it showed.
   const publicView = useOverlayContent(screen.isPublicViewOpen ? screen.roundView : null);
   const hasStarted = screen.phase === 'ongoing' || screen.phase === 'ended';
-  const board = (
-    <BoardInfoContent
-      sections={createFibBoardInfoSections(screen.playerCount)}
-      onRolePress={(roleId) => {
-        if (isFibRole(roleId)) setPreviewRole(roleId);
-      }}
-      footer={null}
-    />
-  );
+  const lineup = {
+    sections: createFibBoardInfoSections(screen.playerCount),
+    onRolePress: (roleId: string) => {
+      if (!isFibRole(roleId)) throw new Error(`[FAIL-FAST] Invalid fibking role ID: ${roleId}`);
+      setPreviewRole(roleId);
+    },
+  };
 
   return (
     <RoomShell
@@ -91,7 +90,7 @@ function FibRoomContent(
         screen.phase === 'lobby'
           ? '待开局'
           : screen.phase === 'viewing'
-            ? '查看身份'
+            ? '已发牌'
             : screen.phase === 'preparing' || screen.phase === 'preparationFailed'
               ? '准备词语'
               : screen.phase === 'ended'
@@ -119,17 +118,20 @@ function FibRoomContent(
       )}
       content={{
         kind: 'seats',
+        identityBoard:
+          screen.phase === 'lobby' || screen.viewingProgress
+            ? { landscape, progress: screen.viewingProgress }
+            : null,
         contextHeader: null,
         beforeSeatBoard: (
           <FibRoomSummary
+            lineup={lineup}
             phase={screen.phase}
             playerCount={screen.playerCount}
             settings={screen.settings}
             preparationStage={screen.preparationStage}
             preparationFailureCode={screen.preparationFailureCode}
-          >
-            {board}
-          </FibRoomSummary>
+          />
         ),
       }}
       gameOverlays={
@@ -141,7 +143,7 @@ function FibRoomContent(
             guide={<GameRules doc={FIBKING_RULES} placement="room" room={null} />}
             configuration={
               <>
-                {board}
+                <BoardInfoContent {...lineup} footer={null} />
                 <RoomGameSettings settings={screen.settings} />
               </>
             }

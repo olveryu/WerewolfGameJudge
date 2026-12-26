@@ -262,45 +262,6 @@
   flex: 1;
   min-inline-size: 0;
   margin-block: var(--space-small);
-  padding: calc(var(--space-small) + var(--space-tight));
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-tight);
-  background: var(--surface-card-texture) var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
-}
-
-.assistant-reply-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  margin-block-end: var(--space-small);
-  font-family: var(--font-family-print);
-  font-weight: var(--weight-semibold);
-  user-select: none;
-}
-
-.assistant-reply-heading::after {
-  content: '';
-  flex: 1;
-  block-size: var(--border-width);
-  background: linear-gradient(to right, var(--color-border), transparent);
-}
-
-.assistant-reply-quill {
-  inline-size: var(--size-avatar-xs);
-  block-size: var(--size-avatar-xs);
-  object-fit: contain;
-}
-
-.assistant-reply-seal {
-  order: 1;
-  padding: var(--space-micro);
-  border: var(--border-width) solid currentColor;
-  border-radius: var(--radius-tight);
-  color: var(--color-seal);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  rotate: 5deg;
 }
 
 .assistant-md-paragraph strong,
@@ -370,16 +331,6 @@
   }
 }
 
-.assistant-game-cover {
-  display: block;
-  flex: none;
-  width: var(--size-avatar-xl);
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  rotate: -4deg;
-  box-shadow: var(--surface-card-shadow);
-}
-
 .assistant-question-art {
   width: var(--size-avatar-lg);
   height: var(--size-avatar-lg);
@@ -391,36 +342,7 @@
   color: var(--color-text);
   font-size: var(--font-title);
   line-height: var(--line-body);
-  margin-bottom: var(--space-tight);
-}
-
-.assistant-context {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-small);
-  min-height: var(--size-min-touch-target);
-  margin-bottom: var(--space-medium);
-}
-
-.assistant-context > :last-child {
-  color: var(--color-seal);
-  font-size: var(--font-secondary);
-  flex-shrink: 0;
-}
-
-.assistant-empty {
-  display: flex;
-  gap: var(--space-medium);
-  overflow-wrap: anywhere;
-  align-items: center;
-  background: var(--note-paper);
-  margin: 0 0 var(--space-medium);
-  padding: var(--space-medium);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  text-align: start;
+  margin: 0 0 var(--space-tight);
 }
 
 /* Places the shared round key over the message list's corner. */

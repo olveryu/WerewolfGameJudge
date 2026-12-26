@@ -10,13 +10,11 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import ballot from '@/assets/journal/ballot.webp';
-import compass from '@/assets/journal/compass.svg';
-import flag from '@/assets/journal/flag.svg';
+import landscape from '@/assets/game-art/avalon.webp';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
-import { InkWash } from '@/components/InkWash';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
   NO_INTRO_ACTIONS,
   ROLE_INTRO_TEST_IDS,
@@ -41,6 +39,7 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
+import { countSetting, type RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -49,6 +48,7 @@ import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
 import type { AvalonRoomSession } from '@/games/avalon/model/AvalonRoomSession';
 import { TESTIDS } from '@/testids';
 
+import { getRolePortrait } from '../assets/roleAvatars';
 import { AvalonQuestPlan } from '../components/AvalonQuestPlan';
 import { toAvalonRoleIntro } from '../components/AvalonRoleCardAdapter';
 import { AvalonGuide } from '../screens/AvalonGuideScreen';
@@ -56,13 +56,15 @@ import { AVALON_ACTION_KEYS } from './avalonActionKeys';
 import { avalonBrief, buildAvalonBoardStatus } from './avalonBoardStatus';
 import { formatAvalonVoteMode } from './avalonRecordCopy';
 import {
+  createAvalonBoardInfoSections,
   createAvalonCurrentStatus,
   createAvalonHistorySummary,
+  getAvalonViewingProgress,
   hasAvalonSettledRecord,
+  isAvalonRoleId,
 } from './avalonRoomAdapter';
 import { buildAvalonRoomTracks } from './avalonRoomTracks';
 import { AVALON_PHASE_LABELS, createAvalonStatusContext } from './avalonStatusContext';
-import { AvalonBoardInfoContent } from './components/AvalonBoardInfoContent';
 import { AvalonHistoryOverlay } from './components/AvalonHistoryOverlay';
 import { AvalonIdentityReveal } from './components/AvalonIdentityReveal';
 import { AvalonLadyResultModal } from './components/AvalonLadyResultModal';
@@ -134,7 +136,7 @@ function AvalonRoomContent(
     screen.submit('重新推进', { type: 'avalon.phase.retrySettle' }, { actionKey }),
   );
   const statusContext = createAvalonStatusContext(screen.state);
-  // 底部摘要：投票/任务进行中显示未提交名单（与警长摘要同形）。
+  // 顶部摘要：投票/任务进行中显示未提交名单（与警长摘要同形）。
   const historyPendingSeats =
     viewModel === null
       ? null
@@ -143,7 +145,7 @@ function AvalonRoomContent(
         : viewModel.phase === 'quest'
           ? viewModel.pendingPlaySeats
           : null;
-  const historyPendingLabel = viewModel?.phase === 'quest' ? '未出牌' : '未投票';
+  const eligibleCount = getAvalonOccupiedSeatCount(screen.state);
   const isVotePending = phase === 'vote' && historyPendingSeats !== null;
   const isVoting = isVotePending && historyPendingSeats.length > 0;
   const isQuest = phase === 'quest' && historyPendingSeats !== null && teamSeats !== null;
@@ -165,8 +167,13 @@ function AvalonRoomContent(
                 : hasRecord || screen.state.questHistory.length > 0
                   ? historySummary
                   : null,
-          pendingSeats: earlyStrike ? null : historyPendingSeats,
-          pendingLabel: historyPendingLabel,
+          pendingSeats: earlyStrike
+            ? null
+            : isVotePending
+              ? { kind: 'vote', seats: historyPendingSeats, eligibleCount }
+              : isQuest
+                ? { kind: 'play', seats: historyPendingSeats }
+                : null,
           compact: {
             context:
               phase === 'nominate' ||
@@ -183,21 +190,22 @@ function AvalonRoomContent(
               earlyStrike,
               screen.seatPicking.strikeConfirm?.seat ?? null,
             ),
-            progress: earlyStrike
-              ? null
-              : isVotePending
-                ? boardRevealProgress(
-                    `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`,
-                    deadlineAt,
-                    screen.voteModalOpen,
-                  )
-                : isQuest
+            progress:
+              earlyStrike && deadlineAt === null
+                ? null
+                : isVotePending
                   ? boardRevealProgress(
-                      `已出牌 ${teamSeats.length - historyPendingSeats.length}/${teamSeats.length}`,
+                      `已投 ${eligibleCount - historyPendingSeats.length}/${eligibleCount}`,
                       deadlineAt,
-                      screen.questModalOpen,
+                      screen.voteModalOpen,
                     )
-                  : null,
+                  : isQuest
+                    ? boardRevealProgress(
+                        `已出牌 ${teamSeats.length - historyPendingSeats.length}/${teamSeats.length}`,
+                        deadlineAt,
+                        screen.questModalOpen,
+                      )
+                    : null,
             isVoting,
           },
         });
@@ -369,31 +377,26 @@ function AvalonRoomContent(
   // 全程座位盘保持可见；阶段交互按落点总规则分布（盘上点选 / 弹窗 / 底部
   // 动作区），座位盘下方不放任何阶段 UI——与全平台各家一致。
   const isNight = viewModel !== null && viewModel.phase === 'night';
-  const settings = [
-    { label: '投票方式', value: formatAvalonVoteMode(config.voteMode), illustration: ballot },
-    { label: '最多组队', value: `${config.vetoLimit} 次`, illustration: flag },
+  const settings: readonly RoomGameSetting[] = [
+    { icon: 'ballot', label: '投票方式', value: formatAvalonVoteMode(config.voteMode) },
+    countSetting('flag', '最多组队', config.vetoLimit, '次'),
   ];
-  const board = (
-    <AvalonBoardInfoContent
-      playerCount={config.numberOfPlayers}
-      onRolePress={screen.setRolePreviewId}
-    />
-  );
+  const sections = createAvalonBoardInfoSections(config.numberOfPlayers);
+  const lineup = sections && {
+    sections,
+    onRolePress: (roleId: string) => {
+      if (!isAvalonRoleId(roleId)) throw new Error(`[FAIL-FAST] Invalid avalon role ID: ${roleId}`);
+      screen.setRolePreviewId(roleId);
+    },
+  };
   const gameConfiguration = (
     <RoomGameSummary
       title="阿瓦隆"
-      illustration={
-        <>
-          <InkWash src={flag} />
-          <InkWash src={compass} className="ink-landscape" />
-        </>
-      }
+      lineup={lineup}
       playerCount={config.numberOfPlayers}
       settings={settings}
       collapsed={phase === 'viewing'}
-    >
-      {board}
-    </RoomGameSummary>
+    />
   );
   return (
     <RoomShell
@@ -428,24 +431,16 @@ function AvalonRoomContent(
         openConfiguration:
           !isPreGame && viewModel !== null ? () => setInformation('configuration') : null,
       }}
-      content={
-        isLobby || viewModel === null
-          ? {
-              kind: 'seats',
-              contextHeader: null,
-              beforeSeatBoard: gameConfiguration,
-            }
-          : {
-              kind: 'seats',
-              boardStatus: historyStatus,
-              seatFit:
-                historyStatus && (specialAction || phase === 'nominate' || phase === 'vote')
-                  ? 'balanced'
-                  : undefined,
-              contextHeader: null,
-              beforeSeatBoard: <>{isPreGame && gameConfiguration}</>,
-            }
-      }
+      content={{
+        kind: 'seats',
+        identityBoard:
+          isPreGame && lineup
+            ? { landscape, progress: isLobby ? null : getAvalonViewingProgress(screen.state) }
+            : null,
+        boardStatus: isPreGame ? null : historyStatus,
+        contextHeader: null,
+        beforeSeatBoard: <>{(isPreGame || viewModel === null) && gameConfiguration}</>,
+      }}
       leadingExtraActions={
         screen.isHost && isNight ? (
           <IconButton
@@ -470,7 +465,9 @@ function AvalonRoomContent(
             configuration={
               <>
                 <AvalonQuestPlan playerCount={config.numberOfPlayers} />
-                {board}
+                {lineup && (
+                  <BoardInfoContent {...lineup} getPortrait={getRolePortrait} footer={null} />
+                )}
                 <RoomGameSettings settings={settings} />
               </>
             }

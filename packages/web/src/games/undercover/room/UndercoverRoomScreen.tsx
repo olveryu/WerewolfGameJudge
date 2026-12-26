@@ -9,9 +9,8 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import eye from '@/assets/journal/eye.webp';
+import landscape from '@/assets/game-art/undercover.webp';
 import { GameRules } from '@/components/GameRules';
-import { InkWash } from '@/components/InkWash';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -47,6 +46,7 @@ import { isUndercoverRole, toUndercoverRoleIntro } from './components/Undercover
 import { useUndercoverRoomState } from './hooks/useUndercoverRoomState';
 import { formatUndercoverBlankMode } from './undercoverCopy';
 import { createUndercoverBoardInfoSections } from './undercoverRoomAdapter';
+import { getUndercoverViewingProgress } from './undercoverViewing';
 
 interface UndercoverRoomScreenProps extends GameRoomScreenProps<'undercover'> {
   readonly session: UndercoverRoomSession;
@@ -85,21 +85,20 @@ function UndercoverRoomContent(
     state.phase === 'preparationFailed' ||
     state.phase === 'viewing';
   const settings = [
-    { label: '白板模式', value: formatUndercoverBlankMode(state.config.hasBlank) },
+    { icon: 'cards', label: '白板模式', value: formatUndercoverBlankMode(state.config.hasBlank) },
     createAdultWordsSettingRow(state.config),
-  ];
-  const board = (
-    <BoardInfoContent
-      sections={createUndercoverBoardInfoSections({
-        roleCounts,
-        hasBlank: state.config.hasBlank,
-      })}
-      onRolePress={(roleId) => {
-        if (isUndercoverRole(roleId)) setPreviewRole(roleId);
-      }}
-      footer={null}
-    />
-  );
+  ] as const;
+  const lineup = {
+    sections: createUndercoverBoardInfoSections({
+      roleCounts,
+      hasBlank: state.config.hasBlank,
+    }),
+    onRolePress: (roleId: string) => {
+      if (!isUndercoverRole(roleId))
+        throw new Error(`[FAIL-FAST] Invalid undercover role ID: ${roleId}`);
+      setPreviewRole(roleId);
+    },
+  };
   // 出局确认在行动区就地完成：选中的座位即问题本身，取消就是放下这次选择。
   const eliminationTarget =
     controls.selectedSeat === null
@@ -132,7 +131,7 @@ function UndercoverRoomContent(
         state.phase === 'lobby'
           ? '待开局'
           : state.phase === 'viewing'
-            ? '查看词卡'
+            ? '已发牌'
             : state.phase === 'preparing' || state.phase === 'preparationFailed'
               ? '准备词语'
               : state.phase === 'ended'
@@ -160,6 +159,13 @@ function UndercoverRoomContent(
       )}
       content={{
         kind: 'seats',
+        identityBoard:
+          state.phase === 'lobby' || state.phase === 'viewing'
+            ? {
+                landscape,
+                progress: state.phase === 'viewing' ? getUndercoverViewingProgress(state) : null,
+              }
+            : null,
         contextHeader: null,
         boardStatus:
           state.phase === 'ended'
@@ -178,14 +184,12 @@ function UndercoverRoomContent(
             {isPreGame && (
               <RoomGameSummary
                 title="谁是卧底"
-                illustration={<InkWash src={eye} />}
+                lineup={lineup}
                 playerCount={state.config.numberOfPlayers}
                 settings={settings}
                 collapsed={state.phase === 'viewing'}
                 testId="undercover-room"
-              >
-                {board}
-              </RoomGameSummary>
+              />
             )}
           </>
         ),
@@ -199,7 +203,7 @@ function UndercoverRoomContent(
             guide={<GameRules doc={UNDERCOVER_RULES} placement="room" room={null} />}
             configuration={
               <>
-                {board}
+                <BoardInfoContent {...lineup} footer={null} />
                 <RoomGameSettings settings={settings} />
               </>
             }

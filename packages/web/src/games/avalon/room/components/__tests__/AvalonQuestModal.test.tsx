@@ -208,15 +208,10 @@ describe('AvalonQuestModal', () => {
     expect(getByTextBefore(/出了什么牌不公开/)).toBeTruthy();
   });
 
-  it('shows the pending seats while the quest is open', () => {
-    const { getByTestId, queryByTestId } = renderModal({ pendingPlaySeats: [1] });
-    expect(getByTestId('avalon-quest-pending-seats-seat-1')).toBeTruthy();
-    expect(queryByTestId('avalon-quest-pending-seats-seat-0')).toBeNull();
-  });
-
-  it('hides the pending row once every play is in', () => {
-    const { queryByTestId } = renderModal({ pendingPlaySeats: [] }, 3);
-    expect(queryByTestId('avalon-quest-pending-seats')).toBeNull();
+  it('keeps the choice without repeating public submission progress', () => {
+    const { getByTestId, queryByText } = renderModal({ pendingPlaySeats: [1] });
+    expect(getByTestId('avalon-quest-success')).toBeVisible();
+    expect(queryByText(/未出牌|已出牌 \d+\//)).toBeNull();
   });
 
   it('holds both cards while another room command is in flight', () => {

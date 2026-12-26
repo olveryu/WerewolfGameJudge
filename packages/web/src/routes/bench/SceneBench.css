@@ -2,6 +2,10 @@
   padding: 16px;
 }
 
+.bench-seat-board {
+  container-type: inline-size;
+}
+
 .bench-board {
   position: relative;
 }

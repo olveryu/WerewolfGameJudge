@@ -71,7 +71,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
         <RoomTaskHeading
           icon={<InkWash src={paint} />}
           title="画出你的题目"
-          source="私密题签 · 仅自己可见"
+          source="私密题签"
           content={props.prompt}
         />
       }

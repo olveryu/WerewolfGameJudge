@@ -4,12 +4,10 @@ import '@/components/HeaderSurface.css';
 
 import { type ReactElement, type ReactNode, useRef, useState } from 'react';
 
-import pines from '@/assets/journal/pines.svg';
 import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { InkIcon } from '@/components/InkIcon';
-import { InkWash } from '@/components/InkWash';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
 import { Pressable } from '@/components/Pressable';
 import { SHADOW_SCROLLER_CLASS } from '@/components/scrollEdge';
@@ -49,7 +47,7 @@ import { openAssistant, useAssistantAvailable } from '@/services/assistant/assis
 import { TESTIDS } from '@/testids';
 
 import { PlayerProfileCard } from './PlayerProfileCard';
-import { RoomActionStatus } from './RoomActionStatus';
+import { RoomActionStatus, RoomBoardHeader, type RoomIdentityBoard } from './RoomActionStatus';
 import { RoomActionZone, type RoomWaitingMessage } from './RoomActionZone';
 import { RoomMenuSheet } from './RoomMenuSheet';
 import { RoomSeatBoard } from './RoomSeatBoard';
@@ -60,7 +58,7 @@ import { ConnectionStatusBar, ControlledSeatBanner, RoomSeatConfirmModal } from 
 type RoomShellContent =
   | {
       readonly kind: 'seats';
-      readonly lobbyIllustration?: string | null;
+      readonly identityBoard?: RoomIdentityBoard | null;
       readonly contextHeader: ReactElement | null;
       /**
        * The game's status for the one bar above the seats, replacing the shell's phase status.
@@ -68,8 +66,6 @@ type RoomShellContent =
        */
       readonly boardStatus?: RoomBoardStatusModel | null;
       readonly statusScene?: RoomBoardStatusInput['scene'];
-      readonly seatFit?: 'balanced' | 'compact' | 'compact-with-labels';
-      readonly compactActions?: boolean;
       /** The current actor's step countdown, shown in the prompt instead of a tally. */
       readonly stepDeadlineAt?: number | null;
       /** The shell's status icon, used when the game's status sets none. */
@@ -226,9 +222,7 @@ export function RoomShell({
     ),
   );
   const seatCall = round.seatCall;
-  const lobbyIllustration = content.kind === 'seats' ? content.lobbyIllustration : null;
   const seatsMissing = seatCall === null ? 0 : model.seats.source.count - seatCall.occupiedSeats;
-  const fullPrefix = lobbyIllustration ? '' : '座位已满，';
   const lobbyTask =
     seatCall === null || hostManagement === null
       ? null
@@ -249,8 +243,8 @@ export function RoomShell({
                 move.standing === 'awaited' &&
                 resolveRoomKeyState(model.commands, move.action.press).kind === 'ready',
             )
-          ? `${fullPrefix}可以${seatCall.label}`
-          : `${fullPrefix}等待房主${seatCall.label}`;
+          ? `可以${seatCall.label}`
+          : `等待房主${seatCall.label}`;
   const share = model.capabilities.canShareRoom;
   const profile = useOverlayContent(model.profile);
   if (isStage) {
@@ -339,6 +333,7 @@ export function RoomShell({
       <div
         className="room-shell"
         data-game={model.gameType}
+        data-identity-board={content.kind === 'seats' && content.identityBoard ? true : undefined}
         data-assistant={assistantAvailable || undefined}
         data-testid={TESTIDS.roomScreenRoot}
       >
@@ -393,10 +388,7 @@ export function RoomShell({
           data-testid={TESTIDS.roomContent}
         >
           {content.kind === 'seats' ? (
-            <div
-              className="room-board-column"
-              data-fit-seats={arrangement === 'column' ? content.seatFit : undefined}
-            >
+            <div className="room-board-column">
               {content.contextHeader !== null && (
                 <div className="room-context-header">{content.contextHeader}</div>
               )}
@@ -411,42 +403,31 @@ export function RoomShell({
                 }
                 data-testid={TESTIDS.roomBoardInformation}
               >
-                <div
-                  className={
-                    lobbyIllustration ? 'room-board-status ink-scene' : 'room-board-status'
-                  }
-                  data-testid={TESTIDS.roomBoardStatus}
-                >
-                  {lobbyIllustration && (
-                    <>
-                      <InkWash src={pines} className="ink-landscape" />
-                      <InkWash src={lobbyIllustration} className="room-lobby-art" />
-                    </>
-                  )}
-                  <RoomActionStatus
-                    model={model.playerActions}
-                    isAudioPlaying={model.isAudioPlaying}
-                    stepDeadlineAt={content.stepDeadlineAt ?? null}
-                    board={{
-                      phaseLabel: lobbyIllustration
+                <RoomBoardHeader
+                  identityBoard={content.identityBoard}
+                  model={model.playerActions}
+                  isAudioPlaying={model.isAudioPlaying}
+                  stepDeadlineAt={content.stepDeadlineAt ?? null}
+                  board={{
+                    phaseLabel:
+                      seatCall !== null
                         ? [
                             phaseLabel,
                             `${model.seats.source.count} 人`,
-                            seatCall !== null && seatsMissing === 0 ? '座位已满' : null,
+                            seatsMissing === 0 ? '座位已满' : null,
                           ]
                             .filter(Boolean)
                             .join(' · ')
                         : phaseLabel,
-                      lobbyTitle,
-                      lobbyDetail:
-                        seatCall !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
-                      icon: lobbyIllustration ? null : (content.statusIcon ?? null),
-                      gameStatus: content.boardStatus ?? null,
-                      scene: content.statusScene,
-                      notices: content.statusNotices ?? [],
-                    }}
-                  />
-                </div>
+                    lobbyTitle,
+                    lobbyDetail:
+                      seatCall !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
+                    icon: content.statusIcon ?? null,
+                    gameStatus: content.boardStatus ?? null,
+                    scene: content.statusScene,
+                    notices: content.statusNotices ?? [],
+                  }}
+                />
                 {content.beforeSeatBoard}
               </div>
               <div className="room-board-seats">
@@ -465,7 +446,6 @@ export function RoomShell({
           )}
           <RoomActionZone
             waitingMessage={waitingMessage}
-            compact={content.kind === 'seats' && content.compactActions}
             tasks={model.interactionTasks}
             seats={model.seats.source}
             zone={zone}

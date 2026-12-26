@@ -2,6 +2,7 @@ import './RoomActionStatus.css';
 
 import { ActionArt } from '@/components/ActionArt';
 import { InkWash } from '@/components/InkWash';
+import type { ViewingProgress } from '@/features/room/model/hostManagementActions';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import {
   resolveRoomBoardStatus,
@@ -14,6 +15,68 @@ import {
 import { TESTIDS } from '@/testids';
 
 import { RoomCompactStatus } from './RoomCompactStatus';
+
+export interface RoomIdentityBoard {
+  readonly landscape: string;
+  /** Only numbered seats at the viewing checkpoint have a tally. */
+  readonly progress: ViewingProgress | null;
+}
+
+/** The same public header for numbered seats and a free-form identity roster. */
+export function RoomBoardHeader({
+  model,
+  isAudioPlaying,
+  board,
+  identityBoard,
+  stepDeadlineAt,
+}: {
+  readonly model: RoomPlayerActionModel;
+  readonly isAudioPlaying: boolean;
+  readonly board: RoomBoardStatusInput;
+  readonly identityBoard?: RoomIdentityBoard | null;
+  readonly stepDeadlineAt?: number | null;
+}) {
+  const plainLobby = board.lobbyTitle !== null && !identityBoard;
+  const progress = identityBoard?.progress;
+  const awaited =
+    progress &&
+    model.actions.find(
+      (action) => action.slot?.kind === 'identity' && action.standing === 'awaited',
+    );
+  const message = progress
+    ? [
+        progress.viewedCount > 0 ? `已查看 ${progress.viewedCount}/${progress.totalSeats}` : null,
+        model.message ?? (awaited ? `请点击「${awaited.label}」` : null),
+      ]
+        .filter(Boolean)
+        .join(' · ') || null
+    : model.message;
+  return (
+    <div
+      className={plainLobby ? 'room-board-status ink-scene' : 'room-board-status'}
+      data-lobby={plainLobby || undefined}
+      data-testid={TESTIDS.roomBoardStatus}
+    >
+      <RoomActionStatus
+        model={{ ...model, message }}
+        isAudioPlaying={isAudioPlaying}
+        stepDeadlineAt={stepDeadlineAt}
+        board={
+          identityBoard
+            ? {
+                ...board,
+                phaseLabel: progress
+                  ? `${board.phaseLabel} · ${progress.totalSeats} 人`
+                  : board.phaseLabel,
+                icon: null,
+                scene: { light: 'identity', landscape: identityBoard.landscape },
+              }
+            : board
+        }
+      />
+    </div>
+  );
+}
 
 /** Progress of the active step sequence: "第n步 / 共m步", an optional label, and a bar. */
 function RoomProgressIndicator({ progress }: { readonly progress: NightStepProgress }) {
@@ -65,11 +128,7 @@ export function RoomActionStatus({
         {...status}
         headingEmblem={headingEmblem}
         progress={night ? null : status.progress}
-        seatDots={board.scene?.light === 'dawn'}
         stepDeadlineAt={isAudioPlaying ? null : stepDeadlineAt}
-        pendingSeats={status.pendingSeats?.seats ?? null}
-        {...(status.pendingSeats === null ? {} : { pendingLabel: status.pendingSeats.label })}
-        pendingTestId={status.pendingSeats?.testId}
         statusTestId={isAudioPlaying ? TESTIDS.audioWaitingMessage : TESTIDS.actionMessage}
       />
     );

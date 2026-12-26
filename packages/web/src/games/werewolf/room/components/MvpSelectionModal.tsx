@@ -4,8 +4,6 @@
  */
 import './EndPickIntro.css';
 
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-
 import golden from '@/assets/journal/golden.webp';
 import medal from '@/assets/journal/medal.webp';
 import { InkWash } from '@/components/InkWash';
@@ -16,9 +14,11 @@ import { TESTIDS } from '@/testids';
 
 export function MvpSelectionModal({
   selection,
+  viewerUserId,
   onClose,
 }: {
   readonly selection: MvpSelection | null;
+  readonly viewerUserId: string;
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(selection);
@@ -42,10 +42,7 @@ export function MvpSelectionModal({
           occupant: { kind: 'human', userId: participant.userId },
           avatarUrl: participant.avatarUrl ?? undefined,
         },
-        label:
-          participant.displayName === ''
-            ? formatSeat(participant.seat)
-            : `${formatSeat(participant.seat)} ${participant.displayName}`,
+        isSelf: participant.userId === viewerUserId,
         tag: participant.hasLeft ? '已离房' : null,
         isPreselected: false,
         disabledReason: null,

@@ -6,9 +6,45 @@ import { ADULT_WORDS_FIELD } from '@game-judge/game-engine/platform/config/confi
 
 /** One public setting as shown in the room summary and the in-game configuration. */
 export interface RoomGameSetting {
-  readonly illustration?: string;
+  readonly icon:
+    | 'star'
+    | 'potion'
+    | 'cards'
+    | 'sand'
+    | 'brush'
+    | 'lamp'
+    | 'scroll'
+    | 'moon'
+    | 'book'
+    | 'ballot'
+    | 'flag'
+    | 'dice'
+    | 'quill';
   readonly label: string;
+  /** Complete text for the guide and other non-visual consumers. */
   readonly value: string;
+  readonly enabled?: boolean;
+  readonly quantity?: { readonly amount: number; readonly unit: string; readonly prefix: string };
+}
+
+/** Keep a readable value alongside its typographic parts. */
+export function countSetting(
+  icon: RoomGameSetting['icon'],
+  label: string,
+  amount: number,
+  unit: string,
+  prefix = '',
+): RoomGameSetting {
+  return { icon, label, value: `${prefix}${amount} ${unit}`, quantity: { amount, unit, prefix } };
+}
+
+/** A read-only switch, not a configuration control. */
+export function toggleSetting(
+  icon: RoomGameSetting['icon'],
+  label: string,
+  enabled: boolean,
+): RoomGameSetting {
+  return { icon, label, value: enabled ? '开' : '关', enabled };
 }
 
 /** The same public title in the lobby and the configuration panel. */
@@ -20,7 +56,7 @@ export function formatRoomGameTitle(title: string, playerCount: number): string 
 export function createAdultWordsSettingRow(config: {
   readonly includesAdultWords: boolean;
 }): RoomGameSetting {
-  return { label: ADULT_WORDS_FIELD.label, value: config.includesAdultWords ? '开' : '关' };
+  return toggleSetting('moon', ADULT_WORDS_FIELD.label, config.includesAdultWords);
 }
 
 interface RelayWordSettings {
@@ -32,14 +68,35 @@ export function isRelayFieldVisible(key: string, config: RelayWordSettings): boo
   return key !== 'includesAdultWords' || config.wordSource !== 'free';
 }
 
-export function createRelayWordSettings(
+/** The two relays share public counts, word source and nullable timing rules. */
+export function createRelaySettings(
+  config: RelayWordSettings & {
+    readonly numberOfPlayers: number;
+    readonly transitionDurationSeconds: number | null;
+    readonly galleryItemDurationSeconds: number | null;
+  },
+  labels: { readonly free: string; readonly transition: string; readonly gallery: string },
+): readonly RoomGameSetting[] {
+  return [
+    countSetting('flag', '总棒数', config.numberOfPlayers, '棒'),
+    ...createRelayWordSettings(config, labels.free),
+    config.transitionDurationSeconds === null
+      ? { icon: 'sand', label: labels.transition, value: '不限时' }
+      : countSetting('sand', labels.transition, config.transitionDurationSeconds, '秒'),
+    config.galleryItemDurationSeconds === null
+      ? { icon: 'scroll', label: labels.gallery, value: '手动翻页' }
+      : countSetting('scroll', labels.gallery, config.galleryItemDurationSeconds, '秒'),
+  ];
+}
+
+function createRelayWordSettings(
   config: RelayWordSettings,
   freeLabel: string,
 ): readonly RoomGameSetting[] {
   const label = '题目来源';
-  if (config.wordSource === 'free') return [{ label, value: freeLabel }];
+  if (config.wordSource === 'free') return [{ icon: 'quill', label, value: freeLabel }];
   return [
-    { label, value: config.wordSource === 'normal' ? '正常' : '离谱' },
+    { icon: 'book', label, value: config.wordSource === 'normal' ? '正常' : '离谱' },
     createAdultWordsSettingRow(config),
   ];
 }

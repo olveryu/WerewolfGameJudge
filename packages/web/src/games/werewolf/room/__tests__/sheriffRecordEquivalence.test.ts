@@ -76,7 +76,6 @@ function reviewSheriffSteps(
   sheriff: NonNullable<ReturnType<typeof deriveSheriffSection>>,
 ): readonly ReviewTimelineStep[] {
   const document = toWerewolfReviewDocument({
-    nameForSeat: () => null,
     review: { bottomCards: [], lines: [], deaths: [], identities: [], sheriff },
     roomCode: '1234',
     gameSequence: 0,

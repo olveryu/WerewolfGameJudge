@@ -2,9 +2,8 @@
 
 import type { PictionaryConfig } from '@game-judge/game-engine/games/pictionary/public';
 
-import { formatDurationOption } from '@/components/GameSettings';
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
-import { createRelayWordSettings } from '@/features/room/model/RoomGameSetting';
+import { createRelaySettings } from '@/features/room/model/RoomGameSetting';
 
 /** Renders the complete public relay configuration. */
 export function PictionaryRoomSummary({ config }: { readonly config: PictionaryConfig }) {
@@ -19,16 +18,9 @@ export function PictionaryRoomSummary({ config }: { readonly config: PictionaryC
 
 /** Public settings shared by the lobby and match configuration dialog. */
 export function createPictionaryRoomSummarySettings(config: PictionaryConfig) {
-  return [
-    { label: '总棒数', value: `${config.numberOfPlayers} 棒` },
-    ...createRelayWordSettings(config, '玩家出题'),
-    {
-      label: '每棒间隔',
-      value: formatDurationOption(config.transitionDurationSeconds),
-    },
-    {
-      label: '揭晓停留',
-      value: formatDurationOption(config.galleryItemDurationSeconds, '手动翻页'),
-    },
-  ];
+  return createRelaySettings(config, {
+    free: '玩家出题',
+    transition: '每棒间隔',
+    gallery: '揭晓停留',
+  });
 }

@@ -927,7 +927,9 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   shared, the detail only for a sole champion — unless everyone ties for first, the rest as strips).
   Games pass data, never layout switches: value text, detail line and tag. The rank is an image
   with a name; avatar pictures are decorative. Ranking math lives in `rankByScore`; a game never
-  sorts inside the component.
+  sorts inside the component. Self follows the roster's authenticated occupant, not the acting
+  seat during takeover. Standings, finals and reviews share grouped point text; numeric points
+  only scale the bar and never replace the supplied unit (cards or penalties).
 - **Answer banner.** The answer of a drawing round is `DrawingAnswerBanner`
   (`features/drawing/components/`), shared by every drawing game: on solid primary, the label, the
   answer at hero size, who drew it and who got it — a count over the guessers (`tally`) or one pill
@@ -1049,9 +1051,8 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
 - **Cell layout.** A row of dense cells too narrow for its labels beside their icons sets
   `--cell-layout: stacked` on its cells (`tokens.css` declares the default `inline`); a
   `Button cell="dense"` answers through `@container style(--cell-layout: stacked)` with its icon
-  over its secondary-size label. The room's lookup bar switches by its own inline size
-  at 27.5rem to fit five four-character labels with icons. Labels can wrap at larger text sizes
-  (`RoomActionZone.css`), so every cell count draws the same way.
+  over its secondary-size label. Each lookup cell responds to its own available inline size after gaps and insets.
+  Stack the icon over the label below 5.3125rem, use caption text below 3.875rem and allow wrapping.
 - **Touch target.** On a coarse pointer every `Button` and `IconButton` drawn shorter or narrower
   than 44px (sm and xs at the regular density, every compact key) keeps a 44px target through an
   invisible `::before` centred on it (`Button.css`); the look is unchanged. A regular sm key is
@@ -1486,8 +1487,7 @@ Spectators and unseated hosts can ask about rules and public play. Only a seated
 their own private information, never a controlled seat's. Changing between those perspectives
 ends the current request and switches to a separate conversation, including saved history.
 The paper seal starts and resets near the bottom right. A tap opens the shared reading panel
-with the game cover, illustrated questions and a pinned composer. Replies use a full-width paper
-card with a quill, a fine rule and a red answer seal. Below the latest settled answer, reuse up to
+with the public phase, illustrated questions and a pinned composer. Render replies at full width without repeated artwork or speaker headings. Keep the sender accessible to screen readers. Below the latest settled answer, reuse up to
 six illustrated questions as compact horizontal keys. Use spare space above the keys to place
 them near the composer for short answers. For long answers they scroll with the conversation,
 never covering the answer or scrolling past it. Keep the larger illustrations on the welcome
@@ -1617,14 +1617,18 @@ state).
   width after gutters (`useSeatColumns`), not the player count. A phone's four-column
   board keeps four columns for five or six seats. A tile is at most `--size-seat-tile-max` (16dvh)
   wide, the spare width set between the tiles
-  so the first and last stay against the board's edges.
+  so the first and last stay against the board's edges. Both arrangements cap portrait tracks
+  at the width of a square seat. Each row reserves a nickname and one status line, even before
+  a seat fills. Markers and progress share that line where possible. Longer content wraps and
+  grows its own row. Extra height does not stretch row spacing. Only an actual shortage of space
+  reduces the portraits, down to the large button size or the available width if narrower, then
+  the board scrolls. Games, phases, badges and the acting seat do not select geometry.
 - **Split (seats rooms).** The seat pane takes the window's height under the header on the
   inline-start side; a side column `--size-room-side-column` wide stands beside it, the context
   header and the information at its top and the action zone, a card, at its foot
   (`RoomShell.css`, a subgrid of the room content). The seat count decides the columns (three up to
   six seats, five as three and two; four up to twelve; five beyond). Each row of seats shares a
-  label track sized to its actual names, markers and state. The portrait tracks share the remaining
-  height; when the labels and minimum targets need more room, the pane scrolls. In the side
+  label track with the same minimum and wrapping rules as the column. In the side
   column height goes by need, in whole units
   (`useRoomWholeUnitFit`, measured on resize): the lead units of the information and then of the
   zone (the status sentence, the viewer's own step) are placed first, then the rest (the records,

@@ -29,7 +29,7 @@
   block-size: var(--whole-unit-fit, auto);
 }
 
-.room-action-zone[data-zone-state='notice'] .room-zone-head[data-illustrated] {
+.room-action-zone[data-zone-state='notice'] .room-zone-head {
   background: var(--note-paper);
   padding: var(--space-small);
   text-align: center;
@@ -96,6 +96,7 @@
 }
 
 .room-zone-title {
+  overflow-wrap: anywhere;
   font-family: var(--font-family-print);
   margin: 0;
   color: var(--color-text);
@@ -107,6 +108,7 @@
 
 /* A step's heading: kicker and title first, the role it is shown as at the end of the row. */
 .room-zone-head {
+  padding-block-end: var(--space-small);
   display: flex;
   align-items: center;
   gap: var(--space-medium);
@@ -179,7 +181,6 @@
 .room-zone-head[data-illustrated] {
   position: relative;
   isolation: isolate;
-  padding-block-end: var(--space-small);
 }
 
 .room-zone-head[data-illustrated]::before {
@@ -211,11 +212,6 @@
   block-size: auto;
 }
 
-.room-zone-head[data-illustrated] .room-zone-title {
-  font-size: var(--font-heading);
-  overflow-wrap: anywhere;
-}
-
 .room-action-zone[data-scene-tone] {
   --zone-block-padding: var(--space-small);
   gap: calc(var(--space-tight) + var(--space-micro));
@@ -230,8 +226,6 @@
 .room-zone-head[data-scene] {
   position: relative;
   isolation: isolate;
-  gap: calc(var(--space-small) + var(--space-micro));
-  padding: calc(var(--space-tight) + var(--space-micro)) var(--space-seat-grid);
   background: color-mix(in srgb, var(--color-border) 35%, var(--color-background));
   border-block-end: var(--border-width) solid var(--color-border);
 }
@@ -253,14 +247,6 @@
 .room-zone-emblem {
   width: min(17%, var(--size-avatar-lg));
   rotate: 12deg;
-}
-
-.room-zone-head[data-scene] .room-zone-head-text {
-  gap: 0;
-}
-
-.room-zone-head[data-scene] .room-zone-kicker {
-  font-size: var(--font-secondary);
 }
 
 .room-action-zone[data-scene-tone] .room-zone-hint {
@@ -286,13 +272,7 @@
   padding-block: var(--space-micro);
 }
 
-.room-zone-lookups[data-compact]:not(:only-child) {
-  padding-block-start: calc(var(--space-small) + var(--space-micro));
-}
-
-.room-zone-wait,
-.room-zone-hint.room-seat-guide,
-.room-action-target {
+.room-zone-wait {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -303,20 +283,56 @@
   overflow-wrap: anywhere;
 }
 
-.room-action-target strong {
-  font: var(--font-heading) / var(--line-heading) var(--font-family-print);
-  flex: none;
-  max-inline-size: 55%;
+.room-action-target {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: calc(var(--space-tight) + var(--space-micro));
+  margin-block-start: var(--space-tight);
+  padding: var(--space-tight) var(--space-small);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-title);
+  background: linear-gradient(96deg, var(--color-primary-a12), transparent);
+  border-inline-start: var(--border-width-thick) solid var(--color-seal);
+  color: var(--color-seal);
 }
 
-.room-seat-guide > svg,
+.room-target-label {
+  border-inline-end: var(--border-width) solid var(--color-border);
+  padding-inline-end: var(--space-seat-grid);
+  margin-inline-end: calc(var(--space-tight) + var(--space-micro));
+}
+
+.room-action-target strong {
+  color: var(--color-text);
+  font-family: var(--font-family-system);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+}
+
+.room-action-target bdi {
+  color: var(--color-text-secondary);
+  font-size: var(--font-body);
+  font-weight: var(--weight-normal);
+}
+
+.room-target-reason {
+  margin-inline-start: auto;
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+}
+
 .room-key-art {
   flex: none;
   inline-size: var(--size-icon-xl);
   block-size: auto;
 }
 
-.room-seat-guide > span {
+.room-seat-cue > span {
   min-inline-size: 0;
   text-wrap: balance;
 }
@@ -366,56 +382,133 @@
   line-height: var(--line-title);
 }
 
-[data-fit-seats] + .room-action-zone:has(.room-zone-head[data-illustrated]) {
+[data-arrangement='column'] > .room-board-column + .room-action-zone:has(.room-zone-head) {
   --zone-block-padding: var(--space-small);
   gap: var(--space-tight);
 }
 
-[data-fit-seats] + .room-action-zone .room-zone-section:has(.room-action-art) {
+[data-arrangement='column'] > .room-board-column + .room-action-zone .room-zone-section {
   gap: var(--space-tight);
 }
 
-[data-fit-seats] + .room-action-zone .room-zone-head[data-illustrated] {
+[data-arrangement='column'] > .room-board-column + .room-action-zone .room-zone-head {
   padding-block-end: var(--space-tight);
 }
 
-[data-fit-seats] + .room-action-zone .room-action-art {
+[data-arrangement='column'] > .room-board-column + .room-action-zone .room-action-art {
   inline-size: var(--size-avatar-lg);
+}
+
+.room-zone-head:where(:has(.room-zone-hint)) .room-zone-title {
+  font-size: var(--font-title);
+  line-height: var(--line-display);
+  font-weight: var(--weight-semibold);
+  font-family: var(--font-family-system);
+}
+
+.room-zone-head:where(:not(:has(.room-zone-hint))) .room-zone-title {
+  font-size: var(--font-card-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-semibold);
+}
+
+.room-zone-head-text:has(.room-zone-hint) {
+  gap: var(--space-micro);
+}
+
+.room-zone-section .room-zone-head-text:has(.room-zone-hint) {
+  gap: calc(var(--space-tight) + var(--space-micro));
+}
+
+.room-zone-head-text .room-zone-hint {
+  text-align: start;
+  font-weight: var(--weight-normal);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* A rule accompanying a seat instruction belongs below both illustrations. */
+@container room-content (height >= 40rem) {
+  .room-zone-head:has(.room-seat-cue + .room-zone-hint) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+    padding-block-end: 0;
+
+    &::before {
+      grid-row: 1 / 3;
+    }
+
+    &::after {
+      grid-row: 1 / 3;
+      inset-block-end: calc(-1 * var(--space-tight));
+    }
+
+    & .room-zone-head-text {
+      display: contents;
+    }
+
+    & .room-action-art,
+    & .room-zone-portrait-slot {
+      grid-row: 1 / 3;
+    }
+
+    & .room-zone-portrait-slot {
+      grid-column: 3;
+    }
+
+    & .room-zone-title,
+    & .room-seat-cue {
+      grid-column: 2;
+    }
+    & .room-zone-title {
+      align-self: end;
+      margin-block-end: calc(var(--space-tight) + var(--space-micro));
+    }
+
+    & .room-seat-cue {
+      align-self: start;
+    }
+
+    & .room-seat-cue + .room-zone-hint {
+      grid-column: 1 / -1;
+      margin-block-start: var(--space-small);
+      padding: var(--space-tight) calc(var(--space-tight) + var(--space-micro));
+      line-height: var(--line-body);
+      text-align: center;
+    }
+  }
 }
 
 /* Keep the instruction or verdict in the first scroll stop on short tables. */
 @container room-content (height < 40rem) {
-  .room-action-zone:has(.room-zone-head[data-illustrated]) {
+  .room-action-zone:has(.room-zone-head) {
     --zone-block-padding: var(--space-small);
     gap: var(--space-tight);
   }
 
-  .room-zone-head[data-illustrated] {
+  .room-zone-head {
     padding-block-end: var(--space-tight);
     gap: var(--space-small);
   }
 
-  .room-zone-head[data-illustrated] .room-zone-head-text {
+  .room-zone-head .room-zone-head-text {
     flex-flow: row wrap;
     align-items: baseline;
     gap: var(--space-small);
   }
 
-  .room-zone-head[data-illustrated] .room-zone-title {
+  .room-zone-head .room-zone-title {
     font-size: var(--font-title);
   }
 
   .room-action-art,
-  .room-zone-head[data-illustrated] .room-zone-portrait-slot {
+  .room-zone-head .room-zone-portrait-slot {
     inline-size: var(--size-avatar-sm);
   }
 
-  .room-zone-section:has(.room-action-art) {
+  .room-zone-section {
     gap: var(--space-tight);
-  }
-
-  .room-seat-guide > svg {
-    inline-size: var(--size-icon-lg);
   }
 }
 
@@ -452,23 +545,18 @@
   gap: var(--space-small);
 }
 
+.room-zone-lookups > .room-zone-cell {
+  container: lookup-cell / inline-size;
+}
+
 .room-zone-cell {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
 }
 
-/*
- * The lookup bar: one row under this step, a cell per lookup (dense cell keys),
- * split off by a divider. It holds up to five cells (`LOOKUP_BAR_MAX_CELLS`); every cell stands
- * its icon over its label while the bar is too narrow for five cells to set a four-character label
- * beside the icon, whatever the number of cells it shows, so the bar never changes form with its
- * count. One inline cell needs 4 × 14px text + 16.8px icon (1.2em) + 2px gap + 2 × 4px padding
- * + 2 × 1px border = 84.8px; five of them and four 4px gaps need 440px. A 390px screen's bar
- * (350px) stacks; an unfolded foldable's (560px) stays inline.
- */
+/* Measure each equal-width grid track after gaps and insets, not a presumed key count. */
 .room-zone-lookups {
-  container: lookup-bar / inline-size;
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
@@ -482,14 +570,14 @@
   border-block-start: none;
 }
 
-@container lookup-bar (inline-size < 27.5rem) {
-  .room-zone-cell {
+/* Four characters plus icon, gap, padding and border need about 85px at default text. */
+@container lookup-cell (inline-size < 5.3125rem) {
+  .room-zone-cell-content {
     --cell-layout: stacked;
   }
 }
 
-/* Five keys share the remaining width beside the floating assistant. */
-@container lookup-bar (inline-size < 20.375rem) {
+@container lookup-cell (inline-size < 3.875rem) {
   .room-zone-lookup-label {
     padding-block: var(--space-micro);
     font-size: var(--font-caption);

@@ -473,7 +473,7 @@
   border: none;
   color: var(--color-text);
 }
-[data-ledger] .room-stage-roster-seat[data-self='true'] {
+.room-stage-roster-seat[data-self='true'] {
   background: var(--color-seal);
   color: var(--color-text-inverse);
 }
@@ -563,11 +563,6 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
-}
-
-.room-stage-roster-tag[data-kind='self'] {
-  background: var(--color-primary-a12);
-  color: var(--color-primary);
 }
 
 .room-stage-roster-tag[data-kind='controlled'] {

@@ -36,6 +36,7 @@ import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
+import type { ViewingProgress } from '@/features/room/model/hostManagementActions';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
   createAdultWordsSettingRow,
@@ -60,6 +61,7 @@ import {
   FIB_DISPLAY_NAME,
   getFibProfileTarget,
   getFibSeatTapIntent,
+  getFibViewingProgress,
 } from '../fibRoomAdapter';
 import { getFibRoomCommandFailureMessage } from '../fibRoomCommandFailureMessage';
 
@@ -181,6 +183,7 @@ export interface FibRoomScreenState {
   /** The public settings rows of the summary card and the in-game configuration. */
   readonly settings: readonly RoomGameSetting[];
   readonly occupiedSeatCount: number;
+  readonly viewingProgress: ViewingProgress | null;
   readonly phase: FibPhase;
   readonly preparationStage: FibPreparationStage | null;
   readonly preparationFailureCode: FibPreparationFailureCode | null;
@@ -454,6 +457,7 @@ export function useFibRoomState({
     playerCount: state.config.numberOfPlayers,
     settings: [createAdultWordsSettingRow(state.config)],
     occupiedSeatCount: getFibOccupiedSeatCount(state),
+    viewingProgress: state.phase === 'viewing' ? getFibViewingProgress(state) : null,
     phase: state.phase,
     preparationStage: state.phase === 'preparing' ? state.pendingRound.stage : null,
     preparationFailureCode:

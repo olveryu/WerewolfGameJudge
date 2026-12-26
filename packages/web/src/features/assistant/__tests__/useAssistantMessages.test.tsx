@@ -63,7 +63,6 @@ const OWNER = { gameType: 'avalon', userId: USER, roomId: 'room-1', isSeated: tr
 const STATE: FakeState = { gameType: 'avalon', roomCode: '1234', hostUserId: 'host' };
 const fakeAssistant: GameAssistant<FakeState, { readonly seat: number }> = {
   title: '测试助手',
-  greeting: '你好',
   phaseLabel: () => '等待入座',
   isSeated: () => true,
   buildContext: () => ({ seat: 0 }),
@@ -192,7 +191,8 @@ describe('useAssistantMessages', () => {
     expect(log.queryByRole('button', { name: '怎样组队' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '清空对话' }));
     act(confirmClearHistory);
-    expect(log.getByText('这一轮，想问什么？')).toBeInTheDocument();
+    expect(log.getByText('等待入座')).toBeInTheDocument();
+    expect(log.queryByText(/玩家视角|公开视角|这一轮，想问什么/)).toBeNull();
     expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
     expect(log.getByRole('button', { name: '怎样投票' })).toBeDisabled();
   });

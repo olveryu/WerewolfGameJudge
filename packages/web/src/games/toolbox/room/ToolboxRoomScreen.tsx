@@ -5,6 +5,7 @@ import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
 import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import landscape from '@/assets/game-art/toolbox.webp';
 import { GameRules } from '@/components/GameRules';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -13,6 +14,7 @@ import {
   ROLE_INTRO_TEST_IDS,
   RoleIntroDialog,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
+import { RoomBoardHeader } from '@/features/room/components/RoomActionStatus';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -81,14 +83,10 @@ function ToolboxRoomContent(
     'current',
   );
   const rolePreview = useOverlayContent(identity === null ? null : previewRoleId);
-  const board =
-    identity === null ? null : (
-      <BoardInfoContent
-        sections={createToolboxIdentityBoardSections(identity)}
-        onRolePress={setPreviewRoleId}
-        footer={null}
-      />
-    );
+  const lineup = identity && {
+    sections: createToolboxIdentityBoardSections(identity),
+    onRolePress: setPreviewRoleId,
+  };
   return (
     <RoomShell
       model={screen.shellModel}
@@ -111,14 +109,29 @@ function ToolboxRoomContent(
         kind: 'workspace',
         element: (
           <div className="toolbox-room">
-            <RoomGameSummary
-              title="聚会工具"
-              playerCount={view.memberCount}
-              settings={settings}
-              collapsed={!isPreparing}
-            >
-              {board}
-            </RoomGameSummary>
+            <div className="room-board-information">
+              <RoomBoardHeader
+                model={screen.shellModel.playerActions}
+                isAudioPlaying={screen.shellModel.isAudioPlaying}
+                identityBoard={lineup ? { landscape, progress: null } : null}
+                board={{
+                  phaseLabel: `${isPreparing ? (lineup ? '待开局' : '工具可用') : '已发牌'} · ${view.memberCount} 人`,
+                  lobbyTitle:
+                    view.phase.kind === 'preparing' ? `已入座 ${view.phase.seatedCount} 人` : null,
+                  lobbyDetail: null,
+                  icon: null,
+                  gameStatus: null,
+                  notices: [],
+                }}
+              />
+              <RoomGameSummary
+                lineup={lineup}
+                title="聚会工具"
+                playerCount={view.memberCount}
+                settings={settings}
+                collapsed={!isPreparing}
+              />
+            </div>
             {screen.membershipFailed && (
               <div role="alert">
                 <p>进入房间未成功，请重试。</p>
@@ -139,7 +152,7 @@ function ToolboxRoomContent(
             guide={<GameRules doc={toolboxRoomRules(view.config)} placement="room" room={null} />}
             configuration={
               <>
-                {board}
+                {lineup && <BoardInfoContent {...lineup} footer={null} />}
                 <RoomGameSettings settings={settings} />
               </>
             }

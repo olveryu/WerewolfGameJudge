@@ -13,6 +13,7 @@ import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import type { publicSeatPortrait } from '@/features/room/model/RoomBoardStatus';
 
+import { formatRoomSeat } from '../model/RoomSeatDataSource';
 import { PublicSeatFace } from './PublicSeatFace';
 
 /**
@@ -35,7 +36,7 @@ export interface RoomPlayerPickTitleIcon {
 
 export interface RoomPlayerPickOption {
   readonly seat: number;
-  readonly label: string;
+  readonly isSelf: boolean;
   readonly portrait?: ReturnType<typeof publicSeatPortrait>;
   readonly displayName?: string;
   readonly tagIllustration?: string;
@@ -182,18 +183,16 @@ function useRoomPlayerPick({
                 key={player.seat}
                 type="button"
                 role={isRadio ? 'radio' : 'checkbox'}
-                aria-label={
-                  player.displayName === undefined
-                    ? undefined
-                    : [
-                        player.label,
-                        player.tag,
-                        player.isPreselected ? '预选' : null,
-                        player.disabledReason,
-                      ]
-                        .filter(Boolean)
-                        .join(' ')
-                }
+                aria-label={[
+                  formatRoomSeat(player.seat),
+                  player.displayName,
+                  player.isSelf ? '你' : null,
+                  player.tag,
+                  player.isPreselected ? '预选' : null,
+                  player.disabledReason,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 aria-checked={checked}
                 className="room-player-pick-row"
                 data-press
@@ -209,14 +208,16 @@ function useRoomPlayerPick({
                     <PublicSeatFace player={player.portrait} />
                   </span>
                 )}
-                {player.displayName === undefined ? (
-                  mark
-                ) : (
-                  <span className="room-player-pick-number" aria-hidden>
-                    {player.seat + 1}
-                  </span>
-                )}
-                <span className="room-player-pick-label">{player.displayName ?? player.label}</span>
+                <span
+                  className="room-player-pick-number"
+                  data-self={player.isSelf || undefined}
+                  aria-hidden
+                >
+                  {player.seat + 1}
+                </span>
+                <span className="room-player-pick-label">
+                  <bdi>{player.displayName}</bdi>
+                </span>
                 {player.tag !== null && (
                   <span className="room-player-pick-tag">
                     {player.tagIllustration && <InkWash src={player.tagIllustration} />}
@@ -231,7 +232,7 @@ function useRoomPlayerPick({
                 {player.disabledReason !== null && (
                   <span className="room-player-pick-tag">{player.disabledReason}</span>
                 )}
-                {player.displayName !== undefined && mark}
+                {mark}
               </button>
             );
           })}

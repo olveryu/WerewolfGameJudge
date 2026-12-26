@@ -100,7 +100,6 @@ export function avalonBrief(
         kind: 'brief',
         landscape,
         illustration: ballot,
-        allPending: view.pendingVoteSeats?.length === view.playerCount ? '全员待投' : undefined,
       },
       message: message ?? (awaitingVote ? '请为队伍投票' : null),
     } as const;
@@ -113,14 +112,12 @@ export function buildAvalonBoardStatus({
   latestResult,
   tracks = [],
   pendingSeats = null,
-  pendingLabel = '未投票',
   compact,
 }: {
   readonly latestResult: string | null;
   readonly tracks?: readonly RoomTrack[];
   /** 未提交的座位（投票/任务进行中）；其余阶段为 null，不渲染第二行。 */
-  readonly pendingSeats?: readonly number[] | null;
-  readonly pendingLabel?: '未投票' | '未出牌';
+  readonly pendingSeats?: RoomBoardStatusModel['pendingSeats'];
   readonly compact: {
     readonly paper?: RoomBoardStatusModel['paper'];
     readonly context: string | null;
@@ -134,14 +131,10 @@ export function buildAvalonBoardStatus({
     context: compact.context,
     message: compact.message,
     progress: compact.progress,
-    pendingSeats:
-      pendingSeats === null
-        ? null
-        : {
-            seats: pendingSeats,
-            label: pendingLabel,
-            testId: TESTIDS.avalonHistorySummaryPendingSeats,
-          },
+    pendingSeats: pendingSeats && {
+      ...pendingSeats,
+      testId: TESTIDS.avalonHistorySummaryPendingSeats,
+    },
     icon: compact.isVoting ? 'checkbox-outline' : 'time-outline',
     tracks,
     footnote: latestResult,

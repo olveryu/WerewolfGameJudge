@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import landscape from '@/assets/game-art/secrethitler.webp';
 import { ActionArt } from '@/components/ActionArt';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { GameRules } from '@/components/GameRules';
@@ -85,6 +86,7 @@ import {
   SECRETHITLER_PHASE_LABELS,
   secrethitlerSeatLabel,
 } from './secrethitlerPresentation';
+import { getSecrethitlerViewingProgress } from './secrethitlerRoomAdapter';
 import { getSecrethitlerLatestResult, liveGovernmentTracks } from './secrethitlerRoomTracks';
 
 type SecrethitlerRoomScreenProps = GameRoomScreenProps<'secrethitler'> & {
@@ -174,6 +176,9 @@ function SecrethitlerRoomContent(
       }}
       content={{
         kind: 'seats',
+        identityBoard: isPreGame
+          ? { landscape, progress: isLobby ? null : getSecrethitlerViewingProgress(screen.state) }
+          : null,
         boardStatus: matchStatus,
         statusIcon: screen.state.phase.kind === 'night' ? 'moon-outline' : 'time-outline',
         contextHeader: null,
@@ -464,46 +469,42 @@ export function SecrethitlerBoardInfo({
   const rolePreview = useOverlayContent(previewRole);
   const counts = getSecrethitlerRoleCounts(state.config.numberOfPlayers);
   const settings = [
-    { label: '投票方式', value: formatSecrethitlerVoteMode(state.config.voteMode) },
-  ];
-  const board = (
-    <BoardInfoContent
-      sections={[
-        {
-          title: '自由派',
-          tone: 'villager',
-          items: [{ roleId: 'liberal', displayName: '自由派', count: counts.liberal }],
-        },
-        {
-          title: '法西斯阵营',
-          tone: 'wolf',
-          items: [
-            { roleId: 'fascist', displayName: '法西斯', count: counts.fascist },
-            { roleId: 'hitler', displayName: '希特勒', count: counts.hitler },
-          ],
-        },
-      ]}
-      onRolePress={setPreviewRole}
-      footer={null}
-    />
-  );
+    { icon: 'ballot', label: '投票方式', value: formatSecrethitlerVoteMode(state.config.voteMode) },
+  ] as const;
+  const lineup = {
+    sections: [
+      {
+        title: '自由派',
+        tone: 'villager',
+        items: [{ roleId: 'liberal', displayName: '自由派', count: counts.liberal }],
+      },
+      {
+        title: '法西斯阵营',
+        tone: 'wolf',
+        items: [
+          { roleId: 'fascist', displayName: '法西斯', count: counts.fascist },
+          { roleId: 'hitler', displayName: '希特勒', count: counts.hitler },
+        ],
+      },
+    ],
+    onRolePress: setPreviewRole,
+  } as const;
   return (
     <>
       {embedded ? (
         <>
           <PolicyPreview playerCount={state.config.numberOfPlayers} />
-          {board}
+          <BoardInfoContent {...lineup} footer={null} />
           <RoomGameSettings settings={settings} />
         </>
       ) : (
         <RoomGameSummary
+          lineup={lineup}
           title="秘密希特勒"
           playerCount={state.config.numberOfPlayers}
           settings={settings}
           collapsed={state.phase.kind === 'viewing'}
-        >
-          {board}
-        </RoomGameSummary>
+        />
       )}
       {rolePreview.content !== null && (
         <RoleIntroDialog
@@ -551,7 +552,10 @@ export function buildSecrethitlerBoardStatus({
             voteDialogOpen,
           )
         : null,
-    pendingSeats: isVoting && pending !== null ? { seats: pending, label: '未投票' } : null,
+    pendingSeats:
+      isVoting && pending !== null
+        ? { kind: 'vote', seats: pending, eligibleCount: view.livingSeats.length }
+        : null,
     icon: isVoting ? 'checkbox-outline' : 'time-outline',
     tracks: liveGovernmentTracks(state, view, source),
     footnote: getSecrethitlerLatestResult(state),

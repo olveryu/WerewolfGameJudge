@@ -88,24 +88,25 @@
 }
 
 .room-board-seats {
+  container-type: inline-size;
   padding: var(--space-medium) var(--space-medium) var(--space-xlarge);
 }
 
 /* Let the board use what remains after the real status and action heights. */
-.room-board-column[data-fit-seats] > .room-board-information {
+.room-content[data-arrangement='column'] .room-board-information {
   flex: none;
   padding-block-start: var(--space-small);
-  gap: var(--space-tight);
 }
 
-.room-board-column[data-fit-seats] > .room-board-seats {
+.room-content[data-arrangement='column'] .room-board-seats {
   display: flex;
   flex-direction: column;
-  flex: 1 0 auto;
-  padding-block: var(--space-small);
+  flex: 1 1 0;
+  min-block-size: 0;
+  padding-block: var(--space-seat-grid) 0;
 }
 
-.room-board-column[data-fit-seats] .room-progress {
+.room-content[data-arrangement='column'] .room-board-column .room-progress {
   margin: 0;
   padding-block-start: var(--space-tight);
 }
@@ -142,12 +143,12 @@
   --room-status-paper: var(--surface-panel-texture) var(--color-surface);
 }
 
-.room-board-information:has(.room-lobby-art) {
+.room-board-information:has(.room-board-status[data-lobby]) {
   padding-block-start: calc(var(--space-small) + var(--space-tight));
   --room-status-paper: transparent;
 }
 
-.room-board-status:has(.room-lobby-art) {
+.room-board-status[data-lobby] {
   display: flex;
   align-items: center;
   padding-inline-start: var(--space-small);
@@ -155,7 +156,7 @@
   background: linear-gradient(to right, var(--color-surface) 55%, var(--color-primary-a6));
 }
 
-.room-board-status:has(.room-lobby-art)::before {
+.room-board-status[data-lobby]::before {
   content: '';
   position: absolute;
   inset-block-start: 0;
@@ -167,29 +168,13 @@
   pointer-events: none;
 }
 
-.room-lobby-art {
-  width: var(--size-avatar-lg);
-  flex: none;
-}
-
-.room-content[data-arrangement='column'] .room-board-column:has(.room-lobby-art) {
+.room-content[data-arrangement='column'] .room-board-column:has(.room-board-status[data-lobby]) {
   container: lobby-column / size;
 }
 
-.room-content[data-arrangement='column']
-  .room-board-information:has(.room-lobby-art)
-  ~ .room-board-seats {
-  padding-block-start: var(--space-seat-grid);
-}
-
-/* Preserve all three rows when the host's task leaves less than a full lobby column. */
 @container lobby-column (block-size < 39rem) {
-  .room-board-status:has(.room-lobby-art) {
+  .room-board-status[data-lobby] {
     min-block-size: var(--size-avatar-lg);
-  }
-
-  .room-board-seats {
-    --size-seat-tile-max: calc(var(--size-avatar-xl) - var(--space-tight));
   }
 }
 

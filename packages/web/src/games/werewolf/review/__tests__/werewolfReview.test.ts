@@ -49,7 +49,6 @@ function resolveFor(state: GameState, viewer: RoomViewer) {
 /** The document the contribution hands over: the builder over the engine's review. */
 function documentFor(state: GameState): RoomReviewDocument {
   return toWerewolfReviewDocument({
-    nameForSeat: (seat) => getRoomProfileTarget(state.roster, seat)?.rosterName ?? null,
     review: getWerewolfNightReview(state),
     roomCode: ROOM_CODE,
     gameSequence: state.gameSequence,
@@ -109,23 +108,14 @@ describe('werewolfReview', () => {
     const spectator = resolveFor(state, SPECTATOR);
     expect(spectator).toMatchObject({
       kind: 'available',
-      document: { nightReport: { layout: 'spectator' } },
+      document: documentFor(state),
       sharing: { isAllowed: false, reason: '观众可查看，但不能保存／分享复盘' },
       confirmation: DAY_CONFIRMATION,
     });
-    if (spectator.kind !== 'available') throw new Error('Expected a readable spectator report');
-    const night = spectator.document.pages[0]?.blocks.find((block) => block.kind === 'timeline');
-    expect(night?.steps.map((step) => step.title)).toEqual([
-      '守卫',
-      '狼人 · 袭击',
-      '女巫 · 解药',
-      '女巫 · 毒药',
-      '预言家 · 查验',
-      '天亮 · 结算',
-    ]);
-    expect(
-      night?.steps[2]?.lines[0]?.map((part) => (part.kind === 'text' ? part.text : '')).join(''),
-    ).toBe('3号女巫未用解药。');
+    const granted = resolveFor(state, seatedViewer(1));
+    if (granted.kind !== 'available' || spectator.kind !== 'available')
+      throw new Error('Expected both reports');
+    expect(spectator.document).toEqual(granted.document);
   });
 
   it('is available to a seat the host granted, which may share it', () => {
@@ -204,4 +194,3 @@ describe('werewolfReview', () => {
     expect(state).toEqual(before);
   });
 });
-import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
