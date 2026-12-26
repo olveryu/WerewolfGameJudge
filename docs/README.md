@@ -12,6 +12,7 @@
 | [multigame-platform-design.md](multigame-platform-design.md)                 | 多游戏平台三层架构（Platform / Game module / Catalog）、不变量与第 25 节新游戏接入清单                                                                      |
 | [room-decision-design.md](room-decision-design.md)                           | 房间裁判与共享交互：决定身份、任务恢复与验收；原八步计划，第九次提交改为共享快照、本地展示。狼人杀限首夜、天亮、可选警选与线下交接                          |
 | [room-shell-contract.md](room-shell-contract.md)                             | config / guide / room 共享组件归属契约与完整状态验收矩阵                                                                                                    |
+| [content-system-design.md](content-system-design.md)                         | 内容系统目标架构：按任务域决定信息归属、反例与迁移边界；界面候选待确认，不替代现行契约                                                                      |
 | [game-ui-mock-design.md](game-ui-mock-design.md)                             | 新游戏离线 UI 预览与公共组件覆盖清单                                                                                                                        |
 | [room-stage-layout-design.md](room-stage-layout-design.md)                   | 你画我猜 / 画画接龙 / 轮流讲故事进行中舞台布局：页眉菜单、信息条、名单抽屉接管、画布占满剩余高度                                                            |
 | [room-action-zone-design.md](room-action-zone-design.md)                     | 房间行动区与菜单：行动区、页眉菜单、就地确认、座位即操作、逐游戏映射、验收清单，以及保留的房间业务规则（待办、重新开始、终局复盘、警长竞选、局中交互）      |
