@@ -503,7 +503,7 @@ For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). 
 - `links`: lychee checks repository-local links, images and heading anchors in every Markdown file outside `docs/archive/` (`lychee.toml`); external URLs are not checked.
 - `test-root`: two engine shards. Complementary root test-name filters split the expensive generated-game toolchain across two runners (five night-related profiles and four combined profiles). Other root tests run once.
 - `test-web`: independent web Vitest shards, so the generator integration tests do not delay web feedback.
-- `test-api-worker`: three parallel Worker integration shards. Each shard runs files sequentially so D1 fixture setup does not compete with another file's timed requests. Concurrency inside each test is unchanged.
+- `test-api-worker`: three parallel Worker integration shards, each running at most two files at once to limit concurrent runtime and D1 setup. Each file retains its isolated storage and full migration chain.
 - `catalogues`: generates the player-flow catalogue candidates and their differences from the reviewed baselines (`docs/catalogues/README.md`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
 - `actions-lock`: checks `.github/workflows/actions.lock` with GitHub's official verify action (`github/gh-actions-lock@verify/<version>`, which runs `gh actions-lock --verify`).
