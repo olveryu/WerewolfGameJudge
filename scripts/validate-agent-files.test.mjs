@@ -341,6 +341,28 @@ test('maintained files reject explicit stale paths but resolve skill scripts and
   assert.equal(runCli(root).status, 1);
 });
 
+test('a document-relative link cannot borrow the skill script that satisfies a bare path', async (t) => {
+  const skill = '.agents/skills/engineering-audit';
+  const valid =
+    '[local](scripts/check-ledger.mjs) and `scripts/check-ledger.mjs` and `scripts/root.mjs`';
+  const root = await makeTree(t, {
+    ...passingFiles(),
+    [`${skill}/SKILL.md`]: skillBody('engineering-audit', `\n${valid}`),
+    [`${skill}/scripts/check-ledger.mjs`]: '',
+    'scripts/root.mjs': '',
+  });
+  assert.deepEqual(validate(root).failures, []);
+  await writeFile(
+    path.join(root, skill, 'SKILL.md'),
+    skillBody('engineering-audit', `\n${valid} and [x](../../../scripts/check-ledger.mjs)`),
+  );
+  assert.deepEqual(
+    validate(root).failures.map(({ message }) => message),
+    ['mentioned path does not exist: scripts/check-ledger.mjs'],
+  );
+  assert.equal(runCli(root).status, 1);
+});
+
 test('checks literal root and filtered run commands against their own manifests', async (t) => {
   const root = await makeTree(t, {
     'package.json': JSON.stringify({ scripts: { test: 'vitest' } }),

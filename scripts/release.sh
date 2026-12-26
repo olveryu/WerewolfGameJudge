@@ -11,11 +11,95 @@ require_clean() {
   [[ -z "$changes" ]] || fail "Unexpected changes: $changes"
 }
 
-bump=${1-patch}
-[[ $# -le 1 && "$bump" =~ ^(patch|minor|major)$ ]] || fail "Usage: bash scripts/release.sh [patch|minor|major]"
+# Resolve Git's URL rewrites before checking cardinality. Never log transport URLs.
+endpoint="release-$$"
+destination=$(git remote get-url --all origin 2>/dev/null) || fail "Cannot resolve origin"
+[[ -n "$destination" && "$destination" != *$'\n'* ]] || fail "Expected one origin destination"
+destination_id=$(printf '%s' "$destination" | git hash-object --stdin)
+
+# Pin transport independently of changes to origin, including changes during hooks.
+transport() {
+  RELEASE_URL="$destination" git --config-env="remote.$endpoint.url=RELEASE_URL" \
+    --config-env="remote.$endpoint.pushurl=RELEASE_URL" "$@"
+}
+
+check_destination() {
+  local fetch_urls push_urls pinned
+  fetch_urls=$(git remote get-url --all origin 2>/dev/null) || fail "Cannot resolve fetch destination"
+  push_urls=$(git remote get-url --push --all origin 2>/dev/null) || fail "Cannot resolve push destination"
+  [[ "$fetch_urls" == "$destination" && "$push_urls" == "$destination" ]] ||
+    fail "Expected one unchanged matching origin fetch and push destination"
+  # 'remote get-url' only accepts configured remotes, not command-scoped aliases.
+  if git config --get-regexp "^remote\\.$endpoint\\." >/dev/null 2>&1; then
+    fail "Release remote name already in use"
+  elif [[ $? != 1 ]]; then
+    fail "Cannot inspect release remote configuration"
+  fi
+  pinned=$(transport ls-remote --get-url "$endpoint" 2>/dev/null) || fail "Cannot resolve pinned destination"
+  [[ "$pinned" == "$destination" ]] || fail "Pinned destination was rewritten"
+}
+
+read_remote() {
+  check_destination
+  transport ls-remote --refs "$endpoint" "$@" 2>/dev/null || fail "Cannot read release refs at $destination_id"
+}
+
+check_tag() {
+  local original peeled
+  original=$(git rev-parse --verify "$ref")
+  [[ "$original" == "$tag_object" ]] || fail "Local tag object changed: expected $tag_object"
+  peeled=$(git rev-parse --verify "$tag_object^{commit}")
+  [[ "$peeled" == "$commit" ]] || fail "Tag does not point to reviewed commit $commit"
+}
+
+publish() {
+  local remote active head
+  require_clean
+  active=$(git symbolic-ref HEAD)
+  head=$(git rev-parse HEAD)
+  [[ "$active" == "$branch" && "$head" == "$commit" ]] || fail "Reviewed branch or commit changed"
+  check_tag
+  echo "Release identity: $destination_id $branch $commit $ref $tag_object"
+  remote=$(read_remote "$branch" "$ref")
+  if grep -Fq $'\t'"$ref" <<<"$remote"; then fail "Remote tag already exists: $tag"; fi
+  if grep -Fxq "$commit"$'\t'"$branch" <<<"$remote"; then fail "Branch already published without tag; reconcile first"; fi
+  check_destination
+  check_tag
+  if ! transport push --atomic --no-follow-tags "$endpoint" "$commit:$branch" "$tag_object:$ref" >/dev/null 2>&1; then
+    echo "Push failed; local $tag and $commit retained. Do not bump twice. Remote refs:" >&2
+    read_remote "$branch" "$ref" >&2
+    exit 1
+  fi
+  remote=$(read_remote "$branch" "$ref")
+  grep -Fxq "$commit"$'\t'"$branch" <<<"$remote" || fail "Remote mismatch: $branch expected $commit; got $remote"
+  grep -Fxq "$tag_object"$'\t'"$ref" <<<"$remote" || fail "Remote mismatch: $ref expected $tag_object; got $remote"
+  echo "Released $tag ($commit)"
+}
+
+check_destination
 branch=$(git symbolic-ref HEAD)
 base=$(git rev-parse HEAD)
 require_clean
+if [[ "${1-}" == --retry ]]; then
+  [[ $# == 6 ]] || fail "Expected --retry DESTINATION_ID BRANCH_REF COMMIT TAG_REF TAG_OBJECT"
+  [[ "$2" == "$destination_id" && "$3" == "$branch" && "$4" == "$base" ]] ||
+    fail "Retry destination, branch or commit differs from original release"
+  commit=$base
+  tag=$(node -p "'v' + require('./package.json').version")
+  ref="refs/tags/$tag"
+  subject=$(git log -1 --format=%s)
+  [[ "$5" == "$ref" && "$subject" == "release: $tag" ]] || fail "Not the original release"
+  tag_object=$6
+  check_tag
+  remote_tag=$(read_remote "$ref")
+  [[ -z "$remote_tag" ]] || fail "Remote tag already exists: $tag"
+  CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false pnpm run test:all
+  publish
+  exit 0
+fi
+
+bump=${1-patch}
+[[ $# -le 1 && "$bump" =~ ^(patch|minor|major)$ ]] || fail "Usage: bash scripts/release.sh [patch|minor|major]"
 shallow=$(git rev-parse --is-shallow-repository)
 [[ "$shallow" == false ]] || fail "Fetch full history first"
 previous=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD)
@@ -39,7 +123,7 @@ NODE
 )
 ref="refs/tags/$tag"
 local_tag=$(git tag --list "$tag")
-remote_tag=$(git ls-remote --refs origin "$ref")
+remote_tag=$(read_remote "$ref")
 [[ -z "$local_tag$remote_tag" ]] || fail "Tag already exists: $tag"
 
 pnpm version "$bump" --no-git-tag-version
@@ -83,6 +167,7 @@ check_candidate
 # Keep local development overrides out of the Worker's test bindings.
 CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false pnpm run test:all
 check_candidate
+check_destination
 git commit -m "release: $tag"
 commit=$(git rev-parse HEAD)
 actual=$(git show -s --format='%P %T' "$commit")
@@ -90,14 +175,5 @@ active=$(git symbolic-ref HEAD)
 [[ "$actual" == "$base $tree" && "$branch" == "$active" ]] || fail "Commit differs from tested candidate"
 require_clean
 git tag "$tag" "$commit"
-tag_object=$(git rev-parse "$ref")
-echo "Publishing $commit to $branch and $ref. On failure inspect both refs; do not bump again."
-if ! git push --atomic --no-follow-tags origin "$commit:$branch" "$tag_object:$ref"; then
-  echo "Push failed; local $tag and $commit retained. Do not bump twice. Remote refs:" >&2
-  git ls-remote --refs origin "$branch" "$ref" >&2
-  exit 1
-fi
-remote=$(git ls-remote --refs origin "$branch" "$ref")
-grep -Fxq "$commit"$'\t'"$branch" <<<"$remote" || fail "Remote mismatch: $branch expected $commit; got $remote"
-grep -Fxq "$tag_object"$'\t'"$ref" <<<"$remote" || fail "Remote mismatch: $ref expected $tag_object; got $remote"
-echo "Released $tag ($commit)"
+tag_object=$(git rev-parse --verify "$ref")
+publish

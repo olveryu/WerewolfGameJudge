@@ -621,7 +621,9 @@ pnpm run release major      # major
 1. Requires clean full history on the approved branch, matching previous version tag, confirmed nonempty announcement in `packages/web/src/config/announcements.ts` and no existing target tag locally or on origin.
 2. Bumps `package.json`, generates `CHANGELOG.md` from the previous release and stages only those two files.
 3. Runs local `pnpm run test:all` on the candidate without exceptions. Checks the tested tree before and after committing `release: v<version>`.
-4. Tags the verified commit, atomically pushes only the branch and that tag, then checks both remote refs. CI and the GitHub Release workflow are separate.
+4. Tags the verified commit, checks the tag object peels to that commit, atomically pushes both exact IDs and checks both remote refs. CI and the GitHub Release workflow are separate.
+
+Before preparation the script requires one matching effective origin fetch/push destination and pins it for publication. Retain the five `Release identity:` values for an approved retry; never retry by mutable tag name or disclose transport URLs.
 
 Keep hooks enabled. On error stop and follow [release recovery](../.agents/skills/minor-release/references/release-script.md); inspect local and remote state before any approved retry, without another bump.
 
