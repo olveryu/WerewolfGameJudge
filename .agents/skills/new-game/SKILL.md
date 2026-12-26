@@ -1,11 +1,11 @@
 ---
 name: new-game
-description: 'Add a new playable party game from design through generation, gameplay, integration evidence and independent review. Not for existing games, werewolf roles or presets.'
+description: 'Start a new playable party game or resume its unfinished integration from the generated report. Covers design, generation, gameplay, evidence and independent review. Not for routine game maintenance, werewolf roles or presets.'
 ---
 
 # Build a new game
 
-Communicate in Chinese. Read the affected area instructions and [room-shell contract](../../../docs/room-shell-contract.md). For design-only requests stop after the proposal. If the game already exists, resume its report; do not regenerate.
+Communicate in Chinese. Read the affected area instructions and [room-shell contract](../../../docs/room-shell-contract.md). For design-only requests stop after the proposal. When continuing integration, match the game's report to the current checkout and resume the unfinished steps. If the report is missing or ambiguous, clarify the starting point. Never regenerate an existing game.
 
 ## 1. Agree on the design
 

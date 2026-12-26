@@ -23,6 +23,8 @@ description: Start or resume a staged engineering and architecture audit with ma
 4. Work one direction at a time. For authorized side work use [coordination and handoffs](../parallel-orchestration/SKILL.md) within that direction only. Keep the audit ledger and required main-chat reports; a completion notice replaces neither. The main chat reads the current implementation, contracts, tests and relevant design itself. Start from the verified previous merge, not a stale checkout. Recheck this after compaction or a handoff.
 5. Run the ledger checker as described in the [ledger template](references/audit-ledger-template.md). On first use, plan phase checkpoints after related directions and at campaign end. They are not additional directions.
 
+For a direction involving UI, [calibrate the review](../ui-design/SKILL.md#calibrate-the-review) against the current checkout before assessing or reusing visual evidence, including after a handoff. This does not request new captures.
+
 ## Assess before implementing
 
 - Use the [review template](references/review-template.md). Lead with overall and per-module quality. Explain what is excellent, what is merely functional, what to improve and what to replace. Compare against doing nothing and a credible alternative, including what you would build today. Use current primary documentation for version-sensitive claims.

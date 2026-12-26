@@ -5,11 +5,32 @@ description: Design, implement or verify new and existing UI, including 新游�
 
 # Design and verify UI
 
-Start with the [Web rules](../../../packages/web/AGENTS.md) and
-[design conventions](../../../docs/DESIGN.md#reuse-in-game-mockups). Use `modern-web-guidance`
-for browser-platform work. Respect design decisions and explicit holds. Run verification
-after implementation without asking at each stage. A request
-for mockups does not approve implementation. A passing screenshot does not approve a design.
+Start with the [Web rules](../../../packages/web/AGENTS.md). For browser-platform
+work consult `modern-web-guidance` first for technical guidance. A request for
+mockups does not approve implementation. Run verification after implementation
+without asking at each stage, respecting explicit holds.
+
+## Calibrate the review
+
+On entry or resume, before judging a screen or a failure:
+
+1. Confirm the target checkout, revision and local changes. Identify the viewer,
+   task and expected outcome. Check [design authority](../../../docs/DESIGN.md#design-authority),
+   the applicable game decisions and [visual approvals](../../../packages/web/AGENTS.md#visual-approval).
+   Separate confirmed intent from proposals. Flag conflicts before proceeding.
+2. Use the [player design reference](../../../packages/web/AGENTS.md#choose-the-viewport)
+   (390×844, default text) or the [admin criteria](../../../packages/web/AGENTS.md#admin-and-verification).
+   Judge ordinary use first. Reflow and enlarged text must preserve access and
+   state, not reproduce the same layout.
+3. For test evidence, compare the [mobile quality gate](../../../docs/game-ui-mock-design.md#mobile-ui-quality-gate)
+   with the actual job and case. Distinguish the [Playground sweep](../../../e2e/specs/playground.spec.ts),
+   its [representative samples](../../../e2e/helpers/mobileCoverage.ts) and
+   [weekly extras](../../../.github/workflows/e2e-single-spec.yml) from
+   [functional journeys](../../../playwright.config.ts), [visual projects](../../../playwright.visual.config.ts)
+   and individual spec overrides.
+   A stress case can run in a PR without becoming a universal design target.
+   Report what ran and what it proves: a lost action still blocks; a passing
+   comparison grants no approval.
 
 ## Choose the scope
 
@@ -18,8 +39,9 @@ Compare the closest existing surface and reuse its controls, interactions and ac
 patterns. Scale the work, not the approval requirements:
 
 - **New game or flow:** start from confirmed requirements and map entry, configuration,
-  interaction and outcome where applicable. For games follow the
-  [offline preview contract](../../../docs/game-ui-mock-design.md) alongside `new-game`.
+  interaction and outcome where applicable. Follow the
+  [offline preview contract](../../../docs/game-ui-mock-design.md) for games.
+  Use `new-game` only for a new game or unfinished integration.
   Use realistic fictional data and distinguish proposed behavior from confirmed rules.
   There is no requirement for a before screenshot of a screen that does not exist.
 - **Redesign:** inventory current behavior, establish comparable before states and identify
@@ -78,7 +100,7 @@ Finish implementation before running nonvisual checks. Follow the
 
 ## Push readiness
 
-Use [representative windows](../../../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Review new design and differences, reusing matching evidence instead of manually repeating automated sizes. A resized browser cannot validate a physical hinge.
+[Calibrate the review](#calibrate-the-review) before interpreting [representative windows](../../../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Review new design and differences, reusing matching evidence instead of manually repeating automated sizes. A resized browser cannot validate a physical hinge.
 
 Map affected consumers, not just edited files. PR CI runs the full matrix. For diagnosis or active acceptance only, scope [optional local checks](../../../e2e/AGENTS.md#visual-preflight) as follows:
 
@@ -99,7 +121,7 @@ Never waive required local checks, CI, design or baseline approval.
 
 ## Verify the result
 
-Apply [scene reuse and test admission](../../../e2e/AGENTS.md#test-admission) first.
+[Calibrate the review](#calibrate-the-review) and apply [scene reuse and test admission](../../../e2e/AGENTS.md#test-admission) before selecting checks.
 Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) for requested acceptance
 or diagnosis, using CI evidence before repeating comparisons locally. Prefer
 [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline
