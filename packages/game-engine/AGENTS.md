@@ -8,7 +8,7 @@ Keep the engine deterministic given its inputs and injected randomness. Paths be
 - Keep `platform/` independent of `games/`. Share mechanics through platform modules, not game-to-game imports or generic root `engine`, `models`, `protocol` or `resolvers` directories.
 - Expose game APIs via `games/<id>/public`. Check package exports and `platform/__tests__/architecture.contract.test.ts` before adding entrypoints.
 - Keep the catalog and registry exhaustive over `GAME_TYPES`. Follow `new-game` for registration.
-- The Worker supplies the command seed. Derive random decisions deterministically from `context.randomSeed` with `createSeededRng` and stable purpose labels. Never draw fresh entropy (`secureRng`, `Math.random`) in engine decisions.
+- The Worker supplies the command seed. In new or changed game command decisions, derive randomness deterministically from `context.randomSeed` with `createSeededRng` and stable purpose labels. Never use `Math.random`. `secureRng` remains in Avalon and Forehead game starts and in product helpers such as `rollXp`; do not copy it into other command decisions or rewrite those call sites without an approved change.
 
 ## Changing state
 
