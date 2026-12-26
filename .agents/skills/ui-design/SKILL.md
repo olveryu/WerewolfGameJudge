@@ -34,9 +34,15 @@ On entry or resume, before judging a screen or a failure:
 
 ## Choose the scope
 
-Identify the user's goal, who can act, the information they need and the expected result.
-Compare the closest existing surface and reuse its controls, interactions and accessibility
-patterns. Scale the work, not the approval requirements:
+Reuse the closest surface's controls, interactions and accessibility patterns.
+Scale the work, not the approval requirements:
+
+- **Minor copy or spacing:** for a settled design, use existing tokens and controls,
+  check affected states and apply copy and visual gates. Use
+  [push readiness](#push-readiness) for check scope, without a full inventory,
+  mockups or comparison book. Escalate if behavior or shared defaults change.
+- **Reported defect:** use `debug-issue` first. Apply the relevant scope only after approval
+  to fix the diagnosed problem.
 
 - **New game or flow:** start from confirmed requirements and map entry, configuration,
   interaction and outcome where applicable. Follow the
@@ -51,25 +57,18 @@ patterns. Scale the work, not the approval requirements:
   errors where applicable. Use a short checklist instead of a full manifest.
 - **Shared component:** identify consumers, compare variants in representative hosts and
   verify existing defaults alongside new states. Include long labels and constrained space.
-- **Minor copy or spacing:** if the design is settled, use existing tokens and controls,
-  check affected states and follow applicable copy and visual gates. Skip the full inventory,
-  alternative mockups and comparison book. Escalate if behavior or shared defaults change.
-- **Reported defect:** use `debug-issue` first. Apply the relevant scope only after approval
-  to fix the diagnosed problem.
 
 ## Inventory real states
 
-1. Trace available entry points, state projections and tests, or use the agreed flow for new UI. Include populated
-   secondary views, open sections, overlays, selection, waiting, disabled and result states
-   that change what a viewer can see or do. Do not infer coverage from a list of routes.
-2. Keep a session manifest with one stable key per state. Record viewer and permissions,
-   phase, fixture and player composition, content, selection, scroll and overlay state,
-   viewport, design revision, production owner, evidence paths and disposition.
-   Never copy secrets or private production data into fixtures.
-3. Map each surface to an existing component, justified extension or game-specific need.
-   Identify shared consumers before dividing work. For substantial independent workstreams,
-   use [parallel-orchestration](../parallel-orchestration/SKILL.md) when permitted. Otherwise keep one writer per
-   shared file and integrate changes in dependency order. The workflow also works solo.
+1. Trace entry points, projections and tests or the agreed new flow. Routes alone
+   miss populated subviews, expanded sections, overlays, selections, waiting,
+   disabled and result states.
+2. Keep one stable key per state in the session manifest. Record viewer, permissions,
+   phase, fixture, players, content, selection, scroll, overlay, viewport, design revision,
+   production owner, evidence paths and disposition. Never use secrets or private production data.
+3. Map each surface to a component, justified extension or game-specific need.
+   Identify consumers before [dividing authorized independent work](../parallel-orchestration/SKILL.md).
+   Keep one writer per shared file and integrate in dependency order.
 
 ## Establish the design
 
@@ -82,7 +81,13 @@ from existing behavior. If approval is missing or contradictory, stop for a deci
 
 Preserve the approved originals and identify their revision. Record later approved exceptions
 by state without rewriting history. On resume check the recorded scope against the current
-implementation and latest decisions. Mark affected evidence stale after shared changes.
+implementation and latest decisions.
+
+Reassess evidence by impact after both local and shared changes. Even a local spacing
+change can invalidate a capture. Trace shared changes to affected consumers. Earlier
+captures of affected states can show the before state or approved intent, not the new
+result. Reuse matching evidence for unaffected states. This does not require local
+captures for every change or authorize baseline updates.
 
 ## Implement the approved batch
 
@@ -100,9 +105,11 @@ Finish implementation before running nonvisual checks. Follow the
 
 ## Push readiness
 
-[Calibrate the review](#calibrate-the-review) before interpreting [representative windows](../../../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Review new design and differences, reusing matching evidence instead of manually repeating automated sizes. A resized browser cannot validate a physical hinge.
+[Calibrate the review](#calibrate-the-review). Review new design and differences,
+not every automated size. Reuse matching evidence. Resizing cannot prove hinge support.
 
-Map affected consumers, not just edited files. PR CI runs the full matrix. For diagnosis or active acceptance only, scope [optional local checks](../../../e2e/AGENTS.md#visual-preflight) as follows:
+Map consumers, not just edited files. PR CI runs the full matrix. For diagnosis
+or active acceptance only, scope [optional local checks](../../../e2e/AGENTS.md#visual-preflight):
 
 - Docs only: document checks. Internal only: affected behavior and engineering checks.
 - Local copy/control: targeted browser journey and affected visual scenes.
@@ -121,13 +128,11 @@ Never waive required local checks, CI, design or baseline approval.
 
 ## Verify the result
 
-[Calibrate the review](#calibrate-the-review) and apply [scene reuse and test admission](../../../e2e/AGENTS.md#test-admission) before selecting checks.
-Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) for requested acceptance
-or diagnosis, using CI evidence before repeating comparisons locally. Prefer
-[UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline
-scenes. Record catalogue links, viewer switches and missing cases. Mobile checks and local
-interactions cannot prove server commits, persistence or reconnect, replace formal Docker
-comparisons or authorize baseline updates.
+[Calibrate the review](#calibrate-the-review) and apply [test admission](../../../e2e/AGENTS.md#test-admission).
+For diagnosis or requested acceptance, use CI evidence before repeating comparisons.
+Prefer [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for offline scenes;
+record links, viewer switches and gaps. Local interactions and mobile checks cannot
+prove server commits, persistence or reconnect, or replace Docker comparisons.
 
 1. Match the expected state before comparing images. A spectator and an authorized player are not
    interchangeable even if the dialogs look alike. Recapture mismatched states rather than

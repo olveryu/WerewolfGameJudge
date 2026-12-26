@@ -5,7 +5,11 @@ description: 'Start a new playable party game or resume its unfinished integrati
 
 # Build a new game
 
-Communicate in Chinese. Read the affected area instructions and [room-shell contract](../../../docs/room-shell-contract.md). For design-only requests stop after the proposal. When continuing integration, match the game's report to the current checkout and resume the unfinished steps. If the report is missing or ambiguous, clarify the starting point. Never regenerate an existing game.
+Communicate in Chinese. Read the affected area instructions. For design only, stop after the proposal.
+
+**Resuming integration:** match the game's report to the checkout. If missing or ambiguous, clarify the starting point. Never regenerate an existing game. Resume at the [first unfinished step](#3-complete-the-integration-report), checking its prerequisites and any changed decisions. Open the relevant wiring sections as needed, not the generator walkthrough.
+
+For room work, start with [shared ownership](../../../docs/room-shell-contract.md#ownership-and-visual-baseline) and the affected surfaces. Use the [acceptance checklist](../../../docs/room-shell-contract.md#new-game-acceptance-checklist) to map owners before implementation and verify coverage before completion.
 
 ## 1. Agree on the design
 
@@ -35,18 +39,9 @@ Use [UI design](../ui-design/SKILL.md) from the first mock through [visual accep
 
 Keep the shared guide and configuration surfaces in the generated room. Check [player art direction](../../../docs/DESIGN.md#player-art-direction) in both guide entries, configuration, overlays and empty states before sign-off.
 
-Use the [feature and report guide](references/capabilities-and-report.md). Choose all eight fields explicitly; the generator derives capabilities and behavior tests. Example profile, not defaults:
+Choose every [feature](references/capabilities-and-report.md#feature-profile-and-derived-capabilities) explicitly. The generator derives capabilities and behavior tests; its [command example](references/generator.md#command) is not a default. Guided narration alone does not create a night. For a library pass each approved `--word-category <id>=<name>`; do not invent categories.
 
-```sh
-corepack pnpm new-game <gameId> --name <中文名> \
-  --feature identity=none --feature night=none --feature guidedNarration=none \
-  --feature stageDeadline=none --feature wordSupply=none \
-  --feature bots=enabled --feature stats=enabled --feature rewards=flat
-```
-
-- Private identity requires per-seat viewing, bulk bot handling and reveal animation. Narrated nights require shared steps, `nightPhase`, client interaction, audio and catalogue review. Guided narration alone does not create a night.
-- Choose no supply, in-game preparation, background supply or both. For a library pass each approved `--word-category <id>=<name>`. Do not invent categories.
-- Document approved reasons for disabling bots, statistics or rewards. Statistics require rewards. Distinguish the generator profile from the final reward calculation.
+Document approved reasons for disabling bots, statistics or rewards. Statistics require rewards. Distinguish the generator profile from the final reward calculation.
 
 Check [generator preflight](references/generator.md). Fix invalid arguments before writing. On schema refusal inspect the replayed schema and follow [Worker migration rules](../../../packages/api-worker/AGENTS.md#d1-migration-checklist); do not overwrite registrations. Review generated SQL against current requirements. If formatting fails after writing, fix the generated files in place.
 
@@ -57,7 +52,7 @@ Keep the generated report. Address all nine steps in order and all requirements 
 1. **Compare behavior before coding.** For every existing game sharing a mechanic, compare per-seat drafts during takeover, media caching, pending inputs, drawing, typed answers, voting, timed stages, word selection and deduplication as applicable. Record the reused module or justified difference per row.
 2. **Implement gameplay.** Follow [skeleton and wiring](references/skeleton-and-wiring.md). Resolve every `TODO(gameplay)`. Extract shared behavior and move both games onto it, as with `useSeatDrawingDraft`. Do not copy another game. Verify privacy, gameplay, ended screen and review.
 3. **Wire capabilities.** Implement before changing declarations and contract rows. For narrated nights replace placeholders, play formal command scenarios and follow [reviewed text](../../../AGENTS.md#reviewed-text) for `<gameId>-night`. Generated registration is not an approved baseline.
-4. **Settle and measure.** Use post-terminal state. Count frozen humans before authorship filtering. Do not infer completion from minimum humans or `xpSettled`. Test abort, expiry, replay and restart separately. Keep legacy effects reward-only; reject malformed v2 payloads.
+4. **Settle and measure.** Follow [statistics and settlement](references/skeleton-and-wiring.md#statistics-and-settlement). Use post-terminal state. Count frozen humans before authorship filtering. Do not infer completion from minimum humans or `xpSettled`. Test abort, expiry, replay and restart separately. Keep legacy effects reward-only; reject malformed v2 payloads.
 5. **Verify registration and launch.** Follow the [registration checklist](references/registration-checklist.md). Check statistics, rewards, directory visibility and go-live separately. Use `new-e2e-spec` only for deliberate browser coverage; real player contexts are required.
 
 ### If the game uses a word library

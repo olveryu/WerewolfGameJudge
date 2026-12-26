@@ -24,11 +24,13 @@ description: Start or resume a staged engineering and architecture audit with ma
 5. For authorized side work use [coordination and handoffs](../parallel-orchestration/SKILL.md) within that direction only. A side assessment hands off evidence and limits, not acceptance. The main chat reads the current implementation, contracts, tests and relevant design itself.
 6. Run the ledger checker as described in the [ledger template](references/audit-ledger-template.md). On first use, plan phase checkpoints after related directions and at campaign end. They are not additional directions.
 
-For a direction involving UI, [calibrate the review](../ui-design/SKILL.md#calibrate-the-review) against the current checkout before assessing or reusing visual evidence, including after a handoff. This does not request new captures.
+For UI, [calibrate the review](../ui-design/SKILL.md#calibrate-the-review) against the current checkout before assessing or reusing evidence, including after a handoff. Calibration alone does not require the implementation workflow or new captures.
+
+For assessment only, follow [read-only closure](#close-a-read-only-assessment) after the assessment below. Load the delivery checklist only for delivery.
 
 ## Assess before implementing
 
-- Use the [review template](references/review-template.md). Lead with overall and per-module quality. Explain what is excellent, what is merely functional, what to improve and what to replace. Compare against doing nothing and a credible alternative, including what you would build today. Use current primary documentation for version-sensitive claims.
+- Lead with overall and per-module quality using the [review template](references/review-template.md). Compare doing nothing with credible alternatives. Use current primary documentation for version-sensitive claims.
 - Record each finding immediately with a stable ID, origin, evidence level, risk, proposed action and testable acceptance condition. Distinguish a verified defect from a design concern. Include cost, maintainability, failure visibility, recovery and testing even when tests pass.
 - Define intended outcomes and non-goals before coding. Name the measurable behavior or design boundary that would justify the change and what would disprove the hypothesis. Do not inflate scope to improve a rating.
 - Classify the actual change, not its size. Treat core architecture, concurrency, transactions, persistent data, migrations, rules and settlement as **high risk**. Escalate uncertainty. Record baseline → target → verification, preserved behavior, rollback feasibility and a stop condition. Reclassify if scope changes.
