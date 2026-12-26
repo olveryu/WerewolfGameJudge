@@ -664,19 +664,19 @@ function scanDeadReferences(root, files, failures, warnings, reports) {
           }
         }
       }
-      const paths = new Set([...extractPathCandidates(line, skillRoot), ...explicit]);
-      for (const [, link] of line.matchAll(/\]\(([\w./-]+)(?:#[^)]*)?\)/g)) {
-        if (!maintained || link.startsWith('/')) continue;
+      const links = new Set();
+      const prose = line.replace(/\]\(([\w./-]+)(?:#[^)]*)?\)/g, (match, link) => {
+        if (!maintained || link.startsWith('/')) return match;
         const target = path.posix.join(path.posix.dirname(rel), link);
-        if (target.startsWith('../')) continue;
-        paths.delete(link);
-        paths.add(target);
-        explicit.add(target);
-      }
+        if (!target.startsWith('../')) links.add(target);
+        return ']';
+      });
+      const paths = new Set([...extractPathCandidates(prose, skillRoot), ...explicit, ...links]);
       for (const candidate of paths) {
         if (candidate === 'packages/web/dist') continue;
         if (statSync(path.join(root, candidate), { throwIfNoEntry: false })) continue;
         if (
+          !links.has(candidate) &&
           skillRoot &&
           candidate.startsWith('scripts/') &&
           statSync(path.join(root, skillRoot, candidate), { throwIfNoEntry: false })
@@ -685,7 +685,8 @@ function scanDeadReferences(root, files, failures, warnings, reports) {
         report(
           'dead-reference',
           `mentioned path does not exist: ${candidate}`,
-          explicit.has(candidate) && Boolean(path.posix.extname(candidate)),
+          links.has(candidate) ||
+            (explicit.has(candidate) && Boolean(path.posix.extname(candidate))),
         );
       }
     });

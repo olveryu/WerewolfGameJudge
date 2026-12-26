@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -46,13 +54,13 @@ function repository(t) {
   git('add', announcement);
   git('commit', '-qm', 'feat: player change');
   const base = git('rev-parse', 'HEAD');
-  const run = (gate = 'exit 0') => {
+  const run = (gate = 'exit 0', args = ['minor']) => {
     write(
       '../pnpm',
       `#!/bin/sh
 set -eu
 case "$*" in
-  'version minor --no-git-tag-version') echo '{"version":"1.1.0"}' >package.json ;;
+  'version minor --no-git-tag-version') mkdir ../bumped; echo '{"version":"1.1.0"}' >package.json ;;
   'exec prettier --write package.json CHANGELOG.md') exit 0 ;;
   'run test:all')
     grep -Fq '1.1.0' package.json
@@ -64,7 +72,7 @@ case "$*" in
 esac
 `,
     );
-    return spawnSync('bash', ['scripts/release.sh', 'minor'], { cwd, env, encoding: 'utf8' });
+    return spawnSync('bash', ['scripts/release.sh', ...args], { cwd, env, encoding: 'utf8' });
   };
   return { base, git, run, write, root };
 }
@@ -81,6 +89,44 @@ describe('isolated release', { timeout: 30_000 }, () => {
     expect(git('ls-remote', '--refs', 'origin')).toBe(
       `${head}\trefs/heads/main\n${git('rev-parse', 'v1.0.0')}\trefs/tags/v1.0.0\n${head}\trefs/tags/${target}`,
     );
+  });
+
+  test.for(['multiple push URLs', 'different push URL', 'rewritten push URL'])(
+    'rejects %s before bump or contacting either receiver',
+    (scenario, t) => {
+      const { base, git, run, root, write } = repository(t);
+      git('init', '--bare', '-q', '../second');
+      const refs = git('ls-remote', '--refs', '../remote');
+      write('../remote/hooks/pre-receive', '#!/bin/sh\ntouch ../received\n');
+      write('../second/hooks/pre-receive', '#!/bin/sh\ntouch ../received\nexit 1\n');
+      if (scenario === 'rewritten push URL') {
+        git('config', 'url.../second.pushInsteadOf', '../remote');
+      } else {
+        if (scenario === 'multiple push URLs')
+          git('config', '--add', 'remote.origin.pushurl', '../remote');
+        git('config', '--add', 'remote.origin.pushurl', '../second');
+      }
+      const result = run();
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('matching origin fetch and push destination');
+      expect(existsSync(join(root, 'bumped'))).toBe(false);
+      expect(existsSync(join(root, 'received'))).toBe(false);
+      expect(git('rev-parse', 'HEAD')).toBe(base);
+      expect(git('ls-remote', '--refs', '../remote')).toBe(refs);
+      expect(git('ls-remote', '--refs', '../second')).toBe('');
+    },
+  );
+
+  test('rejects destination drift during tests without printing embedded credentials', (t) => {
+    const { git, run } = repository(t);
+    const before = git('ls-remote', '--refs', 'origin');
+    const result = run(
+      'git remote set-url origin https://fixture:private-marker@example.invalid/repo',
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('matching origin fetch and push destination');
+    expect(result.stdout + result.stderr).not.toContain('private-marker');
+    expect(git('ls-remote', '--refs', '../remote')).toBe(before);
   });
 
   test.for(['untracked', 'staged', 'local tag', 'remote tag', 'missing copy'])(
@@ -147,28 +193,74 @@ describe('isolated release', { timeout: 30_000 }, () => {
     expect(result.stdout).not.toContain('Released');
   });
 
-  test('atomic rejection retains the local commit and tag for retry without another bump', (t) => {
-    const { git, run, write } = repository(t);
-    write('../remote/hooks/update', '#!/bin/sh\n[ "$1" != refs/tags/v1.1.0 ]\n');
-    const refs = git('ls-remote', '--refs', 'origin');
-    const result = run();
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('Do not bump twice');
-    const head = git('rev-parse', 'HEAD');
-    expect(git('rev-parse', target)).toBe(head);
-    expect(git('ls-remote', '--refs', 'origin')).toBe(refs);
-    write('../remote/hooks/update', '#!/bin/sh\nexit 0\n');
-    git(
-      'push',
-      '-q',
-      '--atomic',
-      '--no-follow-tags',
-      'origin',
-      `${head}:refs/heads/main`,
-      `${head}:refs/tags/${target}`,
-    );
-    expect(git('ls-remote', '--refs', 'origin', `refs/tags/${target}`)).toBe(
-      `${head}\trefs/tags/${target}`,
-    );
-  });
+  test.for(['lightweight', 'annotated'])(
+    'retries a rejected %s tag using its original object',
+    (kind, t) => {
+      const { git, run, write, root } = repository(t);
+      if (kind === 'annotated') {
+        // Exercise a distinct tag object without requiring a signing key in CI.
+        write(
+          '../git',
+          `#!/bin/sh
+PATH="\${PATH#*:}"
+if [ "$1" = tag ] && [ "$2" = "${target}" ]; then
+  exec git tag -a -m original "$2" "$3"
+fi
+exec git "$@"
+`,
+        );
+      }
+      write('../remote/hooks/update', '#!/bin/sh\n[ "$1" != refs/tags/v1.1.0 ]\n');
+      const refs = git('ls-remote', '--refs', 'origin');
+      const result = run();
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('Do not bump twice');
+      const head = git('rev-parse', 'HEAD');
+      const tagObject = git('rev-parse', target);
+      expect(git('cat-file', '-t', tagObject)).toBe(kind === 'annotated' ? 'tag' : 'commit');
+      expect(git('rev-parse', `${tagObject}^{commit}`)).toBe(head);
+      const identity = result.stdout.match(/^Release identity: (.+)$/m)[1].split(' ');
+      expect(identity.slice(1)).toEqual([
+        'refs/heads/main',
+        head,
+        `refs/tags/${target}`,
+        tagObject,
+      ]);
+      expect(git('ls-remote', '--refs', 'origin')).toBe(refs);
+      write('../remote/hooks/update', '#!/bin/sh\nexit 0\n');
+      const retry = ['--retry', ...identity];
+      git('init', '--bare', '-q', '../second');
+      git('remote', 'set-url', 'origin', '../second');
+      expect(run('exit 0', retry).stderr).toContain('Retry destination');
+      expect(git('ls-remote', '--refs', '../second')).toBe('');
+      git('remote', 'set-url', 'origin', '../remote');
+      git('update-ref', `refs/tags/${target}`, kind === 'annotated' ? head : 'HEAD^');
+      expect(run('exit 0', retry).stderr).toContain('Local tag object changed');
+      if (kind === 'lightweight') {
+        const wrong = [...retry.slice(0, -1), git('rev-parse', 'HEAD^')];
+        expect(run('exit 0', wrong).stderr).toContain('Tag does not point to reviewed commit');
+      }
+      expect(git('ls-remote', '--refs', 'origin')).toBe(refs);
+      git('update-ref', `refs/tags/${target}`, tagObject);
+      expect(run('exit 23', retry).status).toBe(23);
+      expect(git('ls-remote', '--refs', 'origin')).toBe(refs);
+      write(
+        '.git/hooks/pre-push',
+        `#!/bin/sh
+cat >../outgoing
+`,
+      );
+      const recovered = run('exit 0', retry);
+      expect(recovered.status, recovered.stderr).toBe(0);
+      expect(readFileSync(join(root, 'outgoing'), 'utf8')).toContain(
+        `${tagObject} ${tagObject} refs/tags/${target} `,
+      );
+      expect(git('ls-remote', '--refs', 'origin', 'refs/heads/main')).toBe(
+        `${head}\trefs/heads/main`,
+      );
+      expect(git('ls-remote', '--refs', 'origin', `refs/tags/${target}`)).toBe(
+        `${tagObject}\trefs/tags/${target}`,
+      );
+    },
+  );
 });
