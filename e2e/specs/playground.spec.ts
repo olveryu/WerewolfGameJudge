@@ -34,6 +34,18 @@ test('extended targets work in a scroll pane but not behind a neighbour or a cli
   );
   expect(await key.evaluateAll(probeTargets, true)).toEqual([]);
   expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.setContent(`<style>
+    main {height:128px; overflow:auto}
+    button {display:block; width:60px; height:48px; margin-top:160px}
+    footer {position:sticky; bottom:0; height:72px; background:white}
+  </style><main><button data-testid="${id}">OK</button><div style="height:160px"></div>
+    <footer class="pinned-end-row"></footer></main>`);
+  expect(await key.evaluateAll(probeTargets, true)).toEqual([]);
+  expect(await key.evaluate((button) => button.parentElement?.scrollTop)).toBe(0);
+  await page.evaluate(() =>
+    document.querySelector('footer')?.setAttribute('style', 'height:100px'),
+  );
+  expect(await key.evaluateAll(probeTargets, true)).toContain(`${id}: blocked at 0,21`);
 });
 
 /** Reuse the dedicated gallery captures, whose camera and focus differ from a direct link. */

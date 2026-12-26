@@ -83,6 +83,7 @@ Use only local D1 for development. Keep local auth keys in ignored Worker files;
 ## Verify and report
 
 - For design changes use [design authority](docs/DESIGN.md#design-authority), not historical tests or screenshots. Before pushing, report [impact and readiness](packages/web/AGENTS.md#visual-approval) in the PR template. Push permission does not waive pending acceptance or approve visual differences.
+- After implementation and nonvisual checks, run the [impact preflight](e2e/AGENTS.md#visual-preflight) and inspect differences automatically. The push hook only verifies evidence for each outgoing revision. Design changes, baseline acceptance or updates and merging need separate explicit permission.
 
 - Before pushing, run `pnpm run test:all` locally on the final revision. Repeat after changes, merge or rebase. Stop on failure or incomplete execution. Only ordinary documentation-only or visual-baseline-only pushes may skip it. Releases always test the prepared version and changelog. Scoped checks, hooks and past CI do not replace this suite; it does not replace CI.
 - For local tests set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` so development `.env.local` does not override Worker test bindings. Do not edit local secrets.

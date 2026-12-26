@@ -54,6 +54,7 @@ process.exit(
       'E2E_BUNDLE_RUN_ID',
       'E2E_BUNDLE_SHARD',
       'E2E_BUNDLE_DIR',
+      'PLAYWRIGHT_JSON_OUTPUT_FILE',
     ],
   }),
 );

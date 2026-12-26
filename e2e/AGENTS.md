@@ -43,9 +43,28 @@ setup error, not permission to compare another worktree's running app.
 Playwright stops the API process group with SIGTERM. Miniflare runs its own cleanup and exits
 with status 143 on that signal. Check port release after shutdown, not a zero exit status.
 
+## Visual preflight
+
+Run `node scripts/visual-preflight.mjs` to plan for committed HEAD. Keep `origin/main` current.
+The push hook checks every outgoing commit against its merge base with `origin/main` and
+the outgoing remote delta, including removals. It does not use the working diff or run Docker.
+
+- Ordinary Markdown, unit tests and known non-UI Worker observability changes skip visual comparison.
+- Run changed functional journeys, local UI and game consumers, and edited visual specs across their browser projects. Shared seats, dialogs and layouts require related cross-game captures.
+- Global fonts, theme, rendering infrastructure, deleted specs and unclassified impact require full comparison. Keep the [impact map](../scripts/lib/visualImpact.mjs) current when adding consumers.
+
+After implementation and nonvisual checks run `node scripts/visual-preflight.mjs --run` on
+the clean final commit. For extra remote changes append `--against=<remote SHA>` from the
+hook. The runner executes affected browser journeys then pinned Docker comparisons with one
+worker, no retries or baseline writes. Inspect differences immediately; no separate prompt
+is needed for verification. Use `--worktree` for unpublished dirty diagnostics only.
+Successful reports are reused separately by commit, base, environment and coverage. Missing,
+stale, incomplete or failing evidence blocks push. Do not invent receipts, weaken checks or
+accept baselines. CI and the final local non-E2E suite remain required.
+
 ## Screenshot gate
 
-- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval) before inspecting, comparing or updating baselines, including when fixing CI. The approved design is the reference, not the old screenshots.
+- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. Compare and inspect automatically; obtain separate approval for design changes and baseline acceptance or updates. The approved design is the reference, not the old screenshots.
 - Run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
 - Check 390×844 and the `visual-viewports` matrix (tag `@viewports`: 320×568, 466×600, 700×900, 806×540, 890×580; room screenshots also at 844×390, 1024×768 and 840×900). Exercise intermediate sizes on one mounted room in the live resize journey, including 806×580, 890×626 and 669×868. Tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.

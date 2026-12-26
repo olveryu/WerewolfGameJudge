@@ -18,6 +18,7 @@ import {
   movePointerOffSheet,
   seatTileBoxes,
   settleFiniteAnimations,
+  stableGeometry,
   test,
 } from './capture';
 import { bindVisualAccount } from './pageFlows';
@@ -83,24 +84,29 @@ type ScrollEdgeKind = 'pinned-row' | 'shadow-scroller';
 
 async function readScrollEdge(scroller: Locator, kind: ScrollEdgeKind) {
   return scroller.evaluate((element, edgeKind) => {
-    if (edgeKind === 'pinned-row') {
-      const row = element.querySelector(':scope > .pinned-end-row');
-      if (row === null) throw new Error('[FAIL-FAST] scroller has no pinned end row');
-      const shadow = getComputedStyle(row, '::before');
-      return {
-        y: row.getBoundingClientRect().top,
-        shadowSize: Number.parseFloat(shadow.blockSize),
-        shadowOpacity: Number(shadow.opacity),
-      };
-    }
-    if (!element.classList.contains('shadow-scroller')) {
+    const row =
+      edgeKind === 'pinned-row' ? element.querySelector(':scope > .pinned-end-row') : null;
+    if (edgeKind === 'pinned-row' && !row)
+      throw new Error('[FAIL-FAST] scroller has no pinned end row');
+    if (!row && !element.classList.contains('shadow-scroller')) {
       throw new Error('[FAIL-FAST] scroller is not a shadow scroller');
     }
-    const shadow = getComputedStyle(element, '::after');
+    const shadow = row ? getComputedStyle(row, '::before') : getComputedStyle(element, '::after');
     return {
-      y: element.getBoundingClientRect().top + element.clientTop + element.clientHeight,
+      y: row
+        ? row.getBoundingClientRect().top
+        : element.getBoundingClientRect().top + element.clientTop + element.clientHeight,
       shadowSize: Number.parseFloat(shadow.blockSize),
       shadowOpacity: Number(shadow.opacity),
+      scrollTop: element.scrollTop,
+      overflows: element.scrollHeight > element.clientHeight,
+      padding: row ? 0 : Number.parseFloat(getComputedStyle(element).paddingBlockEnd),
+      boxes: [...element.querySelectorAll('.whole-unit')]
+        .filter((unit) => unit.getClientRects().length > 0)
+        .map((unit) => {
+          const box = unit.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, name: unit.className };
+        }),
     };
   }, kind);
 }
@@ -130,23 +136,10 @@ async function expectEndShadowWhileMoreBelow(scroller: Locator, kind: ScrollEdge
  * it.
  */
 async function expectEndsUnderWholeUnit(scroller: Locator, kind: ScrollEdgeKind) {
-  const { y, shadowSize } = await readScrollEdge(scroller, kind);
-  const units = await scroller.evaluate((element) => {
-    element.scrollTo({ top: 0 });
-    const style = getComputedStyle(element);
-    return {
-      overflows: element.scrollHeight > element.clientHeight,
-      padding: element.querySelector(':scope > .pinned-end-row')
-        ? 0
-        : Number.parseFloat(style.paddingBlockEnd),
-      boxes: [...element.querySelectorAll('.whole-unit')]
-        .filter((unit) => unit.getClientRects().length > 0)
-        .map((unit) => {
-          const box = unit.getBoundingClientRect();
-          return { top: box.top, bottom: box.bottom, name: unit.className };
-        }),
-    };
-  });
+  await scroller.evaluate((element) => element.scrollTo({ top: 0, behavior: 'instant' }));
+  const units = await stableGeometry(scroller.page(), () => readScrollEdge(scroller, kind));
+  const { y, shadowSize } = units;
+  expect(units.scrollTop).toBe(0);
   if (!units.overflows) return;
   expect(units.boxes.length).toBeGreaterThan(0);
   const cut = units.boxes.filter((box) => box.top < y - 1 && box.bottom > y + 1);
@@ -199,13 +192,19 @@ async function expectZoneAfterResize(zone: Locator, lastKey: Locator) {
     await zone.page().setViewportSize({ width: 844, height });
     await settleFiniteAnimations(zone.page());
     await expect(lastKey).toBeVisible();
+    await stableGeometry(zone.page(), () =>
+      zone.evaluate((element) =>
+        [...element.querySelectorAll('button')].map((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return { x, y, width, height };
+        }),
+      ),
+    );
     const buttons = await zone.evaluateHandle((element) =>
       [...element.querySelectorAll('button')].filter((node) => node.checkVisibility()),
     );
     expect(await buttons.evaluate((nodes) => nodes.length)).toBeGreaterThan(0);
-    await expect
-      .poll(() => buttons.evaluate(probeTargets, true), { message: `zone at ${height}` })
-      .toEqual([]);
+    expect(await buttons.evaluate(probeTargets, true), `zone at ${height}`).toEqual([]);
     await buttons.dispose();
   }
 }

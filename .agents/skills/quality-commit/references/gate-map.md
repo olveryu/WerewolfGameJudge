@@ -30,9 +30,10 @@ The configuration for that staged-file behaviour lives in the `lint-staged` sect
 
 The commit-message check (`.husky/commit-msg`) runs the commit-message linter over the message being committed. See `references/commit-rules.md` for the enforced rules.
 
-Push-time automation (`.husky/pre-push`) runs exactly three commands, in order:
+Push-time automation (`.husky/pre-push`) verifies [visual evidence](../../../../e2e/AGENTS.md#visual-preflight) from Git's ref updates before the existing checks:
 
 ```bash
+node scripts/visual-preflight.mjs --pre-push
 npx tsc --noEmit
 npx knip
 npm run --silent lint:css

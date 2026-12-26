@@ -11,7 +11,7 @@ If a fix would change an approved decision, show the evidence and proposed chang
 explicit approval. Do not weaken checks or accept an unintended change into the baselines.
 
 Finish implementation, map shared consumers via imports, test IDs, scenes and journeys, then run nonvisual checks. Follow [impact tiers](../../.agents/skills/ui-design/SKILL.md#push-readiness); defer visual checks while edits are planned.
-List the pending steps and wait for explicit approval for each, in order:
+Proceed with local verification in order without asking at each step. Respect explicit holds.
 
 1. Prefer [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches. Use `/preview/?catalogue` to find scenes; record gaps. Mobile checks do not prove real service commits, persistence, reconnection or multi-device sync, or replace Docker comparisons.
    Inspect ordinary play and populated secondary views first. Leave narrow, compact, landscape and 200% text adaptations for the final viewport pass.
@@ -19,12 +19,12 @@ List the pending steps and wait for explicit approval for each, in order:
    Compare actual text and guide widths to the parent content box (excluding padding and scrollbars).
    Check for collapsed columns, clipped lines and horizontal overflow in sheets, tabs and subpages.
    Resolve defects and recheck the affected views before comparison.
-2. Compare screenshots in Docker. Review expected, actual and diff images. Separate intended
+2. Run the [impact preflight](../../e2e/AGENTS.md#visual-preflight). Compare screenshots in Docker. Review expected, actual and diff images. Separate intended
    changes from regressions; fix regressions instead of accepting them.
 3. Present the intended differences for design sign-off. Only after explicit baseline approval
    update baselines locally or through CI. Never regenerate just to make a test pass.
 
-Approval for one step does not authorize the others. Report deferred steps as not run. Once authorized, follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate).
+Follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate). Report deferred checks as not run. Verification never grants permission to change the design, accept or update baselines, publish or merge.
 
 ## Choose the viewport
 
@@ -96,5 +96,5 @@ For werewolf use the real board harness with `recordAlerts` and one mapped test 
 - Open detail rows from non-control cells or focused Enter/Space. Keep controls independent and rows without details inert.
 - Use shared components, compact density and layout-only `admin.css`. Do not add `--admin-*` tokens. Use fluid action tracks, full-width narrow actions, wrapping labels and 44px touch targets. Only tables scroll horizontally inside their containers.
 - Separate word inventory summaries from submission cards. Filter by category with localized sorting and active counts including zero. Show accessible lifecycle status beside room codes (green active, red otherwise).
-- For admin visual changes, after browser approval run `corepack pnpm --filter @game-judge/web run dev:admin-mock` and inspect affected mobile and desktop widths. This does not replace tests.
+- For admin visual changes, run `corepack pnpm --filter @game-judge/web run dev:admin-mock` and inspect affected mobile and desktop widths. This does not replace tests.
 - Run targeted web tests and typecheck, plus relevant build and style checks. For visible changes follow [visual approval](#visual-approval).

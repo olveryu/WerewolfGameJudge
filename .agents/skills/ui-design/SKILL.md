@@ -7,8 +7,8 @@ description: Design, implement or verify new and existing UI, including 新游�
 
 Start with the [Web rules](../../../packages/web/AGENTS.md) and
 [design conventions](../../../docs/DESIGN.md#reuse-in-game-mockups). Use `modern-web-guidance`
-for browser-platform work. Identify the requested stage and last explicit approval before
-opening a browser, editing or running comparisons. Stop at the requested stage. A request
+for browser-platform work. Respect design decisions and explicit holds. Run verification
+after implementation without asking at each stage. A request
 for mockups does not approve implementation. A passing screenshot does not approve a design.
 
 ## Choose the scope
@@ -78,13 +78,14 @@ Finish implementation before running nonvisual checks. Follow the
 
 ## Push readiness
 
-Map affected consumers, not just edited files. Group each approved stage into one run:
+Map affected consumers, not just edited files. Use the [impact preflight](../../../e2e/AGENTS.md#visual-preflight) after implementation and nonvisual checks:
 
 - Docs only: document checks. Internal only: affected behavior and engineering checks.
 - Local copy/control: targeted browser journey and affected visual scenes.
 - One game's UI: critical journeys, shared control states and that game's visual comparisons.
-- Shared UI, font, theme or room layout: targeted functional journeys, cross-game captures
-  and full Docker comparison. Trace seats through phases and rotation, progress through public
+- Global fonts, theme, rendering changes or uncertain scope: full Docker comparison.
+- Shared seats, dialogs or room layout: targeted functional journeys and cross-game captures.
+  Trace seats through phases and rotation, progress through public
   and private actions, directories through lobby/stage/dialog, rankings through ties and review,
   controls through disabled, keyboard and enlarged text states. Playground cannot prove commits.
 - Approved baseline only: reuse the complete reviewed candidate for the matching run and SHA.
@@ -97,8 +98,8 @@ evidence after changes; leave full quality and functional suites to CI.
 
 ## Verify the result
 
-Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) in order. At each
-unapproved gate report pending work and stop. For authorized browser acceptance prefer
+Follow [visual approval](../../../packages/web/AGENTS.md#visual-approval) in order. Run affected
+browser journeys, Docker comparisons and diff inspection automatically. Prefer
 [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline
 scenes. Record catalogue links, viewer switches and missing cases. Mobile checks and local
 interactions cannot prove server commits, persistence or reconnect, replace formal Docker
@@ -121,6 +122,6 @@ comparisons or authorize baseline updates.
    differences, failed and unrun checks, and links to evidence. Keep original evidence when
    replacing a single state in the report.
 
-Formal comparisons and baseline updates are separate approvals under the
+Design changes, baseline acceptance and updates require explicit approval under the
 [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Do not treat browser acceptance
 as authorization for either step or for publishing changes.

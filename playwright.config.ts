@@ -22,6 +22,7 @@ const WEB_PORT = process.env.WEB_PORT || '8081';
  */
 const ASSET_ORIGIN_PORT = process.env.E2E_ASSET_ORIGIN_PORT;
 const usePrebuiltWeb = Boolean(process.env.CI) || ASSET_ORIGIN_PORT !== undefined;
+const reuseExistingServer = !usePrebuiltWeb && !process.env.E2E_PREFLIGHT;
 
 // Export to process.env so ui.ts and webServer can access it
 (process.env as Record<string, string | undefined>).E2E_BASE_URL = E2E_BASE_URL;
@@ -115,7 +116,7 @@ export default defineConfig({
         : 'node scripts/setup-e2e-api.mjs && pnpm --filter @game-judge/api-worker run dev:test',
       gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
       url: `${LOCAL_CF_API_URL}/health`,
-      reuseExistingServer: !usePrebuiltWeb,
+      reuseExistingServer,
       timeout: 120 * 1000,
       stdout: 'pipe',
       stderr: 'pipe',
@@ -129,7 +130,7 @@ export default defineConfig({
         ? `npx serve packages/web/dist -l ${WEB_PORT} -s`
         : `pnpm --filter @game-judge/web run dev --port ${WEB_PORT} --strictPort`,
       url: E2E_BASE_URL,
-      reuseExistingServer: !usePrebuiltWeb,
+      reuseExistingServer,
       timeout: 60 * 1000, // static serve starts in seconds
       stdout: 'pipe',
       stderr: 'pipe',

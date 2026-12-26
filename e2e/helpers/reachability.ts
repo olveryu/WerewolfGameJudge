@@ -10,11 +10,14 @@ export function probeTargets(elements: Element[], focus: boolean) {
       const viewport = parent === document.scrollingElement;
       const overflow = getComputedStyle(parent).overflowY;
       if (!/^(auto|scroll)$/.test(overflow) && !(viewport && overflow === 'visible')) continue;
-      const top = viewport ? 0 : parent.getBoundingClientRect().top;
+      const pinned = parent.querySelector(':scope > .pinned-end-row');
+      if (pinned?.contains(element)) continue;
+      const top = viewport ? 0 : parent.getBoundingClientRect().top + parent.clientTop;
+      const usableHeight = parent.clientHeight - (pinned?.getBoundingClientRect().height ?? 0);
       const box = element.getBoundingClientRect();
       saved.set(parent, parent.scrollTop);
       parent.scrollTo({
-        top: parent.scrollTop + box.top - top + (box.height - parent.clientHeight) / 2,
+        top: parent.scrollTop + box.top - top + (box.height - usableHeight) / 2,
         behavior: 'instant',
       });
     }

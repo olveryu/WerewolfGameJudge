@@ -8,6 +8,7 @@ import {
   startRoomCreation,
   suppressVersionAnnouncement,
 } from '../helpers/home';
+import { probeTargets } from '../helpers/reachability';
 import { anySeatTestId, gotoWithRetry } from '../helpers/ui';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { RoomPage } from '../pages/RoomPage';
@@ -18,6 +19,7 @@ import {
   movePointerOffSheet,
   seatTileBoxes,
   settleFiniteAnimations,
+  stableGeometry,
   test,
 } from './capture';
 import {
@@ -264,13 +266,15 @@ test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
             .getByTestId(TESTIDS.roomSeatGrid)
             .getByTestId(anySeatTestId(TESTIDS.seatTile));
           await expect(tiles).toHaveCount(12);
-          const sizes = await tiles.evaluateAll((nodes) =>
-            nodes.map((tile) => {
-              const avatar = tile.querySelector('.avatar');
-              if (!avatar) throw new Error('Missing seat avatar');
-              const { width, height, top } = avatar.getBoundingClientRect();
-              return { width, height, top };
-            }),
+          const sizes = await stableGeometry(page, () =>
+            tiles.evaluateAll((nodes) =>
+              nodes.map((tile) => {
+                const avatar = tile.querySelector('.avatar');
+                if (!avatar) throw new Error('Missing seat avatar');
+                const { width, height, top } = avatar.getBoundingClientRect();
+                return { width, height, top };
+              }),
+            ),
           );
           const columns = sizes.filter((size) => Math.abs(size.top - sizes[0]!.top) < 1).length;
           const widths = sizes.map((size) => size.width);
@@ -327,7 +331,8 @@ test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
             for (const [index, box] of boxes.entries()) {
               expect(box.x).toBeGreaterThanOrEqual(0);
               expect(box.right).toBeLessThanOrEqual(width);
-              expect(box.right - box.x).toBeGreaterThanOrEqual(44);
+              expect(box.width).toBeGreaterThanOrEqual(44);
+              expect(box.height).toBeGreaterThanOrEqual(44);
               expect(
                 boxes
                   .slice(index + 1)
@@ -341,6 +346,11 @@ test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
                 'overlapping seats',
               ).toBe(false);
             }
+            const buttons = page
+              .getByTestId(TESTIDS.roomSeatGrid)
+              .getByTestId(anySeatTestId(TESTIDS.seatTilePressable));
+            await expect(buttons).toHaveCount(boxes.length);
+            expect(await buttons.evaluateAll(probeTargets, false)).toEqual([]);
             await expect(page.getByTestId(TESTIDS.roomActionZone)).toBeInViewport();
           }
         });
