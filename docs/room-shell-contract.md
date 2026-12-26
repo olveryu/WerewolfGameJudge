@@ -4,6 +4,8 @@ This is the current UI integration contract for new games and changes to existin
 Use [DESIGN.md](DESIGN.md) for the visual baseline and
 [multigame-platform-design.md](multigame-platform-design.md#25-新增游戏接入清单) for module registration.
 Game-specific design documents describe gameplay, not a parallel design system.
+For seat sizing, configuration placement and progress follow [room decisions](DESIGN.md#room-decisions).
+Older card and slot descriptions below document wiring, not product approval.
 
 ## Ownership and Visual Baseline
 
@@ -293,23 +295,12 @@ Its private explanation stays in the host's `玩法` → `本局` entry.
 Do not combine settings, introductions,
 board names and live status into a subtitle. Werewolf starts directly with its
 role composition, without the preset name. Game introductions stay in the guide.
-The vermilion bookmark overlays the top right of the scene with a 44px touch
-target, an action name and `aria-expanded`. It does not add a title row.
-The scene blends into the paper carrying the public roles and settings.
-Use the same Song numerals for `已查看 8 / 12 人`, `2 / 4 步`, `已投 0 / 4 票`
-and `5 秒后结算`. Only multi-step nights show the gold line and one marker.
-The denominator counts eligible voters. List remaining seats only after the first vote.
-`BoardInfoContent` renders public role counts without another frame. A role has one
-preview button with its name and multiplicity, whether or not it includes a portrait.
-Labels wrap and narrow containers stack the group above its roles. Drawing games use the
-same auto-fitting word grid; the stage owns the prompt and the submission action.
-
-Public vote and card collection progress gives way to the server's reveal deadline for
-every viewer of that progress, including spectators. A voting dialog takes over the
-same deadline while open; edits never restart it. Private night votes stay actor-only.
-Seat picks show a numbered seat, optional name and trailing check. The self marker follows
-the viewer, not a controlled seat, a preselection or a vote. Review access excludes the host.
-
+The old transparent collapse control is superseded by the
+[lobby bookmark](DESIGN.md#room-decisions). Preserve native keyboard behavior
+and expose the expanded state.
+A narrow window wraps the header; do not shrink approved typography, hide icons,
+or remove punctuation to fit it (packages/web/AGENTS.md「Choose the viewport」).
+`BoardInfoContent` renders public role counts without another frame.
 Games without roles put their existing public parameters inside the same
 card. Keep existing phase visibility and stage/canvas layouts. The card
 takes no status input: each game renders its live preparation/error status
@@ -318,7 +309,7 @@ A card without settings or role content keeps its title but has no empty
 disclosure control.
 
 The guide body opens in `PanelDialog` without page navigation.
-From actual play through the end, only the header menu opens `本局配置`, reusing
+During and after play, open the public board from the menu's `本局配置`, reusing
 `BoardInfoContent` and `RoomGameSettings`. The guide stays expandable; the public
 reference fits its contents and scrolls at the sheet limit. Use `GameFlowStrip` via
 `RoomGameSettings.flow` when the parameters refer to stages. Keep live status outside that dialog.
@@ -350,7 +341,7 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
   with no sub-level) and the host task's moves form the upper tier; below it the **lookup bar**
   holds what the viewer looks up — every action declaring a `slot` (identity → record → review →
   guide → strategy: a viewed identity card, 警长详情 / 对局记录 once the round has
-  a settled record, 本局复盘, 玩法 / 攻略 before it deals), one
+  a settled record, 本局复盘, 玩法 / 攻略 before dealing), one
   row of equal cells, at most five. The zone is absent when there is nothing to do and nothing
   to look up; narration hides it whole, lookup bar included. Every row (a section's keys, the
   confirm row, the lookup bar) is arranged by one function, `arrangeZoneRows`; a blocked key
@@ -572,9 +563,8 @@ Verification has distinct layers:
 4. Consolidate necessary browser acceptance into one representative mobile/desktop pass;
    do not repeat screenshots after each edit. Verify actual dimensions, content and interaction,
    including input vs text rendering where relevant. Unrun visual checks remain unverified.
-5. Run `pnpm run quality` for the repository gate. It does not run browser E2E and does not
-   establish visual equivalence. `sync:agents:check` checks generated instruction drift only,
-   not whether a new game's UI matches this contract.
+5. Run [scoped checks](../AGENTS.md#verify-and-report) locally. PR CI requires functional and
+   visual coverage through `ci-gate`. `pnpm run validate:agents` checks instruction files, not UI equivalence.
 
 When changing a shared contract, inspect all consumers and update the owner, relevant tests
 and this document together. A new game must not copy a control merely to bypass a missing

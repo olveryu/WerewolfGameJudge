@@ -361,14 +361,40 @@ export async function expectWholeTermsUnbroken(page: Page) {
   expect(broken, 'terms broken across lines').toEqual([]);
 }
 
-/** Each seat tile's box on screen, in seat order. */
+/** Wait for consecutive equal layout samples, not for a desired assertion to become true. */
+export async function stableGeometry<T>(page: Page, measure: () => Promise<T>): Promise<T> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+  });
+  let sample = await measure();
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => new Promise<number>((resolve) => requestAnimationFrame(resolve)));
+        const previous = sample;
+        sample = await measure();
+        return JSON.stringify(previous) === JSON.stringify(sample);
+      },
+      { message: 'geometry settles across rendered frames' },
+    )
+    .toBe(true);
+  return sample;
+}
+
+/** Tile bounds and actual press targets from the same rendered frame, in seat order. */
 export async function seatTileBoxes(page: Page) {
   const tiles = page.getByTestId(TESTIDS.roomSeatGrid).getByTestId(anySeatTestId(TESTIDS.seatTile));
-  return tiles.evaluateAll((elements) =>
-    elements.map((element) => {
-      const { x, y, right, bottom } = element.getBoundingClientRect();
-      return { x, y, right, bottom };
-    }),
+  return stableGeometry(page, () =>
+    tiles.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, right, bottom } = element.getBoundingClientRect();
+        const button = element.querySelector('button');
+        if (!button) throw new Error('Missing seat button');
+        const { width, height } = button.getBoundingClientRect();
+        return { x, y, right, bottom, width, height };
+      }),
+    ),
   );
 }
 

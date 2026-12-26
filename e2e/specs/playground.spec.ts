@@ -2,13 +2,52 @@ import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { test } from '../fixtures/playground.fixture';
 import { PLAYGROUND_SWEEP_MS } from '../helpers/budgets';
+import { layoutSizes, mobileCoverage } from '../helpers/mobileCoverage';
 import { MobileQuality } from '../helpers/mobileQuality';
+import { probeTargets } from '../helpers/reachability';
 import { PlaygroundPage, type PlaygroundScene } from '../pages/PlaygroundPage';
 
 test.describe.configure({ mode: 'default' });
 test.use({ viewport: { width: 1440, height: 1080 }, hasTouch: true, isMobile: true });
 
 const weekly = process.env.E2E_BUNDLE_SHARD === 'mobile-weekly';
+
+test('extended targets work in a scroll pane but not behind a neighbour or a clip', async ({
+  page,
+}) => {
+  const id = TESTIDS.roomActionZoneConfirm;
+  await page.setContent(`<style>
+    main { height:100px; overflow:auto; padding:12px }
+    button { display:block; position:relative; width:32px; height:32px; margin:150px 12px 12px }
+    button::before { content:""; position:absolute; inset:-10px }
+    aside { position:absolute; left:69px; top:0; width:8px; height:140px }
+  </style><main><button data-testid="${id}">OK</button></main><aside hidden></aside>`);
+  const key = page.getByTestId(id);
+  expect(await key.evaluateAll(probeTargets, true)).toEqual([]);
+  await page.evaluate(() => document.querySelector('aside')?.removeAttribute('hidden'));
+  expect(await key.evaluateAll(probeTargets, true)).toContain(`${id}: blocked at 21,0`);
+  await page.evaluate(() => document.querySelector('main')?.setAttribute('style', 'overflow:clip'));
+  expect(await key.evaluateAll(probeTargets, true)).toContain(`${id}: blocked at 0,0`);
+  await key.evaluate((button) => button.setAttribute('tabindex', '-1'));
+  expect(await key.evaluateAll(probeTargets, true)).toContain(`${id}: focus`);
+  await page.setContent(
+    `<button data-testid="${id}" style="margin-top:150vh;width:60px;height:60px">OK</button>`,
+  );
+  expect(await key.evaluateAll(probeTargets, true)).toEqual([]);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.setContent(`<style>
+    main {height:128px; overflow:auto}
+    button {display:block; width:60px; height:48px; margin-top:160px}
+    footer {position:sticky; bottom:0; height:72px; background:white}
+  </style><main><button data-testid="${id}">OK</button><div style="height:160px"></div>
+    <footer class="pinned-end-row"></footer></main>`);
+  expect(await key.evaluateAll(probeTargets, true)).toEqual([]);
+  expect(await key.evaluate((button) => button.parentElement?.scrollTop)).toBe(0);
+  await page.evaluate(() =>
+    document.querySelector('footer')?.setAttribute('style', 'height:100px'),
+  );
+  expect(await key.evaluateAll(probeTargets, true)).toContain(`${id}: blocked at 0,21`);
+});
 
 /** Reuse the dedicated gallery captures, whose camera and focus differ from a direct link. */
 function galleryBaseline({ group, scene }: PlaygroundScene) {
@@ -25,37 +64,24 @@ test.describe('Mobile catalogue', () => {
     playground,
   }, info) => {
     test.setTimeout(PLAYGROUND_SWEEP_MS);
-    let scenes: PlaygroundScene[] = [];
+    let catalogue: PlaygroundScene[] = [];
     await openScene(async (page) => {
-      scenes = await new PlaygroundPage(page, playground).catalogue();
+      catalogue = await new PlaygroundPage(page, playground).catalogue();
     });
+    const { scenes, sample } = mobileCoverage(
+      catalogue,
+      process.env.E2E_PREFLIGHT && !process.env.CI ? process.env.E2E_PREFLIGHT_GROUPS : undefined,
+      weekly,
+    );
     expect(scenes.length).toBeGreaterThan(0);
     const quality = new MobileQuality();
-    const sample = new Set([
-      'ui-home/home',
-      'ui-home/join',
-      'ui-home/config-werewolf',
-      'ui-components/overlay-decision',
-      'ui-components/overlay-info-tall',
-      'werewolf/sheriff',
-      'storyrelay/writing',
-    ]);
-    const widths = weekly
-      ? ([
-          [430, 932],
-          [599, 844],
-          [600, 844],
-          [700, 900],
-          [768, 1024],
-          [839, 900],
-          [840, 900],
-          [1024, 768],
-        ] as const)
-      : [];
     await info.attach('coverage.json', {
       contentType: 'application/json',
       body: JSON.stringify(
-        scenes.map((entry) => ({ ...entry, visual: galleryBaseline(entry) ?? 'candidate' })),
+        scenes.map((entry) => ({
+          ...entry,
+          visual: galleryBaseline(entry) ?? 'diagnostic on failure',
+        })),
         null,
         2,
       ),
@@ -68,14 +94,14 @@ test.describe('Mobile catalogue', () => {
           const screen = new PlaygroundPage(page, playground);
           await screen.openScene(entry);
           const failed = await quality.check(page, entry);
-          if (failed || !galleryBaseline(entry)) {
+          if (failed) {
             await info.attach(`${name}.png`, {
               contentType: 'image/png',
               body: await page.screenshot({ animations: 'disabled', scale: 'css' }),
             });
           }
           if (!sample.delete(`${entry.group}/${entry.scene}`)) return;
-          for (const [width, height] of [[320, 568], [466, 600], [844, 390], ...widths] as const) {
+          for (const [width, height] of layoutSizes(weekly)) {
             await page.setViewportSize({ width, height });
             if (await quality.check(page, entry))
               await info.attach(`${name}-${width}x${height}.png`, {
@@ -83,13 +109,13 @@ test.describe('Mobile catalogue', () => {
                 body: await page.screenshot(),
               });
           }
-          if (weekly) {
-            await page.setViewportSize({ width: 390, height: 844 });
+          for (const width of weekly ? [390, 320] : [390]) {
+            await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
             await page.evaluate(() =>
               document.documentElement.style.setProperty('--preview-scale', '200%'),
             );
             if (await quality.check(page, entry, 200))
-              await info.attach(`${name}-200.png`, {
+              await info.attach(`${name}-${width}-200.png`, {
                 contentType: 'image/png',
                 body: await page.screenshot(),
               });
@@ -136,6 +162,80 @@ if (weekly) {
     });
   });
 }
+
+test('rotation preserves the selected seat and keyboard and touch access', async ({
+  openScene,
+  playground,
+}) => {
+  await openScene(async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await new PlaygroundPage(page, playground).openScene({
+      group: 'werewolf',
+      scene: 'witch',
+      label: '女巫',
+      room: true,
+      link: '/preview/?game=werewolf&phase=witch&viewer=player_9&page=room&embedded=1',
+    });
+    const seat = page.getByTestId(TESTIDS.seatTilePressable(2));
+    const cancel = page.getByTestId(TESTIDS.roomActionZoneCancel);
+    const confirm = page.getByTestId(TESTIDS.roomActionZoneConfirm);
+    await seat.tap();
+    await cancel.focus();
+    for (const viewport of [
+      { width: 844, height: 390 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 512, height: 768 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(seat).toHaveAttribute('aria-pressed', 'true');
+      await expect(cancel).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(confirm).toBeFocused();
+      await expect(confirm).toBeInViewport({ ratio: 1 });
+      await expect(confirm).toHaveCSS('outline-style', /^(?!none$).+/);
+      await confirm.tap({ trial: true });
+      await page.keyboard.press('Shift+Tab');
+      await expect(cancel).toBeFocused();
+    }
+    await cancel.tap();
+    await expect(seat).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+test('a long story draft keeps focus and remains editable across folding and tablet split view', async ({
+  openScene,
+  playground,
+}) => {
+  await openScene(async (page) => {
+    const screen = new PlaygroundPage(page, playground);
+    const entry = (await screen.catalogue()).find(
+      ({ group, scene }) => group === 'storyrelay' && scene === 'writing',
+    );
+    if (!entry) throw new Error('Missing story editor scene');
+    await page.setViewportSize({ width: 360, height: 800 });
+    await screen.openScene(entry);
+    const editor = page.getByTestId(TESTIDS.storyRelayEditor);
+    const draft = '沿着海边一直走，直到看见远处灯塔的光。'.repeat(2);
+    await editor.fill(draft);
+    for (const [width, height] of [
+      [768, 1024],
+      [1024, 768],
+      [512, 768],
+      [430, 932],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(editor).toBeFocused();
+      await expect(editor).toHaveValue(draft);
+      await expect(editor).toBeEditable();
+      await page.getByTestId(TESTIDS.storyRelayReady).tap({ trial: true });
+    }
+    await editor.press('End');
+    await editor.press('Backspace');
+    await expect(editor).toHaveValue(draft.slice(0, -1));
+  });
+});
 
 test('a witch owns her seat confirmation across viewer switches and can cancel or commit', async ({
   openScene,

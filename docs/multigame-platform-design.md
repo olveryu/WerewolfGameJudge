@@ -1855,11 +1855,4 @@ Fib E2E 包含：
 
 ### 28.6 验证命令
 
-每个实现阶段执行：
-
-```bash
-pnpm run quality
-pnpm run e2e
-```
-
-可以先跑 targeted test，但不能替代完整 gate。
+每个实现阶段按[根指令](../AGENTS.md#verify-and-report)执行范围检查。PR 与 main 的 `ci-gate` 汇总完整静态、单元、集成、功能和视觉检查；定向测试不能替代完整门禁。

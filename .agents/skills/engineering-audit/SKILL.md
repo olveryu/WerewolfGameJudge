@@ -32,6 +32,10 @@ description: Start or resume a staged engineering and architecture audit with ma
 - Record the marginal cost and expected benefit of further work. Never defer a blocker to improve the score.
 - Publish the **full initial assessment in a main-chat final response** before handing off implementation. Never substitute progress commentary, a side chat, a link, or a table of contents. Verify the actual assessment content and record its location; a missing assessment must be published, not backdated.
 
+## Close a read-only assessment
+
+Only when the mandate is assessment without implementation, publish the verdict, evidence, limitations and follow-up owners. Record `assessed` and run `--close-assessment CODE` per the template, including any scheduled retrospective. This completes the assessment only. Keep unresolved IDs open or blocked, not retained just to advance. Never use this path for a direction with implementation, a PR or a review hold. If remediation is later authorized, transfer the same IDs with history to an ordered implementation direction and apply all delivery gates.
+
 ## Implement and deliver
 
 - Follow the approved workflow. If an isolated side chat is required, allow readiness only until the initial report is visible. Verify actual requested model settings when required using authorized metadata, not just a label. Give the same chat the baseline, IDs, acceptance criteria, stop conditions and reporting requirements. Do not allow further delegation unless authorized.

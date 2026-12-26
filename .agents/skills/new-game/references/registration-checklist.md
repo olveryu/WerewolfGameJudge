@@ -124,10 +124,10 @@ is missing from the replayed schema` in `scripts/new-game.test.mjs`)
     `packages/web/src/__tests__/roomReview.contract.test.ts`; see
     `references/skeleton-and-wiring.md`).
 15. `[G]` Static client factory in `CLIENT_GAME_FACTORIES` plus its module
-    slot (`packages/web/src/games/clientModules.tsx`). The factory map
-    is what marks a game ported for the per-game web contracts
-    (`PORTED_GAME_TYPES` in `contracts/architecture.contract.test.ts`
-    and `packages/web/src/test-utils/portedGames.ts`).
+    slot (`packages/web/src/games/clientModules.tsx`). Verify client
+    registration for every `GAME_TYPES` entry through
+    `contracts/architecture.contract.test.ts` and guidance coverage in
+    `packages/web/src/__tests__/roomGuidanceMatrix.contract.test.ts`.
 16. `[G][C]` Strict public statistics DTO/parser and v2 completion facts
     in engine `publicStats.ts` exported through `public.ts`; Worker
     `parsePublicUserStats` / `getPublicUserStats` module hooks; owned

@@ -44,6 +44,7 @@ export interface FailureAttempt {
 
 export interface FailureRecord {
   specFile: string;
+  line?: number;
   title: string;
   fullTitle: string;
   projectName: string;
@@ -153,6 +154,7 @@ export function buildFailureRecord(
   const firstError = result.errors[0] ?? result.error;
   const record: FailureRecord = {
     specFile: path.relative(process.cwd(), test.location.file) || test.location.file,
+    line: firstError?.location?.line ?? test.location.line,
     title: test.title,
     fullTitle: fullTitleOf(test),
     projectName: test.parent.project()?.name ?? '',

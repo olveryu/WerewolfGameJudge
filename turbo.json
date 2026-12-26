@@ -2,6 +2,10 @@
   "$schema": "https://turborepo.dev/schema.json",
   "agentGuidance": false,
   "tasks": {
+    "//#preflight:static": {
+      "env": ["PREFLIGHT_CONTEXT"],
+      "outputs": []
+    },
     "build": {
       "cache": false,
       "outputs": ["dist/**"]

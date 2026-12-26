@@ -67,6 +67,44 @@ describe('fitWholeUnits', () => {
     ).toEqual([null, null]);
   });
 
+  it('leaves a whole key reachable above pinned chrome even when the status takes the first lead', () => {
+    const status = scroller(28, [
+      [58, true],
+      [99, true],
+      [104, false],
+    ]);
+    const actions = {
+      ...scroller(88, [
+        [114, true],
+        [175, true],
+      ]),
+      minimum: 127,
+    };
+    expect(fitWholeUnits(240, [status, actions])).toEqual([58, null]);
+    expect(fitWholeUnits(310, [status, actions])).toEqual([null, null]);
+    expect(
+      fitWholeUnits(240, [
+        status,
+        scroller(88, [
+          [114, true],
+          [175, true],
+        ]),
+      ]),
+    ).toEqual([null, 114]);
+  });
+
+  it('does not reserve the whole action stack when the first stop already exposes a row', () => {
+    const status = scroller(28, [[100, true]]);
+    const actions = {
+      ...scroller(70, [
+        [130, true],
+        [210, true],
+      ]),
+      minimum: 126,
+    };
+    expect(fitWholeUnits(240, [status, actions])).toEqual([null, 130]);
+  });
+
   it('ends a scroller under its last unit that fits, its next unit giving way to another lead', () => {
     // The information's records (140) would not leave the zone its key row (170): the
     // information ends under its status sentence and the zone shows its keys whole.

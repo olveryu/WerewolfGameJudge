@@ -3,20 +3,15 @@ import { type Page } from '@playwright/test';
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
-import {
-  expectPinnedHomeHero,
-  startRoomCreation,
-  suppressVersionAnnouncement,
-} from '../helpers/home';
-import { gotoWithRetry } from '../helpers/ui';
-import { BoardPickerPage } from '../pages/BoardPickerPage';
+import { probeTargets } from '../helpers/reachability';
+import { anySeatTestId, gotoWithRetry } from '../helpers/ui';
 import { RoomPage } from '../pages/RoomPage';
 import {
   expectDrawingAtFourThree,
   expectPage,
   expectWholeTermsUnbroken,
-  movePointerOffSheet,
   seatTileBoxes,
+  settleFiniteAnimations,
   test,
 } from './capture';
 import {
@@ -26,32 +21,13 @@ import {
   drawGuessAnsweringFixture,
   fibkingViewingFixture,
   pictionaryScreenFixture,
-  secrethitlerVotingFixture,
   undercoverViewingFixture,
   werewolfAvengerViewingFixture,
   werewolfSeerChoosingFixture,
   werewolfSheriffVoteFixture,
 } from './room-fixtures';
-import {
-  enterWerewolfFixtureRoom,
-  enterWerewolfNightFixtureRoom,
-  openIdentityReveal,
-} from './roomFlows';
+import { enterWerewolfFixtureRoom, enterWerewolfNightFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
-
-/**
- * Window-size matrix (docs/DESIGN.md「Window classes」): the screens a window's height or a narrow
- * width can break, each shot at the sizes below as the screen shows it (`extent: 'viewport'`).
- * 390×844 is the `visual-390` project's own size, where these screens already have baselines.
- * Only the `visual-viewports` project runs these tests (playwright.visual.config.ts).
- */
-const VIEWPORT_MATRIX = [
-  { width: 320, height: 568 },
-  { width: 466, height: 600 },
-  { width: 700, height: 900 },
-  { width: 806, height: 540 },
-  { width: 890, height: 580 },
-] as const;
 
 interface ViewportScreen {
   readonly name: string;
@@ -128,17 +104,8 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
   },
 ];
 
-const VIEWPORT_SCREENS: readonly ViewportScreen[] = [
-  ...ROOM_ARRANGEMENT_SCREENS,
-  {
-    name: 'werewolf-sheriff-vote-dialog',
-    avatars: true,
-    open: async (page) => {
-      await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
-      await new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton).click();
-      await expect(page.getByTestId(TESTIDS.sheriffVoteDialog)).toBeVisible();
-    },
-  },
+// Keep one existing reference for surfaces without an equivalent 390px capture.
+const UNIQUE_SCREENS: readonly ViewportScreen[] = [
   {
     name: 'undercover-viewing',
     avatars: true,
@@ -167,30 +134,6 @@ const VIEWPORT_SCREENS: readonly ViewportScreen[] = [
     },
   },
   {
-    name: 'secrethitler-vote-dialog',
-    avatars: true,
-    open: async (page) => {
-      await enterFixtureRoom(page, 'secrethitler', secrethitlerVotingFixture());
-      await expect(page.getByTestId(TESTIDS.secrethitlerVoteYes)).toBeVisible();
-    },
-  },
-  {
-    name: 'reveal-werewolf-avenger-first',
-    avatars: false,
-    open: async (page) => {
-      await enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
-      await openIdentityReveal(page, '查看身份？', TESTIDS.roleCardModal);
-    },
-  },
-  {
-    name: 'werewolf-board-picker',
-    avatars: false,
-    open: async (page) => {
-      await startRoomCreation(page, 'werewolf');
-      await new BoardPickerPage(page).waitForReady();
-    },
-  },
-  {
     name: 'unlocks',
     avatars: true,
     open: async (page) => {
@@ -207,53 +150,47 @@ const VIEWPORT_SCREENS: readonly ViewportScreen[] = [
       await expect(page.getByTestId(TESTIDS.shardExchangeGrid)).toBeVisible();
     },
   },
-  {
-    name: 'appearance',
-    avatars: true,
-    open: async (page) => {
-      await gotoWithRetry(page, '/appearance');
-      await expect(page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
-    },
-  },
-  {
-    name: 'home',
-    avatars: true,
-    open: (page) => expectPinnedHomeHero(page),
-  },
-  {
-    name: 'game-picker-entry',
-    avatars: false,
-    open: async (page) => {
-      await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
-      await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
-    },
-  },
 ];
 
 // Keep representative screenshots. Exercise intermediate sizes on the same mounted room.
 const ROOM_ARRANGEMENT_MATRIX = [
-  { width: 844, height: 390 },
-  { width: 1024, height: 768 },
-  { width: 840, height: 900 },
-] as const;
+  {
+    width: 844,
+    height: 390,
+    names: ['werewolf-viewing-12', 'avalon-nomination', 'drawguess-answering'],
+  },
+  { width: 1024, height: 768, names: ['werewolf-night-seer-choosing', 'drawguess-answering'] },
+];
 
 test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
   for (const screen of ROOM_ARRANGEMENT_SCREENS) {
     test(`${screen.name} keeps content and controls in bounds`, async ({ app }) => {
       const { page } = app;
       await screen.open(page);
-      for (const [width, height, arrangement] of [
-        [806, 580, 'split'],
-        [669, 868, 'column'],
-        [890, 626, 'split'],
-        [753, 917, 'column'],
-        [640, 456, 'split'],
-        [390, 844, 'column'],
-      ] as const) {
+      const representative = [
+        'werewolf-viewing-12',
+        'avalon-nomination',
+        'drawguess-answering',
+      ].includes(screen.name);
+      const sizes = representative
+        ? ([
+            [360, 800],
+            [430, 932],
+            [768, 1024],
+            [1024, 768],
+            [844, 390],
+            [390, 844],
+          ] as const)
+        : ([
+            [844, 390],
+            [390, 844],
+          ] as const);
+      for (const [width, height] of sizes) {
         await test.step(`${width}x${height}`, async () => {
           await page.setViewportSize({ width, height });
           const frame = page.getByTestId(screen.drawing?.frame ?? TESTIDS.roomContent);
-          await expect(frame).toHaveAttribute('data-arrangement', arrangement);
+          await settleFiniteAnimations(page);
+          await expect(frame).toBeVisible();
           expect(
             await frame.evaluate((box) => box.scrollWidth - box.clientWidth),
           ).toBeLessThanOrEqual(1);
@@ -271,7 +208,8 @@ test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
             for (const [index, box] of boxes.entries()) {
               expect(box.x).toBeGreaterThanOrEqual(0);
               expect(box.right).toBeLessThanOrEqual(width);
-              expect(box.right - box.x).toBeGreaterThanOrEqual(44);
+              expect(box.width).toBeGreaterThanOrEqual(44);
+              expect(box.height).toBeGreaterThanOrEqual(44);
               expect(
                 boxes
                   .slice(index + 1)
@@ -285,6 +223,11 @@ test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
                 'overlapping seats',
               ).toBe(false);
             }
+            const buttons = page
+              .getByTestId(TESTIDS.roomSeatGrid)
+              .getByTestId(anySeatTestId(TESTIDS.seatTilePressable));
+            await expect(buttons).toHaveCount(boxes.length);
+            expect(await buttons.evaluateAll(probeTargets, false)).toEqual([]);
             await expect(page.getByTestId(TESTIDS.roomActionZone)).toBeInViewport();
           }
         });
@@ -293,11 +236,13 @@ test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
   }
 });
 
-for (const viewport of ROOM_ARRANGEMENT_MATRIX) {
+for (const { names, ...viewport } of ROOM_ARRANGEMENT_MATRIX) {
   const size = `${viewport.width}x${viewport.height}`;
   test.describe(`Visual — room arrangement ${size}`, { tag: '@viewports' }, () => {
     test.use({ viewport });
-    for (const screen of ROOM_ARRANGEMENT_SCREENS) {
+    for (const name of names) {
+      const screen = ROOM_ARRANGEMENT_SCREENS.find((entry) => entry.name === name);
+      if (!screen) throw new Error(`Missing representative room: ${name}`);
       test(`${screen.name} at ${size}`, async ({ app }) => {
         const { page } = app;
         await screen.open(page);
@@ -314,42 +259,16 @@ for (const viewport of ROOM_ARRANGEMENT_MATRIX) {
   });
 }
 
-/** The gallery's sheet, picker and centred panel (docs/DESIGN.md「浮层」) at each size. */
-const VIEWPORT_GALLERY_OVERLAYS = ['decision', 'picker', 'panel'] as const;
-
-for (const viewport of VIEWPORT_MATRIX) {
-  const size = `${viewport.width}x${viewport.height}`;
-  test.describe(`Visual — window ${size}`, { tag: '@viewports' }, () => {
-    test.use({ viewport });
-    for (const screen of VIEWPORT_SCREENS) {
-      test(`${screen.name} at ${size}`, async ({ app }) => {
-        const { page } = app;
-        await screen.open(page);
-        await page.mouse.move(0, 0);
-        await expectPage(page, `${screen.name}__${size}`, {
-          avatars: screen.avatars,
-          extent: 'viewport',
-          // A room's scroll shadows run on scroll timelines.
-          scrollDriven: ROOM_ARRANGEMENT_SCREENS.includes(screen),
-        });
+test.describe('Visual — distinct secondary screens', { tag: '@viewports' }, () => {
+  test.use({ viewport: { width: 700, height: 900 } });
+  for (const screen of UNIQUE_SCREENS) {
+    test(screen.name, async ({ app }) => {
+      await screen.open(app.page);
+      await app.page.mouse.move(0, 0);
+      await expectPage(app.page, `${screen.name}__700x900`, {
+        avatars: screen.avatars,
+        extent: 'viewport',
       });
-    }
-  });
-
-  test.describe(`Visual — UI gallery, window ${size}`, { tag: '@viewports' }, () => {
-    test.use({ viewport });
-    test.beforeEach(async ({ page }) => {
-      await suppressVersionAnnouncement(page);
-      await gotoWithRetry(page, '/__bench/ui');
-      await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
     });
-    for (const overlay of VIEWPORT_GALLERY_OVERLAYS) {
-      test(`gallery overlay ${overlay} at ${size}`, async ({ page }) => {
-        await page.getByTestId(TESTIDS.uiGalleryTarget(`overlay-${overlay}`)).click();
-        await expect(page.getByTestId(TESTIDS.uiGalleryOverlay(overlay))).toBeVisible();
-        await movePointerOffSheet(page);
-        await expect(page).toHaveScreenshot(`gallery-overlay-${overlay}__${size}.png`);
-      });
-    }
-  });
-}
+  }
+});

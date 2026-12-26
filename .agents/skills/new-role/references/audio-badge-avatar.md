@@ -36,8 +36,7 @@ and writes `assets/badges/web/role_<id>.webp` (128px) and
 `assets/badges/png/512/role_<id>.png` alongside the web avatar. The
 werewolf encyclopedia list reads the 128px badge through
 `packages/web/src/games/werewolf/assets/roleBadges.ts`, which throws when
-a role has no badge. `scripts/badge-config.mjs` is a legacy emoji map and
-is not part of the current pipeline.
+a role has no badge. Run the web `roleBadges.test.ts` suite for all roles.
 
 ## Avatar and role art
 

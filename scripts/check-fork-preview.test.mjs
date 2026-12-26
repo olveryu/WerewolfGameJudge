@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 const sha = 'a'.repeat(40);
@@ -126,20 +126,34 @@ it('selects the exact fork run and attempt even when GitHub omits the PR associa
   expect(checkPreview({ runs }).stdout).toBe('pr=713\nartifact_id=456\nautomatic=false\n');
 });
 
-it('only automates a listed author’s own fork when CI was initiated by that author or the owner', () => {
+describe('automatic preview authorization for a trusted fork', () => {
   const run = (id) => [{ ...successfulRun, actor: { id } }];
   const trusted = { trusted: [20], runs: run(20) };
-  expect(checkPreview(trusted).stdout).toContain('automatic=true');
-  expect(checkPreview({ ...trusted, runs: run(10) }).stdout).toContain('automatic=true');
-  expect(checkPreview({ ...trusted, runs: run(30) }).stdout).toContain('automatic=false');
-  expect(checkPreview({ ...trusted, author: 30 }).stdout).toContain('automatic=false');
-  expect(checkPreview({ ...trusted, forkOwner: 30 }).stdout).toContain('automatic=false');
-  const invalid = checkPreview({ ...trusted, trusted: ['20'] });
-  expect(invalid.status).not.toBe(0);
-  expect(invalid.stderr).toContain('TRUSTED_FORK_USER_IDS must be a JSON array');
   const approved = { PR_NUMBER: '713', ARTIFACT_ID: '456', PREVIEW_AUTOMATIC: 'true' };
-  expect(checkPreview({ ...trusted, approved }).status).toBe(0);
-  expect(checkPreview({ ...trusted, approved, trusted: [] }).stderr).toContain('trust changed');
+
+  it.each([
+    ['the listed author initiated CI', trusted, true],
+    ['the repository owner initiated CI', { ...trusted, runs: run(10) }, true],
+    ['a third party initiated CI', { ...trusted, runs: run(30) }, false],
+    ['the PR author is not listed', { ...trusted, author: 30 }, false],
+    ['the fork belongs to someone else', { ...trusted, forkOwner: 30 }, false],
+  ])('%s', (_scenario, request, automatic) => {
+    expect(checkPreview(request).stdout).toContain(`automatic=${automatic}`);
+  });
+
+  it('rejects string IDs in the trust list', () => {
+    const invalid = checkPreview({ ...trusted, trusted: ['20'] });
+    expect(invalid.status).not.toBe(0);
+    expect(invalid.stderr).toContain('TRUSTED_FORK_USER_IDS must be a JSON array');
+  });
+
+  it('accepts publication when the approved author remains trusted', () => {
+    expect(checkPreview({ ...trusted, approved }).status).toBe(0);
+  });
+
+  it('rejects publication when trust was revoked after approval', () => {
+    expect(checkPreview({ ...trusted, approved, trusted: [] }).stderr).toContain('trust changed');
+  });
 });
 
 it('keeps Pages independent of full-stack approval at identification and publication', () => {

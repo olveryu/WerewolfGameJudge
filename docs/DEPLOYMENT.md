@@ -271,6 +271,7 @@ pnpm exec wrangler secret list --config wrangler.toml
 | `publish-frontend-assets` | `id-token`                | npm trusted publishing (OIDC)                             |
 | `deploy-frontend`         | `deployments`, `id-token` | Pages deployment record and post-deployment npm promotion |
 | `deploy-miniapp`          | `deployments`             | WeChat development upload receipts                        |
+| `github-release`          | `contents`                | Source tag and GitHub Release; Actions and PRs read only  |
 | `deploy-e2e-report`       | `pages`, `id-token`       | `actions/deploy-pages`                                    |
 | `failure-digest`          | `pull-requests`, `issues` | PR failure-digest comment and the flake-ledger issue      |
 
@@ -521,7 +522,7 @@ Every push to `main` runs its own pipeline, and runs reach their deploy jobs at 
 
 Because the check runs while the job holds its group, a newer commit's deployment cannot start between the check and the end of the deployment it allowed. A superseded run finishes the job successfully with its deploy steps skipped and a `<job> skipped` notice naming its own commit and the current head of `main`; the run for the head commit performs the deployment, including any D1 migrations that landed in between. When the head commit's run fails `ci-gate`, nothing deploys until a later commit passes; an older commit that passed is not deployed in its place. The two targets are checked separately, so a run can deploy its Worker while it is the head and then skip its frontend because a newer commit landed in the meantime; if that newer run then fails before `deploy-frontend`, production keeps the newer Worker with the previously deployed frontend until a later commit deploys both. The Worker always moves first, so this is the same order a normal deployment passes through. A failed GitHub API read fails the job.
 
-The gate assumes that the commit at the head of `main` has a CI run of its own, because only that run deploys it. A commit pushed with `[skip ci]` in its message, or pushed by a workflow with `GITHUB_TOKEN` (such pushes start no workflow runs), would become the head without a run: every older run in flight would skip its deployment and production would stay on the previous deployment until a later commit with a run lands. No path pushes to `main` that way today (releases push from a maintainer's machine, `release.yml` runs on tags, and Renovate merges its pull requests with `RENOVATE_TOKEN`), and the contract requires `on.push` to stay unfiltered so that every push to `main` starts a run.
+Every head of `main` needs its own CI run. Do not use `[skip ci]` or merge with `GITHUB_TOKEN`: a head without a run prevents deployment while older runs skip it. Keep `on.push` unfiltered. Renovate merges with `RENOVATE_TOKEN`. Source releases do not push to `main`.
 
 A superseded `deploy-e2e-report` run still creates a `github-pages` environment deployment, without a URL. The job-level `environment` is created before any step runs, and the `deployment` key accepts only expressions known when the job starts, so the skip decided inside the job cannot suppress it. Moving the check to an earlier job would release the concurrency group between the check and the deployment, which reopens the race the gate closes, so the empty record is accepted. That record is then the newest one listed for the environment, while the Pages site keeps serving the report of the newer commit; the `<job> skipped` notice on the run identifies it. Do not set `environment.deployment: false` to avoid it: the Pages API creates no deployment record of its own, so it would drop the record of real deployments as well, and the `actions/deploy-pages` documentation does not state that the action works without the environment deployment.
 
@@ -576,14 +577,14 @@ This order prevents production HTML from referencing an asset package that the C
 
 `deploy-miniapp` runs only on a push to `main` after `ci-gate` succeeds. Under its concurrency group it checks the latest GitHub deployment receipt for `wechat-development` / `upload-miniapp`. Missing, interrupted or failed uploads force a new upload, including the first run after migration. Otherwise it uploads when either condition is true:
 
-- Any subject since the last successful upload starts with `release:`.
+- The root package version differs from that successful upload, regardless of merge title or skipped intermediate runs.
 - The `miniapp/` tree differs from that successful upload.
 
 The workflow reads the version from `package.json` and removes the temporary upload-key file after `miniprogram-ci` finishes.
 
 ### Playwright E2E
 
-CI divides functional E2E into ten groups. Each group uses the local Cloudflare Worker and D1 database created by `scripts/setup-e2e-api.mjs`; it does not connect to production data. Blob reports are retained for one day, merged into an HTML report retained for 30 days, and published to GitHub Pages for successful `main` runs.
+CI divides functional E2E using the [test matrix](../.github/workflows/ci-tests.yml). Each group uses the local Cloudflare Worker and D1 database created by `scripts/setup-e2e-api.mjs`; it does not connect to production data. Blob reports are retained for one day, merged into an HTML report retained for 30 days, and published to GitHub Pages for successful `main` runs.
 
 ## Frontend CDN and Caching
 
@@ -608,24 +609,13 @@ The same file sets `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Po
 
 ## Release Process
 
-The root `package.json` defines the release version. Run the release script from a clean, reviewed worktree after the relevant checks pass.
+1. Confirm authority for a patch, minor or major PR. From clean current `origin/main`, privately verify one matching fetch and push destination for `olveryu/WerewolfGameJudge`. Check `git rev-parse --is-shallow-repository`; fetch full history if shallow. Fetch tags, compare `git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD` with the root version and verify the previous tag against origin. Stop on uncertainty or an existing target tag locally or remotely.
+2. Review `git log --oneline <previous-tag>..HEAD`. Increment one component, zeroing lower components. Show the exact Chinese announcement for `vX.Y.Z` and wait for approval **before editing**, including when an entry already exists. Copy approval does not authorize publication.
+3. On `release/vX.Y.Z`, change only the root version, the corresponding [announcement](../packages/web/src/config/announcements.ts) if needed, and prepend `## [X.Y.Z] - YYYY-MM-DD` with reviewed bullet notes to [the changelog](../CHANGELOG.md). Preserve history. Keep hooks enabled, inspect the diff and follow [scoped checks](../AGENTS.md#verify-and-report). When authorized push only the branch and open a PR to `main`. Include previous tag, confirmed copy, candidate scope, target, head and checks.
+4. Keep the PR up to date with main. Both [PR](../.github/workflows/ci-pr.yml) and [main](../.github/workflows/ci.yml) require the same static and test workflows, including unit, generator integration, functional and visual shards. Obtain separate merge authorization after green PR CI. Merge without changing the reviewed tree. Never tag locally.
+5. Only after `ci-gate` succeeds on that main push, `github-release` verifies the version transition, merged PR, reviewed tree and PR gate, creates the tag at the event SHA and explicitly publishes the reviewed changelog notes. Verify both remote objects independently. Deployment and manual WeChat publication are separate.
 
-```bash
-pnpm run release            # patch
-pnpm run release -- minor   # minor
-pnpm run release -- major   # major
-```
-
-`scripts/release.sh`:
-
-1. Refuses unsupported bump types and asks before including unrelated changes.
-2. Bumps the root `package.json` version with `pnpm version`.
-3. Requires a matching entry in `packages/web/src/config/announcements.ts`.
-4. Updates `CHANGELOG.md` from commits since the previous tag.
-5. Creates commit `release: v<version>` and tag `v<version>`.
-6. Pushes the commit and tags, which triggers CI and the GitHub Release workflow.
-
-Do not bypass Git hooks with `--no-verify`.
+**Recovery:** Before merge, correct the candidate and repeat checks. After merge, inspect the original run, PR head, merge SHA, tag and Release. With retry approval rerun failed jobs of that same main push only. Create a missing tag only if neither object exists; a matching tag can resume missing notes. Matching objects are left alone. Stop on another SHA, missing evidence, conflicting notes or a Release without a tag. Never rebump, move or delete a tag. Reverting code does not revoke an issued tag or deployment.
 
 ## Local Verification
 

@@ -53,9 +53,7 @@ jobs:
           persist-credentials: false
       - uses: github/gh-actions-lock@verify/v0.5.1
 
-  # File sharding put both expensive generator checks on the same runner.
-  # Reserve one runner for the night toolchain (including missing-art probes);
-  # the other runs the complementary profiles, narration and all other tests.
+  # Whole files: night alone; combined, audio and ordinary root tests on the other runner.
   # Shard flags go directly after `run test` with NO `--` separator: pnpm
   # forwards a literal `--` to the script, which makes vitest ignore the flag.
   test-root:
@@ -63,22 +61,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: 1
-            root-pattern: '^(?!.*night toolchain:)'
-          - shard: 2
-            root-pattern: 'night toolchain:'
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - uses: pnpm/action-setup@v5.0.0
+      - &setup-pnpm
+        uses: pnpm/action-setup@v5.0.0
 
-      - uses: actions/setup-node@v6.5.0
+      - &setup-node
+        uses: actions/setup-node@v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
 
-      - run: pnpm install --frozen-lockfile
+      - &install
+        run: pnpm install --frozen-lockfile
 
       - name: Build game-engine
         id: build-engine
@@ -101,8 +98,8 @@ jobs:
         id: test-root
         if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
         env:
-          ROOT_PATTERN: ${{ matrix.root-pattern }}
-        run: pnpm --filter werewolfgamejudge run test --testNamePattern="$ROOT_PATTERN" --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/root/attempt-${{ github.run_attempt }}/test-results-root-${{ matrix.shard }}.json
+          ROOT_TEST_GROUP: ${{ matrix.shard }}
+        run: pnpm --filter werewolfgamejudge run test --config vitest.partition.config.ts --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/root/attempt-${{ github.run_attempt }}/test-results-root-${{ matrix.shard }}.json
 
       - name: Upload game-engine test results (shard ${{ matrix.shard }}/2)
         if: ${{ !cancelled() && (steps.test-engine.outcome == 'success' || steps.test-engine.outcome == 'failure') }}
@@ -128,12 +125,9 @@ jobs:
         shard: [1, 2]
     steps:
       - uses: actions/checkout@v6.1.0
-      - uses: pnpm/action-setup@v5.0.0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
       - name: Build game-engine
         run: pnpm --filter @game-judge/game-engine run build
       - name: Test web (shard ${{ matrix.shard }}/2)
@@ -151,12 +145,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.1.0
-      - uses: pnpm/action-setup@v5.0.0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
       - run: pnpm --filter @game-judge/game-engine run build
       - name: Generate catalogue candidates and reviewed-baseline differences
         run: pnpm run catalogue:check
@@ -179,14 +170,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
 
       - name: Test api-worker (shard ${{ matrix.shard }}/3)
         id: test-api
@@ -210,14 +196,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
 
       - name: Build web
         run: |
@@ -297,14 +278,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - uses: pnpm/action-setup@v5.0.0
-
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
-
-      - run: pnpm install --frozen-lockfile
+      - *setup-pnpm
+      - *setup-node
+      - *install
 
       # Every artifact extracts into one tree keyed by attempt-<n>/; the
       # selection copies each blob's highest attempt into the directory
@@ -350,13 +326,26 @@ jobs:
     # appends the same digest to the job step summary. On push-to-main runs
     # there is no PR, so the digest goes to the step summary only. Fork PRs
     # also use summary-only mode because their token is read-only. Runs even
-    # when e2e failed; skipped when e2e itself was skipped or the whole run was
-    # cancelled (a superseded run must not post a misleading digest).
-    if: ${{ !cancelled() && needs.e2e.result != 'skipped' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+    # when a dependency blocked test execution; never post a superseded run.
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
     # Waits for the unit-test jobs as well as e2e: their result artifacts
     # must exist before the downloads below run, or unit failures would be
     # recorded only when the test jobs happened to finish first.
-    needs: [e2e, test-root, test-web, test-api-worker]
+    needs:
+      [
+        e2e,
+        test-root,
+        test-web,
+        test-api-worker,
+        e2e-visual,
+        build-web,
+        links,
+        actions-lock,
+        catalogues,
+      ]
+    env:
+      CI_TEST_JOBS: ${{ toJSON(needs) }}
+      CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     permissions:
       contents: read
       pull-requests: write

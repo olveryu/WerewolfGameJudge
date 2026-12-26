@@ -1,6 +1,7 @@
 /** Production composition of RoomLink: one lease and one outbox store shared by every game. */
 import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { secureRng } from '@game-judge/game-engine/platform/random';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
 import * as Sentry from '@sentry/react';
 
@@ -90,7 +91,7 @@ export function createRoomLinkFactory(options: RoomLinkFactoryOptions): RoomLink
         newCommandId: newRequestId,
         createSocket: openBrowserSocket,
         now: Date.now,
-        random: Math.random,
+        random: secureRng,
         setTimeout: (callback, delayMs) => setTimeout(callback, delayMs),
         clearTimeout: (handle) => clearTimeout(handle),
         onProtocolError: (error) => {

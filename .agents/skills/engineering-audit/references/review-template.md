@@ -30,6 +30,8 @@ For high risk, state what can be rolled back in code, what persists after rollba
 
 ## Update at PR and delivery
 
+After a proposal changes, trace each ID from entry point through callers, permissions, recovery, tests, fixtures, skills and documentation to the actual executor. List what stays, migrates or retires and why. Approval of a proposal alone never authorizes implementation.
+
 Repeat the assessment with actual implementation evidence. For each ID compare proposal versus result, changed rating and reason, tests and limitations. State what remains merely adequate even if all tests pass. Include focused validation results, CI, review status, unresolved decisions and deferred IDs. Do not describe a pending check as passed.
 
 Report self-review and independent review separately, with revisions and dispositions. Link applicable decisions. At a phase boundary add a cross-direction assessment: baseline versus combined result, regressions, contradictions, net maintenance cost, open IDs and next action.

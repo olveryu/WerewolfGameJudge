@@ -169,8 +169,12 @@ jobs:
           test $SPECS --reporter=list,blob,./e2e/reporters/failureBundle.ts
 
       - name: Run visual gate (shard ${{ inputs.shard }})
+        id: run-visual
         if: inputs.suite == 'visual'
         env:
+          E2E_BUNDLE_RUN_ID: ${{ github.run_id }}
+          E2E_BUNDLE_SHARD: ${{ inputs.shard }}
+          E2E_BUNDLE_DIR: failure-bundles/attempt-${{ github.run_attempt }}
           E2E_ASSET_ORIGIN_PORT: '8082'
           PROJECT: ${{ inputs.visual-project }}
           SHARD: ${{ inputs.visual-shard }}
@@ -178,7 +182,20 @@ jobs:
           args=(--project="${PROJECT:?Missing visual project}" --shard="${SHARD:?Missing visual shard}")
           # Never seed candidates from checkout. A missing scene must fail completeness checks.
           mv e2e/visual/__screenshots__ "$RUNNER_TEMP/previous-baselines"
-          node scripts/e2e-visual.mjs --update "${args[@]}"
+          node scripts/e2e-visual.mjs --update "${args[@]}" --reporter=list,./e2e/reporters/failureBundle.ts
+
+      - name: Preview changed PNG files (diagnostic only)
+        if: inputs.suite == 'visual'
+        run: |
+          {
+            echo "### $GITHUB_SHA · partial render, not a baseline or pixel verdict"
+            for file in e2e/visual/__screenshots__/*.png; do
+              previous="$RUNNER_TEMP/previous-baselines/${file##*/}"
+              if [[ ! -f "$previous" ]] || ! cmp -s "$previous" "$file"; then
+                printf -- '- `%s` (new or different bytes)\n' "${file##*/}"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # Rendering and assertion errors are separate from pixel differences.
       - name: Upload visual diffs
@@ -226,7 +243,7 @@ jobs:
 
       - name: Upload failure bundle
         uses: actions/upload-artifact@v7.0.2
-        if: ${{ !cancelled() && (steps.run-e2e.outcome == 'success' || steps.run-e2e.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.run-e2e.outcome == 'success' || steps.run-e2e.outcome == 'failure' || steps.run-visual.outcome == 'success' || steps.run-visual.outcome == 'failure') }}
         with:
           name: failure-bundle-${{ inputs.shard }}-attempt-${{ github.run_attempt }}
           path: failure-bundles/

@@ -421,6 +421,67 @@ test('extractCallLog reads the Call log list out of the error text', () => {
   assert.equal(extractCallLog(undefined), undefined);
 });
 
+test('visual failures remain visible alongside green functional runs without approving partial renders', () => {
+  const jobs = {
+    e2e: { result: 'success' },
+    'e2e-visual': {
+      result: 'failure',
+      outputs: { build: 'success', render: 'failure' },
+    },
+  };
+  const input = {
+    jobs,
+    head: 'abc123',
+    e2eResult: 'success',
+    runUrl: 'https://run/1',
+    entries: [],
+    runFailures: [],
+  };
+  assert.equal(shouldPostNewComment(input), true);
+  const body = renderDigest({
+    ...input,
+    entries: [
+      {
+        shardIndex: 'visual-webkit-iphone-1',
+        record: failureRecord({
+          specFile: 'e2e/visual/layout.spec.ts',
+          line: 486,
+          errorMessage: 'Expected: 391\nReceived: 402',
+        }),
+      },
+    ],
+  });
+  for (const value of [
+    'abc123',
+    '布局几何',
+    'layout.spec.ts:486',
+    'Received: 402',
+    'visual-diff-visual-webkit-iphone-1',
+    '比较被阻断',
+    '不得批准',
+  ])
+    assert.ok(body.includes(value), value);
+  assert.doesNotMatch(body, /全部通过|同版完整候选/);
+  jobs['e2e-visual'].outputs = {
+    render: 'success',
+    candidate: 'success',
+    comparison: 'failure',
+    differences: '2',
+  };
+  const drift = renderDigest(input);
+  assert.match(drift, /像素差异：2 项 · visual-diff-review/);
+  assert.doesNotMatch(drift, /比较被阻断/);
+});
+
+test('a visual shard cannot substitute for missing green functional evidence', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'digest-visual-'));
+  writeAttempt(dir, 1, { 'failure-bundle-visual-390-1.json': bundleJson('visual-390-1', []) });
+  await assert.rejects(
+    readEvidence({ bundles: dir, testResults: dir, e2eResult: 'success' }),
+    /no failure bundle/,
+  );
+});
+
 test('renderDigest renders the green state when e2e passed with no records', () => {
   const body = renderDigest({
     runFailures: [],

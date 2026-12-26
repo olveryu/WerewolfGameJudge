@@ -21,7 +21,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { glob } from 'glob';
 import * as ts from 'typescript';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
@@ -172,13 +171,14 @@ function at({ file, line }: Reference): string {
 
 /** Each scanned source with the game id it belongs to. */
 function ownedSources(): readonly { readonly file: string; readonly owner: string }[] {
-  const games = glob.sync(`${GAMES_DIR}/*/**/*.{ts,tsx,css}`, { cwd: REPO_ROOT }).map((file) => {
+  const games = fs.globSync(`${GAMES_DIR}/*/**/*.{ts,tsx,css}`, { cwd: REPO_ROOT }).map((file) => {
+    file = file.split(path.sep).join('/');
     const owner = file.slice(GAMES_DIR.length + 1).split('/', 1)[0];
     if (owner === undefined) throw new Error(`[FAIL-FAST] No game folder in ${file}`);
     return { file, owner };
   });
-  const templates = glob
-    .sync(`${TEMPLATES_DIR}/**/*.tmpl`, { cwd: REPO_ROOT })
+  const templates = fs
+    .globSync(`${TEMPLATES_DIR}/**/*.tmpl`, { cwd: REPO_ROOT })
     .map((file) => ({ file, owner: TEMPLATE_GAME_ID }));
   return [...games, ...templates].toSorted((a, b) => a.file.localeCompare(b.file));
 }

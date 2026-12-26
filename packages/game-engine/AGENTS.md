@@ -7,7 +7,8 @@ Keep the engine deterministic given its inputs and injected randomness. Paths be
 - Use relative imports and Zod only at runtime. Do not depend on React, Cloudflare, Node, network, storage or logging.
 - Keep `platform/` independent of `games/`. Share mechanics through platform modules, not game-to-game imports or generic root `engine`, `models`, `protocol` or `resolvers` directories.
 - Expose game APIs via `games/<id>/public`. Check package exports and `platform/__tests__/architecture.contract.test.ts` before adding entrypoints.
-- Keep the catalog and registry exhaustive over `GAME_TYPES`. Follow `new-game` for registration. Use `secureRng` and helpers from `platform/random/random.ts`, not `Math.random`.
+- Keep the catalog and registry exhaustive over `GAME_TYPES`. Follow `new-game` for registration.
+- The Worker supplies the command seed. Derive random decisions deterministically from `context.randomSeed` with `createSeededRng` and stable purpose labels. Never draw fresh entropy (`secureRng`, `Math.random`) in engine decisions.
 
 ## Changing state
 
