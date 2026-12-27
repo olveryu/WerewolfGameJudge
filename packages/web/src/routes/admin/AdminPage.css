@@ -71,8 +71,7 @@ body:has(.admin-console) {
   block-size: var(--size-icon-lg);
 }
 
-.admin-login-panel .admin-page-title,
-.admin-login-panel > .admin-muted {
+.admin-login-panel .admin-page-title {
   text-align: center;
 }
 

@@ -199,7 +199,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
                   requestLogin({
                     title: user ? '绑定邮箱' : '注册账号',
                     startWith: 'emailSignUp',
-                    signUpLabel: user ? '绑定' : '注册',
+                    intent: user ? 'bind' : 'register',
                     showToggleMode: false,
                   }),
               }}

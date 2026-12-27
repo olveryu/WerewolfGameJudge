@@ -25,6 +25,7 @@ import { ownUnlockedItems, useUserStatsQuery } from '@/features/account/queries/
 import { COLLECTION_GRID_CLASS, collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
+  cosmeticTab,
   CosmeticTabList,
   parseCosmeticTab,
   type RarityFilter,
@@ -143,9 +144,11 @@ function UnlockCell(props: ThumbProps) {
 }
 
 function SummaryCard({
+  category,
   items,
   isViewer,
 }: {
+  readonly category: CosmeticTab;
   readonly items: readonly UnlockItem[];
   readonly isViewer: boolean;
 }) {
@@ -156,7 +159,9 @@ function SummaryCard({
       <InkWash src={album} className="unlocks-album" />
       <div className="unlocks-summary-body">
         <span className="unlocks-summary-owner">{isViewer ? 'TA 的藏册' : '我的藏册'}</span>
-        <PlacedHeading className="unlocks-summary-title">收藏进度</PlacedHeading>
+        <PlacedHeading className="unlocks-summary-title">
+          {cosmeticTab(category).label}进度
+        </PlacedHeading>
         <p className="unlocks-summary-subtitle">
           {unlockedCount === totalCount ? '本类已集齐' : '已收集'} · {percent}%
         </p>
@@ -191,7 +196,7 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
     <div className="unlocks-body">
       <div className="unlocks-scroll">
         <Tabs value={activeTab} onValueChange={(value) => changeTab(parseCosmeticTab(value))}>
-          <SummaryCard items={items} isViewer={isViewer} />
+          <SummaryCard category={activeTab} items={items} isViewer={isViewer} />
           <CosmeticTabList activeTab={activeTab} value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
             <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`}>

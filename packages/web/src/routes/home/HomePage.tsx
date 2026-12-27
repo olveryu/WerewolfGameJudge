@@ -142,7 +142,7 @@ export function HomePage() {
       await action();
       return;
     }
-    const outcome = await requestLogin({ title: '登录', subtitle: '选择登录方式继续' });
+    const outcome = await requestLogin({ title: '登录', optionsSubtitle: '选择登录方式继续' });
     if (outcome === 'signedUp') void navigate('/settings');
     else if (outcome === 'signedIn') await action();
   };

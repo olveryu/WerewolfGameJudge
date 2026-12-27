@@ -12,7 +12,6 @@ import { DraftFieldset } from '@/components/DraftFieldset';
 import { InkIcon } from '@/components/InkIcon';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
-import { PlacedHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { useAuthContext } from '@/contexts/AuthContext';
 import {
@@ -67,22 +66,8 @@ function initialStep(request: LoginRequest): Step {
  */
 export function LoginDialog() {
   const pending = useSyncExternalStore(loginRequestStore.subscribe, loginRequestStore.getSnapshot);
-  return (
-    <DecisionDialog
-      logName="LoginDialog"
-      open={pending !== null}
-      onClose={() => pending?.settle('cancelled')}
-      title={pending?.request.title ?? ''}
-      subtitle={pending?.request.subtitle}
-      testId={TESTIDS.loginDialog}
-      actions={{ kind: 'form' }}
-    >
-      {pending && (
-        // Keyed by the request, not its wording: a superseding request starts its own flow.
-        <LoginFlow key={pending.id} request={pending.request} settle={pending.settle} />
-      )}
-    </DecisionDialog>
-  );
+  if (pending === null) return null;
+  return <LoginFlow key={pending.id} request={pending.request} settle={pending.settle} />;
 }
 
 type SettleLogin = (outcome: LoginOutcome) => void;
@@ -97,8 +82,30 @@ function settleSignedIn(request: LoginRequest, settle: SettleLogin): void {
   settle('signedIn');
 }
 
+function stepTitle(request: LoginRequest, step: Step): string {
+  switch (step.kind) {
+    case 'options':
+      return request.title;
+    case 'email':
+      if (request.showToggleMode === false && (request.startWith ?? 'options') !== 'options')
+        return request.title;
+      if (!step.isSignUp) return '邮箱登录';
+      return request.intent === 'bind' ? '绑定邮箱' : '注册账号';
+    case 'forgot':
+      return '忘记密码';
+    case 'reset':
+      return '重置密码';
+  }
+}
+
 function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleLogin }) {
   const [step, setStep] = useState<Step>(() => initialStep(request));
+  const subtitle =
+    step.kind === 'options'
+      ? (request.optionsSubtitle ?? request.subtitle)
+      : request.intent === 'switch' || request.intent === 'expired'
+        ? request.title
+        : request.subtitle;
   const navigate = useNavigate();
   // The dialog sits outside the page routes; a room page's code keeps the wardrobe in that room.
   const roomCode = useMatches().at(-1)?.params.roomCode;
@@ -106,36 +113,57 @@ function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleL
     settle('cancelled');
     void navigate(roomCode === undefined ? '/appearance' : `/appearance/${roomCode}`);
   };
-  switch (step.kind) {
-    case 'options':
-      return (
-        <LoginOptions
-          emailSignUpKey={{ onClick: () => setStep({ kind: 'email', isSignUp: true, email: '' }) }}
-          emailSignInKey={{ onClick: () => setStep({ kind: 'email', isSignUp: false, email: '' }) }}
-          offerAnonymous={request.offerAnonymous !== false}
-          onBrowseAvatars={browseAvatars}
-          onSignedIn={() => settleSignedIn(request, settle)}
-          onCancel={() => settle('cancelled')}
-        />
-      );
-    case 'email':
-      return (
-        <EmailForm
-          key={String(step.isSignUp)}
-          request={request}
-          step={step}
-          onStep={setStep}
-          settle={settle}
-        />
-      );
-    case 'forgot':
-      return <ForgotPasswordForm initialEmail={step.email} onStep={setStep} />;
-    case 'reset':
-      return <ResetPasswordForm email={step.email} onStep={setStep} />;
-  }
+  const content = () => {
+    switch (step.kind) {
+      case 'options':
+        return (
+          <LoginOptions
+            binding={request.intent === 'bind'}
+            emailSignUpKey={{
+              onClick: () => setStep({ kind: 'email', isSignUp: true, email: '' }),
+            }}
+            emailSignInKey={{
+              onClick: () => setStep({ kind: 'email', isSignUp: false, email: '' }),
+            }}
+            offerAnonymous={request.offerAnonymous !== false}
+            onBrowseAvatars={browseAvatars}
+            onSignedIn={() => settleSignedIn(request, settle)}
+            onCancel={() => settle('cancelled')}
+          />
+        );
+      case 'email':
+        return (
+          <EmailForm
+            key={String(step.isSignUp)}
+            request={request}
+            step={step}
+            onStep={setStep}
+            settle={settle}
+          />
+        );
+      case 'forgot':
+        return <ForgotPasswordForm initialEmail={step.email} onStep={setStep} />;
+      case 'reset':
+        return <ResetPasswordForm email={step.email} onStep={setStep} />;
+    }
+  };
+  return (
+    <DecisionDialog
+      logName="LoginDialog"
+      open
+      onClose={() => settle('cancelled')}
+      title={stepTitle(request, step)}
+      subtitle={subtitle}
+      testId={TESTIDS.loginDialog}
+      actions={{ kind: 'form' }}
+    >
+      {content()}
+    </DecisionDialog>
+  );
 }
 
 interface LoginOptionsProps {
+  readonly binding?: boolean;
   /**
    * 邮箱注册 (绑定邮箱 for a guest) and 邮箱登录, each a key of its caller's kind: an open key that
    * moves the dialog to its email step (the login dialog), or a submit key of this list's group
@@ -159,6 +187,7 @@ interface LoginOptionsProps {
 
 /** Login method list: email sign-up / sign-in, and anonymous login where the caller offers it. */
 export function LoginOptions({
+  binding = false,
   emailSignUpKey,
   emailSignInKey,
   offerAnonymous,
@@ -214,19 +243,21 @@ export function LoginOptions({
         <div className="login-method">
           <Button
             fullWidth
-            aria-describedby={`${signUpCaptionId} ${signUpHintId}`}
+            aria-describedby={binding ? signUpCaptionId : `${signUpCaptionId} ${signUpHintId}`}
             {...emailSignUpKey}
           >
             <InkIcon name="mail" />
-            {isGuest ? '绑定邮箱' : '邮箱注册'}
+            {binding ? '绑定邮箱' : '邮箱注册'}
           </Button>
           <p className="login-method-caption">
             <span id={signUpCaptionId}>
-              {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
+              {binding ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
             </span>
-            <span id={signUpHintId} className="login-method-caption-hint">
-              <InkIcon name="spark" /> 免验证，输入即注册
-            </span>
+            {!binding && (
+              <span id={signUpHintId} className="login-method-caption-hint">
+                <InkIcon name="spark" /> 免验证，输入即注册
+              </span>
+            )}
           </p>
         </div>
 
@@ -301,11 +332,10 @@ function EmailForm({
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const { isSignUp } = step;
-  const keys = useKeyGroup('邮箱登录');
+  const binding = request.intent === 'bind';
+  const action = !isSignUp ? '登录' : binding ? '绑定' : '注册';
+  const keys = useKeyGroup(`邮箱${action}`);
   const localPart = email.split('@')[0] ?? '';
-  /** Opened straight into one mode with no toggle: the dialog title already names the form. */
-  const opensFixedForm =
-    request.showToggleMode === false && (request.startWith ?? 'options') !== 'options';
 
   const submit = async () => {
     if (!email || !password) {
@@ -336,21 +366,16 @@ function EmailForm({
     } catch (error: unknown) {
       const message = getUserFacingMessage(error);
       authLog.warn('Email auth failed', {}, error);
-      showErrorToast(isSignUp ? '注册失败' : '登录失败', message);
+      showErrorToast(`${action}失败`, message);
     }
   };
 
-  const submitKey: SubmitKey = { key: 'submit', label: isSignUp ? '注册' : '登录', action: submit };
+  const submitKey: SubmitKey = { key: 'submit', label: action, action: submit };
 
   return (
     <KeyGroupProvider group={keys}>
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
-        {!opensFixedForm && (
-          <PlacedHeading className="login-form-title">
-            {isSignUp ? '注册账号' : '邮箱登录'}
-          </PlacedHeading>
-        )}
-        <DraftFieldset legend={isSignUp ? '注册信息' : '登录信息'}>
+        <DraftFieldset legend={`${action}信息`}>
           <TextField
             type="email"
             value={email}
@@ -388,11 +413,7 @@ function EmailForm({
         </DraftFieldset>
         {authError && <p className="login-error">{authError}</p>}
         <Button type="submit" submit={submitKey} data-testid={TESTIDS.loginEmailSubmit}>
-          {keys.lookOf(submitKey.key).busy
-            ? '处理中'
-            : isSignUp
-              ? (request.signUpLabel ?? '注册')
-              : '登录'}
+          {keys.lookOf(submitKey.key).busy ? '处理中' : submitKey.label}
         </Button>
         {(request.showToggleMode !== false || !isSignUp) && (
           <div className="login-text-keys">
@@ -401,7 +422,7 @@ function EmailForm({
                 variant="text"
                 onClick={() => onStep({ kind: 'email', isSignUp: !isSignUp, email })}
               >
-                {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
+                {isSignUp ? '已有账号？去登录' : binding ? '返回绑定邮箱' : '没有账号？去注册'}
               </Button>
             )}
             {!isSignUp && (
@@ -460,7 +481,6 @@ function ForgotPasswordForm({
   return (
     <KeyGroupProvider group={keys}>
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
-        <PlacedHeading className="login-form-title">忘记密码</PlacedHeading>
         <p className="login-form-subtitle">输入注册邮箱，我们将发送验证码</p>
         <DraftFieldset legend="注册邮箱">
           <TextField
@@ -532,7 +552,6 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
   return (
     <KeyGroupProvider group={keys}>
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
-        <PlacedHeading className="login-form-title">重置密码</PlacedHeading>
         <p className="login-form-subtitle">{`验证码已发送至 ${email}`}</p>
         <DraftFieldset legend="重置密码">
           <TextField

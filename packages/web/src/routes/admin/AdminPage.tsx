@@ -114,8 +114,7 @@ export function AdminPage() {
                 <span className="admin-login-lock">
                   <InkIcon name="lock" />
                 </span>
-                <PlacedHeading className="admin-page-title">进入管理后台</PlacedHeading>
-                <p className="admin-muted">数据、运营与运行状况，尽在一个工作台。</p>
+                <PlacedHeading className="admin-page-title">管理员登录</PlacedHeading>
                 {localMockMode && (
                   <p className="admin-mock-banner" role="status">
                     本地模拟模式 · 密码 local-admin · 数据不会写入真实服务

@@ -503,7 +503,7 @@ describe('admin workspace', () => {
       if (!authenticated) window.localStorage.clear();
       const view = mount('/admin/users', '/admin/rooms');
       if (authenticated) await screen.findByText('测试用户');
-      else await screen.findByRole('heading', { name: '进入管理后台' });
+      else await screen.findByRole('heading', { name: '管理员登录' });
 
       await userEvent.click(screen.getByRole('button', { name: '返回' }));
       await waitFor(() => expect(view.router.state.location.pathname).toBe('/admin/rooms'));

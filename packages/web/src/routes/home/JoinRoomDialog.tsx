@@ -16,21 +16,25 @@ interface JoinRoomDialogProps {
 /** Room-code entry: four digit boxes over a numeric keypad. */
 export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
   const [roomCode, setRoomCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const remaining = ROOM_CODE_LENGTH - roomCode.length;
+
+  const editCode = (value: string) => {
+    setRoomCode(value);
+    if (value.length === 0 || value.length === ROOM_CODE_LENGTH) setAttempted(false);
+  };
 
   const close = () => {
-    setRoomCode('');
-    setError(null);
+    editCode('');
     onClose();
   };
 
   const join = () => {
     if (!isRoomCode(roomCode)) {
-      setError('请输入4位数字房间号');
+      setAttempted(true);
       return;
     }
-    setRoomCode('');
-    setError(null);
+    editCode('');
     onJoin(roomCode);
   };
 
@@ -51,7 +55,7 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
           confirm: {
             label: '加入',
             // Drawn unavailable until four digits are in; still pressable so `join` can say why.
-            'aria-disabled': roomCode.length < ROOM_CODE_LENGTH,
+            'aria-disabled': remaining > 0,
             onPress: join,
             'data-testid': TESTIDS.joinRoomSubmitButton,
           },
@@ -69,12 +73,12 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
           </span>
         ))}
       </div>
-      {error && (
+      {attempted && (
         <p className="join-error" data-testid={TESTIDS.joinRoomError}>
-          {error}
+          {remaining > 0 ? `还差 ${remaining} 位` : '请输入4位数字房间号'}
         </p>
       )}
-      <NumPad value={roomCode} onValueChange={setRoomCode} maxLength={ROOM_CODE_LENGTH} />
+      <NumPad value={roomCode} onValueChange={editCode} maxLength={ROOM_CODE_LENGTH} />
     </DecisionDialog>
   );
 }

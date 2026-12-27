@@ -143,7 +143,7 @@ async function tearAndLand() {
 }
 
 describe('GachaPage login', () => {
-  it('presents the welcome gift as a preview for guests, not an inventory', () => {
+  it('presents the welcome gift as a preview and offers binding, not inventory, to guests', async () => {
     auth.user = { id: 'guest', isAnonymous: true };
     setQuery(undefined, false);
     render(page());
@@ -152,6 +152,9 @@ describe('GachaPage login', () => {
     expect(screen.getByRole('button', { name: '绑定邮箱开启成长' })).toBeVisible();
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByRole('button', { name: '开 1 包' })).toBeNull();
+    onTestFinished(() => loginRequestStore.getSnapshot()?.settle('cancelled'));
+    await userEvent.click(screen.getByRole('button', { name: '绑定邮箱开启成长' }));
+    expect(loginRequestStore.getSnapshot()?.request.intent).toBe('bind');
   });
 
   it('lets visitors read the guarantee and duplicate example without offering inventory actions', async () => {

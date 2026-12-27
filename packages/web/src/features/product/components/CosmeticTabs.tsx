@@ -34,7 +34,8 @@ const RARITY_FILTERS: readonly SelectOption<RarityFilter>[] = [
   ...RARITY_ORDER.map((rarity) => ({ value: rarity, label: RARITY_VISUAL[rarity].label })),
 ];
 
-function cosmeticTab(value: string) {
+/** Resolve a category and its shared display label. */
+export function cosmeticTab(value: string) {
   const tab = COSMETIC_TABS.find((item) => item.key === value);
   if (tab === undefined) throw new Error(`[FAIL-FAST] Unknown cosmetic tab: ${value}`);
   return tab;
