@@ -132,18 +132,18 @@
   padding: var(--space-tight) var(--space-small);
 }
 
-.room-game-summary-setting:not(:only-child) {
+.room-game-summary-setting[data-stacked] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   row-gap: 0;
   justify-items: start;
 }
 
-.room-game-summary-setting:not(:only-child) dt {
+.room-game-summary-setting[data-stacked] dt {
   display: contents;
 }
 
-.room-game-summary-setting:not(:only-child) dt img {
+.room-game-summary-setting[data-stacked] dt img {
   grid-row: 1 / 3;
   inline-size: calc(var(--size-icon-xl) + var(--space-small));
   block-size: calc(var(--size-icon-xl) + var(--space-small));
@@ -206,8 +206,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-.room-game-summary-setting:only-child dd {
+.room-game-summary-setting:not([data-stacked]) dd {
   margin-inline-start: auto;
+}
+
+.room-game-summary-setting:not([data-stacked], :only-child),
+.room-game-summary-setting:not([data-stacked], :only-child) dt {
+  column-gap: var(--space-small);
+}
+
+.room-game-summary-setting:not([data-stacked], :only-child) > * {
+  flex: none;
+  inline-size: max-content;
+  max-inline-size: none;
 }
 
 .room-game-summary-setting strong {

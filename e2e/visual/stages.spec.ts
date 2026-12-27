@@ -84,6 +84,29 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
     test(`drawbluff ${screen}`, async ({ app }) => {
       await enterDrawbluffScreen(app.page, screen, ready, drawings);
       await expectPage(app.page, `drawbluff-${screen}`, { avatars: true });
+      if (screen === 'lobby') {
+        // One long label must move both values below their labels, then release both on resize.
+        const summary = app.page.getByTestId(TESTIDS.roomGameSummary);
+        for (const width of [520, 360, 520]) {
+          await app.page.setViewportSize({ width, height: 844 });
+          await expect
+            .poll(() =>
+              summary.evaluate((root) =>
+                Array.from(root.querySelectorAll('dd'), (value) => {
+                  const label = value.previousElementSibling?.lastChild;
+                  if (!label) throw new Error('Missing setting label');
+                  const range = document.createRange();
+                  range.selectNodeContents(label);
+                  const text = range.getBoundingClientRect();
+                  const amount = value.getBoundingClientRect();
+                  if (amount.top > (text.top + text.bottom) / 2) return 'below';
+                  return amount.left > text.right ? 'inline' : 'overlap';
+                }),
+              ),
+            )
+            .toEqual(width === 360 ? ['below', 'below'] : ['inline', 'inline']);
+        }
+      }
       if (screen === 'answer-submitted') {
         await app.page.getByTestId(TESTIDS.drawbluffAnswerEdit).click();
         await expect(app.page.getByTestId(TESTIDS.drawbluffAnswerInput)).toHaveValue(

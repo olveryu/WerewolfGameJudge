@@ -303,6 +303,12 @@ Supply an explicit icon, `toggleSetting` for text-bearing on/off seals or
 `countSetting` for Song-style numerals with quieter units. Never infer presentation
 from game IDs or translated strings. The full value stays available to guides.
 An unpaired item spans both columns; narrow sheets stack, and long values wrap.
+Fit each visual row independently. Keep icons, labels and values inline only
+if every item in that row fits its column at the normal inline icon size, with
+`--space-small` between elements and on each side of the divider. Otherwise put
+both values below their labels. An unpaired last item or a row in a narrow
+single-column sheet decides on its own width. Recheck after resizing,
+font changes and content updates. A single setting retains its natural wrapping.
 Werewolf passes the same public settings to the lineup and `本局配置`: only
 `首日警长竞选` and `女巫可自救`, read from the current room rather than creation
 preferences. Never include `黑死病模式` in these rows, even for the host.
