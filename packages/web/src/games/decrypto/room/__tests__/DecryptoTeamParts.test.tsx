@@ -55,9 +55,10 @@ describe('DecryptoStatusStrip', () => {
 });
 
 describe('DecryptoMeter', () => {
-  it('keeps a compact visual count distinct from the spoken team totals', () => {
-    const { container } = render(<DecryptoMeter compact kind="intercept" count={1} />);
-    expect(container).toHaveTextContent('拦1');
+  it('fills one printed stamp per point and leaves the remaining stamps empty', () => {
+    const { container } = render(<DecryptoMeter marks kind="intercept" count={1} />);
+    expect(container.firstElementChild?.children).toHaveLength(DECRYPTO_MARK_LIMIT);
+    expect(container.querySelectorAll('[data-filled]')).toHaveLength(1);
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
   });
 

@@ -34,11 +34,12 @@ import {
 } from '../model/decryptoTask';
 import { DecryptoClueEntry } from './DecryptoClueEntry';
 import { DecryptoCodeEntry } from './DecryptoCodeEntry';
-import { DecryptoHudTeams } from './DecryptoHudTeams';
+import { DecryptoBattle } from './DecryptoHudTeams';
 import {
   DecryptoNoteSection,
   type DecryptoNoteViewer,
   DecryptoSpectatorNotes,
+  useNoteDrawer,
 } from './DecryptoNoteBoard';
 import { type DecryptoPlayingView, requireDecryptoPlayingView } from './decryptoPlayingView';
 import { DecryptoRoundResult } from './DecryptoRoundResult';
@@ -427,6 +428,18 @@ export function DecryptoStageShell({
   );
 }
 
+function BattleSummary({ screen }: { readonly screen: DecryptoRoomScreenState }) {
+  const { game, keywords } = requireDecryptoPlayingView(screen.state, screen.viewModel.game);
+  const { myTeam } = screen.viewModel;
+  const notes = useNoteDrawer({ game, keywords, myTeam }, myTeam ?? 'blue', useId());
+  return (
+    <>
+      <DecryptoBattle game={game} myTeam={myTeam} onRecords={notes.available ? notes.open : null} />
+      {notes.element}
+    </>
+  );
+}
+
 /**
  * Every phase in `DecryptoStageShell`. The HUD renders here, once, so a step change never rebuilds
  * it; `renderHud` is absent in the workspace layout.
@@ -446,7 +459,13 @@ export function DecryptoStage({
         renderHud !== undefined && game !== null
           ? // Embedded HUD (RoomShell): the shell's HUD padding is its spacing. Neutral tone: the
             // per-step team colour lives inside GameStage.
-            renderHud(<DecryptoHudTeams game={game} myTeam={screen.viewModel.myTeam} />, 'neutral')
+            renderHud(
+              <BattleSummary
+                key={`${screen.state.gameSequence}:${screen.effectiveSeat}`}
+                screen={screen}
+              />,
+              'neutral',
+            )
           : null
       }
     >

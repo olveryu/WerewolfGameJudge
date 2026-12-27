@@ -1,11 +1,15 @@
 /** 聚会工具房间：独立骰盅、身份轮次和共用入座名单。 */
 import './ToolboxRoomScreen.css';
 
-import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
+import {
+  hasEnoughToolboxCards,
+  type ToolboxView,
+} from '@game-judge/game-engine/games/toolbox/public';
 import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { GameRules } from '@/components/GameRules';
+import { KeyLook } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -23,12 +27,14 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import { resolveLobbyTitle } from '@/features/room/model/resolveRoomBoardStatus';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
+import { countSetting } from '@/features/room/model/RoomGameSetting';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -65,6 +71,18 @@ export function ToolboxRoomScreen(props: ToolboxRoomScreenProps) {
       {(entryController) => <ToolboxRoomContent {...props} entryController={entryController} />}
     </RoomEntryBoundary>
   );
+}
+
+function toolboxLobbyTitle({ view, shellModel }: ToolboxRoomScreenState) {
+  if (view.phase.kind !== 'preparing') return null;
+  if (!view.config.tools.includes('identity')) return '工具可用';
+  const { seatedCount } = view.phase;
+  if (shellModel.viewer.isHost && seatedCount > 0) {
+    if (shellModel.commands.lookOf(HOST_ACTION_KEYS.startGame) === KeyLook.held)
+      return '正在提交操作…';
+    if (!hasEnoughToolboxCards(view.config.identity, seatedCount)) return '等待房主开始游戏';
+  }
+  return resolveLobbyTitle(shellModel, '开始游戏', seatedCount === 0);
 }
 
 function ToolboxRoomContent(
@@ -117,16 +135,7 @@ function ToolboxRoomContent(
                 identityBoard={lineup ? { progress: null } : null}
                 board={{
                   phaseLabel: isPreparing ? null : '已发牌',
-                  lobbyTitle:
-                    view.phase.kind !== 'preparing'
-                      ? null
-                      : lineup
-                        ? resolveLobbyTitle(
-                            screen.shellModel,
-                            '开始游戏',
-                            view.phase.seatedCount === 0,
-                          )
-                        : '工具可用',
+                  lobbyTitle: toolboxLobbyTitle(screen),
                   lobbyDetail:
                     view.phase.kind === 'preparing'
                       ? { label: '已入座', current: view.phase.seatedCount, unit: '人' }
@@ -141,7 +150,11 @@ function ToolboxRoomContent(
                   lineup={lineup}
                   title="聚会工具"
                   playerCount={view.memberCount}
-                  settings={settings}
+                  settings={
+                    identity
+                      ? [countSetting('cards', '每人', identity.cardsPerPlayer, '张')]
+                      : settings
+                  }
                 />
               )}
             </div>

@@ -494,6 +494,71 @@ describe('offline game preview', () => {
     expect(screen.getAllByRole('term').length).toBeGreaterThan(0);
   });
 
+  it('keeps the shortage on the start key and updates the deal as seats and cards change', async () => {
+    const { session, initialState } = renderLiveToolbox(0, 'preparing');
+    const board = await screen.findByTestId(TESTIDS.roomBoardStatus);
+    const start = () => screen.getByRole('button', { name: '开始游戏' });
+    const configure = async (cardsPerPlayer: number, configVersion: number) => {
+      await act(async () => {
+        await session.dispatch(
+          {
+            type: 'toolbox.config.update',
+            config: {
+              ...initialState.config,
+              identity: { ...initialState.config.identity, cardsPerPlayer },
+            },
+            configVersion,
+          },
+          { controlledSeat: null, label: '设置工具', durable: false },
+        );
+      });
+    };
+    const reason = '身份牌不够分配，请在房间设置中调整';
+    const summary = screen.getByTestId(TESTIDS.roomGameSummary);
+    expect(summary).not.toHaveTextContent('本次工具');
+    await configure(3, 0);
+    expect(board).toHaveTextContent('等待房主开始游戏');
+    expect(summary).toHaveTextContent(/每人\s*3 张/);
+    expect(screen.queryByText(/还差.*张/)).toBeNull();
+    expect(start()).toHaveAccessibleDescription(reason);
+    expect(start()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '离座' }));
+    await waitFor(() => expect(board).toHaveTextContent('可以开始游戏'));
+    expect(screen.queryByText(reason)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '入座' }));
+    await waitFor(() => expect(start()).toHaveAccessibleDescription(reason));
+    await configure(2, 1);
+    expect(summary).toHaveTextContent(/每人\s*2 张/);
+    expect(board).toHaveTextContent('可以开始游戏');
+    expect(screen.queryByText(reason)).toBeNull();
+    expect(start()).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('keeps the full lock reason on start only while another toolbox command is pending', async () => {
+    const { session } = renderLiveToolbox(0, 'preparing');
+    const board = await screen.findByTestId(TESTIDS.roomBoardStatus);
+    const dispatch = session.dispatch;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(session, 'dispatch').mockImplementationOnce(async (command, options) => {
+      await pending;
+      return dispatch(command, options);
+    });
+    fireEvent.click(screen.getByRole('button', { name: '离座' }));
+    expect(await within(board).findByText('正在提交操作…')).toBeVisible();
+    expect(screen.getByRole('button', { name: '开始游戏' })).toHaveAccessibleDescription(
+      '有操作正在提交，请稍候',
+    );
+    await act(async () => release());
+    await waitFor(() => expect(board).toHaveTextContent('可以开始游戏'));
+    expect(screen.getByRole('button', { name: '开始游戏' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
   it('switches the same unnumbered roster to plain settings when identities are disabled', async () => {
     const { session, initialState } = renderLiveToolbox(0, 'preparing');
     const status = await screen.findByTestId(TESTIDS.roomBoardStatus);
@@ -515,6 +580,7 @@ describe('offline game preview', () => {
     expect(status.querySelector('img')).toBe(art);
     expect(status).toHaveTextContent('已入座 2 人');
     expect(status).toHaveTextContent('工具可用');
+    expect(screen.getByTestId(TESTIDS.roomGameSummary)).toHaveTextContent(/本次工具\s*骰子/);
     expect(status).not.toHaveTextContent('可以开始游戏');
     expect(within(status).queryByRole('img')).toBeNull();
     expect(screen.queryByText('本局板子')).toBeNull();

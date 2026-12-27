@@ -79,12 +79,11 @@ export class DecryptoRoomPage extends RoomPage {
     return (await this.page.getByTestId(TESTIDS.decryptoClueNumber(0)).count()) > 0;
   }
 
-  /** The HUD's round chip: 「N/8」 at every fit level (the narrowest drops 「第…轮」). */
+  /** Both the printed round and its compact equivalent track the current round. */
   private async expectRound(round: number, budgetMs: number) {
-    await expect(this.page.getByTestId(TESTIDS.roomStageChip('round'))).toContainText(
-      `${round}/8`,
-      { timeout: budgetMs },
-    );
+    const chip = this.page.getByTestId(TESTIDS.roomStageChip('round'));
+    await expect(chip).toContainText(`第 ${round} 轮 / 8`, { timeout: budgetMs });
+    await expect(chip).toContainText(`${round}/8`, { timeout: budgetMs });
   }
 
   /**

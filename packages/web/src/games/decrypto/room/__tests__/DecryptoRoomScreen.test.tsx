@@ -382,11 +382,13 @@ it('submits the controlled encryptor’s clues and clears drafts when changing s
   expect(
     [0, 1, 2].map((index) => screen.getByTestId(TESTIDS.decryptoClueNumber(index)).textContent),
   ).toEqual(state.phase.game.codes[state.phase.game.assignments[botEncryptor]!].map(String));
-  expect(screen.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveTextContent(
-    '按密码顺序，每个词写一条线索',
-  );
+  expect(screen.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveTextContent('按密码顺序写线索');
   expect(screen.queryByText('每个词写一条线索')).not.toBeInTheDocument();
   expect(screen.getAllByPlaceholderText('写一条线索')).toHaveLength(3);
+  await user.click(screen.getByRole('button', { name: '战况' }));
+  expect(screen.queryByRole('button', { name: '查看每轮记录' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: '关闭战况' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '两队战况' })).toBeNull());
   expect(screen.getByText('还差 3 条线索 · 提交后锁定')).toBeVisible();
   const submitClues = screen.getByRole('button', { name: '提交线索' });
   submitClues.focus();
@@ -919,6 +921,23 @@ describe('past-clue record board', () => {
     expect(groups).toHaveLength(5);
     for (const group of groups) expect(group).toBeDisabled();
     expect(screen.getByRole('button', { name: /两队每轮/ })).toBeEnabled();
+  });
+
+  it('opens only revealed rounds from the battle sheet without losing the clue draft', async () => {
+    const user = userEvent.setup();
+    state = roundTwo();
+    viewerSeat = decryptoTestSeat(state, 'blue', 'encryptor');
+    renderRoom();
+    const input = screen.getByTestId(TESTIDS.decryptoClueInput(0));
+    await user.type(input, '夜晚');
+    await user.click(screen.getByRole('button', { name: '战况' }));
+    const sheet = screen.getByRole('dialog', { name: '两队战况' });
+    expect(within(sheet).getByRole('group', { name: /蓝队（我方）.*误解 1\/2/ })).toBeVisible();
+    await user.click(within(sheet).getByRole('button', { name: '查看每轮记录' }));
+    const records = await screen.findByRole('dialog', { name: '以往线索' });
+    expect(within(records).getByRole('list', { name: '蓝队每轮' })).toHaveTextContent('第 1 轮');
+    await user.click(within(records).getByRole('button', { name: '关闭以往线索' }));
+    expect(input).toHaveValue('夜晚');
   });
 
   it('opens the drawer on our own face, which adds only the rounds; the other face adds its board', async () => {

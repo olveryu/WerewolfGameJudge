@@ -1645,47 +1645,137 @@
   font-size: var(--font-title);
 }
 
-/* HUD: the short spoken equivalents live on each score group. */
-.decrypto-stage-shell .decrypto-hud-teams {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--space-small);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
+.decrypto-stage-hud .room-stage-chip[data-tone='accent'] {
+  font-family: var(--font-family-print);
+  font-size: var(--font-body);
+  color: var(--color-seal);
 }
 
-.decrypto-stage-shell .decrypto-hud-team {
-  display: inline-flex;
+.decrypto-battle,
+.decrypto-battle-key,
+.decrypto-round-marks {
+  display: flex;
   align-items: center;
+  gap: var(--space-tight);
+}
+
+.decrypto-battle {
+  flex: 1;
+  gap: var(--space-small);
+}
+
+.decrypto-battle-key {
+  min-block-size: var(--size-min-touch-target);
+  padding-inline-end: var(--space-small);
+  color: var(--color-text);
+  white-space: nowrap;
+  font-weight: var(--weight-bold);
+  background-image: linear-gradient(var(--paper-divider), var(--paper-divider));
+  background-position: right center;
+  background-size: var(--border-width) 50%;
+  background-repeat: no-repeat;
+}
+
+.decrypto-battle-key[data-open] {
+  color: var(--color-seal);
+}
+
+.decrypto-round-marks {
+  flex: 1;
   gap: var(--space-micro);
+}
+
+.decrypto-round-marks > span {
+  flex: 1 0 var(--space-small);
+  block-size: var(--space-small);
+  background: var(--color-border);
+  mask: var(--brush-mask);
+  mask-size: 100% 100%;
+}
+
+.decrypto-round-marks > [data-filled] {
+  background: var(--color-seal);
+}
+
+.decrypto-stage-hud :is([data-fit='4'], [data-fit='5']) .decrypto-round-marks > span {
+  flex-basis: var(--space-tight);
+}
+
+.decrypto-hud-teams {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-small);
+  margin-block: var(--space-medium);
+  font-weight: var(--weight-bold);
+}
+
+.decrypto-mark-labels,
+.decrypto-hud-team {
+  display: grid;
+  grid-row: 1 / 4;
+  grid-template-rows: subgrid;
+  align-items: center;
+}
+
+.decrypto-mark-labels {
+  grid-row: 2 / 4;
+}
+
+.decrypto-mark-labels small {
+  display: block;
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.decrypto-hud-team {
   color: var(--team-accent);
 }
 
-.decrypto-stage-shell .decrypto-hud-team[data-mine] {
-  background: linear-gradient(transparent 65%, var(--team-tint) 65%);
+.decrypto-hud-team-name {
+  position: relative;
+  isolation: isolate;
+  padding-block: var(--space-small);
+  text-align: center;
+  color: var(--color-text-inverse);
+  font-family: var(--font-family-print);
 }
 
-.decrypto-stage-shell .decrypto-hud-team-name {
-  display: inline-flex;
-  align-items: center;
+.decrypto-hud-team-name::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-brush);
+  background: var(--team-accent);
+  mask: var(--brush-mask);
+  mask-size: 100% 100%;
 }
 
-.decrypto-hud-team-name > :first-child {
-  inline-size: var(--size-avatar-xs);
-  block-size: var(--size-avatar-xs);
+.decrypto-mark-labels > span,
+.decrypto-hud-team .decrypto-meter {
+  display: grid;
+  align-content: center;
+  align-self: stretch;
+  padding-block: var(--space-medium);
+  border-block-end: var(--border-width) solid var(--paper-divider);
 }
 
-/* A takeover can exhaust the row even when the shell is wide enough for flags. */
-.decrypto-stage-hud :is([data-fit='4'], [data-fit='5']) .decrypto-hud-team-name > :first-child {
-  display: none;
+.decrypto-hud-team .decrypto-meter {
+  grid-auto-flow: column;
+  justify-content: center;
+  gap: var(--space-small);
 }
 
-@container decrypto-hud (inline-size < 21rem) {
-  .decrypto-hud-team-name > :first-child {
-    display: none;
-  }
+.decrypto-meter > span {
+  box-sizing: border-box;
+  inline-size: var(--size-icon-md);
+  aspect-ratio: 1;
+  border: var(--border-width-thick) solid currentColor;
+  border-radius: var(--radius-round);
+}
+
+.decrypto-meter > [data-filled] {
+  background: currentColor;
 }
 
 /* Preparing and takeover-loading screens. */

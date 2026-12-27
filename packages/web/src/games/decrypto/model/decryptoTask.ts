@@ -289,7 +289,7 @@ function deriveEncrypt(input: DecryptoTaskInput): DecryptoTask {
     return {
       steps,
       role: seatedRole(true, myTeam),
-      sentence: '按密码顺序，每个词写一条线索',
+      sentence: '按密码顺序写线索',
       sub: null,
       help: ['每条提示对应密码里一个号码的词。', '提示要让队友想到，又别让对方看出是哪个词。'],
       waitingFor: null,
