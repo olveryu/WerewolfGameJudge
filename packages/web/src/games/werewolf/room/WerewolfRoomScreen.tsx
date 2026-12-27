@@ -42,7 +42,6 @@ import {
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
 import { formatRoomGameTitle } from '@/features/room/model/RoomGameSetting';
-import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -59,7 +58,7 @@ import { TESTIDS } from '@/testids';
 
 import { createWerewolfBoardInfoSections } from '../boardRoles';
 import { getWerewolfPublicSettings } from '../rules';
-import { WEREWOLF_PHASE_LABELS } from '../werewolfPhaseLabels';
+import { werewolfPhaseLabel } from '../werewolfPhaseLabels';
 import { BoardNominationModal } from './components/BoardNominationList';
 import { MvpSelectionModal } from './components/MvpSelectionModal';
 import { ShareReviewModal } from './components/ShareReviewModal';
@@ -187,7 +186,7 @@ function WerewolfRoomContent(
       board={null}
     />
   );
-  const phaseLabel = WEREWOLF_PHASE_LABELS[status];
+  const phaseLabel = werewolfPhaseLabel(state);
   const step = viewModel.step;
   const hostTask = shellModel.hostManagement?.task;
   const judgeMessage =
@@ -195,10 +194,6 @@ function WerewolfRoomContent(
       ? hostTask.text
       : null;
   const viewing = status === GameStatus.Assigned || status === GameStatus.Ready;
-  const endedWaitingMessage = buildEndedWaitingMessage({
-    isEnded: status === GameStatus.Ended,
-    viewer: shellModel.viewer,
-  });
   const seatStatus =
     status === GameStatus.Ongoing && night.progress
       ? {
@@ -215,12 +210,7 @@ function WerewolfRoomContent(
   const sheriffBoardStatus =
     sheriffElectionPanel === null
       ? null
-      : buildSheriffElectionBoardStatus(
-          sheriffElectionPanel,
-          isHost,
-          phaseLabel,
-          isSheriffVoteVisible,
-        );
+      : buildSheriffElectionBoardStatus(sheriffElectionPanel, isHost, isSheriffVoteVisible);
   const hasSheriffVoteTimer =
     sheriffElectionPanel !== null &&
     sheriffElectionPanel.view.voteProgress !== null &&
@@ -239,11 +229,6 @@ function WerewolfRoomContent(
       }
       zoneInteraction={night.interaction}
       seatHint={night.seatHint}
-      waitingMessage={
-        endedWaitingMessage !== null && sheriffElectionPanel === null
-          ? { heading: '本局结束', message: endedWaitingMessage }
-          : null
-      }
       stepHeading={night.heading}
       phaseLabel={judgeMessage ? '已发牌 · 真人法官' : phaseLabel}
       round={

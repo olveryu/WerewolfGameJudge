@@ -782,10 +782,11 @@ it('freezes the decoder’s cells and number keys while a room command runs', ()
 it('says who won and how on the ended screen, with both teams’ words', () => {
   state = endDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
   renderRoom();
-  expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent('蓝队获胜');
-  expect(screen.getByText('比分持平，进入加赛')).toBeVisible();
-  expect(screen.getByText('猜对 2 个')).toBeVisible();
-  expect(screen.getByText('猜对 1 个')).toBeVisible();
+  expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent('蓝队加赛获胜');
+  expect(screen.getByText('常规阶段打平')).toBeVisible();
+  const scores = within(screen.getByRole('list', { name: '比分' }));
+  expect(scores.getByText('加赛猜对 2/4')).toBeVisible();
+  expect(scores.getByText('加赛猜对 1/4')).toBeVisible();
   expect(
     screen.queryByRole('heading', { name: '两队关键词（结束后公开）' }),
   ).not.toBeInTheDocument();
@@ -1280,7 +1281,6 @@ describe('ended screen', () => {
     expect(
       screen.getByTestId(TESTIDS.decryptoOutcome).closest('.decrypto-ended-card'),
     ).toHaveAttribute('data-tint', 'blue');
-    expect(screen.getByText('加赛 2/4')).toBeInTheDocument();
     view.unmount();
     state = endDecryptoTestGame(
       prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),
@@ -1290,7 +1290,8 @@ describe('ended screen', () => {
       },
     );
     renderRoom();
-    expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent('平局：双方共同获胜');
+    expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent(/^双方共同获胜$/);
+    expect(screen.getByText('常规阶段和加赛均打平')).toBeVisible();
     expect(
       screen.getByTestId(TESTIDS.decryptoOutcome).closest('.decrypto-ended-card'),
     ).not.toHaveAttribute('data-tint');

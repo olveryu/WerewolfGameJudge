@@ -15,7 +15,9 @@ export function DecryptoScoreTable({ game }: { readonly game: DecryptoGame }) {
       {DECRYPTO_TEAMS.map((team) => {
         const judgement = game.tiebreakJudgements[team];
         const tiebreak =
-          judgement === null ? null : `加赛 ${judgement.filter(Boolean).length}/${TIEBREAK_WORDS}`;
+          judgement === null
+            ? null
+            : `加赛猜对 ${judgement.filter(Boolean).length}/${TIEBREAK_WORDS}`;
         return (
           <li key={team} className="decrypto-score-column" data-team={team}>
             <span className="visually-hidden">

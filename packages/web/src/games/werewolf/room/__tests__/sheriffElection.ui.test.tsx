@@ -118,6 +118,9 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       mock.session.publishRoom(boardSnapshot({ ...mock.state, sheriffElection: result }, 2)),
     );
     const dialog = await screen.findByRole('dialog', { name: '警长竞选结果' });
+    expect(screen.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveTextContent(
+      '白天 · 警长竞选 · 1号 当选警长',
+    );
     expect(dialog).toHaveTextContent('当选警长');
     expect(dialog).toHaveTextContent('弃票');
     expect(within(dialog).queryByRole('button', { name: '知道了' })).not.toBeInTheDocument();
@@ -152,22 +155,30 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: '警长竞选结果' })).not.toBeInTheDocument(),
     );
+    expect(screen.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveTextContent(
+      /^警长竞选结束 · 1号 当选警长$/,
+    );
     expect(screen.getByRole('textbox', { name: '投票记录' })).toBe(notes);
     expect(notes).toHaveValue('测试草稿');
   });
 
-  it('uses the room status card even without an election', async () => {
+  it('hands a seated player back to the table at dawn without a second host wait', async () => {
     const mock = createWerewolfRoomMock({
       schemaId: 'seerCheck',
       currentActionRole: 'seer',
       myRole: 'villager',
-      mySeat: 0,
+      mySeat: 1,
+      isHost: false,
       numberOfPlayers: 4,
-      gameStateOverrides: { status: GameStatus.Day, rules: { isSheriffElectionEnabled: false } },
-      hookOverrides: { roomStatus: GameStatus.Day },
+      gameStateOverrides: { status: GameStatus.Ended, rules: { isSheriffElectionEnabled: false } },
+      hookOverrides: { roomStatus: GameStatus.Ended },
     });
     const screen = await mountWerewolfRoom(mock);
-    expect(screen.getByText('白天').closest('.room-compact-status')).not.toBeNull();
+    expect(
+      screen.getByText('天亮了，后续由现场主持').closest('.room-compact-status'),
+    ).not.toBeNull();
+    expect(screen.queryByText('等待房主操作')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '查看身份' })).toBeVisible();
     expect(screen.queryByTestId(TESTIDS.sheriffElectionHud)).not.toBeInTheDocument();
   });
   it('shows registration status once and keeps the details for the completed election', async () => {

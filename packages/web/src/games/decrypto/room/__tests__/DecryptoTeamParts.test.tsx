@@ -102,7 +102,7 @@ describe('DecryptoScoreTable', () => {
     if (ended.phase.kind !== 'ended') throw new Error('Expected an ended game');
     render(<DecryptoScoreTable game={ended.phase.game} />);
     const rows = within(screen.getByRole('list', { name: '比分' })).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('，加赛 2/4');
-    expect(rows[1]).toHaveTextContent('，加赛 1/4');
+    expect(rows[0]).toHaveTextContent('，加赛猜对 2/4');
+    expect(rows[1]).toHaveTextContent('，加赛猜对 1/4');
   });
 });

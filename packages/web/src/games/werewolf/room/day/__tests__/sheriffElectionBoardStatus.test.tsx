@@ -100,9 +100,7 @@ describe('sheriff election board status pending row', () => {
     );
     expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
     expect(document.body).not.toHaveTextContent('已投 4 / 4 票');
-    rerender(
-      <BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false, '白天', true)} />,
-    );
+    rerender(<BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false, true)} />);
     expect(screen.queryByRole('timer')).toBeNull();
     expect(document.body).not.toHaveTextContent('已投 4 / 4 票');
   });
@@ -116,9 +114,7 @@ describe('sheriff election board status pending row', () => {
         },
         Date.now() + 5000,
       );
-      render(
-        <BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false, '白天', open)} />,
-      );
+      render(<BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false, open)} />);
 
       expect(screen.queryByTestId(TESTIDS.sheriffHudPendingSeats)).toBeNull();
       expect(document.body).not.toHaveTextContent('已投 4 / 4 票');

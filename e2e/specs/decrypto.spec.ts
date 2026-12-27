@@ -71,10 +71,10 @@ test('six real players finish eight fixed-encryptor rounds, adjudicate a tie and
       await expect(
         fixture.pages[0].getByTestId(TESTIDS.decryptoOutcome),
         judged.uiMessage('the tie outcome'),
-      ).toHaveText('平局：双方共同获胜');
+      ).toHaveText('双方共同获胜');
       await Promise.all(
         fixture.pages.slice(1).map((page) =>
-          expect(page.getByTestId(TESTIDS.decryptoOutcome)).toHaveText('平局：双方共同获胜', {
+          expect(page.getByTestId(TESTIDS.decryptoOutcome)).toHaveText('双方共同获胜', {
             timeout: BROADCAST_SETTLE_MS,
           }),
         ),

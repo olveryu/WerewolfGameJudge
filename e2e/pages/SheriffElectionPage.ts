@@ -39,7 +39,7 @@ export class SheriffElectionPage {
       phaseTitle === '报名上警'
         ? '白天 · 警长竞选 · 报名进行中'
         : phaseTitle === '竞选结束'
-          ? /^(?:白天|本局结束) · 警长竞选 · (?:\d+号 当选警长|本局没有警长)$/
+          ? /^警长竞选结束 · (?:\d+号 当选警长|本局没有警长)$/
           : phaseTitle.endsWith('投票')
             ? `白天 · 警长竞选${phaseTitle}中`
             : `白天 · 警长竞选 · ${phaseTitle}`;
