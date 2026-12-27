@@ -548,7 +548,7 @@ describe('RoomShell stage content', () => {
     );
     view.rerender(makeRoom(2, true));
     expect(screen.getByTestId(TESTIDS.roomBoardStatus)).not.toHaveTextContent(/待开局|座位已满/);
-    expect(statusCard).toHaveTextContent(/^已入座 2 \/ 2 人$/);
+    expect(statusCard).toHaveTextContent(/^已入座 2 \/ 2 人可以分配角色$/);
     expect(screen.getByRole('button', { name: '分配角色' })).toBeEnabled();
     view.rerender(makeRoom(2, true, undefined, key));
     expect(statusCard).toHaveTextContent('正在分配角色…');

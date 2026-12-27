@@ -516,6 +516,8 @@ describe('offline game preview', () => {
     const reason = '身份牌不够分配，请在房间设置中调整';
     const summary = screen.getByTestId(TESTIDS.roomGameSummary);
     expect(summary).not.toHaveTextContent('本次工具');
+    expect(summary).toHaveTextContent(/骰子\s*已启用/);
+    expect(summary).toHaveTextContent(/身份牌\s*每人\s*1 张/);
     await configure(3, 0);
     expect(board).toHaveTextContent('等待房主开始游戏');
     expect(summary).toHaveTextContent(/每人\s*3 张/);
@@ -580,7 +582,8 @@ describe('offline game preview', () => {
     expect(status.querySelector('img')).toBe(art);
     expect(status).toHaveTextContent('已入座 2 人');
     expect(status).toHaveTextContent('工具可用');
-    expect(screen.getByTestId(TESTIDS.roomGameSummary)).toHaveTextContent(/本次工具\s*骰子/);
+    expect(screen.getByTestId(TESTIDS.roomGameSummary)).toHaveTextContent(/骰子\s*已启用/);
+    expect(screen.getByTestId(TESTIDS.roomGameSummary)).not.toHaveTextContent('身份牌');
     expect(status).not.toHaveTextContent('可以开始游戏');
     expect(within(status).queryByRole('img')).toBeNull();
     expect(screen.queryByText('本局板子')).toBeNull();

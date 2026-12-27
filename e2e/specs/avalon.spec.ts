@@ -564,11 +564,13 @@ async function expectVotePanel(page: Page, expectation: VoteResultExpectation): 
     : `组队被否决·第 ${expectation.rejectStreak ?? 1} 次`;
   await expect(page.getByTestId(TESTIDS.avalonResultBanner('vote'))).toHaveText(banner);
   await expect(page.getByTestId(TESTIDS.avalonVoteResultSummary)).toHaveText(
-    `汇总：赞成 ${expectation.approveCount} · 反对 ${expectation.rejectCount} · 弃权 0`,
+    `赞成 ${expectation.approveCount}反对 ${expectation.rejectCount}弃权 0`,
   );
   if (expectation.rows !== undefined) {
     for (const [seat, label] of expectation.rows) {
-      await expect(page.getByTestId(TESTIDS.avalonVoteResultRow(seat))).toContainText(`· ${label}`);
+      await expect(page.getByTestId(TESTIDS.avalonVoteResultRow(seat))).toHaveText(
+        `${seat + 1}号 ${label}`,
+      );
     }
   }
 }

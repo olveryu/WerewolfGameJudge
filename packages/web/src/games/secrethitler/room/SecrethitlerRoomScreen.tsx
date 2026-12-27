@@ -16,7 +16,6 @@ import { ActionArt } from '@/components/ActionArt';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { GameRules } from '@/components/GameRules';
 import { PanelDialog } from '@/components/PanelDialog';
-import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -34,6 +33,7 @@ import {
   RoomInformationDialog,
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
+import { RoomVoteResult } from '@/features/room/components/RoomVoteResult';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
@@ -309,26 +309,24 @@ export function SecrethitlerPublicResult({
             className="secrethitler-result-banner-image"
             data-testid={TESTIDS.secrethitlerSettledVoteBanner}
           />
-          <p
-            className="secrethitler-result-summary"
-            data-testid={TESTIDS.secrethitlerVoteResultSummary}
-          >
-            政府{voteResult.passed ? '通过' : '未通过'}：赞成 {voteResult.yesCount}，反对{' '}
-            {voteResult.noCount}
-          </p>
-          {view.voteMode === 'public' && voteResult.votes !== null && (
-            <section className="secrethitler-vote-details">
-              <PlacedHeading className="secrethitler-vote-details-title">投票明细</PlacedHeading>
-              <ul role="list">
-                {voteResult.votes.map(({ seat: voter, vote }) => (
-                  <li key={voter} data-testid={TESTIDS.secrethitlerVoteResultRow(voter)}>
-                    <span>{secrethitlerSeatLabel(view, voter)}</span>
-                    <strong>{vote === 'ja' ? '赞成' : '反对'}</strong>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <RoomVoteResult
+            summaryTestId={TESTIDS.secrethitlerVoteResultSummary}
+            title={{
+              text: voteResult.passed ? '政府通过' : '政府未通过',
+              approved: voteResult.passed,
+            }}
+            approve={voteResult.yesCount}
+            reject={voteResult.noCount}
+            ballots={
+              view.voteMode === 'public' && voteResult.votes !== null
+                ? voteResult.votes.map(({ seat, vote }) => ({
+                    seat,
+                    choice: vote === 'ja' ? 'approve' : 'reject',
+                    testId: TESTIDS.secrethitlerVoteResultRow(seat),
+                  }))
+                : null
+            }
+          />
         </>
       )}
       {previous === 'legislativeChancellor' && phase.policy !== null && (
@@ -479,7 +477,7 @@ export function SecrethitlerBoardInfo({
         items: [{ roleId: 'liberal', displayName: '自由派', count: counts.liberal }],
       },
       {
-        title: '法西斯阵营',
+        title: '法西斯',
         tone: 'wolf',
         items: [
           { roleId: 'fascist', displayName: '法西斯', count: counts.fascist },

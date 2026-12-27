@@ -493,27 +493,23 @@ it('allows repeated words with one round-bound command after confirmation', asyn
 });
 
 describe('createUndercoverBoardInfoSections', () => {
-  it('builds undercover and civilian sections without a blank section', () => {
+  it('lists just undercover and civilian when blank is off', () => {
     const sections = createUndercoverBoardInfoSections({
       roleCounts: { undercover: 1, civilian: 5, blank: 0 },
       hasBlank: false,
     });
-    expect(sections.map((section) => section.items[0]?.displayName)).toEqual(['卧底', '平民']);
+    expect(sections[0]?.items.map((item) => item.displayName)).toEqual(['卧底', '平民']);
     expect(sections[0]?.items[0]).toMatchObject({ roleId: 'undercover', count: 1 });
-    expect(sections[1]?.items[0]).toMatchObject({ roleId: 'civilian', count: 5 });
+    expect(sections[0]?.items[1]).toMatchObject({ roleId: 'civilian', count: 5 });
   });
 
-  it('appends the blank section only for blank games', () => {
+  it('adds blank to the same identity row for blank games', () => {
     const sections = createUndercoverBoardInfoSections({
       roleCounts: { undercover: 1, civilian: 4, blank: 1 },
       hasBlank: true,
     });
-    expect(sections.map((section) => section.items[0]?.displayName)).toEqual([
-      '卧底',
-      '平民',
-      '白板',
-    ]);
-    expect(sections[2]?.items[0]).toMatchObject({ roleId: 'blank', count: 1 });
+    expect(sections[0]?.items.map((item) => item.displayName)).toEqual(['卧底', '平民', '白板']);
+    expect(sections[0]?.items[2]).toMatchObject({ roleId: 'blank', count: 1 });
   });
 });
 

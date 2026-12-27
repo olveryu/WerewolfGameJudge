@@ -10,21 +10,13 @@ export interface RoleDisplayItem<Id extends string = string> {
   readonly roleId: Id;
   readonly displayName: string;
   readonly count: number;
+  /** Distinguish roles on a neutral identity row without implying a faction. */
+  readonly tone?: BadgeTone;
 }
 
-/** One faction group of the board (e.g. 狼人), drawn in its badge tone. */
-export interface FactionBoardSection<Id extends string = string> {
-  readonly kind?: 'faction';
+/** One named public group, either a faction or the full identity lineup. */
+export interface BoardInfoSection<Id extends string = string> {
   readonly title: string;
   readonly items: readonly RoleDisplayItem<Id>[];
   readonly tone: BadgeTone;
 }
-
-/** A role can be the group itself, with no separate faction name. */
-export type BoardInfoSection<Id extends string = string> =
-  | FactionBoardSection<Id>
-  | {
-      readonly kind: 'role';
-      readonly items: readonly [RoleDisplayItem<Id>];
-      readonly tone: BadgeTone;
-    };

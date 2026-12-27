@@ -192,12 +192,10 @@
   opacity: 0.18;
 }
 
-.unlocks-thumb-text {
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-medium);
-  text-align: center;
-  overflow-wrap: anywhere;
+.unlocks-cell:not(:has(.unlocks-cell-frame)) {
+  min-block-size: var(--size-icon-tile-min);
+  justify-content: center;
+  padding-block: var(--space-small);
 }
 
 /* Positioned, so it paints over a still's artwork drawn past the tile's edge (a flair's bleed). */

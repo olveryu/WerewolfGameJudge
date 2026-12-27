@@ -1,0 +1,99 @@
+.room-vote-title {
+  margin: 0;
+  text-align: center;
+  font: var(--weight-bold) var(--font-card-title) / var(--line-title) var(--font-family-song);
+  color: var(--color-error);
+}
+
+.room-vote-title[data-approved='true'],
+.room-vote-totals [data-choice='approve'],
+.room-vote-list [data-choice='approve'] {
+  color: var(--report-good-medal-text);
+}
+
+.room-vote-totals [data-choice='reject'],
+.room-vote-list [data-choice='reject'] {
+  color: var(--color-error);
+}
+
+.room-vote-totals,
+.room-vote-caption,
+.room-vote-totals span,
+.room-vote-list li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tight);
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.room-vote-totals {
+  flex-wrap: wrap;
+  gap: var(--space-medium);
+  margin-block: var(--space-small) var(--space-medium);
+  font-size: calc((var(--font-body) + var(--font-secondary)) / 2);
+}
+
+.room-vote-totals svg,
+.room-vote-list svg {
+  flex: none;
+  font-size: var(--size-icon-md);
+}
+
+.room-vote-details {
+  min-inline-size: 0;
+  container: ballot-grid / inline-size;
+}
+
+.room-vote-caption {
+  justify-content: start;
+  margin: 0 0 var(--space-tight);
+  font-size: var(--font-body);
+}
+
+.room-vote-caption img {
+  inline-size: var(--size-icon-xl);
+  block-size: var(--size-icon-xl);
+}
+
+.room-vote-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr));
+  gap: var(--space-small);
+  list-style: none;
+  padding: var(--space-small) 0;
+  margin: 0;
+  border-block: var(--border-width) solid var(--paper-divider);
+}
+
+/* Balance up to ten public seats across two rows when the sheet has room. */
+@container ballot-grid (inline-size >= 18.25rem) {
+  .room-vote-list {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .room-vote-list:is([data-count='7'], [data-count='8']) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .room-vote-list[data-count='6'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.room-vote-list li {
+  padding-block: var(--space-small);
+  background: var(--color-surface-hover);
+}
+
+.room-vote-seat {
+  min-inline-size: 1.6em;
+  text-align: center;
+  font-family: var(--font-family-song);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-text-secondary);
+  border-radius: var(--radius-tight);
+}

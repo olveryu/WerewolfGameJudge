@@ -108,6 +108,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const userId = user?.id ?? GUEST_USER_ID;
+  const displayName = user?.displayName ?? '玩家';
   const keys = useKeyGroup('形象');
   // The upload asks for its file first: the cell's press opens the file picker, and the picked
   // file's `change` runs the upload on the cell's key.
@@ -158,7 +159,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
               <HeroPreview
                 state={state}
                 userId={userId}
-                displayName={user?.displayName ?? '玩家'}
+                displayName={displayName}
                 sceneHostRef={sceneHostRef}
                 scrollRootRef={scrollRootRef}
               />
@@ -175,6 +176,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
                 <DraftFieldset legend="外观选择" submittedBy={['confirm']}>
                   <AppearancePickerGrid
                     state={state}
+                    displayName={displayName}
                     productUi={productUi}
                     userId={userId}
                     uploadKey={uploadKey}

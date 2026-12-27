@@ -34,7 +34,6 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
-import { countSetting } from '@/features/room/model/RoomGameSetting';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -150,11 +149,7 @@ function ToolboxRoomContent(
                   lineup={lineup}
                   title="聚会工具"
                   playerCount={view.memberCount}
-                  settings={
-                    identity
-                      ? [countSetting('cards', '每人', identity.cardsPerPlayer, '张')]
-                      : settings
-                  }
+                  settings={settings}
                 />
               )}
             </div>

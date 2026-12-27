@@ -194,7 +194,7 @@ async function voteAll(
   await host.expectPhase('publicResult', TIMED_ADVANCE_MS);
   await expect(host.view.getByTestId(TESTIDS.secrethitlerSettledVoteBanner)).toBeVisible();
   await expect(host.view.getByTestId(TESTIDS.secrethitlerVoteResultSummary)).toHaveText(
-    `政府${passed ? '通过' : '未通过'}：赞成 ${yesCount}，反对 ${noCount}`,
+    `政府${passed ? '通过' : '未通过'}赞成 ${yesCount}反对 ${noCount}`,
   );
   if (opts.voteMode === 'secret') {
     // The summary above proves the window rendered; a secret vote lists no ballots in it.
@@ -207,7 +207,7 @@ async function voteAll(
       if (eliminatedSeats.has(seat)) {
         await expect(resultRow).toHaveCount(0);
       } else {
-        await expect(resultRow).toContainText(vote === 'ja' ? '赞成' : '反对');
+        await expect(resultRow).toHaveText(`${seat + 1}号 ${vote === 'ja' ? '赞成' : '反对'}`);
       }
     }
   }

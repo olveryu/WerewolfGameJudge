@@ -67,7 +67,8 @@ interface PickerCellProps {
   readonly onPress: () => void;
   readonly onLongPress?: () => void;
   readonly testId?: string;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
+  readonly caption?: ReactNode;
 }
 
 function PickerCell({
@@ -80,6 +81,7 @@ function PickerCell({
   onLongPress,
   testId,
   children,
+  caption = label,
 }: PickerCellProps) {
   const longPress = useLongPress(onLongPress);
   const rarityLabel = unlocked && rarity !== null ? RARITY_VISUAL[rarity].label : undefined;
@@ -109,11 +111,13 @@ function PickerCell({
           '--rarity-color': unlocked && rarity !== null ? RARITY_VISUAL[rarity].color : undefined,
         }}
       >
-        <span className="appearance-cell-thumb" data-locked={!unlocked}>
-          {children}
-        </span>
+        {children != null && (
+          <span className="appearance-cell-thumb" data-locked={!unlocked}>
+            {children}
+          </span>
+        )}
         <span className="appearance-cell-caption" data-locked={!unlocked}>
-          {unlocked ? label : '未解锁'}
+          {unlocked ? caption : '未解锁'}
         </span>
         {!unlocked && (
           <span className="appearance-cell-lock" aria-hidden>
@@ -149,6 +153,7 @@ function itemLabel(item: CosmeticGridItem<string>): string {
 
 interface PickerPanelProps {
   readonly state: AppearanceState;
+  readonly displayName: string;
   readonly productUi: ClientProductUi;
   readonly userId: string;
   /**
@@ -293,7 +298,7 @@ function StillGrid({
   ));
 }
 
-function NameStyleGrid({ state }: Pick<PickerPanelProps, 'state'>) {
+function NameStyleGrid({ state, displayName }: Pick<PickerPanelProps, 'state' | 'displayName'>) {
   return state.nameStyleGrid.map((item) => (
     <PickerCell
       key={item.id}
@@ -303,15 +308,14 @@ function NameStyleGrid({ state }: Pick<PickerPanelProps, 'state'>) {
       isSelected={state.selectedNameStyle === item.id}
       isEquipped={item.isActive}
       onPress={() => state.handleSelectNameStyle(item.id)}
-    >
-      {item.id === 'none' ? (
-        <NoneThumb />
-      ) : (
-        <span className="appearance-cell-name-style">
-          {item.unlocked ? <NameStyleText styleId={item.id}>松月</NameStyleText> : '墨'}
-        </span>
-      )}
-    </PickerCell>
+      caption={
+        item.id === 'none' ? (
+          itemLabel(item)
+        ) : (
+          <NameStyleText styleId={item.id}>{displayName}</NameStyleText>
+        )
+      }
+    />
   ));
 }
 
@@ -388,7 +392,7 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
     case 'nameStyle':
       return (
         <div className={`appearance-grid ${COLLECTION_GRID_CLASS}`}>
-          <NameStyleGrid state={state} />
+          <NameStyleGrid state={state} displayName={props.displayName} />
         </div>
       );
     case 'effect':

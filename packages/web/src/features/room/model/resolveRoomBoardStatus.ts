@@ -46,7 +46,7 @@ export function resolveLobbyTitle(model: RoomShellModel, label: string, waitingF
     case 'busy':
       return state.actionKey === HOST_ACTION_KEYS.assignRoles ? '正在分配角色…' : '正在启动游戏…';
     case 'ready':
-      return state.actionKey === HOST_ACTION_KEYS.assignRoles ? null : `可以${label}`;
+      return `可以${label}`;
   }
 }
 

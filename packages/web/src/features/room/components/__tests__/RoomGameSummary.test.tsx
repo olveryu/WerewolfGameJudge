@@ -6,7 +6,7 @@ import { BoardInfoContent } from '../BoardInfoContent';
 import { RoomGameSettings, RoomGameSummary } from '../RoomGameSummary';
 
 describe('RoomGameSummary', () => {
-  it('keeps a one-role faction label but lets a role group name itself through its button', () => {
+  it('keeps a one-role faction label and a neutral identity label', () => {
     render(
       <BoardInfoContent
         sections={[
@@ -16,9 +16,9 @@ describe('RoomGameSummary', () => {
             items: [{ roleId: 'wolf', displayName: '狼人', count: 2 }],
           },
           {
-            kind: 'role',
-            tone: 'villager',
-            items: [{ roleId: 'civilian', displayName: '平民', count: 4 }],
+            title: '身份',
+            tone: 'muted',
+            items: [{ roleId: 'civilian', displayName: '平民', count: 4, tone: 'villager' }],
           },
         ]}
         onRolePress={vi.fn()}
@@ -26,6 +26,7 @@ describe('RoomGameSummary', () => {
       />,
     );
     expect(screen.getByText('狼人')).toBeVisible();
+    expect(screen.getByText('身份')).toBeVisible();
     expect(screen.getByRole('button', { name: '狼人×2' })).toBeVisible();
     expect(screen.queryByText('平民')).toBeNull();
     expect(screen.getByRole('button', { name: '平民×4' })).toBeVisible();

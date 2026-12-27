@@ -15,31 +15,6 @@
   margin-inline: var(--space-screen-h);
 }
 
-.toolbox-room .room-game-summary-content:has(.board-info-content) {
-  position: relative;
-  flex-flow: row wrap;
-  column-gap: var(--space-micro);
-  align-items: center;
-  padding-block: var(--space-small);
-}
-
-.toolbox-room .room-game-summary-content .board-info-content {
-  flex: 1 1 15rem;
-}
-
-.toolbox-room .board-info-content + .room-game-summary-settings {
-  position: static;
-  container-type: normal;
-  grid-template-columns: auto;
-  margin: 0;
-  margin-inline-start: auto;
-  padding: 0;
-}
-
-.toolbox-room .board-info-content + .room-game-summary-settings .room-game-summary-setting {
-  padding: 0;
-}
-
 .toolbox-room-status {
   position: relative;
   display: flex;

@@ -595,7 +595,6 @@ function AvalonRoomContent(
             />
           )}
           <AvalonVoteResultPanel
-            seatSource={seatSource}
             result={
               viewModel !== null &&
               phase === 'voteResult' &&

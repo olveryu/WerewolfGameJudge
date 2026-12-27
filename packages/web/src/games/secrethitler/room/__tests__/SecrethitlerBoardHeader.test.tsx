@@ -194,6 +194,7 @@ it('shows public vote results without allowing dismissal or confirmation', () =>
     secrethitlerVotePassImage,
   );
   expect(screen.getByRole('list', { name: '' })).toBeVisible();
+  expect(screen.getByTestId(TESTIDS.secrethitlerVoteResultRow(0))).toHaveTextContent(/^1号 赞成$/);
   const voteResult = props.viewModel.publicVoteResult;
   if (voteResult === null) throw new Error('Missing public vote result');
   rerender(

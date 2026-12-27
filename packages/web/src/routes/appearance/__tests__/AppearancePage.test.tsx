@@ -145,7 +145,9 @@ describe('AppearancePage', () => {
     );
     await userEvent.click(screen.getByRole('tab', { name: '名字' }));
     const name = NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE];
-    await userEvent.click(screen.getByRole('button', { name }));
+    const preview = screen.getByRole('button', { name });
+    expect(preview).toHaveTextContent(/^狼王$/);
+    await userEvent.click(preview);
     expect(hero).toHaveTextContent(`试戴中${name}`);
     await userEvent.click(screen.getByRole('tab', { name: '框' }));
     await userEvent.click(screen.getByRole('button', { name: '潮生珊瑚' }));

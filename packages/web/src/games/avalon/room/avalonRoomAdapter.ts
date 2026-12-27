@@ -23,7 +23,7 @@ import {
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
-import type { FactionBoardSection, RoleDisplayItem } from '@/features/room/model/BoardInfoSection';
+import type { BoardInfoSection, RoleDisplayItem } from '@/features/room/model/BoardInfoSection';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
@@ -329,7 +329,7 @@ export function createAvalonCurrentStatus(state: AvalonView): string | null {
  */
 export function createAvalonBoardInfoSections(
   playerCount: number,
-): readonly FactionBoardSection[] | null {
+): readonly BoardInfoSection[] | null {
   if (!isAvalonPlayerCount(playerCount)) return null;
   const board = AVALON_BOARDS[playerCount];
   const toItems = (roles: readonly AvalonRoleId[]): RoleDisplayItem[] => {

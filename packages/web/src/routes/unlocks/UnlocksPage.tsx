@@ -73,7 +73,11 @@ function thumbContentOf(item: UnlockItem, tab: CosmeticTab): ThumbContent {
   }
 }
 
-function UnlockThumb({ item, index, content }: ThumbProps & { readonly content: ThumbContent }) {
+function UnlockThumb({
+  item,
+  index,
+  content,
+}: ThumbProps & { readonly content: Exclude<ThumbContent, { kind: 'text' }> }) {
   switch (content.kind) {
     case 'avatar':
       return (
@@ -84,12 +88,6 @@ function UnlockThumb({ item, index, content }: ThumbProps & { readonly content: 
             size="fill"
             loading={collectionCellLoading(index)}
           />
-        </span>
-      );
-    case 'text':
-      return (
-        <span className="unlocks-thumb unlocks-thumb-text" data-locked={!item.unlocked}>
-          {item.unlocked ? <NameStyleText styleId={item.id}>松月</NameStyleText> : '墨'}
         </span>
       );
     case 'still':
@@ -115,13 +113,15 @@ function UnlockCell(props: ThumbProps) {
       aria-label={item.unlocked ? item.displayName : '未解锁'}
       aria-description={item.unlocked ? RARITY_VISUAL[item.rarity].label : undefined}
     >
-      <span
-        className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
-        data-kind={content.kind}
-        aria-hidden
-      >
-        <UnlockThumb {...props} content={content} />
-      </span>
+      {content.kind !== 'text' && (
+        <span
+          className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
+          data-kind={content.kind}
+          aria-hidden
+        >
+          <UnlockThumb {...props} content={content} />
+        </span>
+      )}
       <span
         className="unlocks-cell-name"
         data-locked={!item.unlocked}

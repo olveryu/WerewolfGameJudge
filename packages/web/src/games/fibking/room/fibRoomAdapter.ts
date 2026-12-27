@@ -551,19 +551,18 @@ export function getFibRoleName(role: FibRole): string {
 export function createFibBoardInfoSections(playerCount: number) {
   return [
     {
-      kind: 'role',
-      items: [{ roleId: 'guesser', displayName: getFibRoleName('guesser'), count: 1 }],
-      tone: 'god',
-    },
-    {
-      kind: 'role',
-      items: [{ roleId: 'honest', displayName: getFibRoleName('honest'), count: 1 }],
-      tone: 'villager',
-    },
-    {
-      kind: 'role',
-      items: [{ roleId: 'fibber', displayName: getFibRoleName('fibber'), count: playerCount - 2 }],
-      tone: 'wolf',
+      title: '身份',
+      tone: 'muted',
+      items: [
+        { roleId: 'guesser', displayName: getFibRoleName('guesser'), count: 1, tone: 'god' },
+        { roleId: 'honest', displayName: getFibRoleName('honest'), count: 1, tone: 'villager' },
+        {
+          roleId: 'fibber',
+          displayName: getFibRoleName('fibber'),
+          count: playerCount - 2,
+          tone: 'wolf',
+        },
+      ],
     },
   ] as const satisfies readonly BoardInfoSection[];
 }

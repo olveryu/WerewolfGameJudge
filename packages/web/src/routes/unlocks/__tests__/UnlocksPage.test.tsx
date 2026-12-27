@@ -121,6 +121,7 @@ describe('UnlocksPage', () => {
     const cells = within(grid).getAllByRole('listitem');
     expect(cells).toHaveLength(NAME_STYLE_IDS.length);
     expect(cells[0]).toHaveAccessibleName(NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE]);
+    expect(cells[0]?.textContent).toBe(NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE]);
     expect(within(grid).getAllByRole('listitem', { name: '未解锁' })).toHaveLength(
       NAME_STYLE_IDS.length - 1,
     );
