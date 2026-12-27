@@ -38,6 +38,8 @@ const games = {
 export function visualImpact(changes, inventory) {
   const targets = new Set();
   const journeys = new Set();
+  const retiredJourneys = new Set();
+  const uncoveredGames = new Set();
   const groups = new Set();
   const preview = (...names) => {
     journeys.add('e2e/specs/playground.spec.ts');
@@ -54,18 +56,20 @@ export function visualImpact(changes, inventory) {
       /^(?:contracts\/.*\.test\.ts|scripts\/.*\.test\.mjs|packages\/api-worker\/src\/platform\/observability\/.*\.ts)$/.test(
         file,
       ) ||
-      /^packages\/[^/]+\/src\/.*(?:__tests__\/|\.test\.)/.test(file)
+      /^packages\/[^/]+\/src\/.*\.test\.[cm]?[jt]sx?$/.test(file)
     )
       continue;
     if (/^e2e\/specs\/[\w-]+\.spec\.ts$/.test(file)) {
-      if (inventory.includes(file)) journeys.add(file);
-      if (file === 'e2e/specs/playground.spec.ts') groups.add('*');
+      if (!inventory.includes(file)) retiredJourneys.add(file);
+      else if (file === 'e2e/specs/playground.spec.ts') preview('*');
+      else journeys.add(file);
       continue;
     }
     if (/^e2e\/visual\/[\w-]+\.spec\.ts$/.test(file)) {
       targets.add(file);
       continue;
     }
+    // Preview and visual fixtures import helpers under __tests__; only test entries are inert.
     const game = /^packages\/(?:web|game-engine)\/src\/games\/([\w-]+)\//.exec(file)?.[1];
     const area = /^packages\/web\/src\/(?:routes|features)\/([\w-]+)\//.exec(file)?.[1];
     if (game && Object.hasOwn(games, game)) {
@@ -82,6 +86,10 @@ export function visualImpact(changes, inventory) {
         );
       else exercise(game);
       if (game === 'fibking') exercise('fibking-responsive');
+    } else if (game) {
+      full = true;
+      if (inventory.includes(`e2e/specs/${game}.spec.ts`)) exercise(game);
+      else if (inventory.includes(`e2e/specs/${game}.spec.ts.tmpl`)) uncoveredGames.add(game);
     } else if (area && Object.hasOwn(local, area)) {
       cover(local[area]);
       if (area === 'drawing') preview('drawbluff', 'drawguess', 'pictionary');
@@ -110,10 +118,18 @@ export function visualImpact(changes, inventory) {
   const specs = inventory.filter((file) => file.startsWith('e2e/visual/'));
   if ([...targets].some((file) => !specs.includes(file))) full = true;
   if (full) preview('*');
+  const missingJourneys = [...journeys].filter((file) => !inventory.includes(file)).sort();
+  for (const file of missingJourneys) {
+    journeys.delete(file);
+    retiredJourneys.delete(file);
+  }
   return {
     groups: groups.has('*') ? ['*'] : [...groups].sort(),
     scope: full ? 'full' : targets.size ? 'targeted' : 'skip',
     specs: full ? specs : [...targets].sort(),
     journeys: [...journeys].sort(),
+    ...(uncoveredGames.size ? { uncoveredGames: [...uncoveredGames].sort() } : {}),
+    ...(missingJourneys.length ? { missingJourneys } : {}),
+    ...(retiredJourneys.size ? { retiredJourneys: [...retiredJourneys].sort() } : {}),
   };
 }

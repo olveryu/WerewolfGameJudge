@@ -1,0 +1,24 @@
+import {
+  get__GAME_PASCAL__UserSeat,
+  __GAME_UPPER___STATE_CODEC,
+} from '@game-judge/game-engine/games/__GAME_ID__/public';
+
+import { defaultPreviewPopulation, getPreviewGame, previewCatalogue } from '../../../../preview/previewGames';
+
+it('offers each seated human exactly once and opens each room scene as its host', () => {
+  const game = getPreviewGame('__GAME_ID__');
+  if (!game.buildState) throw new Error('Missing engine preview');
+  const entries = previewCatalogue().filter(({ group }) => group === game.id);
+  expect(entries.map(({ scene }) => scene)).toEqual(game.phases.map(({ id }) => id));
+  for (const { scene, link } of entries) {
+    const state = __GAME_UPPER___STATE_CODEC.parse(game.buildState(scene, defaultPreviewPopulation));
+    const viewers = game.viewers(scene).map(({ id }) => id);
+    const humans = Object.values(state.roster).flatMap((seat) =>
+      seat && 'userId' in seat ? [seat.userId] : [],
+    );
+    expect([...viewers].sort()).toEqual(humans.sort());
+    expect(new URLSearchParams(link.split('?')[1]).get('viewer')).toBe(state.hostUserId);
+    expect(get__GAME_PASCAL__UserSeat(state, state.hostUserId)).toBe(0);
+    expect(get__GAME_PASCAL__UserSeat(state, 'u1')).toBe(1);
+  }
+});
