@@ -44,15 +44,20 @@ test('every rendered PNG matches its reviewed baseline', () => {
     ).toEqual([]);
   }
   const groups = new Map<string, string[]>();
+  const results = [];
   for (const name of names) {
     expect(name).toMatch(/^[a-zA-Z0-9_-]+\.png$/);
     const actual = readFileSync(path.join(candidates, name));
     const previous = info.errors.length;
     // Soft assertions collect *all* diffs without restarting a worker after each changed image.
     expect.soft(actual).toMatchSnapshot(name);
-    if (info.errors.length === previous) continue;
+    if (info.errors.length === previous) {
+      results.push({ name, outcome: 'match', region: null });
+      continue;
+    }
     const expected = info.snapshotPath(name);
     const region = existsSync(expected) ? changeRegion(readFileSync(expected), actual) : 'New';
+    results.push({ name, outcome: region === 'New' ? 'new' : 'difference', region });
     const group = groups.get(region) ?? [];
     group.push(name);
     groups.set(region, group);
@@ -66,4 +71,5 @@ test('every rendered PNG matches its reviewed baseline', () => {
     ),
   ].join('\n\n');
   writeFileSync(info.outputPath('review.md'), summary);
+  writeFileSync(info.outputPath('comparison.json'), JSON.stringify(results));
 });

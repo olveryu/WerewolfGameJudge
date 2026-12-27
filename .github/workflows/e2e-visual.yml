@@ -164,6 +164,18 @@ jobs:
       - name: Verified full visual comparison
         if: needs.build-visual.outputs.scope == 'full' && steps.compare.outcome == 'success'
         run: echo 'Full comparison passed' >> "$GITHUB_STEP_SUMMARY"
+      - name: Index comparison and build offline review
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' && !inputs.update }}
+        env:
+          CANDIDATE_DIGEST: ${{ steps.publish.outputs.artifact-digest }}
+        run: node scripts/visual-report.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' && !inputs.update }}
+        with:
+          name: visual-review-index-${{ github.run_attempt }}
+          path: visual-report/
+          if-no-files-found: error
+          retention-days: 7
       - name: Summarize changed regions
         id: review
         if: failure() && steps.compare.outcome == 'failure'
