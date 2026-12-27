@@ -12,9 +12,11 @@ export const files = (...args) =>
     .filter(Boolean);
 
 /** Keep removals and both sides of renames in the impact plan. */
-export function branchChanges(worktree) {
+export function branchChanges(worktree, verifiedBase) {
   const sha = git('rev-parse', 'HEAD').trim();
-  const base = git('merge-base', 'refs/remotes/origin/main', sha).trim();
+  const base = verifiedBase ?? git('merge-base', 'refs/remotes/origin/main', sha).trim();
+  if (verifiedBase && git('merge-base', base, sha).trim() !== base)
+    throw new Error('Incremental base is not an ancestor');
   const changes = new Set(files('diff', '--no-renames', '--name-only', '-z', base, sha, '--'));
   if (worktree) {
     for (const name of files('diff', '--no-renames', '--name-only', '-z', sha, '--'))

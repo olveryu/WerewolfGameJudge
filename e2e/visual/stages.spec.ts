@@ -28,7 +28,7 @@ import { enterWerewolfFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
 
 /** 画里有话's stage screens at 390px, from engine-played fixtures (see `drawbluffScreenFixture`). */
-test.describe('Visual — drawbluff stages', () => {
+test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => {
   const screens: readonly {
     readonly screen: DrawbluffScreen;
     readonly ready: string;
@@ -154,7 +154,7 @@ test.describe('Visual — relay stages', () => {
     { screen: 'ended', ready: TESTIDS.pictionaryGalleryAlbum, drawings: 2, randomInput: false },
   ] as const;
   for (const { screen, ready, drawings, randomInput } of pictionaryScreens) {
-    test(`pictionary ${screen}`, async ({ app }) => {
+    test(`pictionary ${screen}`, { tag: '@owner:pictionary' }, async ({ app }) => {
       const { page } = app;
       await serveDrawings(page, 'pictionary');
       await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture(screen));
@@ -180,7 +180,7 @@ test.describe('Visual — relay stages', () => {
     { screen: 'ended', ready: TESTIDS.storyRelayGallery },
   ] as const;
   for (const { screen, ready } of storyRelayScreens) {
-    test(`storyrelay ${screen}`, async ({ app }) => {
+    test(`storyrelay ${screen}`, { tag: '@owner:storyrelay' }, async ({ app }) => {
       const { page } = app;
       await enterFixtureRoom(page, 'storyrelay', storyRelayScreenFixture(screen));
       await expect(page.getByTestId(ready)).toBeVisible();
@@ -194,148 +194,176 @@ test.describe('Visual — relay stages', () => {
  * the label), the link fold at a card's foot (a chevron after the label), the header folds of cards and their exclusive groups.
  */
 test.describe('Visual — folds at their call sites', () => {
-  test('decrypto clue check, folded, pressed and opened', async ({ app }) => {
-    const { page } = app;
-    await enterFixtureRoom(page, 'decrypto', decryptoRoundResultFixture());
-    const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
-    await expect(summary).toContainText('看每条线索对错');
-    await expectPage(page, 'decrypto-clue-check-folded', { avatars: true });
-    await summary.hover();
-    await page.mouse.down();
-    await expectPage(page, 'decrypto-clue-check-pressed', { avatars: true });
-    await page.mouse.up();
-    await expect.poll(() => isFoldOpen(summary)).toBe(true);
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'decrypto-clue-check-opened', { avatars: true });
-  });
-
-  test('story relay previous passage, opened and folded with its tail', async ({ app }) => {
-    const { page } = app;
-    await enterFixtureRoom(page, 'storyrelay', storyRelaySecondStepFixture());
-    const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
-    await expect(summary).toContainText('上一段');
-    await expect.poll(() => isFoldOpen(summary)).toBe(true);
-    await expectPage(page, 'storyrelay-previous-opened', { avatars: true });
-    await summary.click();
-    await expect.poll(() => isFoldOpen(summary)).toBe(false);
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'storyrelay-previous-folded', { avatars: true });
-  });
-
-  test('avalon stats in the player profile, folded and opened', async ({ app }) => {
-    const { page } = app;
-    // Fixed stats in place of the signed-in user's real (empty) record.
-    await page.route(/\/api\/games\/avalon\/users\/[^/]+\/stats$/, (route) =>
-      route.fulfill({
-        json: {
-          gameType: 'avalon',
-          gamesPlayed: 12,
-          roles: [
-            { role: 'merlin', gamesPlayed: 3, wins: 2 },
-            { role: 'loyalServant', gamesPlayed: 5, wins: 3 },
-            { role: 'assassin', gamesPlayed: 4, wins: 1 },
-          ],
-        },
-      }),
-    );
-    // A seat opens its player's profile only in the lobby: take a seat in a real lobby, open it.
-    await new HomePage(page).clickCreateRoom('avalon');
-    await page.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
-    const room = new RoomPage(page);
-    await room.waitForReady('created');
-    await room.seatAt(0);
-    await room.getSeatTile(0).click();
-    const card = page.getByTestId(TESTIDS.playerProfileCard);
-    await expect(card).toBeVisible();
-    const summary = card.getByTestId(TESTIDS.disclosureSummary);
-    await expect(summary).toContainText('各身份胜率');
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'avalon-stats-folded', { avatars: true });
-    // The history entry, a text link at the stats heading's end, held down.
-    await expectPagePressed(
-      page,
-      'avalon-stats-history-pressed',
-      `[data-press][data-testid="${TESTIDS.playerProfileHistoryButton}"]`,
-      { avatars: true },
-    );
-    await page.mouse.move(0, 0);
-    await summary.click();
-    await expect.poll(() => isFoldOpen(summary)).toBe(true);
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'avalon-stats-opened', { avatars: true });
-  });
-
-  test('avalon record, a rejected proposal folded and opened', async ({ app }) => {
-    const { page } = app;
-    const room = await enterFixtureRoom(page, 'avalon', avalonRejectedProposalFixture());
-    await room.clickRoomAction(TESTIDS.avalonHistoryButton);
-    await expect(page.getByTestId(TESTIDS.avalonHistoryOverlay)).toBeVisible();
-    const head = page.getByTestId(TESTIDS.avalonHistoryProposalToggle(2, 1));
-    await expect(head).toBeVisible();
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'avalon-record-rejected-folded', { avatars: true });
-    await head.click();
-    await expect.poll(() => isFoldOpen(head)).toBe(true);
-    // The record is a partly open sheet: bring the opened fold (its details element) into its body.
-    await head.evaluate((summary) => {
-      const fold = summary.parentElement;
-      if (fold === null) throw new Error('[FAIL-FAST] The proposal fold has no details element');
-      fold.scrollIntoView({ block: 'nearest' });
-    });
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'avalon-record-rejected-opened', { avatars: true });
-  });
-
-  test('werewolf board picker, one card open at a time', async ({ app }) => {
-    const { page } = app;
-    await startRoomCreation(page, 'werewolf');
-    const boardPicker = new BoardPickerPage(page);
-    await boardPicker.waitForReady();
-    const first = page.getByTestId(TESTIDS.boardCardHeader('预女猎白'));
-    const second = page.getByTestId(TESTIDS.boardCardHeader('狼王守卫'));
-    await first.click();
-    await expect.poll(() => isFoldOpen(first)).toBe(true);
-    await second.click();
-    await expect.poll(() => isFoldOpen(second)).toBe(true);
-    // The list keeps one card open: opening the second closed the first.
-    await expect.poll(() => isFoldOpen(first)).toBe(false);
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'werewolf-board-picker-card-open');
-  });
-
-  test('werewolf board picker, every category, the open card kept', async ({ app }) => {
-    const { page } = app;
-    await startRoomCreation(page, 'werewolf');
-    const boardPicker = new BoardPickerPage(page);
-    await boardPicker.waitForReady();
-    const classicCard = page.getByTestId(TESTIDS.boardCardHeader('预女猎白'));
-    await classicCard.click();
-    await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
-    // Folded cards name the key roles on one row with 「+N」 for the rest (boards of six special
-    // roles or more sit under 特色 and 第三方).
-    for (const category of ['advanced', 'special', 'thirdParty']) {
-      await page.getByTestId(TESTIDS.boardPickerCategoryTab(category)).click();
+  test(
+    'decrypto clue check, folded, pressed and opened',
+    { tag: '@owner:decrypto' },
+    async ({ app }) => {
+      const { page } = app;
+      await enterFixtureRoom(page, 'decrypto', decryptoRoundResultFixture());
+      const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
+      await expect(summary).toContainText('看每条线索对错');
+      await expectPage(page, 'decrypto-clue-check-folded', { avatars: true });
+      await summary.hover();
+      await page.mouse.down();
+      await expectPage(page, 'decrypto-clue-check-pressed', { avatars: true });
+      await page.mouse.up();
+      await expect.poll(() => isFoldOpen(summary)).toBe(true);
       await page.mouse.move(0, 0);
-      await expectPage(page, `werewolf-board-picker-${category}`);
-    }
-    // The open card outlives the tab switch that unmounted it.
-    await page.getByTestId(TESTIDS.boardPickerCategoryTab('classic')).click();
-    await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
-  });
+      await expectPage(page, 'decrypto-clue-check-opened', { avatars: true });
+    },
+  );
 
-  test('werewolf board suggestions, the first open, then the second', async ({ app }) => {
-    const { page } = app;
-    await enterWerewolfFixtureRoom(page, werewolfNominationFixture());
-    await new RoomPage(page).clickRoomAction(TESTIDS.boardNominationListButton);
-    const first = page.getByTestId(TESTIDS.boardNominationCardHeader('u1'));
-    const second = page.getByTestId(TESTIDS.boardNominationCardHeader('u2'));
-    await expect.poll(() => isFoldOpen(first)).toBe(true);
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'werewolf-board-suggestions', { avatars: true });
-    await second.click();
-    await expect.poll(() => isFoldOpen(second)).toBe(true);
-    await expect.poll(() => isFoldOpen(first)).toBe(false);
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'werewolf-board-suggestions-second', { avatars: true });
-  });
+  test(
+    'story relay previous passage, opened and folded with its tail',
+    { tag: '@owner:storyrelay' },
+    async ({ app }) => {
+      const { page } = app;
+      await enterFixtureRoom(page, 'storyrelay', storyRelaySecondStepFixture());
+      const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
+      await expect(summary).toContainText('上一段');
+      await expect.poll(() => isFoldOpen(summary)).toBe(true);
+      await expectPage(page, 'storyrelay-previous-opened', { avatars: true });
+      await summary.click();
+      await expect.poll(() => isFoldOpen(summary)).toBe(false);
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'storyrelay-previous-folded', { avatars: true });
+    },
+  );
+
+  test(
+    'avalon stats in the player profile, folded and opened',
+    { tag: '@owner:avalon' },
+    async ({ app }) => {
+      const { page } = app;
+      // Fixed stats in place of the signed-in user's real (empty) record.
+      await page.route(/\/api\/games\/avalon\/users\/[^/]+\/stats$/, (route) =>
+        route.fulfill({
+          json: {
+            gameType: 'avalon',
+            gamesPlayed: 12,
+            roles: [
+              { role: 'merlin', gamesPlayed: 3, wins: 2 },
+              { role: 'loyalServant', gamesPlayed: 5, wins: 3 },
+              { role: 'assassin', gamesPlayed: 4, wins: 1 },
+            ],
+          },
+        }),
+      );
+      // A seat opens its player's profile only in the lobby: take a seat in a real lobby, open it.
+      await new HomePage(page).clickCreateRoom('avalon');
+      await page.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
+      const room = new RoomPage(page);
+      await room.waitForReady('created');
+      await room.seatAt(0);
+      await room.getSeatTile(0).click();
+      const card = page.getByTestId(TESTIDS.playerProfileCard);
+      await expect(card).toBeVisible();
+      const summary = card.getByTestId(TESTIDS.disclosureSummary);
+      await expect(summary).toContainText('各身份胜率');
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'avalon-stats-folded', { avatars: true });
+      // The history entry, a text link at the stats heading's end, held down.
+      await expectPagePressed(
+        page,
+        'avalon-stats-history-pressed',
+        `[data-press][data-testid="${TESTIDS.playerProfileHistoryButton}"]`,
+        { avatars: true },
+      );
+      await page.mouse.move(0, 0);
+      await summary.click();
+      await expect.poll(() => isFoldOpen(summary)).toBe(true);
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'avalon-stats-opened', { avatars: true });
+    },
+  );
+
+  test(
+    'avalon record, a rejected proposal folded and opened',
+    { tag: '@owner:avalon' },
+    async ({ app }) => {
+      const { page } = app;
+      const room = await enterFixtureRoom(page, 'avalon', avalonRejectedProposalFixture());
+      await room.clickRoomAction(TESTIDS.avalonHistoryButton);
+      await expect(page.getByTestId(TESTIDS.avalonHistoryOverlay)).toBeVisible();
+      const head = page.getByTestId(TESTIDS.avalonHistoryProposalToggle(2, 1));
+      await expect(head).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'avalon-record-rejected-folded', { avatars: true });
+      await head.click();
+      await expect.poll(() => isFoldOpen(head)).toBe(true);
+      // The record is a partly open sheet: bring the opened fold (its details element) into its body.
+      await head.evaluate((summary) => {
+        const fold = summary.parentElement;
+        if (fold === null) throw new Error('[FAIL-FAST] The proposal fold has no details element');
+        fold.scrollIntoView({ block: 'nearest' });
+      });
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'avalon-record-rejected-opened', { avatars: true });
+    },
+  );
+
+  test(
+    'werewolf board picker, one card open at a time',
+    { tag: '@owner:werewolf' },
+    async ({ app }) => {
+      const { page } = app;
+      await startRoomCreation(page, 'werewolf');
+      const boardPicker = new BoardPickerPage(page);
+      await boardPicker.waitForReady();
+      const first = page.getByTestId(TESTIDS.boardCardHeader('预女猎白'));
+      const second = page.getByTestId(TESTIDS.boardCardHeader('狼王守卫'));
+      await first.click();
+      await expect.poll(() => isFoldOpen(first)).toBe(true);
+      await second.click();
+      await expect.poll(() => isFoldOpen(second)).toBe(true);
+      // The list keeps one card open: opening the second closed the first.
+      await expect.poll(() => isFoldOpen(first)).toBe(false);
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'werewolf-board-picker-card-open');
+    },
+  );
+
+  test(
+    'werewolf board picker, every category, the open card kept',
+    { tag: '@owner:werewolf' },
+    async ({ app }) => {
+      const { page } = app;
+      await startRoomCreation(page, 'werewolf');
+      const boardPicker = new BoardPickerPage(page);
+      await boardPicker.waitForReady();
+      const classicCard = page.getByTestId(TESTIDS.boardCardHeader('预女猎白'));
+      await classicCard.click();
+      await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
+      // Folded cards name the key roles on one row with 「+N」 for the rest (boards of six special
+      // roles or more sit under 特色 and 第三方).
+      for (const category of ['advanced', 'special', 'thirdParty']) {
+        await page.getByTestId(TESTIDS.boardPickerCategoryTab(category)).click();
+        await page.mouse.move(0, 0);
+        await expectPage(page, `werewolf-board-picker-${category}`);
+      }
+      // The open card outlives the tab switch that unmounted it.
+      await page.getByTestId(TESTIDS.boardPickerCategoryTab('classic')).click();
+      await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
+    },
+  );
+
+  test(
+    'werewolf board suggestions, the first open, then the second',
+    { tag: '@owner:werewolf' },
+    async ({ app }) => {
+      const { page } = app;
+      await enterWerewolfFixtureRoom(page, werewolfNominationFixture());
+      await new RoomPage(page).clickRoomAction(TESTIDS.boardNominationListButton);
+      const first = page.getByTestId(TESTIDS.boardNominationCardHeader('u1'));
+      const second = page.getByTestId(TESTIDS.boardNominationCardHeader('u2'));
+      await expect.poll(() => isFoldOpen(first)).toBe(true);
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'werewolf-board-suggestions', { avatars: true });
+      await second.click();
+      await expect.poll(() => isFoldOpen(second)).toBe(true);
+      await expect.poll(() => isFoldOpen(first)).toBe(false);
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'werewolf-board-suggestions-second', { avatars: true });
+    },
+  );
 });

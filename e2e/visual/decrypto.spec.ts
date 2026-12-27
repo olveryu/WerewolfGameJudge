@@ -148,7 +148,7 @@ async function enterDecryptoDecode(
  * A board with lists is a scroll-driven fade (`blockScroller`), so those captures allow
  * scroll-driven animations.
  */
-test.describe('Visual — decrypto stage', () => {
+test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   test('round 8 fields and history stay above the pinned action on resize', async ({ app }) => {
     const { page } = app;
     await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'typical' }));
@@ -418,42 +418,46 @@ async function takeOverDecryptoBot(page: Page, seat: number): Promise<void> {
  * The Decrypto stage under WebKit (the iPhone WeChat web view's engine), which draws the board's
  * sticky heads, its scroll-driven fade and the keys' fill itself.
  */
-test.describe('Visual — decrypto stage, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
-  test('decrypto encrypt, round 8, WebKit', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
-    await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
-    await expectPage(app.page, 'decrypto-webkit-iphone-encrypt-round-8', {
-      avatars: true,
-      scrollDriven: true,
+test.describe(
+  'Visual — decrypto stage, WebKit iPhone',
+  { tag: ['@webkit-iphone', '@owner:decrypto'] },
+  () => {
+    test('decrypto encrypt, round 8, WebKit', async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
+      await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
+      await expectPage(app.page, 'decrypto-webkit-iphone-encrypt-round-8', {
+        avatars: true,
+        scrollDriven: true,
+      });
     });
-  });
 
-  test('decrypto decode, round 8, WebKit', async ({ app }) => {
-    const { page } = app;
-    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
-    await expectBoardIsTheScroller(page, 'blue', { scrolls: true });
-    await expectBoardKeysFillAndPin(page);
-    await expectPage(page, 'decrypto-webkit-iphone-decode-round-8', {
-      avatars: true,
-      scrollDriven: true,
+    test('decrypto decode, round 8, WebKit', async ({ app }) => {
+      const { page } = app;
+      await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+      await expectBoardIsTheScroller(page, 'blue', { scrolls: true });
+      await expectBoardKeysFillAndPin(page);
+      await expectPage(page, 'decrypto-webkit-iphone-decode-round-8', {
+        avatars: true,
+        scrollDriven: true,
+      });
     });
-  });
 
-  test('decrypto tiebreak, round 8, WebKit', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound8' }));
-    await expectBoardIsTheScroller(app.page, 'purple', { scrolls: true });
-    await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-8', {
-      avatars: true,
-      scrollDriven: true,
+    test('decrypto tiebreak, round 8, WebKit', async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound8' }));
+      await expectBoardIsTheScroller(app.page, 'purple', { scrolls: true });
+      await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-8', {
+        avatars: true,
+        scrollDriven: true,
+      });
     });
-  });
 
-  test('decrypto tiebreak, round 2, WebKit', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound2' }));
-    await expectBoardIsTheScroller(app.page, 'purple', { scrolls: false });
-    await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-2', {
-      avatars: true,
-      scrollDriven: true,
+    test('decrypto tiebreak, round 2, WebKit', async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound2' }));
+      await expectBoardIsTheScroller(app.page, 'purple', { scrolls: false });
+      await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-2', {
+        avatars: true,
+        scrollDriven: true,
+      });
     });
-  });
-});
+  },
+);
