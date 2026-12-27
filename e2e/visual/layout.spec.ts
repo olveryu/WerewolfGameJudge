@@ -1,5 +1,3 @@
-import { writeFile } from 'node:fs/promises';
-
 import { type Locator, type Page } from '@playwright/test';
 
 import { TemplateCategory } from '../../packages/game-engine/src/games/werewolf/public';
@@ -674,78 +672,59 @@ test.describe('Visual — DrawGuess answering, portrait tablet', { tag: '@viewpo
   }
 });
 
-async function recordCategoryIntersection(tab: Locator) {
-  const geometry = await tab.evaluate(async (node) => {
-    const entry = await new Promise<IntersectionObserverEntry>((resolve) => {
-      const observer = new IntersectionObserver(([sample]) => {
-        if (!sample) return;
-        observer.disconnect();
-        resolve(sample);
-      });
-      observer.observe(node);
-    });
-    const boxes = [];
-    for (let el: Element | null = node; el; el = el.parentElement) {
-      const { overflowX, overflowY, transform, clipPath, contain } = getComputedStyle(el);
-      boxes.push({
-        classes: [...el.classList],
-        rect: el.getBoundingClientRect(),
-        overflowX,
-        overflowY,
-        transform,
-        clipPath,
-        contain,
-        scroll: [el.scrollLeft, el.scrollTop, el.scrollWidth, el.scrollHeight],
-        client: [el.clientLeft, el.clientTop, el.clientWidth, el.clientHeight],
-      });
-    }
-    const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
-    const x = left + width / 2;
-    const y = top + height / 2;
-    const inset = 1 / devicePixelRatio;
-    const hits = (a: number, b: number) => node.contains(document.elementFromPoint(a, b));
-    const label = getComputedStyle(node.querySelector('.board-picker-index') ?? node);
-    return JSON.stringify({
-      dpr: devicePixelRatio,
-      font: [label.fontFamily, label.fontSize, label.fontWeight, document.fonts.status],
-      bounds: entry.boundingClientRect,
-      intersection: entry.intersectionRect,
-      root: entry.rootBounds,
-      ratio: entry.intersectionRatio,
-      hits: {
-        left: hits(left + inset, y),
-        right: hits(right - inset, y),
-        top: hits(x, top + inset),
-        bottom: hits(x, bottom - inset),
-        center: hits(x, y),
-      },
-      boxes,
-    });
-  });
-  await writeFile(test.info().outputPath('category-intersection.json'), geometry);
+// WebKit can report an intersection 1/64 CSS px narrower than an unclipped button.
+function measureCategory(node: Element) {
+  const problems: string[] = [];
+  const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+  const viewport = document.documentElement;
+  if (left < 0 || right > viewport.clientWidth || top < 0 || bottom > viewport.clientHeight)
+    problems.push('outside viewport');
+  for (
+    let parent = node.parentElement;
+    parent && parent !== viewport;
+    parent = parent.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(parent);
+    if (overflowX === 'visible' && overflowY === 'visible') continue;
+    const rect = parent.getBoundingClientRect();
+    const startX = rect.left + parent.clientLeft;
+    const startY = rect.top + parent.clientTop;
+    const endX = startX + parent.clientWidth;
+    const endY = startY + parent.clientHeight;
+    const owner = parent.className || parent.tagName;
+    if (overflowX !== 'visible' && (left < startX || right > endX))
+      problems.push(`${owner}: clipped horizontally by [${startX}, ${endX}]`);
+    if (overflowY !== 'visible' && (top < startY || bottom > endY))
+      problems.push(`${owner}: clipped vertically by [${startY}, ${endY}]`);
+  }
+  const x = left + width / 2;
+  const y = top + height / 2;
+  const inset = 1 / devicePixelRatio;
+  for (const [point, a, b] of [
+    ['left', left + inset, y],
+    ['right', right - inset, y],
+    ['top', x, top + inset],
+    ['bottom', x, bottom - inset],
+    ['center', x, y],
+  ] as const) {
+    if (!node.contains(document.elementFromPoint(a, b))) problems.push(`blocked at ${point}`);
+  }
+  return { left, right, top, bottom, problems };
 }
 
 async function expectReachableCategories(page: Page) {
-  for (const category of Object.values(TemplateCategory)) {
-    const tab = page.getByTestId(TESTIDS.boardPickerCategoryTab(category));
-    await expect(tab).toBeVisible();
-    await tab.tap({ trial: true });
-    try {
-      await expect(tab).toBeInViewport({ ratio: 1 });
-    } catch (error) {
-      try {
-        await recordCategoryIntersection(tab);
-      } catch (diagnosticError) {
-        throw new AggregateError(
-          [error, diagnosticError],
-          'Category assertion and geometry capture failed',
-          { cause: diagnosticError },
-        );
-      }
-      throw error;
-    }
+  const tabs = Object.values(TemplateCategory).map((category) =>
+    page.getByTestId(TESTIDS.boardPickerCategoryTab(category)),
+  );
+  for (const tab of tabs) await expect(tab).toBeVisible();
+  await settleFiniteAnimations(page);
+  // Trial taps may scroll the sheet. Check every initial position before the first tap.
+  for (const tab of tabs) {
+    const bounds = await stableGeometry(page, () => tab.evaluate(measureCategory));
+    expect(bounds.problems, `${tab}: ${JSON.stringify(bounds)}`).toEqual([]);
     expect(await tab.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   }
+  for (const tab of tabs) await tab.tap({ trial: true });
 }
 
 test.describe('Visual — board picker at 360px, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
