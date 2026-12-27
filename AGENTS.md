@@ -18,12 +18,12 @@ This is a multi-game judge for in-person play. The same web client runs in brows
 
 Choose the primary workflow by task. Diagnose defects with `debug-issue` before fixing. Apply specialist guidance only to the relevant step; it never expands scope or grants approval.
 
-- New playable game → `new-game`. Werewolf character → `new-role`. Preset of existing roles → `new-board`. Read-only role or board audit → `review-werewolf-addition`.
-- Playwright spec → `new-e2e-spec`. Production lookup → `query-prod-data` (read-only).
+- Start a playable game or resume its unfinished integration → `new-game`. For routine maintenance, follow the affected area and task instead. Werewolf character → `new-role`. Preset of existing roles → `new-board`. Read-only role or board audit → `review-werewolf-addition`.
+- Playwright functional journey → `new-e2e-spec`. Screenshot-only work → [screenshot gate](e2e/AGENTS.md#screenshot-gate), not functional spec registration. Production lookup → `query-prod-data` (read-only).
 - Staged engineering or architecture audit → [engineering-audit](.agents/skills/engineering-audit/SKILL.md). Resume from the project ledger, not a chat summary.
 - Checks, commit or push → `quality-commit`, only through the requested step. Minor release PR → `minor-release`. For other bumps use [release procedure](docs/DEPLOYMENT.md#release-process). Drafting copy does not authorize a release.
 - Remote CI diagnosis or repair → [ci-recovery](.agents/skills/ci-recovery/SKILL.md).
-- Browser platform work → `modern-web-guidance`. Use [the docs index](docs/README.md) to locate the relevant design, not as a reading list.
+- Consult `modern-web-guidance` first for browser platform work. It supplies technical guidance, not the task workflow or product decisions. Use [the docs index](docs/README.md) to locate the relevant design, not as a reading list.
 - New UI, shared components, redesign or visual acceptance → [ui-design](.agents/skills/ui-design/SKILL.md). Scale the workflow to the change.
 
 For substantial independent workstreams in any domain, use [parallel-orchestration](.agents/skills/parallel-orchestration/SKILL.md) from this checkout, not a second personal copy. It coordinates work only: domain rules still control sequencing, evidence and approvals. Keep a single investigation together.

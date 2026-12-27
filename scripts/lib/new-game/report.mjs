@@ -1,6 +1,7 @@
 import {
   formatFeatureDeclarations,
   formatFeatureSummary,
+  previewPhases,
   resolveFeatureTestRequirements,
 } from './features.mjs';
 import { wordLibraryRowsSql } from './migration.mjs';
@@ -148,6 +149,16 @@ ${botsNote}夜晚自动启用夜晚阶段与音频编排，其他引导播报启
 | 测试文件 | 必需用例 |
 | --- | --- |
 ${requiredTestRows}
+
+### Playground 代表态与缺口
+
+- 复用 \`packages/web/preview/${gameId}Preview.tsx\` 的阶段和真人视角：${previewPhases(capabilities)
+    .map((phase) => `\`${phase}\``)
+    .join(
+      '、',
+    )}。房主 1 号，玩家 ${capabilities.botsAndTakeover ? '2 号（3、4 号为机器人）' : '2–4 号'}。${capabilities.identityViewing ? '只提供发牌后初始查看态，未覆盖逐座查看、全齐和复开。' : '无私有身份，不生成看牌检查点。'}
+- 共享旅程 \`e2e/specs/playground.spec.ts\` 仅检查目录默认入口。缺专用视觉映射时扩大到全部视觉规格与全目录，不代表真人旅程已覆盖。\`e2e/specs/${gameId}.spec.ts.tmpl\` 未启用；获批接通同名正式旅程后才可选测。
+- 未覆盖观众、异常分支和玩法专属交互。补齐后按 [工作台验收](docs/game-ui-mock-design.md) 记录证据；不自动添加金图。
 
 ### 生成文件
 

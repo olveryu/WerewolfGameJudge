@@ -120,6 +120,76 @@ test('maps isolated, shared and global changes to actual consumers', () => {
   expect(plan('packages/web/src/theme/tokens.css', 'e2e/visual/rooms.spec.ts').scope).toBe('full');
 });
 
+test('keeps runtime fixtures under test directories in the consumer plan', () => {
+  const inventory = globSync('e2e/{visual,specs}/*.spec.ts');
+  const harness = 'packages/web/src/games/werewolf/room/__tests__/harness';
+  const unit = 'packages/web/src/__tests__/gamePreview.test.tsx';
+  expect(visualImpact([unit], inventory).scope).toBe('skip');
+  for (const name of ['engineGame', 'engineNight', 'nightScenes']) {
+    const plan = visualImpact([unit, `${harness}/${name}.ts`], inventory);
+    expect(plan.groups).toContain('werewolf');
+    expect(plan.journeys).toContain('e2e/specs/playground.spec.ts');
+    expect(plan.specs).toContain('e2e/visual/rooms.spec.ts');
+  }
+  for (const file of [
+    'packages/game-engine/src/platform/engine/__tests__/engineDriver.ts',
+    'packages/web/src/__tests__/unknown.test.data.ts',
+    'packages/web/src/__tests__/gamePreview.test.tsx.json',
+  ]) {
+    expect(visualImpact([file], inventory)).toMatchObject({ scope: 'full', groups: ['*'] });
+  }
+});
+
+test('keeps unmapped games full and distinguishes disabled templates from runnable journeys', () => {
+  const journey = 'e2e/specs/demoproto.spec.ts';
+  const consumer = 'packages/game-engine/src/games/demoproto/engine.ts';
+  const inventory = ['e2e/visual/layout.spec.ts', 'e2e/specs/playground.spec.ts'];
+  expect(visualImpact([consumer], [...inventory, `${journey}.tmpl`])).toMatchObject({
+    scope: 'full',
+    groups: ['*'],
+    journeys: [inventory[1]],
+    uncoveredGames: ['demoproto'],
+  });
+  const enabled = visualImpact([consumer], [...inventory, journey]);
+  expect(enabled).toMatchObject({
+    scope: 'full',
+    groups: ['*'],
+    journeys: [journey, inventory[1]],
+  });
+  expect(enabled.uncoveredGames).toBeUndefined();
+});
+
+test('missing required journeys take precedence over retirement in either change order', () => {
+  const removed = 'e2e/specs/avalon.spec.ts';
+  const consumer = 'packages/web/src/games/avalon/room/avalonRoomAdapter.ts';
+  const inventory = globSync('e2e/{visual,specs}/*.spec.ts').filter((file) => file !== removed);
+  for (const changes of [[removed, consumer], [consumer, removed], [consumer]]) {
+    const plan = visualImpact(changes, inventory);
+    expect(plan.missingJourneys).toEqual([removed]);
+    expect(plan.journeys).not.toContain(removed);
+    expect(plan.retiredJourneys).toBeUndefined();
+  }
+  const retirement = visualImpact([removed], inventory);
+  expect(retirement.retiredJourneys).toEqual([removed]);
+  expect(retirement.missingJourneys).toBeUndefined();
+  expect(retirement.journeys).toEqual([]);
+});
+
+test('reports retired journeys separately from deleted visual references', () => {
+  const removed = 'e2e/specs/old.spec.ts';
+  const inventory = ['e2e/visual/layout.spec.ts', 'e2e/specs/playground.spec.ts'];
+  expect(visualImpact([removed], inventory)).toMatchObject({
+    retiredJourneys: [removed],
+    journeys: [],
+  });
+  expect(visualImpact([removed, 'e2e/visual/old.spec.ts'], inventory)).toMatchObject({
+    retiredJourneys: [removed],
+    scope: 'full',
+    specs: ['e2e/visual/layout.spec.ts'],
+    journeys: ['e2e/specs/playground.spec.ts'],
+  });
+});
+
 test('ordinary pushes keep engineering checks independent of browser and visual diagnostics', (t) => {
   const hook = readFileSync('.husky/pre-push', 'utf8');
   expect(hook).toContain('node scripts/preflight.mjs --hook');
@@ -347,6 +417,32 @@ test('ordinary web and release edits do not add the generator suite', () => {
 });
 
 describe('optional visual diagnostics', { timeout: 30_000 }, () => {
+  test('fails with the missing path before starting any runner, but permits retirement alone', (t) => {
+    const { cwd, env, write } = copyRepository(t);
+    const run = () =>
+      spawnSync(process.execPath, [gate, '--worktree'], { cwd, env, encoding: 'utf8' });
+    rmSync(resolve(cwd, 'e2e/specs/playground.spec.ts'));
+    expect(run().status).toBe(0);
+    write('packages/web/src/theme/tokens.css', 'changed');
+    const result = run();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Missing required journeys: e2e/specs/playground.spec.ts');
+    expect(globSync('test-results/*.json', { cwd })).toEqual([]);
+  });
+
+  test('does not count an unstaged deletion as a runnable visual spec', (t) => {
+    const { cwd, env } = copyRepository(t);
+    rmSync(resolve(cwd, 'e2e/visual/layout.spec.ts'));
+    const result = spawnSync(process.execPath, [gate, '--worktree'], {
+      cwd,
+      env,
+      encoding: 'utf8',
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('visual=full');
+    expect(result.stdout).not.toContain('layout.spec.ts');
+  });
+
   test('plans across commits without running comparisons or caching previous results', (t) => {
     const repo = repository(t);
     repo.commit('docs/design.md');

@@ -290,6 +290,14 @@ export function parseFeatureDeclarations(declarations) {
   return normalizeFeatureProfile(profile);
 }
 
+/** Representative engine phases shared by the generated coverage contract and report. */
+export function previewPhases(capabilities) {
+  const phases = ['lobby'];
+  if (capabilities.identityViewing) phases.push('viewing');
+  if (capabilities.nightPhase) phases.push('night');
+  return [...phases, 'playing', 'ended'];
+}
+
 export function deriveCapabilities(profile) {
   const features = normalizeFeatureProfile(profile);
   const capabilities = Object.fromEntries(ENGINE_CAPABILITY_KEYS.map((key) => [key, false]));

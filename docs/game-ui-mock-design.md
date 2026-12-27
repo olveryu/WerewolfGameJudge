@@ -8,6 +8,42 @@
 
 狼人杀首夜按 `NIGHT_STEP_ORDER` 复用真实引擎牌局，每步直达一个能行动的玩家，不代表每种技能分支。女巫选座、切换、取消和提交，以及故事接龙双人草稿、共享进度和重置通过真实工作台验收。
 
+### 本地证据配对
+
+`node scripts/visual-evidence.mjs PAIR.json` 只读校验一对声明，输出规范化 JSON，不启动浏览器、不核验文件真实性或授予审批。格式与[可运行样例](../scripts/visual-evidence.test.mjs)一致：`version: 1`、`purpose`、左右 `left` / `right` 各含 `state` 与 `source`。业务键采用合成 ID：提供者、分组、场景、配方及版本、检查点、参与者身份、本人和目标座位（从 0 起，不适用为 null）、浏览器项目、宽高与字号百分比；人数和进度由配方与检查点明确。不要使用显示文案、私有数据、文件名或提交号作业务键。
+
+- `proposal`：历史原件或实际采集对 `mock`；`regression`：`baseline` 对 `candidate`。这四类非实拍来源以 `kind` 和合成 `reference` 标识，历史原件为 `historical`。两侧业务键须一致。
+- 实际采集来源 `offline` 或 `live` 必须同类，含 `revision`（完整 Git SHA）、`inputDigest`（冻结源码及构建输入）、`environmentDigest`（相同渲染环境），摘要用小写 SHA-256。`progression` 在同版同输入下仅换检查点；`revision` 在不同版本或冻结输入间保持同一业务键。缺来源或不匹配即拒绝，不以模拟、旧金图或直链代替真实操作证据。
+
+### 本地合成回归索引
+
+在仓库根目录运行 `node scripts/visual-index.mjs INPUT.json NEW_DIRECTORY`，新目录须在仓库外。仅处理本地合成声明，不连接 CI、读取图片或渲染截图。`summary.md` 先列差异、新增和缺口，折叠匹配项；`index.json` 保留逐项结果和完整来源。两份合计超过 1 MiB 时拒绝生成，不截断。[合成输入与反例](../scripts/visual-index.test.mjs)使用严格 JSON：
+
+- `version: 1`、`purpose: "regression"`。`source` 分列运行号 `run`、PR 的 `base` 和 `head`、实际检出 `checkout`（可为合并结果）、`inputDigest` 和 `environmentDigest`。Git 对象为 40 位小写十六进制，摘要为小写 SHA-256。汇总 `attempt` 不是每片生产轮次。
+- 独立计划 `shards` 指定每个 `shard` 唯一获选的生产 `attempt` 和 `sourceDigest`（该片来源清单摘要），以及 `files` 内的 `name`、`baselineBlob`（该检出版本无金图时才为 null）、`state`（业务键缺失时为 null）。`receipts` 按片重申生产来源及 `source`，逐文件提供同名同键和 `candidateDigest`。允许显式选择同源早期片，不自动选择最新片。缺整片只能报未执行；重复、片内缺文件、错片、错键或来源冲突拒收。
+- `comparison.status` 为 `not-run`、`failed` 或 `complete`；后两者须绑定 `source` 和汇总 `attempt`。仅完整结果提供 `results`，逐文件确认名称、金图 blob、候选摘要与 `outcome`（`match`、`difference`、`new`）。匹配由比较器声明，不比较 Git blob ID 与文件摘要。无业务键仍可报告文件结果，不推断新增；缺比较结果时计数为 null。
+- `candidates`、`differences` 分别为 null（无附件）或含 `source`、汇总 `attempt`、包 `digest`、`expiresAt` 的声明；以 `observedAt` 判定是否到期（UTC 整秒 `YYYY-MM-DDTHH:mm:ssZ`，到期即不可用）。过期不改历史比较结果。声明一致不证明产物真实、可下载或已经批准；仅限合成资料，不能用旧金图代替修改前实拍。
+
+新游戏的接入报告从阶段覆盖契约派生代表态；生成的预览测试用真实引擎状态核对房主入口和可选真人座位。缺视觉映射时仍全选视觉规格及 Playground。游戏源码影响计划只把同名正式旅程加入执行，只有 `.spec.ts.tmpl` 时列入 `uncoveredGames`，不等于真人流程已通过，不自动增加金图。
+
+### 离线审查册
+
+运行 `node scripts/visual-review.mjs MANIFEST.json NEW.html`。输出必须是新文件。只在本地使用获准的合成证据，勿放入个人信息、凭据、生产数据或本机路径。输入为非空数组，每项：
+
+- `pair` 使用上面的配对声明；两份无版本的历史原件只能用 `archive`（两个不同的 `historical` 引用），不得标为 `revision`。同用途的左右业务键组合不能重复。
+- `title` 为条目名，`note` 可注明否决、缺口或适用范围，`crop` 可选摘要纵向区间 `[起始行, 结束行)`。仅指定裁区的条目计入裁外变化统计；未指定时可按“裁外未评估”筛选，不等于已评估且变化为零。两者均保留全图和实际变化行范围。
+- `left`、`right` 各含 `image`（清单同目录的普通 PNG 文件名，只用字母、数字、下划线或连字符加 `.png`，原件宽高与声明一致，每张最多 80 MiB、16,777,216 像素）。可选 `text` 为待对比的可见文字，`buttons` 为同一范围、同一顺序的非空 `{ name, disabled }` 按钮列表。缺一侧即未知，不从图片推断。见[合成输入测试](../scripts/visual-review.test.mjs)。
+
+生成器直接读取[审查册脚本](../scripts/lib/visual-review.js)，用同一份内容计算 CSP 哈希并内嵌到 HTML。单文件内嵌原图，无脚本也可看全册。按用途、游戏、视角、差异筛选，目录定位步骤，Tab 操作前后项或聚焦图像后用方向键滚动。双图共用缩放，原尺寸为每个图像像素对应一个 CSS 像素。像素比较只标解码 RGBA 变化行和摘要外变化，不是正式截图门禁；限定语义不代表完整可访问树或实际交互。
+
+### 首看检查点离线重放
+
+在仓库根目录执行 `node scripts/visual-replay.mjs LEFT RIGHT NEW_DIRECTORY [--pilot]`。两侧只用可信本地提交或 `WORKTREE`；会执行所选版本的构建代码。输出到仓库外的新目录，仅限本地合成资料，审阅后删除，勿上传。先用 `--pilot` 试阿瓦隆、秘密希特勒，再去掉该选项扩至狼人杀、瞎掰王、谁是卧底。无需另开服务。
+
+工具从目录派生房主和二号玩家两种视角，按座次重放 0、倒数一人、全员已看，秘密希特勒另含首人已看。两款词卡从大厅移出二号机器人、让合成访客入座后发牌；其他机器人由房主代控。查看集合、本人、阶段、固定时钟与开局权限须匹配；另查同人数交换首看者、重复确认、无座拒绝和玩家真实点按。图来自引擎夹具，不是点击或联网记录；观众、无座截图及其他阶段未覆盖。
+
+两侧独立冷构建、随机回环端口，复用本地依赖，要求清单及锁文件兼容。`WORKTREE` 绑定 Web、引擎、素材和根构建清单的 Git 变更与未跟踪输入，不读取本地忽略配置。输入漂移或能力缺失时报错，不交付部分册。`report.json` 记录来源与逐项摘要；相同版本同输入仅做一致性检查，不签发双版本凭证。不同来源另有 `pairs.json` 和 `review.html`。不缓存，不用于 CI 或基线审批。
+
 ### Mobile UI Quality Gate
 
 `e2e/specs/playground.spec.ts` 在临时目录独立构建。手机、平板、微信 WebView 优先。新增场景先覆盖默认、边界、长内容、等待、失败和权限差异中实际存在的分支。按风险分层，不做状态笛卡尔积。

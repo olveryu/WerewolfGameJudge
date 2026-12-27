@@ -2,76 +2,46 @@
 
 ## Seats and verification
 
-Seat and verification facts. The fixture gives one independent
-browser context per seat; the single-spec workflow verifies one
-spec. Nothing in the workflows, config, or lint setup enforces seat
-counts or commit contents as code.
-
-1. **Seats.** Every seat is
-   an independent browser context via `createPlayerContexts`.
-   Current split in the specs, verified at drafting time: the
-   Avalon main flow uses 10 independent contexts with zero automated
-   players, Undercover uses 6 real players, and werewolf night specs drive real contexts through
-   the night driver. Two existing exceptions prove the split is not
-   a blanket codebase fact: `drawguess.spec.ts` has a "fill bots to
-   reach a full room" step, and `avalon.spec.ts` has a bot-room
-   scenario for music settings.
-2. **One spec per verification.** The single-spec workflow takes
-   one spec (bare filename) and verifies it one at a time. No
-   workflow or config polices commit contents.
-3. **Single-spec verification is an operator procedure**, not
-   something the workflow does (see below).
+Follow [player setup](../../../../e2e/AGENTS.md#arrange-players-and-selectors).
+Use `createPlayerContexts` for each independent player. A scenario testing bot
+behavior is not a reason to replace human contexts in a multiplayer journey.
 
 ## Playwright config facts
 
-`playwright.config.ts`: `testDir: ./e2e/specs`, `fullyParallel:
-true`, per-test timeout 60,000 ms, `forbidOnly` on CI, retries 2 on
-CI only, workers 2 on CI, reporters `html` + failure bundle (CI
-passes its own reporter list and must re-name the bundle reporter),
-`trace: retain-on-failure`, `screenshot: only-on-failure`. Projects:
-`chromium` (ignores `fibking-responsive.spec`) and `small-mobile`
-(320×640, matches `home` / `config` / `fibking-responsive` specs). A new player screen also
-joins the `visual-viewports` screenshot matrix (`e2e/visual/viewports.spec.ts`, tag `@viewports`).
-Two web servers (API on :8787, web on :8081); base URL single
-source `E2E_BASE_URL`, default `http://localhost:8081`.
+Check the [functional projects](../../../../playwright.config.ts) and the
+spec's own viewport changes. A new player screen does not automatically need
+a screenshot. Apply [test admission](../../../../e2e/AGENTS.md#test-admission):
+reuse existing scenes and add a pixel reference only for a distinct visual
+risk. Justify special dimensions and per-PR frequency separately.
 
 ## Single-spec trigger and verification
 
-Workflow: `.github/workflows/e2e-single-spec.yml` — manual trigger
-with exactly one input, `spec` (bare filename). There is
-deliberately no branch input: the branch under test is the dispatch
-ref, because an input cannot change which workflow definition
-executes.
+Use PR CI by default. For diagnosis or explicit acceptance follow
+[single-spec verification](../../../../e2e/AGENTS.md#verify-one-functional-spec).
+Check the [workflow's dispatch logic](../../../../.github/workflows/e2e-single-spec.yml)
+before interpreting a run:
 
-```sh
-gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>
-```
+- For one functional journey, select the branch with `--ref`, pass the bare
+  filename as `spec` and leave `weekly` off.
+- A scheduled run or `weekly=true` selects the extended Playground sweep
+  instead, even if `spec` names another file. It cannot verify that other spec.
 
-The job calls the single reusable implementation
-(`e2e-run.yml`, `shard: single`, `build-web: true`), which validates
-the spec file exists under `e2e/specs/` (bare filename, no `/`)
-before installing anything. The `e2e` matrix in `ci-tests.yml` calls the
-same workflow with space-separated spec lists and `build-web: false`
-(it serves the `packages/web/dist` artifact from the `build-web`
-job) and lists every spec in `e2e/specs/` exactly once across its
-shards.
-
-Verify the run as operator procedure: read the run's `head_branch`
-and `head_sha` and its `conclusion` through the actions API, and
-compare them with the target branch and commit. Never judge success
-from a piped watch command's exit code — the exit code belongs to
-the last command in the pipe, not to the run.
+Match the workflow, selected job, branch and head SHA to the request.
+Only a completed run with `conclusion: success` passes, not a dispatch
+or a piped watch command's exit status.
 
 ## Interaction rules and their sanctioned exceptions
 
 From `e2e/helpers/README.md`, "Required Test Patterns":
 
 - `page.waitForTimeout()` in new specs is polling cadence (`POLL_INTERVAL_MS`) only, except duration holds where the held duration is itself the test condition (listed in `e2e/AGENTS.md`).
-- Never `force: true` to bypass actionability. No spec uses it
-  (`scripts/check-e2e.sh` reports any occurrence). To prove that a
-  blocked key does nothing, focus it and press Enter, as
-  `e2e/specs/drawguess.spec.ts` does for the blocked start key — a
-  plain click would wait forever for enablement.
+- Never force a click to bypass actionability. Focus the blocked key, press
+  Enter and assert the reason and unchanged state as in `e2e/specs/drawguess.spec.ts`.
+  The [inventory script](../scripts/check-e2e.sh) fails on the literal text
+  `force: true` in top-level `e2e/specs/*.spec.ts` files, even in comments.
+  It misses `force:true` and calls in helpers. Its separate search for
+  `NIGHT_STEP_ORDER_INTERNAL` in E2E TypeScript only prints matches.
+  Inspect the actual interaction and helpers even when the script succeeds.
 - A `.catch` or rejection handler that ignores its error is rejected
   by ESLint. Probe with `isVisible()` or a one-shot `evaluateAll`
   instead of catching a failed wait.
@@ -94,5 +64,5 @@ Never assert a fixed value from a non-deterministic source:
 Assert visible behaviour and relationships (present / absent,
 ordered, counted from the rendered state), never a literal random
 or time value. A failure that follows an intentional behaviour
-change is classified, not auto-repaired: update the affected spec
-to the new flow, verified with a single-spec run.
+change is classified, not auto-repaired. For an approved flow change,
+update the affected spec and follow the verification guidance above.
