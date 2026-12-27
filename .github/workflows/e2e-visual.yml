@@ -34,9 +34,6 @@ on:
       target:
         description: 'Target: game, page or visual group'
         type: string
-      compare-from:
-        description: 'Auto: verified full comparison run ID'
-        type: string
       update:
         description: 'Rewrite the baselines and upload them as an artifact'
         required: true
@@ -60,10 +57,6 @@ jobs:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: >-
-            ${{ github.event_name == 'workflow_dispatch' &&
-                startsWith(github.workflow_ref, format('{0}/.github/workflows/e2e-visual.yml@', github.repository)) &&
-                inputs.scope == 'Auto' && !inputs.update && '0' || '1' }}
       - uses: pnpm/action-setup@v5.0.0
       - uses: actions/setup-node@v6.5.0
         with:
@@ -74,7 +67,7 @@ jobs:
         env:
           MODE: ${{ inputs.scope }}
           TARGET: ${{ inputs.target }}
-          FROM: ${{ inputs.compare-from }}
+          GH_TOKEN: ${{ inputs.scope == 'Auto' && !inputs.update && github.token || '' }}
           UPDATE: ${{ inputs.update }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: node scripts/visual-ci.mjs build
@@ -164,9 +157,6 @@ jobs:
         env:
           VISUAL_SCOPE: ${{ needs.build-visual.outputs.scope }}
         run: node scripts/playwright-image.mjs --pass-env VISUAL_SCOPE -- test --config=e2e/visual-comparison/playwright.config.ts
-      - name: Verified full visual comparison
-        if: needs.build-visual.outputs.scope == 'full' && steps.compare.outcome == 'success'
-        run: echo 'Full comparison passed' >> "$GITHUB_STEP_SUMMARY"
       - name: Index comparison and build offline review
         if: ${{ !cancelled() && steps.publish.outcome == 'success' && !inputs.update }}
         env:

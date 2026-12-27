@@ -33,16 +33,15 @@ export function matrixFor({ scope, tests }) {
   return { include };
 }
 
-async function build() {
+function build() {
   const manual =
     env.GITHUB_EVENT_NAME === 'workflow_dispatch' &&
     env.GITHUB_WORKFLOW_REF?.startsWith(`${env.GITHUB_REPOSITORY}/${visualWorkflow}@`);
-  const plan = await planVisual({
+  const plan = planVisual({
     manual,
     update: env.UPDATE === 'true',
     mode: env.MODE || 'Full',
     target: env.TARGET,
-    from: env.FROM,
   });
   assert.equal(plan.checkout, env.GITHUB_SHA);
   const matrix = matrixFor(plan);
@@ -50,7 +49,7 @@ async function build() {
   output('scope', plan.scope);
   appendFileSync(
     env.GITHUB_STEP_SUMMARY,
-    `Visual: ${plan.scope} · ${plan.tests.length} tests · ${matrix.include.length} shards · impact from ${plan.base ?? '—'} · expected ${plan.checkout}${plan.fallback ? ' (unverified run; expanded to full)' : ''}\n`,
+    `Visual: ${plan.scope} · ${plan.tests.length} tests · ${matrix.include.length} shards · impact from ${plan.base ?? '—'} · expected ${plan.checkout}${plan.reason ? ` (${plan.reason}; expanded to Full)` : ''}\n`,
   );
   if (plan.scope === 'skip') return;
   const source = {
@@ -206,7 +205,7 @@ function merge() {
 if (import.meta.main) {
   switch (process.argv[2]) {
     case 'build':
-      await build();
+      build();
       break;
     case 'prepare':
       prepare();

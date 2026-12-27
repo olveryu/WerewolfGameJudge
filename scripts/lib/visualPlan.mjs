@@ -1,9 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { relative } from 'node:path';
+import { z } from 'zod';
 
 import { playwrightImageFor } from './playwrightImage.mjs';
-import { branchChanges, files, git } from './preflight.mjs';
+import { files, git } from './preflight.mjs';
 import { selectScenes, visualSelection } from './visualImpact.mjs';
 import { digest } from './visualSnapshot.mjs';
 
@@ -11,7 +12,7 @@ const require = createRequire(import.meta.url);
 export const visualWorkflow = '.github/workflows/e2e-visual.yml';
 export const repository = 'olveryu/WerewolfGameJudge';
 
-/** Same pinned renderer, dependencies, build inputs and gate implementation for incremental proof. */
+/** Bind the renderer, dependencies, build inputs and gate implementation to the checkout. */
 export function environmentDigest(ref) {
   return digest([
     playwrightImageFor(require('@playwright/test/package.json').version),
@@ -35,80 +36,101 @@ export function environmentDigest(ref) {
   ]);
 }
 
-/** Only accept a successful full comparison, never a partial, update or untrusted branch artifact. */
-export function verifiedAncestor(head, run, jobs, read = git, environment = environmentDigest) {
-  if (
-    run.repository?.full_name !== repository ||
-    run.head_repository?.full_name !== repository ||
-    run.event !== 'workflow_dispatch' ||
-    run.path !== visualWorkflow ||
-    run.conclusion !== 'success' ||
-    !/^[a-f0-9]{40}$/.test(run.head_sha) ||
-    run.head_sha === head ||
-    !jobs.some(
-      (job) =>
-        job.run_id === run.id &&
-        job.run_attempt === run.run_attempt &&
-        job.head_sha === run.head_sha &&
-        job.conclusion === 'success' &&
-        job.steps.some(
-          (step) =>
-            step.name === 'Verified full visual comparison' && step.conclusion === 'success',
-        ),
-    )
-  )
-    return null;
-  const base = run.head_sha;
-  if (read('merge-base', base, head).trim() !== base || environment(head) !== environment(base))
-    return null;
-  return base;
-}
+const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const commit = z.object({ sha });
+const filePath = z
+  .string()
+  .min(1)
+  .refine(
+    (path) =>
+      !path.includes('\0') &&
+      !path.split('/').some((segment) => !segment || segment === '.' || segment === '..'),
+  );
+const comparison = z.object({
+  base_commit: commit,
+  merge_base_commit: commit,
+  status: z.enum(['ahead', 'behind', 'identical', 'diverged']),
+  ahead_by: z.int().nonnegative(),
+  behind_by: z.int().nonnegative(),
+  total_commits: z.int().nonnegative(),
+  commits: z.array(commit),
+  files: z.array(
+    z.object({
+      status: z.enum(['added', 'removed', 'modified', 'renamed', 'copied', 'changed']),
+      filename: filePath,
+      previous_filename: filePath.optional(),
+    }),
+  ),
+});
 
-/** Use a GitHub run ID rather than treating an arbitrary Git revision as verified. */
-async function lookup(url) {
+/** GitHub caps changed files at 300, even when the commits are paginated. */
+export function compareChanges(checkout, ref = 'main', request = spawnSync) {
+  sha.parse(checkout);
+  if (ref !== 'main') sha.parse(ref);
+  const response = request('gh', ['api', `repos/${repository}/compare/${ref}...${checkout}`], {
+    encoding: 'utf8',
+    timeout: 30000,
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  let base = null;
+  const full = (reason) => ({ base, reason, changes: [] });
+  if (response.error) {
+    if (response.error.code === 'ETIMEDOUT') return full('Compare API timed out');
+    if (response.error.code === 'ENOBUFS') return full('Compare API response too large');
+    throw response.error;
+  }
+  if (response.status !== 0) return full('Compare API request failed');
+  let raw;
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-    if (response.ok) return await response.json();
-    process.stderr.write(`Visual history unavailable (${response.status}); using full coverage.\n`);
+    raw = JSON.parse(response.stdout);
   } catch (error) {
-    if (!(error instanceof TypeError) && error.name !== 'TimeoutError') throw error;
-    process.stderr.write(`Visual history unavailable (${error.message}); using full coverage.\n`);
+    if (!(error instanceof SyntaxError)) throw error;
+    return full('Compare API returned invalid JSON');
   }
-  return null;
-}
-
-async function incrementalBase(head, id) {
-  if (!/^[1-9]\d{0,15}$/.test(id)) throw new Error('Compare from expects a run ID');
-  const url = `https://api.github.com/repos/${repository}/actions/runs/${id}`;
-  const run = await lookup(url);
+  const resolved = sha.safeParse(raw?.base_commit?.sha);
+  if (!resolved.success || (ref !== 'main' && ref !== resolved.data))
+    return full('Unverified comparison base');
+  base = resolved.data;
+  if (Array.isArray(raw.files) && raw.files.length >= 300)
+    return full('Compare API reached the 300-file limit');
+  const parsed = comparison.safeParse(raw);
+  if (!parsed.success || raw.truncated === true) return full('Incomplete Compare API response');
+  const {
+    status,
+    ahead_by: ahead,
+    behind_by: behind,
+    total_commits,
+    commits,
+    files,
+    merge_base_commit: merge,
+  } = parsed.data;
+  const expected = ahead ? (behind ? 'diverged' : 'ahead') : behind ? 'behind' : 'identical';
   if (
-    !run ||
-    String(run.id) !== id ||
-    !Number.isSafeInteger(run.run_attempt) ||
-    !/^[a-f0-9]{40}$/.test(run.head_sha)
+    status !== expected ||
+    ahead !== total_commits ||
+    commits.length !== ahead ||
+    (ahead ? commits.at(-1).sha : merge.sha) !== checkout ||
+    (merge.sha === base) !== (behind === 0) ||
+    (merge.sha === checkout) !== (ahead === 0) ||
+    new Set(commits.map((entry) => entry.sha)).size !== ahead ||
+    (base === checkout) !== (status === 'identical') ||
+    Boolean(files.length) !== Boolean(ahead)
   )
-    return null;
-  if (spawnSync('git', ['merge-base', '--is-ancestor', run.head_sha, head]).status !== 0)
-    return null;
-  const [jobs, artifacts] = await Promise.all([
-    lookup(`${url}/attempts/${run.run_attempt}/jobs?per_page=100`),
-    lookup(`${url}/artifacts?per_page=100`),
-  ]);
-  if (!jobs || !artifacts) return null;
-  for (const name of [`visual-review-index-${run.run_attempt}`, 'visual-baselines']) {
-    const matching = artifacts.artifacts.filter((item) => item.name === name);
-    if (matching.length !== 1) return null;
-    const [item] = matching;
+    return full('Unverified comparison range or incomplete history');
+  const changes = new Set();
+  const destinations = new Set();
+  for (const file of files) {
+    if (destinations.has(file.filename)) return full('Duplicate comparison path');
+    destinations.add(file.filename);
     if (
-      item.expired !== false ||
-      !(Date.parse(item.expires_at) > Date.now()) ||
-      item.workflow_run?.id !== run.id ||
-      item.workflow_run.head_sha !== run.head_sha ||
-      !(Date.parse(item.created_at) >= Date.parse(run.run_started_at))
+      file.status === 'renamed' &&
+      (!file.previous_filename || file.previous_filename === file.filename)
     )
-      return null;
+      return full('Invalid previous rename path');
+    if (file.previous_filename) changes.add(file.previous_filename);
+    changes.add(file.filename);
   }
-  return verifiedAncestor(head, run, jobs.jobs);
+  return { base, reason: null, changes: [...changes].sort() };
 }
 
 /** Playwright's exact selector is a transport only; ownership comes exclusively from metadata. */
@@ -161,24 +183,32 @@ export function discoverTests() {
 }
 
 /** Scope inputs are accepted only by a direct manual preview. */
-export async function planVisual({ manual, update, mode = 'Full', target = '', from = '' }) {
+export function planVisual({ manual, update, mode = 'Full', target = '' }, replay) {
   const checkout = git('rev-parse', 'HEAD').trim();
   if (!manual || update) {
     mode = 'Full';
     target = '';
-    from = '';
   }
-  if (from && mode !== 'Auto') throw new Error('Compare from requires Auto');
-  const verified = from ? await incrementalBase(checkout, from) : null;
-  const fallback = Boolean(from && !verified);
-  const { changes, base } =
-    mode === 'Auto' && !fallback
-      ? branchChanges(false, verified ?? undefined)
-      : { changes: [], base: null };
+  let impact = { changes: [], base: null, reason: null };
+  if (mode === 'Auto') {
+    if (replay?.reason) {
+      // A failed comparison expanded to every test. Rebuild that full inventory without a moving ref.
+      impact = {
+        changes: [],
+        base: sha.nullable().parse(replay.base),
+        reason: z.string().min(1).parse(replay.reason),
+      };
+    } else {
+      impact = compareChanges(checkout, replay ? sha.parse(replay.base) : 'main');
+      if (replay && impact.reason)
+        throw new Error(`Cannot verify pinned comparison: ${impact.reason}`);
+    }
+  }
+  const { changes, base, reason } = impact;
   const inventory = files('ls-tree', '-rz', '--name-only', checkout, '--', 'e2e').filter((f) =>
     f.endsWith('.spec.ts'),
   );
-  const selection = visualSelection(fallback ? 'Full' : mode, target, changes, inventory);
+  const selection = visualSelection(reason ? 'Full' : mode, target, changes, inventory);
   const tests = selection.scope === 'skip' ? [] : selectScenes(selection, discoverTests());
-  return { checkout, mode, target, from, base, fallback, ...selection, tests };
+  return { checkout, mode, target, base, reason, ...selection, tests };
 }

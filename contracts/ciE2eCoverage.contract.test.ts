@@ -982,21 +982,25 @@ describe('CI Playwright shard coverage', () => {
     expect(() => mobileCoverage(entries, undefined, false)).toThrow('Missing mobile scene');
   });
 
-  it('fetches history only for direct manual Auto comparisons and keeps the event checkout', () => {
+  it('uses the shallow event checkout for every scope and exposes scope only on dispatch', () => {
     const producer = requireJob(visual.jobs, 'build-visual', 'e2e-visual.yml');
     const steps = z.array(z.record(z.string(), z.unknown())).parse(producer.steps);
     const checkout = steps.find((step) => String(step.uses).startsWith('actions/checkout@'));
-    const options = z.object({ 'fetch-depth': z.string() }).parse(checkout?.with);
-    expect(checkout?.with).not.toHaveProperty('ref');
-    expect(options['fetch-depth'].replace(/\s+/g, ' ')).toBe(
-      "${{ github.event_name == 'workflow_dispatch' && " +
-        "startsWith(github.workflow_ref, format('{0}/.github/workflows/e2e-visual.yml@', github.repository)) && " +
-        "inputs.scope == 'Auto' && !inputs.update && '0' || '1' }}",
-    );
+    expect(checkout?.with).toEqual({ 'persist-credentials': false });
+    const trigger = z.object({ inputs: z.record(z.string(), z.unknown()) });
+    const dispatch = trigger.parse(visual.on.workflow_dispatch);
+    expect(Object.keys(dispatch.inputs).sort()).toEqual(['scope', 'target', 'update']);
+    expect(dispatch.inputs.scope).toMatchObject({
+      options: ['Full', 'Auto', 'Target'],
+      default: 'Full',
+    });
+    expect(Object.keys(trigger.parse(visual.on.workflow_call).inputs)).toEqual(['update']);
     expect(steps.find((step) => step.id === 'plan')).toMatchObject({
       run: 'node scripts/visual-ci.mjs build',
       env: {
         MODE: '${{ inputs.scope }}',
+        TARGET: '${{ inputs.target }}',
+        GH_TOKEN: "${{ inputs.scope == 'Auto' && !inputs.update && github.token || '' }}",
         UPDATE: '${{ inputs.update }}',
         PR_HEAD: '${{ github.event.pull_request.head.sha }}',
       },

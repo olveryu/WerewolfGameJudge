@@ -134,7 +134,7 @@ export function applyApproved(root, writes, baselines) {
   rmSync(dir, { recursive: true });
 }
 
-async function accept(dir) {
+function accept(dir) {
   const { values } = parseArgs({
     options: {
       run: { type: 'string' },
@@ -170,8 +170,8 @@ async function accept(dir) {
   ]);
   const index = JSON.parse(bundle.read('visual-index.json'));
   const { data, comparison } = JSON.parse(bundle.read('proof.json'));
-  const { mode, target, from } = data.plan;
-  const plan = await planVisual({ manual: true, update: false, mode, target, from });
+  const { mode, target } = data.plan;
+  const plan = planVisual({ manual: true, update: false, mode, target }, data.plan);
   assert.deepEqual(plan, data.plan);
   assert.equal(data.producer, attempt);
   assert(data.parts.every((part) => part.attempt === attempt));
@@ -210,7 +210,7 @@ async function accept(dir) {
 if (import.meta.main) {
   const dir = mkdtempSync(join(tmpdir(), 'visual-accept-'));
   try {
-    await accept(dir);
+    accept(dir);
   } finally {
     rmSync(dir, { recursive: true });
   }

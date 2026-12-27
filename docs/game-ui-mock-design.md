@@ -172,7 +172,8 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 
 Playground 用于体验、交互与设计确认。获得远端运行授权后，在同仓预览分支手动运行 `E2E · Visual`。不因预览直接推送正式 PR 分支。PR、main、默认 Full 和 `update=true` 仍跑全部项目，只有更新模式不比较。使用原固定镜像、同一份跨域构建、零重试和原像素与几何门禁。局部验证不能替代正式 CI。
 
-- Auto 复用[影响映射](../scripts/lib/visualImpact.mjs)，默认从 main 合并基点计算。`compare-from` 填同仓已成功全量比较的手动 run ID，不填 SHA。只在祖先关系、环境和该次完整比较可核实时缩小；不可用则扩大。它只决定选测范围，比较对象始终为本次 checkout 的仓库金图。未选择的范围不算通过。
+- 所有模式默认浅检出。仅直接手动 Auto 通过 GitHub Compare API 查询 `main...当前检出 SHA`，不使用正式 PR 的文件列表。按返回的实际 main SHA 记录影响基准，删除和重命名的旧、新路径都交给[影响映射](../scripts/lib/visualImpact.mjs)。达到 300 个文件、结果不完整、无法核实或请求失败时，在运行摘要说明原因并扩大为 Full。Target、Full、正式 CI 和更新模式均不调用 Compare。
+- 导入 Auto 选测结果时，按记录的基准 SHA 与同一检出 SHA 重新核对，不跟随后续 main 变动；无法复核时拒绝导入。因请求失败等原因扩大为全量的运行按完整测试清单复核。影响基准只决定选测范围，比较对象始终为本次 checkout 的仓库金图。未选范围不算通过。
 - Target 填游戏 ID、页面（如 `collection`、`appearance`）、`room` 或视觉 spec 组（如 `layout`）。不用正则或测试标题。仅当文件内所有场景均有明确 `@owner:` 元数据才按游戏细分，否则整文件。未分类影响全量；无视觉影响明确跳过构建及渲染。
 - 查看 `visual-review-index-<attempt>` 的 `summary.md`、`visual-index.json` 和离线 `review.html`。匹配项仍完整列入索引和摘要，离线页只嵌入差异和新增图片；全匹配时只显示静态结果。未选不等于匹配或缺片。差异包在索引生成后单独发布，尚未登记不表示缺失。索引记录测试归属、项目、未选金图、版本、分片与摘要。断言参数与实际文件逐一对账；全量另查所有仓库金图。缺业务键不推断视角。渲染失败查失败片；比较异常不是像素差异。候选保留七日，实际有效期以 GitHub 为准。
 - 明确逐图批准后，在同一干净 checkout 执行 `pnpm run visual:accept --run 123456 --attempt 1 --reviewed --change changed.png --add new.png`。两个文件参数可分别重复或省略一类。仅支持同仓手动比较（全量或局部），不接受 PR 合并引用、混合重跑、过期包或本地自制来源。需要已登录的 `gh` 和 `unzip`。不自动删图、批准、暂存或提交。先复查差异再另行请求提交与发布授权。

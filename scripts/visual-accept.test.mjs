@@ -71,18 +71,17 @@ const remoteFixture = gitFixture(({ cwd, write, git }) => {
   git('commit', '-qm', 'synthetic checkout');
 });
 
-test('CLI imports a verified archive from a mocked GitHub run into a clean temporary repository', (t) => {
+test.for(['Target', 'Auto'])('imports %s after main advances', (mode, t) => {
   const { root, cwd, env, write, git } = remoteFixture(t);
   const head = git('rev-parse', 'HEAD');
   const actualRun = { ...run, head_sha: head };
   const names = ['a.png', 'b.png', 'new.png'];
   const plan = {
     checkout: head,
-    mode: 'Target',
-    target: 'stages',
-    from: '',
-    base: null,
-    fallback: false,
+    mode,
+    target: mode === 'Target' ? 'stages' : '',
+    base: mode === 'Auto' ? sha : null,
+    reason: null,
     scope: 'targeted',
     specs: ['e2e/visual/stages.spec.ts'],
     owners: [],
@@ -157,11 +156,26 @@ test('CLI imports a verified archive from a mocked GitHub run into a clean tempo
     'proof.json': JSON.stringify({ data, comparison }),
   });
   write('../run.json', JSON.stringify(actualRun));
+  write(
+    '../comparison.json',
+    JSON.stringify({
+      base_commit: { sha },
+      merge_base_commit: { sha },
+      status: 'ahead',
+      ahead_by: 1,
+      behind_by: 0,
+      total_commits: 1,
+      commits: [{ sha: head }],
+      files: [{ status: 'modified', filename: 'e2e/visual/stages.spec.ts' }],
+    }),
+  );
   write('../artifacts.json', JSON.stringify({ total_count: 2, artifacts: [candidates, review] }));
   write(
     '../gh',
     `#!/bin/sh
 case "$2" in
+ */compare/${sha}...${head}) echo pinned >> ../queries; cat ../comparison.json ;;
+ */compare/main...*) echo '{"base_commit":{"sha":"${'b'.repeat(40)}"}}' ;;
  */runs/2) cat ../run.json ;;
  */runs/2/artifacts\\?per_page=100) cat ../artifacts.json ;;
  */artifacts/1/zip) cat ../1.zip ;;
@@ -183,6 +197,7 @@ esac
     'new.png',
   ];
   execFileSync(process.execPath, args, { cwd, env });
+  if (mode === 'Auto') expect(readFileSync(join(root, 'queries'), 'utf8')).toBe('pinned\n');
   expect(git('status', '--porcelain')).toEqual(
     'M e2e/visual/__screenshots__/a.png\n?? e2e/visual/__screenshots__/new.png',
   );
