@@ -423,6 +423,13 @@ describe('offline game preview', () => {
     expect(status).not.toHaveTextContent('已查看');
   });
 
+  it('shows a single preparation status before undercover words are ready', async () => {
+    const status = await mountRoomPreview('undercover', 'preparing');
+    expect(status).toHaveTextContent('正在准备词语');
+    expect(screen.queryByText('准备词语')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '重新准备' })).not.toBeInTheDocument();
+  });
+
   it.each([
     ['fibking', '瞎掰王（4人）', '大聪明'],
     ['undercover', '谁是卧底（6人）', '卧底'],

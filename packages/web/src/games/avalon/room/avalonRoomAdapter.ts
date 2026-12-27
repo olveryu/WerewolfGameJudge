@@ -88,14 +88,7 @@ import { TESTIDS } from '@/testids';
 
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
 import { AVALON_PHASE_LABELS, currentAvalonRound } from './avalonStatusContext';
-import {
-  formatAvalonQuestLabel,
-  resolveAssassinInstruction,
-  resolveLadyInstruction,
-  resolveNominateInstruction,
-  resolveQuestInstruction,
-  resolveVoteInstruction,
-} from './policy/avalonInteractionPolicy';
+import { type AvalonTask, formatAvalonQuestLabel } from './policy/avalonInteractionPolicy';
 
 /** 「N 号 · 名字」座位称呼（与阶段组件原口径一致），名字读名册记录。 */
 function avalonSeatLabel(state: AvalonView, seat: number): string {
@@ -370,6 +363,7 @@ export function isAvalonRoleId(roleId: string): roleId is AvalonRoleId {
 }
 
 export interface AvalonBottomActionsInput {
+  readonly task: AvalonTask;
   readonly state: AvalonView;
   readonly isLobby: boolean;
   readonly viewer: RoomViewer;
@@ -517,9 +511,9 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       group: null,
     };
   }
-  const vm = getAvalonActingView(state, input.effectiveSeat);
+  const { task } = input;
   // 提前刺杀：刺客个人常驻动作（不属于房主管理），白天阶段与阶段主按钮并存。
-  if (vm.canEarlyStrike) {
+  if (task.view?.canEarlyStrike) {
     secondary.push({
       key: AVALON_EARLY_STRIKE_ACTION_KEY,
       drawing: 'sword',
@@ -531,14 +525,13 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       testID: TESTIDS.avalonEarlyStrike,
     });
   }
-  switch (phase) {
+  switch (task.phase) {
     case 'nominate': {
-      const instruction = resolveNominateInstruction(vm, vm.mySeat);
+      const { instruction, preselected } = task;
       // 两段式组队（引擎规则）：按钮阶段由服务端预选记录驱动——
       // 未预选时主按钮是「预选队伍」，预选回声到后翻成「最终队伍」；
       // 选人与确认都在 modal 里做（满员门在 modal 确认按钮上），
       // 底部按钮只负责打开 modal，不再按草稿满员设门。
-      const preselected = vm.preselectedSeats !== null && vm.preselectedSeats.length > 0;
       if (instruction.isLeader) {
         if (!preselected) {
           message = `请选择 ${instruction.requiredSize} 名队员`;
@@ -571,7 +564,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
     }
     case 'vote': {
-      const instruction = resolveVoteInstruction(vm);
+      const { instruction } = task;
       if (instruction.canVote) {
         primary.push({
           key: 'openVote',
@@ -599,7 +592,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       message = '结果展示后自动继续';
       break;
     case 'quest': {
-      const instruction = resolveQuestInstruction(vm);
+      const { instruction } = task;
       if (instruction.isTeamMember) {
         primary.push({
           key: 'openQuest',
@@ -616,7 +609,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
     }
     case 'lady': {
-      const instruction = resolveLadyInstruction(vm);
+      const { instruction } = task;
       switch (instruction.kind) {
         case 'holderPick':
           message = '请选择要查验的玩家。只能看到阵营：好人或坏人';
@@ -636,7 +629,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
     }
     case 'assassin': {
-      const instruction = resolveAssassinInstruction(vm);
+      const { instruction } = task;
       message =
         instruction.kind === 'assassinPick'
           ? '请选择要指认为梅林的玩家。指认正确坏人获胜，指认错误好人直接获胜'
@@ -657,7 +650,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
   }
   // 提前刺杀选人中：行动区由共享层换成选人（取消／就地确认），这里只换状态文字。
-  if (vm.canEarlyStrike && input.strikePickMode) {
+  if (task.view?.canEarlyStrike && input.strikePickMode) {
     message = '请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜';
   }
   return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
@@ -890,7 +883,9 @@ export function createAvalonHostManagement(
 }
 
 /** Assembles the Avalon RoomShellModel from the hook's projections. */
-export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): RoomShellModel {
+export function createAvalonRoomShellModel(
+  input: AvalonRoomShellModelInput & { readonly task: AvalonTask },
+): RoomShellModel {
   const { state } = input;
   const seatSource = createAvalonSeatDataSource({
     state,
@@ -918,6 +913,7 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       gameDetails: input.gameDetails,
     }),
     playerActions: createAvalonPlayerActions({
+      task: input.task,
       state,
       isLobby: input.isLobby,
       viewer: input.viewer,

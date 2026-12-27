@@ -6,7 +6,6 @@ import {
   type AvalonPublicCommand,
   type AvalonRoleId,
   type AvalonView,
-  type AvalonViewModel,
   getAvalonActingView,
   getAvalonOccupiedSeatCount,
   getAvalonUserSeat,
@@ -80,13 +79,7 @@ import {
 } from '../avalonRoomAdapter';
 import { getAvalonRoomCommandFailureMessage } from '../avalonRoomCommandFailureMessage';
 import type { AvalonTeamPickKind } from '../components/AvalonTeamPickModal';
-import {
-  resolveAssassinInstruction,
-  resolveLadyInstruction,
-  resolveNominateInstruction,
-  resolveQuestInstruction,
-  resolveVoteInstruction,
-} from '../policy/avalonInteractionPolicy';
+import { type AvalonTask, resolveAvalonTask } from '../policy/avalonInteractionPolicy';
 import {
   avalonAudioLog,
   resolveAvalonBgmLifecycle,
@@ -104,7 +97,7 @@ export interface AvalonRoomScreenState {
   readonly state: AvalonView;
   readonly shellModel: RoomShellModel;
   /** 当前视角的阶段视图模型；大厅阶段为 null（原在 Screen 内推导，P-2b 下沉）。 */
-  readonly viewModel: AvalonViewModel | null;
+  readonly task: AvalonTask;
   readonly roomCode: string;
   readonly userId: string;
   readonly mySeat: number | null;
@@ -161,14 +154,13 @@ export interface AvalonRoomScreenState {
 }
 
 function avalonDecision(
-  view: AvalonViewModel | null,
+  task: AvalonTask,
   decision: string,
   teamStep: AvalonTeamPickKind | null,
 ): TaskOffer | null {
-  if (view === null) return null;
-  switch (view.phase) {
+  switch (task.phase) {
     case 'nominate': {
-      if (!resolveNominateInstruction(view, view.mySeat).isLeader) return null;
+      if (!task.instruction.isLeader) return null;
       if (!teamStep) throw new Error('[FAIL-FAST] Leader missing team step');
       const preselect = teamStep === 'preselect';
       return {
@@ -181,7 +173,7 @@ function avalonDecision(
       };
     }
     case 'vote': {
-      const { canVote, myBallot } = resolveVoteInstruction(view);
+      const { canVote, myBallot } = task.instruction;
       return canVote
         ? {
             decision,
@@ -194,7 +186,7 @@ function avalonDecision(
         : null;
     }
     case 'quest': {
-      const { isTeamMember, myPlay } = resolveQuestInstruction(view);
+      const { isTeamMember, myPlay } = task.instruction;
       return isTeamMember
         ? {
             decision,
@@ -207,15 +199,15 @@ function avalonDecision(
         : null;
     }
     case 'lady': {
-      const instruction = resolveLadyInstruction(view);
+      const { instruction } = task;
       if (instruction.kind === 'holderPick')
         return { decision, action: 'lady', entry: 'seat', commands: ['avalon.lady.check'] };
-      return instruction.kind === 'result' && view.lady?.needsAcknowledge
+      return instruction.kind === 'result' && task.view.lady?.needsAcknowledge
         ? { decision, action: 'ack', entry: 'result', commands: ['avalon.lady.acknowledge'] }
         : null;
     }
     case 'assassin':
-      return resolveAssassinInstruction(view).kind === 'assassinPick'
+      return task.instruction.kind === 'assassinPick'
         ? { decision, action: 'accuse', entry: 'seat', commands: ['avalon.assassin.accuse'] }
         : null;
     default:
@@ -338,10 +330,11 @@ export function useAvalonRoomState(
     canShareRoom: createShareRoomCapability(isLobby || state.phase === 'viewing', share.open),
     canTakeOverBots: bots.capability,
   };
-  const viewModel = useMemo(
-    () => (isLobby ? null : getAvalonActingView(state, effectiveSeat)),
+  const task = useMemo(
+    () => resolveAvalonTask(isLobby ? null : getAvalonActingView(state, effectiveSeat)),
     [effectiveSeat, isLobby, state],
   );
+  const viewModel = task.view;
   const hasSettledRecord = !isLobby && hasAvalonSettledRecord(state);
   const history = useRoundRecordPanel({
     roomCode: room.roomCode,
@@ -383,7 +376,7 @@ export function useAvalonRoomState(
         )
       : [
           stepOffer(state.gameSequence, viewModel?.step, 'avalon.step.submit'),
-          avalonDecision(viewModel, actionId, teamStep),
+          avalonDecision(task, actionId, teamStep),
           viewModel?.canEarlyStrike
             ? {
                 decision: actionId,
@@ -409,7 +402,7 @@ export function useAvalonRoomState(
       ),
   });
   const seatPicking = useAvalonSeatPicking({
-    viewModel,
+    task,
     strikePickMode,
     setStrikePickMode,
     interactionTasks,
@@ -484,7 +477,8 @@ export function useAvalonRoomState(
       );
     });
   };
-  const shellModel: RoomShellModel = createAvalonRoomShellModel({
+  const shellModel = createAvalonRoomShellModel({
+    task,
     roomCode: room.roomCode,
     commands,
     viewer,
@@ -530,7 +524,7 @@ export function useAvalonRoomState(
     state,
     isReading,
     shellModel: { ...shellModel, interactionTasks },
-    viewModel,
+    task,
     nightZone: {
       interaction: nightInteraction.interaction,
       heading: nightInteraction.heading,

@@ -526,7 +526,7 @@ function expectedCell(
       if (isEncryptor)
         return {
           role: seated,
-          sentence: '按顺序给每个词写提示',
+          sentence: '按密码顺序，每个词写一条线索',
           sub: null,
           help: ['每条提示对应密码里一个号码的词。', '提示要让队友想到，又别让对方看出是哪个词。'],
           work: 'clues',

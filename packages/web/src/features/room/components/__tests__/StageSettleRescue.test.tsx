@@ -45,24 +45,38 @@ describe('StageSettleRescue', () => {
     expect(screen.queryByTestId(TESTIDS.stageSettleRescue)).toBeNull();
   });
 
-  it('shows only the waiting sentence at zero before the grace elapses', () => {
-    renderRescue({ isOverdue: false });
-    expect(screen.getByTestId(TESTIDS.stageSettleRescue).textContent).toBe('等待推进…');
-    expect(screen.queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
+  describe.each(['等待推进…', '等待进入下一阶段…'])('with %s', (waitingLabel) => {
+    it('keeps only the game sentence during the grace period', () => {
+      renderRescue({ waitingLabel, isOverdue: false });
+      expect(screen.getByTestId(TESTIDS.stageSettleRescue).textContent).toBe(waitingLabel);
+      expect(screen.queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
+    });
+
+    it('replaces the sentence and gives the host the retry once overdue', () => {
+      const { onRetry } = renderRescue({ waitingLabel });
+      expect(screen.getByTestId(TESTIDS.stageSettleRescue).textContent).toBe(
+        '尚未进入下一阶段重新推进',
+      );
+      fireEvent.click(screen.getByRole('button', { name: '重新推进' }));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaces the sentence with a single non-host instruction once overdue', () => {
+      renderRescue({ waitingLabel, isHost: false });
+      expect(screen.getByTestId(TESTIDS.stageSettleRescue).textContent).toBe(
+        '尚未进入下一阶段，等待房主处理',
+      );
+      expect(screen.queryByRole('button')).toBeNull();
+    });
   });
 
   it('leaves waiting feedback to the HUD without hiding an overdue retry', () => {
     renderRescue({ waitingLabel: null, isOverdue: false });
     expect(screen.queryByTestId(TESTIDS.stageSettleRescue)).toBeNull();
-    renderRescue({ waitingLabel: null });
+    const { onRetry } = renderRescue({ waitingLabel: null });
+    expect(screen.getByTestId(TESTIDS.stageSettleRescue).textContent).toBe('重新推进');
     expect(screen.getByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeEnabled();
-  });
-
-  it('gives the host the retry once overdue', () => {
-    const { onRetry } = renderRescue();
-    const retry = screen.getByTestId(TESTIDS.stageSettleRescueRetryButton);
-    expect(retry.textContent).toBe('重新推进');
-    fireEvent.click(retry);
+    fireEvent.click(screen.getByTestId(TESTIDS.stageSettleRescueRetryButton));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -92,8 +106,8 @@ describe('StageSettleRescue', () => {
   });
 
   it('shows non-hosts the waiting-for-host hint and no button once overdue', () => {
-    renderRescue({ isHost: false });
-    expect(screen.getByTestId(TESTIDS.stageSettleRescue).textContent).toBe('等待推进…等待房主处理');
+    renderRescue({ isHost: false, waitingLabel: null });
+    expect(screen.getByTestId(TESTIDS.stageSettleRescue).textContent).toBe('等待房主处理');
     expect(screen.queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
   });
 });

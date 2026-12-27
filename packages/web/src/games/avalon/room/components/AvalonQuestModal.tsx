@@ -7,7 +7,6 @@ import './AvalonStageModal.css';
 
 import {
   type AvalonPlay,
-  type AvalonViewModel,
   getAvalonFailsNeeded,
   isAvalonPlayerCount,
   isAvalonQuestRound,
@@ -27,7 +26,7 @@ import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
 import { questFailureText } from '../../questPlan';
-import { formatAvalonRoundLabel, resolveQuestInstruction } from '../policy/avalonInteractionPolicy';
+import { type AvalonTask, formatAvalonRoundLabel } from '../policy/avalonInteractionPolicy';
 import { AvalonStageTeam } from './AvalonStageTeam';
 
 const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
@@ -40,7 +39,7 @@ const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
  * 卡的外观读房间组里它自己的出牌命令，确认框的「确定」才发出命令（SubmitKey.ask）。
  */
 export function AvalonQuestModal({
-  viewModel,
+  task,
   seatSource,
   deadlineAt,
   isHost,
@@ -49,7 +48,7 @@ export function AvalonQuestModal({
   onClose,
 }: {
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
-  readonly viewModel: AvalonViewModel | null;
+  readonly task: Extract<AvalonTask, { phase: 'quest' }> | null;
   readonly seatSource: RoomSeatDataSource;
   readonly deadlineAt: number | null;
   readonly isHost: boolean;
@@ -59,19 +58,18 @@ export function AvalonQuestModal({
   readonly retryKey: SubmitKey;
   readonly onClose: () => void;
 }) {
-  const shown = useOverlayContent(viewModel);
+  const shown = useOverlayContent(task);
   const { remainingSeconds, isOverdue } = useStageDeadline({
     deadlineAt: shown.content === null ? null : deadlineAt,
     refreshIntervalMs: 100,
   });
   const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
-  const view = shown.content;
+  const { view, instruction } = shown.content;
   const round = view.questResults.length + 1;
   if (!isAvalonPlayerCount(view.playerCount) || !isAvalonQuestRound(round)) {
     throw new Error(`Invalid Avalon mission: ${view.playerCount} players, round ${round}`);
   }
-  const instruction = resolveQuestInstruction(view);
   const card = (play: AvalonPlay): SubmitKey => ({
     ...playKey(play),
     ask: (run) => confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: run }),

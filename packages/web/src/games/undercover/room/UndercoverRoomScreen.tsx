@@ -131,11 +131,13 @@ function UndercoverRoomContent(
           ? '待开局'
           : state.phase === 'viewing'
             ? '已发牌'
-            : state.phase === 'preparing' || state.phase === 'preparationFailed'
-              ? '准备词语'
-              : state.phase === 'ended'
-                ? '本局结束'
-                : '游戏进行中'
+            : state.phase === 'preparing'
+              ? null
+              : state.phase === 'preparationFailed'
+                ? '准备词语'
+                : state.phase === 'ended'
+                  ? '本局结束'
+                  : '游戏进行中'
       }
       round={
         state.phase === 'lobby'

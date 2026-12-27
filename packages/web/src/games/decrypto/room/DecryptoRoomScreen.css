@@ -357,6 +357,10 @@
   line-height: var(--line-title);
 }
 
+.decrypto-private-code + .decrypto-task-text .decrypto-task-sentence {
+  text-wrap: balance;
+}
+
 @container decrypto-task (block-size < 36rem) {
   .decrypto-stage-header .decrypto-task-head {
     min-height: auto;

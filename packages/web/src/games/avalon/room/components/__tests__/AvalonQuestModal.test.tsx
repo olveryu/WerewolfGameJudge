@@ -11,6 +11,7 @@ import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 
 import { AVALON_ACTION_KEYS } from '../../avalonActionKeys';
+import { resolveAvalonTask } from '../../policy/avalonInteractionPolicy';
 import { AvalonQuestModal } from '../AvalonQuestModal';
 
 vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
@@ -80,10 +81,12 @@ function renderModal(
     pendingActionKey === undefined
       ? IDLE_KEY_GROUP_FLIGHT
       : { inFlight: true, pendingKey: pendingActionKey };
+  const task = resolveAvalonTask(questViewModel(overrides));
+  if (task.phase !== 'quest') throw new Error('Expected a quest');
   const utils = render(
     <AvalonQuestModal
       seatSource={seatSource([0, 1, 2].map((seat) => seatViewModel(seat)))}
-      viewModel={questViewModel(overrides)}
+      task={task}
       deadlineAt={remainingSeconds === null ? null : Date.now() + 1000 * remainingSeconds}
       isHost={isHost}
       playKey={(play) =>

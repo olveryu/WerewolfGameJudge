@@ -11,6 +11,7 @@ import {
   type AvalonPublicCommand,
   type AvalonState,
   DEFAULT_AVALON_CONFIG,
+  getAvalonActingView,
   getAvalonNightParticipants,
   hasViewedNightStep,
   projectAvalonStateForUser,
@@ -32,10 +33,16 @@ import { alertStore, dismissAlert } from '@/utils/alert';
 
 import {
   type AvalonRoomShellModelInput,
-  createAvalonRoomShellModel,
+  createAvalonRoomShellModel as assembleShell,
   deriveAvalonBottomProgress,
 } from '../avalonRoomAdapter';
 import { useAvalonNightInteraction } from '../hooks/useAvalonNightInteraction';
+import { resolveAvalonTask } from '../policy/avalonInteractionPolicy';
+
+function createAvalonRoomShellModel(input: AvalonRoomShellModelInput) {
+  const view = input.isLobby ? null : getAvalonActingView(input.state, input.effectiveSeat);
+  return assembleShell({ ...input, task: resolveAvalonTask(view) });
+}
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
 

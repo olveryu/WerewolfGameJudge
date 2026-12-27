@@ -10,6 +10,7 @@ import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 
 import { AVALON_ACTION_KEYS } from '../../avalonActionKeys';
+import { resolveAvalonTask } from '../../policy/avalonInteractionPolicy';
 import { AvalonVoteModal } from '../AvalonVoteModal';
 
 function voteViewModel(overrides: Partial<AvalonViewModel> = {}): AvalonViewModel {
@@ -77,6 +78,8 @@ function renderModal(
     pendingActionKey === undefined
       ? IDLE_KEY_GROUP_FLIGHT
       : { inFlight: true, pendingKey: pendingActionKey };
+  const task = resolveAvalonTask(voteViewModel(overrides));
+  if (task.phase !== 'vote') throw new Error('Expected a vote');
   const utils = render(
     <AvalonVoteModal
       seatSource={seatSource(
@@ -91,7 +94,7 @@ function renderModal(
           }),
         ),
       )}
-      viewModel={voteViewModel(overrides)}
+      task={task}
       deadlineAt={remainingSeconds === null ? null : Date.now() + 1000 * remainingSeconds}
       isHost={isHost}
       voteKey={(vote) =>

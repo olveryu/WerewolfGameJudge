@@ -476,12 +476,11 @@ function ForeheadGuessing({
     }
   };
 
-  const self = isControlled ? `${panel.seat + 1} 号` : '你';
   const head = isPicking
     ? { title: '选一张你认为是自己的牌', note: '选好后按下方确认才算数' }
     : isMyTurn
       ? {
-          title: `轮到${isControlled ? ` ${self}` : self}了，问个是非问题`,
+          title: isControlled ? `轮到 ${panel.seat + 1} 号了，问个是非问题` : '问一个是非问题',
           note: '已自动 +1 罚签，听完回答再选',
         }
       : { title: '点牌排除不可能的选项', note: null };

@@ -383,16 +383,28 @@ it('submits the controlled encryptor’s clues and clears drafts when changing s
     [0, 1, 2].map((index) => screen.getByTestId(TESTIDS.decryptoClueNumber(index)).textContent),
   ).toEqual(state.phase.game.codes[state.phase.game.assignments[botEncryptor]!].map(String));
   expect(screen.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveTextContent(
-    '按顺序给每个词写提示',
+    '按密码顺序，每个词写一条线索',
   );
+  expect(screen.queryByText('每个词写一条线索')).not.toBeInTheDocument();
+  expect(screen.getAllByPlaceholderText('写一条线索')).toHaveLength(3);
+  expect(screen.getByText('还差 3 条线索 · 提交后锁定')).toBeVisible();
   const submitClues = screen.getByRole('button', { name: '提交线索' });
-  await user.click(submitClues);
+  submitClues.focus();
+  await user.keyboard('{Enter}');
+  expect(submitClues).toHaveFocus();
   expect(submit).not.toHaveBeenCalled();
-  expect(showNoticeToast).toHaveBeenCalledWith('还不能提交', '还差 3 条提示没写');
-  expect(screen.getAllByPlaceholderText('还差这一条')).toHaveLength(3);
+  expect(showNoticeToast).toHaveBeenCalledWith('还不能提交', '补全标出的线索');
+  expect(screen.getAllByPlaceholderText('未填写')).toHaveLength(3);
   const inputs = screen.getAllByRole('textbox');
   expect(inputs[0]).toHaveAttribute('aria-invalid', 'true');
-  for (const [index, input] of inputs.entries()) await user.type(input, `线索${index + 1}`);
+  for (const [index, input] of inputs.entries()) {
+    if (index === 2) {
+      expect(screen.getByText('还差 1 条线索 · 提交后锁定')).toBeVisible();
+      expect(screen.getByPlaceholderText('未填写')).toBe(input);
+    }
+    await user.type(input, `线索${index + 1}`);
+  }
+  expect(screen.getByText('提交后锁定，不能再改')).toBeVisible();
   expect(inputs[0]).not.toHaveAttribute('aria-invalid');
   expect(submitClues).not.toHaveAttribute('aria-disabled');
   await user.click(submitClues);

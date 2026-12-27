@@ -93,7 +93,7 @@ describe('my turn', () => {
     const state = humanTable();
     await openTable(state);
     expect(within(grid()).getAllByRole('button')).toHaveLength(24);
-    expect(screen.getByRole('heading', { name: '轮到你了，问个是非问题' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '问一个是非问题' })).toBeInTheDocument();
     for (const seat of [1, 2, 3]) {
       expect(screen.getByTestId(TESTIDS.foreheadPlayer(seat))).toHaveTextContent(
         nameOf(state, seat),
@@ -115,7 +115,7 @@ describe('my turn', () => {
     const room = await openTable(state);
     expect(screen.getByText('我的罚签 0')).toBeInTheDocument();
     await room.other('u3', { type: 'forehead.turn.pass', ...turnOf(state) });
-    expect(screen.getByRole('heading', { name: '轮到你了，问个是非问题' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '问一个是非问题' })).toBeInTheDocument();
     expect(screen.getByText('已自动 +1 罚签，听完回答再选')).toBeInTheDocument();
     expect(screen.getByText('我的罚签 1')).toBeInTheDocument();
     expect(room.sent()).toEqual([]);

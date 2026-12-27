@@ -35,6 +35,7 @@ import {
   createAvalonRoomShellModel,
   hasAvalonSettledRecord,
 } from '../avalonRoomAdapter';
+import { resolveAvalonTask } from '../policy/avalonInteractionPolicy';
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
 
@@ -314,7 +315,11 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
               canTakeOverBots: createBotTakeoverCapability(false, vi.fn()),
             },
           };
-  const model = createAvalonRoomShellModel({ ...base, ...overrides });
+  const model = createAvalonRoomShellModel({
+    ...base,
+    ...overrides,
+    task: resolveAvalonTask(isLobby ? null : view),
+  });
   expectZoneHierarchy(model, `${state.phase.kind} x ${viewer}`);
   return model;
 }
