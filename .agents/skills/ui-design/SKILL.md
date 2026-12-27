@@ -110,7 +110,7 @@ Finish implementation before running nonvisual checks. Follow the
 [Calibrate the review](#calibrate-the-review). Review new design and differences,
 not every automated size. Reuse matching evidence. Resizing cannot prove hinge support.
 
-Map consumers, not just edited files. PR CI runs the full matrix. For diagnosis
+Map consumers, not just edited files. Ready PR CI runs the full matrix. For diagnosis
 or active acceptance, use [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci)
 to choose evidence for the affected scope:
 

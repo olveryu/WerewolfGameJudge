@@ -282,7 +282,8 @@ Inside `ci-tests.yml` only that job requests them. Other checks, including `e2e-
 
 `ci.yml` (CI · Main) handles pushes to `main` and manual dispatches. It remains the npm trusted publisher.
 `ci-pr.yml` (CI · PR) handles all pull requests targeting `main`, including forks whose source branch is named `main`.
-Both call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
+Main and ready PRs call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
+PR CI runs on open, synchronize, reopen and ready for review. Drafts skip both reusable checks and automatic fork builds. Their required `ci-gate` runs and fails explicitly. Marking ready starts full CI even on the same SHA and supersedes the previous PR run. [Manual visual comparisons](game-ui-mock-design.md#visual-preview-ci) never replace this gate.
 
 ```text
 quality + lint + links + actions-lock + test-root + test-web + test-api-worker + catalogues + (build-web → e2e) + (build-visual → e2e-visual)
@@ -416,8 +417,9 @@ origin format and calls its sibling Worker without `-web`. Deployment never
 rewrites hashed JavaScript or boot metadata. Add sample data to
 `scripts/seed-words.mjs` when adding a word game; the local setup contract checks every
 registered game for a nonempty general draw pool. No PR seed script runs in the
-deployment job. On a labeled push the read-only build runs inside PR CI and its
-artifact belongs to that CI attempt. Adding the label separately starts only the
+deployment job. On a labeled push (including a draft) or a labeled PR becoming ready,
+the read-only build runs inside PR CI and its artifact belongs to that CI attempt.
+A draft build cannot publish without a successful gate. Adding the label separately starts only the
 preview build, without rerunning CI. Either completion can resolve a ready pair;
 one receipt per CI attempt, build attempt and label event dispatches the build.
 The trusted publisher compares the packaged resolver with main before provisioning;

@@ -668,7 +668,41 @@ describe('CI production deployment gates', () => {
     });
   });
 
-  it('keeps one top-level required check and the same unprivileged checks for all PRs', () => {
+  it('runs full checks when a draft becomes ready even without a new commit', () => {
+    expect(pr.on).toEqual({
+      pull_request: {
+        branches: ['main'],
+        types: ['opened', 'synchronize', 'reopened', 'ready_for_review'],
+      },
+    });
+    for (const name of ['static-checks', 'tests']) {
+      expect(pr.jobs[name]).toEqual({
+        ...main.jobs[name],
+        if: 'github.event.pull_request.draft == false',
+      });
+    }
+  });
+
+  it('never reports a skipped draft as a successful required check', () => {
+    const mainGate = requireJob(main.jobs, 'ci-gate', 'ci.yml');
+    const prGate = requireJob(pr.jobs, 'ci-gate', 'ci-pr.yml');
+    const [draft, ...required] = z.array(z.record(z.string(), z.unknown())).parse(prGate.steps);
+    expect(prGate.if).toBe('always()');
+    expect({ ...prGate, steps: required }).toEqual(mainGate);
+    const run = z.string().parse(draft?.run);
+    expect(draft).toEqual({
+      name: 'Block merge until ready for review',
+      if: 'github.event.pull_request.draft',
+      run,
+    });
+    const result = spawnSync('bash', ['-e', '-c', run], {
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(/::error::Draft PR:.*ready for review/);
+  });
+
+  it('keeps one top-level required check and the same unprivileged checks for ready PRs', () => {
     expect(Object.keys(pr.jobs).sort()).toEqual([
       'ci-gate',
       'fork-preview-build',
@@ -676,9 +710,6 @@ describe('CI production deployment gates', () => {
       'static-checks',
       'tests',
     ]);
-    for (const name of ['static-checks', 'tests', 'ci-gate']) {
-      expect(pr.jobs[name]).toEqual(main.jobs[name]);
-    }
     expect(main.jobs['static-checks']).toEqual({ uses: './.github/workflows/ci-static.yml' });
     expect(main.jobs.tests).toEqual({
       uses: './.github/workflows/ci-tests.yml',

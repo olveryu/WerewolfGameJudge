@@ -28,7 +28,7 @@ Do not swallow rejections, focus or skip tests. Attach evidence with `testInfo.a
 
 ## Verify one functional spec
 
-Use PR CI by default. The local and manual single-spec paths below are for diagnosis or explicit acceptance, not extra runs required on each push.
+Use ready PR CI by default. The local and manual single-spec paths below are for diagnosis or explicit acceptance, not extra runs required on each push.
 
 1. Register each spec exactly once in the `e2e` matrix in `.github/workflows/ci-tests.yml`. Run `pnpm run test contracts/ciE2eCoverage.contract.test.ts` for matrix changes.
 2. With local servers available, use `pnpm exec playwright test e2e/specs/<file>` for local feedback. Desktop and small-mobile projects are functional checks, not design targets. The desktop window (1280×720) renders the split room arrangement; a spec whose flow differs in the one-column arrangement gives one player a portrait phone window (`page.setViewportSize`, as in `pictionary.spec.ts`) so one room covers both. Branch on the rendered `data-arrangement` (`RoomPage.arrangement()`: the room content, or a canvas task frame for a drawing step), never on a copy of the viewport rule.

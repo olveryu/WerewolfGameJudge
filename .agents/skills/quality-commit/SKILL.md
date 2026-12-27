@@ -19,7 +19,7 @@ Use [root commands](../../../AGENTS.md#commands) and the [gate map](references/g
 When the branch changes the root ESLint config, use `pnpm run lint` instead of changed-file ESLint, including for removal or rename. Do not expand other checks.
 
 For visible changes report [push readiness](../ui-design/SKILL.md#push-readiness) and follow the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Ordinary pushes do not require browser evidence or preview runs.
-If a candidate import is pending, follow [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci) before staging or advancing HEAD.
+Follow [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci) for branch selection and pending candidate imports before staging or advancing HEAD.
 
 ## 3. Resolve failures within scope
 

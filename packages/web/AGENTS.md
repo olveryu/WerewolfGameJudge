@@ -11,7 +11,7 @@ If a fix would change an approved decision, show the evidence and proposed chang
 explicit approval. Do not weaken checks or accept an unintended change into the baselines.
 
 Finish implementation, map shared consumers via imports, test IDs, scenes and journeys, then run nonvisual checks. Follow [impact tiers](../../.agents/skills/ui-design/SKILL.md#push-readiness); defer visual checks while edits are planned.
-Use the following for diagnosis or requested visual acceptance. Ordinary pushes follow the [scoped local checks](../../AGENTS.md#verify-and-report); PR CI owns the full matrix. Respect explicit holds.
+Use the following for diagnosis or requested visual acceptance. Ordinary pushes follow the [scoped local checks](../../AGENTS.md#verify-and-report); ready PR CI owns the full matrix. Respect explicit holds.
 
 1. Apply [scene reuse and test admission](../../e2e/AGENTS.md#test-admission) first. Use [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches; record gaps. Mobile checks do not replace CI comparisons.
    Inspect ordinary play and populated secondary views first. Leave narrow, compact, landscape and 200% text adaptations for the final viewport pass.
