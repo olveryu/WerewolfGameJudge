@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+
 import { type Locator, type Page } from '@playwright/test';
 
 import { TemplateCategory } from '../../packages/game-engine/src/games/werewolf/public';
@@ -672,12 +674,76 @@ test.describe('Visual — DrawGuess answering, portrait tablet', { tag: '@viewpo
   }
 });
 
+async function recordCategoryIntersection(tab: Locator) {
+  const geometry = await tab.evaluate(async (node) => {
+    const entry = await new Promise<IntersectionObserverEntry>((resolve) => {
+      const observer = new IntersectionObserver(([sample]) => {
+        if (!sample) return;
+        observer.disconnect();
+        resolve(sample);
+      });
+      observer.observe(node);
+    });
+    const boxes = [];
+    for (let el: Element | null = node; el; el = el.parentElement) {
+      const { overflowX, overflowY, transform, clipPath, contain } = getComputedStyle(el);
+      boxes.push({
+        classes: [...el.classList],
+        rect: el.getBoundingClientRect(),
+        overflowX,
+        overflowY,
+        transform,
+        clipPath,
+        contain,
+        scroll: [el.scrollLeft, el.scrollTop, el.scrollWidth, el.scrollHeight],
+        client: [el.clientLeft, el.clientTop, el.clientWidth, el.clientHeight],
+      });
+    }
+    const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+    const x = left + width / 2;
+    const y = top + height / 2;
+    const inset = 1 / devicePixelRatio;
+    const hits = (a: number, b: number) => node.contains(document.elementFromPoint(a, b));
+    const label = getComputedStyle(node.querySelector('.board-picker-index') ?? node);
+    return JSON.stringify({
+      dpr: devicePixelRatio,
+      font: [label.fontFamily, label.fontSize, label.fontWeight, document.fonts.status],
+      bounds: entry.boundingClientRect,
+      intersection: entry.intersectionRect,
+      root: entry.rootBounds,
+      ratio: entry.intersectionRatio,
+      hits: {
+        left: hits(left + inset, y),
+        right: hits(right - inset, y),
+        top: hits(x, top + inset),
+        bottom: hits(x, bottom - inset),
+        center: hits(x, y),
+      },
+      boxes,
+    });
+  });
+  await writeFile(test.info().outputPath('category-intersection.json'), geometry);
+}
+
 async function expectReachableCategories(page: Page) {
   for (const category of Object.values(TemplateCategory)) {
     const tab = page.getByTestId(TESTIDS.boardPickerCategoryTab(category));
     await expect(tab).toBeVisible();
     await tab.tap({ trial: true });
-    await expect(tab).toBeInViewport({ ratio: 1 });
+    try {
+      await expect(tab).toBeInViewport({ ratio: 1 });
+    } catch (error) {
+      try {
+        await recordCategoryIntersection(tab);
+      } catch (diagnosticError) {
+        throw new AggregateError(
+          [error, diagnosticError],
+          'Category assertion and geometry capture failed',
+          { cause: diagnosticError },
+        );
+      }
+      throw error;
+    }
     expect(await tab.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   }
 }
