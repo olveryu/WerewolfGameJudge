@@ -305,7 +305,7 @@ for (const { names, ...viewport } of ROOM_ARRANGEMENT_MATRIX) {
         await screen.open(page);
         await expectWholeTermsUnbroken(page);
         await page.mouse.move(0, 0);
-        await expectPage(page, `${screen.name}__${size}`, {
+        await expectPage(page, `${screen.name}-${size}`, {
           avatars: screen.avatars,
           extent: 'viewport',
           // The side column's scroll shadows run on scroll timelines.
@@ -322,7 +322,7 @@ test.describe('Visual — distinct secondary screens', { tag: '@viewports' }, ()
     test(screen.name, async ({ app }) => {
       await screen.open(app.page);
       await app.page.mouse.move(0, 0);
-      await expectPage(app.page, `${screen.name}__700x900`, {
+      await expectPage(app.page, `${screen.name}-700x900`, {
         avatars: screen.avatars,
         extent: 'viewport',
       });

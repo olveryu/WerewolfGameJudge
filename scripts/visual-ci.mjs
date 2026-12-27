@@ -114,10 +114,19 @@ function prepare() {
     );
 }
 
+function assertScreenshotName(name) {
+  assert.match(
+    name,
+    /^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\.png$/,
+    `Non-canonical screenshot name: ${name}`,
+  );
+}
+
 function receipt() {
   const { source, producer } = load();
   mkdirSync(screenshots, { recursive: true });
   const tests = read('visual-execution.json');
+  for (const test of tests) test.names.forEach(assertScreenshotName);
   const files = readdirSync(screenshots).map((name) => ({
     name,
     candidateDigest: fileDigest(join(screenshots, name)),
@@ -152,7 +161,7 @@ export function verifyParts({ source, producer, plan }, parts, attempt) {
       assert(allowed.has(id) && pending.delete(id), `Unexpected test: ${id}`);
       assert.equal(status, 'passed');
       for (const name of expected) {
-        assert.match(name, /^[a-zA-Z0-9_-]+\.png$/);
+        assertScreenshotName(name);
         assert(!images.has(name), `Duplicate screenshot: ${name}`);
         images.set(name, { ...allowed.get(id), shard: item.shard });
         names.push(name);

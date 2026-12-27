@@ -231,7 +231,7 @@ test.describe(
         await expectClearOfScrollEdge(dialog, 'pinned-row', dialog.getByTestId(card), card);
       }
       await page.mouse.move(0, 0);
-      await expectPage(page, 'webkit-iphone-avalon-vote-dialog__844x390', {
+      await expectPage(page, 'webkit-iphone-avalon-vote-dialog-844x390', {
         avatars: true,
         extent: 'viewport',
         scrollDriven: true,
@@ -261,7 +261,7 @@ test.describe(
       await expectEndsUnderWholeUnit(zone, 'pinned-row');
       await expectEndShadowWhileMoreBelow(zone, 'pinned-row');
       await page.mouse.move(0, 0);
-      await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-seats__844x390', {
+      await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-seats-844x390', {
         avatars: true,
         extent: 'viewport',
         scrollDriven: true,
@@ -324,7 +324,7 @@ test.describe(
       await expectZoneAfterResize(zone, skip);
       await expectClearOfScrollEdge(zone, 'pinned-row', skip, 'the skip key');
       await page.mouse.move(0, 0);
-      await expectPage(page, 'webkit-iphone-werewolf-seer-choosing__844x390', {
+      await expectPage(page, 'webkit-iphone-werewolf-seer-choosing-844x390', {
         avatars: true,
         extent: 'viewport',
         scrollDriven: true,
@@ -354,7 +354,7 @@ test.describe(
         frame.y + frame.height,
       );
       await page.mouse.move(0, 0);
-      await expectPage(page, 'webkit-iphone-avalon-quest-dialog__844x390', {
+      await expectPage(page, 'webkit-iphone-avalon-quest-dialog-844x390', {
         avatars: true,
         extent: 'viewport',
         scrollDriven: true,
@@ -399,7 +399,7 @@ test.describe(
         );
         await expectEndsUnderWholeUnit(information, 'shadow-scroller');
         await page.mouse.move(0, 0);
-        await expectPage(page, `webkit-iphone-${game}-vote-closed__844x390`, {
+        await expectPage(page, `webkit-iphone-${game}-vote-closed-844x390`, {
           avatars: true,
           extent: 'viewport',
           scrollDriven: true,
@@ -431,7 +431,7 @@ test.describe(
         'the view key',
       );
       await page.mouse.move(0, 0);
-      await expectPage(page, 'webkit-iphone-werewolf-viewing__844x390', {
+      await expectPage(page, 'webkit-iphone-werewolf-viewing-844x390', {
         avatars: true,
         extent: 'viewport',
         scrollDriven: true,
@@ -581,7 +581,7 @@ for (const { name, viewport, seats, open } of SPLIT_SEATS_CASES) {
         await expectReachableSeats(page, seats);
         if (name === 'avalon-nomination') {
           await page.mouse.move(0, 0);
-          await expectPage(page, `webkit-iphone-${name}-split__${size}`, {
+          await expectPage(page, `webkit-iphone-${name}-split-${size}`, {
             avatars: true,
             extent: 'viewport',
           });
@@ -665,7 +665,7 @@ test.describe('Visual — DrawGuess answering, portrait tablet', { tag: '@viewpo
       await expect(page.getByTestId(TESTIDS.roomTaskFrameAside)).toHaveCount(0);
       await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
       await page.mouse.move(0, 0);
-      await expectPage(page, `drawguess-answering-${state}-column__${size}`, {
+      await expectPage(page, `drawguess-answering-${state}-column-${size}`, {
         avatars: true,
         extent: 'viewport',
       });
@@ -794,7 +794,7 @@ test.describe('Visual — daily reward toast, WebKit iPhone', { tag: '@webkit-ip
         await page.addStyleTag({
           content: `[data-testid="${TESTIDS.settingsEmail}"] { visibility: hidden; }`,
         });
-        await expect(toast).toHaveScreenshot(`webkit-iphone-daily-reward-toast__${size}.png`, {
+        await expect(toast).toHaveScreenshot(`webkit-iphone-daily-reward-toast-${size}.png`, {
           animations: 'disabled',
         });
       });
