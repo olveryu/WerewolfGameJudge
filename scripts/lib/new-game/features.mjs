@@ -23,6 +23,9 @@ const AUDIO_ENGINE_TEST_CASES = Object.freeze([
   'holds the table while playback is running, then releases restart after ack',
 ]);
 const AUDIO_RUNTIME_TEST_CASES = Object.freeze([
+  'retries confirmation in the room dialog without a second toast or replay',
+  'keeps confirmation feedback when no room dialog is mounted',
+  'retains the failed batch and retries every pending cue before acknowledging',
   'does not play or acknowledge a pending narration batch for non-host viewers',
 ]);
 const WITH_BOTS = Object.freeze({ bots: 'enabled' });

@@ -240,6 +240,7 @@ export function use__GAME_PASCAL__RoomState(
   const audioResume = useRoomAudioResume({
     isResumeRequired: orchestration.isResumeRequired,
     recovery: orchestration.recovery,
+    showConfirmation: orchestration.showConfirmation,
     resume: orchestration.resumeAfterRejoin,
     onResumed: bgm.startBgmIfEnabled,
   });

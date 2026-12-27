@@ -142,7 +142,10 @@ once a second. Ten seconds without foreground progress during start or playback
 rejects the clip, never acknowledges it. A visibility pause suspends these checks;
 returning starts a new check interval. There is no overall narration length limit.
 The host retries playback with “重新播放” or a completed batch's confirmation
-with “重新确认”; rejoining still uses “继续游戏”.
+with “重新确认”; rejoining still uses “继续游戏”. Pass `showConfirmation` from
+the orchestration through `useRoomAudioResume` to the mounted `RoomAudioResumeDialog`.
+Only a matching host dialog for the completed batch replaces the confirmation
+error toast. Keep the error pipeline active, including when the dialog is absent.
 Only completed narration may be acknowledged; an acknowledgement retry does not
 replay completed clips. Same-page connection-status changes do not create a new
 resume prompt, including while a durable acknowledgement is pending.
@@ -219,9 +222,7 @@ the dawn voice. Day phases never auto-play; a host's manual play/pause survives 
 changes. Restart, game end, loss of host ownership and leaving the room stop BGM.
 Automatic playback starts only when the night opens. A host re-entering during the night,
 including after a page reload, first presses "continue game", which resumes narration and
-music from that gesture. Re-entry does not claim playback has resumed. When the host's
-confirmation dialog covers the same completed batch, it replaces only the duplicate
-error toast. Keep diagnostics and retry the acknowledgement without replaying the cues.
+music from that gesture. Re-entry does not claim playback has resumed.
 
 ## Room Content
 

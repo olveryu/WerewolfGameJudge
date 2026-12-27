@@ -184,8 +184,14 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 
 ### 工作台覆盖清单
 
-下表是可直达的代表场景，不是对每个身份、操作、素材或弹窗的验收。所有正式游戏复用首页、
-配置及房间 UI；浏览器逐项检查了初始视角和创建配置页能打开。尚未完成正式视觉测试的逐图比对。
+下表是可直达的代表场景，不是对每个身份、操作、素材或弹窗的验收。
+[目录](../packages/web/preview/previewGames.ts)每场景只列首个视角；
+[阶段契约](../packages/web/src/__tests__/gamePreviewCoverage.test.ts)解码场景并核对实际阶段，
+其中 `null` 只表示没有直达样例，不表示不可达、已验证或不适用。
+[引导矩阵](../packages/web/src/features/room/model/RoomGuidanceMatrix.ts)只约束阶段入口的底部提示或豁免，
+不能证明操作后的界面。新增或调整场景时，就近注明从哪个入口操作、谁有权、谁只能等待、何时退出。
+区分离线交互、引擎或组件反例与正式旅程；链接用例说明如何复现，不代表本次已运行。
+不适用须写明规则原因，未证实的路径仍是缺口。
 
 | 游戏             | 已接入的房间场景                                               | 缺口或不适用                                     |
 | ---------------- | -------------------------------------------------------------- | ------------------------------------------------ |
@@ -204,6 +210,15 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 
 待行动快捷键覆盖部分阶段（如狼人杀首夜、故事交稿、组队投票），不是通用自动玩家。
 预览入口不加载 Playwright。真实网络、服务端权限、词库派发、奖励、恢复和持久化仍需联机验证。
+
+#### 没有直达样例时怎样核对
+
+- **狼人杀。** [入座变更](../packages/game-engine/src/games/werewolf/domain/reducer/lifecycleReducers.ts)从未满 `Unseated` 到满座 `Seated`，离座可退回。只有房主能发牌，未满不能提交；发牌后进入 `Assigned`。从看牌入口按[首看重放](#首看检查点离线重放)走到全齐 `Ready`，对照[参与房主与入座玩家](../packages/web/src/games/werewolf/__tests__/werewolfGuidanceMatrix.test.ts)的开始权限和等待，房主开始后退出。首看重放不证明建房或离座。
+- **阿瓦隆。** [十人旅程](../e2e/specs/avalon.spec.ts)从全员看牌后房主开始进入 `night`，对照坏人互认与奥伯伦无入口，夜间结束转提名。组队投票后 `voteResult` 与执行任务后 `questResult` 都要看展示期及自动推进，不能拿投票页或终局代替。启用湖仙后按该旅程打完第二次任务进入 `lady`，持有人确认前被验者看不到结果，确认后令牌转移；[重新进房](../packages/web/src/games/avalon/room/__tests__/avalonRevealReplay.test.tsx)也要区分旧揭晓和未确认结果。三次任务成功进入 `assassin`，刺客指认，其他人无指认权，结算后退出。该旅程不证明所有配置或结局。
+- **轮流讲故事、画画接龙。** 两款都用题库模式开局进入 `dealing`，房主开局后和普通玩家一样等待发题，收到开局数据后转作答；自由出题绕过此态。复用[故事](../packages/web/src/games/storyrelay/room/__tests__/storyRelayGuidanceMatrix.test.ts)和[画画](../packages/web/src/games/pictionary/room/__tests__/pictionaryGuidanceMatrix.test.ts)的引擎夹具，不据此推断真实发题延迟或失败。画画接龙还需在有换棒间隔时交齐并结算一棒，进入 `transition` 后旧作答停止，下一次结算进入下一棒；普通玩家无房主逾期推进权。故事的换棒直达样例不替代画画接龙。
+- **你画我猜。** [双人旅程](../e2e/specs/drawguess.spec.ts)在开局后的 `wordSelect` 区分服务端发词中与可选词：画手选择，猜题者等待。选择提交后选词标题消失、画布出现。直接打开作画页不能验证选词权限。
+- **解码战。** [房主确认分队](../packages/web/src/test-utils/decryptoState.ts)后停在 `preparing`，系统选词完成才进入对局。对照[房主菜单的重新开始](../packages/web/src/games/decrypto/room/__tests__/decryptoGuidanceMatrix.test.ts)和普通玩家无此权限。夹具提供系统结果，不证明词库请求成功或超时恢复。
+- **瞎掰王、谁是卧底。** 两款的 `preparing` 都不是 `preparationFailed`。瞎掰王用[失败状态夹具](../packages/web/src/games/fibking/room/__tests__/fibGuidanceMatrix.test.ts)和[房主补救与玩家等待](../packages/web/src/games/fibking/room/__tests__/fibRoomAdapter.test.ts)核对；卧底由[引擎系统命令](../packages/web/src/games/undercover/room/__tests__/undercoverGuidanceMatrix.test.ts)让当前轮准备失败，再看[玩家提示](../packages/web/src/games/undercover/room/__tests__/undercoverRoomAdapter.test.ts)。两者都应由房主重新准备，普通玩家不能代按；重试进入准备后旧失败提示应退出。联机故障与重试全过程不能从这些入口断言推得。
 
 秘密希特勒是首个样板：工具栏可打开真实首页、创建配置页和房间页面，选择已生成的
 游戏阶段及各座位视角。房间内配置可保存到模拟状态；创建房间、账号和音乐设置等
