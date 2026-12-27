@@ -219,7 +219,9 @@ the dawn voice. Day phases never auto-play; a host's manual play/pause survives 
 changes. Restart, game end, loss of host ownership and leaving the room stop BGM.
 Automatic playback starts only when the night opens. A host re-entering during the night,
 including after a page reload, first presses "continue game", which resumes narration and
-music from that gesture.
+music from that gesture. Re-entry does not claim playback has resumed. When the host's
+confirmation dialog covers the same completed batch, it replaces only the duplicate
+error toast. Keep diagnostics and retry the acknowledgement without replaying the cues.
 
 ## Room Content
 
@@ -253,7 +255,9 @@ seat/start prompt, never a redundant `待开局` or `座位已满`. When the tab
 is full and the host's awaited deal action is ready, the count alone leads
 the board and the primary key names the action. Other players still see whom
 they are waiting for. This does not apply to a ready start key. Keep the actual
-blocked reason accessible on the action. A `RoomLineup` supplies public sections
+blocked reason accessible on the action. The full table's host sees their own pending
+deal or start, or the actual blocking reason. With neither a reason nor an awaited
+move, show only the count. A `RoomLineup` supplies public sections
 and a preview callback, not a layout flag. When the role itself defines the
 group (FibKing and Undercover), `kind: 'role'` keeps its own row, tone and
 preview button with count and chevron, without a duplicate label. A faction

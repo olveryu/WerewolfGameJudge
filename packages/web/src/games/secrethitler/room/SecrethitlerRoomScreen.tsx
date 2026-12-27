@@ -219,6 +219,7 @@ function SecrethitlerRoomContent(
           )}
           <RoomAudioResumeDialog
             recovery={screen.audioResume.recovery}
+            showConfirmation={screen.audioResume.showConfirmation}
             visible={screen.audioResume.isDue}
             onContinue={screen.audioResume.continueGame}
           />

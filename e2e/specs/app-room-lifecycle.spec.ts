@@ -32,7 +32,7 @@ test.describe('App — Room Lifecycle', () => {
       await enterRoomCodeViaNumPad(page, '0000');
       await submitJoinRoom(page);
 
-      await expect(page.getByTestId(TESTIDS.joinRoomError)).toHaveText('请输入4位数字房间号');
+      await expect(page.getByTestId(TESTIDS.joinRoomError)).toHaveText('房间号首位不能是 0');
       await expect(page.getByTestId(TESTIDS.joinRoomDialog)).toHaveAccessibleName('加入房间');
       await expect(page).toHaveURL(/^(?!.*\/room\/)/);
     } finally {

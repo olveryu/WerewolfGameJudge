@@ -379,6 +379,7 @@ function WerewolfRoomContent(
           <RoomAudioResumeDialog
             entryDrawing="moon"
             recovery={audioResume.recovery}
+            showConfirmation={audioResume.showConfirmation}
             visible={audioResume.isDue}
             onContinue={audioResume.continueGame}
           />

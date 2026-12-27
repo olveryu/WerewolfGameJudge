@@ -497,7 +497,7 @@ describe('RoomShell stage content', () => {
     const makeRoom = (
       occupiedSeats: number,
       isHost: boolean,
-      isEnabled = true,
+      blockedReason?: string | null,
       pendingKey: string | null = null,
     ) => (
       <TestRoomShell
@@ -516,9 +516,10 @@ describe('RoomShell stage content', () => {
                   label: '分配角色',
                   icon: 'person-outline',
                   category: 'host',
-                  press: isEnabled
-                    ? { kind: 'submit', submit: commandSubmitKey(key, '分配角色', vi.fn()) }
-                    : { kind: 'blocked', reason: '请稍候' },
+                  press:
+                    blockedReason === undefined
+                      ? { kind: 'submit', submit: commandSubmitKey(key, '分配角色', vi.fn()) }
+                      : { kind: 'blocked', reason: blockedReason },
                 },
               ],
             }),
@@ -549,14 +550,16 @@ describe('RoomShell stage content', () => {
     expect(screen.getByTestId(TESTIDS.roomBoardStatus)).not.toHaveTextContent(/待开局|座位已满/);
     expect(statusCard).toHaveTextContent(/^已入座 2 \/ 2 人$/);
     expect(screen.getByRole('button', { name: '分配角色' })).toBeEnabled();
-    for (const pendingKey of [key, 'other']) {
-      view.rerender(makeRoom(2, true, true, pendingKey));
-      expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
-    }
+    view.rerender(makeRoom(2, true, undefined, key));
+    expect(statusCard).toHaveTextContent('正在分配角色…');
+    view.rerender(makeRoom(2, true, undefined, 'other'));
+    expect(statusCard).toHaveTextContent('有操作正在提交，请稍候');
     view.rerender(makeRoom(2, false));
     expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
-    view.rerender(makeRoom(2, true, false));
-    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
+    view.rerender(makeRoom(2, true, '请稍候'));
+    expect(statusCard).toHaveTextContent('请稍候');
+    view.rerender(makeRoom(2, true, null));
+    expect(statusCard).toHaveTextContent(/^已入座 2 \/ 2 人$/);
   });
 
   it('does not treat a ready optional host move as the awaited lobby command', () => {
@@ -603,11 +606,11 @@ describe('RoomShell stage content', () => {
     );
     const view = render(room(null, false));
     const board = screen.getByTestId(TESTIDS.roomBoardStatus);
-    expect(board).not.toHaveTextContent('可以开始游戏');
+    expect(board).toHaveTextContent(/^已入座 2 \/ 2 人$/);
     view.rerender(room('start', true));
-    expect(board).not.toHaveTextContent('可以开始游戏');
+    expect(board).toHaveTextContent('正在启动游戏…');
     view.rerender(room('other', true));
-    expect(board).not.toHaveTextContent('可以开始游戏');
+    expect(board).toHaveTextContent('有操作正在提交，请稍候');
     view.rerender(room(null, true));
     expect(board).toHaveTextContent('可以开始游戏');
   });

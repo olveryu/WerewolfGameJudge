@@ -19,7 +19,7 @@ import { RoomPage } from '../pages/RoomPage';
  * 1. Rejoin an ongoing game after page reload (simulates browser close/reopen)
  * 2. Continue and complete the first night after rejoin
  *
- * Host rejoin path:  reload → home → 「回到 <code>」 → RoomScreen → 「游戏已恢复」 gate → night completes
+ * Host rejoin path:  reload → home → 「回到 <code>」 → RoomScreen → 「已返回房间」 gate → night completes
  * Player rejoin path: reload → home → "进入房间" → enter code → RoomScreen (no gate) → night completes
  *
  * The page leaves once the night is past its opening narration and waiting on its one step
@@ -85,7 +85,7 @@ test.describe('Resilience — Rejoin during ongoing game', () => {
           testInfo.attach('host-rejoin-02-back-in-room.png', { body: s, contentType: 'image/png' }),
         );
 
-      // Step 5: An in-game werewolf host always gets the 「游戏已恢复」 gate on re-entry
+      // Step 5: An in-game werewolf host always gets the 「已返回房间」 gate on re-entry
       await resumeNarrationIfRequired(hostPage, { gameType: 'werewolf', isHost: true });
 
       // Step 6: Continue night flow to completion

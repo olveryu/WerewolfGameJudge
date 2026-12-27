@@ -835,13 +835,13 @@ it('asks the re-entering host to continue the night before music starts', async 
   if (night === undefined) throw new Error('Missing night fixture');
   const { audio, session } = renderHostNight({ ...night, isAudioPlaying: false });
 
-  expect(screen.getByRole('alertdialog', { name: '游戏已恢复' })).toBeVisible();
+  expect(screen.getByRole('alertdialog', { name: '已返回房间' })).toBeVisible();
   expect(audio.isBgmPlaying()).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: '继续游戏' }));
 
   await waitFor(() => expect(audio.isBgmPlaying()).toBe(true));
   await waitFor(() => {
-    expect(screen.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
   });
   expect(session.dispatch).not.toHaveBeenCalled();
 });
@@ -862,7 +862,7 @@ it('shows private night recognition through the shared view action', async () =>
   // A host entering the night first resumes it from the shared dialog.
   fireEvent.click(screen.getByRole('button', { name: '继续游戏' }));
   await waitFor(() => {
-    expect(screen.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
   });
   fireEvent.click(screen.getByRole('button', { name: '查看夜间信息' }));
   const zone = screen.getByTestId(TESTIDS.roomActionZone);

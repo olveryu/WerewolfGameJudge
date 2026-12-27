@@ -574,6 +574,7 @@ function AvalonRoomContent(
           {screen.reviewOverlay}
           <RoomAudioResumeDialog
             recovery={screen.audioResume.recovery}
+            showConfirmation={screen.audioResume.showConfirmation}
             visible={screen.audioResume.isDue}
             onContinue={screen.audioResume.continueGame}
           />

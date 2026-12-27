@@ -117,12 +117,12 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
       const mock = createWerewolfRoomMock({ ...seerStep(false), isHost: true });
       const view = await mountWerewolfRoom(mock);
 
-      expect(view.getByRole('alertdialog', { name: '游戏已恢复' })).toBeVisible();
+      expect(view.getByRole('alertdialog', { name: '已返回房间' })).toBeVisible();
       expect(mock.audio.isBgmPlaying()).toBe(false);
       await click(view.getByRole('button', { name: '继续游戏' }));
       expect(mock.audio.isBgmPlaying()).toBe(true);
       await waitFor(() => {
-        expect(view.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+        expect(view.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
       });
     });
   });
@@ -139,7 +139,7 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
       expect(reactive.mock.audio.isBgmPlaying()).toBe(false);
       act(() => reactive.simulateStateUpdate({ gameStateOverrides: {} }));
       await waitFor(() => expect(reactive.mock.audio.isBgmPlaying()).toBe(true));
-      expect(view.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+      expect(view.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
       return { reactive, view };
     }
 
@@ -217,7 +217,7 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
       const playEffect = vi.spyOn(mock.audio, 'playEffect');
       const view = await mountWerewolfRoom(mock);
 
-      expect(view.getByRole('alertdialog', { name: '游戏已恢复' })).toBeInTheDocument();
+      expect(view.getByRole('alertdialog', { name: '已返回房间' })).toBeInTheDocument();
       expect(playEffect).not.toHaveBeenCalled();
       expect(mock.dispatch).not.toHaveBeenCalled();
 
@@ -235,7 +235,7 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
         );
       });
       await waitFor(() => {
-        expect(view.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+        expect(view.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
       });
     });
 
@@ -251,7 +251,7 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
           gameStateOverrides: { status: GameStatus.Day },
         });
 
-        expect(view.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+        expect(view.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
       },
     );
   });

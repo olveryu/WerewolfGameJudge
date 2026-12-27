@@ -186,6 +186,8 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
   const items = buildUnlockItems(activeTab, buildUnlockedSet(unlockedItems), productUi);
+  const filteredItems = filterUnlockItems(items, rarityFilter);
+  const noMatches = rarityFilter !== 'all' && items.length > 0 && filteredItems.length === 0;
 
   const changeTab = (tab: CosmeticTab) => {
     setActiveTab(tab);
@@ -199,11 +201,16 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
           <SummaryCard category={activeTab} items={items} isViewer={isViewer} />
           <CosmeticTabList activeTab={activeTab} value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
-            <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`}>
-              {filterUnlockItems(items, rarityFilter).map((item, index) => (
-                <UnlockCell key={item.id} item={item} tab={activeTab} index={index} />
-              ))}
-            </ul>
+            <div role="status" className={noMatches ? 'unlocks-status' : 'visually-hidden'}>
+              {noMatches && '本类没有符合该稀有度的物品'}
+            </div>
+            {!noMatches && (
+              <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`}>
+                {filteredItems.map((item, index) => (
+                  <UnlockCell key={item.id} item={item} tab={activeTab} index={index} />
+                ))}
+              </ul>
+            )}
           </TabPanel>
         </Tabs>
       </div>

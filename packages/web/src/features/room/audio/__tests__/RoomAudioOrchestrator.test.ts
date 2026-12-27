@@ -339,6 +339,23 @@ describe('RoomAudioOrchestrator batch-id acks', () => {
     harness.orchestrator.dispose();
   });
 
+  it('only associates confirmation feedback with the active host and current played batch', async () => {
+    const harness = createHarness(drainAckedBatch);
+    harness.dispatch.mockRejectedValueOnce(new Error('confirmation failed'));
+    harness.setQueue(firstQueue, 5);
+    harness.emitCurrent();
+    await flushPlayback();
+    expect(harness.orchestrator.confirmationBatchId).toBe(5);
+    harness.setIsHost(false);
+    expect(harness.orchestrator.confirmationBatchId).toBeNull();
+    harness.setIsHost(true);
+    harness.setQueue(secondQueue, 6);
+    expect(harness.orchestrator.confirmationBatchId).toBeNull();
+    harness.setQueue(firstQueue, 5);
+    harness.orchestrator.dispose();
+    expect(harness.orchestrator.confirmationBatchId).toBeNull();
+  });
+
   it('does not reuse completion from a previous game after the queue resets', async () => {
     const harness = createHarness(drainAckedBatch);
     harness.setQueue(firstQueue, 1);

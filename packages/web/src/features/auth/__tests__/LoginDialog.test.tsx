@@ -136,8 +136,11 @@ describe('LoginDialog method keys', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: '返回绑定邮箱' }));
     expect(screen.getByRole('dialog', { name: '绑定邮箱' })).toBeVisible();
+    expect(screen.getByPlaceholderText('邮箱')).toHaveFocus();
     expect(screen.getByPlaceholderText('邮箱')).toHaveValue('a@example.invalid');
     expect(screen.getByRole('button', { name: '绑定' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    expect(screen.getByRole('button', { name: '邮箱登录' })).toHaveFocus();
   });
 
   it('offers no anonymous login for a request that sets offerAnonymous false', async () => {

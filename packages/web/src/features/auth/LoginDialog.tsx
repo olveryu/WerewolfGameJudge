@@ -43,7 +43,7 @@ const MIN_PASSWORD_LENGTH = 6;
 
 type Step =
   | { kind: 'options' }
-  | { kind: 'email'; isSignUp: boolean; email: string }
+  | { kind: 'email'; isSignUp: boolean; email: string; directEntry?: boolean }
   | { kind: 'forgot'; email: string }
   | { kind: 'reset'; email: string };
 
@@ -52,9 +52,9 @@ function initialStep(request: LoginRequest): Step {
     case 'options':
       return { kind: 'options' };
     case 'emailSignIn':
-      return { kind: 'email', isSignUp: false, email: '' };
+      return { kind: 'email', isSignUp: false, email: '', directEntry: true };
     case 'emailSignUp':
-      return { kind: 'email', isSignUp: true, email: '' };
+      return { kind: 'email', isSignUp: true, email: '', directEntry: true };
   }
 }
 
@@ -100,6 +100,11 @@ function stepTitle(request: LoginRequest, step: Step): string {
 
 function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleLogin }) {
   const [step, setStep] = useState<Step>(() => initialStep(request));
+  const [method, setMethod] = useState<'signUp' | 'signIn'>();
+  const selectMethod = (choice: 'signUp' | 'signIn') => {
+    setMethod(choice);
+    setStep({ kind: 'email', isSignUp: choice === 'signUp', email: '' });
+  };
   const subtitle =
     step.kind === 'options'
       ? (request.optionsSubtitle ?? request.subtitle)
@@ -118,12 +123,13 @@ function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleL
       case 'options':
         return (
           <LoginOptions
+            returnTo={method}
             binding={request.intent === 'bind'}
             emailSignUpKey={{
-              onClick: () => setStep({ kind: 'email', isSignUp: true, email: '' }),
+              onClick: () => selectMethod('signUp'),
             }}
             emailSignInKey={{
-              onClick: () => setStep({ kind: 'email', isSignUp: false, email: '' }),
+              onClick: () => selectMethod('signIn'),
             }}
             offerAnonymous={request.offerAnonymous !== false}
             onBrowseAvatars={browseAvatars}
@@ -163,6 +169,7 @@ function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleL
 }
 
 interface LoginOptionsProps {
+  readonly returnTo?: 'signUp' | 'signIn';
   readonly binding?: boolean;
   /**
    * 邮箱注册 (绑定邮箱 for a guest) and 邮箱登录, each a key of its caller's kind: an open key that
@@ -187,6 +194,7 @@ interface LoginOptionsProps {
 
 /** Login method list: email sign-up / sign-in, and anonymous login where the caller offers it. */
 export function LoginOptions({
+  returnTo,
   binding = false,
   emailSignUpKey,
   emailSignInKey,
@@ -242,6 +250,7 @@ export function LoginOptions({
 
         <div className="login-method">
           <Button
+            ref={returnTo === 'signUp' ? focusStep : undefined}
             fullWidth
             aria-describedby={binding ? signUpCaptionId : `${signUpCaptionId} ${signUpHintId}`}
             {...emailSignUpKey}
@@ -263,6 +272,7 @@ export function LoginOptions({
 
         <div className="login-method">
           <Button
+            ref={returnTo === 'signIn' ? focusStep : undefined}
             variant="outline"
             fullWidth
             aria-describedby={signInCaptionId}
@@ -311,6 +321,10 @@ export function LoginOptions({
       </div>
     </KeyGroupProvider>
   );
+}
+
+function focusStep(control: HTMLElement | null) {
+  control?.focus();
 }
 
 function EmailForm({
@@ -377,6 +391,7 @@ function EmailForm({
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
         <DraftFieldset legend={`${action}信息`}>
           <TextField
+            ref={step.directEntry ? undefined : focusStep}
             type="email"
             value={email}
             placeholder="邮箱"
@@ -484,6 +499,7 @@ function ForgotPasswordForm({
         <p className="login-form-subtitle">输入注册邮箱，我们将发送验证码</p>
         <DraftFieldset legend="注册邮箱">
           <TextField
+            ref={focusStep}
             type="email"
             value={email}
             placeholder="邮箱"
@@ -555,6 +571,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
         <p className="login-form-subtitle">{`验证码已发送至 ${email}`}</p>
         <DraftFieldset legend="重置密码">
           <TextField
+            ref={focusStep}
             value={code}
             placeholder="6位验证码"
             inputMode="numeric"

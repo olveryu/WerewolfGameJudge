@@ -18,6 +18,7 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
   const [roomCode, setRoomCode] = useState('');
   const [attempted, setAttempted] = useState(false);
   const remaining = ROOM_CODE_LENGTH - roomCode.length;
+  const error = !attempted ? null : remaining > 0 ? `还差 ${remaining} 位` : '房间号首位不能是 0';
 
   const editCode = (value: string) => {
     setRoomCode(value);
@@ -62,7 +63,10 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
         },
       }}
     >
-      <div className="join-code" aria-label={`房间号 ${roomCode}`}>
+      <output className="visually-hidden" aria-atomic="true">
+        {`房间号：${roomCode ? roomCode.split('').join(' ') : '未输入'}${error ? `，${error}` : ''}`}
+      </output>
+      <div className="join-code" aria-hidden>
         {DIGIT_SLOTS.map((slot) => (
           <span
             key={slot}
@@ -73,9 +77,9 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
           </span>
         ))}
       </div>
-      {attempted && (
-        <p className="join-error" data-testid={TESTIDS.joinRoomError}>
-          {remaining > 0 ? `还差 ${remaining} 位` : '请输入4位数字房间号'}
+      {error && (
+        <p className="join-error" data-testid={TESTIDS.joinRoomError} aria-hidden>
+          {error}
         </p>
       )}
       <NumPad value={roomCode} onValueChange={editCode} maxLength={ROOM_CODE_LENGTH} />

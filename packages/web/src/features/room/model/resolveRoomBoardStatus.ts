@@ -8,8 +8,9 @@ import { AUDIO_WAITING_LABEL, type RoomPlayerActionModel } from './RoomPlayerAct
 import type { RoomShellModel } from './RoomShellModel';
 
 type LobbyState =
-  | { readonly kind: 'waitingForSeats' | 'otherHost' | 'noAwaitedMove' | 'busy' | 'blocked' }
-  | { readonly kind: 'ready'; readonly actionKey: string };
+  | { readonly kind: 'waitingForSeats' | 'otherHost' | 'noAwaitedMove' }
+  | { readonly kind: 'blocked'; readonly reason: string | null }
+  | { readonly kind: 'ready' | 'busy'; readonly actionKey: string };
 
 function resolveLobbyState(model: RoomShellModel, waitingForSeats: boolean): LobbyState {
   if (waitingForSeats) return { kind: 'waitingForSeats' };
@@ -27,15 +28,26 @@ function resolveLobbyState(model: RoomShellModel, waitingForSeats: boolean): Lob
       : undefined;
   if (!awaited) return { kind: 'noAwaitedMove' };
   const state = resolveRoomKeyState(model.commands, awaited.action.press);
-  return state.kind === 'ready' ? { kind: 'ready', actionKey: awaited.action.key } : state;
+  return state.kind === 'blocked' ? state : { kind: state.kind, actionKey: awaited.action.key };
 }
 
 /** Numbered tables and free rosters share the current title mapping. */
 export function resolveLobbyTitle(model: RoomShellModel, label: string, waitingForSeats: boolean) {
   const state = resolveLobbyState(model, waitingForSeats);
-  if (state.kind === 'waitingForSeats') return '等待玩家入座';
-  if (state.kind !== 'ready') return `等待房主${label}`;
-  return state.actionKey === HOST_ACTION_KEYS.assignRoles ? null : `可以${label}`;
+  switch (state.kind) {
+    case 'waitingForSeats':
+      return '等待玩家入座';
+    case 'otherHost':
+      return `等待房主${label}`;
+    case 'noAwaitedMove':
+      return null;
+    case 'blocked':
+      return state.reason;
+    case 'busy':
+      return state.actionKey === HOST_ACTION_KEYS.assignRoles ? '正在分配角色…' : '正在启动游戏…';
+    case 'ready':
+      return state.actionKey === HOST_ACTION_KEYS.assignRoles ? null : `可以${label}`;
+  }
 }
 
 export interface RoomIdentityBoard {

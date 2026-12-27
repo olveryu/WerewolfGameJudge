@@ -127,6 +127,24 @@ describe('UnlocksPage', () => {
     expect(screen.getByText(`1/${NAME_STYLE_IDS.length}`)).toBeInTheDocument();
   });
 
+  it.each(['/unlocks', '/unlocks?userId=user-2'])(
+    'explains an empty rarity filter at %s',
+    async (path) => {
+      mocks.stats.data = { unlockedItems: [] };
+      mocks.fetchUserUnlocks.mockResolvedValue({ unlockedItems: [] });
+      await renderAt(path);
+      await userEvent.click(await screen.findByRole('tab', { name: '宠物' }));
+      const count = screen.getAllByRole('listitem').length;
+      const progress = screen.getByText(new RegExp(`^\\d+/${count}$`)).textContent;
+      await pickSelectOption(screen, '稀有度', '稀有');
+      expect(screen.getByRole('status')).toHaveTextContent('本类没有符合该稀有度的物品');
+      expect(screen.getByText(String(progress))).toBeVisible();
+      await pickSelectOption(screen, '稀有度', '全部');
+      expect(screen.queryByText('本类没有符合该稀有度的物品')).toBeNull();
+      expect(screen.getAllByRole('listitem')).toHaveLength(count);
+    },
+  );
+
   it('shows guests only the free items, ignoring any cached stats', async () => {
     mocks.auth = { user: null, loading: false };
     mocks.stats.data = { unlockedItems: [UNLOCKED_NAME_STYLE] };
