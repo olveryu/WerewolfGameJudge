@@ -104,7 +104,7 @@ export interface GameRuleOverrides {
   isPlagueMode?: boolean;
   /** Run the first-day sheriff election after the first night (default for new games: true). */
   isSheriffElectionEnabled?: boolean;
-  /** Allow witch to save herself (default: false — witch cannot self-heal) */
+  /** Allow the witch to save herself on the first night only (default: false). */
   witchCanSelfHeal?: boolean;
 }
 
@@ -155,8 +155,8 @@ export const WEREWOLF_RULES_SCHEMA: GameConfigSchema<WerewolfRules> = {
     },
     witchCanSelfHeal: {
       kind: 'toggle',
-      label: '女巫可自救',
-      hint: '允许女巫对自己使用解药（默认规则：女巫不能自救）。',
+      label: '女巫仅首夜可自救',
+      hint: '开启后，女巫仅首夜可以对自己使用解药。默认关闭，女巫不能自救。',
       isRemembered: true,
     },
     isPlagueMode: {

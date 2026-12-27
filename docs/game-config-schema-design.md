@@ -52,7 +52,7 @@
 ```ts
 const RULES: readonly RuleItemConfig[] = [
   { key: 'isSheriffElectionEnabled', label: '首日警长竞选', hint: '...' },
-  { key: 'witchCanSelfHeal', label: '女巫可自救', hint: '...' },
+  { key: 'witchCanSelfHeal', label: '女巫仅首夜可自救', hint: '...' },
   { key: 'isPlagueMode', label: '黑死病模式', hint: '...', accentColor, confirmOnEnable: {...} },
 ];
 ```

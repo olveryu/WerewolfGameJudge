@@ -59,7 +59,7 @@ describe('Werewolf room configuration', () => {
       gameStateOverrides: { status: GameStatus.Seated, rules: state.rules },
     });
     expect(view.getByText('首日警长竞选').nextElementSibling).toHaveTextContent('开');
-    expect(view.getByText('女巫可自救').nextElementSibling).toHaveTextContent('关');
+    expect(view.getByText('女巫仅首夜可自救').nextElementSibling).toHaveTextContent('关');
   });
 
   it.each([
@@ -108,7 +108,7 @@ describe('Werewolf room configuration', () => {
       const rows = within(board);
       expect(rows.getAllByRole('term')).toHaveLength(2);
       expect(rows.getByText('首日警长竞选').nextElementSibling).toHaveTextContent(sheriff);
-      expect(rows.getByText('女巫可自救').nextElementSibling).toHaveTextContent(witch);
+      expect(rows.getByText('女巫仅首夜可自救').nextElementSibling).toHaveTextContent(witch);
       expect(board).not.toHaveTextContent('黑死病');
     },
   );

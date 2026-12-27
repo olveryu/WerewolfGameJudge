@@ -39,7 +39,7 @@ export function getWerewolfPublicSettings(
 ): readonly RoomGameSetting[] {
   return [
     toggleSetting('star', '首日警长竞选', hasSheriffElection(gameState)),
-    toggleSetting('potion', '女巫可自救', gameState.rules?.witchCanSelfHeal === true),
+    toggleSetting('potion', '女巫仅首夜可自救', gameState.rules?.witchCanSelfHeal === true),
   ];
 }
 
@@ -282,7 +282,7 @@ export function buildWerewolfRoomRules(
         icon: 'flask-outline',
         title: '女巫自救',
         description: gameState.rules?.witchCanSelfHeal
-          ? '已开启：女巫可以对自己使用解药。'
+          ? '已开启：女巫仅首夜可以对自己使用解药。'
           : '未开启：女巫不能对自己使用解药。',
       },
       ...(isHost && gameState.rules?.isPlagueMode ? [PLAGUE_MODE_RULE] : []),

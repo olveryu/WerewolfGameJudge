@@ -124,7 +124,7 @@ describe('EncyclopediaScreen gameplay guide', () => {
 
     expect(screen.getByRole('tab', { name: '本局' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('本局板子 · 3 人')).toBeVisible();
-    expect(screen.getByText('已开启：女巫可以对自己使用解药。')).toBeVisible();
+    expect(screen.getByText('已开启：女巫仅首夜可以对自己使用解药。')).toBeVisible();
     expect(screen.getByText(`已开启：${WEREWOLF_SHERIFF_ELECTION_ORDER}`)).toBeVisible();
     expect(screen.queryByText('黑死病模式（仅房主可见）')).toBeNull();
 

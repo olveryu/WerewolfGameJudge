@@ -289,7 +289,7 @@ Supply an explicit icon, `toggleSetting` for text-bearing on/off seals or
 from game IDs or translated strings. The full value stays available to guides.
 An unpaired item spans both columns; narrow sheets stack, and long values wrap.
 Werewolf passes the same public settings to the lineup and `本局配置`: only
-`首日警长竞选` and `女巫可自救`, read from the current room rather than creation
+`首日警长竞选` and `女巫仅首夜可自救`, read from the current room rather than creation
 preferences. Never include `黑死病模式` in these rows, even for the host.
 Its private explanation stays in the host's `玩法` → `本局` entry.
 Do not combine settings, introductions,
