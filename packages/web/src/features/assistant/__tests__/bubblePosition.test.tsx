@@ -232,7 +232,7 @@ it('refreshes an open assistant when nomination becomes voting without clearing 
   );
   expect(await screen.findByText('该投赞成还是反对？')).toBeVisible();
   expect(screen.queryByText('队长该怎么组队？')).toBeNull();
-  expect(screen.getByRole('log')).toHaveTextContent('提案投票中');
+  expect(screen.queryByText('提案投票中')).toBeNull();
   expect(screen.getByLabelText('输入消息')).toHaveValue('这队怎么看');
 });
 
@@ -313,7 +313,8 @@ describe('assistant bubble position', () => {
     renderWerewolf(false);
     fireEvent.click(bubble());
     await screen.findByRole('dialog', { name: '狼人杀助手' });
-    expect(screen.getByRole('log')).toHaveTextContent('夜晚');
+    expect(await screen.findByText('本局角色技能介绍？')).toBeVisible();
+    expect(screen.queryByText('夜晚')).toBeNull();
     // A soft keyboard opens only for a focused text field.
     act(() => screen.getByLabelText('输入消息').focus());
 

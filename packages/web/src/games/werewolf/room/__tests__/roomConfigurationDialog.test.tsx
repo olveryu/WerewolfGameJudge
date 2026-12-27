@@ -123,7 +123,7 @@ describe('Werewolf room configuration', () => {
       },
     });
     const status = view.getByTestId(TESTIDS.roomBoardStatus);
-    expect(status).toHaveTextContent(/^已入座 12 \/ 12 人$/);
+    expect(status).toHaveTextContent(/^已入座 12 \/ 12 人可以分配角色$/);
     expect(view.getByTestId(TESTIDS.assignRolesButton)).toBeEnabled();
     expect(view.getByTestId(TESTIDS.roomBoardStatus).querySelector('img')).toHaveAttribute(
       'src',
