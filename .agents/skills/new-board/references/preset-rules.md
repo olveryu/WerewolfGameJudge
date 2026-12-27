@@ -14,7 +14,12 @@ interface PresetTemplate {
 
 `TemplateCategory`: `Classic` (`classic`), `Advanced` (`advanced`),
 `Special` (`special`), `ThirdParty` (`thirdParty`), with Chinese
-labels 经典 / 进阶 / 特色 / 第三方 (`TEMPLATE_CATEGORY_LABELS`).
+labels 经典 / 进阶 / 特色 / 多方 (`TEMPLATE_CATEGORY_LABELS`). 多方 is a
+board category, not a rename of the 第三方 faction. Keep the registry order
+stable. The picker and guide use `BOARD_SECTIONS` in
+[configHelpers.ts](../../../../packages/web/src/games/werewolf/screens/ConfigScreen/configHelpers.ts):
+within each category, use strategy `difficulty` ascending, then the reviewed
+tie order. Do not copy ratings into the engine or change release order.
 A preset entry has no player-count field: the count is derived.
 
 ## Player count — read this before assuming 12

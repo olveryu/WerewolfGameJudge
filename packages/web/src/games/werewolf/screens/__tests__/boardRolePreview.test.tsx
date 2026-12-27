@@ -21,7 +21,7 @@ import { openSelect, pickSelectValue } from '@/test-utils/select';
 import { TESTIDS } from '@/testids';
 
 function renderInRouter(element: ReactElement) {
-  render(<RouterProvider router={createMemoryRouter([{ path: '/', element }])} />);
+  return render(<RouterProvider router={createMemoryRouter([{ path: '/', element }])} />);
 }
 
 /**
@@ -104,6 +104,62 @@ it('emphasizes only the first role mention and keeps the complete advice and rol
   expect(
     screen.getByText(queen.displayName, { selector: 'dt' }).nextElementSibling,
   ).toHaveTextContent(queen.description);
+});
+
+it('keeps the picker and guide in the same category, difficulty and editorial tie order', async () => {
+  const categories = [
+    [
+      TemplateCategory.Classic,
+      '经典',
+      ['预女猎白', '狼王守卫', '狼美守卫', '白狼王守卫', '狼王摄梦人', '狼王魔术师'],
+    ],
+    [
+      TemplateCategory.Advanced,
+      '进阶',
+      ['血月猎魔', '隐狼乌鸦', '噩梦之影守卫', '石像鬼守墓人', '恶灵骑士', '机械狼人通灵师'],
+    ],
+    [
+      TemplateCategory.Special,
+      '特色',
+      [
+        '狼女孩',
+        '猩红蜂舞',
+        '灯影预言家',
+        '唯邻是从',
+        '孤注一掷',
+        '永序之轮',
+        '种狼骑士',
+        '纯白夜影',
+        '假面舞会',
+      ],
+    ],
+    [
+      TemplateCategory.ThirdParty,
+      '多方',
+      ['预女猎白混', '预女猎白野', '吹笛者', '咒狐乌鸦', '盗宝大师', '影子复仇者', '盗贼丘比特'],
+    ],
+  ] as const;
+  const expectCards = (names: readonly string[]) => {
+    const cards = screen.getAllByRole('article');
+    expect(cards).toHaveLength(names.length);
+    names.forEach((name, index) => {
+      expect(cards[index]).toContainElement(screen.getByTestId(TESTIDS.boardCardHeader(name)));
+    });
+  };
+  const picker = renderInRouter(
+    <BoardPickerScreen exitPath="/games" onSelect={vi.fn()} onCustom={null} />,
+  );
+  for (const [category, title, names] of categories) {
+    const tab = screen.getByTestId(TESTIDS.boardPickerCategoryTab(category));
+    expect(tab).toHaveTextContent(`${title} ${names.length}`);
+    if (category !== TemplateCategory.Classic) fireEvent.click(tab);
+    expectCards(names);
+  }
+  picker.unmount();
+  renderInRouter(<BoardsGuideHost />);
+  expectCards(categories.flatMap(([, , names]) => [...names]));
+  await pickSelectValue(screen, '分类', TemplateCategory.ThirdParty);
+  expectCards(categories[3][2]);
 });
 
 describe('BoardsGuideContent', () => {

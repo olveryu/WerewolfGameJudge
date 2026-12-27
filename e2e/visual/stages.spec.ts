@@ -358,7 +358,7 @@ test.describe('Visual — folds at their call sites', () => {
       await classicCard.click();
       await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
       // Folded cards name the key roles on one row with 「+N」 for the rest (boards of six special
-      // roles or more sit under 特色 and 第三方).
+      // roles or more sit under 特色 and 多方).
       for (const category of ['advanced', 'special', 'thirdParty']) {
         await page.getByTestId(TESTIDS.boardPickerCategoryTab(category)).click();
         await page.mouse.move(0, 0);
