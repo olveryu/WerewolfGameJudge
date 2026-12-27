@@ -982,6 +982,27 @@ describe('CI Playwright shard coverage', () => {
     expect(() => mobileCoverage(entries, undefined, false)).toThrow('Missing mobile scene');
   });
 
+  it('fetches history only for direct manual Auto comparisons and keeps the event checkout', () => {
+    const producer = requireJob(visual.jobs, 'build-visual', 'e2e-visual.yml');
+    const steps = z.array(z.record(z.string(), z.unknown())).parse(producer.steps);
+    const checkout = steps.find((step) => String(step.uses).startsWith('actions/checkout@'));
+    const options = z.object({ 'fetch-depth': z.string() }).parse(checkout?.with);
+    expect(checkout?.with).not.toHaveProperty('ref');
+    expect(options['fetch-depth'].replace(/\s+/g, ' ')).toBe(
+      "${{ github.event_name == 'workflow_dispatch' && " +
+        "startsWith(github.workflow_ref, format('{0}/.github/workflows/e2e-visual.yml@', github.repository)) && " +
+        "inputs.scope == 'Auto' && !inputs.update && '0' || '1' }}",
+    );
+    expect(steps.find((step) => step.id === 'plan')).toMatchObject({
+      run: 'node scripts/visual-ci.mjs build',
+      env: {
+        MODE: '${{ inputs.scope }}',
+        UPDATE: '${{ inputs.update }}',
+        PR_HEAD: '${{ github.event.pull_request.head.sha }}',
+      },
+    });
+  });
+
   it('shares one cross-origin visual build across manual and CI shards, never functional specs', () => {
     expect(rawCiJob('e2e-visual')).toEqual({ uses: './.github/workflows/e2e-visual.yml' });
     for (const event of ['workflow_call', 'workflow_dispatch']) {
