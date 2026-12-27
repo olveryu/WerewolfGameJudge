@@ -61,7 +61,7 @@ HEAD against the merge base, keep `origin/main` current and run `node scripts/vi
 
 - Ordinary Markdown, unit tests and known non-UI Worker observability changes skip visual comparison.
 - Run changed functional journeys, local UI and game consumers, and edited visual specs across their browser projects. Shared seats, dialogs and layouts require related cross-game captures.
-- Global fonts, theme, rendering infrastructure, deleted specs and unclassified impact require full comparison. Keep the [impact map](../scripts/lib/visualImpact.mjs) current when adding consumers.
+- Global fonts, theme, rendering infrastructure, deleted visual specs and unclassified impact require full comparison. Deleted functional specs are retired unless still required; missing required journeys block execution before any runner starts. Helpers under `__tests__` may feed previews and screenshots; exclude test entries, not entire directories. Keep the [impact map](../scripts/lib/visualImpact.mjs) current when adding consumers.
 
 For an explicit local run after scoped checks, append `--run` for clean HEAD or `--worktree`
 to include local edits. This runs the selected journeys then pinned Docker comparisons with

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { branchChanges, files, requireClean } from './lib/preflight.mjs';
@@ -11,7 +11,7 @@ function plan(worktree) {
     worktree
       ? files('ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'e2e')
       : files('ls-tree', '-rz', '--name-only', sha, '--', 'e2e')
-  ).filter((file) => file.endsWith('.spec.ts'));
+  ).filter((file) => file.endsWith('.spec.ts') && (!worktree || existsSync(file)));
   return { sha, base, ...visualImpact(changes, inventory) };
 }
 
@@ -66,6 +66,10 @@ function runSuite(kind, specs, full, groups) {
 
 function verify(request, mode) {
   const { sha, base, scope, specs, journeys, groups } = request;
+  if (request.missingJourneys)
+    throw new Error(`[preflight] Missing required journeys: ${request.missingJourneys.join(', ')}`);
+  if (request.retiredJourneys)
+    console.log('[preflight] retired journeys:', ...request.retiredJourneys);
   console.log(`[preflight] ${sha} base=${base} visual=${scope}`, ...journeys, ...specs);
   if (scope === 'full' && !specs.length) throw new Error('Missing visual spec inventory');
   for (const [kind, required] of [

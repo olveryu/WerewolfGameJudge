@@ -8,6 +8,23 @@
 
 狼人杀首夜按 `NIGHT_STEP_ORDER` 复用真实引擎牌局，每步直达一个能行动的玩家，不代表每种技能分支。女巫选座、切换、取消和提交，以及故事接龙双人草稿、共享进度和重置通过真实工作台验收。
 
+### 本地证据配对
+
+`node scripts/visual-evidence.mjs PAIR.json` 只读校验一对声明，输出规范化 JSON，不启动浏览器、不核验文件真实性或授予审批。格式与[可运行样例](../scripts/visual-evidence.test.mjs)一致：`version: 1`、`purpose`、左右 `left` / `right` 各含 `state` 与 `source`。业务键采用合成 ID：提供者、分组、场景、配方及版本、检查点、参与者身份、本人和目标座位（从 0 起，不适用为 null）、浏览器项目、宽高与字号百分比；人数和进度由配方与检查点明确。不要使用显示文案、私有数据、文件名或提交号作业务键。
+
+- `proposal`：历史原件或实际采集对 `mock`；`regression`：`baseline` 对 `candidate`。这四类非实拍来源以 `kind` 和合成 `reference` 标识，历史原件为 `historical`。两侧业务键须一致。
+- 实际采集来源 `offline` 或 `live` 必须同类，含 `revision`（完整 Git SHA）、`inputDigest`（冻结源码及构建输入）、`environmentDigest`（相同渲染环境），摘要用小写 SHA-256。`progression` 在同版同输入下仅换检查点；`revision` 在不同版本或冻结输入间保持同一业务键。缺来源或不匹配即拒绝，不以模拟、旧金图或直链代替真实操作证据。
+
+### 离线审查册
+
+运行 `node scripts/visual-review.mjs MANIFEST.json NEW.html`。输出必须是新文件。只在本地使用获准的合成证据，勿放入个人信息、凭据、生产数据或本机路径。输入为非空数组，每项：
+
+- `pair` 使用上面的配对声明；两份无版本的历史原件只能用 `archive`（两个不同的 `historical` 引用），不得标为 `revision`。同用途的左右业务键组合不能重复。
+- `title` 为条目名，`note` 可注明否决、缺口或适用范围，`crop` 可选摘要纵向区间 `[起始行, 结束行)`。
+- `left`、`right` 各含 `image`（清单同目录的普通 PNG 文件名，只用字母、数字、下划线或连字符加 `.png`，原件宽高与声明一致，每张最多 80 MiB、16,777,216 像素）。可选 `text` 为待对比的可见文字，`buttons` 为同一范围、同一顺序的非空 `{ name, disabled }` 按钮列表。缺一侧即未知，不从图片推断。见[合成输入测试](../scripts/visual-review.test.mjs)。
+
+单文件内嵌原图，无脚本也可看全册。按用途、游戏、视角、差异筛选，目录定位步骤，Tab 操作前后项或聚焦图像后用方向键滚动。双图共用缩放，原尺寸为每个图像像素对应一个 CSS 像素。像素比较只标解码 RGBA 变化行和摘要外变化，不是正式截图门禁；限定语义不代表完整可访问树或实际交互。
+
 ### Mobile UI Quality Gate
 
 `e2e/specs/playground.spec.ts` 在临时目录独立构建。手机、平板、微信 WebView 优先。新增场景先覆盖默认、边界、长内容、等待、失败和权限差异中实际存在的分支。按风险分层，不做状态笛卡尔积。
