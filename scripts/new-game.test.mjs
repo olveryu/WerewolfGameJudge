@@ -168,6 +168,7 @@ function expectedCreatedFiles(gameId, features) {
     `${worker}/module.ts`,
     `${worker}/__tests__/schemas.test.ts`,
     `${client}/assets/roleAvatars.ts`,
+    `${client}/__tests__/preview.test.ts`,
     `packages/web/preview/${gameId}Preview.tsx`,
     `${client}/module.ts`,
     `${client}/home.ts`,
@@ -750,6 +751,11 @@ for (const scenario of FEATURE_SCENARIOS) {
     // that must not be automated away (migration review, e2e approval).
     const report = readFixture(root, summary.reportPath);
     assert.ok(report.includes('还差的人工步骤'));
+    const preview = report.split('### Playground 代表态与缺口')[1].split('### 生成文件')[0];
+    assert.equal(preview.includes('`viewing`'), scenario.features.identity === 'private');
+    assert.equal(preview.includes('`night`'), scenario.features.night === 'narrated');
+    assert.ok(preview.includes('`e2e/specs/demoproto.spec.ts.tmpl` 未启用'));
+    assert.ok(preview.includes('不自动添加金图'));
     assert.deepEqual(
       [...report.matchAll(/^(\d+)\. \*\*/gm)].map((match) => Number(match[1])),
       [1, 2, 3, 4, 5, 6, 7, 8, 9],

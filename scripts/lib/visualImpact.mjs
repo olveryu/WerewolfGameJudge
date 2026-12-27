@@ -39,6 +39,7 @@ export function visualImpact(changes, inventory) {
   const targets = new Set();
   const journeys = new Set();
   const retiredJourneys = new Set();
+  const uncoveredGames = new Set();
   const groups = new Set();
   const preview = (...names) => {
     journeys.add('e2e/specs/playground.spec.ts');
@@ -85,6 +86,10 @@ export function visualImpact(changes, inventory) {
         );
       else exercise(game);
       if (game === 'fibking') exercise('fibking-responsive');
+    } else if (game) {
+      full = true;
+      if (inventory.includes(`e2e/specs/${game}.spec.ts`)) exercise(game);
+      else if (inventory.includes(`e2e/specs/${game}.spec.ts.tmpl`)) uncoveredGames.add(game);
     } else if (area && Object.hasOwn(local, area)) {
       cover(local[area]);
       if (area === 'drawing') preview('drawbluff', 'drawguess', 'pictionary');
@@ -123,6 +128,7 @@ export function visualImpact(changes, inventory) {
     scope: full ? 'full' : targets.size ? 'targeted' : 'skip',
     specs: full ? specs : [...targets].sort(),
     journeys: [...journeys].sort(),
+    ...(uncoveredGames.size ? { uncoveredGames: [...uncoveredGames].sort() } : {}),
     ...(missingJourneys.length ? { missingJourneys } : {}),
     ...(retiredJourneys.size ? { retiredJourneys: [...retiredJourneys].sort() } : {}),
   };

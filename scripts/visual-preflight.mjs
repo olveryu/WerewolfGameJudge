@@ -11,7 +11,11 @@ function plan(worktree) {
     worktree
       ? files('ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'e2e')
       : files('ls-tree', '-rz', '--name-only', sha, '--', 'e2e')
-  ).filter((file) => file.endsWith('.spec.ts') && (!worktree || existsSync(file)));
+  ).filter(
+    (file) =>
+      (file.endsWith('.spec.ts') || /^e2e\/specs\/[\w-]+\.spec\.ts\.tmpl$/.test(file)) &&
+      (!worktree || existsSync(file)),
+  );
   return { sha, base, ...visualImpact(changes, inventory) };
 }
 
@@ -70,6 +74,8 @@ function verify(request, mode) {
     throw new Error(`[preflight] Missing required journeys: ${request.missingJourneys.join(', ')}`);
   if (request.retiredJourneys)
     console.log('[preflight] retired journeys:', ...request.retiredJourneys);
+  if (request.uncoveredGames)
+    console.log('[preflight] no matching game journey:', ...request.uncoveredGames);
   console.log(`[preflight] ${sha} base=${base} visual=${scope}`, ...journeys, ...specs);
   if (scope === 'full' && !specs.length) throw new Error('Missing visual spec inventory');
   for (const [kind, required] of [

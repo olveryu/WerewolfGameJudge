@@ -15,6 +15,17 @@
 - `proposal`：历史原件或实际采集对 `mock`；`regression`：`baseline` 对 `candidate`。这四类非实拍来源以 `kind` 和合成 `reference` 标识，历史原件为 `historical`。两侧业务键须一致。
 - 实际采集来源 `offline` 或 `live` 必须同类，含 `revision`（完整 Git SHA）、`inputDigest`（冻结源码及构建输入）、`environmentDigest`（相同渲染环境），摘要用小写 SHA-256。`progression` 在同版同输入下仅换检查点；`revision` 在不同版本或冻结输入间保持同一业务键。缺来源或不匹配即拒绝，不以模拟、旧金图或直链代替真实操作证据。
 
+### 本地合成回归索引
+
+在仓库根目录运行 `node scripts/visual-index.mjs INPUT.json NEW_DIRECTORY`，新目录须在仓库外。仅处理本地合成声明，不连接 CI、读取图片或渲染截图。`summary.md` 先列差异、新增和缺口，折叠匹配项；`index.json` 保留逐项结果和完整来源。两份合计超过 1 MiB 时拒绝生成，不截断。[合成输入与反例](../scripts/visual-index.test.mjs)使用严格 JSON：
+
+- `version: 1`、`purpose: "regression"`。`source` 分列运行号 `run`、PR 的 `base` 和 `head`、实际检出 `checkout`（可为合并结果）、`inputDigest` 和 `environmentDigest`。Git 对象为 40 位小写十六进制，摘要为小写 SHA-256。汇总 `attempt` 不是每片生产轮次。
+- 独立计划 `shards` 指定每个 `shard` 唯一获选的生产 `attempt` 和 `sourceDigest`（该片来源清单摘要），以及 `files` 内的 `name`、`baselineBlob`（该检出版本无金图时才为 null）、`state`（业务键缺失时为 null）。`receipts` 按片重申生产来源及 `source`，逐文件提供同名同键和 `candidateDigest`。允许显式选择同源早期片，不自动选择最新片。缺整片只能报未执行；重复、片内缺文件、错片、错键或来源冲突拒收。
+- `comparison.status` 为 `not-run`、`failed` 或 `complete`；后两者须绑定 `source` 和汇总 `attempt`。仅完整结果提供 `results`，逐文件确认名称、金图 blob、候选摘要与 `outcome`（`match`、`difference`、`new`）。匹配由比较器声明，不比较 Git blob ID 与文件摘要。无业务键仍可报告文件结果，不推断新增；缺比较结果时计数为 null。
+- `candidates`、`differences` 分别为 null（无附件）或含 `source`、汇总 `attempt`、包 `digest`、`expiresAt` 的声明；以 `observedAt` 判定是否到期（UTC 整秒 `YYYY-MM-DDTHH:mm:ssZ`，到期即不可用）。过期不改历史比较结果。声明一致不证明产物真实、可下载或已经批准；仅限合成资料，不能用旧金图代替修改前实拍。
+
+新游戏的接入报告从阶段覆盖契约派生代表态；生成的预览测试用真实引擎状态核对房主入口和可选真人座位。缺视觉映射时仍全选视觉规格及 Playground。游戏源码影响计划只把同名正式旅程加入执行，只有 `.spec.ts.tmpl` 时列入 `uncoveredGames`，不等于真人流程已通过，不自动增加金图。
+
 ### 离线审查册
 
 运行 `node scripts/visual-review.mjs MANIFEST.json NEW.html`。输出必须是新文件。只在本地使用获准的合成证据，勿放入个人信息、凭据、生产数据或本机路径。输入为非空数组，每项：

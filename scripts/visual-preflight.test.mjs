@@ -140,6 +140,25 @@ test('keeps runtime fixtures under test directories in the consumer plan', () =>
   }
 });
 
+test('keeps unmapped games full and distinguishes disabled templates from runnable journeys', () => {
+  const journey = 'e2e/specs/demoproto.spec.ts';
+  const consumer = 'packages/game-engine/src/games/demoproto/engine.ts';
+  const inventory = ['e2e/visual/layout.spec.ts', 'e2e/specs/playground.spec.ts'];
+  expect(visualImpact([consumer], [...inventory, `${journey}.tmpl`])).toMatchObject({
+    scope: 'full',
+    groups: ['*'],
+    journeys: [inventory[1]],
+    uncoveredGames: ['demoproto'],
+  });
+  const enabled = visualImpact([consumer], [...inventory, journey]);
+  expect(enabled).toMatchObject({
+    scope: 'full',
+    groups: ['*'],
+    journeys: [journey, inventory[1]],
+  });
+  expect(enabled.uncoveredGames).toBeUndefined();
+});
+
 test('missing required journeys take precedence over retirement in either change order', () => {
   const removed = 'e2e/specs/avalon.spec.ts';
   const consumer = 'packages/web/src/games/avalon/room/avalonRoomAdapter.ts';

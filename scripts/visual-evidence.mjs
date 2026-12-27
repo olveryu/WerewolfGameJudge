@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]+$/);
 const seat = z.int().nonnegative().nullable();
-const state = z.strictObject({
+export const evidenceState = z.strictObject({
   provider: id,
   group: id,
   scene: id,
@@ -27,7 +27,7 @@ const capture = z.strictObject({
   environmentDigest: z.hash('sha256'),
 });
 const side = z.strictObject({
-  state,
+  state: evidenceState,
   source: z.union([
     capture,
     z.strictObject({

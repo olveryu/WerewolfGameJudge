@@ -10,6 +10,7 @@
 
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
+import { previewPhases } from './features.mjs';
 
 function fail(file, detail) {
   // No "new-game" brand here: the CLI catch adds the single
@@ -432,11 +433,9 @@ export function editPreviewCoverage(content, { gameId, capabilities }) {
     /const codecs = \{/,
     `const codecs = {\n  ${gameId}: ${codec},`,
   );
-  const phases = ['lobby'];
-  if (capabilities.identityViewing) phases.push('viewing');
-  if (capabilities.nightPhase) phases.push('night');
-  phases.push('playing', 'ended');
-  const entries = phases.map((phase) => `${phase}: ['${phase}']`).join(', ');
+  const entries = previewPhases(capabilities)
+    .map((phase) => `${phase}: ['${phase}']`)
+    .join(', ');
   return replaceOnce(
     file,
     withCodec,
