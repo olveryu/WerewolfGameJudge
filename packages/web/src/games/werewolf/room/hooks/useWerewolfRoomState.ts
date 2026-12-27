@@ -536,7 +536,9 @@ export function useWerewolfRoomState(
     guideMessage: buildWerewolfGuideMessage({
       isHost,
       roomStatus: status,
-      mySeat: effectiveSeat,
+      effectiveSeat,
+      controlledSeat,
+      isPlagueMode: state.rules?.isPlagueMode,
       viewModel,
       viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
     }),

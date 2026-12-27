@@ -393,6 +393,7 @@ export function RoomShell({
                   isAudioPlaying={model.isAudioPlaying}
                   stepDeadlineAt={content.stepDeadlineAt ?? null}
                   board={{
+                    isOwnSeat: model.viewer.seat !== null && model.controlledSeat === null,
                     phaseLabel: seatCall === null ? phaseLabel : null,
                     lobbyTitle,
                     lobbyDetail: seatCall

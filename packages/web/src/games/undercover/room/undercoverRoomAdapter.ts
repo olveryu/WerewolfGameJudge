@@ -165,19 +165,19 @@ export function createUndercoverBoardInfoSections(
   const { roleCounts } = input;
   const sections: BoardInfoSection[] = [
     {
-      title: '卧底',
+      kind: 'role',
       items: [{ roleId: 'undercover', displayName: '卧底', count: roleCounts.undercover }],
       tone: 'wolf',
     },
     {
-      title: '平民',
+      kind: 'role',
       items: [{ roleId: 'civilian', displayName: '平民', count: roleCounts.civilian }],
       tone: 'villager',
     },
   ];
   if (input.hasBlank) {
     sections.push({
-      title: '白板',
+      kind: 'role',
       items: [{ roleId: 'blank', displayName: '白板', count: roleCounts.blank }],
       tone: 'muted',
     });

@@ -493,21 +493,31 @@ describe('RoomShell stage content', () => {
   });
 
   it('updates the lobby status for empty seats, the host and other players', () => {
-    const makeRoom = (occupiedSeats: number, isHost: boolean, isEnabled = true) => (
+    const key = HOST_ACTION_KEYS.assignRoles;
+    const makeRoom = (
+      occupiedSeats: number,
+      isHost: boolean,
+      isEnabled = true,
+      pendingKey: string | null = null,
+    ) => (
       <TestRoomShell
         model={createRoomShellModel(
           shellInput({
             viewer: viewerFor(isHost ? 'host' : 'seated'),
+            commands: testKeyGroup(
+              pendingKey === null ? IDLE_KEY_GROUP_FLIGHT : { inFlight: true, pendingKey },
+            ),
+            playerActions: { ...EMPTY_STACK, message: '等待所有玩家入座' },
             buildHostManagement: () => ({
-              task: { kind: 'moves', moves: [{ actionKey: 'assign', standing: 'awaited' }] },
+              task: { kind: 'moves', moves: [{ actionKey: key, standing: 'awaited' }] },
               actions: [
                 {
-                  key: 'assign',
+                  key,
                   label: '分配角色',
                   icon: 'person-outline',
                   category: 'host',
                   press: isEnabled
-                    ? { kind: 'open', onPress: vi.fn() }
+                    ? { kind: 'submit', submit: commandSubmitKey(key, '分配角色', vi.fn()) }
                     : { kind: 'blocked', reason: '请稍候' },
                 },
               ],
@@ -537,8 +547,12 @@ describe('RoomShell stage content', () => {
     );
     view.rerender(makeRoom(2, true));
     expect(screen.getByTestId(TESTIDS.roomBoardStatus)).not.toHaveTextContent(/待开局|座位已满/);
-    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('可以分配角色');
-    expect(statusCard).toHaveTextContent('已入座 2 / 2 人');
+    expect(statusCard).toHaveTextContent(/^已入座 2 \/ 2 人$/);
+    expect(screen.getByRole('button', { name: '分配角色' })).toBeEnabled();
+    for (const pendingKey of [key, 'other']) {
+      view.rerender(makeRoom(2, true, true, pendingKey));
+      expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
+    }
     view.rerender(makeRoom(2, false));
     expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待房主分配角色');
     view.rerender(makeRoom(2, true, false));

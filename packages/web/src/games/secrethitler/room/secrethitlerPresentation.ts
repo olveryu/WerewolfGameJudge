@@ -155,7 +155,7 @@ export function secrethitlerSeatLabel(view: SecrethitlerViewModel, seat: number)
 export function secrethitlerInstruction(
   state: SecrethitlerView,
   view: SecrethitlerViewModel,
-): { readonly message: string; readonly action: string | null } {
+): { readonly message: string | null; readonly action: string | null } {
   const seat = view.mySeat;
   const living = seat !== null && view.livingSeats.includes(seat);
   switch (state.phase.kind) {
@@ -163,7 +163,7 @@ export function secrethitlerInstruction(
       return { message: '等待房主分配身份', action: null };
     case 'viewing':
       return {
-        message: seat === null ? '等待玩家查看身份' : '请私下查看自己的身份，等待房主开始首夜',
+        message: seat === null ? '等待玩家查看身份' : null,
         action: null,
       };
     case 'night':

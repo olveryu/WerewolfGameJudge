@@ -1,15 +1,15 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
-import type { ViewingProgress } from './hostManagementActions';
+import { HOST_ACTION_KEYS, type ViewingProgress } from './hostManagementActions';
 import { resolveHostTaskView } from './resolveHostTaskView';
-import type { RoomActionState } from './RoomAction';
 import type { RoomBoardStatusModel, RoomStatusNotice, RoomTrack } from './RoomBoardStatus';
 import { resolveRoomKeyState } from './roomKeyState';
 import { AUDIO_WAITING_LABEL, type RoomPlayerActionModel } from './RoomPlayerActions';
 import type { RoomShellModel } from './RoomShellModel';
 
 type LobbyState =
-  { readonly kind: 'waitingForSeats' | 'otherHost' | 'noAwaitedMove' } | RoomActionState;
+  | { readonly kind: 'waitingForSeats' | 'otherHost' | 'noAwaitedMove' | 'busy' | 'blocked' }
+  | { readonly kind: 'ready'; readonly actionKey: string };
 
 function resolveLobbyState(model: RoomShellModel, waitingForSeats: boolean): LobbyState {
   if (waitingForSeats) return { kind: 'waitingForSeats' };
@@ -25,25 +25,28 @@ function resolveLobbyState(model: RoomShellModel, waitingForSeats: boolean): Lob
     task?.body.kind === 'moves'
       ? task.body.moves.find((move) => move.standing === 'awaited')
       : undefined;
-  return awaited
-    ? resolveRoomKeyState(model.commands, awaited.action.press)
-    : { kind: 'noAwaitedMove' };
+  if (!awaited) return { kind: 'noAwaitedMove' };
+  const state = resolveRoomKeyState(model.commands, awaited.action.press);
+  return state.kind === 'ready' ? { kind: 'ready', actionKey: awaited.action.key } : state;
 }
 
 /** Numbered tables and free rosters share the current title mapping. */
 export function resolveLobbyTitle(model: RoomShellModel, label: string, waitingForSeats: boolean) {
   const state = resolveLobbyState(model, waitingForSeats);
   if (state.kind === 'waitingForSeats') return '等待玩家入座';
-  return state.kind === 'ready' ? `可以${label}` : `等待房主${label}`;
+  if (state.kind !== 'ready') return `等待房主${label}`;
+  return state.actionKey === HOST_ACTION_KEYS.assignRoles ? null : `可以${label}`;
 }
 
 export interface RoomIdentityBoard {
   /** Only numbered seats at the viewing checkpoint have a tally. */
   readonly progress: ViewingProgress | null;
+  readonly isJudge?: boolean;
 }
 
 /** Everything the shell knows about the bar above the seats before it is drawn. */
 export interface RoomBoardStatusInput {
+  readonly isOwnSeat?: boolean;
   readonly identityBoard?: RoomIdentityBoard | null;
   readonly scene?: {
     readonly light: 'night' | 'dawn';
@@ -61,6 +64,7 @@ export interface RoomBoardStatusInput {
 
 /** The one bar as drawn. */
 export interface ResolvedRoomBoardStatus {
+  readonly primaryTally: boolean;
   readonly paper?: RoomBoardStatusModel['paper'];
   readonly context: string | null;
   readonly contextHeading?: string;
@@ -76,13 +80,6 @@ export interface ResolvedRoomBoardStatus {
   readonly footnoteTestId?: string;
 }
 
-function firstViewPrompt(model: RoomPlayerActionModel): string | null {
-  const awaited = model.actions.find(
-    (action) => action.slot?.kind === 'identity' && action.standing === 'awaited',
-  );
-  return awaited ? `请点击「${awaited.label}」` : null;
-}
-
 /** A game board owns its message even when empty. Narration keeps public reveal deadlines only. */
 export function resolveRoomBoardStatus(
   board: RoomBoardStatusInput,
@@ -92,18 +89,23 @@ export function resolveRoomBoardStatus(
 ) {
   const { gameStatus, identityBoard } = board;
   const viewing = identityBoard?.progress;
+  const personal = viewing != null && board.isOwnSeat === true && !identityBoard?.isJudge;
   const scene = identityBoard ? undefined : board.scene;
   const message = isAudioPlaying
     ? AUDIO_WAITING_LABEL
     : gameStatus !== null
       ? gameStatus.message
-      : (board.lobbyTitle ?? model.message ?? (viewing ? firstViewPrompt(model) : null));
+      : board.lobbyDetail !== null
+        ? board.lobbyTitle
+        : (board.lobbyTitle ?? model.message);
   const progress: RoomBoardStatusModel['progress'] =
     gameStatus !== null
       ? gameStatus.progress
-      : viewing
-        ? { label: '已查看', current: viewing.viewedCount, total: viewing.totalSeats, unit: '人' }
-        : board.lobbyDetail;
+      : personal && message !== null
+        ? null
+        : viewing
+          ? { label: '已查看', current: viewing.viewedCount, total: viewing.totalSeats, unit: '人' }
+          : board.lobbyDetail;
   const reveal =
     gameStatus !== null &&
     progress !== null &&
@@ -111,6 +113,11 @@ export function resolveRoomBoardStatus(
     'deadlineAt' in progress;
   const status: ResolvedRoomBoardStatus = {
     ...gameStatus,
+    primaryTally:
+      gameStatus === null &&
+      message === null &&
+      stepDeadlineAt === null &&
+      (board.lobbyDetail !== null || personal),
     context: gameStatus?.context ?? board.phaseLabel,
     paper: isAudioPlaying && gameStatus?.paper ? { kind: 'plain' } : gameStatus?.paper,
     message,

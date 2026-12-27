@@ -77,6 +77,7 @@ import { __GAME_UPPER___RULES } from '../rules';
 //#cap identityViewing
 import { create__GAME_PASCAL__BoardInfoSections, to__GAME_PASCAL__RoleIntro } from '../components/__GAME_PASCAL__RoleCardAdapter';
 import { __GAME_PASCAL__IdentityReveal } from './components/__GAME_PASCAL__IdentityReveal';
+import { get__GAME_PASCAL__ViewingProgress } from './__GAME_CAMEL__RoomAdapter';
 //#end
 import {
 //#cap !identityViewing
@@ -195,6 +196,9 @@ function __GAME_PASCAL__RoomContent(
 //#cap identityViewing
         {
           kind: 'seats',
+          identityBoard: screen.state.phase.kind === 'viewing'
+            ? { progress: get__GAME_PASCAL__ViewingProgress(screen.state) }
+            : null,
 //#cap stageDeadline
           contextHeader: isLobby ? null : (
             <__GAME_PASCAL__StageDeadlineControls

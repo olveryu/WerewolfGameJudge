@@ -1,10 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
-import {
-  buildViewIdentityButton,
-  type RoomPlayerActionModel,
-} from '@/features/room/model/RoomPlayerActions';
+import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 
@@ -98,33 +95,34 @@ const GAME_STATUS: RoomBoardStatusModel = {
   footnoteTestId: 'footnote',
 };
 
-it('only supplies a first-view prompt for a missing instruction outside a game-owned status', () => {
-  const identity = buildViewIdentityButton(
-    { label: '查看身份', onPress: vi.fn() },
-    {
-      key: 'card',
-      standing: 'awaited',
-      audience: 'participant',
-      cellLabel: '查看身份',
-      cellDetail: null,
-    },
-  );
-  const header = (message: string | null, gameStatus: RoomBoardStatusModel | null = null) => (
+it('shows one personal viewing line without inferring confirmation from a button', () => {
+  const header = (
+    message: string | null,
+    isOwnSeat: boolean,
+    gameStatus: RoomBoardStatusModel | null = null,
+  ) => (
     <RoomBoardHeader
       gameType="werewolf"
-      model={{ ...EMPTY_ACTIONS, actions: [identity], message }}
-      board={{ ...SHELL_BOARD, gameStatus }}
+      model={{ ...EMPTY_ACTIONS, message }}
+      board={{ ...SHELL_BOARD, gameStatus, isOwnSeat }}
       isAudioPlaying={false}
       identityBoard={{ progress: { viewedCount: 1, totalSeats: 2 } }}
     />
   );
-  const view = render(header(null));
+  const view = render(header(null, true));
   const board = screen.getByTestId(TESTIDS.roomBoardStatus);
-  expect(board).toHaveTextContent('请点击「查看身份」');
-  view.rerender(header(''));
+  expect(board).not.toHaveTextContent('请点击');
+  expect(within(board).getByRole('paragraph')).toHaveTextContent('已查看 1 / 2 人');
+  view.rerender(header('还差 1 人查看', true));
+  expect(board).toHaveTextContent('还差 1 人查看');
+  expect(board).not.toHaveTextContent('已查看');
+  view.rerender(header('', false));
+  expect(within(board).queryByRole('paragraph')).toBeNull();
   expect(board).not.toHaveTextContent('请点击');
   expect(board).toHaveTextContent('已查看 1 / 2 人');
-  view.rerender(header('请私下查看', GAME_STATUS));
+  view.rerender(header('请私下查看', false));
+  expect(within(board).getByRole('paragraph')).toHaveTextContent('请私下查看');
+  view.rerender(header('请私下查看', true, GAME_STATUS));
   expect(board).toHaveTextContent('已投 1/5');
   expect(board).not.toHaveTextContent(/请私下查看|已查看/);
 });

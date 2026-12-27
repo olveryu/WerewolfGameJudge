@@ -35,6 +35,7 @@ export function RoomCompactStatus({
   message,
   stepDeadlineAt = null,
   progress,
+  primaryTally,
   pendingSeats,
   icon,
   notices,
@@ -52,6 +53,7 @@ export function RoomCompactStatus({
   readonly message: string | null;
   readonly stepDeadlineAt?: number | null;
   readonly progress: RoomBoardStatusModel['progress'];
+  readonly primaryTally?: boolean;
   readonly pendingSeats: RoomBoardStatusModel['pendingSeats'];
   readonly icon: IoniconName | null;
   readonly notices: readonly RoomStatusNotice[];
@@ -83,7 +85,7 @@ export function RoomCompactStatus({
   );
   const header = (
     <>
-      {(context !== null || progress !== null) && (
+      {(context !== null || (progress !== null && !primaryTally)) && (
         <div className={`room-compact-status-heading ${LEAD_UNIT_CLASS}`}>
           {context !== null && (
             <span className="room-compact-status-context" data-testid={contextTestId}>
@@ -108,16 +110,17 @@ export function RoomCompactStatus({
               )}
             </span>
           )}
-          {!brief && tally}
+          {!brief && !primaryTally && tally}
         </div>
       )}
       {paper?.verdict && <strong>{paper.verdict.reason}</strong>}
-      {hasMessage && (
+      {(primaryTally || hasMessage) && (
         <p
           className={`room-compact-status-message ${LEAD_UNIT_CLASS}`}
           aria-live={stepDeadlineAt === null ? 'polite' : 'off'}
-          data-testid={statusTestId}
+          data-testid={primaryTally ? undefined : statusTestId}
         >
+          {primaryTally && tally}
           {message && <WholeTermsText text={message} />}
           {stepDeadlineAt !== null && (
             <>

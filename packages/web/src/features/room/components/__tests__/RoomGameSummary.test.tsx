@@ -6,6 +6,31 @@ import { BoardInfoContent } from '../BoardInfoContent';
 import { RoomGameSettings, RoomGameSummary } from '../RoomGameSummary';
 
 describe('RoomGameSummary', () => {
+  it('keeps a one-role faction label but lets a role group name itself through its button', () => {
+    render(
+      <BoardInfoContent
+        sections={[
+          {
+            title: '狼人',
+            tone: 'wolf',
+            items: [{ roleId: 'wolf', displayName: '狼人', count: 2 }],
+          },
+          {
+            kind: 'role',
+            tone: 'villager',
+            items: [{ roleId: 'civilian', displayName: '平民', count: 4 }],
+          },
+        ]}
+        onRolePress={vi.fn()}
+        footer={null}
+      />,
+    );
+    expect(screen.getByText('狼人')).toBeVisible();
+    expect(screen.getByRole('button', { name: '狼人×2' })).toBeVisible();
+    expect(screen.queryByText('平民')).toBeNull();
+    expect(screen.getByRole('button', { name: '平民×4' })).toBeVisible();
+  });
+
   it.each([false, true])(
     'keeps one named role action and count with portrait=%s',
     async (illustrated) => {

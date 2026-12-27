@@ -249,17 +249,27 @@ other configurations use paper with a `配置` bookmark; only the palette change
 Both share the Song tally and title, wordless game panorama, brush edge and
 bookmark placement. The lobby shows
 one `已入座 7 / 12 人` count (without a denominator for a free roster) above the
-seat/start prompt, never a redundant `待开局` or `座位已满`. Keep the actual
+seat/start prompt, never a redundant `待开局` or `座位已满`. When the table
+is full and the host's awaited deal action is ready, the count alone leads
+the board and the primary key names the action. Other players still see whom
+they are waiting for. This does not apply to a ready start key. Keep the actual
 blocked reason accessible on the action. A `RoomLineup` supplies public sections
-and a preview callback, not a layout flag. Faction labels are non-interactive
+and a preview callback, not a layout flag. When the role itself defines the
+group (FibKing and Undercover), `kind: 'role'` keeps its own row, tone and
+preview button with count and chevron, without a duplicate label. A faction
+still has its label even if it contains only one role. Faction labels are non-interactive
 Song text with an upright, broken-ink frame in the faction color. The frame
 uses the existing gutter, not role space or extra row height. The board keeps
 clickable role names and counts, then public settings, without large portraits
 or a second illustration. It defaults to collapsed only once dealt.
 The dealt header reads the same `ViewingProgress` as the host start gate, never
 private cards or the currently controlled seat. A judge's instruction replaces
-the tally. The effective seat's awaited identity action supplies the first-view
-prompt when the game has no additional guidance. Opening the public lineup does
+the tally. For a seated participant viewing their own card, keep the actual phase
+and exactly one line: `已查看 X / N 人` before personal confirmation, `还差 X 人查看`
+after confirmation while others remain, then `全员已查看` for the playing host or
+`等待房主开始` for other players. The remaining count is total minus viewed.
+Opening or reviewing a card does not replace confirmation. Games retain explicit
+guidance for takeover, judges and unseated viewers. Opening the public lineup does
 not acknowledge a card. Toolbox with identity enabled uses the same header over
 its member list, not numbered seats or a fictional viewing checkpoint. Its hands
 can contain several cards. Disabling identity cards switches the same roster to

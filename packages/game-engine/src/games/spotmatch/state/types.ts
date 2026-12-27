@@ -44,7 +44,7 @@ export const SPOTMATCH_CONFIG_SCHEMA: GameConfigSchema<SpotmatchConfig> = {
     cardsPerPlayer: {
       kind: 'choice',
       label: '每人牌数',
-      hint: '先出完者获胜；比赛不限时。',
+      hint: '比赛不限时。',
       options: SPOTMATCH_HAND_SIZES.map((value) => ({ value, label: `${value} 张` })),
     },
   },

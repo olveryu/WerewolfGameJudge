@@ -27,8 +27,14 @@ export function BoardInfoContent<Id extends string>({
       {sections.map(
         (section) =>
           section.items.length > 0 && (
-            <div key={section.title} className="board-info-category" data-faction={section.tone}>
-              <span className="board-info-category-label">{section.title}</span>
+            <div
+              key={section.kind === 'role' ? section.items[0].roleId : section.title}
+              className="board-info-category"
+              data-faction={section.tone}
+            >
+              {section.kind !== 'role' && (
+                <span className="board-info-category-label">{section.title}</span>
+              )}
               <div className="board-info-chips">
                 {section.items.map((item) => {
                   const label =

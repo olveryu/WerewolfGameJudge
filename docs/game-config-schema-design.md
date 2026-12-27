@@ -113,6 +113,7 @@ export interface CountFieldSpec {
   readonly hint?: string;
   readonly min: number;
   readonly max: number;
+  readonly unit?: string;
   readonly isRemembered?: boolean;
 }
 export interface ToggleFieldSpec {
@@ -200,7 +201,9 @@ export function isValidConfig<TConfig extends object>(schema, config): boolean;
 
 `count` 字段校验 `typeof number` + `Number.isSafeInteger` + 闭区间；`choice` / `duration` 校验值 ∈ options/values；`choiceSet` 校验值是非空、不重复、按 `options` 顺序排列的数组，且每项 ∈ options；`fixed` 校验全等；`toggle` 校验 `typeof === 'boolean'`。
 
-步 3 再加 `describeCountRange(spec)`（从 min/max 生成 `'支持 4 至 12 人'`），步 1 无消费者不加。
+`describeCountRange(spec)` 从 `min`、`max` 和 `unit` 生成范围说明（默认单位「人」）。`numberOfPlayers` 沿用「减少人数」「增加人数」，其他计数字段的步进按钮按字段 `label` 命名，例如「增加每人作画轮数」。
+
+字段说明只补充范围或图解未表达的信息。解码战人数说明补「分为两队。」；一眼成对的图解说明先出完手牌者获胜，每人牌数处保留「比赛不限时。」。创建、独立编辑和房内设置共用此表单。
 
 ### 4.3 每游戏 schema
 

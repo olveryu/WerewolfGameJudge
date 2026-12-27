@@ -366,11 +366,11 @@ describe('__GAME_PASCAL__ host controls', () => {
     expect(roomKeyState(getBeginAction())?.kind).toBe('ready');
   });
 
-  it('waits on every seat once the host has viewed, then yields to the start key', () => {
+  it('shows remaining seats after confirmation and distinguishes both viewers at completion', () => {
     let state = viewingState();
     expect(bottomMessage(state, 'host')).toBeNull();
     state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 });
-    expect(bottomMessage(state, 'host')).toBe('等待全员查看身份');
+    expect(bottomMessage(state, 'host')).toBe('还差 3 人查看');
     state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u1' });
 //#cap botBulkViewing
     state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed', gameSequence: state.gameSequence });
@@ -379,7 +379,8 @@ describe('__GAME_PASCAL__ host controls', () => {
     state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u2' });
     state = drive(state, { type: '__GAME_ID__.role.viewed', gameSequence: 1 }, { userId: 'u3' });
 //#end
-    expect(bottomMessage(state, 'host')).toBeNull();
+    expect(bottomMessage(state, 'host')).toBe('全员已查看');
+    expect(bottomMessage(state, 'seated')).toBe('等待房主开始');
   });
 
   it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {

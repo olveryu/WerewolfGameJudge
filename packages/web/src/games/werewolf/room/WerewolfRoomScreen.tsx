@@ -312,6 +312,7 @@ function WerewolfRoomContent(
             ? {
                 progress:
                   viewing && !judgeMessage ? deriveWerewolfSeatCounts(state, viewModel) : null,
+                isJudge: isHost && state.rules?.isPlagueMode === true,
               }
             : null,
         boardStatus: sheriffBoardStatus ?? seatStatus,

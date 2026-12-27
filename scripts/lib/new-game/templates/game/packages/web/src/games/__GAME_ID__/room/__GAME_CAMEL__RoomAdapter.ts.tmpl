@@ -44,6 +44,7 @@ import {
   buildRoomConfigAction,
   buildStartGameAction,
 //#cap identityViewing
+  buildOwnViewingMessage,
   buildViewingHostWaitMessage,
   createViewingBeginGate,
 //#end
@@ -206,7 +207,7 @@ const __GAME_UPPER___VIEWED_NOUN = '身份';
  * Viewing progress for the begin gate and the host wait line: one
  * definition, so the line can never disagree with the gate.
  */
-function get__GAME_PASCAL__ViewingProgress(state: __GAME_PASCAL__State): ViewingProgress {
+export function get__GAME_PASCAL__ViewingProgress(state: __GAME_PASCAL__State): ViewingProgress {
   return projectViewingProgress(get__GAME_PASCAL__ViewingParticipants(state), state.roleViewedSeats);
 }
 
@@ -413,12 +414,16 @@ export function create__GAME_PASCAL__RoomShellModel(
     standing: state.phase.kind === 'viewing' && input.effectiveSeat !== null &&
       !state.roleViewedSeats.includes(input.effectiveSeat) ? 'awaited' : 'available',
   });
-  // 房主看过后等全员，与开始门读同一份查看进度；全员看齐后让开始键自己说话。
-  const viewingHostLine =
-    state.phase.kind === 'viewing' && input.viewer.isHost &&
-    (input.effectiveSeat === null || state.roleViewedSeats.includes(input.effectiveSeat))
-      ? buildViewingHostWaitMessage(get__GAME_PASCAL__ViewingProgress(state), __GAME_UPPER___VIEWED_NOUN)
-      : null;
+  let viewingLine: string | null = null;
+  if (state.phase.kind === 'viewing') {
+    const progress = get__GAME_PASCAL__ViewingProgress(state);
+    const hasViewed = input.effectiveSeat !== null && state.roleViewedSeats.includes(input.effectiveSeat);
+    if (input.effectiveSeat !== null && input.effectiveSeat === input.viewer.seat) {
+      viewingLine = buildOwnViewingMessage(progress, { isHost: input.viewer.isHost, hasViewed });
+    } else if (input.viewer.isHost && (input.effectiveSeat === null || hasViewed)) {
+      viewingLine = buildViewingHostWaitMessage(progress, __GAME_UPPER___VIEWED_NOUN);
+    }
+  }
 //#end
   return createRoomShellModel({
     ...input,
@@ -465,7 +470,7 @@ export function create__GAME_PASCAL__RoomShellModel(
 //#end
 //#cap identityViewing
         state.phase.kind === 'viewing'
-          ? viewingHostLine
+          ? viewingLine
           :
 //#end
         state.phase.kind === 'ended'

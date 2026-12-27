@@ -23,7 +23,7 @@ import {
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
-import type { BoardInfoSection, RoleDisplayItem } from '@/features/room/model/BoardInfoSection';
+import type { FactionBoardSection, RoleDisplayItem } from '@/features/room/model/BoardInfoSection';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
@@ -41,6 +41,7 @@ import {
   buildFillBotsAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
+  buildOwnViewingMessage,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -63,6 +64,7 @@ import type { RoomHostManagementModel } from '@/features/room/model/RoomHostMana
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import {
   buildEndedWaitingMessage,
+  buildSpecialViewMessage,
   buildViewIdentityButton,
   resolveViewIdentityAction,
   VIEW_IDENTITY_LABEL,
@@ -334,7 +336,7 @@ export function createAvalonCurrentStatus(state: AvalonView): string | null {
  */
 export function createAvalonBoardInfoSections(
   playerCount: number,
-): readonly BoardInfoSection[] | null {
+): readonly FactionBoardSection[] | null {
   if (!isAvalonPlayerCount(playerCount)) return null;
   const board = AVALON_BOARDS[playerCount];
   const toItems = (roles: readonly AvalonRoleId[]): RoleDisplayItem[] => {
@@ -461,6 +463,10 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   }
   // 查看身份：局内常驻（对齐狼人杀）。用 effectiveSeat：房主代打 bot 时也能看 bot 的身份。
   const isViewingStep = state.phase === 'viewing';
+  const awaitingIdentity =
+    isViewingStep &&
+    input.effectiveSeat !== null &&
+    state.unviewedRoleSeats.includes(input.effectiveSeat);
   const viewIdentityAction = resolveViewIdentityAction({
     isVisible: input.effectiveSeat !== null,
     label: VIEW_IDENTITY_LABEL,
@@ -474,21 +480,19 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         testID: TESTIDS.roomViewIdentityButton,
         cellLabel: VIEW_IDENTITY_LABEL,
         cellDetail: null,
-        standing:
-          isViewingStep &&
-          input.effectiveSeat !== null &&
-          state.unviewedRoleSeats.includes(input.effectiveSeat)
-            ? 'awaited'
-            : 'available',
+        standing: awaitingIdentity ? 'awaited' : 'available',
       }),
     );
   }
   const phase = state.phase;
   if (phase === 'viewing') {
-    // 查看阶段本人未看时提示去看（展示契约 self-hint 态，只走这一处出口）；
-    // 房主看过后等全员，与开始门读同一份查看进度，全员看齐后让开始键自己说话。
-    if (input.effectiveSeat !== null && state.unviewedRoleSeats.includes(input.effectiveSeat)) {
-      message = '请点击「查看身份」';
+    if (input.effectiveSeat !== null && input.effectiveSeat === input.viewer.seat) {
+      message = buildOwnViewingMessage(getAvalonViewingProgress(state), {
+        isHost: input.viewer.isHost,
+        hasViewed: !awaitingIdentity,
+      });
+    } else if (awaitingIdentity) {
+      message = buildSpecialViewMessage(VIEW_IDENTITY_LABEL);
     } else if (input.viewer.isHost) {
       message = buildViewingHostWaitMessage(getAvalonViewingProgress(state), AVALON_VIEWED_NOUN);
     }

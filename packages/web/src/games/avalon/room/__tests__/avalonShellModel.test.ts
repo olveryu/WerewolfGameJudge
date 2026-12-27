@@ -256,7 +256,7 @@ describe('createAvalonRoomShellModel', () => {
     expect(model.controlledSeat).toBeNull();
   });
 
-  it('hints an unviewed seated player to view their role during the viewing stage', () => {
+  it('changes from tally to remaining count and keeps the viewed card available', () => {
     const running = session(5);
     running.send({ type: 'avalon.roles.assign', gameSequence: 0 });
     const input = {
@@ -266,7 +266,7 @@ describe('createAvalonRoomShellModel', () => {
       effectiveSeat: 2,
     } satisfies AvalonRoomShellModelInput;
     const before = createAvalonRoomShellModel(input);
-    expect(before.playerActions.message).toBe('请点击「查看身份」');
+    expect(before.playerActions.message).toBeNull();
     expect(before.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
       standing: 'awaited',
       slot: { kind: 'identity' },
@@ -277,7 +277,7 @@ describe('createAvalonRoomShellModel', () => {
       ...input,
       state: projectAvalonStateForUser(running.state, 'u2'),
     });
-    expect(after.playerActions.message).toBeNull();
+    expect(after.playerActions.message).toBe('还差 4 人查看');
     expect(after.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
       standing: 'available',
     });

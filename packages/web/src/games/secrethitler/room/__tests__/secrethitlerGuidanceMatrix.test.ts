@@ -398,29 +398,34 @@ describe('viewing phase host line', () => {
     ).playerActions.message;
   }
 
-  it('keeps the self hint for an unviewed host, then waits on every seat, then yields to the start key', () => {
+  it('uses the tally, remaining count and completion without prompting the host again', () => {
     const viewing = viewingState();
-    expect(line(viewing, 'host')).toBe(SELF_HINT);
+    expect(line(viewing, 'host')).toBeNull();
     const hostViewed = viewedThrough(viewing, [0]);
-    expect(line(hostViewed, 'host')).toBe(HOST_WAIT);
+    expect(line(hostViewed, 'host')).toBe(`还差 ${viewing.livingSeats.length - 1} 人查看`);
     const allButOne = viewedThrough(hostViewed, viewing.livingSeats.slice(1, -1));
-    expect(line(allButOne, 'host')).toBe(HOST_WAIT);
+    expect(line(allButOne, 'host')).toBe('还差 1 人查看');
     const allViewed = viewedThrough(allButOne, viewing.livingSeats.slice(-1));
     expect(allViewed.phase.kind).toBe('viewing');
-    expect(line(allViewed, 'host')).toBeNull();
+    expect(line(allViewed, 'host')).toBe('全员已查看');
+    expect(line(allViewed, 'seated')).toBe('等待房主开始');
   });
 
-  it('keeps the original lines for a non-host seat and a spectator in every progress state', () => {
+  it('waits on other players after viewing and keeps the identity available for review', () => {
+    const state = viewedThrough(viewingState(), [1]);
+    const model = roomShellModel(state, 'seated');
+    expect(model.playerActions.message).toBe(`还差 ${state.livingSeats.length - 1} 人查看`);
+    expect(projectedLookupSlots(model)).toContain('identity');
+    expect(line(state, 'spectator')).toBe(SPECTATOR_LINE);
+  });
+
+  it('shows no personal prompt before confirmation and preserves spectator guidance', () => {
     const viewing = viewingState();
-    for (const state of [
-      viewing,
-      viewedThrough(viewing, [0]),
-      viewedThrough(viewing, [0, 1]),
-      viewedThrough(viewing, viewing.livingSeats),
-    ]) {
-      expect(line(state, 'seated')).toBe(SELF_HINT);
+    for (const state of [viewing, viewedThrough(viewing, [0])]) {
+      expect(line(state, 'seated')).toBeNull();
       expect(line(state, 'spectator')).toBe(SPECTATOR_LINE);
     }
+    expect(line(viewedThrough(viewing, viewing.livingSeats), 'spectator')).toBe(SPECTATOR_LINE);
   });
 
   it('reads the controlled seat like the view key, and waits for a seatless host', () => {

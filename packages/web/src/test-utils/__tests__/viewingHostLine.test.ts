@@ -35,12 +35,12 @@ function botMark(body: string) {
 }
 
 const waiting = (noun = '身份'): ViewingProgressPoint => ({
-  hostLine: `等待全员查看${noun}`,
+  hostLine: '还差 1 人查看',
   begin: blockedBegin(1, 2, noun),
   botMark: undefined,
 });
 
-const open: ViewingProgressPoint = { hostLine: null, begin: openBegin, botMark: undefined };
+const open: ViewingProgressPoint = { hostLine: '全员已查看', begin: openBegin, botMark: undefined };
 
 describe('expectHostLineFollowsBeginKey', () => {
   it('returns the noun the begin key counts once the walk is blocked and then open', () => {
@@ -77,7 +77,9 @@ describe('expectHostLineFollowsBeginKey', () => {
 
   it('fails when the host line differs from the blocked key it waits on', () => {
     expect(() =>
-      expectHostLineFollowsBeginKey([{ ...waiting(), hostLine: null }, open], { botMark: 'none' }),
+      expectHostLineFollowsBeginKey([{ ...waiting(), hostLine: '还差 2 人查看' }, open], {
+        botMark: 'none',
+      }),
     ).toThrow('point 0: begin key blocked by');
   });
 

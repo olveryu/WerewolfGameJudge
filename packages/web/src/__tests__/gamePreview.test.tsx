@@ -63,14 +63,18 @@ function ReadyToolboxRoom({ session }: { readonly session: ToolboxRoomSession })
   );
 }
 
-async function mountRoomPreview(id: string, phase: string) {
+async function mountPreview(id: string, phase: string, page: 'room' | 'config') {
   const game = getPreviewGame(id);
   const [viewer] = game.viewers(phase);
   if (!viewer) throw new Error(`Missing viewer for ${id}/${phase}`);
   // The engine-backed room suspends on use(loadingModule); flush its retry before querying.
   const mount = () =>
-    render(<PreviewScreen game={game} phase={phase} viewer={viewer.id} page="room" />);
+    render(<PreviewScreen game={game} phase={phase} viewer={viewer.id} page={page} />);
   await act(mount);
+}
+
+async function mountRoomPreview(id: string, phase: string) {
+  await mountPreview(id, phase, 'room');
   return screen.findByTestId(TESTIDS.roomBoardStatus);
 }
 
@@ -311,6 +315,34 @@ describe('offline game preview', () => {
     expect(await screen.findByText('秘密希特勒设置')).toBeInTheDocument();
   });
 
+  it('describes the Avalon board range once and counts proposals in attempts', async () => {
+    await mountPreview('avalon', 'lobby', 'config');
+    expect(await screen.findByText('支持 5 至 10 人，每种人数对应一套固定板子。')).toBeVisible();
+    expect(screen.getByText('支持 3 至 5 次，每轮最后一次组队自动通过，不再投票。')).toBeVisible();
+  });
+
+  it('keeps the team split next to the single Decrypto player range', async () => {
+    await mountPreview('decrypto', 'lobby', 'config');
+    expect(await screen.findByText('支持 4 至 8 人，分为两队。')).toBeVisible();
+  });
+
+  it('keeps the win condition in the Spotmatch example and the time rule by the hand size', async () => {
+    await mountPreview('spotmatch', 'lobby', 'config');
+    expect(await screen.findByText(/先出完手牌者获胜。/)).toBeVisible();
+    expect(screen.getByText('比赛不限时。')).toBeVisible();
+  });
+
+  it.each([
+    ['avalon', '最多组队次数'],
+    ['drawbluff', '每人作画轮数'],
+  ])('names the %s step buttons separately from the player count', async (game, label) => {
+    await mountPreview(game, 'lobby', 'config');
+    for (const action of ['减少', '增加']) {
+      expect(screen.getByRole('button', { name: `${action}人数` })).toBeVisible();
+      expect(screen.getByRole('button', { name: `${action}${label}` })).toBeVisible();
+    }
+  });
+
   it('keeps state controls outside the page frame', async () => {
     render(<PreviewApp />);
     fireEvent.click(screen.getByRole('button', { name: '房间' }));
@@ -389,6 +421,16 @@ describe('offline game preview', () => {
     fireEvent.click(role);
     expect(await screen.findByTestId(TESTIDS.roleIntroCloseButton)).toBeVisible();
     expect(status).not.toHaveTextContent('已查看');
+  });
+
+  it.each([
+    ['fibking', '瞎掰王（4人）', '大聪明'],
+    ['undercover', '谁是卧底（6人）', '卧底'],
+  ])('names the %s role group only through its preview button', async (id, title, name) => {
+    await mountRoomPreview(id, 'lobby');
+    const board = within(screen.getByRole('group', { name: title }));
+    expect(board.getAllByText(name)).toHaveLength(1);
+    expect(board.getByRole('button', { name })).toBeVisible();
   });
 
   it('keeps the seat call and actual settings in the six-seat Avalon lobby', async () => {
@@ -485,6 +527,10 @@ describe('offline game preview', () => {
     'keeps the public lineup separate from the first private view in %s',
     async (id, phase, count, label) => {
       const status = await mountRoomPreview(id, phase);
+      expect(within(status).getByTestId(TESTIDS.actionMessage)).toHaveTextContent(
+        `已查看 0 / ${count} 人`,
+      );
+      expect(status).not.toHaveTextContent(/请点击|私下查看|复查请保密/);
       expect(status).toHaveTextContent('已发牌');
       expect(status).toHaveTextContent(`已查看 0 / ${count} 人`);
       expect(status.querySelector('img')).toHaveAttribute(

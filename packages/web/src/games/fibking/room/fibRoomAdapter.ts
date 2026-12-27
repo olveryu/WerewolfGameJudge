@@ -25,6 +25,7 @@ import {
   buildCommandHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
+  buildOwnViewingMessage,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -57,6 +58,7 @@ import type {
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import {
   buildPreparationFailureMessage,
+  buildSpecialViewMessage,
   buildViewIdentityButton,
   resolveViewIdentityAction,
   VIEW_IDENTITY_LABEL,
@@ -521,14 +523,20 @@ function getPlayerMessage(
       return '房主正在准备本轮';
     case 'preparationFailed':
       return buildPreparationFailureMessage({ reason: '词语准备失败', hostAction: '重新准备' });
-    case 'viewing':
-      if (viewerSeat !== null && !state.round.viewedSeats.includes(viewerSeat)) {
-        return '请点击「查看身份」';
+    case 'viewing': {
+      const hasViewed = viewerSeat !== null && state.round.viewedSeats.includes(viewerSeat);
+      if (
+        viewerSeat !== null &&
+        (!isHost || viewerSeat === getFibUserSeat(state, state.hostUserId))
+      ) {
+        return buildOwnViewingMessage(getFibViewingProgress(state), { isHost, hasViewed });
       }
+      if (viewerSeat !== null && !hasViewed) return buildSpecialViewMessage(VIEW_IDENTITY_LABEL);
       if (isHost) {
         return buildViewingHostWaitMessage(getFibViewingProgress(state), FIB_VIEWED_NOUN);
       }
       return viewerSeat === null ? '等待玩家查看身份' : null;
+    }
     case 'ongoing':
     case 'ended':
       return null;
@@ -543,17 +551,17 @@ export function getFibRoleName(role: FibRole): string {
 export function createFibBoardInfoSections(playerCount: number) {
   return [
     {
-      title: getFibRoleName('guesser'),
+      kind: 'role',
       items: [{ roleId: 'guesser', displayName: getFibRoleName('guesser'), count: 1 }],
       tone: 'god',
     },
     {
-      title: getFibRoleName('honest'),
+      kind: 'role',
       items: [{ roleId: 'honest', displayName: getFibRoleName('honest'), count: 1 }],
       tone: 'villager',
     },
     {
-      title: getFibRoleName('fibber'),
+      kind: 'role',
       items: [{ roleId: 'fibber', displayName: getFibRoleName('fibber'), count: playerCount - 2 }],
       tone: 'wolf',
     },
