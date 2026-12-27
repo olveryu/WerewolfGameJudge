@@ -27,10 +27,24 @@ Entry into a room goes through `packages/web/src/features/room/components/RoomEn
 
 ## Audio-playback lock
 
-One predicate decides the lock: `isAudioPlaybackLocked(isAudioPlaying)` in `packages/web/src/features/room/model/audioPlaybackLock.ts` returns its input. One combinator applies it to an assembled host-management model: `applyAudioPlaybackLock` flips every enabled non-exempt action to disabled with the single lock reason and drops its press handler, so the press is unreachable, not only greyed; already-disabled actions keep their own reason; exempt actions pass through; when audio is idle the model returns unchanged. The test an action must pass to be exempt is the read-only predicate stated in that file: it sends no server command, writes no flow progress, and starts no capture or share.
+Trace the affected viewer, phase and action key. Distinguish a blocked
+press from a submitted command that the engine rejected.
 
-No ported game wires the lock yet: `demo` has no narration, and the generator emits the wiring only for a pack with `audioOrchestration` on (the `//#cap audioOrchestration` segments of the room-state hook template under `scripts/lib/new-game/templates/game/packages/web/src/games/`). The audio core a game binds to is `packages/web/src/features/room/audio/RoomAudioOrchestrator.ts`. Werewolf (P3) and Avalon (P4) wire the lock when their web clients land; in the removed client (last present in commit `ccedf18b5`) both applied it at the host-management factory exit with an empty exemption set, and Avalon kept its night confirm-information button enabled during audio as an Avalon-only deviation — do not generalise that into an exemption mechanism.
+1. **Host actions:** find the game's `applyAudioPlaybackLock` call in
+   `packages/web/src/games/` (for example, [Werewolf host management](../../../../packages/web/src/games/werewolf/room/createWerewolfHostManagement.ts)).
+   Compare the action before and after the [shared lock](../../../../packages/web/src/features/room/model/audioPlaybackLock.ts).
+   During playback an enabled, non-exempt action loses its handler and gains
+   the lock reason. Already blocked actions keep their reason; idle playback
+   leaves the model unchanged. Check the game's `exemptActionKeys`: a read-only
+   action sends no command, writes no flow progress and starts no capture or share.
+2. **Shared steps and seat picks:** check `isNarrationSuspended`. Even with
+   playback idle, an unanswered host resume prompt can hold these controls.
+   For unexpected playback transitions trace the [room audio orchestrator](../../../../packages/web/src/features/room/audio/RoomAudioOrchestrator.ts).
+3. **Submitted commands:** inspect the game's command policy at
+   [guardNarrationHold](../../../../packages/game-engine/src/platform/audio/narrationHold.ts).
+   Playback holds non-exempt commands. A pending queue alone does not prove
+   a hold, and an empty queue does not rule one out.
 
-The engine backstop rejects commands while narration plays: each narrated game runs `guardNarrationHold` (`packages/game-engine/src/platform/audio/narrationHold.ts`) at its decide entry against its own command classification. The audio flag itself is owned by audio-queue events only. The queue events are the `SET_PENDING_AUDIO_EFFECTS` / `CLEAR_PENDING_AUDIO_EFFECTS` actions in the werewolf reducer (`packages/game-engine/src/games/werewolf/domain/reducer/gameReducer.ts`), fed by the engine audio queue.
-
-Deciding files: `packages/web/src/features/room/model/audioPlaybackLock.ts`, `packages/web/src/features/room/audio/RoomAudioOrchestrator.ts`, `packages/game-engine/src/platform/audio/narrationHold.ts`, `packages/game-engine/src/platform/audio/__tests__/narrationHold.contract.test.ts`.
+Use the [client tests](../../../../packages/web/src/features/room/model/__tests__/audioPlaybackLock.test.ts)
+and [engine contract](../../../../packages/game-engine/src/platform/audio/__tests__/narrationHold.contract.test.ts)
+as controls, not proof that the affected game calls either guard.

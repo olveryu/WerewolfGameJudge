@@ -20,6 +20,8 @@ Read the [PR gate](../../../.github/workflows/ci-pr.yml) and
 the first failing steps. A skipped dependent job is not a second defect or a passing test.
 Inspect available failures while unrelated jobs run. For E2E follow the
 [failure evidence order](../../../e2e/AGENTS.md#investigate-a-failure).
+For UI failures, [calibrate the review](../ui-design/SKILL.md#calibrate-the-review)
+before classifying differences.
 
 ## 2. Group by cause, not job name
 
@@ -44,7 +46,8 @@ One coordinator integrates changes and handles authorized publication.
 ## 4. Verify each cause and the combined result
 
 Follow [defect diagnosis](../debug-issue/SKILL.md) for reported bugs and
-[functional spec rules](../new-e2e-spec/SKILL.md) for Playwright spec changes.
+[functional spec rules](../new-e2e-spec/SKILL.md) for Playwright journey changes,
+not screenshot-only work.
 Fix the owning layer within the authorized scope. Never weaken assertions, thresholds,
 required checks or retry policy to obtain a pass.
 
