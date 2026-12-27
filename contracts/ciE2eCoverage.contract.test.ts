@@ -1021,7 +1021,7 @@ describe('CI Playwright shard coverage', () => {
   it('publishes complete candidates before the required PR comparison, even on visual drift', () => {
     const baselines = z
       .object({
-        needs: z.literal('visual'),
+        needs: z.tuple([z.literal('build-visual'), z.literal('visual')]),
         if: z.undefined().optional(),
         steps: z.array(
           z.object({
@@ -1032,12 +1032,16 @@ describe('CI Playwright shard coverage', () => {
         ),
       })
       .parse(visual.jobs.baselines);
-    const upload = baselines.steps.findIndex((step) => step.with?.name === 'visual-baselines');
+    const upload = baselines.steps.findIndex(
+      (step) => step.with?.name === '${{ steps.merge.outputs.artifact }}',
+    );
     const comparison = baselines.steps.findIndex((step) => step.id === 'compare');
     expect(upload).toBeGreaterThanOrEqual(0);
-    expect(baselines.steps[upload]?.if).toBeUndefined();
+    expect(baselines.steps[upload]?.if).toBe("steps.merge.outputs.images != '0'");
     expect(comparison).toBeGreaterThan(upload);
-    expect(baselines.steps[comparison]?.if).toBe('${{ !inputs.update }}');
+    expect(baselines.steps[comparison]?.if).toBe(
+      "${{ !inputs.update && steps.publish.outcome == 'success' }}",
+    );
   });
 
   it('accepts only the matching producer attempt or a standalone functional build', () => {
@@ -1074,6 +1078,20 @@ describe('CI Playwright shard coverage', () => {
 
   it('covers every shard of each visual project exactly once', () => {
     const projects = z.enum(['visual-390', 'visual-viewports', 'visual-webkit-iphone']);
+    expect(visualJob.strategy).toMatchObject({
+      matrix: '${{ fromJSON(needs.build-visual.outputs.matrix) }}',
+    });
+    const full = execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import {matrixFor} from './scripts/visual-ci.mjs';
+      const tests=${JSON.stringify(projects.options)}.flatMap(project=>Array.from({length:3},()=>({project})));
+      process.stdout.write(JSON.stringify({matrix:matrixFor({scope:'full',tests})}));`,
+      ],
+      { encoding: 'utf8' },
+    );
     const { matrix } = z
       .object({
         matrix: z.object({
@@ -1086,7 +1104,8 @@ describe('CI Playwright shard coverage', () => {
           ),
         }),
       })
-      .parse(visualJob.strategy);
+      .parse(JSON.parse(full));
+    expect(matrix.include).toHaveLength(5);
     for (const project of projects.options) {
       const shards = matrix.include.filter((entry) => entry.project === project);
       expect(shards.length).toBeGreaterThan(0);

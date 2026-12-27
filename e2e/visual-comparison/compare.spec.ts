@@ -35,10 +35,14 @@ test('every rendered PNG matches its reviewed baseline', () => {
   const names = readdirSync(candidates).sort();
   expect(names.length).toBeGreaterThan(0);
   const committed = readdirSync(path.join(__dirname, '../visual/__screenshots__'));
-  expect(
-    committed.filter((name) => name.endsWith('.png') && !names.includes(name)),
-    'missing candidates',
-  ).toEqual([]);
+  if (process.env.VISUAL_SCOPE === 'targeted') {
+    expect(names).toEqual(JSON.parse(readFileSync('visual-subset.json', 'utf8')));
+  } else {
+    expect(
+      committed.filter((name) => name.endsWith('.png') && !names.includes(name)),
+      'missing candidates',
+    ).toEqual([]);
+  }
   const groups = new Map<string, string[]>();
   for (const name of names) {
     expect(name).toMatch(/^[a-zA-Z0-9_-]+\.png$/);

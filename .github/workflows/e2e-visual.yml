@@ -27,6 +27,16 @@ on:
         default: false
   workflow_dispatch:
     inputs:
+      scope:
+        type: choice
+        options: [Full, Auto, Target]
+        default: Full
+      target:
+        description: 'Target: game, page or visual group'
+        type: string
+      compare-from:
+        description: 'Auto: verified full comparison run ID'
+        type: string
       update:
         description: 'Rewrite the baselines and upload them as an artifact'
         required: true
@@ -43,53 +53,73 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       artifact: ${{ steps.dist.outputs.name }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      scope: ${{ steps.plan.outputs.scope }}
+      plan: ${{ steps.dist.outputs.plan }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@v5.0.0
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - id: plan
+        env:
+          MODE: ${{ inputs.scope }}
+          TARGET: ${{ inputs.target }}
+          FROM: ${{ inputs.compare-from }}
+          UPDATE: ${{ inputs.update }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/visual-ci.mjs build
       - name: Build web with cross-origin assets
+        if: steps.plan.outputs.scope != 'skip'
         env:
           WEB_ASSET_BASE: http://127.0.0.1:8082/
           VITE_CF_API_URL: http://127.0.0.1:8787
           VITE_SENTRY_DSN: ''
         run: pnpm --filter @game-judge/web run build
       - id: dist
-        run: echo "name=visual-web-dist-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+        if: steps.plan.outputs.scope != 'skip'
+        run: |
+          echo "name=visual-web-dist-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "plan=visual-plan-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7.0.2
+        if: steps.plan.outputs.scope != 'skip'
         with:
           name: ${{ steps.dist.outputs.name }}
           path: packages/web/dist/
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/upload-artifact@v7.0.2
+        if: steps.plan.outputs.scope != 'skip'
+        with:
+          name: ${{ steps.dist.outputs.plan }}
+          path: visual-plan.json
+          if-no-files-found: error
+          retention-days: 1
 
   visual:
     needs: build-visual
+    if: needs.build-visual.outputs.scope != 'skip'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { project: visual-390, index: 1, total: 3 }
-          - { project: visual-390, index: 2, total: 3 }
-          - { project: visual-390, index: 3, total: 3 }
-          - { project: visual-webkit-iphone, index: 1, total: 1 }
-          - { project: visual-viewports, index: 1, total: 1 }
+      matrix: ${{ fromJSON(needs.build-visual.outputs.matrix) }}
     uses: ./.github/workflows/e2e-run.yml
     with:
       shard: ${{ matrix.project }}-${{ matrix.index }}
       visual-project: ${{ matrix.project }}
+      visual-plan: ${{ needs.build-visual.outputs.plan }}
       visual-shard: ${{ matrix.index }}/${{ matrix.total }}
       build-web: false
       web-artifact: ${{ needs.build-visual.outputs.artifact }}
       suite: visual
 
   baselines:
-    needs: visual
+    needs: [build-visual, visual]
     outputs:
       candidate: ${{ steps.publish.outcome }}
       comparison: ${{ steps.compare.outcome }}
@@ -109,35 +139,31 @@ jobs:
         with:
           pattern: visual-part-*
           path: parts
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ needs.build-visual.outputs.plan }}
+      - run: pnpm install --frozen-lockfile
       - name: Reject duplicate and missing baselines
-        shell: bash
-        run: |
-          mkdir baselines
-          # Keep shards separate until this point. ln fails on duplicate filenames.
-          for image in parts/*/*.png; do
-            ln "$image" baselines/
-          done
-          for expected in e2e/visual/__screenshots__/*.png; do
-            if [[ ! -s "baselines/${expected##*/}" ]]; then
-              echo "::error::Missing regenerated baseline: $expected"
-              exit 1
-            fi
-          done
+        id: merge
+        run: node scripts/visual-ci.mjs merge
       - uses: actions/upload-artifact@v7.0.2
         id: publish
+        if: steps.merge.outputs.images != '0'
         with:
-          name: visual-baselines
+          name: ${{ steps.merge.outputs.artifact }}
           path: baselines/
           if-no-files-found: error
           overwrite: true
           retention-days: 7
-      - name: Install comparison tools
-        if: ${{ !inputs.update }}
-        run: pnpm install --frozen-lockfile
       - name: Compare the published candidates without launching browsers
         id: compare
-        if: ${{ !inputs.update }}
-        run: node scripts/playwright-image.mjs -- test --config=e2e/visual-comparison/playwright.config.ts
+        if: ${{ !inputs.update && steps.publish.outcome == 'success' }}
+        env:
+          VISUAL_SCOPE: ${{ needs.build-visual.outputs.scope }}
+        run: node scripts/playwright-image.mjs --pass-env VISUAL_SCOPE -- test --config=e2e/visual-comparison/playwright.config.ts
+      - name: Verified full visual comparison
+        if: needs.build-visual.outputs.scope == 'full' && steps.compare.outcome == 'success'
+        run: echo 'Full comparison passed' >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize changed regions
         id: review
         if: failure() && steps.compare.outcome == 'failure'

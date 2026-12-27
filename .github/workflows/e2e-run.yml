@@ -41,6 +41,9 @@ on:
       visual-project:
         description: 'Playwright project for this visual comparison or update shard.'
         type: string
+      visual-plan:
+        description: 'Exact test discovery and build identity for visual shards.'
+        type: string
       visual-shard:
         description: 'Playwright shard within the visual project (current/total).'
         type: string
@@ -168,6 +171,10 @@ jobs:
           --pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR,PLAYWRIGHT_BLOB_OUTPUT_NAME --
           test $SPECS --reporter=list,blob,./e2e/reporters/failureBundle.ts
 
+      - uses: actions/download-artifact@v7.0.0
+        if: inputs.suite == 'visual'
+        with:
+          name: ${{ inputs.visual-plan }}
       - name: Run visual gate (shard ${{ inputs.shard }})
         id: run-visual
         if: inputs.suite == 'visual'
@@ -180,9 +187,14 @@ jobs:
           SHARD: ${{ inputs.visual-shard }}
         run: |
           args=(--project="${PROJECT:?Missing visual project}" --shard="${SHARD:?Missing visual shard}")
+          node scripts/visual-ci.mjs prepare
+          if [[ -f visual-selection.txt ]]; then
+            args=(--project="$PROJECT" --test-list=visual-selection.txt)
+          fi
           # Never seed candidates from checkout. A missing scene must fail completeness checks.
           mv e2e/visual/__screenshots__ "$RUNNER_TEMP/previous-baselines"
-          node scripts/e2e-visual.mjs --update "${args[@]}" --reporter=list,./e2e/reporters/failureBundle.ts
+          node scripts/e2e-visual.mjs --update "${args[@]}" --reporter=list,./e2e/reporters/failureBundle.ts,./scripts/visual-ci.mjs
+          node scripts/visual-ci.mjs receipt
 
       - name: Preview changed PNG files (diagnostic only)
         if: inputs.suite == 'visual'
