@@ -203,24 +203,24 @@
       <noscript>已显示全部记录，可从目录跳转。启用脚本后可筛选、同步滚动及缩放。</noscript>
     </header>
     <div id="filters" class="bar" hidden>
-      <label>{{purposeLabel}}<select id="purpose"></select></label>
-      <label>{{groupLabel}}<select id="group"></select></label>
-      <label>{{actorLabel}}<select id="actor"></select></label>
-      <label>差异<select id="tags"></select></label>
+      <label for="purpose">{{purposeLabel}}<select id="purpose"></select></label>
+      <label for="group">{{groupLabel}}<select id="group"></select></label>
+      <label for="actor">{{actorLabel}}<select id="actor"></select></label>
+      <label for="tags">差异<select id="tags"></select></label>
       <button id="reset">清空筛选</button>
       <output id="count" aria-live="polite"></output>
     </div>
     <div id="controls" class="bar" hidden>
       <button id="prev">上一项</button><button id="next">下一项</button>
-      <label
+      <label for="zoom"
         >双图缩放<select id="zoom">
           <option value="fit">适合宽度</option>
           <option value="actual">原尺寸 100%</option>
           <option value="double">放大 200%</option>
         </select></label
       >
-      <label><input id="sync" type="checkbox" checked />同步滚动</label>
-      <label
+      <label for="sync"><input id="sync" type="checkbox" checked />同步滚动</label>
+      <label for="side"
         >显示<select id="side">
           <option value="both">并排</option>
           <option value="before">原图</option>
