@@ -51,7 +51,7 @@ First check Playground (`/preview/?catalogue`) and the UI Gallery (`/__bench/ui`
 
 Cover shared control states once in the Gallery; exercise layout and interaction in representative Playground consumers. For example, capture a dialog's disabled confirm state once, then check focus, reachability and dismissal in a room. Add a golden only for a distinct visual risk. Keep real multiplayer, authorization, reconnect and persistence journeys.
 
-Name the regression, existing overlap and lowest reliable layer. Justify real browsers, each pixel reference, special dimensions and per-PR frequency separately. Prefer shared representatives over page × size products. Keep permissions, cross-player state, critical WebKit and accessibility blocking. Put extra breakpoints and resource trends in the scheduled and manually runnable mobile sweep; never silently skip missing coverage.
+Name the regression, existing overlap and lowest reliable layer. Justify real browsers, each pixel reference, special dimensions and per-PR frequency separately. Prefer shared representatives over page × size products. Keep permissions, cross-player state, critical WebKit and accessibility blocking. Reserve extra breakpoints and resource trends for the [manual extended sweep](../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Do not restore retired stress combinations or skip formal difference review.
 
 ## Visual preflight
 

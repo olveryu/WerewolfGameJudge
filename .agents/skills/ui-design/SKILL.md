@@ -20,15 +20,15 @@ On entry or resume, before judging a screen or a failure:
    Separate confirmed intent from proposals. Flag conflicts before proceeding.
 2. Use the [player design reference](../../../packages/web/AGENTS.md#choose-the-viewport)
    (390×844, default text) or the [admin criteria](../../../packages/web/AGENTS.md#admin-and-verification).
-   Judge ordinary use first. Reflow and enlarged text must preserve access and
-   state, not reproduce the same layout.
+   Show that reference by default. Add regular adaptations only for material
+   differences or real problems. Do not collect retired stress combinations.
 3. For test evidence, compare the [mobile quality gate](../../../docs/game-ui-mock-design.md#mobile-ui-quality-gate)
    with the actual job and case. Distinguish the [Playground sweep](../../../e2e/specs/playground.spec.ts),
    its [representative samples](../../../e2e/helpers/mobileCoverage.ts) and
-   [weekly extras](../../../.github/workflows/e2e-single-spec.yml) from
+   [manual extras](../../../.github/workflows/e2e-single-spec.yml) from
    [functional journeys](../../../playwright.config.ts), [visual projects](../../../playwright.visual.config.ts)
    and individual spec overrides.
-   A stress case can run in a PR without becoming a universal design target.
+   Display categories never exempt formal differences from individual review and approval.
    Report what ran and what it proves: a lost action still blocks; a passing
    comparison grants no approval.
 
@@ -121,7 +121,7 @@ to choose evidence for the affected scope:
 - Shared seats, dialogs or room layout: targeted functional journeys and cross-game captures.
   Trace seats through phases and rotation, progress through public
   and private actions, directories through lobby/stage/dialog, rankings through ties and review,
-  controls through disabled, keyboard and enlarged text states. Playground cannot prove commits.
+  controls through disabled and keyboard states. Playground cannot prove commits.
 
 Record [readiness](../../../.github/PULL_REQUEST_TEMPLATE.md) before push. Report known differences
 and unrun checks without implying acceptance. Local visual evidence is not a push prerequisite.
@@ -140,7 +140,7 @@ prove server commits, persistence or reconnect, or replace CI comparisons.
    not as an automatic verdict. Do not scale away mismatches. Inspect the end of long exports
    and distinguish missing content from an acceptable change in height.
 3. Check actual actions, focus return, scrolling, text clipping and touch reachability without
-   forced interaction. Finish with the required viewport and enlarged-text pass. A screenshot
+   forced interaction. Check applicable ordinary adaptations. A screenshot
    alone does not prove that an action works or that a restricted action is unavailable.
 4. Classify each difference as a defect, approved exception, acceptable system variation or
    unresolved decision. Return defects with expected and observed evidence. Repair within

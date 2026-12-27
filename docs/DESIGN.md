@@ -326,8 +326,8 @@ Never bake labels into art, add decorative tap targets or rely on colour alone. 
 long label, an unavailable illustration or a second reward to change the layout naturally.
 
 **Visual review:** capture the opening view and the content below the fold, with a short
-and a populated example. Open a secondary view and inspect an expanded group. Check 390px,
-320px, landscape and enlarged text up to 200%. Verify numbers stay with their units,
+and a populated example. Open a secondary view and inspect an expanded group. Follow the
+[player reference and adaptation rules](game-ui-mock-design.md#mobile-ui-quality-gate). Verify numbers stay with their units,
 choices and warnings stay visible and all content remains reachable. Identify mockups,
 isolated fixtures and live journeys separately; a passing layout check is not art approval.
 

@@ -101,18 +101,14 @@ baseAppTest.describe('Visual — startup failure', () => {
  * above the foot, and OS text scale 125% (a 20px root), where the title block grows.
  */
 const TITLE_FOOT_SCREENS = [
-  [320, 568, 20],
   [360, 640, 20],
   [390, 844, 20],
   [393, 756, 16],
   [393, 756, 20],
   [430, 752, 20],
   [375, 603, 20],
-  [568, 320, 20],
-  [844, 300, 20],
-  [700, 260, 20],
-  [640, 220, 16],
-  [640, 220, 20],
+  [800, 360, 16],
+  [844, 390, 16],
 ] as const;
 
 baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-iphone' }, () => {

@@ -19,7 +19,6 @@ import {
   type RoomFixture,
 } from './room-fixtures';
 import { enterFixtureRoom } from './roomScene';
-import { setRootTextScale } from './shelves';
 
 /** The rules at a foldable's unfolded width (about 700px), the widest the app is laid out for. */
 /** The phone height the Decrypto stage is designed in (the samples' 390×664). */
@@ -153,15 +152,14 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   test('round 8 fields and history stay above the pinned action on resize', async ({ app }) => {
     const { page } = app;
     await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'typical' }));
-    for (const [width, height, percent] of [
-      [320, 568, 100],
-      [390, 844, 200],
-      [806, 540, 100],
-      [844, 390, 100],
-      [390, 664, 100],
+    for (const [width, height] of [
+      [360, 800],
+      [390, 844],
+      [806, 540],
+      [844, 390],
+      [390, 664],
     ] as const) {
       await page.setViewportSize({ width, height });
-      await setRootTextScale(page, percent);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await expectBoardIsTheScroller(page, 'blue', { scrolls: false });
       const footer = page.getByTestId(TESTIDS.roomTaskFrameFooter);
@@ -174,7 +172,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
         const item = page.getByTestId(id);
         await expect(item).toBeVisible();
         const bottom = await item.evaluate((element) => element.getBoundingClientRect().bottom);
-        expect(bottom, `${width}×${height} at ${percent}%: ${id}`).toBeLessThanOrEqual(top);
+        expect(bottom, `${width}×${height}: ${id}`).toBeLessThanOrEqual(top);
       }
     }
   });

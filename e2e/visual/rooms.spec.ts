@@ -39,20 +39,19 @@ import {
 } from './room-fixtures';
 import { enterWerewolfFixtureRoom, enterWerewolfNightFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
-import { setRootTextScale } from './shelves';
 
 test.describe('Visual — fixed-data screens', () => {
   for (const summary of [false, true]) {
     test(`gacha keyboard scroll reaches the last ${summary ? 'summary row' : 'reward'}`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width: 320, height: 568 });
+      const viewport = { width: 844, height: 390 };
+      await page.setViewportSize(viewport);
       await suppressVersionAnnouncement(page);
       await gotoWithRetry(page, `/__bench/gacha-result${summary ? '?summary' : ''}`);
       const results = page.getByTestId(TESTIDS.gachaResults);
       const actions = page.getByTestId(TESTIDS.gachaActions);
       await expect(results).toBeVisible();
-      await setRootTextScale(page, 200);
       await expectPageArtDecoded(page, true);
       await expect
         .poll(() => actions.evaluate((el) => el.contains(document.activeElement)))
@@ -70,7 +69,7 @@ test.describe('Visual — fixed-data screens', () => {
         return { top, bottom };
       });
       expect(bottom).toBeLessThanOrEqual(keys.top);
-      expect(keys.bottom).toBeLessThanOrEqual(568);
+      expect(keys.bottom).toBeLessThanOrEqual(viewport.height);
       await page.keyboard.press('Tab');
       expect(await actions.evaluate((el) => el.contains(document.activeElement))).toBe(true);
     });

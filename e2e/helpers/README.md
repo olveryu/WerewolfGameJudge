@@ -67,7 +67,7 @@ No per-environment E2E JSON configuration is used.
 | `pnpm exec tsc --noEmit -p e2e/tsconfig.json`          | E2E-only typecheck; also included in root `pnpm run typecheck` and CI  |
 | `pnpm exec playwright test e2e/specs/app-home.spec.ts` | One spec using the standard config                                     |
 
-Playwright runs Chromium desktop tests in parallel. Home, configuration, and FibKing responsive coverage also run in a `320 x 640` Chromium project. Each spec must create an independent room so parallel workers cannot share state.
+Playwright runs Chromium desktop tests in parallel. Home and configuration also run at 360×800; FibKing responsive coverage runs only in that mobile project. Each spec must create an independent room so parallel workers cannot share state.
 
 CI assigns the suite using the [shard matrix](../../.github/workflows/ci-tests.yml). Each shard uploads a blob report; `merge-reports` combines them into one HTML report.
 

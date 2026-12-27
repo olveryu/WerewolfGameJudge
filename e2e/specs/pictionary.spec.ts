@@ -109,7 +109,7 @@ test.describe('Pictionary', () => {
 
     try {
       await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
-      await fixture.pages[2]!.setViewportSize({ width: 320, height: 740 });
+      await fixture.pages[2]!.setViewportSize({ width: 360, height: 800 });
       await test.step('create a deterministic four-player room', async () => {
         await new HomePage(hostPage).clickCreateRoom('pictionary');
         const config = new PictionaryConfigPage(hostPage);

@@ -23,7 +23,7 @@ before interpreting a run:
 
 - For one functional journey, select the branch with `--ref`, pass the bare
   filename as `spec` and leave `weekly` off.
-- A scheduled run or `weekly=true` selects the extended Playground sweep
+- The manual compatibility flag `weekly=true` selects the extended Playground sweep
   instead, even if `spec` names another file. It cannot verify that other spec.
 
 Match the workflow, selected job, branch and head SHA to the request.

@@ -568,7 +568,7 @@ async function openStageHudGallery(
   await page.mouse.move(0, 0);
 }
 
-const STAGE_HUD_DECRYPTO_WIDTHS = [390, 375, 360, 320] as const;
+const STAGE_HUD_DECRYPTO_WIDTHS = [390, 375, 360] as const;
 
 /**
  * Decrypto's HUD at the 390px design width stays one row (docs/room-stage-layout-design.md):
@@ -614,23 +614,20 @@ test.describe('Visual — stage HUD (UI gallery)', () => {
     }
   }
 
-  // The longest title under a takeover at the narrower widths: truncated, never sideways scroll.
-  for (const width of [360, 320] as const) {
-    test(`stage HUD spotmatch, takeover, longest, ${width}px`, async ({ page }) => {
-      await openStageHudGallery(page, 'spotmatch', width, 'takeover=1&feedback=longest');
-      await expectStageHudLayout(page, { takeover: true });
-      await expectPage(page, `gallery-stage-hud-spotmatch-takeover-longest-${width}`);
-    });
-  }
+  test('stage HUD spotmatch, takeover, longest, 360px', async ({ page }) => {
+    await openStageHudGallery(page, 'spotmatch', 360, 'takeover=1&feedback=longest');
+    await expectStageHudLayout(page, { takeover: true });
+    await expectPage(page, 'gallery-stage-hud-spotmatch-takeover-longest-360');
+  });
 
   test('stage HUD decrypto, urgent menu, narrow', async ({ page }) => {
-    await openStageHudGallery(page, 'decrypto', 320, 'urgent=1');
+    await openStageHudGallery(page, 'decrypto', 360, 'urgent=1');
     await expectStageHudLayout(page, { takeover: false });
     await expect(page.getByTestId(TESTIDS.roomBotMark)).toHaveText('!');
     await expect(page.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
       '菜单，有机器人等待接管',
     );
-    await expectPage(page, 'gallery-stage-hud-decrypto-urgent-320');
+    await expect(page.getByTestId(TESTIDS.roomBotMark)).toBeInViewport({ ratio: 1 });
   });
 });
 

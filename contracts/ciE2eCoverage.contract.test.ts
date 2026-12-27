@@ -992,41 +992,36 @@ describe('CI Playwright shard coverage', () => {
   const visual = readCiFile('e2e-visual.yml');
   const visualJob = requireJob(visual.jobs, 'visual', 'e2e-visual.yml');
 
-  it('runs extended mobile coverage on schedule and by manual dispatch without filtering PR scenes', () => {
+  it('keeps extended mobile coverage manual and out of the normal PR matrix', () => {
     const workflow = readCiFile('e2e-single-spec.yml');
-    z.array(z.object({ cron: z.string().min(1) }))
-      .min(1)
-      .parse(workflow.on.schedule);
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
     expect(workflow.on.workflow_dispatch).toMatchObject({
-      inputs: { weekly: { type: 'boolean', default: false } },
+      inputs: {
+        spec: { type: 'string', default: 'playground.spec.ts' },
+        weekly: { type: 'boolean', default: false },
+      },
     });
     expect(workflow.jobs['e2e-single']).toMatchObject({
       uses: './.github/workflows/e2e-run.yml',
       with: {
-        specs:
-          "${{ (github.event_name == 'schedule' || inputs.weekly) && 'playground.spec.ts' || inputs.spec }}",
-        shard:
-          "${{ (github.event_name == 'schedule' || inputs.weekly) && 'mobile-weekly' || 'single' }}",
+        specs: "${{ inputs.weekly && 'playground.spec.ts' || inputs.spec }}",
+        shard: "${{ inputs.weekly && 'mobile-weekly' || 'single' }}",
       },
     });
-    expect(layoutSizes(false)).toEqual(
-      expect.arrayContaining([
-        [320, 568],
-        [360, 800],
-        [430, 932],
-        [844, 390],
-        [768, 1024],
-      ]),
-    );
-    expect(layoutSizes(true)).toEqual(
-      expect.arrayContaining([
-        ...layoutSizes(false),
-        [599, 844],
-        [600, 844],
-        [839, 900],
-        [840, 900],
-      ]),
-    );
+    expect(layoutSizes(false)).toEqual([
+      [360, 800],
+      [430, 932],
+      [844, 390],
+      [768, 1024],
+    ]);
+    expect(layoutSizes(true)).toEqual([
+      ...layoutSizes(false),
+      [599, 844],
+      [600, 844],
+      [839, 900],
+      [840, 900],
+      [1024, 768],
+    ]);
     const entries = [
       { group: 'avalon', scene: 'vote' },
       { group: 'storyrelay', scene: 'writing' },

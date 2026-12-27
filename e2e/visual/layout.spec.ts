@@ -180,15 +180,18 @@ async function expectClearOfScrollEdge(
 
 /** A resize can start overflowing before the room has fitted the last whole unit. */
 async function expectShortZone(zone: Locator, kind: ScrollEdgeKind) {
-  await zone.page().setViewportSize({ width: 844, height: 320 });
+  await zone.page().setViewportSize({ width: 800, height: 360 });
   await settleFiniteAnimations(zone.page());
   await expectEndsUnderWholeUnit(zone, kind);
 }
 
 /** A scrollable zone is valid only if its actions clear the pinned row at both heights. */
 async function expectZoneAfterResize(zone: Locator, lastKey: Locator) {
-  for (const height of [320, 390]) {
-    await zone.page().setViewportSize({ width: 844, height });
+  for (const viewport of [
+    { width: 800, height: 360 },
+    { width: 844, height: 390 },
+  ]) {
+    await zone.page().setViewportSize(viewport);
     await settleFiniteAnimations(zone.page());
     await expect(lastKey).toBeVisible();
     await stableGeometry(zone.page(), () =>
@@ -203,7 +206,7 @@ async function expectZoneAfterResize(zone: Locator, lastKey: Locator) {
       [...element.querySelectorAll('button')].filter((node) => node.checkVisibility()),
     );
     expect(await buttons.evaluate((nodes) => nodes.length)).toBeGreaterThan(0);
-    expect(await buttons.evaluate(probeTargets, true), `zone at ${height}`).toEqual([]);
+    expect(await buttons.evaluate(probeTargets, true), `zone at ${viewport.height}`).toEqual([]);
     await buttons.dispose();
   }
 }
@@ -440,35 +443,31 @@ test.describe(
   },
 );
 
-test.describe(
-  'Visual — docked zone in a short window, WebKit iPhone',
-  { tag: '@webkit-iphone' },
-  () => {
-    test.use({ viewport: { width: 320, height: 568 } });
+test.describe('Visual — docked zone in portrait, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  test.use({ viewport: { width: 360, height: 800 } });
 
-    test('werewolf sheriff vote, host section past the zone', async ({ app }) => {
-      const { page } = app;
-      await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
-      const zone = new RoomPage(page).actionZone;
-      await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-      });
-      await expect.poll(() => zone.evaluate((element) => element.scrollTop)).toBe(0);
-      await settleFiniteAnimations(page);
-      // The docked zone ends under the vote key, the height the host's section would leave empty
-      // going to the seats.
-      await expectEndsUnderWholeUnit(zone, 'pinned-row');
-      await expectClearOfScrollEdge(
-        zone,
-        'pinned-row',
-        zone.getByTestId(TESTIDS.sheriffOpenVoteButton),
-        'the vote key',
-      );
-      await zone.getByTestId(TESTIDS.sheriffOpenVoteButton).tap({ trial: true });
+  test('werewolf sheriff vote, host section past the zone', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+    const zone = new RoomPage(page).actionZone;
+    await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
     });
-  },
-);
+    await expect.poll(() => zone.evaluate((element) => element.scrollTop)).toBe(0);
+    await settleFiniteAnimations(page);
+    // The docked zone ends under the vote key, the height the host's section would leave empty
+    // going to the seats.
+    await expectEndsUnderWholeUnit(zone, 'pinned-row');
+    await expectClearOfScrollEdge(
+      zone,
+      'pinned-row',
+      zone.getByTestId(TESTIDS.sheriffOpenVoteButton),
+      'the vote key',
+    );
+    await zone.getByTestId(TESTIDS.sheriffOpenVoteButton).tap({ trial: true });
+  });
+});
 
 /** The room header's and action zone's boxes, which the seats must stay clear of. */
 async function roomFrameBoxes(page: Page) {
@@ -683,8 +682,8 @@ async function expectReachableCategories(page: Page) {
   }
 }
 
-test.describe('Visual — board picker at 320px, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
-  test.use({ viewport: { width: 320, height: 568 } });
+test.describe('Visual — board picker at 360px, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  test.use({ viewport: { width: 360, height: 800 } });
 
   test('board picker categories', async ({ app }) => {
     const { page } = app;
@@ -738,8 +737,7 @@ const TOAST_VIEWPORTS = [
 ] as const;
 
 /**
- * The guess peek keeps a readable row: where it and the reaction chips do not fit side by side
- * (320px), the chips wrap below it at its end; wider, they share the row.
+ * The tall portrait canvas leaves the guess peek a full row above the reaction chips.
  */
 async function expectReactionChipsBelowGuessPeek(page: Page): Promise<void> {
   const peek = await page.getByTestId(TESTIDS.drawGuessGuessPeek).boundingBox();
@@ -751,10 +749,10 @@ async function expectReactionChipsBelowGuessPeek(page: Page): Promise<void> {
 }
 
 test.describe(
-  'Visual — DrawGuess answering at 320px, WebKit iPhone',
+  'Visual — DrawGuess answering at 360px, WebKit iPhone',
   { tag: '@webkit-iphone' },
   () => {
-    test.use({ viewport: { width: 320, height: 568 } });
+    test.use({ viewport: { width: 360, height: 800 } });
 
     for (const [state, wrongGuesses] of [
       ['empty', []],

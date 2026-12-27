@@ -292,7 +292,7 @@
 - 扩展 [步骤交互](../packages/web/src/features/room/steps/__tests__/useStepInteraction.test.tsx)、[确认区域](../packages/web/src/features/room/components/__tests__/RoomActionZoneView.test.tsx) 和 [任务生命周期](../packages/web/src/features/room/hooks/__tests__/useRoomTasks.test.ts) 的行为测试。受控时钟测 399 ms 不提交、400 ms 起可以提交、快速连按只提交一次、关闭重开重新计时。
 - 浏览器用真实触控和键盘，不用 DOM `click()`、强制点击或先等待保护解除来证明首次触控。记录实际命中、焦点和命令帧。覆盖小屏滚动、遮挡、弹层、换轮、重连、后台恢复、播放器失败重试。Chromium、WebKit 和微信真机分别记录，不以模拟器代替真机。
 - 按[清单流程](catalogues/README.md)逐项运行 `corepack pnpm run catalogue:check <id>`：`werewolf-night`、`werewolf-sheriff`、`avalon-night`、`secrethitler-night`。检查完整候选和差异，计数与句子分开；不得自动接受变更。
-- 代码全部完成后集中跑针对性测试、受影响的类型检查与构建、全分支改动 lint 和格式、根 `tsc --noEmit`、Knip、架构与生成器契约。完整质量、E2E 和视觉分片由 CI 执行。按 [Web 批准流程](../packages/web/AGENTS.md)和 [E2E 截图门禁](../e2e/AGENTS.md)分别批准实机检查、Docker 比较、基线处理；检查 320/390 px、横屏、200% 文字、打开的二级页面及后台手机和桌面。玩家界面维持原设计；RD-13 后台面板有可见变化，另验展开态、玩家及异常筛选、时区、分页和部分来源错误。未批准或未运行的项目不能报通过，不能预设基线无需变更。
+- 代码全部完成后集中跑针对性测试、受影响的类型检查与构建、全分支改动 lint 和格式、根 `tsc --noEmit`、Knip、架构与生成器契约。完整质量、E2E 和视觉分片由 CI 执行。按 [Web 批准流程](../packages/web/AGENTS.md)和 [E2E 截图门禁](../e2e/AGENTS.md)分别批准实机检查、Docker 比较、基线处理；按[移动端验收规范](game-ui-mock-design.md#mobile-ui-quality-gate)检查玩家界面、打开的二级页面及后台手机和桌面。玩家界面维持原设计；RD-13 后台面板有可见变化，另验展开态、玩家及异常筛选、时区、分页和部分来源错误。未批准或未运行的项目不能报通过，不能预设基线无需变更。
 
 ### 10.3 运行成本
 

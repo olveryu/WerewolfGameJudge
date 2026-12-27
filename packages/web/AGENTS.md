@@ -14,7 +14,7 @@ Finish implementation, map shared consumers via imports, test IDs, scenes and jo
 Use the following for diagnosis or requested visual acceptance. Ordinary pushes follow the [scoped local checks](../../AGENTS.md#verify-and-report); ready PR CI owns the full matrix. Respect explicit holds.
 
 1. Apply [scene reuse and test admission](../../e2e/AGENTS.md#test-admission) first. Use [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches; record gaps. Mobile checks do not replace CI comparisons.
-   Inspect ordinary play and populated secondary views first. Leave narrow, compact, landscape and 200% text adaptations for the final viewport pass.
+   Show 390×844 default text first. Follow the [display and review rules](../../docs/game-ui-mock-design.md#mobile-ui-quality-gate) for ordinary adaptations; do not collect retired stress cases. Review every formal difference.
    Judge the content against the approved design, including open folds, not just component use.
    Compare actual text and guide widths to the parent content box (excluding padding and scrollbars).
    Check for collapsed columns, clipped lines and horizontal overflow in sheets, tabs and subpages.
