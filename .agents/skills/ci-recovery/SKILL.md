@@ -58,7 +58,8 @@ Distinguish build, render, incomplete candidate and comparison failures. A faile
 needs shard evidence, not a baseline update. For authorized comparisons, inspect expected,
 actual and diff against [design intent](../ui-design/SKILL.md#verify-the-result).
 Separate regressions from intended differences. Present evidence and wait for explicit
-baseline approval. Reuse only a complete reviewed candidate for the matching run and SHA.
+baseline approval. Follow [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci)
+for evidence reuse, authorized previews and candidate import before advancing HEAD.
 
 After implementation, verify each original counterexample and affected consumers, then
 check the integrated change. A worker report or local pass is not a remote CI result.

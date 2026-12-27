@@ -55,8 +55,8 @@ Name the regression, existing overlap and lowest reliable layer. Justify real br
 
 ## Visual preflight
 
-Local Playground, browser journeys and Docker comparisons are optional diagnostics or explicit
-acceptance, not push gates. PR CI runs the full core matrix. To plan diagnostics for committed
+Start with [Visual Preview CI](../docs/game-ui-mock-design.md#visual-preview-ci) for diagnosis or acceptance.
+Local Docker is optional, not the default or a push gate. To plan local diagnostics for committed
 HEAD against the merge base, keep `origin/main` current and run `node scripts/visual-preflight.mjs`.
 
 - Ordinary Markdown, unit tests and known non-UI Worker observability changes skip visual comparison.
@@ -71,7 +71,7 @@ cannot replace CI, authorize changes or approve baselines.
 ## Screenshot gate
 
 - Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. Inspect CI or requested local differences; obtain separate approval for design changes and baseline acceptance or updates. The approved design is the reference, not the old screenshots.
-- Run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
+- For explicit local comparisons run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
 - Follow the [representative matrix](../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Tag secondary references `@viewports` and iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.
 - Use `/__bench/ui` for shared controls, dedicated room-menu and stage-HUD routes for real geometry. Verify pressed keys with motion and axe contrast. Keep `GALLERY_REST_CONTRAST_GAPS` accurate; report existing exclusions.
@@ -79,7 +79,7 @@ cannot replace CI, authorize changes or approve baselines.
 - Build full engine states through `room-fixtures.ts`. Set `identity.viewerUserId` for a non-host viewer; let the production client project the state. Use `roomScene.ts` to enter through the production route with a fixed directory and socket, not a second live game. Compare the actual title. Keep genuinely random fields confined to live journeys; use `randomText: 'hide'` under open sheets.
 - Keep test-ID exceptions local to existing measurements: reveal readiness, HUD fit, Decrypto pinned geometry, sheet scroll rows and avatar probes. Wait for avatar geometry and image decoding; do not hide clipping, missing assets or timeouts.
 - CI renders once. After shard, duplicate and missing checks, publish `visual-baselines` (full) or `visual-preview-candidates` (manual subset) before comparison. On drift inspect `visual-diff-review` and the [offline index](../docs/game-ui-mock-design.md#visual-preview-ci); on render failure inspect the shard. A subset never replaces PR/main CI.
-- Reuse the reviewed candidate from the same run, attempt and SHA. [Explicit approval](../docs/game-ui-mock-design.md#visual-preview-ci) applies only to listed changes and separate additions. `pnpm run e2e:visual:update` and manual `update=true` are for explicit full regeneration without a usable candidate. Never hand-edit baselines to pass. Include before/after evidence.
+- Follow [Visual Preview CI](../docs/game-ui-mock-design.md#visual-preview-ci) for approval, candidate reuse and regeneration limits. Never hand-edit baselines to pass. Include before/after evidence.
 
 ## Investigate a failure
 
