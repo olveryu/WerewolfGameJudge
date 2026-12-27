@@ -120,11 +120,13 @@ function renderEntry(root, item, keys) {
   const { pixels, range, outside } = compareRows(a.pixels, b.pixels, state, crop);
   const text = difference(left.text, right.text);
   const semantics = difference(left.buttons, right.buttons);
+  const unassessed = outside === undefined;
   const tags = [
     `文字${text}`,
     `像素${pixels}`,
     `限定语义${semantics}`,
     ...(outside ? ['裁外变化'] : []),
+    ...(unassessed ? ['裁外未评估'] : []),
   ];
   const name = escapeText(title);
   const warning = outside
@@ -138,7 +140,7 @@ function renderEntry(root, item, keys) {
       <small>${purposes[pair.purpose]} · ${state.width} × ${state.height} · 字号 ${state.textPercent}% · ${state.project}</small>
       <h2>${name}</h2>
       ${note ? `<p class="notice">${escapeText(note)}</p>` : ''}${warning}
-      <p class="signals">文字${text} / 像素${pixels}${range} / 限定语义${semantics}</p>
+      <p class="signals">文字${text} / 像素${pixels}${range} / 限定语义${semantics}${unassessed ? ' / 裁外未评估' : ''}</p>
       <div class="pair">${figure('左', a, pair.left.source)}${figure('右', b, pair.right.source)}</div>
       <details open><summary>文字、限定按钮名称及禁用状态</summary>
         <div class="pair">${details('左', left, pair.left.source)}${details('右', right, pair.right.source)}</div>
@@ -160,20 +162,22 @@ export function renderReview(manifest) {
   const template = readFileSync(new URL('./lib/visual-review.html', import.meta.url), 'utf8');
   const script = template.match(/<script>([\s\S]+?)<\/script>/)[1];
   const hash = createHash('sha256').update(script).digest('base64');
+  const count = (tag) => rows.filter((row) => row.tags.includes(tag)).length;
+  const unassessed = count('裁外未评估');
+  const assessed = rows.length - unassessed;
+  const cropSummary =
+    assessed === 0
+      ? `裁外变化：未评估（${unassessed} 对未指定裁区）`
+      : `裁外变化 ${count('裁外变化')} / 已评估 ${assessed} 对 · 未评估 ${unassessed} 对`;
   const slots = {
     hash,
     count: rows.length,
     summary: [
-      '裁外变化',
-      '文字变化',
-      '文字相同',
-      '文字未知',
-      '像素变化',
-      '限定语义变化',
-      '限定语义未知',
-    ]
-      .map((tag) => `${tag} ${rows.filter((row) => row.tags.includes(tag)).length}`)
-      .join('　'),
+      cropSummary,
+      ...['文字变化', '文字相同', '文字未知', '像素变化', '限定语义变化', '限定语义未知'].map(
+        (tag) => `${tag} ${count(tag)}`,
+      ),
+    ].join('　'),
     links: rows.map((row) => row.link).join(''),
     articles: rows.map((row) => row.article).join(''),
   };

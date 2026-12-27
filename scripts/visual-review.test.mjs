@@ -53,8 +53,32 @@ test('reports changes outside a half-open crop even when the text matches and on
   const html = render();
   expect(html).toContain('文字相同 / 像素变化 · y=2–2 / 限定语义未知');
   expect(html).toContain('变化超出摘要');
+  expect(html).toContain('裁外变化 1 / 已评估 1 对 · 未评估 0 对');
   item.crop = [2, 3];
-  expect(render()).not.toContain('变化超出摘要');
+  const inside = render();
+  expect(inside).not.toContain('变化超出摘要');
+  expect(inside).toContain('裁外变化 0 / 已评估 1 对 · 未评估 0 对');
+  expect(inside).not.toContain('裁外未评估');
+});
+
+test('counts only specified crops while keeping unassessed pairs visible and filterable', (t) => {
+  const { root, image, item, render } = example(t);
+  image.data[0] = 0;
+  writeFileSync(join(root, 'right.png'), PNG.sync.write(image));
+  const items = Array.from({ length: 32 }, (_, index) => {
+    const row = structuredClone(item);
+    row.pair.left.state.checkpoint = `step-${index}`;
+    return row;
+  });
+  const unspecified = render(items);
+  expect(unspecified).toContain('裁外变化：未评估（32 对未指定裁区）');
+  expect(unspecified).not.toContain('裁外变化 0');
+  expect(unspecified.match(/像素变化 · y=0–0 \/ 限定语义未知 \/ 裁外未评估/g)).toHaveLength(32);
+  for (const [index, row] of items.slice(0, 10).entries()) row.crop = index < 2 ? [1, 3] : [0, 1];
+  const mixed = render(items);
+  expect(mixed).toContain('裁外变化 2 / 已评估 10 对 · 未评估 22 对');
+  expect(mixed.match(/data-tags="[^"]*裁外未评估"/g)).toHaveLength(22);
+  expect(mixed.match(/变化超出摘要/g)).toHaveLength(2);
 });
 
 test('isolates semantic changes, embeds local originals and treats all displayed values as text', (t) => {
