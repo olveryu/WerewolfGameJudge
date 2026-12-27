@@ -369,7 +369,7 @@ export interface AvalonBottomActionsInput {
   readonly viewer: RoomViewer;
   /** The seat the viewer acts as (own or taken-over bot); null for a spectator. */
   readonly effectiveSeat: number | null;
-  /** 机器人接管能力（房主）：决定「长按接管后投票」类引导文案。 */
+  /** 房主有可接管席位时才提示菜单入口。 */
   readonly canTakeOverBots: boolean;
   readonly onViewRolePress: () => void;
   /** 夜间查看的键（共享步骤机制产出）；非本步执行者或已查看时为空。 */
@@ -581,7 +581,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         state.deadlineAt !== null || instruction.canVote
           ? null
           : input.canTakeOverBots
-            ? '长按机器人座位接管后投票。'
+            ? '从菜单接管机器人后投票。'
             : '你不在座位上，无法投票。';
       break;
     }
@@ -918,7 +918,9 @@ export function createAvalonRoomShellModel(
       isLobby: input.isLobby,
       viewer: input.viewer,
       effectiveSeat: input.effectiveSeat,
-      canTakeOverBots: input.capabilities.canTakeOverBots.isAllowed,
+      canTakeOverBots:
+        input.capabilities.canTakeOverBots.isAllowed &&
+        input.state.bots.some((bot) => bot.mySeat !== input.controlledSeat),
       onViewRolePress: input.onViewRolePress,
       nightActions: input.nightActions,
       nightMessage: input.nightMessage,
@@ -933,10 +935,7 @@ export function createAvalonRoomShellModel(
     }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,
-      controlledBotName:
-        input.controlledSeat !== null
-          ? (seatSource.getSeat(input.controlledSeat).player?.displayName ?? null)
-          : null,
+      seatSource,
       release: input.releaseBot,
       gameName: 'Avalon',
     }),

@@ -446,7 +446,9 @@ it('keeps a half-written takeover answer while a newer revision is read, and hol
   isTakeoverLoading = true;
   view.rerender(roomElement());
   expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
-  expect(screen.queryByText('正在读取接管席位的游戏信息…')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(`正在读取 ${botEncryptor + 1} 号位的游戏信息…`),
+  ).not.toBeInTheDocument();
   const submitClues = screen.getByRole('button', { name: '提交线索' });
   // Reading the taken seat holds the key (it is not this key's own command).
   expect(submitClues).toBeDisabled();
@@ -473,7 +475,9 @@ it('keeps the half-written answer under a retry line when refreshing the taken s
   hasTakeoverError = true;
   view.rerender(roomElement());
   expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('无法读取接管席位的最新信息，请重试。');
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    `无法读取 ${botEncryptor + 1} 号位的最新信息，请重试。`,
+  );
   expect(screen.getByRole('button', { name: '提交线索' })).toHaveAttribute('aria-disabled', 'true');
   await user.click(within(screen.getByRole('alert')).getByRole('button', { name: '重试' }));
   expect(retryTakeover).toHaveBeenCalledOnce();
@@ -490,7 +494,7 @@ it('shows the reading status instead of the work while a newly taken seat has no
   isTakeoverLoading = true;
   isTakeoverMissing = true;
   renderRoom();
-  expect(screen.getByText('正在读取接管席位的游戏信息…')).toBeInTheDocument();
+  expect(screen.getByText(`正在读取 ${botEncryptor + 1} 号位的游戏信息…`)).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   expect(screen.queryByTestId(TESTIDS.decryptoTaskSentence)).not.toBeInTheDocument();
   expect(screen.queryByText('密码仅你可见')).not.toBeInTheDocument();

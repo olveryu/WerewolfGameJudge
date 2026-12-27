@@ -421,6 +421,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       );
 
       async function checkGrantPicker() {
+        await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomMenuSheet)).toBeNull());
         await click(screen.getByTestId(TESTIDS.shareReviewButton));
         const picker = within(await screen.findByTestId(TESTIDS.shareReviewModal));
         const rows = picker.getAllByRole('checkbox');
@@ -435,15 +436,15 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       }
 
       await checkGrantPicker();
-      const bot = screen.getByTestId(TESTIDS.seatTilePressable(2));
-      fireEvent.pointerDown(bot);
-      const release = await screen.findByTestId(TESTIDS.controlledSeatReleaseButton);
-      fireEvent.pointerUp(bot);
+      fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+      fireEvent.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+      fireEvent.click(screen.getByTestId(TESTIDS.roomBotSelect(2)));
+      expect(screen.getByTestId(TESTIDS.roomBotMark)).toHaveTextContent('3');
       await checkGrantPicker();
-      await click(release);
-      await waitFor(() =>
-        expect(screen.queryByTestId(TESTIDS.controlledSeatReleaseButton)).toBeNull(),
-      );
+      fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+      fireEvent.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+      fireEvent.click(screen.getByTestId(TESTIDS.controlledSeatReleaseButton));
+      await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomBotMark)).toBeNull());
       await checkGrantPicker();
     },
   );

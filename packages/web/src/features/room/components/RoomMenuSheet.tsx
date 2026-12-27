@@ -11,7 +11,7 @@
  */
 import './RoomMenuSheet.css';
 
-import { createContext, use, useId } from 'react';
+import { createContext, use, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import type { IconMedallionTone } from '@/components/IconMedallion';
@@ -28,6 +28,7 @@ import {
   ACTION_UNAVAILABLE_FALLBACK_REASON,
   type RoomActionState,
 } from '@/features/room/model/RoomAction';
+import type { RoomBotMenu } from '@/features/room/model/RoomBotMenu';
 import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import {
   layoutRoomMenu,
@@ -40,6 +41,8 @@ import {
   type RoomMenuTile,
 } from '@/features/room/model/RoomMenu';
 import { TESTIDS } from '@/testids';
+
+import { RoomBotChoices, RoomBotEntry } from './RoomBotMenu';
 
 type AskScoped = ReturnType<typeof useScopedConfirm>;
 
@@ -301,28 +304,60 @@ function RoomMenuContent({
   );
 }
 
-/** Renders the projected menu as one flat sheet of sections; there is no second level. */
+/** The seat picker replaces the menu body, not a second overlay above it. */
 export function RoomMenuSheet({
   menu,
+  bots = null,
   open,
   onClose,
 }: {
   readonly menu: RoomMenuModel;
+  readonly bots?: RoomBotMenu | null;
   readonly open: boolean;
   readonly onClose: () => void;
 }) {
   const askScoped = useScopedConfirm((rowId) => menuRowSubject(menu, rowId));
+  const [choosing, setChoosing] = useState(false);
+  const returningToEntry = useRef(false);
+  if (choosing && (!open || !bots)) setChoosing(false);
   return (
     <AskScopedContext value={askScoped}>
-      <PickerSheet
-        open={open}
-        title="菜单"
-        onClose={onClose}
-        testId={TESTIDS.roomMenuSheet}
-        body={{ testId: TESTIDS.roomMenuSheetBody }}
-      >
-        <RoomMenuContent menu={menu} onClose={onClose} />
-      </PickerSheet>
+      {choosing && bots ? (
+        <PickerSheet
+          open={open}
+          title="机器人接管"
+          onClose={() => {
+            returningToEntry.current = true;
+            setChoosing(false);
+          }}
+          header={{ description: null, closeLabel: '返回菜单' }}
+          testId={TESTIDS.roomBotPicker}
+        >
+          <RoomBotChoices bots={bots} onClose={onClose} />
+        </PickerSheet>
+      ) : (
+        <PickerSheet
+          open={open}
+          title="菜单"
+          onClose={onClose}
+          testId={TESTIDS.roomMenuSheet}
+          body={{ testId: TESTIDS.roomMenuSheetBody }}
+        >
+          {bots && (
+            <RoomBotEntry
+              ref={(entry) => {
+                if (entry && returningToEntry.current) {
+                  returningToEntry.current = false;
+                  entry.focus();
+                }
+              }}
+              bots={bots}
+              onOpen={() => setChoosing(true)}
+            />
+          )}
+          <RoomMenuContent menu={menu} onClose={onClose} />
+        </PickerSheet>
+      )}
     </AskScopedContext>
   );
 }

@@ -34,7 +34,6 @@ function board(count: number): RoomSeatBoardModel {
     emptySeatAction: 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
-    onBotSeatLongPress: null,
   };
 }
 

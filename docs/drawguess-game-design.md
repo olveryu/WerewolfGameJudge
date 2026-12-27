@@ -555,7 +555,7 @@ UI 组件只接收已按当前用户可见性裁剪的 view model。组件不得
 ### 现有各游戏的实际做法
 
 - **瞎掰王 / 画画接龙**：`fillEmptySeatsWithBots` 开关（房主在大厅点"补机器人"）。空座变成隐式机器人席位，显示名 `机器人X号`。判定函数 `isFibImplicitBotSeat` / `isPictionaryImplicitBotSeat`：开了补机器人开关、座位在人数范围内、没有真人坐、没被踢过。
-- **接管（takeover）**：机器人席位的所有游戏操作由真人通过 `CommandContext.controlledSeat` 代发。接龙版只允许**房主**接管（`actor.value !== state.hostUserId` 则拒绝）；瞎掰王客户端是长按机器人头像接管。engine 侧校验接管的必须是隐式机器人席位，否则 `REASON_CONTROLLED_SEAT_NOT_BOT` 拒绝。
+- **接管（takeover）**：机器人席位的所有游戏操作由真人通过 `CommandContext.controlledSeat` 代发。接龙版只允许**房主**接管（`actor.value !== state.hostUserId` 则拒绝）；各游戏共用房间菜单接管。engine 侧校验接管的必须是隐式机器人席位，否则 `REASON_CONTROLLED_SEAT_NOT_BOT` 拒绝。
 - **踢出/清理**：房主可踢掉单个机器人席位（`botSeat.excluded`），清空座位自动关闭补机器人。
 - **狼人杀**：`fillWithBots` 是纯调试功能，生产玩法无机器人。
 

@@ -305,7 +305,7 @@ stateDiagram-v2
 - 警长选举的"phase 联合类型 + `ballots` + 手动推进"模式（`sheriffElectionHandler.ts`；注意警长选举是最高票胜，阿瓦隆投票结算需单独写过半数/平票否决）。
 - 狼人 `meeting.canSeeEachOther` 模式（`night.evilReveal` 坏人互见）。
 - 预言家 `RevealKind` + `buildRevealPayload` + `revealExecutor` 模式（`lady` 查验只看阵营 = `factionCheck`）。
-- 共享 `useBotTakeover`（`controlledSeat` / `effectiveSeat` / 长按入口 / 释放守卫）接管机制（§8）。
+- 共享 `useBotTakeover`（`controlledSeat` / `effectiveSeat` / 房间菜单入口 / 释放守卫）接管机制（§8）。
 
 新写：
 

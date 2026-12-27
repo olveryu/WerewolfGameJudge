@@ -516,10 +516,7 @@ export function create__GAME_PASCAL__RoomShellModel(
 //#cap botsAndTakeover
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,
-      controlledBotName:
-        input.controlledSeat !== null
-          ? (seatSource.getSeat(input.controlledSeat).player?.displayName ?? null)
-          : null,
+      seatSource,
       release: input.releaseBot,
       gameName: '__GAME_PASCAL__',
     }),

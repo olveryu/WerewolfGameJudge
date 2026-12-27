@@ -356,13 +356,10 @@ describe('host management during a game', () => {
       let state = startForeheadTestGame(buildForeheadTestLobby(), 3);
       for (let solved = 0; solved < 3; solved += 1) state = playForeheadTestMove(state, 'solve');
       const room = renderForeheadRoom(state, 'host');
-      await user.click(await screen.findByRole('button', { name: /名单 4/ }));
-      const row = within(await screen.findByTestId(TESTIDS.roomStageRosterSheet))
-        .getByText('机器人3号')
-        .closest('li');
-      if (row === null) throw new Error('no roster row for the test seat');
-      await user.click(within(row).getByRole('button', { name: /接管/ }));
-      await screen.findByTestId(TESTIDS.controlledSeatReleaseButton);
+      await user.click(await screen.findByTestId(TESTIDS.roomMenuButton));
+      await user.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+      await user.click(screen.getByTestId(TESTIDS.roomBotSelect(2)));
+      expect(await screen.findByTestId(TESTIDS.roomBotMark)).toHaveTextContent('3');
       return { user, state, room };
     }
 
@@ -374,7 +371,7 @@ describe('host management during a game', () => {
       });
       await user.click(within(question).getByRole('button', { name: '移出座位' }));
       await waitFor(() =>
-        expect(screen.queryByTestId(TESTIDS.controlledSeatReleaseButton)).not.toBeInTheDocument(),
+        expect(screen.queryByTestId(TESTIDS.roomBotMark)).not.toBeInTheDocument(),
       );
     }
 

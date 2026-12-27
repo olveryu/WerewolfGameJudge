@@ -318,7 +318,6 @@ export function createToolboxRoomShellModel(input: ToolboxRoomShellModelInput): 
     onSeatPress: (seat) => {
       throw new Error(`[FAIL-FAST] toolbox has no numbered seat ${seat}`);
     },
-    onBotSeatLongPress: null,
     seatConfirmation: null,
     profile: createRoomProfileCardModel({
       selection: input.profileSelection,

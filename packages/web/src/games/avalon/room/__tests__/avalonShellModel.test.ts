@@ -177,7 +177,6 @@ function baseInput(state: AvalonState, userId = 'host'): AvalonRoomShellModelInp
     controlledSeat: null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: vi.fn(),
     seatController,
     profileSelection: null,
     onProfileClose: vi.fn(),
@@ -210,7 +209,6 @@ describe('createAvalonRoomShellModel', () => {
     expect(model.roomCode).toBe('1234');
     expect(model.header.userAction?.packCount).toBe(5);
     expect(model.seats.source.count).toBe(5);
-    expect(model.seats.onBotSeatLongPress).toBe(input.onBotSeatLongPress);
     expect(model.seatConfirmation).toBeNull();
     expect(model.profile).toBeNull();
     expect(model.share).toBe(share);

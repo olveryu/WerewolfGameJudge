@@ -353,11 +353,9 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
       if (mode === 'takeover') {
         expect(leader).toBeGreaterThan(0);
-        const bot = view.getByTestId(TESTIDS.seatTilePressable(leader));
-        fireEvent.pointerDown(bot);
-        await act(() => vi.advanceTimersByTimeAsync(500));
-        fireEvent.pointerUp(bot);
-        expect(view.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+        fireEvent.click((await openMenu(view)).getByTestId(TESTIDS.roomBotEntry));
+        fireEvent.click(view.getByTestId(TESTIDS.roomBotSelect(leader)));
+        await runExitFrames();
       }
       fireEvent.click(view.getByTestId(TESTIDS.avalonNominatePreselect));
       await runExitFrames();
@@ -575,13 +573,9 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const { session } = createMutableSession(game.state, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
     if (assassinSeat !== 0) {
-      const botSeat = view.getByTestId(TESTIDS.seatTilePressable(assassinSeat));
-      fireEvent.pointerDown(botSeat);
-      await act(async () => {
-        vi.advanceTimersByTime(500);
-      });
-      fireEvent.pointerUp(botSeat);
-      expect(view.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+      fireEvent.click((await openMenu(view)).getByTestId(TESTIDS.roomBotEntry));
+      fireEvent.click(view.getByTestId(TESTIDS.roomBotSelect(assassinSeat)));
+      await runExitFrames();
     }
 
     const menu = await openMenu(view);

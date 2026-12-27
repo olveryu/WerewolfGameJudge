@@ -242,7 +242,6 @@ function bottomMessage(state: DrawGuessState, audience: RoomViewerAudience): str
     controlledSeat: null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatController,
     profileSelection: null,
     onProfileClose: vi.fn(),

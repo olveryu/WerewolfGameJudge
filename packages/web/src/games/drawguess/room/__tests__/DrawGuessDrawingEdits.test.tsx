@@ -48,7 +48,22 @@ vi.mock('@/features/room/components/RoomEntryBoundary', () => ({
 }));
 vi.mock('@/features/room/components/RoomShell', () => ({
   RoomShell: ({ model, content }: { model: RoomShellModel; content: { element: ReactNode } }) => (
-    <KeyGroupProvider group={model.commands}>{content.element}</KeyGroupProvider>
+    <KeyGroupProvider group={model.commands}>
+      {model.capabilities.canTakeOverBots.isAllowed &&
+        [2, 3].map((seat) => (
+          <button
+            key={seat}
+            type="button"
+            onClick={() => {
+              const bots = model.capabilities.canTakeOverBots;
+              if (bots.isAllowed) bots.execute(seat);
+            }}
+          >
+            接管 {seat + 1}
+          </button>
+        ))}
+      {content.element}
+    </KeyGroupProvider>
   ),
 }));
 
@@ -126,6 +141,24 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+it('isolates guesses across direct switches and applies a late receipt only to its author', async () => {
+  const { user, holdNext, commit } = renderDrawing();
+  const input = () => screen.getByRole('textbox', { name: '猜词输入框' });
+  await user.click(button('接管 3'));
+  await user.type(input(), '第一份');
+  await user.click(button('接管 4'));
+  expect(input()).toHaveValue('');
+  await user.type(input(), '第二份');
+  const finish = holdNext();
+  await user.click(button('发送猜词'));
+  await user.click(button('接管 3'));
+  expect(input()).toHaveValue('第一份');
+  await act(async () => finish(commit(['A', 'B'], 2)));
+  expect(input()).toHaveValue('第一份');
+  await user.click(button('接管 4'));
+  expect(input()).toHaveValue('');
 });
 
 it('holds undo and clear until the receipt, but lets the drawer change tools and draw after the tap', async () => {

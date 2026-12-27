@@ -495,7 +495,6 @@ export function useAvalonRoomState(
     controlledSeat,
     seatsVisuallyDisabled: isAudioPlaybackLocked(state.isAudioPlaying),
     onSeatPress,
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
     profileSelection: selection,
     gameDetails,

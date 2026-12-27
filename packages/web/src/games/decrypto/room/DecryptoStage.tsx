@@ -129,6 +129,12 @@ function Waiting({
   );
 }
 
+function takeoverSeatNumber(screen: DecryptoRoomScreenState) {
+  if (screen.controlledSeat === null)
+    throw new Error('[FAIL-FAST] Missing controlled seat for private read');
+  return screen.controlledSeat + 1;
+}
+
 function TakeoverStatus({ screen }: { readonly screen: DecryptoRoomScreenState }) {
   return (
     <div className="decrypto-takeover" data-testid={TESTIDS.decryptoStage}>
@@ -136,13 +142,13 @@ function TakeoverStatus({ screen }: { readonly screen: DecryptoRoomScreenState }
       <InkWash src={screen.hasTakeoverError ? lock : speech} className="decrypto-takeover-art" />
       {screen.hasTakeoverError ? (
         <div className="decrypto-preparing-body">
-          <p role="alert">无法读取接管席位的最新信息</p>
+          <p role="alert">无法读取 {takeoverSeatNumber(screen)} 号位的最新信息</p>
           <Button fullWidth size="lg" onClick={screen.retryTakeover}>
             重试
           </Button>
         </div>
       ) : (
-        <p role="status">正在读取接管席位的游戏信息…</p>
+        <p role="status">正在读取 {takeoverSeatNumber(screen)} 号位的游戏信息…</p>
       )}
     </div>
   );
@@ -152,7 +158,7 @@ function TakeoverStatus({ screen }: { readonly screen: DecryptoRoomScreenState }
 function TakeoverRetry({ screen }: { readonly screen: DecryptoRoomScreenState }) {
   return (
     <div className="decrypto-takeover-retry" role="alert">
-      <p>无法读取接管席位的最新信息，请重试。</p>
+      <p>无法读取 {takeoverSeatNumber(screen)} 号位的最新信息，请重试。</p>
       <Button variant="secondary" size="sm" onClick={screen.retryTakeover}>
         重试
       </Button>

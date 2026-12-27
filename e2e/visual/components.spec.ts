@@ -508,8 +508,8 @@ async function centreOf(locator: Locator): Promise<{ x: number; y: number }> {
 /**
  * The stage HUD's layout rules at the page's width (docs/room-stage-layout-design.md): nothing
  * scrolls sideways; the leading chip, the context and the trailing group never overlap; at level
- * 5 the trailing group wraps below the leading chip, flush left; with a controlled seat, 退出 and
- * the roster key keep 44px between their centres. Records the level reached as an annotation.
+ * 4 the trailing group wraps below the leading chip, flush left. The menu and roster keys
+ * keep independent targets, even with a controlled seat.
  */
 async function expectStageHudLayout(page: Page, { takeover }: { readonly takeover: boolean }) {
   const layout = await measureStageHud(page);
@@ -521,14 +521,15 @@ async function expectStageHudLayout(page: Page, { takeover }: { readonly takeove
   expect(intersects(layout.lead.box, layout.context), 'lead chip and context').toBe(false);
   expect(intersects(layout.context, layout.trail.box), 'context and trailing group').toBe(false);
   expect(intersects(layout.lead.box, layout.trail.box), 'lead chip and trailing group').toBe(false);
-  if (layout.fit === 5) {
+  if (layout.fit === 4) {
     expect(layout.trail.top, 'the trailing group wraps').toBeGreaterThan(layout.lead.top);
     expect(layout.trail.left, 'the wrapped group starts flush left').toBe(layout.rowLeft);
   }
   if (takeover) {
-    const release = await centreOf(page.getByTestId(TESTIDS.controlledSeatReleaseButton));
+    await expect(page.getByTestId(TESTIDS.roomBotMark)).toHaveText('3');
+    const menu = await centreOf(page.getByTestId(TESTIDS.roomMenuButton));
     const roster = await centreOf(page.getByTestId(TESTIDS.roomStageRosterChip));
-    expect(Math.hypot(release.x - roster.x, release.y - roster.y)).toBeGreaterThanOrEqual(44);
+    expect(Math.hypot(menu.x - roster.x, menu.y - roster.y)).toBeGreaterThanOrEqual(44);
   }
   return layout;
 }
@@ -544,6 +545,26 @@ async function openStageHudGallery(
   await suppressVersionAnnouncement(page);
   await gotoWithRetry(page, `/__bench/ui/stage-hud/${game}?${query}`);
   await expect(page.getByTestId(TESTIDS.uiGalleryStageHudRoot)).toBeVisible();
+  if (game === 'decrypto') {
+    const marks = page.getByTestId(TESTIDS.roomStageHud);
+    await expect
+      .poll(
+        () =>
+          marks.evaluate((hud) => {
+            const segments = Array.from(hud.querySelectorAll('.decrypto-round-marks > span'));
+            const key = hud.querySelector('.decrypto-battle-key');
+            if (!key || segments.length !== 8)
+              throw new Error('Expected eight round marks and the battle key');
+            const left = key.getBoundingClientRect().left;
+            return segments.every((segment) => {
+              const rect = segment.getBoundingClientRect();
+              return rect.width > 0 && rect.right < left;
+            });
+          }),
+        { message: 'All eight progress segments precede 战况 without touching it' },
+      )
+      .toBe(true);
+  }
   await page.mouse.move(0, 0);
 }
 
@@ -551,13 +572,13 @@ const STAGE_HUD_DECRYPTO_WIDTHS = [390, 375, 360, 320] as const;
 
 /**
  * Decrypto's HUD at the 390px design width stays one row (docs/room-stage-layout-design.md):
- * level 0 on the player's own seat, at most level 4 with a controlled seat — level 5 wraps.
+ * the menu badge cannot change the stage's available width.
  */
 function expectDecryptoHudSingleRowAt390(
   layout: StageHudLayout,
   { takeover }: { readonly takeover: boolean },
 ) {
-  if (takeover) expect(layout.fit, '390px with a controlled seat').toBeLessThanOrEqual(4);
+  if (takeover) expect(layout.fit, '390px with a controlled seat').toBe(0);
   else expect(layout.fit, '390px on the own seat').toBe(0);
 }
 
@@ -602,10 +623,13 @@ test.describe('Visual — stage HUD (UI gallery)', () => {
     });
   }
 
-  test('stage HUD decrypto, urgent roster, collapsed', async ({ page }) => {
-    await openStageHudGallery(page, 'decrypto', 320, 'takeover=1&urgent=1');
-    const layout = await expectStageHudLayout(page, { takeover: true });
-    expect(layout.fit, 'the urgent roster is shot past level 0').toBeGreaterThanOrEqual(1);
+  test('stage HUD decrypto, urgent menu, narrow', async ({ page }) => {
+    await openStageHudGallery(page, 'decrypto', 320, 'urgent=1');
+    await expectStageHudLayout(page, { takeover: false });
+    await expect(page.getByTestId(TESTIDS.roomBotMark)).toHaveText('!');
+    await expect(page.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+      '菜单，有机器人等待接管',
+    );
     await expectPage(page, 'gallery-stage-hud-decrypto-urgent-320');
   });
 });

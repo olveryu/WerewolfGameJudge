@@ -786,10 +786,9 @@ it.each([
     const { session } = renderHostNight(state);
     session.dispatch.mockResolvedValue(successfulRoomCommand(hostView(state)));
     if (controlledSeat !== null) {
-      const bot = screen.getByTestId(TESTIDS.seatTilePressable(controlledSeat));
-      fireEvent.pointerDown(bot);
-      await screen.findByTestId(TESTIDS.controlledSeatBanner);
-      fireEvent.pointerUp(bot);
+      fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+      fireEvent.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+      fireEvent.click(screen.getByTestId(TESTIDS.roomBotSelect(controlledSeat)));
     }
     fireEvent.click(screen.getByTestId(TESTIDS.secrethitlerGameAction));
     const row = (seat: number) => screen.getByTestId(TESTIDS.secrethitlerNominationRow(seat));

@@ -12,7 +12,6 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { InkIcon } from '@/components/InkIcon';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
-import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { getRoomOccupantAvatarSeed } from '@/features/room/model/RoomOccupant';
 import {
   formatRoomSeat,
@@ -54,17 +53,11 @@ function describeSeat(model: RoomSeatViewModel, actionLabel: string | null): str
 }
 
 function SeatMarkers({ model }: { model: RoomSeatViewModel }) {
-  const { seat, indicators, highlight } = model;
-  const controlled = highlight === 'controlled';
-  if (!controlled && !indicators?.markers.length) return null;
+  const { seat, indicators } = model;
+  if (!indicators?.markers.length) return null;
   return (
     <span className="seat-markers" aria-hidden>
-      {controlled && (
-        <span className="seat-status-badge seat-control-mark" data-tone="warning">
-          代控
-        </span>
-      )}
-      {indicators?.markers.map((marker) => (
+      {indicators.markers.map((marker) => (
         <span
           key={marker.key}
           className="seat-marker"
@@ -98,8 +91,6 @@ interface RoomSeatTileProps {
   /** The whole board is visually disabled (e.g. while a command is in flight). */
   readonly isBoardDisabled: boolean;
   readonly onPress: (seat: number, disabledReason?: string) => void;
-  /** Long press on a bot seat (host takeover); null when not offered. */
-  readonly onLongPress: ((seat: number) => void) | null;
   /** Resident decorations drawn on the board's scene layer; null when the seat shows none. */
   readonly residents: ResidentDecorations | null;
   /** The board's scene host; set whenever `residents` is. */
@@ -113,7 +104,6 @@ function RoomSeatTileComponent({
   emptySeatAction,
   isBoardDisabled,
   onPress,
-  onLongPress,
   residents,
   sceneHostRef,
   onSceneFailure,
@@ -124,7 +114,6 @@ function RoomSeatTileComponent({
       ? SEAT_ACTION_LABELS[emptySeatAction]
       : null;
   const isBot = player?.occupant.kind === 'bot';
-  const longPress = useLongPress(isBot && onLongPress !== null ? () => onLongPress(seat) : null);
   const isMySeat = model.isSelf && player !== null;
   const tileRef = useRef<HTMLButtonElement>(null);
   const avatarRef = useRef<HTMLSpanElement>(null);
@@ -159,13 +148,7 @@ function RoomSeatTileComponent({
                 ? undefined
                 : indicators.selection.kind === 'selected'
             }
-            onPointerDown={longPress.onPointerDown}
-            onPointerUp={longPress.onPointerUp}
-            onPointerLeave={longPress.onPointerLeave}
-            onPointerCancel={longPress.onPointerCancel}
-            onContextMenu={longPress.onContextMenu}
             onClick={() => {
-              if (longPress.consumeLongPress()) return;
               if (model.isSelectionUnavailable) {
                 if (unavailableReason === undefined) {
                   throw new Error(`[FAIL-FAST] Missing selection restriction for seat ${seat}`);

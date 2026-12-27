@@ -262,7 +262,6 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
     controlledSeat: null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: vi.fn(),
     seatController,
     profileSelection: null,
     onProfileClose: vi.fn(),

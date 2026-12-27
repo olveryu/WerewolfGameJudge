@@ -2,10 +2,10 @@
  * Contract test: games must not hand-write controlled seat models.
  *
  * The controlled seat model may only be produced by the shared factory
- * `createControlledSeatModel` in src/features/room. The banner reports an
+ * `createControlledSeatModel` in src/features/room. The menu reports an
  * active takeover only: the factory returns a model while a seat is being
  * controlled and null otherwise — there is no hint variant, and no game
- * computes banner visibility itself.
+ * computes takeover visibility itself.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -15,7 +15,7 @@ import { GAME_ENGINE_CATALOG } from '@game-judge/game-engine/games/catalog';
 import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
 const GAMES_DIR = join(import.meta.dirname, '../games');
-const HANDWRITTEN_PATTERN = /displayName:.*\n.*onRelease:/;
+const HANDWRITTEN_PATTERN = /\bseat\s*[:,][^{}]*\bonRelease\s*[:,}]/;
 
 function getAllTsFiles(dir: string): string[] {
   const files: string[] = [];
@@ -52,8 +52,8 @@ describe('controlled seat model contract', () => {
     expect(factory).toMatch(/if \(input\.controlledSeat === null\) return null;/);
     expect(factory).not.toMatch(/hint/);
     expect(factory).not.toMatch(/canControlBots|hasBots/);
-    // Every game feeds the factory the controlled seat and its display
-    // name; none passes a precomputed visibility flag. The coverage
+    // Every game feeds the factory the controlled seat and seat source;
+    // none passes a precomputed visibility flag. The coverage
     // set is GAME_TYPES: each game must assemble the model through
     // exactly one production call site, discovered by scanning the game's own sources — the
     // assembly point differs per game (the shell factories in the
@@ -62,7 +62,7 @@ describe('controlled seat model contract', () => {
     // the model as an input), so a hardcoded path list would
     // silently leave the next game uncovered.
     for (const gameType of GAME_TYPES) {
-      // A game without bots has no seat to take over, hence no banner model.
+      // A game without bots has no seat to take over.
       if (!GAME_ENGINE_CATALOG[gameType].capabilities.botsAndTakeover) continue;
       const callSites: { file: string; call: string }[] = [];
       for (const file of getAllTsFiles(join(GAMES_DIR, gameType))) {
@@ -83,12 +83,12 @@ describe('controlled seat model contract', () => {
       }
       const { call } = callSites[0];
       expect(call).toMatch(/controlledSeat[:,]/);
-      expect(call).toMatch(/controlledBotName[:,]/);
+      expect(call).toMatch(/seatSource[:,]/);
       expect(call).not.toMatch(/canControlBots|hasBots|isVisible/);
     }
   });
 
-  it('the shared factory is the single producer of the banner model', () => {
+  it('the shared factory is the single producer of the controlled seat model', () => {
     const factory = readFileSync(
       join(import.meta.dirname, '../features/room/model/createControlledSeatModel.ts'),
       'utf-8',

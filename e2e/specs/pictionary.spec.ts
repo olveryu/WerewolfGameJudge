@@ -413,16 +413,14 @@ test.describe('Pictionary', () => {
       await hostRoom.startRound();
       await hostPage.getByTestId(TESTIDS.pictionaryTextInput).fill('保留的原始题目');
       await guestRoom.completePromptEditing('已提交的题目');
-      await hostPage.getByTestId(TESTIDS.roomStageRosterChip).click();
-      await hostPage.getByTestId(TESTIDS.roomStageTakeOverButton(2)).click();
-      await expect(hostPage.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+      await hostRoom.controlBot(2);
       await expect(hostPage.getByTestId(TESTIDS.pictionaryTextInput)).toHaveValue('');
       const bot = await hostRoom.completePromptEditing('机器人题目');
       await expect(
         hostPage.getByTestId(TESTIDS.pictionaryTextInput),
         bot.uiMessage('the bot submission locked'),
       ).not.toBeEditable();
-      await hostPage.getByTestId(TESTIDS.controlledSeatReleaseButton).click();
+      await hostRoom.controlBot(null);
       await expect(hostPage.getByTestId(TESTIDS.pictionaryTextInput)).toHaveValue('保留的原始题目');
       // `pictionary.game.restart` (usePictionaryRoomState.ts restartRound).
       await hostRoom.expectPhase('lobby', await hostRoom.restart());

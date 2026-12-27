@@ -9,7 +9,6 @@ import './ForeheadStage.css';
 import { getForeheadCard } from '@game-judge/game-engine/games/forehead/public';
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 
-import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { InkIcon } from '@/components/InkIcon';
@@ -134,16 +133,7 @@ function TaskHead({
       />
       <div className="forehead-head-copy">
         <PlacedHeading className="forehead-head-title">{title}</PlacedHeading>
-        {(stage.isControlled || note !== null) && (
-          <p className="forehead-head-note">
-            {stage.isControlled && (
-              <Badge tone="muted" size="xs">
-                测试代控
-              </Badge>
-            )}
-            {note}
-          </p>
-        )}
+        {note !== null && <p className="forehead-head-note">{note}</p>}
       </div>
       {children !== null && <div className="forehead-head-keys">{children}</div>}
     </div>

@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
+import { RoomPage } from '../pages/RoomPage';
 import { expectPage, focusFromKeyboard, parkPointer, test } from './capture';
 import {
   decryptoDecodeFixture,
@@ -390,14 +391,14 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
         // Held: never answered, so the read stays in flight for the capture.
       });
       await enterDecryptoStage(page, fixture);
-      await takeOverDecryptoBot(page, fixture.botSeat);
+      await new RoomPage(page).controlBot(fixture.botSeat);
       if (answer === 'failed') {
         await expect(page.getByTestId(TESTIDS.decryptoStage)).toHaveText(
-          '无法读取接管席位的最新信息重试',
+          `无法读取 ${fixture.botSeat + 1} 号位的最新信息重试`,
         );
       } else {
         await expect(page.getByTestId(TESTIDS.decryptoStage)).toContainText(
-          '正在读取接管席位的游戏信息',
+          `正在读取 ${fixture.botSeat + 1} 号位的游戏信息`,
         );
       }
       await parkPointer(page);
@@ -405,14 +406,6 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
     });
   }
 });
-
-/** Takes over `seat`'s bot from the stage HUD's roster sheet. */
-async function takeOverDecryptoBot(page: Page, seat: number): Promise<void> {
-  await page.getByTestId(TESTIDS.roomStageRosterChip).click();
-  await expect(page.getByTestId(TESTIDS.roomStageRosterSheet)).toBeVisible();
-  await page.getByTestId(TESTIDS.roomStageTakeOverButton(seat)).click();
-  await expect(page.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
-}
 
 /**
  * The Decrypto stage under WebKit (the iPhone WeChat web view's engine), which draws the board's

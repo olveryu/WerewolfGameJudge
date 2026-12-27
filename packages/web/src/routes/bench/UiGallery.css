@@ -71,6 +71,12 @@
 }
 
 /* Stage-HUD pages: no page inset, so each game's own frame sets the HUD's width as in the room. */
+.ui-gallery-stage-menu {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--space-medium);
+}
+
 .ui-gallery-stage-hud {
   display: flex;
   flex-direction: column;

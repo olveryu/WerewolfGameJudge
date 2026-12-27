@@ -662,7 +662,6 @@ function shellModel(
     controlledSeat: options.controlledSeat ?? null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatController,
     profileSelection: null,
 //#cap businessStats
@@ -806,7 +805,11 @@ describe('__GAME_PASCAL__ identity action', () => {
     const state = viewingState();
     const { session, result } = renderRoomState(state);
 //#cap botsAndTakeover
-    act(() => result.current.shellModel.seats.onBotSeatLongPress?.(2));
+    act(() => {
+      const bots = result.current.shellModel.capabilities.canTakeOverBots;
+      if (!bots.isAllowed) throw new Error('Expected bot control');
+      bots.execute(2);
+    });
 //#end
     const buttons = result.current.shellModel.playerActions.actions;
     const button = buttons.find((entry) => entry.key === 'view-identity');

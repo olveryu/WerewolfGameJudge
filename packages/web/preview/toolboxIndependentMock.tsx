@@ -246,7 +246,6 @@ function IndependentToolboxContent(
     seatSource: base.seats.source,
     seatsVisuallyDisabled: base.seats.visuallyDisabled,
     onSeatPress: base.seats.onSeatPress,
-    onBotSeatLongPress: base.seats.onBotSeatLongPress,
     playerActions: { actions, group: null, message: null, progress: null },
     buildHostManagement: () => ({
       task: config.tools.includes('identity') && !isActive ? hostActionTask('start-game') : null,

@@ -1,6 +1,6 @@
 /**
  * useBotTakeover: the one bot-takeover assembly. Host-only capability,
- * effective seat widening, long-press toggle, and the lifecycle guard
+ * effective seat widening, direct selection, and the lifecycle guard
  * releasing control when the seat stops being a bot or the viewer stops
  * being host.
  */
@@ -23,17 +23,17 @@ describe('useBotTakeover', () => {
     expect(result.current.isDelegating).toBe(false);
     expect(result.current.capability.isAllowed).toBe(true);
 
-    act(() => result.current.onBotSeatLongPress(2));
+    act(() => result.current.takeOver(2));
     expect(result.current.controlledSeat).toBe(2);
     expect(result.current.effectiveSeat).toBe(2);
     expect(result.current.isDelegating).toBe(true);
 
-    act(() => result.current.onBotSeatLongPress(2));
+    act(() => result.current.release());
     expect(result.current.controlledSeat).toBeNull();
     expect(result.current.effectiveSeat).toBe(0);
   });
 
-  it('denies non-hosts with the shared reason and fails fast on a long-press', () => {
+  it('denies non-hosts with the shared reason and fails fast on selection', () => {
     const { result } = renderHook(() =>
       useBotTakeover({ viewer: guest, isBotSeat: () => true, gameName: 'Test' }),
     );
@@ -41,16 +41,14 @@ describe('useBotTakeover', () => {
       isAllowed: false,
       reason: '只有房主可以接管机器人',
     });
-    expect(() => result.current.onBotSeatLongPress(2)).toThrow(
-      '[FAIL-FAST] Test bot takeover not allowed: 只有房主可以接管机器人',
-    );
+    expect(() => result.current.takeOver(2)).toThrow('[FAIL-FAST] Test bot takeover not allowed');
   });
 
-  it('fails fast on a long-press of a non-bot seat', () => {
+  it('fails fast on selection of a non-bot seat', () => {
     const { result } = renderHook(() =>
       useBotTakeover({ viewer: host, isBotSeat: () => false, gameName: 'Test' }),
     );
-    expect(() => result.current.onBotSeatLongPress(1)).toThrow(
+    expect(() => result.current.takeOver(1)).toThrow(
       '[FAIL-FAST] Test bot takeover received non-bot seat 1',
     );
   });

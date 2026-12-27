@@ -95,7 +95,6 @@ function input(
     seatsVisuallyDisabled: false,
     commands: testKeyGroup(),
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatConfirmation: null,
     profile: null,
     share: {
@@ -223,7 +222,7 @@ describe('createRoomShellModel ownership', () => {
         createRoomShellModel(
           input(unseatedHost, {
             playerActions: playerActions(button('view', 'participant')),
-            controlledSeat: { seat: 3, displayName: 'Bot 4', onRelease: vi.fn() },
+            controlledSeat: { seat: 3, onRelease: vi.fn() },
           }),
         ),
       ).not.toThrow();

@@ -579,7 +579,6 @@ describe('createUndercoverRoomShellModel', () => {
       onRetryNow: vi.fn(),
     };
     const onSeatPress = vi.fn();
-    const onBotSeatLongPress = vi.fn();
     const model = createUndercoverRoomShellModel({
       roomCode: '1234',
       viewer: { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
@@ -597,7 +596,6 @@ describe('createUndercoverRoomShellModel', () => {
       isSelecting: false,
       seatsVisuallyDisabled: false,
       onSeatPress,
-      onBotSeatLongPress,
       seatConfirmation: null,
       profile: null,
       share,
@@ -612,7 +610,6 @@ describe('createUndercoverRoomShellModel', () => {
     expect(model.connection).toBe(connection);
     expect(model.seats.source.count).toBe(6);
     expect(model.seats.onSeatPress).toBe(onSeatPress);
-    expect(model.seats.onBotSeatLongPress).toBe(onBotSeatLongPress);
     expect(model.playerActions).toEqual(
       createUndercoverPlayerActions(
         controls,
@@ -697,7 +694,6 @@ describe('createUndercoverRoomShellModel', () => {
       isSelecting: false,
       seatsVisuallyDisabled: false,
       onSeatPress: vi.fn(),
-      onBotSeatLongPress: vi.fn(),
       seatConfirmation: null,
       profile: null,
       share: {

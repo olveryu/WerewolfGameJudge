@@ -386,12 +386,6 @@ export function use__GAME_PASCAL__RoomState(
     controlledSeat,
     seatsVisuallyDisabled: false,
     onSeatPress,
-//#cap botsAndTakeover
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
-//#end
-//#cap !botsAndTakeover
-    onBotSeatLongPress: null,
-//#end
     seatController,
     profileSelection: profile.selection,
 //#cap businessStats

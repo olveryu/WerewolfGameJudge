@@ -118,7 +118,6 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
     seatSource: seatSource([seatViewModel(0, { isSelf: true }), seatViewModel(1, { isBot: true })]),
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatConfirmation: null,
     profile: null,
     share: {
@@ -792,14 +791,93 @@ describe('RoomShell stage content', () => {
     );
   });
 
-  it('embeds one shared HUD with working roster and takeover controls in a stage-owned panel', async () => {
+  it('moves the alert to the menu and switches directly between eligible seats', async () => {
+    const user = userEvent.setup();
+    const execute = vi.fn();
+    const onRelease = vi.fn();
+    const stage = (current: number | null, allowed = true) => (
+      <TestRoomShell
+        model={createRoomShellModel(
+          shellInput({
+            seatSource: seatSource([
+              seatViewModel(0),
+              seatViewModel(1, { isBot: true }),
+              seatViewModel(2, { isBot: true }),
+              seatViewModel(3, { isBot: true, statusBadge: { label: '已交', tone: 'success' } }),
+            ]),
+            capabilities: allowed
+              ? { ...deniedCapabilities, canTakeOverBots: { isAllowed: true, execute } }
+              : deniedCapabilities,
+            controlledSeat: current === null ? null : { seat: current, onRelease },
+          }),
+        )}
+        content={{
+          kind: 'stage',
+          element: <p>画板</p>,
+          hud: {
+            ...HUD,
+            roster: {
+              chipLabel: '名单',
+              title: '本轮玩家',
+              sections: {
+                kind: 'progress',
+                actingSeat: 1,
+                groupTitles: { acting: '画手', pending: '等待', done: '已交' },
+              },
+              pendingLabel: '等待',
+              isUrgent: current === null,
+            },
+          },
+        }}
+        leadingExtraActions={null}
+        gameOverlays={null}
+      />
+    );
+    const view = render(stage(null));
+    const open = async () => {
+      await user.click(screen.getByTestId(TESTIDS.roomMenuButton));
+      await user.click(screen.getByTestId(TESTIDS.roomBotEntry));
+    };
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(/等待接管/);
+    expect(screen.getByTestId(TESTIDS.roomBotMark)).toHaveTextContent('!');
+    await open();
+    await user.click(screen.getByRole('button', { name: '返回菜单' }));
+    expect(screen.getByTestId(TESTIDS.roomBotEntry)).toHaveFocus();
+    await user.click(screen.getByTestId(TESTIDS.roomBotEntry));
+    expect(screen.queryByTestId(TESTIDS.roomBotSelect(0))).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.roomBotSelect(3))).toBeNull();
+    expect(screen.getByTestId(TESTIDS.roomBotSelect(1))).toHaveAccessibleName('接管 2 号');
+    await user.click(screen.getByTestId(TESTIDS.roomBotSelect(1)));
+    expect(execute).toHaveBeenCalledWith(1);
+    view.rerender(stage(1));
+    await open();
+    expect(screen.queryByTestId(TESTIDS.roomBotSelect(1))).toBeNull();
+    expect(screen.getByText('正在接管 2 号')).toBeVisible();
+    expect(within(screen.getByTestId(TESTIDS.roomBotPicker)).getByText('3 号')).toBeVisible();
+    expect(screen.getByRole('button', { name: '切换到 3 号' })).toHaveTextContent(/^切换$/);
+    await user.click(screen.getByTestId(TESTIDS.roomBotSelect(2)));
+    expect(execute).toHaveBeenLastCalledWith(2);
+    expect(onRelease).not.toHaveBeenCalled();
+    view.rerender(stage(2));
+    await open();
+    view.rerender(stage(null, false));
+    expect(screen.queryByTestId(TESTIDS.roomBotEntry)).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.roomBotSelect(1))).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.roomBotMark)).toBeNull();
+  });
+
+  it('embeds one shared HUD with a working roster and releases via the menu', async () => {
     const user = userEvent.setup();
     const onRelease = vi.fn();
     render(
       <TestRoomShell
         model={createRoomShellModel(
           shellInput({
-            controlledSeat: { seat: 1, displayName: '机器人2', onRelease },
+            capabilities: {
+              ...deniedCapabilities,
+              canTakeOverBots: { isAllowed: true, execute: vi.fn() },
+            },
+            controlledSeat: { seat: 1, onRelease },
           }),
         )}
         content={{
@@ -839,7 +917,10 @@ describe('RoomShell stage content', () => {
     await user.click(within(panel).getByTestId(TESTIDS.roomStageRosterChip));
     expect(screen.getByTestId(TESTIDS.roomStageRosterSheet)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '关闭本局玩家' }));
-    await user.click(within(panel).getByTestId(TESTIDS.controlledSeatReleaseButton));
+    expect(within(panel).queryByTestId(TESTIDS.controlledSeatReleaseButton)).toBeNull();
+    await user.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    await user.click(screen.getByTestId(TESTIDS.roomBotEntry));
+    await user.click(screen.getByTestId(TESTIDS.controlledSeatReleaseButton));
     expect(onRelease).toHaveBeenCalledOnce();
   });
 
@@ -984,12 +1065,21 @@ describe('RoomShell stage content', () => {
     expect(trigger).toHaveAttribute('aria-busy', 'false');
   });
 
-  it('reports a takeover as an information bar chip instead of the banner', () => {
-    renderStage({ controlledSeat: { seat: 1, displayName: '机器人2', onRelease: vi.fn() } });
-    expect(screen.getByTestId(TESTIDS.roomStageHud)).toContainElement(
-      screen.getByTestId(TESTIDS.controlledSeatBanner),
-    );
-    expect(document.querySelector('.controlled-seat-banner')).toBeNull();
+  it('keeps release but offers no new target without a roster', async () => {
+    const user = userEvent.setup();
+    renderStage({
+      capabilities: {
+        ...deniedCapabilities,
+        canTakeOverBots: { isAllowed: true, execute: vi.fn() },
+      },
+      controlledSeat: { seat: 1, onRelease: vi.fn() },
+    });
+    expect(screen.getByTestId(TESTIDS.roomBotMark)).toHaveTextContent('2');
+    expect(screen.getByTestId(TESTIDS.roomStageHud)).not.toHaveTextContent(/代控|退出/);
+    await user.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    await user.click(screen.getByTestId(TESTIDS.roomBotEntry));
+    expect(screen.getByTestId(TESTIDS.controlledSeatReleaseButton)).toBeVisible();
+    expect(screen.queryByTestId(TESTIDS.roomBotSelect(1))).toBeNull();
   });
 
   it('fails fast when the stage shell model still carries bottom content', () => {

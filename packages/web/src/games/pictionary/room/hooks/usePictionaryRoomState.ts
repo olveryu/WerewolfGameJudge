@@ -192,7 +192,6 @@ export function usePictionaryRoomState({
     seatSource,
     seatsVisuallyDisabled: false,
     onSeatPress,
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatConfirmation: createRoomSeatConfirmationModel(seatController),
     profile: createRoomProfileCardModel({
       selection: profile.selection,
@@ -212,10 +211,7 @@ export function usePictionaryRoomState({
       }),
     controlledSeat: createControlledSeatModel({
       controlledSeat,
-      controlledBotName:
-        controlledSeat !== null
-          ? (seatSource.getSeat(controlledSeat).player?.displayName ?? null)
-          : null,
+      seatSource,
       release: bots.release,
       gameName: 'Pictionary',
     }),

@@ -1686,7 +1686,8 @@
 }
 
 .decrypto-round-marks > span {
-  flex: 1 0 var(--space-small);
+  flex: 1;
+  min-inline-size: var(--space-small);
   block-size: var(--space-small);
   background: var(--color-border);
   mask: var(--brush-mask);
@@ -1697,8 +1698,8 @@
   background: var(--color-seal);
 }
 
-.decrypto-stage-hud :is([data-fit='4'], [data-fit='5']) .decrypto-round-marks > span {
-  flex-basis: var(--space-tight);
+.decrypto-stage-hud :is([data-fit='3'], [data-fit='4']) .decrypto-round-marks > span {
+  min-inline-size: var(--space-tight);
 }
 
 .decrypto-hud-teams {

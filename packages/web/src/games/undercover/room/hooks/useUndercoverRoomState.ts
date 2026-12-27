@@ -203,7 +203,6 @@ export function useUndercoverRoomState({
     isSelecting: controls.isSelecting,
     seatsVisuallyDisabled: false,
     onSeatPress: controls.isSelecting ? controls.selectSeat : onSeatPress,
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatConfirmation: createRoomSeatConfirmationModel(seatController),
     profile: createRoomProfileCardModel({
       selection: profile.selection,

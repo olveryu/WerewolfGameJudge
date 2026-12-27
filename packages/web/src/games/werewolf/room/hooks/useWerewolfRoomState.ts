@@ -575,7 +575,6 @@ export function useWerewolfRoomState(
     onSeatPress,
     controlledSeat,
     onReleaseBot: bots.release,
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     playerActions,
     sheriffElectionPanel,
     panelFlow,

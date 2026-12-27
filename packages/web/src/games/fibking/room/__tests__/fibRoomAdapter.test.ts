@@ -953,7 +953,6 @@ describe('createFibRoomShellModel', () => {
       seatSource,
       seatsVisuallyDisabled: true,
       onSeatPress,
-      onBotSeatLongPress: null,
       seatConfirmation: null,
       profile: null,
       share,
@@ -971,7 +970,6 @@ describe('createFibRoomShellModel', () => {
       emptySeatAction: 'move',
       visuallyDisabled: true,
       onSeatPress,
-      onBotSeatLongPress: null,
     });
     expect(model.share).toBe(share);
     expect(model.playerActions).toBe(playerActions);
@@ -1007,7 +1005,6 @@ describe('createFibRoomShellModel', () => {
       }),
       seatsVisuallyDisabled: false,
       onSeatPress: vi.fn(),
-      onBotSeatLongPress: null,
       seatConfirmation: null,
       profile: null,
       share: {

@@ -186,15 +186,13 @@ export class ForeheadRoomPage extends RoomPage {
   }
 
   async control(seat: number) {
-    await this.page.getByTestId(TESTIDS.roomStageRosterChip).click();
-    await this.page.getByTestId(TESTIDS.roomStageTakeOverButton(seat)).click();
-    await expect(this.page.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+    await this.controlBot(seat);
     await expect(this.candidates).toHaveCount(FOREHEAD_CANDIDATE_COUNT + 1);
     await expect(this.player(0)).toHaveCount(0);
   }
 
   async release() {
-    await this.page.getByTestId(TESTIDS.controlledSeatReleaseButton).click();
+    await this.controlBot(null);
     await expect(this.candidates).toHaveCount(FOREHEAD_CANDIDATE_COUNT);
   }
 }

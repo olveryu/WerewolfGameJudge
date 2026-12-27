@@ -213,7 +213,6 @@ function bottomFor(
     onUserActionPress: vi.fn(),
     controlledSeat: null,
     onReleaseBot: vi.fn(),
-    onBotSeatLongPress: null,
     playerActions,
     sheriffElectionPanel,
     panelFlow: { lastNightInfoConfirmed: false },
