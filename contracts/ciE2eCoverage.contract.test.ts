@@ -323,7 +323,7 @@ describe('CI production deployment gates', () => {
       "!cancelled() && needs.tests.outputs.pages-artifact != '' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
     'merge-reports': "${{ !cancelled() && needs.e2e.result != 'skipped' }}",
     'failure-digest':
-      "${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}",
+      "${{ !cancelled() && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.ref == 'refs/heads/main') }}",
   };
 
   it.each(Object.entries(JOB_CONDITIONS))(
@@ -668,22 +668,41 @@ describe('CI production deployment gates', () => {
     });
   });
 
-  it('runs full checks when a draft becomes ready even without a new commit', () => {
+  it('replaces PR runs on both draft transitions even without a new commit', () => {
     expect(pr.on).toEqual({
       pull_request: {
         branches: ['main'],
-        types: ['opened', 'synchronize', 'reopened', 'ready_for_review'],
+        types: ['opened', 'synchronize', 'reopened', 'ready_for_review', 'converted_to_draft'],
       },
     });
     for (const name of ['static-checks', 'tests']) {
-      expect(pr.jobs[name]).toEqual({
-        ...main.jobs[name],
-        if: 'github.event.pull_request.draft == false',
-      });
+      expect(pr.jobs[name]).toEqual(main.jobs[name]);
     }
   });
 
-  it('never reports a skipped draft as a successful required check', () => {
+  it('keeps draft builds and non-browser checks but defers the browser pipelines', () => {
+    for (const job of [
+      'quality',
+      'lint',
+      'links',
+      'actions-lock',
+      'catalogues',
+      'test-root',
+      'test-web',
+      'test-api-worker',
+    ]) {
+      expect(ciJob(job).if, job).toBeUndefined();
+      expect(jobNeeds(ciJob(job)), job).toEqual([]);
+    }
+    for (const job of ['build-web', 'e2e', 'e2e-visual']) {
+      expect(ciJob(job).if, job).toBe(
+        "github.event_name != 'pull_request' || github.event.pull_request.draft == false",
+      );
+    }
+    expect(jobNeeds(ciJob('merge-reports'))).toEqual(['e2e']);
+  });
+
+  it('never reports a draft without browser checks as a successful required check', () => {
     const mainGate = requireJob(main.jobs, 'ci-gate', 'ci.yml');
     const prGate = requireJob(pr.jobs, 'ci-gate', 'ci-pr.yml');
     const [draft, ...required] = z.array(z.record(z.string(), z.unknown())).parse(prGate.steps);
@@ -699,7 +718,7 @@ describe('CI production deployment gates', () => {
       encoding: 'utf8',
     });
     expect(result.status).toBe(1);
-    expect(result.stdout).toMatch(/::error::Draft PR:.*ready for review/);
+    expect(result.stdout).toMatch(/::error::Draft PR: browser checks deferred.*ready for review/);
   });
 
   it('keeps one top-level required check and the same unprivileged checks for ready PRs', () => {
@@ -835,8 +854,13 @@ describe('CI production deployment gates', () => {
     expect(root).not.toContain('--shard');
   });
 
-  it('cancels superseded pull-request runs while every main push keeps a group of its own', () => {
+  it('cancels only the same PR workflow, not main or independent browser dispatches', () => {
     expect(main.concurrency).toBeUndefined();
+    expect(readCiFile('e2e-visual.yml').concurrency).toBeUndefined();
+    expect(readCiFile('e2e-single-spec.yml').concurrency).toEqual({
+      group: 'e2e-single-spec-${{ github.ref }}-${{ inputs.spec }}-${{ inputs.weekly }}',
+      'cancel-in-progress': true,
+    });
     expect(pr.concurrency).toEqual({
       group: 'ci-${{ github.event.pull_request.number }}',
       'cancel-in-progress': true,
@@ -1039,7 +1063,10 @@ describe('CI Playwright shard coverage', () => {
   });
 
   it('shares one cross-origin visual build across manual and CI shards, never functional specs', () => {
-    expect(rawCiJob('e2e-visual')).toEqual({ uses: './.github/workflows/e2e-visual.yml' });
+    expect(rawCiJob('e2e-visual')).toEqual({
+      if: "github.event_name != 'pull_request' || github.event.pull_request.draft == false",
+      uses: './.github/workflows/e2e-visual.yml',
+    });
     for (const event of ['workflow_call', 'workflow_dispatch']) {
       expect(visual.on[event]).toMatchObject({ inputs: { update: { default: false } } });
     }

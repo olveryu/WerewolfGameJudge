@@ -4,7 +4,7 @@ run-name: 'PR #${{ github.event.number }} · ${{ github.event.pull_request.title
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 concurrency:
   group: ci-${{ github.event.pull_request.number }}
@@ -15,11 +15,9 @@ permissions:
 
 jobs:
   static-checks:
-    if: github.event.pull_request.draft == false
     uses: ./.github/workflows/ci-static.yml
 
   tests:
-    if: github.event.pull_request.draft == false
     uses: ./.github/workflows/ci-tests.yml
     # Only failure-digest requests these writes; GitHub downgrades fork tokens.
     permissions:
@@ -36,7 +34,7 @@ jobs:
       - name: Block merge until ready for review
         if: github.event.pull_request.draft
         run: |
-          echo "::error::Draft PR: required checks deferred. Mark ready for review to run full CI."
+          echo "::error::Draft PR: browser checks deferred. Check non-browser jobs for failures. Mark ready for review to run full CI."
           exit 1
       - name: Require all static checks and tests
         env:

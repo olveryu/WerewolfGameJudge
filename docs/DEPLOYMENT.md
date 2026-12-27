@@ -282,8 +282,9 @@ Inside `ci-tests.yml` only that job requests them. Other checks, including `e2e-
 
 `ci.yml` (CI · Main) handles pushes to `main` and manual dispatches. It remains the npm trusted publisher.
 `ci-pr.yml` (CI · PR) handles all pull requests targeting `main`, including forks whose source branch is named `main`.
-Main and ready PRs call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
-PR CI runs on open, synchronize, reopen and ready for review. Drafts skip both reusable checks and automatic fork builds. Their required `ci-gate` runs and fails explicitly. Marking ready starts full CI even on the same SHA and supersedes the previous PR run. [Manual visual comparisons](game-ui-mock-design.md#visual-preview-ci) never replace this gate.
+Main and PRs call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
+PR CI runs on open, synchronize, reopen and both draft transitions. Converting to draft cancels the previous workflow for that PR, not just individual jobs, and starts a new run. Other PRs, main and manual Single Spec and Visual runs are independent.
+Drafts keep static checks, workspace builds and non-browser tests with their job logs and unit artifacts. They skip automatic fork builds, functional and visual browser pipelines, their dedicated builds and reports. The required `ci-gate` fails explicitly. Marking ready starts full CI even on the same SHA. [Manual visual comparisons](game-ui-mock-design.md#visual-preview-ci) never replace this gate.
 
 ```text
 quality + lint + links + actions-lock + test-root + test-web + test-api-worker + catalogues + (build-web → e2e) + (build-visual → e2e-visual)
