@@ -5,6 +5,7 @@ import { expect, vi } from 'vitest';
 import { createEngineSession } from '../../../platform/engine/__tests__/engineSession';
 import { createSeededRng } from '../../../platform/random';
 import type { ForeheadCommand } from '../commands/types';
+import { getForeheadPenalty } from '../domain/progress';
 import { projectForeheadStateForUser } from '../domain/visibility';
 import { foreheadEngine } from '../engine';
 import { FOREHEAD_STATE_CODEC } from '../state/codec';
@@ -47,6 +48,15 @@ function withSequence<T>(seed: string, deal: () => T): T {
   } finally {
     source.mockRestore();
   }
+}
+
+/**
+ * One whole turn of the acting seat: first whether it says it asked its question, then its guess —
+ * its own card, a card that is not its own, or none.
+ */
+export interface TurnPlay {
+  readonly asked: boolean;
+  readonly guess: 'right' | 'wrong' | 'none';
 }
 
 interface TableOptions {
@@ -109,6 +119,17 @@ export function createTable(options: TableOptions = {}) {
       const { order, cursor } = playingMatch(session.state);
       return order[cursor]!;
     },
+    /** The penalty of every seat, by seat. */
+    get penalties() {
+      return playingMatch(session.state).players.map((player) =>
+        getForeheadPenalty(player.askCount, player.wrongIds.length),
+      );
+    },
+    /** The cards in front of a seat that are not its own, in the order the seat holds them. */
+    distractorsOf: (seat: number) => {
+      const { candidateIds, answerId } = playingMatch(session.state).players[seat]!;
+      return candidateIds.filter((cardId) => cardId !== answerId);
+    },
     fillBots: () => send({ type: 'room.seat.fillBots' }),
     begin: () =>
       withSequence(`${options.cards ?? 'cards'}:${session.state.gameSequence}`, () =>
@@ -116,7 +137,6 @@ export function createTable(options: TableOptions = {}) {
           type: 'forehead.game.begin',
           gameSequence: session.state.gameSequence,
           expectedPhase: 'lobby',
-          themes: session.state.config.themes,
         }),
       ),
     /** The account and controlled seat a seat acts through. */
@@ -129,8 +149,16 @@ export function createTable(options: TableOptions = {}) {
       turnSequence: playingMatch(session.state).turnSequence,
       seat: table.currentSeat,
     }),
+    /** The first step of a turn: the acting seat says whether it asked. */
+    ask: (asked: boolean) =>
+      send(
+        { type: 'forehead.turn.ask', ...table.scope(), asked },
+        ...table.actorOf(table.currentSeat),
+      ),
+    /** The second step of a turn, without a guess. */
     pass: () =>
       send({ type: 'forehead.turn.pass', ...table.scope() }, ...table.actorOf(table.currentSeat)),
+    /** The second step of a turn, with this card. */
     guess: (cardId: string) =>
       send(
         { type: 'forehead.turn.guess', ...table.scope(), cardId },
@@ -139,35 +167,48 @@ export function createTable(options: TableOptions = {}) {
     solve: () => table.guess(playingMatch(session.state).players[table.currentSeat]!.answerId),
     /** Guess the first card of the acting seat that is neither its own nor already wrong. */
     miss: () => {
-      const player = playingMatch(session.state).players[table.currentSeat]!;
-      const cardId = player.candidateIds.find(
-        (id) => id !== player.answerId && !player.wrongIds.includes(id),
-      )!;
+      const { wrongIds } = playingMatch(session.state).players[table.currentSeat]!;
+      const cardId = table
+        .distractorsOf(table.currentSeat)
+        .find((candidate) => !wrongIds.includes(candidate))!;
       table.guess(cardId);
       return cardId;
     },
+    /** The acting seat's whole turn, both steps. */
+    turn: ({ asked, guess }: TurnPlay) => {
+      table.ask(asked);
+      if (guess === 'right') table.solve();
+      else if (guess === 'wrong') table.miss();
+      else table.pass();
+    },
+    /** Turns that cost nothing, neither asking nor guessing, until this seat acts. */
+    idleTo: (seat: number) => {
+      for (let turn = 0; turn < 16 && table.currentSeat !== seat; turn += 1) {
+        table.turn({ asked: false, guess: 'none' });
+      }
+      expect(table.currentSeat).toBe(seat);
+    },
     skip: () => send({ type: 'forehead.turn.skip', ...table.scope() }),
-    surrender: (seat: number) =>
+    /** A seat replaces the cards it crossed out, through the account that acts for it. */
+    marks: (seat: number, excludedIds: readonly string[]) =>
       send(
         {
-          type: 'forehead.player.surrender',
+          type: 'forehead.marks.set',
           gameSequence: session.state.gameSequence,
           expectedPhase: 'playing',
           seat,
+          excludedIds,
         },
         ...table.actorOf(seat),
       ),
-    remove: (seat: number, expectedUserId: string | null = seatUser(seat)) => {
-      const { kind } = session.state.phase;
-      if (kind === 'lobby') throw new Error('Use room.seat.kick in the lobby');
-      return send({
+    remove: (seat: number, expectedUserId: string | null = seatUser(seat)) =>
+      send({
         type: 'forehead.player.remove',
         gameSequence: session.state.gameSequence,
-        expectedPhase: kind,
+        expectedPhase: 'playing',
         seat,
         expectedUserId,
-      });
-    },
+      }),
     restart: () => {
       const { kind } = session.state.phase;
       if (kind === 'lobby') throw new Error('Nothing to restart');
@@ -176,11 +217,6 @@ export function createTable(options: TableOptions = {}) {
         gameSequence: session.state.gameSequence,
         expectedPhase: kind,
       });
-    },
-    /** Pass until this seat acts. */
-    passTo: (seat: number) => {
-      for (let step = 0; step < 16 && table.currentSeat !== seat; step += 1) table.pass();
-      expect(table.currentSeat).toBe(seat);
     },
   };
   return table;

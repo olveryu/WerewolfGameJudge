@@ -1,4 +1,7 @@
-/* A role's hand-drawn art. The source is a square with transparent corners: no rounding, no crop. */
+/*
+ * A role's hand-drawn art. The source is a square with transparent corners: no rounding, no crop.
+ * `cover` crops to its box: it is for a game whose art is an opaque picture.
+ */
 .role-portrait {
   display: block;
   flex-shrink: 0;
@@ -25,6 +28,13 @@
 .role-portrait[data-size='fill'] {
   inline-size: 100%;
   block-size: auto;
+}
+
+/* The caller's whole box. */
+.role-portrait[data-size='cover'] {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
 }
 
 /* The identity reveal's dealt card: the art fills the card's height, centred, its sides cropped. */

@@ -1,6 +1,9 @@
 /** Forehead Worker boundary tests: strict create-config, public-command and effect schemas. */
 
-import { DEFAULT_FOREHEAD_CONFIG } from '@game-judge/game-engine/games/forehead/public';
+import {
+  DEFAULT_FOREHEAD_CONFIG,
+  getForeheadDeck,
+} from '@game-judge/game-engine/games/forehead/public';
 import { describe, expect, it } from 'vitest';
 
 import { foreheadEffectSchema } from '../effects';
@@ -52,7 +55,13 @@ describe('Forehead create config schema', () => {
 });
 
 const lobby = { gameSequence: 0, expectedPhase: 'lobby' };
+const running = { gameSequence: 1, expectedPhase: 'playing' };
 const turn = { gameSequence: 1, turnSequence: 3, seat: 2 };
+const marks = { type: 'forehead.marks.set', ...running, seat: 2 };
+const cardIds = (count: number) =>
+  getForeheadDeck('animals')
+    .slice(0, count)
+    .map((card) => card.id);
 
 describe('Forehead public command schema', () => {
   const accepted = [
@@ -60,19 +69,19 @@ describe('Forehead public command schema', () => {
     { type: 'room.seat.leave' },
     { type: 'room.seat.fillBots' },
     { type: 'forehead.config.update', ...lobby, config: DEFAULT_FOREHEAD_CONFIG },
-    { type: 'forehead.game.begin', ...lobby, themes: ['animals', 'jobs'] },
+    { type: 'forehead.game.begin', ...lobby },
+    { type: 'forehead.turn.ask', ...turn, asked: true },
+    { type: 'forehead.turn.ask', ...turn, asked: false },
     { type: 'forehead.turn.guess', ...turn, cardId: 'A28' },
     { type: 'forehead.turn.pass', ...turn },
     { type: 'forehead.turn.skip', ...turn },
-    { type: 'forehead.player.surrender', gameSequence: 1, expectedPhase: 'playing', seat: 2 },
-    {
-      type: 'forehead.player.remove',
-      gameSequence: 1,
-      expectedPhase: 'ended',
-      seat: 2,
-      expectedUserId: null,
-    },
+    { ...marks, excludedIds: [] },
+    // A shielded test seat chooses among 25 cards and may cross every one of them out.
+    { ...marks, excludedIds: cardIds(25) },
+    { type: 'forehead.player.remove', ...running, seat: 2, expectedUserId: 'u2' },
+    { type: 'forehead.player.remove', ...running, seat: 2, expectedUserId: null },
     { type: 'forehead.game.restart', gameSequence: 1, expectedPhase: 'playing' },
+    { type: 'forehead.game.restart', gameSequence: 1, expectedPhase: 'ended' },
   ];
 
   it('accepts every command with its exact payload', () => {
@@ -107,21 +116,65 @@ describe('Forehead public command schema', () => {
     }
   });
 
+  it('rejects surrender, packs sent with the start and a removal after the game', () => {
+    for (const command of [
+      { type: 'forehead.player.surrender', ...running, seat: 2 },
+      // The game deals from the room's packs; the lobby changes them with a config update.
+      { type: 'forehead.game.begin', ...lobby, themes: ['animals'] },
+      // Once a game has ended, a seat is cleared in the lobby with the room's kick.
+      {
+        type: 'forehead.player.remove',
+        gameSequence: 1,
+        expectedPhase: 'ended',
+        seat: 2,
+        expectedUserId: null,
+      },
+    ]) {
+      expect(foreheadPublicCommandSchema.safeParse(command).success).toBe(false);
+    }
+  });
+
+  it('rejects a lobby pack choice that is empty, repeated, out of order or unknown', () => {
+    for (const themes of [[], ['animals', 'animals'], ['jobs', 'animals'], ['movies']]) {
+      const command = {
+        type: 'forehead.config.update',
+        ...lobby,
+        config: { ...DEFAULT_FOREHEAD_CONFIG, themes },
+      };
+      expect(foreheadPublicCommandSchema.safeParse(command).success).toBe(false);
+    }
+  });
+
+  it('rejects marks of more than 25 cards, of anything but card ids, outside a running game or tied to a turn', () => {
+    for (const command of [
+      { ...marks, excludedIds: cardIds(26) },
+      { ...marks, excludedIds: [28] },
+      { ...marks, excludedIds: ['A28', null] },
+      { ...marks, excludedIds: [''] },
+      { ...marks, excludedIds: ['A28A28A28'] },
+      { ...marks, excludedIds: 'A28' },
+      marks,
+      { ...marks, excludedIds: [], seat: 8 },
+      { ...marks, excludedIds: [], gameSequence: 0 },
+      { ...marks, excludedIds: [], expectedPhase: 'ended' },
+      // Marks belong to a seat for the whole game, never to one turn or one guess.
+      { ...marks, excludedIds: [], turnSequence: 3 },
+      { ...marks, excludedIds: [], wrongIds: [] },
+    ]) {
+      expect(foreheadPublicCommandSchema.safeParse(command).success).toBe(false);
+    }
+  });
+
   it('rejects out-of-range seats, wrong phases, client-reported outcomes and unknown commands', () => {
     for (const command of [
       { type: 'forehead.turn.pass', ...turn, seat: 8 },
       { type: 'forehead.turn.pass', ...turn, turnSequence: 0 },
-      // The room itself counts the question; no client can ask for one.
+      // The question of a turn is settled with an answer: asked or not.
       { type: 'forehead.turn.ask', ...turn },
+      { type: 'forehead.turn.ask', ...turn, asked: 1 },
       { type: 'forehead.turn.guess', ...turn, cardId: '' },
       { type: 'forehead.turn.guess', ...turn, cardId: 'A28', isCorrect: true },
-      { type: 'forehead.game.begin', ...lobby },
-      { type: 'forehead.game.begin', ...lobby, themes: [] },
-      { type: 'forehead.game.begin', ...lobby, themes: ['jobs', 'animals'] },
-      { type: 'forehead.game.begin', ...lobby, themes: ['animals', 'animals'] },
-      { type: 'forehead.game.begin', ...lobby, themes: ['movies'] },
-      { type: 'forehead.game.begin', ...lobby, expectedPhase: 'ended', themes: ['animals'] },
-      { type: 'forehead.player.surrender', gameSequence: 1, expectedPhase: 'ended', seat: 2 },
+      { type: 'forehead.game.begin', gameSequence: 1, expectedPhase: 'ended' },
       { type: 'forehead.game.ended' },
       { type: 'forehead.nope' },
     ]) {
@@ -151,6 +204,8 @@ describe('Forehead effect schema', () => {
     const parse = (value: object) =>
       foreheadEffectSchema.safeParse({ type: 'forehead.game.completed', payload: value }).success;
     expect(parse(payload)).toBe(true);
+    // A card guessed without a question costs nothing and still counts.
+    expect(parse({ ...payload, stats: [{ ...fact, asks: 0 }] })).toBe(true);
     expect(parse({ roundId: 'r', completedAt: 1, participantUserIds: ['u1'] })).toBe(false);
     expect(parse({ ...payload, stats: [] })).toBe(false);
     expect(parse({ ...payload, stats: [{ ...fact, userId: 'u2' }] })).toBe(false);

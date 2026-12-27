@@ -1,18 +1,10 @@
-/** Forehead seating: the shared lobby commands, and the host's removal during or after a game. */
+/** Forehead seating: the shared lobby commands. */
 
-import { type CommandContext, reject, requireHost } from '../../../platform/engine';
-import { REASON_SEAT_EMPTY } from '../../../platform/protocol/reasons';
+import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
-import { isBotOccupant } from '../../../platform/room/seating';
-import type { ForeheadCommand, ForeheadRemoveCommand } from '../commands/types';
+import type { ForeheadCommand } from '../commands/types';
 import { FOREHEAD_CONFIG_SCHEMA, type ForeheadState, isValidForeheadConfig } from '../state/types';
-import {
-  commitForehead,
-  FOREHEAD_REASONS,
-  type ForeheadDecision,
-  type ForeheadEffect,
-  type ForeheadEvent,
-} from './decision';
+import { commitForehead, FOREHEAD_REASONS, type ForeheadDecision } from './decision';
 
 type RoomCommand = Extract<
   ForeheadCommand,
@@ -64,26 +56,4 @@ export function decideForeheadRoom(
       commit: commitForehead,
     },
   });
-}
-
-/**
- * The host gate of a removal: right game and phase, someone else's seat, and still the occupant
- * the host confirmed. Null when the seat may be cleared.
- */
-export function rejectForeheadRemoval(
-  state: ForeheadState,
-  command: ForeheadRemoveCommand,
-  context: CommandContext,
-): ForeheadDecision | null {
-  const denied = requireHost<ForeheadEvent, ForeheadEffect>(context, state.hostUserId);
-  if (denied !== null) return denied;
-  if (command.gameSequence !== state.gameSequence || command.expectedPhase !== state.phase.kind) {
-    return reject(FOREHEAD_REASONS.phase);
-  }
-  const occupant = state.roster[command.seat] ?? null;
-  if (occupant === null) return reject(REASON_SEAT_EMPTY);
-  const userId = isBotOccupant(occupant) ? null : occupant.userId;
-  if (userId !== command.expectedUserId) return reject(FOREHEAD_REASONS.removeTarget);
-  if (userId === state.hostUserId) return reject(FOREHEAD_REASONS.removeSelf);
-  return null;
 }

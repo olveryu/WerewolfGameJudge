@@ -9,8 +9,11 @@ import {
 } from '@game-judge/game-engine/games/forehead/public';
 
 import {
+  answerForeheadTestAsk,
   buildForeheadTestLobby,
   endForeheadTestGame,
+  playForeheadTestMove,
+  removeForeheadTestSeat,
   startForeheadTestGame,
   tieForeheadTestGame,
   viewForeheadAs,
@@ -22,7 +25,8 @@ import { toForeheadReviewDocument } from '../toForeheadReviewDocument';
 
 const VIEWERS = ['host', 'seated', 'spectator'] as const;
 
-const playing = () => startForeheadTestGame(buildForeheadTestLobby({ humans: 4 }));
+const playing = (firstSeat?: number) =>
+  startForeheadTestGame(buildForeheadTestLobby({ humans: 4 }), firstSeat);
 const ended = () => endForeheadTestGame(playing());
 
 function rowsOf(state: ForeheadState): readonly ForeheadResultRow[] {
@@ -32,6 +36,13 @@ function rowsOf(state: ForeheadState): readonly ForeheadResultRow[] {
 
 const documentOf = (state: ForeheadState, viewer = 'host') =>
   toForeheadReviewDocument({ state: viewForeheadAs(state, viewer), roomCode: '1234' });
+
+/** Each seat's result line, by seat number. */
+function statusesOf(state: ForeheadState): readonly string[] {
+  const roster = documentOf(state).pages[0]?.blocks.find((block) => block.kind === 'roster');
+  if (roster === undefined) throw new Error('expected a roster');
+  return roster.rows.map((row) => row.status);
+}
 
 describe('toForeheadReviewDocument', () => {
   it('names the champion, then every seat with its card, place and cost', () => {
@@ -63,7 +74,7 @@ describe('toForeheadReviewDocument', () => {
               rows: [
                 ['房主', 'highlight', '第 1 名 · 提问 1 · 猜错 0 · 共 1 枚罚签', 'neutral'],
                 ['小明', 'neutral', '第 2 名 · 提问 3 · 猜错 0 · 共 3 枚罚签', 'neutral'],
-                ['小林', 'neutral', '未上榜 · 认输 · 提问 1 · 猜错 0 · 共 1 枚罚签', 'muted'],
+                ['小林', 'neutral', '未上榜 · 退出 · 提问 0 · 猜错 0 · 共 0 枚罚签', 'muted'],
                 ['小雨', 'neutral', '第 2 名 · 提问 2 · 猜错 1 · 共 3 枚罚签', 'neutral'],
               ].map(([name, seatTone, status, statusTone], seat) => ({
                 seat,
@@ -103,8 +114,28 @@ describe('toForeheadReviewDocument', () => {
     });
   });
 
+  it('crowns a champion who guessed right without asking, at 0 枚罚签', () => {
+    const state = endForeheadTestGame(playForeheadTestMove(playing(0), 'solve', false));
+    expect(statusesOf(state)[0]).toBe('第 1 名 · 提问 0 · 猜错 0 · 共 0 枚罚签');
+    expect(documentOf(state).pages[0]?.blocks[0]).toMatchObject({
+      byline: '0 枚罚签 · 越少越靠前，同数并列',
+    });
+  });
+
+  it('keeps what a removed seat had already paid, and the place of one removed after solving', () => {
+    const asked = answerForeheadTestAsk(playing(2), true);
+    const withoutThird = removeForeheadTestSeat(asked, 2);
+    const solved = playForeheadTestMove(withoutThird, 'solve');
+    const state = endForeheadTestGame(removeForeheadTestSeat(solved, 3));
+    const statuses = statusesOf(state);
+    expect(statuses[2]).toBe('未上榜 · 退出 · 提问 1 · 猜错 0 · 共 1 枚罚签');
+    expect(statuses[3]).toBe('第 1 名 · 提问 1 · 猜错 0 · 共 1 枚罚签');
+  });
+
   it('keys every game by its own sequence', () => {
-    const secondGame = endForeheadTestGame(startForeheadTestGame(ended()));
+    // Nobody is removed from the first game, so its table is still full for the second.
+    const firstGame = tieForeheadTestGame(playing());
+    const secondGame = endForeheadTestGame(startForeheadTestGame(firstGame));
     expect(documentOf(secondGame)).toMatchObject({
       roundKey: 'game-2',
       kicker: '第 2 局 · 动物',

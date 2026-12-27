@@ -47,7 +47,7 @@ const commandResultHeaderSchema = z.strictObject({ commandId: commandIdSchema })
 // ─── Client → Server ────────────────────────────────────────────────────────────────────────────
 
 /** Bump for incompatible room command or snapshot changes, not for each deployment. */
-export const ROOM_CONTRACT_VERSION = 1;
+export const ROOM_CONTRACT_VERSION = 2;
 const contract = z.literal(ROOM_CONTRACT_VERSION);
 
 const syncFrameSchema = z.strictObject({

@@ -44,7 +44,6 @@ function assertParticipants(
     readonly profile: ForeheadPlayer['profile'];
     readonly askCount: number;
     readonly solvedLap: number | null;
-    readonly hasSurrendered: boolean;
   }[],
   state: ForeheadState,
 ): void {
@@ -61,13 +60,9 @@ function assertParticipants(
     participants.every(({ userId, profile }) => (userId === null) === (profile === null)),
     'frozen profiles',
   );
+  // A seat begins one turn in every lap until it solves, and asks at most once in each of them.
   invariant(
-    participants.every(({ solvedLap, hasSurrendered }) => solvedLap === null || !hasSurrendered),
-    'solved after surrender',
-  );
-  // A seat begins one turn in every lap until it solves, so it asked once in each of them.
-  invariant(
-    participants.every(({ askCount, solvedLap }) => solvedLap === null || solvedLap === askCount),
+    participants.every(({ askCount, solvedLap }) => solvedLap === null || askCount <= solvedLap),
     'questions of a solved seat',
   );
 }
@@ -107,12 +102,21 @@ function assertMatch(match: ForeheadMatch, state: ForeheadState): void {
   for (const player of match.players) {
     const panel = getForeheadCandidatePanel(player, hostPlayer);
     invariant(
-      isUnique(player.wrongIds) &&
+      isUnique([...player.wrongIds, ...player.excludedIds]) &&
         !player.wrongIds.includes(player.answerId) &&
-        player.wrongIds.every((cardId) => panel.includes(cardId)),
-      'wrong cards',
+        player.wrongIds.every((cardId) => panel.includes(cardId)) &&
+        player.excludedIds.every((cardId) => panel.includes(cardId)),
+      'marked cards',
     );
-    invariant(player.solvedLap === null || player.solvedLap <= match.lap, 'solved lap');
+    // A guessed card leaves the marks, right or wrong.
+    invariant(
+      player.solvedLap === null || !player.excludedIds.includes(player.answerId),
+      'solved card is not crossed out',
+    );
+    invariant(
+      player.solvedLap === null || player.solvedLap <= countForeheadTurnsBegun(match, player.seat),
+      'solved lap',
+    );
     const occupant = state.roster[player.seat] ?? null;
     if (player.isRemoved) {
       invariant(occupant === null, 'removed seat stays empty');
@@ -133,14 +137,16 @@ function assertMatch(match: ForeheadMatch, state: ForeheadState): void {
     'turn ring',
   );
   invariant(match.cursor < match.order.length, 'cursor');
+  // A turn enters at most one new lap.
+  invariant(match.lap <= match.turnSequence, 'lap');
   const current = requireForeheadPlayer(match, getForeheadCurrentSeat(match));
   invariant(getForeheadSeatStatus(current) === 'active', 'acting seat');
   invariant(
     match.players.every((player) => {
       const begun = countForeheadTurnsBegun(match, player.seat);
-      return getForeheadSeatStatus(player) === 'active'
-        ? player.askCount === begun
-        : player.askCount <= begun;
+      // The acting seat has not asked in the turn whose question it is still to settle.
+      const settled = player === current && match.step === 'ask' ? begun - 1 : begun;
+      return player.askCount <= settled;
     }),
     'one question a turn',
   );
