@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
@@ -42,6 +43,15 @@ function example(t) {
   }
   return { root, image, item, render };
 }
+
+test('authorizes the exact bundled offline script without requiring an external file', (t) => {
+  const html = example(t).render();
+  const source = new URL('./lib/visual-review.js', import.meta.url);
+  const body = readFileSync(source, 'utf8').replaceAll('\r\n', '\n');
+  expect(html).toContain(`<script>${body}</script>`);
+  const hash = createHash('sha256').update(body).digest('base64');
+  expect(html).toContain(`script-src 'sha256-${hash}';`);
+});
 
 test('reports changes outside a half-open crop even when the text matches and one tree is missing', (t) => {
   const { root, image, item, render } = example(t);

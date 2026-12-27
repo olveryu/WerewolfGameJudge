@@ -160,7 +160,10 @@ export function renderReview(manifest) {
   const keys = new Set();
   const rows = items.map((item) => renderEntry(dirname(manifest), item, keys));
   const template = readFileSync(new URL('./lib/visual-review.html', import.meta.url), 'utf8');
-  const script = template.match(/<script>([\s\S]+?)<\/script>/)[1];
+  const script = readFileSync(
+    new URL('./lib/visual-review.js', import.meta.url),
+    'utf8',
+  ).replaceAll('\r\n', '\n');
   const hash = createHash('sha256').update(script).digest('base64');
   const count = (tag) => rows.filter((row) => row.tags.includes(tag)).length;
   const unassessed = count('裁外未评估');
@@ -170,6 +173,7 @@ export function renderReview(manifest) {
       ? `裁外变化：未评估（${unassessed} 对未指定裁区）`
       : `裁外变化 ${count('裁外变化')} / 已评估 ${assessed} 对 · 未评估 ${unassessed} 对`;
   const slots = {
+    scriptTag: `<script>${script}</script>`,
     hash,
     count: rows.length,
     summary: [
