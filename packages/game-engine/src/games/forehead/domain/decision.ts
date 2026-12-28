@@ -21,6 +21,7 @@ export const FOREHEAD_REASONS = {
   deck: 'forehead_deck_unavailable',
   /** The turn, or the step of it, the command was meant for is over. */
   turn: 'forehead_turn_stale',
+  themesChanged: 'forehead_themes_changed',
   notYourTurn: 'forehead_not_your_turn',
   /** One reason for every refused card, so it never tells what kind of card it was. */
   card: 'forehead_card_unavailable',

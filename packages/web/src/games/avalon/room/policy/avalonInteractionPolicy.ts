@@ -16,6 +16,40 @@ import {
 
 import { formatChineseNumeral } from '@/utils/formatChineseNumeral';
 
+/** One decision per acting view for the task offer, seat picker, keys and board. */
+export function resolveAvalonTask(view: AvalonViewModel | null) {
+  if (view === null) return { phase: 'lobby', view } as const;
+  const { phase } = view;
+  switch (phase) {
+    case 'nominate':
+      return {
+        phase,
+        view,
+        instruction: resolveNominateInstruction(view, view.mySeat),
+        preselected: view.preselectedSeats !== null && view.preselectedSeats.length > 0,
+      } as const;
+    case 'vote':
+      return {
+        phase,
+        view,
+        instruction: resolveVoteInstruction(view),
+        awaitingVote: view.mySeat !== null && view.pendingVoteSeats?.includes(view.mySeat) === true,
+      } as const;
+    case 'quest':
+      return { phase, view, instruction: resolveQuestInstruction(view) } as const;
+    case 'lady':
+      return { phase, view, instruction: resolveLadyInstruction(view) } as const;
+    case 'assassin':
+      return { phase, view, instruction: resolveAssassinInstruction(view) } as const;
+    case 'ended':
+      return { phase, view, instruction: resolveEndedInstruction(view) } as const;
+    default:
+      return { phase, view } as const;
+  }
+}
+
+export type AvalonTask = ReturnType<typeof resolveAvalonTask>;
+
 export interface AvalonNominateInstruction {
   readonly isLeader: boolean;
   readonly leaderSeat: number;

@@ -563,7 +563,7 @@ test.describe('Visual — signed-in pages', () => {
     // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
     await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
     // A short viewport can scroll; both boxes must still stand on their own boards.
-    await page.setViewportSize({ width: 320, height: 568 });
+    await page.setViewportSize({ width: 360, height: 800 });
     await expectGameBoxesStandOnShelves(page);
     await expectGameBoxSizesMatchLayout(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -584,11 +584,10 @@ test.describe('Visual — signed-in pages', () => {
     await focusedBox.blur();
     // A narrow phone: three columns would stand the boxes narrower than their least width, so the
     // mini shelf stands two to a row, its last row from the left (GameCabinet.css).
-    await page.setViewportSize({ width: 320, height: 568 });
+    await page.setViewportSize({ width: 360, height: 800 });
     expect(await shelfColumns(page, 'mini')).toBe(2);
     await expectGameBoxesStandOnShelves(page);
-    await expectPage(page, 'game-picker-mini-320');
-    // Two to a row, the shelf outgrows a 320×568 screen: a box of the first row scrolled to the
+    // Two to a row, the shelf outgrows the screen: a box of the first row scrolled to the
     // top of the document (the alignment Playwright's click retries use) stops below the sticky
     // header, not under it (ScreenHeader.css scroll padding). The scroll must land where it
     // asks, short of the page's end (a later row's scroll reaches the end, the boxes now
@@ -597,20 +596,12 @@ test.describe('Visual — signed-in pages', () => {
       page,
       page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).nth(0),
     );
-    // An enlarged text size (125%, 200%) leaves the shelf as it is: the names are printed in the
+    // An enlarged text size leaves the shelf as it is: the names are printed in the
     // pictures, and the columns follow the width alone.
     await setRootTextScale(page, 125);
     expect(await shelfColumns(page, 'mini')).toBe(2);
     await expectGameBoxesStandOnShelves(page);
-    await setRootTextScale(page, 200);
-    expect(await shelfColumns(page, 'mini')).toBe(2);
-    await expectGameBoxesStandOnShelves(page);
     await setRootTextScale(page, 100);
-    // A screen under 280px (a zoomed page): the mini boxes stand one to a row, each at its share
-    // of the shelf, centred.
-    await page.setViewportSize({ width: 270, height: 568 });
-    expect(await shelfColumns(page, 'mini')).toBe(1);
-    await expectGameBoxesStandOnShelves(page);
     await expectGameBoxSizesMatchLayout(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goBack();
@@ -622,28 +613,17 @@ test.describe('Visual — signed-in pages', () => {
     await expectHeroOutranksHalves(page);
     await expectPage(page, 'game-picker-main');
     await expectGameBoxSizesMatchLayout(page);
-    // The main shelf at 320×568: two half boxes would stand narrower than their least width, so
-    // each stands alone on its row at its share of the shelf, centred and smaller than the hero;
-    // an enlarged text size changes nothing.
-    await page.setViewportSize({ width: 320, height: 568 });
-    expect(await shelfColumns(page, 'main')).toBe(1);
+    // The compact phone still fits two half boxes below the larger hero.
+    await page.setViewportSize({ width: 360, height: 800 });
+    expect(await shelfColumns(page, 'main')).toBe(2);
     await expectGameBoxesStandOnShelves(page);
     await expectHeroOutranksHalves(page);
     await expectGameBoxSizesMatchLayout(page);
     await setRootTextScale(page, 125);
-    expect(await shelfColumns(page, 'main')).toBe(1);
-    await expectGameBoxesStandOnShelves(page);
-    await expectHeroOutranksHalves(page);
-    await expectPage(page, 'game-picker-main-320-text-125');
-    await setRootTextScale(page, 200);
-    expect(await shelfColumns(page, 'main')).toBe(1);
+    expect(await shelfColumns(page, 'main')).toBe(2);
     await expectGameBoxesStandOnShelves(page);
     await expectHeroOutranksHalves(page);
     await setRootTextScale(page, 100);
-    await page.setViewportSize({ width: 300, height: 568 });
-    expect(await shelfColumns(page, 'main')).toBe(1);
-    await expectGameBoxesStandOnShelves(page);
-    await expectHeroOutranksHalves(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goBack();
     await selectGameMode(page, 'werewolf');

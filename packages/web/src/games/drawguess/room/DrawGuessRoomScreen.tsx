@@ -403,7 +403,15 @@ function DrawGuessDrawingView({
   const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
   const [strokeWidth, setStrokeWidth] = useState<DrawingWidth>(DRAWING_WIDTHS[1]);
   // The draft survives a failed submit; it clears only once the server accepts the guess.
-  const [draft, setDraft] = useState('');
+  const [drafts, setDrafts] = useState<ReadonlyMap<number | null, string>>(() => new Map());
+  const draft = drafts.get(effectiveSeat) ?? '';
+  function setDraft(value: string) {
+    setDrafts((previous) => {
+      // A late acknowledgement belongs to the submitting seat and draft, not the current input.
+      if (value === '' && previous.get(effectiveSeat) !== draft) return previous;
+      return new Map(previous).set(effectiveSeat, value);
+    });
+  }
   const hasTimeLeft = remainingSeconds !== null && remainingSeconds > 0;
   const canDraw = isDrawer && hasTimeLeft;
   const canGuess = !isDrawer && effectiveSeat !== null && hasTimeLeft;
@@ -512,6 +520,7 @@ function DrawGuessDrawingView({
       footer={
         isDrawer ? null : (
           <DrawGuessGuessComposer
+            key={effectiveSeat}
             draft={draft}
             onDraftChange={setDraft}
             isLocked={isLocked}

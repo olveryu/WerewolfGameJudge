@@ -2,6 +2,7 @@ import type { SecrethitlerPhaseKind } from '@game-judge/game-engine/games/secret
 
 import {
   ENDED_HOST_GUIDANCE,
+  FIRST_VIEW_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -19,7 +20,11 @@ export const SECRETHITLER_GUIDANCE_MATRIX: RoomGuidanceMatrix<SecrethitlerPhaseK
     seated: GUIDANCE_MESSAGE,
     spectator: guidanceExempt('旁观者从座位盘查看入座进度'),
   },
-  viewing: activeGuidance,
+  viewing: {
+    host: FIRST_VIEW_GUIDANCE,
+    seated: FIRST_VIEW_GUIDANCE,
+    spectator: GUIDANCE_MESSAGE,
+  },
   night: activeGuidance,
   election: activeGuidance,
   voting: activeGuidance,

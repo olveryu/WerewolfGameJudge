@@ -7,6 +7,7 @@ import type { UndercoverState } from '@game-judge/game-engine/games/undercover/p
 
 import {
   ENDED_HOST_GUIDANCE,
+  FIRST_VIEW_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -29,8 +30,8 @@ export const UNDERCOVER_GUIDANCE_MATRIX: RoomGuidanceMatrix<UndercoverState['pha
     spectator: GUIDANCE_MESSAGE,
   },
   viewing: {
-    host: GUIDANCE_MESSAGE,
-    seated: GUIDANCE_MESSAGE,
+    host: FIRST_VIEW_GUIDANCE,
+    seated: FIRST_VIEW_GUIDANCE,
     spectator: guidanceExempt('旁观无词卡；全员查看进度归座位盘勾'),
   },
   ongoing: {

@@ -150,16 +150,19 @@ async function closeAnnouncement(user: ReturnType<typeof userEvent.setup>) {
   );
 }
 
-/** The host acts for a test seat, taken over from the roster. */
-async function takeOver(user: ReturnType<typeof userEvent.setup>, seat: number) {
-  await user.click(await screen.findByRole('button', { name: /名单 4/ }));
-  const roster = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
-  const row = within(roster)
-    .getByText(`机器人${seat + 1}号`)
-    .closest('li');
-  if (row === null) throw new Error(`no roster row for seat ${seat}`);
-  await user.click(within(row).getByRole('button', { name: /接管|代控/ }));
-  await screen.findByText('测试代控');
+/** Selects a test seat, or returns to the host, through the room menu. */
+async function takeOver(user: ReturnType<typeof userEvent.setup>, seat: number | null) {
+  const menu = await screen.findByTestId(TESTIDS.roomMenuButton);
+  await user.click(menu);
+  await user.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+  await user.click(
+    await screen.findByTestId(
+      seat === null ? TESTIDS.controlledSeatReleaseButton : TESTIDS.roomBotSelect(seat),
+    ),
+  );
+  await waitFor(() =>
+    expect(menu).toHaveAccessibleName(seat === null ? '菜单' : `菜单，正在接管 ${seat + 1} 号位`),
+  );
 }
 
 beforeEach(() => {
@@ -792,8 +795,11 @@ describe('a controlled test seat', () => {
       ],
     ]);
 
-    await user.click(key(TESTIDS.controlledSeatReleaseButton));
-    await waitFor(() => expect(screen.queryByText('测试代控')).not.toBeInTheDocument());
+    await takeOver(user, 3);
+    expect(card(botMark)).toHaveAccessibleName(/，点按排除$/);
+    await takeOver(user, 2);
+    expect(card(botMark)).toHaveAccessibleName(/，已排除/);
+    await takeOver(user, null);
     expect(card(hostMark)).toHaveAccessibleName(/，已排除/);
     expect(card(botMark)).toHaveAccessibleName(/，点按排除$/);
   });

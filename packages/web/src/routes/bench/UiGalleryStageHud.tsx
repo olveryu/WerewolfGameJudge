@@ -1,7 +1,7 @@
 /**
  * The UI gallery's stage-HUD pages (`/__bench/ui/stage-hud/<game>`): the shared `RoomStageHud` as
  * one game's stage renders it, in that game's own frame and context slot, with or without a
- * controlled bot seat (`?takeover=1`) and with an urgent roster (`?urgent=1`). A real room reads
+ * controlled bot seat (`?takeover=1`). A real room reads
  * the bot's private view before it shows a takeover, so the gallery is where the visual gate
  * shoots the bar's collapse levels (`data-fit`) at each width. This shell composes no game: each
  * game's page renders its own frame and builds its own HUD model, one game per page
@@ -10,11 +10,14 @@
 import './UiGallery.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import { RoomMenuSheet } from '@/features/room/components/RoomMenuSheet';
+import { RoomMenuButton } from '@/features/room/components/RoomShell';
 import { RoomStageHud, type RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
+import { buildRoomBotMenu } from '@/features/room/model/RoomBotMenu';
 import type {
   RoomSeatDataSource,
   RoomSeatViewModel,
@@ -25,13 +28,11 @@ import { TESTIDS } from '@/testids';
 /** Seats at the table: six, the longest bar a stage game draws at its common size. */
 export const GALLERY_STAGE_SEAT_COUNT = 6;
 
-/** The bot seat a takeover controls (its chip reads 「代 3 号」). */
+/** The initial controlled seat in a takeover sample. */
 const GALLERY_CONTROLLED_SEAT = 2;
 
-const noop = () => undefined;
-
 function gallerySeat(seat: number): RoomSeatViewModel {
-  const isBot = seat === GALLERY_CONTROLLED_SEAT;
+  const isBot = seat === GALLERY_CONTROLLED_SEAT || seat === 3;
   return {
     seat,
     player: {
@@ -85,20 +86,20 @@ export function UiGalleryStageHud({
   const [searchParams] = useSearchParams();
   const keys = useKeyGroup('陈列页');
   const takeover = readGalleryFlag(searchParams.get('takeover'), 'takeover');
-  const urgent = readGalleryFlag(searchParams.get('urgent'), 'urgent');
   if (hud.roster === null) throw new Error('[FAIL-FAST] Gallery stage HUD needs a roster');
-  const shown: RoomStageHudModel = urgent
-    ? { ...hud, roster: { ...hud.roster, isUrgent: true } }
-    : hud;
+  const [open, setOpen] = useState(false);
+  const [seat, setSeat] = useState<number | null>(takeover ? GALLERY_CONTROLLED_SEAT : null);
+  const bots = buildRoomBotMenu(
+    GALLERY_SEATS,
+    hud.roster,
+    { isAllowed: true, execute: setSeat },
+    seat === null ? null : { seat, onRelease: () => setSeat(null) },
+  );
   const renderHud: RoomStageHudRenderer = (context = null, tone = 'neutral') => (
     <RoomStageHud
       gameType={gameType}
-      hud={shown}
+      hud={hud}
       seats={GALLERY_SEATS}
-      canTakeOverBots={{ isAllowed: false, reason: null }}
-      controlledSeat={
-        takeover ? { seat: GALLERY_CONTROLLED_SEAT, displayName: '机器人', onRelease: noop } : null
-      }
       embedded
       context={context}
       tone={tone}
@@ -107,7 +108,16 @@ export function UiGalleryStageHud({
   return (
     <KeyGroupProvider group={keys}>
       <main className="ui-gallery-stage-hud" data-testid={TESTIDS.uiGalleryStageHudRoot}>
+        <div className="ui-gallery-stage-menu">
+          <RoomMenuButton bots={bots} busy={false} open={open} onOpen={() => setOpen(true)} />
+        </div>
         {children(renderHud)}
+        <RoomMenuSheet
+          menu={{ sections: [] }}
+          bots={bots}
+          open={open}
+          onClose={() => setOpen(false)}
+        />
       </main>
     </KeyGroupProvider>
   );

@@ -23,6 +23,7 @@ describe('getForeheadRoomCommandFailureMessage', () => {
     [FOREHEAD_REASONS.card, '这张牌现在不能选'],
     // The turn moved on, or this turn's question is already answered.
     [FOREHEAD_REASONS.turn, '回合已变化，请查看最新牌桌'],
+    [FOREHEAD_REASONS.themesChanged, '词库已变化，请重新确认开局'],
     [FOREHEAD_REASONS.skipTarget, '行动玩家已变化，请重新确认'],
     [FOREHEAD_REASONS.removeTarget, '该玩家已不在原座位'],
   ])('explains %s', (reason, message) => {

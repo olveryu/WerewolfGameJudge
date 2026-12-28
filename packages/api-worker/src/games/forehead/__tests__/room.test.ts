@@ -5,6 +5,7 @@
 
 import {
   DEFAULT_FOREHEAD_CONFIG,
+  FOREHEAD_REASONS,
   FOREHEAD_STATE_CODEC,
   type ForeheadCommand,
   type ForeheadConfig,
@@ -91,6 +92,7 @@ async function createRoom(config: Partial<ForeheadConfig>, seated: readonly stri
     type: 'forehead.game.begin',
     gameSequence: 0,
     expectedPhase: 'lobby',
+    expectedThemes: config.themes ?? DEFAULT_FOREHEAD_CONFIG.themes,
   });
   return { stub, identity, input, send, authority, match, scope, begin };
 }
@@ -177,7 +179,7 @@ async function withSockets(
           await settle();
         },
         sync: async (userId) => {
-          await raw(userId, JSON.stringify(createSyncFrame(`sync-${userId}`, null)));
+          await raw(userId, JSON.stringify(createSyncFrame('forehead', `sync-${userId}`, null)));
           const frame = parseServerFrame(await last(userId), FOREHEAD_STATE_CODEC);
           if (frame.type !== 'SYNC_RESULT' || frame.outcome !== 'snapshot') {
             throw new Error('No sync snapshot');
@@ -244,7 +246,7 @@ it('shares the deal on receipts, sync, broadcasts and replays while panels diffe
     await raw(
       guesser.userId!,
       JSON.stringify(
-        createCommandFrame(command.commandId, command.roomCode, command.command, null),
+        createCommandFrame('forehead', command.commandId, command.roomCode, command.command, null),
       ),
     );
     const replay = parseServerFrame(await last(guesser.userId!), FOREHEAD_STATE_CODEC);
@@ -255,6 +257,55 @@ it('shares the deal on receipts, sync, broadcasts and replays while panels diffe
     });
   });
   expect((await room.match()).players.flatMap((player) => player.wrongIds)).toHaveLength(1);
+});
+
+it('rejects a delayed start after another host device changes the confirmed packs', async () => {
+  const room = await createRoom({ numberOfPlayers: 2 }, ['f-host', 'f-1']);
+  const { gameSequence } = await room.authority();
+  committedSnapshot(
+    await room.send({
+      type: 'forehead.game.restart',
+      gameSequence,
+      expectedPhase: 'playing',
+    }),
+  );
+  const lobby = await room.authority();
+
+  // Device A has confirmed Animals, but device B's update reaches the room first.
+  const oldStart = room.input({
+    type: 'forehead.game.begin',
+    gameSequence,
+    expectedPhase: 'lobby',
+    expectedThemes: lobby.config.themes,
+  });
+  const update = committedSnapshot(
+    await room.send({
+      type: 'forehead.config.update',
+      gameSequence,
+      expectedPhase: 'lobby',
+      config: { ...lobby.config, themes: ['jobs'] },
+    }),
+  );
+  const late = await room.stub.dispatchUserCommand(oldStart);
+  expect(late).toMatchObject({
+    kind: 'decided',
+    result: { kind: 'rejected', reason: FOREHEAD_REASONS.themesChanged },
+  });
+  expect(await room.stub.getSnapshot(room.identity)).toEqual(update);
+
+  committedSnapshot(
+    await room.send({
+      type: 'forehead.game.begin',
+      gameSequence,
+      expectedPhase: 'lobby',
+      expectedThemes: update.state.config.themes,
+    }),
+  );
+  const match = await room.match();
+  expect(match.themes).toEqual(['jobs']);
+  expect(match.players.flatMap((player) => player.candidateIds)).toSatisfy((ids: string[]) =>
+    ids.every((id) => id.startsWith('J')),
+  );
 });
 
 it('settles each step of a turn once for two devices pressing at once and rejects the late command', async () => {
@@ -387,7 +438,9 @@ it('uses the removed player’s current panel on broadcast, reconnect and receip
     // Replaying the old receipt must not bring the old panel back.
     await raw(
       'f-1',
-      JSON.stringify(createCommandFrame(marks.commandId, marks.roomCode, marks.command, null)),
+      JSON.stringify(
+        createCommandFrame('forehead', marks.commandId, marks.roomCode, marks.command, null),
+      ),
     );
     const replay = parseServerFrame(await last('f-1'), FOREHEAD_STATE_CODEC);
     if (

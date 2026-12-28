@@ -5,7 +5,7 @@ import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActi
 import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 
-import { RoomActionStatus } from '../RoomActionStatus';
+import { RoomActionStatus, RoomBoardHeader } from '../RoomActionStatus';
 
 const EMPTY_ACTIONS: RoomPlayerActionModel = {
   message: null,
@@ -94,6 +94,38 @@ const GAME_STATUS: RoomBoardStatusModel = {
   testId: 'game-status',
   footnoteTestId: 'footnote',
 };
+
+it('shows one personal viewing line without inferring confirmation from a button', () => {
+  const header = (
+    message: string | null,
+    isOwnSeat: boolean,
+    gameStatus: RoomBoardStatusModel | null = null,
+  ) => (
+    <RoomBoardHeader
+      gameType="werewolf"
+      model={{ ...EMPTY_ACTIONS, message }}
+      board={{ ...SHELL_BOARD, gameStatus, isOwnSeat }}
+      isAudioPlaying={false}
+      identityBoard={{ progress: { viewedCount: 1, totalSeats: 2 } }}
+    />
+  );
+  const view = render(header(null, true));
+  const board = screen.getByTestId(TESTIDS.roomBoardStatus);
+  expect(board).not.toHaveTextContent('请点击');
+  expect(within(board).getByRole('paragraph')).toHaveTextContent('已查看 1 / 2 人');
+  view.rerender(header('还差 1 人查看', true));
+  expect(board).toHaveTextContent('还差 1 人查看');
+  expect(board).not.toHaveTextContent('已查看');
+  view.rerender(header('', false));
+  expect(within(board).queryByRole('paragraph')).toBeNull();
+  expect(board).not.toHaveTextContent('请点击');
+  expect(board).toHaveTextContent('已查看 1 / 2 人');
+  view.rerender(header('请私下查看', false));
+  expect(within(board).getByRole('paragraph')).toHaveTextContent('请私下查看');
+  view.rerender(header('请私下查看', true, GAME_STATUS));
+  expect(board).toHaveTextContent('已投 1/5');
+  expect(board).not.toHaveTextContent(/请私下查看|已查看/);
+});
 
 it('keeps a public deadline during narration without exposing a private step timer', () => {
   const deadlineAt = Date.now() + 5000;

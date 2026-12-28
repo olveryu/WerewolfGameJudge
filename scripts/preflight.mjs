@@ -32,14 +32,42 @@ function checkPush() {
   engineering(sha);
 }
 
-function scoped(tests) {
-  const { sha, changes } = branchChanges(false);
-  requireClean(sha);
-  const suites = relatedSuites(changes, tests);
-  engineering(sha);
+function scoped(tests, explain) {
+  const { sha, base, changes } = branchChanges(explain);
+  if (!explain) requireClean(sha);
+  const reasons = [];
+  const suites = relatedSuites(changes, tests, reasons);
   const changed = changes.filter((file) => existsSync(file)).map((file) => `./${file}`);
   // A removed or renamed root config can change the rules for untouched files.
-  if (changes.some((file) => /^eslint\.config\.[cm]?[jt]s$/.test(file))) run(['run', 'lint']);
+  const fullLint = changes.some((file) => /^eslint\.config\.[cm]?[jt]s$/.test(file));
+  if (explain) {
+    console.log(
+      JSON.stringify(
+        {
+          executed: false,
+          sha,
+          base,
+          changes,
+          dirty: Boolean(git('status', '--porcelain=v1', '-z', '--untracked-files=all')),
+          static: 'preflight:static',
+          lint: fullLint ? 'full' : changed,
+          format: changed,
+          related: [...suites].map(([owner, paths]) => ({
+            owner: owner || 'root',
+            paths: [...paths],
+          })),
+          reasons,
+          manual:
+            'Add dynamic/file-based test paths. Check affected builds/types separately. No push evidence.',
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+  engineering(sha);
+  if (fullLint) run(['run', 'lint']);
   else if (changed.length) run(['exec', 'eslint', '--no-warn-ignored', ...changed]);
   if (changed.length) run(['exec', 'prettier', '--ignore-unknown', '--check', ...changed]);
   for (const [owner, paths] of suites) {
@@ -64,4 +92,5 @@ function scoped(tests) {
 }
 
 if (process.argv[2] === '--hook') checkPush();
-else scoped(process.argv.slice(2));
+else if (process.argv[2] === '--plan') scoped(process.argv.slice(3), true);
+else scoped(process.argv.slice(2), false);

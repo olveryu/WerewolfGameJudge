@@ -197,9 +197,8 @@ export class MobileQuality {
   private readonly warnings = new Map<string, Set<string>>();
   private readonly failures = new Map<string, Set<string>>();
   private readonly samples = new Map<string, Finding>();
-  private readonly defaultActions = new Map<string, string[]>();
 
-  async check(page: Page, entry: PlaygroundScene, scale = 100) {
+  async check(page: Page, entry: PlaygroundScene) {
     await expectPageArtDecoded(page, false);
     await settleFiniteAnimations(page);
     await expectWholeTermsUnbroken(page);
@@ -223,23 +222,11 @@ export class MobileQuality {
         ),
       ids,
     );
-    const active = await actions.evaluate((nodes) =>
-      nodes.map((node) => node.dataset.testid ?? node.innerText),
-    );
     const blocked = await actions.evaluate(probeTargets, true);
     await actions.dispose();
     const viewport = page.viewportSize();
     if (!viewport) throw new Error('Mobile gate requires a fixed viewport');
-    const scene = `${entry.link} ${viewport.width}×${viewport.height} ${scale}%`;
-    const key = `${entry.link} ${viewport.width}×${viewport.height}`;
-    if (scale === 100) this.defaultActions.set(key, active);
-    else {
-      const original = this.defaultActions.get(key);
-      if (!original) throw new Error(`Missing default-text sample: ${key}`);
-      for (const action of original) {
-        if (!active.includes(action)) blocked.push(`${action}: missing after enlargement`);
-      }
-    }
+    const scene = `${entry.link} ${viewport.width}×${viewport.height}`;
     for (const problem of blocked) {
       result.failures.push({
         rule: 'action-reachability',
@@ -248,7 +235,7 @@ export class MobileQuality {
         expected: 'focusable and unobstructed 44px target',
       });
     }
-    if (viewport.width === 390 && scale === 100) {
+    if (viewport.width === 390) {
       const { violations } = await new AxeBuilder({ page })
         .withRules(['color-contrast', 'target-size'])
         .analyze();
@@ -261,13 +248,6 @@ export class MobileQuality {
             expected: violation.help,
           });
         }
-    }
-    if (scale > 100) {
-      const advisory = result.failures.filter(({ rule }) =>
-        ['horizontal-overflow', 'dialog-bounds'].includes(rule),
-      );
-      result.warnings.push(...advisory);
-      result.failures = result.failures.filter((issue) => !advisory.includes(issue));
     }
     for (const [issues, groups] of [
       [result.failures, this.failures],

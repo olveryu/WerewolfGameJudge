@@ -77,7 +77,7 @@ export const DECRYPTO_CONFIG_SCHEMA: GameConfigSchema<DecryptoConfig> = {
     numberOfPlayers: {
       kind: 'count',
       label: '玩家人数',
-      hint: '4–8 人，分为两队。',
+      hint: '分为两队。',
       min: DECRYPTO_MIN_PLAYERS,
       max: DECRYPTO_MAX_PLAYERS,
     },

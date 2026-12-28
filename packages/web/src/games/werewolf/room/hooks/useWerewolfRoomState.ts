@@ -16,6 +16,7 @@ import {
   readWerewolfView,
   type RoleId,
   sheriffDecisionId,
+  type WerewolfDaytimeAnnouncement,
   type WerewolfView,
   type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -231,6 +232,13 @@ export interface WerewolfRoomScreenState {
   /** The host's 「重新推进」 key for an overdue stage settle. */
   readonly retrySettleKey: SubmitKey;
   readonly reviewAccess: WerewolfReviewAccess;
+  readonly lastNightLookup: {
+    readonly open: boolean;
+    readonly onClose: () => void;
+    readonly announcements: readonly WerewolfDaytimeAnnouncement[];
+    readonly showDeaths: () => void;
+    readonly showAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
+  };
   readonly boardNominations: WerewolfBoardNominations;
 }
 
@@ -294,6 +302,7 @@ export function useWerewolfRoomState(
   });
   const orchestration = useWerewolfAudioOrchestration({ session, isHost, audio });
   const audioResume = useRoomAudioResume({
+    showConfirmation: orchestration.showConfirmation,
     recovery: orchestration.recovery,
     isResumeRequired: orchestration.isResumeRequired,
     resume: orchestration.resumeAfterRejoin,
@@ -440,6 +449,12 @@ export function useWerewolfRoomState(
 
   // ── Review: the shared 本局复盘, plus the host's seat grants ──
   const panelFlow = { lastNightInfoConfirmed: state.lastNightInfoConfirmed === true };
+  const announcements =
+    isHost && (status === GameStatus.Day || status === GameStatus.Ended)
+      ? state.display.announcements.filter(
+          (announcement) => announcement.timing !== 'beforeSheriff',
+        )
+      : [];
   const review = useRoomReview({
     contribution: props.review,
     state,
@@ -536,7 +551,9 @@ export function useWerewolfRoomState(
     guideMessage: buildWerewolfGuideMessage({
       isHost,
       roomStatus: status,
-      mySeat: effectiveSeat,
+      effectiveSeat,
+      controlledSeat,
+      isPlagueMode: state.rules?.isPlagueMode,
       viewModel,
       viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
     }),
@@ -572,7 +589,6 @@ export function useWerewolfRoomState(
     onSeatPress,
     controlledSeat,
     onReleaseBot: bots.release,
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     playerActions,
     sheriffElectionPanel,
     panelFlow,
@@ -585,7 +601,7 @@ export function useWerewolfRoomState(
       props.onOpenMusicSettings();
     },
     onGrantReviewAccess: modals.openGrant,
-    onLastNightInfo: modals.showLastNightInfo,
+    onLastNightInfo: announcements.length > 0 ? modals.openLookup : modals.showLastNightInfo,
     onLastNightDeaths: modals.showLastNightInfo,
     lastNightConfirmation: {
       ask: modals.askLastNightInfo,
@@ -596,12 +612,7 @@ export function useWerewolfRoomState(
           { actionKey, durable: true },
         ),
     },
-    announcements:
-      isHost && (status === GameStatus.Day || status === GameStatus.Ended)
-        ? state.display.announcements.filter(
-            (announcement) => announcement.timing !== 'beforeSheriff',
-          )
-        : [],
+    announcements,
     onAnnouncement: modals.showAnnouncement,
     onSelectMvp: hostFlow.openMvpSelection,
   });
@@ -635,6 +646,13 @@ export function useWerewolfRoomState(
       if (!decisionId) throw new Error('[FAIL-FAST] Missing armed host retry');
       return submit('重新推进', { type: 'werewolf.phase.retrySettle', decisionId }, { actionKey });
     }),
+    lastNightLookup: {
+      open: modals.isLookupVisible && panelFlow.lastNightInfoConfirmed && announcements.length > 0,
+      onClose: modals.closeLookup,
+      announcements,
+      showDeaths: modals.showLastNightInfo,
+      showAnnouncement: modals.showAnnouncement,
+    },
     reviewAccess: {
       overlay: review.overlay,
       isGrantVisible: modals.isGrantVisible,

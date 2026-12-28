@@ -1,44 +1,44 @@
-/**
- * The controlled-seat banner model lives in the shared factory, once:
- * the banner reports an active takeover only. While the host controls a
- * bot seat the model exists (the release entry must never vanish); with
- * no active takeover the factory returns null and no banner renders.
- */
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
+
 import { createControlledSeatModel } from '../createControlledSeatModel';
 
 const release = vi.fn();
 
 describe('createControlledSeatModel', () => {
-  it('builds the banner model for an active takeover', () => {
+  it('exposes the active seat and release without carrying the player name', () => {
     expect(
       createControlledSeatModel({
-        controlledSeat: 2,
-        controlledBotName: '机器人甲',
+        controlledSeat: 0,
+        seatSource: seatSource([seatViewModel(0, { isBot: true })]),
         release,
         gameName: 'Test',
       }),
-    ).toEqual({ seat: 2, displayName: '机器人甲', onRelease: release });
+    ).toEqual({ seat: 0, onRelease: release });
   });
 
   it('returns null when no seat is being controlled', () => {
     expect(
       createControlledSeatModel({
         controlledSeat: null,
-        controlledBotName: null,
+        seatSource: seatSource([]),
         release,
         gameName: 'Test',
       }),
     ).toBeNull();
   });
 
-  it('throws when a controlled seat has no display name', () => {
+  it.each([
+    seatViewModel(0, { player: null }),
+    seatViewModel(0),
+    seatViewModel(1, { isBot: true }),
+  ])('rejects an empty, human or mismatched seat: %o', (seat) => {
     expect(() =>
       createControlledSeatModel({
-        controlledSeat: 1,
-        controlledBotName: null,
+        controlledSeat: 0,
+        seatSource: seatSource([seat]),
         release,
         gameName: 'Test',
       }),
-    ).toThrow('Controlled Test bot seat 1 has no player');
+    ).toThrow('Controlled Test seat 0 has no matching bot');
   });
 });

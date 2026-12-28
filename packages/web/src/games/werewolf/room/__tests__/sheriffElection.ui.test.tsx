@@ -16,6 +16,7 @@ import {
   RoomScreenTestHarness,
 } from '@/games/werewolf/room/__tests__/harness';
 import { boardSnapshot } from '@/games/werewolf/room/__tests__/harness/boardTestUtils';
+import { playBoardNight } from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));
@@ -55,6 +56,30 @@ const FIRST_VOTE: SheriffElectionState = {
   eligibleVoterSeats: [2, 3],
   ballots: {},
 };
+
+function confirmedAnnouncementRoom(status: GameStatus.Day | GameStatus.Ended, isHost: boolean) {
+  const { templateRoles, players, nightState } = playBoardNight(
+    ['crow', 'silenceElder', 'votebanElder', 'villager'],
+    { isQuiet: true },
+  );
+  return createWerewolfRoomMock({
+    schemaId: 'seerCheck',
+    currentActionRole: 'seer',
+    myRole: 'villager',
+    mySeat: 3,
+    numberOfPlayers: 4,
+    isHost,
+    gameStateOverrides: {
+      status,
+      ...(status === GameStatus.Day ? { sheriffElection: FIRST_VOTE } : {}),
+      templateRoles,
+      players,
+      nightState,
+      lastNightInfoConfirmed: true,
+      nightReviewAllowedSeats: isHost ? [] : [3],
+    },
+  });
+}
 
 describe('WerewolfRoomScreen sheriff-election composition', () => {
   it.each([
@@ -118,6 +143,9 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       mock.session.publishRoom(boardSnapshot({ ...mock.state, sheriffElection: result }, 2)),
     );
     const dialog = await screen.findByRole('dialog', { name: '警长竞选结果' });
+    expect(screen.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveTextContent(
+      '白天 · 警长竞选 · 1号 当选警长',
+    );
     expect(dialog).toHaveTextContent('当选警长');
     expect(dialog).toHaveTextContent('弃票');
     expect(within(dialog).queryByRole('button', { name: '知道了' })).not.toBeInTheDocument();
@@ -152,22 +180,30 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: '警长竞选结果' })).not.toBeInTheDocument(),
     );
+    expect(screen.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveTextContent(
+      /^警长竞选结束 · 1号 当选警长$/,
+    );
     expect(screen.getByRole('textbox', { name: '投票记录' })).toBe(notes);
     expect(notes).toHaveValue('测试草稿');
   });
 
-  it('uses the room status card even without an election', async () => {
+  it('hands a seated player back to the table at dawn without a second host wait', async () => {
     const mock = createWerewolfRoomMock({
       schemaId: 'seerCheck',
       currentActionRole: 'seer',
       myRole: 'villager',
-      mySeat: 0,
+      mySeat: 1,
+      isHost: false,
       numberOfPlayers: 4,
-      gameStateOverrides: { status: GameStatus.Day, rules: { isSheriffElectionEnabled: false } },
-      hookOverrides: { roomStatus: GameStatus.Day },
+      gameStateOverrides: { status: GameStatus.Ended, rules: { isSheriffElectionEnabled: false } },
+      hookOverrides: { roomStatus: GameStatus.Ended },
     });
     const screen = await mountWerewolfRoom(mock);
-    expect(screen.getByText('白天').closest('.room-compact-status')).not.toBeNull();
+    expect(
+      screen.getByText('天亮了，后续由现场主持').closest('.room-compact-status'),
+    ).not.toBeNull();
+    expect(screen.queryByText('等待房主操作')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '查看身份' })).toBeVisible();
     expect(screen.queryByTestId(TESTIDS.sheriffElectionHud)).not.toBeInTheDocument();
   });
   it('shows registration status once and keeps the details for the completed election', async () => {
@@ -356,6 +392,67 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     },
   );
 
+  it.each([GameStatus.Day, GameStatus.Ended] as const)(
+    'keeps later notices inside the confirmed host lookup without submitting again (%s)',
+    async (status) => {
+      const harness = new RoomScreenTestHarness();
+      const detachAlerts = recordAlerts(harness);
+      try {
+        const mock = confirmedAnnouncementRoom(status, true);
+        const screen = await mountWerewolfRoom(mock);
+        expect(screen.queryByTestId(TESTIDS.werewolfAnnouncementButton('silenceElder'))).toBeNull();
+        const bar = within(screen.getByTestId(TESTIDS.roomActionZoneLookups));
+        await click(bar.getByTestId(TESTIDS.lastNightInfoButton));
+        await harness.pressButton('查看');
+        const lookup = within(await screen.findByRole('dialog', { name: '昨夜信息' }));
+        expect(lookup.getAllByText('警下发言时公布')).toHaveLength(2);
+        expect(lookup.getByText('放逐投票时公布')).toBeInTheDocument();
+        for (const [title, message] of [
+          ['禁言信息', '昨夜没有禁言'],
+          ['禁票信息', '昨夜没有禁票'],
+          ['乌鸦信息', '昨夜没有诅咒'],
+        ] as const) {
+          expect(lookup.queryByText(message)).toBeNull();
+          await click(lookup.getByText(`查看${title}`));
+          expect(harness.getLastEvent()).toMatchObject({ title, message });
+          await harness.pressButton('知道了');
+        }
+        await click(lookup.getByText('查看昨夜死讯'));
+        expect(harness.getLastEvent()?.title).toBe('昨夜信息');
+        await harness.pressButton('知道了');
+        await click(lookup.getByRole('button', { name: '关闭昨夜信息' }));
+        expect(mock.dispatch).not.toHaveBeenCalled();
+      } finally {
+        detachAlerts();
+      }
+    },
+  );
+
+  it('keeps the host lookup private even after review access is granted', async () => {
+    const screen = await mountWerewolfRoom(confirmedAnnouncementRoom(GameStatus.Day, false));
+    expect(screen.queryByTestId(TESTIDS.lastNightInfoButton)).toBeNull();
+    expect(screen.queryByText(/禁言信息|禁票信息|乌鸦信息/)).toBeNull();
+  });
+
+  it('opens the confirmed dawn report directly without later announcements', async () => {
+    const harness = new RoomScreenTestHarness();
+    const detachAlerts = recordAlerts(harness);
+    try {
+      const mock = createDayRoomMock(FIRST_VOTE, [], true);
+      const screen = await mountWerewolfRoom(mock);
+      act(() =>
+        mock.session.publishRoom(boardSnapshot({ ...mock.state, lastNightInfoConfirmed: true }, 2)),
+      );
+      await click(screen.getByTestId(TESTIDS.lastNightInfoButton));
+      await harness.pressButton('查看');
+      expect(harness.getLastEvent()).toMatchObject({ title: '昨夜信息', buttons: ['知道了'] });
+      await harness.pressButton('知道了');
+      expect(mock.dispatch).not.toHaveBeenCalled();
+    } finally {
+      detachAlerts();
+    }
+  });
+
   it('keeps authorization locked after a failed acknowledgement', async () => {
     const harness = new RoomScreenTestHarness();
     const detachAlerts = recordAlerts(harness);
@@ -410,6 +507,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       );
 
       async function checkGrantPicker() {
+        await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomMenuSheet)).toBeNull());
         await click(screen.getByTestId(TESTIDS.shareReviewButton));
         const picker = within(await screen.findByTestId(TESTIDS.shareReviewModal));
         const rows = picker.getAllByRole('checkbox');
@@ -424,14 +522,18 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       }
 
       await checkGrantPicker();
-      const bot = screen.getByTestId(TESTIDS.seatTilePressable(2));
-      fireEvent.pointerDown(bot);
-      const release = await screen.findByTestId(TESTIDS.controlledSeatReleaseButton);
-      fireEvent.pointerUp(bot);
+      fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+      fireEvent.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+      fireEvent.click(screen.getByTestId(TESTIDS.roomBotSelect(2)));
+      expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+        '菜单，正在接管 3 号位',
+      );
       await checkGrantPicker();
-      await click(release);
+      fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+      fireEvent.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+      fireEvent.click(screen.getByTestId(TESTIDS.controlledSeatReleaseButton));
       await waitFor(() =>
-        expect(screen.queryByTestId(TESTIDS.controlledSeatReleaseButton)).toBeNull(),
+        expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName('菜单'),
       );
       await checkGrantPicker();
     },

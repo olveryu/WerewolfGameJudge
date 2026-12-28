@@ -1,6 +1,6 @@
 /**
  * Bot drafts stay independent per seat through the real room stage: taking
- * over another bot (from the room roster sheet, which hands the stage a new
+ * over another bot (from the room menu, which hands the stage a new
  * controlled seat) remounts the task editor (StoryRelayStage keys it by
  * authorSeat), and each seat reads/writes only its own entry in the shared
  * inputs map.

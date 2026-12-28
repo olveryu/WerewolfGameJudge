@@ -204,6 +204,7 @@ describe('SettingsPage', () => {
     mocks.auth.user = { ...REGISTERED_USER, email: null, displayName: null, isAnonymous: true };
     render(
       <LoginOptions
+        binding
         emailSignUpKey={{ onClick: vi.fn() }}
         emailSignInKey={{ onClick: vi.fn() }}
         offerAnonymous
@@ -212,7 +213,7 @@ describe('SettingsPage', () => {
     );
 
     expect(screen.getByRole('button', { name: '绑定邮箱' })).toHaveAccessibleDescription(
-      /^绑定后可累计成长与战绩/,
+      '绑定后可累计成长与战绩',
     );
     expect(screen.queryByText('匿名登录')).not.toBeInTheDocument();
   });

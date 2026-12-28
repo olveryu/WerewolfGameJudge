@@ -14,7 +14,6 @@ import {
 import { type ReactNode, type Ref, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
-import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { modalPresenceStore } from '@/components/modalPresence';
@@ -133,16 +132,7 @@ function TaskHead({
       />
       <div className="forehead-head-copy">
         <PlacedHeading className="forehead-head-title">{title}</PlacedHeading>
-        {(stage.isControlled || note !== null) && (
-          <p className="forehead-head-note">
-            {stage.isControlled && (
-              <Badge tone="muted" size="xs">
-                测试代控
-              </Badge>
-            )}
-            {note}
-          </p>
-        )}
+        {note !== null && <p className="forehead-head-note">{note}</p>}
       </div>
       {children !== null && <div className="forehead-head-keys">{children}</div>}
     </div>

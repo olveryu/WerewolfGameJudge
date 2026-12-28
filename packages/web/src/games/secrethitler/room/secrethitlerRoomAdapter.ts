@@ -31,6 +31,7 @@ import {
   buildFillBotsAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
+  buildOwnViewingMessage,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -59,6 +60,7 @@ import {
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import { resolveEffectiveSeat } from '@/features/room/model/RoomViewer';
 import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
   buildRequiredReviewButton,
@@ -374,15 +376,35 @@ export function createSecrethitlerRoomShellModel(
   input: SecrethitlerRoomShellModelInput,
 ): RoomShellModel {
   const { state } = input;
-  const effectiveSeat = input.controlledSeat ?? input.viewer.seat;
+  const effectiveSeat = resolveEffectiveSeat(input.viewer, input.controlledSeat);
   const view = selectSecrethitlerViewModel(state, input.controlledSeat);
   const instruction = secrethitlerInstruction(state, view);
-  // 查看阶段房主看过本人身份（或无座位）后等全员，与开始门读同一份查看进度；
-  // 全员看齐后让开始键自己说话。房主未看、非房主、观战者仍走 secrethitlerInstruction。
-  const isHostWaitingOnViewing =
+  const awaitingIdentity =
     state.phase.kind === 'viewing' &&
-    input.viewer.isHost &&
-    (effectiveSeat === null || state.roleViewedSeats.includes(effectiveSeat));
+    effectiveSeat !== null &&
+    !state.roleViewedSeats.includes(effectiveSeat);
+  let message: string | null = instruction.message;
+  if (input.isSelecting) {
+    message = selectionPrompt(state);
+  } else if (state.phase.kind === 'ended') {
+    message = buildEndedWaitingMessage({ isEnded: true, viewer: input.viewer });
+  } else if (state.phase.kind === 'lobby') {
+    message = buildLobbyHostStartMessage({ isLobby: true, viewer: input.viewer });
+  } else if (state.phase.kind === 'viewing') {
+    const progress = getSecrethitlerViewingProgress(state);
+    if (input.controlledSeat === null && effectiveSeat !== null) {
+      message = buildOwnViewingMessage(progress, {
+        isHost: input.viewer.isHost,
+        hasViewed: !awaitingIdentity,
+      });
+    } else if (awaitingIdentity) {
+      message = '请私下查看自己的身份，等待房主开始首夜';
+    } else if (input.viewer.isHost) {
+      message = buildViewingHostWaitMessage(progress, SECRETHITLER_VIEWED_NOUN);
+    }
+  } else if (state.phase.kind === 'night') {
+    message = input.nightMessage ?? instruction.message;
+  }
   const identityAction = resolveViewIdentityAction({
     isVisible:
       effectiveSeat !== null && state.phase.kind !== 'lobby' && state.phase.kind !== 'ended',
@@ -398,12 +420,7 @@ export function createSecrethitlerRoomShellModel(
           testID: TESTIDS.roomViewIdentityButton,
           cellLabel: VIEW_IDENTITY_LABEL,
           cellDetail: null,
-          standing:
-            state.phase.kind === 'viewing' &&
-            effectiveSeat !== null &&
-            !state.roleViewedSeats.includes(effectiveSeat)
-              ? 'awaited'
-              : 'available',
+          standing: awaitingIdentity ? 'awaited' : 'available',
         });
   const actionButton: RoomPlayerAction | null =
     instruction.action === null || state.phase.kind === 'night'
@@ -453,21 +470,7 @@ export function createSecrethitlerRoomShellModel(
     }),
     playerActions: {
       // 底部按钮必须声明 audience（participant / host / anyone），壳工厂按 viewer 校验。
-      // 总统选人时座位直接可点、确认在行动区就地完成；这里只换状态文字。
-      message: input.isSelecting
-        ? selectionPrompt(state)
-        : state.phase.kind === 'ended'
-          ? buildEndedWaitingMessage({ isEnded: true, viewer: input.viewer })
-          : state.phase.kind === 'lobby'
-            ? buildLobbyHostStartMessage({ isLobby: true, viewer: input.viewer })
-            : isHostWaitingOnViewing
-              ? buildViewingHostWaitMessage(
-                  getSecrethitlerViewingProgress(state),
-                  SECRETHITLER_VIEWED_NOUN,
-                )
-              : state.phase.kind === 'night'
-                ? (input.nightMessage ?? instruction.message)
-                : instruction.message,
+      message,
       progress:
         state.phase.kind === 'night'
           ? {
@@ -502,10 +505,7 @@ export function createSecrethitlerRoomShellModel(
     },
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,
-      controlledBotName:
-        input.controlledSeat !== null
-          ? (seatSource.getSeat(input.controlledSeat).player?.displayName ?? null)
-          : null,
+      seatSource,
       release: input.releaseBot,
       gameName: 'Secrethitler',
     }),

@@ -1266,7 +1266,7 @@ function decryptoEndedFrom(
 
 /**
  * Clue writing at round 8 of `typical` from the blue decoder's seat (the host's own seat), where
- * the blue encryptor is a bot the host can take over from the roster sheet: the takeover screens
+ * the blue encryptor is a bot the host can take over from the room menu: the takeover screens
  * read the bot's private view over HTTP, which the screenshot test answers or holds.
  */
 export function decryptoTakeoverFixture(): RoomFixture & { readonly botSeat: number } {

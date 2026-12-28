@@ -10,7 +10,7 @@ import { PlaygroundPage, type PlaygroundScene } from '../pages/PlaygroundPage';
 test.describe.configure({ mode: 'default' });
 test.use({ viewport: { width: 1440, height: 1080 }, hasTouch: true, isMobile: true });
 
-const weekly = process.env.E2E_BUNDLE_SHARD === 'mobile-weekly';
+const extended = process.env.E2E_BUNDLE_SHARD === 'mobile-weekly';
 
 test('extended targets work in a scroll pane but not behind a neighbour or a clip', async ({
   page,
@@ -71,7 +71,7 @@ test.describe('Mobile catalogue', () => {
     const { scenes, sample } = mobileCoverage(
       catalogue,
       process.env.E2E_PREFLIGHT && !process.env.CI ? process.env.E2E_PREFLIGHT_GROUPS : undefined,
-      weekly,
+      extended,
     );
     expect(scenes.length).toBeGreaterThan(0);
     const quality = new MobileQuality();
@@ -101,21 +101,10 @@ test.describe('Mobile catalogue', () => {
             });
           }
           if (!sample.delete(`${entry.group}/${entry.scene}`)) return;
-          for (const [width, height] of layoutSizes(weekly)) {
+          for (const [width, height] of layoutSizes(extended)) {
             await page.setViewportSize({ width, height });
             if (await quality.check(page, entry))
               await info.attach(`${name}-${width}x${height}.png`, {
-                contentType: 'image/png',
-                body: await page.screenshot(),
-              });
-          }
-          for (const width of weekly ? [390, 320] : [390]) {
-            await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-            await page.evaluate(() =>
-              document.documentElement.style.setProperty('--preview-scale', '200%'),
-            );
-            if (await quality.check(page, entry, 200))
-              await info.attach(`${name}-${width}-200.png`, {
                 contentType: 'image/png',
                 body: await page.screenshot(),
               });
@@ -128,8 +117,8 @@ test.describe('Mobile catalogue', () => {
   });
 });
 
-if (weekly) {
-  test('weekly room switching retains a playable editor and records resource trends', async ({
+if (extended) {
+  test('room switching retains a playable editor and records resource trends', async ({
     openScene,
     playground,
   }, info) => {

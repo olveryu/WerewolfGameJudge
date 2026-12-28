@@ -104,7 +104,6 @@ function shellFor(
     }),
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatConfirmation: null,
     profile: null,
     share: {
@@ -168,7 +167,6 @@ describe('createPictionaryRoomShellModel', () => {
       seatSource,
       seatsVisuallyDisabled: false,
       onSeatPress,
-      onBotSeatLongPress: null,
       seatConfirmation: null,
       profile: null,
       share,
@@ -205,7 +203,6 @@ describe('createPictionaryRoomShellModel', () => {
       emptySeatAction: 'take',
       visuallyDisabled: false,
       onSeatPress,
-      onBotSeatLongPress: null,
     });
     expect(model.playerActions).toEqual({
       message: null,
@@ -232,7 +229,6 @@ describe('createPictionaryRoomShellModel', () => {
       seatSource,
       seatsVisuallyDisabled: false,
       onSeatPress,
-      onBotSeatLongPress: null,
       seatConfirmation: null,
       profile: null,
       share,

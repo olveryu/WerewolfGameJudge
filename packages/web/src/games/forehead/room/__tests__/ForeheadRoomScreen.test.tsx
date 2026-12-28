@@ -121,6 +121,14 @@ async function solveTurn(room: RenderedForeheadRoom): Promise<void> {
   await send({ type: 'forehead.turn.guess', ...turn, cardId: answerId });
 }
 
+async function controlTestSeat(user: User, seat: number) {
+  const menu = await screen.findByTestId(TESTIDS.roomMenuButton);
+  await user.click(menu);
+  await user.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+  await user.click(await screen.findByTestId(TESTIDS.roomBotSelect(seat)));
+  await waitFor(() => expect(menu).toHaveAccessibleName(`菜单，正在接管 ${seat + 1} 号位`));
+}
+
 async function openMenu(user: User) {
   await user.click(await screen.findByRole('button', { name: /^菜单/ }));
   return screen.findByRole('dialog', { name: '菜单' });
@@ -272,7 +280,12 @@ describe('lobby', () => {
     });
     expect(await screen.findByTestId(TESTIDS.foreheadStage)).toBeInTheDocument();
     expect(room.sent()).toEqual([
-      { type: 'forehead.game.begin', gameSequence: 0, expectedPhase: 'lobby' },
+      {
+        type: 'forehead.game.begin',
+        gameSequence: 0,
+        expectedPhase: 'lobby',
+        expectedThemes: ['animals', 'jobs'],
+      },
     ]);
 
     const menu = await openMenu(user);
@@ -280,6 +293,36 @@ describe('lobby', () => {
     expect(await screen.findByTestId(TESTIDS.foreheadThemes)).toHaveTextContent(
       '动物36 张职业36 张',
     );
+  });
+
+  it('asks again when another device changes the packs during the start confirmation', async () => {
+    const user = userEvent.setup();
+    const lobby = buildForeheadTestLobby({ humans: 4 });
+    const room = renderForeheadRoom(lobby, 'host');
+    await user.click(await screen.findByRole('button', { name: '开始游戏' }));
+    expect(screen.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent('词库：动物，共 36 张');
+
+    await room.other('host', {
+      type: 'forehead.config.update',
+      gameSequence: lobby.gameSequence,
+      expectedPhase: 'lobby',
+      config: { ...lobby.config, themes: ['jobs'] },
+    });
+    expect(screen.queryByRole('heading', { name: '开始游戏？' })).not.toBeInTheDocument();
+    expect(room.sent()).toEqual([]);
+
+    await confirmInZone(user, '开始游戏', {
+      title: '开始游戏？',
+      body: '词库：职业，共 36 张',
+    });
+    expect(room.sent()).toEqual([
+      {
+        type: 'forehead.game.begin',
+        gameSequence: lobby.gameSequence,
+        expectedPhase: 'lobby',
+        expectedThemes: ['jobs'],
+      },
+    ]);
   });
 
   it('holds the start until every seat is taken, and takes its question back', async () => {
@@ -370,8 +413,7 @@ describe('the information bar', () => {
     const user = userEvent.setup();
     const table = startForeheadTestGame(buildForeheadTestLobby(), 2);
     renderForeheadRoom(playForeheadTestMove(table, 'miss'), 'host');
-    await user.click(await screen.findByRole('button', { name: /名单 4/ }));
-    await user.click(await screen.findByTestId(TESTIDS.roomStageTakeOverButton(2)));
+    await controlTestSeat(user, 2);
     await waitFor(() => expect(chip('penalty')).toHaveTextContent('3 号的罚签 2'));
     // The host may not see its own card, so a test seat's panel holds one card more.
     expect(chip('selectable')).toHaveTextContent('可选 24/25');
@@ -553,9 +595,7 @@ describe('host management during a game', () => {
     // 3 号, a test seat, is the last one still guessing.
     const last = solve(solve(solve(startForeheadTestGame(buildForeheadTestLobby(), 3))));
     const room = renderForeheadRoom(last, 'host');
-    await user.click(await screen.findByRole('button', { name: /名单 4/ }));
-    await user.click(await screen.findByTestId(TESTIDS.roomStageTakeOverButton(2)));
-    await screen.findByTestId(TESTIDS.controlledSeatReleaseButton);
+    await controlTestSeat(user, 2);
     await openProfile(user, 2);
     await user.click(screen.getByTestId(TESTIDS.playerProfileKickButton));
     const question = await screen.findByRole('alertdialog', {
@@ -563,7 +603,7 @@ describe('host management during a game', () => {
     });
     await user.click(within(question).getByRole('button', { name: '移出座位' }));
     expect(await screen.findByTestId(TESTIDS.foreheadResult)).toBeInTheDocument();
-    expect(screen.queryByTestId(TESTIDS.controlledSeatReleaseButton)).not.toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName('菜单');
     expect(screen.getByTestId(TESTIDS.foreheadUnranked(2))).toHaveTextContent('退出');
     expect(room.sent().map((command) => command.type)).toEqual(['forehead.player.remove']);
   });
@@ -821,7 +861,12 @@ describe('the news of a solved seat', () => {
       expectedPhase: 'playing',
     });
     expect(await hasNews()).toBe(false);
-    await room.other('host', { type: 'forehead.game.begin', gameSequence, expectedPhase: 'lobby' });
+    await room.other('host', {
+      type: 'forehead.game.begin',
+      gameSequence,
+      expectedPhase: 'lobby',
+      expectedThemes: room.authority().config.themes,
+    });
     expect(await hasNews()).toBe(false);
     expect(screen.getByTestId(TESTIDS.foreheadStage)).toBeInTheDocument();
   });

@@ -9,6 +9,9 @@ import type { __GAME_PASCAL__PhaseKind } from '@game-judge/game-engine/games/__G
 
 import {
   ENDED_HOST_GUIDANCE,
+//#cap identityViewing
+  FIRST_VIEW_GUIDANCE,
+//#end
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -34,9 +37,9 @@ export const __GAME_UPPER___GUIDANCE_MATRIX: RoomGuidanceMatrix<__GAME_PASCAL__P
   },
 //#cap identityViewing
   viewing: {
-    host: guidanceExempt('房主未查看时查看动作在 stage 区；看过后状态栏为全员查看等待句；开始门归房主面板'),
-    seated: guidanceExempt('查看动作与阶段说明在 stage 区，查看进度归座位盘勾'),
-    spectator: guidanceExempt('身份查看阶段由 stage 区呈现，查看进度归座位盘勾'),
+    host: FIRST_VIEW_GUIDANCE,
+    seated: FIRST_VIEW_GUIDANCE,
+    spectator: guidanceExempt('旁观者只看公开进度与座位勾选'),
   },
 //#end
   playing: {

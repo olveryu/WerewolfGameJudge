@@ -274,11 +274,17 @@ export function createForeheadHostManagement(
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
         body: `词库：${nameForeheadThemes(themes)}，共 ${countForeheadCards(themes)} 张`,
+        subject: `${gameSequence}:${themes.join(',')}`,
       },
       submit: (actionKey) =>
         input.submit(
           '开始游戏',
-          { type: 'forehead.game.begin', gameSequence, expectedPhase: 'lobby' },
+          {
+            type: 'forehead.game.begin',
+            gameSequence,
+            expectedPhase: 'lobby',
+            expectedThemes: themes,
+          },
           { actionKey },
         ),
       isEnabled: shortage === null,
@@ -385,10 +391,7 @@ export function createForeheadRoomShellModel(input: ForeheadRoomShellModelInput)
     },
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,
-      controlledBotName:
-        input.controlledSeat !== null
-          ? (seatSource.getSeat(input.controlledSeat).player?.displayName ?? null)
-          : null,
+      seatSource,
       release: input.releaseBot,
       gameName: 'Forehead',
     }),

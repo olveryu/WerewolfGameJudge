@@ -172,7 +172,7 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       const markBots = await hostRoom.roomAction(TESTIDS.roomMarkBotsConfirmedButton);
       await expect(markBots).toBeEnabled();
       await expect(markBots).toHaveText('标记机器人已确认');
-      for (const viewport of [VIEWPORT, { width: 320, height: 640 }]) {
+      for (const viewport of [VIEWPORT, { width: 360, height: 800 }]) {
         await hostPage.setViewportSize(viewport);
         // The host's tools are rows of the menu; each must fit the viewport on a small phone.
         await expect(markBots).toBeInViewport({ ratio: 1 });
@@ -439,7 +439,7 @@ async function pickTeam(
   if (shouldCaptureLayout) {
     const leaderMarker = leaderPage.getByTestId(TESTIDS.seatMarker(leaderSeat, 'leader'));
     const ladyMarker = leaderPage.getByTestId(ANY_LADY_MARKER);
-    for (const viewport of [VIEWPORT, { width: 320, height: 640 }]) {
+    for (const viewport of [VIEWPORT, { width: 360, height: 800 }]) {
       await leaderPage.setViewportSize(viewport);
       await expect(leaderMarker).toHaveText('组队者');
       await expect(ladyMarker).toHaveText('湖仙');
@@ -564,11 +564,13 @@ async function expectVotePanel(page: Page, expectation: VoteResultExpectation): 
     : `组队被否决·第 ${expectation.rejectStreak ?? 1} 次`;
   await expect(page.getByTestId(TESTIDS.avalonResultBanner('vote'))).toHaveText(banner);
   await expect(page.getByTestId(TESTIDS.avalonVoteResultSummary)).toHaveText(
-    `汇总：赞成 ${expectation.approveCount} · 反对 ${expectation.rejectCount} · 弃权 0`,
+    `赞成 ${expectation.approveCount}反对 ${expectation.rejectCount}弃权 0`,
   );
   if (expectation.rows !== undefined) {
     for (const [seat, label] of expectation.rows) {
-      await expect(page.getByTestId(TESTIDS.avalonVoteResultRow(seat))).toContainText(`· ${label}`);
+      await expect(page.getByTestId(TESTIDS.avalonVoteResultRow(seat))).toHaveText(
+        `${seat + 1}号 ${label}`,
+      );
     }
   }
 }

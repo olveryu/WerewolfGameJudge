@@ -28,7 +28,7 @@ Do not swallow rejections, focus or skip tests. Attach evidence with `testInfo.a
 
 ## Verify one functional spec
 
-Use PR CI by default. The local and manual single-spec paths below are for diagnosis or explicit acceptance, not extra runs required on each push.
+Use ready PR CI by default. Drafts defer browser checks; use the independent Single Spec workflow below for authorized functional diagnosis or acceptance, not on every push.
 
 1. Register each spec exactly once in the `e2e` matrix in `.github/workflows/ci-tests.yml`. Run `pnpm run test contracts/ciE2eCoverage.contract.test.ts` for matrix changes.
 2. With local servers available, use `pnpm exec playwright test e2e/specs/<file>` for local feedback. Desktop and small-mobile projects are functional checks, not design targets. The desktop window (1280×720) renders the split room arrangement; a spec whose flow differs in the one-column arrangement gives one player a portrait phone window (`page.setViewportSize`, as in `pictionary.spec.ts`) so one room covers both. Branch on the rendered `data-arrangement` (`RoomPage.arrangement()`: the room content, or a canvas task frame for a drawing step), never on a copy of the viewport rule.
@@ -51,12 +51,12 @@ First check Playground (`/preview/?catalogue`) and the UI Gallery (`/__bench/ui`
 
 Cover shared control states once in the Gallery; exercise layout and interaction in representative Playground consumers. For example, capture a dialog's disabled confirm state once, then check focus, reachability and dismissal in a room. Add a golden only for a distinct visual risk. Keep real multiplayer, authorization, reconnect and persistence journeys.
 
-Name the regression, existing overlap and lowest reliable layer. Justify real browsers, each pixel reference, special dimensions and per-PR frequency separately. Prefer shared representatives over page × size products. Keep permissions, cross-player state, critical WebKit and accessibility blocking. Put extra breakpoints and resource trends in the scheduled and manually runnable mobile sweep; never silently skip missing coverage.
+Name the regression, existing overlap and lowest reliable layer. Justify real browsers, each pixel reference, special dimensions and per-PR frequency separately. Prefer shared representatives over page × size products. Keep permissions, cross-player state, critical WebKit and accessibility blocking. Reserve extra breakpoints and resource trends for the [manual extended sweep](../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Do not restore retired stress combinations or skip formal difference review.
 
 ## Visual preflight
 
-Local Playground, browser journeys and Docker comparisons are optional diagnostics or explicit
-acceptance, not push gates. PR CI runs the full core matrix. To plan diagnostics for committed
+Start with [Visual Preview CI](../docs/game-ui-mock-design.md#visual-preview-ci) for diagnosis or acceptance.
+Local Docker is optional, not the default or a push gate. To plan local diagnostics for committed
 HEAD against the merge base, keep `origin/main` current and run `node scripts/visual-preflight.mjs`.
 
 - Ordinary Markdown, unit tests and known non-UI Worker observability changes skip visual comparison.
@@ -70,16 +70,16 @@ cannot replace CI, authorize changes or approve baselines.
 
 ## Screenshot gate
 
-- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. Inspect CI or requested local differences; obtain separate approval for design changes and baseline acceptance or updates. The approved design is the reference, not the old screenshots.
-- Run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
+- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. The agent reviews each candidate against the user-confirmed design, not the old screenshots alone. Accept only clear in-scope differences without another user review; stop on ambiguity or changed intent.
+- For explicit local comparisons run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
 - Follow the [representative matrix](../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Tag secondary references `@viewports` and iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.
 - Use `/__bench/ui` for shared controls, dedicated room-menu and stage-HUD routes for real geometry. Verify pressed keys with motion and axe contrast. Keep `GALLERY_REST_CONTRAST_GAPS` accurate; report existing exclusions.
 - Put isolated controls in `components.spec.ts`, geometry in `layout.spec.ts` / `viewports.spec.ts`, and live flows in `journeys.spec.ts`. The visual config discovers every `e2e/visual/*.spec.ts`; do not maintain a second list in CI.
 - Build full engine states through `room-fixtures.ts`. Set `identity.viewerUserId` for a non-host viewer; let the production client project the state. Use `roomScene.ts` to enter through the production route with a fixed directory and socket, not a second live game. Compare the actual title. Keep genuinely random fields confined to live journeys; use `randomText: 'hide'` under open sheets.
 - Keep test-ID exceptions local to existing measurements: reveal readiness, HUD fit, Decrypto pinned geometry, sheet scroll rows and avatar probes. Wait for avatar geometry and image decoding; do not hide clipping, missing assets or timeouts.
-- CI renders once. After all shards and the duplicate/missing checks pass, `baselines` publishes `visual-baselines` before comparing. On pixel drift inspect `visual-diff-review` (expected/actual/diff plus grouped review); on render failure inspect the shard instead. Grouping is not approval.
-- Reuse the complete reviewed candidate from that run and SHA in the same PR; do not dispatch another render for the same inputs. `pnpm run e2e:visual:update` and manual `update=true` are for explicit regeneration without a usable candidate. Do not hand-edit or partially regenerate to pass. Include before/after evidence.
+- CI renders once. After shard, duplicate and missing checks, publish `visual-baselines` (full) or `visual-preview-candidates` (manual subset) before comparison. On drift inspect `visual-diff-review` and the [offline index](../docs/game-ui-mock-design.md#visual-preview-ci); on render failure inspect the shard. A subset never replaces PR/main CI.
+- Follow [Visual Preview CI](../docs/game-ui-mock-design.md#visual-preview-ci) for approval, candidate reuse and regeneration limits. Never hand-edit baselines to pass. Include before/after evidence.
 
 ## Investigate a failure
 

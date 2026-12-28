@@ -9,6 +9,7 @@ import { createRoomCommandResult } from '@game-judge/game-engine/platform/protoc
 import { REASON_NO_STATE } from '@game-judge/game-engine/platform/protocol/reasons';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
+import * as protocol from '@game-judge/game-engine/platform/realtime/protocol';
 import {
   createCommandFrame,
   createSyncFrame,
@@ -19,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../../../env';
 import type { CommandDispatch } from '../../commands/CommandPipeline';
-import type { DispatchRoomCommand, RoomInstanceIdentity } from '../../room/types';
+import type { DispatchRoomCommand } from '../../room/types';
 import { MAX_PENDING_COMMANDS_PER_SOCKET, RoomGateway, type RoomGatewayDeps } from '../RoomGateway';
 
 const TEMPLATE: GameTemplate = {
@@ -28,11 +29,12 @@ const TEMPLATE: GameTemplate = {
   roles: ['wolf', 'seer', 'villager', 'villager'],
 };
 
-const IDENTITY: RoomInstanceIdentity = {
+const IDENTITY = {
+  gameType: 'werewolf',
   roomCode: '1234',
   roomId: 'room-1234',
   creationId: 'creation-1',
-};
+} as const;
 
 function createState() {
   return werewolfEngine.createInitialState(
@@ -151,6 +153,10 @@ function trafficIndexes(traffic: Array<unknown>): string[] {
   });
 }
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('RoomGateway COMMAND', () => {
   it('answers a decided COMMAND_RESULT only to the sending socket', async () => {
     const sender = createSocketPair();
@@ -161,7 +167,9 @@ describe('RoomGateway COMMAND', () => {
 
     await gateway.handleMessage(
       sender.server,
-      JSON.stringify(createCommandFrame('cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2)),
+      JSON.stringify(
+        createCommandFrame('werewolf', 'cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2),
+      ),
     );
 
     await waitFor('COMMAND_RESULT', () => sender.messages.length === 1);
@@ -195,7 +203,9 @@ describe('RoomGateway COMMAND', () => {
 
     await gateway.handleMessage(
       socket.server,
-      JSON.stringify(createCommandFrame('cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2)),
+      JSON.stringify(
+        createCommandFrame('werewolf', 'cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2),
+      ),
     );
 
     await waitFor('COMMAND_RESULT', () => socket.messages.length === 1);
@@ -217,7 +227,9 @@ describe('RoomGateway COMMAND', () => {
 
     await gateway.handleMessage(
       socket.server,
-      JSON.stringify(createCommandFrame('cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2)),
+      JSON.stringify(
+        createCommandFrame('werewolf', 'cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2),
+      ),
     );
 
     await waitFor('COMMAND_RESULT', () => socket.messages.length === 1);
@@ -236,7 +248,9 @@ describe('RoomGateway COMMAND', () => {
 
     await gateway.handleMessage(
       socket.server,
-      JSON.stringify(createCommandFrame('cmd-1', '9999', { type: 'room.seat.take', seat: 2 }, 2)),
+      JSON.stringify(
+        createCommandFrame('werewolf', 'cmd-1', '9999', { type: 'room.seat.take', seat: 2 }, 2),
+      ),
     );
 
     await waitFor('close', () => socket.closes.length === 1);
@@ -257,14 +271,14 @@ describe('RoomGateway COMMAND', () => {
     await gateway.handleMessage(
       noType.server,
       JSON.stringify({
-        ...createCommandFrame('cmd-1', '1234', { type: 'x' }, 2),
+        ...createCommandFrame('werewolf', 'cmd-1', '1234', { type: 'x' }, 2),
         command: { seat: 2 },
       }),
     );
     await gateway.handleMessage(
       negativeSeat.server,
       JSON.stringify({
-        ...createCommandFrame('cmd-2', '1234', { type: 'room.seat.take' }, 2),
+        ...createCommandFrame('werewolf', 'cmd-2', '1234', { type: 'room.seat.take' }, 2),
         controlledSeat: -1,
       }),
     );
@@ -284,8 +298,12 @@ describe('RoomGateway COMMAND', () => {
       command: { type: 'werewolf.roles.assign' },
       controlledSeat: null,
     },
-    { ...createSyncFrame('future', 11), contract: -1 },
-    { ...createCommandFrame('future', '1234', { type: 'room.seat.leave' }, null), contract: -1 },
+    { ...createSyncFrame('werewolf', 'future', 11), contract: -1 },
+    { ...createSyncFrame('werewolf', 'retired', null), contract: 2 },
+    {
+      ...createCommandFrame('werewolf', 'future', '1234', { type: 'room.seat.leave' }, null),
+      contract: -1,
+    },
   ])('stops incompatible $type before room dispatch', async (frame) => {
     const socket = createSocketPair();
     const { gateway, calls } = createGateway([socket.server]);
@@ -297,6 +315,92 @@ describe('RoomGateway COMMAND', () => {
       reason: 'version_mismatch',
     });
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    createSyncFrame('werewolf', 'first', null),
+    createSyncFrame('werewolf', 'resume', 4),
+    createCommandFrame(
+      'werewolf',
+      'old',
+      '1234',
+      { type: 'room.seat.leave', gameType: 'avalon' },
+      null,
+    ),
+  ])('checks the stored game on every $type even on an established socket', async (frame) => {
+    const socket = createSocketPair();
+    const readSnapshot = vi.fn(() => createRoomSnapshot(createState(), 4));
+    const { gateway, calls } = createGateway([socket.server], { readSnapshot });
+    await gateway.accept(socket.server, 'user-a', 1000);
+    await gateway.handleMessage(
+      socket.server,
+      JSON.stringify(createSyncFrame('werewolf', 'initial', null)),
+    );
+    await waitFor('initial sync', () => socket.messages.length === 1);
+    const original = protocol.getRoomContract;
+    vi.spyOn(protocol, 'getRoomContract').mockImplementation((game) =>
+      game === 'werewolf' ? 99 : original(game),
+    );
+    await gateway.handleMessage(socket.server, JSON.stringify(frame));
+    await waitFor('version close', () => socket.closes.length === 1);
+    expect(socket.closes).toEqual([{ code: 1002, reason: 'version_mismatch' }]);
+    expect(readSnapshot).toHaveBeenCalledOnce();
+    expect(calls).toEqual([]);
+  });
+
+  it.each([1, 2])('requires a refresh for Forehead contract %i', async (contract) => {
+    const old = createSocketPair();
+    const { gateway, calls } = createGateway([old.server], {
+      readRoomIdentity: () => ({ ...IDENTITY, gameType: 'forehead' }),
+    });
+    await gateway.accept(old.server, 'user-a', 1000);
+    await gateway.handleMessage(
+      old.server,
+      JSON.stringify({ ...createSyncFrame('forehead', 'legacy', null), contract }),
+    );
+    await waitFor('version close', () => old.closes.length === 1);
+    expect(old.closes).toEqual([{ code: 1002, reason: 'version_mismatch' }]);
+    expect(old.messages).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('still syncs a Werewolf client on the default contract after the Forehead upgrade', async () => {
+    const compatible = createSocketPair();
+    const snapshot = createRoomSnapshot(createState(), 4);
+    const { gateway } = createGateway([compatible.server], { readSnapshot: () => snapshot });
+    await gateway.accept(compatible.server, 'user-a', 1000);
+    await gateway.handleMessage(
+      compatible.server,
+      JSON.stringify({ ...createSyncFrame('werewolf', 'existing', null), contract: 1 }),
+    );
+    await waitFor('compatible sync', () => compatible.messages.length === 1);
+    expect(
+      parseServerFrame(JSON.parse(compatible.messages[0]), WEREWOLF_STATE_CODEC),
+    ).toMatchObject({
+      type: 'SYNC_RESULT',
+      outcome: 'snapshot',
+      snapshot,
+    });
+    expect(compatible.closes).toEqual([]);
+  });
+
+  it('continues dispatching commands for a game unaffected by another game upgrade', async () => {
+    const original = protocol.getRoomContract;
+    vi.spyOn(protocol, 'getRoomContract').mockImplementation((game) =>
+      game === 'avalon' ? 99 : original(game),
+    );
+    const compatible = createSocketPair();
+    const { gateway, calls } = createGateway([compatible.server]);
+    await gateway.accept(compatible.server, 'user-a', 1000);
+    await gateway.handleMessage(
+      compatible.server,
+      JSON.stringify(
+        createCommandFrame('werewolf', 'ok', '1234', { type: 'room.seat.leave' }, null),
+      ),
+    );
+    await waitFor('compatible command', () => compatible.messages.length === 1);
+    expect(calls).toHaveLength(1);
+    expect(compatible.closes).toEqual([]);
   });
 
   it('closes 1002 for a malformed frame', async () => {
@@ -325,7 +429,13 @@ describe('RoomGateway COMMAND', () => {
       void gateway.handleMessage(
         socket.server,
         JSON.stringify(
-          createCommandFrame(`cmd-${i}`, '1234', { type: 'room.seat.take', seat: 2 }, 2),
+          createCommandFrame(
+            'werewolf',
+            `cmd-${i}`,
+            '1234',
+            { type: 'room.seat.take', seat: 2 },
+            2,
+          ),
         ),
       );
     }
@@ -333,6 +443,7 @@ describe('RoomGateway COMMAND', () => {
       socket.server,
       JSON.stringify(
         createCommandFrame(
+          'werewolf',
           `cmd-${MAX_PENDING_COMMANDS_PER_SOCKET + 1}`,
           '1234',
           { type: 'room.seat.take', seat: 2 },
@@ -359,7 +470,10 @@ describe('RoomGateway SYNC regression', () => {
     const { gateway } = createGateway([socket.server]);
     await gateway.accept(socket.server, 'user-a', 1000);
 
-    await gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-1', null)));
+    await gateway.handleMessage(
+      socket.server,
+      JSON.stringify(createSyncFrame('werewolf', 'sync-1', null)),
+    );
 
     await waitFor('close', () => socket.closes.length === 1);
     expect(socket.closes[0]).toEqual({
@@ -377,7 +491,9 @@ describe('RoomGateway SYNC regression', () => {
 
     await gateway.handleMessage(
       socket.server,
-      JSON.stringify(createCommandFrame('cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2)),
+      JSON.stringify(
+        createCommandFrame('werewolf', 'cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2),
+      ),
     );
 
     await waitFor('COMMAND_RESULT', () => socket.messages.length === 1);
@@ -395,8 +511,14 @@ describe('RoomGateway SYNC regression', () => {
     });
     await gateway.accept(socket.server, 'user-a', 1000);
 
-    await gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-1', null)));
-    await gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-2', 4)));
+    await gateway.handleMessage(
+      socket.server,
+      JSON.stringify(createSyncFrame('werewolf', 'sync-1', null)),
+    );
+    await gateway.handleMessage(
+      socket.server,
+      JSON.stringify(createSyncFrame('werewolf', 'sync-2', 4)),
+    );
 
     await waitFor('SYNC_RESULTs', () => socket.messages.length === 2);
     expect(parseServerFrame(JSON.parse(socket.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject({
@@ -462,10 +584,6 @@ it('counts shared payload bytes for every open recipient in one traffic record',
 });
 
 describe('RoomGateway delivery and failure reporting', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('reports invalid JSON once without including parser excerpts', async () => {
     const socket = createSocketPair();
     const { gateway } = createGateway([socket.server]);
@@ -496,7 +614,9 @@ describe('RoomGateway delivery and failure reporting', () => {
 
     const handled = gateway.handleMessage(
       sender.server,
-      JSON.stringify(createCommandFrame('cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2)),
+      JSON.stringify(
+        createCommandFrame('werewolf', 'cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2),
+      ),
     );
     await tick();
     sender.server.close(1001, 'going_away');
@@ -541,7 +661,10 @@ describe('RoomGateway delivery and failure reporting', () => {
       throw failure;
     });
 
-    await gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-1', 4)));
+    await gateway.handleMessage(
+      socket.server,
+      JSON.stringify(createSyncFrame('werewolf', 'sync-1', 4)),
+    );
     await waitFor('failed reply close', () => socket.closes.length === 1);
     expect(socket.closes).toEqual([{ code: 1011, reason: 'send_failed' }]);
     expect(infoLines(errors)).toContainEqual(
@@ -553,7 +676,7 @@ describe('RoomGateway delivery and failure reporting', () => {
         messageType: 'SYNC_RESULT',
       }),
     );
-    expect(readRoomIdentity).not.toHaveBeenCalled();
+    expect(readRoomIdentity).toHaveBeenCalledOnce();
     expect(capture).toHaveBeenCalledOnce();
     expect(capture.mock.calls[0]?.[0]).toBe(failure);
     expect(trafficIndexes(traffic)).toEqual(['websocket:SYNC']);
@@ -574,6 +697,7 @@ describe('RoomGateway delivery and failure reporting', () => {
       socket.server,
       JSON.stringify(
         createCommandFrame(
+          'werewolf',
           'cmd-1',
           '1234',
           { type: 'room.seat.take', profile: { displayName: 'private-name' } },
@@ -628,10 +752,6 @@ describe('RoomGateway delivery and failure reporting', () => {
 });
 
 describe('RoomGateway peer Close frame', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('echoes a sendable code and reason', async () => {
     const socket = createSocketPair();
     const { gateway } = createGateway([socket.server]);

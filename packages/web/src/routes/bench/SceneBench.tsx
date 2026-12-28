@@ -192,7 +192,6 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
     emptySeatAction: 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
-    onBotSeatLongPress: null,
   };
   return (
     <main className="bench-page bench-seat-board">

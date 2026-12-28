@@ -282,7 +282,11 @@ Inside `ci-tests.yml` only that job requests them. Other checks, including `e2e-
 
 `ci.yml` (CI · Main) handles pushes to `main` and manual dispatches. It remains the npm trusted publisher.
 `ci-pr.yml` (CI · PR) handles all pull requests targeting `main`, including forks whose source branch is named `main`.
-Both call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
+Main and PRs call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
+PR CI listens for open, synchronize, reopen and both draft transitions. [GitHub does not run `pull_request` workflows while a PR has merge conflicts](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request). Resolve conflicts first, then verify a new `CI · PR` run for the current PR head and Ready state. Require that run's `ci-gate` conclusion to be `success`; a missing run or an earlier green check is not evidence.
+
+When a draft conversion starts a run, it cancels the previous workflow for that PR, not just individual jobs. Other PRs, main and manual Single Spec and Visual runs are independent.
+Drafts keep static checks, workspace builds and non-browser tests with their job logs and unit artifacts. They skip automatic fork builds, functional and visual browser pipelines, their dedicated builds and reports. The required `ci-gate` fails explicitly. A `ready_for_review` run uses full CI even on the same SHA. [Manual visual comparisons](game-ui-mock-design.md#visual-preview-ci) never replace this gate.
 
 ```text
 quality + lint + links + actions-lock + test-root + test-web + test-api-worker + catalogues + (build-web → e2e) + (build-visual → e2e-visual)
@@ -416,8 +420,9 @@ origin format and calls its sibling Worker without `-web`. Deployment never
 rewrites hashed JavaScript or boot metadata. Add sample data to
 `scripts/seed-words.mjs` when adding a word game; the local setup contract checks every
 registered game for a nonempty general draw pool. No PR seed script runs in the
-deployment job. On a labeled push the read-only build runs inside PR CI and its
-artifact belongs to that CI attempt. Adding the label separately starts only the
+deployment job. On a labeled push (including a draft) or a labeled PR becoming ready,
+the read-only build runs inside PR CI and its artifact belongs to that CI attempt.
+A draft build cannot publish without a successful gate. Adding the label separately starts only the
 preview build, without rerunning CI. Either completion can resolve a ready pair;
 one receipt per CI attempt, build attempt and label event dispatches the build.
 The trusted publisher compares the packaged resolver with main before provisioning;

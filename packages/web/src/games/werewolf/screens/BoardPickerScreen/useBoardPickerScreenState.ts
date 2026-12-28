@@ -13,11 +13,11 @@ import {
 import { useState } from 'react';
 
 import {
+  BOARD_SECTIONS,
   FACTION_COLOR_MAP,
   type FactionColorKey,
   filterTemplates,
   getDistinctiveRoles,
-  groupTemplatesByCategory,
 } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 
 const FILTER_FACTIONS: readonly { readonly key: Faction; readonly label: string }[] = [
@@ -82,15 +82,13 @@ export function useBoardPickerScreenState() {
   const [expandedFactions, setExpandedFactions] = useState<ReadonlySet<string>>(new Set());
 
   // ── Data pipeline ──
-  const filtered = filterTemplates(PRESET_TEMPLATES, searchQuery);
-  const roleFiltered =
-    selectedRoleIds.size === 0
-      ? filtered
-      : filtered.filter((template) => {
-          const roleSet = new Set<RoleId>(template.roles);
-          return [...selectedRoleIds].every((roleId) => roleSet.has(roleId));
-        });
-  const allSections = groupTemplatesByCategory(roleFiltered);
+  const selectedRoles = [...selectedRoleIds];
+  const allSections = BOARD_SECTIONS.map((section) => ({
+    ...section,
+    data: filterTemplates(section.data, searchQuery).filter((template) =>
+      selectedRoles.every((roleId) => template.roles.includes(roleId)),
+    ),
+  })).filter((section) => section.data.length > 0);
   const categoryCounts = new Map<TemplateCategory, number>(
     allSections.map((section) => [section.category, section.data.length]),
   );

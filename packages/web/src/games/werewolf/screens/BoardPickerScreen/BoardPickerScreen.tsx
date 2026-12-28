@@ -1,7 +1,7 @@
 /**
  * BoardPickerScreen — full-screen board picker page (first step of room creation)
  *
- * Preset template cards by category (Classic / Advanced / Special / Third-party), each with
+ * Preset template cards by category (经典 / 进阶 / 特色 / 多方), each with
  * name + faction stats + key differentiating role chips. The search bar filters by name and
  * role name; the role filter keeps boards holding every chosen role. The bottom "Custom"
  * entry skips presets and goes directly to the role config.

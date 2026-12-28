@@ -2,20 +2,22 @@
   container: board-roles / inline-size;
   inline-size: 100%;
   min-inline-size: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--space-small);
 }
 
 .board-info-chips {
   min-width: 0;
   display: flex;
-  flex: 1;
+  padding-inline-start: var(--space-small);
+  border-inline-start: var(--border-width) solid var(--paper-divider);
   flex-wrap: wrap;
   gap: var(--space-tight);
 }
 
 .board-info-footer {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -24,21 +26,28 @@
 }
 
 .board-info-category {
-  display: flex;
-  --board-ink: var(--faction-text, var(--color-text));
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: subgrid;
+  padding-block: var(--space-tight);
   align-items: center;
-  gap: calc(var(--space-tight) + var(--space-micro));
 }
 
-[data-faction='wolf'].board-info-category {
+.board-info-category,
+.board-info-chips .faction-brush {
+  --board-ink: var(--faction-text, var(--color-text));
+}
+
+.board-info-content [data-faction='wolf'] {
   --board-ink: var(--color-seal);
 }
 
-[data-faction='god'].board-info-category {
+.board-info-content [data-faction='god'] {
   --board-ink: var(--color-team-b-ink);
 }
 
-[data-faction='villager'].board-info-category {
+.board-info-content [data-faction='villager'] {
   --board-ink: var(--color-hand-resource-ink);
 }
 
@@ -54,21 +63,25 @@
 /* Put the group above its roles when both labels no longer fit side by side. */
 @container board-roles (inline-size < 15rem) {
   .board-info-category {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board-info-chips {
+    padding-inline-start: 0;
+    border-inline-start: none;
   }
 }
 
 .board-info-category-label {
   position: relative;
-  flex: none;
+  justify-self: center;
   inline-size: fit-content;
-  max-inline-size: 30%;
+  max-inline-size: 100%;
   color: var(--board-ink);
   overflow-wrap: anywhere;
   text-align: center;
   font-family: var(--font-family-song);
-  font-size: var(--font-body);
+  font-size: calc((var(--font-secondary) + var(--font-body)) / 2);
   line-height: var(--line-body);
   font-weight: var(--weight-bold);
   min-inline-size: calc(var(--size-button-sm) + var(--space-micro));
@@ -89,7 +102,7 @@
 
 @container board-roles (inline-size < 15rem) {
   .board-info-category-label {
-    max-inline-size: 100%;
+    justify-self: start;
     margin-block: var(--space-tight);
   }
 }

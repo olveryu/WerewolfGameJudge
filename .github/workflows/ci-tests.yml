@@ -188,9 +188,10 @@ jobs:
           path: unit-results/api/
           if-no-files-found: error
 
-  # Build the web bundle ONCE and share via artifact, instead of each e2e
-  # shard building it independently.
+  # Only the functional browser shards need this localhost bundle. The
+  # ordinary workspace build still runs in ci-static on drafts.
   build-web:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     outputs:
       artifact: ${{ steps.dist.outputs.name }}
@@ -221,12 +222,14 @@ jobs:
   # with the committed baselines. Render once in the pinned image with cross-origin assets;
   # compare the complete candidate artifact with Playwright's PNG matcher.
   e2e-visual:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     uses: ./.github/workflows/e2e-visual.yml
 
   # The job body lives in e2e-run.yml (reusable workflow) — the same single
   # implementation e2e-single-spec.yml calls. This job contributes only the
   # gate, the shard matrix, and its parameters.
   e2e:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     needs: build-web
     strategy:
       fail-fast: false
@@ -328,7 +331,8 @@ jobs:
     # there is no PR, so the digest goes to the step summary only. Fork PRs
     # also use summary-only mode because their token is read-only. Runs even
     # when a dependency blocked test execution; never post a superseded run.
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+    # An intentional draft skip is not an E2E failure. Unit jobs keep their own results.
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.ref == 'refs/heads/main') }}
     # Waits for the unit-test jobs as well as e2e: their result artifacts
     # must exist before the downloads below run, or unit failures would be
     # recorded only when the test jobs happened to finish first.

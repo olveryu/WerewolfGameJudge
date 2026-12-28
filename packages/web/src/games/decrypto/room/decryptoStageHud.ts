@@ -1,6 +1,5 @@
 /**
- * The stage HUD's model: the round chip (the teams' counts draw in the context slot,
- * `DecryptoHudTeams`) and the roster sheet with one section per team. The room screen and the UI
+ * The stage HUD's model: the round chip and the roster sheet with one section per team. The room screen and the UI
  * gallery's stage-HUD page both read it.
  */
 import {
@@ -33,7 +32,7 @@ export function buildDecryptoStageHud(
     chips: [
       {
         key: 'round',
-        label: `${game.round}/${DECRYPTO_MAX_ROUNDS} 轮`,
+        label: `第 ${game.round} 轮 / ${DECRYPTO_MAX_ROUNDS}`,
         compact: {
           label: `${game.round}/${DECRYPTO_MAX_ROUNDS}`,
           spoken: `第 ${game.round} 轮，共 ${DECRYPTO_MAX_ROUNDS} 轮`,
@@ -66,7 +65,6 @@ export function buildDecryptoStageHud(
         ],
       },
       pendingLabel: '参与中',
-      isUrgent: false,
     },
   };
 }

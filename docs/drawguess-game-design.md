@@ -521,7 +521,7 @@ GET /api/games/drawguess/rooms/:roomCode/media/:entryId
 - 游戏工作区最大宽度 430px 水平居中（与接龙版一致）；画布在可用宽高内取等比 4:3，不裁切、不拉伸。
 - 手机竖屏单列：题目条/提示条 → 总分行 → 画布 → 聊天流/工具栏 → 钉底的猜词输入行，无需整页滚动即可作画或猜词。
 - 聊天流区域占剩余高度、内部滚动；键盘弹起时使用共享任务框（`RoomTaskFrame` + `RoomTaskViewport`）避让：聊天流先收缩、画布不被顶出、输入行始终可见。
-- 320px 宽度下工具栏图标保持单行且至少 44px 点击区域。
+- 360px 宽度下工具栏图标保持单行且至少 44px 点击区域。
 
 ### 9.8 无障碍、动效与防误触
 
@@ -555,7 +555,7 @@ UI 组件只接收已按当前用户可见性裁剪的 view model。组件不得
 ### 现有各游戏的实际做法
 
 - **瞎掰王 / 画画接龙**：`fillEmptySeatsWithBots` 开关（房主在大厅点"补机器人"）。空座变成隐式机器人席位，显示名 `机器人X号`。判定函数 `isFibImplicitBotSeat` / `isPictionaryImplicitBotSeat`：开了补机器人开关、座位在人数范围内、没有真人坐、没被踢过。
-- **接管（takeover）**：机器人席位的所有游戏操作由真人通过 `CommandContext.controlledSeat` 代发。接龙版只允许**房主**接管（`actor.value !== state.hostUserId` 则拒绝）；瞎掰王客户端是长按机器人头像接管。engine 侧校验接管的必须是隐式机器人席位，否则 `REASON_CONTROLLED_SEAT_NOT_BOT` 拒绝。
+- **接管（takeover）**：机器人席位的所有游戏操作由真人通过 `CommandContext.controlledSeat` 代发。接龙版只允许**房主**接管（`actor.value !== state.hostUserId` 则拒绝）；各游戏共用房间菜单接管。engine 侧校验接管的必须是隐式机器人席位，否则 `REASON_CONTROLLED_SEAT_NOT_BOT` 拒绝。
 - **踢出/清理**：房主可踢掉单个机器人席位（`botSeat.excluded`），清空座位自动关闭补机器人。
 - **狼人杀**：`fillWithBots` 是纯调试功能，生产玩法无机器人。
 
@@ -731,7 +731,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 4. 画手段线重连：笔画完整恢复，deadline 不重置。
 5. 房主补机器人：机器人席位显示"机器人X号"；轮到机器人画手时等待房主接管代画，不自动跳过。
 6. 房主接管机器人席位代画，笔画正常广播。
-7. 320px mobile 与 desktop 的配置、画布、聊天流、结算截图无重叠或裁切。
+7. 360×800 mobile 与 desktop 的配置、画布、聊天流、结算截图无重叠或裁切。
 
 ## 15. 实施顺序
 
@@ -789,7 +789,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 - DO、SQLite、WebSocket 中不存在图片字节（笔画 JSON 除外，见 §1 设计例外）。
 - 任何客户端都不能通过公开 command 注入 R2 object key、作者座位或答案。
 - 20 人边界在 engine、Worker、客户端与 E2E 均有对应证据。
-- Web、iOS、Android 和 320px Web viewport 均可完成核心流程。
+- Web、iOS、Android 和 360×800 Web viewport 均可完成核心流程。
 - CI 的 `ci-gate` 与目标 E2E 全部通过。
 
 ## 17. 非目标

@@ -46,7 +46,12 @@ describe('Forehead lobby', () => {
 
   it('starts for the host only, with every seat taken and in the room the command meant', () => {
     const table = createTable({ humans: 3 });
-    const begin = { type: 'forehead.game.begin', gameSequence: 0, expectedPhase: 'lobby' } as const;
+    const begin = {
+      type: 'forehead.game.begin',
+      gameSequence: 0,
+      expectedPhase: 'lobby',
+      expectedThemes: table.state.config.themes,
+    } as const;
     table.session.expectReject(begin, FOREHEAD_REASONS.full);
     table.fillBots();
     table.session.expectReject(begin, REASON_NOT_HOST, 'u1');
@@ -180,7 +185,12 @@ describe('Forehead restart', () => {
     table.session.expectReject({ ...restart, expectedPhase: 'playing' }, FOREHEAD_REASONS.phase);
     // A finished game takes no new deal either: it goes back to preparation first.
     table.session.expectReject(
-      { type: 'forehead.game.begin', gameSequence: 1, expectedPhase: 'lobby' },
+      {
+        type: 'forehead.game.begin',
+        gameSequence: 1,
+        expectedPhase: 'lobby',
+        expectedThemes: table.state.config.themes,
+      },
       FOREHEAD_REASONS.phase,
     );
     table.restart();
@@ -466,6 +476,25 @@ describe('Forehead turn ownership and races', () => {
     beforeAsk.skip();
     beforeAsk.session.expectReject(ask, FOREHEAD_REASONS.turn, 'u1');
     expect(beforeAsk.penalties).toEqual([0, 0, 0, 0]);
+  });
+
+  it('honors a pending skip after the question arrives first, keeping its penalty', () => {
+    const table = startTableAt(1);
+    const turn = table.scope();
+    const pendingSkip = { type: 'forehead.turn.skip', ...turn } as const;
+    table.ask(true);
+    expect(table.scope()).toEqual(turn);
+
+    table.send(pendingSkip);
+
+    expect(table.penalties).toEqual([0, 1, 0, 0]);
+    expect(table.scope()).toEqual({ ...turn, turnSequence: turn.turnSequence + 1, seat: 2 });
+    expect(table.match.step).toBe('ask');
+    table.session.expectReject(
+      { type: 'forehead.turn.pass', ...turn },
+      FOREHEAD_REASONS.turn,
+      'u1',
+    );
   });
 
   it('resolves guess against skip and against removal by arrival', () => {

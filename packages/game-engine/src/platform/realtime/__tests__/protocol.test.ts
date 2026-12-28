@@ -15,12 +15,17 @@ import {
   createSyncCurrentFrame,
   createSyncFrame,
   createSyncSnapshotFrame,
+  getRoomContract,
   INBOX_HINT_FRAME,
   parseClientFrame,
   parseServerFrame,
   RealtimeProtocolError,
-  ROOM_CONTRACT_VERSION,
 } from '../protocol';
+
+vi.mock('../roomContract', () => ({
+  DEFAULT_ROOM_CONTRACT: 11,
+  GAME_CONTRACT_OVERRIDES: { avalon: 12 },
+}));
 
 const TEMPLATE: GameTemplate = {
   name: 'Realtime protocol',
@@ -62,17 +67,39 @@ function roundTrip(value: unknown): unknown {
 }
 
 describe('realtime protocol v3 — client frames', () => {
+  it.each([
+    ['werewolf', 11],
+    ['avalon', 12],
+  ] as const)('uses the local %s contract on every send', (gameType, contract) => {
+    for (const frame of [
+      createSyncFrame(gameType, 'first', null),
+      createSyncFrame(gameType, 'resume', 5),
+      createCommandFrame(gameType, 'take', '1234', { type: 'room.seat.take' }, null),
+    ]) {
+      expect(parseClientFrame(roundTrip(frame))).toMatchObject({ contract });
+      expect(frame).not.toHaveProperty('gameType');
+      expect(() => parseClientFrame({ ...frame, contract: 2 })).toThrow(RealtimeProtocolError);
+    }
+  });
+
   it('creates and parses SYNC with and without a known revision', () => {
-    const fresh = createSyncFrame('req-1', null);
-    const resumed = createSyncFrame('req-2', 7);
+    const fresh = createSyncFrame('werewolf', 'req-1', null);
+    const resumed = createSyncFrame('werewolf', 'req-2', 7);
 
     expect(parseClientFrame(roundTrip(fresh))).toEqual(fresh);
     expect(parseClientFrame(roundTrip(resumed))).toEqual(resumed);
   });
 
   it('creates and parses COMMAND with a seat and without one', () => {
-    const seated = createCommandFrame('cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2);
+    const seated = createCommandFrame(
+      'werewolf',
+      'cmd-1',
+      '1234',
+      { type: 'room.seat.take', seat: 2 },
+      2,
+    );
     const unseated = createCommandFrame(
+      'werewolf',
       'cmd-2',
       '1234',
       { type: 'room.chat.send', text: 'hi' },
@@ -149,25 +176,25 @@ describe('realtime protocol v3 — client frames', () => {
     ],
   ])('rejects malformed client frame %j', (frame, message) => {
     const current =
-      typeof frame === 'string' ? frame : { ...frame, contract: ROOM_CONTRACT_VERSION };
+      typeof frame === 'string' ? frame : { ...frame, contract: getRoomContract('werewolf') };
     expect(() => parseClientFrame(current)).toThrow(RealtimeProtocolError);
     expect(() => parseClientFrame(current)).toThrow(`ClientFrame is malformed:\n✖ ${message}`);
   });
 
   it('rejects constructing COMMAND with an invalid room code or seat', () => {
-    expect(() => createCommandFrame('c', '0123', {}, null)).toThrow(
+    expect(() => createCommandFrame('werewolf', 'c', '0123', {}, null)).toThrow(
       'CommandFrame is malformed:\n✖ Invalid string: must match pattern /^[1-9][0-9]{3}$/\n  → at roomCode',
     );
-    expect(() => createCommandFrame('c', '1234', {}, 1.5)).toThrow(
+    expect(() => createCommandFrame('werewolf', 'c', '1234', {}, 1.5)).toThrow(
       'CommandFrame is malformed:\n✖ Invalid input: expected int, received number\n  → at controlledSeat',
     );
   });
 
   it('rejects constructing SYNC with an invalid known revision', () => {
-    expect(() => createSyncFrame('req', -1)).toThrow(
+    expect(() => createSyncFrame('werewolf', 'req', -1)).toThrow(
       'SyncFrame is malformed:\n✖ Too small: expected number to be >0\n  → at knownRevision',
     );
-    expect(() => createSyncFrame('', null)).toThrow(
+    expect(() => createSyncFrame('werewolf', '', null)).toThrow(
       'SyncFrame is malformed:\n✖ Too small: expected string to have >=1 characters\n  → at requestId',
     );
   });

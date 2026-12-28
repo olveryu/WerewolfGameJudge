@@ -441,7 +441,8 @@ export const TESTIDS = {
 
   // RoomProgressIndicator
   roomProgressIndicator: 'room-progress-indicator',
-  controlledSeatBanner: 'controlled-seat-banner',
+  roomBotEntry: 'room-bot-entry',
+  roomBotPicker: 'room-bot-picker',
   controlledSeatReleaseButton: 'controlled-seat-release-button',
   // Stage content (docs/room-stage-layout-design.md)
   roomStageHud: 'room-stage-hud',
@@ -456,7 +457,7 @@ export const TESTIDS = {
   roomStageRosterChip: 'room-stage-roster-chip',
   roomStageRosterSheet: 'room-stage-roster-sheet',
   roomStageRosterRow: (seat: number) => `room-stage-roster-row-${seat}`,
-  roomStageTakeOverButton: (seat: number) => `room-stage-take-over-${seat}`,
+  roomBotSelect: (seat: number) => `room-bot-select-${seat}`,
   roomStageProfileButton: (seat: number) => `room-stage-profile-${seat}`,
   fibIdentityModal: 'fib-identity-modal',
   fibIdentityRole: 'fib-identity-role',

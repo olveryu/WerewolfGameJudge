@@ -1,9 +1,7 @@
-/** RoomStageHud: chips, countdown, controlled-seat chip, and the roster sheet with bot takeover. */
+/** RoomStageHud: chips, countdown, and the progress roster. */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
-import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
 import type {
   RoomStageHudModel,
   RoomStageRosterModel,
@@ -36,7 +34,6 @@ const ROSTER: RoomStageRosterModel = {
   title: '作答进度',
   sections: PROGRESS_SECTIONS,
   pendingLabel: '作答中',
-  isUrgent: false,
 };
 
 const SEATS = seatSource([
@@ -50,15 +47,11 @@ const SEATS = seatSource([
 function renderHud({
   hud = {},
   seats = SEATS,
-  canTakeOverBots = { isAllowed: false, reason: null },
-  controlledSeat = null,
   action,
   onOpenProfile,
 }: {
   readonly hud?: Partial<RoomStageHudModel>;
   readonly seats?: typeof SEATS;
-  readonly canTakeOverBots?: RoomCapability<readonly [seat: number]>;
-  readonly controlledSeat?: RoomControlledSeatModel | null;
   readonly action?: RoomStageHudEntry;
   readonly onOpenProfile?: (seat: number) => void;
 } = {}) {
@@ -67,8 +60,6 @@ function renderHud({
       gameType="spotmatch"
       hud={{ chips: [], roster: ROSTER, timer: null, secondaryChips: [], ...hud }}
       seats={seats}
-      canTakeOverBots={canTakeOverBots}
-      controlledSeat={controlledSeat}
       action={action}
       onOpenProfile={onOpenProfile}
     />,
@@ -103,7 +94,6 @@ describe('RoomStageHud', () => {
         chips: [{ key: 'remaining', label: '剩余 7 张', detail: null, tone: 'accent' }],
         secondaryChips: [{ key: 'score', label: '我 0 分', detail: null, tone: 'neutral' }],
       },
-      controlledSeat: { seat: 1, displayName: '玩家2', onRelease: vi.fn() },
     });
     expect(screen.getByTestId(TESTIDS.roomStageRosterChip).parentElement).toHaveClass(
       'room-stage-hud-trail',
@@ -111,19 +101,18 @@ describe('RoomStageHud', () => {
     expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent('我 0 分');
   });
 
-  it('ends the primary row with the controlled seat, the roster and the countdown', () => {
+  it('ends the primary row with the roster and the countdown', () => {
     renderHud({
       hud: {
         rosterPlacement: 'primary',
         chips: [{ key: 'round', label: '1/8 轮', detail: null, tone: 'accent' }],
         timer: { label: '作答', remainingSeconds: 76, totalSeconds: 90 },
       },
-      controlledSeat: { seat: 1, displayName: '玩家2', onRelease: vi.fn() },
     });
     const trail = document.querySelector('.room-stage-hud-trail');
     expect(trail?.parentElement).toHaveClass('room-stage-hud-row');
     expect(Array.from(trail?.children ?? [], (child) => child.getAttribute('data-testid'))).toEqual(
-      [TESTIDS.controlledSeatBanner, TESTIDS.roomStageRosterChip, TESTIDS.roomStageTimer],
+      [TESTIDS.roomStageRosterChip, TESTIDS.roomStageTimer],
     );
     expect(screen.getByTestId(TESTIDS.roomStageHud)).not.toHaveAttribute('data-expanded');
   });
@@ -136,15 +125,6 @@ describe('RoomStageHud', () => {
     expect(chip).toHaveAccessibleName('名单 4 人');
     expect(chip).toHaveTextContent(/^4$/);
     expect(chip.querySelector('.room-stage-entry-icon')).not.toBeNull();
-  });
-
-  it('keeps the urgent mark outside the part the primary row drops first', () => {
-    renderHud({ hud: { rosterPlacement: 'primary', roster: { ...ROSTER, isUrgent: true } } });
-    const chip = screen.getByTestId(TESTIDS.roomStageRosterChip);
-    const alert = chip.querySelector('.room-stage-roster-alert');
-    expect(alert).toHaveTextContent('!');
-    expect(alert?.closest('.room-stage-entry-tail')).toBeNull();
-    expect(chip).toHaveAccessibleName('已完成 1/3，有机器人等待接管');
   });
 
   it('gives a chip with a compact form both forms hidden from assistive technology', () => {
@@ -182,17 +162,16 @@ describe('RoomStageHud', () => {
     expect(hud).toHaveTextContent(/^1\/12 轮P _ _3 字已完成 1\/3$/);
   });
 
-  it('keeps the countdown before the takeover chip and the secondary chips, which wrap first', () => {
+  it('keeps the countdown before the secondary chips, which wrap first', () => {
     renderHud({
       hud: {
         chips: [{ key: 'round', label: '1/12 轮', detail: null, tone: 'neutral' }],
         timer: { label: '作画', remainingSeconds: 76, totalSeconds: 90 },
         secondaryChips: [{ key: 'score', label: '我 0 分', detail: null, tone: 'neutral' }],
       },
-      controlledSeat: { seat: 1, displayName: '玩家2', onRelease: vi.fn() },
     });
     expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent(
-      /^1\/12 轮1:16已完成 1\/3代 2 号退出我 0 分$/,
+      /^1\/12 轮1:16已完成 1\/3我 0 分$/,
     );
   });
 
@@ -329,8 +308,6 @@ describe('RoomStageHud', () => {
           secondaryChips: [],
         }}
         seats={SEATS}
-        canTakeOverBots={{ isAllowed: false, reason: null }}
-        controlledSeat={null}
       />,
     );
     expect(screen.getByTestId(TESTIDS.roomStageTimer)).toHaveAttribute('data-urgent');
@@ -463,8 +440,6 @@ describe('RoomStageHud', () => {
           secondaryChips: [],
         }}
         seats={seats}
-        canTakeOverBots={{ isAllowed: false, reason: null }}
-        controlledSeat={null}
       />
     );
     const view = render(hud(4, SEATS));
@@ -493,8 +468,6 @@ describe('RoomStageHud', () => {
         gameType="drawguess"
         hud={{ chips: [], roster, timer: null, secondaryChips: [] }}
         seats={SEATS}
-        canTakeOverBots={{ isAllowed: false, reason: null }}
-        controlledSeat={null}
       />
     );
     const view = render(hud(ROSTER));
@@ -511,45 +484,8 @@ describe('RoomStageHud', () => {
     vi.restoreAllMocks();
   });
 
-  it('lets the host take over an unfinished bot from the roster and closes the sheet', async () => {
+  it('sections the roster by team with team marks, without takeover controls', async () => {
     const user = userEvent.setup();
-    const execute = vi.fn();
-    renderHud({ canTakeOverBots: { isAllowed: true, execute } });
-    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
-
-    const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
-    expect(within(sheet).queryByTestId(TESTIDS.roomStageTakeOverButton(2))).not.toBeInTheDocument();
-    await user.click(within(sheet).getByTestId(TESTIDS.roomStageTakeOverButton(1)));
-
-    expect(execute).toHaveBeenCalledWith(1);
-    await waitFor(() =>
-      expect(screen.queryByTestId(TESTIDS.roomStageRosterSheet)).not.toBeInTheDocument(),
-    );
-  });
-
-  it('offers no takeover while a seat is already controlled and tags the controlled seat', async () => {
-    const user = userEvent.setup();
-    const onRelease = vi.fn();
-    renderHud({
-      canTakeOverBots: { isAllowed: true, execute: vi.fn() },
-      controlledSeat: { seat: 1, displayName: '玩家2', onRelease },
-    });
-
-    const chip = screen.getByTestId(TESTIDS.controlledSeatBanner);
-    expect(chip).toHaveAccessibleName('正在操控 2 号位（玩家2）');
-    expect(chip).toHaveTextContent('代 2 号');
-    await user.click(screen.getByTestId(TESTIDS.controlledSeatReleaseButton));
-    expect(onRelease).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
-    const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
-    expect(within(sheet).getByTestId(TESTIDS.roomStageRosterRow(1))).toHaveTextContent('你在代');
-    expect(within(sheet).queryByRole('button', { name: /^接管/ })).not.toBeInTheDocument();
-  });
-
-  it('sections the roster by team with team marks, takeover still decided per seat', async () => {
-    const user = userEvent.setup();
-    const execute = vi.fn();
     renderHud({
       hud: {
         roster: {
@@ -563,7 +499,6 @@ describe('RoomStageHud', () => {
           },
         },
       },
-      canTakeOverBots: { isAllowed: true, execute },
     });
     await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
 
@@ -572,17 +507,7 @@ describe('RoomStageHud', () => {
     const purple = within(sheet).getByRole('heading', { name: '紫队 · 2' });
     expect(blue.querySelector('.room-stage-roster-swatch')).toHaveAttribute('data-tone', 'teamA');
     expect(purple.querySelector('.room-stage-roster-swatch')).toHaveAttribute('data-tone', 'teamB');
-    // Seat 2 is a bot that has submitted; seat 1 is a bot still due.
-    expect(within(sheet).queryByTestId(TESTIDS.roomStageTakeOverButton(2))).not.toBeInTheDocument();
-    await user.click(within(sheet).getByTestId(TESTIDS.roomStageTakeOverButton(1)));
-    expect(execute).toHaveBeenCalledWith(1);
-  });
-
-  it('marks the roster chip when a bot must be taken over soon', () => {
-    renderHud({ hud: { roster: { ...ROSTER, isUrgent: true } } });
-    const chip = screen.getByTestId(TESTIDS.roomStageRosterChip);
-    expect(chip).toHaveAttribute('data-urgent');
-    expect(chip).toHaveAccessibleName('已完成 1/3，有机器人等待接管');
+    expect(within(sheet).queryByRole('button', { name: /接管/ })).not.toBeInTheDocument();
   });
 });
 
@@ -642,7 +567,7 @@ describe('RoomStageHud primary row fit', () => {
   it('wraps at the last level and logs it once per bar', async () => {
     fits.row = 6;
     const { rerender } = renderHud({ hud: primary('1/8 轮') });
-    expect(row()).toHaveAttribute('data-fit', '5');
+    expect(row()).toHaveAttribute('data-fit', '4');
     expect(info).toHaveBeenCalledOnce();
     expect(info).toHaveBeenCalledWith('row wrapped', {
       gameType: 'spotmatch',
@@ -655,12 +580,10 @@ describe('RoomStageHud primary row fit', () => {
         gameType="spotmatch"
         hud={{ ...primary('2/8 轮'), roster: ROSTER, timer: null, secondaryChips: [] }}
         seats={SEATS}
-        canTakeOverBots={{ isAllowed: false, reason: null }}
-        controlledSeat={null}
       />,
     );
     await nextFrame();
-    expect(row()).toHaveAttribute('data-fit', '5');
+    expect(row()).toHaveAttribute('data-fit', '4');
     expect(info).toHaveBeenCalledOnce();
   });
 
@@ -675,8 +598,6 @@ describe('RoomStageHud primary row fit', () => {
         gameType="spotmatch"
         hud={{ ...primary('2/8 轮'), roster: ROSTER, timer: null, secondaryChips: [] }}
         seats={SEATS}
-        canTakeOverBots={{ isAllowed: false, reason: null }}
-        controlledSeat={null}
       />,
     );
     await waitFor(() => expect(row()).toHaveAttribute('data-fit', '1'));

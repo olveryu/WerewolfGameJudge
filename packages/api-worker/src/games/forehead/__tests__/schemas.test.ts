@@ -69,7 +69,7 @@ describe('Forehead public command schema', () => {
     { type: 'room.seat.leave' },
     { type: 'room.seat.fillBots' },
     { type: 'forehead.config.update', ...lobby, config: DEFAULT_FOREHEAD_CONFIG },
-    { type: 'forehead.game.begin', ...lobby },
+    { type: 'forehead.game.begin', ...lobby, expectedThemes: ['animals'] },
     { type: 'forehead.turn.ask', ...turn, asked: true },
     { type: 'forehead.turn.ask', ...turn, asked: false },
     { type: 'forehead.turn.guess', ...turn, cardId: 'A28' },
@@ -120,7 +120,7 @@ describe('Forehead public command schema', () => {
     for (const command of [
       { type: 'forehead.player.surrender', ...running, seat: 2 },
       // The game deals from the room's packs; the lobby changes them with a config update.
-      { type: 'forehead.game.begin', ...lobby, themes: ['animals'] },
+      { type: 'forehead.game.begin', ...lobby, themes: ['animals'], expectedThemes: ['animals'] },
       // Once a game has ended, a seat is cleared in the lobby with the room's kick.
       {
         type: 'forehead.player.remove',
@@ -129,6 +129,19 @@ describe('Forehead public command schema', () => {
         seat: 2,
         expectedUserId: null,
       },
+    ]) {
+      expect(foreheadPublicCommandSchema.safeParse(command).success).toBe(false);
+    }
+  });
+
+  it('requires a valid expected pack choice when starting a game', () => {
+    const begin = { type: 'forehead.game.begin', ...lobby };
+    for (const command of [
+      begin,
+      { ...begin, expectedThemes: [] },
+      { ...begin, expectedThemes: ['animals', 'animals'] },
+      { ...begin, expectedThemes: ['jobs', 'animals'] },
+      { ...begin, expectedThemes: ['unknown'] },
     ]) {
       expect(foreheadPublicCommandSchema.safeParse(command).success).toBe(false);
     }
@@ -174,7 +187,12 @@ describe('Forehead public command schema', () => {
       { type: 'forehead.turn.ask', ...turn, asked: 1 },
       { type: 'forehead.turn.guess', ...turn, cardId: '' },
       { type: 'forehead.turn.guess', ...turn, cardId: 'A28', isCorrect: true },
-      { type: 'forehead.game.begin', gameSequence: 1, expectedPhase: 'ended' },
+      {
+        type: 'forehead.game.begin',
+        gameSequence: 1,
+        expectedPhase: 'ended',
+        expectedThemes: ['animals'],
+      },
       { type: 'forehead.game.ended' },
       { type: 'forehead.nope' },
     ]) {

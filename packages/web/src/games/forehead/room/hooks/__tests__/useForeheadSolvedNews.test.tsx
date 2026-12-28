@@ -359,6 +359,24 @@ describe('useForeheadSolvedNews', () => {
     expect(device.seat()).toBeNull();
   });
 
+  it('announces a solve already present in the first snapshot received from the next game', () => {
+    const playing = humanTable(1);
+    const device = watch(playing);
+    device.show(solve(playing));
+    device.close();
+    expect(device.seat()).toBeNull();
+
+    const ended = tieForeheadTestGame(playing);
+    const next = startForeheadTestGame(ended, 1);
+    const firstSnapshot = solve(next);
+    device.show(firstSnapshot);
+    expect(device.seat()).toBe(1);
+    device.close();
+    device.show(firstSnapshot);
+    expect(device.seat()).toBeNull();
+    expect(watch(firstSnapshot).seat()).toBeNull();
+  });
+
   it('announces the same seat again in the next game', () => {
     const ended = tieForeheadTestGame(humanTable());
     const device = watch(ended);

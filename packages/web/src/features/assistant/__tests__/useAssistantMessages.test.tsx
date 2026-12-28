@@ -174,6 +174,7 @@ describe('useAssistantMessages', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: '小助手' }));
     const log = within(await screen.findByRole('log', { name: '聊天记录' }));
+    expect(log.queryByText('等待入座')).toBeNull();
     fireEvent.click(log.getByRole('button', { name: '怎样组队' }));
     expect(sentBody().ask).toEqual({ kind: 'chat', text: '怎样组队' });
     expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
@@ -191,8 +192,7 @@ describe('useAssistantMessages', () => {
     expect(log.queryByRole('button', { name: '怎样组队' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '清空对话' }));
     act(confirmClearHistory);
-    expect(log.getByText('等待入座')).toBeInTheDocument();
-    expect(log.queryByText(/玩家视角|公开视角|这一轮，想问什么/)).toBeNull();
+    expect(log.queryByText(/等待入座|玩家视角|公开视角|这一轮，想问什么/)).toBeNull();
     expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
     expect(log.getByRole('button', { name: '怎样投票' })).toBeDisabled();
   });

@@ -69,12 +69,12 @@ Require findings with location, reachable failure, impact and evidence, plus unt
 
 ## Decisions and phase retrospective
 
-Record durable architectural decisions in the project's existing decision log or inline in the ledger: ID, context, options including retention, decision, trade-offs, evidence and reopening trigger. Supersede rather than erase. Do not create an ADR for every bug.
+Check [existing decisions and primitives](../../../docs/README.md#adr) before assessment. Record durable architectural decisions using the [ADR lifecycle](../../../docs/adr/template.md); link their IDs from the ledger. Supersede rather than erase. Do not create an ADR for every bug.
 
 At each scheduled checkpoint, compare the combined changes with the phase baseline. Recheck earlier invariants and acceptance targets, look for duplicate abstractions, contradictory decisions and shifted costs, and reconcile every carried ID. Publish the main-chat verdict, evidence and next actions, then record the checkpoint before advancing. Reopen blockers; do not count this as another direction.
 
 ## Persistence
 
-The ledger is the record of project decisions; memory, chat summaries and task tables are aids only. Enter new findings and deferrals when discovered. At every stage change record evidence, pending actions and holds. Reconcile incoming IDs at close. Keep personal details, credentials, session-specific authorizations and project-specific counters out of this reusable skill.
+The ledger tracks audit progress; Git holds durable decisions. Memory, chat summaries and task tables are aids only. Enter new findings and deferrals when discovered. At every stage change record evidence, pending actions and holds. Reconcile incoming IDs at close. Keep personal details, credentials, session-specific authorizations and project-specific counters out of this reusable skill.
 
 Example: “All tests pass; move on” is insufficient. “The transaction boundary is excellent because state and receipt commit together. A stale timer can still act after external I/O. Revalidate its business identity immediately before deciding; test a superseded timer and a harmless rename” is a reviewable decision.

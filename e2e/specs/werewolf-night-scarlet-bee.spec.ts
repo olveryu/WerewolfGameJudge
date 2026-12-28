@@ -30,7 +30,7 @@ test.describe('Werewolf Night — Scarlet Bee', () => {
       {
         playerCount: 12,
         isSheriffElectionEnabled: true,
-        configure: async (config) => config.selectTemplate('猩红蜂舞', TemplateCategory.Advanced),
+        configure: async (config) => config.selectTemplate('猩红蜂舞', TemplateCategory.Special),
       },
       async ({ setup, pages, roleMap }) => {
         const scarletWolfKingPage = findRolePageIndex(roleMap, '猩红狼王');

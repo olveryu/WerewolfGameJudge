@@ -34,6 +34,13 @@ export interface ForeheadSolvedNews {
   readonly remaining: number;
 }
 
+interface ForeheadNewsQueue {
+  readonly gameSequence: number;
+  /** In the order this device saw them. */
+  readonly seenKeys: readonly string[];
+  readonly closedKeys: readonly string[];
+}
+
 /** How long a notice of someone else's guess stays on a visible screen before it closes itself. */
 const SOLVED_NOTICE_MS = 3600;
 
@@ -113,13 +120,19 @@ export function useForeheadSolvedNews(
   controlledSeat: number | null,
 ): ForeheadSolvedAnnouncer {
   const solved = listForeheadSolved(view, userId, controlledSeat);
-  /** In the order this device saw them. */
-  const [seenKeys, setSeenKeys] = useState<readonly string[]>(() =>
-    solved.map((entry) => entry.key),
-  );
-  const [closedKeys, setClosedKeys] = useState(seenKeys);
+  const { gameSequence } = view;
+  const [queue, setQueue] = useState<ForeheadNewsQueue>(() => {
+    const history = solved.map((entry) => entry.key);
+    return { gameSequence, seenKeys: history, closedKeys: history };
+  });
+  // A device already in the room may receive its first snapshot of a new game after a solve.
+  const current =
+    queue.gameSequence === gameSequence ? queue : { gameSequence, seenKeys: [], closedKeys: [] };
+  const { seenKeys, closedKeys } = current;
   const freshKeys = solved.map((entry) => entry.key).filter((key) => !seenKeys.includes(key));
-  if (freshKeys.length > 0) setSeenKeys([...seenKeys, ...freshKeys]);
+  if (current !== queue || freshKeys.length > 0) {
+    setQueue({ ...current, seenKeys: [...seenKeys, ...freshKeys] });
+  }
 
   const waiting = seenKeys
     .filter((key) => !closedKeys.includes(key))
@@ -127,7 +140,19 @@ export function useForeheadSolvedNews(
   // The viewer's own goes before the rest, so closing someone else's never closes it with them.
   const news = waiting.find((entry) => entry.isSelf) ?? waiting[0] ?? null;
   const dismiss = (key: string) =>
-    setClosedKeys((current) => (news?.remaining === 0 ? seenKeys : [...current, key]));
+    setQueue((latest) => {
+      if (
+        latest.gameSequence !== gameSequence ||
+        news?.key !== key ||
+        latest.closedKeys.includes(key)
+      ) {
+        return latest;
+      }
+      return {
+        ...latest,
+        closedKeys: news.remaining === 0 ? latest.seenKeys : [...latest.closedKeys, key],
+      };
+    });
   const expire = useEffectEvent(dismiss);
   const noticeKey = news === null || news.isSelf ? null : news.key;
   // A notice nobody can see keeps its time for when the player is back.

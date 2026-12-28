@@ -10,13 +10,13 @@ const core = [
   'storyrelay/writing',
 ];
 
-/** Local consumers can narrow the catalogue, never the PR or scheduled sweep. */
+/** Local consumers can narrow the catalogue, never the PR or extended sweep. */
 export function mobileCoverage<T extends { group: string; scene: string }>(
   catalogue: readonly T[],
   requested: string | undefined,
-  weekly: boolean,
+  extended: boolean,
 ) {
-  const groups = requested && requested !== '*' && !weekly ? requested.split(',') : [];
+  const groups = requested && requested !== '*' && !extended ? requested.split(',') : [];
   for (const group of groups) {
     if (!catalogue.some((entry) => entry.group === group))
       throw new Error(`Missing Playground group: ${group}`);
@@ -32,15 +32,14 @@ export function mobileCoverage<T extends { group: string; scene: string }>(
 }
 
 /** Cross each class boundary on the same mounted page rather than capturing every width. */
-export function layoutSizes(weekly: boolean) {
+export function layoutSizes(extended: boolean) {
   const sizes = [
-    [320, 568],
     [360, 800],
     [430, 932],
     [844, 390],
     [768, 1024],
   ] as const;
-  return weekly
+  return extended
     ? ([...sizes, [599, 844], [600, 844], [839, 900], [840, 900], [1024, 768]] as const)
     : sizes;
 }

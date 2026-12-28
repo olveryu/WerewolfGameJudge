@@ -137,6 +137,7 @@ export function createTable(options: TableOptions = {}) {
           type: 'forehead.game.begin',
           gameSequence: session.state.gameSequence,
           expectedPhase: 'lobby',
+          expectedThemes: session.state.config.themes,
         }),
       ),
     /** The account and controlled seat a seat acts through. */

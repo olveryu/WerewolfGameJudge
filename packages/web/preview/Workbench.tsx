@@ -18,12 +18,12 @@ import type { Session } from './session';
 
 const devices = [
   { value: 'phone', label: '390 × 844', width: 390, height: 844 },
-  { value: 'narrow', label: '320 × 568', width: 320, height: 568 },
+  { value: 'narrow', label: '360 × 800', width: 360, height: 800 },
   { value: 'landscape', label: '844 × 390', width: 844, height: 390 },
   { value: 'tablet', label: '768 × 1024', width: 768, height: 1024 },
   { value: 'full', label: '自适应', width: 0, height: 0 },
 ];
-const scales = ['100', '125', '150', '200'];
+const scales = ['100', '125', '150'];
 export function readDisplay(params: URLSearchParams) {
   const device = params.get('device') ?? 'phone';
   const scale = params.get('scale') ?? '100';

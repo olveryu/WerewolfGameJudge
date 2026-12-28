@@ -323,7 +323,7 @@ describe('CI production deployment gates', () => {
       "!cancelled() && needs.tests.outputs.pages-artifact != '' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
     'merge-reports': "${{ !cancelled() && needs.e2e.result != 'skipped' }}",
     'failure-digest':
-      "${{ !cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}",
+      "${{ !cancelled() && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.ref == 'refs/heads/main') }}",
   };
 
   it.each(Object.entries(JOB_CONDITIONS))(
@@ -668,7 +668,60 @@ describe('CI production deployment gates', () => {
     });
   });
 
-  it('keeps one top-level required check and the same unprivileged checks for all PRs', () => {
+  it('replaces PR runs on both draft transitions even without a new commit', () => {
+    expect(pr.on).toEqual({
+      pull_request: {
+        branches: ['main'],
+        types: ['opened', 'synchronize', 'reopened', 'ready_for_review', 'converted_to_draft'],
+      },
+    });
+    for (const name of ['static-checks', 'tests']) {
+      expect(pr.jobs[name]).toEqual(main.jobs[name]);
+    }
+  });
+
+  it('keeps draft builds and non-browser checks but defers the browser pipelines', () => {
+    for (const job of [
+      'quality',
+      'lint',
+      'links',
+      'actions-lock',
+      'catalogues',
+      'test-root',
+      'test-web',
+      'test-api-worker',
+    ]) {
+      expect(ciJob(job).if, job).toBeUndefined();
+      expect(jobNeeds(ciJob(job)), job).toEqual([]);
+    }
+    for (const job of ['build-web', 'e2e', 'e2e-visual']) {
+      expect(ciJob(job).if, job).toBe(
+        "github.event_name != 'pull_request' || github.event.pull_request.draft == false",
+      );
+    }
+    expect(jobNeeds(ciJob('merge-reports'))).toEqual(['e2e']);
+  });
+
+  it('never reports a draft without browser checks as a successful required check', () => {
+    const mainGate = requireJob(main.jobs, 'ci-gate', 'ci.yml');
+    const prGate = requireJob(pr.jobs, 'ci-gate', 'ci-pr.yml');
+    const [draft, ...required] = z.array(z.record(z.string(), z.unknown())).parse(prGate.steps);
+    expect(prGate.if).toBe('always()');
+    expect({ ...prGate, steps: required }).toEqual(mainGate);
+    const run = z.string().parse(draft?.run);
+    expect(draft).toEqual({
+      name: 'Block merge until ready for review',
+      if: 'github.event.pull_request.draft',
+      run,
+    });
+    const result = spawnSync('bash', ['-e', '-c', run], {
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(/::error::Draft PR: browser checks deferred.*ready for review/);
+  });
+
+  it('keeps one top-level required check and the same unprivileged checks for ready PRs', () => {
     expect(Object.keys(pr.jobs).sort()).toEqual([
       'ci-gate',
       'fork-preview-build',
@@ -676,9 +729,6 @@ describe('CI production deployment gates', () => {
       'static-checks',
       'tests',
     ]);
-    for (const name of ['static-checks', 'tests', 'ci-gate']) {
-      expect(pr.jobs[name]).toEqual(main.jobs[name]);
-    }
     expect(main.jobs['static-checks']).toEqual({ uses: './.github/workflows/ci-static.yml' });
     expect(main.jobs.tests).toEqual({
       uses: './.github/workflows/ci-tests.yml',
@@ -804,8 +854,13 @@ describe('CI production deployment gates', () => {
     expect(root).not.toContain('--shard');
   });
 
-  it('cancels superseded pull-request runs while every main push keeps a group of its own', () => {
+  it('cancels only the same PR workflow, not main or independent browser dispatches', () => {
     expect(main.concurrency).toBeUndefined();
+    expect(readCiFile('e2e-visual.yml').concurrency).toBeUndefined();
+    expect(readCiFile('e2e-single-spec.yml').concurrency).toEqual({
+      group: 'e2e-single-spec-${{ github.ref }}-${{ inputs.spec }}-${{ inputs.weekly }}',
+      'cancel-in-progress': true,
+    });
     expect(pr.concurrency).toEqual({
       group: 'ci-${{ github.event.pull_request.number }}',
       'cancel-in-progress': true,
@@ -937,41 +992,36 @@ describe('CI Playwright shard coverage', () => {
   const visual = readCiFile('e2e-visual.yml');
   const visualJob = requireJob(visual.jobs, 'visual', 'e2e-visual.yml');
 
-  it('runs extended mobile coverage on schedule and by manual dispatch without filtering PR scenes', () => {
+  it('keeps extended mobile coverage manual and out of the normal PR matrix', () => {
     const workflow = readCiFile('e2e-single-spec.yml');
-    z.array(z.object({ cron: z.string().min(1) }))
-      .min(1)
-      .parse(workflow.on.schedule);
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
     expect(workflow.on.workflow_dispatch).toMatchObject({
-      inputs: { weekly: { type: 'boolean', default: false } },
+      inputs: {
+        spec: { type: 'string', default: 'playground.spec.ts' },
+        weekly: { type: 'boolean', default: false },
+      },
     });
     expect(workflow.jobs['e2e-single']).toMatchObject({
       uses: './.github/workflows/e2e-run.yml',
       with: {
-        specs:
-          "${{ (github.event_name == 'schedule' || inputs.weekly) && 'playground.spec.ts' || inputs.spec }}",
-        shard:
-          "${{ (github.event_name == 'schedule' || inputs.weekly) && 'mobile-weekly' || 'single' }}",
+        specs: "${{ inputs.weekly && 'playground.spec.ts' || inputs.spec }}",
+        shard: "${{ inputs.weekly && 'mobile-weekly' || 'single' }}",
       },
     });
-    expect(layoutSizes(false)).toEqual(
-      expect.arrayContaining([
-        [320, 568],
-        [360, 800],
-        [430, 932],
-        [844, 390],
-        [768, 1024],
-      ]),
-    );
-    expect(layoutSizes(true)).toEqual(
-      expect.arrayContaining([
-        ...layoutSizes(false),
-        [599, 844],
-        [600, 844],
-        [839, 900],
-        [840, 900],
-      ]),
-    );
+    expect(layoutSizes(false)).toEqual([
+      [360, 800],
+      [430, 932],
+      [844, 390],
+      [768, 1024],
+    ]);
+    expect(layoutSizes(true)).toEqual([
+      ...layoutSizes(false),
+      [599, 844],
+      [600, 844],
+      [839, 900],
+      [840, 900],
+      [1024, 768],
+    ]);
     const entries = [
       { group: 'avalon', scene: 'vote' },
       { group: 'storyrelay', scene: 'writing' },
@@ -982,8 +1032,36 @@ describe('CI Playwright shard coverage', () => {
     expect(() => mobileCoverage(entries, undefined, false)).toThrow('Missing mobile scene');
   });
 
+  it('uses the shallow event checkout for every scope and exposes scope only on dispatch', () => {
+    const producer = requireJob(visual.jobs, 'build-visual', 'e2e-visual.yml');
+    const steps = z.array(z.record(z.string(), z.unknown())).parse(producer.steps);
+    const checkout = steps.find((step) => String(step.uses).startsWith('actions/checkout@'));
+    expect(checkout?.with).toEqual({ 'persist-credentials': false });
+    const trigger = z.object({ inputs: z.record(z.string(), z.unknown()) });
+    const dispatch = trigger.parse(visual.on.workflow_dispatch);
+    expect(Object.keys(dispatch.inputs).sort()).toEqual(['scope', 'target', 'update']);
+    expect(dispatch.inputs.scope).toMatchObject({
+      options: ['Full', 'Auto', 'Target'],
+      default: 'Full',
+    });
+    expect(Object.keys(trigger.parse(visual.on.workflow_call).inputs)).toEqual(['update']);
+    expect(steps.find((step) => step.id === 'plan')).toMatchObject({
+      run: 'node scripts/visual-ci.mjs build',
+      env: {
+        MODE: '${{ inputs.scope }}',
+        TARGET: '${{ inputs.target }}',
+        GH_TOKEN: "${{ inputs.scope == 'Auto' && !inputs.update && github.token || '' }}",
+        UPDATE: '${{ inputs.update }}',
+        PR_HEAD: '${{ github.event.pull_request.head.sha }}',
+      },
+    });
+  });
+
   it('shares one cross-origin visual build across manual and CI shards, never functional specs', () => {
-    expect(rawCiJob('e2e-visual')).toEqual({ uses: './.github/workflows/e2e-visual.yml' });
+    expect(rawCiJob('e2e-visual')).toEqual({
+      if: "github.event_name != 'pull_request' || github.event.pull_request.draft == false",
+      uses: './.github/workflows/e2e-visual.yml',
+    });
     for (const event of ['workflow_call', 'workflow_dispatch']) {
       expect(visual.on[event]).toMatchObject({ inputs: { update: { default: false } } });
     }
@@ -1021,7 +1099,7 @@ describe('CI Playwright shard coverage', () => {
   it('publishes complete candidates before the required PR comparison, even on visual drift', () => {
     const baselines = z
       .object({
-        needs: z.literal('visual'),
+        needs: z.tuple([z.literal('build-visual'), z.literal('visual')]),
         if: z.undefined().optional(),
         steps: z.array(
           z.object({
@@ -1032,12 +1110,16 @@ describe('CI Playwright shard coverage', () => {
         ),
       })
       .parse(visual.jobs.baselines);
-    const upload = baselines.steps.findIndex((step) => step.with?.name === 'visual-baselines');
+    const upload = baselines.steps.findIndex(
+      (step) => step.with?.name === '${{ steps.merge.outputs.artifact }}',
+    );
     const comparison = baselines.steps.findIndex((step) => step.id === 'compare');
     expect(upload).toBeGreaterThanOrEqual(0);
-    expect(baselines.steps[upload]?.if).toBeUndefined();
+    expect(baselines.steps[upload]?.if).toBe("steps.merge.outputs.images != '0'");
     expect(comparison).toBeGreaterThan(upload);
-    expect(baselines.steps[comparison]?.if).toBe('${{ !inputs.update }}');
+    expect(baselines.steps[comparison]?.if).toBe(
+      "${{ !inputs.update && steps.publish.outcome == 'success' }}",
+    );
   });
 
   it('accepts only the matching producer attempt or a standalone functional build', () => {
@@ -1074,6 +1156,20 @@ describe('CI Playwright shard coverage', () => {
 
   it('covers every shard of each visual project exactly once', () => {
     const projects = z.enum(['visual-390', 'visual-viewports', 'visual-webkit-iphone']);
+    expect(visualJob.strategy).toMatchObject({
+      matrix: '${{ fromJSON(needs.build-visual.outputs.matrix) }}',
+    });
+    const full = execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import {matrixFor} from './scripts/visual-ci.mjs';
+      const tests=${JSON.stringify(projects.options)}.flatMap(project=>Array.from({length:3},()=>({project})));
+      process.stdout.write(JSON.stringify({matrix:matrixFor({scope:'full',tests})}));`,
+      ],
+      { encoding: 'utf8' },
+    );
     const { matrix } = z
       .object({
         matrix: z.object({
@@ -1086,7 +1182,8 @@ describe('CI Playwright shard coverage', () => {
           ),
         }),
       })
-      .parse(visualJob.strategy);
+      .parse(JSON.parse(full));
+    expect(matrix.include).toHaveLength(5);
     for (const project of projects.options) {
       const shards = matrix.include.filter((entry) => entry.project === project);
       expect(shards.length).toBeGreaterThan(0);

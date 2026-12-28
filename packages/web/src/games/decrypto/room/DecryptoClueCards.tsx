@@ -55,7 +55,8 @@ function describeClueCard(card: DecryptoClueCardModel) {
       line: card.word,
       fieldLabel: `${card.number} 号 ${card.word}`,
       description: card.pastCluesId,
-      placeholder: '写一个提示',
+      placeholder: '写一条线索',
+      missingPlaceholder: '未填写',
       testId: TESTIDS.decryptoClueInput(card.index),
       switchText: `${card.word} · ${written}`,
     };
@@ -65,6 +66,7 @@ function describeClueCard(card: DecryptoClueCardModel) {
     fieldLabel: `${DECRYPTO_TEAM_NAMES[card.team]} ${card.number} 号词`,
     description: card.pastCluesId,
     placeholder: '猜一个词',
+    missingPlaceholder: '还差这一条',
     testId: TESTIDS.decryptoTiebreakInput(card.index),
     switchText: written,
   };
@@ -114,7 +116,7 @@ function DecryptoClueCard({
           value={card.value}
           maxLength={CLUE_FIELD_MAX_LENGTH}
           invalid={invalid}
-          placeholder={invalid ? '还差这一条' : text.placeholder}
+          placeholder={invalid ? text.missingPlaceholder : text.placeholder}
           enterKeyHint={isLast ? 'done' : 'next'}
           onFocus={onFocus}
           onKeyDown={(event) => {

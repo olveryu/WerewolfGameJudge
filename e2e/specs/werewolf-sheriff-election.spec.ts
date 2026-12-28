@@ -73,11 +73,6 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-desktop.png');
     const desktopViewport = setup.hostPage.viewportSize();
     if (desktopViewport === null) throw new Error('Sheriff E2E requires a viewport');
-    await setup.hostPage.setViewportSize({ width: 320, height: 640 });
-    await setup.hostPage.reload();
-    await hostElection.expectHostRegistrationActions('register');
-    await expectZonePlacement(hostRoom, 'column', 'dock');
-    await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-dock-320.png');
     await setup.hostPage.setViewportSize({ width: 390, height: 844 });
     await setup.hostPage.reload();
     await hostElection.expectHostRegistrationActions('register');

@@ -21,7 +21,7 @@ Check [preset rules](references/preset-rules.md) and the current template contra
 
 1. Add the `PRESET_TEMPLATES` entry in `packages/game-engine/src/games/werewolf/domain/models/Template.ts`. Follow category order: villagers, wolves, special wolves/gods, special roles, bottom-card actor last.
 2. Add `BOARD_STRATEGY` in `packages/web/src/games/werewolf/components/BoardStrategy/boardStrategyData.ts`. Use the `s` tag with role IDs. Mention every special role and no absent role. Write advice consistent with role cards, not duplicate rules or win rates. Request review of the new copy.
-3. Update `EXPECTED_TEMPLATE_NAMES`, both READMEs and the table in `docs/PRESET_BOARDS.md`. Derive totals from the registry. Update `getAll12PBoards` only for its actual population.
+3. Confirm the [category and display order](references/preset-rules.md#schema) in the picker and guide. Update `boardRolePreview.test.tsx`, `EXPECTED_TEMPLATE_NAMES`, both READMEs and the table in `docs/PRESET_BOARDS.md`. Derive totals from the registry. Update `getAll12PBoards` only for its actual population.
 
 ## 3. Play the board
 

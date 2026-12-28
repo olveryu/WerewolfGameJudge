@@ -7,7 +7,7 @@ import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import { roomKeyState } from './keyGroup';
 
 /** The count form every begin gate's not-all-viewed reason takes (viewedProgressReason). */
-const BEGIN_REASON = /^\d+\/\d+ 位玩家已查看(.+)，等待剩余玩家$/;
+const BEGIN_REASON = /^(\d+)\/(\d+) 位玩家已查看(.+)，等待剩余玩家$/;
 
 export interface ViewingProgressPoint {
   /** The host's status-bar message at this progress point. */
@@ -30,10 +30,9 @@ export interface HostLineExpectations {
 }
 
 /**
- * At every progress point the host line waits exactly while the begin key is blocked, and names
- * what the key's reason counts; the bot mark names the same noun. The points must include both a
- * blocked and an open begin key, and every point must come after the host has viewed their own
- * card (or the host holds no seat): before that the host's line prompts them to view, not to wait.
+ * The participating host's remaining count must agree with the blocked begin key.
+ * Include both blocked and open points after personal confirmation. The bot mark
+ * must name the same noun as the begin key.
  * Returns that noun, so the caller can hold the begin key's confirmation to it as well.
  */
 export function expectHostLineFollowsBeginKey(
@@ -45,19 +44,20 @@ export function expectHostLineFollowsBeginKey(
   for (const [index, { hostLine, begin }] of points.entries()) {
     const state = roomKeyState(begin);
     if (state.kind === 'ready') {
-      expect(hostLine, `point ${index}: begin key ready`).toBeNull();
+      expect(hostLine, `point ${index}: begin key ready`).toBe('全员已查看');
       sawOpen = true;
       continue;
     }
     if (state.kind !== 'blocked') {
       throw new Error(`point ${index}: begin key is ${state.kind}, expected ready or blocked`);
     }
-    const noun = BEGIN_REASON.exec(state.reason ?? '')?.[1];
-    if (noun === undefined) {
+    const match = BEGIN_REASON.exec(state.reason ?? '');
+    if (!match?.[3]) {
       throw new Error(`point ${index}: begin key reason is not a viewing count: ${state.reason}`);
     }
+    const [, viewed, total, noun] = match;
     expect(hostLine, `point ${index}: begin key blocked by "${state.reason}"`).toBe(
-      `等待全员查看${noun}`,
+      `还差 ${Number(total) - Number(viewed)} 人查看`,
     );
     if (viewedNoun !== null && viewedNoun !== noun) {
       throw new Error(

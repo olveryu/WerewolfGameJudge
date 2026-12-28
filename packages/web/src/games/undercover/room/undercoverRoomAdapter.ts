@@ -9,7 +9,7 @@ import {
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
 
-import type { BoardInfoSection } from '@/features/room/model/BoardInfoSection';
+import type { BoardInfoSection, RoleDisplayItem } from '@/features/room/model/BoardInfoSection';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomSeatDataSource } from '@/features/room/model/createRoomSeatDataSource';
 import {
@@ -158,31 +158,19 @@ export interface UndercoverBoardInfoSectionsInput {
   readonly hasBlank: boolean;
 }
 
-/** 卧底板子信息分组：卧底 / 平民，白板局时多一组白板。 */
+/** 只列出本局身份，不按阵营或是否有词分组。 */
 export function createUndercoverBoardInfoSections(
   input: UndercoverBoardInfoSectionsInput,
 ): readonly BoardInfoSection[] {
   const { roleCounts } = input;
-  const sections: BoardInfoSection[] = [
-    {
-      title: '卧底',
-      items: [{ roleId: 'undercover', displayName: '卧底', count: roleCounts.undercover }],
-      tone: 'wolf',
-    },
-    {
-      title: '平民',
-      items: [{ roleId: 'civilian', displayName: '平民', count: roleCounts.civilian }],
-      tone: 'villager',
-    },
+  const items: RoleDisplayItem[] = [
+    { roleId: 'undercover', displayName: '卧底', count: roleCounts.undercover, tone: 'wolf' },
+    { roleId: 'civilian', displayName: '平民', count: roleCounts.civilian, tone: 'villager' },
   ];
   if (input.hasBlank) {
-    sections.push({
-      title: '白板',
-      items: [{ roleId: 'blank', displayName: '白板', count: roleCounts.blank }],
-      tone: 'muted',
-    });
+    items.push({ roleId: 'blank', displayName: '白板', count: roleCounts.blank, tone: 'muted' });
   }
-  return sections;
+  return [{ title: '身份', tone: 'muted', items }];
 }
 
 export interface UndercoverRoomShellModelInput extends Omit<
@@ -396,10 +384,7 @@ export function createUndercoverRoomShellModel(
       }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,
-      controlledBotName:
-        input.controlledSeat !== null
-          ? (seatSource.getSeat(input.controlledSeat).player?.displayName ?? null)
-          : null,
+      seatSource,
       release: input.release,
       gameName: 'Undercover',
     }),

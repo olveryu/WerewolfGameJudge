@@ -169,7 +169,7 @@ export const AVALON_CONFIG_SCHEMA: GameConfigSchema<AvalonConfig> = {
     numberOfPlayers: {
       kind: 'count',
       label: '玩家人数',
-      hint: '人数即板子：5–10 人各对应一张固定板子。',
+      hint: '每种人数对应一套固定板子。',
       min: AVALON_MIN_PLAYERS,
       max: AVALON_MAX_PLAYERS,
     },
@@ -185,6 +185,7 @@ export const AVALON_CONFIG_SCHEMA: GameConfigSchema<AvalonConfig> = {
     vetoLimit: {
       kind: 'count',
       label: '最多组队次数',
+      unit: '次',
       hint: '每轮最后一次组队自动通过，不再投票。',
       min: AVALON_VETO_LIMIT_MIN,
       max: AVALON_VETO_LIMIT_MAX,

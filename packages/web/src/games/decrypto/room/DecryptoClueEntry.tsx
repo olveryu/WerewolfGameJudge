@@ -84,7 +84,7 @@ export function DecryptoClueEntry({
       scroll="board"
       footer={
         <DecryptoFooter
-          note={missing > 0 ? `还差 ${missing} 条 · 提交后锁定` : '提交后锁定，不能再改'}
+          note={missing > 0 ? `还差 ${missing} 条线索 · 提交后锁定` : '提交后锁定，不能再改'}
         >
           <Button
             fullWidth
@@ -94,7 +94,7 @@ export function DecryptoClueEntry({
               ? {
                   onClick: () => {
                     setShowMissing(true);
-                    showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`);
+                    showNoticeToast('还不能提交', '补全标出的线索');
                   },
                 }
               : { submit: send })}

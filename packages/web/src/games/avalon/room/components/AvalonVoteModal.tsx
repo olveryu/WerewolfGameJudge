@@ -4,10 +4,7 @@
  */
 import './AvalonStageModal.css';
 
-import {
-  type AvalonBallot,
-  type AvalonViewModel,
-} from '@game-judge/game-engine/games/avalon/public';
+import { type AvalonBallot } from '@game-judge/game-engine/games/avalon/public';
 
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
@@ -21,7 +18,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteApproveImage, avalonVoteRejectImage } from '../../assets/avalonVoteImages';
-import { formatAvalonRoundLabel, resolveVoteInstruction } from '../policy/avalonInteractionPolicy';
+import { type AvalonTask, formatAvalonRoundLabel } from '../policy/avalonInteractionPolicy';
 import { AvalonStageTeam } from './AvalonStageTeam';
 
 const BALLOT_COPY: Readonly<Record<AvalonBallot, string>> = {
@@ -31,7 +28,7 @@ const BALLOT_COPY: Readonly<Record<AvalonBallot, string>> = {
 
 /** 投票弹窗：大卡片点选/改票；每张卡与重新推进键都是房间提交键（commandSubmitKey），在途时互锁。 */
 export function AvalonVoteModal({
-  viewModel,
+  task,
   seatSource,
   deadlineAt,
   isHost,
@@ -40,7 +37,7 @@ export function AvalonVoteModal({
   onClose,
 }: {
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
-  readonly viewModel: AvalonViewModel | null;
+  readonly task: Extract<AvalonTask, { phase: 'vote' }> | null;
   readonly seatSource: RoomSeatDataSource;
   readonly deadlineAt: number | null;
   readonly isHost: boolean;
@@ -50,15 +47,14 @@ export function AvalonVoteModal({
   readonly retryKey: SubmitKey;
   readonly onClose: () => void;
 }) {
-  const shown = useOverlayContent(viewModel);
+  const shown = useOverlayContent(task);
   const { remainingSeconds, isOverdue } = useStageDeadline({
     deadlineAt: shown.content === null ? null : deadlineAt,
     refreshIntervalMs: 100,
   });
   const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
-  const view = shown.content;
-  const instruction = resolveVoteInstruction(view);
+  const { view, instruction } = shown.content;
   return (
     <DecisionDialog
       logName="AvalonVoteModal"

@@ -18,6 +18,7 @@ export const getForeheadRoomCommandFailureMessage = createRoomCommandFailureMess
   [FOREHEAD_REASONS.phase]: '房间阶段已变化，请重试',
   [FOREHEAD_REASONS.full]: ROOM_COMMAND_FAILURE_SEATS_NOT_FULL,
   [FOREHEAD_REASONS.occupied]: ROOM_COMMAND_FAILURE_OCCUPIED_OUT_OF_RANGE,
+  [FOREHEAD_REASONS.themesChanged]: '词库已变化，请重新确认开局',
   [FOREHEAD_REASONS.deck]: '所选词库暂时无法开局',
   [FOREHEAD_REASONS.turn]: '回合已变化，请查看最新牌桌',
   [FOREHEAD_REASONS.notYourTurn]: '还没轮到你',

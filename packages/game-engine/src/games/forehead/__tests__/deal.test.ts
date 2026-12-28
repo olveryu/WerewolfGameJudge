@@ -217,7 +217,7 @@ describe('Forehead deal', () => {
     expect(
       startForeheadGame(
         before,
-        { gameSequence: 0 },
+        { gameSequence: 0, expectedThemes: before.config.themes },
         table.session.context('host'),
         deck.slice(0, 24),
       ),
@@ -228,7 +228,7 @@ describe('Forehead deal', () => {
   it('draws a game from the secure source, never from the seed of its command', () => {
     const table = createTable();
     const context = table.session.context('host');
-    const begin = { gameSequence: 0 };
+    const begin = { gameSequence: 0, expectedThemes: table.state.config.themes };
     const first = startForeheadGame(table.state, begin, context);
     expect(first.kind).toBe('commit');
     // The same context again: a deal that followed the seed would repeat.

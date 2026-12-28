@@ -1,13 +1,19 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
+import { HOST_ACTION_KEYS, type ViewingProgress } from './hostManagementActions';
 import { resolveHostTaskView } from './resolveHostTaskView';
 import type { RoomBoardStatusModel, RoomStatusNotice, RoomTrack } from './RoomBoardStatus';
 import { resolveRoomKeyState } from './roomKeyState';
+import { AUDIO_WAITING_LABEL, type RoomPlayerActionModel } from './RoomPlayerActions';
 import type { RoomShellModel } from './RoomShellModel';
 
-/** Numbered tables and free rosters use the actual host action, including pending commands. */
-export function resolveLobbyTitle(model: RoomShellModel, label: string, waitingForSeats: boolean) {
-  if (waitingForSeats) return '等待玩家入座';
+type LobbyState =
+  | { readonly kind: 'waitingForSeats' | 'otherHost' | 'noAwaitedMove' }
+  | { readonly kind: 'blocked'; readonly reason: string | null }
+  | { readonly kind: 'ready' | 'busy'; readonly actionKey: string };
+
+function resolveLobbyState(model: RoomShellModel, waitingForSeats: boolean): LobbyState {
+  if (waitingForSeats) return { kind: 'waitingForSeats' };
   const task =
     model.hostManagement &&
     resolveHostTaskView(model.hostManagement, {
@@ -15,19 +21,45 @@ export function resolveLobbyTitle(model: RoomShellModel, label: string, waitingF
       phase: model.phase,
       step: model.step,
     });
-  const ready =
-    model.viewer.isHost &&
-    task?.body.kind === 'moves' &&
-    task.body.moves.some(
-      (move) =>
-        move.standing === 'awaited' &&
-        resolveRoomKeyState(model.commands, move.action.press).kind === 'ready',
-    );
-  return ready ? `可以${label}` : `等待房主${label}`;
+  if (!model.viewer.isHost) return { kind: 'otherHost' };
+  const awaited =
+    task?.body.kind === 'moves'
+      ? task.body.moves.find((move) => move.standing === 'awaited')
+      : undefined;
+  if (!awaited) return { kind: 'noAwaitedMove' };
+  const state = resolveRoomKeyState(model.commands, awaited.action.press);
+  return state.kind === 'blocked' ? state : { kind: state.kind, actionKey: awaited.action.key };
+}
+
+/** Numbered tables and free rosters share the current title mapping. */
+export function resolveLobbyTitle(model: RoomShellModel, label: string, waitingForSeats: boolean) {
+  const state = resolveLobbyState(model, waitingForSeats);
+  switch (state.kind) {
+    case 'waitingForSeats':
+      return '等待玩家入座';
+    case 'otherHost':
+      return `等待房主${label}`;
+    case 'noAwaitedMove':
+      return null;
+    case 'blocked':
+      return state.reason;
+    case 'busy':
+      return state.actionKey === HOST_ACTION_KEYS.assignRoles ? '正在分配角色…' : '正在启动游戏…';
+    case 'ready':
+      return `可以${label}`;
+  }
+}
+
+export interface RoomIdentityBoard {
+  /** Only numbered seats at the viewing checkpoint have a tally. */
+  readonly progress: ViewingProgress | null;
+  readonly isJudge?: boolean;
 }
 
 /** Everything the shell knows about the bar above the seats before it is drawn. */
 export interface RoomBoardStatusInput {
+  readonly isOwnSeat?: boolean;
+  readonly identityBoard?: RoomIdentityBoard | null;
   readonly scene?: {
     readonly light: 'night' | 'dawn';
     readonly landscape: string;
@@ -44,6 +76,7 @@ export interface RoomBoardStatusInput {
 
 /** The one bar as drawn. */
 export interface ResolvedRoomBoardStatus {
+  readonly primaryTally: boolean;
   readonly paper?: RoomBoardStatusModel['paper'];
   readonly context: string | null;
   readonly contextHeading?: string;
@@ -59,57 +92,54 @@ export interface ResolvedRoomBoardStatus {
   readonly footnoteTestId?: string;
 }
 
-/**
- * Merges the game's status, the shell's phase/lobby status and the live prompt into the one bar.
- * The game's status wins over the shell's; a prompt (audio narration or seat selection) replaces
- * the message and hides ordinary tallies and pending seats, not the reveal deadline. Notices, tracks and the footnote
- * stay in every case. Returns null when the bar would be empty.
- */
+/** A game board owns its message even when empty. Narration keeps public reveal deadlines only. */
 export function resolveRoomBoardStatus(
   board: RoomBoardStatusInput,
-  promptMessage: string | null,
-  isPromptOverride: boolean,
-): ResolvedRoomBoardStatus | null {
-  const gameStatus = board.gameStatus;
-  const status: ResolvedRoomBoardStatus =
-    gameStatus === null
-      ? {
-          context: board.phaseLabel,
-          message: isPromptOverride ? promptMessage : (board.lobbyTitle ?? promptMessage),
-          progress: isPromptOverride ? null : board.lobbyDetail,
-          pendingSeats: null,
-          icon: board.icon,
-          notices: board.notices,
-          tracks: [],
-          footnote: null,
-        }
-      : {
-          context: gameStatus.context ?? board.phaseLabel,
-          ...(gameStatus.contextHeading && { contextHeading: gameStatus.contextHeading }),
-          paper: isPromptOverride && gameStatus.paper ? { kind: 'plain' } : gameStatus.paper,
-          message: isPromptOverride ? promptMessage : gameStatus.message,
-          progress:
-            isPromptOverride &&
-            !(
-              gameStatus.progress &&
-              typeof gameStatus.progress === 'object' &&
-              'deadlineAt' in gameStatus.progress
-            )
-              ? null
-              : gameStatus.progress,
-          pendingSeats: isPromptOverride ? null : gameStatus.pendingSeats,
-          icon: gameStatus.icon ?? board.icon,
-          notices: board.notices,
-          tracks: gameStatus.tracks,
-          footnote: gameStatus.footnote,
-          ...(gameStatus.testId === undefined ? {} : { testId: gameStatus.testId }),
-          ...(gameStatus.contextTestId === undefined
-            ? {}
-            : { contextTestId: gameStatus.contextTestId }),
-          ...(gameStatus.footnoteTestId === undefined
-            ? {}
-            : { footnoteTestId: gameStatus.footnoteTestId }),
-        };
+  model: RoomPlayerActionModel,
+  isAudioPlaying: boolean,
+  stepDeadlineAt: number | null,
+) {
+  const { gameStatus, identityBoard } = board;
+  const viewing = identityBoard?.progress;
+  const personal = viewing != null && board.isOwnSeat === true && !identityBoard?.isJudge;
+  const scene = identityBoard ? undefined : board.scene;
+  const message = isAudioPlaying
+    ? AUDIO_WAITING_LABEL
+    : gameStatus !== null
+      ? gameStatus.message
+      : board.lobbyDetail !== null
+        ? board.lobbyTitle
+        : (board.lobbyTitle ?? model.message);
+  const progress: RoomBoardStatusModel['progress'] =
+    gameStatus !== null
+      ? gameStatus.progress
+      : personal && message !== null
+        ? null
+        : viewing
+          ? { label: '已查看', current: viewing.viewedCount, total: viewing.totalSeats, unit: '人' }
+          : board.lobbyDetail;
+  const reveal =
+    gameStatus !== null &&
+    progress !== null &&
+    typeof progress === 'object' &&
+    'deadlineAt' in progress;
+  const status: ResolvedRoomBoardStatus = {
+    ...gameStatus,
+    primaryTally:
+      gameStatus === null &&
+      message === null &&
+      stepDeadlineAt === null &&
+      (board.lobbyDetail !== null || personal),
+    context: gameStatus?.context ?? board.phaseLabel,
+    paper: isAudioPlaying && gameStatus?.paper ? { kind: 'plain' } : gameStatus?.paper,
+    message,
+    progress: isAudioPlaying && !reveal ? null : progress,
+    pendingSeats: isAudioPlaying ? null : (gameStatus?.pendingSeats ?? null),
+    icon: gameStatus?.icon ?? (identityBoard ? null : board.icon),
+    notices: board.notices,
+    tracks: gameStatus?.tracks ?? [],
+    footnote: gameStatus?.footnote ?? null,
+  };
   const isEmpty =
     status.context === null &&
     (status.message === null || status.message.length === 0) &&
@@ -117,5 +147,10 @@ export function resolveRoomBoardStatus(
     status.notices.length === 0 &&
     status.tracks.length === 0 &&
     status.footnote === null;
-  return isEmpty ? null : status;
+  return {
+    status: isEmpty ? null : status,
+    scene,
+    stepDeadlineAt: isAudioPlaying ? null : stepDeadlineAt,
+    nightProgress: scene?.light === 'night' ? model.progress : null,
+  };
 }

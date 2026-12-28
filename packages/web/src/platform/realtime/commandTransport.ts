@@ -91,6 +91,7 @@ class WebSocketCommandTransport<
       throw new Error(`[FAIL-FAST] duplicate in-flight command ${prepared.commandId}`);
     }
     const frame = createCommandFrame(
+      this.#channel.gameType,
       prepared.commandId,
       prepared.roomCode,
       prepared.command,

@@ -11,6 +11,7 @@
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 
 import {
+  FIRST_VIEW_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -32,14 +33,12 @@ export const WEREWOLF_GUIDANCE_MATRIX: RoomGuidanceMatrix<GameStatus> = {
     spectator: GUIDANCE_MESSAGE,
   },
   [GameStatus.Assigned]: {
-    host: guidanceExempt(
-      '房主同为玩家，未查看时查看身份由底部查看按钮承载；看过后状态栏为全员查看等待句；开始门归房主面板',
-    ),
-    seated: GUIDANCE_MESSAGE,
+    host: FIRST_VIEW_GUIDANCE,
+    seated: FIRST_VIEW_GUIDANCE,
     spectator: GUIDANCE_MESSAGE,
   },
   [GameStatus.Ready]: {
-    host: guidanceExempt('房主由房主面板承载开始游戏动作'),
+    host: GUIDANCE_MESSAGE,
     seated: GUIDANCE_MESSAGE,
     spectator: GUIDANCE_MESSAGE,
   },

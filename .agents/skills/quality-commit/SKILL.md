@@ -18,7 +18,8 @@ Use [root commands](../../../AGENTS.md#commands) and the [gate map](references/g
 
 When the branch changes the root ESLint config, use `pnpm run lint` instead of changed-file ESLint, including for removal or rename. Do not expand other checks.
 
-Use [visual preflight](../../../e2e/AGENTS.md#visual-preflight) only for diagnosis or active acceptance. For visible changes report [push readiness](../ui-design/SKILL.md#push-readiness) and follow the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Local browser evidence is not required for an ordinary push.
+For visible changes report [push readiness](../ui-design/SKILL.md#push-readiness) and follow the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Ordinary pushes do not require browser evidence or preview runs.
+Follow [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci) for branch selection and pending candidate imports before staging or advancing HEAD.
 
 ## 3. Resolve failures within scope
 
@@ -32,4 +33,4 @@ Use [visual preflight](../../../e2e/AGENTS.md#visual-preflight) only for diagnos
 - **Push:** confirm branch, remote and commits. Stop on failed or incomplete [required local checks](../../../AGENTS.md#verify-and-report). Keep `.husky/pre-push` enabled and verify the remote SHA and CI link. Releases retain the full local suite.
 - **Report:** give scope, checks and results, fixes, commit hash if created, push status and blockers. Say explicitly which steps were not requested or not completed when relevant.
 
-If remote CI follow-up was also requested, continue with [CI recovery](../ci-recovery/SKILL.md) on the verified head. A push alone does not authorize repairs.
+For [PR delivery](../../../docs/game-ui-mock-design.md#pr-交付) or requested CI follow-up, track the verified head and use [CI recovery](../ci-recovery/SKILL.md) for failures. A push alone does not authorize repairs.

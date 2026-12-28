@@ -158,7 +158,7 @@ describe('Forehead host controls', () => {
   });
 
   // The packs are ticked in the lobby card, so the room already holds them: the question repeats
-  // what will be dealt, and the command says nothing about them.
+  // what will be dealt, and the command confirms exactly those packs.
   it('asks before the deal with every ticked pack in the question, then starts the game', () => {
     const state = asHost(buildForeheadTestLobby({ themes: ['animals', 'jobs'] }));
     const action = hostAction(state, HOST_ACTION_KEYS.startGame);
@@ -166,6 +166,7 @@ describe('Forehead host controls', () => {
     expect(action.confirmation).toEqual({
       title: '开始游戏？',
       body: '词库：动物、职业，共 72 张',
+      subject: '0:animals,jobs',
     });
     pressRoomKey(action);
     expect(submit).toHaveBeenCalledExactlyOnceWith(
@@ -174,6 +175,7 @@ describe('Forehead host controls', () => {
         type: 'forehead.game.begin',
         gameSequence: state.gameSequence,
         expectedPhase: 'lobby',
+        expectedThemes: ['animals', 'jobs'],
       },
       { actionKey: HOST_ACTION_KEYS.startGame },
     );
@@ -320,7 +322,6 @@ function shellModel(
     controlledSeat: null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatController,
     profileSelection: null,
     gameDetails: null,

@@ -129,7 +129,6 @@ function board(seats: readonly RoomSeatViewModel[]): RoomSeatBoardModel {
     emptySeatAction: 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
-    onBotSeatLongPress: null,
   };
 }
 

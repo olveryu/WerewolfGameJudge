@@ -25,7 +25,7 @@ export enum TemplateCategory {
   Classic = 'classic',
   /** Advanced boards (Gargoyle, Blood Moon Witcher, etc. — lineups requiring experience) */
   Advanced = 'advanced',
-  /** Special boards (Nightmare, Lampshade, Masquerade, etc. — unique mechanics) */
+  /** Special boards with distinctive mechanics, such as Scarlet Bee Dance and Masquerade. */
   Special = 'special',
   /** Third-party boards (Slacker, Piper, Wild Child, etc. — include third-party factions) */
   ThirdParty = 'thirdParty',
@@ -36,7 +36,7 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
   [TemplateCategory.Classic]: '经典',
   [TemplateCategory.Advanced]: '进阶',
   [TemplateCategory.Special]: '特色',
-  [TemplateCategory.ThirdParty]: '第三方',
+  [TemplateCategory.ThirdParty]: '多方',
 };
 
 /** Preset board structure (name + role list + category). */
@@ -253,7 +253,7 @@ function definePresetTemplates<Name extends string>(
   return templates;
 }
 
-/** Registry of all preset boards. */
+/** Stable registry order, independent of the web catalogue's display order. */
 export const PRESET_TEMPLATES = definePresetTemplates([
   {
     name: '预女猎白',
@@ -329,7 +329,7 @@ export const PRESET_TEMPLATES = definePresetTemplates([
   },
   {
     name: '猩红蜂舞',
-    category: TemplateCategory.Advanced,
+    category: TemplateCategory.Special,
     roles: [
       'villager',
       'villager',
@@ -401,7 +401,7 @@ export const PRESET_TEMPLATES = definePresetTemplates([
   },
   {
     name: '狼王摄梦人',
-    category: TemplateCategory.Advanced,
+    category: TemplateCategory.Classic,
     roles: [
       'villager',
       'villager',
@@ -419,7 +419,7 @@ export const PRESET_TEMPLATES = definePresetTemplates([
   },
   {
     name: '狼王魔术师',
-    category: TemplateCategory.Advanced,
+    category: TemplateCategory.Classic,
     roles: [
       'villager',
       'villager',
@@ -712,7 +712,7 @@ export const PRESET_TEMPLATES = definePresetTemplates([
   },
   {
     name: '永序之轮',
-    category: TemplateCategory.Advanced,
+    category: TemplateCategory.Special,
     roles: [
       'villager',
       'villager',
@@ -748,7 +748,7 @@ export const PRESET_TEMPLATES = definePresetTemplates([
   },
   {
     name: '种狼骑士',
-    category: TemplateCategory.Advanced,
+    category: TemplateCategory.Special,
     roles: [
       'villager',
       'villager',

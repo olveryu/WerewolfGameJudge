@@ -28,6 +28,7 @@ export type ForeheadConfigCommand = GameScope<'lobby'> & {
 /** Host only: deal from the room's packs. */
 export type ForeheadBeginCommand = GameScope<'lobby'> & {
   readonly type: 'forehead.game.begin';
+  readonly expectedThemes: ForeheadConfig['themes'];
 };
 
 /**

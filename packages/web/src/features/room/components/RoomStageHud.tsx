@@ -1,8 +1,8 @@
 /**
  * Stage information bar: primary game context and countdown, with an optional secondary row for
- * the roster, personal information and a game-owned action. Bot takeover stays in the roster.
+ * the roster, personal information and a game-owned action.
  *
- * In the primary layout (`rosterPlacement: 'primary'`) the controlled-seat chip, the roster and
+ * In the primary layout (`rosterPlacement: 'primary'`) the roster and
  * the countdown end the first row as one trailing group, and the row gives ground step by step
  * when its content does not fit (`useHudFit`, docs/room-stage-layout-design.md).
  */
@@ -23,9 +23,7 @@ import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { publicSeatPortrait } from '@/features/room/model/RoomBoardStatus';
-import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
-import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
 import {
   countRoomStageRoster,
   groupRoomStageRoster,
@@ -49,11 +47,11 @@ const hudLog = log.extend('RoomStageHud');
 
 /**
  * Collapse levels of the primary row, cheapest loss first (docs/room-stage-layout-design.md):
- * 1 the roster shows only its icon, 2 the controlled-seat chip shows its icon and seat number,
- * 3 the row's gaps tighten, 4 chips switch to their compact label, 5 the trailing group wraps
+ * 1 the roster shows only its icon,
+ * 2 the row's gaps tighten, 3 chips switch to their compact label, 4 the trailing group wraps
  * to a second row.
  */
-const HUD_WRAP_LEVEL = 5;
+const HUD_WRAP_LEVEL = 4;
 
 /**
  * Sets the primary row's collapse level (`data-fit`) to the first level at which nothing
@@ -135,20 +133,16 @@ function StageEntryChip({
   label,
   isOpen,
   onOpen,
-  urgent = false,
   ariaLabel,
   testId,
-  leading = null,
   icon,
   variant = 'text',
 }: {
   readonly label: ReactNode;
   readonly isOpen: boolean;
   readonly onOpen: () => void;
-  readonly urgent?: boolean;
   readonly ariaLabel?: string;
   readonly testId?: string;
-  readonly leading?: ReactNode;
   readonly icon?: IoniconName;
   /**
    * `text` (default): the label is the chip. `icon`: the primary row's roster, an icon with a
@@ -163,12 +157,10 @@ function StageEntryChip({
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       aria-label={ariaLabel}
-      data-urgent={urgent || undefined}
       onClick={onOpen}
       data-testid={testId}
     >
       <span className="room-stage-chip room-stage-entry-chip" data-variant={variant}>
-        {leading}
         {icon !== undefined && <IonIcon name={icon} className="room-stage-entry-icon" />}
         {variant === 'icon' ? (
           <span className="room-stage-entry-tail" aria-hidden>
@@ -262,55 +254,15 @@ function TimerBar({ hud }: { readonly hud: RoomStageHudModel }) {
   );
 }
 
-function ControlledSeatChip({
-  model,
-  collapsible,
-}: {
-  readonly model: RoomControlledSeatModel;
-  /** In the primary row: from collapse level 2 on, only the icon and the seat number show. */
-  readonly collapsible: boolean;
-}) {
-  const label = `代 ${model.seat + 1} 号`;
-  return (
-    <span
-      className="room-stage-chip room-stage-controlled"
-      role="group"
-      aria-label={`正在操控 ${model.seat + 1} 号位（${model.displayName}）`}
-      data-testid={TESTIDS.controlledSeatBanner}
-    >
-      <InkIcon name="game" />
-      {collapsible ? (
-        <CompactText full={label} compact={String(model.seat + 1)} spoken={label} />
-      ) : (
-        label
-      )}
-      <Button
-        variant="text"
-        size="sm"
-        onClick={model.onRelease}
-        aria-label="退出机器人接管"
-        data-testid={TESTIDS.controlledSeatReleaseButton}
-      >
-        退出
-      </Button>
-    </span>
-  );
-}
-
 function RosterRow({
   entry,
   statusInHeading,
   portrait,
-  controlledSeat,
-  takeOver,
   openProfile,
 }: {
   readonly entry: RoomStageRosterEntry;
   readonly statusInHeading: boolean;
   readonly portrait: ReturnType<typeof publicSeatPortrait> | null;
-  readonly controlledSeat: number | null;
-  /** Present when the viewer may take this bot over now. */
-  readonly takeOver: (() => void) | null;
   /** Present when the game opens player profiles from the roster. */
   readonly openProfile: (() => void) | null;
 }) {
@@ -329,11 +281,6 @@ function RosterRow({
         <span className="room-stage-roster-name">{entry.displayName}</span>
         {entry.isBot && <span className="room-stage-roster-tag">机器人</span>}
         {entry.isSelf && <span className="visually-hidden">你</span>}
-        {entry.seat === controlledSeat && (
-          <span className="room-stage-roster-tag" data-kind="controlled">
-            你在代
-          </span>
-        )}
       </span>
       {entry.status !== null && (
         <span className="room-stage-roster-status" data-tone={entry.status.tone}>
@@ -354,17 +301,6 @@ function RosterRow({
           资料
         </Button>
       )}
-      {takeOver !== null && (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={takeOver}
-          aria-label={`接管 ${entry.seat + 1} 号位（${entry.displayName}）`}
-          data-testid={TESTIDS.roomStageTakeOverButton(entry.seat)}
-        >
-          接管
-        </Button>
-      )}
     </li>
   );
 }
@@ -375,8 +311,6 @@ function RosterSheet({
   onExitComplete,
   roster,
   seats,
-  canTakeOverBots,
-  controlledSeat,
   onOpenProfile = null,
   onClose,
 }: {
@@ -385,8 +319,6 @@ function RosterSheet({
   readonly onExitComplete?: () => void;
   readonly roster: RoomStageRosterModel;
   readonly seats: RoomSeatDataSource;
-  readonly canTakeOverBots: RoomCapability<readonly [seat: number]>;
-  readonly controlledSeat: number | null;
   readonly onOpenProfile?: ((seat: number) => void) | null;
   readonly onClose: () => void;
 }) {
@@ -395,13 +327,6 @@ function RosterSheet({
   const handIns =
     roster.progressArt &&
     sections.flatMap((section) => section.entries).filter((entry) => entry.group !== 'acting');
-  const takeOverFor = (entry: RoomStageRosterEntry): (() => void) | null =>
-    canTakeOverBots.isAllowed && controlledSeat === null && entry.isBot && entry.group !== 'done'
-      ? () => {
-          onClose();
-          canTakeOverBots.execute(entry.seat);
-        }
-      : null;
   return (
     <InfoSheet
       open={open}
@@ -455,8 +380,6 @@ function RosterSheet({
                     entry.status?.label === ledger[entry.group]
                   }
                   portrait={roster.illustrated ? publicSeatPortrait(seats, entry.seat) : null}
-                  controlledSeat={controlledSeat}
-                  takeOver={takeOverFor(entry)}
                   openProfile={
                     onOpenProfile === null
                       ? null
@@ -480,8 +403,6 @@ export function RoomStageHud({
   gameType,
   hud,
   seats,
-  canTakeOverBots,
-  controlledSeat,
   action = null,
   onOpenProfile = null,
   embedded = false,
@@ -492,8 +413,6 @@ export function RoomStageHud({
   readonly gameType: GameType;
   readonly hud: RoomStageHudModel;
   readonly seats: RoomSeatDataSource;
-  readonly canTakeOverBots: RoomCapability<readonly [seat: number]>;
-  readonly controlledSeat: RoomControlledSeatModel | null;
   /** Game-owned entry; the HUD draws it, the game owns what it opens. */
   readonly action?: RoomStageHudEntry | null;
   /** Opens a seated player's profile from the roster sheet; null offers no entry. */
@@ -518,10 +437,7 @@ export function RoomStageHud({
   if (primaryAction !== null && hud.secondaryChips.length > 0) {
     throw new Error(`[FAIL-FAST] RoomStageHud(${gameType}): primary entry with details row`);
   }
-  const hasSecondaryRow =
-    hud.secondaryChips.length > 0 ||
-    detailsAction !== null ||
-    (!rosterOnPrimaryRow && controlledSeat !== null);
+  const hasSecondaryRow = hud.secondaryChips.length > 0 || detailsAction !== null;
   const primaryEntry =
     primaryAction === null ? null : (
       <StageEntryChip
@@ -558,24 +474,8 @@ export function RoomStageHud({
         icon={rosterOnPrimaryRow ? 'people-outline' : undefined}
         isOpen={isRosterOpen}
         onOpen={() => setIsRosterOpen(true)}
-        urgent={roster.isUrgent}
-        ariaLabel={
-          settlement != null
-            ? undefined
-            : roster.isUrgent
-              ? `${roster.chipLabel}，有机器人等待接管`
-              : rosterOnPrimaryRow
-                ? roster.chipLabel
-                : undefined
-        }
+        ariaLabel={settlement == null && rosterOnPrimaryRow ? roster.chipLabel : undefined}
         testId={TESTIDS.roomStageRosterChip}
-        leading={
-          roster.isUrgent ? (
-            <span className="room-stage-roster-alert" aria-hidden>
-              !
-            </span>
-          ) : null
-        }
       />
     );
   const progress = hud.chips[0]?.progress;
@@ -603,9 +503,6 @@ export function RoomStageHud({
             </div>
             {rosterOnPrimaryRow ? (
               <div className="room-stage-hud-trail">
-                {controlledSeat !== null && (
-                  <ControlledSeatChip model={controlledSeat} collapsible />
-                )}
                 {rosterButton}
                 {primaryEntry}
                 {hud.timer !== null && (
@@ -632,9 +529,6 @@ export function RoomStageHud({
           {hasSecondaryRow && (
             <div className="room-stage-hud-details">
               {!rosterOnPrimaryRow && rosterButton}
-              {!rosterOnPrimaryRow && controlledSeat !== null && (
-                <ControlledSeatChip model={controlledSeat} collapsible={false} />
-              )}
               <div className="room-stage-hud-summary">
                 {hud.secondaryChips.map((chip) => (
                   <StageChip key={chip.key} chip={chip} />
@@ -658,8 +552,6 @@ export function RoomStageHud({
           onExitComplete={rosterSheet.onExitComplete}
           roster={sheetRoster}
           seats={seats}
-          canTakeOverBots={canTakeOverBots}
-          controlledSeat={controlledSeat === null ? null : controlledSeat.seat}
           onOpenProfile={onOpenProfile}
           onClose={() => setIsRosterOpen(false)}
         />

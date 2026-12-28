@@ -8,6 +8,7 @@ import {
 } from '@/features/room/model/RoomBoardStatus';
 import { getSheriffWaitingMessage } from '@/games/werewolf/room/day/sheriffElectionPlayerActions';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
+import { SHERIFF_COMPLETED_LABEL } from '@/games/werewolf/werewolfPhaseLabels';
 import { TESTIDS } from '@/testids';
 
 function getResultSummary(result: SheriffElectionResult): string {
@@ -35,12 +36,12 @@ export function getHudSummary(model: SheriffElectionPanelModel, isHost = false):
 export function buildSheriffElectionBoardStatus(
   model: SheriffElectionPanelModel,
   isHost: boolean,
-  phaseLabel = '白天',
   voteDialogOpen = false,
 ): RoomBoardStatusModel {
   const { view } = model;
   const progress = view.voteProgress;
   const isVoting = progress !== null && progress.submittedCount < progress.eligibleCount;
+  const heading = view.phase === 'completed' ? SHERIFF_COMPLETED_LABEL : '白天 · 警长竞选';
   const phase =
     view.finalResult !== null
       ? getResultSummary(view.finalResult)
@@ -48,8 +49,8 @@ export function buildSheriffElectionBoardStatus(
         ? getSheriffWaitingMessage(model)
         : view.phaseTitle;
   return {
-    ...(isVoting && { contextHeading: `${phaseLabel} · 警长竞选` }),
-    context: isVoting ? `${phase}中` : `${phaseLabel} · 警长竞选 · ${phase}`,
+    ...(isVoting && { contextHeading: heading }),
+    context: isVoting ? `${phase}中` : `${heading} · ${phase}`,
     contextTestId: TESTIDS.sheriffElectionHudPhase,
     message: view.finalResult !== null || progress !== null ? null : getHudSummary(model, isHost),
     progress:

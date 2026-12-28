@@ -45,8 +45,6 @@ function RankingHarness() {
           secondaryChips: [{ key: 'score', label: '我 0 分', detail: null, tone: 'neutral' }],
         }}
         seats={seatSource([])}
-        canTakeOverBots={{ isAllowed: false, reason: null }}
-        controlledSeat={null}
         action={{ label: '总排名', isOpen, onOpen: () => setIsOpen(true), placement: 'details' }}
       />
       {isOpen && <DrawGuessRankingSheet open rows={rows} onClose={() => setIsOpen(false)} />}

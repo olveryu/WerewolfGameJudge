@@ -89,6 +89,7 @@ export function startForeheadTestGame(from: ForeheadState, firstSeat?: number): 
       type: 'forehead.game.begin',
       gameSequence: lobby.gameSequence,
       expectedPhase: 'lobby',
+      expectedThemes: lobby.config.themes,
     });
     if (firstSeat === undefined || getForeheadTestTurn(started) === firstSeat) return started;
   }

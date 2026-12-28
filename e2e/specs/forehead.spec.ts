@@ -201,15 +201,14 @@ test('Forehead isolates marks and shields the seated host across two test-seat t
       await expect(host.card(three.id)).toHaveCount(0);
       await host.crossOut(base[0]!);
       await guest.expectProgress(2, 0, 1);
-      await host.release();
-      await expect(mark).toHaveAccessibleName(/点按排除$/);
       await host.control(3);
       await expect(host.card(three.id)).toBeVisible();
       await expect(host.card(two.id)).toHaveCount(0);
       await expect(mark).toHaveAccessibleName(/点按排除$/);
-      await host.release();
       await host.control(2);
       await expect(mark).toHaveAccessibleName(/已排除/);
+      await host.release();
+      await expect(mark).toHaveAccessibleName(/点按排除$/);
     });
   } finally {
     await closeAll(fixture);

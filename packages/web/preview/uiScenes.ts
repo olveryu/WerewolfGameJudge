@@ -74,7 +74,11 @@ export const uiGroups = [
         scene(`ranking-${id}`, `排名 · ${id}`, `/__bench/ui/ranking?case=${id}`),
       ),
       scene('decrypto-hud', '解码战状态栏', '/__bench/ui/stage-hud/decrypto'),
-      scene('decrypto-urgent', '解码战 · 最后倒计时', '/__bench/ui/stage-hud/decrypto?urgent=1'),
+      scene(
+        'decrypto-urgent',
+        '菜单 · 机器人紧急提醒示例',
+        '/__bench/ui/stage-hud/decrypto?urgent=1',
+      ),
       scene('decrypto-takeover', '解码战 · 接管座位', '/__bench/ui/stage-hud/decrypto?takeover=1'),
       scene('spotmatch-hud', '一眼成对状态栏', '/__bench/ui/stage-hud/spotmatch'),
       scene(

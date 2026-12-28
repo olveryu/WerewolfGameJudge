@@ -1,96 +1,59 @@
 # Working in WerewolfGameJudge
 
-This is a multi-game judge for in-person play. The same web client runs in browsers and the WeChat mini-program web-view.
+In-person games share a web client across browsers and WeChat web-view.
 
 ## Start here
 
-1. For changes, create a separate Git worktree visible in the session's VS Code workspace and Changes view. Reuse it for follow-ups. Leave other chats and worktrees alone.
-2. Read instructions and skills from that worktree, even if a loader supplied another checkout. Read each affected area's file before editing. Skills supplement, not replace, area rules.
-3. Check the deciding implementation and contract tests. If these instructions disagree with them, correct the instructions. Do not treat old counts, examples or a passing test as product approval.
+1. Reuse a dedicated worktree visible in VS Code workspace and Changes. Leave other chats and worktrees alone.
+2. Read skills and affected instructions from that checkout before editing, even if loaded elsewhere:
+   [Engine](packages/game-engine/AGENTS.md) rules/commands, [Worker](packages/api-worker/AGENTS.md) authority/D1/deploy,
+   [Web](packages/web/AGENTS.md) UI/admin, [E2E](e2e/AGENTS.md) browsers/workflows, [maintenance](docs/agent-config.md) instructions/skills.
+3. Check relevant [primitives](docs/README.md#primitives), [ADRs](docs/README.md#adr), implementation and contracts. Correct conflicting instructions. Tests and precedent aren't approval.
 
-| Change                                           | Read first                                |
-| ------------------------------------------------ | ----------------------------------------- |
-| Rules, commands, codecs, settlement              | [Engine](packages/game-engine/AGENTS.md)  |
-| HTTP, room authority, D1, migrations, deployment | [Worker](packages/api-worker/AGENTS.md)   |
-| Player UI, room flow, admin                      | [Web](packages/web/AGENTS.md)             |
-| Playwright, visual baselines, test workflows     | [E2E](e2e/AGENTS.md)                      |
-| Instructions or skills                           | [Maintenance guide](docs/agent-config.md) |
+For new tasks run `node scripts/agent-feedback.mjs begin` locally. If bound, keep the private task ID and [declare the outcome](docs/agent-feedback.md#task-owner) before replying. Report binding or delivery failures. Never enable collection implicitly.
 
-Choose the primary workflow by task. Diagnose defects with `debug-issue` before fixing. Apply specialist guidance only to the relevant step; it never expands scope or grants approval.
+Skills supplement rules, never grant permission. Apply only at their step.
 
-- Start a playable game or resume its unfinished integration → `new-game`. For routine maintenance, follow the affected area and task instead. Werewolf character → `new-role`. Preset of existing roles → `new-board`. Read-only role or board audit → `review-werewolf-addition`.
-- Playwright functional journey → `new-e2e-spec`. Screenshot-only work → [screenshot gate](e2e/AGENTS.md#screenshot-gate), not functional spec registration. Production lookup → `query-prod-data` (read-only).
-- Staged engineering or architecture audit → [engineering-audit](.agents/skills/engineering-audit/SKILL.md). Resume from the project ledger, not a chat summary.
-- Checks, commit or push → `quality-commit`, only through the requested step. Minor release PR → `minor-release`. For other bumps use [release procedure](docs/DEPLOYMENT.md#release-process). Drafting copy does not authorize a release.
-- Remote CI diagnosis or repair → [ci-recovery](.agents/skills/ci-recovery/SKILL.md).
-- Consult `modern-web-guidance` first for browser platform work. It supplies technical guidance, not the task workflow or product decisions. Use [the docs index](docs/README.md) to locate the relevant design, not as a reading list.
-- New UI, shared components, redesign or visual acceptance → [ui-design](.agents/skills/ui-design/SKILL.md). Scale the workflow to the change.
+- Diagnose defects first: `debug-issue`. Remote CI: `ci-recovery`. Production lookup: `query-prod-data` (read-only).
+- Start/resume playable integration: `new-game`, not routine maintenance. Werewolf role: `new-role`; preset: `new-board`; read-only audit: `review-werewolf-addition`.
+- Browser platform work: `modern-web-guidance` first. UI design, shared components or visual acceptance: `ui-design`.
+- Functional Playwright: `new-e2e-spec`; screenshots only: [screenshot gate](e2e/AGENTS.md#screenshot-gate). Apply [test admission](e2e/AGENTS.md#test-admission) first.
+- Staged architecture review: `engineering-audit` from the project ledger. Manual local feedback: `engineering-feedback`.
+- Substantial independent streams: `parallel-orchestration`. Keep one investigation together.
+- Checks/commit/push: `quality-commit` through requested step only. Minor release PR: `minor-release`; other bumps: [release procedure](docs/DEPLOYMENT.md#release-process). Copy alone never authorizes release.
 
-For substantial independent workstreams in any domain, use [parallel-orchestration](.agents/skills/parallel-orchestration/SKILL.md) from this checkout, not a second personal copy. It coordinates work only: domain rules still control sequencing, evidence and approvals. Keep a single investigation together.
+## Werewolf product scope
 
-## Product boundaries
+Automate only first night, dawn and sheriff election unless explicitly requested. Host handles later play; no persistent multi-night resources or full settlement. Describe full rules and limits on cards and in encyclopedia. No first-night placeholder for later abilities. Clarify ambiguous first-night interactions.
 
-### Werewolf product scope
+## Design interviews
 
-Automate **first night, dawn and sheriff election only**. The in-person host runs later play. This limit does not apply to other games.
+During `grill-me`, record confirmations immediately in the design (create if needed). Separate decisions, questions and implementation status. Maintain [lasting decisions](docs/adr/template.md) through delivery.
 
-Describe full rules on role cards and in the encyclopedia, including later abilities and whole-game limits. A second-night-only ability gets no first-night action, not even a placeholder.
-Do not add later rounds, persistent multi-night resources or full-game settlement unless explicitly requested. Clarify ambiguous first-night interactions, not settled scope.
+## Reviewed text
 
-### Design interviews
-
-During `grill-me`, record confirmed decisions as they are made in the relevant design document; create one if needed. Before implementation, consolidate confirmed decisions, open questions and implementation status separately. Do not promote proposals to decisions.
-
-### Reviewed text
-
-For night or sheriff changes, follow [catalogue review](docs/catalogues/README.md). Run `pnpm run catalogue:check <id>` and inspect the complete candidate and diff in `.catalogue-reports/`.
-Report every changed line, separating counts from sentences. Get confirmation for new or reworded sentences and unresolved rules before committing. Only after review run `pnpm run catalogue:update --reviewed <id>` locally and recheck. Neither Vitest `-u` nor CI approves a catalogue.
+Night or sheriff: [catalogue review](docs/catalogues/README.md). Run `pnpm run catalogue:check <id>`, inspect complete candidate and diff, report every change separating counts and sentences. Confirm new/reworded sentences and unresolved rules before committing. Only after review run `pnpm run catalogue:update --reviewed <id>` locally and recheck. Neither CI nor `-u` approves.
 
 ## Put changes in the right layer
 
-- Engine decides transitions, rules and settlement. Worker Durable Objects commit atomically and broadcast snapshots. Web renders the viewer's projection. Do not duplicate decisions across layers.
-- Keep shared infrastructure in `platform/`, game code in `games/<id>/` and cross-game product features in `product/`. Do not import another game. Access engine game code across packages only through its `public` entrypoint.
-- Use current command and state shapes. Do not keep obsolete clients, state versions or read-time migrations unless explicitly requested. Reject invalid state and broken invariants immediately.
-- Use existing helpers and verify behavior before changing it. Surface actionable failures through the owning logger and error pipeline, not silent defaults or `console.*`.
-- Production TypeScript allows only `as const` assertions. Keep `roomCode`, `seat`, `hostUserId`, `isPityTriggered` and `userId` consistent. See `contracts/architecture.contract.test.ts` and `eslint.config.mjs`.
-- Test changed behavior, concrete edge cases and required contracts. Do not duplicate lint, type checks or implementation details. Root script tests use Vitest (`scripts/**/*.test.mjs`), not `node:test`.
+- Engine decides rules and settlement; Worker Durable Objects commit atomically and broadcast; Web renders viewer projections.
+- Infrastructure: `platform/`; games: `games/<id>/`; cross-game: Engine `product/`, Worker and Web `features/`. No Worker `product/` root. Never import another game; across packages use engine game `public` only.
+- Reuse existing helpers and current shapes. No obsolete clients or read-time migrations unless requested. Fail fast on invalid state; surface actionable errors through owning logger and pipeline, not silent defaults or `console.*`.
+- Production TS assertions: `as const` only. Preserve `roomCode`, `seat`, `hostUserId`, `isPityTriggered`, `userId`. See `contracts/architecture.contract.test.ts` and `eslint.config.mjs`.
+- Test behavior, edges and contracts, not implementation or lint. Root scripts use Vitest, not `node:test`.
 
 ## Commands
 
-Run from the worktree root using `.nvmrc` and the package manager pinned in `package.json`. Use `corepack pnpm` if the shell's `pnpm` differs. Replace placeholders; `<package>` is `@game-judge/game-engine`, `@game-judge/api-worker` or `@game-judge/web`.
-
-| Task                                        | Command                                                                                                                         |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Local Worker + Vite                         | `pnpm run dev`                                                                                                                  |
-| Local D1 setup (automatic on dev startup)   | `pnpm --filter @game-judge/api-worker run db:migrate:local` then `pnpm --filter @game-judge/api-worker run db:seed:local`       |
-| Root contracts or scripts                   | `pnpm run test <paths>`                                                                                                         |
-| Package tests                               | `pnpm --filter <package> run test <paths>`                                                                                      |
-| Root, web or Worker types                   | `pnpm run typecheck` or `pnpm --filter <package> run typecheck`                                                                 |
-| Engine build or web build with gzip budgets | `pnpm --filter <package> run build`                                                                                             |
-| Changed files                               | `pnpm exec eslint --no-warn-ignored <files>` and `pnpm exec prettier --ignore-unknown --check <files>`                          |
-| Types and unused code                       | `pnpm exec tsc --noEmit` and `pnpm run knip`                                                                                    |
-| Styles                                      | `pnpm run lint:css`                                                                                                             |
-| Instructions                                | `pnpm run validate:agents`                                                                                                      |
-| After workflow `uses:` edits                | `gh actions-lock` then `gh actions-lock --verify`                                                                               |
-| Single spec                                 | `gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>`                                                        |
-| Scaffold game                               | `pnpm new-game <gameId> <features>` (see `new-game`)                                                                            |
-| Release PR                                  | [Confirm the Chinese announcement and review the version and changelog together](docs/DEPLOYMENT.md#release-process)            |
-| Scoped local checks on clean HEAD           | `pnpm run preflight` followed by any additional related test paths relative to the repository root                              |
-| Optional local suite                        | `pnpm run test:local` (three packages and ordinary root tests); `pnpm run test:integration` (real generator copies)             |
-| Full CI                                     | [Static checks](.github/workflows/ci-static.yml) and [test matrix](.github/workflows/ci-tests.yml), not local aggregate scripts |
-
-Use only local D1 for development. Keep local auth keys in ignored Worker files; do not print or commit them. The dev launcher selects available ports; use its reported URLs.
+From worktree root use `.nvmrc` and pinned pnpm (`corepack pnpm` if different). [Command reference](docs/agent-config.md#commands).
+Use only local D1. Never print, edit or commit local secrets. Use `pnpm run dev` reported URLs.
+Set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` for local tests.
 
 ## Verify and report
 
-- Follow [scene reuse and test admission](e2e/AGENTS.md#test-admission) before adding browser coverage.
-
-- For design changes use [design authority](docs/DESIGN.md#design-authority), not historical tests or screenshots. Before pushing, report [impact and readiness](packages/web/AGENTS.md#visual-approval) in the PR template. Push permission does not waive pending acceptance or approve visual differences.
-- Ordinary pushes require the scoped local checks below, not local full suites or browser evidence. Use [visual diagnostics](e2e/AGENTS.md#visual-preflight) only for investigation or deliberate acceptance. Report known failures and unrun checks. PR CI must pass full unit/integration, functional and visual checks through `ci-gate` before merge. Design changes, baseline acceptance or updates and merging need separate explicit permission.
-- Release PRs require full PR and main CI. Only the main push workflow publishes the verified merge after its `ci-gate`. Never tag locally or substitute another revision.
-- Preflight uses `vitest related --run` for static imports and changed tests. Generator templates, shared edits, formatting inputs and migrations select the generator contract; unrelated UI does not. Supply extra paths for dynamic or file-based dependencies. Lint Node scripts as well as TypeScript. Check affected package types and builds separately. Only static checks use Turbo's local cache. CI never consumes local evidence.
-- For local tests set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` so development `.env.local` does not override Worker test bindings. Do not edit local secrets.
-
-- After implementation, run targeted tests and affected typechecks/builds, changed-file lint/format, `tsc --noEmit` and Knip for code changes. If the branch changes a root ESLint config (including removal or rename), preflight runs CI's `pnpm run lint` instead of changed-file ESLint. Formatting and test selection stay scoped. Use the relevant document checks for documentation-only work. Full quality and E2E belong in CI.
-- Changed files include `git diff --name-only --diff-filter=d origin/main...HEAD` plus `git status --short`, including untracked files. After merging or rebasing onto main, repeat lint, format and affected typechecks for the entire set.
-- Judge commands by their own exit status and CI by `conclusion`, not a pipe's last stage. Summarize in text. For failures, keep full logs on disk, print the path and read only the failure section. Report counts, excerpts and `file:line` references. Distinguish failed from not run.
+- After implementation run targeted tests, affected types/builds, changed-file ESLint (including scripts) and Prettier, `tsc --noEmit` and Knip for code. Documentation only: relevant checks. Full quality and E2E in CI.
+- Cover `origin/main...HEAD` plus local and untracked files. Repeat lint, format and affected types across the branch after base changes.
+- Before ordinary pushes run `pnpm run preflight` on clean HEAD; supply dynamic/file-based test paths. A changed root ESLint config requires full lint. Check affected packages separately. CI never trusts local results.
+- Visual delivery only: follow [design authority](docs/DESIGN.md#design-authority), one user design confirmation from completed Playground captures, then lead [same-revision comparison and per-image acceptance](docs/game-ui-mock-design.md#visual-preview-ci) within scope. No routine preview before push.
+- Separate operation permissions; never change PR status without permission. [PR delivery](docs/game-ui-mock-design.md#pr-交付) defaults to Ready with acceptance summary. Draft for staged work runs non-browser checks but fails `ci-gate`. Follow full Ready CI through gate, failures, self-review and required independent review. User decides merge.
+- Releases need full PR and main CI; only main push publishes verified merge after gate. Never tag locally or substitute revisions.
+- Use actual exit status and CI `conclusion`. Summarize counts, failures, excerpts, locations and unrun checks. Keep full failure logs on disk, report paths and read only failure sections.

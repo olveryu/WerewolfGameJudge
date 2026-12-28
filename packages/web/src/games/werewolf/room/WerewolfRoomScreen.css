@@ -1,3 +1,23 @@
+.werewolf-night-entries {
+  display: grid;
+  gap: var(--space-small);
+}
+
+.werewolf-night-entry {
+  flex: 1;
+  padding-block: calc(var(--space-small) + var(--space-tight));
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.werewolf-night-timing {
+  display: block;
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-secondary);
+}
+
 .room-shell[data-game='werewolf']:not([data-identity-board]) .seat-ready-badge {
   background: var(--color-seal);
 }

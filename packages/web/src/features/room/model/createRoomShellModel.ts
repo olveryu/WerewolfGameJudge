@@ -27,7 +27,6 @@ export interface RoomShellModelInput
    */
   readonly seatsVisuallyDisabled: boolean;
   readonly onSeatPress: RoomSeatBoardModel['onSeatPress'];
-  readonly onBotSeatLongPress: RoomSeatBoardModel['onBotSeatLongPress'];
   /**
    * Builds the host's management surface. Invoked only when
    * `viewer.isHost`; games never gate it on host identity themselves.
@@ -134,7 +133,6 @@ export function createRoomShellModel(
       visuallyDisabled:
         input.seatsVisuallyDisabled || input.seatConfirmation?.isSubmitting === true,
       onSeatPress: input.onSeatPress,
-      onBotSeatLongPress: input.onBotSeatLongPress,
     },
     seatConfirmation: input.seatConfirmation,
     profile: input.profile,

@@ -42,14 +42,14 @@ export async function enterWerewolfFixtureRoom(page: Page, fixture: RoomFixture)
   await new RoomPage(page).expectSeatCount(12);
 }
 
-/** A werewolf room entered mid-night, past the tap that resumes its audio (游戏已恢复). */
+/** A werewolf room entered mid-night, past the tap that resumes its audio (已返回房间). */
 export async function enterWerewolfNightFixtureRoom(
   page: Page,
   fixture: RoomFixture,
 ): Promise<void> {
   await enterWerewolfFixtureRoom(page, fixture);
   const resume = page.getByTestId(TESTIDS.alertModal);
-  await expect(resume.getByTestId(TESTIDS.alertTitle)).toHaveText('游戏已恢复');
+  await expect(resume.getByTestId(TESTIDS.alertTitle)).toHaveText('已返回房间');
   await resume.getByTestId(TESTIDS.alertButton(0)).click();
   await expect(resume).toBeHidden();
 }

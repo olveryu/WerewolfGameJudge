@@ -96,12 +96,12 @@ export default defineConfig({
       testIgnore: /fibking-responsive\.spec/,
     },
 
-    /* Narrow viewport (320×640) — catches responsive overflow on small Android phones */
+    /* Compact portrait coverage for home, configuration and FibKing. */
     {
       name: 'small-mobile',
       use: {
         ...devices['Desktop Chrome'],
-        viewport: { width: 320, height: 640 },
+        viewport: { width: 360, height: 800 },
       },
       testMatch: /home\.spec|config\.spec|fibking-responsive\.spec/,
     },

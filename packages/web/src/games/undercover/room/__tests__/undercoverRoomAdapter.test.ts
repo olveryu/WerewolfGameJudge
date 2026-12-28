@@ -493,23 +493,23 @@ it('allows repeated words with one round-bound command after confirmation', asyn
 });
 
 describe('createUndercoverBoardInfoSections', () => {
-  it('builds undercover and civilian sections without a blank section', () => {
+  it('lists just undercover and civilian when blank is off', () => {
     const sections = createUndercoverBoardInfoSections({
       roleCounts: { undercover: 1, civilian: 5, blank: 0 },
       hasBlank: false,
     });
-    expect(sections.map((section) => section.title)).toEqual(['卧底', '平民']);
+    expect(sections[0]?.items.map((item) => item.displayName)).toEqual(['卧底', '平民']);
     expect(sections[0]?.items[0]).toMatchObject({ roleId: 'undercover', count: 1 });
-    expect(sections[1]?.items[0]).toMatchObject({ roleId: 'civilian', count: 5 });
+    expect(sections[0]?.items[1]).toMatchObject({ roleId: 'civilian', count: 5 });
   });
 
-  it('appends the blank section only for blank games', () => {
+  it('adds blank to the same identity row for blank games', () => {
     const sections = createUndercoverBoardInfoSections({
       roleCounts: { undercover: 1, civilian: 4, blank: 1 },
       hasBlank: true,
     });
-    expect(sections.map((section) => section.title)).toEqual(['卧底', '平民', '白板']);
-    expect(sections[2]?.items[0]).toMatchObject({ roleId: 'blank', count: 1 });
+    expect(sections[0]?.items.map((item) => item.displayName)).toEqual(['卧底', '平民', '白板']);
+    expect(sections[0]?.items[2]).toMatchObject({ roleId: 'blank', count: 1 });
   });
 });
 
@@ -579,7 +579,6 @@ describe('createUndercoverRoomShellModel', () => {
       onRetryNow: vi.fn(),
     };
     const onSeatPress = vi.fn();
-    const onBotSeatLongPress = vi.fn();
     const model = createUndercoverRoomShellModel({
       roomCode: '1234',
       viewer: { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
@@ -597,7 +596,6 @@ describe('createUndercoverRoomShellModel', () => {
       isSelecting: false,
       seatsVisuallyDisabled: false,
       onSeatPress,
-      onBotSeatLongPress,
       seatConfirmation: null,
       profile: null,
       share,
@@ -612,7 +610,6 @@ describe('createUndercoverRoomShellModel', () => {
     expect(model.connection).toBe(connection);
     expect(model.seats.source.count).toBe(6);
     expect(model.seats.onSeatPress).toBe(onSeatPress);
-    expect(model.seats.onBotSeatLongPress).toBe(onBotSeatLongPress);
     expect(model.playerActions).toEqual(
       createUndercoverPlayerActions(
         controls,
@@ -622,7 +619,6 @@ describe('createUndercoverRoomShellModel', () => {
       ),
     );
     expect(model.hostManagement).not.toBeNull();
-    // No takeover is active: no banner renders.
     expect(model.controlledSeat).toBeNull();
     expect(model.share).toBe(share);
     // The shell phase anchor carries the UndercoverState phase verbatim.
@@ -697,7 +693,6 @@ describe('createUndercoverRoomShellModel', () => {
       isSelecting: false,
       seatsVisuallyDisabled: false,
       onSeatPress: vi.fn(),
-      onBotSeatLongPress: vi.fn(),
       seatConfirmation: null,
       profile: null,
       share: {
@@ -718,7 +713,7 @@ describe('createUndercoverRoomShellModel', () => {
   });
 });
 
-it('clears the self-hint once every seat has viewed', () => {
+it('keeps the first view on the host key and reports completion after the bot mark', () => {
   const viewing = createViewingState();
   const roundId = viewing.round!.roundId;
   const session = { dispatch: vi.fn() } as unknown as UndercoverRoomSession;
@@ -734,23 +729,13 @@ it('clears the self-hint once every seat has viewed', () => {
       }),
     { initialProps: { currentState: viewing } },
   );
-  // 本人未确认：底部只出一处提示，指向查看按钮（展示契约 self-hint 态）。
-  expect(
-    createUndercoverPlayerActions(
-      result.current,
-      viewing,
-      { userId: 'host', isHost: true, seat: getUndercoverUserSeat(viewing, 'host') },
-      null,
-    ),
-  ).toMatchObject({
-    message: '请点击「查看词卡」',
-  });
   const viewingBottom = createUndercoverPlayerActions(
     result.current,
     viewing,
     { userId: 'host', isHost: true, seat: getUndercoverUserSeat(viewing, 'host') },
     null,
   );
+  expect(viewingBottom.message).toBeNull();
   expect(viewingBottom.actions).toMatchObject([
     {
       key: 'card',
@@ -771,7 +756,7 @@ it('clears the self-hint once every seat has viewed', () => {
       { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
       null,
     ),
-  ).toMatchObject({ message: null });
+  ).toMatchObject({ message: '全员已查看', actions: [{ key: 'card', standing: 'available' }] });
   unmount();
 });
 

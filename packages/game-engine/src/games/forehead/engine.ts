@@ -66,7 +66,7 @@ function createInitialState(config: ForeheadConfig, context: CreateGameContext):
  */
 export function startForeheadGame(
   state: ForeheadState,
-  { gameSequence }: Pick<ForeheadBeginCommand, 'gameSequence'>,
+  { gameSequence, expectedThemes }: Pick<ForeheadBeginCommand, 'gameSequence' | 'expectedThemes'>,
   context: CommandContext,
   deck?: readonly ForeheadCard[],
 ): ForeheadDecision {
@@ -77,6 +77,12 @@ export function startForeheadGame(
   }
   if (!isRoomFull(state.roster, state.config.numberOfPlayers)) return reject(FOREHEAD_REASONS.full);
   const { themes } = state.config;
+  if (
+    themes.length !== expectedThemes.length ||
+    themes.some((theme, index) => theme !== expectedThemes[index])
+  ) {
+    return reject(FOREHEAD_REASONS.themesChanged);
+  }
   const match = dealForeheadMatch({
     themes,
     deck: deck ?? mixForeheadDecks(themes),

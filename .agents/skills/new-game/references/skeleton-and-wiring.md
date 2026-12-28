@@ -37,11 +37,9 @@ changing only one side fails.
 
 ## Identity viewing and the test scaffold
 
-Every game supports host-controlled bot seats and host takeover as a platform
-baseline; neither is a selectable game feature. The generated base tests keep
-bot setup/host actions and confirmed host-only restart covered. When `identity=private`,
-the generator derives identity viewing, reveal animation, and bulk bot identity
-handling together; do not make those separate opt-ins.
+Use the [identity and bot matrix](capabilities-and-report.md#identity-and-bot-matrix)
+to select the applicable wiring and positive or negative tests. Keep confirmed
+host-only restart coverage in every profile.
 
 For `night=narrated` or `guidedNarration=narrated`, follow
 `scripts/README-audio.md`: add cue text and output
@@ -95,8 +93,8 @@ When a step privately reveals other players, follow Werewolf's shared avatar
 color highlights (`resolveHighlight`, `danger` for known evil peers), not extra
 identity text badges. Build highlights from the effective viewer's private
 projection, not the raw identity table; clear them when that viewer confirms or the step ends.
-Test unauthorized viewers, spectators, count/role variations and bot takeover
-switches, including returning to the original seat.
+Test unauthorized viewers, spectators and count/role variations. With bots,
+also test takeover switches, including returning to the original seat.
 
 The identity-viewing client template keeps `RoomShell` in `kind: 'seats'`
 throughout the game, matching Werewolf/Avalon. `RoomGameSummary` owns the
@@ -110,12 +108,11 @@ Replace the placeholder `create<Game>BoardInfoSections` with the approved
 public role-count table; never derive public configuration from dealt
 seat identities. Public role previews use `RoleIntroDialog` (the reveal card's intro entry), not the
 view-record command. After dealing, default the board card to collapsed.
-Keep identity/personal commands in bottom actions; use the shared
-`RoomStatusSummary` in the `seats.bottomSummary` slot and `PanelDialog` for
-on-demand public match details. `RoomShell` places that summary inside the
-shared bottom action card, above progress, messages and personal actions.
-The summary is shared with Werewolf's sheriff HUD, Avalon and Secret Hitler;
-games own phase visibility and detail actions, not a separate summary layout.
+Keep identity/personal commands in bottom actions. Pass public status as data
+(`boardStatus`, `statusNotices`, `statusIcon`, `RoomTrack`) to the
+[room shell](../../../../docs/room-shell-contract.md). `RoomActionStatus`
+renders one `RoomCompactStatus` above the seats. Do not repeat it in bottom
+actions. Use `PanelDialog` for on-demand public match details.
 Without identity viewing, the lobby still gets the same collapsible game
 card with its public summary; play retains the existing workspace.
 Declare the public room-image list in `assets/roleAvatars.ts` and preload it
@@ -138,8 +135,7 @@ portrait another game imports, and `revealArtCoverage.contract.test.ts`
 (registered by the generator) checks every shown identity draws its own files.
 Reveal animation candidates come from public board sections,
 not privately dealt identities. Generated screen tests exercise all identity
-phases and public previews; the engine protocol test includes an all-bot game
-so reward eligibility cannot accidentally become an opening requirement.
+phases and public previews. Keep reward eligibility separate from opening.
 
 ## Shared room UI and acceptance
 
@@ -169,24 +165,23 @@ Identity games use the platform protocol in
 `planMarkBotsViewed` / `decideMarkBotsViewed`). The checkpoint
 requires every seat's viewing record, including seats filled by
 automated players (`haveAllViewed` checks every participant;
-participants carry `isBot`). Hosts may take over each bot seat to view
-it individually; generated identity games also include the host-only
-`<game>.bots.markAllBotsViewed` action and a test proving it marks every bot
-and disappears when no bot remains unviewed. The engine protocol test covers
-an all-bot game and confirms reward eligibility is separate from the viewing
-gate. The room matrix tests host visibility, all-human-and-bot begin gating,
-and the bulk-view remedy.
-For identity-viewing games, the seat adapter may show an assigned bot's
+participants carry `isBot`).
+
+Only for the `botBulkViewing` profile, test individual bot viewing by takeover
+and the host-only `<game>.bots.markAllBotsViewed` action. Verify it marks
+every bot and disappears when no bot remains unviewed. Cover an all-bot game
+in the engine protocol test and mixed human/bot begin gating, host visibility
+and the bulk-view remedy in the room matrix.
+With that capability, the seat adapter may show an assigned bot's
 localized role in `secondaryLabel` to the host only. Gate on both
 `state.hostUserId === userId` and a bot occupant; return null for other
 viewers, human seats, and identities not yet assigned. Keep a generated
 adapter test for the host, another player, and a spectator.
 
-Roster and takeover use the platform structures:
-`packages/game-engine/src/platform/room/seating/` (roster decisions
-and selectors) and the shared `useBotTakeover` assembly in
-`packages/web/src/features/room/controllers/`. Read the platform files before
-implementing and preserve each game's in-game click and lifecycle policies.
+Use `packages/game-engine/src/platform/room/seating/` for roster decisions
+and selectors. With `botsAndTakeover`, use `useBotTakeover` in
+`packages/web/src/features/room/controllers/` and the shared room menu
+for selection, switching and release, not the roster or seat gestures.
 
 ## Statistics and settlement
 

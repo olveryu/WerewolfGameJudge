@@ -60,7 +60,9 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
               ))
             )}
           </span>
-          <span className="drawguess-guess-peek-count">{messages.length} 条</span>
+          <span className="drawguess-guess-peek-count">
+            {messages.length === 0 ? LOG_SHEET_TITLE : `${messages.length} 条`}
+          </span>
           <InkIcon name="next" />
         </span>
       </Pressable>

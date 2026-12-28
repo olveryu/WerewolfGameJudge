@@ -2,7 +2,7 @@
  * Decrypto's stage-HUD gallery page (`/__bench/ui/stage-hud/decrypto`, UiGalleryStageHud): round
  * 8 of a six-seat game, both teams at one interception and one miscommunication, the viewer blue.
  */
-import { DecryptoHudTeams } from '@/games/decrypto/room/DecryptoHudTeams';
+import { DecryptoBattle } from '@/games/decrypto/room/DecryptoHudTeams';
 import { DecryptoStageShell } from '@/games/decrypto/room/DecryptoStage';
 import { buildDecryptoStageHud } from '@/games/decrypto/room/decryptoStageHud';
 
@@ -18,6 +18,7 @@ const ASSIGNMENTS = {
   5: 'purple',
 } as const;
 const COUNTS = {
+  round: ROUND,
   interceptions: { blue: 1, purple: 1 },
   miscommunications: { blue: 1, purple: 1 },
 } as const;
@@ -32,7 +33,9 @@ export function UiGalleryStageHudDecrypto() {
       )}
     >
       {(renderHud) => (
-        <DecryptoStageShell hud={renderHud(<DecryptoHudTeams game={COUNTS} myTeam="blue" />)} />
+        <DecryptoStageShell
+          hud={renderHud(<DecryptoBattle game={COUNTS} myTeam="blue" onRecords={null} />)}
+        />
       )}
     </UiGalleryStageHud>
   );

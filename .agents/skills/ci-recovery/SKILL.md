@@ -18,6 +18,7 @@ job conclusions and missing evidence. Check for an active owner before starting 
 Read the [PR gate](../../../.github/workflows/ci-pr.yml) and
 [test dependencies](../../../.github/workflows/ci-tests.yml). Trace aggregate failures to
 the first failing steps. A skipped dependent job is not a second defect or a passing test.
+Drafts deliberately fail `ci-gate`. Check non-browser jobs and unit artifacts for real failures. Converting to draft replaces the entire run for that PR. Do not rerun deferred checks or change PR status without permission. Verify the new ready run even if the SHA is unchanged.
 Inspect available failures while unrelated jobs run. For E2E follow the
 [failure evidence order](../../../e2e/AGENTS.md#investigate-a-failure).
 For UI failures, [calibrate the review](../ui-design/SKILL.md#calibrate-the-review)
@@ -57,8 +58,10 @@ Visual approval is independent of task assignment. Follow the
 Distinguish build, render, incomplete candidate and comparison failures. A failed render
 needs shard evidence, not a baseline update. For authorized comparisons, inspect expected,
 actual and diff against [design intent](../ui-design/SKILL.md#verify-the-result).
-Separate regressions from intended differences. Present evidence and wait for explicit
-baseline approval. Reuse only a complete reviewed candidate for the matching run and SHA.
+Follow [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci) for same-head
+manual candidates and exact imports. Accept verified in-scope differences without asking twice.
+Escalate uncertain or out-of-scope changes; use [defect diagnosis](../debug-issue/SKILL.md)
+for regressions. A red comparison alone never justifies replacing baselines.
 
 After implementation, verify each original counterexample and affected consumers, then
 check the integrated change. A worker report or local pass is not a remote CI result.

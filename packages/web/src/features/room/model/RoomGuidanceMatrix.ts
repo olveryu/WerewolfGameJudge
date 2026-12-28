@@ -35,6 +35,11 @@ export function guidanceExempt(reason: string): RoomGuidanceCell {
   return { kind: 'exempt', reason };
 }
 
+/** Entry state only: the tally leads until the participant confirms. */
+export const FIRST_VIEW_GUIDANCE = guidanceExempt(
+  '本人首看由主键和查看进度承载，确认后板头显示剩余人数或全齐状态',
+);
+
 /**
  * The ended host cell, platform-wide (docs/room-action-zone-design.md A23): the host's only
  * ended task is 「重新开始」 on the host panel; the review lives in the lookup bar for every

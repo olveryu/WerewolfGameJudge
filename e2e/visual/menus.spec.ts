@@ -50,38 +50,54 @@ async function enterLobby(page: Page, gameType: 'pictionary' | 'spotmatch' | 'to
 }
 
 const ROOM_MENU_ROOMS: readonly {
+  readonly game: string;
   readonly name: string;
   readonly enter: (page: Page) => Promise<unknown>;
 }[] = [
   {
+    game: 'werewolf',
     name: 'werewolf-lobby',
     enter: async (page) => {
       await enterWerewolfFixtureRoom(page, werewolfNominationFixture());
     },
   },
   {
+    game: 'werewolf',
     name: 'werewolf-night',
     enter: (page) => enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture()),
   },
   {
+    game: 'werewolf',
     name: 'werewolf-sheriff-vote',
     enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture()),
   },
   {
+    game: 'werewolf',
     name: 'werewolf-ended',
     enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffEndedFixture()),
   },
-  { name: 'avalon', enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationFixture()) },
   {
+    game: 'avalon',
+    name: 'avalon',
+    enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationFixture()),
+  },
+  {
+    game: 'secrethitler',
     name: 'secrethitler',
     enter: (page) => enterFixtureRoom(page, 'secrethitler', secrethitlerViewingFixture()),
   },
-  { name: 'fibking', enter: (page) => enterFixtureRoom(page, 'fibking', fibkingViewingFixture()) },
   {
+    game: 'fibking',
+    name: 'fibking',
+    enter: (page) => enterFixtureRoom(page, 'fibking', fibkingViewingFixture()),
+  },
+  {
+    game: 'fibking',
     name: 'fibking-spectator',
     enter: (page) => enterFixtureRoom(page, 'fibking', fibkingSpectatorEndedFixture()),
   },
   {
+    game: 'undercover',
     name: 'undercover',
     enter: (page) =>
       enterFixtureRoom(
@@ -91,22 +107,26 @@ const ROOM_MENU_ROOMS: readonly {
       ),
   },
   {
+    game: 'drawguess',
     name: 'drawguess',
     enter: (page) => enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture()),
   },
   {
+    game: 'decrypto',
     name: 'decrypto',
     enter: (page) => enterFixtureRoom(page, 'decrypto', decryptoRoundTwoFixture()),
   },
   {
+    game: 'storyrelay',
     name: 'storyrelay',
     enter: (page) => enterFixtureRoom(page, 'storyrelay', storyRelaySecondStepFixture()),
   },
-  { name: 'pictionary-lobby', enter: (page) => enterLobby(page, 'pictionary') },
-  { name: 'spotmatch-lobby', enter: (page) => enterLobby(page, 'spotmatch') },
-  { name: 'toolbox-lobby', enter: (page) => enterLobby(page, 'toolbox') },
+  { game: 'pictionary', name: 'pictionary-lobby', enter: (page) => enterLobby(page, 'pictionary') },
+  { game: 'spotmatch', name: 'spotmatch-lobby', enter: (page) => enterLobby(page, 'spotmatch') },
+  { game: 'toolbox', name: 'toolbox-lobby', enter: (page) => enterLobby(page, 'toolbox') },
   {
     // Identities dealt: the host's 结束身份 is the menu's danger key.
+    game: 'toolbox',
     name: 'toolbox-identity',
     enter: async (page) => {
       await enterFixtureRoom(page, 'toolbox', toolboxIdentityActiveFixture());
@@ -116,7 +136,7 @@ const ROOM_MENU_ROOMS: readonly {
 
 test.describe('Visual — room menu', () => {
   for (const room of ROOM_MENU_ROOMS) {
-    test(`room menu, ${room.name}`, async ({ app }) => {
+    test(`room menu, ${room.name}`, { tag: `@owner:${room.game}` }, async ({ app }) => {
       test.setTimeout(120_000);
       await room.enter(app.page);
       await expectRoomMenu(app.page, room.name);
@@ -125,31 +145,35 @@ test.describe('Visual — room menu', () => {
 
   // A seated player's menu in a real room: another context hosts a werewolf room through the real
   // flow; the page user joins it by its code and takes a seat (a fixture's page user is its host).
-  test('room menu, werewolf lobby as a seated player', async ({ app, browser }) => {
-    test.setTimeout(120_000);
-    const { pages, contexts } = await createPlayerContexts(browser, 1);
-    try {
-      const host = pages[0];
-      await startRoomCreation(host, 'werewolf');
-      const boardPicker = new BoardPickerPage(host);
-      await boardPicker.waitForReady();
-      await boardPicker.selectDefaultTemplate();
-      const config = new ConfigPage(host);
-      await config.waitForReady();
-      await config.clickCreate();
-      await waitForRoomScreenReady(host, { entry: 'created' });
-      const roomCode = await extractRoomCode(host);
-      const room = new RoomPage(app.page);
-      await room.joinViaCode(roomCode);
-      await room.seatAt(0);
-      await expectRoomMenu(app.page, 'werewolf-lobby-player');
-    } finally {
-      await Promise.all(contexts.map((context) => context.close()));
-    }
-  });
+  test(
+    'room menu, werewolf lobby as a seated player',
+    { tag: '@owner:werewolf' },
+    async ({ app, browser }) => {
+      test.setTimeout(120_000);
+      const { pages, contexts } = await createPlayerContexts(browser, 1);
+      try {
+        const host = pages[0];
+        await startRoomCreation(host, 'werewolf');
+        const boardPicker = new BoardPickerPage(host);
+        await boardPicker.waitForReady();
+        await boardPicker.selectDefaultTemplate();
+        const config = new ConfigPage(host);
+        await config.waitForReady();
+        await config.clickCreate();
+        await waitForRoomScreenReady(host, { entry: 'created' });
+        const roomCode = await extractRoomCode(host);
+        const room = new RoomPage(app.page);
+        await room.joinViaCode(roomCode);
+        await room.seatAt(0);
+        await expectRoomMenu(app.page, 'werewolf-lobby-player');
+      } finally {
+        await Promise.all(contexts.map((context) => context.close()));
+      }
+    },
+  );
 
   // An unfolded foldable: the sheet sits centred as a card from 600px; the grid keeps its columns.
-  test('room menu, werewolf ended at 700px', async ({ app }) => {
+  test('room menu, werewolf ended at 700px', { tag: '@owner:werewolf' }, async ({ app }) => {
     test.setTimeout(120_000);
     await app.page.setViewportSize({ width: 700, height: 844 });
     await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
@@ -158,7 +182,7 @@ test.describe('Visual — room menu', () => {
 });
 
 test.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
-  test('room menu, werewolf ended, WebKit', async ({ app }) => {
+  test('room menu, werewolf ended, WebKit', { tag: '@owner:werewolf' }, async ({ app }) => {
     test.setTimeout(120_000);
     await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
     await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended');

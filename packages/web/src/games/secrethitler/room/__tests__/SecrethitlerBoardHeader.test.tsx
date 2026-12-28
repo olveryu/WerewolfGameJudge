@@ -194,6 +194,7 @@ it('shows public vote results without allowing dismissal or confirmation', () =>
     secrethitlerVotePassImage,
   );
   expect(screen.getByRole('list', { name: '' })).toBeVisible();
+  expect(screen.getByTestId(TESTIDS.secrethitlerVoteResultRow(0))).toHaveTextContent(/^1号 赞成$/);
   const voteResult = props.viewModel.publicVoteResult;
   if (voteResult === null) throw new Error('Missing public vote result');
   rerender(
@@ -785,10 +786,9 @@ it.each([
     const { session } = renderHostNight(state);
     session.dispatch.mockResolvedValue(successfulRoomCommand(hostView(state)));
     if (controlledSeat !== null) {
-      const bot = screen.getByTestId(TESTIDS.seatTilePressable(controlledSeat));
-      fireEvent.pointerDown(bot);
-      await screen.findByTestId(TESTIDS.controlledSeatBanner);
-      fireEvent.pointerUp(bot);
+      fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+      fireEvent.click(await screen.findByTestId(TESTIDS.roomBotEntry));
+      fireEvent.click(screen.getByTestId(TESTIDS.roomBotSelect(controlledSeat)));
     }
     fireEvent.click(screen.getByTestId(TESTIDS.secrethitlerGameAction));
     const row = (seat: number) => screen.getByTestId(TESTIDS.secrethitlerNominationRow(seat));
@@ -835,13 +835,13 @@ it('asks the re-entering host to continue the night before music starts', async 
   if (night === undefined) throw new Error('Missing night fixture');
   const { audio, session } = renderHostNight({ ...night, isAudioPlaying: false });
 
-  expect(screen.getByRole('alertdialog', { name: '游戏已恢复' })).toBeVisible();
+  expect(screen.getByRole('alertdialog', { name: '已返回房间' })).toBeVisible();
   expect(audio.isBgmPlaying()).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: '继续游戏' }));
 
   await waitFor(() => expect(audio.isBgmPlaying()).toBe(true));
   await waitFor(() => {
-    expect(screen.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
   });
   expect(session.dispatch).not.toHaveBeenCalled();
 });
@@ -862,7 +862,7 @@ it('shows private night recognition through the shared view action', async () =>
   // A host entering the night first resumes it from the shared dialog.
   fireEvent.click(screen.getByRole('button', { name: '继续游戏' }));
   await waitFor(() => {
-    expect(screen.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
   });
   fireEvent.click(screen.getByRole('button', { name: '查看夜间信息' }));
   const zone = screen.getByTestId(TESTIDS.roomActionZone);

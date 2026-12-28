@@ -13,6 +13,9 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuthContext: () => ({ user: auth.user, loading: false, error: null }),
 }));
 const toastSuccess = vi.hoisted(() => vi.fn());
+const emailSignUp = vi.hoisted(() => vi.fn());
+const showErrorToast = vi.hoisted(() => vi.fn());
+vi.mock('@/utils/alertPresets', () => ({ showErrorToast }));
 vi.mock('@/components/AppToaster', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/components/AppToaster')>();
   return { ...actual, toast: { ...actual.toast, success: toastSuccess } };
@@ -23,7 +26,7 @@ vi.mock('@/features/auth/authMutations', () => {
     useSignOut: mutation,
     useSignInAnonymously: mutation,
     useSignInWithEmail: mutation,
-    useSignUpWithEmail: mutation,
+    useSignUpWithEmail: () => ({ mutateAsync: emailSignUp, isPending: false }),
     useForgotPassword: mutation,
     useResetPassword: mutation,
   };
@@ -55,7 +58,7 @@ describe('LoginDialog email form', () => {
     void openLogin({
       title: '绑定邮箱',
       startWith: 'emailSignUp',
-      signUpLabel: '绑定',
+      intent: 'bind',
       showToggleMode: false,
     });
 
@@ -64,12 +67,39 @@ describe('LoginDialog email form', () => {
     expect(screen.getByRole('button', { name: '绑定' })).toBeInTheDocument();
   });
 
-  it('keeps the form heading and the default label when the form can switch mode', async () => {
-    void openLogin({ title: '登录', startWith: 'emailSignUp' });
+  it('follows the selected task without repeating the method picker instruction', async () => {
+    void openLogin({ title: '登录', optionsSubtitle: '选择登录方式继续' });
+    fireEvent.click(await screen.findByRole('button', { name: '邮箱注册' }));
 
-    expect(await screen.findByRole('heading', { level: 2, name: '注册账号' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '注册账号' })).toBeVisible();
+    expect(screen.queryByText('选择登录方式继续')).toBeNull();
+    expect(screen.getAllByText('注册账号')).toHaveLength(1);
     expect(screen.getByRole('button', { name: '注册' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['bind', '绑定已有账号', '绑定'],
+    ['register', '注册新邮箱', '注册'],
+  ] as const)(
+    'reports the requested %s task for the same account and rejection',
+    async (intent, title, label) => {
+      showErrorToast.mockClear();
+      emailSignUp.mockRejectedValueOnce(new Error('EMAIL_ALREADY_REGISTERED'));
+      void openLogin(
+        { title, intent, startWith: 'emailSignUp', showToggleMode: false },
+        { isAnonymous: false },
+      );
+      fireEvent.change(await screen.findByPlaceholderText('邮箱'), {
+        target: { value: 'a@example.invalid' },
+      });
+      fireEvent.change(screen.getByPlaceholderText('密码'), { target: { value: 'secret1' } });
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      await vi.waitFor(() =>
+        expect(showErrorToast).toHaveBeenCalledWith(`${label}失败`, '该邮箱已注册'),
+      );
+      expect(screen.getByRole('dialog', { name: title })).toBeVisible();
+    },
+  );
 });
 
 describe('LoginDialog method keys', () => {
@@ -88,12 +118,29 @@ describe('LoginDialog method keys', () => {
   });
 
   it('describes the guest bind key and offers no anonymous login', async () => {
-    void openLogin({ title: '登录' }, { isAnonymous: true });
+    void openLogin(
+      { title: '绑定邮箱', intent: 'bind', subtitle: GUEST_GROWTH_NOTICE },
+      { isAnonymous: true },
+    );
 
     expect(await screen.findByRole('button', { name: '绑定邮箱' })).toHaveAccessibleDescription(
-      '绑定后可累计成长与战绩 免验证，输入即注册',
+      '绑定后可累计成长与战绩',
     );
     expect(screen.queryByRole('button', { name: '匿名登录' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '邮箱登录' }));
+    expect(screen.getByRole('dialog', { name: '邮箱登录' })).toHaveAccessibleDescription(
+      GUEST_GROWTH_NOTICE,
+    );
+    fireEvent.change(screen.getByPlaceholderText('邮箱'), {
+      target: { value: 'a@example.invalid' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '返回绑定邮箱' }));
+    expect(screen.getByRole('dialog', { name: '绑定邮箱' })).toBeVisible();
+    expect(screen.getByPlaceholderText('邮箱')).toHaveFocus();
+    expect(screen.getByPlaceholderText('邮箱')).toHaveValue('a@example.invalid');
+    expect(screen.getByRole('button', { name: '绑定' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    expect(screen.getByRole('button', { name: '邮箱登录' })).toHaveFocus();
   });
 
   it('offers no anonymous login for a request that sets offerAnonymous false', async () => {
@@ -162,7 +209,7 @@ describe('LoginOptions email method keys', () => {
   it('in the dialog, each email method opens its email form', async () => {
     void openLogin({ title: '登录' });
     fireEvent.click(await screen.findByRole('button', { name: '邮箱注册' }));
-    expect(screen.getByRole('heading', { level: 2, name: '注册账号' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '注册账号' })).toBeInTheDocument();
   });
 });
 

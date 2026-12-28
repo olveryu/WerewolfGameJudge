@@ -56,6 +56,14 @@ function reset(preferred) {
   selectEntry(preferred);
 }
 byId('reset').onclick = () => reset();
+byId('side').onchange = (event) => {
+  for (const { card } of entries) {
+    const pair = card.querySelector('.pair');
+    pair.firstElementChild.hidden = event.target.value === 'after';
+    pair.lastElementChild.hidden = event.target.value === 'before';
+    pair.style.gridTemplateColumns = event.target.value === 'both' ? '' : 'minmax(0, 1fr)';
+  }
+};
 byId('prev').onclick = () => selectEntry(matches[matches.indexOf(current) - 1]);
 byId('next').onclick = () => selectEntry(matches[matches.indexOf(current) + 1]);
 byId('zoom').onchange = (event) => {
@@ -67,7 +75,8 @@ for (const entry of entries) {
     selectEntry(entry);
     entry.card.focus();
   };
-  const panes = entry.card.querySelectorAll('.pane');
+  const panes = entry.card.querySelectorAll('.pair .pane');
+  if (panes.length !== 2) continue;
   panes.forEach((pane, index) => {
     const other = panes[1 - index];
     pane.onscroll = (event) => {
@@ -84,7 +93,7 @@ for (const entry of entries) {
     };
   });
 }
-byId('sync').onchange = () => current?.card.querySelector('.pane').onscroll();
+byId('sync').onchange = () => current?.card.querySelector('.pane').onscroll?.();
 byId('filters').hidden = false;
 byId('controls').hidden = false;
 reset(entries.find(({ link }) => link.hash === globalThis.location.hash));

@@ -63,7 +63,7 @@ Check every `GameWordGame` map, supply flags, workflow bindings, generated Env t
 
 ## 4. Verify before delivery
 
-Apply [scene reuse and test admission](../../../e2e/AGENTS.md#test-admission) first. Use PR CI for full coverage. For diagnosis or active acceptance follow [browser verification](../../../packages/web/AGENTS.md#visual-approval) and prefer [Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline scenes. Check mobile layout, private views, actions across viewer switches and reset. Record gaps. Mobile quality checks do not replace formal screenshot comparisons or separate baseline approval.
+Apply [scene reuse and test admission](../../../e2e/AGENTS.md#test-admission) first. Use PR CI for full coverage. Follow [browser verification](../../../packages/web/AGENTS.md#visual-approval) and capture completed [Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) scenes. Check mobile layout, private views, actions across viewer switches and reset. Record gaps. Mobile checks do not replace [formal comparison and per-image review](../../../docs/game-ui-mock-design.md#visual-preview-ci).
 
 Use real IDs and paths. Add affected contracts, changed-file lint and format checks. For generator changes run `corepack pnpm run test scripts/new-game.test.mjs`. CI also runs the audio, night and combined real-project checks; diagnose locally with `corepack pnpm run test:integration`.
 

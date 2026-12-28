@@ -34,8 +34,8 @@ function findReadyKey(
 
 /**
  * Presents a key's declared confirmation in place, in this step's tier; the lookup bar stays. The
- * confirmation ends by itself when its key
- * leaves the zone or stops being available, so it can never confirm an action of an earlier state.
+ * confirmation ends when its key leaves the zone, becomes unavailable or changes its subject,
+ * so an earlier question cannot confirm a different action.
  * Pressing a blocked key answers with its reason in a notice toast. `commands` is the room's key
  * group (`RoomShell`'s provider): every key's state is read from it here, at press time.
  */
@@ -51,15 +51,22 @@ export function useRoomActionZone(
   const ownerOf = (id: string) => tasks.find((task) => task.zoneIds.includes(id));
   const scopeOf = (id: string) => JSON.stringify([viewerScope, ownerOf(id)?.scope]);
   const { isCurrentPicker: isCurrentTask } = usePickerLifetime(viewerScope);
-  const [question, setQuestion] = useState<{ scope: string; id: string } | null>(null);
-  const confirming = findReadyKey(
+  const [question, setQuestion] = useState<{
+    scope: string;
+    id: string;
+    subject: string | undefined;
+  } | null>(null);
+  const pending = findReadyKey(
     zone,
     commands,
     question && question.scope === scopeOf(question.id) ? question.id : null,
   );
+  const confirming = pending?.confirmation?.subject === question?.subject ? pending : null;
   if (question !== null && confirming === null) setQuestion(null);
   const { openingKey, isCurrentPicker } = usePickerLifetime(
-    confirming === null ? null : JSON.stringify([question?.scope, confirming.id]),
+    confirming === null
+      ? null
+      : JSON.stringify([question?.scope, confirming.id, question?.subject]),
   );
   const pressKey = (key: RoomZonePressable) => {
     if (!isCurrentTask()) return;
@@ -75,7 +82,7 @@ export function useRoomActionZone(
       return;
     }
     if (key.confirmation === null) state.onPress();
-    else setQuestion({ scope: scopeOf(key.id), id: key.id });
+    else setQuestion({ scope: scopeOf(key.id), id: key.id, subject: key.confirmation.subject });
   };
   const confirmingState =
     confirming === null ? null : resolveRoomKeyState(commands, confirming.press);

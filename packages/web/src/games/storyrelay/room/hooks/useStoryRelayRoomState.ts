@@ -162,7 +162,6 @@ export function useStoryRelayRoomState(
     controlledSeat,
     seatsVisuallyDisabled: false,
     onSeatPress,
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
     profileSelection: profile.selection,
     gameDetails,

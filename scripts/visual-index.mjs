@@ -112,7 +112,7 @@ function verifyReceipts({ shards, receipts, source, attempt }) {
   };
 }
 
-/** Join synthetic declarations only. Completeness and provenance are not approval. */
+/** Join validated declarations. Completeness and provenance are not approval. */
 export function buildVisualIndex(raw) {
   const data = input.parse(raw);
   const { comparison, source, attempt, observedAt } = data;
@@ -202,15 +202,26 @@ export function buildVisualIndex(raw) {
 }
 
 const outcomes = { match: '匹配', difference: '差异', new: '新增' };
-const availabilityLabels = { available: '可用', missing: '缺失', expired: '过期' };
+const availabilityLabels = {
+  available: '可用',
+  missing: '缺失',
+  expired: '过期',
+  unregistered: '尚未登记',
+  unchanged: '无差异，无需生成',
+  unevaluated: '未评估',
+};
 
 function summary(index) {
-  const { counts, missing, rows } = index;
+  const { counts, missing, rows, coverage } = index;
+  const title = coverage
+    ? `CI 回归索引 · ${coverage.scope} · 未选 ${coverage.excluded.length} · 缺片 ${missing.length}`
+    : '合成回归索引';
+  const filename = coverage ? 'visual-index.json' : 'index.json';
   const overview = counts
     ? `差异 ${counts.difference} · 新增 ${counts.new} · 匹配 ${counts.match}`
     : `${index.comparison === 'failed' ? '比较器失败' : '未执行比较'} · 结果未评估`;
   const lines = [
-    '# 合成回归索引 · 仓库金图与候选（非版本实拍或批准）',
+    `# ${title} · 仓库金图与候选（非版本实拍或批准）`,
     '',
     `计划 ${rows.length} 项 · ${overview}`,
     '',
@@ -218,7 +229,7 @@ function summary(index) {
     '',
     `候选包：${availabilityLabels[index.candidates.status]} · 差异包：${availabilityLabels[index.differences.status]}`,
     '',
-    '文字、语义、裁外未评估。完整业务键及来源见 [index.json](./index.json)。',
+    `文字、语义、裁外未评估。完整业务键及来源见 [${filename}](./${filename})。`,
     '',
   ];
   const attempts = new Map(index.shards.map(({ shard, attempt }) => [shard, attempt]));
@@ -249,8 +260,18 @@ function summary(index) {
 }
 
 /** Serialize both views from one validated result, never truncate either. */
-export function renderVisualIndex(raw) {
+export function renderVisualIndex(raw, coverage) {
   const index = buildVisualIndex(raw);
+  if (coverage) {
+    index.coverage = coverage;
+    // CI builds the index before the separate diff artifact is published.
+    if (!raw.differences) {
+      if (!index.counts) index.differences.status = 'unevaluated';
+      else
+        index.differences.status =
+          index.counts.difference || index.counts.new ? 'unregistered' : 'unchanged';
+    }
+  }
   const json = JSON.stringify(index) + '\n';
   const markdown = summary(index);
   if (Buffer.byteLength(json) + Buffer.byteLength(markdown) > 1024 * 1024)

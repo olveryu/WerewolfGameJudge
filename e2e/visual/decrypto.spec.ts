@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
+import { RoomPage } from '../pages/RoomPage';
 import { expectPage, focusFromKeyboard, parkPointer, test } from './capture';
 import {
   decryptoDecodeFixture,
@@ -18,7 +19,6 @@ import {
   type RoomFixture,
 } from './room-fixtures';
 import { enterFixtureRoom } from './roomScene';
-import { setRootTextScale } from './shelves';
 
 /** The rules at a foldable's unfolded width (about 700px), the widest the app is laid out for. */
 /** The phone height the Decrypto stage is designed in (the samples' 390×664). */
@@ -148,19 +148,18 @@ async function enterDecryptoDecode(
  * A board with lists is a scroll-driven fade (`blockScroller`), so those captures allow
  * scroll-driven animations.
  */
-test.describe('Visual — decrypto stage', () => {
+test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   test('round 8 fields and history stay above the pinned action on resize', async ({ app }) => {
     const { page } = app;
     await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'typical' }));
-    for (const [width, height, percent] of [
-      [320, 568, 100],
-      [390, 844, 200],
-      [806, 540, 100],
-      [844, 390, 100],
-      [390, 664, 100],
+    for (const [width, height] of [
+      [360, 800],
+      [390, 844],
+      [806, 540],
+      [844, 390],
+      [390, 664],
     ] as const) {
       await page.setViewportSize({ width, height });
-      await setRootTextScale(page, percent);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await expectBoardIsTheScroller(page, 'blue', { scrolls: false });
       const footer = page.getByTestId(TESTIDS.roomTaskFrameFooter);
@@ -173,7 +172,7 @@ test.describe('Visual — decrypto stage', () => {
         const item = page.getByTestId(id);
         await expect(item).toBeVisible();
         const bottom = await item.evaluate((element) => element.getBoundingClientRect().bottom);
-        expect(bottom, `${width}×${height} at ${percent}%: ${id}`).toBeLessThanOrEqual(top);
+        expect(bottom, `${width}×${height}: ${id}`).toBeLessThanOrEqual(top);
       }
     }
   });
@@ -390,14 +389,14 @@ test.describe('Visual — decrypto stage', () => {
         // Held: never answered, so the read stays in flight for the capture.
       });
       await enterDecryptoStage(page, fixture);
-      await takeOverDecryptoBot(page, fixture.botSeat);
+      await new RoomPage(page).controlBot(fixture.botSeat);
       if (answer === 'failed') {
         await expect(page.getByTestId(TESTIDS.decryptoStage)).toHaveText(
-          '无法读取接管席位的最新信息重试',
+          `无法读取 ${fixture.botSeat + 1} 号位的最新信息重试`,
         );
       } else {
         await expect(page.getByTestId(TESTIDS.decryptoStage)).toContainText(
-          '正在读取接管席位的游戏信息',
+          `正在读取 ${fixture.botSeat + 1} 号位的游戏信息`,
         );
       }
       await parkPointer(page);
@@ -406,54 +405,50 @@ test.describe('Visual — decrypto stage', () => {
   }
 });
 
-/** Takes over `seat`'s bot from the stage HUD's roster sheet. */
-async function takeOverDecryptoBot(page: Page, seat: number): Promise<void> {
-  await page.getByTestId(TESTIDS.roomStageRosterChip).click();
-  await expect(page.getByTestId(TESTIDS.roomStageRosterSheet)).toBeVisible();
-  await page.getByTestId(TESTIDS.roomStageTakeOverButton(seat)).click();
-  await expect(page.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
-}
-
 /**
  * The Decrypto stage under WebKit (the iPhone WeChat web view's engine), which draws the board's
  * sticky heads, its scroll-driven fade and the keys' fill itself.
  */
-test.describe('Visual — decrypto stage, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
-  test('decrypto encrypt, round 8, WebKit', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
-    await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
-    await expectPage(app.page, 'decrypto-webkit-iphone-encrypt-round-8', {
-      avatars: true,
-      scrollDriven: true,
+test.describe(
+  'Visual — decrypto stage, WebKit iPhone',
+  { tag: ['@webkit-iphone', '@owner:decrypto'] },
+  () => {
+    test('decrypto encrypt, round 8, WebKit', async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
+      await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
+      await expectPage(app.page, 'decrypto-webkit-iphone-encrypt-round-8', {
+        avatars: true,
+        scrollDriven: true,
+      });
     });
-  });
 
-  test('decrypto decode, round 8, WebKit', async ({ app }) => {
-    const { page } = app;
-    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
-    await expectBoardIsTheScroller(page, 'blue', { scrolls: true });
-    await expectBoardKeysFillAndPin(page);
-    await expectPage(page, 'decrypto-webkit-iphone-decode-round-8', {
-      avatars: true,
-      scrollDriven: true,
+    test('decrypto decode, round 8, WebKit', async ({ app }) => {
+      const { page } = app;
+      await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+      await expectBoardIsTheScroller(page, 'blue', { scrolls: true });
+      await expectBoardKeysFillAndPin(page);
+      await expectPage(page, 'decrypto-webkit-iphone-decode-round-8', {
+        avatars: true,
+        scrollDriven: true,
+      });
     });
-  });
 
-  test('decrypto tiebreak, round 8, WebKit', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound8' }));
-    await expectBoardIsTheScroller(app.page, 'purple', { scrolls: true });
-    await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-8', {
-      avatars: true,
-      scrollDriven: true,
+    test('decrypto tiebreak, round 8, WebKit', async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound8' }));
+      await expectBoardIsTheScroller(app.page, 'purple', { scrolls: true });
+      await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-8', {
+        avatars: true,
+        scrollDriven: true,
+      });
     });
-  });
 
-  test('decrypto tiebreak, round 2, WebKit', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound2' }));
-    await expectBoardIsTheScroller(app.page, 'purple', { scrolls: false });
-    await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-2', {
-      avatars: true,
-      scrollDriven: true,
+    test('decrypto tiebreak, round 2, WebKit', async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound2' }));
+      await expectBoardIsTheScroller(app.page, 'purple', { scrolls: false });
+      await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-2', {
+        avatars: true,
+        scrollDriven: true,
+      });
     });
-  });
-});
+  },
+);

@@ -1004,7 +1004,7 @@ describe('GameRoom command receipts', () => {
           const commandId = 'seat-with-broken-peer';
           await instance.webSocketMessage(
             sender.server,
-            JSON.stringify(createCommandFrame(commandId, ROOM_CODE, command, null)),
+            JSON.stringify(createCommandFrame('werewolf', commandId, ROOM_CODE, command, null)),
           );
           await settle();
           expect(send).toHaveBeenCalledOnce();
@@ -1104,7 +1104,7 @@ describe('GameRoom command receipts', () => {
       const socket = acceptTestSocket(state, 'host-1');
       await instance.webSocketMessage(
         socket.server,
-        JSON.stringify(createSyncFrame('sync-request-1', null)),
+        JSON.stringify(createSyncFrame('werewolf', 'sync-request-1', null)),
       );
       await settle();
       const frame = parseServerFrame(socket.messages.at(-1), WEREWOLF_STATE_CODEC);
@@ -1126,7 +1126,7 @@ describe('GameRoom command receipts', () => {
       const socket = acceptTestSocket(state, 'host-1');
       await instance.webSocketMessage(
         socket.server,
-        JSON.stringify(createSyncFrame('sync-request-2', 1)),
+        JSON.stringify(createSyncFrame('werewolf', 'sync-request-2', 1)),
       );
       await settle();
       expect(parseServerFrame(socket.messages.at(-1), WEREWOLF_STATE_CODEC)).toEqual({
@@ -1148,7 +1148,7 @@ describe('GameRoom command receipts', () => {
       const socket = acceptTestSocket(state, 'host-1');
       await instance.webSocketMessage(
         socket.server,
-        JSON.stringify(createSyncFrame('missing-snapshot-request', null)),
+        JSON.stringify(createSyncFrame('werewolf', 'missing-snapshot-request', null)),
       );
       await expect(socket.closed).resolves.toEqual({
         code: REALTIME_CLOSE_CODE.STATE_UNAVAILABLE,
@@ -1199,7 +1199,7 @@ describe('GameRoom command receipts', () => {
       });
     socket.accept();
 
-    socket.send(JSON.stringify(createSyncFrame('account-independent-sync', null)));
+    socket.send(JSON.stringify(createSyncFrame('werewolf', 'account-independent-sync', null)));
     await received(1);
     const parsed = frames.map((frame) => parseServerFrame(frame, WEREWOLF_STATE_CODEC));
     expect(parsed[0]).toMatchObject({

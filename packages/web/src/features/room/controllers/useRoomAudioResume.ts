@@ -13,6 +13,7 @@ import type { RoomAudioOrchestration } from '@/features/room/audio/useRoomAudioO
 import { setAlertBlocked } from '@/utils/alert';
 
 export interface RoomAudioResumeOptions {
+  readonly showConfirmation?: RoomAudioOrchestration['showConfirmation'];
   readonly recovery?: RoomAudioOrchestration['recovery'];
   readonly isResumeRequired: boolean;
   /**
@@ -25,12 +26,14 @@ export interface RoomAudioResumeOptions {
 }
 
 export interface RoomAudioResume {
+  readonly showConfirmation?: RoomAudioOrchestration['showConfirmation'];
   readonly recovery?: RoomAudioOrchestration['recovery'];
   readonly isDue: boolean;
   readonly continueGame: () => void;
 }
 
 export function useRoomAudioResume({
+  showConfirmation,
   recovery,
   isResumeRequired,
   resume,
@@ -50,5 +53,5 @@ export function useRoomAudioResume({
     void resume();
   }, [onResumed, resume]);
 
-  return { isDue, continueGame, recovery: recovery ?? null };
+  return { isDue, continueGame, recovery: recovery ?? null, showConfirmation };
 }

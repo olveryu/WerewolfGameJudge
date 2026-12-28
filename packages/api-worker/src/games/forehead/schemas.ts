@@ -7,6 +7,7 @@ import {
   type ForeheadConfig,
   type ForeheadInternalCommand,
   type ForeheadPublicCommand,
+  foreheadThemesSchema,
 } from '@game-judge/game-engine/games/forehead/public';
 import { z } from 'zod';
 
@@ -46,7 +47,11 @@ const foreheadPublicCommandOptions = definePublicCommandOptions<ForeheadPublicCo
     ...lobbyScope,
     config: foreheadConfigSchema,
   }),
-  z.strictObject({ type: z.literal('forehead.game.begin'), ...lobbyScope }),
+  z.strictObject({
+    type: z.literal('forehead.game.begin'),
+    ...lobbyScope,
+    expectedThemes: foreheadThemesSchema,
+  }),
   z.strictObject({ type: z.literal('forehead.turn.ask'), ...turnScope, asked: z.boolean() }),
   z.strictObject({ type: z.literal('forehead.turn.guess'), ...turnScope, cardId: cardIdSchema }),
   z.strictObject({ type: z.literal('forehead.turn.pass'), ...turnScope }),

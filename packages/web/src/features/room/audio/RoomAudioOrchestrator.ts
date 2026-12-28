@@ -134,6 +134,15 @@ export class RoomAudioOrchestrator<
     return this.#playedBatchId === this.#retryBatch ? 'confirmation' : 'playback';
   }
 
+  /** A retained retry is not proof that the current room still awaits this acknowledgement. */
+  get confirmationBatchId(): number | null {
+    if (!this.#isActive() || this.recovery !== 'confirmation') return null;
+    const queue = this.#deps.queueSource.getSnapshot();
+    return queue?.isAudioPlaying && queue.audioBatchId === this.#retryBatch
+      ? this.#retryBatch
+      : null;
+  }
+
   /** Initializes recovery on entry and publishes subsequent recovery transitions. */
   setNeedsResume(value: boolean): void {
     if (this.#needsResume === value) return;

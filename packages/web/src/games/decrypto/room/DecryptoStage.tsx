@@ -34,11 +34,12 @@ import {
 } from '../model/decryptoTask';
 import { DecryptoClueEntry } from './DecryptoClueEntry';
 import { DecryptoCodeEntry } from './DecryptoCodeEntry';
-import { DecryptoHudTeams } from './DecryptoHudTeams';
+import { DecryptoBattle } from './DecryptoHudTeams';
 import {
   DecryptoNoteSection,
   type DecryptoNoteViewer,
   DecryptoSpectatorNotes,
+  useNoteDrawer,
 } from './DecryptoNoteBoard';
 import { type DecryptoPlayingView, requireDecryptoPlayingView } from './decryptoPlayingView';
 import { DecryptoRoundResult } from './DecryptoRoundResult';
@@ -128,6 +129,12 @@ function Waiting({
   );
 }
 
+function takeoverSeatNumber(screen: DecryptoRoomScreenState) {
+  if (screen.controlledSeat === null)
+    throw new Error('[FAIL-FAST] Missing controlled seat for private read');
+  return screen.controlledSeat + 1;
+}
+
 function TakeoverStatus({ screen }: { readonly screen: DecryptoRoomScreenState }) {
   return (
     <div className="decrypto-takeover" data-testid={TESTIDS.decryptoStage}>
@@ -135,13 +142,13 @@ function TakeoverStatus({ screen }: { readonly screen: DecryptoRoomScreenState }
       <InkWash src={screen.hasTakeoverError ? lock : speech} className="decrypto-takeover-art" />
       {screen.hasTakeoverError ? (
         <div className="decrypto-preparing-body">
-          <p role="alert">无法读取接管席位的最新信息</p>
+          <p role="alert">无法读取 {takeoverSeatNumber(screen)} 号位的最新信息</p>
           <Button fullWidth size="lg" onClick={screen.retryTakeover}>
             重试
           </Button>
         </div>
       ) : (
-        <p role="status">正在读取接管席位的游戏信息…</p>
+        <p role="status">正在读取 {takeoverSeatNumber(screen)} 号位的游戏信息…</p>
       )}
     </div>
   );
@@ -151,7 +158,7 @@ function TakeoverStatus({ screen }: { readonly screen: DecryptoRoomScreenState }
 function TakeoverRetry({ screen }: { readonly screen: DecryptoRoomScreenState }) {
   return (
     <div className="decrypto-takeover-retry" role="alert">
-      <p>无法读取接管席位的最新信息，请重试。</p>
+      <p>无法读取 {takeoverSeatNumber(screen)} 号位的最新信息，请重试。</p>
       <Button variant="secondary" size="sm" onClick={screen.retryTakeover}>
         重试
       </Button>
@@ -427,6 +434,18 @@ export function DecryptoStageShell({
   );
 }
 
+function BattleSummary({ screen }: { readonly screen: DecryptoRoomScreenState }) {
+  const { game, keywords } = requireDecryptoPlayingView(screen.state, screen.viewModel.game);
+  const { myTeam } = screen.viewModel;
+  const notes = useNoteDrawer({ game, keywords, myTeam }, myTeam ?? 'blue', useId());
+  return (
+    <>
+      <DecryptoBattle game={game} myTeam={myTeam} onRecords={notes.available ? notes.open : null} />
+      {notes.element}
+    </>
+  );
+}
+
 /**
  * Every phase in `DecryptoStageShell`. The HUD renders here, once, so a step change never rebuilds
  * it; `renderHud` is absent in the workspace layout.
@@ -446,7 +465,13 @@ export function DecryptoStage({
         renderHud !== undefined && game !== null
           ? // Embedded HUD (RoomShell): the shell's HUD padding is its spacing. Neutral tone: the
             // per-step team colour lives inside GameStage.
-            renderHud(<DecryptoHudTeams game={game} myTeam={screen.viewModel.myTeam} />, 'neutral')
+            renderHud(
+              <BattleSummary
+                key={`${screen.state.gameSequence}:${screen.effectiveSeat}`}
+                screen={screen}
+              />,
+              'neutral',
+            )
           : null
       }
     >
