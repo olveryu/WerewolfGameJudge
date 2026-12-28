@@ -359,7 +359,9 @@ describe('POST /room/command', () => {
         { roomCode, roomId, commandId, controlledSeat: null, command },
         auth.access_token,
       );
-      webSocket.send(JSON.stringify(createCommandFrame(commandId, roomCode, command, null)));
+      webSocket.send(
+        JSON.stringify(createCommandFrame('werewolf', commandId, roomCode, command, null)),
+      );
       const [response, result] = await Promise.all([http, socketResult]);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual(result);

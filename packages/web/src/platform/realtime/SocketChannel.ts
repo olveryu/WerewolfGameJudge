@@ -6,6 +6,7 @@
  * the shared parser or a full-only stream whose broadcast revision does not advance closes with
  * 1002. Reconnection, timers and status live in `LinkRuntime`; this class has no policy.
  */
+import { type GameType, parseGameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type { RoomLocator } from '@game-judge/game-engine/platform/protocol/roomLocator';
 import type {
   BaseGameState,
@@ -74,6 +75,7 @@ interface ActiveSocket {
 }
 
 export class SocketChannel<TState extends BaseGameState<string>> {
+  readonly gameType: GameType;
   readonly #options: SocketChannelOptions<TState>;
   #active: ActiveSocket | null = null;
   /** Generation whose open() is still awaiting a token; superseded opens are dropped. */
@@ -83,6 +85,7 @@ export class SocketChannel<TState extends BaseGameState<string>> {
     if (!/^wss?:\/\//.test(options.baseUrl)) {
       throw new Error('SocketChannel baseUrl must use ws:// or wss://');
     }
+    this.gameType = parseGameType(options.codec.gameType);
     this.#options = options;
   }
 

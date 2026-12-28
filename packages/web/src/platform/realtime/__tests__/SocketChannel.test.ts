@@ -84,10 +84,10 @@ describe('SocketChannel', () => {
     socket.serverSend(frame);
     expect(events.onFrame).toHaveBeenCalledWith(2, frame);
 
-    const sync = createSyncFrame('r1', null);
+    const sync = createSyncFrame(TEST_CODEC.gameType, 'r1', null);
     expect(channel.send(2, sync)).toBe(true);
     expect(socket.sent).toEqual([JSON.stringify(sync)]);
-    expect(channel.send(1, createSyncFrame('r2', null))).toBe(false);
+    expect(channel.send(1, createSyncFrame(TEST_CODEC.gameType, 'r2', null))).toBe(false);
 
     socket.serverClose(1006, 'gone');
     expect(events.onClose).toHaveBeenCalledWith(2, 1006, 'gone');

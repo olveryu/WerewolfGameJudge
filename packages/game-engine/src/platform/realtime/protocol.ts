@@ -17,6 +17,7 @@ import {
   parseRoomCommandResult,
   type RoomCommandResult,
 } from '../protocol/commandResult';
+import type { GameType } from '../protocol/gameTypes';
 import { ROOM_CODE_PATTERN } from '../protocol/roomCode';
 import {
   type BaseGameState,
@@ -24,6 +25,7 @@ import {
   parseRoomSnapshot,
   type RoomSnapshot,
 } from '../protocol/roomSnapshot';
+import { DEFAULT_ROOM_CONTRACT, GAME_CONTRACT_OVERRIDES } from './roomContract';
 
 /** A frame that violates the realtime wire contract. */
 export class RealtimeProtocolError extends Error {
@@ -46,9 +48,13 @@ const commandResultHeaderSchema = z.strictObject({ commandId: commandIdSchema })
 
 // ─── Client → Server ────────────────────────────────────────────────────────────────────────────
 
-/** Bump for incompatible room command or snapshot changes, not for each deployment. */
-export const ROOM_CONTRACT_VERSION = 1;
-const contract = z.literal(ROOM_CONTRACT_VERSION);
+/** Select the contract shipped with this build, never a version supplied by the peer. */
+export function getRoomContract(gameType: GameType): number {
+  return GAME_CONTRACT_OVERRIDES[gameType] ?? DEFAULT_ROOM_CONTRACT;
+}
+
+// Wire observers can validate known IDs without room metadata. Admission also checks the room.
+const contract = z.literal([DEFAULT_ROOM_CONTRACT, ...Object.values(GAME_CONTRACT_OVERRIDES)]);
 
 const syncFrameSchema = z.strictObject({
   type: z.literal('SYNC'),
@@ -256,16 +262,21 @@ function build<T>(label: string, schema: z.ZodType<T>, value: unknown): T {
   return result.data;
 }
 
-export function createSyncFrame(requestId: string, knownRevision: number | null): SyncFrame {
+export function createSyncFrame(
+  gameType: GameType,
+  requestId: string,
+  knownRevision: number | null,
+): SyncFrame {
   return build('SyncFrame', syncFrameSchema, {
     type: 'SYNC',
-    contract: ROOM_CONTRACT_VERSION,
+    contract: getRoomContract(gameType),
     requestId,
     knownRevision,
   });
 }
 
 export function createCommandFrame(
+  gameType: GameType,
   commandId: string,
   roomCode: string,
   command: unknown,
@@ -273,7 +284,7 @@ export function createCommandFrame(
 ): CommandFrame {
   return build('CommandFrame', commandFrameSchema, {
     type: 'COMMAND',
-    contract: ROOM_CONTRACT_VERSION,
+    contract: getRoomContract(gameType),
     commandId,
     roomCode,
     command,

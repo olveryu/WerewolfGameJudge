@@ -112,11 +112,12 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         this.#isStorageDeleted || this.#retired ? null : this.#roomState.readSnapshot(),
       readRoomIdentity: () => {
         if (this.#isStorageDeleted || this.#retired) return null;
-        const room = this.#roomState.read();
+        const room = this.#roomState.readInitialization();
         return room === null
           ? null
           : {
               roomCode: room.roomCode,
+              gameType: room.gameType,
               roomId: ctx.id.toString(),
               creationId: room.creationId,
             };
@@ -378,7 +379,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     }
     // The directory still points here but this object holds no state for that instance
     // (storage discarded on an unsupported schema, or never initialized): terminal for the client.
-    if (this.#readRoomInstance({ roomCode, roomId, creationId }) === null) {
+    if (this.#readRoomInitialization({ roomCode, roomId, creationId }) === null) {
       const error = new Error('Room socket admission found no authoritative state');
       log.error(error.message, { phase: 'admission', roomCode, roomId }, error);
       return rejectUpgrade(REALTIME_CLOSE_CODE.STATE_UNAVAILABLE, 'state_unavailable');

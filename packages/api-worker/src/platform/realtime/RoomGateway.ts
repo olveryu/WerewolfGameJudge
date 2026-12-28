@@ -33,10 +33,10 @@ import {
   createStateUpdateFrame,
   createSyncCurrentFrame,
   createSyncSnapshotFrame,
+  getRoomContract,
   INBOX_HINT_FRAME,
   parseClientFrame,
   RealtimeProtocolError,
-  ROOM_CONTRACT_VERSION,
 } from '@game-judge/game-engine/platform/realtime/protocol';
 
 import type { Env } from '../../env';
@@ -96,11 +96,13 @@ interface SocketAttachment {
   readonly connectedAtMs: number;
 }
 
+type GatewayIdentity = RoomInstanceIdentity & { readonly gameType: GameType };
+
 export interface RoomGatewayDeps {
   /** Current authoritative snapshot, or null when the room has no state. */
   readSnapshot(): RoomSnapshot<BaseGameState<GameType>> | null;
   /** Immutable identity of the room this object serves, or null when no room is stored. */
-  readRoomIdentity(): RoomInstanceIdentity | null;
+  readRoomIdentity(): GatewayIdentity | null;
   /** Run one user command through the pipeline (and broadcast when it commits). */
   dispatchCommand(
     request: DispatchRoomCommand,
@@ -161,30 +163,29 @@ export class RoomGateway {
       if (typeof message !== 'string') throw new Error('WebSocket client message must be text');
       frame = parseClientFrame(JSON.parse(message));
     } catch (error) {
-      this.#record('INVALID_CLIENT_MESSAGE', message, 1);
       if (error instanceof RealtimeProtocolError && error.contractMismatch) {
-        log.info('room protocol mismatch', {
-          roomId: this.#ctx.id.toString(),
-          roomCode: this.#deps.readRoomIdentity()?.roomCode ?? null,
-          userId: readAttachment(socket).userId,
-          expectedContract: ROOM_CONTRACT_VERSION,
-        });
-        socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'version_mismatch');
+        this.#rejectContract(socket, message, this.#deps.readRoomIdentity());
         return;
       }
+      this.#record('INVALID_CLIENT_MESSAGE', message, 1);
       // JSON and schema diagnostics can include untrusted frame contents.
       const errorMessage = error instanceof SyntaxError ? 'Invalid JSON' : 'Invalid client frame';
       log.error('invalid websocket client message', { errorMessage }, new Error(errorMessage));
       socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'protocol_error');
       return;
     }
+    const identity = this.#deps.readRoomIdentity();
+    if (identity && frame.contract !== getRoomContract(identity.gameType)) {
+      this.#rejectContract(socket, message, identity);
+      return;
+    }
     this.#record(frame.type, message, 1);
     if (frame.type === 'COMMAND') {
-      await this.#handleCommand(socket, frame);
+      await this.#handleCommand(socket, frame, identity);
       return;
     }
 
-    const snapshot = this.#deps.readSnapshot();
+    const snapshot = identity && this.#deps.readSnapshot();
     if (snapshot === null) {
       const error = new Error('Initialized room has no authoritative snapshot');
       log.error('state sync failed', { errorMessage: error.message }, error);
@@ -223,7 +224,27 @@ export class RoomGateway {
   }
 
   /** Run one COMMAND frame through the pipeline and answer only the sending socket. */
-  async #handleCommand(socket: WebSocket, frame: CommandFrame): Promise<void> {
+  #rejectContract(
+    socket: WebSocket,
+    message: string | ArrayBuffer,
+    identity: GatewayIdentity | null,
+  ): void {
+    this.#record('INVALID_CLIENT_MESSAGE', message, 1);
+    log.info('room protocol mismatch', {
+      roomId: this.#ctx.id.toString(),
+      roomCode: identity?.roomCode ?? null,
+      gameType: identity?.gameType,
+      userId: readAttachment(socket).userId,
+      expectedContract: identity && getRoomContract(identity.gameType),
+    });
+    socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'version_mismatch');
+  }
+
+  async #handleCommand(
+    socket: WebSocket,
+    frame: CommandFrame,
+    identity: GatewayIdentity | null,
+  ): Promise<void> {
     const commandId = publicCommandId(frame.commandId);
     const roomId = this.#ctx.id.toString();
     let attachment: SocketAttachment;
@@ -234,7 +255,6 @@ export class RoomGateway {
       socket.close(1011, 'command_failed');
       return;
     }
-    const identity = this.#deps.readRoomIdentity();
     if (identity === null) {
       log.info('room command unavailable', { roomId, commandId, userId: attachment.userId });
       this.#reply(socket, JSON.stringify(createCommandUnavailableFrame(frame.commandId)), {

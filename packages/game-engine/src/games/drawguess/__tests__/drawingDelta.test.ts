@@ -186,7 +186,7 @@ it('measures actual UTF-8 frames for ten sockets plus one drawer receipt per acc
   }
   const requestId = '0'.repeat(36);
   const probe = {
-    up: bytes(createSyncFrame(requestId, 314)),
+    up: bytes(createSyncFrame('drawguess', requestId, 314)),
     down: bytes(createSyncCurrentFrame(requestId, 314)),
   };
   process.stdout.write(`${JSON.stringify({ totals, probe })}\n`);

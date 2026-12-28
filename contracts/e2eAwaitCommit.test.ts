@@ -156,7 +156,13 @@ function roomPage(commandType = COMMAND_TYPE) {
       return () => old.emit('close');
     },
     sendCommand: (commandId = COMMAND_ID): void => {
-      const frame = createCommandFrame(commandId, ROOM_CODE, { type: commandType }, null);
+      const frame = createCommandFrame(
+        STATE.gameType,
+        commandId,
+        ROOM_CODE,
+        { type: commandType },
+        null,
+      );
       socket.emit('framesent', { payload: JSON.stringify(frame) });
     },
     receive: (frame: unknown): void => {

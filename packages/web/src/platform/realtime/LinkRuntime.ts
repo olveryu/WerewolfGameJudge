@@ -274,7 +274,7 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
           : 0;
         const sent = channel.send(
           effect.generation,
-          createSyncFrame(effect.requestId, effect.knownRevision),
+          createSyncFrame(channel.gameType, effect.requestId, effect.knownRevision),
         );
         if (!sent)
           this.#dispatch({ type: 'SOCKET_CLOSED', generation: effect.generation, code: 1006 });
