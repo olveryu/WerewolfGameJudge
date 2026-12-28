@@ -76,11 +76,12 @@
 
 ## 5. Agent 配置与提示词
 
-| 文档                                                                           | 说明                                            |
-| ------------------------------------------------------------------------------ | ----------------------------------------------- |
-| [agent-config.md](agent-config.md)                                             | 单源多端 Agent 配置（规范源、生成物、维护 SOP） |
-| [reusable-code-review-prompt.md](reusable-code-review-prompt.md)               | 通用 AI 代码审查提示词模板                      |
-| [prompt-templates/instruction-audit.md](prompt-templates/instruction-audit.md) | 审计 instruction 时附加的原则提醒片段           |
+| 文档                                                                           | 说明                                           |
+| ------------------------------------------------------------------------------ | ---------------------------------------------- |
+| [agent-config.md](agent-config.md)                                             | 指令原文件、权威入口与预算检查，不生成宿主副本 |
+| [agent-feedback.md](agent-feedback.md)                                         | 本地工程记录、手动复盘与候选实施               |
+| [reusable-code-review-prompt.md](reusable-code-review-prompt.md)               | 通用 AI 代码审查提示词模板                     |
+| [prompt-templates/instruction-audit.md](prompt-templates/instruction-audit.md) | 审计 instruction 时附加的原则提醒片段          |
 
 ## 6. 美术素材 Prompt
 

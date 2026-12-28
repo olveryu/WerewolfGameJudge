@@ -29,6 +29,28 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
 
+      - name: Check root instructions with base policy
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          sandbox="$(mktemp -d "$RUNNER_TEMP/budget.XXXXXXXX")"
+          policy="$sandbox/agent-budget.mjs"
+          if git cat-file -e "$BASE_SHA:scripts/agent-budget.mjs"; then
+            git show "$BASE_SHA:scripts/agent-budget.mjs" > "$policy"
+          else
+            # Bootstrap only while main still has the exact pre-budget validator.
+            test "$(git rev-parse "$BASE_SHA:scripts/validate-agent-files.mjs")" = bfc28b28f33aaef20fba06f9a70ab5081cf32463
+            echo "::notice::Initial budget policy requires manual review"
+            exit 0
+          fi
+          git show HEAD:AGENTS.md > "$sandbox/root-instructions"
+          cd "$sandbox"
+          echo '{"private":true}' > package.json
+          pnpm add --ignore-scripts --save-exact gpt-tokenizer@3.4.0
+          node "$policy" < root-instructions
+
       - name: Check release scope and announcement
         id: candidate
         if: github.event_name == 'pull_request' || github.event_name == 'push'

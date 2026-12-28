@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'vitest';
@@ -14,6 +14,43 @@ import {
 } from './validate-agent-files.mjs';
 
 const VALIDATOR_PATH = fileURLToPath(new URL('./validate-agent-files.mjs', import.meta.url));
+
+test('neighboring task routes remain discoverable and maintained anchors exist', async () => {
+  const instructions = await readFile('AGENTS.md', 'utf8');
+  const map = await readFile('docs/agent-config.md', 'utf8');
+  for (const [intent, skill] of [
+    ['playable integration', 'new-game'],
+    ['preset', 'new-board'],
+    ['read-only audit', 'review-werewolf-addition'],
+    ['Functional Playwright', 'new-e2e-spec'],
+    ['Remote CI', 'ci-recovery'],
+    ['Manual local feedback', 'engineering-feedback'],
+  ]) {
+    assert.ok(
+      instructions.split('\n').some((line) => line.includes(`${intent}: \`${skill}\``)),
+      intent,
+    );
+    assert.ok(
+      (await readFile(`.agents/skills/${skill}/SKILL.md`, 'utf8')).includes(`name: ${skill}`),
+    );
+  }
+  for (const [text, directory] of [
+    [instructions, '.'],
+    [map, 'docs'],
+  ]) {
+    for (const [, file, slug] of text.matchAll(/\]\(([^)#]+\.md)#([^)]+)\)/g)) {
+      const target = await readFile(path.resolve(directory, file), 'utf8');
+      const headings = [...target.matchAll(/^#+ (.+)$/gm)].map(([, heading]) =>
+        heading
+          .trim()
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N} -]/gu, '')
+          .replaceAll(' ', '-'),
+      );
+      assert.ok(headings.includes(slug), `${file}#${slug}`);
+    }
+  }
+});
 
 async function makeTree(t, files) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'validate-agent-files-'));
@@ -73,12 +110,26 @@ test('passing tree: no failures, no warnings, no duplicate headings', async (t) 
   assert.equal(runCli(root).status, 0);
 });
 
-test('over-budget root AGENTS.md fails (151 lines)', async (t) => {
-  const lines = Array.from({ length: 151 }, (_, i) => `line ${i + 1}`).join('\n') + '\n';
+test('root budget counts an unterminated last line', async (t) => {
+  const lines = Array.from({ length: 66 }, (_, i) => `line ${i + 1}`).join('\n');
   const root = await makeTree(t, { ...passingFiles(), 'AGENTS.md': lines });
   const result = validate(root);
   assert.ok(result.failures.some((f) => f.check === 'budget' && f.file === 'AGENTS.md'));
   assert.equal(runCli(root).status, 1);
+});
+
+test('dense text cannot bypass the base policy by increasing candidate limits', async (t) => {
+  const content = ' agent'.repeat(1601);
+  const root = await makeTree(t, {
+    ...passingFiles(),
+    'AGENTS.md': content,
+    'scripts/agent-budget.mjs': 'process.exit(0)',
+  });
+  assert.ok(validate(root).failures.some((f) => f.message.includes('1601 tokens')));
+  const policy = fileURLToPath(new URL('./agent-budget.mjs', import.meta.url));
+  assert.throws(() =>
+    execFileSync(process.execPath, [policy], { cwd: root, input: content, stdio: 'pipe' }),
+  );
 });
 
 test('over-budget root AGENTS.md fails on bytes (>32768)', async (t) => {
@@ -156,7 +207,13 @@ test('SKILL.md over 500 lines fails; body at 5000 estimated tokens fails', async
 });
 
 test('forbidden file present fails', async (t) => {
-  for (const forbidden of ['CLAUDE.md', 'GEMINI.md', 'MUSE.md', 'scripts/sync-agent-config.mjs']) {
+  for (const forbidden of [
+    'CLAUDE.md',
+    'GEMINI.md',
+    'MUSE.md',
+    'scripts/sync-agent-config.mjs',
+    '.github/copilot-instructions.md',
+  ]) {
     const root = await makeTree(t, { ...passingFiles(), [forbidden]: '# forbidden\n' });
     const result = validate(root);
     assert.ok(
