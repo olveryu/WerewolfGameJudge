@@ -205,8 +205,8 @@ vermilion check at the upper right. Reserve the opposite corner for the variant 
   Keep the single-pack type and five-card totals together on the dark stage.
   In the disclosure, show a worked duplicate conversion and group illustrated
   games by their registered daily targets.
-- **Play:** use the game's public phase name for the assistant introduction. Refresh
-  suggestions on a phase change without resetting the conversation or moving its bubble.
+- **Play:** refresh assistant suggestions on a phase change without adding phase copy,
+  resetting the conversation or moving its bubble.
   Check party size, captain and mission history together; keep private clues
   separate from the team track. Keep the canvas white, colour samples accurate and
   symbol targets clear. Give the winner emphasis without hiding the remaining ranks.
@@ -1481,7 +1481,12 @@ Spectators and unseated hosts can ask about rules and public play. Only a seated
 their own private information, never a controlled seat's. Changing between those perspectives
 ends the current request and switches to a separate conversation, including saved history.
 The paper seal starts and resets near the bottom right. A tap opens the shared reading panel
-with the public phase, illustrated questions and a pinned composer. Render replies at full width without repeated artwork or speaker headings. Keep the sender accessible to screen readers. Below the latest settled answer, reuse up to
+with illustrated questions and no phase heading. All entry points use right-aligned dark ink
+slips with a pale gold 问 seal and wrapping text. From waiting dots through streaming Markdown
+to the settled reply, keep one full-width bordered paper sheet with a quill, 小助手, a fine
+rule and a vermilion 答 seal. Brush-highlight headings and emphasis. Keep the sender accessible
+to screen readers. Pin the growing field and vermilion send key side by side on taped paper;
+there is no clear-history action. Below the latest settled answer, reuse up to
 six illustrated questions as compact horizontal keys. Use spare space above the keys to place
 them near the composer for short answers. For long answers they scroll with the conversation,
 never covering the answer or scrolling past it. Keep the larger illustrations on the welcome

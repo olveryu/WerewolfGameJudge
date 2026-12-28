@@ -42,10 +42,9 @@ import {
   testIdentity,
 } from '@/test-utils/linkSnapshot';
 import { buildWerewolfTestView } from '@/test-utils/werewolfState';
-import { showDestructiveAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
+import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 vi.mock('@/utils/alertPresets', () => ({
-  showDestructiveAlert: vi.fn(),
   showErrorToast: vi.fn(),
   showNoticeToast: vi.fn(),
 }));
@@ -84,19 +83,12 @@ function answerWith(outcome: AssistantAskOutcome, deltas: readonly string[] = []
   });
 }
 
-/**
- * An ask that streams `deltas`, then stays open until the request is aborted; it reports the
- * cancel `settleDelayMs` after the abort (a network read can end a moment later).
- */
-function answerUntilAborted(deltas: readonly string[] = [], settleDelayMs = 0) {
+function answerUntilAborted(deltas: readonly string[] = []) {
   vi.mocked(askAssistant).mockImplementationOnce(
     (_scope, _body, signal, onDelta) =>
       new Promise<AssistantAskOutcome>((resolve) => {
         for (const delta of deltas) onDelta(delta);
-        signal.addEventListener('abort', () => {
-          if (settleDelayMs === 0) resolve({ kind: 'cancelled' });
-          else setTimeout(() => resolve({ kind: 'cancelled' }), settleDelayMs);
-        });
+        signal.addEventListener('abort', () => resolve({ kind: 'cancelled' }));
       }),
   );
 }
@@ -109,13 +101,6 @@ function sentSignal(index = 0): AbortSignal {
   const call = vi.mocked(askAssistant).mock.calls[index];
   if (call === undefined) throw new Error('No ask was sent');
   return call[2];
-}
-
-/** Confirm the「清除聊天记录」alert the last handleClearHistory opened. */
-function confirmClearHistory() {
-  const onConfirm = vi.mocked(showDestructiveAlert).mock.lastCall?.[3];
-  if (onConfirm === undefined) throw new Error('No clear-history alert was opened');
-  void onConfirm();
 }
 
 function sentBody(index = 0): AssistantRequestBody {
@@ -143,7 +128,6 @@ describe('useAssistantMessages', () => {
     vi.mocked(askAssistant).mockReset();
     vi.mocked(showErrorToast).mockClear();
     vi.mocked(showNoticeToast).mockClear();
-    vi.mocked(showDestructiveAlert).mockClear();
   });
 
   it('replaces restored follow-ups during an ask and disables refreshed ones until cooldown ends', async () => {
@@ -178,11 +162,18 @@ describe('useAssistantMessages', () => {
     fireEvent.click(log.getByRole('button', { name: '怎样组队' }));
     expect(sentBody().ask).toEqual({ kind: 'chat', text: '怎样组队' });
     expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
+    expect(log.getAllByText('问')).toHaveLength(2);
+    const waiting = log.getAllByRole('article', { name: '小助手回复' })[1]!;
+    expect(within(waiting).getByRole('progressbar')).toBeInTheDocument();
+    expect(within(waiting).getByText('答')).toBeInTheDocument();
     const followUp = await log.findByRole('button', { name: '怎样投票' });
     const grid = log.getByRole('group', { name: '快捷追问' });
     const replies = log.getAllByRole('article', { name: '小助手回复' });
     expect(replies).toHaveLength(2);
     const reply = replies[1]!;
+    expect(reply).toBe(waiting);
+    expect(within(reply).queryByRole('progressbar')).toBeNull();
+    expect(within(reply).getByText('小助手')).toBeInTheDocument();
     expect(reply).toHaveTextContent('队长选人');
     expect(reply).toAppearBefore(grid);
     expect(within(grid).getAllByRole('button')).toHaveLength(6);
@@ -190,11 +181,8 @@ describe('useAssistantMessages', () => {
     expect(log.getByText('队长选人')).toAppearBefore(followUp);
     expect(followUp).toBeDisabled();
     expect(log.queryByRole('button', { name: '怎样组队' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '清空对话' }));
-    act(confirmClearHistory);
+    expect(screen.queryByRole('button', { name: '清空对话' })).toBeNull();
     expect(log.queryByText(/等待入座|玩家视角|公开视角|这一轮，想问什么/)).toBeNull();
-    expect(log.queryByRole('group', { name: '快捷追问' })).not.toBeInTheDocument();
-    expect(log.getByRole('button', { name: '怎样投票' })).toBeDisabled();
   });
 
   it('sends a public question without reusing private history and blocks a stale player window', async () => {
@@ -414,42 +402,6 @@ describe('useAssistantMessages', () => {
     ]);
   });
 
-  // Clearing the history ends the ask in flight; its reply belongs to the cleared conversation.
-  it.each([
-    ['while the answer streams', () => answerUntilAborted(['一二三四'])],
-    [
-      'while the answer streams and the request ends a moment after the abort',
-      () => answerUntilAborted(['一二三四五六七八九十'.repeat(20)], 100),
-    ],
-    [
-      'while the finished answer is still typing out',
-      () => answerWith({ kind: 'answered' }, ['一二三四五六七八九十'.repeat(20)]),
-    ],
-  ])('keeps nothing of a reply when the history is cleared %s', async (_case, answer) => {
-    vi.useFakeTimers();
-    answer();
-    const { result, unmount } = renderReadyHook();
-    act(() => result.current.setInputText('你好'));
-    act(() => void result.current.handleSend());
-    await act(() => vi.advanceTimersByTimeAsync(ASSISTANT_SAVE_DEBOUNCE_MS + 100));
-    expect(readAssistantMessages(OWNER).messages.map(({ role }) => role)).toEqual(['user']);
-    expect(result.current.pendingReply?.content).not.toBe('');
-
-    act(() => result.current.handleClearHistory());
-    act(() => confirmClearHistory());
-
-    expect(sentSignal().aborted).toBe(true);
-    expect(result.current.pendingReply).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(ASSISTANT_SAVE_DEBOUNCE_MS * 4));
-    expect(result.current.messages).toEqual([]);
-    expect(result.current.pendingReply).toBeNull();
-    expect(result.current.isLoading).toBe(false);
-    expect(readAssistantMessages(OWNER).messages).toEqual([]);
-    unmount();
-    expect(readAssistantMessages(OWNER).messages).toEqual([]);
-    expect(showErrorToast).not.toHaveBeenCalled();
-  });
-
   it('opens a corrupt stored conversation empty and sends the next ask', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     storage.set(
@@ -503,7 +455,7 @@ describe('useAssistantMessages', () => {
 
   // The window's keys are one key group (useKeyGroup): the running key is busy, the rest held.
   it('keeps the send key busy and holds the quick keys while its ask runs, and frees them when it ends', async () => {
-    answerUntilAborted(['一二']);
+    answerWith({ kind: 'answered' }, ['一二']);
     const { result } = renderReadyHook();
     act(() => result.current.setInputText('你好'));
     act(() => pressSubmitKey(result.current.keys, result.current.keyOf('send')));
@@ -512,25 +464,21 @@ describe('useAssistantMessages', () => {
     expect(lookOf(result.current, 'send')).toBe(KeyLook.busy);
     expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.held);
 
-    act(() => result.current.handleClearHistory());
-    act(() => confirmClearHistory());
     await waitFor(() => expect(lookOf(result.current, 'send')).toBe(KeyLook.idle));
     expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.idle);
   });
 
   it('holds every window key while an ask from outside the window runs', async () => {
-    answerUntilAborted(['一二']);
+    answerWith({ kind: 'answered' }, ['一二']);
     const { result } = renderReadyHook();
     act(() => result.current.setInputText('未写完'));
     act(() => result.current.sendAsk({ kind: 'chat' }, '外部提问'));
     expect(result.current.inputText).toBe('未写完');
 
-    await waitFor(() => expect(askAssistant).toHaveBeenCalledOnce());
+    expect(askAssistant).toHaveBeenCalledOnce();
     expect(lookOf(result.current, 'send')).toBe(KeyLook.held);
     expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.held);
 
-    act(() => result.current.handleClearHistory());
-    act(() => confirmClearHistory());
     await waitFor(() => expect(lookOf(result.current, 'send')).toBe(KeyLook.idle));
     expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.idle);
   });

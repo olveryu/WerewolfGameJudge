@@ -31,8 +31,7 @@ export interface PendingAssistantReply {
 
 /**
  * The conversation with the pending reply's shown text as its last message; a reply with no text
- * yet adds nothing. The window lists this while a reply streams, and an ask that ends without an
- * answer (cancelled, or the window unmounted mid-stream) settles into it: shown text stays.
+ * yet adds nothing. On cancellation or unmount mid-stream, only shown text stays.
  */
 export function withShownReply(
   messages: readonly AssistantMessage[],
