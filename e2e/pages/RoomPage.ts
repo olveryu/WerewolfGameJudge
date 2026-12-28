@@ -244,6 +244,37 @@ export class RoomPage {
     return this.menu;
   }
 
+  /** Choose another eligible bot directly, or return to the real viewer. */
+  async controlBot(seat: number | null): Promise<void> {
+    const menu = await this.openMenu();
+    await menu.getByTestId(TESTIDS.roomBotEntry).click();
+    const picker = this.page.getByTestId(TESTIDS.roomBotPicker);
+    await picker
+      .getByTestId(
+        seat === null ? TESTIDS.controlledSeatReleaseButton : TESTIDS.roomBotSelect(seat),
+      )
+      .click();
+    await expect(picker).toBeHidden();
+    await this.expectMenuClosed();
+    const entry = this.page.getByTestId(TESTIDS.roomMenuButton);
+    const mark = entry.getByTestId(TESTIDS.roomBotMark);
+    if (seat !== null) {
+      await expect(mark).toHaveText(String(seat + 1));
+      return;
+    }
+    await expect(async () => {
+      expect(await entry.isVisible()).toBe(true);
+      const label = await entry.getAttribute('aria-label');
+      if (label === '菜单') {
+        expect(await mark.count()).toBe(0);
+      } else {
+        expect(label).toBe('菜单，有机器人等待接管');
+        expect(await mark.allTextContents()).toEqual(['!']);
+        expect(await mark.isVisible()).toBe(true);
+      }
+    }).toPass({ timeout: UI_SETTLE_MS });
+  }
+
   /** Close the header menu without choosing a row. */
   async closeMenu(): Promise<void> {
     if (!(await this.menu.isVisible())) return;

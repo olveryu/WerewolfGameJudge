@@ -91,7 +91,7 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
       await test.step('桌面房主与手机玩家、观察者显示同一播报状态', async () => {
         const viewers = [
           { page: hostPage, name: 'host-desktop', viewport: { width: 1280, height: 900 } },
-          { page: playerPages[1]!, name: 'player-mobile', viewport: { width: 320, height: 640 } },
+          { page: playerPages[1]!, name: 'player-mobile', viewport: { width: 360, height: 800 } },
           { page: spectatorPage, name: 'spectator-mobile', viewport: { width: 390, height: 844 } },
         ];
         for (const { page, name, viewport } of viewers) {

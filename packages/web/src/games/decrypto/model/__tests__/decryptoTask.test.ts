@@ -407,14 +407,7 @@ it('says who won and how once the match settles, for every way a match ends', ()
     if (work.kind !== 'ended') throw new Error(`Expected ${match} to end`);
     return [sentence, work.facts];
   }
-  expect(result('tiebreak')).toEqual([
-    '蓝队获胜',
-    [
-      ['判定', '比分持平，进入加赛'],
-      ['蓝队', '猜对 2 个'],
-      ['紫队', '猜对 1 个'],
-    ],
-  ]);
+  expect(result('tiebreak')).toEqual(['蓝队加赛获胜', [['判定', '常规阶段打平']]]);
   expect(result('interceptions')).toEqual(['蓝队获胜', [['蓝队拦截', '满 2 次']]]);
   expect(result('miscommunications')).toEqual(['紫队获胜', [['蓝队误解', '满 2 次']]]);
   expect(result('directLevelMargin')).toEqual(['紫队获胜', [['蓝队误解', '满 2 次']]]);
@@ -428,14 +421,7 @@ it('says who won and how once the match settles, for every way a match ends', ()
       ['紫队', '2 分'],
     ],
   ]);
-  expect(result('eightRounds')).toEqual([
-    '平局：双方共同获胜',
-    [
-      ['判定', '比分持平，进入加赛'],
-      ['蓝队', '猜对 2 个'],
-      ['紫队', '猜对 2 个'],
-    ],
-  ]);
+  expect(result('eightRounds')).toEqual(['双方共同获胜', [['判定', '常规阶段和加赛均打平']]]);
 });
 
 it('explains every ending with the same judgement the engine used to decide it', () => {
@@ -526,7 +512,7 @@ function expectedCell(
       if (isEncryptor)
         return {
           role: seated,
-          sentence: '按顺序给每个词写提示',
+          sentence: '按密码顺序写线索',
           sub: null,
           help: ['每条提示对应密码里一个号码的词。', '提示要让队友想到，又别让对方看出是哪个词。'],
           work: 'clues',

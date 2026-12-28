@@ -111,19 +111,40 @@ describe('UnlocksPage', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(AVATAR_IDS.length);
 
     await pickSelectOption(screen, '稀有度', '史诗');
+    expect(screen.getByRole('heading', { name: '头像进度' })).toBeVisible();
     expect(screen.getByText(`${FREE_AVATAR_IDS.size}/${AVATAR_IDS.length}`)).toBeVisible();
     await userEvent.click(screen.getByRole('tab', { name: '名字' }));
 
     expect(selectedText(screen, '稀有度')).toBe('全部');
+    expect(screen.getByRole('heading', { name: '名字进度' })).toBeVisible();
     const grid = screen.getByRole('tabpanel', { name: '名字' });
     const cells = within(grid).getAllByRole('listitem');
     expect(cells).toHaveLength(NAME_STYLE_IDS.length);
     expect(cells[0]).toHaveAccessibleName(NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE]);
+    expect(cells[0]?.textContent).toBe(NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE]);
     expect(within(grid).getAllByRole('listitem', { name: '未解锁' })).toHaveLength(
       NAME_STYLE_IDS.length - 1,
     );
     expect(screen.getByText(`1/${NAME_STYLE_IDS.length}`)).toBeInTheDocument();
   });
+
+  it.each(['/unlocks', '/unlocks?userId=user-2'])(
+    'explains an empty rarity filter at %s',
+    async (path) => {
+      mocks.stats.data = { unlockedItems: [] };
+      mocks.fetchUserUnlocks.mockResolvedValue({ unlockedItems: [] });
+      await renderAt(path);
+      await userEvent.click(await screen.findByRole('tab', { name: '宠物' }));
+      const count = screen.getAllByRole('listitem').length;
+      const progress = screen.getByText(new RegExp(`^\\d+/${count}$`)).textContent;
+      await pickSelectOption(screen, '稀有度', '稀有');
+      expect(screen.getByRole('status')).toHaveTextContent('本类没有符合该稀有度的物品');
+      expect(screen.getByText(String(progress))).toBeVisible();
+      await pickSelectOption(screen, '稀有度', '全部');
+      expect(screen.queryByText('本类没有符合该稀有度的物品')).toBeNull();
+      expect(screen.getAllByRole('listitem')).toHaveLength(count);
+    },
+  );
 
   it('shows guests only the free items, ignoring any cached stats', async () => {
     mocks.auth = { user: null, loading: false };
@@ -159,7 +180,7 @@ describe('UnlocksPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('加载失败');
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
 
-    expect(await screen.findByRole('heading', { level: 2, name: '收藏进度' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: '头像进度' })).toBeInTheDocument();
     expect(screen.getByText('TA 的藏册')).toBeVisible();
   });
 });

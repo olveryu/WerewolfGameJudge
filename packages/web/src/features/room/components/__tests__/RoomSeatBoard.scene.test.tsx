@@ -53,7 +53,6 @@ function board(seats: readonly RoomSeatViewModel[]): RoomSeatBoardModel {
     emptySeatAction: seats.some((seat) => seat.isSelf) ? 'move' : 'take',
     visuallyDisabled: false,
     onSeatPress: () => {},
-    onBotSeatLongPress: null,
   };
 }
 
@@ -144,7 +143,7 @@ describe('RoomSeatBoard scene layer', () => {
       { ...seat(1, {}), highlight: 'danger' },
     ]);
     const controlled = screen.getByTestId(TESTIDS.seatTile(0));
-    expect(controlled).toContainElement(screen.getByText('代控'));
+    expect(screen.queryByText('代控')).toBeNull();
     expect(controlled).toContainElement(screen.getByTestId(TESTIDS.mySeatBadge));
     expect(screen.queryByText('我')).toBeNull();
     expect(controlled).toContainElement(screen.getByText('袭击10号'));

@@ -112,8 +112,6 @@ function SeatedPlayers({ screen }: { readonly screen: ForeheadRoomScreenState })
         }}
         seats={shellModel.seats.source}
         // Nobody acts after the end, so there is nothing to take a test seat over for.
-        canTakeOverBots={{ isAllowed: false, reason: null }}
-        controlledSeat={screen.controlledSeat}
         onOpenProfile={screen.openSeatProfile}
         onClose={() => setIsOpen(false)}
       />

@@ -93,7 +93,7 @@ describe('my turn', () => {
     const state = humanTable();
     await openTable(state);
     expect(within(grid()).getAllByRole('button')).toHaveLength(24);
-    expect(screen.getByRole('heading', { name: '轮到你了，问个是非问题' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '问一个是非问题' })).toBeInTheDocument();
     for (const seat of [1, 2, 3]) {
       expect(screen.getByTestId(TESTIDS.foreheadPlayer(seat))).toHaveTextContent(
         nameOf(state, seat),
@@ -115,7 +115,7 @@ describe('my turn', () => {
     const room = await openTable(state);
     expect(screen.getByText('我的罚签 0')).toBeInTheDocument();
     await room.other('u3', { type: 'forehead.turn.pass', ...turnOf(state) });
-    expect(screen.getByRole('heading', { name: '轮到你了，问个是非问题' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '问一个是非问题' })).toBeInTheDocument();
     expect(screen.getByText('已自动 +1 罚签，听完回答再选')).toBeInTheDocument();
     expect(screen.getByText('我的罚签 1')).toBeInTheDocument();
     expect(room.sent()).toEqual([]);
@@ -580,13 +580,9 @@ describe('local marks', () => {
 describe('a controlled test seat', () => {
   async function takeOver(seat: number) {
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /名单 4/ }));
-    const roster = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
-    const row = within(roster)
-      .getByText(`机器人${seat + 1}号`)
-      .closest('li');
-    if (row === null) throw new Error(`no roster row for seat ${seat}`);
-    await user.click(within(row).getByRole('button', { name: /接管|代控/ }));
+    await user.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    await user.click(screen.getByTestId(TESTIDS.roomBotEntry));
+    await user.click(screen.getByTestId(TESTIDS.roomBotSelect(seat)));
     return user;
   }
 
@@ -596,7 +592,7 @@ describe('a controlled test seat', () => {
     const markedId = missOf(state, 0);
     fireEvent.click(card(markedId));
     const user = await takeOver(2);
-    expect(await screen.findByText('测试代控')).toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.roomBotMark)).toHaveTextContent('3');
     expect(within(grid()).getAllByRole('button')).toHaveLength(25);
     expect(card(getForeheadTestAnswer(state, 0))).toBeInTheDocument();
     // The host's own identity is never shown among the seat's neighbours.
@@ -613,8 +609,10 @@ describe('a controlled test seat', () => {
     );
 
     // Back as oneself: the marks made before are still there.
-    await user.click(key(TESTIDS.controlledSeatReleaseButton));
-    await waitFor(() => expect(screen.queryByText('测试代控')).not.toBeInTheDocument());
+    await user.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    await user.click(screen.getByTestId(TESTIDS.roomBotEntry));
+    await user.click(screen.getByTestId(TESTIDS.controlledSeatReleaseButton));
+    expect(screen.queryByTestId(TESTIDS.roomBotMark)).toBeNull();
     expect(card(markedId)).toHaveAccessibleName(/已排除/);
   });
 });

@@ -53,6 +53,8 @@ interface RoomAudioOrchestrationOptions<
 
 export interface RoomAudioOrchestration {
   readonly recovery: 'entry' | 'playback' | 'confirmation' | null;
+  /** Register only while the confirmation retry prompt owns the failure. */
+  readonly showConfirmation: () => () => void;
   /** Reactive recovery signal for re-entry and playback failure, not connection-status changes. */
   readonly isResumeRequired: boolean;
   /** Retry the authoritative batch and acknowledge it only after every cue completes. */
@@ -73,6 +75,18 @@ export function useRoomAudioOrchestration<
 }: RoomAudioOrchestrationOptions<TState, TCommand>): RoomAudioOrchestration {
   const isHostRef = useRef(isHost);
   const coreRef = useRef<RoomAudioOrchestrator<AudioEffect, TState> | null>(null);
+  const confirmation = useRef<{
+    core: RoomAudioOrchestrator<AudioEffect, TState>;
+    batch: number;
+  } | null>(null);
+  const showConfirmation = useCallback(() => {
+    const core = coreRef.current;
+    const batch = core?.confirmationBatchId;
+    if (core && batch != null) confirmation.current = { core, batch };
+    return () => {
+      confirmation.current = null;
+    };
+  }, []);
   const listenersRef = useRef(new Set<() => void>());
   const notifyResumeChange = useCallback(() => {
     for (const listener of listenersRef.current) listener();
@@ -98,11 +112,13 @@ export function useRoomAudioOrchestration<
   }, [isHost, resolveBgmLifecycle, session]);
   const recovery = useSyncExternalStore(subscribe, readResumeRequired);
   const reportPlaybackError = useCallback(
-    (error: unknown, label: string) => {
+    (error: unknown, label: string, core: RoomAudioOrchestrator<AudioEffect, TState>) => {
+      const shown = confirmation.current;
       handleError(error, {
         label,
         logger,
-        feedback: 'toast',
+        feedback:
+          shown?.core === core && shown.batch === core.confirmationBatchId ? false : 'toast',
         alertMessage: '播报未确认，游戏未推进。请按提示重试。',
       });
     },
@@ -147,7 +163,7 @@ export function useRoomAudioOrchestration<
       roomId: snapshot.identity.room.roomId,
       gameType: snapshot.room.gameType,
       logger,
-      onError: reportPlaybackError,
+      onError: (error, label) => reportPlaybackError(error, label, core),
       onResumeRequiredChange: notifyResumeChange,
     });
     coreRef.current = core;
@@ -183,9 +199,9 @@ export function useRoomAudioOrchestration<
     try {
       await core.resumeInterrupted();
     } catch (error) {
-      reportPlaybackError(error, '恢复语音播报');
+      reportPlaybackError(error, '恢复语音播报', core);
     }
   }, [logger, reportPlaybackError]);
 
-  return { isResumeRequired: recovery !== null, recovery, resumeAfterRejoin };
+  return { isResumeRequired: recovery !== null, recovery, resumeAfterRejoin, showConfirmation };
 }

@@ -7,6 +7,7 @@ import type { FibPhase } from '@game-judge/game-engine/games/fibking/public';
 
 import {
   ENDED_HOST_GUIDANCE,
+  FIRST_VIEW_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -29,8 +30,8 @@ export const FIBKING_GUIDANCE_MATRIX: RoomGuidanceMatrix<FibPhase> = {
     spectator: GUIDANCE_MESSAGE,
   },
   viewing: {
-    host: GUIDANCE_MESSAGE,
-    seated: GUIDANCE_MESSAGE,
+    host: FIRST_VIEW_GUIDANCE,
+    seated: FIRST_VIEW_GUIDANCE,
     spectator: GUIDANCE_MESSAGE,
   },
   ongoing: {

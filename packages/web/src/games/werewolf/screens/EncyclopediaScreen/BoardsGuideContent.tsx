@@ -7,11 +7,9 @@ import './BoardsGuideContent.css';
 
 import {
   getRoleCard,
-  PRESET_TEMPLATES,
   type PresetBoard,
   type PresetName,
-  TEMPLATE_CATEGORY_LABELS,
-  TemplateCategory,
+  type TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
@@ -27,26 +25,20 @@ import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/Bo
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { BoardCard } from '@/games/werewolf/screens/BoardPickerScreen/BoardCard';
 import { nextOpenBoard } from '@/games/werewolf/screens/BoardPickerScreen/useBoardPickerScreenState';
+import { BOARD_SECTIONS } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { TESTIDS } from '@/testids';
 
-const CATEGORIES: readonly TemplateCategory[] = [
-  TemplateCategory.Classic,
-  TemplateCategory.Advanced,
-  TemplateCategory.Special,
-  TemplateCategory.ThirdParty,
-];
+const BOARDS = BOARD_SECTIONS.flatMap((section) => section.data);
 
 /** The category drop-down's values: every board, or one category. */
 type CategoryFilter = 'all' | TemplateCategory;
 
 const CATEGORY_OPTIONS: readonly SelectOption<CategoryFilter>[] = [
-  { value: 'all', label: `全部 · ${PRESET_TEMPLATES.length}` },
-  ...CATEGORIES.map((category) => ({
+  { value: 'all', label: `全部 · ${BOARDS.length}` },
+  ...BOARD_SECTIONS.map(({ category, title, data }) => ({
     value: category,
-    label: `${TEMPLATE_CATEGORY_LABELS[category]} · ${
-      PRESET_TEMPLATES.filter((template) => template.category === category).length
-    }`,
+    label: `${title} · ${data.length}`,
   })),
 ];
 
@@ -97,7 +89,7 @@ export function BoardsGuideContent({
   const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const { handleRolePress, roleCardProps } = useBoardRolePreview();
 
-  const filteredTemplates = PRESET_TEMPLATES.filter(
+  const filteredTemplates = BOARDS.filter(
     (template) =>
       (activeCategory === 'all' || template.category === activeCategory) &&
       matchesSearchQuery(template, searchQuery) &&

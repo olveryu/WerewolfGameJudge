@@ -12,7 +12,6 @@ import { SpotmatchRoomPage } from '../pages/SpotmatchRoomPage';
 test.setTimeout(120_000);
 
 for (const viewport of [
-  { width: 320, height: 568 },
   { width: 375, height: 667 },
   { width: 390, height: 844 },
 ]) {

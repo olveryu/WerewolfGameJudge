@@ -20,21 +20,23 @@ On entry or resume, before judging a screen or a failure:
    Separate confirmed intent from proposals. Flag conflicts before proceeding.
 2. Use the [player design reference](../../../packages/web/AGENTS.md#choose-the-viewport)
    (390×844, default text) or the [admin criteria](../../../packages/web/AGENTS.md#admin-and-verification).
-   Judge ordinary use first. Reflow and enlarged text must preserve access and
-   state, not reproduce the same layout.
+   Show that reference by default. Add regular adaptations only for material
+   differences or real problems. Do not collect retired stress combinations.
 3. For test evidence, compare the [mobile quality gate](../../../docs/game-ui-mock-design.md#mobile-ui-quality-gate)
    with the actual job and case. Distinguish the [Playground sweep](../../../e2e/specs/playground.spec.ts),
    its [representative samples](../../../e2e/helpers/mobileCoverage.ts) and
-   [weekly extras](../../../.github/workflows/e2e-single-spec.yml) from
+   [manual extras](../../../.github/workflows/e2e-single-spec.yml) from
    [functional journeys](../../../playwright.config.ts), [visual projects](../../../playwright.visual.config.ts)
    and individual spec overrides.
-   A stress case can run in a PR without becoming a universal design target.
+   Display categories never exempt formal differences from individual review and approval.
    Report what ran and what it proves: a lost action still blocks; a passing
    comparison grants no approval.
 
 ## Choose the scope
 
 Reuse the closest surface's controls, interactions and accessibility patterns.
+For proposed design changes, show supported states in [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单)
+and obtain confirmation before implementation. Label simulations and coverage gaps.
 Scale the work, not the approval requirements:
 
 - **Minor copy or spacing:** for a settled design, use existing tokens and controls,
@@ -108,19 +110,18 @@ Finish implementation before running nonvisual checks. Follow the
 [Calibrate the review](#calibrate-the-review). Review new design and differences,
 not every automated size. Reuse matching evidence. Resizing cannot prove hinge support.
 
-Map consumers, not just edited files. PR CI runs the full matrix. For diagnosis
-or active acceptance only, scope [optional local checks](../../../e2e/AGENTS.md#visual-preflight):
+Map consumers, not just edited files. Ready PR CI runs the full matrix. For diagnosis
+or active acceptance, use [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci)
+to choose evidence for the affected scope:
 
 - Docs only: document checks. Internal only: affected behavior and engineering checks.
 - Local copy/control: targeted browser journey and affected visual scenes.
 - One game's UI: critical journeys, shared control states and that game's visual comparisons.
-- Global fonts, theme, rendering changes or uncertain scope: full Docker comparison.
+- Global fonts, theme, rendering changes or uncertain scope: full comparison.
 - Shared seats, dialogs or room layout: targeted functional journeys and cross-game captures.
   Trace seats through phases and rotation, progress through public
   and private actions, directories through lobby/stage/dialog, rankings through ties and review,
-  controls through disabled, keyboard and enlarged text states. Playground cannot prove commits.
-- Approved baseline only: reuse the complete reviewed candidate for the matching run and SHA.
-  Targeted comparisons are diagnostic only.
+  controls through disabled and keyboard states. Playground cannot prove commits.
 
 Record [readiness](../../../.github/PULL_REQUEST_TEMPLATE.md) before push. Report known differences
 and unrun checks without implying acceptance. Local visual evidence is not a push prerequisite.
@@ -129,10 +130,8 @@ Never waive required local checks, CI, design or baseline approval.
 ## Verify the result
 
 [Calibrate the review](#calibrate-the-review) and apply [test admission](../../../e2e/AGENTS.md#test-admission).
-For diagnosis or requested acceptance, use CI evidence before repeating comparisons.
-Prefer [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单) for offline scenes;
-record links, viewer switches and gaps. Local interactions and mobile checks cannot
-prove server commits, persistence or reconnect, or replace Docker comparisons.
+Record Playground links, viewer switches and gaps. Local interactions and mobile checks cannot
+prove server commits, persistence or reconnect, or replace CI comparisons.
 
 1. Match the expected state before comparing images. A spectator and an authorized player are not
    interchangeable even if the dialogs look alike. Recapture mismatched states rather than
@@ -141,7 +140,7 @@ prove server commits, persistence or reconnect, or replace Docker comparisons.
    not as an automatic verdict. Do not scale away mismatches. Inspect the end of long exports
    and distinguish missing content from an acceptable change in height.
 3. Check actual actions, focus return, scrolling, text clipping and touch reachability without
-   forced interaction. Finish with the required viewport and enlarged-text pass. A screenshot
+   forced interaction. Check applicable ordinary adaptations. A screenshot
    alone does not prove that an action works or that a restricted action is unavailable.
 4. Classify each difference as a defect, approved exception, acceptable system variation or
    unresolved decision. Return defects with expected and observed evidence. Repair within

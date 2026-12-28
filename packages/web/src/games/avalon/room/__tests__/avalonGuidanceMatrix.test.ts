@@ -35,6 +35,7 @@ import {
   createAvalonRoomShellModel,
   hasAvalonSettledRecord,
 } from '../avalonRoomAdapter';
+import { resolveAvalonTask } from '../policy/avalonInteractionPolicy';
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
 
@@ -261,7 +262,6 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
     controlledSeat: null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: vi.fn(),
     seatController,
     profileSelection: null,
     onProfileClose: vi.fn(),
@@ -314,7 +314,11 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
               canTakeOverBots: createBotTakeoverCapability(false, vi.fn()),
             },
           };
-  const model = createAvalonRoomShellModel({ ...base, ...overrides });
+  const model = createAvalonRoomShellModel({
+    ...base,
+    ...overrides,
+    task: resolveAvalonTask(isLobby ? null : view),
+  });
   expectZoneHierarchy(model, `${state.phase.kind} x ${viewer}`);
   return model;
 }
@@ -357,7 +361,7 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
     expectCell('lobby', s.state);
   });
 
-  it('viewing: unviewed seated viewers get the self hint', () => {
+  it('viewing: both participants start with the public tally', () => {
     const s = session(5);
     startViewing(s);
     expectCell('viewing', s.state);
@@ -492,16 +496,17 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
 });
 
 describe('viewing phase host line', () => {
-  it('asks the host to view first, then waits on every seat, then yields to the start key', () => {
+  it('waits only after the host views and until everyone has viewed', () => {
     const s = session(5);
     startViewing(s);
-    expect(bottomMessage(s.state, 'host')).toBe('请点击「查看身份」');
+    expect(bottomMessage(s.state, 'host')).toBeNull();
     s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(0));
-    expect(bottomMessage(s.state, 'host')).toBe('等待全员查看身份');
+    expect(bottomMessage(s.state, 'host')).toBe('还差 4 人查看');
     for (let seat = 1; seat < 5; seat += 1) {
       s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
     }
-    expect(bottomMessage(s.state, 'host')).toBeNull();
+    expect(bottomMessage(s.state, 'host')).toBe('全员已查看');
+    expect(bottomMessage(s.state, 'seated')).toBe('等待房主开始');
   });
 
   /** The host line, begin key and bot mark the host sees right now. */

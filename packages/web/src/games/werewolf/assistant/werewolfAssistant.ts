@@ -21,7 +21,7 @@ import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import { confirmAction } from '@/features/room/confirm';
 import { requestAssistantAsk } from '@/services/assistant/assistantBridge';
 
-import { WEREWOLF_PHASE_LABELS } from '../werewolfPhaseLabels';
+import { werewolfPhaseLabel } from '../werewolfPhaseLabels';
 import { generateQuickQuestions } from './quickQuestions';
 
 function viewerViewModel(state: WerewolfView, userId: string): WerewolfViewModel {
@@ -31,7 +31,7 @@ function viewerViewModel(state: WerewolfView, userId: string): WerewolfViewModel
 
 export const werewolfAssistant: GameAssistant<WerewolfView, WerewolfAssistantContext> = {
   title: '狼人杀助手',
-  phaseLabel: (state) => WEREWOLF_PHASE_LABELS[state.status],
+  phaseLabel: werewolfPhaseLabel,
   isSeated: (state, userId) => getWerewolfUserSeat(state, userId) !== null,
   buildContext: (state, userId) => buildWerewolfAssistantContext(viewerViewModel(state, userId)),
   quickQuestions: (state, userId) => generateQuickQuestions(viewerViewModel(state, userId)),

@@ -5,18 +5,13 @@
  * 产出待二次确认的目标（刺杀确认 / 湖仙查验确认），确认在行动区就地完成，命令由 Screen 发出。
  */
 
-import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 import { type Dispatch, type SetStateAction, useState } from 'react';
 
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import type { RoomInteractionTask } from '@/features/room/model/RoomShellModel';
 import { showNoticeToast } from '@/utils/alertPresets';
 
-import {
-  eligibleStrikeTargets,
-  resolveAssassinInstruction,
-  resolveLadyInstruction,
-} from '../policy/avalonInteractionPolicy';
+import { type AvalonTask, eligibleStrikeTargets } from '../policy/avalonInteractionPolicy';
 
 /** A strike the assassin picked and has yet to confirm. */
 export interface AvalonStrikeConfirmation {
@@ -42,16 +37,17 @@ export interface AvalonSeatPicking {
 }
 
 export function useAvalonSeatPicking({
-  viewModel,
+  task,
   strikePickMode,
   setStrikePickMode,
   interactionTasks,
 }: {
   readonly interactionTasks: readonly RoomInteractionTask[];
-  readonly viewModel: AvalonViewModel | null;
+  readonly task: AvalonTask;
   readonly strikePickMode: boolean;
   readonly setStrikePickMode: Dispatch<SetStateAction<boolean>>;
 }): AvalonSeatPicking {
+  const viewModel = task.view;
   const [strikeConfirm, setStrikeConfirm] = useState<AvalonStrikeConfirmation | null>(null);
   const [ladyCheckTarget, setLadyCheckTarget] = useState<number | null>(null);
   // 离开湖仙阶段 / 失去提前刺杀资格时，渲染期即清掉过期的选人状态。
@@ -59,12 +55,8 @@ export function useAvalonSeatPicking({
     setStrikePickMode(false);
   }
 
-  const ladyInstruction =
-    viewModel !== null && viewModel.phase === 'lady' ? resolveLadyInstruction(viewModel) : null;
-  const assassinInstruction =
-    viewModel !== null && viewModel.phase === 'assassin'
-      ? resolveAssassinInstruction(viewModel)
-      : null;
+  const ladyInstruction = task.phase === 'lady' ? task.instruction : null;
+  const assassinInstruction = task.phase === 'assassin' ? task.instruction : null;
   const strikePickActive = strikePickMode && viewModel !== null && viewModel.canEarlyStrike;
   const early = interactionTasks.find((task) =>
     task.commands.includes('avalon.assassin.earlyStrike'),

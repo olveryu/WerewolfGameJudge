@@ -8,7 +8,7 @@
  * - `dropRoomSockets` asks the E2E Worker to close every room socket with a
  *   code, as a deploy or edge restart would.
  *
- * `resumeNarrationIfRequired` answers the host's 「游戏已恢复」 gate those faults leave behind.
+ * `resumeNarrationIfRequired` answers the host's 「已返回房间」 gate those faults leave behind.
  */
 import { type BrowserContext, expect, type Page } from '@playwright/test';
 
@@ -78,7 +78,7 @@ const NIGHT_PHASE_ANCHOR: Readonly<Record<string, string>> = {
 };
 
 /**
- * Whether the room shows the 「游戏已恢复」 gate (`RoomAudioResumeDialog`) to a page that has just
+ * Whether the room shows the 「已返回房间」 gate (`RoomAudioResumeDialog`) to a page that has just
  * entered or re-entered the room. The product decides it once per link epoch, from the snapshot
  * the new orchestrator core starts on (`useRoomAudioOrchestration.ts` effect creating the core):
  * - only for the host (`readResumeRequired`, `isHost && …`);
@@ -100,7 +100,7 @@ export function isResumeGateRequired(
 }
 
 /**
- * Answer the host's 「游戏已恢复」 gate right after the page entered or re-entered the room.
+ * Answer the host's 「已返回房间」 gate right after the page entered or re-entered the room.
  *
  * Call it only then: the gate is decided once when the new link's orchestrator core starts
  * (`useRoomAudioOrchestration.ts`); narration that starts later plays on its own without a gate,
@@ -137,7 +137,8 @@ export async function resumeNarrationIfRequired(
     return;
   }
 
-  await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText('游戏已恢复');
+  await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText('已返回房间');
+  await expect(gate.getByTestId(TESTIDS.alertMessage)).toHaveText('继续游戏后将恢复音频。');
   const continueKey = gate.getByTestId(TESTIDS.alertButton(0));
   await expect(continueKey).toHaveText('继续游戏');
   const since = commandFramesOf(page).mark();

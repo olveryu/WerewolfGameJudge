@@ -11,7 +11,9 @@ import {
   getPlayerCount,
   getRoleCard,
   isValidRoleId,
+  PRESET_TEMPLATES,
   type PresetBoard,
+  type PresetName,
   type PresetTemplate,
   type RoleId,
   TEMPLATE_CATEGORY_LABELS,
@@ -19,6 +21,7 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { countRoles } from '@/games/werewolf/boardRoles';
+import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 
 import { buildInitialSelection, FACTION_GROUPS, slotSelectionKey } from './configData';
 
@@ -250,48 +253,23 @@ export const getDistinctiveRoles = (templates: readonly PresetTemplate[]): Templ
   return items;
 };
 
-/** Board picker section of grouped templates */
-export interface TemplateSectionData {
-  category: TemplateCategory;
-  title: string;
-  data: PresetBoard[];
-}
-
-/**
- * Group templates by category for display.
- * Order: Classic → Advanced → Special → ThirdParty.
- */
-export const groupTemplatesByCategory = (
-  templates: readonly PresetBoard[],
-): TemplateSectionData[] => {
-  const order: TemplateCategory[] = [
-    TemplateCategory.Classic,
-    TemplateCategory.Advanced,
-    TemplateCategory.Special,
-    TemplateCategory.ThirdParty,
-  ];
-
-  const grouped = new Map<TemplateCategory, PresetBoard[]>();
-  for (const template of templates) {
-    const list = grouped.get(template.category) ?? [];
-    list.push(template);
-    grouped.set(template.category, list);
-  }
-
-  const sections: TemplateSectionData[] = [];
-  for (const category of order) {
-    const data = grouped.get(category);
-    if (data && data.length > 0) {
-      sections.push({
-        category,
-        title: TEMPLATE_CATEGORY_LABELS[category],
-        data,
-      });
-    }
-  }
-
-  return sections;
+// Equal difficulty keeps registry order except for these editorial moves within a tie.
+const tieOrder: Partial<Record<PresetName, number>> = {
+  狼王守卫: -1,
+  噩梦之影守卫: -1,
+  盗宝大师: 1,
 };
+
+/** Shared display order for the picker, guide and picker artwork. */
+export const BOARD_SECTIONS = Object.values(TemplateCategory).map((category) => ({
+  category,
+  title: TEMPLATE_CATEGORY_LABELS[category],
+  data: PRESET_TEMPLATES.filter((board) => board.category === category).sort(
+    (a, b) =>
+      BOARD_STRATEGY[a.name].difficulty - BOARD_STRATEGY[b.name].difficulty ||
+      (tieOrder[a.name] ?? 0) - (tieOrder[b.name] ?? 0),
+  ),
+}));
 
 /**
  * Filter templates by search query.

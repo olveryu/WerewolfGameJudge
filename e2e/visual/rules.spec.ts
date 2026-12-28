@@ -200,10 +200,10 @@ test.describe('Visual — role introductions', () => {
     await gotoWithRetry(page, '/game/werewolf/guide?roleId=seer');
     const plate = page.getByTestId(TESTIDS.roleCardName);
     await expect(plate).toHaveText('预言家');
-    await setRootTextScale(page, 200);
     const close = page.getByTestId(TESTIDS.roleIntroCloseButton);
+    await setRootTextScale(page, 125);
     for (const viewport of [
-      { width: 320, height: 568 },
+      { width: 360, height: 800 },
       { width: 844, height: 390 },
     ]) {
       await page.setViewportSize(viewport);

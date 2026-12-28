@@ -382,17 +382,31 @@ it('submits the controlled encryptor’s clues and clears drafts when changing s
   expect(
     [0, 1, 2].map((index) => screen.getByTestId(TESTIDS.decryptoClueNumber(index)).textContent),
   ).toEqual(state.phase.game.codes[state.phase.game.assignments[botEncryptor]!].map(String));
-  expect(screen.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveTextContent(
-    '按顺序给每个词写提示',
-  );
+  expect(screen.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveTextContent('按密码顺序写线索');
+  expect(screen.queryByText('每个词写一条线索')).not.toBeInTheDocument();
+  expect(screen.getAllByPlaceholderText('写一条线索')).toHaveLength(3);
+  await user.click(screen.getByRole('button', { name: '战况' }));
+  expect(screen.queryByRole('button', { name: '查看每轮记录' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: '关闭战况' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '两队战况' })).toBeNull());
+  expect(screen.getByText('还差 3 条线索 · 提交后锁定')).toBeVisible();
   const submitClues = screen.getByRole('button', { name: '提交线索' });
-  await user.click(submitClues);
+  submitClues.focus();
+  await user.keyboard('{Enter}');
+  expect(submitClues).toHaveFocus();
   expect(submit).not.toHaveBeenCalled();
-  expect(showNoticeToast).toHaveBeenCalledWith('还不能提交', '还差 3 条提示没写');
-  expect(screen.getAllByPlaceholderText('还差这一条')).toHaveLength(3);
+  expect(showNoticeToast).toHaveBeenCalledWith('还不能提交', '补全标出的线索');
+  expect(screen.getAllByPlaceholderText('未填写')).toHaveLength(3);
   const inputs = screen.getAllByRole('textbox');
   expect(inputs[0]).toHaveAttribute('aria-invalid', 'true');
-  for (const [index, input] of inputs.entries()) await user.type(input, `线索${index + 1}`);
+  for (const [index, input] of inputs.entries()) {
+    if (index === 2) {
+      expect(screen.getByText('还差 1 条线索 · 提交后锁定')).toBeVisible();
+      expect(screen.getByPlaceholderText('未填写')).toBe(input);
+    }
+    await user.type(input, `线索${index + 1}`);
+  }
+  expect(screen.getByText('提交后锁定，不能再改')).toBeVisible();
   expect(inputs[0]).not.toHaveAttribute('aria-invalid');
   expect(submitClues).not.toHaveAttribute('aria-disabled');
   await user.click(submitClues);
@@ -432,7 +446,9 @@ it('keeps a half-written takeover answer while a newer revision is read, and hol
   isTakeoverLoading = true;
   view.rerender(roomElement());
   expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
-  expect(screen.queryByText('正在读取接管席位的游戏信息…')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(`正在读取 ${botEncryptor + 1} 号位的游戏信息…`),
+  ).not.toBeInTheDocument();
   const submitClues = screen.getByRole('button', { name: '提交线索' });
   // Reading the taken seat holds the key (it is not this key's own command).
   expect(submitClues).toBeDisabled();
@@ -459,7 +475,9 @@ it('keeps the half-written answer under a retry line when refreshing the taken s
   hasTakeoverError = true;
   view.rerender(roomElement());
   expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('无法读取接管席位的最新信息，请重试。');
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    `无法读取 ${botEncryptor + 1} 号位的最新信息，请重试。`,
+  );
   expect(screen.getByRole('button', { name: '提交线索' })).toHaveAttribute('aria-disabled', 'true');
   await user.click(within(screen.getByRole('alert')).getByRole('button', { name: '重试' }));
   expect(retryTakeover).toHaveBeenCalledOnce();
@@ -476,7 +494,7 @@ it('shows the reading status instead of the work while a newly taken seat has no
   isTakeoverLoading = true;
   isTakeoverMissing = true;
   renderRoom();
-  expect(screen.getByText('正在读取接管席位的游戏信息…')).toBeInTheDocument();
+  expect(screen.getByText(`正在读取 ${botEncryptor + 1} 号位的游戏信息…`)).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   expect(screen.queryByTestId(TESTIDS.decryptoTaskSentence)).not.toBeInTheDocument();
   expect(screen.queryByText('密码仅你可见')).not.toBeInTheDocument();
@@ -770,10 +788,11 @@ it('freezes the decoder’s cells and number keys while a room command runs', ()
 it('says who won and how on the ended screen, with both teams’ words', () => {
   state = endDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
   renderRoom();
-  expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent('蓝队获胜');
-  expect(screen.getByText('比分持平，进入加赛')).toBeVisible();
-  expect(screen.getByText('猜对 2 个')).toBeVisible();
-  expect(screen.getByText('猜对 1 个')).toBeVisible();
+  expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent('蓝队加赛获胜');
+  expect(screen.getByText('常规阶段打平')).toBeVisible();
+  const scores = within(screen.getByRole('list', { name: '比分' }));
+  expect(scores.getByText('加赛猜对 2/4')).toBeVisible();
+  expect(scores.getByText('加赛猜对 1/4')).toBeVisible();
   expect(
     screen.queryByRole('heading', { name: '两队关键词（结束后公开）' }),
   ).not.toBeInTheDocument();
@@ -906,6 +925,23 @@ describe('past-clue record board', () => {
     expect(groups).toHaveLength(5);
     for (const group of groups) expect(group).toBeDisabled();
     expect(screen.getByRole('button', { name: /两队每轮/ })).toBeEnabled();
+  });
+
+  it('opens only revealed rounds from the battle sheet without losing the clue draft', async () => {
+    const user = userEvent.setup();
+    state = roundTwo();
+    viewerSeat = decryptoTestSeat(state, 'blue', 'encryptor');
+    renderRoom();
+    const input = screen.getByTestId(TESTIDS.decryptoClueInput(0));
+    await user.type(input, '夜晚');
+    await user.click(screen.getByRole('button', { name: '战况' }));
+    const sheet = screen.getByRole('dialog', { name: '两队战况' });
+    expect(within(sheet).getByRole('group', { name: /蓝队（我方）.*误解 1\/2/ })).toBeVisible();
+    await user.click(within(sheet).getByRole('button', { name: '查看每轮记录' }));
+    const records = await screen.findByRole('dialog', { name: '以往线索' });
+    expect(within(records).getByRole('list', { name: '蓝队每轮' })).toHaveTextContent('第 1 轮');
+    await user.click(within(records).getByRole('button', { name: '关闭以往线索' }));
+    expect(input).toHaveValue('夜晚');
   });
 
   it('opens the drawer on our own face, which adds only the rounds; the other face adds its board', async () => {
@@ -1268,7 +1304,6 @@ describe('ended screen', () => {
     expect(
       screen.getByTestId(TESTIDS.decryptoOutcome).closest('.decrypto-ended-card'),
     ).toHaveAttribute('data-tint', 'blue');
-    expect(screen.getByText('加赛 2/4')).toBeInTheDocument();
     view.unmount();
     state = endDecryptoTestGame(
       prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),
@@ -1278,7 +1313,8 @@ describe('ended screen', () => {
       },
     );
     renderRoom();
-    expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent('平局：双方共同获胜');
+    expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent(/^双方共同获胜$/);
+    expect(screen.getByText('常规阶段和加赛均打平')).toBeVisible();
     expect(
       screen.getByTestId(TESTIDS.decryptoOutcome).closest('.decrypto-ended-card'),
     ).not.toHaveAttribute('data-tint');

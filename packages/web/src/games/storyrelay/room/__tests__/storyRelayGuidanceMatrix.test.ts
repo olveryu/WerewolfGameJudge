@@ -225,7 +225,6 @@ function bottomMessage(state: StoryRelayState, audience: RoomViewerAudience): st
     controlledSeat: null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatController,
     profileSelection: null,
     onProfileClose: vi.fn(),

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { buildVisualIndex, renderVisualIndex } from './visual-index.mjs';
+import { renderCIReview } from './visual-review.mjs';
 
 function example() {
   const source = {
@@ -103,6 +104,43 @@ test('keeps comparator outcomes after expiry and folds only matches after review
   expect(markdown + json).not.toContain('data:image');
 });
 
+const coverage = {
+  scope: 'targeted',
+  excluded: ['outside.png'],
+  images: Object.fromEntries(
+    ['host.png', 'guest.png', 'extra.png'].map((name) => [
+      name,
+      { file: 'e2e/visual/rooms.spec.ts', project: 'visual-390', owner: 'avalon' },
+    ]),
+  ),
+};
+
+test('CI keeps matches in the index but never loads them into a mixed review', () => {
+  const data = example();
+  data.differences = null;
+  const { json, markdown } = renderVisualIndex(data, coverage);
+  const index = JSON.parse(json);
+  expect(index.rows).toHaveLength(3);
+  expect(markdown).toContain('host.png');
+  expect(markdown).toContain('未选 1 · 缺片 0');
+  expect(markdown).toContain('差异包：尚未登记');
+  const loaded = [];
+  const html = renderCIReview(index, (name, kind) => {
+    loaded.push(`${name}:${kind}`);
+    return Buffer.from('image');
+  });
+  expect(loaded.sort()).toEqual([
+    'extra.png:candidate',
+    'guest.png:baseline',
+    'guest.png:candidate',
+    'guest.png:diff',
+  ]);
+  expect(html).not.toContain('host.png');
+  expect(html).toContain('id="filters"');
+  expect(html).toContain('查看差异图');
+  expect(html).toContain('新增，无原图');
+});
+
 test('unmapped matches are neither new nor silently mapped, even with no drift', () => {
   const data = example();
   data.differences = null;
@@ -113,6 +151,14 @@ test('unmapped matches are neither new nor silently mapped, even with no drift',
   expect(JSON.parse(json).rows[2]).toMatchObject({ state: null, outcome: 'match' });
   expect(markdown).toContain('差异 0 · 新增 0 · 匹配 3');
   expect(markdown).toContain('缺业务键 1 项');
+  const ci = renderVisualIndex(data, coverage);
+  expect(ci.markdown).toContain('差异包：无差异，无需生成');
+  const html = renderCIReview(JSON.parse(ci.json), () => {
+    throw new Error('Unexpected image read');
+  });
+  expect(html).toContain('本次比较范围内无差异');
+  expect(html).toContain('匹配 3');
+  expect(html).not.toMatch(/<script|<img|<select|data:image/);
 });
 
 test('missing shards and failed comparisons are different gaps, neither is a clean comparison', () => {
@@ -131,6 +177,10 @@ test('missing shards and failed comparisons are different gaps, neither is a cle
   expect(partial.markdown).toContain('缺片：`visual-390-2`');
   expect(partial.markdown).not.toContain('差异 0');
   expect(JSON.parse(partial.json).rows[1]).toMatchObject({ candidateDigest: null, outcome: null });
+  const ci = renderVisualIndex(data, coverage);
+  expect(ci.markdown).toContain('未选 1 · 缺片 1');
+  expect(ci.markdown).toContain('候选包：缺失 · 差异包：未评估');
+  expect(() => renderCIReview(JSON.parse(ci.json))).toThrow(/incomplete/);
 });
 
 test('rejects stale producers, ambiguous inventories, mixed comparisons and unsolicited inputs', () => {

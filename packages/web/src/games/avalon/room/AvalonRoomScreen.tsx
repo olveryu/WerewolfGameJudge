@@ -74,7 +74,6 @@ import { AvalonVoteModal } from './components/AvalonVoteModal';
 import { AvalonVoteResultPanel } from './components/AvalonVoteResultPanel';
 import { useAvalonRoomState } from './hooks/useAvalonRoomState';
 import type { AvalonStrikeConfirmation } from './hooks/useAvalonSeatPicking';
-import { resolveQuestInstruction, resolveVoteInstruction } from './policy/avalonInteractionPolicy';
 
 type AvalonRoomScreenProps = GameRoomScreenProps<'avalon'> & {
   readonly session: AvalonRoomSession;
@@ -107,7 +106,8 @@ function AvalonRoomContent(
   const config = screen.state.config;
   const isLobby = phase === 'lobby';
   const isPreGame = isLobby || phase === 'viewing';
-  const viewModel = screen.viewModel;
+  const { task } = screen;
+  const viewModel = task.view;
   const seatSource = screen.shellModel.seats.source;
   const { historyVisible } = screen;
   const history = useOverlayContent(historyVisible ? viewModel : null);
@@ -176,16 +176,17 @@ function AvalonRoomContent(
           compact: {
             context:
               phase === 'nominate' ||
-              (isVotePending && viewModel.mySeat !== null && viewModel.myBallot === null)
+              (isVotePending &&
+                task.phase === 'vote' &&
+                task.instruction.canVote &&
+                task.instruction.myBallot === null)
                 ? statusContext
                 : statusContext === null
                   ? currentStatus
                   : `${statusContext} · ${currentStatus}`,
             ...avalonBrief(
-              viewModel,
-              screen.shellModel.playerActions.message === currentStatus
-                ? null
-                : screen.shellModel.playerActions.message,
+              task,
+              screen.shellModel.playerActions.message,
               earlyStrike,
               screen.seatPicking.strikeConfirm?.seat ?? null,
             ),
@@ -337,26 +338,26 @@ function AvalonRoomContent(
   const voteAutoKeyRef = useRef<string | null>(null);
   const voteRoundKey = actionScope;
   useEffect(() => {
-    if (viewModel === null || viewModel.phase !== 'vote') {
+    if (task.phase !== 'vote') {
       setVoteModalOpen(false);
       voteAutoKeyRef.current = null;
       return;
     }
-    if (!voteAvailable || !resolveVoteInstruction(viewModel).canVote) return;
+    if (!voteAvailable || !task.instruction.canVote) return;
     if (voteAutoKeyRef.current !== voteRoundKey) {
       voteAutoKeyRef.current = voteRoundKey;
       setVoteModalOpen(true);
     }
-  }, [viewModel, voteRoundKey, setVoteModalOpen, voteAvailable]);
+  }, [task, voteRoundKey, setVoteModalOpen, voteAvailable]);
   const questAutoKeyRef = useRef<string | null>(null);
   const questRoundKey = actionScope;
   useEffect(() => {
-    if (viewModel === null || viewModel.phase !== 'quest') {
+    if (task.phase !== 'quest') {
       setQuestModalOpen(false);
       questAutoKeyRef.current = null;
       return;
     }
-    if (!resolveQuestInstruction(viewModel).isTeamMember) {
+    if (!task.instruction.isTeamMember) {
       setQuestModalOpen(false);
       return;
     }
@@ -365,7 +366,7 @@ function AvalonRoomContent(
       questAutoKeyRef.current = questRoundKey;
       setQuestModalOpen(true);
     }
-  }, [viewModel, questRoundKey, setQuestModalOpen, questAvailable]);
+  }, [task, questRoundKey, setQuestModalOpen, questAvailable]);
   const questResultEntry =
     viewModel?.phase === 'questResult' ? viewModel.questHistory.at(-1) : undefined;
   // 座位盘选人：提名（组队者点选切换服务端草稿）/ 湖仙（持有人点选→二次确认）/ 刺杀
@@ -491,7 +492,7 @@ function AvalonRoomContent(
               <AvalonVoteModal
                 seatSource={seatSource}
                 key={`vote:${actionScope}`}
-                viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
+                task={screen.voteModalOpen && task.phase === 'vote' ? task : null}
                 deadlineAt={phase === 'vote' ? deadlineAt : null}
                 isHost={screen.isHost}
                 voteKey={(vote) =>
@@ -525,7 +526,7 @@ function AvalonRoomContent(
               <AvalonQuestModal
                 seatSource={seatSource}
                 key={`quest:${actionScope}`}
-                viewModel={screen.questModalOpen && viewModel.phase === 'quest' ? viewModel : null}
+                task={screen.questModalOpen && task.phase === 'quest' ? task : null}
                 deadlineAt={phase === 'quest' ? deadlineAt : null}
                 isHost={screen.isHost}
                 playKey={(play) =>
@@ -573,6 +574,7 @@ function AvalonRoomContent(
           {screen.reviewOverlay}
           <RoomAudioResumeDialog
             recovery={screen.audioResume.recovery}
+            showConfirmation={screen.audioResume.showConfirmation}
             visible={screen.audioResume.isDue}
             onContinue={screen.audioResume.continueGame}
           />
@@ -593,7 +595,6 @@ function AvalonRoomContent(
             />
           )}
           <AvalonVoteResultPanel
-            seatSource={seatSource}
             result={
               viewModel !== null &&
               phase === 'voteResult' &&

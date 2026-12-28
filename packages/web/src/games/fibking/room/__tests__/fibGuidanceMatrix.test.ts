@@ -162,9 +162,10 @@ describe('viewing phase host line', () => {
     return bottomMessage({ ...state, round: baseRound(viewedSeats) }, 'host');
   }
 
-  it('asks the host to view first, then waits on every seat, then yields to the start key', () => {
-    expect(hostLine([])).toBe('请点击「查看身份」');
-    expect(hostLine([0])).toBe('等待全员查看身份');
-    expect(hostLine([0, 1])).toBeNull();
+  it('waits only after the host views and until everyone has viewed', () => {
+    expect(hostLine([])).toBeNull();
+    expect(bottomMessage(stateFor('viewing'), 'seated')).toBeNull();
+    expect(hostLine([0])).toBe('还差 1 人查看');
+    expect(hostLine([0, 1])).toBe('全员已查看');
   });
 });

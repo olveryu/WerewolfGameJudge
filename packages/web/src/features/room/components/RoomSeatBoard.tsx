@@ -162,7 +162,6 @@ function RoomSeatBoardComponent({
             emptySeatAction={model.emptySeatAction}
             isBoardDisabled={isBoardDisabled}
             onPress={model.onSeatPress}
-            onLongPress={model.onBotSeatLongPress}
             residents={residents}
             sceneHostRef={sceneHostRef}
             onSceneFailure={onSceneFailure}

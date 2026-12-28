@@ -6,11 +6,10 @@
  * deadline passed + its grace); this component only renders it. It shows
  * nothing while the countdown runs or without a deadline. At zero it
  * shows the optional waiting sentence — before the grace elapses that is all
- * (the server alarm can arrive seconds late); once overdue the host also
- * gets a retry button that re-drives the settle through the game's
- * `<game>.phase.retrySettle`, while non-hosts see a waiting-for-host hint.
- * Rejections surface through the room's submit pipeline; the sentences are
- * per-game props.
+ * (the server alarm can arrive seconds late). Once overdue, a shared status
+ * replaces that sentence unless the HUD owns it. Hosts can retry through
+ * `<game>.phase.retrySettle`; non-hosts see who can act instead.
+ * Rejections surface through the room's submit pipeline.
  */
 import './StageSettleRescue.css';
 
@@ -45,23 +44,25 @@ export function StageSettleRescue({
 }: StageSettleRescueProps) {
   if (remainingSeconds === null || remainingSeconds > 0) return null;
   if (waitingLabel === null && !isOverdue) return null;
+  let message = waitingLabel;
+  if (isOverdue && waitingLabel !== null) {
+    message = isHost ? '尚未进入下一阶段' : '尚未进入下一阶段，等待房主处理';
+  }
   return (
     <div className="stage-settle-rescue" data-testid={TESTIDS.stageSettleRescue}>
-      {waitingLabel !== null && <p className="stage-settle-rescue-waiting">{waitingLabel}</p>}
-      {isOverdue &&
-        (isHost ? (
-          <Button
-            variant="soft"
-            size="sm"
-            submit={retryKey}
-            data-testid={TESTIDS.stageSettleRescueRetryButton}
-          >
-            <InkIcon name="loop" />
-            重新推进
-          </Button>
-        ) : (
-          <p className="stage-settle-rescue-hint">等待房主处理</p>
-        ))}
+      {message !== null && <p className="stage-settle-rescue-waiting">{message}</p>}
+      {isOverdue && isHost && (
+        <Button
+          variant="soft"
+          size="sm"
+          submit={retryKey}
+          data-testid={TESTIDS.stageSettleRescueRetryButton}
+        >
+          <InkIcon name="loop" />
+          重新推进
+        </Button>
+      )}
+      {message === null && !isHost && <p className="stage-settle-rescue-hint">等待房主处理</p>}
     </div>
   );
 }

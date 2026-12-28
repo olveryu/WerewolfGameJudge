@@ -399,11 +399,11 @@ function AccountSection({ user, inPanel }: { user: User; inPanel: boolean }) {
   };
 
   /** Opens the login dialog in a binding mode; the row stays busy until the dialog settles. */
-  const bindEmail = (title: string, signUpLabel: '绑定' | '注册', hideDisplayName = false) =>
+  const bindEmail = (title: string, intent: 'bind' | 'register', hideDisplayName = false) =>
     requestLogin({
       title,
       startWith: 'emailSignUp',
-      signUpLabel,
+      intent,
       showToggleMode: false,
       hideDisplayName,
     });
@@ -424,6 +424,7 @@ function AccountSection({ user, inPanel }: { user: User; inPanel: boolean }) {
       }
       await requestLogin({
         title: '切换账号',
+        intent: 'switch',
         startWith: 'emailSignIn',
         signOutFirst: true,
         showSuccessOnLogin: true,
@@ -566,7 +567,7 @@ function AccountSection({ user, inPanel }: { user: User; inPanel: boolean }) {
                   hint="输入之前注册的邮箱和密码，恢复昵称、头像等数据"
                   press={{
                     submit: accountKey('bindExisting', '绑定已有账号', () =>
-                      bindEmail('绑定已有账号', '绑定', true),
+                      bindEmail('绑定已有账号', 'bind', true),
                     ),
                   }}
                 />
@@ -576,7 +577,7 @@ function AccountSection({ user, inPanel }: { user: User; inPanel: boolean }) {
                   hint="绑定后可在网页端登录，数据不丢失"
                   press={{
                     submit: accountKey('bindNew', '注册新邮箱', () =>
-                      bindEmail('注册新邮箱', '注册'),
+                      bindEmail('注册新邮箱', 'register'),
                     ),
                   }}
                 />
@@ -587,7 +588,7 @@ function AccountSection({ user, inPanel }: { user: User; inPanel: boolean }) {
                 icon={<InkIcon name="mail" />}
                 label="绑定邮箱"
                 press={{
-                  submit: accountKey('bindEmail', '绑定邮箱', () => bindEmail('绑定邮箱', '绑定')),
+                  submit: accountKey('bindEmail', '绑定邮箱', () => bindEmail('绑定邮箱', 'bind')),
                 }}
                 testId={TESTIDS.settingsBindEmailButton}
               />

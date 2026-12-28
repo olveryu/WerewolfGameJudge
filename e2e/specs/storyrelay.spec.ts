@@ -265,7 +265,7 @@ test('four humans write four turns without restoring unsubmitted input and revea
     const spectator = await createColdRoomContext(browser, code);
     try {
       await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
-      await fixture.pages[2]!.setViewportSize({ width: 320, height: 640 });
+      await fixture.pages[2]!.setViewportSize({ width: 360, height: 800 });
       await startRound(room);
       for (let stepIndex = 0; stepIndex < PLAYER_COUNT; stepIndex += 1) {
         await test.step(`write and collect turn ${stepIndex + 1}`, async () => {

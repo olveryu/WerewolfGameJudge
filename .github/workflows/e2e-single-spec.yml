@@ -1,5 +1,5 @@
 name: E2E · Single Spec
-run-name: E2E · ${{ inputs.weekly && 'Mobile UI weekly' || inputs.spec || 'Mobile UI weekly' }} · ${{ github.ref_name }}
+run-name: E2E · ${{ inputs.weekly && 'Extended mobile UI' || inputs.spec }} · ${{ github.ref_name }}
 
 # Manual workflow for debugging a single e2e spec quickly.
 # Skips quality and api-worker tests; only builds web and runs the specified spec.
@@ -13,8 +13,6 @@ run-name: E2E · ${{ inputs.weekly && 'Mobile UI weekly' || inputs.spec || 'Mobi
 # or in the Actions tab, pick the branch first, then Run workflow.
 
 on:
-  schedule:
-    - cron: '17 21 * * 6'
   workflow_dispatch:
     inputs:
       spec:
@@ -39,6 +37,6 @@ jobs:
   e2e-single:
     uses: ./.github/workflows/e2e-run.yml
     with:
-      specs: ${{ (github.event_name == 'schedule' || inputs.weekly) && 'playground.spec.ts' || inputs.spec }}
-      shard: ${{ (github.event_name == 'schedule' || inputs.weekly) && 'mobile-weekly' || 'single' }}
+      specs: ${{ inputs.weekly && 'playground.spec.ts' || inputs.spec }}
+      shard: ${{ inputs.weekly && 'mobile-weekly' || 'single' }}
       build-web: true

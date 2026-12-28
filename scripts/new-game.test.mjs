@@ -1244,6 +1244,7 @@ it('night narration derives audio orchestration and renders its full wiring', ()
     'useRoomAudioOrchestration(',
     'useRoomAudioResume(',
     'RoomAudioResumeDialog',
+    'showConfirmation',
     'useRoomBgmControl(',
     // One BGM lifecycle mapping feeds both the music hook and the orchestration entry gesture.
     'resolveBgmLifecycle: resolveDemoprotoBgmLifecycle',

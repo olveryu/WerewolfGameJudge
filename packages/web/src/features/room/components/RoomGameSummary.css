@@ -61,7 +61,7 @@
 .room-game-summary-content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-small);
+  gap: var(--space-micro);
   padding-block: var(--space-tight);
 }
 
@@ -129,7 +129,24 @@
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
-  padding: calc(var(--space-medium) - var(--space-tight)) var(--space-small);
+  padding: var(--space-tight) var(--space-small);
+}
+
+.room-game-summary-setting[data-stacked] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: 0;
+  justify-items: start;
+}
+
+.room-game-summary-setting[data-stacked] dt {
+  display: contents;
+}
+
+.room-game-summary-setting[data-stacked] dt img {
+  grid-row: 1 / 3;
+  inline-size: calc(var(--size-icon-xl) + var(--space-small));
+  block-size: calc(var(--size-icon-xl) + var(--space-small));
 }
 
 .room-game-summary-setting:nth-child(n + 3) {
@@ -181,31 +198,35 @@
 }
 
 .room-game-summary-setting dd {
-  margin-inline-start: auto;
   color: var(--color-pine);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
-.room-game-summary-setting dd:has(strong) {
-  font-size: var(--font-secondary);
-  color: var(--color-text-secondary);
-}
-
-.room-game-summary-setting strong,
-.room-game-summary-setting dd[data-enabled] {
   font-family: var(--font-family-song);
   font-weight: var(--weight-semibold);
-  color: var(--color-pine);
-  font-size: var(--font-card-title);
-  line-height: var(--line-title);
+  font-size: calc((var(--font-body) + var(--font-subtitle)) / 2);
+  line-height: var(--line-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.room-game-summary-setting:not([data-stacked]) dd {
+  margin-inline-start: auto;
+}
+
+.room-game-summary-setting:not([data-stacked], :only-child),
+.room-game-summary-setting:not([data-stacked], :only-child) dt {
+  column-gap: var(--space-small);
+}
+
+.room-game-summary-setting:not([data-stacked], :only-child) > * {
+  flex: none;
+  inline-size: max-content;
+  max-inline-size: none;
+}
+
+.room-game-summary-setting strong {
+  font-weight: inherit;
 }
 
 .room-game-summary-setting dd[data-enabled] {
-  font-size: var(--font-subtitle);
-  color: var(--color-text-secondary);
+  font-size: var(--font-body);
   text-align: center;
   min-inline-size: 1.55em;
   border: var(--border-width) solid currentColor;

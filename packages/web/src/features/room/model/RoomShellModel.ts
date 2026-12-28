@@ -45,13 +45,11 @@ export interface RoomSeatBoardModel {
    */
   readonly visuallyDisabled: boolean;
   readonly onSeatPress: (seat: number, disabledReason?: string) => void;
-  readonly onBotSeatLongPress: ((seat: number) => void) | null;
 }
 
-/** The active bot-seat takeover shown by the banner slot; null hides the banner. */
+/** The active bot-seat takeover shown in the room menu. */
 export interface RoomControlledSeatModel {
   readonly seat: number;
-  readonly displayName: string;
   readonly onRelease: () => void;
 }
 

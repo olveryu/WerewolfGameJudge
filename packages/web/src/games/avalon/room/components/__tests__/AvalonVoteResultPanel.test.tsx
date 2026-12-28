@@ -7,7 +7,6 @@ import type {
 import { fireEvent, render } from '@testing-library/react';
 
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
-import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 
 import { AvalonVoteResultPanel } from '../AvalonVoteResultPanel';
@@ -41,7 +40,6 @@ function renderPanel(
 ) {
   const utils = render(
     <AvalonVoteResultPanel
-      seatSource={seatSource(seats.map(({ seat, isBot }) => seatViewModel(seat, { isBot })))}
       result={result}
       seats={seats}
       remainingSeconds={rescue.remainingSeconds}
@@ -93,19 +91,32 @@ describe('AvalonVoteResultPanel', () => {
 
   it('lists every seat with its ballot in public mode, abstainers included', () => {
     const { getByTestId } = renderPanel();
-    expect(getByTestId('avalon-vote-result-row-0')).toHaveTextContent('1号 阿明 · 赞成');
-    expect(getByTestId('avalon-vote-result-row-1')).toHaveTextContent('2号 小红 · 反对');
-    expect(getByTestId('avalon-vote-result-row-2')).toHaveTextContent('3号 机器人3号 · 反对');
-    expect(getByTestId('avalon-vote-result-row-3')).toHaveTextContent('4号 阿强 · 弃权');
-    expect(getByTestId('avalon-vote-result-summary')).toHaveTextContent(
-      '汇总：赞成 1 · 反对 2 · 弃权 1',
-    );
+    expect(getByTestId('avalon-vote-result-row-0')).toHaveTextContent(/^1号 赞成$/);
+    expect(getByTestId('avalon-vote-result-row-1')).toHaveTextContent(/^2号 反对$/);
+    expect(getByTestId('avalon-vote-result-row-2')).toHaveTextContent(/^3号 反对$/);
+    expect(getByTestId('avalon-vote-result-row-3')).toHaveTextContent(/^4号 弃权$/);
+    expect(getByTestId('avalon-vote-result-summary')).toHaveTextContent('赞成 1反对 2弃权 1');
   });
 
   it('shows only counts in secret mode (D7)', () => {
     const { getByTestId, queryByTestId } = renderPanel({ ...REJECTED_RESULT, ballots: null });
-    expect(getByTestId('avalon-vote-result-counts')).toHaveTextContent('赞成 1 · 反对 2 · 弃权 1');
+    expect(getByTestId('avalon-vote-result-counts')).toHaveTextContent('赞成 1反对 2弃权 1');
     expect(queryByTestId('avalon-vote-result-row-0')).toBeNull();
+  });
+
+  it('does not imply a ballot was cast on automatic approval', () => {
+    const { getByText, queryByRole, queryByText } = renderPanel({
+      ...REJECTED_RESULT,
+      approved: true,
+      automatic: true,
+      ballots: null,
+      approveCount: 0,
+      rejectCount: 0,
+      abstainCount: 0,
+    });
+    expect(getByText('最后一次组队自动通过')).toBeVisible();
+    expect(queryByRole('list')).toBeNull();
+    expect(queryByText(/赞成/)).toBeNull();
   });
 
   it('displays the timer without a confirmation or dismiss action', () => {

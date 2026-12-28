@@ -12,11 +12,8 @@ import { TESTIDS } from '@/testids';
 import { formatAvalonSeatName } from '../model/avalonSeatName';
 import {
   AVALON_END_REASON_COPY,
+  type AvalonTask,
   formatAvalonQuestLabel,
-  resolveAssassinInstruction,
-  resolveEndedInstruction,
-  resolveLadyInstruction,
-  resolveNominateInstruction,
 } from './policy/avalonInteractionPolicy';
 
 /** A local confirmation continues the same decision after the seat tap ends picking. */
@@ -30,12 +27,15 @@ export function isEarlyStrikeActive(
 
 /** Present the current decision, never the viewer's private ballot. */
 export function avalonBrief(
-  view: AvalonViewModel,
+  task: AvalonTask,
   message: string | null,
   earlyStrike = false,
   target: number | null = null,
 ) {
+  const { view } = task;
   if (earlyStrike) {
+    if (!view?.canEarlyStrike)
+      throw new Error('[FAIL-FAST] Early strike without an eligible assassin');
     return {
       context: `${formatAvalonQuestLabel(view.questResults.length + (view.phase === 'lady' ? 0 : 1))} · 提前刺杀`,
       paper: {
@@ -48,8 +48,8 @@ export function avalonBrief(
         target === null ? '请选择刺杀目标' : `确认刺杀 ${formatAvalonSeatName(view, target)}？`,
     } as const;
   }
-  if (view.phase === 'lady') {
-    const choosing = resolveLadyInstruction(view).kind === 'holderPick';
+  if (task.phase === 'lady') {
+    const choosing = task.instruction.kind === 'holderPick';
     return {
       paper: {
         kind: 'brief',
@@ -60,8 +60,8 @@ export function avalonBrief(
       message: choosing ? '请选择要查验的玩家' : message,
     } as const;
   }
-  if (view.phase === 'assassin') {
-    const choosing = resolveAssassinInstruction(view).kind === 'assassinPick';
+  if (task.phase === 'assassin') {
+    const choosing = task.instruction.kind === 'assassinPick';
     return {
       context: '三次任务成功 · 刺杀阶段',
       paper: {
@@ -73,8 +73,8 @@ export function avalonBrief(
       message: choosing ? '请选择要指认为梅林的玩家' : message,
     } as const;
   }
-  if (view.phase === 'ended') {
-    const { reason, winner } = resolveEndedInstruction(view);
+  if (task.phase === 'ended') {
+    const { reason, winner } = task.instruction;
     return {
       paper: {
         kind: 'result',
@@ -84,24 +84,23 @@ export function avalonBrief(
       message,
     } as const;
   }
-  if (view.phase === 'nominate') {
-    const { isLeader, requiredSize } = resolveNominateInstruction(view, view.mySeat);
+  if (task.phase === 'nominate') {
+    const { isLeader, requiredSize } = task.instruction;
     const hint = !isLeader
       ? `本轮需 ${requiredSize} 人`
-      : view.preselectedSeats?.length
+      : task.preselected
         ? '可调整已公开的预选'
         : '预选确认后，全房可见';
     return { paper: { kind: 'brief', landscape, hint }, message } as const;
   }
-  if (view.phase === 'vote') {
-    const awaitingVote = view.mySeat !== null && view.pendingVoteSeats?.includes(view.mySeat);
+  if (task.phase === 'vote') {
     return {
       paper: {
         kind: 'brief',
         landscape,
         illustration: ballot,
       },
-      message: message ?? (awaitingVote ? '请为队伍投票' : null),
+      message: message ?? (task.awaitingVote ? '请为队伍投票' : null),
     } as const;
   }
   return { paper: { kind: 'plain' }, message } as const;

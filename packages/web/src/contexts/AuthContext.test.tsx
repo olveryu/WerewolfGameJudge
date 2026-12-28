@@ -227,6 +227,7 @@ describe('session expiry', () => {
       });
       expect(loginRequestStore.getSnapshot()?.request).toEqual({
         title: '会话已过期，请重新登录',
+        intent: 'expired',
         showSuccessOnLogin: true,
       });
     } finally {

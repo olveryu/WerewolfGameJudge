@@ -44,6 +44,8 @@ it('holds the reset submit key while the code is being resent', async () => {
     void requestLogin({ title: '登录', startWith: 'emailSignIn' });
   });
   await user.click(await screen.findByRole('button', { name: '忘记密码？' }));
+  expect(screen.getByRole('dialog', { name: '忘记密码' })).toBeVisible();
+  expect(screen.getByPlaceholderText('邮箱')).toHaveFocus();
   await user.type(screen.getByPlaceholderText('邮箱'), 'a@b.com');
   mocks.forgot.mockResolvedValueOnce();
   await user.click(screen.getByRole('button', { name: '发送验证码' }));
@@ -54,7 +56,9 @@ it('holds the reset submit key while the code is being resent', async () => {
       resent = resolve;
     }),
   );
-  await user.type(await screen.findByPlaceholderText('6位验证码'), '123456');
+  expect(await screen.findByPlaceholderText('6位验证码')).toHaveFocus();
+  await user.keyboard('123456');
+  expect(screen.getByRole('dialog', { name: '重置密码' })).toHaveAccessibleName('重置密码');
   await user.type(screen.getByPlaceholderText('新密码（至少6位）'), 'secret1');
   const resend = screen.getByRole('button', { name: '没收到？重新发送' });
   await user.click(resend);

@@ -232,14 +232,21 @@ it('isolates preview dispatches without forwarding deployment tokens or relaxing
   expect(router.jobs['full-stack'].if).toContain("inputs.operation == 'stack'");
   expect(router.jobs.identify.if).not.toContain("'stack'");
   const pr = load('ci-pr');
+  expect(pr.jobs['fork-preview-build'].if).toBe(
+    "github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.id != github.event.pull_request.base.repo.id",
+  );
+  const labeledBuild =
+    "(github.event.action == 'synchronize' || github.event.action == 'ready_for_review') && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')";
   expect(pr.jobs['full-stack-build']).toEqual({
-    if: "github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')",
+    if: labeledBuild,
     uses: './.github/workflows/preview-build.yml',
     permissions: { contents: 'read' },
   });
   expect(load('ci')['run-name']).toBeUndefined();
   expect(pr['run-name']).toContain('github.event.number');
-  expect(pr.on).toEqual({ pull_request: { branches: ['main'] } });
+  expect(build.jobs.build.if).toBe(
+    `(github.event.action == 'labeled' && github.event.label.name == 'full-stack-preview') || (${labeledBuild})`,
+  );
   expect(load('ci').on).toEqual({ push: { branches: ['main'] }, workflow_dispatch: null });
   expect(router['run-name']).toContain('inputs.pr');
 });

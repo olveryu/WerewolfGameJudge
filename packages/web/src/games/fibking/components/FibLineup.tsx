@@ -8,7 +8,8 @@ import { createFibBoardInfoSections } from '../room/fibRoomAdapter';
 /** Only the public composition, taken from the same board as the lobby. */
 export function FibLineup({ config }: { readonly config: FibConfig }) {
   if (!isValidFibConfig(config)) return null;
-  const roles = createFibBoardInfoSections(config.numberOfPlayers).map(({ items: [role] }) => ({
+  const [lineup] = createFibBoardInfoSections(config.numberOfPlayers);
+  const roles = lineup.items.map((role) => ({
     intro: toFibRoleIntro(role.roleId),
     count: role.count,
   }));

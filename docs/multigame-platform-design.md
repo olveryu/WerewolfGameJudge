@@ -66,7 +66,7 @@
 - 狼人杀和瞎掰王拥有独立 state machine。
 - 座位不变量由纯共享 seating kernel 处理。
 - 初始游戏状态由服务端创建。
-- 共享房间视觉组件：header actions、seat tile/board、player profile、QR 分享、bot control banner、seat confirmation、bottom action panel（主持台 + 底部进度行）。
+- 共享房间视觉组件：header actions、seat tile/board、player profile、QR 分享、bot control menu、seat confirmation、bottom action panel（主持台 + 底部进度行）。
 - 游戏 adapter 只负责本游戏的摘要、身份、规则、配置和特殊操作。
 - 从用户卡片移出座位先弹一次确认（「将N号移出座位？」，确认键「移出座位」）。
 - 入座和换座使用确认弹窗；本人从 profile 离座直接提交，不增加第二个确认窗。
@@ -1196,7 +1196,7 @@ Active room host screen 使用已解析的 game module 的 codec 创建 typed li
 
 - Safe area container。
 - 左侧返回按钮、中间 room code、右侧 overflow menu 的稳定三列 header。
-- 横幅位（内容区上方，一次一条）：Connection 横幅优先，其次 Controlled-bot 接管横幅。
+- 横幅位（内容区上方，一次一条）：仅 Connection 横幅。
 - Seat board。
 - Bottom action panel（玩家行动 + 主持台 + 底部细进度行）。
 - Seat confirmation modal。
@@ -1269,7 +1269,7 @@ Capabilities 同时控制可见性和执行入口。一个 capability 如果计�
 共享 controller 按功能拆分：
 
 - `useReadyRoomSession`：就绪快照守卫 + 唯一的命令提交漏斗（单飞、失败提示、`{ controlledSeat }` 显式传）。
-- `useBotTakeover`：机器人接管（控制 + 释放守卫 + 长按入口 + capability）；各家不直接碰其原语。
+- `useBotTakeover`：机器人接管（控制 + 释放守卫 + 菜单入口 + capability）；各家不直接碰其原语。
 - `useRoleViewing`：查看身份协议（先 `role.viewed`、确认后弹卡、按 `identityKey` 关卡）。
 - `useRoomAudioResume`：房主重连后的播报续播门。
 - `useRoomSetupController` / `useRoomRosterController` + `createRoomSeatPressHandler`：入座/换座/离座、资料卡、座位点按。
@@ -1353,7 +1353,7 @@ Shared overflow items：
 | 本人座位           | `canViewProfiles` | 打开 profile，允许时显示 `离座`                         |
 | 其他真人座位       | `canViewProfiles` | 打开 profile；允许时 host 看到 `移出座位`（先确认）     |
 | Bot 座位           | `canViewProfiles` | 打开 bot profile；允许时 host 看到 `移出座位`（先确认） |
-| Bot 座位长按       | `canTakeOverBots` | 接管或释放 bot                                          |
+| 房间菜单           | `canTakeOverBots` | 接管、直接切换或释放 bot                                |
 | 任意 locked seat   | capability false  | 不存在隐藏 mutation path；需要时显示具体反馈            |
 
 Kick 与本人离座都从 `PlayerProfileCard` 发起，不经过 seat confirmation modal：本人离座直接执行，kick 先确认一次（「将N号移出座位？」）。只有入座和换座需要先确认目标座位。
@@ -1442,7 +1442,7 @@ Config screen 由 `src/features/room/config/` 按引擎 `GameConfigSchema` 生�
 - Werewolf ongoing：desktop、mobile。
 - Fib lobby 4 人、8 人、20 人：desktop、mobile。
 - Fib ongoing：本人为 guesser、honest、fibber。
-- Fib bot takeover banner。
+- Fib bot takeover menu。
 - Header menu、seat modal、profile card、QR modal、rules、config。
 
 视觉验收同时检查：
@@ -1551,7 +1551,7 @@ Fib 上限为 20，adapter 仍通过同一个 lazy source contract 投影座位�
 ### 22.6 Bot takeover
 
 - 只有 bot perspective 有意义的 phase 才显示 takeover。
-- Host 长按 bot seat，通过共享 controller 接管。
+- Host 从房间菜单选择 bot seat，通过共享 controller 接管。
 - Identity display 使用 effective controlled seat。
 - 如果 bot 是大聪明，它和真人大聪明一样看见词但看不见释义。
 - 真人 seat 不能被接管。

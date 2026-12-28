@@ -163,7 +163,6 @@ function bottomMessage(
     controlledSeat: null,
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatController,
     profileSelection: null,
     gameDetails: null,

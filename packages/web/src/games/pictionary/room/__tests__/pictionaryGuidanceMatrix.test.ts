@@ -229,7 +229,6 @@ function bottomMessage(state: PictionaryState, audience: RoomViewerAudience): st
     }),
     seatsVisuallyDisabled: false,
     onSeatPress: vi.fn(),
-    onBotSeatLongPress: null,
     seatConfirmation: null,
     profile: null,
     share: {

@@ -1,5 +1,5 @@
 /**
- * Room shell status rows and small dialogs: the connection banner, the bot-seat takeover banner,
+ * Room shell status rows and small dialogs: the connection banner,
  * and the seat confirmation dialog. Pure presentation over shell models.
  */
 import './RoomStatusBars.css';
@@ -16,7 +16,6 @@ import { useNowMs } from '@/features/room/hooks/useNowMs';
 import { getLinkCloseMessage } from '@/features/room/model/linkCloseMessages';
 import type { RoomSeatConfirmationModel } from '@/features/room/model/RoomSeatConfirmation';
 import { SEAT_ACTION_LABELS } from '@/features/room/model/RoomSeatTap';
-import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
 import type { LinkStatus } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
 
@@ -114,28 +113,6 @@ function ConnectionStatusBarComponent({
 }
 
 export const ConnectionStatusBar = memo(ConnectionStatusBarComponent);
-
-/** Reports the host's active bot-seat takeover. */
-export function ControlledSeatBanner({ model }: { readonly model: RoomControlledSeatModel }) {
-  return (
-    <div className="controlled-seat-banner" data-testid={TESTIDS.controlledSeatBanner}>
-      <span className="controlled-seat-banner-text">
-        <InkIcon name="bot" />
-        {` 正在操控 ${model.seat + 1} 号位（${model.displayName}）`}
-      </span>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        onClick={model.onRelease}
-        data-testid={TESTIDS.controlledSeatReleaseButton}
-        aria-label="退出机器人接管"
-      >
-        退出接管
-      </Button>
-    </div>
-  );
-}
 
 function seatConfirmationCopy(model: RoomSeatConfirmationModel) {
   const { action } = model;

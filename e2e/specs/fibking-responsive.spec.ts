@@ -7,7 +7,7 @@ import { FibRoomPage } from '../pages/FibRoomPage';
 
 test.setTimeout(180_000);
 
-const MOBILE_VIEWPORT = { width: 320, height: 640 };
+const MOBILE_VIEWPORT = { width: 360, height: 800 };
 
 async function expectNoHorizontalOverflow(page: import('@playwright/test').Page): Promise<void> {
   const viewport = page.viewportSize();

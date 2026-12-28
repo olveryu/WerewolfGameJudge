@@ -477,7 +477,6 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly revision: number;
   readonly controlledSeat: number | null;
   readonly onReleaseBot: () => void;
-  readonly onBotSeatLongPress: ((seat: number) => void) | null;
   readonly playerActions: RoomPlayerActionModel;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly panelFlow: PanelFlowProgress;
@@ -556,7 +555,14 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
       onAnnouncement: input.onAnnouncement,
     });
 
-  const controlledBot = controlledSeat === null ? null : state.roster[controlledSeat];
+  const seatSource = createWerewolfSeatDataSource({
+    state,
+    viewModel,
+    seatSelection: input.seatSelection ?? null,
+    controlledSeat,
+    sheriffElectionView: input.sheriffElectionPanel?.view ?? null,
+    revision: `${input.revision}:${controlledSeat ?? 'self'}:${input.seatSelection?.eligible.join(',') ?? '-'}:${selectedSeats(input.seatSelection).join(',')}`,
+  });
   return createRoomShellModel({
     gameType: 'werewolf',
     roomCode: input.roomCode,
@@ -576,24 +582,13 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     user: input.user,
     gachaStatus: input.gachaStatus,
     onUserActionPress: input.onUserActionPress,
-    seatSource: createWerewolfSeatDataSource({
-      state,
-      viewModel,
-      seatSelection: input.seatSelection ?? null,
-      controlledSeat,
-      sheriffElectionView: input.sheriffElectionPanel?.view ?? null,
-      revision: `${input.revision}:${controlledSeat ?? 'self'}:${input.seatSelection?.eligible.join(',') ?? '-'}:${selectedSeats(input.seatSelection).join(',')}`,
-    }),
+    seatSource,
     seatsVisuallyDisabled: isAudioPlaybackLocked(state.isAudioPlaying),
-    onBotSeatLongPress: input.onBotSeatLongPress,
     playerActions: input.playerActions,
     buildHostManagement,
     controlledSeat: createControlledSeatModel({
       controlledSeat,
-      controlledBotName:
-        controlledBot != null && isBotOccupant(controlledBot) && controlledSeat !== null
-          ? getBotDisplayName(controlledSeat)
-          : null,
+      seatSource,
       release: input.onReleaseBot,
       gameName: 'Werewolf',
     }),

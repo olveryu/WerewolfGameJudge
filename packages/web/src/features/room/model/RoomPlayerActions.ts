@@ -71,6 +71,11 @@ export function buildPreparationFailureMessage(input: {
 /** Canonical label of the view-identity action where the game's own word for it is 身份. */
 export const VIEW_IDENTITY_LABEL = '查看身份';
 
+/** Explicit instruction for a delegated card or a special host. */
+export function buildSpecialViewMessage(label: string): string {
+  return `请点击「${label}」`;
+}
+
 /**
  * The view-identity action definition: the one player command whose
  * execution (role card modal + viewed submission) already runs through

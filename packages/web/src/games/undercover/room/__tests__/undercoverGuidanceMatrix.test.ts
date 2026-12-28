@@ -265,10 +265,13 @@ describe('viewing phase host line', () => {
     return state;
   }
 
-  it('asks the host to view first, then waits on every seat, then yields to the start key', () => {
-    expect(bottomMessage(viewingState(), 'host')).toBe('请点击「查看词卡」');
-    expect(bottomMessage(viewedThrough(0), 'host')).toBe('等待全员查看词卡');
-    expect(bottomMessage(viewedThrough(5), 'host')).toBeNull();
+  it('waits only after the host views and until everyone has viewed', () => {
+    expect(bottomMessage(viewingState(), 'host')).toBeNull();
+    expect(bottomMessage(viewingState(), 'seated')).toBeNull();
+    expect(bottomMessage(viewedThrough(0), 'host')).toBe('还差 5 人查看');
+    expect(bottomMessage(viewedThrough(4), 'seated')).toBe('还差 1 人查看');
+    expect(bottomMessage(viewedThrough(5), 'host')).toBe('全员已查看');
+    expect(bottomMessage(viewedThrough(5), 'seated')).toBe('等待房主开始');
   });
 
   it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {

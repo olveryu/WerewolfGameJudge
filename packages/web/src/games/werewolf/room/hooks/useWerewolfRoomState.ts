@@ -294,6 +294,7 @@ export function useWerewolfRoomState(
   });
   const orchestration = useWerewolfAudioOrchestration({ session, isHost, audio });
   const audioResume = useRoomAudioResume({
+    showConfirmation: orchestration.showConfirmation,
     recovery: orchestration.recovery,
     isResumeRequired: orchestration.isResumeRequired,
     resume: orchestration.resumeAfterRejoin,
@@ -536,7 +537,9 @@ export function useWerewolfRoomState(
     guideMessage: buildWerewolfGuideMessage({
       isHost,
       roomStatus: status,
-      mySeat: effectiveSeat,
+      effectiveSeat,
+      controlledSeat,
+      isPlagueMode: state.rules?.isPlagueMode,
       viewModel,
       viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
     }),
@@ -572,7 +575,6 @@ export function useWerewolfRoomState(
     onSeatPress,
     controlledSeat,
     onReleaseBot: bots.release,
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     playerActions,
     sheriffElectionPanel,
     panelFlow,

@@ -172,6 +172,7 @@ export function useSecrethitlerRoomState(
   });
   const orchestration = useSecrethitlerAudioOrchestration({ session, isHost, audio: props.audio });
   const audioResume = useRoomAudioResume({
+    showConfirmation: orchestration.showConfirmation,
     recovery: orchestration.recovery,
     isResumeRequired: orchestration.isResumeRequired,
     resume: orchestration.resumeAfterRejoin,
@@ -306,7 +307,6 @@ export function useSecrethitlerRoomState(
     controlledSeat,
     seatsVisuallyDisabled: false,
     onSeatPress,
-    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
     profileSelection: profile.selection,
     gameDetails,

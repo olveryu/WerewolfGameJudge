@@ -65,13 +65,6 @@
   gap: var(--space-tight);
 }
 
-.login-form-title {
-  margin: 0;
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
-  text-align: center;
-}
-
 .login-form-subtitle {
   margin: 0;
   color: var(--color-text-secondary);

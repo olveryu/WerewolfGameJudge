@@ -203,9 +203,11 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
     const { result, dispatch } = renderRoomState(viewing);
     expect(result.current.controlledSeat).toBeNull();
 
-    // Long-press bot seat 3 to take it over.
+    // Select bot seat 3 with the capability used by the menu.
     act(() => {
-      result.current.shellModel.seats.onBotSeatLongPress?.(3);
+      const bots = result.current.shellModel.capabilities.canTakeOverBots;
+      if (!bots.isAllowed) throw new Error('Expected bot control');
+      bots.execute(3);
     });
     expect(result.current.controlledSeat).toBe(3);
 
@@ -290,7 +292,9 @@ describe('useAvalonRoomState takeover nomination modal', () => {
     // the preselect button (the modal entry; the full-team gate lives
     // on the modal confirm).
     act(() => {
-      result.current.shellModel.seats.onBotSeatLongPress?.(leaderSeat);
+      const bots = result.current.shellModel.capabilities.canTakeOverBots;
+      if (!bots.isAllowed) throw new Error('Expected bot control');
+      bots.execute(leaderSeat);
     });
     expect(result.current.controlledSeat).toBe(leaderSeat);
     // No preselect echo yet, so the stage main action is the preselect

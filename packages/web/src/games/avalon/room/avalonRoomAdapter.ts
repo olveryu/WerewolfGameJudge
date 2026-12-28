@@ -41,6 +41,7 @@ import {
   buildFillBotsAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
+  buildOwnViewingMessage,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -63,6 +64,7 @@ import type { RoomHostManagementModel } from '@/features/room/model/RoomHostMana
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import {
   buildEndedWaitingMessage,
+  buildSpecialViewMessage,
   buildViewIdentityButton,
   resolveViewIdentityAction,
   VIEW_IDENTITY_LABEL,
@@ -86,14 +88,7 @@ import { TESTIDS } from '@/testids';
 
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
 import { AVALON_PHASE_LABELS, currentAvalonRound } from './avalonStatusContext';
-import {
-  formatAvalonQuestLabel,
-  resolveAssassinInstruction,
-  resolveLadyInstruction,
-  resolveNominateInstruction,
-  resolveQuestInstruction,
-  resolveVoteInstruction,
-} from './policy/avalonInteractionPolicy';
+import { type AvalonTask, formatAvalonQuestLabel } from './policy/avalonInteractionPolicy';
 
 /** 「N 号 · 名字」座位称呼（与阶段组件原口径一致），名字读名册记录。 */
 function avalonSeatLabel(state: AvalonView, seat: number): string {
@@ -368,12 +363,13 @@ export function isAvalonRoleId(roleId: string): roleId is AvalonRoleId {
 }
 
 export interface AvalonBottomActionsInput {
+  readonly task: AvalonTask;
   readonly state: AvalonView;
   readonly isLobby: boolean;
   readonly viewer: RoomViewer;
   /** The seat the viewer acts as (own or taken-over bot); null for a spectator. */
   readonly effectiveSeat: number | null;
-  /** 机器人接管能力（房主）：决定「长按接管后投票」类引导文案。 */
+  /** 房主有可接管席位时才提示菜单入口。 */
   readonly canTakeOverBots: boolean;
   readonly onViewRolePress: () => void;
   /** 夜间查看的键（共享步骤机制产出）；非本步执行者或已查看时为空。 */
@@ -461,6 +457,10 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   }
   // 查看身份：局内常驻（对齐狼人杀）。用 effectiveSeat：房主代打 bot 时也能看 bot 的身份。
   const isViewingStep = state.phase === 'viewing';
+  const awaitingIdentity =
+    isViewingStep &&
+    input.effectiveSeat !== null &&
+    state.unviewedRoleSeats.includes(input.effectiveSeat);
   const viewIdentityAction = resolveViewIdentityAction({
     isVisible: input.effectiveSeat !== null,
     label: VIEW_IDENTITY_LABEL,
@@ -474,21 +474,19 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         testID: TESTIDS.roomViewIdentityButton,
         cellLabel: VIEW_IDENTITY_LABEL,
         cellDetail: null,
-        standing:
-          isViewingStep &&
-          input.effectiveSeat !== null &&
-          state.unviewedRoleSeats.includes(input.effectiveSeat)
-            ? 'awaited'
-            : 'available',
+        standing: awaitingIdentity ? 'awaited' : 'available',
       }),
     );
   }
   const phase = state.phase;
   if (phase === 'viewing') {
-    // 查看阶段本人未看时提示去看（展示契约 self-hint 态，只走这一处出口）；
-    // 房主看过后等全员，与开始门读同一份查看进度，全员看齐后让开始键自己说话。
-    if (input.effectiveSeat !== null && state.unviewedRoleSeats.includes(input.effectiveSeat)) {
-      message = '请点击「查看身份」';
+    if (input.effectiveSeat !== null && input.effectiveSeat === input.viewer.seat) {
+      message = buildOwnViewingMessage(getAvalonViewingProgress(state), {
+        isHost: input.viewer.isHost,
+        hasViewed: !awaitingIdentity,
+      });
+    } else if (awaitingIdentity) {
+      message = buildSpecialViewMessage(VIEW_IDENTITY_LABEL);
     } else if (input.viewer.isHost) {
       message = buildViewingHostWaitMessage(getAvalonViewingProgress(state), AVALON_VIEWED_NOUN);
     }
@@ -513,9 +511,9 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       group: null,
     };
   }
-  const vm = getAvalonActingView(state, input.effectiveSeat);
+  const { task } = input;
   // 提前刺杀：刺客个人常驻动作（不属于房主管理），白天阶段与阶段主按钮并存。
-  if (vm.canEarlyStrike) {
+  if (task.view?.canEarlyStrike) {
     secondary.push({
       key: AVALON_EARLY_STRIKE_ACTION_KEY,
       drawing: 'sword',
@@ -527,14 +525,13 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       testID: TESTIDS.avalonEarlyStrike,
     });
   }
-  switch (phase) {
+  switch (task.phase) {
     case 'nominate': {
-      const instruction = resolveNominateInstruction(vm, vm.mySeat);
+      const { instruction, preselected } = task;
       // 两段式组队（引擎规则）：按钮阶段由服务端预选记录驱动——
       // 未预选时主按钮是「预选队伍」，预选回声到后翻成「最终队伍」；
       // 选人与确认都在 modal 里做（满员门在 modal 确认按钮上），
       // 底部按钮只负责打开 modal，不再按草稿满员设门。
-      const preselected = vm.preselectedSeats !== null && vm.preselectedSeats.length > 0;
       if (instruction.isLeader) {
         if (!preselected) {
           message = `请选择 ${instruction.requiredSize} 名队员`;
@@ -567,7 +564,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
     }
     case 'vote': {
-      const instruction = resolveVoteInstruction(vm);
+      const { instruction } = task;
       if (instruction.canVote) {
         primary.push({
           key: 'openVote',
@@ -584,7 +581,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         state.deadlineAt !== null || instruction.canVote
           ? null
           : input.canTakeOverBots
-            ? '长按机器人座位接管后投票。'
+            ? '从菜单接管机器人后投票。'
             : '你不在座位上，无法投票。';
       break;
     }
@@ -595,7 +592,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       message = '结果展示后自动继续';
       break;
     case 'quest': {
-      const instruction = resolveQuestInstruction(vm);
+      const { instruction } = task;
       if (instruction.isTeamMember) {
         primary.push({
           key: 'openQuest',
@@ -612,7 +609,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
     }
     case 'lady': {
-      const instruction = resolveLadyInstruction(vm);
+      const { instruction } = task;
       switch (instruction.kind) {
         case 'holderPick':
           message = '请选择要查验的玩家。只能看到阵营：好人或坏人';
@@ -632,7 +629,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
     }
     case 'assassin': {
-      const instruction = resolveAssassinInstruction(vm);
+      const { instruction } = task;
       message =
         instruction.kind === 'assassinPick'
           ? '请选择要指认为梅林的玩家。指认正确坏人获胜，指认错误好人直接获胜'
@@ -653,7 +650,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
   }
   // 提前刺杀选人中：行动区由共享层换成选人（取消／就地确认），这里只换状态文字。
-  if (vm.canEarlyStrike && input.strikePickMode) {
+  if (task.view?.canEarlyStrike && input.strikePickMode) {
     message = '请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜';
   }
   return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
@@ -886,7 +883,9 @@ export function createAvalonHostManagement(
 }
 
 /** Assembles the Avalon RoomShellModel from the hook's projections. */
-export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): RoomShellModel {
+export function createAvalonRoomShellModel(
+  input: AvalonRoomShellModelInput & { readonly task: AvalonTask },
+): RoomShellModel {
   const { state } = input;
   const seatSource = createAvalonSeatDataSource({
     state,
@@ -914,11 +913,14 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       gameDetails: input.gameDetails,
     }),
     playerActions: createAvalonPlayerActions({
+      task: input.task,
       state,
       isLobby: input.isLobby,
       viewer: input.viewer,
       effectiveSeat: input.effectiveSeat,
-      canTakeOverBots: input.capabilities.canTakeOverBots.isAllowed,
+      canTakeOverBots:
+        input.capabilities.canTakeOverBots.isAllowed &&
+        input.state.bots.some((bot) => bot.mySeat !== input.controlledSeat),
       onViewRolePress: input.onViewRolePress,
       nightActions: input.nightActions,
       nightMessage: input.nightMessage,
@@ -933,10 +935,7 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
     }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,
-      controlledBotName:
-        input.controlledSeat !== null
-          ? (seatSource.getSeat(input.controlledSeat).player?.displayName ?? null)
-          : null,
+      seatSource,
       release: input.releaseBot,
       gameName: 'Avalon',
     }),

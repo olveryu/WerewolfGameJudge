@@ -116,7 +116,9 @@ function PageState({ phase }: { phase: string }) {
     if (!active || (phase !== 'login' && phase !== 'signup')) return;
     const controller = new AbortController();
     void requestLogin(
-      { title: '登录', startWith: phase === 'signup' ? 'emailSignUp' : 'options' },
+      phase === 'signup'
+        ? { title: '登录', startWith: 'emailSignUp', intent: 'register' }
+        : { title: '登录', intent: 'bind' },
       controller.signal,
     );
     return () => controller.abort();

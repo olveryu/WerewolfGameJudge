@@ -187,20 +187,17 @@ function describeDecryptoOutcome(game: DecryptoGame): {
   // The engine ends a game only with an outcome (roundCommands: finished.outcome !== null).
   if (outcome === null)
     throw new Error(`[FAIL-FAST] Decrypto ended without an outcome (round ${game.round})`);
-  const headline =
-    outcome === 'shared' ? '平局：双方共同获胜' : `${DECRYPTO_TEAM_NAMES[outcome]}获胜`;
-  const blueJudged = game.tiebreakJudgements.blue;
-  const purpleJudged = game.tiebreakJudgements.purple;
-  if (blueJudged !== null && purpleJudged !== null) {
+  const { blue, purple } = game.tiebreakJudgements;
+  if (blue !== null && purple !== null) {
     return {
-      headline,
-      facts: [
-        ['判定', '比分持平，进入加赛'],
-        ['蓝队', `猜对 ${blueJudged.filter(Boolean).length} 个`],
-        ['紫队', `猜对 ${purpleJudged.filter(Boolean).length} 个`],
-      ],
+      headline: outcome === 'shared' ? '双方共同获胜' : `${DECRYPTO_TEAM_NAMES[outcome]}加赛获胜`,
+      facts: [['判定', outcome === 'shared' ? '常规阶段和加赛均打平' : '常规阶段打平']],
     };
   }
+  if (outcome === 'shared' || blue !== null || purple !== null)
+    throw new Error(
+      `[FAIL-FAST] Decrypto ended with incomplete tiebreak judgements (round ${game.round})`,
+    );
   const facts: [string, string][] = [];
   for (const team of DECRYPTO_TEAMS) {
     if (game.interceptions[team] >= DECRYPTO_MARK_LIMIT)
@@ -223,7 +220,7 @@ function describeDecryptoOutcome(game: DecryptoGame): {
       ]);
     }
   }
-  return { headline, facts };
+  return { headline: `${DECRYPTO_TEAM_NAMES[outcome]}获胜`, facts };
 }
 
 const ROUND_STEPS = [
@@ -292,7 +289,7 @@ function deriveEncrypt(input: DecryptoTaskInput): DecryptoTask {
     return {
       steps,
       role: seatedRole(true, myTeam),
-      sentence: '按顺序给每个词写提示',
+      sentence: '按密码顺序写线索',
       sub: null,
       help: ['每条提示对应密码里一个号码的词。', '提示要让队友想到，又别让对方看出是哪个词。'],
       waitingFor: null,

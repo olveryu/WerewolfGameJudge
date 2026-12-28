@@ -38,6 +38,7 @@ const sources = {
   live: '在线采集',
   baseline: '回归基线',
   candidate: '回归候选',
+  diff: '像素差异',
 };
 
 function escapeText(value) {
@@ -159,6 +160,10 @@ export function renderReview(manifest) {
     .parse(JSON.parse(readFileSync(manifest, 'utf8')));
   const keys = new Set();
   const rows = items.map((item) => renderEntry(dirname(manifest), item, keys));
+  return reviewDocument(rows);
+}
+
+function reviewDocument(rows, ciSummary) {
   const template = readFileSync(new URL('./lib/visual-review.html', import.meta.url), 'utf8');
   const script = readFileSync(
     new URL('./lib/visual-review.js', import.meta.url),
@@ -173,19 +178,71 @@ export function renderReview(manifest) {
       ? `裁外变化：未评估（${unassessed} 对未指定裁区）`
       : `裁外变化 ${count('裁外变化')} / 已评估 ${assessed} 对 · 未评估 ${unassessed} 对`;
   const slots = {
+    origin: ciSummary ? 'CI 证据' : '本地证据',
+    groupLabel: ciSummary ? '游戏' : '游戏',
+    purposeLabel: ciSummary ? '页面 / 组' : '用途',
+    actorLabel: ciSummary ? '项目 / 设备' : '视角',
+    note: ciSummary
+      ? '仅供审查，不代表批准。未知归属不推断为业务覆盖。'
+      : '全图逐行比较，不是 CI 像素门禁。限定语义只比较所列按钮；未知不等于相同。未验证交互、构建来源或审批。',
     scriptTag: `<script>${script}</script>`,
     hash,
     count: rows.length,
-    summary: [
-      cropSummary,
-      ...['文字变化', '文字相同', '文字未知', '像素变化', '限定语义变化', '限定语义未知'].map(
-        (tag) => `${tag} ${count(tag)}`,
-      ),
-    ].join('　'),
+    summary:
+      ciSummary ??
+      [
+        cropSummary,
+        ...['文字变化', '文字相同', '文字未知', '像素变化', '限定语义变化', '限定语义未知'].map(
+          (tag) => `${tag} ${count(tag)}`,
+        ),
+      ].join('　'),
     links: rows.map((row) => row.link).join(''),
     articles: rows.map((row) => row.article).join(''),
   };
   return template.replace(/\{\{(\w+)\}\}/g, (_, slot) => slots[slot]);
+}
+
+/** Use the same offline navigation, CSP, zoom and synchronized panes for CI evidence. */
+export function renderCIReview(index, load) {
+  const { coverage, counts } = index;
+  if (index.comparison !== 'complete' || index.missing.length)
+    throw new Error('Cannot review incomplete comparison');
+  const summary = `${coverage.scope} · 匹配 ${counts.match} · 差异 ${counts.difference} · 新增 ${counts.new} · 缺片 ${index.missing.length} · 未选 ${coverage.excluded.length} · 缺归属 ${Object.values(coverage.images).filter((t) => !t.owner).length}`;
+  const changes = index.rows.filter(({ outcome }) => outcome === 'difference' || outcome === 'new');
+  if (!changes.length)
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'">
+<title>CI 视觉审查 · 无差异</title></head><body><main>
+<h1>本次比较范围内无差异</h1><p>${escapeText(summary)}</p>
+<p>未选项不计入匹配。完整结果见 summary.md 和 visual-index.json。</p>
+</main></body></html>`;
+  const rows = changes.map(({ name, outcome }, i) => {
+    const { owner, project, file, region } = coverage.images[name];
+    const page = file.split('/').at(-1).split('.')[0];
+    const group = owner ?? '未归属';
+    for (const token of [page, group, project, outcome])
+      if (!/^[\w-]+$|^未归属$/.test(token)) throw new Error('Invalid filter');
+    const image = (kind) => ({
+      url: `data:image/png;base64,${load(name, kind).toString('base64')}`,
+    });
+    const before =
+      outcome === 'new'
+        ? '<p>新增，无原图</p>'
+        : figure('原图', image('baseline'), { kind: 'baseline' });
+    const diff =
+      outcome === 'difference'
+        ? `<details><summary>查看差异图</summary>${figure('差异', image('diff'), { kind: 'diff' })}</details>`
+        : '';
+    return {
+      tags: [outcome],
+      link: `<a href="#ci-${i}">${escapeText(name)}</a>`,
+      article: `<article id="ci-${i}" tabindex="-1" data-purpose="${page}" data-group="${group}" data-actor="${project}" data-tags="${outcome}">
+ <h2>${escapeText(name)}</h2><p>${group} · ${page} · ${project} · ${escapeText(region ?? outcome)}</p>
+ <div class="pair">${before}${figure('候选', image('candidate'), { kind: 'candidate' })}</div>${diff}</article>`,
+    };
+  });
+  return reviewDocument(rows, escapeText(summary));
 }
 
 if (import.meta.main) {

@@ -315,10 +315,18 @@ function isViewingComplete(progress: ViewingProgress): boolean {
   return progress.totalSeats > 0 && progress.viewedCount >= progress.totalSeats;
 }
 
-/**
- * The host's status-bar message in the viewing phase once the host has viewed: it waits on every
- * seat until the last one has viewed, then the start key speaks for itself (null).
- */
+/** Before confirmation the board leads with the typed tally instead of a sentence. */
+export function buildOwnViewingMessage(
+  progress: ViewingProgress,
+  viewer: { readonly hasViewed: boolean; readonly isHost: boolean },
+): string | null {
+  if (!viewer.hasViewed) return null;
+  if (!isViewingComplete(progress))
+    return `还差 ${progress.totalSeats - progress.viewedCount} 人查看`;
+  return viewer.isHost ? '全员已查看' : '等待房主开始';
+}
+
+/** Host guidance outside personal viewing (seatless, takeover or judge). */
 export function buildViewingHostWaitMessage(
   progress: ViewingProgress,
   viewedNoun: string,

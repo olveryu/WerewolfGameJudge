@@ -1,7 +1,7 @@
 /** One collapsible public configuration card for every game's room. */
 import './RoomGameSummary.css';
 
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import ballot from '@/assets/journal/ballot.webp';
 import book from '@/assets/journal/book.webp';
@@ -120,6 +120,53 @@ const settingArt = {
   star,
 };
 
+function useSettingsLayout(settings: readonly RoomGameSetting[]) {
+  const ref = useRef<HTMLDListElement>(null);
+  useLayoutEffect(() => {
+    const sheet = ref.current;
+    if (!sheet || settings.length < 2) return;
+    const items = Array.from(sheet.querySelectorAll('dd'), (value) => {
+      const item = value.parentElement;
+      const term = value.previousElementSibling;
+      if (!item || !(term instanceof HTMLElement)) throw new Error('Missing room setting term');
+      return { item, term, value };
+    });
+    const reset = () => {
+      for (const { item } of items) item.removeAttribute('data-stacked');
+    };
+    const fit = () => {
+      // Let flex wrap whole terms and values at their original size, never the larger stacked icon.
+      reset();
+      const stackedRows = new Set<number>();
+      const rows = items.map(({ item, term, value }) => {
+        const top = item.offsetTop;
+        if (value.offsetTop >= term.offsetTop + term.offsetHeight) stackedRows.add(top);
+        return { item, top };
+      });
+      for (const { item, top } of rows) {
+        if (stackedRows.has(top)) item.toggleAttribute('data-stacked', true);
+      }
+    };
+    fit();
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(sheet);
+    for (const { value } of items) resize.observe(value);
+    document.fonts?.addEventListener('loadingdone', schedule);
+    return () => {
+      resize.disconnect();
+      document.fonts?.removeEventListener('loadingdone', schedule);
+      cancelAnimationFrame(frame);
+      reset();
+    };
+  }, [settings]);
+  return ref;
+}
+
 /** Displays public settings in either the lobby summary or the configuration dialog. */
 export function RoomGameSettings({
   settings,
@@ -128,11 +175,12 @@ export function RoomGameSettings({
   readonly settings: readonly RoomGameSetting[];
   readonly flow?: RuleFlow;
 }) {
+  const ref = useSettingsLayout(settings);
   if (settings.length === 0) return null;
   return (
     <>
       {flow && <GameFlowStrip flow={flow} />}
-      <dl className="room-game-summary-settings">
+      <dl ref={ref} className="room-game-summary-settings">
         {settings.map(({ label, value, icon, enabled, quantity }) => (
           <div className="room-game-summary-setting" key={label}>
             <dt>

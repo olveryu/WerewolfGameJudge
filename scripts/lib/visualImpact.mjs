@@ -11,6 +11,8 @@ const room = [
 ];
 const dialogs = [...room, 'rules', 'admin'];
 const local = {
+  appearance: ['journeys', 'rules', 'viewports', 'components'],
+  unlocks: ['journeys', 'rules', 'viewports', 'components'],
   admin: ['admin', 'journeys'],
   home: ['journeys', 'interactions', 'viewports', 'layout', 'components', 'menus'],
   settings: ['journeys', 'interactions', 'viewports', 'components', 'rules', 'layout'],
@@ -90,6 +92,10 @@ export function visualImpact(changes, inventory) {
       full = true;
       if (inventory.includes(`e2e/specs/${game}.spec.ts`)) exercise(game);
       else if (inventory.includes(`e2e/specs/${game}.spec.ts.tmpl`)) uncoveredGames.add(game);
+    } else if (file.startsWith('packages/web/src/components/nameStyles/')) {
+      cover([...room, ...local.appearance, 'rules', 'admin']);
+      preview('*');
+      exercise('app-home');
     } else if (area && Object.hasOwn(local, area)) {
       cover(local[area]);
       if (area === 'drawing') preview('drawbluff', 'drawguess', 'pictionary');
@@ -132,4 +138,50 @@ export function visualImpact(changes, inventory) {
     ...(missingJourneys.length ? { missingJourneys } : {}),
     ...(retiredJourneys.size ? { retiredJourneys: [...retiredJourneys].sort() } : {}),
   };
+}
+
+/** Manual preview areas share the local impact rules; a spec is an explicit whole-file request. */
+export function visualSelection(mode, target, changes, inventory) {
+  const specs = inventory.filter((file) => /^e2e\/visual\/[\w-]+\.spec\.ts$/.test(file)).sort();
+  if (!specs.length) throw new Error('Missing visual spec inventory');
+  if (mode !== 'Target' && target) throw new Error('Only Target accepts a target');
+  if (mode === 'Full') return { scope: 'full', specs, owners: [] };
+  if (mode === 'Target') {
+    if (Object.hasOwn(games, target)) changes = [`packages/web/src/games/${target}/`];
+    else if (Object.hasOwn(local, target) || target === 'room')
+      changes = [`packages/web/src/routes/${target}/`];
+    else if (target === 'collection') changes = ['packages/web/src/routes/unlocks/'];
+    else if (specs.includes(`e2e/visual/${target}.spec.ts`))
+      return { scope: 'targeted', specs: [`e2e/visual/${target}.spec.ts`], owners: [] };
+    else throw new Error('Unsupported visual target');
+  } else if (mode !== 'Auto') throw new Error('Unsupported visual mode');
+  const impact = visualImpact(changes, inventory);
+  const owners = new Set();
+  for (const file of changes) {
+    if (visualImpact([file], inventory).scope === 'skip') continue;
+    const game = /^packages\/(?:web|game-engine)\/src\/games\/([\w-]+)\//.exec(file)?.[1];
+    if (!game || !Object.hasOwn(games, game)) {
+      owners.clear();
+      break;
+    }
+    owners.add(game);
+  }
+  return {
+    scope: impact.scope,
+    specs: impact.specs,
+    owners: impact.scope === 'full' ? [] : [...owners].sort(),
+  };
+}
+
+/** An unowned or ambiguous scene prevents narrowing its entire spec. */
+export function selectScenes({ specs, owners }, tests) {
+  const selected = [];
+  for (const file of specs) {
+    const scenes = tests.filter((test) => test.file === file);
+    if (!scenes.length) throw new Error(`Missing visual tests: ${file}`);
+    const narrow = owners.length && scenes.every(({ owner }) => Object.hasOwn(games, owner));
+    const matches = narrow ? scenes.filter(({ owner }) => owners.includes(owner)) : scenes;
+    selected.push(...(matches.length ? matches : scenes));
+  }
+  return selected;
 }

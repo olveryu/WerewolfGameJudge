@@ -31,7 +31,8 @@ describe('DrawGuessGuessPeek', () => {
 
   it('reads 还没有人猜 before the first guess', () => {
     render(<DrawGuessGuessPeek messages={[]} viewerSeat={1} />);
-    expect(screen.getByTestId(TESTIDS.drawGuessGuessPeek)).toHaveTextContent('还没有人猜0 条');
+    const peek = screen.getByRole('button', { name: '查看全部猜词记录，共 0 条' });
+    expect(peek).toHaveTextContent('还没有人猜猜词记录');
   });
 
   it('opens every guess in the log sheet and closes it', async () => {

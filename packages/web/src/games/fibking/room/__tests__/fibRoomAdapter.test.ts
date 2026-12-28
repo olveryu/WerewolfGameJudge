@@ -889,11 +889,15 @@ describe('createFibHostManagement task body', () => {
 });
 
 describe('createFibBoardInfoSections', () => {
-  it('builds the guesser / honest / fibber sections with fibber count N-2', () => {
+  it('groups the three identities with fibber count N-2', () => {
     const sections = createFibBoardInfoSections(4);
-    expect(sections.map((section) => section.title)).toEqual(['大聪明', '老实人', '瞎掰王']);
-    expect(sections.map((section) => section.items[0]?.count)).toEqual([1, 1, 2]);
-    expect(createFibBoardInfoSections(6)[2]?.items[0]?.count).toBe(4);
+    expect(sections[0].items.map((role) => role.displayName)).toEqual([
+      '大聪明',
+      '老实人',
+      '瞎掰王',
+    ]);
+    expect(sections[0].items.map((role) => role.count)).toEqual([1, 1, 2]);
+    expect(createFibBoardInfoSections(6)[0].items[2].count).toBe(4);
   });
 });
 
@@ -949,7 +953,6 @@ describe('createFibRoomShellModel', () => {
       seatSource,
       seatsVisuallyDisabled: true,
       onSeatPress,
-      onBotSeatLongPress: null,
       seatConfirmation: null,
       profile: null,
       share,
@@ -967,7 +970,6 @@ describe('createFibRoomShellModel', () => {
       emptySeatAction: 'move',
       visuallyDisabled: true,
       onSeatPress,
-      onBotSeatLongPress: null,
     });
     expect(model.share).toBe(share);
     expect(model.playerActions).toBe(playerActions);
@@ -1003,7 +1005,6 @@ describe('createFibRoomShellModel', () => {
       }),
       seatsVisuallyDisabled: false,
       onSeatPress: vi.fn(),
-      onBotSeatLongPress: null,
       seatConfirmation: null,
       profile: null,
       share: {

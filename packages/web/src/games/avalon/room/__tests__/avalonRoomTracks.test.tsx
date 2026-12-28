@@ -11,6 +11,7 @@ import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
 import { avalonBrief, isEarlyStrikeActive } from '../avalonBoardStatus';
 import { buildAvalonRoomTracks } from '../avalonRoomTracks';
+import { resolveAvalonTask } from '../policy/avalonInteractionPolicy';
 
 function tracksFor(view: AvalonViewModel, earlyStrike = false) {
   return buildAvalonRoomTracks(
@@ -23,6 +24,19 @@ function tracksFor(view: AvalonViewModel, earlyStrike = false) {
 function AvalonTracks({ view }: { readonly view: AvalonViewModel }) {
   return <RoomTracks tracks={tracksFor(view)} />;
 }
+
+it('keeps an individual instruction even when it reads like the public phase', () => {
+  const vote = getAvalonViewModel(playAvalonTestGame(1, 0, 'vote'), 0);
+  const task = resolveAvalonTask(vote);
+  expect(avalonBrief(task, '提案投票中').message).toBe('提案投票中');
+  expect(avalonBrief(task, null).message).toBe('请为队伍投票');
+  const submitted = resolveAvalonTask({
+    ...vote,
+    myBallot: 'reject',
+    pendingVoteSeats: [1, 2],
+  });
+  expect(avalonBrief(submitted, null).message).toBeNull();
+});
 
 it('switches from empty positions to the public preselection and then the proposed team', () => {
   const state = playAvalonTestGame(1);
@@ -60,7 +74,9 @@ it('keeps early strike separate from nomination through confirmation and restore
   const active = isEarlyStrikeActive(assassin, false, { mode: 'earlyStrike' });
   expect(isEarlyStrikeActive(assassin, true, null)).toBe(true);
   expect(active).toBe(true);
-  expect(avalonBrief(assassin, null, active, target).message).toContain(`P${target}`);
+  expect(avalonBrief(resolveAvalonTask(assassin), null, active, target).message).toContain(
+    `P${target}`,
+  );
   expect(tracksFor(assassin, active).map((track) => track.layout)).toEqual(['cells']);
   expect(isEarlyStrikeActive(getAvalonViewModel(state, null), true, null)).toBe(false);
   const cancelled = isEarlyStrikeActive(assassin, false, null);

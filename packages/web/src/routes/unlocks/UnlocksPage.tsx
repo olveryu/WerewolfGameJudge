@@ -25,6 +25,7 @@ import { ownUnlockedItems, useUserStatsQuery } from '@/features/account/queries/
 import { COLLECTION_GRID_CLASS, collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
+  cosmeticTab,
   CosmeticTabList,
   parseCosmeticTab,
   type RarityFilter,
@@ -72,7 +73,11 @@ function thumbContentOf(item: UnlockItem, tab: CosmeticTab): ThumbContent {
   }
 }
 
-function UnlockThumb({ item, index, content }: ThumbProps & { readonly content: ThumbContent }) {
+function UnlockThumb({
+  item,
+  index,
+  content,
+}: ThumbProps & { readonly content: Exclude<ThumbContent, { kind: 'text' }> }) {
   switch (content.kind) {
     case 'avatar':
       return (
@@ -83,12 +88,6 @@ function UnlockThumb({ item, index, content }: ThumbProps & { readonly content: 
             size="fill"
             loading={collectionCellLoading(index)}
           />
-        </span>
-      );
-    case 'text':
-      return (
-        <span className="unlocks-thumb unlocks-thumb-text" data-locked={!item.unlocked}>
-          {item.unlocked ? <NameStyleText styleId={item.id}>松月</NameStyleText> : '墨'}
         </span>
       );
     case 'still':
@@ -114,13 +113,15 @@ function UnlockCell(props: ThumbProps) {
       aria-label={item.unlocked ? item.displayName : '未解锁'}
       aria-description={item.unlocked ? RARITY_VISUAL[item.rarity].label : undefined}
     >
-      <span
-        className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
-        data-kind={content.kind}
-        aria-hidden
-      >
-        <UnlockThumb {...props} content={content} />
-      </span>
+      {content.kind !== 'text' && (
+        <span
+          className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
+          data-kind={content.kind}
+          aria-hidden
+        >
+          <UnlockThumb {...props} content={content} />
+        </span>
+      )}
       <span
         className="unlocks-cell-name"
         data-locked={!item.unlocked}
@@ -143,9 +144,11 @@ function UnlockCell(props: ThumbProps) {
 }
 
 function SummaryCard({
+  category,
   items,
   isViewer,
 }: {
+  readonly category: CosmeticTab;
   readonly items: readonly UnlockItem[];
   readonly isViewer: boolean;
 }) {
@@ -156,7 +159,9 @@ function SummaryCard({
       <InkWash src={album} className="unlocks-album" />
       <div className="unlocks-summary-body">
         <span className="unlocks-summary-owner">{isViewer ? 'TA 的藏册' : '我的藏册'}</span>
-        <PlacedHeading className="unlocks-summary-title">收藏进度</PlacedHeading>
+        <PlacedHeading className="unlocks-summary-title">
+          {cosmeticTab(category).label}进度
+        </PlacedHeading>
         <p className="unlocks-summary-subtitle">
           {unlockedCount === totalCount ? '本类已集齐' : '已收集'} · {percent}%
         </p>
@@ -181,6 +186,8 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
   const items = buildUnlockItems(activeTab, buildUnlockedSet(unlockedItems), productUi);
+  const filteredItems = filterUnlockItems(items, rarityFilter);
+  const noMatches = rarityFilter !== 'all' && items.length > 0 && filteredItems.length === 0;
 
   const changeTab = (tab: CosmeticTab) => {
     setActiveTab(tab);
@@ -191,14 +198,19 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
     <div className="unlocks-body">
       <div className="unlocks-scroll">
         <Tabs value={activeTab} onValueChange={(value) => changeTab(parseCosmeticTab(value))}>
-          <SummaryCard items={items} isViewer={isViewer} />
+          <SummaryCard category={activeTab} items={items} isViewer={isViewer} />
           <CosmeticTabList activeTab={activeTab} value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
-            <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`}>
-              {filterUnlockItems(items, rarityFilter).map((item, index) => (
-                <UnlockCell key={item.id} item={item} tab={activeTab} index={index} />
-              ))}
-            </ul>
+            <div role="status" className={noMatches ? 'unlocks-status' : 'visually-hidden'}>
+              {noMatches && '本类没有符合该稀有度的物品'}
+            </div>
+            {!noMatches && (
+              <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`}>
+                {filteredItems.map((item, index) => (
+                  <UnlockCell key={item.id} item={item} tab={activeTab} index={index} />
+                ))}
+              </ul>
+            )}
           </TabPanel>
         </Tabs>
       </div>

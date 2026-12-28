@@ -173,7 +173,6 @@ function DecryptoTaskHead({ task, code, waitingArt }: TaskHeaderProps) {
     : judging
       ? null
       : role?.label;
-  const detail = writing ? '每个词写一条线索' : task.sub;
   return (
     <>
       <section className="decrypto-task-head" data-team={team ?? undefined} aria-live="polite">
@@ -197,7 +196,7 @@ function DecryptoTaskHead({ task, code, waitingArt }: TaskHeaderProps) {
           >
             {task.sentence}
           </PlacedHeading>
-          {detail && <p className="decrypto-task-sub">{detail}</p>}
+          {task.sub && <p className="decrypto-task-sub">{task.sub}</p>}
         </div>
         {!writing && task.help !== null && <DecryptoHelp help={task.help} />}
       </section>

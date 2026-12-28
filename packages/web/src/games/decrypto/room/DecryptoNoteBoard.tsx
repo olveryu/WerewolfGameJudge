@@ -330,7 +330,11 @@ function DecryptoNoteDrawer({
 }
 
 /** The drawer key and its drawer; absent in round 1, when neither team has past clues. */
-function useNoteDrawer(viewer: DecryptoNoteViewer, onScreen: DecryptoTeam, idPrefix: string) {
+export function useNoteDrawer(
+  viewer: DecryptoNoteViewer,
+  onScreen: DecryptoTeam,
+  idPrefix: string,
+) {
   const [isOpen, setIsOpen] = useState(false);
   const drawer = useOverlayContent(isOpen ? onScreen : null);
   const available = viewer.game.history.blue.length + viewer.game.history.purple.length > 0;

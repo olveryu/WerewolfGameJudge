@@ -1,5 +1,4 @@
-.connection-bar,
-.controlled-seat-banner {
+.connection-bar {
   position: relative;
   display: flex;
   align-items: center;
@@ -7,8 +6,7 @@
   background: var(--surface-panel-texture) var(--color-background);
 }
 
-.connection-bar::before,
-.controlled-seat-banner::before {
+.connection-bar::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -26,16 +24,14 @@
   overflow: hidden;
 }
 
-.connection-bar-text,
-.controlled-seat-banner-text {
+.connection-bar-text {
   display: flex;
   gap: var(--space-small);
   align-items: center;
   overflow-wrap: anywhere;
 }
 
-.connection-bar-text svg,
-.controlled-seat-banner-text svg {
+.connection-bar-text svg {
   flex: none;
   width: var(--size-icon-lg);
   height: var(--size-icon-lg);
@@ -43,10 +39,6 @@
   color: var(--color-text-inverse);
   background: var(--color-seal);
   rotate: -4deg;
-}
-
-.controlled-seat-banner-text svg {
-  background: var(--color-warning-text);
 }
 
 .connection-bar-text {
@@ -69,19 +61,6 @@
   right: 0;
   bottom: 0;
   left: 0;
-}
-
-.controlled-seat-banner {
-  margin: var(--space-small) var(--space-medium);
-  padding: var(--space-small) var(--space-medium);
-}
-
-.controlled-seat-banner-text {
-  flex: 1;
-  color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
 }
 
 .seat-confirm-message {

@@ -258,9 +258,6 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                     aria-busy={chat.isLoading}
                     onScroll={handleScroll}
                   >
-                    {chat.suggestions?.phaseLabel && (
-                      <p className="assistant-phase">{chat.suggestions.phaseLabel}</p>
-                    )}
                     {shownMessages.map((message) => (
                       <MessageBubble
                         key={message.id}

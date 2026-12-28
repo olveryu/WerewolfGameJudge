@@ -138,7 +138,7 @@ function withRoomCode(path: string, roomCode: string | undefined): string {
 function requestPackLogin(isGuest: boolean) {
   return requestLogin(
     isGuest
-      ? { title: '绑定邮箱', subtitle: GUEST_GROWTH_NOTICE }
+      ? { title: '绑定邮箱', intent: 'bind', subtitle: GUEST_GROWTH_NOTICE }
       : { title: '登录', subtitle: '登录后即可开卡包', offerAnonymous: false },
   );
 }
@@ -471,7 +471,7 @@ function GachaSession() {
                     <div className="gacha-guarantee">
                       <CardFan type={activeTab} />
                       <span>
-                        <b>一封 {PACK_SIZE} 张</b>至少 1 张
+                        <b>每包 {PACK_SIZE} 张</b>至少 1 张
                         <strong>{RARITY_VISUAL[PACK_FLOOR[activeTab]].label}以上</strong>
                       </span>
                     </div>

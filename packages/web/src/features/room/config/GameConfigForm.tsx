@@ -94,10 +94,15 @@ function FieldView({
         throw new Error(`[FAIL-FAST] ${fieldKey} count field holds a non-number`);
       }
       const range = describeCountRange(spec);
+      const stepLabels =
+        fieldKey === 'numberOfPlayers'
+          ? {}
+          : { decrementLabel: `减少${spec.label}`, incrementLabel: `增加${spec.label}` };
       return (
         <GameSettingsSection>
           <Stepper
             label={spec.label}
+            {...stepLabels}
             entry={{
               kind: 'text',
               value: draft ?? String(value),

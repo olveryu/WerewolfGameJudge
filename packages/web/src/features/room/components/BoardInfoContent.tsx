@@ -37,7 +37,7 @@ export function BoardInfoContent<Id extends string>({
                     <FactionChip
                       key={item.roleId}
                       label={label}
-                      tone={section.tone}
+                      tone={item.tone ?? section.tone}
                       size="md"
                       onPress={() => onRolePress(item.roleId)}
                       fill="brush"

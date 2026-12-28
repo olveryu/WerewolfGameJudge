@@ -326,8 +326,8 @@ Never bake labels into art, add decorative tap targets or rely on colour alone. 
 long label, an unavailable illustration or a second reward to change the layout naturally.
 
 **Visual review:** capture the opening view and the content below the fold, with a short
-and a populated example. Open a secondary view and inspect an expanded group. Check 390px,
-320px, landscape and enlarged text up to 200%. Verify numbers stay with their units,
+and a populated example. Open a secondary view and inspect an expanded group. Follow the
+[player reference and adaptation rules](game-ui-mock-design.md#mobile-ui-quality-gate). Verify numbers stay with their units,
 choices and warnings stay visible and all content remains reachable. Identify mockups,
 isolated fixtures and live journeys separately; a passing layout check is not art approval.
 
@@ -584,8 +584,8 @@ framing, and the surrounding paper stays quiet.
   Settled track spaces keep their value and add an outcome mark; double edges mark the current one.
 - **Seats:** draw a double pen frame in the gameplay colour for highlighted seats without an
   equipped frame. A real equipped frame retains its own silhouette and gameplay glow.
-  Use a distinct outer red stroke for faction highlights, not a warning icon. Show the full
-  代控 stamp with the seat markers so it never competes with the seat number or ownership stamp.
+  Use a distinct outer red stroke for faction highlights, not a warning icon. Put the controlled
+  seat number on the [room menu](room-stage-layout-design.md), not in the seat markers or HUD.
   Keep the existing avatar geometry, scene, pets, name styles and entrance timing. Show ownership
   separately from level and readiness. Mark the viewer with a vermilion seat number and an
   accessible label, not a separate 「我」 stamp. Keep the host's 「主」 even for the viewer.

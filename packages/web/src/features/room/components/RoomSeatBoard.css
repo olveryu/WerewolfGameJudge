@@ -404,13 +404,6 @@
   background-color: var(--color-warning-text);
 }
 
-.seat-control-mark {
-  font-family: var(--font-family-print);
-  outline: var(--border-width) solid currentColor;
-  outline-offset: calc(-1 * var(--border-width-thick));
-  rotate: -3deg;
-}
-
 .seat-status-badge[data-tone='muted'] {
   background-color: var(--color-text-muted);
 }

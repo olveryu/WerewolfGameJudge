@@ -21,6 +21,7 @@ import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import {
   resolveLobbyTitle,
   type RoomBoardStatusInput,
+  type RoomIdentityBoard,
 } from '@/features/room/model/resolveRoomBoardStatus';
 import {
   buildRoomActionZone,
@@ -30,6 +31,8 @@ import {
   type RoomZoneInteraction,
 } from '@/features/room/model/RoomActionZone';
 import type { RoomBoardStatusModel, RoomStatusNotice } from '@/features/room/model/RoomBoardStatus';
+import type { RoomBotMenu } from '@/features/room/model/RoomBotMenu';
+import { buildRoomBotMenu } from '@/features/room/model/RoomBotMenu';
 import {
   listRoomDirectoryEntries,
   type RoomEntryMoment,
@@ -49,13 +52,13 @@ import { openAssistant, useAssistantAvailable } from '@/services/assistant/assis
 import { TESTIDS } from '@/testids';
 
 import { PlayerProfileCard } from './PlayerProfileCard';
-import { RoomActionStatus, RoomBoardHeader, type RoomIdentityBoard } from './RoomActionStatus';
+import { RoomActionStatus, RoomBoardHeader } from './RoomActionStatus';
 import { RoomActionZone, type RoomWaitingMessage } from './RoomActionZone';
 import { RoomMenuSheet } from './RoomMenuSheet';
 import { RoomSeatBoard } from './RoomSeatBoard';
 import { RoomShareDialog } from './RoomShareDialog';
 import { RoomStageHud, type RoomStageHudEntry, type RoomStageHudRenderer } from './RoomStageHud';
-import { ConnectionStatusBar, ControlledSeatBanner, RoomSeatConfirmModal } from './RoomStatusBars';
+import { ConnectionStatusBar, RoomSeatConfirmModal } from './RoomStatusBars';
 
 type RoomShellContent =
   | {
@@ -105,8 +108,6 @@ function RoomStageContent({
       gameType={model.gameType}
       hud={content.hud}
       seats={model.seats.source}
-      canTakeOverBots={model.capabilities.canTakeOverBots}
-      controlledSeat={model.controlledSeat}
       action={content.hudAction}
       onOpenProfile={content.onOpenRosterProfile}
       embedded={embedded}
@@ -299,14 +300,14 @@ export function RoomShell({
     zoneKeyIds: listRoomZoneKeyIds(zoneInput),
   });
   const isMenuBusy = isMenuSubmitting(menu, model.commands);
-  const menuProps = {
-    'aria-haspopup': 'dialog' as const,
-    'aria-expanded': isMenuOpen,
-    'aria-busy': isMenuBusy,
-    onClick: () => setIsMenuOpen(true),
-    'data-testid': TESTIDS.roomMenuButton,
-  };
-  const menuIcon = isMenuBusy ? <Spinner size="sm" inKey /> : <InkIcon name="menu" />;
+  const bots = buildRoomBotMenu(
+    model.seats.source,
+    content.kind === 'seats' ? 'seats' : content.kind === 'stage' ? content.hud.roster : null,
+    model.capabilities.canTakeOverBots,
+    model.controlledSeat,
+  );
+  const hasMenu = bots !== null || !isRoomMenuEmpty(menu);
+  if (!hasMenu && isMenuOpen) setIsMenuOpen(false);
 
   // Every submit key under the shell (zone, menu, dialogs, the game's own stage and overlays)
   // reads the room's group from here.
@@ -338,24 +339,24 @@ export function RoomShell({
           </div>
           <RoomTitle model={model} />
           <div className="room-header-side" data-side="trailing">
-            {!isRoomMenuEmpty(menu) && (
-              <IconButton label="菜单" variant="plain" icon={menuIcon} {...menuProps} />
+            {hasMenu && (
+              <RoomMenuButton
+                bots={bots}
+                busy={isMenuBusy}
+                open={isMenuOpen}
+                onOpen={() => setIsMenuOpen(true)}
+              />
             )}
             {model.header.userAction !== null && (
               <RoomUserButton action={model.header.userAction} />
             )}
           </div>
         </header>
-        {/* Banner slot: the connection bar first (nothing while live), then a bot-seat takeover. */}
         <ConnectionStatusBar
           status={model.connection.status}
           pendingDurableCount={model.connection.pendingDurableCount}
           onRetryNow={model.connection.onRetryNow}
         />
-        {/* Stage content reports the takeover as a chip in its information bar instead. */}
-        {model.controlledSeat !== null && !isStage && (
-          <ControlledSeatBanner model={model.controlledSeat} />
-        )}
         {/*
          * One tree for both arrangements, so turning the window never
          * remounts a seat board, a configuration card or a key in flight: in the column the board
@@ -392,6 +393,7 @@ export function RoomShell({
                   isAudioPlaying={model.isAudioPlaying}
                   stepDeadlineAt={content.stepDeadlineAt ?? null}
                   board={{
+                    isOwnSeat: model.viewer.seat !== null && model.controlledSeat === null,
                     phaseLabel: seatCall === null ? phaseLabel : null,
                     lobbyTitle,
                     lobbyDetail: seatCall
@@ -433,7 +435,12 @@ export function RoomShell({
             placement={arrangement === 'split' ? 'side' : 'dock'}
           />
         </div>
-        <RoomMenuSheet menu={menu} open={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
+        <RoomMenuSheet
+          menu={menu}
+          bots={bots}
+          open={isMenuOpen}
+          onClose={() => setIsMenuOpen(false)}
+        />
         <RoomSeatConfirmModal model={model.seatConfirmation} />
         {profile.content !== null && (
           <PlayerProfileCard
@@ -449,5 +456,46 @@ export function RoomShell({
         {gameOverlays}
       </div>
     </KeyGroupProvider>
+  );
+}
+
+/** Status belongs to the menu key, never to the game's available space. */
+export function RoomMenuButton({
+  bots,
+  busy,
+  open,
+  onOpen,
+}: {
+  readonly bots: RoomBotMenu | null;
+  readonly busy: boolean;
+  readonly open: boolean;
+  readonly onOpen: () => void;
+}) {
+  const current = bots?.current;
+  const label = current
+    ? `菜单，正在接管 ${current.seat + 1} 号位`
+    : bots?.urgent
+      ? '菜单，有机器人等待接管'
+      : '菜单';
+  return (
+    <IconButton
+      label={label}
+      variant="plain"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-busy={busy}
+      onClick={onOpen}
+      data-testid={TESTIDS.roomMenuButton}
+      icon={
+        <span className="room-menu-symbol">
+          {busy ? <Spinner size="sm" inKey /> : <InkIcon name="menu" />}
+          {(current || bots?.urgent) && (
+            <span aria-hidden className="room-menu-mark" data-testid={TESTIDS.roomBotMark}>
+              {current ? current.seat + 1 : '!'}
+            </span>
+          )}
+        </span>
+      }
+    />
   );
 }

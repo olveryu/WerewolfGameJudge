@@ -1,19 +1,57 @@
-import type { __GAME_PASCAL__Command, __GAME_PASCAL__State } from '@game-judge/game-engine/games/__GAME_ID__/public';
+import { __GAME_CAMEL__Engine, type __GAME_PASCAL__Command, type __GAME_PASCAL__State } from '@game-judge/game-engine/games/__GAME_ID__/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { MemoryRouter } from 'react-router';
 
 import type { AudioClip } from '@/features/product/model/AudioClip';
-import { build__GAME_PASCAL__TestLobby } from '@/test-utils/__GAME_ID__State';
+import { build__GAME_PASCAL__TestLobby, drive__GAME_PASCAL__TestCommand } from '@/test-utils/__GAME_ID__State';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import * as errors from '@/utils/errorPipeline';
 
+import { __GAME_CAMEL__Review } from '../../review/__GAME_CAMEL__Review';
+import { __GAME_PASCAL__RoomScreen } from '../../room/__GAME_PASCAL__RoomScreen';
 import { use__GAME_PASCAL__AudioOrchestration } from '../../room/hooks/use__GAME_PASCAL__AudioOrchestration';
 import * as registry from '../__GAME_CAMEL__AudioRegistry';
 import { __GAME_PASCAL__AudioPlayer, type __GAME_PASCAL__AudioRuntime } from '../__GAME_CAMEL__AudioRuntime';
 
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuthContext: () => ({ user: { id: 'host', avatarUrl: null, equippedEffect: null }, loading: false }),
+}));
+vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
+  useGachaStatusQuery: () => ({ data: undefined }),
+}));
+vi.mock('@/features/room/services/recentRooms', () => ({ addRecentRoom: vi.fn() }));
+
 afterEach(() => vi.restoreAllMocks());
+
+function pendingBatch(userId = 'host') {
+  const state = __GAME_CAMEL__Engine.evolve(build__GAME_PASCAL__TestLobby(), {
+    type: '__GAME_ID__.audio.queued',
+    effects: [{ audioKey: 'test-cue' }, { audioKey: 'closing-test-cue' }],
+  });
+  const identity = testIdentity('__GAME_ID__', { userId });
+  const session = createFakeRoomLink<__GAME_PASCAL__State, __GAME_PASCAL__Command>(
+    readyLinkSnapshot(identity, createRoomSnapshot(state, 1)),
+  );
+  session.dispatch.mockImplementation(async (command) => {
+    const cleared = drive__GAME_PASCAL__TestCommand(state, command, userId);
+    session.publish(readyLinkSnapshot(identity, createRoomSnapshot(cleared, 2)));
+    return successfulRoomCommand(cleared, 'audio-ack', 2);
+  });
+  const audio: __GAME_PASCAL__AudioRuntime = {
+    playEffect: vi.fn(async () => undefined),
+    preload: vi.fn(),
+    stopNarration: vi.fn(),
+    ...createFakeBgm(),
+    setBgmVolume: vi.fn(),
+    setGameAudioVolume: vi.fn(),
+  };
+  return { session, audio, room: identity.room };
+}
 
 it('plays and preloads bundled clips through the shared audio service', async () => {
   const clip: AudioClip = { key: 'test-cue', url: '/test-cue.mp3' };
@@ -38,28 +76,52 @@ it('rejects unknown engine cues instead of skipping missing audio', () => {
   expect(() => registry.resolve__GAME_PASCAL__Audio('unregistered-cue')).toThrow(/Missing/);
 });
 
-it('retains the failed batch and retries every pending cue before acknowledging', async () => {
-  const state = {
-    ...build__GAME_PASCAL__TestLobby(),
-    pendingAudioEffects: [{ audioKey: 'test-cue' }, { audioKey: 'closing-test-cue' }],
-    audioBatchId: 1,
-    isAudioPlaying: true,
-  };
-  const session = createFakeRoomLink<__GAME_PASCAL__State, __GAME_PASCAL__Command>(
-    readyLinkSnapshot(testIdentity('__GAME_ID__'), createRoomSnapshot(state, 1)),
-    async () => successfulRoomCommand(
-      { ...state, pendingAudioEffects: [], isAudioPlaying: false }, 'audio-ack', 2,
+it('retries confirmation in the room dialog without a second toast or replay', async () => {
+  const { session, audio, room } = pendingBatch();
+  const failure = new Error('confirmation failed');
+  session.dispatch.mockRejectedValueOnce(failure);
+  const report = vi.spyOn(errors, 'handleError').mockImplementation(() => undefined);
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const screen = render(
+    createElement(QueryClientProvider, { client },
+      createElement(MemoryRouter, null, createElement(__GAME_PASCAL__RoomScreen, {
+        room, session, audio, review: __GAME_CAMEL__Review, entryReason: null,
+        onOpenMusicSettings: vi.fn(), onOpenRoomSettings: vi.fn(), onOpenUserSettings: vi.fn(),
+      })),
     ),
   );
+  fireEvent.click(await screen.findByRole('button', { name: '继续游戏' }));
+  expect(await screen.findByRole('alertdialog', { name: '播报确认失败' })).toBeVisible();
+  expect(report).toHaveBeenCalledExactlyOnceWith(failure, expect.objectContaining({
+    label: '恢复语音播报', feedback: false,
+  }));
+  expect(session.dispatch).toHaveBeenCalledTimes(1);
+  expect(audio.playEffect).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole('button', { name: '重新确认' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  const ack = { type: '__GAME_ID__.audio.ack', audioBatchId: 1 };
+  const options = { controlledSeat: null, label: '播报确认', durable: true };
+  expect(session.dispatch.mock.calls).toEqual([[ack, options], [ack, options]]);
+  expect(audio.playEffect).toHaveBeenCalledTimes(2);
+  expect(report).toHaveBeenCalledOnce();
+});
+
+it('keeps confirmation feedback when no room dialog is mounted', async () => {
+  const { session, audio } = pendingBatch();
+  const failure = new Error('confirmation failed');
+  session.dispatch.mockRejectedValueOnce(failure);
+  const report = vi.spyOn(errors, 'handleError').mockImplementation(() => undefined);
+  const { result } = renderHook(() => use__GAME_PASCAL__AudioOrchestration({ session, isHost: true, audio }));
+  await act(() => result.current.resumeAfterRejoin());
+  expect(result.current.recovery).toBe('confirmation');
+  expect(report).toHaveBeenCalledExactlyOnceWith(failure, expect.objectContaining({ feedback: 'toast' }));
+});
+
+it('retains the failed batch and retries every pending cue before acknowledging', async () => {
+  const { session, audio } = pendingBatch();
   const failure = new Error('media output unavailable');
-  const audio: __GAME_PASCAL__AudioRuntime = {
-    playEffect: vi.fn(async () => { throw failure; }),
-    preload: vi.fn(),
-    stopNarration: vi.fn(),
-    ...createFakeBgm(),
-    setBgmVolume: vi.fn(),
-    setGameAudioVolume: vi.fn(),
-  };
+  vi.mocked(audio.playEffect).mockRejectedValueOnce(failure);
   const handleError = vi.spyOn(errors, 'handleError').mockImplementation(() => undefined);
   const { result } = renderHook(() => use__GAME_PASCAL__AudioOrchestration({ session, isHost: true, audio }));
   expect(result.current.isResumeRequired).toBe(true);
@@ -81,24 +143,7 @@ it('retains the failed batch and retries every pending cue before acknowledging'
 });
 
 it('does not play or acknowledge a pending narration batch for non-host viewers', () => {
-  const state = {
-    ...build__GAME_PASCAL__TestLobby(),
-    pendingAudioEffects: [{ audioKey: 'test-cue' }],
-    audioBatchId: 1,
-    isAudioPlaying: true,
-  };
-  const session = createFakeRoomLink<__GAME_PASCAL__State, __GAME_PASCAL__Command>(
-    readyLinkSnapshot(testIdentity('__GAME_ID__'), createRoomSnapshot(state, 1)),
-    async () => successfulRoomCommand(state, 'audio-ack', 2),
-  );
-  const audio: __GAME_PASCAL__AudioRuntime = {
-    playEffect: vi.fn(async () => undefined),
-    preload: vi.fn(),
-    stopNarration: vi.fn(),
-    ...createFakeBgm(),
-    setBgmVolume: vi.fn(),
-    setGameAudioVolume: vi.fn(),
-  };
+  const { session, audio } = pendingBatch('u1');
 
   const { result } = renderHook(() =>
     use__GAME_PASCAL__AudioOrchestration({ session, isHost: false, audio }),

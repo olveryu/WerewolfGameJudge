@@ -275,9 +275,9 @@ test.describe('Visual — desktop admin rooms', { tag: '@viewports' }, () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   test(`admin rooms and diagnosis at ${size}`, async ({ page }) => {
     const unexpected = await openAdminRooms(page);
-    await expectPage(page, `admin-rooms__${size}`, { extent: 'viewport' });
+    await expectPage(page, `admin-rooms-${size}`, { extent: 'viewport' });
     await openRoomDiagnosis(page);
-    await expectPage(page, `admin-room-diagnosis__${size}`, { extent: 'viewport' });
+    await expectPage(page, `admin-room-diagnosis-${size}`, { extent: 'viewport' });
     expect(unexpected).toEqual([]);
   });
 
@@ -287,7 +287,7 @@ test.describe('Visual — desktop admin rooms', { tag: '@viewports' }, () => {
     // A short window opens the details below its first screen: bring them into the shot.
     await page.getByTestId(TESTIDS.adminRoomDetail('1001')).scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
-    await expectPage(page, `admin-rooms-expanded__${size}`);
+    await expectPage(page, `admin-rooms-expanded-${size}`);
     expect(unexpected).toEqual([]);
   });
 });

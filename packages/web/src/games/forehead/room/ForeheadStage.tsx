@@ -9,7 +9,6 @@ import './ForeheadStage.css';
 import { getForeheadCard } from '@game-judge/game-engine/games/forehead/public';
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 
-import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { InkIcon } from '@/components/InkIcon';
@@ -134,16 +133,7 @@ function TaskHead({
       />
       <div className="forehead-head-copy">
         <PlacedHeading className="forehead-head-title">{title}</PlacedHeading>
-        {(stage.isControlled || note !== null) && (
-          <p className="forehead-head-note">
-            {stage.isControlled && (
-              <Badge tone="muted" size="xs">
-                测试代控
-              </Badge>
-            )}
-            {note}
-          </p>
-        )}
+        {note !== null && <p className="forehead-head-note">{note}</p>}
       </div>
       {children !== null && <div className="forehead-head-keys">{children}</div>}
     </div>
@@ -476,12 +466,11 @@ function ForeheadGuessing({
     }
   };
 
-  const self = isControlled ? `${panel.seat + 1} 号` : '你';
   const head = isPicking
     ? { title: '选一张你认为是自己的牌', note: '选好后按下方确认才算数' }
     : isMyTurn
       ? {
-          title: `轮到${isControlled ? ` ${self}` : self}了，问个是非问题`,
+          title: isControlled ? `轮到 ${panel.seat + 1} 号了，问个是非问题` : '问一个是非问题',
           note: '已自动 +1 罚签，听完回答再选',
         }
       : { title: '点牌排除不可能的选项', note: null };

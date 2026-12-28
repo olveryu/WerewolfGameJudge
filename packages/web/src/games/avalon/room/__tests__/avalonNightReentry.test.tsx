@@ -1,5 +1,5 @@
 /**
- * A host re-entering an Avalon night (reload or reconnect) sees the shared "game resumed"
+ * A host re-entering an Avalon night (reload or reconnect) sees the shared audio entry
  * dialog even when no narration is pending; music starts only from that gesture.
  */
 import {
@@ -11,12 +11,14 @@ import {
   projectAvalonStateForUser,
 } from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { createFakeRoomLink, readyLinkSnapshot } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
+import * as pipeline from '@/utils/errorPipeline';
 
+import { useAvalonAudioOrchestration } from '../hooks/useAvalonAudioOrchestration';
 import {
   avalonRoomScreenElement,
   AvalonRoomTestProviders,
@@ -49,8 +51,8 @@ const ROOM: RoomRecord<'avalon'> = {
   createdAt: new Date(NOW),
 };
 
-/** Real engine drive into the first night with its opening narration already acknowledged. */
-function quietFirstNight(): AvalonState {
+/** Real engine drive into the first night, before or after the opening narration. */
+function firstNight(acknowledged: boolean): AvalonState {
   let commandNumber = 0;
   let state = avalonEngine.createInitialState(
     { ...DEFAULT_AVALON_CONFIG, numberOfPlayers: 5 },
@@ -75,6 +77,7 @@ function quietFirstNight(): AvalonState {
   for (let seat = 0; seat < 5; seat += 1)
     send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
   send({ type: 'avalon.game.begin', gameSequence: 1 });
+  if (!acknowledged) return state;
   send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   if (state.phase.kind !== 'night' || state.isAudioPlaying) {
     throw new Error(`expected a quiet night, got ${state.phase.kind}`);
@@ -83,8 +86,44 @@ function quietFirstNight(): AvalonState {
 }
 
 describe('Avalon host night re-entry', () => {
+  it.each([true, false])(
+    'keeps confirmation diagnostics with a mounted dialog: %s',
+    async (withDialog) => {
+      using report = vi.spyOn(pipeline, 'handleError').mockImplementation(() => {});
+      const state = projectAvalonStateForUser(firstNight(false), 'host');
+      const failure = new Error('confirmation unavailable');
+      const session = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
+        readyLinkSnapshot({ room: ROOM, userId: 'host' }, createRoomSnapshot(state, 1)),
+        async () => {
+          throw failure;
+        },
+      );
+      const audio = createSilentAudio();
+      if (withDialog) {
+        const view = render(avalonRoomScreenElement(ROOM, session, audio), {
+          wrapper: AvalonRoomTestProviders,
+        });
+        fireEvent.click(await view.findByRole('button', { name: '继续游戏' }));
+        expect(await view.findByRole('alertdialog', { name: '播报确认失败' })).toBeVisible();
+      } else {
+        const { result } = renderHook(() =>
+          useAvalonAudioOrchestration({ session, audio, isHost: true }),
+        );
+        await act(() => result.current.resumeAfterRejoin());
+        expect(result.current.recovery).toBe('confirmation');
+      }
+      expect(report).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({
+          label: '恢复语音播报',
+          feedback: withDialog ? false : 'toast',
+        }),
+      );
+    },
+  );
+
   it('asks the host to continue and starts music only from that gesture', async () => {
-    const state = projectAvalonStateForUser(quietFirstNight(), 'host');
+    const state = projectAvalonStateForUser(firstNight(true), 'host');
     const session = createFakeRoomLink<AvalonView, AvalonPublicCommand>(
       readyLinkSnapshot({ room: ROOM, userId: 'host' }, createRoomSnapshot(state, 1)),
       async () => successfulRoomCommand(state),
@@ -94,14 +133,14 @@ describe('Avalon host night re-entry', () => {
       wrapper: AvalonRoomTestProviders,
     });
 
-    expect(await view.findByRole('alertdialog', { name: '游戏已恢复' })).toBeVisible();
+    expect(await view.findByRole('alertdialog', { name: '已返回房间' })).toBeVisible();
     expect(audio.isBgmPlaying()).toBe(false);
 
     fireEvent.click(view.getByRole('button', { name: '继续游戏' }));
 
     await waitFor(() => expect(audio.isBgmPlaying()).toBe(true));
     await waitFor(() => {
-      expect(view.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+      expect(view.queryByRole('alertdialog', { name: '已返回房间' })).not.toBeInTheDocument();
     });
     expect(session.dispatch).not.toHaveBeenCalled();
   });

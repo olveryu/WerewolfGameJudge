@@ -142,7 +142,10 @@ once a second. Ten seconds without foreground progress during start or playback
 rejects the clip, never acknowledges it. A visibility pause suspends these checks;
 returning starts a new check interval. There is no overall narration length limit.
 The host retries playback with “重新播放” or a completed batch's confirmation
-with “重新确认”; rejoining still uses “继续游戏”.
+with “重新确认”; rejoining still uses “继续游戏”. Pass `showConfirmation` from
+the orchestration through `useRoomAudioResume` to the mounted `RoomAudioResumeDialog`.
+Only a matching host dialog for the completed batch replaces the confirmation
+error toast. Keep the error pipeline active, including when the dialog is absent.
 Only completed narration may be acknowledged; an acknowledgement retry does not
 replay completed clips. Same-page connection-status changes do not create a new
 resume prompt, including while a durable acknowledgement is pending.
@@ -219,7 +222,7 @@ the dawn voice. Day phases never auto-play; a host's manual play/pause survives 
 changes. Restart, game end, loss of host ownership and leaving the room stop BGM.
 Automatic playback starts only when the night opens. A host re-entering during the night,
 including after a page reload, first presses "continue game", which resumes narration and
-music from that gesture.
+music from that gesture. Re-entry does not claim playback has resumed.
 
 ## Room Content
 
@@ -249,17 +252,29 @@ other configurations use paper with a `配置` bookmark; only the palette change
 Both share the Song tally and title, wordless game panorama, brush edge and
 bookmark placement. The lobby shows
 one `已入座 7 / 12 人` count (without a denominator for a free roster) above the
-seat/start prompt, never a redundant `待开局` or `座位已满`. Keep the actual
-blocked reason accessible on the action. A `RoomLineup` supplies public sections
-and a preview callback, not a layout flag. Faction labels are non-interactive
+seat/start prompt, never a redundant `待开局` or `座位已满`. When the table
+is full and the host's awaited deal action is ready, the count alone leads
+the board and the primary key names the action. Other players still see whom
+they are waiting for. This does not apply to a ready start key. Keep the actual
+blocked reason accessible on the action. The full table's host sees their own pending
+deal or start, or the actual blocking reason. With neither a reason nor an awaited
+move, show only the count. A `RoomLineup` supplies public sections
+and a preview callback, not a layout flag. When the role itself defines the
+group (FibKing and Undercover), `kind: 'role'` keeps its own row, tone and
+preview button with count and chevron, without a duplicate label. A faction
+still has its label even if it contains only one role. Faction labels are non-interactive
 Song text with an upright, broken-ink frame in the faction color. The frame
 uses the existing gutter, not role space or extra row height. The board keeps
 clickable role names and counts, then public settings, without large portraits
 or a second illustration. It defaults to collapsed only once dealt.
 The dealt header reads the same `ViewingProgress` as the host start gate, never
 private cards or the currently controlled seat. A judge's instruction replaces
-the tally. The effective seat's awaited identity action supplies the first-view
-prompt when the game has no additional guidance. Opening the public lineup does
+the tally. For a seated participant viewing their own card, keep the actual phase
+and exactly one line: `已查看 X / N 人` before personal confirmation, `还差 X 人查看`
+after confirmation while others remain, then `全员已查看` for the playing host or
+`等待房主开始` for other players. The remaining count is total minus viewed.
+Opening or reviewing a card does not replace confirmation. Games retain explicit
+guidance for takeover, judges and unseated viewers. Opening the public lineup does
 not acknowledge a card. Toolbox with identity enabled uses the same header over
 its member list, not numbered seats or a fictional viewing checkpoint. Its hands
 can contain several cards. Disabling identity cards switches the same roster to
@@ -288,6 +303,12 @@ Supply an explicit icon, `toggleSetting` for text-bearing on/off seals or
 `countSetting` for Song-style numerals with quieter units. Never infer presentation
 from game IDs or translated strings. The full value stays available to guides.
 An unpaired item spans both columns; narrow sheets stack, and long values wrap.
+Fit each visual row independently. Keep icons, labels and values inline only
+if every item in that row fits its column at the normal inline icon size, with
+`--space-small` between elements and on each side of the divider. Otherwise put
+both values below their labels. An unpaired last item or a row in a narrow
+single-column sheet decides on its own width. Recheck after resizing,
+font changes and content updates. A single setting retains its natural wrapping.
 Werewolf passes the same public settings to the lineup and `本局配置`: only
 `首日警长竞选` and `女巫可自救`, read from the current room rather than creation
 preferences. Never include `黑死病模式` in these rows, even for the host.

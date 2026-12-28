@@ -7,10 +7,12 @@
 export interface LoginRequest {
   title: string;
   subtitle?: string;
+  /** Instruction that applies to the method picker only. */
+  optionsSubtitle?: string;
   /** Opens straight into the email form instead of the method list. */
   startWith?: 'options' | 'emailSignIn' | 'emailSignUp';
-  /** Sign-up submit label when the sign-up binds an email to the current account (绑定). */
-  signUpLabel?: '绑定' | '注册';
+  /** The caller's task, independent of the email endpoint and the session's current user. */
+  intent?: 'bind' | 'register' | 'switch' | 'expired';
   /** Sign the current account out before email sign-in (switch account). */
   signOutFirst?: boolean;
   /**

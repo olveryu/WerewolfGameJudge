@@ -5,12 +5,16 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import { buildViewingHostWaitMessage } from '@/features/room/model/hostManagementActions';
+import {
+  buildOwnViewingMessage,
+  buildViewingHostWaitMessage,
+} from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import {
   buildLobbyHostStartMessage,
   buildPreparationFailureMessage,
+  buildSpecialViewMessage,
   buildViewIdentityButton,
   resolveViewIdentityAction,
 } from '@/features/room/model/RoomPlayerActions';
@@ -48,10 +52,6 @@ function resolveUndercoverBottomMessage(
   viewer: RoomViewer,
   cardLabel: string,
 ): string | null {
-  // 查看阶段本人（或被接管座位）未确认时提示去看词卡（展示契约
-  // self-hint 态，本人提示只走底部这一处出口）。选人中的房主指示
-  // 归主持任务卡，不在此处。
-  if (controls.shouldConfirm) return `请点击「${cardLabel}」`;
   switch (state.phase) {
     case 'lobby':
       return buildLobbyHostStartMessage({ isLobby: true, viewer });
@@ -71,6 +71,13 @@ function resolveUndercoverBottomMessage(
       // 选人窗口不是引擎状态，阶段句即如实表达。
       return `本轮从 ${state.round.speakingStartSeat + 1} 号起按座位顺序发言`;
     case 'viewing':
+      if (viewer.seat !== null && controls.controlledSeat === null) {
+        return buildOwnViewingMessage(getUndercoverViewingProgress(state), {
+          isHost: viewer.isHost,
+          hasViewed: state.round.confirmedSeats.includes(viewer.seat),
+        });
+      }
+      if (controls.shouldConfirm) return buildSpecialViewMessage(cardLabel);
       if (!viewer.isHost) return null;
       return buildViewingHostWaitMessage(
         getUndercoverViewingProgress(state),

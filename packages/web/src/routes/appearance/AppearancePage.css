@@ -239,12 +239,10 @@
   font-size: var(--size-icon-xl);
 }
 
-.appearance-cell-name-style {
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
-  text-align: center;
-  overflow-wrap: anywhere;
+.appearance-cell:not(:has(.appearance-cell-thumb)):has(.appearance-cell-caption) {
+  justify-content: center;
+  min-block-size: var(--size-icon-tile-tall-min);
+  padding-block: var(--size-icon-xl);
 }
 
 .appearance-cell-caption {
