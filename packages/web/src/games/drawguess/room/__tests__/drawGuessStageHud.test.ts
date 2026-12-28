@@ -16,11 +16,7 @@ import {
 
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
-import {
-  createDrawGuessStageHud,
-  DRAWGUESS_BOT_DRAWER_URGENT_SECONDS,
-  type DrawGuessStageHudInput,
-} from '../drawGuessStageHud';
+import { createDrawGuessStageHud, type DrawGuessStageHudInput } from '../drawGuessStageHud';
 
 type CommandContext = Parameters<typeof drawGuessEngine.decide>[2];
 
@@ -109,8 +105,6 @@ function hudInput(
     effectiveSeat,
     remainingSeconds: 42,
     seats: SEATS,
-    canTakeOverBots: true,
-    controlledSeat: null,
     ...overrides,
   };
 }
@@ -126,7 +120,7 @@ describe('createDrawGuessStageHud', () => {
     ).toThrow('DrawGuess drawing stage has no remaining seconds');
   });
 
-  it('shows no countdown and no bot drawer alert while the server deals the word choices', () => {
+  it('shows no countdown while the server deals the word choices', () => {
     const hud = createDrawGuessStageHud(
       hudInput(playTo(1, 'dealing'), { effectiveSeat: 1, remainingSeconds: null }),
     );
@@ -137,7 +131,6 @@ describe('createDrawGuessStageHud', () => {
       detail: null,
       tone: 'accent',
     });
-    expect(hud?.roster?.isUrgent).toBe(false);
   });
 
   it('shows the turn, a plain roster and the word select countdown', () => {
@@ -156,7 +149,6 @@ describe('createDrawGuessStageHud', () => {
           actingSeat: 0,
         },
         pendingLabel: '等待',
-        isUrgent: false,
       },
       timer: { label: '选词', remainingSeconds: 42, totalSeconds: DRAWGUESS_WORD_SELECT_SECONDS },
       secondaryChips: [],
@@ -205,34 +197,11 @@ describe('createDrawGuessStageHud', () => {
     });
   });
 
-  describe('bot drawer alert', () => {
-    const almostOut = DRAWGUESS_BOT_DRAWER_URGENT_SECONDS - 1;
-
-    it('marks the roster when a bot drawer nobody controls is running out of time', () => {
-      const state = playTo(3, 'drawing');
-      const hud = createDrawGuessStageHud(
-        hudInput(state, { effectiveSeat: 3, remainingSeconds: almostOut }),
-      );
-      expect(hud?.roster?.isUrgent).toBe(true);
-    });
-
-    it('stays calm with time left, under control, without takeover rights, or a human drawer', () => {
-      const botDrawer = playTo(3, 'drawing');
-      const calm: Partial<DrawGuessStageHudInput>[] = [
-        { remainingSeconds: DRAWGUESS_BOT_DRAWER_URGENT_SECONDS },
-        { remainingSeconds: almostOut, controlledSeat: 0 },
-        { remainingSeconds: almostOut, canTakeOverBots: false },
-      ];
-      for (const overrides of calm) {
-        const hud = createDrawGuessStageHud(
-          hudInput(botDrawer, { effectiveSeat: 3, ...overrides }),
-        );
-        expect(hud?.roster?.isUrgent).toBe(false);
-      }
-      const humanDrawer = createDrawGuessStageHud(
-        hudInput(playTo(0, 'drawing'), { remainingSeconds: almostOut }),
-      );
-      expect(humanDrawer?.roster?.isUrgent).toBe(false);
-    });
+  it('counts down for a bot drawer without changing the roster near the deadline', () => {
+    const input = hudInput(playTo(3, 'drawing'), { effectiveSeat: 3 });
+    const initial = createDrawGuessStageHud(input);
+    const ending = createDrawGuessStageHud({ ...input, remainingSeconds: 5 });
+    expect(ending?.timer?.remainingSeconds).toBe(5);
+    expect(ending?.roster).toEqual(initial?.roster);
   });
 });

@@ -359,7 +359,11 @@ describe('host management during a game', () => {
       await user.click(await screen.findByTestId(TESTIDS.roomMenuButton));
       await user.click(await screen.findByTestId(TESTIDS.roomBotEntry));
       await user.click(screen.getByTestId(TESTIDS.roomBotSelect(2)));
-      expect(await screen.findByTestId(TESTIDS.roomBotMark)).toHaveTextContent('3');
+      await waitFor(() =>
+        expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+          '菜单，正在接管 3 号位',
+        ),
+      );
       return { user, state, room };
     }
 
@@ -371,7 +375,7 @@ describe('host management during a game', () => {
       });
       await user.click(within(question).getByRole('button', { name: '移出座位' }));
       await waitFor(() =>
-        expect(screen.queryByTestId(TESTIDS.roomBotMark)).not.toBeInTheDocument(),
+        expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName('菜单'),
       );
     }
 

@@ -791,7 +791,7 @@ describe('RoomShell stage content', () => {
     );
   });
 
-  it('moves the alert to the menu and switches directly between eligible seats', async () => {
+  it('announces the controlled seat without a badge and switches directly between eligible seats', async () => {
     const user = userEvent.setup();
     const execute = vi.fn();
     const onRelease = vi.fn();
@@ -825,7 +825,6 @@ describe('RoomShell stage content', () => {
                 groupTitles: { acting: '画手', pending: '等待', done: '已交' },
               },
               pendingLabel: '等待',
-              isUrgent: current === null,
             },
           },
         }}
@@ -838,8 +837,8 @@ describe('RoomShell stage content', () => {
       await user.click(screen.getByTestId(TESTIDS.roomMenuButton));
       await user.click(screen.getByTestId(TESTIDS.roomBotEntry));
     };
-    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(/等待接管/);
-    expect(screen.getByTestId(TESTIDS.roomBotMark)).toHaveTextContent('!');
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName('菜单');
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveTextContent(/^$/);
     await open();
     await user.click(screen.getByRole('button', { name: '返回菜单' }));
     expect(screen.getByTestId(TESTIDS.roomBotEntry)).toHaveFocus();
@@ -850,6 +849,10 @@ describe('RoomShell stage content', () => {
     await user.click(screen.getByTestId(TESTIDS.roomBotSelect(1)));
     expect(execute).toHaveBeenCalledWith(1);
     view.rerender(stage(1));
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+      '菜单，正在接管 2 号位',
+    );
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveTextContent(/^$/);
     await open();
     expect(screen.queryByTestId(TESTIDS.roomBotSelect(1))).toBeNull();
     expect(screen.getByText('正在接管 2 号')).toBeVisible();
@@ -859,11 +862,16 @@ describe('RoomShell stage content', () => {
     expect(execute).toHaveBeenLastCalledWith(2);
     expect(onRelease).not.toHaveBeenCalled();
     view.rerender(stage(2));
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+      '菜单，正在接管 3 号位',
+    );
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveTextContent(/^$/);
     await open();
+    expect(screen.getByText('正在接管 3 号')).toBeVisible();
     view.rerender(stage(null, false));
     expect(screen.queryByTestId(TESTIDS.roomBotEntry)).toBeNull();
     expect(screen.queryByTestId(TESTIDS.roomBotSelect(1))).toBeNull();
-    expect(screen.queryByTestId(TESTIDS.roomBotMark)).toBeNull();
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName('菜单');
   });
 
   it('embeds one shared HUD with a working roster and releases via the menu', async () => {
@@ -894,7 +902,6 @@ describe('RoomShell stage content', () => {
                 actingSeat: null,
               },
               pendingLabel: '等待',
-              isUrgent: false,
             },
           },
           element: (renderHud) => (
@@ -1074,7 +1081,9 @@ describe('RoomShell stage content', () => {
       },
       controlledSeat: { seat: 1, onRelease: vi.fn() },
     });
-    expect(screen.getByTestId(TESTIDS.roomBotMark)).toHaveTextContent('2');
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+      '菜单，正在接管 2 号位',
+    );
     expect(screen.getByTestId(TESTIDS.roomStageHud)).not.toHaveTextContent(/代控|退出/);
     await user.click(screen.getByTestId(TESTIDS.roomMenuButton));
     await user.click(screen.getByTestId(TESTIDS.roomBotEntry));

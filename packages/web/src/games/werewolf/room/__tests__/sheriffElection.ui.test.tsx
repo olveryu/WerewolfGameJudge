@@ -525,12 +525,16 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
       fireEvent.click(await screen.findByTestId(TESTIDS.roomBotEntry));
       fireEvent.click(screen.getByTestId(TESTIDS.roomBotSelect(2)));
-      expect(screen.getByTestId(TESTIDS.roomBotMark)).toHaveTextContent('3');
+      expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+        '菜单，正在接管 3 号位',
+      );
       await checkGrantPicker();
       fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
       fireEvent.click(await screen.findByTestId(TESTIDS.roomBotEntry));
       fireEvent.click(screen.getByTestId(TESTIDS.controlledSeatReleaseButton));
-      await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomBotMark)).toBeNull());
+      await waitFor(() =>
+        expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName('菜单'),
+      );
       await checkGrantPicker();
     },
   );

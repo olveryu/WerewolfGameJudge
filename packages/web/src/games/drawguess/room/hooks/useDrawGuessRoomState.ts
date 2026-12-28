@@ -219,8 +219,6 @@ export function useDrawGuessRoomState({
       effectiveSeat,
       remainingSeconds,
       seats: shellModel.seats.source,
-      canTakeOverBots: bots.capability.isAllowed,
-      controlledSeat,
     }),
     viewModel,
     remainingSeconds,

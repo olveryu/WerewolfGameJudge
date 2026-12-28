@@ -59,7 +59,6 @@ const SUBMISSION_ROSTER = {
     actingSeat: null,
   },
   pendingLabel: '作答中',
-  isUrgent: false,
 } as const;
 
 describe('createPictionaryStageHud', () => {

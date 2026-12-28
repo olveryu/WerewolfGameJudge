@@ -10,7 +10,6 @@ import {
   type DrawGuessView,
   type DrawGuessViewModel,
   getDrawGuessTotalTurns,
-  isBotSeat,
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
@@ -20,9 +19,6 @@ import {
   type RoomStageHudModel,
   type RoomStageRosterModel,
 } from '@/features/room/model/RoomStage';
-
-/** A bot drawer nobody controls with fewer seconds left than this marks the roster chip. */
-export const DRAWGUESS_BOT_DRAWER_URGENT_SECONDS = 30;
 
 export interface DrawGuessStageHudInput {
   readonly state: DrawGuessView;
@@ -34,15 +30,11 @@ export interface DrawGuessStageHudInput {
    */
   readonly remainingSeconds: number | null;
   readonly seats: RoomSeatDataSource;
-  /** The viewer may take a bot seat over now. */
-  readonly canTakeOverBots: boolean;
-  readonly controlledSeat: number | null;
 }
 
 function createDrawGuessRoster(
   input: DrawGuessStageHudInput,
   drawerSeat: number,
-  remainingSeconds: number | null,
 ): RoomStageRosterModel {
   const isDrawing = input.state.phase.kind === 'drawing';
   const pendingLabel = isDrawing ? '猜词中' : '等待';
@@ -57,12 +49,6 @@ function createDrawGuessRoster(
       actingSeat: drawerSeat,
     },
     pendingLabel,
-    isUrgent:
-      input.canTakeOverBots &&
-      input.controlledSeat === null &&
-      isBotSeat(input.state.roster, drawerSeat) &&
-      remainingSeconds !== null &&
-      remainingSeconds < DRAWGUESS_BOT_DRAWER_URGENT_SECONDS,
   };
 }
 
@@ -111,7 +97,7 @@ export function createDrawGuessStageHud(input: DrawGuessStageHudInput): RoomStag
           : requireRemainingSeconds(phase.kind, input.remainingSeconds);
       return {
         chips: [turnChip, { key: 'activity', label: '选词', detail: null, tone: 'accent' }],
-        roster: createDrawGuessRoster(input, phase.drawerSeat, remainingSeconds),
+        roster: createDrawGuessRoster(input, phase.drawerSeat),
         timer:
           remainingSeconds === null
             ? null
@@ -123,7 +109,7 @@ export function createDrawGuessStageHud(input: DrawGuessStageHudInput): RoomStag
       const remainingSeconds = requireRemainingSeconds(phase.kind, input.remainingSeconds);
       return {
         chips: [turnChip, createWordChip(input.viewModel)],
-        roster: createDrawGuessRoster(input, phase.drawerSeat, remainingSeconds),
+        roster: createDrawGuessRoster(input, phase.drawerSeat),
         timer: {
           label: '作画',
           remainingSeconds,

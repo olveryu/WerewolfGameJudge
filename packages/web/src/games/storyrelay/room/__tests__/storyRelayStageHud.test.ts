@@ -90,7 +90,6 @@ describe('createStoryRelayStageHud', () => {
           actingSeat: null,
         },
         pendingLabel: '写作中',
-        isUrgent: false,
       },
       timer: null,
       secondaryChips: [],

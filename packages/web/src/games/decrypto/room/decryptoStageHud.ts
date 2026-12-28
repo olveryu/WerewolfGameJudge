@@ -65,7 +65,6 @@ export function buildDecryptoStageHud(
         ],
       },
       pendingLabel: '参与中',
-      isUrgent: false,
     },
   };
 }

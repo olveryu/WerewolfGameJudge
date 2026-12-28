@@ -86,8 +86,6 @@ export interface RoomStageRosterModel {
   readonly sections: RoomStageRosterSections;
   /** Status text for a seat that carries no status badge. */
   readonly pendingLabel: string;
-  /** A bot must act soon and nobody has taken it over; the menu shows an alert mark. */
-  readonly isUrgent: boolean;
 }
 
 export interface RoomStageHudModel {

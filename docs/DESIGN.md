@@ -585,7 +585,8 @@ framing, and the surrounding paper stays quiet.
 - **Seats:** draw a double pen frame in the gameplay colour for highlighted seats without an
   equipped frame. A real equipped frame retains its own silhouette and gameplay glow.
   Use a distinct outer red stroke for faction highlights, not a warning icon. Put the controlled
-  seat number on the [room menu](room-stage-layout-design.md), not in the seat markers or HUD.
+  seat number inside the [room menu](room-stage-layout-design.md) and in its trigger's accessible
+  name, not on the menu icon, seat markers or HUD.
   Keep the existing avatar geometry, scene, pets, name styles and entrance timing. Show ownership
   separately from level and readiness. Mark the viewer with a vermilion seat number and an
   accessible label, not a separate 「我」 stamp. Keep the host's 「主」 even for the viewer.
