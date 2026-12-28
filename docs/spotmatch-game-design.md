@@ -310,7 +310,7 @@ corepack pnpm new-game spotmatch --name 一眼成对
 三个game slice遵循各包AGENTS和唯一public入口。RoomLink/HTTP协议不改；
 使用平台共享快照，客户端复用引擎投影函数。
 
-`0089_spotmatch.sql`扩展注册CHECK并创建自有累计表：
+现行游戏注册见 [Worker 游戏目录](../packages/api-worker/AGENTS.md#catalog-data)。以下仅记录 `0089_spotmatch.sql` 当时扩展注册 CHECK 和创建自有累计表的成本与验证：
 重建rooms、room_game_starts、room_participants、fib_round_word_selections、
 undercover_round_word_selections、product_game_reward_results，保留其数据/约束/外键与7个显式索引，无新增历史账本。
 自有统计主键user_id、账号删除级联，四个非负整数，wins≤gamesPlayed。
@@ -318,7 +318,7 @@ undercover_round_word_selections、product_game_reward_results，保留其数据
 累计查询主键查单用户，不加二级索引；settlement跟既有幂等批次，重试不额外计数。
 测试验证8/256无关账号时读取≤2行，统计写入相较基线最多增加行和主键项2次。
 
-（2026-11-26 起已被取代：游戏清单改为 `game_types` 查表（`0095_game_catalog_lookup.sql`），注册迁移只插一行、不扩展 CHECK、不重建表，见 `packages/api-worker/AGENTS.md`。）
+上述注册方式自 2026-11-26 起由 [0095](../packages/api-worker/migrations/0095_game_catalog_lookup.sql) 取代，不再以六表重建估算新游戏注册成本。
 
 ## 17. 测试与验收
 

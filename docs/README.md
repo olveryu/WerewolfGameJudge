@@ -16,7 +16,7 @@
 - [P-SCENE](primitives/P-SCENE.md) Testing · 场景复用、视觉验收
 - [P-CHECK](primitives/P-CHECK.md) Tooling · 选测、指令与工程反馈
 
-查找成本（只计索引后的导航卡，不含必读技能、源码和按需决策）：新增游戏从逐包找注册点改为 REGISTER，涉及身份再看 IDENTITY（1–2）；协议从三端分别找版本改为 WIRE，影响提交再看 COMMIT（1–2）；共享组件从遍历游戏改为 SHELL → SCENE（2）；已有堆栈的普通 bug 直接查失败路径（0），不要求通读本页。不是耗时或 token 节省实测。
+新增游戏先看 REGISTER，涉及身份再看 IDENTITY；协议变更先看 WIRE，影响提交再看 COMMIT；共享组件从 SHELL 到 SCENE。已有堆栈时直接查失败路径。
 
 ## ADR
 
@@ -41,37 +41,32 @@ P1 工程选择：
 
 玩家流程、正式对局清单及差异审批统一见 [玩家流程清单](catalogues/README.md)；生成文件保留在拥有它的测试旁。
 
-| 文档                                                                         | 说明                                                                                                                                                        |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [multigame-platform-design.md](multigame-platform-design.md)                 | 多游戏平台三层架构（Platform / Game module / Catalog）、不变量与第 25 节新游戏接入清单                                                                      |
-| [room-decision-design.md](room-decision-design.md)                           | 房间裁判与共享交互：决定身份、任务恢复与验收；原八步计划，第九次提交改为共享快照、本地展示。狼人杀限首夜、天亮、可选警选与线下交接                          |
-| [room-shell-contract.md](room-shell-contract.md)                             | config / guide / room 共享组件归属契约与完整状态验收矩阵                                                                                                    |
-| [content-system-design.md](content-system-design.md)                         | 内容系统：按任务域决定信息归属、退出条件与验证边界；不替代现行契约                                                                                          |
-| [game-ui-mock-design.md](game-ui-mock-design.md)                             | 新游戏离线 UI 预览与公共组件覆盖清单                                                                                                                        |
-| [room-stage-layout-design.md](room-stage-layout-design.md)                   | 你画我猜 / 画画接龙 / 轮流讲故事进行中舞台布局：页眉菜单、信息条、名单抽屉、菜单接管、画布占满剩余高度                                                      |
-| [room-action-zone-design.md](room-action-zone-design.md)                     | 房间行动区与菜单：行动区、页眉菜单、就地确认、座位即操作、逐游戏映射、验收清单，以及保留的房间业务规则（待办、重新开始、终局复盘、警长竞选、局中交互）      |
-| [game-config-schema-design.md](game-config-schema-design.md)                 | 游戏配置 Schema 驱动：引擎单源描述符 → worker zod → 客户端 GameConfigForm（已实施）                                                                         |
-| [game-review-share-design.md](game-review-share-design.md)                   | 跨游戏本局复盘与图片分享：声明式复盘文档 + 单一渲染器 + 统一导出链路（设计稿 v2，完全重建）                                                                 |
-| [step-action-redesign.md](step-action-redesign.md)                           | 步骤与动作重设计：狼人杀夜间步骤机制、共享展示与跨游戏交互统一（已实施）                                                                                    |
-| [step-action-redesign-checkpoint-1.md](step-action-redesign-checkpoint-1.md) | 步骤与动作重设计停点 1：逐步骤文案清单和各游戏偏离统一写法的清单，含逐条确认结果                                                                            |
-| [step-action-interface.md](step-action-interface.md)                         | 步骤机制接口设计：动作与步骤的声明、状态、引擎运行接口、客户端渲染接口（I1–I20 已确认，内部类型草图为草稿）                                                 |
-| [step-action-implementation-plan.md](step-action-implementation-plan.md)     | 步骤与动作重设计的开工说明：阅读顺序、硬性决定与草稿的区分、15 个 commit 的计划和四个停点（commit 计划为助手拟定）                                          |
-| [step-action-review-498.md](step-action-review-498.md)                       | PR #498 审核结论与返工清单：删旧未完成、场景测试缺失、规则更正、实现缺陷，每条含依据和验收标准（第 1–5 段完成，含防漂移的四份生成清单；清单待用户重新确认） |
-| [game-client-convergence-design.md](game-client-convergence-design.md)       | 七游戏客户端同构与狼人杀重建：共享控制器、旧夜间交互模型、阶段到期服务端结算、复盘事实入引擎（PR #333 历史记录；夜间交互已由步骤机制取代，§12 为修订记录）  |
-| [seat-adapter-field-spec.md](seat-adapter-field-spec.md)                     | `RoomSeatViewModel` 字段语义与各游戏座位 adapter 填充规则                                                                                                   |
-| [roomscreen-state-machine.md](roomscreen-state-machine.md)                   | 狼人杀 RoomScreen UI 状态机（GameStatus → 按钮 / Schema Kind → 交互模式）                                                                                   |
-| [realtime-link-redesign.md](realtime-link-redesign.md)                       | 实时链路（RoomLink v3）：WebSocket 协议 v3、关闭码、客户端链路状态机、Worker 网关与命令管线                                                                 |
-| [word-draw.md](word-draw.md)                                                 | 瞎掰王 / 谁是卧底 / 你画我猜共用的抽词：随机、每账号永不重复、读行数恒定（已实施）                                                                          |
-| [outbox-recovery.md](outbox-recovery.md)                                     | DO transactional outbox 的终态投递与管理端结算重放                                                                                                          |
-| [web-client-rewrite.md](web-client-rewrite.md)                               | 已完成的 React Native / Expo 到 React Web 迁移设计，保留当时的架构决定、实测基线和实施阶段                                                                  |
-| [auth-session-design.md](auth-session-design.md)                             | 身份会话、`AuthSession` 缓存与用户资料的状态归属                                                                                                            |
-| [DESIGN.md](DESIGN.md)                                                       | 视觉基准与主题 token（以狼人杀为主）                                                                                                                        |
+| 文档                                                         | 说明                                                                                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [multigame-platform-design.md](multigame-platform-design.md) | 多游戏平台三层架构（Platform / Game module / Catalog）、不变量与第 25 节新游戏接入清单                                                           |
+| [room-decision-design.md](room-decision-design.md)           | 房间裁判与共享交互：决定身份、共享快照、本地展示、任务恢复与验收。狼人杀限首夜、天亮、可选警选与线下交接                                         |
+| [room-shell-contract.md](room-shell-contract.md)             | config / guide / room 共享组件归属契约与完整状态验收矩阵                                                                                         |
+| [content-system-design.md](content-system-design.md)         | 内容系统：按任务域决定信息归属、退出条件与验证边界；不替代现行契约                                                                               |
+| [game-ui-mock-design.md](game-ui-mock-design.md)             | 新游戏离线 UI 预览与公共组件覆盖清单                                                                                                             |
+| [room-stage-layout-design.md](room-stage-layout-design.md)   | 进行中舞台布局：页眉菜单、信息条、名单抽屉、菜单接管及画布可用空间                                                                               |
+| [room-action-zone-design.md](room-action-zone-design.md)     | [§14 业务规则与待核事项](room-action-zone-design.md#14-保留的业务规则)：待办、重开、复盘、警选和局中交互。旧配置位置、格数与播报示例不作验收依据 |
+| [game-config-schema-design.md](game-config-schema-design.md) | 游戏配置 Schema 驱动：引擎单源描述符 → worker zod → 客户端 GameConfigForm（已实施）                                                              |
+| [game-review-share-design.md](game-review-share-design.md)   | 跨游戏本局复盘与图片分享：声明式复盘文档、共享渲染器与导出边界                                                                                   |
+| [step-action-redesign.md](step-action-redesign.md)           | 步骤与动作重设计：狼人杀夜间步骤机制、共享展示与跨游戏交互统一（已实施）                                                                         |
+| [step-action-interface.md](step-action-interface.md)         | 步骤机制接口设计：动作与步骤的声明、状态、引擎运行接口、客户端渲染接口（I1–I20 已确认，内部类型草图为草稿）                                      |
+| [seat-adapter-field-spec.md](seat-adapter-field-spec.md)     | `RoomSeatViewModel` 字段语义与各游戏座位 adapter 填充规则                                                                                        |
+| [roomscreen-state-machine.md](roomscreen-state-machine.md)   | 狼人杀 RoomScreen UI 状态机（GameStatus → 按钮 / Schema Kind → 交互模式）                                                                        |
+| [realtime-link-redesign.md](realtime-link-redesign.md)       | 实时链路（RoomLink v3）：WebSocket 协议 v3、关闭码、客户端链路状态机、Worker 网关与命令管线                                                      |
+| [word-draw.md](word-draw.md)                                 | 共享抽词：账号已见记录、严格排除与优先新词策略、词库耗尽和读写成本                                                                               |
+| [outbox-recovery.md](outbox-recovery.md)                     | DO transactional outbox 的终态投递与管理端结算重放                                                                                               |
+| [auth-session-design.md](auth-session-design.md)             | 身份会话、`AuthSession` 缓存与用户资料的状态归属                                                                                                 |
+| [DESIGN.md](DESIGN.md)                                       | 视觉基准与主题 token（以狼人杀为主）                                                                                                             |
 
 ## 2. 各游戏设计
 
 | 文档                                                             | 游戏 ID        | 说明                                           |
 | ---------------------------------------------------------------- | -------------- | ---------------------------------------------- |
-| [PRESET_BOARDS.md](PRESET_BOARDS.md)                             | `werewolf`     | 全部 28 套预设板子配置一览（按分类）           |
+| [PRESET_BOARDS.md](PRESET_BOARDS.md)                             | `werewolf`     | 预设板子配置一览（按分类）                     |
 | [offline-sop.md](offline-sop.md)                                 | `werewolf`     | 线下同桌多设备的完整操作流程（开局→夜晚→天亮） |
 | [avalon-game-design.md](avalon-game-design.md)                   | `avalon`       | 阿瓦隆                                         |
 | [fibking-word-supply.md](fibking-word-supply.md)                 | `fibking`      | 瞎掰王发题契约与免费供题 / 审核流程            |
@@ -89,7 +84,14 @@ P1 工程选择：
 | [猜猜我是谁技术设计](forehead-guess-technical-design.md)         | `forehead`     | 猜猜我是谁 · 界面、架构、结算与词卡清单        |
 | [forehead-game-design.md](forehead-game-design.md)               | `forehead`     | 猜猜我是谁 · 11 项定稿的索引                   |
 
+### 角色实现与游戏提案
+
+- [猩红蜂舞](scarlet-bee-design.md)：狼人杀首夜实现与已确认的规则边界。
+- [画里有话提案](drawbluff-proposal.md)：保留已确认的 UI mock 与待批准项；接入情况见[游戏设计](drawbluff-game-design.md)和[接入报告](../new-game-drawbluff-report.md)。
+
 ## 3. 产品模块
+
+[词库统一方案](word-library-clean-scheme.md)面向使用者说明目标和用法，不是实现或验收记录。
 
 | 文档                                                                       | 说明                                               |
 | -------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -102,11 +104,11 @@ P1 工程选择：
 
 ## 4. 部署与运维
 
-| 文档                                                           | 说明                                                                                       |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [DEPLOYMENT.md](DEPLOYMENT.md)                                 | 发版、CI 自动部署、验证与回滚完整流程                                                      |
-| [admin-console-redesign.md](admin-console-redesign.md)         | 管理后台重做与 D1 读取治理：读取分布、实现决策、本地读预算护栏及上线后验收                 |
-| [e2e-night-driver-hardening.md](e2e-night-driver-hardening.md) | E2E 夜间 driver 加固方案：就绪读状态、座位点击验证结果、弹窗按状态关闭、提交清单（未实施） |
+| 文档                                                   | 说明                                                                       |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- |
+| [DEPLOYMENT.md](DEPLOYMENT.md)                         | 发版、CI 自动部署、验证与回滚完整流程                                      |
+| [admin-console-redesign.md](admin-console-redesign.md) | 管理后台重做与 D1 读取治理：读取分布、实现决策、本地读预算护栏及上线后验收 |
+| [夜间操作驱动](../e2e/helpers/night-driver.ts)         | 当前 helper 与 [E2E 执行规则](../e2e/AGENTS.md)                            |
 
 ## 5. Agent 配置与提示词
 
@@ -119,11 +121,25 @@ P1 工程选择：
 
 ## 6. 美术素材 Prompt
 
-| 文档                                       | 说明                                                          |
-| ------------------------------------------ | ------------------------------------------------------------- |
-| [portrait-prompts.md](portrait-prompts.md) | 全部 71 个角色立绘 prompt（网易经典版画风，含生成与抠图方法） |
+| 文档                                       | 说明                            |
+| ------------------------------------------ | ------------------------------- |
+| [portrait-prompts.md](portrait-prompts.md) | 角色立绘 prompt、生成与抠图方法 |
 
 ## 7. 历史归档
+
+### 保留原路径的迁移与审核记录
+
+- [房间改版 #743](https://github.com/olveryu/WerewolfGameJudge/pull/743)：追溯布局变更；现行约束与待定项见[房间决策](DESIGN.md#room-decisions)。
+- [夜间 driver 加固](e2e-night-driver-hardening.md)：原方案、实施与分阶段验证记录，不代表当前 CI 结果。
+
+- [七游戏客户端同构与狼人杀重建](game-client-convergence-design.md)：PR #333，§12 保留修订记录。旧夜间交互已由[步骤机制](step-action-redesign.md)取代。
+- [Web 客户端迁移](web-client-rewrite.md)：React Native / Expo 到 React Web 的架构决定、实测基线与实施阶段。
+- 步骤与动作重设计：以[接口设计](step-action-interface.md)追溯更正，以下记录不替代[现行清单审核](catalogues/README.md)。
+  - [开工说明](step-action-implementation-plan.md)：区分硬性决定与草稿，15 个提交和四个停点是助手拟定的计划。
+  - [停点 1](step-action-redesign-checkpoint-1.md)：逐步骤文案、游戏差异与逐条确认结果，未标确认的仍为提议。
+  - [PR #498 审核与返工](step-action-review-498.md)：记录规则更正、场景缺口与实现问题；当时第 1–5 段完成，四份生成清单不能替代待用户重新确认的步骤清单。
+
+### 归档目录
 
 > `archive/` 下的文档记录已完成的迁移 / 重构 / 审计，仅供追溯，不反映当前架构。其中引用的路径、API 可能已不存在。
 

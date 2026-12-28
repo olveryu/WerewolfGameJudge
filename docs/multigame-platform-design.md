@@ -1,10 +1,10 @@
 # 多游戏平台架构设计
 
-> 状态：现行平台架构参考（多游戏重构已于 2026-10 完成）
+> 平台架构与新增游戏的边界
 > 范围：game-engine、API Worker、Durable Object、客户端服务、导航、共享房间 UI 及所有游戏模块
 
-> 阅读边界：§1–3 的"基线"与 branch 结论是 2026-09 的历史起点，不代表当前代码；§4–28 描述的目标架构已落地，
-> 是当前边界与不变量的权威来源。新游戏接入采用第 25 节清单；跨游戏 UI 契约见
+> 阅读边界：§1–3 的基线与 §7 的原始目录树是迁移记录，不是当前文件清单。现行分层见 §7.1，Web 入口见 §24。
+> 新游戏接入采用第 25 节清单；跨游戏 UI 契约见
 > [room-shell-contract.md](room-shell-contract.md)，视觉基准见 [DESIGN.md](DESIGN.md)。
 > 迁移阶段、删除清单、决策汇总、DoD 与逐提交实施记录已拆到
 > [archive/multigame-migration-record.md](archive/multigame-migration-record.md)。
@@ -94,7 +94,7 @@
 ### 4.1 架构目标
 
 - 新增游戏时不修改 Durable Object action pipeline。
-- 新增游戏时不修改 `HomeScreen`、`RoomShell` 或共享房间 controller。
+- 新增游戏通过目录贡献接入，不在首页、`RoomShell` 或共享房间控制器中增加游戏分支。
 - 漏注册游戏应尽量在编译期失败。
 - 持久化损坏、未知游戏 ID、schema 不一致、game state shape 不一致必须 fail fast。
 - `unknown` 只允许存在于外部输入解析边界，不得穿过 engine 或 UI API。
@@ -147,8 +147,10 @@
 
 ## 7. 目标目录树
 
-物理目录继续使用 `packages/game-engine` 和 `packages/api-worker`。workspace package scope 统一使用中性名称
-`@game-judge/*`；旧的具体游戏 scope 已原子删除，不保留 alias。
+工作区使用 `@game-judge/*`。现行入口见 [Engine](../packages/game-engine/AGENTS.md)、[Worker](../packages/api-worker/AGENTS.md)、[Web](../packages/web/AGENTS.md) 和[注册导航](primitives/P-REGISTER.md)。
+
+<details>
+<summary>迁移时的目标树（旧客户端及 Worker 路径，仅供追溯）</summary>
 
 ```text
 packages/
@@ -423,6 +425,8 @@ src/
     └── types.ts
 ```
 
+</details>
+
 ### 7.1 所有权规则
 
 - `platform/` 不得 import `games/`。
@@ -443,8 +447,7 @@ src/
 - `src/features/home/` 和 `src/features/navigation/` 只定义 contribution contract，不注册具体游戏。
 - 非游戏产品 API、query 和 controller 放在对应 `src/features/<feature>/`；screen/component 不直接 runtime import
   `src/services/`。`src/services/` 只保留基础设施 adapter 与 port。
-- `src/navigation/GameHostRoutes.tsx` 只能按 canonical `gameType` 查询 client catalog，不能出现具体游戏 ID、
-  config mode 或具体 screen import。
+- [游戏路由页](../packages/web/src/routes/game/GameRoutePage.tsx)按 canonical `gameType` 选择模块；具体配置模式、参数和页面由游戏提供。
 - `src/games/*` 可以 compose room feature 和产品级组件。
 - growth/rewards 属于产品能力，不属于某个游戏规则。狼人杀通过自己的 Worker effect module 选择使用它们。
 - 角色翻牌动画是客户端 cosmetic。如果服务端规则不依赖它，就不应放进 generic engine protocol。狼人杀专用 reveal 组件放在 `src/games/werewolf/components/`。
@@ -708,19 +711,8 @@ effect context state，并用同一个 module codec 解析 internal dispatch res
 
 ### 11.4 Client module
 
-```ts
-interface ClientGamePluginDefinition<TGameType extends string> {
-  readonly gameType: TGameType;
-  readonly navigation: GameNavigationDefinition<TGameType>;
-  createModule(dependencies: ClientGameModuleDependencies): ClientGameModule<TGameType>;
-}
-```
+[客户端目录](../packages/web/src/games/catalog.ts)按 `GameType` 穷尽注册游戏，[模块入口](../packages/web/src/games/clientModules.tsx)提供对应游戏的能力。会话、房间记录、导航和房间页面必须对应同一游戏，不通过类型断言绕过检查。未知 ID 明确报错并上报，绝不默认进入狼人杀。
 
-client session/transport、navigation definition、`RoomRecord<TGameType>`、room account capability 和具体 room screen
-都保留同一个 literal ID。`registerClientGameModule` 只接受 `GameType`；它先核对 resolved room identity，再重建
-精确 `RoomRecord<TGameType>` 并调用具体 screen，不用 component cast 绕过 React props 方差。首页 mode option、
-generic host screen 和 room resolver 都从同一个 `CLIENT_GAME_PLUGIN_CATALOG` 投影。未知 ID 显示明确错误并上报
-telemetry，绝不导航到狼人杀。
 `GET /api/games/:gameType/users/:userId/stats` 只负责认证、解析 canonical game type 和 catalog dispatch；
 统计查询、响应类型与严格 parser 由对应 Worker/game-engine module 所有。`/api/user/stats` 与
 `/api/user/:userId/profile` 不携带任何具体游戏字段。
@@ -1584,54 +1576,16 @@ Fib 上限为 20，adapter 仍通过同一个 lazy source contract 投影座位�
 
 ### 24.1 Mode picker
 
-Home 的创建命令打开现有 centered modal。选项来自 `ClientGameModule.home.mode`，由
-`createClientGameHome()` 穷尽聚合，包含 icon、游戏真名和简短类别。即使当前 catalog 只有一个游戏，也保留
-显式选择；Home 不用“只有一个选项”作为默认进入狼人杀的理由。
-
-Home 不再维护 `handlePickWerewolf`、`handlePickFib`。它只把所选 `gameType` 交给 generic create route。
-
-随机角色、板子发布公告等 concrete game 内容也属于 `GameHomeContribution`：
-
-```ts
-interface GameHomeContribution {
-  mode: GameModePresentation;
-  spotlight: React.ComponentType | null;
-  announcementTabs: readonly GameAnnouncementTabContribution[];
-}
-```
-
-因此 `HomeScreen` 不 import role、template、game asset 或具体 game module。公告 modal 只渲染 catalog
-提供的 tab content；tab key 使用 `<gameType>:<localId>`，重复注册立即 fail fast。
+[首页](../packages/web/src/routes/home/HomePage.tsx)按创建或图鉴意图进入[游戏选择页](../packages/web/src/routes/games/GamePickerPage.tsx)。
+游戏资料由[客户端目录](../packages/web/src/games/catalog.ts)提供，首页不为每款游戏写处理函数或直接引用其角色、板子和素材。即使只有一个选项也不默认进入狼人杀。
 
 ### 24.2 Generic host screens
 
-Root navigation 使用稳定、游戏中性的 host route：
+[应用路由表](../packages/web/src/app/routes.tsx)只注册通用配置、指南和房间入口。
+[游戏路由页](../packages/web/src/routes/game/GameRoutePage.tsx)解析 `gameType`，选择模块的 `config` 或 `guide`，调用对应 `parseParams` 后再渲染。非法参数不能回退到其他游戏。
+[房间页](../packages/web/src/routes/room/RoomPage.tsx)先确认会话，再按房号查询权威元数据并选择游戏模块，不从链接推断房间游戏。
 
-```ts
-type RootStackParamList = {
-  GameConfig: GameConfigRouteParams;
-  GameGuide: GameGuideRouteParams;
-  Room: { roomCode: string; entryReason?: 'created' };
-};
-```
-
-每个游戏在自己的 `navigation/` 中声明一个 `GameNavigationDefinition`。客户端唯一的
-`CLIENT_GAME_PLUGIN_CATALOG` 同时注册 module factory 和 navigation definition；它是唯一允许同时 import
-多个具体游戏的客户端文件。每个游戏都有 `config` 与 `guide` 两个页面，每项只是 `{ parseParams }`；
-`bindGameNavigation()` 在编译期要求两个 screen 都绑定。`null` screen、`never` route extension 和另一张
-capability boolean 表都不存在。狼人杀笔记是房间内的对话框，不是页面，没有自己的 route。
-
-`src/games/navigation.ts` 只从上述 plugin catalog 投影 route contract：`GameConfigRouteParams/
-GameGuideRouteParams` 直接从已注册 definition 的 parser 返回类型推导，不再维护第二份
-具体游戏清单。`GameHostRoutes.tsx` 从
-`ClientGameCatalog` 读取同一个已绑定 capability 并先执行其 parser 再渲染；`AppNavigator` 的 deep-link parent
-stack 也通过组合后的同一个 definition 解析。route 参数不合法时，外部 deep link
-在进入 screen 前 fail fast，不 fallback 到狼人杀。`Room` 继续是唯一公开房间 URL，并由
-`RoomResolverScreen` 读取权威 metadata 后选择 module。
-
-Root stack 不注册 `BoardPicker`、`Config`、`GameRules`、`Encyclopedia` 或 `Notepad` 等狼人杀页面。狼人杀的
-`BoardPicker -> Config -> Rules` 是 `WerewolfConfigFlowScreen` 内部 native stack；创建、编辑、板子提案三种
-入口先由纯 `werewolfConfigFlow.ts` 严格解析，再映射到内部初始 route。`Config` 只负责板子（角色增减）并校验，
+狼人杀笔记是房内对话框。选板、配置与规则属于[狼人杀配置流程](../packages/web/src/games/werewolf/navigation/WerewolfConfigFlowScreen.tsx)，不是独立的顶层路由。创建、编辑、板子提案由游戏解析起点，后续步骤用浏览器历史返回；刷新缺少步骤参数时从该流程起点进入。`Config` 只负责板子（角色增减）并校验，
 `Rules` 是创建 / 保存的最后一步，承载全部房规开关（首日警长竞选、女巫可自救、黑死病模式）与提交；板子提案
 模式没有房规，在 `Config` 直接提交。首日警长竞选与女巫可自救切换后立即写入本地偏好，作为下次新房默认；
 黑死病模式每局单独选择。跨出 flow 的行为只有三个显式回调：
@@ -1640,8 +1594,7 @@ Root stack 不注册 `BoardPicker`、`Config`、`GameRules`、`Encyclopedia` 或
 - 返回权威 `Room` route。
 - 用服务端确认的 room code 进入新房。
 
-子页面的业务完成路径不通过 `as never`、root route 名或隐式 action bubbling 访问其他游戏/产品页面。新增游戏
-只注册自己的 flow contribution 和 exhaustive route extension，不修改 `AppNavigator` 或 `HomeScreen`。
+新增游戏只注册自己的页面能力，不修改共享路由或首页来识别游戏。
 
 Canonical linking path 为：
 
@@ -1656,22 +1609,7 @@ Canonical linking path 为：
 
 ### 24.3 Screen folder 一致性
 
-每个游戏采用相同内部结构：
-
-```text
-games/<game>/
-├── components/
-├── home/
-├── navigation/
-├── screens/
-├── room/
-├── runtime/
-├── services/
-├── module.ts
-└── __tests__/
-```
-
-允许游戏有特殊 screen，但必须留在 game slice，并通过 client module 注册。
+游戏专属页面、房间适配与导航留在 `packages/web/src/games/<game>/`，通过 `module.ts` 注册。按实际能力组织子目录，不要求创建空目录。
 
 ## 25. 新增游戏接入清单
 
@@ -1680,7 +1618,7 @@ games/<game>/
 
 新增游戏需要：
 
-1. 把 ID 加入 `GAME_TYPES`，并用一条插 `game_types` 查表的 D1 迁移注册（`pnpm new-game` 先按现有迁移重放出的实际 schema 检查再生成，不重建任何表，产物须对照当前 schema 审过再提交）；有词库的游戏没有代码里的分类目录，分类是 D1 数据：`--word-category` 只作为起始分类行，`word_games`/`word_categories` 行不在注册迁移里，而是接入供词时与 `GAME_WORD_GAMES` 条目同一次改动、随供词迁移落地；之后的分类都在管理后台维护。迁移规则见 `packages/api-worker/AGENTS.md`。
+1. 从[生成与注册](primitives/P-REGISTER.md)进入，按[注册清单](../.agents/skills/new-game/references/registration-checklist.md)核对生成结果和实际 schema。普通注册与接入供词的额外要求见 [Worker 游戏目录](../packages/api-worker/AGENTS.md#catalog-data)。生成骨架不代表获准开放。
 2. 实现纯 game-engine module。
 3. 为 state、command、event、normalize、lifecycle 添加 engine test。
 4. 实现一个 Worker module，包含 create/command schema 和 effect。
@@ -1700,17 +1638,7 @@ games/<game>/
 通用 UI 规则只维护在 [room-shell-contract.md](room-shell-contract.md) 与 [DESIGN.md](DESIGN.md)；
 游戏设计文档引用它们，不复制一套容易过期的尺寸表或控件 API。
 
-新增游戏不应修改：
-
-- `GameRoom.ts`
-- `actionPipeline.ts`
-- `RoomShell.tsx`
-- Shared room controllers
-- `HomeScreen.tsx`
-- `AppNavigator.tsx` 与 `GameHostRoutes.tsx`
-- 已有游戏 module
-
-如果确实要改其中一个文件，必须先说明缺少的能力为什么是多个游戏真正共用的能力，不能加入按游戏名判断的条件分支。
+新增游戏不应改动共享房间裁决与命令管线、`RoomShell`、共享控制器、首页、应用路由或已有游戏模块。扩展共享层前必须证明缺少的是多款游戏真正共用的能力，不能加入按游戏名判断的分支。
 
 ## 26. Error handling 与 fail-fast
 

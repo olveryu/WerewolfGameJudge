@@ -2,10 +2,11 @@
 
 ## GameStatus → Bottom Buttons and Host Task
 
-The bottom panel is the viewer's own participant surface. Host commands live in host management
-and reach the host through the **host task card** (`docs/room-shell-contract.md` → "Host Task").
+The action zone combines the viewer's own actions with the [host task](room-shell-contract.md#host-task)
+for the host only. The task refers to commands in host management; it is not a separate card.
+Spectators get only the lookups available to them. See [action hierarchy](room-shell-contract.md#room-action-hierarchy).
 
-| GameStatus | Participant bottom buttons (host included)               | Spectator bottom | Host task (card)                                                                                                                                                                                                                                                                                            |
+| GameStatus | Participant bottom buttons (host included)               | Spectator bottom | Host task                                                                                                                                                                                                                                                                                                   |
 | ---------- | -------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Unseated` | (none)                                                   | (none)           | `assign-roles`, blocked by the seat-count reason; remedy `share-room`                                                                                                                                                                                                                                       |
 | `Seated`   | (none)                                                   | (none)           | `assign-roles` (blocked until full, same remedy)                                                                                                                                                                                                                                                            |
@@ -15,9 +16,9 @@ and reach the host through the **host task card** (`docs/room-shell-contract.md`
 | `Day`      | Election dock: personal action + View Role; Night Review | Night Review     | Every move that applies now: `sheriff-advance` (when the election can advance), `sheriff-self-destruct` (speeches and votes), `last-night-info` (until confirmed), `grant-review` (while the election is unfinished); the first is awaited, the rest available; none → no task. Vote counts stay in the HUD |
 | `Ended`    | View Role; Night Review                                  | Night Review     | steps `last-night-info` → `grant-review` (awaited) beside `restart` → `grant-review` / `restart` (both available); `review` is a lookup, not a host move                                                                                                                                                    |
 
-Host transition controls are disabled while their submission is pending; the card then shows the
-task blocked without a reason. During narration the audio lock disables the sheet's commands and
-the card shows the lock reason; View Role stays available.
+Host transition controls are disabled while their submission is pending; the task is then
+blocked without a reason. During narration the task shows the lock reason for held commands;
+View Role stays available.
 
 `Day` uses a dedicated compact dock for the participant surface: the personal election action is
 the dock primary. The review is not a dock tool or a host move; it is a lookup-bar key for

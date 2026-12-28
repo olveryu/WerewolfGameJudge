@@ -1,7 +1,7 @@
 # 管理后台重做与 D1 读取治理
 
-> 状态：已实施，待合并部署与生产观察。日期：2026-11-11。
-> 修订：2026-11-29 admin 收口到共享组件（分支 `feat/ui-admin-unify`）：按钮、浮层、徽标都用共享组件，admin 只设 `--density: compact`、不定义任何变量；下文均为现行设计。
+> 后台按钮、浮层、徽标使用共享组件，后台只设 `--density: compact`，不另建主题。
+> 2026-11-11 的实施记录止于合并部署与生产观察之前；不能据此判断当前部署或验收状态。
 > 范围：`packages/api-worker/src/features/admin/`、`packages/web/src/routes/admin/`、`packages/web/src/features/admin/`，外加两个只建索引的 D1 迁移。
 > 本文的生产「实测」来自 Cloudflare D1 控制台；本地回归使用真实 D1 `meta.rows_read`。第 4.5 节的单次和每日数字仍是估算，不代表上线后的实测降幅。
 > 整合 main 新增的独立维护模式后，实际交付为登录与九个后台页面；维护设置同样采用新控制台，R2 存储与访客维护页行为保持不变。

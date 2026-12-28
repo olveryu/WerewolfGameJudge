@@ -1,9 +1,7 @@
 # 你画我猜设计
 
-> 状态：设计待确认（D1–D8 已由用户 2026-10-02 拍板）
-> 游戏 ID（拟）：`drawguess`（与接龙版 `pictionary` 区分）
-> 展示名（拟）：你画我猜
-> 最后更新：2026-10-02
+> D1–D8 已确认；其余提案不能仅凭已有实现视为获批。
+> 游戏 ID：`drawguess`（与接龙版 `pictionary` 区分），展示名：你画我猜
 > 关联文档：[画画接龙设计](./pictionary-game-design.md)、[多游戏平台架构](./multigame-platform-design.md)
 
 ## 1. 目标
@@ -620,7 +618,7 @@ UI 组件只接收已按当前用户可见性裁剪的 view model。组件不得
 平台改动仅限组合与基础设施：
 
 - Worker game catalog 注册新模块。
-- D1 migration：在所有含 `game_type CHECK (...)` 的表上加 `'drawguess'`（仿 0049/0056/0059 模式）。（2026-11-26 起已被取代：游戏清单改为 `game_types` 查表（`0095_game_catalog_lookup.sql`），注册迁移只插一行、不扩展 CHECK、不重建表，见 `packages/api-worker/AGENTS.md`。）
+- 游戏注册与供词接入按 [Worker 游戏目录](../packages/api-worker/AGENTS.md#catalog-data)处理。原计划参照 0049/0056/0059 扩展 CHECK 的方式已由迁移 0095 取代。
 - `drawguess_words` 表：`word`（2–8 简体汉字，具象名词优先，适合绘画）、`category`（拼音首字母不入库，出题时现算，见 §3.4「拼音数据来源」）；服务端开局/选词时随机取 3 个本局未用过的候选词，优先本桌没有真人玩过的，不够时用玩过的补足（共用抽词机制 `platform/wordSupply/wordDraw.ts`）。候选词不记入已见；画手选定或超时指派的那一个，由 `drawguess.word.recordSeen` 记入全桌真人的已见记录。**不复用** `fib_words`（跨游戏 import 违反架构约束，且瞎掰王词多为抽象词，不适合绘画）。分类（`category`）是 D1 `word_categories` 表里的数据，唯一来源是这张表，代码里没有分类清单；新建、改名、排序、合并、删除都在管理后台「分类管理」里做，不发版。补词由管理员指定分类（`trigger-supply` 的 `category` 必填），系统不自动选类；后台分类明细只显示各分类在库词数，读维护好的分类计数（`word_category_counts`），不现场重算。
 
 2026-11-14 本地供词调整：生成版本 `drawguess-generation-v3`、审核版本 `drawguess-review-v3`。生成和审核以「普通玩家会怎么画、别人会打出哪些词」判断，考虑精确猜词规则及字数、渐显拼音提示，不一刀切拒绝角色或地标专名。审核输出 schema 按 `word → reason → qualityChecks` 排序，六个质量字段及全通过的程序门槛不变。

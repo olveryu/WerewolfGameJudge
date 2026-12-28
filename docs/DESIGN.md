@@ -100,9 +100,6 @@ update the affected layers together; none of them grants design or baseline appr
 universal first-screen fit, the in-play configuration lookup cell and system-only
 progress digits. **Pending:** landscape arrangement (including overflow strategy),
 configuration during narration. Do not infer these from existing locks.
-**In flight:** [room redesign #743](https://github.com/olveryu/WerewolfGameJudge/pull/743);
-main at `5be6a5e` still uses the historical layout, directory and font tokens.
-Neither the candidate at `cb719a446` nor later unpublished work is the mainline reference.
 
 ## Overview
 
@@ -697,29 +694,16 @@ framing, and the surrounding paper stays quiet.
 - **Open:** review cover composition and role choice density on real devices before extending
   the treatment. The mock does not define navigation or rules.
 
-#### 墨绘手札 rollout checklist
+## 墨绘手札 rollout checklist
 
-- **Shared system, implemented:** ink and paper tokens, cabinet material, printed headings,
-  card and key edges, sheets, dialogs, keypad and notifications. Check high contrast, pressed,
-  focus, loading, disabled and error states. Keep avatar decorations unclipped.
-- **First path, awaiting visual acceptance:** home, code entry, game shelves, Werewolf boards,
-  configuration (art follows the chosen variant, not the slot key), rules, lobby, first night,
-  dawn, sheriff and review. The export ticket uses flat ivory to avoid seams. Check split rooms,
-  seat pagination, identity privacy and the unchanged special stages.
-- **Role encyclopedias:** use the same three-column portrait grid at ordinary phone width
-  in the standalone and room guides for Werewolf and Avalon. This does not change the four-seat row.
-- **Avalon and Decrypto, awaiting visual acceptance:** public records and the exported journal
-  share the same information hierarchy. Avalon separates proposal votes from anonymous mission
-  totals. Decrypto compares answers in clue order, never by sorting the code. Only settled history
-  supplies comparison cards; live answers remain gated by their reveal steps. Team sheets use
-  public portraits and flags, not private keywords or guesses.
-- **Later game-specific review:** Secret Hitler, DrawBluff, DrawGuess, FibKing,
-  Forehead, Pictionary, SpotMatch, StoryRelay, Undercover and Toolbox.
-- **Later product review:** guides, settings and audio, account and history, appearance, unlocks,
-  gacha and shard exchange, feedback, errors and WeChat shell. These already inherit the
-  shared palette; inherited styling does not count as a page review.
+Keep avatar decorations unclipped across pressed, focus, loading, disabled and error states.
+Configuration art follows the chosen variant, not the slot key. At ordinary phone width the
+Werewolf and Avalon guides use the same three-column portrait grid inside and outside a room;
+this does not change the four-seat row. Use flat ivory on export tickets to avoid seams.
+Public records and exports share the same hierarchy and reveal boundaries. See the
+[review contract](game-review-share-design.md) and [visual review scope](game-ui-mock-design.md#墨绘手札验收范围).
 
-### Admin ledger · 朱批手札
+## Admin ledger · 朱批手札
 
 Keep the compact workspace, its shared controls and its mobile page switcher. Use the stitched
 paper margin, pine section titles, ink rules and highlighted panel headings. The login uses a
@@ -731,8 +715,7 @@ circle. Show the actual series peak, including zero, separately from the graph's
 rows pair catalogue art with the name; in a tight cell drop the art before the name, host or
 count. The labelled lifecycle is not player presence. Keep the room's expanded cell spanning
 only drawn columns. Separate inventory numbers from ruled submission cards and place warnings
-beside the affected entry. Check these populated views, drawers and expanded rows in the local
-mock after browser approval. Visual acceptance is still pending.
+beside the affected entry.
 
 ## Shapes
 
@@ -856,36 +839,13 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   top); the group itself never morphs.
 - **Toasts and the assistant bubble** carry their own `view-transition-name` and do not move with
   the page.
-- **Images on a first visit.** React holds a transition commit inside a `<ViewTransition>` until
-  the eager images it inserts have loaded, up to 800ms, so a pushed page may show an eager image
-  only once it is cached. Each pushed page's first-screen images are its entry images: the
-  destination exports them (`gachaPageEntryImages`, `gamePickerEntryImages`,
-  `settingsPageEntryImages`, `appearancePageEntryImages`, `unlocksPageEntryImages`,
-  `shardExchangePageEntryImages`) with a `useWarm…` hook, and every page that links there warms
-  them through the shared `useWarmImages` (`utils/useWarmImages.ts`, low fetch priority, same CORS
-  mode as the page's `<img>`), so the push starts at once. A warmed responsive image passes its
-  `srcset` and `sizes` (`ResponsiveImage`, `utils/corsImage.ts`), so the warmed candidate is the one
-  the page picks. The game picker's entry page warms both tiers' shelves
-  (`gamePickerTierEntryImages`), and a guide shelf the covers of the guides it opens.
-  During creation, warm just the opened box's guide when its actions appear
-  (`useWarmGamePickerGuides`). The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the
-  page shows it on its stack and retires it once mounted (`useStackLook`), so the page rendered next
-  draws and warms the following visit's cover. The opening is not a push: it shows the pack in the
-  stack's look, already loaded, and warms the next pack of a run while one is on screen; the
-  stack's next look is drawn once the opened pack is confirmed and warmed at once. The
-  collection grids (appearance, unlocks, shard exchange) show their first fifteen cells
-  eagerly on every tab, avatars and reward stills alike (`features/product/collectionGrid.ts`:
-  three columns and at most five rows at 390px); each page opens on its avatar tab, so only those
-  avatars are entry images;
-  their linking pages warm those from the cached user stats and make no request for them. Every
-  other image on a pushed page loads with `loading="lazy"`, which React does not wait for: the
-  later grid cells and every role portrait of a guide, including the first one, which sits on the
-  first screen at 390px and appears once it loads. `app/__tests__/pageEntryImages.contract.test.tsx`
-  renders every pushed route, waits until it shows its entry images (or, without any, its loaded
-  content), and fails on an eager image outside them, on a new pushed route with no entry, and on a
-  linking page that does not warm or show them. Still waiting up to 800ms: a cold start before the
-  warm-up finishes, and the back link of a page opened directly, which replaces it with a parent
-  page that nothing has warmed.
+- **Images on a first visit.** A push should not wait for offscreen art. Warm the destination's
+  entry images from the linking page, matching the displayed responsive candidate. Load other
+  images lazily, including guide portraits. During creation warm only the opened box's guide.
+  A pack opens with the cover already shown; a collection opens on its avatar tab without
+  fetching fresh stats just to warm art. A cold start or a direct link back to an unwarmed
+  parent may still wait. The [entry-image contract](../packages/web/src/app/__tests__/pageEntryImages.contract.test.tsx)
+  checks the routes, linking pages and eager images together.
 - **Known behaviour.** Tapping the same link again while that first-visit commit is held adds a
   history entry per tap (two extra taps, two extra entries) and the push of the held commit is
   dropped; tapping another link while it is held navigates there. During the 300ms push the
@@ -1410,28 +1370,12 @@ work()}` (review); ESLint rejects only a voided call in an `on*` attribute or an
   (`--surface-button-shadow-pressed-recessed`). Every key sinks, never scales. A Badge that
   presses changes colour only; a tab changes colour only and its selection is the Ark
   `Tabs.Indicator`, which slides between tabs (`Tabs.css`).
-- **Content keeps its contrast pressed.** Content inside a key reads its colour by family:
-  `var(--_press-<family>-ink, var(--color-<token>))` for `muted`, `secondary`, `primary`,
-  `warning`, `success`, `error`, `text` (a hue already at its dark step) and `tone` (a hue set
-  through a variable, with `--press-tone-ink` beside it). A key with grey content names its
-  scheme's grey steps (`--press-grey-muted`, `--press-grey-secondary`). A key with no ink of its
-  own (Disclosure `plain`, IconButton `plain`) takes its ink from where it is placed. A key whose
-  face is a picture (a game box) darkens through `brightness(var(--_press-dim))` on the picture,
-  so its printed type darkens with its ground. The press
-  contract (`packages/web/src/__tests__/press.contract.test.ts`) computes every scheme on every
-  ground, the action-zone tiers, every colour inside every key read from the stylesheets and the
-  JSX, and every call site of an inherited-ink key on the ground registered there; a pair that
-  is AA at rest and falls under it pressed fails, and so does an unclassified colour or an
-  unregistered call site.
-- A native `<button>` or a `role="button"` element is rejected in production TSX
-  (`react/forbid-elements`, `no-restricted-syntax`) except in the files registered with a reason
-  in `BUTTON_PRIMITIVES` in `eslint.config.mjs`, file by file: the shared key components
-  themselves (Button, IconButton, Pressable, Chip, ChoiceCard, OptionRow), the few shared
-  composites whose native key is part of their own skin (pressable Badge, GameSettings radios,
-  NumPad, the TextField reveal toggle), and the game
-  surfaces whose key is the artwork (seat tiles, pick rows, track cells, the drawing
-  toolbar, the role reveal stage, the Spotmatch card symbols, the AI bubble handle, the config role
-  chip). Stylelint rejects a `button` element selector everywhere.
+- **Content keeps its contrast pressed.** Pair each fill with its scheme's ink and grey steps.
+  Check inherited ink against the actual ground. Darken illustrated keys as a whole, including
+  printed type. The [press contract](../packages/web/src/__tests__/press.contract.test.ts)
+  checks contrast and coverage of colours and inherited-ink uses.
+- Use shared keys. Native buttons and button roles require a documented exception in
+  [BUTTON_PRIMITIVES](../eslint.config.mjs); never style the `button` element selector.
 
 ## 浮层
 
@@ -1556,18 +1500,11 @@ action down by its rules and nothing broke (locked, unavailable, too fast, inval
 `showNoticeToast` (neutral info tone, same card and 6 s). The tone is the call's name; no caller
 passes a colour. Must the user act before going on? → an alert through the alert queue
 whose only key is that action (`showActionAlert`: 返回房间 when an edit went stale, 重新进入 when the
-room's replies no longer make sense, 返回首页 when the server no longer has the room, decided once
-by `presentRoomCommandFailure` for every failed room command, and by `presentRoomGone` for the
-automatic-submission pipelines that throw `RoomGoneError`; a network failure stays a toast). A
-failed room command's tone comes from the protocol fact behind it, never from its copy, in one
-place (`features/room/link/roomCommandFailureTone.ts`): a rule answer from the server (a game
-module's decision, or a platform rule code such as `seat_taken`, `not_host`) is a notice; no answer
-(network, timeout, server error, rate limit, link cancelled) or a platform fault code
-(`command_id_conflict`, actor-kind guards, pending effects) is an error; `no_state` and an
-unavailable room are the 返回首页 alert. Every platform code is classified in
-`PLATFORM_REASON_TONE` (`satisfies Record<PlatformRoomReason, …>` over the engine's
-`PLATFORM_ROOM_REASONS`), so a new platform code does not compile until it is classified. A plain `feedback: 'alert'` stays
-only where the alert is the screen's only way on. The toaster is one region (`containerAriaLabel`
+room's replies no longer make sense, 返回首页 when the room is unavailable). Use the
+[room failure classification](../packages/web/src/features/room/link/roomCommandFailureTone.ts),
+not message text: a rule refusal is a notice, a missing reply or platform fault is an error.
+A network failure stays a toast. Reserve alerts for the only way forward.
+The toaster is one region (`containerAriaLabel`
 通知, `aria-live="polite"`), a direct child of the body so an open modal dialog does not hide it from
 assistive technology; it sits under the screen header (`--size-header-band`: `--size-header` plus the notch inset) so
 the back key and room code stay visible, draws each toast as the theme's card (`AppToaster.css`,
@@ -1627,7 +1564,7 @@ threshold is a named constant beside its reason, checked in review. A threshold 
 own width is a container query, not a viewport one; no Stylelint rule checks container query
 values.
 
-### Query container sizing
+## Query container sizing
 
 The parent allocates space; a query adapts the **descendants** to that space. With `inline-size`
 containment, text does not give the container an intrinsic width. Use block flow, a stretched
@@ -1649,7 +1586,7 @@ After visual approval, compare the rendered column and heading to the available 
 excluding padding and scrollbars. Check both guide tabs and expanded content at narrow widths and
 large type. A visible text node or a page without horizontal scroll does not prove the column fits.
 
-### Room layout
+## Room layout
 
 **Current implementation, not a landscape decision.** In a split room with less than 480px of content height, the side action zone uses small
 block padding. Its shadow and pinned row share those insets, keeping the first action clear
