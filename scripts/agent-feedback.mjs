@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -7,12 +6,23 @@ import { fileURLToPath } from 'node:url';
 
 import { decision, report, restore } from './lib/agent-candidates.mjs';
 import { check, copilot, digest, eventKey, project, recap } from './lib/agent-events.mjs';
+import {
+  beginTask,
+  checkManagedTask,
+  declareOutcome,
+  hookReport,
+  installTurns,
+  recoverLegacy,
+} from './lib/agent-turns.mjs';
 
 const [action, ...args] = process.argv.slice(2);
 const arity = {
   enable: 0,
   'enable-hooks': 0,
   hook: 1,
+  begin: 0,
+  outcome: 2,
+  recover: 2,
   finish: 2,
   disable: 0,
   purge: 0,
@@ -105,33 +115,7 @@ function observe(db, { sessionId, timestamp, cwd, toolResult }) {
   return {};
 }
 
-function pending(db, from, until, limit) {
-  return db
-    .prepare(
-      `SELECT session, min(at) AS firstAt, max(at) AS lastAt,
-    sum(kind='sessionStart') AS starts, sum(kind='agentStop') AS turns,
-    sum(kind='postToolUse') AS successes, sum(kind='postToolUseFailure') AS failures
-    FROM observations WHERE task IS NULL GROUP BY session
-    HAVING lastAt >= ? AND lastAt < ? ORDER BY lastAt DESC, session LIMIT ?`,
-    )
-    .all(from, until, limit);
-}
-
-// Seal only the observed segment. Later turns in this chat belong to a new segment.
-function finish(db) {
-  const [session, outcome] = args;
-  check(['success', 'failure', 'cancel'].includes(outcome), 'Expected success, failure or cancel');
-  const rows = db
-    .prepare(
-      `SELECT rowid, at, kind, sha FROM observations
-    WHERE session = ? AND task IS NULL ORDER BY at, rowid`,
-    )
-    .all(taskId(session));
-  check(rows.length > 0, 'No pending observations');
-  const task = randomBytes(16).toString('hex');
-  const first = rows[0];
-  const at = Date.now();
-  check(at > rows.at(-1).at, 'Check observation timestamps before finishing');
+function seal(db, task, outcome, rows, first, last) {
   record(db, task, project({ kind: 'start', at: first.at, sha: first.sha }));
   const insert = db.prepare('INSERT INTO events VALUES (?, ?, ?, ?)');
   for (const row of rows) {
@@ -145,12 +129,7 @@ function finish(db) {
     });
     insert.run(task, eventKey(event), event.at, JSON.stringify(event));
   }
-  const result = record(db, task, project({ kind: outcome, at, sha: rows.at(-1).sha }));
-  db.prepare('UPDATE observations SET task = ? WHERE session = ? AND task IS NULL').run(
-    task,
-    session,
-  );
-  return { task, state: result.state };
+  record(db, task, project({ kind: outcome, at: last.at, sha: last.sha }));
 }
 
 function execute(db, event) {
@@ -164,17 +143,25 @@ function execute(db, event) {
       CREATE INDEX IF NOT EXISTS pending_session ON observations(session, at) WHERE task IS NULL;
       DELETE FROM settings; PRAGMA user_version = 1`);
     db.prepare('INSERT INTO settings VALUES (?)').run(action === 'enable-hooks' ? 2 : 1);
+    if (action === 'enable-hooks') installTurns(db);
     return { enabled: true, hooks: action === 'enable-hooks' };
   }
   const mode = db.prepare('SELECT enabled FROM settings').get()?.enabled;
   check([0, 1, 2].includes(mode), 'Invalid feedback settings');
   const enabled = mode !== 0;
+  if (['begin', 'outcome', 'recover', 'finish'].includes(action)) {
+    if (action === 'begin' && mode !== 2) return { hooks: false };
+    check(mode === 2, 'Hooks not enabled');
+    installTurns(db);
+    if (action === 'begin') return beginTask(db, git('HEAD'));
+    if (action === 'finish') return recoverLegacy(db, taskId(args[0]), args[1], seal);
+    return declareOutcome(db, taskId(args[0]), args[1], git('HEAD'), seal, action === 'recover');
+  }
   switch (action) {
     case 'hook':
-      return mode === 2 ? observe(db, event) : {};
-    case 'finish':
-      check(mode === 2, 'Hooks not enabled');
-      return finish(db);
+      if (mode !== 2) return {};
+      installTurns(db);
+      return observe(db, event);
     case 'disable':
       db.exec('UPDATE settings SET enabled = 0');
       return { enabled: false };
@@ -187,6 +174,7 @@ function execute(db, event) {
     case 'record':
     case 'copilot':
       check(enabled, 'Collection disabled');
+      checkManagedTask(db, taskId(args[0]));
       return record(db, taskId(args[0]), project(action === 'copilot' ? copilot(event) : event));
     case 'show': {
       const row = db.prepare('SELECT facts FROM tasks WHERE task = ?').get(taskId(args[0]));
@@ -204,8 +192,7 @@ function execute(db, event) {
     case 'report': {
       const window = args.map(Number);
       const { completed, ...summary } = report(db, ...window);
-      summary.pendingSessions = pending(db, ...window);
-      return { ...summary, completed: completed.length };
+      return { ...summary, ...hookReport(db, ...window), completed: completed.length };
     }
     case 'decide':
       decision(db, args[0], args[1], args[2], args.slice(3).map(Number));
@@ -229,6 +216,10 @@ function main() {
   const setup = action === 'enable' || action === 'enable-hooks';
   const hook = action === 'hook';
   if (hook && !existsSync(file)) return;
+  if (action === 'begin' && !existsSync(file)) {
+    console.log(JSON.stringify({ hooks: false }));
+    return;
+  }
   if (setup) mkdirSync(directory, { mode: 0o700, recursive: true });
   check(existsSync(directory), 'Collection not enabled in this repository');
   const dir = lstatSync(directory);

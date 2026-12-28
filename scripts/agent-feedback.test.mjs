@@ -1,6 +1,7 @@
 import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from 'vitest';
 
 import { attachCopilot } from './agent-feedback.mjs';
@@ -73,15 +74,16 @@ test('project hooks share only linked worktrees and never infer a terminal outco
   expect(snapshot.pendingSessions).toMatchObject([
     { starts: 1, successes: 1, failures: 1, turns: 1 },
   ]);
-  const { session } = snapshot.pendingSessions[0];
-  const { task } = run(['finish', session, 'success']);
+  const { session, snapshot: token } = snapshot.pendingSessions[0];
+  run(['finish', session, 'success'], undefined, 'No pending');
+  const { task } = run(['finish', token, 'success']);
   expect(run(['show', task])).toMatchObject({
     state: 'success',
     friction: { tool: 1 },
     durations: null,
     hooks: { turns: 1, successes: 1, failures: 1 },
   });
-  run(['finish', session, 'success'], undefined, 'No pending');
+  run(['finish', token, 'success'], undefined, 'No pending');
   send('agentStop', 14);
   run(['disable']);
   send('postToolUseFailure', 15);
@@ -91,6 +93,134 @@ test('project hooks share only linked worktrees and never infer a terminal outco
   expect(report().completed).toBe(1);
   run(['purge']);
   expect(report().pendingSessions).toEqual([]);
+});
+
+function hookFixture(t) {
+  const context = fixture(t);
+  const { cwd, env, git, run } = context;
+  git('commit', '--allow-empty', '-qm', 'seed');
+  env.COPILOT_AGENT_SESSION_ID = 'private-host';
+  const send = (kind, timestamp, sessionId = env.COPILOT_AGENT_SESSION_ID) =>
+    run(['hook', kind], { cwd, timestamp, sessionId, toolResult: { resultType: 'success' } });
+  const report = () => run(['report', 1, Date.now() + 1000, 10]);
+  return { ...context, send, report, file: resolve(cwd, '.git/agent-feedback/project.sqlite') };
+}
+
+test('stop summaries survive reordered and duplicated deliveries, old writers and old purge', (t) => {
+  const { file, run, send, report } = hookFixture(t);
+  run(['enable']);
+  const legacy = new DatabaseSync(file);
+  t.onTestFinished(() => legacy.close());
+  legacy.exec(
+    "UPDATE settings SET enabled=2; INSERT INTO observations VALUES ('old',5,'agentStop','legacy',NULL)",
+  );
+  expect(report().turnsAvailable).toBe(false);
+  send('agentStop', 30);
+  send('agentStop', 30);
+  send('postToolUse', 12);
+  send('postToolUseFailure', 23);
+  send('agentStop', 20);
+  send('sessionStart', 10);
+  const { snapshot } = report().pendingSessions[0];
+  send('postToolUse', 20);
+  run(['finish', snapshot, 'success'], undefined, 'No pending');
+  legacy.exec("INSERT INTO observations VALUES ('old',4,'postToolUseFailure','legacy',NULL)");
+  expect(legacy.prepare('PRAGMA user_version').get().user_version).toBe(1);
+  expect(legacy.prepare('SELECT COUNT(*) AS n FROM turn_facts').get().n).toBe(3);
+  expect(report()).toMatchObject({
+    completed: 0,
+    candidates: [],
+    turns: [
+      { at: 30, previous: 20, successes: 0, failures: 1, stops: 2 },
+      { at: 20, previous: null, starts: 1, successes: 2, failures: 0, stops: 1 },
+      { at: 5, previous: null, failures: 1 },
+    ],
+  });
+  run(['begin']);
+  legacy.exec('UPDATE settings SET enabled=0; DELETE FROM observations');
+  expect(report()).toMatchObject({ turns: [], unconfirmed: [] });
+});
+
+test('host and task must both match; tails, missed declarations and late failures cannot spill', (t) => {
+  const { file, env, run, send, report } = hookFixture(t);
+  expect(run(['begin'])).toMatchObject({ hooks: false });
+  expect(existsSync(file)).toBe(false);
+  run(['enable-hooks']);
+  send('sessionStart', 10, 'private-other');
+  run(['begin'], undefined, 'matching sessionStart');
+  send('sessionStart', 11);
+  const { task } = run(['begin']);
+  run(['record', task], state('success', 12), 'bound hook task');
+  run(['begin'], undefined, 'unresolved');
+  const [{ since }] = report().unconfirmed;
+  send('postToolUseFailure', since + 1);
+  delete env.COPILOT_AGENT_SESSION_ID;
+  run(['outcome', task, 'success'], undefined, 'no host');
+  env.COPILOT_AGENT_SESSION_ID = 'private-other';
+  run(['outcome', task, 'success'], undefined, 'wrong host');
+  env.COPILOT_AGENT_SESSION_ID = 'private-host';
+  run(['outcome', task, 'waiting']);
+  expect(report().unconfirmed).toMatchObject([{ state: 'waiting' }]);
+  run(['outcome', task, 'blocked']);
+  expect(report()).toMatchObject({
+    completed: 0,
+    candidates: [],
+    unconfirmed: [{ state: 'blocked' }],
+  });
+  run(['outcome', task, 'failure']);
+  const { ended } = run(['show', task]);
+  send('postToolUse', ended + 1);
+  send('agentStop', ended + 2);
+  send('postToolUseFailure', since + 2);
+  expect(run(['outcome', task, 'failure']).duplicate).toBe(true);
+  run(['outcome', task, 'success'], undefined, 'Conflicting');
+  const second = run(['begin']).task;
+  expect(report()).toMatchObject({
+    completed: 1,
+    candidates: [],
+    outsideSample: { late: 1 },
+    unconfirmed: [{ task: second, state: 'unknown' }],
+    turns: [{ successes: 1, failures: 2 }],
+  });
+  run(['recover', second, 'success'], undefined, 'final stop');
+  send('agentStop', Date.now());
+  run(['recover', second, 'cancel']);
+  expect(run(['show', task])).toMatchObject({
+    state: 'failure',
+    hooks: { failures: 1, successes: 0 },
+  });
+  expect(report()).toMatchObject({ completed: 1, cancelled: 1, candidates: [], unconfirmed: [] });
+  expect(readFileSync(file).toString()).not.toContain('private-');
+});
+
+test('concurrent declarations and hook retries commit one task without inventing unique calls', async (t) => {
+  const { cwd, env, run, send, report } = hookFixture(t);
+  run(['enable-hooks']);
+  send('sessionStart', 10);
+  const { task } = run(['begin']);
+  const timestamp = Date.now();
+  function invoke(args, event) {
+    return new Promise((accept, reject) => {
+      const child = execFile(process.execPath, [cli, ...args], { cwd, env }, (error, stdout) => {
+        if (error) reject(error);
+        else accept(JSON.parse(stdout));
+      });
+      child.stdin.end(JSON.stringify(event));
+    });
+  }
+  const stop = () =>
+    invoke(['hook', 'agentStop'], { cwd, timestamp, sessionId: env.COPILOT_AGENT_SESSION_ID });
+  const close = () => invoke(['outcome', task, 'success']);
+  const results = await Promise.all([stop(), close(), close(), stop()]);
+  expect(results.filter((result) => result.duplicate)).toHaveLength(1);
+  expect(report()).toMatchObject({ completed: 1, turns: [{ stops: 2 }], unconfirmed: [] });
+  const another = run(['begin']).task;
+  run(['outcome', another, 'unknown']);
+  expect(report()).toMatchObject({
+    completed: 1,
+    unconfirmed: [{ state: 'unknown' }],
+    candidates: [],
+  });
 });
 
 test('SDK subscriptions stop, deduplicate provider calls and distinguish unavailable cache counters', (t) => {

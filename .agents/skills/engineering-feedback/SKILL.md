@@ -9,6 +9,8 @@ Use [local commands and evidence limits](../../../docs/agent-feedback.md) in the
 
 ## Report only
 
+Check [current primitives and decisions](../../../docs/README.md#primitives) for existing remedies and counterevidence. Signals are not causes. Maintain affected cards and [lasting decisions](../../../docs/adr/template.md) only in authorized implementation.
+
 1. Require a user-specified period and bounded quota (default 30 tasks, maximum 100). For “复盘最近 7 天的工程记录” freeze `until = Date.now()` once and `from = until - 7 * 86400000`. Run `node scripts/agent-feedback.mjs report <from> <until> 30`. Keep the exact window, quota and fingerprints for local follow-up.
 2. Inspect relevant tasks with `show` only as needed. Check the current base, relevant fixes, tests, existing decisions and earlier resolved candidates. Distinguish expected gates, cancellations and unavailable data from real failures. Compare successes without the signal; retries, parallel jobs and recurring symptoms are not independent causes.
 3. Report coverage, truncation, ranked IDs, counts, decision status, counterevidence, uncertainty, expected benefit, cost, a falsifiable hypothesis and a cheap verification. Recommend nothing if evidence is thin, contradictory, already addressed or not actionable. A rejected/deferred/resolved item needs new evidence before reconsideration.
