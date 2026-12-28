@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [3.1.0] - 2026-12-28
+
+- 新增「解码战」「画里有话」「猜猜我是谁」三款游戏，聚会工具还可以摇骰子、抽身份
+- 狼人杀新增「猩红蜂舞」板子，房主可回看昨夜公告
+- 画画接龙和故事接龙支持从三个题目中选一个，也可以自己出题
+- 首页换上桌游柜，房间里的座位、进度和操作提示更清晰，历史对局可以翻看战报牌
+- 扭蛋机换成卡包，每包 5 张，旧抽奖券每 5 张换 1 包，不足 5 张也算 1 包
+- 狼人杀 MVP 奖励调整：6–9 人局送 1 个黄金卡包，10 人及以上送 2 个
+
 ## [3.0.0] - 2026-11-25
 
 - docs(announcements): add v3.0.0 What's New entry
