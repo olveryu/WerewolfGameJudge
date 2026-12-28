@@ -342,8 +342,6 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
       expect(chain.entries).toMatchObject([{ text: `step-1-seat-${chain.originSeat}` }]);
   });
 
-  // A full four-step game drive through the real Durable Object is long;
-  // the timeout is a harness budget for the drive, not an assertion.
   it('settles the gallery cell on alarm and advances playback', async () => {
     const stub = getStub();
     let state = await armedAnsweringRoom(stub);
@@ -365,5 +363,5 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     state = await readState(stub);
     expect(state.gallery).toMatchObject({ position: 1, revealedPosition: 1 });
     expect(await readSettleRow(stub, galleryKey)).toBeNull();
-  }, 30_000);
+  });
 });

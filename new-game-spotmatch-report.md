@@ -115,9 +115,9 @@ undercover_round_word_selections、product_game_reward_results，保留约束/�
 已按本次明确要求将模板替换成真实`e2e/specs/spotmatch.spec.ts`，专用page object复用共享helpers。
 2个独立真人contexts，无bot；320×568、375×667、390×844三种视口，真实建房/配置/点牌、
 对方top不变、首空终局、标准review/返回大厅。八目标≥44像素、无重叠/圆内边界与完整视口均由浏览器测量。
-仅登记`.github/workflows/ci.yml`一个shard，CI coverage contract检查。
+当时仅在 `.github/workflows/ci.yml` 登记一个分片，并检查 CI coverage contract。现行分片以 [CI 测试工作流](.github/workflows/ci-tests.yml) 为准。
 本地单spec最终3/3通过（56.9秒），320/390实际渲染截图已人工查看，三尺寸截图均随测试留存。
-**未获远程修改许可，不push、不dispatch单spec；不能声称远程CI通过。**
+**该次验收未获远程修改许可，未推送或调度单项用例；不能据此声称远程 CI 通过。**
 
 ### 7. 词库：明确不适用
 

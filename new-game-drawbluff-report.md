@@ -54,6 +54,8 @@
 
 ### 生成文件
 
+以下与后面的共享文件清单记录生成时的输出，不是当前文件目录。续接时按[注册入口](docs/primitives/P-REGISTER.md)核对实际模块，不按旧路径补建文件。
+
 - `docs/drawbluff-game-design.md`
 - [四人功能 E2E](e2e/specs/drawbluff.spec.ts)
 - `packages/api-worker/migrations/0102_drawbluff.sql`

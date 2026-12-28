@@ -1,6 +1,6 @@
 # 共享抽词（瞎掰王 / 谁是卧底 / 你画我猜 / 画里有话 / 解码战）
 
-五款词语游戏的选词共用一套实现：均匀随机，每个账号永不重复，读行数与词库大小无关。
+选词共用索引和账号已见记录。在符合游戏策略的候选中随机抽取，读行数与词库大小无关。
 实现在 [wordDraw.ts](../packages/api-worker/src/platform/wordSupply/wordDraw.ts) 和
 [wordDrawSets.ts](../packages/api-worker/src/platform/wordSupply/wordDrawSets.ts)，表结构在迁移
 [0067_shared_word_draw.sql](../packages/api-worker/migrations/0067_shared_word_draw.sql)，
@@ -25,7 +25,9 @@
   `setWordCategoryAudience`，同 batch 写审计 `setAudience`）。房间配置 `includesAdultWords`（「成人内容」，
   默认关）关着时只抽普通那一行，开着时抽两行的并集；成人行为空时开着与关着结果相同，不报错。
 
-- **每个账号永不重复。** 本桌任一真人见过的词不再抽出；记录按账号保存，跨房间有效。机器人没有账号，不参与。
+- **已见记录按账号跨房间保存。** 本桌任一参与真人见过的词都算旧词，机器人不参与。游戏选择[过滤策略](../packages/api-worker/src/platform/wordSupply/wordDrawSets.ts)：
+  - [瞎掰王](../packages/api-worker/src/games/fibking/wordSelection.ts)严格排除旧词；[谁是卧底](../packages/api-worker/src/games/undercover/wordSelection.ts)默认也排除，房主明确允许重复后才改为优先新词。
+  - [解码战](../packages/api-worker/src/games/decrypto/wordSelection.ts)和通过[共享题池](../packages/api-worker/src/platform/wordSupply/wordPool.ts)选词的你画我猜、画里有话优先新词，不足时可用旧词补足。允许补足不取消本局的排除条件。
 - **读行数恒定。** 一次抽词读一或两行可抽索引（按所选受众）、每位参与者一行已见记录，再按编号取出抽中的词。
 
 ## 2. 数据
@@ -50,10 +52,10 @@
 **瞎掰王、谁是卧底**（抽 1 个并记录）：
 
 1. 已有本回合快照就原样返回，重试不会抽第二次。
-2. 读可抽索引和参与者的已见记录，在 Worker 里均匀随机挑出没人见过的编号。
+2. 读可抽索引和参与者的已见记录，在 Worker 里按上述策略随机选择编号。
 3. 用游戏自己的加载函数取内容；已下架或被本房间排除的编号换一个再抽。
 4. 一个 D1 batch 写入回合快照，并给每位参与者追加已见。快照写入带一个条件：参与者的已见记录自读取后没有
-   变过。条件不成立时什么都不写，整次抽词重来。这保证同一账号同时在两个房间也不会拿到同一个词。
+   变过。条件不成立时什么都不写，整次抽词重来。这样并发房间不会把另一房间刚记录的词当作新词。
 
 回合快照沿用各游戏原有的表（`fib_round_word_selections`、`undercover_round_word_selections`），它们随房间
 级联删除，所以流水不会累积。

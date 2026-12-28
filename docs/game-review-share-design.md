@@ -4,7 +4,11 @@
 > 范围决定：只做「统一复盘 + 图片分享」，不做独立只读战报链接与长期存档（§2.2、§10）。
 > 关联：[room-shell-contract.md](room-shell-contract.md) §Host Task / §Action Ownership、[multigame-platform-design.md](multigame-platform-design.md) §20.3 / §25、[DESIGN.md](DESIGN.md)。
 
+公开记录与导出共用同一信息层级，不能提前揭晓私密信息。阿瓦隆区分组队投票与匿名任务汇总；解码战按线索顺序比较答案，不能按密码排序。比较卡只读已结算历史，队伍页使用公开头像与旗帜，不带私密关键词或猜测。
+
 ## 1. 现状
+
+以下是改造前的实现，不是新增游戏的接入模板。
 
 ### 1.1 七种终局呈现，三种导出写法
 

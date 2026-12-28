@@ -13,6 +13,10 @@ The E2E suite exercises the web client against a local Cloudflare Worker, Durabl
 
 Local runs reuse a server already listening at a readiness URL. CI always starts isolated processes.
 
+The [signed-in journey](../visual/journeys.spec.ts) checks the visible Home and Settings versions
+against the root manifest. Only the [screenshot stylesheet](../visual/app-page-screenshot.css)
+displays `v3.0.0` during capture. Release bumps do not require new baselines or change announcement state.
+
 Before Playwright starts the API, `scripts/setup-e2e-api.mjs`:
 
 1. Applies all D1 migrations to Wrangler's local SQLite database.

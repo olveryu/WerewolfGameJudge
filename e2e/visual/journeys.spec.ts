@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { version } from '../../package.json';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { FIRST_LOAD_TIMEOUT_MS } from '../helpers/budgets';
@@ -134,6 +135,8 @@ test.describe('Visual — signed-in pages', () => {
   test('home, join dialog and settings', async ({ app }) => {
     const { page } = app;
     await expectPinnedHomeHero(page);
+    await expect(page.getByTestId(TESTIDS.homeVersion)).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.homeVersion)).toHaveText(`v${version}`);
     await expectPage(page, 'home', { avatars: true });
     await openJoinRoomDialog(page);
     await expectPage(page, 'join-room-dialog', { avatars: true });
@@ -141,6 +144,8 @@ test.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.joinRoomDialog)).toBeHidden();
     await new HomePage(page).clickSettings();
     await expect(page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置');
+    await expect(page.getByTestId(TESTIDS.settingsVersion)).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.settingsVersion)).toHaveText(`v${version}`);
     await expectPage(page, 'settings', { avatars: true });
   });
 
