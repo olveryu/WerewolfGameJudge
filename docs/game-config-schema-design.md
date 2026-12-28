@@ -1,6 +1,6 @@
 # 游戏配置 Schema 驱动设计
 
-> 状态：已实施（PR #325，2026-10-27）。§1 记录改造前的现状供追溯；§4–§8 描述当前实现；决策记录见 §2。
+> 当前实现见 §4–§8，决策见 §2。§1 记录改造前的状态，§9 和 §11 记录当时的迁移及文件路径。
 > 关联：[room-shell-contract.md](room-shell-contract.md) §Configuration、[multigame-platform-design.md](multigame-platform-design.md) §21.8 / §25。
 
 ## 1. 现状
@@ -367,6 +367,8 @@ gameRuleSwitch: (rule) => `werewolf-config-field-${rule}`,                      
 | 引擎禁止 `as`                                                 | `checkConfigShape` 用类型谓词链（`isRecord` → `hasValidFields`）完成 unknown → `TConfig` 收窄，`isConfig` / `parseConfig` 复用它，架构契约测试通过                |
 
 ## 11. 文件清单（实际落地）
+
+以下为迁移时的快照。查找现行设置持久化请从[用户设置存储](../packages/web/src/features/settings/services/userSettingsStorage.ts)进入。
 
 ### 新增
 

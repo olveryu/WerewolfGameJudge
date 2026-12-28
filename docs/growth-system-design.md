@@ -1,7 +1,6 @@
 # 用户成长系统设计
 
-> 状态：已实现
-> 最后核对：2026-08-14
+> 本文说明等级、收藏与奖励的归属；开包和兑换的重试语义见[操作恢复](gacha-operation-recovery.md)。
 
 ## 1. 边界与所有权
 
@@ -155,12 +154,12 @@ Werewolf effect
 
 ## 8. D1 数据
 
-`packages/api-worker/src/db/applicationSchema.ts` 中：
+[账号数据定义](../packages/api-worker/src/features/account/dbSchema.ts)中：
 
 - `user_stats`：`xp`、`level`、`games_played`、`unlocked_items`、普通/黄金包余额、碎片、OCC
   `version`、每日奖励时间和最近结算时间，以及最近一次开包/兑换的重放记录 `last_gacha_mutation`。
 
-历史 Lv.51 封顶用户不通过版本化 migration 自动修改。无限等级代码部署完成后，由一次性生产运维操作按累计
+**历史切换方案（不是日常操作）：** Lv.51 封顶用户不通过版本化 migration 自动修改。无限等级代码部署完成后，由一次性生产运维操作按累计
 XP 回算受影响用户的等级，并根据历史 settlement ledger 与确定性奖励算法补发黄金包；操作必须使用旧值条件，
 确保重复执行不会二次补偿。
 

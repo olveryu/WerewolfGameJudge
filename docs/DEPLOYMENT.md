@@ -159,8 +159,9 @@ Never join reused codes or assume that browser clocks agree.
 
 #### Coordinated room and diagnostics cutover
 
-For [this incompatible release](room-decision-design.md#11-合并切换和恢复), pre-release rooms
-expire, including games in progress. No drain, room migration or dual protocol is required.
+This procedure applies only to the [room decision cutover](room-decision-design.md#11-合并切换和恢复),
+not to routine deployments or contract allocation. That cutover expires pre-release rooms,
+including games in progress. No drain, room migration or dual protocol is required.
 
 Before switching, verify the 48-hour R2 lifecycle rule on `drawbluff/`. A retired room cannot
 check its drawing references and will not delete PNGs directly. Monitor `retiring incompatible room`,

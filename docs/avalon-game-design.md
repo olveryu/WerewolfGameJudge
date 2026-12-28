@@ -1,9 +1,7 @@
 # 阿瓦隆（Avalon）游戏设计
 
 > 状态：设计已确认（D1–D17；D7/D8/D9–D17 为终审新增）
-> 游戏 ID（拟）：`avalon`
-> 展示名（拟）：阿瓦隆
-> 最后更新：2026-10-07
+> 游戏 ID：`avalon`，展示名：阿瓦隆
 > 关联文档：[多游戏平台架构](./multigame-platform-design.md)、[房间壳契约](./room-shell-contract.md)、[你画我猜设计](./drawguess-game-design.md)（章节结构参考）
 
 定位：与狼人杀同级的大卡片游戏（非小游戏），WerewolfGameJudge 新增游戏。
@@ -499,26 +497,17 @@ Codec 必须用 `z.strictObject` 精确验证，不变量示例：`roles` 覆盖
 
 ## §10 架构接入
 
-### §10.1 十二处注册点（垂直切片，缺一不可；对照 `.agents/skills/new-game/SKILL.md` Phase 2）
+### §10.1 阿瓦隆接入边界
 
-1. `packages/game-engine/src/platform/protocol/gameTypes.ts` — `GAME_TYPES` += `'avalon'`（及 `AVALON_GAME_TYPE` 常量）。
-2. `packages/game-engine/src/games/catalog.ts` — `GAME_ENGINE_CATALOG` += avalon engine（`defineGameEngineCatalog` 穷尽式，漏键编译失败）；新目录 `packages/game-engine/src/games/avalon/`：`engine.ts`（`GameEngineDefinition`：`createInitialState/decide/evolve/normalize/getLifecycle`）、`public.ts`（`AVALON_STATE_CODEC`、command/event/effect 类型、view model）、`state/{types,codec,normalize}`、`domain/{decision,rules,visibility,evolve,seating}`、`commands/types`。
-3. `packages/game-engine/package.json` — `exports` += `./games/avalon/public`。
-4. `packages/game-engine/src/platform/__tests__/architecture.contract.test.ts` — `EXPECTED_PACKAGE_EXPORTS` += 新导出。
-5. `packages/api-worker/src/games/catalog.ts` — `WORKER_GAME_CATALOG` += `registerWorkerGameModule(avalonWorkerModule)`。
-6. `packages/api-worker/src/index.ts` — workflow export（如有；avalon 无 workflow → 不适用）。
-7. `packages/api-worker/src/games/__tests__/catalog.test.ts` — httpRoutes 期望列表 += avalon。
-8. `packages/api-worker/src/games/avalon/module.ts` — `defineWorkerGameModule({…})`：engine、stateCodec、createConfigSchema、publicCommandSchema、internalCommandSchema、effectSchema、httpRoutes（无额外 HTTP 需求可为空）、`parsePublicUserStats`/`getPublicUserStats`、effect handler（growth settlement；D4 无计时 → 不需要定时类 effect）；另需 `getEffectBusinessKey` / `getEffectFailureCommand` / `canReplayFailedEffect`（`getEffectBusinessKey` 与 growth settlement 幂等直接相关）。
-9. `src/games/catalog.ts` — `CLIENT_GAME_PLUGIN_CATALOG` += avalon plugin。
-10. `src/test-utils/clientGameCatalog.tsx` — 测试用 catalog += avalon。
-11. `src/__tests__/architecture.contract.test.ts` — 白名单多处（workflow 导出、permissive zod 等）按现有游戏条目补 avalon。
-12. `src/games/avalon/module.ts` — `createAvalonUiModule`：home（含 `tier: 'main'`）、navigation（config/guide）、roomScreen、roomAccount、productUi、accountStatsSection；`src/games/avalon/navigation/` — game-owned config flow（人数 stepper + 板子只读展示 + 玩法说明）。
+- [引擎](../packages/game-engine/src/games/avalon/engine.ts)决定生命周期与规则，跨包使用[公共入口](../packages/game-engine/src/games/avalon/public.ts)。
+- [Worker 模块](../packages/api-worker/src/games/avalon/module.ts)接入命令、状态与结算；保留奖励幂等边界，不为无计时的玩法增加定时效果。
+- [Web 模块](../packages/web/src/games/avalon/module.ts)用共享配置表单和专属板子预览，接入指南、房间、首夜播报与复盘。
 
-另：D1 迁移包括游戏注册和自有表。现行注册规则见 [Worker 游戏目录](../packages/api-worker/AGENTS.md#catalog-data)。`pnpm-lock.yaml` 只在增加依赖时同步，avalon 预计不加新依赖 → 不适用。
+通用接入步骤见[平台注册清单](multigame-platform-design.md#25-新增游戏接入清单)，注册迁移见 [Worker 游戏目录](../packages/api-worker/AGENTS.md#catalog-data)。
 
 迁移史：原计划沿用 0049/0056/0059 的 `game_type CHECK` 扩展方式。该注册方式自 2026-11-26 起由 [0095](../packages/api-worker/migrations/0095_game_catalog_lookup.sql) 取代。
 
-**不允许修改**（§10.1 禁止清单）：`GameRoom.ts`、`actionPipeline.ts`、`RoomShell.tsx`、Shared room controllers、`HomeScreen.tsx`、`AppNavigator.tsx`、`GameHostRoutes.tsx`、已有游戏 module。如需动其中之一，必须先证明缺失的是多游戏共用能力，且不得加按游戏名判断的条件分支。
+**禁止清单**：不为阿瓦隆修改共享裁决、房间壳、控制器、首页、路由或已有游戏模块。扩展共享能力须先证明跨游戏需要，禁止按游戏名分支。
 
 ### §10.2 Contract test 硬门槛（CI 必需）
 
@@ -613,6 +602,8 @@ Codec 必须用 `z.strictObject` 精确验证，不变量示例：`roles` 覆盖
 3. 10 人完整局·坏人翻盘：六特殊全上；R1 失败 + R2/R3/R4 成功；湖仙查验 3 次；3 成功后刺客指认梅林 → 坏人胜（`assassinationHit`），全员身份揭晓。
 
 ## §13 实施顺序
+
+以下是原接入阶段的计划，不作为后续开发或发布的操作清单。
 
 ### Phase 1：领域契约
 

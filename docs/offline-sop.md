@@ -59,20 +59,26 @@ Night 1 flow is entirely guided by automatic voice playback from the App:
 
 The App automatically plays each role's action voice sequentially. After each voice segment finishes, it waits for the corresponding player's action.
 
-### Exception Handling (Built-in Safeguards)
+### Recover on the host device
 
-- **Missing audio file**: Skips that voice segment, continues to next step
-- **Playback failure/interruption**: Auto-skips, won't freeze the flow
-- **Playback timeout (15 seconds)**: Automatically gives up waiting, continues flow
+Keep the table paused and follow the prompt on the host's screen:
 
-> ✅ Audio issues will not freeze the game.
+- **重新播放** — a clip failed to load, stalled or was interrupted. Restore sound and connectivity,
+  then replay the entire pending batch, even if part of it already played.
+- **重新确认** — playback finished but confirmation failed. Retry confirmation without replaying.
+- **继续游戏** — after rejoining, use this prompt to resume the pending narration.
+
+The [loading timeout](room-shell-contract.md#narration-and-resume) is not a limit on speech
+length. A missing clip or timeout does not acknowledge the batch or advance the game. Actions
+held for narration stay blocked until the batch is confirmed.
 
 ### Situations That May Still Block
 
 - **Player doesn't act**: A player never taps to select their target
 - **Device locks/backgrounds**: Player's phone locks, preventing action submission
 
-These require offline communication or using "Restart" to resolve.
+Ask the player to return to the room or complete the action. Restart only if the table cannot
+recover or the round must be voided.
 
 ---
 
@@ -132,7 +138,9 @@ These require offline communication or using "Restart" to resolve.
 
 1. Is the phone on silent / volume turned down?
 2. Does the App have audio permissions?
-3. If still no sound, the flow won't freeze (has fallback). Host can verbally announce the current acting role.
+3. Check the host screen. Muted output alone does not mean playback failed. If prompted,
+   [recover on the host device](#recover-on-the-host-device). A verbal announcement cannot
+   confirm playback for the app.
 
 ### Q2: Someone won't tap their action — what to do?
 

@@ -1,9 +1,8 @@
 # Card Pack System Design
 
-> Status: **Implemented**. Card packs (送卡包, plan approved by the user 2026-12-05) replace the
-> ticket gacha and its capsule machine (first shipped 2026-04-19). This file describes the system
-> as it is; the ticket era survives only in historical migrations and the frozen ledger columns
-> named in §3.
+> Card packs (送卡包) replace the ticket gacha and its capsule machine. For interrupted opens,
+> exchanges and retries see [operation recovery](gacha-operation-recovery.md). Historical
+> migrations and frozen ledger columns in §3 preserve the ticket-era data.
 
 ---
 

@@ -49,6 +49,8 @@ Web 类型检查，并在独立本地测试房间走通分队、双方出题、�
 
 ### 生成文件
 
+以下与后面的共享文件清单记录生成时的输出，不是当前文件目录。续接时按[注册入口](docs/primitives/P-REGISTER.md)核对实际模块，不按旧路径补建文件。
+
 - `docs/decrypto-game-design.md`
 - `e2e/specs/decrypto.spec.ts.tmpl`
 - `packages/api-worker/migrations/0091_decrypto.sql`
