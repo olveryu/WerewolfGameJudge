@@ -19,6 +19,8 @@ import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 
 afterEach(deleteCurrentRoomAlarms);
 
+// Drives a complete 400-paragraph game through the real Durable Object, a far longer
+// drive than other tests, so it keeps a budget above the shared workerd harness budget.
 it('persists 400 maximum-length paragraphs and replays the final receipt without duplicating entries', async () => {
   const stub = env.GAME_ROOM.get(env.GAME_ROOM.newUniqueId());
   const identity = { roomId: stub.id.toString(), roomCode: '9876', creationId: 'capacity-round' };
