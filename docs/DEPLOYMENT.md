@@ -278,7 +278,7 @@ pnpm exec wrangler secret list --config wrangler.toml
 | `publish-frontend-assets` | `id-token`                | npm trusted publishing (OIDC)                             |
 | `deploy-frontend`         | `deployments`, `id-token` | Pages deployment record and post-deployment npm promotion |
 | `deploy-miniapp`          | `deployments`             | WeChat development upload receipts                        |
-| `github-release`          | `contents`                | Source tag and GitHub Release; Actions and PRs read only  |
+| `github-release`          | `contents`                | Source tag and GitHub Release only                        |
 | `deploy-e2e-report`       | `pages`, `id-token`       | `actions/deploy-pages`                                    |
 | `failure-digest`          | `pull-requests`, `issues` | PR failure-digest comment and the flake-ledger issue      |
 
@@ -579,7 +579,7 @@ Frontend release is split into two jobs so the slow part overlaps with the test 
 
 1. Builds `game-engine` for the Pages Functions bundle.
 2. Downloads `frontend-release-dist` instead of rebuilding, so the HTML matches the published assets.
-3. Verifies every file under `dist/assets` byte-for-byte against the CDN.
+3. Verifies every file under `dist/assets` byte-for-byte against the CDN. Each GET has up to three attempts with exponential backoff and jitter for timeouts, interrupted connections and HTTP 502/503/504. Other HTTP errors and digest mismatches fail immediately.
 4. Rechecks the main head immediately before deploying `dist/` to the `werewolfgamejudge` Cloudflare Pages project.
 5. Rechecks the current main head, then promotes that exact version to npm `latest`. Failure here does not roll back Pages. Check trusted-publisher permissions and rerun the job only for the current main head.
 
@@ -625,9 +625,9 @@ The same file sets `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Po
 2. Review `git log --oneline <previous-tag>..HEAD`. Increment one component, zeroing lower components. Show the exact Chinese announcement for `vX.Y.Z` and wait for approval **before editing**, including when an entry already exists. Copy approval does not authorize publication.
 3. On `release/vX.Y.Z`, change only the root version, the corresponding [announcement](../packages/web/src/config/announcements.ts) if needed, and prepend `## [X.Y.Z] - YYYY-MM-DD` with reviewed bullet notes to [the changelog](../CHANGELOG.md). Preserve history. Keep hooks enabled, inspect the diff and follow [scoped checks](../AGENTS.md#verify-and-report). When authorized push only the branch and open a PR to `main`. Include previous tag, confirmed copy, candidate scope, target, head and checks.
 4. Keep the PR up to date with main. Both [PR](../.github/workflows/ci-pr.yml) and [main](../.github/workflows/ci.yml) require the same static and test workflows, including unit, generator integration, functional and visual shards. Obtain separate merge authorization after green PR CI. Merge without changing the reviewed tree. Never tag locally.
-5. Only after `ci-gate` succeeds on that main push, `github-release` verifies the version transition, merged PR, reviewed tree and PR gate, creates the tag at the event SHA and explicitly publishes the reviewed changelog notes. Verify both remote objects independently. Deployment and manual WeChat publication are separate.
+5. Only after `ci-gate` succeeds on that main push, `github-release` rechecks the version transition and release scope against the push base, creates the tag at the event SHA and publishes the reviewed changelog notes. The branch name is a convention; publication does not query PR metadata or repeat PR CI checks. Verify both remote objects independently. Deployment and manual WeChat publication are separate.
 
-**Recovery:** Before merge, correct the candidate and repeat checks. After merge, inspect the original run, PR head, merge SHA, tag and Release. With retry approval rerun failed jobs of that same main push only. Create a missing tag only if neither object exists; a matching tag can resume missing notes. Matching objects are left alone. Stop on another SHA, missing evidence, conflicting notes or a Release without a tag. Never rebump, move or delete a tag. Reverting code does not revoke an issued tag or deployment.
+**Recovery:** Before merge, correct the candidate and repeat checks. After merge, inspect the original main push, its gate, event SHA, tag and Release. With retry approval rerun failed jobs of that same main push only. A rerun uses the original revision, not later script fixes. The job creates a missing tag only if neither object exists; a matching tag can resume missing notes. Matching objects are left alone. Stop on another SHA, missing evidence, conflicting notes or a Release without a tag. Never rebump, move or delete a tag. Reverting code does not revoke an issued tag or deployment.
 
 ## Local Verification
 

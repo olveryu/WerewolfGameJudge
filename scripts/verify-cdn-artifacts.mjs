@@ -3,16 +3,20 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const CONCURRENCY = 8;
-/** A timed-out GET is retried once; every other failure is final. */
-const MAX_ATTEMPTS = 2;
-/**
- * Timeouts below our own deadline surface as `TypeError: fetch failed` with this
- * undici cause code: no connection within undici's 10s connectTimeout.
- */
-const CONNECT_TIMEOUT_CODE = 'UND_ERR_CONNECT_TIMEOUT';
+const MAX_ATTEMPTS = 3;
+const TRANSIENT_STATUS = new Set([502, 503, 504]);
+const TRANSIENT_CODES = new Set([
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+  'UND_ERR_SOCKET',
+  'ECONNRESET',
+  'ETIMEDOUT',
+]);
 
 async function listFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -25,49 +29,35 @@ async function listFiles(directory) {
   return nested.flat();
 }
 
-/**
- * Names which deadline fired: our per-attempt `TimeoutError` (with its limit), or
- * undici's own connect timeout, which fires before ours and has its own limit.
- */
-function timeoutReason(error, attemptTimeoutMs) {
-  if (error.name === 'TimeoutError') return `TimeoutError, limit ${attemptTimeoutMs}ms`;
-  if (error instanceof TypeError && error.cause?.code === CONNECT_TIMEOUT_CODE)
-    return `${CONNECT_TIMEOUT_CODE}, undici connect timeout`;
-  return null;
-}
-
-/**
- * GET one asset with a fresh deadline per attempt. AbortSignal.timeout also covers
- * the body read and rejects with a `TimeoutError` DOMException. Only timeouts are
- * retried: a GET is idempotent and a stalled transfer can recover. An HTTP error
- * (missing or unsynced release) and any other network error fail at once. The
- * timed-out attempt already waited out its limit, so the retry needs no backoff.
- */
+/** Retry the entire GET, including interrupted body reads, with a fresh deadline. */
 async function fetchAsset({ url, key, request, attemptTimeoutMs, log }) {
   for (let attempt = 1; ; attempt++) {
     const started = performance.now();
     let response;
-    let body;
+    let reason;
+    let cause;
     try {
       response = await request(url, { signal: AbortSignal.timeout(attemptTimeoutMs) });
-      if (response.ok) body = Buffer.from(await response.arrayBuffer());
+      if (response.ok) return { body: Buffer.from(await response.arrayBuffer()), attempt };
     } catch (error) {
-      const reason = timeoutReason(error, attemptTimeoutMs);
-      if (reason === null)
-        throw new Error(`${key}: request failed (${error.message})`, { cause: error });
-      const elapsedMs = Math.round(performance.now() - started);
-      if (attempt === MAX_ATTEMPTS)
-        throw new Error(
-          `${key}: timed out on all ${MAX_ATTEMPTS} attempts (last: ${reason}, after ${elapsedMs}ms)`,
-          { cause: error },
-        );
-      log(
-        `::warning title=CDN verification retry::${key}: attempt ${attempt}/${MAX_ATTEMPTS} timed out (${reason}) after ${elapsedMs}ms; retrying`,
-      );
-      continue;
+      cause = error;
+      if (error.name === 'TimeoutError') reason = `TimeoutError, limit ${attemptTimeoutMs}ms`;
+      else if (error instanceof TypeError && TRANSIENT_CODES.has(error.cause?.code))
+        reason = error.cause.code;
+      else throw new Error(`${key}: request failed (${error.message})`, { cause: error });
     }
-    if (!response.ok) throw new Error(`${key}: HTTP ${response.status}`);
-    return { body, attempt };
+    if (!cause) {
+      await response.body?.cancel();
+      reason = `HTTP ${response.status}`;
+      if (!TRANSIENT_STATUS.has(response.status)) throw new Error(`${key}: ${reason}`);
+    }
+    const elapsedMs = Math.round(performance.now() - started);
+    const failure = `${key}: attempt ${attempt}/${MAX_ATTEMPTS} failed (${reason}) after ${elapsedMs}ms`;
+    if (attempt === MAX_ATTEMPTS) throw new Error(failure, { cause });
+    const backoffMs = 250 * 2 ** (attempt - 1);
+    const waitMs = backoffMs + Math.floor(Math.random() * backoffMs);
+    log(`::warning title=CDN verification retry::${failure}; retrying in ${waitMs}ms`);
+    await delay(waitMs);
   }
 }
 
@@ -120,6 +110,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const { count, retries } = await verifyCdnArtifacts({ directory: 'dist', cdnBase });
   const seconds = ((performance.now() - started) / 1000).toFixed(1);
   console.log(
-    `Verified ${count} CDN artifacts against the local release payload in ${seconds}s (${retries} timed-out requests retried)`,
+    `Verified ${count} CDN artifacts against the local release payload in ${seconds}s (${retries} retries)`,
   );
 }
