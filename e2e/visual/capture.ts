@@ -3,7 +3,6 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page } from '@playwright/test';
 
-import { version } from '../../package.json';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect, test as baseAppTest } from '../fixtures/app.fixture';
 import { extractRoomCode, pinHomeHero } from '../helpers/home';
@@ -46,26 +45,6 @@ const pinnedHomeHero = {
 };
 
 export const test = baseAppTest.extend(failOnPageError).extend(pinnedHomeHero);
-
-type VersionLabel = 'home' | 'settings';
-
-/** Verify the build independently of APP_VERSION, then pin only the digits in the reviewed images. */
-async function pinVersionLabel(page: Page, label: VersionLabel) {
-  const target = page.getByTestId(label === 'home' ? TESTIDS.homeVersion : TESTIDS.settingsVersion);
-  const expected = `v${version}`;
-  const original = await target.innerText();
-  expect(label === 'home' ? original.split(' · ')[0] : original).toBe(expected);
-  const setText = (text: string) =>
-    target.evaluate((element, value) => {
-      const node = element.firstChild;
-      if (!(node instanceof Text) || element.childNodes.length !== 1) {
-        throw new Error('Expected a single version label text node');
-      }
-      node.data = value;
-    }, text);
-  await setText(original.replace(expected, 'v3.0.0'));
-  return () => setText(original);
-}
 
 /** Opens every closed fold (`Disclosure`) inside `scope`, one summary press each. */
 export async function openEveryFold(scope: Locator): Promise<void> {
@@ -191,7 +170,6 @@ export async function expectPage(
     scrollDriven = false,
     frozen = false,
     randomText = 'mask',
-    versionLabel,
     extent = 'page',
     mask = [],
   }: {
@@ -199,7 +177,6 @@ export async function expectPage(
     scrollDriven?: boolean;
     frozen?: boolean;
     randomText?: 'mask' | 'hide';
-    versionLabel?: VersionLabel;
     /** 'viewport' for a modal sheet: the page behind it is inert, its length says nothing. */
     extent?: 'page' | 'viewport';
     mask?: readonly Locator[];
@@ -214,19 +191,14 @@ export async function expectPage(
   const hasHeader = await page.getByTestId(TESTIDS.roomHeader).isVisible();
   if (hasHeader) await expectRoomTitleFits(page);
   const hideRandomText = !isRoomScene(page) && (hasHeader || randomText === 'hide');
-  const restore = versionLabel && (await pinVersionLabel(page, versionLabel));
-  try {
-    await expect(page).toHaveScreenshot(`${name}.png`, {
-      fullPage: extent === 'page',
-      mask: [...(randomText === 'mask' ? [page.getByTestId(TESTIDS.settingsEmail)] : []), ...mask],
-      stylePath: hideRandomText
-        ? [APP_PAGE_SCREENSHOT_STYLE, HIDE_RANDOM_TEXT_STYLE]
-        : APP_PAGE_SCREENSHOT_STYLE,
-      animations: scrollDriven || frozen ? 'allow' : 'disabled',
-    });
-  } finally {
-    await restore?.();
-  }
+  await expect(page).toHaveScreenshot(`${name}.png`, {
+    fullPage: extent === 'page',
+    mask: [...(randomText === 'mask' ? [page.getByTestId(TESTIDS.settingsEmail)] : []), ...mask],
+    stylePath: hideRandomText
+      ? [APP_PAGE_SCREENSHOT_STYLE, HIDE_RANDOM_TEXT_STYLE]
+      : APP_PAGE_SCREENSHOT_STYLE,
+    animations: scrollDriven || frozen ? 'allow' : 'disabled',
+  });
 }
 
 /**
@@ -351,7 +323,7 @@ export async function expectPagePressed(
   page: Page,
   name: string,
   keys: string,
-  options: { readonly avatars?: boolean; readonly versionLabel?: VersionLabel } = {},
+  options: { readonly avatars?: boolean } = {},
 ): Promise<void> {
   await holdPressed(page, keys);
   await expectPage(page, name, options);

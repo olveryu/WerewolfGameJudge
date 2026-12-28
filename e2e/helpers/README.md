@@ -13,10 +13,9 @@ The E2E suite exercises the web client against a local Cloudflare Worker, Durabl
 
 Local runs reuse a server already listening at a readiness URL. CI always starts isolated processes.
 
-For visual captures showing the Home or Settings version, pass `versionLabel: 'home'` or
-`versionLabel: 'settings'` to `expectPage` or `expectPagePressed`. The test checks the displayed
-version against the root manifest before substituting the fixed screenshot value `v3.0.0` and
-restores the label afterward. Release bumps do not require new baselines or change announcement state.
+The [signed-in journey](../visual/journeys.spec.ts) checks the visible Home and Settings versions
+against the root manifest. Only the [screenshot stylesheet](../visual/app-page-screenshot.css)
+displays `v3.0.0` during capture. Release bumps do not require new baselines or change announcement state.
 
 Before Playwright starts the API, `scripts/setup-e2e-api.mjs`:
 
