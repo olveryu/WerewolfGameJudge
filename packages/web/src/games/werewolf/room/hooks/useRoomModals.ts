@@ -35,6 +35,9 @@ interface UseRoomModalsDeps {
 }
 
 interface RoomModalsState {
+  readonly isLookupVisible: boolean;
+  readonly openLookup: () => void;
+  readonly closeLookup: () => void;
   readonly isGrantVisible: boolean;
   readonly openGrant: () => void;
   readonly closeGrant: () => void;
@@ -60,6 +63,7 @@ export function useRoomModals({
   // so a new game hides it without a reset.
   const [grantGameSequence, setGrantGameSequence] = useState<number | null>(null);
   const isGrantVisible = grantGameSequence === gameSequence;
+  const [lookupGameSequence, setLookupGameSequence] = useState<number | null>(null);
 
   const openGrant = useCallback(() => setGrantGameSequence(gameSequence), [gameSequence]);
   const closeGrant = useCallback(() => setGrantGameSequence(null), []);
@@ -97,6 +101,9 @@ export function useRoomModals({
   }, []);
 
   return {
+    isLookupVisible: lookupGameSequence === gameSequence,
+    openLookup: () => setLookupGameSequence(gameSequence),
+    closeLookup: () => setLookupGameSequence(null),
     isGrantVisible,
     openGrant,
     closeGrant,

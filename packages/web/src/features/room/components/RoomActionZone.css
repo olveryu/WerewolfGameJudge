@@ -548,6 +548,7 @@
 
 .room-zone-lookups > .room-zone-cell {
   container: lookup-cell / inline-size;
+  --cell-layout: stacked;
 }
 
 .room-zone-cell {
@@ -561,7 +562,7 @@
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: var(--space-tight);
+  gap: calc(var(--space-tight) + var(--space-micro));
   padding-block-start: var(--space-small);
   border-block-start: var(--border-width) solid var(--color-border-light);
 }
@@ -569,13 +570,6 @@
 .room-zone-lookups:only-child {
   padding-block-start: 0;
   border-block-start: none;
-}
-
-/* Four characters plus icon, gap, padding and border need about 85px at default text. */
-@container lookup-cell (inline-size < 5.3125rem) {
-  .room-zone-cell-content {
-    --cell-layout: stacked;
-  }
 }
 
 @container lookup-cell (inline-size < 3.875rem) {

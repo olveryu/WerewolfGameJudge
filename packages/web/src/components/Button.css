@@ -165,7 +165,7 @@
   .button[data-variant='danger']::after {
     content: '';
     position: absolute;
-    inset: -9% -1%;
+    inset: -5% 0;
     z-index: var(--layer-brush);
     pointer-events: none;
     background-color: inherit;
@@ -239,18 +239,23 @@
 }
 
 @media (forced-colors: none) {
-  .button:is([data-variant='secondary'], [data-variant='outline']):not(
-      [aria-pressed],
-      [data-cell]
-    ) {
+  .button:is([data-variant='secondary'], [data-variant='outline']):not([aria-pressed]) {
     --rest-frame: '';
     --rest-shadow: none;
     --press-shadow: none;
     --rest-fill: var(--color-surface);
     --press-fill: var(--press-surface-text-fill);
     --press-ink: var(--press-surface-text-ink);
-    --rest-texture: none;
+    --rest-texture: var(--surface-button-texture);
     border-color: transparent;
+  }
+
+  .button[data-variant='secondary']::after {
+    opacity: 0.78;
+  }
+
+  .button[data-variant='ghost']::after {
+    opacity: 0.52;
   }
 
   .button[data-brush] {
@@ -299,7 +304,7 @@
 }
 
 .button[data-variant='ghost'] {
-  --rest-fill: var(--color-surface);
+  --rest-fill: transparent;
   --rest-ink: var(--color-primary);
   --rest-shadow: none;
   --press-fill: var(--press-surface-primary-fill);
@@ -307,13 +312,13 @@
   --press-shadow: var(--surface-button-shadow-pressed-recessed);
 
   border-color: transparent;
-  --rest-texture: var(--surface-button-texture);
+  font-weight: var(--weight-medium);
 }
 
 .button[data-variant='outline'] {
   --rest-fill: var(--color-surface);
   --rest-ink: var(--color-primary);
-  --rest-shadow: var(--surface-button-shadow-light);
+  --rest-shadow: none;
   --press-fill: var(--press-surface-primary-fill);
   --press-ink: var(--press-surface-primary-ink);
   --press-shadow: var(--surface-button-shadow-pressed-recessed);
@@ -435,7 +440,7 @@
     font-weight: var(--weight-normal);
   }
 
-  /* The compact secondary key sits on white (ghost and outline already do): its press follows. */
+  /* Compact secondary keys use the same paper as regular keys. */
   .button[data-variant='secondary']:not(:disabled, [aria-disabled='true']) {
     --rest-fill: var(--color-surface);
     --press-fill: var(--press-surface-text-fill);
@@ -491,7 +496,8 @@
 @container style(--cell-layout: stacked) {
   .button[data-cell='dense'] {
     flex-direction: column;
-    padding: var(--space-tight) var(--space-micro);
+    gap: var(--space-tight);
+    padding: var(--space-small) var(--space-micro);
   }
 }
 
