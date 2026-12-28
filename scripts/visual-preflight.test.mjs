@@ -261,6 +261,32 @@ if [ -e "$HOME/reject" ]; then exit 1; fi
   expect(git('ls-remote', 'origin', 'main')).toContain(git('rev-parse', 'HEAD'));
 }, 30_000);
 
+test('read-only plan includes dirty inputs and explains explicit and inferred tests', (t) => {
+  const { write, cwd, env } = copyRepository(t);
+  write('../corepack', '#!/bin/sh\nexit 99\n');
+  write('scripts/new-game.test.mjs', '');
+  write('scripts/example.test.mjs', '');
+  write('.prettierrc.json', '{}');
+  const plan = (extra) =>
+    spawnSync(process.execPath, [resolve('scripts/preflight.mjs'), '--plan', extra], {
+      cwd,
+      env,
+      encoding: 'utf8',
+    });
+  const result = plan('scripts/example.test.mjs');
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    dirty: true,
+    executed: false,
+    related: [{ owner: 'root', paths: ['scripts/example.test.mjs', 'scripts/new-game.test.mjs'] }],
+    reasons: expect.arrayContaining([
+      { test: 'scripts/example.test.mjs', because: 'explicit' },
+      { test: 'scripts/new-game.test.mjs', because: '.prettierrc.json' },
+    ]),
+  });
+  expect(plan('missing').status).not.toBe(0);
+});
+
 test('scoped preflight selects one ESLint path from the whole branch and propagates failure', (t) => {
   const { git, write, cwd, env, root } = copyRepository(t);
   write('eslint.config.mjs', 'export default []');

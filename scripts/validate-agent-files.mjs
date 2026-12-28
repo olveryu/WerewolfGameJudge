@@ -5,7 +5,7 @@
  *
  * It checks, by walking the filesystem (node:fs only; no shell-out, no
  * network, no git):
- *   (a) budgets: root AGENTS.md <= 150 lines and <= 32768 bytes;
+ *   (a) root AGENTS.md budgets from agent-budget.mjs;
  *       each nested AGENTS.md <= 100 lines; each SKILL.md <= 500 lines
  *       and body < 5000 tokens (see estimateTokens); description
  *       <= 1024 characters;
@@ -39,8 +39,15 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ROOT_AGENTS_MAX_LINES = 150;
-export const ROOT_AGENTS_MAX_BYTES = 32768;
+import {
+  countLines,
+  measure,
+  ROOT_AGENTS_MAX_BYTES,
+  ROOT_AGENTS_MAX_LINES,
+  ROOT_AGENTS_MAX_TOKENS,
+} from './agent-budget.mjs';
+
+export { countLines, ROOT_AGENTS_MAX_BYTES, ROOT_AGENTS_MAX_LINES };
 export const NESTED_AGENTS_MAX_LINES = 100;
 export const SKILL_MAX_LINES = 500;
 export const SKILL_BODY_MAX_TOKENS = 5000;
@@ -67,7 +74,10 @@ const FORBIDDEN_DIR_PREFIXES = [
   '.github/instructions/',
   'agents/path-rules/',
 ];
-const FORBIDDEN_FILES = new Set(['scripts/sync-agent-config.mjs']);
+const FORBIDDEN_FILES = new Set([
+  'scripts/sync-agent-config.mjs',
+  '.github/copilot-instructions.md',
+]);
 
 // Prose check (f): agent files state rules directly. These files are
 // checked in addition to every AGENTS.md and every local skill markdown
@@ -250,13 +260,6 @@ export function estimateTokens(text) {
   return matches === null ? 0 : matches.length;
 }
 
-/** wc -l equivalent: number of newline-terminated lines. */
-export function countLines(text) {
-  if (text === '') return 0;
-  const lines = text.split('\n');
-  return text.endsWith('\n') ? lines.length - 1 : lines.length;
-}
-
 export function countBytes(text) {
   return Buffer.byteLength(text, 'utf8');
 }
@@ -366,14 +369,21 @@ function checkBudgets(root, files, failures) {
     if (base === 'AGENTS.md') {
       counts.agents += 1;
       if (rel === 'AGENTS.md') {
-        if (lines > ROOT_AGENTS_MAX_LINES) {
+        if (!lines || lines > ROOT_AGENTS_MAX_LINES) {
           failures.push({
             check: 'budget',
             file: rel,
             message: `root AGENTS.md has ${lines} lines, max ${ROOT_AGENTS_MAX_LINES}`,
           });
         }
-        const bytes = countBytes(text);
+        const { bytes, tokens } = measure(text);
+        if (tokens > ROOT_AGENTS_MAX_TOKENS) {
+          failures.push({
+            check: 'budget',
+            file: rel,
+            message: `root AGENTS.md has ${tokens} tokens, max ${ROOT_AGENTS_MAX_TOKENS}`,
+          });
+        }
         if (bytes > ROOT_AGENTS_MAX_BYTES) {
           failures.push({
             check: 'budget',

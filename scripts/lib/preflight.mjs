@@ -45,25 +45,30 @@ export function affectsGenerator(changes) {
 }
 
 /** Give each Vitest project its sources and explicit tests in one related run. */
-export function relatedSuites(changes, tests) {
+export function relatedSuites(changes, tests, reasons = []) {
   const suites = new Map();
   function add(owner, file) {
     if (!suites.has(owner)) suites.set(owner, new Set());
     suites.get(owner).add(relative(owner ? `packages/${owner}` : '.', file));
   }
 
-  const required = new Set(tests);
-  if (affectsGenerator(changes)) required.add('scripts/new-game.test.mjs');
+  const required = new Set();
+  function include(test, because) {
+    required.add(test);
+    reasons.push({ test, because });
+  }
+  for (const test of tests) include(test, 'explicit');
   for (const file of changes) {
-    if (file === 'eslint.config.mjs') required.add('scripts/lint.test.mjs');
+    if (affectsGenerator([file])) include('scripts/new-game.test.mjs', file);
+    if (file === 'eslint.config.mjs') include('scripts/lint.test.mjs', file);
     if (/^packages\/api-worker\/migrations\/|^contracts\/d1MigrationManifest\.json$/.test(file)) {
       for (const name of ['d1Catalog', 'd1MigrationRules', 'd1MigrationSetup', 'architecture'])
-        required.add(`contracts/${name}.contract.test.ts`);
+        include(`contracts/${name}.contract.test.ts`, file);
     }
     if (/^\.github\/workflows\/|^e2e\/(?:specs|visual)\/.*\.spec\.ts$/.test(file))
-      required.add('contracts/ciE2eCoverage.contract.test.ts');
+      include('contracts/ciE2eCoverage.contract.test.ts', file);
     if (/^scripts\/(?:visual-)?preflight\.mjs$|^\.husky\/pre-push$/.test(file))
-      required.add('scripts/visual-preflight.test.mjs');
+      include('scripts/visual-preflight.test.mjs', file);
     if (
       [
         '.github/workflows/ci.yml',
@@ -71,12 +76,12 @@ export function relatedSuites(changes, tests) {
         'scripts/release.mjs',
       ].includes(file)
     )
-      required.add('scripts/release.test.mjs');
+      include('scripts/release.test.mjs', file);
     if (!existsSync(file) || file.startsWith('scripts/integration/')) continue;
     const owner = file.match(/^packages\/(api-worker|game-engine|web)\//)?.[1];
     if (!owner && !/^(scripts|contracts|e2e\/helpers)\//.test(file)) continue;
     if (/\.test\.[cm]?[jt]sx?$/.test(file)) {
-      required.add(file);
+      include(file, 'changed test');
     } else if (
       /\.(?:[cm]?[jt]sx?|css|json)$/.test(file) &&
       (!owner || file.startsWith(`packages/${owner}/src/`))

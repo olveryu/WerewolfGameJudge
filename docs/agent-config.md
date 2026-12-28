@@ -22,16 +22,44 @@ For example, keep the D1 rebuild procedure in Worker instructions. A game genera
 4. Put the first action and stop conditions before expensive or irreversible steps. Include verification, failure handling and what to report. Link supporting material where it is needed. Keep vendored `modern-web-guidance` separate from local edits.
 5. Check callers, heading links, command names and examples against the current worktree. Update this map when layout or checks change.
 
+## Find an owner
+
+Follow the implementation or contract, not a copy in another game.
+
+- Feature inputs and derivation: [generator](../scripts/lib/new-game/features.mjs), [identity and bots](../.agents/skills/new-game/references/capabilities-and-report.md#identity-and-bot-matrix).
+- Unfinished integration: [report producer](../scripts/lib/new-game/report.mjs), [remaining steps](../.agents/skills/new-game/references/capabilities-and-report.md#integration-report-9-steps).
+- Room guidance and takeover: [matrix](../packages/web/src/__tests__/roomGuidanceMatrix.contract.test.ts), [controller](../packages/web/src/features/room/controllers/useBotTakeover.ts).
+- Package boundaries: [architecture contract](../contracts/architecture.contract.test.ts).
+- Test selection: [preflight](../scripts/lib/preflight.mjs), [visual impact](../scripts/lib/visualImpact.mjs).
+- Visual approval and delivery: [comparison](game-ui-mock-design.md#visual-preview-ci), [PR](game-ui-mock-design.md#pr-交付).
+- Local engineering evidence: [opt-in procedure](agent-feedback.md).
+
+## Commands
+
+Use `@game-judge/game-engine`, `@game-judge/api-worker` or `@game-judge/web` for `<package>`.
+
+- `pnpm run dev` sets up local D1. Manual: `pnpm --filter @game-judge/api-worker run db:migrate:local` then `pnpm --filter @game-judge/api-worker run db:seed:local`.
+- `pnpm run test <paths>` or `pnpm --filter <package> run test <paths>`. Optional suites: `pnpm run test:local` and `pnpm run test:integration` (real generator copies).
+- `pnpm run typecheck` or `pnpm --filter <package> run typecheck` (Worker/Web); `pnpm --filter <package> run build` (Engine/Web).
+- `pnpm exec eslint --no-warn-ignored <files>` or `pnpm run lint` for any root ESLint config change including rename/removal. `pnpm exec prettier --ignore-unknown --check <files>`, `pnpm exec tsc --noEmit`, `pnpm run knip`, `pnpm run lint:css`.
+- `pnpm run preflight --plan [tests...]` explains selection including local edits. Remove `--plan` for clean execution. Pass ordinary test paths from repository root for dynamic inputs. Vitest related follows static imports; generator inputs trigger its contract. Only static checks use local Turbo cache.
+- Workflow `uses:` changes: `gh actions-lock` then `gh actions-lock --verify`. [Single spec](../e2e/AGENTS.md#verify-one-functional-spec); [static CI](../.github/workflows/ci-static.yml) and [matrix](../.github/workflows/ci-tests.yml).
+- `pnpm new-game <gameId> <features>` via [new-game](../.agents/skills/new-game/SKILL.md).
+
 ## Budgets
 
 | File               | Limit                                                        |
 | ------------------ | ------------------------------------------------------------ |
-| Root `AGENTS.md`   | 150 lines and 32 KiB                                         |
+| Root `AGENTS.md`   | 65 lines, 1,600 o200k_base tokens and 32 KiB                 |
 | Nested `AGENTS.md` | 100 lines each                                               |
 | `SKILL.md`         | 500 lines, body below 5,000 estimated tokens                 |
 | Frontmatter        | Name up to 64 characters, description up to 1,024 characters |
 
 Allowed keys: `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`. Keep the workflow readable; do not pack paragraphs into single lines to meet a budget.
+
+Measure with `node scripts/agent-budget.mjs < AGENTS.md` and `git show origin/main:AGENTS.md | node scripts/agent-budget.mjs` (an over-budget baseline prints counts then fails). The root cap allows maintenance room over the routed text, not an arbitrary universal line count. This is local BPE (`gpt-tokenizer` 3.4.0), not actual host loading, cache use or a bill. Include any newly needed reference reads and skill metadata in paired task comparisons.
+
+Static PR CI runs the base revision's root policy on the merge candidate blob before installing project dependencies. The bootstrap with no prior policy needs manual review. Review workflow, tokenizer and policy changes separately; land any authorized increase before using it. This does not protect against rewriting the workflow itself: independent required workflows or branch protections need repository administration.
 
 ## Validator purpose
 
