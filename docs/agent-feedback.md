@@ -1,6 +1,59 @@
 # Local engineering feedback
 
-Developer tooling only. No background service, AI request, network, production binding, transcript reader or global configuration. Run in a trusted checkout with the pinned Node version. Use `node scripts/agent-feedback.mjs` (or `corepack pnpm run ae`) from that worktree. Only explicitly managed tasks are measured.
+Developer tooling only. No background service, AI request, network, production binding, transcript reader or global configuration. Run in a trusted checkout with the pinned Node version. Use `node scripts/agent-feedback.mjs` (or `corepack pnpm run ae`) from that worktree.
+
+## Copilot workspace hooks
+
+Run `node scripts/agent-feedback.mjs enable-hooks` once per clone, not per worktree. This opts all linked worktrees into local collection; each needs the [workspace hooks](../.github/hooks/engineering-feedback.json) and script on its branch. Other clones have separate settings. `enable` selects managed input only. Do not count the same work via both sources.
+
+Use the Copilot target in VS Code Agents, with the repository root as working directory. Check Workspace hooks in Customizations, start a **new** chat and request a harmless file read. In a terminal run the bounded `report` below. Verify a new `pendingSessions` entry with a start, tool success and turn stop. Missing events are not evidence of successful work. Check workspace trust, organization policy, Node availability and hook diagnostics. No hooks change permissions or request another turn.
+
+The [Copilot hook format](https://docs.github.com/en/copilot/reference/hooks-reference) supplies raw JSON to the local process. Only hashed session identity, event kind, timestamp and checkout SHA are persisted. Counts describe deliveries, not distinct calls: there is no reliable call ID for pairing or deduplication. No prompt, transcript, arguments, result text, errors or tool names are stored. Token usage and exact tool durations are unavailable via these hooks. Each delivery runs Node and Git locally.
+
+`pendingSessions` shows the latest unconfirmed segments by last event in the requested window, up to the same quota, with counts for each whole segment. A turn stop never confirms a task. After checking the outcome and waiting for tools to drain, run `node scripts/agent-feedback.mjs finish <session> success` in a terminal, substituting the local report ID and `success`, `failure` or `cancel`. This seals all outstanding observations for that session as one task. Use one independent task per segment; don't seal unrelated or partial work together. Later deliveries open a new segment. `show <task>` includes hook counts. Wall time spans first observation through confirmation, including idle time. Only confirmed tasks enter task statistics and candidate analysis.
+
+## Set up a new Mac or move history
+
+Clone the repository, select the Node version in `.nvmrc`, and run `corepack pnpm install --frozen-lockfile` at the repository root. Git carries the scripts, hooks and skill, **not** the local database or opt-in. To start fresh, skip the backup and restore steps and follow [Copilot workspace hooks](#copilot-workspace-hooks).
+
+To keep history, use the same script revision on both machines. Close Copilot sessions and stop other producers across all linked worktrees. Run each block from the repository root with `sqlite3` installed. Stop on any error. These steps apply to `project.sqlite` only.
+
+1. On the old Mac, disable collection before taking a consistent snapshot. Use a new, private backup directory outside the checkout:
+
+   ```sh
+   (
+     set -eu
+     umask 077
+     node scripts/agent-feedback.mjs disable
+     db="$(git rev-parse --path-format=absolute --git-common-dir)/agent-feedback/project.sqlite"
+     mkdir "$HOME/ae-transfer"
+     cd "$HOME/ae-transfer"
+     sqlite3 -readonly "$db" '.backup project.sqlite'
+     test "$(sqlite3 -readonly project.sqlite 'PRAGMA integrity_check')" = ok
+     shasum -a 256 project.sqlite
+   )
+   ```
+
+2. Transfer only that snapshot privately to `$HOME/ae-transfer/project.sqlite` on the new Mac. Compare `shasum -a 256 "$HOME/ae-transfer/project.sqlite"` with the original before restoring. The snapshot includes decisions and pending observations. Never put it in Git or attach it to a PR.
+3. On the new Mac, **before enabling collection**, restore into a fresh clone. `mkdir` deliberately stops if the destination already exists; do not overwrite or combine databases.
+
+   ```sh
+   (
+     set -eu
+     umask 077
+     src="$HOME/ae-transfer/project.sqlite"
+     dest="$(git rev-parse --path-format=absolute --git-common-dir)/agent-feedback"
+     test "$(sqlite3 -readonly "$src" 'PRAGMA integrity_check')" = ok
+     test "$(sqlite3 -readonly "$src" 'SELECT enabled FROM settings')" = 0
+     mkdir "$dest"
+     cp "$src" "$dest/project.sqlite"
+     chmod 600 "$dest/project.sqlite"
+     cmp "$src" "$dest/project.sqlite"
+     node scripts/agent-feedback.mjs report 1 "$(node -p 'Date.now()')" 10
+   )
+   ```
+
+4. Verify the report locally, then run `node scripts/agent-feedback.mjs enable-hooks` and repeat the new-chat check above. Leave the old clone disabled. Keep the source until verification succeeds, then remove the temporary transfer copies privately. [Disable and purge](#stop-and-remove) affect only the selected clone, not backups.
 
 ## Opt in and manage a task
 
@@ -69,4 +122,4 @@ Read-only `report` takes `[from, until)` by terminal time, latest 1–100 tasks 
 
 ## Stop and remove
 
-Unsubscribe producers. `node scripts/agent-feedback.mjs disable` blocks ingestion; reports remain available. Then `node scripts/agent-feedback.mjs purge` clears facts, events and decisions, leaving disabled schema only. Data lives under the worktree-specific Git directory in `agent-feedback/v1.sqlite` (owner-only directory and file; POSIX local disk). No shared project cache. Removing a linked worktree can remove its records. No automatic retention, remote sync or guaranteed erasure from backups. Administrative commands, access by the same OS account and compromised checkouts are outside the isolation boundary.
+Unsubscribe producers. `node scripts/agent-feedback.mjs disable` blocks ingestion across the clone; reports remain available. Then `node scripts/agent-feedback.mjs purge` clears observations, facts, events and decisions, leaving disabled schema only. Data lives under the Git common directory in `agent-feedback/project.sqlite` (owner-only directory and file; POSIX local disk). Removing a linked worktree does not remove the shared database. Previous per-worktree `v1.sqlite` stores are not imported, enabled or erased; manage those with the previous CLI. No automatic retention, remote sync or guaranteed erasure from backups. Administrative commands, access by the same OS account and compromised checkouts are outside the isolation boundary.

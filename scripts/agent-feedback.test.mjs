@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 
@@ -15,10 +15,10 @@ const b = 'b'.repeat(32);
 const state = (kind, at) => ({ kind, at, sha });
 
 function fixture(t) {
-  const { cwd, env } = copy(t);
-  function run(args, event, error) {
+  const { cwd, env, git, root } = copy(t);
+  function run(args, event, error, directory = cwd) {
     const result = spawnSync(process.execPath, [cli, ...args], {
-      cwd,
+      cwd: directory,
       env,
       encoding: 'utf8',
       input: JSON.stringify(event),
@@ -29,11 +29,69 @@ function fixture(t) {
       return;
     }
     expect(result.status, result.stderr).toBe(0);
+    if (args[0] === 'hook' && !result.stdout) return;
     return JSON.parse(result.stdout);
   }
   const record = (event, task = a) => run(['record', task], event);
-  return { cwd, env, run, record };
+  return { cwd, env, run, record, git, root };
 }
+
+test('project hooks share only linked worktrees and never infer a terminal outcome', (t) => {
+  const { cwd, root, git, run } = fixture(t);
+  git('commit', '--allow-empty', '-qm', 'seed');
+  const linked = resolve(root, 'linked');
+  git('worktree', 'add', '-q', '--detach', linked);
+  const file = resolve(cwd, '.git/agent-feedback/project.sqlite');
+  const event = {
+    sessionId: 'private-session',
+    timestamp: 10,
+    cwd: linked,
+    initialPrompt: 'private-text',
+  };
+  const hooks = JSON.parse(readFileSync('.github/hooks/engineering-feedback.json', 'utf8')).hooks;
+  function send(kind, timestamp, data) {
+    const command = hooks[kind][0].command.split(' ');
+    expect(command.slice(0, 2)).toEqual(['node', 'scripts/agent-feedback.mjs']);
+    return run(command.slice(2), { ...event, timestamp, ...data }, undefined, linked);
+  }
+  send('sessionStart', 10);
+  expect(existsSync(file)).toBe(false);
+  run(['enable']);
+  send('sessionStart', 10);
+  const report = () => run(['report', 1, Date.now() + 1000, 10]);
+  expect(report().pendingSessions).toEqual([]);
+  run(['enable-hooks']);
+  run(['hook', 'sessionStart'], event, 'outside worktree');
+  send('sessionStart', 11);
+  send('postToolUse', 12, {
+    toolResult: { resultType: 'success', textResultForLlm: 'private-result' },
+  });
+  send('postToolUseFailure', 12, { error: 'private-error' });
+  expect(send('agentStop', 13)).toEqual({});
+  const snapshot = report();
+  expect(snapshot.completed).toBe(0);
+  expect(snapshot.pendingSessions).toMatchObject([
+    { starts: 1, successes: 1, failures: 1, turns: 1 },
+  ]);
+  const { session } = snapshot.pendingSessions[0];
+  const { task } = run(['finish', session, 'success']);
+  expect(run(['show', task])).toMatchObject({
+    state: 'success',
+    friction: { tool: 1 },
+    durations: null,
+    hooks: { turns: 1, successes: 1, failures: 1 },
+  });
+  run(['finish', session, 'success'], undefined, 'No pending');
+  send('agentStop', 14);
+  run(['disable']);
+  send('postToolUseFailure', 15);
+  expect(report().pendingSessions).toMatchObject([{ turns: 1, failures: 0 }]);
+  expect(readFileSync(file).toString()).not.toContain('private-');
+  git('worktree', 'remove', linked);
+  expect(report().completed).toBe(1);
+  run(['purge']);
+  expect(report().pendingSessions).toEqual([]);
+});
 
 test('SDK subscriptions stop, deduplicate provider calls and distinguish unavailable cache counters', (t) => {
   const { cwd, run, record } = fixture(t);
@@ -113,7 +171,7 @@ test('private opt-in, concurrent SDK replay, missing telemetry, cleanup and isol
     requests: 1,
     tokens: { inputTokens: 20, cacheReadTokens: 0, cacheWriteTokens: null, outputTokens: null },
   });
-  const file = resolve(cwd, '.git/agent-feedback/v1.sqlite');
+  const file = resolve(cwd, '.git/agent-feedback/project.sqlite');
   expect(statSync(file).mode & 0o777).toBe(0o600);
   expect(readFileSync(file).toString()).not.toContain('private-');
   fixture(t).run(['show', a], undefined, 'not enabled');

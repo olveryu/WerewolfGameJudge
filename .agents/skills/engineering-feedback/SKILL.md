@@ -5,7 +5,7 @@ description: 'Manual local engineering feedback only: 复盘最近 7 天的工�
 
 # Engineering feedback
 
-Use [local commands and evidence limits](../../../docs/agent-feedback.md) in the opted-in source worktree. Never enable collection, inspect session logs, upload evidence or call another model for this workflow. Stop on missing data, unknown intent, stale evidence or command errors. Keep task IDs and raw facts private.
+Use [local commands and evidence limits](../../../docs/agent-feedback.md) in the opted-in clone. Linked worktrees share one store. Never enable collection, finish pending sessions, inspect session logs, upload evidence or call another model for this workflow. Report pending hook observations separately; never infer outcomes or rank them as completed tasks. Stop on missing data, unknown intent, stale evidence or command errors. Keep session IDs, task IDs and raw facts private.
 
 ## Report only
 
