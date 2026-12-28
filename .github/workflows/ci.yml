@@ -42,8 +42,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: read
-      pull-requests: read
     concurrency:
       group: source-release-${{ needs.static-checks.outputs.release-tag }}
       queue: max
@@ -56,7 +54,7 @@ jobs:
         with:
           node-version-file: '.nvmrc'
           package-manager-cache: false
-      - name: Publish the checked merge, never a moving branch
+      - name: Publish the checked main push, never a moving branch
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.before }}
@@ -243,7 +241,7 @@ jobs:
           path: dist/
 
       # timeout-minutes is the one wall-clock budget for this check; the script
-      # gives each request its own deadline and retries a timed-out one once.
+      # gives each GET its own deadline and retries transient failures at most twice.
       - name: Verify release CDN payload
         if: steps.main-head.outputs.current == 'true'
         timeout-minutes: 3

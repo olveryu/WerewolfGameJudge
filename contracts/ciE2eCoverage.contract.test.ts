@@ -475,10 +475,9 @@ describe('CI production deployment gates', () => {
   );
 
   it('only publishes the validated tag behind the main gate', () => {
-    expect(main.jobs['github-release']).toMatchObject({
-      needs: ['ci-gate', 'static-checks'],
-      permissions: { contents: 'write', actions: 'read', 'pull-requests': 'read' },
-    });
+    const release = requireJob(main.jobs, 'github-release', 'ci.yml');
+    expect(release.needs).toEqual(['ci-gate', 'static-checks']);
+    expect(release.permissions).toEqual({ contents: 'write' });
     expect(rawCiJob('github-release').steps).toContainEqual(
       expect.objectContaining({
         run: 'node scripts/release.mjs publish',
