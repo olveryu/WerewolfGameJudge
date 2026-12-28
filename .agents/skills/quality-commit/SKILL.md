@@ -33,4 +33,4 @@ Follow [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-c
 - **Push:** confirm branch, remote and commits. Stop on failed or incomplete [required local checks](../../../AGENTS.md#verify-and-report). Keep `.husky/pre-push` enabled and verify the remote SHA and CI link. Releases retain the full local suite.
 - **Report:** give scope, checks and results, fixes, commit hash if created, push status and blockers. Say explicitly which steps were not requested or not completed when relevant.
 
-If remote CI follow-up was also requested, continue with [CI recovery](../ci-recovery/SKILL.md) on the verified head. A push alone does not authorize repairs.
+For [PR delivery](../../../docs/game-ui-mock-design.md#pr-交付) or requested CI follow-up, track the verified head and use [CI recovery](../ci-recovery/SKILL.md) for failures. A push alone does not authorize repairs.

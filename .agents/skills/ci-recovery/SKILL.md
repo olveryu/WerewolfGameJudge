@@ -58,9 +58,10 @@ Visual approval is independent of task assignment. Follow the
 Distinguish build, render, incomplete candidate and comparison failures. A failed render
 needs shard evidence, not a baseline update. For authorized comparisons, inspect expected,
 actual and diff against [design intent](../ui-design/SKILL.md#verify-the-result).
-Separate regressions from intended differences. Present evidence and wait for explicit
-baseline approval. Follow [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci)
-for evidence reuse, authorized previews and candidate import before advancing HEAD.
+Follow [Visual Preview CI](../../../docs/game-ui-mock-design.md#visual-preview-ci) for same-head
+manual candidates and exact imports. Accept verified in-scope differences without asking twice.
+Escalate uncertain or out-of-scope changes; use [defect diagnosis](../debug-issue/SKILL.md)
+for regressions. A red comparison alone never justifies replacing baselines.
 
 After implementation, verify each original counterexample and affected consumers, then
 check the integrated change. A worker report or local pass is not a remote CI result.

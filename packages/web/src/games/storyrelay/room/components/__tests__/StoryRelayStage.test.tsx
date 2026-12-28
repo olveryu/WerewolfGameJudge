@@ -1,6 +1,6 @@
 /**
  * The Story Relay stage renders the viewer's task only: the passage number, the readiness roster
- * and the countdown live in the room information bar, and bot takeover lives in its roster sheet.
+ * and the countdown live in the room information bar, and bot takeover lives in the room menu.
  * The previous passage opens by default and collapses to its last lines; the editor fills the
  * rest with its count inside; the dock is the full-width ready button.
  */

@@ -15,18 +15,9 @@ corepack pnpm new-game <gameId> --feature <key=value> ... [--production]
 
 Only `--feature` and `--word-category` repeat. Use decimal non-negative safe integers for rewards. Missing, empty, duplicate singleton or unknown options fail before generation.
 
-Declare all eight features exactly once; there are no implicit defaults:
-
-| Feature           | Allowed values                          | Derived behavior                                                                                               |
-| ----------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `identity`        | `none`, `private`                       | `private` enables identity viewing and reveal animation, plus bulk bot identity handling when bots are on.     |
-| `night`           | `none`, `narrated`                      | `narrated` enables shared night steps, client interaction, narration, formal scenarios and catalogue coverage. |
-| `guidedNarration` | `none`, `narrated`                      | `narrated` enables audio orchestration without implying a night phase.                                         |
-| `stageDeadline`   | `none`, `enabled`                       | `enabled` adds the deadline protocol; identity-viewing games arm it when play begins.                          |
-| `wordSupply`      | `none`, `in-game`, `background`, `both` | Any non-`none` mode enables `wordLibrary`; the report requires the matching manual workflow wiring.            |
-| `bots`            | `enabled`, `none`                       | `enabled` wires bot seats and host takeover; `none` seats humans only.                                         |
-| `stats`           | `enabled`, `none`                       | `enabled` wires completed-games statistics and the profile panel; requires `rewards=flat`.                     |
-| `rewards`         | `flat`, `none`                          | `flat` wires completion settlement with flat rewards; `none` registers `{ policy: 'none' }`.                   |
+Declare all eight [features](capabilities-and-report.md#feature-profile-and-derived-capabilities)
+exactly once; there are no implicit CLI defaults. Check the approved profile against
+the [identity and bot matrix](capabilities-and-report.md#identity-and-bot-matrix).
 
 Example profile:
 
@@ -46,12 +37,7 @@ corepack pnpm new-game <gameId> \
 ```
 
 Missing, repeated, unknown or invalid feature declarations fail before any
-generated file is written, as does `stats=enabled` with `rewards=none`. The
-base skeleton always wires `hostConfig`. Normal games declare
-`bots=enabled`, `stats=enabled` and `rewards=flat`; `none` needs an approved
-reason in the design document. Identity games with bots automatically include
-host bulk bot identity handling so every seat, including bots, satisfies the
-identity-viewing gate.
+generated file is written, as does `stats=enabled` with `rewards=none`.
 
 The game picker lists a game as a box on its tier's shelf, from the home
 contribution's `boxArt` and `tier`. `gameArtwork('<gameId>')` provides the box

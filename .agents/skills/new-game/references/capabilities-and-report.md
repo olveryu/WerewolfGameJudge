@@ -15,7 +15,7 @@ corepack pnpm new-game <gameId> \
 
 | Feature           | Allowed values                          | Derived capabilities and required behavior                                                                                        |
 | ----------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `identity`        | `none`, `private`                       | `private` derives `identityViewing` and `revealAnimation`, plus `botBulkViewing` with `bots=enabled`; every seat must view.       |
+| `identity`        | `none`, `private`                       | See the [identity and bot matrix](#identity-and-bot-matrix) for viewing, reveal and bulk handling.                                |
 | `night`           | `none`, `narrated`                      | `narrated` derives night steps, shared interaction, narration and catalogue acceptance; no separate step opt-in.                  |
 | `guidedNarration` | `none`, `narrated`                      | `narrated` derives `audioOrchestration` but does not invent a night phase.                                                        |
 | `stageDeadline`   | `none`, `enabled`                       | `enabled` derives deadline wiring and protocol tests. Identity viewing delays arming until play begins.                           |
@@ -28,14 +28,12 @@ Unknown, missing, duplicate and invalid declarations fail during preflight,
 before files are written. There is no CLI for choosing derived capabilities.
 `hostConfig` is always wired by the base skeleton. Nearly every game declares
 `bots=enabled`, `stats=enabled` and `rewards=flat`; declare `none` only for an
-approved design reason recorded in the design document. Identity games with
-bots automatically add bulk bot identity handling rather than relying on a
-separately remembered option. `--xp` and `--daily-target` require
+approved design reason recorded in the design document. `--xp` and `--daily-target` require
 `rewards=flat`.
 
 The generator's behavior-test contract is part of this mapping: base games
-require host-only confirmed restart and bot setup tests; identity requires
-all-bot viewing-gate, host bulk-view, and identity viewing-protocol tests;
+require host-only confirmed restart and the applicable setup or rejection tests;
+identity requires the viewing protocol for the selected participants;
 narration requires engine queue, host-ack and client privacy/recovery tests;
 deadlines require host/actor/expiry boundary tests. `FEATURE_TEST_REQUIREMENTS` names these files and cases;
 generation fails if a required file or case disappears, and the generator
@@ -66,7 +64,7 @@ reintroduce a concatenated configuration subtitle or game introduction.
 
 The capabilities contract checks each generated declaration against its
 wiring. Change a capability only with its corresponding wiring and contract
-expectation. Statistics are always generated and are not a capability.
+expectation. Statistics follow the `stats` feature, not an engine capability.
 With `audioOrchestration`, the generator creates the clip registry, AudioService
 player, module injection and hook; it never binds `audio: null`. Approved cue
 text and generated MP3s remain game-specific work, with explicit missing-cue
@@ -75,6 +73,26 @@ It also wires the shared orchestration hook, rejoin resume dialog, and host
 music/volume controls. Games must extend the narrated-phase/music predicate to
 cover their real steps, including waits for player confirmation. Rejoin replay
 must preserve all required cues; it must not acknowledge a partly replayed batch.
+
+## Identity and bot matrix
+
+Review all four profiles against `deriveCapabilities` and `FEATURE_TEST_REQUIREMENTS`
+in [features.mjs](../../../../scripts/lib/new-game/features.mjs), the generated
+commands, Worker schemas, room tests and report. The normal design is `bots=enabled`;
+even that choice must be explicit. `identity=private` always enables human viewing
+and reveal animation; `botBulkViewing` requires both capabilities.
+
+| `identity` | `bots`    | Expected behavior                                                                                             |
+| ---------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `none`     | `enabled` | Fill and take over bots; no identity checkpoint or bulk viewing.                                              |
+| `none`     | `none`    | Human seats only; no identity checkpoint, takeover or bulk viewing.                                           |
+| `private`  | `enabled` | Gate begin on every seat, including bots. Cover individual takeover, host-only bulk viewing and all-bot play. |
+| `private`  | `none`    | Gate begin on human viewing; retain reveal, without takeover or bulk viewing.                                 |
+
+For both `none` bot profiles, omit `room.seat.fillBots` from the vocabulary,
+verify Worker rejection and no client entry. These games still use numbered seats.
+For seatless participation follow the [toolbox exception](../../../../docs/tabletop-toolbox-proposal.md)
+instead of generating fake seats.
 
 ## Integration report: 9 steps
 

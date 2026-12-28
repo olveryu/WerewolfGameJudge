@@ -47,8 +47,8 @@
 | [story-relay-game-design.md](story-relay-game-design.md)         | `storyrelay`   | 轮流讲故事                                     |
 | [spotmatch-game-design.md](spotmatch-game-design.md)             | `spotmatch`    | 一眼成对：同时找相同，抢先出完手牌             |
 | [secrethitler-game-design.md](secrethitler-game-design.md)       | `secrethitler` | 秘密希特勒：标准 5–10 人规则、首夜私密互认     |
-| [decoding-battle-game-design.md](decoding-battle-game-design.md) | `decrypto`     | 解码战：已批准规则、交互决定及验收状态         |
-| [decrypto-game-design.md](decrypto-game-design.md)               | `decrypto`     | 解码战                                         |
+| [decrypto-game-design.md](decrypto-game-design.md)               | `decrypto`     | 解码战主文档：需求、平台边界、结算与修订       |
+| [decoding-battle-game-design.md](decoding-battle-game-design.md) | `decrypto`     | 解码战细则：逐步玩法、交互、迁移与历史验收     |
 | [tabletop-toolbox-proposal.md](tabletop-toolbox-proposal.md)     | `toolbox`      | 聚会工具：摇骰子、抽身份；设计与实现状态       |
 | [drawbluff-game-design.md](drawbluff-game-design.md)             | `drawbluff`    | 画里有话                                       |
 | [forehead-guess-game-design.md](forehead-guess-game-design.md)   | `forehead`     | 猜猜我是谁 · 面对面猜身份的任务书与验收        |

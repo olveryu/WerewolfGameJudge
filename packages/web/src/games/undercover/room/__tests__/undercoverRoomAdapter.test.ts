@@ -619,7 +619,6 @@ describe('createUndercoverRoomShellModel', () => {
       ),
     );
     expect(model.hostManagement).not.toBeNull();
-    // No takeover is active: no banner renders.
     expect(model.controlledSeat).toBeNull();
     expect(model.share).toBe(share);
     // The shell phase anchor carries the UndercoverState phase verbatim.

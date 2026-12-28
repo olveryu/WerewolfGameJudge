@@ -11,7 +11,7 @@ If a fix would change an approved decision, show the evidence and proposed chang
 explicit approval. Do not weaken checks or accept an unintended change into the baselines.
 
 Finish implementation, map shared consumers via imports, test IDs, scenes and journeys, then run nonvisual checks. Follow [impact tiers](../../.agents/skills/ui-design/SKILL.md#push-readiness); defer visual checks while edits are planned.
-Use the following for diagnosis or requested visual acceptance. Ordinary pushes follow the [scoped local checks](../../AGENTS.md#verify-and-report); ready PR CI owns the full matrix. Respect explicit holds.
+For visual delivery, show the completed Playground captures for one user design confirmation before the authorized commit, preflight and push. Ready PR CI still owns the full matrix. Respect explicit holds.
 
 1. Apply [scene reuse and test admission](../../e2e/AGENTS.md#test-admission) first. Use [UI Playground](../../docs/game-ui-mock-design.md#本地预览与清单) for supported offline layouts, dialogs, interactions and viewer switches; record gaps. Mobile checks do not replace CI comparisons.
    Show 390×844 default text first. Follow the [display and review rules](../../docs/game-ui-mock-design.md#mobile-ui-quality-gate) for ordinary adaptations; do not collect retired stress cases. Review every formal difference.
@@ -21,7 +21,7 @@ Use the following for diagnosis or requested visual acceptance. Ordinary pushes 
    Resolve defects and recheck the affected views before comparison.
 2. Follow [Visual Preview CI](../../docs/game-ui-mock-design.md#visual-preview-ci) for evidence selection, review and import. Separate intended
    changes from regressions; fix regressions instead of accepting them.
-3. Present intended differences for separate baseline approval. Never regenerate just to make a test pass.
+3. The agent accepts only individually verified differences within the confirmed scope. Escalate uncertain or out-of-scope changes. Never regenerate just to make a test pass.
 
 Follow the [screenshot gate](../../e2e/AGENTS.md#screenshot-gate). Report deferred checks as not run. Verification never grants permission to change the design, accept or update baselines, publish or merge.
 

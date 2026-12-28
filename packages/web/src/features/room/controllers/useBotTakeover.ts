@@ -1,5 +1,5 @@
 /**
- * useBotTakeover — the one bot-takeover assembly every game room runs.
+ * useBotTakeover — shared control for rooms that support bot seats.
  *
  * Fixed internal order: local control state (`useRoomBotControl`) →
  * lifecycle guard (`useBotTakeoverGuard`: release when no longer host or

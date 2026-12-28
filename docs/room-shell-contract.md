@@ -28,15 +28,15 @@ component owns the complete geometry, including the value area, not just its out
 
 ## Configuration and Guide
 
-| Surface                                         | Existing owner                                                                                       | Caller responsibility                                                                                                                                     |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page frame, bounded scroll and fixed actions    | `src/components/GameScreen.tsx`                                                                      | Header, content and submission intent; actions stay outside scrolling content                                                                             |
-| Schema-driven config screen                     | `src/features/room/config/` (`createGameConfigScreen`, `GameConfigForm`, `useGameConfigScreenState`) | Engine `GameConfigSchema`, route parser, lobby `readConfig`, update command, failure copy; optional `summary`, `fieldRenderers`, `Extra`, `useSubmitGate` |
-| Count / switch / radio controls                 | `src/components/GameSettings.tsx` and `GameSettings.styles.ts`                                       | Values and intent callbacks; the form supplies them from the schema                                                                                       |
-| Rules layout (quick start, full rules, notices) | `src/components/GameRules.tsx` + each game's `rules.ts`                                              | Accurate game-owned rules and tool limitations, as data                                                                                                   |
-| Unified game configuration card                 | `src/features/room/components/RoomGameSummary.tsx`                                                   | Game name/count, public content and phase collapse default                                                                                                |
-| Board status bar                                | `src/features/room/model/RoomBoardStatus.ts`                                                         | Public context, one status line, progress, pending seats, notices, icon name, tracks and footnote as data; only the shell renders the bar                 |
-| Room details panel                              | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer; a bottom sheet on a phone, a centred card from 600px                                            |
+| Surface                                         | Existing owner                                                                                                                                   | Caller responsibility                                                                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page frame, bounded scroll and fixed actions    | [createGameConfigScreen.tsx](../packages/web/src/features/room/config/createGameConfigScreen.tsx) and `GameConfigPage.css`                       | `ScreenHeader`, scrolling form and separate submit footer; dialog mode uses `PanelDialog`                                                                  |
+| Schema-driven config screen                     | [Config](../packages/web/src/features/room/config/) (`GameConfigScreenDefinition`, `GameConfigForm`, `useGameConfigScreenState`)                 | Engine `GameConfigSchema`, route parser, lobby `readConfig`, update command, failure copy; optional `summary`, `isFieldVisible`, `optionPictures`, `Extra` |
+| Count / switch / radio controls                 | [Stepper](../packages/web/src/components/Stepper.tsx) and [GameSettings](../packages/web/src/components/GameSettings.tsx) with their sibling CSS | Values and intent callbacks; the form supplies them from the schema                                                                                        |
+| Rules layout (quick start, full rules, notices) | [GameRules](../packages/web/src/components/GameRules.tsx) + each game's `rules.ts`                                                               | Accurate game-owned rules and tool limitations, as data                                                                                                    |
+| Unified game configuration card                 | [RoomGameSummary](../packages/web/src/features/room/components/RoomGameSummary.tsx)                                                              | Game name/count, public content and phase collapse default                                                                                                 |
+| Board status bar                                | [RoomBoardStatus](../packages/web/src/features/room/model/RoomBoardStatus.ts)                                                                    | Public context, one status line, progress, pending seats, notices, icon name, tracks and footnote as data; only the shell renders the bar                  |
+| Room details panel                              | [PanelDialog](../packages/web/src/components/PanelDialog.tsx)                                                                                    | Title, scrollable details, close intent and fixed footer; a bottom sheet on a phone, a centred card from 600px                                             |
 
 - Use the compact Werewolf settings hierarchy. Settings pages configure a game; long gameplay
   explanations belong in the guide. Preserve specialized editors such as Werewolf role selection.
@@ -56,8 +56,8 @@ component owns the complete geometry, including the value area, not just its out
   `Example` based on the public configuration. Keep longer `Extra` blocks below the form
   (e.g. the Avalon board preview). None may bypass schema validation.
 - `Stepper` (`components/Stepper.tsx`) takes `label`, an `entry` (`{ kind: 'text', value,
-onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived one), the three
-  test ids, `onDecrement`, `onIncrement`, `isDecrementDisabled` and `isIncrementDisabled`. `GameSettingsChoice` is the radio-pill group
+onChangeText, readOnly }` for a typed count, `{ kind: 'readonly', value }` for a derived one), the three
+  test ids and `decrementKey` / `incrementKey` (`KeySpec`, including bounds). `GameSettingsChoice` is the radio-pill group
   for choice and duration fields; options are announced by their bare label. `OptionTiles` is the
   check-box grid of a `choiceSet` field (one or several options, never none); a game supplies the
   tiles' pictures through `optionPictures`.
@@ -115,7 +115,7 @@ Avalon, DrawGuess and Story Relay share their standard setup composition:
 - `src/features/room/controllers/createRoomSeatPressHandler.ts` executes setup seat intents and
   delegates unconsumed in-game taps to the shared adjudicator. Games keep their profile-target
   resolvers. Avalon consumes game-specific seat picks before calling this handler.
-- Bot takeover, role viewing, deadlines, gameplay commands and shell projections remain game-owned.
+- Games supply bot-seat predicates and viewer projections; the shared menu owns takeover. Role viewing, deadlines and gameplay commands remain game-owned.
   Sharing roster controllers does not require replacing game-owned capability factories or click policies.
 - Stage deadlines: the server-side scheduled settle effect is the only expiry path; no client sends any expiry command — the countdown is display-only.
 
@@ -540,15 +540,15 @@ content, not another copy of those surfaces.
 Stage content keeps its game-owned workspace and HUD while using the shared menu surface:
 
 - **Menu in the header.** Every viewer opens the shared menu from `roomMenuButton`, the same key and sheet as in seat rooms; there is no action zone. A stage model must have empty player actions, `hostManagement.task === null` and no narration; `assertRoomStageShellModel` throws otherwise. The menu uses the current authorized stage actions (for example `restart`) and their declared confirmations; dialogs open after the menu closes. Leaving the stage brings the action zone back when there is something to do.
-- **Skeleton.** The new-game skeleton follows this split: identity games keep the public board in the pre-game seat view, while a non-identity game's playing workspace is a stage. Its guide page and room dialog share one guide body. Game authors must wire their actual phase-specific actions and public configuration when completing the generated gameplay; the skeleton does not infer them.
-- **Takeover in the information bar.** An active bot takeover renders as the bar's 「代 N 号 · 退出」 chip (`controlledSeatBanner` / `controlledSeatReleaseButton`) instead of the banner. Taking a bot over starts from the roster sheet: bot rows that are not done carry 「接管」 while `canTakeOverBots` is allowed and no seat is controlled.
+- **Skeleton.** Identity games retain the seat board after dealing. Non-identity games generate a `workspace` for play, not a `stage`. Wire the approved layout, phase actions and public configuration explicitly. The guide page and room dialog share one guide body.
+- **Takeover in the room menu.** The [shared policy](room-stage-layout-design.md) covers the 12 bot-enabled games, not seatless `toolbox`. Only the host can select, switch directly or release via 「机器人接管」. [buildRoomBotMenu](../packages/web/src/features/room/model/RoomBotMenu.ts) excludes the current seat and offers actual bots on seat boards or `acting` / `pending` bots from the stage roster. A workspace or rosterless stage offers release only. With neither a target nor active control, hide the entry. The roster shows progress and optional profiles; neither it, profile cards nor seat long-press offer takeover.
 - **Roster from the seat source.** `groupRoomStageRoster` groups occupied seats from `RoomSeatDataSource`: the declared acting seat, success-toned status badges as done, everything else pending. Games compute the chip summary from the same grouping and never pass a second seat list.
 
 Werewolf, FibKing and Undercover use `seats`. Pictionary, Story Relay and DrawGuess use `seats` in their lobbies, `stage` in active phases (DrawGuess word select, drawing and round end; Pictionary and Story Relay answering, transition and settling), and `workspace` for gallery and ended screens. Header actions, host management and game overlays remain independent of this choice. Host actions live in the action zone and the menu at every width; there is no host sheet or wide-screen inspector.
 
 This contract changes no game rules, session lifetime, viewport breakpoints, seat layout, or overlay behavior. It removes the implicit `gameWorkspace === null` mode switch and the redundant lobby props previously passed during Pictionary gameplay.
 
-The union type rejects mixed or incomplete content at compile time; `src/features/room/components/__tests__/RoomShell.stage.test.tsx` pins the stage variant's header entry, absent action zone, takeover chip and fail-fast guard. Browser room tests cover the rendered game flows.
+`RoomShell` types content as a discriminated union. [RoomShell.stage.test.tsx](../packages/web/src/features/room/components/__tests__/RoomShell.stage.test.tsx) covers the header menu, absent stage action zone, direct switching, release with and without a roster, and fail-fast guard. Browser room tests cover the rendered game flows.
 
 Game-owned workspaces are not exempt from the visual contract: toolbars, status, timers,
 selection, waiting, retry and results use the shared hierarchy and theme. Preserve domain
@@ -575,10 +575,10 @@ inapplicable surface explicitly with its reason rather than silently omitting it
 
 Verification has distinct layers:
 
-1. Run focused behavior/type/lint checks while editing. Reuse existing tests and helpers.
-2. Test shared-control geometry and callback contracts for the variants actually supported;
-   the editable/display-only count regression belongs in `src/components/__tests__/GameScreen.test.tsx`.
-   Room-shell variant contracts remain in `type-tests/roomShellContent.tsx`.
+1. After implementation run focused behavior/type/lint checks. Reuse existing tests and helpers.
+2. Test shared-control geometry and callbacks for the supported `Stepper` entries (typed and display-only).
+   Check form logic in [gameConfigFormModel.test.ts](../packages/web/src/features/room/config/__tests__/gameConfigFormModel.test.ts) and shell variants
+   against `ComponentProps<typeof RoomShell>` and the real shell tests above.
 3. Add the new game's applicable create/join/config/guide/core-flow coverage to existing E2E
    conventions. Assert visible behavior, not only the presence of a shared component import.
 4. Consolidate necessary browser acceptance into one representative mobile/desktop pass;

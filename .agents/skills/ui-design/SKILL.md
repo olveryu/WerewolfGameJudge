@@ -35,8 +35,8 @@ On entry or resume, before judging a screen or a failure:
 ## Choose the scope
 
 Reuse the closest surface's controls, interactions and accessibility patterns.
-For proposed design changes, show supported states in [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单)
-and obtain confirmation before implementation. Label simulations and coverage gaps.
+After development, show actual captures of affected states in [UI Playground](../../../docs/game-ui-mock-design.md#本地预览与清单)
+for one user design confirmation. Label simulations and coverage gaps.
 Scale the work, not the approval requirements:
 
 - **Minor copy or spacing:** for a settled design, use existing tokens and controls,
@@ -74,8 +74,8 @@ Scale the work, not the approval requirements:
 
 ## Establish the design
 
-For new designs, compare proposed component treatments in context, then present realistic
-mockups for approval before product implementation. For existing UI use approved captures
+For new designs, compare proposed component treatments in context. If the task explicitly
+requires mock approval, respect that hold. For existing UI use approved captures
 or, with permission, capture actual local interactions. Keep comparable content
 and state between iterations. Label static DOM replays and mockups as proposals, not evidence
 of working interactions. Show the complete requested set and distinguish proposed changes
@@ -91,7 +91,7 @@ captures of affected states can show the before state or approved intent, not th
 result. Reuse matching evidence for unaffected states. This does not require local
 captures for every change or authorize baseline updates.
 
-## Implement the approved batch
+## Implement the agreed scope
 
 Apply the [design intent rule](../../../docs/DESIGN.md#reuse-in-game-mockups) before adding
 a variant or changing an interaction. For example, a standard dialog may be visibly taller
@@ -123,9 +123,10 @@ to choose evidence for the affected scope:
   and private actions, directories through lobby/stage/dialog, rankings through ties and review,
   controls through disabled and keyboard states. Playground cannot prove commits.
 
-Record [readiness](../../../.github/PULL_REQUEST_TEMPLATE.md) before push. Report known differences
-and unrun checks without implying acceptance. Local visual evidence is not a push prerequisite.
-Never waive required local checks, CI, design or baseline approval.
+Record the confirmed scope and capture revision. After authorized commit, preflight and push,
+the lead agent initiates the branch comparison before opening a Ready PR. Follow
+[PR delivery](../../../docs/game-ui-mock-design.md#pr-交付) and include the acceptance summary
+in the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md). Report blockers immediately.
 
 ## Verify the result
 
@@ -150,6 +151,6 @@ prove server commits, persistence or reconnect, or replace CI comparisons.
    differences, failed and unrun checks, and links to evidence. Keep original evidence when
    replacing a single state in the report.
 
-Design changes, baseline acceptance and updates require explicit approval under the
-[screenshot gate](../../../e2e/AGENTS.md#screenshot-gate). Do not treat browser acceptance
-as authorization for either step or for publishing changes.
+Under the [screenshot gate](../../../e2e/AGENTS.md#screenshot-gate), accept only differences
+that clearly match the confirmed design, without another user approval per image. Escalate
+exceptions. Neither design confirmation nor review grants permission to publish.
