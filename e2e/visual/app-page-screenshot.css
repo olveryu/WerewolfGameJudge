@@ -30,3 +30,13 @@
 img {
   image-rendering: optimizeQuality !important;
 }
+
+/* Keep the reviewed version width without masking the author or the settings highlight. */
+span:has(> :is([data-testid='home-version'], [data-testid='settings-version']))::before {
+  content: 'v3.0.0';
+}
+
+[data-testid='home-version'],
+[data-testid='settings-version'] {
+  display: none;
+}
