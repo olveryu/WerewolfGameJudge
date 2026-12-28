@@ -3,6 +3,40 @@
 > 入口约定：本文件是 `docs/` 下所有文档的唯一索引，新增文档必须在此登记。
 > 面向 AI 编码助手的规则不在这里，见根 [AGENTS.md](../AGENTS.md) 与 [agent-config.md](agent-config.md)。
 
+## Primitives
+
+按问题打开一张卡，再跳到实现和测试；卡片不是 API 副本。稳定 ID 不随目录改名重用。
+
+- [P-REGISTER](primitives/P-REGISTER.md) Platform · 生成与注册
+- [P-IDENTITY](primitives/P-IDENTITY.md) Engine · 身份、Bot 与接管
+- [P-VIEW](primitives/P-VIEW.md) Engine · 可见性与状态解析
+- [P-COMMIT](primitives/P-COMMIT.md) Worker · 房间裁决、回执与广播
+- [P-WIRE](primitives/P-WIRE.md) Platform · 实时协议与重连
+- [P-SHELL](primitives/P-SHELL.md) Web · 共享房间操作与布局
+- [P-SCENE](primitives/P-SCENE.md) Testing · 场景复用、视觉验收
+- [P-CHECK](primitives/P-CHECK.md) Tooling · 选测、指令与工程反馈
+
+查找成本（只计索引后的导航卡，不含必读技能、源码和按需决策）：新增游戏从逐包找注册点改为 REGISTER，涉及身份再看 IDENTITY（1–2）；协议从三端分别找版本改为 WIRE，影响提交再看 COMMIT（1–2）；共享组件从遍历游戏改为 SHELL → SCENE（2）；已有堆栈的普通 bug 直接查失败路径（0），不要求通读本页。不是耗时或 token 节省实测。
+
+## ADR
+
+[模板与生命周期](adr/template.md) · P0 跨层不变量：
+
+- [ADR-001](adr/ADR-001.md) 服务端权威
+- [ADR-002](adr/ADR-002.md) 三层职责
+- [ADR-003](adr/ADR-003.md) 游戏隔离与公共入口
+- [ADR-004](adr/ADR-004.md) Viewer Projection
+- [ADR-005](adr/ADR-005.md) 状态演进
+- [ADR-006](adr/ADR-006.md) 按房间游戏校验实时协议
+
+P1 工程选择：
+
+- [ADR-007](adr/ADR-007.md) 生成器能力派生
+- [ADR-008](adr/ADR-008.md) Bot 与身份分离
+- [ADR-009](adr/ADR-009.md) 视觉交付证据
+- [ADR-010](adr/ADR-010.md) 常驻指令预算
+- [ADR-011](adr/ADR-011.md) 本地反馈与手动授权
+
 ## 1. 平台架构（现行）
 
 玩家流程、正式对局清单及差异审批统一见 [玩家流程清单](catalogues/README.md)；生成文件保留在拥有它的测试旁。

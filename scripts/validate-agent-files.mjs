@@ -39,6 +39,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { checkKnowledge } from './lib/agent-knowledge.mjs';
+
 import {
   countLines,
   measure,
@@ -802,6 +804,7 @@ export function validate(root) {
   checkSkillFrontmatter(root, files, failures);
   checkForbiddenFiles(files, dirs, failures);
   checkProvenance(root, files, failures);
+  checkKnowledge(files, (file) => readText(root, file), failures);
   scanDeadReferences(root, files, failures, warnings, reports);
   const duplicateHeadings = findDuplicateHeadings(root, files);
   return {

@@ -4,20 +4,22 @@ In-person games share a web client across browsers and WeChat web-view.
 
 ## Start here
 
-1. Change only a dedicated worktree visible in VS Code workspace and Changes. Reuse for follow-ups; leave other chats and worktrees alone.
+1. Reuse a dedicated worktree visible in VS Code workspace and Changes. Leave other chats and worktrees alone.
 2. Read skills and affected instructions from that checkout before editing, even if loaded elsewhere:
    [Engine](packages/game-engine/AGENTS.md) rules/commands, [Worker](packages/api-worker/AGENTS.md) authority/D1/deploy,
    [Web](packages/web/AGENTS.md) UI/admin, [E2E](e2e/AGENTS.md) browsers/workflows, [maintenance](docs/agent-config.md) instructions/skills.
-3. Check the deciding implementation and contracts; correct conflicting instructions. Passing tests and historical examples are not product approval. See [capability pointers](docs/agent-config.md#find-an-owner) and [design index](docs/README.md) as needed.
+3. Check relevant [primitives](docs/README.md#primitives), [ADRs](docs/README.md#adr), implementation and contracts. Correct conflicting instructions. Tests and precedent aren't approval.
 
-Skills supplement area rules, never grant permission. Apply specialists only at their step.
+For new tasks run `node scripts/agent-feedback.mjs begin` locally. If bound, keep the private task ID and [declare the outcome](docs/agent-feedback.md#task-owner) before replying. Report binding or delivery failures. Never enable collection implicitly.
+
+Skills supplement rules, never grant permission. Apply only at their step.
 
 - Diagnose defects first: `debug-issue`. Remote CI: `ci-recovery`. Production lookup: `query-prod-data` (read-only).
 - Start/resume playable integration: `new-game`, not routine maintenance. Werewolf role: `new-role`; preset: `new-board`; read-only audit: `review-werewolf-addition`.
 - Browser platform work: `modern-web-guidance` first. UI design, shared components or visual acceptance: `ui-design`.
 - Functional Playwright: `new-e2e-spec`; screenshots only: [screenshot gate](e2e/AGENTS.md#screenshot-gate). Apply [test admission](e2e/AGENTS.md#test-admission) first.
 - Staged architecture review: `engineering-audit` from the project ledger. Manual local feedback: `engineering-feedback`.
-- Substantial independent streams: `parallel-orchestration` from this checkout. Keep one investigation together.
+- Substantial independent streams: `parallel-orchestration`. Keep one investigation together.
 - Checks/commit/push: `quality-commit` through requested step only. Minor release PR: `minor-release`; other bumps: [release procedure](docs/DEPLOYMENT.md#release-process). Copy alone never authorizes release.
 
 ## Werewolf product scope
@@ -26,7 +28,7 @@ Automate only first night, dawn and sheriff election unless explicitly requested
 
 ## Design interviews
 
-During `grill-me`, record confirmed decisions immediately in the relevant design document (create if needed). Separate decisions, open questions and implementation status before coding.
+During `grill-me`, record confirmations immediately in the design (create if needed). Separate decisions, questions and implementation status. Maintain [lasting decisions](docs/adr/template.md) through delivery.
 
 ## Reviewed text
 

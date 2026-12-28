@@ -24,7 +24,7 @@ For example, keep the D1 rebuild procedure in Worker instructions. A game genera
 
 ## Find an owner
 
-Follow the implementation or contract, not a copy in another game.
+Start with the relevant [primitive](README.md#primitives) and [decision](README.md#adr), then follow the implementation or contract, not a copy in another game. Register each new card or decision once under the matching heading in that index. Use one file per ID; keep paths relative to the card. Check incoming links and update affected consumers at delivery. See the [decision lifecycle](adr/template.md).
 
 - Feature inputs and derivation: [generator](../scripts/lib/new-game/features.mjs), [identity and bots](../.agents/skills/new-game/references/capabilities-and-report.md#identity-and-bot-matrix).
 - Unfinished integration: [report producer](../scripts/lib/new-game/report.mjs), [remaining steps](../.agents/skills/new-game/references/capabilities-and-report.md#integration-report-9-steps).
@@ -70,6 +70,7 @@ Run `pnpm run validate:agents` from the repository root. Fix the source, not the
 - **Command failures:** literal `pnpm run <script>` (including `corepack`), `npm run <script>` and exact `pnpm --filter <workspace-name> run <script>` in code are checked against root or package manifests. This does not interpret shell variables, arbitrary filters, shorthand or `exec` binaries.
 - **Warnings:** ambiguous path mentions in prose and other documents. Avoid relying on bare filenames, placeholders or globs for validation. Archive and vendored findings are counted separately, not promoted to failures or mixed with current warnings.
 - **Information:** duplicate top-level headings. The validator does not prove symbol names, counts, Markdown anchors, product intent or actual skill discovery.
+- **Knowledge failures:** index and title IDs must match filenames; single-line labelled fields require live local file links for evidence, implementation, examples, verification and decisions. Only superseded records link a successor, using its exact ID as label and sibling filename as target. Chains must be acyclic and end in an accepted or subsequently deprecated decision. Relative inline links are checked for local targets; CI's offline link job checks fragments. Neither check establishes semantic relevance, historical approval or the completeness of a map.
 
 Change [the validator](../scripts/validate-agent-files.mjs) only for a documented contract. Update [its tests](../scripts/validate-agent-files.test.mjs) and run `pnpm run test scripts/validate-agent-files.test.mjs` when changing behavior.
 
