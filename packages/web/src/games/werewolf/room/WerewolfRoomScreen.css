@@ -12,7 +12,7 @@
 
 .werewolf-night-timing {
   display: block;
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-secondary);
   font-weight: var(--weight-normal);
   line-height: var(--line-secondary);
