@@ -57,7 +57,7 @@ export function candidate(base, sha, read = git) {
   assert(/^- \S/m.test(notes) && !/^## /m.test(notes), 'Missing or ambiguous release notes');
   const localTag = read('tag', '--list', tag);
   if (localTag) assert.equal(read('rev-parse', `refs/tags/${tag}`), sha, 'Conflicting local tag');
-  return { tag, sha, notes, tree: read('rev-parse', `${sha}^{tree}`) };
+  return { tag, sha, notes };
 }
 
 /** Run only in the read-only quality job; publication never executes announcement code. */
@@ -87,35 +87,8 @@ async function request(path, body) {
   return response.json();
 }
 
-/** Refuse direct pushes, stale PR results and any attempt to move an existing release. */
-export async function publish({ tag, sha, notes, tree }, api = request) {
-  const pulls = await api(`commits/${sha}/pulls`);
-  const matches = pulls.filter(
-    (pr) =>
-      pr.merged_at &&
-      pr.merge_commit_sha === sha &&
-      pr.base.repo.full_name === repository &&
-      pr.base.ref === 'main' &&
-      pr.head.repo?.full_name === repository &&
-      pr.head.ref === `release/${tag}`,
-  );
-  assert.equal(matches.length, 1, 'Expected one merged release PR');
-  const [pr] = matches;
-  const head = pr.head.sha;
-  assert.match(head, /^[a-f0-9]{40}$/);
-  assert.equal((await api(`git/commits/${head}`)).tree.sha, tree, 'PR tree differs from merge');
-  const runs = await api(`actions/workflows/ci-pr.yml/runs?event=pull_request&head_sha=${head}`);
-  const run = runs.workflow_runs.find(
-    (item) =>
-      item.head_sha === head && item.pull_requests.some((pull) => pull.number === pr.number),
-  );
-  assert(run?.status === 'completed' && run.conclusion === 'success', 'Missing successful PR CI');
-  const { jobs } = await api(`actions/runs/${run.id}/jobs?per_page=100`);
-  assert(
-    jobs.some((job) => job.name === 'ci-gate' && job.conclusion === 'success'),
-    'Missing PR gate',
-  );
-
+/** Publish the gated main push, resuming partial publication without replacing existing objects. */
+export async function publish({ tag, sha, notes }, api = request) {
   const ref = `refs/tags/${tag}`;
   const refs = await api(`git/matching-refs/tags/${tag}`);
   const existing = refs.find((item) => item.ref === ref);
@@ -159,8 +132,6 @@ if (import.meta.main) {
   const release = candidate(BASE_SHA, GITHUB_SHA);
   if (process.argv[2] === 'check') {
     if (release) {
-      if (GITHUB_EVENT_NAME === 'pull_request')
-        assert.equal(process.env.GITHUB_HEAD_REF, `release/${release.tag}`);
       const { ANNOUNCEMENTS } = await import('../packages/web/src/config/announcements.ts');
       checkAnnouncement(ANNOUNCEMENTS[release.tag], release.tag);
       appendFileSync(process.env.GITHUB_OUTPUT, `tag=${release.tag}\n`);

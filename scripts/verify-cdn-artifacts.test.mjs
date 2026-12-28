@@ -93,11 +93,11 @@ test('retries a timed-out request once with a fresh deadline and logs the retry'
     assert.equal(lines.length, 1);
     assert.match(
       lines[0],
-      /^::warning title=CDN verification retry::assets\/index\.js: attempt 1\/2 timed out \(TimeoutError, limit 20ms\) after \d+ms; retrying$/,
+      /^::warning title=CDN verification retry::assets\/index\.js: attempt 1\/3 failed \(TimeoutError, limit 20ms\) after \d+ms; retrying in \d+ms$/,
     );
   }));
 
-test('fails with the asset name once the retry also times out', () =>
+test('fails with the asset name after three timeouts', () =>
   withRelease(async (options) => {
     const lines = [];
     let calls = 0;
@@ -115,20 +115,61 @@ test('fails with the asset name once the retry also times out', () =>
       (error) => {
         assert.match(
           error.message,
-          /^assets\/index\.js: timed out on all 2 attempts \(last: TimeoutError, limit 20ms, after \d+ms\)$/,
+          /^assets\/index\.js: attempt 3\/3 failed \(TimeoutError, limit 20ms\) after \d+ms$/,
         );
         assert.equal(error.cause.name, 'TimeoutError');
         return true;
       },
     );
-    assert.equal(calls, 2);
-    assert.equal(lines.length, 1);
+    assert.equal(calls, 3);
+    assert.equal(lines.length, 2);
   }));
 
-test('does not retry HTTP errors, digest mismatches, or network errors', () =>
+test('recovers from a truncated body and a 502 on the same asset', () =>
+  withRelease(async (options) => {
+    const lines = [];
+    let calls = 0;
+    const request = async () => {
+      calls += 1;
+      if (calls === 1) {
+        const response = new Response('partial');
+        response.arrayBuffer = async () => {
+          throw new TypeError('terminated', { cause: { code: 'UND_ERR_SOCKET' } });
+        };
+        return response;
+      }
+      if (calls === 2) return new Response('', { status: 502 });
+      return new Response('release-js');
+    };
+    const result = await verifyCdnArtifacts({
+      ...options,
+      request,
+      log: (line) => lines.push(line),
+    });
+    assert.deepEqual(result, { count: 1, retries: 2 });
+    assert.match(lines[0], /UND_ERR_SOCKET.*retrying in [234]\d\dms/);
+    assert.match(lines[1], /HTTP 502.*retrying in [5-9]\d\dms/);
+  }));
+
+test('stops on persistent gateway errors', () =>
+  withRelease(async (options) => {
+    const statuses = [503, 504, 502];
+    const lines = [];
+    await assert.rejects(
+      verifyCdnArtifacts({
+        ...options,
+        request: async () => new Response('', { status: statuses.shift() }),
+        log: (line) => lines.push(line),
+      }),
+      /attempt 3\/3 failed \(HTTP 502\)/,
+    );
+    assert.equal(lines.length, 2);
+  }));
+
+test('does not retry missing assets, digest mismatches, or unrelated network errors', () =>
   withRelease(async (options) => {
     const cases = [
-      [() => new Response('', { status: 503 }), /^Error: assets\/index\.js: HTTP 503$/],
+      [() => new Response('', { status: 404 }), /^Error: assets\/index\.js: HTTP 404$/],
       [() => new Response('old'), /^Error: assets\/index\.js: content digest mismatch$/],
       [
         () => {
@@ -178,7 +219,7 @@ test('retries an undici connect timeout once, like its own deadline', () =>
     assert.equal(lines.length, 1);
     assert.match(
       lines[0],
-      /attempt 1\/2 timed out \(UND_ERR_CONNECT_TIMEOUT, undici connect timeout\) after \d+ms; retrying$/,
+      /attempt 1\/3 failed \(UND_ERR_CONNECT_TIMEOUT\) after \d+ms; retrying in \d+ms$/,
     );
   }));
 
@@ -222,7 +263,7 @@ test('retries a body that stalls after the headers with real fetch', () =>
       assert.equal(hits, 2);
       assert.match(
         lines[0],
-        /attempt 1\/2 timed out \(TimeoutError, limit 200ms\) after \d+ms; retrying$/,
+        /attempt 1\/3 failed \(TimeoutError, limit 200ms\) after \d+ms; retrying in \d+ms$/,
       );
     } finally {
       server.closeAllConnections();
