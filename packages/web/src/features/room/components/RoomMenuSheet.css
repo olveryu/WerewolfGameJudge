@@ -23,29 +23,6 @@
   initial-value: 1;
 }
 
-.room-menu-symbol {
-  display: inline-flex;
-  position: relative;
-}
-
-.room-menu-mark {
-  position: absolute;
-  inset-block-start: calc(-1 * var(--space-small));
-  inset-inline-end: calc(-1 * var(--space-small));
-  display: grid;
-  place-items: center;
-  min-inline-size: var(--size-badge-sm);
-  min-block-size: var(--size-badge-sm);
-  padding-inline: var(--space-micro);
-  background: var(--color-seal);
-  color: var(--color-text-inverse);
-  border-radius: var(--radius-round);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
-  font-weight: var(--weight-bold);
-  pointer-events: none;
-}
-
 .room-bot-entry,
 .room-bot-row {
   display: flex;

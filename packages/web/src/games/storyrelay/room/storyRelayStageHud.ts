@@ -36,7 +36,6 @@ function createRoster(seats: RoomSeatDataSource): RoomStageRosterModel {
       actingSeat: null,
     },
     pendingLabel: '写作中',
-    isUrgent: false,
   };
 }
 

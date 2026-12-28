@@ -441,7 +441,6 @@ export const TESTIDS = {
 
   // RoomProgressIndicator
   roomProgressIndicator: 'room-progress-indicator',
-  roomBotMark: 'room-bot-mark',
   roomBotEntry: 'room-bot-entry',
   roomBotPicker: 'room-bot-picker',
   controlledSeatReleaseButton: 'controlled-seat-release-button',

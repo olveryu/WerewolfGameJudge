@@ -34,7 +34,6 @@ const ROSTER: RoomStageRosterModel = {
   title: '作答进度',
   sections: PROGRESS_SECTIONS,
   pendingLabel: '作答中',
-  isUrgent: false,
 };
 
 const SEATS = seatSource([

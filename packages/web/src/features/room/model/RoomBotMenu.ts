@@ -10,7 +10,6 @@ interface BotGroup {
 
 export interface RoomBotMenu {
   readonly current: RoomControlledSeatModel | null;
-  readonly urgent: boolean;
   readonly groups: readonly BotGroup[];
   readonly select: (seat: number) => void;
 }
@@ -45,7 +44,6 @@ export function buildRoomBotMenu(
   return {
     current,
     groups,
-    urgent: current === null && surface !== 'seats' && surface?.isUrgent === true,
     select: capability.execute,
   };
 }

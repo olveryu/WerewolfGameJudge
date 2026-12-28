@@ -71,7 +71,6 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
         actingSeat,
       },
       pendingLabel: IDLE_LABEL,
-      isUrgent: false,
     };
   }
   const labels = DRAWBLUFF_SUBMISSION_LABELS[stage];
@@ -96,7 +95,6 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
       actingSeat,
     },
     pendingLabel: labels.pending,
-    isUrgent: false,
   };
 }
 

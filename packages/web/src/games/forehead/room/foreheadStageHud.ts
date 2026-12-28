@@ -74,7 +74,6 @@ export function buildForeheadStageHud(
         actingSeat: stage.board.currentSeat,
       },
       pendingLabel: '等待',
-      isUrgent: false,
     },
   };
 }

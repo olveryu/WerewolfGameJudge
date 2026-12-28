@@ -592,7 +592,9 @@ describe('a controlled test seat', () => {
     const markedId = missOf(state, 0);
     fireEvent.click(card(markedId));
     const user = await takeOver(2);
-    expect(screen.getByTestId(TESTIDS.roomBotMark)).toHaveTextContent('3');
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+      '菜单，正在接管 3 号位',
+    );
     expect(within(grid()).getAllByRole('button')).toHaveLength(25);
     expect(card(getForeheadTestAnswer(state, 0))).toBeInTheDocument();
     // The host's own identity is never shown among the seat's neighbours.
@@ -612,7 +614,7 @@ describe('a controlled test seat', () => {
     await user.click(screen.getByTestId(TESTIDS.roomMenuButton));
     await user.click(screen.getByTestId(TESTIDS.roomBotEntry));
     await user.click(screen.getByTestId(TESTIDS.controlledSeatReleaseButton));
-    expect(screen.queryByTestId(TESTIDS.roomBotMark)).toBeNull();
+    expect(screen.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName('菜单');
     expect(card(markedId)).toHaveAccessibleName(/已排除/);
   });
 });
