@@ -342,7 +342,7 @@ gameRuleSwitch: (rule) => `werewolf-config-field-${rule}`,                      
 
 ## 9. 迁移计划
 
-每步独立可合并，每步结束跑 `pnpm exec tsc --noEmit` + 对应 workspace 测试；最后一步跑 `pnpm run quality` + `pnpm run e2e`。
+以下记录迁移时的验收：每步独立可合并，每步结束跑 `pnpm exec tsc --noEmit` + 对应 workspace 测试；最后一步跑 `pnpm run quality` + `pnpm run e2e`。当时的指令同步检查已退役。现行指令维护见[工程指引](agent-config.md#editing-checklist)，提交和推送要求见[根规则](../AGENTS.md#verify-and-report)。
 
 | 步   | 内容                                                                                                                                                                                   | DoD                                                                        |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -352,8 +352,8 @@ gameRuleSwitch: (rule) => `werewolf-config-field-${rule}`,                      
 | 4 ✅ | pictionary / fibking / storyrelay / drawguess 切换（纯字段 + `summary` / `extra`）                                                                                                     | 各游戏 config E2E 通过；旧 ConfigScreen 文件删除                           |
 | 5 ✅ | avalon（`choice` + `extra: AvalonBoardPreview`）、undercover（`summary`）                                                                                                              | 同上                                                                       |
 | 6 ✅ | `SettingsService` 泛化 + 旧键迁移；狼人杀 `GameRulesScreen` 切 `GameConfigForm`                                                                                                        | 狼人杀 config/rules E2E 通过；`rulesHandoff.contract.test.tsx` 通过        |
-| 7 ✅ | 新游戏生成器模板 `__GAME_PASCAL__ConfigScreen.tsx.tmpl` 删除，`module.ts.tmpl` 改为 `config: (define) => define({...})`；`scripts/new-game.test.mjs`、`.agents/skills/new-game` 同步   | `pnpm run sync:agents:check` 通过；生成一个临时游戏跑通 config E2E 后删除  |
-| 8 ✅ | 文档：`room-shell-contract.md` §Configuration 改写为 schema 契约；`multigame-platform-design.md` §21.8 / §25 / §28.3 更新；`agents/path-rules/screens.md` 更新；本文件状态改为"已实施" | `docs/README.md` 索引一致；`pnpm run sync:agents:check` 通过               |
+| 7 ✅ | 新游戏生成器模板 `__GAME_PASCAL__ConfigScreen.tsx.tmpl` 删除，`module.ts.tmpl` 改为 `config: (define) => define({...})`；`scripts/new-game.test.mjs`、`.agents/skills/new-game` 同步   | 当时的指令同步检查通过；生成一个临时游戏跑通 config E2E 后删除             |
+| 8 ✅ | 文档：`room-shell-contract.md` §Configuration 改写为 schema 契约；`multigame-platform-design.md` §21.8 / §25 / §28.3 更新；`agents/path-rules/screens.md` 更新；本文件状态改为"已实施" | `docs/README.md` 索引一致；当时的指令同步检查通过                          |
 
 ## 10. 风险与处置结果
 

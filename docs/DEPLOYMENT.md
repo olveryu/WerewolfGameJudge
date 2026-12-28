@@ -148,8 +148,14 @@ Never join reused codes or assume that browser clocks agree.
    Check `room protocol mismatch` for stale pages (terminal 1002; refresh the page).
    On a refused user command, `commandKind` and `rejectionCode` are allowlisted
    categories; `other` deliberately hides unknown or private values. Do not infer
-   a specific action from it. For incompatible wire changes bump the shared
-   [room contract](realtime-link-redesign.md#31-共享协议-v3) and deploy Worker before Web.
+   a specific action from it.
+
+   Follow the [room contract allocation rules](realtime-link-redesign.md#31-共享协议-v3)
+   and deploy Worker before Web:
+
+   - An incompatible command or snapshot for one game needs a fresh override for that game only.
+   - An incompatible shared frame needs a fresh default and removal of all overrides.
+   - A compatible change, such as a layout-only update, needs no contract change.
 
 #### Coordinated room and diagnostics cutover
 

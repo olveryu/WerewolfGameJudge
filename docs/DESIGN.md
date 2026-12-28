@@ -100,9 +100,8 @@ update the affected layers together; none of them grants design or baseline appr
 universal first-screen fit, the in-play configuration lookup cell and system-only
 progress digits. **Pending:** landscape arrangement (including overflow strategy),
 configuration during narration. Do not infer these from existing locks.
-**In flight:** [room redesign #743](https://github.com/olveryu/WerewolfGameJudge/pull/743);
-main at `5be6a5e` still uses the historical layout, directory and font tokens.
-Neither the candidate at `cb719a446` nor later unpublished work is the mainline reference.
+**Implementation history:** [room redesign #743](https://github.com/olveryu/WerewolfGameJudge/pull/743)
+merged at `16747b8da`. The merge did not settle the pending decisions above.
 
 ## Overview
 

@@ -142,10 +142,10 @@ Werewolf effect
   -> toast -> HTTP ACK
 ```
 
-- `src/screens/SettingsScreen/components/GrowthSection.tsx` 展示等级进度、对局数和收藏进度。
-- `src/screens/AppearanceScreen/` 展示并装备服务端确认已解锁的外观。
+- [设置页](../packages/web/src/routes/settings/SettingsPage.tsx)展示等级进度、对局数和收藏进度。
+- [外观页](../packages/web/src/routes/appearance/AppearancePage.tsx)展示并装备服务端确认已解锁的外观。
 - `packages/web/src/routes/gacha/` 开卡包并展示服务端开出的结果。
-- `src/screens/UnlocksScreen/` 展示完整奖励目录和解锁状态。
+- [解锁页](../packages/web/src/routes/unlocks/UnlocksPage.tsx)展示完整奖励目录和解锁状态。
 
 客户端不计算卡包余额、不决定稀有度，也不在 settlement toast 中自行增加本地统计。
 

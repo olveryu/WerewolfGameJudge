@@ -514,9 +514,9 @@ Codec 必须用 `z.strictObject` 精确验证，不变量示例：`roles` 覆盖
 11. `src/__tests__/architecture.contract.test.ts` — 白名单多处（workflow 导出、permissive zod 等）按现有游戏条目补 avalon。
 12. `src/games/avalon/module.ts` — `createAvalonUiModule`：home（含 `tier: 'main'`）、navigation（config/guide）、roomScreen、roomAccount、productUi、accountStatsSection；`src/games/avalon/navigation/` — game-owned config flow（人数 stepper + 板子只读展示 + 玩法说明）。
 
-另：D1 migration——所有含 `game_type CHECK (...)` 的表加 `'avalon'`（仿 0049/0056/0059 模式）+ 新表；`pnpm-lock.yaml`——加新依赖才需同步，avalon 预计不加新依赖 → 不适用。
+另：D1 迁移包括游戏注册和自有表。现行注册规则见 [Worker 游戏目录](../packages/api-worker/AGENTS.md#catalog-data)。`pnpm-lock.yaml` 只在增加依赖时同步，avalon 预计不加新依赖 → 不适用。
 
-（2026-11-26 起已被取代：游戏清单改为 `game_types` 查表（`0095_game_catalog_lookup.sql`），注册迁移只插一行、不扩展 CHECK、不重建表，见 `packages/api-worker/AGENTS.md`。）
+迁移史：原计划沿用 0049/0056/0059 的 `game_type CHECK` 扩展方式。该注册方式自 2026-11-26 起由 [0095](../packages/api-worker/migrations/0095_game_catalog_lookup.sql) 取代。
 
 **不允许修改**（§10.1 禁止清单）：`GameRoom.ts`、`actionPipeline.ts`、`RoomShell.tsx`、Shared room controllers、`HomeScreen.tsx`、`AppNavigator.tsx`、`GameHostRoutes.tsx`、已有游戏 module。如需动其中之一，必须先证明缺失的是多游戏共用能力，且不得加按游戏名判断的条件分支。
 
