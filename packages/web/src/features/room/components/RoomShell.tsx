@@ -459,7 +459,7 @@ export function RoomShell({
   );
 }
 
-/** Status belongs to the menu key, never to the game's available space. */
+/** Announce the controlled seat without changing the menu icon. */
 export function RoomMenuButton({
   bots,
   busy,
@@ -472,11 +472,7 @@ export function RoomMenuButton({
   readonly onOpen: () => void;
 }) {
   const current = bots?.current;
-  const label = current
-    ? `菜单，正在接管 ${current.seat + 1} 号位`
-    : bots?.urgent
-      ? '菜单，有机器人等待接管'
-      : '菜单';
+  const label = current ? `菜单，正在接管 ${current.seat + 1} 号位` : '菜单';
   return (
     <IconButton
       label={label}
@@ -486,16 +482,7 @@ export function RoomMenuButton({
       aria-busy={busy}
       onClick={onOpen}
       data-testid={TESTIDS.roomMenuButton}
-      icon={
-        <span className="room-menu-symbol">
-          {busy ? <Spinner size="sm" inKey /> : <InkIcon name="menu" />}
-          {(current || bots?.urgent) && (
-            <span aria-hidden className="room-menu-mark" data-testid={TESTIDS.roomBotMark}>
-              {current ? current.seat + 1 : '!'}
-            </span>
-          )}
-        </span>
-      }
+      icon={busy ? <Spinner size="sm" inKey /> : <InkIcon name="menu" />}
     />
   );
 }

@@ -30,7 +30,6 @@ export function buildSpotmatchStageHud(
         actingSeat: null,
       },
       pendingLabel: '找相同',
-      isUrgent: false,
     },
   };
 }

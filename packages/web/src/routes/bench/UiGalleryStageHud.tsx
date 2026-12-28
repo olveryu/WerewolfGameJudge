@@ -1,7 +1,7 @@
 /**
  * The UI gallery's stage-HUD pages (`/__bench/ui/stage-hud/<game>`): the shared `RoomStageHud` as
  * one game's stage renders it, in that game's own frame and context slot, with or without a
- * controlled bot seat (`?takeover=1`) and with an urgent roster (`?urgent=1`). A real room reads
+ * controlled bot seat (`?takeover=1`). A real room reads
  * the bot's private view before it shows a takeover, so the gallery is where the visual gate
  * shoots the bar's collapse levels (`data-fit`) at each width. This shell composes no game: each
  * game's page renders its own frame and builds its own HUD model, one game per page
@@ -86,13 +86,12 @@ export function UiGalleryStageHud({
   const [searchParams] = useSearchParams();
   const keys = useKeyGroup('陈列页');
   const takeover = readGalleryFlag(searchParams.get('takeover'), 'takeover');
-  const urgent = readGalleryFlag(searchParams.get('urgent'), 'urgent');
   if (hud.roster === null) throw new Error('[FAIL-FAST] Gallery stage HUD needs a roster');
   const [open, setOpen] = useState(false);
   const [seat, setSeat] = useState<number | null>(takeover ? GALLERY_CONTROLLED_SEAT : null);
   const bots = buildRoomBotMenu(
     GALLERY_SEATS,
-    { ...hud.roster, isUrgent: urgent },
+    hud.roster,
     { isAllowed: true, execute: setSeat },
     seat === null ? null : { seat, onRelease: () => setSeat(null) },
   );

@@ -41,7 +41,6 @@ function createSubmissionRoster(seats: RoomSeatDataSource): RoomStageRosterModel
       actingSeat: null,
     },
     pendingLabel: PENDING_LABEL,
-    isUrgent: false,
   };
 }
 

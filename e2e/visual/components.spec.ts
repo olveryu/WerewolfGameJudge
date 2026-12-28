@@ -11,6 +11,7 @@ import { expect } from '../fixtures/app.fixture';
 import { suppressVersionAnnouncement } from '../helpers/home';
 import { pressPromptButton } from '../helpers/prompts';
 import { gotoWithRetry } from '../helpers/ui';
+import { RoomPage } from '../pages/RoomPage';
 import { expectAvatarShapes, expectPageArtDecoded } from './avatarShapeProbe';
 import {
   expectHeldKeysReadable,
@@ -526,7 +527,9 @@ async function expectStageHudLayout(page: Page, { takeover }: { readonly takeove
     expect(layout.trail.left, 'the wrapped group starts flush left').toBe(layout.rowLeft);
   }
   if (takeover) {
-    await expect(page.getByTestId(TESTIDS.roomBotMark)).toHaveText('3');
+    await expect(page.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
+      '菜单，正在接管 3 号位',
+    );
     const menu = await centreOf(page.getByTestId(TESTIDS.roomMenuButton));
     const roster = await centreOf(page.getByTestId(TESTIDS.roomStageRosterChip));
     expect(Math.hypot(menu.x - roster.x, menu.y - roster.y)).toBeGreaterThanOrEqual(44);
@@ -572,7 +575,7 @@ const STAGE_HUD_DECRYPTO_WIDTHS = [390, 375, 360] as const;
 
 /**
  * Decrypto's HUD at the 390px design width stays one row (docs/room-stage-layout-design.md):
- * the menu badge cannot change the stage's available width.
+ * taking over a seat cannot change the stage's available width.
  */
 function expectDecryptoHudSingleRowAt390(
   layout: StageHudLayout,
@@ -587,7 +590,7 @@ const STAGE_HUD_SPOTMATCH_FEEDBACK = ['idle', 'success', 'wrong', 'longest'] as 
 /**
  * The shared stage HUD (UI gallery, `/__bench/ui/stage-hud/<game>`): Decrypto at each width and
  * Spot-match in each feedback state, with and without a controlled seat (a takeover a real room
- * shows only after reading the bot's private view), and an urgent roster.
+ * shows only after reading the bot's private view).
  */
 test.describe('Visual — stage HUD (UI gallery)', () => {
   for (const takeover of [false, true]) {
@@ -620,14 +623,28 @@ test.describe('Visual — stage HUD (UI gallery)', () => {
     await expectPage(page, 'gallery-stage-hud-spotmatch-takeover-longest-360');
   });
 
-  test('stage HUD decrypto, urgent menu, narrow', async ({ page }) => {
-    await openStageHudGallery(page, 'decrypto', 360, 'urgent=1');
+  test('stage HUD decrypto, switch and release bots with an icon-only menu, narrow', async ({
+    page,
+  }) => {
+    await openStageHudGallery(page, 'decrypto', 360, 'takeover=0');
     await expectStageHudLayout(page, { takeover: false });
-    await expect(page.getByTestId(TESTIDS.roomBotMark)).toHaveText('!');
-    await expect(page.getByTestId(TESTIDS.roomMenuButton)).toHaveAccessibleName(
-      '菜单，有机器人等待接管',
+    const menu = page.getByTestId(TESTIDS.roomMenuButton);
+    await expect(menu).toHaveAccessibleName('菜单');
+    await expect(menu).toHaveText('');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    const room = new RoomPage(page);
+    await room.controlBot(2);
+    await expect((await room.openMenu()).getByTestId(TESTIDS.roomBotEntry)).toContainText(
+      '正在接管 3 号',
     );
-    await expect(page.getByTestId(TESTIDS.roomBotMark)).toBeInViewport({ ratio: 1 });
+    await room.controlBot(3);
+    await expect((await room.openMenu()).getByTestId(TESTIDS.roomBotEntry)).toContainText(
+      '正在接管 4 号',
+    );
+    await room.controlBot(null);
+    await expect((await room.openMenu()).getByTestId(TESTIDS.roomBotEntry)).toContainText(
+      '机器人接管',
+    );
   });
 });
 

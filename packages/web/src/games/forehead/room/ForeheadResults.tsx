@@ -108,7 +108,6 @@ function SeatedPlayers({ screen }: { readonly screen: ForeheadRoomScreenState })
             actingSeat: null,
           },
           pendingLabel: '在座',
-          isUrgent: false,
         }}
         seats={shellModel.seats.source}
         // Nobody acts after the end, so there is nothing to take a test seat over for.
