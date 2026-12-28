@@ -23,7 +23,6 @@ import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
 import { useAssistant } from '@/features/assistant/hooks/useAssistant';
-import { withShownReply } from '@/features/assistant/model/AssistantMessage';
 import { BUBBLE_SIZE } from '@/features/assistant/model/bubbleLayout';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import type { RoomLink } from '@/platform/realtime/types';
@@ -31,7 +30,6 @@ import { TESTIDS } from '@/testids';
 
 import { AssistantBubbleFab } from './AssistantBubbleFab';
 import { MessageBubble } from './MessageBubble';
-import { TypingIndicator } from './TypingIndicator';
 
 /** Distance from bottom to show scroll-to-bottom FAB */
 const SCROLL_THRESHOLD = 100;
@@ -151,8 +149,10 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
 }: AssistantWindowProps<TState, TContext>) {
   const chat = useAssistant(session, assistant, { gameType, userId, roomId, isSeated });
   const { messages, pendingReply } = chat;
-  // One list, so the streaming reply keeps its row (same id) when it settles.
-  const shownMessages = withShownReply(messages, pendingReply);
+  // Keep the same keyed sheet from the waiting dots through the settled answer.
+  const shownMessages = pendingReply
+    ? [...messages, { ...pendingReply, role: 'assistant' as const }]
+    : messages;
 
   // ── Pulse after roles are assigned (a false → true edge, not the initial value) ──
   const [previousTrigger, setPreviousTrigger] = useState(triggerPulse);
@@ -198,11 +198,11 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
   const sendKey = chat.keyOf('send');
   // Sending clears the text and starts the cooldown; a busy key ignores this gate (keeps its
   // focus) while its own ask runs.
-  const isSendUnavailable = !chat.inputText.trim() || chat.cooldownRemaining > 0;
+  const isInputEmpty = !chat.inputText.trim();
+  const isSendUnavailable = isInputEmpty || chat.cooldownRemaining > 0;
 
   const renderSendContent = () => {
-    // Loading disables the key, so the spinner draws on the disabled face, not the primary fill.
-    if (chat.isLoading) return <Spinner size="sm" inKey />;
+    if (chat.isLoading) return <Spinner size="sm" tone="inverse" inKey />;
     if (chat.cooldownRemaining > 0) return chat.cooldownRemaining;
     return (
       <>
@@ -265,7 +265,6 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                         isStreaming={message.id === pendingReply?.id}
                       />
                     ))}
-                    {pendingReply?.content === '' && <TypingIndicator />}
                     <AssistantQuestions chat={chat} />
                   </div>
 
@@ -298,20 +297,14 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                     rows={1}
                     disabled={chat.isLoading}
                   />
-                  <div className="assistant-composer-actions">
-                    <Button
-                      variant="text"
-                      size="sm"
-                      aria-label="清空对话"
-                      disabled={intro}
-                      onClick={chat.handleClearHistory}
+                  <Pressable aria-label="发送" submit={sendKey} disabled={isSendUnavailable}>
+                    <span
+                      className="assistant-send"
+                      data-empty={isInputEmpty && !chat.isLoading && chat.cooldownRemaining === 0}
                     >
-                      清空对话
-                    </Button>
-                    <Pressable aria-label="发送" submit={sendKey} disabled={isSendUnavailable}>
-                      <span className="assistant-send">{renderSendContent()}</span>
-                    </Pressable>
-                  </div>
+                      {renderSendContent()}
+                    </span>
+                  </Pressable>
                 </div>
               </AppDialog.Content>
             </AppDialog.Positioner>

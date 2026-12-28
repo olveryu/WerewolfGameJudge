@@ -1,14 +1,11 @@
-/**
- * MessageBubble - Single chat message bubble
- *
- * User messages are right-aligned on the primary color; AI messages are left-aligned and
- * rendered as Markdown, with a blinking cursor ▊ while streaming.
- */
-
+import quill from '@/assets/journal/quill.webp';
+import { InkWash } from '@/components/InkWash';
 import type { AssistantMessage } from '@/features/assistant/model/AssistantMessage';
 
 import { SimpleMarkdown } from './SimpleMarkdown';
+import { TypingIndicator } from './TypingIndicator';
 
+/** An ink question slip or a paper answer, including the pending reply. */
 export function MessageBubble({
   message,
   isStreaming,
@@ -23,11 +20,19 @@ export function MessageBubble({
         <div className="assistant-message">
           <span className="visually-hidden">你发送：</span>
           <p className="assistant-message-text">{message.content}</p>
+          <span className="assistant-message-seal" aria-hidden>
+            问
+          </span>
         </div>
       ) : (
         <article className="assistant-message" aria-label="小助手回复">
-          <SimpleMarkdown content={message.content} />
-          {isStreaming && (
+          <header className="assistant-reply-heading" aria-hidden>
+            <InkWash src={quill} className="assistant-reply-quill" />
+            小助手
+            <span className="assistant-message-seal">答</span>
+          </header>
+          {message.content ? <SimpleMarkdown content={message.content} /> : <TypingIndicator />}
+          {isStreaming && message.content && (
             <span className="assistant-cursor" aria-hidden>
               ▊
             </span>

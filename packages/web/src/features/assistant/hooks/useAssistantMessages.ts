@@ -7,9 +7,6 @@
  *
  * `messages` is the settled conversation, the only thing persisted and cut into the next ask's
  * history; the reply being streamed is `pendingReply` and joins it only when it settles with text.
- * Clearing the history ends the ask in flight the way closing the window does — its request is
- * aborted, so the answer never settles, and its pending reply is removed, so a cancel has no
- * shown text to keep: nothing of it enters the cleared conversation.
  */
 
 import {
@@ -33,11 +30,10 @@ import type { LinkSnapshot } from '@/platform/realtime/types';
 import { askAssistant } from '@/services/assistant/assistantChatService';
 import {
   type AssistantStorageOwner,
-  clearAssistantMessages,
   readAssistantMessages,
   writeAssistantMessages,
 } from '@/services/assistant/assistantMessageStore';
-import { showDestructiveAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
+import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 
@@ -87,7 +83,6 @@ export interface UseAssistantMessagesReturn {
   readonly keyOf: (key: AssistantWindowKey) => SubmitKey;
   /** Send a game ask from outside the window; the bubble shows `displayText`, with no history. */
   readonly sendAsk: (ask: { readonly kind: string }, displayText: string) => void;
-  readonly handleClearHistory: () => void;
 }
 
 interface AssistantRoomSource<TState extends BaseGameState<string>> {
@@ -292,8 +287,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     setMessages((prev) => [...prev, userMessage]);
     showPendingReply(pending);
     const showReplyText = (content: string) => showPendingReply({ ...pending, content });
-    // Keep the current pending reply's shown text (none once cleared). Read it now: `finally`
-    // clears the pending reply before the update runs.
+    // Capture shown text before `finally` clears the pending reply.
     const keepShownText = () => {
       const shown = pendingRef.current;
       setMessages((prev) => withShownReply(prev, shown));
@@ -410,27 +404,6 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
 
   const handleSend = () => sendChat(inputText.trim(), 'send');
 
-  const handleClearHistory = () => {
-    showDestructiveAlert('清除聊天记录？', '此操作不可恢复。', '清除', () => {
-      // End the ask in flight (its `finally` still releases loading; the cooldown runs out): the
-      // aborted request never settles an answer, and with its pending reply removed a cancel
-      // keeps no text. The typewriter stops so no tick shows the reply again.
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
-      if (typewriterTimerRef.current) {
-        clearInterval(typewriterTimerRef.current);
-        typewriterTimerRef.current = null;
-      }
-      showPendingReply(null);
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      setMessages([]);
-      clearAssistantMessages(owner);
-    });
-  };
-
   return {
     messages,
     pendingReply,
@@ -445,6 +418,5 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
         ? { key, label: '发送', action: handleSend }
         : { key, label: '快捷提问', action: () => sendChat(key.slice('quick:'.length), key) },
     sendAsk: (ask, displayText) => void sendAsk(ask, displayText, false, 'bridge'),
-    handleClearHistory,
   };
 }

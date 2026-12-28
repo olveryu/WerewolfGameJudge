@@ -103,7 +103,3 @@ export function writeAssistantMessages(
   const persisted: StoredAssistantMessages = { version: STORAGE_VERSION, messages: parsed.data };
   storage.set(getStorageKey(owner), JSON.stringify(persisted));
 }
-
-export function clearAssistantMessages(owner: AssistantStorageOwner): void {
-  storage.remove(getStorageKey(owner));
-}

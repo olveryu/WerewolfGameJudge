@@ -1,6 +1,5 @@
 import { storage } from '@/platform/storage/localStorage';
 import {
-  clearAssistantMessages,
   readAssistantMessages,
   writeAssistantMessages,
 } from '@/services/assistant/assistantMessageStore';
@@ -32,8 +31,6 @@ describe('assistant local stores', () => {
     writeAssistantMessages(owner, messages);
 
     expect(readAssistantMessages(owner)).toEqual({ messages: messages.slice(1), discard: null });
-    clearAssistantMessages(owner);
-    expect(readAssistantMessages(owner)).toEqual({ messages: [], discard: null });
   });
 
   it('isolates messages by game, user, room instance and viewer perspective', () => {
