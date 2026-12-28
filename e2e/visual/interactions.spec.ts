@@ -55,6 +55,7 @@ test.describe('Visual — keys pressed at their call sites', () => {
     await expectPinnedHomeHero(page);
     await expectPagePressed(page, 'home-pressed', pressKeysIn(TESTIDS.homeScreenRoot), {
       avatars: true,
+      versionLabel: 'home',
     });
   });
 

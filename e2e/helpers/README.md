@@ -13,6 +13,11 @@ The E2E suite exercises the web client against a local Cloudflare Worker, Durabl
 
 Local runs reuse a server already listening at a readiness URL. CI always starts isolated processes.
 
+For visual captures showing the Home or Settings version, pass `versionLabel: 'home'` or
+`versionLabel: 'settings'` to `expectPage` or `expectPagePressed`. The test checks the displayed
+version against the root manifest before substituting the fixed screenshot value `v3.0.0` and
+restores the label afterward. Release bumps do not require new baselines or change announcement state.
+
 Before Playwright starts the API, `scripts/setup-e2e-api.mjs`:
 
 1. Applies all D1 migrations to Wrangler's local SQLite database.

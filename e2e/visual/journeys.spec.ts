@@ -85,10 +85,10 @@ test.describe('Visual — signed-out entry', () => {
     await gotoWithRetry(page, '/');
     await waitForAppReady(page);
     await expectPinnedHomeHero(page);
-    await expectPage(page, 'home-signed-out');
+    await expectPage(page, 'home-signed-out', { versionLabel: 'home' });
     await page.getByTestId(TESTIDS.homeEnterRoomButton).click();
     await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
-    await expectPage(page, 'login-dialog', { avatars: true });
+    await expectPage(page, 'login-dialog', { avatars: true, versionLabel: 'home' });
   });
 
   // The pin wraps `Storage.prototype.getItem`; every screen here runs under it, so it must
@@ -134,14 +134,14 @@ test.describe('Visual — signed-in pages', () => {
   test('home, join dialog and settings', async ({ app }) => {
     const { page } = app;
     await expectPinnedHomeHero(page);
-    await expectPage(page, 'home', { avatars: true });
+    await expectPage(page, 'home', { avatars: true, versionLabel: 'home' });
     await openJoinRoomDialog(page);
-    await expectPage(page, 'join-room-dialog', { avatars: true });
+    await expectPage(page, 'join-room-dialog', { avatars: true, versionLabel: 'home' });
     await page.getByTestId(TESTIDS.joinRoomCancelButton).click();
     await expect(page.getByTestId(TESTIDS.joinRoomDialog)).toBeHidden();
     await new HomePage(page).clickSettings();
     await expect(page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置');
-    await expectPage(page, 'settings', { avatars: true });
+    await expectPage(page, 'settings', { avatars: true, versionLabel: 'settings' });
   });
 
   test('room loading artwork decodes while joining from home', async ({ app }) => {
@@ -168,10 +168,11 @@ test.describe('Visual — signed-in pages', () => {
   test('settings with statistics', async ({ app }) => {
     await bindVisualAccount(app.page, 'visual-settings');
     await expect(app.page.getByTestId(TESTIDS.settingsStatsEntry)).toBeVisible();
-    await expectPage(app.page, 'settings-statistics', { avatars: true });
+    await expectPage(app.page, 'settings-statistics', { avatars: true, versionLabel: 'settings' });
     // Every key of the page held: the collection and account entries, the header.
     await expectPagePressed(app.page, 'settings-statistics-pressed', '[data-press]', {
       avatars: true,
+      versionLabel: 'settings',
     });
     await openPersonalStats(app.page);
     await expectPage(app.page, 'personal-statistics');
@@ -778,7 +779,10 @@ test.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }, (
   test('settings with statistics, WebKit', async ({ app }) => {
     await bindVisualAccount(app.page, 'visual-settings');
     await expect(app.page.getByTestId(TESTIDS.settingsStatsEntry)).toBeVisible();
-    await expectPage(app.page, 'settings-statistics-webkit-iphone', { avatars: true });
+    await expectPage(app.page, 'settings-statistics-webkit-iphone', {
+      avatars: true,
+      versionLabel: 'settings',
+    });
     await openPersonalStats(app.page);
     await expectPage(app.page, 'personal-statistics-webkit-iphone');
     await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));

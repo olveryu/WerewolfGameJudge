@@ -464,7 +464,7 @@ export function HomePage() {
           </ul>
 
           <footer className="home-footer">
-            <span>{`${APP_VERSION} · 作者：严振宇`}</span>
+            <span data-testid={TESTIDS.homeVersion}>{`${APP_VERSION} · 作者：严振宇`}</span>
             <Suspense fallback={null}>
               <InstallMenuItem />
             </Suspense>

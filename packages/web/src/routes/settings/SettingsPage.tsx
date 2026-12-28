@@ -721,7 +721,9 @@ function AboutSection() {
               <InkIcon name="book" />
             </span>
             <span className="settings-row-text">版本</span>
-            <span className="settings-version">{APP_VERSION}</span>
+            <span className="settings-version" data-testid={TESTIDS.settingsVersion}>
+              {APP_VERSION}
+            </span>
           </div>
           <div className="settings-row">
             <span className="settings-entry-icon">

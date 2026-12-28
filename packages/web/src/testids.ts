@@ -84,6 +84,7 @@ export const TESTIDS = {
 
   // Home / Config / Room readiness gates (stable, non-copy based)
   homeScreenRoot: 'home-screen-root',
+  homeVersion: 'home-version',
   homeEnterRoomButton: 'home-enter-room-button',
   homeCreateRoomButton: 'home-create-room-button',
   homeHeroImage: 'home-hero-image',
@@ -131,6 +132,7 @@ export const TESTIDS = {
   matchHistoryMore: 'match-history-more',
   matchHistoryEmpty: 'match-history-empty',
   settingsEmail: 'settings-email',
+  settingsVersion: 'settings-version',
 
   // Appearance / Unlocks
   appearanceScreen: 'appearance-screen',
