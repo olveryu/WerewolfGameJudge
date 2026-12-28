@@ -596,8 +596,10 @@ framing, and the surrounding paper stays quiet.
   more prominent than information panels.
 - **Nested surfaces:** treat the outside as a board and interactive cards as separate pieces on
   it; avoid a thick frame around every nested grouping.
-- **Buttons:** ordinary actions use a light tactile construction: a fine edge, short lower edge,
-  soft shadow, and shallow press feedback. Keep primary/destructive meaning through semantic
+- **Buttons (甲·墨线留白):** use a black brush stroke on paper and the vermilion seal on dark
+  stages. Secondary actions use a fine hand-drawn ink frame on ivory paper, not a raised edge.
+  Quiet keys let the ground show through a lighter frame; information entries use full ink
+  with a leading drawing, optional timing below the label and a trailing arrow. Keep destructive meaning through semantic
   colors and sizing, not a heavier button shape. Game selection cards remain visually
   cards. Titles with hidden shortcuts and inline information or progress that opens details should
   retain their title, label, or track appearance rather than look like raised standalone buttons.
@@ -611,8 +613,8 @@ framing, and the surrounding paper stays quiet.
   compact, especially on mobile.
 - **Dialogs and sheets:** present them as physical panels above the underlying content, with
   clear but restrained separation.
-- **Button feedback:** a short, clear press-down and return without noticeable bouncing. Every
-  button uses the soft-tactile edge; do not use a heavier tabletop-key edge.
+- **Button feedback:** a short, clear press-down and return without noticeable bouncing.
+  Do not add a lower edge or a raised shadow to ink frames.
 - **Palette:** retain meaningful faction and status colors; avoid multicolored shortcut badges.
 - **Background:** keep the light warm ground across the site, including game rooms. Create depth
   primarily through the material of buttons, information surfaces, and cards and their
@@ -900,7 +902,7 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
 
 - Reuse the shared `Button` variants for actions, `ScreenHeader` for screen navigation and the
   four overlay purpose components ([浮层](#浮层)) for overlays.
-- Keep all shared `Button` and `IconButton` variants on the same soft-tactile depth; use semantic
+- Keep shared `Button` and `IconButton` actions in the same ink and paper palette; use semantic
   color and size to express action priority rather than switching back to a heavier key. At most
   one filled `primary` per view; quieter actions are `secondary`, `outline` or `text`, and an entry
   to a destructive step is `danger-outline` (red text and border, unfilled) whose final answer is a
@@ -1090,7 +1092,8 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   `--cell-layout: stacked` on its cells (`tokens.css` declares the default `inline`); a
   `Button cell="dense"` answers through `@container style(--cell-layout: stacked)` with its icon
   over its secondary-size label. Each lookup cell responds to its own available inline size after gaps and insets.
-  Stack the icon over the label below 5.3125rem, use caption text below 3.875rem and allow wrapping.
+  Lookup keys always stack the icon above the label in individual light ink frames.
+  Use caption text below 3.875rem and allow wrapping.
 - **Touch target.** On a coarse pointer every `Button` and `IconButton` drawn shorter or narrower
   than 44px (sm and xs at the regular density, every compact key) keeps a 44px target through an
   invisible `::before` centred on it (`Button.css`); the look is unchanged. A regular sm key is

@@ -23,10 +23,12 @@ import forest from '@/assets/game-art/werewolf.webp';
 import ballot from '@/assets/journal/ballot.webp';
 import sheriffBadge from '@/assets/journal/sheriff.svg';
 import morning from '@/assets/journal/sunset.webp';
+import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { PanelDialog } from '@/components/PanelDialog';
+import { PickerSheet } from '@/components/PickerSheet';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
@@ -144,10 +146,12 @@ function WerewolfRoomContent(
     mvpSelection,
     closeMvpSelection,
     retrySettleKey,
+    lastNightLookup,
     reviewAccess,
     boardNominations,
   } = useWerewolfRoomState(props, isReadingRoomInformation);
   const reviewGrant = useOverlayContent(reviewAccess.isGrantVisible || null);
+  const lookup = useOverlayContent(lastNightLookup.open || null);
   const status = state.status;
   const publicAnnouncements =
     status === GameStatus.Day || status === GameStatus.Ended
@@ -427,6 +431,44 @@ function WerewolfRoomContent(
           {configuration.content === null && skillPreview}
 
           {reviewAccess.overlay}
+          {lookup.content !== null && lastNightLookup.announcements.length > 0 && (
+            <PickerSheet
+              title="昨夜信息"
+              header={{ description: null, closeLabel: '关闭昨夜信息' }}
+              open={lookup.open}
+              onClose={lastNightLookup.onClose}
+              onExitComplete={lookup.onExitComplete}
+            >
+              <div className="werewolf-night-entries">
+                <Button
+                  variant="outline"
+                  fullWidth
+                  data-testid={TESTIDS.lastNightDeathsButton}
+                  onClick={lastNightLookup.showDeaths}
+                >
+                  <InkIcon name="moon" />
+                  <span className="werewolf-night-entry">查看昨夜死讯</span>
+                  <InkIcon name="next" />
+                </Button>
+                {lastNightLookup.announcements.map((announcement) => (
+                  <Button
+                    key={announcement.key}
+                    variant="outline"
+                    fullWidth
+                    data-testid={TESTIDS.werewolfAnnouncementButton(announcement.key)}
+                    onClick={() => lastNightLookup.showAnnouncement(announcement)}
+                  >
+                    <InkIcon name="voice" />
+                    <span className="werewolf-night-entry">
+                      查看{announcement.title}
+                      <span className="werewolf-night-timing">{announcement.timingLabel}</span>
+                    </span>
+                    <InkIcon name="next" />
+                  </Button>
+                ))}
+              </div>
+            </PickerSheet>
+          )}
 
           {reviewGrant.content !== null && (
             <ShareReviewModal
