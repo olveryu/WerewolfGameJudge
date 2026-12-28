@@ -49,7 +49,8 @@ Report every changed line, separating counts from sentences. Get confirmation fo
 ## Put changes in the right layer
 
 - Engine decides transitions, rules and settlement. Worker Durable Objects commit atomically and broadcast snapshots. Web renders the viewer's projection. Do not duplicate decisions across layers.
-- Keep shared infrastructure in `platform/`, game code in `games/<id>/` and cross-game product features in `product/`. Do not import another game. Access engine game code across packages only through its `public` entrypoint.
+- Keep shared infrastructure in `platform/` and game code in `games/<id>/`. Cross-game product logic belongs in Engine `product/`; Worker and Web use `features/` for feature-owned APIs and UI respectively. Follow each package's ownership boundaries; do not add a Worker `product/` root.
+- Do not import another game. Access engine game code across packages only through its `public` entrypoint.
 - Use current command and state shapes. Do not keep obsolete clients, state versions or read-time migrations unless explicitly requested. Reject invalid state and broken invariants immediately.
 - Use existing helpers and verify behavior before changing it. Surface actionable failures through the owning logger and error pipeline, not silent defaults or `console.*`.
 - Production TypeScript allows only `as const` assertions. Keep `roomCode`, `seat`, `hostUserId`, `isPityTriggered` and `userId` consistent. See `contracts/architecture.contract.test.ts` and `eslint.config.mjs`.
@@ -85,8 +86,9 @@ Use only local D1 for development. Keep local auth keys in ignored Worker files;
 
 - Follow [scene reuse and test admission](e2e/AGENTS.md#test-admission) before adding browser coverage.
 
-- For design changes use [design authority](docs/DESIGN.md#design-authority), not historical tests or screenshots. Before pushing, report [impact and readiness](packages/web/AGENTS.md#visual-approval) in the PR template. Push permission does not waive pending acceptance or approve visual differences.
-- Ordinary pushes require the scoped local checks below, not full local suites, browser evidence or preview runs. Choose the branch under [Visual Preview CI](docs/game-ui-mock-design.md#visual-preview-ci); never change PR status without permission. Report known failures and unrun checks. Drafts run non-browser checks but fail `ci-gate`. Ready PRs must pass full unit/integration, functional and visual checks through `ci-gate` before merge. Design changes, baseline acceptance or updates and merging need separate explicit permission.
+- Use [design authority](docs/DESIGN.md#design-authority), not historical tests or screenshots. For visual delivery, obtain one user design confirmation from completed Playground captures. The lead agent then owns [same-revision comparison and per-image acceptance](docs/game-ui-mock-design.md#visual-preview-ci) within that scope. Skip this step for nonvisual changes.
+- Ordinary pushes require the scoped local checks below, not full local suites or preview runs. Report known failures and unrun checks. Keep operation permissions separate; never change an existing PR's status without permission.
+- [PR delivery](docs/game-ui-mock-design.md#pr-交付) defaults to Ready with an acceptance summary. Use Draft as needed for large, staged work; Drafts run non-browser checks but fail `ci-gate`. Follow full Ready CI through `ci-gate`, failures, self-review and required independent review. The user makes the final merge decision.
 - Release PRs require full PR and main CI. Only the main push workflow publishes the verified merge after its `ci-gate`. Never tag locally or substitute another revision.
 - Preflight uses `vitest related --run` for static imports and changed tests. Generator templates, shared edits, formatting inputs and migrations select the generator contract; unrelated UI does not. Supply extra paths for dynamic or file-based dependencies. Lint Node scripts as well as TypeScript. Check affected package types and builds separately. Only static checks use Turbo's local cache. CI never consumes local evidence.
 - For local tests set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` so development `.env.local` does not override Worker test bindings. Do not edit local secrets.

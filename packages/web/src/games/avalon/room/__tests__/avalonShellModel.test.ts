@@ -202,7 +202,7 @@ function baseInput(state: AvalonState, userId = 'host'): AvalonRoomShellModelInp
 }
 
 describe('createAvalonRoomShellModel', () => {
-  it('assembles the lobby shell: header sums packs, no banner without a takeover', () => {
+  it('assembles the lobby shell: header sums packs, no controlled seat before takeover', () => {
     const { state } = session(3);
     const input = baseInput(state);
     const model = createAvalonRoomShellModel(input);

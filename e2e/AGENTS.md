@@ -70,7 +70,7 @@ cannot replace CI, authorize changes or approve baselines.
 
 ## Screenshot gate
 
-- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. Inspect CI or requested local differences; obtain separate approval for design changes and baseline acceptance or updates. The approved design is the reference, not the old screenshots.
+- Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. The agent reviews each candidate against the user-confirmed design, not the old screenshots alone. Accept only clear in-scope differences without another user review; stop on ambiguity or changed intent.
 - For explicit local comparisons run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
 - Follow the [representative matrix](../docs/game-ui-mock-design.md#mobile-ui-quality-gate). Tag secondary references `@viewports` and iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.

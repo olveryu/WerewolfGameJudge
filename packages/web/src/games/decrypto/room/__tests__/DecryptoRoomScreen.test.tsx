@@ -6,14 +6,12 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ReactElement, type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { MemoryRouter } from 'react-router';
 
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
-import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
-import type { RoomKeyPress } from '@/features/room/model/RoomAction';
-import type { RoomRound } from '@/features/room/model/roomDirectoryActions';
+import type { RoomShell } from '@/features/room/components/RoomShell';
 import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSession';
 import {
   advanceDecryptoTestReveal,
@@ -109,22 +107,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     directory,
     phaseLabel,
     round,
-  }: {
-    content: {
-      kind: string;
-      beforeSeatBoard?: ReactNode;
-      bottomSummary?: ReactNode;
-      element?: ReactElement | ((renderHud: RoomStageHudRenderer) => ReactElement);
-    };
-    gameOverlays: ReactNode;
-    directory: {
-      guide: { label: string; press: RoomKeyPress };
-      manual: readonly { label: string; press: RoomKeyPress }[];
-      openConfiguration: (() => void) | null;
-    };
-    phaseLabel: string | null;
-    round: RoomRound;
-  }) => (
+  }: ComponentProps<typeof RoomShell>) => (
     // The real shell provides the room's key group to everything it renders.
     <KeyGroupProvider
       group={testKeyGroup(
@@ -136,11 +119,11 @@ vi.mock('@/features/room/components/RoomShell', () => ({
         {round.seatCall && (
           <span data-testid="lobby-action">{`${round.seatCall.label} · ${round.seatCall.occupiedSeats}`}</span>
         )}
-        {content.beforeSeatBoard}
-        {content.bottomSummary}
-        {typeof content.element === 'function'
-          ? content.element((context) => <HudProbe>{context}</HudProbe>)
-          : content.element}
+        {content.kind === 'seats'
+          ? content.beforeSeatBoard
+          : typeof content.element === 'function'
+            ? content.element((context) => <HudProbe>{context}</HudProbe>)
+            : content.element}
         {[directory.guide, ...directory.manual].map((entry) => (
           <button key={entry.label} onClick={readyRoomKeyPress(entry)}>
             {entry.label}
