@@ -1,3 +1,4 @@
+import { parseGameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type { RoomLocator } from '@game-judge/game-engine/platform/protocol/roomLocator';
 import type {
   BaseGameState,
@@ -17,6 +18,7 @@ export async function openRoomViewer<T extends BaseGameState<string>>(
   token: string,
   codec: GameStateCodec<T>,
 ) {
+  const gameType = parseGameType(codec.gameType);
   const query = new URLSearchParams({ roomCode: room.roomCode, roomId: room.roomId, token });
   const { webSocket: socket } = await SELF.fetch(`https://test.local/ws?${query}`, {
     headers: { Upgrade: 'websocket' },
@@ -44,7 +46,7 @@ export async function openRoomViewer<T extends BaseGameState<string>>(
     nextWire,
     async sync() {
       const requestId = `sync-${++serial}`;
-      socket.send(JSON.stringify(createSyncFrame(requestId, null)));
+      socket.send(JSON.stringify(createSyncFrame(gameType, requestId, null)));
       const frame = await next();
       if (frame.type !== 'SYNC_RESULT' || frame.outcome !== 'snapshot')
         throw new Error(`Expected sync, got ${frame.type}`);
@@ -57,7 +59,9 @@ export async function openRoomViewer<T extends BaseGameState<string>>(
       return frame.snapshot;
     },
     send(commandId: string, command: object) {
-      socket.send(JSON.stringify(createCommandFrame(commandId, room.roomCode, command, null)));
+      socket.send(
+        JSON.stringify(createCommandFrame(gameType, commandId, room.roomCode, command, null)),
+      );
     },
     async receipt(commandId: string) {
       const frame = await next();

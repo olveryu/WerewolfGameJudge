@@ -128,7 +128,7 @@ it('shares receipts, sync and broadcasts while projecting separate hands and cup
     try {
       await instance.webSocketMessage(
         playerSocket[1],
-        JSON.stringify(createSyncFrame('player-sync', null)),
+        JSON.stringify(createSyncFrame('toolbox', 'player-sync', null)),
       );
       await new Promise((resolve) => setTimeout(resolve, 0));
       const synced = parseServerFrame(playerMessages.at(-1), TOOLBOX_STATE_CODEC);

@@ -5,6 +5,7 @@ import {
   KEEPALIVE_REQUEST,
   KEEPALIVE_RESPONSE_TIMEOUT_MS,
 } from '@game-judge/game-engine/platform/realtime/keepalive';
+import { getRoomContract } from '@game-judge/game-engine/platform/realtime/protocol';
 import { z } from 'zod';
 
 import * as roomEvents from '@/platform/diagnostics/roomEvents';
@@ -403,6 +404,31 @@ describe('RoomLink connect and sync', () => {
 });
 
 describe('RoomLink reconnection', () => {
+  it('uses the bound game after reconnect and stops on a version mismatch', async () => {
+    vi.useFakeTimers();
+    const harness = createLinkHarness();
+    await harness.goLive(5);
+    const contract = getRoomContract(IDENTITY.room.gameType);
+    expect(harness.sockets.latest().sentFrames[0]).toMatchObject({ type: 'SYNC', contract });
+    harness.sockets.latest().serverClose(1006);
+    harness.link.retryNow();
+    await flush();
+    const next = harness.sockets.latest();
+    next.serverOpen();
+    expect(next.sentFrames[0]).toMatchObject({ type: 'SYNC', knownRevision: 5, contract });
+    answerSync(next, 5, 'current');
+    void harness.link.dispatch(
+      { type: 'test.increment', amount: 1 },
+      { controlledSeat: null, label: 'increment', durable: false },
+    );
+    await flush();
+    expect(next.sentFrames.at(-1)).toMatchObject({ type: 'COMMAND', contract });
+    next.serverClose(1002, 'version_mismatch');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(harness.link.getSnapshot().status).toEqual({ kind: 'closed', reason: 'protocol' });
+    expect(harness.sockets.sockets).toHaveLength(2);
+  });
+
   it('recovers the missed revision after a background disconnect without sending a command', async () => {
     vi.useFakeTimers();
     const harness = createLinkHarness();

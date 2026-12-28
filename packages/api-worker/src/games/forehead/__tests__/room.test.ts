@@ -165,7 +165,7 @@ async function withSockets(
           await settle();
         },
         sync: async (userId) => {
-          await raw(userId, JSON.stringify(createSyncFrame(`sync-${userId}`, null)));
+          await raw(userId, JSON.stringify(createSyncFrame('forehead', `sync-${userId}`, null)));
           const frame = parseServerFrame(await last(userId), FOREHEAD_STATE_CODEC);
           if (frame.type !== 'SYNC_RESULT' || frame.outcome !== 'snapshot') {
             throw new Error('No sync snapshot');
@@ -227,7 +227,7 @@ it('shares the deal on receipts, sync, broadcasts and replays while panels diffe
     await raw(
       guesser.userId!,
       JSON.stringify(
-        createCommandFrame(command.commandId, command.roomCode, command.command, null),
+        createCommandFrame('forehead', command.commandId, command.roomCode, command.command, null),
       ),
     );
     const replay = parseServerFrame(await last(guesser.userId!), FOREHEAD_STATE_CODEC);
@@ -304,7 +304,13 @@ it('uses the removed player’s current panel on broadcast, reconnect and receip
     await raw(
       'f-1',
       JSON.stringify(
-        createCommandFrame(surrender.commandId, surrender.roomCode, surrender.command, null),
+        createCommandFrame(
+          'forehead',
+          surrender.commandId,
+          surrender.roomCode,
+          surrender.command,
+          null,
+        ),
       ),
     );
     const replay = parseServerFrame(await last('f-1'), FOREHEAD_STATE_CODEC);
