@@ -18,4 +18,4 @@ Communicate in Chinese. Confirm the minor bump and scope of authority. Follow [r
 
 5. Run [scoped checks](../../../AGENTS.md#verify-and-report) and keep hooks enabled. Recheck history, clean status including untracked files, announcement and outgoing commits. Stop on a failed gate or uncertain scope.
 6. With permission push `release/vX.Y.0` and open a PR to `main`. Report previous tag, copy, version, actual diff, head and full PR CI status. Wait for explicit merge approval.
-7. After merge verify the main gate, tag SHA and GitHub Release independently. Stop on failure. Use only the documented same-run recovery after approval. Do not publish locally or equate a source release with deployment.
+7. After merge verify the main gate, tag SHA and GitHub Release independently. Stop on failure. With explicit recovery approval follow the [release procedure](../../../docs/DEPLOYMENT.md#release-process): retry the original job or resume its gated SHA from verified `main` after a publisher fix. Do not publish locally or equate a source release with deployment.

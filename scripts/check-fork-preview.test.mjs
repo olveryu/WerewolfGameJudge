@@ -247,7 +247,12 @@ it('isolates preview dispatches without forwarding deployment tokens or relaxing
   expect(build.jobs.build.if).toBe(
     `(github.event.action == 'labeled' && github.event.label.name == 'full-stack-preview') || (${labeledBuild})`,
   );
-  expect(load('ci').on).toEqual({ push: { branches: ['main'] }, workflow_dispatch: null });
+  expect(load('ci').on).toEqual({
+    push: { branches: ['main'] },
+    workflow_dispatch: {
+      inputs: { recovery_sha: expect.objectContaining({ type: 'string', required: false }) },
+    },
+  });
   expect(router['run-name']).toContain('inputs.pr');
 });
 

@@ -3,15 +3,22 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      recovery_sha:
+        description: 'Source release recovery only: original main push SHA (40 characters). Leave blank for normal CI and deployment.'
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   static-checks:
+    if: inputs.recovery_sha == ''
     uses: ./.github/workflows/ci-static.yml
 
   tests:
+    if: inputs.recovery_sha == ''
     uses: ./.github/workflows/ci-tests.yml
     # Only failure-digest requests these writes; GitHub downgrades fork tokens.
     permissions:
@@ -21,7 +28,7 @@ jobs:
 
   # Keep the required check at the top level, without a reusable workflow prefix.
   ci-gate:
-    if: always()
+    if: always() && inputs.recovery_sha == ''
     needs: [static-checks, tests]
     runs-on: ubuntu-latest
     steps:
@@ -43,7 +50,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: source-release-${{ needs.static-checks.outputs.release-tag }}
+      group: source-release-${{ github.sha }}
       queue: max
     steps:
       - uses: actions/checkout@v6.1.0
@@ -61,11 +68,38 @@ jobs:
           RELEASE_TAG: ${{ needs.static-checks.outputs.release-tag }}
         run: node scripts/release.mjs publish
 
+  recover-release:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '' &&
+      github.ref == 'refs/heads/main' && github.repository == 'olveryu/WerewolfGameJudge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: source-release-${{ inputs.recovery_sha }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Resume only the verified main push using the current release script
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECOVERY_SHA: ${{ inputs.recovery_sha }}
+        run: node scripts/release.mjs recover
+
   deploy-api-worker:
     runs-on: ubuntu-latest
     if: |
       needs.ci-gate.result == 'success' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_sha == '')) &&
       github.ref == 'refs/heads/main'
     needs: [ci-gate]
     env:
@@ -115,7 +149,7 @@ jobs:
   publish-frontend-assets:
     runs-on: ubuntu-latest
     if: |
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_sha == '')) &&
       github.ref == 'refs/heads/main'
     needs: static-checks
     permissions:
@@ -193,7 +227,7 @@ jobs:
       needs.ci-gate.result == 'success' &&
       needs.deploy-api-worker.result == 'success' &&
       needs.publish-frontend-assets.result == 'success' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_sha == '')) &&
       github.ref == 'refs/heads/main'
     needs: [ci-gate, deploy-api-worker, publish-frontend-assets]
     permissions:
@@ -322,7 +356,7 @@ jobs:
     if: |
       !cancelled() && needs.tests.outputs.pages-artifact != '' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_sha == ''))
     needs: tests
     permissions:
       contents: read

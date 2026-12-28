@@ -55,5 +55,5 @@ Set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` for local tests.
 - Before ordinary pushes run `pnpm run preflight` on clean HEAD; supply dynamic/file-based test paths. A changed root ESLint config requires full lint. Check affected packages separately. CI never trusts local results.
 - Visual delivery only: follow [design authority](docs/DESIGN.md#design-authority), one user design confirmation from completed Playground captures, then lead [same-revision comparison and per-image acceptance](docs/game-ui-mock-design.md#visual-preview-ci) within scope. No routine preview before push.
 - Separate operation permissions; never change PR status without permission. [PR delivery](docs/game-ui-mock-design.md#pr-交付) defaults to Ready with acceptance summary. Draft for staged work runs non-browser checks but fails `ci-gate`. Follow full Ready CI through gate, failures, self-review and required independent review. User decides merge.
-- Releases need full PR and main CI; only main push publishes verified merge after gate. Never tag locally or substitute revisions.
+- Releases need full PR and main CI. Publish or recover only the gated main push SHA. Never tag locally.
 - Use actual exit status and CI `conclusion`. Summarize counts, failures, excerpts, locations and unrun checks. Keep full failure logs on disk, report paths and read only failure sections.

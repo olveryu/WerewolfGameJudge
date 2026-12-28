@@ -279,6 +279,7 @@ pnpm exec wrangler secret list --config wrangler.toml
 | `deploy-frontend`         | `deployments`, `id-token` | Pages deployment record and post-deployment npm promotion |
 | `deploy-miniapp`          | `deployments`             | WeChat development upload receipts                        |
 | `github-release`          | `contents`                | Source tag and GitHub Release only                        |
+| `recover-release`         | `contents`                | Same source objects; reads original Actions gate evidence |
 | `deploy-e2e-report`       | `pages`, `id-token`       | `actions/deploy-pages`                                    |
 | `failure-digest`          | `pull-requests`, `issues` | PR failure-digest comment and the flake-ledger issue      |
 
@@ -287,7 +288,7 @@ Inside `ci-tests.yml` only that job requests them. Other checks, including `e2e-
 
 ## CI Deployment Pipeline
 
-`ci.yml` (CI · Main) handles pushes to `main` and manual dispatches. It remains the npm trusted publisher.
+`ci.yml` (CI · Main) handles pushes to `main` and manual dispatches. It remains the npm trusted publisher. A nonempty `recovery_sha` selects [source release recovery](#release-process) instead of CI and deployment.
 `ci-pr.yml` (CI · PR) handles all pull requests targeting `main`, including forks whose source branch is named `main`.
 Main and PRs call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
 PR CI listens for open, synchronize, reopen and both draft transitions. [GitHub does not run `pull_request` workflows while a PR has merge conflicts](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request). Resolve conflicts first, then verify a new `CI · PR` run for the current PR head and Ready state. Require that run's `ci-gate` conclusion to be `success`; a missing run or an earlier green check is not evidence.
@@ -627,7 +628,13 @@ The same file sets `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Po
 4. Keep the PR up to date with main. Both [PR](../.github/workflows/ci-pr.yml) and [main](../.github/workflows/ci.yml) require the same static and test workflows, including unit, generator integration, functional and visual shards. Obtain separate merge authorization after green PR CI. Merge without changing the reviewed tree. Never tag locally.
 5. Only after `ci-gate` succeeds on that main push, `github-release` rechecks the version transition and release scope against the push base, creates the tag at the event SHA and publishes the reviewed changelog notes. The branch name is a convention; publication does not query PR metadata or repeat PR CI checks. Verify both remote objects independently. Deployment and manual WeChat publication are separate.
 
-**Recovery:** Before merge, correct the candidate and repeat checks. After merge, inspect the original main push, its gate, event SHA, tag and Release. With retry approval rerun failed jobs of that same main push only. A rerun uses the original revision, not later script fixes. The job creates a missing tag only if neither object exists; a matching tag can resume missing notes. Matching objects are left alone. Stop on another SHA, missing evidence, conflicting notes or a Release without a tag. Never rebump, move or delete a tag. Reverting code does not revoke an issued tag or deployment.
+**Recovery:** Before merge, correct the candidate and repeat checks. After merge, inspect the original main push, its gate, event SHA, tag and Release. Obtain explicit recovery approval.
+
+- For transient errors rerun only `github-release` on the original main push. A rerun uses the original revision, not later script fixes.
+- If the original publisher needs a fix, first land and verify the fix on `main`. In **Actions → CI · Main → Run workflow**, select `main` and enter the original main push's full 40-character SHA in `recovery_sha` (not the PR head or fix commit). **Leaving this field blank runs normal CI and deployment.** The equivalent command is `gh workflow run ci.yml --ref main -f recovery_sha=<original-main-push-sha>` with the placeholder replaced.
+- Recovery runs only `recover-release`. The current script reads the historical commit and its first parent as data, never runs historical code, and rechecks the isolated version bump and notes. It requires one completed `CI · Main` push for that SHA, a successful `ci-gate` and an attempted `github-release` in the same attempt. A failed publish need not make the whole run green. Missing or ambiguous evidence stops recovery. No builds, deployments or new CI gate are produced by recovery.
+
+Both paths create a missing tag only if neither object exists; a matching tag can resume missing notes. Matching objects are left alone. Stop on another SHA, conflicting notes or a Release without a tag. Verify the remote tag SHA and published notes independently. Never rebump, move or delete a tag. Reverting code does not revoke an issued tag or deployment.
 
 ## Local Verification
 
