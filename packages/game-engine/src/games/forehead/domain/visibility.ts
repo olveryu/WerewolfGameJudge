@@ -18,16 +18,15 @@ import type {
 } from '../state/view';
 import { findForeheadHostPlayer, getForeheadCandidatePanel } from './panel';
 import { getForeheadPenalty, getForeheadSeatStatus } from './progress';
-import { isForeheadTestGame } from './result';
 import { getForeheadCurrentSeat } from './turn';
 
 function projectBoard(match: ForeheadMatch): ForeheadBoard {
   return {
     themes: match.themes,
-    isTest: isForeheadTestGame(match.players),
     lap: match.lap,
     turnSequence: match.turnSequence,
     currentSeat: getForeheadCurrentSeat(match),
+    step: match.step,
     seats: match.players.map((player) => ({
       seat: player.seat,
       displayName: player.profile?.displayName ?? getBotDisplayName(player.seat),
@@ -35,6 +34,7 @@ function projectBoard(match: ForeheadMatch): ForeheadBoard {
       status: getForeheadSeatStatus(player),
       isRemoved: player.isRemoved,
       penalty: getForeheadPenalty(player.askCount, player.wrongIds.length),
+      ruledOutCount: player.wrongIds.length + player.excludedIds.length,
     })),
   };
 }
@@ -52,26 +52,18 @@ function projectPanel(
   const others = match.players
     .filter((other) => other.seat !== player.seat && other.seat !== shieldedHost?.seat)
     .map((other): ForeheadIdentity => ({ seat: other.seat, cardId: other.answerId }));
+  const cards = {
+    seat: player.seat,
+    candidateIds: getForeheadCandidatePanel(player, shieldedHost),
+    wrongIds: player.wrongIds,
+    excludedIds: player.excludedIds,
+    others,
+  };
   switch (getForeheadSeatStatus(player)) {
     case 'active':
-      return {
-        kind: 'active',
-        seat: player.seat,
-        candidateIds: getForeheadCandidatePanel(player, shieldedHost),
-        wrongIds: player.wrongIds,
-        others,
-      };
+      return { kind: 'active', ...cards };
     case 'solved':
-      return {
-        kind: 'solved',
-        seat: player.seat,
-        cardId: player.answerId,
-        candidateIds: getForeheadCandidatePanel(player, shieldedHost),
-        wrongIds: player.wrongIds,
-        others,
-      };
-    case 'surrendered':
-      return { kind: 'surrendered', seat: player.seat, others };
+      return { kind: 'solved', cardId: player.answerId, ...cards };
     case 'exited':
       throw new Error(`[FAIL-FAST] Forehead seat ${player.seat} has left and has no panel`);
   }

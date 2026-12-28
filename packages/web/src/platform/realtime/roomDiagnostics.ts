@@ -16,6 +16,7 @@ export function isFrequentCommand(command: object): boolean {
     typeof command.type === 'string' &&
     (/\.(stroke|reaction)\./.test(command.type) ||
       command.type.endsWith('.guess.submit') ||
-      command.type.endsWith('.card.claim'))
+      command.type.endsWith('.card.claim') ||
+      command.type.endsWith('.marks.set'))
   );
 }

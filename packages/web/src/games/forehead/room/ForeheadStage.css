@@ -1,4 +1,4 @@
-/* The task heading: what to do now, with the panel's jump and the tools beside it. */
+/* The task heading: what to do now, with the key that opens everyone's identity beside it. */
 .forehead-head {
   display: flex;
   flex-shrink: 0;
@@ -49,7 +49,7 @@
 
 /*
  * The stage's only scroller. Six rows of cards fill its height, so on a 390 × 844 phone the whole
- * grid shows at once and the identities start right below it.
+ * grid shows at once.
  */
 .forehead-scroll {
   --forehead-columns: 4;
@@ -73,30 +73,9 @@
   );
 }
 
-.forehead-section {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: var(--space-small);
-}
-
-.forehead-section-head {
-  display: flex;
-  gap: var(--space-small);
-  align-items: center;
-  justify-content: space-between;
-}
-
-.forehead-section-title {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
-}
-
 .forehead-grid {
   display: grid;
+  flex-shrink: 0;
   grid-template-columns: repeat(var(--forehead-columns), minmax(0, 1fr));
   grid-auto-rows: minmax(
     clamp(
@@ -254,8 +233,14 @@
   color: var(--color-text-inverse);
 }
 
+/* The identity sheet's own measure; on the stage the scroller above is the measure. */
+.forehead-identities {
+  container: forehead-identities / inline-size;
+}
+
 .forehead-players {
   display: grid;
+  flex-shrink: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-small);
   margin: 0;
@@ -264,6 +249,13 @@
 }
 
 @container forehead-scroll (inline-size < 20em) {
+  .forehead-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* With a picture in each row two columns need more room: a phone lists the identities in one. */
+@container forehead-identities (inline-size < 26em) {
   .forehead-players {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -297,6 +289,17 @@
   block-size: var(--size-avatar-lg);
 }
 
+/* The card nobody may name yet: the same box as a picture, with a question mark in it. */
+.forehead-player-picture[data-hidden] {
+  display: grid;
+  place-items: center;
+  border: var(--border-width-thick) dashed var(--color-border);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+  font-size: var(--size-icon-xl);
+}
+
 .forehead-player-copy {
   display: flex;
   flex: 1;
@@ -307,6 +310,7 @@
 .forehead-player-who {
   display: flex;
   gap: var(--space-tight);
+  align-items: center;
   min-inline-size: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
@@ -335,6 +339,11 @@
   align-items: center;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
+}
+
+/* Programmatic focus target only (tabindex=-1): no ring of its own. */
+.forehead-own-target:focus {
+  outline: none;
 }
 
 /* One slim row, so the candidates below keep the height the footer's keys leave them. */
@@ -372,10 +381,4 @@
 
 .forehead-keys[data-picking] {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-}
-
-.forehead-tools {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
 }

@@ -348,6 +348,42 @@ describe('RoomGateway COMMAND', () => {
     expect(calls).toEqual([]);
   });
 
+  it.each([1, 2])('requires a refresh for Forehead contract %i', async (contract) => {
+    const old = createSocketPair();
+    const { gateway, calls } = createGateway([old.server], {
+      readRoomIdentity: () => ({ ...IDENTITY, gameType: 'forehead' }),
+    });
+    await gateway.accept(old.server, 'user-a', 1000);
+    await gateway.handleMessage(
+      old.server,
+      JSON.stringify({ ...createSyncFrame('forehead', 'legacy', null), contract }),
+    );
+    await waitFor('version close', () => old.closes.length === 1);
+    expect(old.closes).toEqual([{ code: 1002, reason: 'version_mismatch' }]);
+    expect(old.messages).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('still syncs a Werewolf client on the default contract after the Forehead upgrade', async () => {
+    const compatible = createSocketPair();
+    const snapshot = createRoomSnapshot(createState(), 4);
+    const { gateway } = createGateway([compatible.server], { readSnapshot: () => snapshot });
+    await gateway.accept(compatible.server, 'user-a', 1000);
+    await gateway.handleMessage(
+      compatible.server,
+      JSON.stringify({ ...createSyncFrame('werewolf', 'existing', null), contract: 1 }),
+    );
+    await waitFor('compatible sync', () => compatible.messages.length === 1);
+    expect(
+      parseServerFrame(JSON.parse(compatible.messages[0]), WEREWOLF_STATE_CODEC),
+    ).toMatchObject({
+      type: 'SYNC_RESULT',
+      outcome: 'snapshot',
+      snapshot,
+    });
+    expect(compatible.closes).toEqual([]);
+  });
+
   it('continues dispatching commands for a game unaffected by another game upgrade', async () => {
     const original = protocol.getRoomContract;
     vi.spyOn(protocol, 'getRoomContract').mockImplementation((game) =>

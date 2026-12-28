@@ -4,40 +4,77 @@ import { describe, expect, it } from 'vitest';
 
 import { projectForeheadStateForUser } from '../domain/visibility';
 import { parseForeheadState } from '../state/parseState';
-import type { ForeheadMatch, ForeheadResult, ForeheadState } from '../state/types';
-import { createTable, startTable } from './table';
+import type { ForeheadMatch, ForeheadPlayer, ForeheadResult, ForeheadState } from '../state/types';
+import { createTable, endedResult, playingMatch, startTable, startTableAt } from './table';
 
 const clone = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
-function withMatch(state: ForeheadState, change: (match: ForeheadMatch) => ForeheadMatch): unknown {
-  if (state.phase.kind !== 'playing') throw new Error('Not playing');
-  return clone({ ...state, phase: { kind: 'playing', match: change(state.phase.match) } });
+/** A record without one of its fields, as an earlier shape or a cut-off write would leave it. */
+const without = (value: object, key: string): object =>
+  Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
+
+/**
+ * What a refusal names: the broken rule of the game, or — for a shape no rule is even asked
+ * about — the field that stands in the way.
+ */
+type Refusal = { readonly rule: string } | { readonly field: string };
+
+const messageOf = (refusal: Refusal, subject: string) =>
+  'rule' in refusal ? `Invalid ${subject} state: ${refusal.rule}` : `"${refusal.field}"`;
+
+type Broken<T> = Readonly<Record<string, readonly [Refusal, (value: T) => object]>>;
+
+function withMatch(state: ForeheadState, change: (match: ForeheadMatch) => object): unknown {
+  return clone({ ...state, phase: { kind: 'playing', match: change(playingMatch(state)) } });
 }
 
-function withResult(
-  state: ForeheadState,
-  change: (result: ForeheadResult) => ForeheadResult,
-): unknown {
-  if (state.phase.kind !== 'ended') throw new Error('Not ended');
-  return clone({ ...state, phase: { kind: 'ended', result: change(state.phase.result) } });
+function withResult(state: ForeheadState, change: (result: ForeheadResult) => object): unknown {
+  return clone({ ...state, phase: { kind: 'ended', result: change(endedResult(state)) } });
 }
 
 const patchPlayer =
-  (seat: number, patch: (player: ForeheadMatch['players'][number]) => object) =>
-  (match: ForeheadMatch): ForeheadMatch => ({
+  (seat: number, patch: (player: ForeheadPlayer) => object) =>
+  (match: ForeheadMatch): object => ({
     ...match,
     players: match.players.map((player) =>
       player.seat === seat ? { ...player, ...patch(player) } : player,
     ),
   });
 
+const patchRows =
+  (patch: object, seat?: number) =>
+  (result: ForeheadResult): object => ({
+    ...result,
+    rows: result.rows.map((row) =>
+      seat === undefined || row.seat === seat ? { ...row, ...patch } : row,
+    ),
+  });
+
+function expectMatchesRefused(state: ForeheadState, broken: Broken<ForeheadMatch>): void {
+  expect(() => parseForeheadState(withMatch(state, (match) => match))).not.toThrow();
+  for (const [name, [refusal, change]] of Object.entries(broken)) {
+    expect(() => parseForeheadState(withMatch(state, change)), name).toThrow(
+      messageOf(refusal, 'Forehead'),
+    );
+  }
+}
+
 describe('Forehead state parser', () => {
-  it('restores each phase unchanged', () => {
+  it('restores each phase unchanged, at either step of a turn', () => {
     const lobby = createTable();
     expect(parseForeheadState(clone(lobby.state))).toEqual(lobby.state);
-    const playing = startTable();
+    const playing = startTableAt(1);
+    playing.marks(2, playing.distractorsOf(2).slice(0, 3));
+    expect(parseForeheadState(clone(playing.state))).toEqual(playing.state);
+    playing.ask(true);
+    expect(playing.match.step).toBe('guess');
+    expect(parseForeheadState(clone(playing.state))).toEqual(playing.state);
     playing.miss();
     expect(parseForeheadState(clone(playing.state))).toEqual(playing.state);
+    const ended = startTable({ config: { numberOfPlayers: 2 } });
+    ended.turn({ asked: true, guess: 'right' });
+    ended.turn({ asked: false, guess: 'right' });
+    expect(parseForeheadState(clone(ended.state))).toEqual(ended.state);
   });
 
   it('refuses another game, a leftover field and a lobby that still holds a deal', () => {
@@ -76,71 +113,218 @@ describe('Forehead state parser', () => {
   });
 
   it('refuses every broken deal and turn', () => {
-    const table = startTable();
-    table.passTo(1);
-    table.miss();
+    const table = startTableAt(0);
+    table.turn({ asked: true, guess: 'wrong' });
+    table.turn({ asked: true, guess: 'none' });
+    // Seat 2 is acting; seat 3 has not had a turn and holds an untouched hand.
+    const distractorOf = (player: ForeheadPlayer) =>
+      player.candidateIds.find((cardId) => cardId !== player.answerId)!;
+    expectMatchesRefused(table.state, {
+      'own answer as wrong': [
+        { rule: 'marked cards' },
+        patchPlayer(0, (player) => ({ wrongIds: [player.answerId] })),
+      ],
+      'repeated wrong card': [
+        { rule: 'marked cards' },
+        patchPlayer(0, (player) => ({ wrongIds: [...player.wrongIds, ...player.wrongIds] })),
+      ],
+      'wrong card outside the hand': [
+        { rule: 'marked cards' },
+        patchPlayer(0, () => ({ wrongIds: ['J01'] })),
+      ],
+      'unknown card': [
+        { rule: 'shared distractors' },
+        patchPlayer(3, (player) => ({
+          candidateIds: player.candidateIds.map((id) => (id === distractorOf(player) ? 'A99' : id)),
+        })),
+      ],
+      'answer outside the hand': [
+        { rule: 'candidate cards' },
+        patchPlayer(3, (player) => ({
+          candidateIds: player.candidateIds.map((id) =>
+            id === player.answerId ? distractorOf(player) : id,
+          ),
+        })),
+      ],
+      'shared answer': [
+        { rule: 'unique answers' },
+        (match) =>
+          patchPlayer(1, () => ({
+            answerId: match.players[0]!.answerId,
+            candidateIds: match.players[0]!.candidateIds,
+          }))(match),
+      ],
+      'missing card': [
+        { field: 'candidateIds' },
+        patchPlayer(1, (player) => ({ candidateIds: player.candidateIds.slice(1) })),
+      ],
+      'another account on the seat': [
+        { rule: 'participant keeps the seat' },
+        patchPlayer(1, () => ({ userId: 'someone' })),
+      ],
+      'removed but still seated': [
+        { rule: 'removed seat stays empty' },
+        patchPlayer(1, () => ({ isRemoved: true })),
+      ],
+      'solved in a later lap': [{ rule: 'solved lap' }, patchPlayer(1, () => ({ solvedLap: 99 }))],
+      'solved before its first turn': [
+        { rule: 'solved lap' },
+        patchPlayer(3, () => ({ solvedLap: 1 })),
+      ],
+      'more laps than turns': [{ rule: 'lap' }, (match) => ({ ...match, lap: 9 })],
+      'negative questions': [{ field: 'askCount' }, patchPlayer(1, () => ({ askCount: -1 }))],
+      'an acting seat that has already solved': [
+        { rule: 'acting seat' },
+        patchPlayer(2, () => ({ solvedLap: 1 })),
+      ],
+      'cursor outside the ring': [{ rule: 'cursor' }, (match) => ({ ...match, cursor: 4 })],
+      'shuffled ring': [{ rule: 'turn ring' }, (match) => ({ ...match, order: [0, 2, 1, 3] })],
+      'repeated ring seat': [{ rule: 'turn ring' }, (match) => ({ ...match, order: [0, 1, 1, 3] })],
+      'lap zero': [{ field: 'lap' }, (match) => ({ ...match, lap: 0 })],
+      'another pack': [{ rule: 'frozen themes' }, (match) => ({ ...match, themes: ['jobs'] })],
+      'one pack more than the room chose': [
+        { rule: 'frozen themes' },
+        (match) => ({ ...match, themes: ['animals', 'jobs'] }),
+      ],
+      'no pack': [{ field: 'themes' }, (match) => ({ ...match, themes: [] })],
+      'missing seat': [
+        { rule: 'frozen seats' },
+        (match) => ({ ...match, players: match.players.slice(0, 3) }),
+      ],
+    });
+  });
+
+  it('refuses the shapes of the earlier rules and a turn or a seat missing its new fields', () => {
+    const { state } = startTable();
+    expectMatchesRefused(state, {
+      'a surrender flag': [
+        { field: 'hasSurrendered' },
+        patchPlayer(1, () => ({ hasSurrendered: false })),
+      ],
+      'a question flag on the turn': [
+        { field: 'hasAsked' },
+        (match) => ({ ...match, hasAsked: true }),
+      ],
+      'a turn without its step': [{ field: 'step' }, (match) => without(match, 'step')],
+      'a step no turn has': [{ field: 'step' }, (match) => ({ ...match, step: 'done' })],
+      'a seat without its crossed-out cards': [
+        { field: 'excludedIds' },
+        (match) => ({
+          ...match,
+          players: match.players.map((player) => without(player, 'excludedIds')),
+        }),
+      ],
+      'crossed-out cards that are not card ids': [
+        { field: 'excludedIds' },
+        patchPlayer(1, () => ({ excludedIds: [7] })),
+      ],
+    });
+  });
+
+  it('refuses more questions than a seat had turns to ask them in', () => {
+    const table = startTableAt(0);
+    for (let turn = 0; turn < 5; turn += 1) table.turn({ asked: true, guess: 'none' });
+    // Lap 2: seat 0 asked twice; seat 1 asked once and now faces its second question; seats 2 and
+    // 3 asked in their one turn each.
+    expect(table.match).toMatchObject({ lap: 2, step: 'ask' });
+    expect(table.currentSeat).toBe(1);
+    expect(table.match.players.map((player) => player.askCount)).toEqual([2, 1, 1, 1]);
     const { state } = table;
-    const broken: Record<string, (match: ForeheadMatch) => ForeheadMatch> = {
-      'own answer as wrong': patchPlayer(1, (player) => ({ wrongIds: [player.answerId] })),
-      'repeated wrong card': patchPlayer(1, (player) => ({
-        wrongIds: [...player.wrongIds, ...player.wrongIds],
+    expectMatchesRefused(state, {
+      'a question in the turn whose question is not settled yet': [
+        { rule: 'one question a turn' },
+        patchPlayer(1, () => ({ askCount: 2 })),
+      ],
+      'two questions in the acting seat’s one turn': [
+        { rule: 'one question a turn' },
+        (match) => ({ ...patchPlayer(1, () => ({ askCount: 3 }))(match), step: 'guess' }),
+      ],
+      'a question in a lap that has not reached the seat': [
+        { rule: 'one question a turn' },
+        patchPlayer(2, () => ({ askCount: 2 })),
+      ],
+      'more questions than laps': [
+        { rule: 'one question a turn' },
+        patchPlayer(0, () => ({ askCount: 3 })),
+      ],
+      'a question after the lap the seat solved in': [
+        { rule: 'questions of a solved seat' },
+        patchPlayer(0, () => ({ solvedLap: 1, askCount: 2 })),
+      ],
+    });
+    // Each of these is exactly as far as the rule goes.
+    const allowed: Record<string, (match: ForeheadMatch) => object> = {
+      'the acting seat’s question, once it is settled': (match) => ({
+        ...patchPlayer(1, () => ({ askCount: 2 }))(match),
+        step: 'guess',
+      }),
+      'a turn in which the seat asked nothing': patchPlayer(0, () => ({ askCount: 0 })),
+      'a question in every lap up to the one it solved in': patchPlayer(0, () => ({
+        solvedLap: 2,
+        askCount: 2,
       })),
-      'wrong card outside the hand': patchPlayer(1, () => ({ wrongIds: ['J01'] })),
-      'unknown card': patchPlayer(1, (player) => ({
-        candidateIds: player.candidateIds.map((id, index) => (index === 0 ? 'A99' : id)),
-      })),
-      'answer outside the hand': patchPlayer(1, (player) => ({
-        candidateIds: player.candidateIds.map((id) =>
-          id === player.answerId ? player.candidateIds.find((other) => other !== id)! : id,
-        ),
-      })),
-      'shared answer': (match) =>
-        patchPlayer(1, () => ({
-          answerId: match.players[0]!.answerId,
-          candidateIds: match.players[0]!.candidateIds,
-        }))(match),
-      'missing card': patchPlayer(1, (player) => ({
-        candidateIds: player.candidateIds.slice(1),
-      })),
-      'another account on the seat': patchPlayer(1, () => ({ userId: 'someone' })),
-      'removed but still seated': patchPlayer(1, () => ({ isRemoved: true })),
-      'solved after surrender': patchPlayer(1, () => ({ hasSurrendered: true, solvedLap: 1 })),
-      'solved in a later lap': patchPlayer(1, () => ({ solvedLap: 99 })),
-      'negative questions': patchPlayer(1, () => ({ askCount: -1 })),
-      'inactive acting seat': (match) =>
-        patchPlayer(match.order[match.cursor]!, () => ({ hasSurrendered: true }))(match),
-      'an acting seat that was never charged for its turn': (match) =>
-        patchPlayer(match.order[match.cursor]!, (player) => ({ askCount: player.askCount - 1 }))(
-          match,
-        ),
-      'a waiting seat charged for a turn it has not had': (match) =>
-        patchPlayer(match.order[(match.cursor + 1) % 4]!, (player) => ({
-          askCount: player.askCount + 1,
-        }))(match),
-      'a seat out of the game with more turns than laps': (match) =>
-        patchPlayer(match.order[(match.cursor + 1) % 4]!, (player) => ({
-          askCount: player.askCount + 1,
-          hasSurrendered: true,
-        }))(match),
-      'a question flag of the old rules': (match) => ({ ...match, hasAsked: true }),
-      'cursor outside the ring': (match) => ({ ...match, cursor: 4 }),
-      'shuffled ring': (match) => ({ ...match, order: [0, 2, 1, 3] }),
-      'repeated ring seat': (match) => ({ ...match, order: [0, 1, 1, 3] }),
-      'lap zero': (match) => ({ ...match, lap: 0 }),
-      'another pack': (match) => ({ ...match, themes: ['jobs'] }),
-      'one pack more than the room chose': (match) => ({ ...match, themes: ['animals', 'jobs'] }),
-      'no pack': (match) => ({ ...match, themes: [] }),
-      'missing seat': (match) => ({ ...match, players: match.players.slice(0, 3) }),
+      'a solve without a question': patchPlayer(0, () => ({ solvedLap: 1, askCount: 0 })),
     };
-    expect(() => parseForeheadState(withMatch(state, (match) => match))).not.toThrow();
-    for (const [name, change] of Object.entries(broken)) {
-      expect(() => parseForeheadState(withMatch(state, change)), name).toThrow();
+    for (const [name, change] of Object.entries(allowed)) {
+      expect(() => parseForeheadState(withMatch(state, change)), name).not.toThrow();
+    }
+  });
+
+  it('refuses crossed-out cards that repeat, are locked already or lie outside the seat’s panel', () => {
+    // The host plays and controls the test seat 2, whose panel is the shielded one.
+    const table = startTableAt(1, { config: { numberOfPlayers: 3 }, humans: 2 });
+    table.turn({ asked: false, guess: 'wrong' });
+    const [host, human, bot] = table.match.players;
+    const [crossed] = table.distractorsOf(1).filter((cardId) => !human!.wrongIds.includes(cardId));
+    table.marks(1, [crossed!]);
+    const { state } = table;
+    expectMatchesRefused(state, {
+      'a card crossed out twice': [
+        { rule: 'marked cards' },
+        patchPlayer(1, () => ({ excludedIds: [crossed, crossed] })),
+      ],
+      'a card both crossed out and guessed wrong': [
+        { rule: 'marked cards' },
+        patchPlayer(1, (player) => ({ excludedIds: [crossed, ...player.wrongIds] })),
+      ],
+      'another seat’s card': [
+        { rule: 'marked cards' },
+        patchPlayer(1, () => ({ excludedIds: [host!.answerId] })),
+      ],
+      'a card of a pack that is not in play': [
+        { rule: 'marked cards' },
+        patchPlayer(1, () => ({ excludedIds: ['J01'] })),
+      ],
+      'a card outside the shielded panel of a test seat': [
+        { rule: 'marked cards' },
+        patchPlayer(2, () => ({ excludedIds: [human!.answerId] })),
+      ],
+      'the test seat’s card in the hand of the host who controls it': [
+        { rule: 'marked cards' },
+        patchPlayer(0, () => ({ excludedIds: [bot!.answerId] })),
+      ],
+      'the own card of a seat that has solved': [
+        { rule: 'solved card is not crossed out' },
+        patchPlayer(1, (player) => ({ solvedLap: 1, excludedIds: [player.answerId] })),
+      ],
+    });
+    const allowed: Record<string, (match: ForeheadMatch) => object> = {
+      // Before it solves, a seat's own card is one more card it may cross out.
+      'the own card of a seat still guessing': patchPlayer(1, (player) => ({
+        excludedIds: [player.answerId],
+      })),
+      'the host’s card in the shielded panel of the test seat': patchPlayer(2, () => ({
+        excludedIds: [host!.answerId, bot!.answerId],
+      })),
+    };
+    for (const [name, change] of Object.entries(allowed)) {
+      expect(() => parseForeheadState(withMatch(state, change)), name).not.toThrow();
     }
   });
 
   it('rejects a turn ring that replaces a frozen seat after both players have acted', () => {
     const table = startTable({ config: { numberOfPlayers: 2 } });
-    table.pass();
+    table.turn({ asked: false, guess: 'none' });
     const { state } = table;
     expect(() =>
       parseForeheadState(withMatch(state, (match) => ({ ...match, order: [1, 0] }))),
@@ -150,49 +334,71 @@ describe('Forehead state parser', () => {
     ).toThrow('turn ring');
   });
 
-  it('refuses a result without a solver, with a wrong rank or an unfinished seat', () => {
-    const table = startTable({ config: { numberOfPlayers: 2 } });
-    table.miss();
-    table.solve();
-    table.solve();
+  it('refuses a result without a solver, with a wrong rank, an unfinished seat or an old field', () => {
+    const table = startTableAt(0, { config: { numberOfPlayers: 2 } });
+    table.turn({ asked: true, guess: 'wrong' });
+    table.turn({ asked: true, guess: 'right' });
+    table.turn({ asked: true, guess: 'right' });
     const { state } = table;
+    expect(endedResult(state).rows.map((row) => [row.askCount, row.solvedLap, row.rank])).toEqual([
+      [2, 2, 2],
+      [1, 1, 1],
+    ]);
     expect(() => parseForeheadState(withResult(state, (result) => result))).not.toThrow();
-    const patchRows =
-      (patch: object) =>
-      (result: ForeheadResult): ForeheadResult => ({
-        ...result,
-        rows: result.rows.map((row) => ({ ...row, ...patch })),
-      });
-    for (const patch of [
-      { rank: 0 },
-      { rank: 1 },
-      { rank: null },
-      { solvedLap: null, rank: null, hasSurrendered: true },
-      { solvedLap: null, rank: null },
-      { cardId: 'A01' },
-      { askCount: 9 },
-    ]) {
-      expect(() => parseForeheadState(withResult(state, patchRows(patch)))).toThrow();
+    const broken: Broken<ForeheadResult> = {
+      'rank zero': [{ field: 'rank' }, patchRows({ rank: 0 })],
+      'everyone first': [{ rule: 'result ranks' }, patchRows({ rank: 1 })],
+      'nobody ranked': [{ rule: 'result ranks' }, patchRows({ rank: null })],
+      'nobody solved': [
+        { rule: 'result has a solver' },
+        patchRows({ solvedLap: null, rank: null }),
+      ],
+      'a seat still guessing': [
+        { rule: 'result ranks' },
+        patchRows({ solvedLap: null, rank: null }, 0),
+      ],
+      'one card for two seats': [{ rule: 'result cards' }, patchRows({ cardId: 'A01' })],
+      'more questions than laps to the solve': [
+        { rule: 'questions of a solved seat' },
+        patchRows({ askCount: 3 }, 0),
+      ],
+      'a surrender flag of the earlier rules': [
+        { field: 'hasSurrendered' },
+        patchRows({ hasSurrendered: false }),
+      ],
+      // The review keeps no record of what a seat crossed out.
+      'crossed-out cards': [{ field: 'excludedIds' }, patchRows({ excludedIds: [] })],
+      'another pack': [{ rule: 'result themes' }, (result) => ({ ...result, themes: ['jobs'] })],
+    };
+    for (const [name, [refusal, change]] of Object.entries(broken)) {
+      expect(() => parseForeheadState(withResult(state, change)), name).toThrow(
+        messageOf(refusal, 'Forehead'),
+      );
     }
-    expect(() =>
-      parseForeheadState(withResult(state, (result) => ({ ...result, themes: ['jobs'] }))),
-    ).toThrow();
-    expect(() => parseForeheadState({ ...state, xpSettled: false })).toThrow();
+    expect(() => parseForeheadState({ ...state, xpSettled: false })).toThrow(
+      'ended settles exactly once',
+    );
   });
 });
 
 describe('Forehead shared snapshots', () => {
   it('requires a complete deal, not the local panel containing only the viewer’s choices', () => {
-    const table = startTable();
-    table.passTo(1);
-    table.miss();
+    const table = startTableAt(1);
+    table.ask(true);
+    const wrong = table.miss();
+    const [crossed] = table.distractorsOf(1).filter((cardId) => cardId !== wrong);
+    table.marks(1, [crossed!]);
     const view = projectForeheadStateForUser(parseForeheadState(clone(table.state)), 'u1');
     expect(() => parseForeheadState(clone(view))).toThrow();
     if (view.phase.kind !== 'playing' || view.phase.self.kind !== 'active') {
       throw new Error('Not a guessing view');
     }
-    expect(view.phase.self).not.toHaveProperty('answerId');
-    expect(view.phase.self.wrongIds).toHaveLength(1);
-    expect(view.phase.self.others.some(({ seat }) => seat === 1)).toBe(false);
+    const { board, self } = view.phase;
+    expect(self).not.toHaveProperty('answerId');
+    expect(self).toMatchObject({ wrongIds: [wrong], excludedIds: [crossed] });
+    expect(self.others.some(({ seat }) => seat === 1)).toBe(false);
+    // The board carries how many cards a seat put aside, never which.
+    expect(board.seats[1]).toMatchObject({ ruledOutCount: 2 });
+    expect(JSON.stringify(board)).not.toContain(crossed);
   });
 });

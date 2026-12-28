@@ -151,6 +151,11 @@
   list-style: none;
 }
 
+/* Whole-picture portraits stay the size of a card's art when there are few matches. */
+.match-recent-strip[data-picture-portraits='true']:has(.match-recent-portrait) {
+  grid-auto-columns: minmax(0, var(--size-match-card-art));
+}
+
 .match-recent-cell {
   display: flex;
   flex-direction: column;

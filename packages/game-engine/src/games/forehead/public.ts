@@ -49,6 +49,7 @@ export {
   type ForeheadResult,
   type ForeheadResultRow,
   type ForeheadState,
+  type ForeheadTurnStep,
   getForeheadOccupiedSeatCount,
   getForeheadUserSeat,
 } from './state/types';

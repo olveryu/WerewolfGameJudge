@@ -56,6 +56,10 @@ export function MatchCard({
           <span className="match-card-seat match-mark">{`${item.seat + 1}号`}</span>
           {seat.portrait === null ? (
             <GameCover media={media} className="match-card-cover" />
+          ) : result.portraitIsPicture ? (
+            <span className="match-card-cover">
+              <RolePortrait image={seat.portrait} size="cover" />
+            </span>
           ) : (
             <span className="match-card-portrait">
               <RolePortrait image={seat.portrait} size="fill" />
@@ -133,7 +137,11 @@ export function MatchRecentForm({
         <span>最近 {recorded.length} 局</span>
         <strong>{tally}</strong>
       </div>
-      <ol className="match-recent-strip" aria-hidden>
+      <ol
+        className="match-recent-strip"
+        data-picture-portraits={result.portraitIsPicture}
+        aria-hidden
+      >
         {recorded.map((match) => (
           <li key={match.matchId} className="match-recent-cell" data-outcome={match.outcome}>
             {match.portrait !== null && (

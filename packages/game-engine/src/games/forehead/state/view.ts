@@ -7,7 +7,7 @@
 
 import { type ForeheadTheme } from '../domain/cards';
 import { type ForeheadSeatStatus } from '../domain/progress';
-import { type ForeheadResult, type ForeheadRoomBase } from './types';
+import { type ForeheadResult, type ForeheadRoomBase, type ForeheadTurnStep } from './types';
 
 /** One participant as everyone sees it. */
 export interface ForeheadBoardSeat {
@@ -16,16 +16,22 @@ export interface ForeheadBoardSeat {
   readonly isBot: boolean;
   readonly status: ForeheadSeatStatus;
   readonly isRemoved: boolean;
-  /** 💩 so far. The lap tells how many are misses; which cards were missed is never on the board. */
+  /** The penalty so far: questions asked and rejected guesses together. */
   readonly penalty: number;
+  /**
+   * Cards the seat has put aside, crossed out by hand or guessed wrong. Only the count is public;
+   * which cards they are is never on the board.
+   */
+  readonly ruledOutCount: number;
 }
 
 export interface ForeheadBoard {
   readonly themes: readonly ForeheadTheme[];
-  readonly isTest: boolean;
   readonly lap: number;
   readonly turnSequence: number;
   readonly currentSeat: number;
+  /** Where the acting seat stands in its turn. */
+  readonly step: ForeheadTurnStep;
   readonly seats: readonly ForeheadBoardSeat[];
 }
 
@@ -34,29 +40,23 @@ export interface ForeheadIdentity {
   readonly cardId: string;
 }
 
-/** The private part of one seat the viewer may act for. */
+/** The cards of one seat the viewer may act for, and everyone else's identity. */
+interface ForeheadSeatCards {
+  readonly seat: number;
+  readonly candidateIds: readonly string[];
+  readonly wrongIds: readonly string[];
+  /** The cards the seat crossed out for itself. */
+  readonly excludedIds: readonly string[];
+  readonly others: readonly ForeheadIdentity[];
+}
+
+/**
+ * The private part of one seat the viewer may act for. Once solved, the cards it guessed from
+ * stay on screen as it left them while it helps the others; no guess is left.
+ */
 export type ForeheadSeatPanel =
-  | {
-      readonly kind: 'active';
-      readonly seat: number;
-      readonly candidateIds: readonly string[];
-      readonly wrongIds: readonly string[];
-      readonly others: readonly ForeheadIdentity[];
-    }
-  | {
-      readonly kind: 'solved';
-      readonly seat: number;
-      readonly cardId: string;
-      /** The cards it guessed from stay on screen while it helps the others; no guess is left. */
-      readonly candidateIds: readonly string[];
-      readonly wrongIds: readonly string[];
-      readonly others: readonly ForeheadIdentity[];
-    }
-  | {
-      readonly kind: 'surrendered';
-      readonly seat: number;
-      readonly others: readonly ForeheadIdentity[];
-    };
+  | (ForeheadSeatCards & { readonly kind: 'active' })
+  | (ForeheadSeatCards & { readonly kind: 'solved'; readonly cardId: string });
 
 /** What the viewer's own account may see: a seat panel, or public progress only. */
 export type ForeheadSelfView =
