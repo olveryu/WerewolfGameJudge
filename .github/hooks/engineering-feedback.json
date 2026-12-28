@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      { "type": "command", "command": "node scripts/agent-feedback.mjs hook sessionStart" }
+    ],
+    "postToolUse": [
+      { "type": "command", "command": "node scripts/agent-feedback.mjs hook postToolUse" }
+    ],
+    "postToolUseFailure": [
+      { "type": "command", "command": "node scripts/agent-feedback.mjs hook postToolUseFailure" }
+    ],
+    "agentStop": [
+      { "type": "command", "command": "node scripts/agent-feedback.mjs hook agentStop" }
+    ]
+  }
+}
