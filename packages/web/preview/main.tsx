@@ -10,8 +10,9 @@ import { applyMotionTokens } from '@/theme/motion';
 
 import { installAdminPreview } from './adminPreview';
 import { previewDrawingMedia } from './drawing';
+import { galleryScenes } from './galleryScenes';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
-import { previewCatalogue } from './previewGames';
+import { activateRoomSurface, previewCatalogue } from './previewGames';
 
 const fetchAsset = window.fetch.bind(window);
 window.fetch = async (input, init) => {
@@ -83,14 +84,26 @@ const parameters = new URLSearchParams(location.search);
 if (embedded && parameters.get('game') === 'ui-admin') {
   installAdminPreview(parameters.get('phase') === 'admin-login');
 }
-const app = createRoot(root);
+function reportFailure(error: unknown) {
+  const message = document.createElement('p');
+  message.setAttribute('role', 'alert');
+  message.dataset.previewError = 'true';
+  message.textContent = `预览失败：${error instanceof Error ? error.message : String(error)}。请刷新页面重试。`;
+  document.body.prepend(message);
+  window.reportError(error);
+}
+const app = createRoot(root, { onUncaughtError: reportFailure });
 window.addEventListener('pagehide', (event) => {
   if (!event.persisted) app.unmount();
 });
 app.render(
   parameters.has('catalogue') ? (
     <pre data-testid={TESTIDS.playgroundCatalogue}>
-      {JSON.stringify(previewCatalogue(), null, 2)}
+      {JSON.stringify(
+        parameters.get('catalogue') === 'gallery' ? galleryScenes() : previewCatalogue(),
+        null,
+        2,
+      )}
     </pre>
   ) : embedded ? (
     <PreviewScreen {...readPreviewScreenParameters(window.location.search)} />
@@ -98,3 +111,9 @@ app.render(
     <PreviewApp />
   ),
 );
+const surface = parameters.get('surface');
+if (embedded && surface && surface !== 'guide') {
+  activateRoomSurface(surface).then(() => {
+    root.dataset.surface = surface;
+  }, reportFailure);
+}

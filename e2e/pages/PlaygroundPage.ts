@@ -24,6 +24,22 @@ export class PlaygroundPage {
   get active() {
     return this.page.getByTestId(TESTIDS.playgroundFrame).contentFrame();
   }
+  /** Open the gallery and locate a fixture by its stable catalogue key. */
+  async openGallery(group: string, scene: string) {
+    await gotoWithRetry(this.page, `${this.origin}/preview/`);
+    await expect(this.page.getByTestId(TESTIDS.playgroundShot(group, scene))).toHaveAttribute(
+      'data-state',
+      'ready',
+      { timeout: FIRST_LOAD_TIMEOUT_MS },
+    );
+    expect(this.page.frames()).toHaveLength(1);
+    return this.page.getByTestId(TESTIDS.playgroundTile(group, scene));
+  }
+  /** Reset the running session from the advanced controls. */
+  async reset() {
+    await this.page.getByTestId(TESTIDS.playgroundSettings).tap();
+    await this.page.getByTestId(TESTIDS.playgroundReset).tap();
+  }
   async catalogue() {
     await gotoWithRetry(this.page, `${this.origin}/preview/?catalogue`);
     const raw = await this.page
@@ -72,7 +88,10 @@ export class PlaygroundPage {
   }
   async switchTo(viewer: string) {
     await this.page.getByTestId(TESTIDS.playgroundViewer).tap();
-    await this.page.getByTestId(TESTIDS.selectOption(TESTIDS.playgroundViewer, viewer)).tap();
+    const option = this.page.getByTestId(TESTIDS.selectOption(TESTIDS.playgroundViewer, viewer));
+    await option.tap();
+    // A cached frame is visible before the closing picker backdrop stops intercepting taps.
+    await expect(option).toBeHidden();
     await expect(this.page.getByTestId(TESTIDS.playgroundFrame)).toHaveAttribute(
       'src',
       new RegExp(`viewer=${viewer}&`),

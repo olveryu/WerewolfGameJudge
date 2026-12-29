@@ -6,29 +6,22 @@ import { promisify } from 'node:util';
 
 import type { Page } from '@playwright/test';
 
+import { serveGallery } from '../../packages/web/build-plugins/previewGallery';
 import { PLAYGROUND_BUILD_MS } from '../helpers/budgets';
 import { expect, test as base } from './app.fixture';
 
 /** Production dist deliberately excludes the preview. Never serve these fixtures from it. */
 async function servePlayground(use: (origin: string) => Promise<void>) {
-  const { preview } = await import('vite');
   const root = path.resolve('packages/web');
   const outDir = await mkdtemp(path.join(tmpdir(), 'judge-playground-'));
   try {
     await promisify(execFile)(process.execPath, [path.join(root, 'preview/build.mjs'), outDir], {
       timeout: PLAYGROUND_BUILD_MS,
     });
-    const server = await preview({
-      root,
-      configFile: false,
-      build: { outDir },
-      preview: { host: '127.0.0.1', port: 0 },
-    });
+    const server = await serveGallery(root, outDir, 0, false);
     try {
-      const address = server.httpServer.address();
-      if (!address || typeof address === 'string')
-        throw new Error('Playground server has no TCP address');
-      await use(`http://127.0.0.1:${address.port}`);
+      await server.refresh();
+      await use(server.origin);
     } finally {
       await server.close();
     }

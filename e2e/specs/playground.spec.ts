@@ -281,6 +281,40 @@ test('a witch owns her seat confirmation across viewer switches and can cancel o
   });
 });
 
+test('browse scenes from the gallery and return to the original tile', async ({
+  openScene,
+  playground,
+}) => {
+  await openScene(async (page) => {
+    const screen = new PlaygroundPage(page, playground);
+    const tile = await screen.openGallery('secrethitler', 'lobby');
+    const debug = page.getByTestId(TESTIDS.playgroundDebug);
+    await expect(debug).toHaveCount(0);
+    await tile.tap();
+    const focus = page.getByTestId(TESTIDS.playgroundFocus);
+    await expect(focus.getByTestId(TESTIDS.playgroundShot('secrethitler', 'lobby'))).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(
+      focus.getByTestId(TESTIDS.playgroundShot('secrethitler', 'viewing')),
+    ).toBeVisible();
+    expect(page.frames()).toHaveLength(1);
+    await page.keyboard.press('Escape');
+    await expect(focus).toBeHidden();
+    await expect(tile).toBeFocused();
+    await tile.tap();
+    await debug.tap();
+    await expect(screen.active.getByTestId(TESTIDS.roomScreenRoot)).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page).not.toHaveURL(/phase=lobby/);
+    await expect(screen.active.getByTestId(TESTIDS.roomScreenRoot)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tile).toBeFocused();
+    await page.getByTestId(TESTIDS.playgroundTile('secrethitler', 'review')).tap();
+    await debug.tap();
+    await expect(screen.active.getByTestId(TESTIDS.roomReviewDialog)).toBeVisible();
+  });
+});
+
 test('story authors keep private drafts but share progress until reset', async ({
   openScene,
   playground,
@@ -307,7 +341,7 @@ test('story authors keep private drafts but share progress until reset', async (
       await expect(room).not.toContainText('第一份草稿');
     });
     await test.step('reset drops drafts and the shared submission', async () => {
-      await page.getByTestId(TESTIDS.playgroundReset).tap();
+      await screen.reset();
       await expect(editor).toHaveValue('');
       await expect(room).toContainText(/已交\s*0\s*\/\s*4/);
     });

@@ -27,11 +27,13 @@ import { GALLERY_RANKING_CASES, GALLERY_ROOM_MENU_BLOCKS } from '@/routes/bench/
 import { GALLERY_RANKING_IDS } from '@/routes/bench/galleryRankings';
 import { GALLERY_MENU_IDS } from '@/routes/bench/galleryRoomMenus';
 
+import { galleryScenes, galleryView } from '../../preview/galleryScenes';
 import {
   defaultPreviewPopulation,
   getPreviewGame,
   previewCatalogue,
   previewGames,
+  roomScenes,
 } from '../../preview/previewGames';
 import { uiScenes } from '../../preview/uiScenes';
 
@@ -65,17 +67,17 @@ type Coverage = { [K in GameType]: Record<Phase<State<K>>, readonly string[] | n
 const words = {
   lobby: ['lobby'],
   preparing: ['preparing'],
-  preparationFailed: null,
+  preparationFailed: ['preparationFailed'],
   viewing: ['viewing'],
   ongoing: ['ongoing'],
   ended: ['ended'],
 };
 const coverage: Coverage = {
   werewolf: {
-    Unseated: null,
-    Seated: null,
+    Unseated: ['unseated'],
+    Seated: ['seated'],
     Assigned: ['assigned'],
-    Ready: null,
+    Ready: ['ready'],
     Ongoing: [
       'wolf',
       'vote',
@@ -90,19 +92,19 @@ const coverage: Coverage = {
   avalon: {
     lobby: ['lobby'],
     viewing: ['viewing'],
-    night: null,
+    night: ['night'],
     nominate: ['nominate'],
     vote: ['vote'],
-    voteResult: null,
+    voteResult: ['voteResult'],
     quest: ['quest'],
-    questResult: null,
-    lady: null,
-    assassin: null,
+    questResult: ['questResult'],
+    lady: ['lady'],
+    assassin: ['assassin'],
     ended: ['ended'],
   },
   storyrelay: {
     lobby: ['lobby'],
-    dealing: null,
+    dealing: ['dealing'],
     answering: ['opening', 'writing', 'countdown'],
     transition: ['transition'],
     gallery: ['gallery'],
@@ -110,15 +112,15 @@ const coverage: Coverage = {
   },
   pictionary: {
     lobby: ['lobby'],
-    dealing: null,
+    dealing: ['dealing'],
     answering: ['opening', 'draw', 'guess'],
-    transition: null,
+    transition: ['transition'],
     gallery: ['gallery'],
     ended: ['ended'],
   },
   drawguess: {
     lobby: ['lobby'],
-    wordSelect: null,
+    wordSelect: ['wordSelect'],
     drawing: ['drawing'],
     roundEnd: ['roundEnd'],
     ended: ['ended'],
@@ -131,7 +133,7 @@ const coverage: Coverage = {
   decrypto: {
     lobby: ['lobby'],
     teams: ['teams'],
-    preparing: null,
+    preparing: ['preparing'],
     playing: ['playing', 'guess', 'reveal'],
     ended: ['ended'],
   },
@@ -171,6 +173,48 @@ const coverage: Coverage = {
 };
 
 describe('Game Playground coverage', () => {
+  it('keeps every fixture browsable and compares actual reviews across games', () => {
+    const scenes = galleryScenes();
+    const entries = (group: string, tab = '', query = '') =>
+      [...galleryView(scenes, group, tab, query, [], []).rows.values()].flat();
+    for (const game of previewGames) {
+      const { tabs } = galleryView(scenes, game.id, '', '', [], []);
+      const visible = (tabs.length ? tabs : ['']).flatMap((tab) => entries(game.id, tab));
+      expect(new Set(visible)).toEqual(new Set(scenes.filter((scene) => scene.group === game.id)));
+    }
+    const reviews = entries('compare', '复盘');
+    expect(reviews.map((scene) => scene.group).sort()).toEqual(
+      GAME_TYPES.filter((id) => id !== 'toolbox').sort(),
+    );
+    expect(entries('werewolf', '', '复盘')).toEqual(expect.arrayContaining(reviews));
+  });
+  it('links room overlays to eligible registered viewers without replacing engine scenes', () => {
+    const keys = new Set(previewCatalogue().map(({ group, scene }) => `${group}/${scene}`));
+    const scenes = roomScenes();
+    for (const { group, scene, link } of scenes) {
+      const key = `${group}/${scene}`;
+      expect(keys.has(key), key).toBe(false);
+      keys.add(key);
+      const game = getPreviewGame(group);
+      const query = new URL(link, 'https://preview.local').searchParams;
+      expect(query.get('game')).toBe(group);
+      const phase = query.get('phase') ?? '';
+      expect(
+        game.phases.map(({ id }) => id),
+        key,
+      ).toContain(phase);
+      expect(
+        game.viewers(phase).map(({ id }) => id),
+        key,
+      ).toContain(query.get('viewer'));
+      expect(query.get('surface'), key).toBeTruthy();
+      if (scene === 'review') expect(phase).toBe(group === 'werewolf' ? 'dawn' : 'ended');
+    }
+    for (const game of GAME_TYPES) {
+      expect(keys.has(`${game}/menu`), game).toBe(true);
+      expect(keys.has(`${game}/review`), game).toBe(game !== 'toolbox');
+    }
+  });
   it('includes every ranking and menu fixture in both the preview and visual gate', () => {
     expect([...GALLERY_RANKING_CASES].sort()).toEqual([...GALLERY_RANKING_IDS].sort());
     expect([...GALLERY_ROOM_MENU_BLOCKS].sort()).toEqual([...GALLERY_MENU_IDS].sort());

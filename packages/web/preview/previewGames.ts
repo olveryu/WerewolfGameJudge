@@ -5,10 +5,13 @@ import { type ComponentType, lazy } from 'react';
 import { drawbluffPreview } from './drawbluffPreview';
 import { foreheadPreview } from './foreheadPreview';
 import { moreScenarios } from './moreScenarios';
+import { scenesForRoom } from './roomScenes';
 import { storyPreview, wolfPreview } from './scenarios';
 import { secrethitlerPreview } from './secrethitlerPreview';
-import { independentToolboxPreview, toolboxPreview } from './toolboxPreview';
+import { toolboxPreview } from './toolboxPreview';
 import { uiGroups } from './uiScenes';
+
+export { activateRoomSurface } from './roomScenes';
 
 export type PreviewPage = 'home' | 'config' | 'room';
 
@@ -60,7 +63,6 @@ export const previewGames: readonly PreviewGame[] = [
   wolfPreview,
   storyPreview,
   toolboxPreview,
-  independentToolboxPreview,
   drawbluffPreview,
   foreheadPreview,
   ...moreScenarios,
@@ -94,4 +96,8 @@ export function previewCatalogue() {
       };
     }),
   );
+}
+
+export function roomScenes() {
+  return previewGames.filter((game) => !game.product).flatMap(scenesForRoom);
 }
