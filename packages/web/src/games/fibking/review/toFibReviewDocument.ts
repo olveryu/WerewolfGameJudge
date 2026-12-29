@@ -13,7 +13,6 @@ import {
 } from '@game-judge/game-engine/games/fibking/public';
 
 import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewBlock,
   ReviewRosterRow,
@@ -129,7 +128,6 @@ export function toFibReviewDocument(input: FibReviewInput): RoomReviewDocument {
     roundKey: round.roundId,
     kicker: KICKER,
     fileStem: `fibking-${roomCode}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [{ key: PAGE_KEY, label: null, blocks }],
   };
 }

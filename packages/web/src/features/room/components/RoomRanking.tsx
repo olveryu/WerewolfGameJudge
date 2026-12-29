@@ -189,11 +189,6 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
                 {index > 0 && '、'}
                 <span aria-current={row.isSelf || undefined}>
                   <bdi>{row.displayName}</bdi>
-                  {row.isSelf && (
-                    <Badge tone="inverse" size="xs">
-                      你
-                    </Badge>
-                  )}
                 </span>
               </Fragment>
             ))}
@@ -216,7 +211,7 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
  * The one player ranking in a room. Rows arrive ranked; `kind` picks this round's board (the
  * round's points and the running total in two named columns), the standings (one value column)
  * or the final ranking (every first place in one champion banner above the rest, unless everyone
- * ties for first). Each player is a strip: rank, avatar, name with its tag and 「你」, the game's
+ * ties for first). Each player is a strip: rank, avatar, name with its tag, the game's
  * detail line, then the numbers; first place is tinted, the viewer marked in the margin. The
  * title is a `PlacedHeading`, so its level comes from where the ranking is placed.
  */
@@ -268,11 +263,6 @@ export function RoomRanking(props: RoomRankingProps) {
                   {row.tag !== undefined && (
                     <Badge tone="muted" size="xs">
                       {row.tag}
-                    </Badge>
-                  )}
-                  {row.isSelf && (
-                    <Badge tone="self" size="xs">
-                      你
                     </Badge>
                   )}
                 </span>

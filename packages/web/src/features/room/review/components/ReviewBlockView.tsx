@@ -11,6 +11,7 @@ import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { RolePortrait } from '@/components/RolePortrait';
 import { PlacedHeading } from '@/components/SectionHeading';
+import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { JournalComparison } from '@/features/room/components/JournalComparison';
 import { JournalFlag } from '@/features/room/components/JournalFlag';
 import {
@@ -20,6 +21,7 @@ import {
   JournalTransfer,
 } from '@/features/room/components/JournalRows';
 import { JournalVerdict } from '@/features/room/components/JournalVerdict';
+import { RoomGameSettings } from '@/features/room/components/RoomGameSummary';
 import { RoomTallyBar } from '@/features/room/components/RoomTallyBar';
 import { TESTIDS } from '@/testids';
 
@@ -35,9 +37,6 @@ import { ReviewInlineLine, ReviewTag, SeatMedal } from './ReviewAtoms';
 import { ReviewImageBlock } from './ReviewImageBlock';
 
 type BlockOf<TKind extends ReviewBlock['kind']> = Extract<ReviewBlock, { readonly kind: TKind }>;
-
-/** The podium: the first three ranks wear the highlight swatch. */
-const PODIUM_RANK_LIMIT = 3;
 
 function Stamp({ stamp }: { readonly stamp: ReviewStamp }) {
   return (
@@ -143,7 +142,12 @@ function RosterRow({ row }: { readonly row: ReviewRosterRow }) {
       {row.avatar && <Avatar userId={row.avatar.seed} avatarUrl={row.avatar.url} size={39} />}
       {row.portrait ? (
         <>
-          {row.name !== null && <span className="review-roster-primary">{row.name}</span>}
+          {row.name !== null && (
+            <span className="review-roster-primary">
+              {row.name}
+              {row.tag && <ReviewTag text={row.tag.text} tone={row.tag.tone} />}
+            </span>
+          )}
           <span className="review-roster-art">
             <RolePortrait image={row.portrait} size="fill" />
           </span>
@@ -155,13 +159,17 @@ function RosterRow({ row }: { readonly row: ReviewRosterRow }) {
         <span className="review-roster-primary">{row.role}</span>
       ) : (
         <span className="review-roster-identity">
-          <span className="review-roster-primary">{row.name}</span>
+          <span className="review-roster-primary">
+            {row.name}
+            {row.tag && <ReviewTag text={row.tag.text} tone={row.tag.tone} />}
+          </span>
           <span className="review-roster-role">{row.role}</span>
         </span>
       )}
       <span className="review-roster-status review-toned" data-tone={row.statusTone}>
         {row.status}
       </span>
+      {row.detail && <span className="review-roster-detail">{row.detail}</span>}
     </div>
   );
 }
@@ -326,6 +334,24 @@ export function ReviewBlockView({
           ))}
         </div>
       );
+    case 'configuration':
+      return (
+        <div className="review-configuration">
+          {block.sections.length > 0 && (
+            <BoardInfoContent
+              sections={block.sections}
+              getPortrait={(id) => {
+                const portrait = block.portraits[id];
+                if (!portrait) throw new Error(`[FAIL-FAST] Missing review portrait for ${id}`);
+                return portrait;
+              }}
+              onRolePress={null}
+              footer={null}
+            />
+          )}
+          <RoomGameSettings settings={block.settings} />
+        </div>
+      );
     case 'roster':
       return (
         <div className="review-roster" data-columns={block.columns}>
@@ -411,7 +437,7 @@ export function ReviewBlockView({
             <div key={row.seat} className="review-score-row" data-winner={row.rank === 1}>
               <span
                 className="review-rank"
-                data-tone={row.rank <= PODIUM_RANK_LIMIT ? 'highlight' : 'neutral'}
+                data-tone={row.rank <= (block.highlightThrough ?? 3) ? 'highlight' : 'neutral'}
               >
                 {row.rank}
               </span>

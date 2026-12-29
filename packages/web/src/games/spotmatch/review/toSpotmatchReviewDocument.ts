@@ -3,7 +3,6 @@ import {
   type SpotmatchState,
 } from '@game-judge/game-engine/games/spotmatch/public';
 
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type { RoomReviewDocument } from '@/features/room/review/types';
 
 export function toSpotmatchReviewDocument(input: {
@@ -20,7 +19,6 @@ export function toSpotmatchReviewDocument(input: {
     roundKey: `game-${state.gameSequence}`,
     kicker: `一眼成对 · 第 ${state.gameSequence} 局`,
     fileStem: `spotmatch-${roomCode}-${state.gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [
       {
         key: 'result',

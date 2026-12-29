@@ -147,7 +147,6 @@ describe('toFibReviewDocument', () => {
       roundKey: 'fib-round:r1',
       kicker: '本局 · 终局',
       fileStem: 'fibking-4321',
-      footer: '本局复盘由对局记录自动生成',
       pages: [
         {
           key: 'round',

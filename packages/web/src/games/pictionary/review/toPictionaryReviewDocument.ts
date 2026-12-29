@@ -22,7 +22,6 @@ import {
   type ReviewFlowBlock,
   type ReviewFlowGroup,
 } from '@/features/room/review/paginateReviewFlow';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type { ReviewImageLoadResult, RoomReviewDocument } from '@/features/room/review/types';
 import {
   getPictionarySeatDisplayName,
@@ -111,7 +110,6 @@ export function toPictionaryReviewDocument(input: {
     roundKey: `round-${state.roundNumber}`,
     kicker: `第 ${state.roundNumber} 轮 · 画册`,
     fileStem: `pictionary-${roomCode}-${state.roundNumber}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: state.chains.flatMap((chain, albumIndex) =>
       paginateReviewUnit({
         key: pictionaryAlbumPageKey(chain),

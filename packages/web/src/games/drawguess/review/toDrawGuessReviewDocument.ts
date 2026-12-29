@@ -18,7 +18,6 @@ import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotD
 
 import { EMPTY_DRAWING_REACTION_COUNTS } from '@/features/drawing/model/drawingReactions';
 import { formatRankingScore, rankByScore } from '@/features/room/model/rankByScore';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewBlock,
   ReviewImageLoadResult,
@@ -225,7 +224,6 @@ export function toDrawGuessReviewDocument(input: {
     roundKey: `game-${state.gameSequence}`,
     kicker: `第 ${state.gameSequence} 局 · 终局`,
     fileStem: `drawguess-${roomCode}-${state.gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [standingsPage(rankStandings(state, phase), turnPages.length === 0), ...turnPages],
   };
 }

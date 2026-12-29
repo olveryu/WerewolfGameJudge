@@ -92,7 +92,6 @@ describe('toDrawGuessReviewDocument', () => {
       roundKey: 'game-1',
       kicker: '第 1 局 · 终局',
       fileStem: 'drawguess-ABCD-1',
-      footer: '本局复盘由对局记录自动生成',
     });
     expect(document.pages.map((page) => page.key)).toEqual([
       'standings',

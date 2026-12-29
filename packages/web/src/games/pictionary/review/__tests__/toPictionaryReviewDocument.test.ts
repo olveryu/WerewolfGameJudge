@@ -94,7 +94,6 @@ describe('toPictionaryReviewDocument', () => {
       roundKey: 'round-1',
       kicker: '第 1 轮 · 画册',
       fileStem: 'pictionary-ABCD-1',
-      footer: '本局复盘由对局记录自动生成',
     });
   });
 

@@ -68,7 +68,7 @@ export function ReviewDocumentView(props: ReviewDocumentViewProps) {
             }
           />
         ))}
-        <p className="review-footer">{document.footer}</p>
+        {document.footer && <p className="review-footer">{document.footer}</p>}
       </div>
     </article>
   );

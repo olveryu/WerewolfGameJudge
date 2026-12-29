@@ -6,7 +6,6 @@
 import type { ForeheadView } from '@game-judge/game-engine/games/forehead/public';
 import { FOREHEAD_GAME_TYPE } from '@game-judge/game-engine/games/forehead/public';
 
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type { ReviewRosterRow, RoomReviewDocument } from '@/features/room/review/types';
 import {
   describeForeheadCost,
@@ -45,7 +44,6 @@ export function toForeheadReviewDocument(input: {
     roundKey: `game-${state.gameSequence}`,
     kicker: `第 ${state.gameSequence} 局 · ${nameForeheadThemes(state.phase.result.themes)}`,
     fileStem: `${FOREHEAD_GAME_TYPE}-${roomCode}-${state.gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [
       {
         key: 'result',

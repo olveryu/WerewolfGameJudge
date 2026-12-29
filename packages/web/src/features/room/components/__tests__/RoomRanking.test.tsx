@@ -55,7 +55,7 @@ describe('RoomRanking', () => {
     expect(within(banner).getByText('11,500 分')).toBeInTheDocument();
     expect(screen.getAllByText('8,750 分')).toHaveLength(2);
     expect(screen.getAllByRole('img', { name: '第 2 名' })).toHaveLength(2);
-    expect(screen.getByRole('listitem', { current: true })).toHaveTextContent('你');
+    expect(screen.getByRole('listitem', { current: true })).not.toHaveTextContent('你');
     const last = screen.getByText('0 分').closest('li');
     expect(last).toHaveTextContent('玩家3');
     expect(last?.querySelector('.room-ranking-bar')).toBeNull();
@@ -87,7 +87,7 @@ describe('RoomRanking', () => {
     expect(container.querySelector('.room-ranking-bar')).toBeNull();
   });
 
-  it('keeps list semantics, names each rank and marks the viewer with 「你」', () => {
+  it('keeps list semantics and marks the viewer without changing the name', () => {
     render(
       <RoomRanking
         kind="standings"
@@ -100,7 +100,7 @@ describe('RoomRanking', () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveAttribute('aria-current', 'true');
     expect(rows[0]).toHaveAttribute('data-first');
-    expect(within(rows[0]!).getByText('你')).toBeInTheDocument();
+    expect(rows[0]).toHaveAttribute('aria-current', 'true');
     expect(within(rows[1]!).queryByText('你')).toBeNull();
     expect(within(list).getAllByRole('img', { name: '第 2 名' })).toHaveLength(2);
     expect(within(rows[0]!).getByText('120 分')).toBeInTheDocument();
@@ -144,13 +144,13 @@ describe('RoomRanking', () => {
     expect(banners).toHaveLength(1);
     const banner = banners[0]!;
     expect(within(banner).getByText('并列第 1')).toBeInTheDocument();
-    expect(within(banner).getByText('你')).toBeInTheDocument();
-    expect(banner).toHaveTextContent('玩家0、玩家1你');
+    expect(within(banner).queryByText('你')).toBeNull();
+    expect(banner).toHaveTextContent('玩家0、玩家1');
     expect(within(banner).queryByText('甲')).toBeNull();
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it.each([0, 1, 2, null])('attaches the self badge to the right tied name for seat %s', (self) => {
+  it.each([0, 1, 2, null])('marks the right tied name for seat %s', (self) => {
     render(
       <RoomRanking
         kind="final"
@@ -165,10 +165,12 @@ describe('RoomRanking', () => {
       />,
     );
     const banner = screen.getByRole('group', { name: '冠军' });
-    expect(banner).toHaveTextContent(
-      [0, 1, 2].map((seat) => (seat === self ? '同名你' : '同名')).join('、'),
-    );
-    expect(within(banner).queryAllByText('你')).toHaveLength(self === null ? 0 : 1);
+    expect(banner).toHaveTextContent('同名、同名、同名');
+    within(banner)
+      .getAllByText('同名')
+      .forEach((name, index) => {
+        expect(name.closest('[aria-current]') !== null).toBe(index === self);
+      });
   });
 
   it('draws no banner when everyone ties for first', () => {

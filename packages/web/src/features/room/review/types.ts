@@ -4,7 +4,7 @@
  * room and as the shared image, and owns the whole export flow.
  *
  * Games own facts and copy — every Chinese string inside a document comes
- * from the game, except the generated-by footer most games share. The
+ * from the game. The
  * platform owns the review's name and share title (`reviewCopy.ts`),
  * layout, colors and flow. The block
  * vocabulary is closed: the renderer switches over `ReviewBlock['kind']`
@@ -18,7 +18,9 @@ import type { TeamTone } from '@/theme/colors';
 
 import type { JournalComparisonModel } from '../components/JournalComparison';
 import type { JournalVerdictModel } from '../components/JournalVerdict';
+import type { BoardInfoSection } from '../model/BoardInfoSection';
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
+import type { RoomGameSetting } from '../model/RoomGameSetting';
 import type { RoomViewer } from '../model/RoomViewer';
 
 /**
@@ -123,9 +125,12 @@ export interface ReviewRosterRow {
   readonly name: string | null;
   readonly role: string;
   readonly portrait?: RolePortraitImage;
+  /** A fact independent of the result, such as an execution or a placement. */
+  readonly tag?: { readonly text: string; readonly tone: ReviewTone };
+  readonly detail?: string;
   readonly status: string;
   readonly statusTone: ReviewTone;
-  /** An eliminated seat: the role is struck through and the status emphasized. */
+  /** An eliminated seat; keep names and roles legible. */
   readonly isOut: boolean;
 }
 
@@ -197,6 +202,12 @@ export type ReviewImageLoadResult =
   | { readonly kind: 'unavailable'; readonly message: string };
 
 export type ReviewBlock =
+  | {
+      readonly kind: 'configuration';
+      readonly sections: readonly BoardInfoSection[];
+      readonly portraits: Readonly<Record<string, RolePortraitImage>>;
+      readonly settings: readonly RoomGameSetting[];
+    }
   /** Conclusion: headline, stamped seats, byline. */
   | {
       readonly kind: 'hero';
@@ -239,7 +250,11 @@ export type ReviewBlock =
   /** Ordered steps behind a dotted rail: night actions, elimination order, picks. */
   | { readonly kind: 'timeline'; readonly steps: readonly ReviewTimelineStep[] }
   /** A ranking. */
-  | { readonly kind: 'scoreboard'; readonly rows: readonly ReviewScoreRow[] }
+  | {
+      readonly kind: 'scoreboard';
+      readonly rows: readonly ReviewScoreRow[];
+      readonly highlightThrough?: number;
+    }
   /**
    * Body text, optionally labelled （第 2 棒 · 小明）; `isMissing` marks the game's
    * placeholder for an absent contribution.
@@ -284,8 +299,8 @@ export interface RoomReviewDocument {
   };
   /** Image file name stem `${gameType}-${roomCode}-${roundTag}`; pages append `-p<n>`. */
   readonly fileStem: string;
-  /** The line under the last block: `REVIEW_GENERATED_FOOTER`, or the game's own notice. */
-  readonly footer: string;
+  /** A game-specific notice, never a generated attribution. */
+  readonly footer?: string;
   readonly pages: readonly RoomReviewPage[];
 }
 

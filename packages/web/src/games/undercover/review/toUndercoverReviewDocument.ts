@@ -15,7 +15,6 @@ import type { AnyConfigFieldSpec } from '@game-judge/game-engine/platform/config
 
 import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
 import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewBlock,
   ReviewLabeledValue,
@@ -170,7 +169,6 @@ export function toUndercoverReviewDocument(input: UndercoverReviewInput): RoomRe
     roundKey: round.roundId,
     kicker: KICKER,
     fileStem: `undercover-${roomCode}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [{ key: PAGE_KEY, label: null, blocks }],
   };
 }

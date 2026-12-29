@@ -19,7 +19,6 @@ import {
   paginateReviewUnit,
   type ReviewFlowGroup,
 } from '@/features/room/review/paginateReviewFlow';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type { RoomReviewDocument } from '@/features/room/review/types';
 
 import {
@@ -58,7 +57,6 @@ export function toStoryRelayReviewDocument(input: {
     roundKey: `round-${state.roundNumber}`,
     kicker: `第 ${state.roundNumber} 轮 · 故事`,
     fileStem: `storyrelay-${roomCode}-${state.roundNumber}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: getStoryRelayVisibleStories(state).flatMap((chain, storyIndex) =>
       paginateReviewUnit({
         key: storyRelayStoryPageKey(chain),

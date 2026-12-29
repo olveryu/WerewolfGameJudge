@@ -3,7 +3,6 @@ import type {
   SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewBlock,
   ReviewTimelineStep,
@@ -95,7 +94,6 @@ export function toSecrethitlerReviewDocument(input: {
     roundKey: `game-${state.gameSequence}`,
     kicker: `第 ${state.gameSequence} 局 · 终局`,
     fileStem: `secrethitler-${roomCode}-${state.gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [
       {
         key: 'result',

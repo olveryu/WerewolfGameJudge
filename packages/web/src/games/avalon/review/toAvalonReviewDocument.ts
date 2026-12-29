@@ -32,7 +32,6 @@ import book from '@/assets/journal/book.webp';
 import eye from '@/assets/journal/eye.webp';
 import shield from '@/assets/journal/shield.webp';
 import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewBlock,
   ReviewFact,
@@ -362,7 +361,6 @@ export function toAvalonReviewDocument(input: {
     roundKey: `game-${gameSequence}`,
     kicker: `阿瓦隆 · 第 ${gameSequence} 局`,
     fileStem: `avalon-${roomCode}-${gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [{ key: 'ended', label: null, blocks }],
   };
 }

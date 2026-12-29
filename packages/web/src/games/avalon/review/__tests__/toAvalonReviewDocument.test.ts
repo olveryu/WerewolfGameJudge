@@ -194,7 +194,6 @@ describe('toAvalonReviewDocument', () => {
       roundKey: 'game-2',
       kicker: '阿瓦隆 · 第 2 局',
       fileStem: 'avalon-1234-2',
-      footer: '本局复盘由对局记录自动生成',
     });
     expect(document.pages).toHaveLength(1);
     expect(document.pages[0]).toMatchObject({ key: 'ended', label: null });

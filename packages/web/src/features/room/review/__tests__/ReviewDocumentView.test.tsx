@@ -13,6 +13,7 @@ import {
   type ReviewExportGate,
   ReviewExportGateContext,
 } from '../reviewAssetStore';
+import { reviewConfiguration } from '../reviewConfiguration';
 import type { ReviewImageLoadResult, RoomReviewDocument } from '../types';
 import { imageBlock, page, reviewDocument, twoPageDocument } from './reviewFixtures';
 
@@ -81,10 +82,22 @@ describe('ReviewDocumentView page chrome', () => {
     ).toEqual(['/landscape.webp', '/medal.webp']);
   });
 
-  it('prints the kicker and footer on screen, without the image-only share title', () => {
+  it.each(['screen', 'export'] as const)('keeps starting portraits read-only in %s', (mode) => {
+    const config = reviewConfiguration(
+      [{ title: '阵营', tone: 'wolf', items: [{ roleId: 'wolf', displayName: '狼人', count: 2 }] }],
+      (roleId) => ({ gameType: 'werewolf', roleId, url: '/wolf.webp' }),
+      [],
+    );
+    renderPage(reviewDocument({ pages: [page('only', null, [config])] }), { mode });
+    expect(screen.getByText('狼人×2')).toBeVisible();
+    expect(document.querySelector('img[src="/wolf.webp"]')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('prints the kicker without a generated footer or the image-only share title', () => {
     renderPage(reviewDocument());
     expect(screen.getByText('第一夜 · 夜报')).toBeTruthy();
-    expect(screen.getByText('本局复盘由对局记录自动生成')).toBeTruthy();
+    expect(screen.queryByText('本局复盘由对局记录自动生成')).toBeNull();
     expect(screen.queryByText(SHARE_TITLE)).toBeNull();
   });
 

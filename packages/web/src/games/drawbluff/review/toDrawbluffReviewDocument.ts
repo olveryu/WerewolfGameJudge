@@ -10,7 +10,6 @@ import landscape from '@/assets/game-art/drawbluff.webp';
 import { rosterSeatPlayer } from '@/features/room/model/createRoomSeatDataSource';
 import { formatRankingScore } from '@/features/room/model/rankByScore';
 import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewGroup,
   ReviewGroupRow,
@@ -160,7 +159,6 @@ export function toDrawbluffReviewDocument(input: {
     roundKey: `game-${state.gameSequence}`,
     kicker: `第 ${state.gameSequence} 局 · 终局`,
     fileStem: `${DRAWBLUFF_GAME_TYPE}-${roomCode}-${state.gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [ranking, ...pages],
   };
 }

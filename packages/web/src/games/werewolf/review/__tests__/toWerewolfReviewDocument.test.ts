@@ -214,7 +214,8 @@ function sentenceOf(line: readonly ReviewInline[]): string | null {
  * the roster's role and status words. Seats are medals, not strings.
  */
 function printedStrings(document: RoomReviewDocument): string[] {
-  const strings = [document.kicker, document.footer];
+  const strings = [document.kicker];
+  if (document.footer) strings.push(document.footer);
   for (const block of blocksOf(document)) {
     switch (block.kind) {
       case 'hero':

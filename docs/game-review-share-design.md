@@ -108,7 +108,7 @@ export interface RoomReviewDocument {
   readonly roundKey: string;
   readonly kicker: string; // 页眉：「第一夜 · 夜报」「第 3 局 · 终局」
   readonly fileStem: string; // `${gameType}-${roomCode}-${roundTag}`；无局号的游戏省略 roundTag；多页追加 `-p<n>`
-  readonly footer: string; // REVIEW_GENERATED_FOOTER，或游戏自己的声明（狼人杀）
+  readonly footer?: string; // 仅限游戏必要声明
   readonly pages: readonly RoomReviewPage[];
 }
 
@@ -119,7 +119,7 @@ export interface RoomReviewPage {
 }
 ```
 
-平台独有的文案在 `reviewCopy.ts`，游戏不重复：对话框标题与入口、主持动作同名 `REVIEW_TITLE`「本局复盘」；导出页眉与系统分享标题 `formatReviewShareTitle(roomCode)`「房间 1234 战报」；通用页脚 `REVIEW_GENERATED_FOOTER`「本局复盘由对局记录自动生成」。
+平台独有的文案在 `reviewCopy.ts`，游戏不重复：对话框标题与入口、主持动作同名 `REVIEW_TITLE`「本局复盘」；导出页眉与系统分享标题 `formatReviewShareTitle(roomCode)`「房间 1234 战报」。阅读与分享不附生成页脚。`configuration` 只读展示开局阵容、原画与公开设置，不从最终身份反推。
 
 约束：`resolve` 为纯函数，同一输入两次调用结构相等。类型表达不了的结构规则由 `assertReviewDocument` 在解析处 fail fast：至少一页、页 key 唯一、每页至少一块、多页 ⇔ 每页有 `label`。
 
@@ -144,12 +144,14 @@ export type ReviewInline =
 | `section`    | 分节标题                                                       | `title`                                                                                                                                                    |
 | `divider`    | 正文与附录之间的分隔                                           | —                                                                                                                                                          |
 | `groups`     | 色轨分组（阿瓦隆任务进程）                                     | `groups[{ title, railTone, tag, rows[{ cells: ReviewInline[], isDimmed }], footnote }]`                                                                    |
-| `roster`     | 身份墙                                                         | `columns: 1 \| 2`、`rows[{ seat, seatTone, name \| null, role, status, statusTone, isOut }]`                                                               |
+| `roster`     | 身份墙                                                         | `columns: 1 \| 2`、`rows[{ seat, seatTone, name \| null, role, tag?, status, statusTone, detail?, isOut }]`                                                |
 | `facts`      | 键值事实                                                       | `items[{ label, value }]`                                                                                                                                  |
 | `timeline`   | 虚线轨上的顺序步骤（第一夜、警长竞选、出局、点选、猜中、湖仙） | `steps[{ title \| null, tone, lines: ReviewInline[][] }]`                                                                                                  |
 | `scoreboard` | 排名表                                                         | `rows[{ rank, seat, name, scoreText, tag }]`；名次（并列同名次）与分数文案由游戏给出                                                                       |
 | `paragraph`  | 正文                                                           | `caption \| null`（印在正文上方的标签，如「第 2 棒 · 小明」）、`text`、`isMissing`                                                                         |
 | `image`      | 画作                                                           | `assetId`、`caption`（印在图上方）、`aspectRatio`、`load(signal) → { kind: 'loaded', dataUri } \| { kind: 'unavailable', message }`；reject 为可重试的失败 |
+
+全员身份表统一展示座号、本局公开头像和昵称、角色与结果。获准阅读的玩家、观战者和分享图使用相同的名单，不按游戏或阅读方式隐藏玩家资料。仅显示已允许揭晓的身份，不改变各游戏的阅读和分享权限。
 
 `presentation: 'journal'` 在面板和分享图上共用插画、战果、名册。`trail` 按轮展示结果，`encounter` 对照两席身份与结论；`groups` 可展示提案、票数和独立的匿名任务牌，`timeline` 支持传递关系及逐列比较卡。
 
@@ -490,7 +492,7 @@ readonly guessedSeats: readonly number[];
 代码与契约测试为准；以下记录每处偏离及理由，供追溯。
 
 1. **可用性**：`notPermitted.message` 改名 `reason`；`available` 增加独立的 `sharing` 导出权限与 `confirmation`（狼人杀打开前防剧透）。
-2. **文档字段**：删除 `title`、`shareTitle`——八个游戏写的值完全相同（「本局复盘」「房间 X 战报」），由平台 `reviewCopy.ts` 拥有；`footer` 保留（狼人杀有自己的声明），通用页脚为平台常量 `REVIEW_GENERATED_FOOTER`。页 `label` 与多页互为充要，由 `assertReviewDocument` 校验。
+2. **文档字段**：`title`、`shareTitle` 由平台 `reviewCopy.ts` 拥有；`footer` 仅用于必要声明。页 `label` 与多页互为充要，由 `assertReviewDocument` 校验。
 3. **词汇扩展**：`hero.headline` 为 runs（`figure` 大号数字）；`stamps` 带 `tone / title / caption / note`；新增 `divider`；`roster` 加 `columns`、`name: null`（只按身份识别的座位）、`isOut`，`roleTone` 改为 `seatTone`；`timeline` 步骤标题可空；`scoreboard` 的名次与分数文案由游戏给出（经典画猜 `rankByScore`）；`paragraph` 加 `caption`（标签印在正文上方，接龙的「第 k 棒 · 作者」不再拆成 `section`）；`image.load` 返回 `loaded | unavailable`，reject 才是可重试失败。
 4. **狼人杀**：保留 #364 文字时间线，无统计条；警长竞选改为通用 `timeline`，呈现判定只在 `sheriffElectionPresentation` 一处（面板与复盘双双派生，复用来源、不复用皮肤）；主持管理/收尾的入口直开对话框，分享在对话框底部；Day 阶段按 `nightReviewAllowedSeats` 控制入座玩家的查看，Ended 后所有房间用户都可查看、分享；Ended 收尾不再要求授权。
 5. **导出**：结果类型命名为 `ShareImageOutcome`，失败抛错而非 `'failed'`；对话框打开即后台预截图（iOS Safari Web Share 的瞬时激活要求）；导出页宽 = 对话框页宽；进度弹窗只用于无对话框的运行，避免叠两层弹窗。

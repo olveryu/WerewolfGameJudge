@@ -504,9 +504,28 @@
   flex: 1;
 }
 
-.review-roster-row[data-out='true'] .review-roster-primary {
-  color: var(--report-text-muted);
-  text-decoration: line-through;
+.review-roster-primary:has(.review-tag) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+}
+
+.review-roster-row:has(.review-roster-detail) {
+  flex-wrap: wrap;
+  row-gap: var(--space-micro);
+}
+
+.review-roster-row:has(.review-roster-detail) .review-roster-identity {
+  flex-basis: 8em;
+}
+
+.review-roster-detail {
+  flex-basis: 100%;
+  color: var(--report-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  text-align: end;
 }
 
 .review-roster-role {

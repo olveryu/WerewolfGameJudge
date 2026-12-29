@@ -52,7 +52,6 @@ describe('toForeheadReviewDocument', () => {
       roundKey: 'game-1',
       kicker: '第 1 局 · 动物',
       fileStem: 'forehead-1234-1',
-      footer: '本局复盘由对局记录自动生成',
       pages: [
         {
           key: 'result',

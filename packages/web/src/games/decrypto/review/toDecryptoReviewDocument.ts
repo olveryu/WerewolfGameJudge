@@ -15,7 +15,6 @@ import lock from '@/assets/journal/lock.webp';
 import medal from '@/assets/journal/medal.webp';
 import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewRosterRow,
   ReviewTimelineStep,
@@ -120,7 +119,6 @@ export function toDecryptoReviewDocument(input: {
     roundKey: `game-${state.gameSequence}`,
     kicker: `解码战 · 第 ${state.gameSequence} 局`,
     fileStem: `${DECRYPTO_GAME_TYPE}-${roomCode}-${state.gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [
       {
         key: 'result',
