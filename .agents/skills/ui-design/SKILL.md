@@ -74,6 +74,12 @@ Scale the work, not the approval requirements:
 
 ## Establish the design
 
+For redesigns, follow [Reuse in game mockups](../../../docs/DESIGN.md#reuse-in-game-mockups)
+before presenting a proposal. Show the current screen first, then the production
+reference beside the Playground proposal. State what is reused and what changes.
+If a required component or asset is unavailable, report the gap rather than presenting
+a substitute as a high-fidelity design.
+
 For new designs, compare proposed component treatments in context. If the task explicitly
 requires mock approval, respect that hold. For existing UI use approved captures
 or, with permission, capture actual local interactions. Keep comparable content

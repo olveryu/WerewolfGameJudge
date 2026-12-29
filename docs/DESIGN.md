@@ -138,6 +138,17 @@ answers it. Show the existing shell, controls and overlays in the mockup. Mark p
 extensions separately from existing behaviour. A static approximation is not a new
 specification for a shared control.
 
+For an existing screen, start by showing the current product capture. Name the closest
+production reference, what stays and what changes. Build high-fidelity proposals in
+UI Playground with production components, not a standalone HTML imitation. Use the
+actual artwork, avatars and portraits where available, not temporary SVGs, initials
+or other stand-ins. Keep the established typography, palette and decorative language
+unless the user explicitly requests a change.
+
+Show the reference and proposal side by side at the same viewport. First check that
+they belong to the same product. For example, use Avalon's review layout with the
+other game's own art and results, not a newly drawn report or Avalon's characters.
+
 Mockups express design intent, information hierarchy and visual direction. They do not prescribe
 implementation. Judge differences by their effect on the user, not their size. Even a visibly
 different layout can be appropriate when it preserves that intent and respects the design
@@ -561,6 +572,17 @@ framing, and the surrounding paper stays quiet.
   the configuration draft. Keep repeated roles individually accessible. Put Avalon quest
   sizes by round and the applicable Lady note between the board heading and the cards.
   Frame drawing tools and results, not the drawing surface or a symbol's hit target.
+- **Room role lineups:** extend `BoardInfoContent` and `FactionChip` rather than building
+  separate lineups per game. Use compact text labels and counts without portraits in every
+  inline board, including identity reveal, play and settlement. Within the room, only the
+  separate `本局配置` dialog shows lineup portraits. Keep role previews in the room.
+  Reviews and share images retain public role portraits, labels and counts, read-only
+  without chevrons or tap hints.
+- **Ordinary room banners (approved direction, pending implementation):** reuse the lobby
+  banner across all games, including workspace endings. Keep the 86px height, 70px bookmark
+  and 8px right inset; vary copy, type, theme and illustration. Expand below the banner
+  by default in the lobby only. Keep tracks, results and actions outside the fold.
+  Do not add or replace a dedicated stage HUD.
 - **Marks and records:** use pen strokes for stepper keys, settings entries, notices, waiting
   states and ballot marks. Keep the outcome ink on votes and the team ink on score slips.
   Distinguish selected filters with an inner ink edge. The board index uses a vermilion
