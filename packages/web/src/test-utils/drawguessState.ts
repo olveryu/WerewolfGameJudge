@@ -1,5 +1,4 @@
 /** Canonical DrawGuess states for client tests (AU-46): minimal, and played to the end. */
-
 import type {
   DrawGuessCommand,
   DrawGuessState,
@@ -11,6 +10,7 @@ import {
   drawGuessEngine,
   projectDrawGuessStateForUser,
 } from '@game-judge/game-engine/games/drawguess/public';
+import type { DrawingReplayReference } from '@game-judge/game-engine/platform/drawing/replay';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
 
@@ -40,6 +40,7 @@ export interface DrawGuessTestTurn {
   readonly guessers: readonly number[];
   /** Whether the drawer reserves and files a final drawing during roundEnd. */
   readonly filesDrawing: boolean;
+  readonly replay?: DrawingReplayReference;
 }
 
 type CommandContext = Parameters<typeof drawGuessEngine.decide>[2];
@@ -187,6 +188,7 @@ function runDrawGuessTestGame(
         objectKey: `drawguess/test/turn-${turnIndex}.png`,
         byteLength: 2048,
         sha256: `sha-turn-${turnIndex}`,
+        replay: turn.replay ?? null,
       });
     }
     settle();

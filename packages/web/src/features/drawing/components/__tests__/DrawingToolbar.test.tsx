@@ -79,6 +79,7 @@ describe('DrawingToolbar', () => {
     await user.click(screen.getByRole('button', { name: '选择颜色，当前黑色' }));
     await user.click(await screen.findByTestId('drawing-toolbar-color-红色'));
     expect(props.onColorChange).toHaveBeenCalledWith('#FF0000');
+    expect(screen.queryByTestId(TESTIDS.drawingToolbarColorPanel)).toBeNull();
 
     await user.click(screen.getByRole('button', { name: '选择粗细，当前 6 像素' }));
     await user.click(await screen.findByTestId('drawing-toolbar-width-12'));

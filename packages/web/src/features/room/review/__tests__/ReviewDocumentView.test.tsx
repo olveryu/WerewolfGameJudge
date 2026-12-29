@@ -6,6 +6,8 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import { drawingReplayTransport } from '@/features/drawing/services/drawingArchive';
+
 import { ReviewDocumentView } from '../components/ReviewDocumentView';
 import {
   createReviewAssetStore,
@@ -173,6 +175,37 @@ describe('ReviewDocumentView blocks', () => {
 });
 
 describe('ReviewDocumentView image block', () => {
+  it('loads replay only on demand, keeps the PNG on failure and cancels a retry on exit', async () => {
+    const read = vi
+      .spyOn(drawingReplayTransport, 'read')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(() => new Promise(() => {}));
+    const document = reviewDocument({
+      pages: [
+        page('only', null, [
+          {
+            ...imageBlock('a1'),
+            replay: { game: 'drawbluff', roomCode: '1234' },
+          },
+        ]),
+      ],
+    });
+    const stage = renderPage(document, { mode: 'export', gate: { report: vi.fn() } });
+    await screen.findByRole('img', { name: '画作 a1' });
+    expect(screen.queryByText('播放画作')).toBeNull();
+    stage.unmount();
+    const view = renderPage(document);
+    const image = await screen.findByRole('img', { name: '画作 a1' });
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('播放画作'));
+    fireEvent.click(await screen.findByText('重试播放'));
+    expect(image).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(2);
+    view.unmount();
+    expect(read.mock.calls[1]![3].aborted).toBe(true);
+    read.mockRestore();
+  });
+
   function imageDocument(load: (signal: AbortSignal) => Promise<ReviewImageLoadResult>) {
     return reviewDocument({ pages: [page('only', null, [imageBlock('a1', load)])] });
   }

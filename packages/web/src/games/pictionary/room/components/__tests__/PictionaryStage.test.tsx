@@ -14,8 +14,8 @@ import userEvent from '@testing-library/user-event';
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
-import * as replay from '@/games/pictionary/services/pictionaryReplayTransport';
 import * as renderer from '@/games/pictionary/services/renderPictionaryDrawing';
+import { apiClient } from '@/platform/http/client';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import {
@@ -101,7 +101,7 @@ describe('PictionaryStage', () => {
     const png = new Blob(['drawing'], { type: 'image/png' });
     vi.spyOn(renderer, 'hasPictionaryInk').mockReturnValue(true);
     vi.spyOn(renderer, 'renderPictionaryDrawing').mockResolvedValue(png);
-    vi.spyOn(replay, 'uploadPictionaryReplay').mockResolvedValue(undefined);
+    vi.spyOn(apiClient, 'json').mockResolvedValue({ success: true });
     const upload = vi
       .spyOn(pictionaryMediaTransport, 'uploadDrawing')
       .mockRejectedValue(new Error('offline'));

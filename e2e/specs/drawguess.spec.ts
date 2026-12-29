@@ -13,6 +13,7 @@ import {
 } from '../fixtures/app.fixture';
 import { BROADCAST_SETTLE_MS, DRAWGUESS_WORD_DEAL_MS } from '../helpers/budgets';
 import { awaitCommit } from '../helpers/command-frames';
+import { drawColorRows, expectColorRows } from '../helpers/drawing';
 import { definePhaseExpiryTests } from '../helpers/phase-expiry';
 import { pressPromptButton, readPromptText } from '../helpers/prompts';
 import { expectToast } from '../helpers/toasts';
@@ -167,7 +168,7 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
       );
     });
 
-    await test.step('drawer selects a word and drawing begins', async () => {
+    const chosenWord = await test.step('drawer selects a word and drawing begins', async () => {
       const wordChoice = hostPage.getByTestId(TESTIDS.drawGuessWordChoice(0));
       const word = await wordChoice.innerText();
       // `drawguess.word.choose` (DrawGuessRoomScreen.tsx DrawGuessWordSelectView chooseKey).
@@ -177,6 +178,7 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
         chosen.uiMessage('the drawing canvas shown'),
       ).toBeVisible();
       await expect(hostPage.getByTestId(TESTIDS.drawGuessWordSelectTitle)).toHaveCount(0);
+      await drawColorRows(hostPage, hostPage.getByTestId(TESTIDS.drawGuessDrawingCanvas), true);
       const guessInput = joinerPage.getByTestId(TESTIDS.drawGuessGuessInput);
       // The guesser sees the drawing step after the drawer's receipt.
       await expect(guessInput).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
@@ -229,6 +231,7 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
         joinerPage.getByTestId(TESTIDS.drawGuessGuessLockedBar),
         guessed.uiMessage('the locked guess bar'),
       ).toHaveText('已猜中，等待本轮结束');
+      return word;
     });
 
     await test.step('cancel keeps the current game and confirmation returns everyone to the lobby', async () => {
@@ -244,6 +247,18 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
       await expect(joinerPage.getByTestId(TESTIDS.drawGuessGuessLockedBar)).toHaveText(
         '已猜中，等待本轮结束',
       );
+
+      for (const page of [secondJoinerPage, thirdJoinerPage]) {
+        await page.getByTestId(TESTIDS.drawGuessGuessInput).fill(chosenWord);
+        await awaitCommit(
+          page,
+          'drawguess.guess.submit',
+          page.getByTestId(TESTIDS.drawGuessGuessSendButton),
+        );
+      }
+      const png = joinerPage.getByTestId(TESTIDS.drawGuessRoundPicture);
+      await expect(png).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
+      await expectColorRows(png);
 
       // `drawguess.game.restart` (drawGuessRoomAdapter.ts).
       await room.expectPhase('lobby', await room.restart());
@@ -294,5 +309,10 @@ definePhaseExpiryTests({
     await expect(fixture.pages[0].getByTestId(TESTIDS.drawGuessDrawingCanvas)).toBeVisible({
       timeout: budgetMs,
     });
+    await drawColorRows(
+      fixture.pages[0],
+      fixture.pages[0].getByTestId(TESTIDS.drawGuessDrawingCanvas),
+      false,
+    );
   },
 });

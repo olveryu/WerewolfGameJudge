@@ -165,6 +165,15 @@ function createTestPng(marker: number): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+const line = {
+  id: 'line',
+  kind: 'line',
+  width: 5,
+  color: '#224466',
+  start: { x: 0, y: 0 },
+  end: { x: 1, y: 1 },
+} as const;
+
 /** Reserves, uploads and files the current roundEnd drawing for the drawer seat. */
 async function fileDrawing(
   room: RoomIdentity,
@@ -184,6 +193,22 @@ async function fileDrawing(
   const { submissionId, entryId } = reserved.phase.reservation;
   const bytes = createTestPng(turnIndex);
   const query = controlledSeat === null ? '' : `?controlledSeat=${controlledSeat}`;
+  const stage = (color: string) =>
+    SELF.fetch(
+      `https://test.local/api/games/drawguess/rooms/${room.roomCode}/submissions/${submissionId}/replay${query}`,
+      {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${host.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ version: 1, elements: [{ ...line, color }] }),
+      },
+    );
+  if (turnIndex === 0) {
+    expect((await stage('#ff0000')).status).toBe(400);
+    expect((await stage(line.color)).status).toBe(200);
+  }
   const response = await SELF.fetch(
     `https://test.local/api/games/drawguess/rooms/${room.roomCode}/submissions/${submissionId}${query}`,
     {
@@ -195,6 +220,12 @@ async function fileDrawing(
   expect(response.status).toBe(200);
   const receipt = parseRoomCommandResult(await response.json(), DRAWGUESS_STATE_CODEC);
   if (receipt.kind !== 'committed') throw new Error(receipt.reason);
+  expect((await stage(line.color)).status).toBe(turnIndex === 0 ? 200 : 409);
+  const early = await SELF.fetch(
+    `https://test.local/api/games/drawguess/rooms/${room.roomCode}/media/${entryId}/replay`,
+    { headers: { Authorization: `Bearer ${host.access_token}` } },
+  );
+  expect(early.status).toBe(403);
   return { turnIndex, entryId, bytes, snapshot: receipt.snapshot };
 }
 
@@ -240,7 +271,7 @@ async function playToRoundEnd(
   });
   if (dealt.phase.kind !== 'wordSelect') throw new Error('Expected wordSelect');
   const controlledSeat = dealt.phase.drawerSeat === 0 ? null : dealt.phase.drawerSeat;
-  await send(
+  const drawing = await send(
     game.room,
     game.host.user.id,
     {
@@ -248,6 +279,17 @@ async function playToRoundEnd(
       word: CHOICES[turnIndex % CHOICES.length].word,
       phaseRevision: dealt.phaseRevision,
       turnIndex,
+    },
+    controlledSeat,
+  );
+  await send(
+    game.room,
+    game.host.user.id,
+    {
+      type: 'drawguess.stroke.add',
+      phaseRevision: drawing.phaseRevision,
+      turnIndex,
+      stroke: { ...line, authorSeat: dealt.phase.drawerSeat },
     },
     controlledSeat,
   );
@@ -311,6 +353,13 @@ describe('DrawGuess ended-phase media reads', () => {
       expect(response.status).toBe(200);
       expect(response.headers.get('content-type')).toBe('image/png');
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(drawing.bytes);
+      const replay = await SELF.fetch(
+        `https://test.local/api/games/drawguess/rooms/${room.roomCode}/media/${drawing.entryId}/replay`,
+        { headers: { Authorization: `Bearer ${host.access_token}` } },
+      );
+      if (drawing.turnIndex === 0)
+        expect(await replay.json()).toEqual({ version: 1, elements: [line] });
+      else expect(replay.status).toBe(404);
     }
   });
 

@@ -1,5 +1,4 @@
 /** Strict external schemas for the Drawbluff Worker module boundary. */
-
 import {
   DRAWBLUFF_ANSWER_MAX_LENGTH,
   DRAWBLUFF_CONFIG_SCHEMA,
@@ -7,6 +6,7 @@ import {
   type DrawbluffInternalCommand,
   type DrawbluffPublicCommand,
 } from '@game-judge/game-engine/games/drawbluff/public';
+import { DRAWING_REPLAY_REFERENCE } from '@game-judge/game-engine/platform/drawing/replay';
 import { z } from 'zod';
 
 import { definePublicCommandOptions } from '../../platform/room/commandOptions';
@@ -95,6 +95,7 @@ export const drawbluffInternalCommandSchema: z.ZodType<DrawbluffInternalCommand>
         objectKey: z.string().min(1),
         byteLength: z.int().positive(),
         sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        replay: DRAWING_REPLAY_REFERENCE.nullish(),
       }),
     }),
   ]);

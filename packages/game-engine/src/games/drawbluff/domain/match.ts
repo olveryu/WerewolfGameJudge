@@ -1,3 +1,7 @@
+import {
+  DRAWING_REPLAY_REFERENCE,
+  type DrawingReplayReference,
+} from '../../../platform/drawing/replay';
 import { createSeededRng, shuffleArray } from '../../../platform/random';
 import { DRAWING_WORD_CHOICE_COUNT } from '../../../platform/room/drawingWordChoices';
 import {
@@ -13,6 +17,7 @@ export interface DrawbluffMedia {
   readonly objectKey: string;
   readonly byteLength: number;
   readonly sha256: string;
+  readonly replay?: DrawingReplayReference | null | undefined;
 }
 
 export interface DrawbluffArtwork {
@@ -227,7 +232,8 @@ export function commitDrawbluffArtwork(
     media.objectKey.length === 0 ||
     !Number.isSafeInteger(media.byteLength) ||
     media.byteLength <= 0 ||
-    !/^[0-9a-f]{64}$/.test(media.sha256)
+    !/^[0-9a-f]{64}$/.test(media.sha256) ||
+    !DRAWING_REPLAY_REFERENCE.nullish().safeParse(media.replay).success
   ) {
     throw new Error('Invalid committed Drawbluff media');
   }

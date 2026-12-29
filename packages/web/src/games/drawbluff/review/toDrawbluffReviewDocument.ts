@@ -144,6 +144,7 @@ export function toDrawbluffReviewDocument(input: {
         {
           kind: 'image',
           assetId: picture.entryId,
+          ...(picture.hasReplay ? { replay: { game: 'drawbluff' as const, roomCode } } : {}),
           caption: `${artistName}的画`,
           aspectRatio: 4 / 3,
           load: (signal) => loadDrawing(picture.entryId, signal),

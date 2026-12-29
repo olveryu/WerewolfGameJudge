@@ -19,6 +19,7 @@ import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
 import type { WorkerEffectDelivery } from '../../platform/gameModules/workerModule';
 import { createLogger } from '../../platform/observability/logger';
+import { replayKey } from '../../platform/room/mediaReplay';
 import { drawbluffStatsSettlement } from './publicUserStats';
 import {
   dealDrawbluffWords,
@@ -107,7 +108,7 @@ export async function handleDrawbluffEffect(
         match?.history.some((picture) => picture.artwork.media?.objectKey === objectKey)
       )
         throw new Error('Invalid superseded Drawbluff drawing');
-      await context.bindings.GAME_MEDIA.delete(objectKey);
+      await context.bindings.GAME_MEDIA.delete([objectKey, replayKey(objectKey)]);
       return;
     }
     case 'drawbluff.words.deal': {

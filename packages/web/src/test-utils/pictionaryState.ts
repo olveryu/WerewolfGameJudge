@@ -1,5 +1,4 @@
 /** Canonical Pictionary states for client tests (AU-46): minimal, and a round played through. */
-
 import type {
   PictionaryCommand,
   PictionaryCommandInput,
@@ -15,6 +14,7 @@ import {
   PICTIONARY_DRAWING_WIDTH,
   pictionaryEngine,
 } from '@game-judge/game-engine/games/pictionary/public';
+import type { DrawingReplayReference } from '@game-judge/game-engine/platform/drawing/replay';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
 
@@ -26,6 +26,7 @@ export const PICTIONARY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米�
 
 /** One scripted round of `playPictionaryTestRound`. */
 export interface PictionaryTestRound {
+  readonly replay?: DrawingReplayReference;
   readonly wordSource?: PictionaryState['config']['wordSource'];
   /** Per relay step, the seats that hand nothing in; steps past the list miss nobody. */
   readonly missedSeats?: readonly (readonly number[])[];
@@ -135,7 +136,12 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
         height: PICTIONARY_DRAWING_HEIGHT,
         byteLength: 2048,
         sha256: `sha-${reservation.submissionId}`,
-        replay: null,
+        replay: round.replay
+          ? {
+              ...round.replay,
+              objectKey: `pictionary/test/${reservation.submissionId}.strokes.json`,
+            }
+          : null,
       },
     });
   };

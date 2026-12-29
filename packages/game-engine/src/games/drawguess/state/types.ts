@@ -6,6 +6,7 @@ import {
   DEFAULT_INCLUDES_ADULT_WORDS,
   isValidConfig,
 } from '../../../platform/config/configSchema';
+import type { DrawingReplayReference } from '../../../platform/drawing/replay';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import { DRAWING_WORD_CHOICE_COUNT } from '../../../platform/room/drawingWordChoices';
 import type { RoomSeatProfile } from '../../../platform/room/roster';
@@ -153,6 +154,7 @@ export interface DrawGuessMedia {
   readonly height: 768;
   readonly byteLength: number;
   readonly sha256: string;
+  readonly replay?: DrawingReplayReference | null | undefined;
 }
 
 export interface DrawGuessDrawingReservation {

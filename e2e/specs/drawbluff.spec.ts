@@ -1,6 +1,12 @@
+import { createHash } from 'node:crypto';
+
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createPlayerContexts, expect, test } from '../fixtures/app.fixture';
 import { BROADCAST_SETTLE_MS, TIMED_ADVANCE_MS } from '../helpers/budgets';
+import { expectColorRows } from '../helpers/drawing';
+import { waitForAppReady } from '../helpers/home';
+import { closeReviewDialog } from '../helpers/image-sharing';
+import { gotoWithRetry } from '../helpers/ui';
 import { DrawbluffRoomPage } from '../pages/DrawbluffRoomPage';
 
 test.setTimeout(180_000);
@@ -23,6 +29,14 @@ test('Drawbluff plays all four drawings, reveals votes and resets the table', as
     const host = rooms[0]!;
     const names: string[] = [];
     const totals = rooms.map(() => 0);
+    const finals: string[] = [];
+    const receipts: unknown[] = [];
+    let replayReads = 0;
+    for (const page of fixture.pages) {
+      page.on('request', (request) => {
+        if (request.method() === 'GET' && request.url().endsWith('/replay')) replayReads++;
+      });
+    }
     await test.step('seat four players and deal private prompts', async () => {
       await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
       await host.createFourSeats();
@@ -40,12 +54,40 @@ test('Drawbluff plays all four drawings, reveals votes and resets the table', as
       for (const [seat, room] of rooms.entries())
         prompts.push(await room.chooseWord(seat === rooms.length - 1));
       expect(new Set(prompts).size).toBe(rooms.length);
-      await Promise.all(rooms.map((room, seat) => room.drawAndUpload(seat, prompts[seat]!)));
+      receipts.push(
+        ...(await Promise.all(rooms.map((room, seat) => room.drawAndUpload(seat, prompts[seat]!)))),
+      );
       return prompts;
     });
     for (const [artist, word] of words.entries()) {
       await test.step(`bluff, vote and reveal picture ${artist + 1}`, async () => {
         await Promise.all(rooms.map((room) => room.expectArtwork()));
+        const picture = fixture.pages[0].getByTestId(TESTIDS.drawbluffPictureImage);
+        await expectColorRows(picture);
+        finals.push(
+          await picture.evaluate((image) => {
+            if (!(image instanceof HTMLImageElement)) throw new Error('Expected drawing image');
+            return image.src;
+          }),
+        );
+        const bytes = Buffer.from(finals[artist]!.split(',')[1]!, 'base64');
+        expect(receipts[artist]).toMatchObject({
+          snapshot: {
+            state: {
+              match: {
+                artworks: expect.arrayContaining([
+                  expect.objectContaining({
+                    artistSeat: artist,
+                    media: expect.objectContaining({
+                      byteLength: bytes.length,
+                      sha256: createHash('sha256').update(bytes).digest('hex'),
+                    }),
+                  }),
+                ]),
+              },
+            },
+          },
+        });
         const painter = rooms[artist]!;
         await expect(painter.answerTask).toContainText(word);
         await expect(painter.answerInput).toHaveCount(0);
@@ -92,6 +134,45 @@ test('Drawbluff plays all four drawings, reveals votes and resets the table', as
         await rooms[viewer]!.expectRanking(standings, viewer, true);
       }
       await rooms[1]!.expectRoomActionAbsent(TESTIDS.restartButton);
+      const code = await host.getRoomCode();
+      const visitor = await createPlayerContexts(browser, 1);
+      try {
+        const guest = new DrawbluffRoomPage(visitor.pages[0]);
+        for (const [room, page] of [
+          [host, fixture.pages[0]],
+          [guest, visitor.pages[0]],
+        ] as const) {
+          if (room === guest) {
+            for (const player of fixture.pages) {
+              await gotoWithRetry(player, '/');
+              await waitForAppReady(player);
+            }
+            await guest.joinViaCode(code);
+          }
+          await room.clickRoomAction(TESTIDS.roomReviewOpenButton);
+          const review = page.getByTestId(TESTIDS.roomReviewDialog);
+          for (const [index, src] of finals.entries()) {
+            await review
+              .getByTestId(TESTIDS.galleryPagerNextButton(TESTIDS.roomReviewDialog))
+              .click();
+            const image = review.getByTestId(TESTIDS.roomReviewImage);
+            await expectColorRows(image);
+            expect((await image.getAttribute('src')) === src).toBe(true);
+            await test.info().attach(`drawing-${room === guest ? 'visitor' : 'player'}-${index}`, {
+              body: await image.screenshot(),
+              contentType: 'image/png',
+            });
+            const playback = review.getByTestId(TESTIDS.roomReviewPlayback);
+            if (room === host) expect(replayReads).toBe(index);
+            await playback.click();
+            await expect(playback).toHaveText('停止播放');
+          }
+          await closeReviewDialog(page);
+        }
+      } finally {
+        await closeAll(visitor);
+      }
+      for (const room of rooms) await room.joinViaCode(code);
       await host.expectPhase('lobby', await host.restart());
       for (const room of rooms.slice(1)) await room.expectPhase('lobby', BROADCAST_SETTLE_MS);
       await host.expectSeatCount(4);

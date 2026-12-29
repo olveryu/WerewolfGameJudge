@@ -13,6 +13,7 @@ import { TESTIDS } from '@/testids';
 
 import { ReviewExportGateContext, useReviewAssetStore } from '../reviewAssetStore';
 import type { ReviewImageBlock as ReviewImageBlockModel } from '../types';
+import { ReviewDrawingPlayback } from './ReviewDrawingPlayback';
 
 export function ReviewImageBlock({
   block,
@@ -78,7 +79,18 @@ export function ReviewImageBlock({
   return (
     <figure className="review-image">
       <figcaption className="review-caption">{block.caption}</figcaption>
-      {body}
+      {gate === null && block.replay && asset?.status === 'loaded' ? (
+        <ReviewDrawingPlayback
+          key={block.assetId}
+          source={block.replay}
+          entryId={block.assetId}
+          caption={block.caption}
+        >
+          {body}
+        </ReviewDrawingPlayback>
+      ) : (
+        body
+      )}
     </figure>
   );
 }

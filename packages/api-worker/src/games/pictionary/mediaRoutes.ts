@@ -22,19 +22,16 @@
  */
 
 import {
-  getPictionaryReplayDuration,
   getPictionaryTaskForSeat,
   getPictionaryUserSeat,
   isBotSeat,
   PICTIONARY_DRAWING_HEIGHT,
   PICTIONARY_DRAWING_MAX_BYTES,
-  PICTIONARY_DRAWING_REPLAY_SCHEMA,
   PICTIONARY_DRAWING_WIDTH,
   PICTIONARY_STATE_CODEC,
   type PictionaryDrawingEntry,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
-import { REASON_COMMAND_ID_CONFLICT } from '@game-judge/game-engine/platform/protocol/reasons';
 import { Hono } from 'hono';
 
 import type { AppEnv } from '../../env';
@@ -47,9 +44,15 @@ import {
   type DrawingUploadOptions,
   failMediaRequest,
   putImmutableDrawing,
-  readBoundedBody,
   readDrawingUpload,
 } from '../../platform/room/mediaDrawing';
+import {
+  commitWithReplay,
+  readStagedReplay,
+  replayKey,
+  replayResponse,
+  stageReplay,
+} from '../../platform/room/mediaReplay';
 import { createMediaRoomAccess } from '../../platform/room/mediaRoomAccess';
 import type { ActiveRoomDirectoryEntry } from '../../platform/room/roomDirectory';
 
@@ -90,42 +93,6 @@ function buildObjectKey(
 ): string {
   if (state.roundId === null) return failMediaRequest(409, 'PICTIONARY_ROUND_NOT_ACTIVE');
   return `pictionary/${room.creationId}/${state.roundId}/${submissionId}.png`;
-}
-
-function replayKey(objectKey: string): string {
-  return objectKey.replace(/\.png$/, '.strokes.json');
-}
-
-async function validateReplayBytes(bytes: Uint8Array<ArrayBuffer>, invalidStatus: 400 | 500 = 400) {
-  let value: unknown;
-  try {
-    value = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes));
-  } catch {
-    return failMediaRequest(invalidStatus, 'PICTIONARY_REPLAY_INVALID');
-  }
-  const parsed = PICTIONARY_DRAWING_REPLAY_SCHEMA.safeParse(value);
-  if (!parsed.success) return failMediaRequest(invalidStatus, 'PICTIONARY_REPLAY_INVALID');
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  const sha256 = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-  return { bytes, digest, sha256, durationMs: getPictionaryReplayDuration(parsed.data) };
-}
-
-async function readStagedReplay(bucket: R2Bucket, objectKey: string) {
-  const object = await bucket.get(objectKey);
-  if (object === null) return null;
-  if (object.size > 1024 * 1024) return failMediaRequest(500, 'PICTIONARY_REPLAY_INVALID');
-  const replay = await validateReplayBytes(new Uint8Array(await object.arrayBuffer()), 500);
-  if (object.size !== replay.bytes.byteLength || object.customMetadata?.sha256 !== replay.sha256) {
-    return failMediaRequest(500, 'PICTIONARY_REPLAY_INVALID');
-  }
-  return {
-    objectKey,
-    byteLength: replay.bytes.byteLength,
-    sha256: replay.sha256,
-    durationMs: replay.durationMs,
-  };
 }
 
 function findDrawingEntry(state: PictionaryState, entryId: string): PictionaryDrawingEntry | null {
@@ -189,48 +156,19 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId/replay', require
   if (seat === null) return failMediaRequest(403, 'NOT_SEATED');
   const submissionId = c.req.param('submissionId');
   const pngKey = buildObjectKey(roomContext.room, roomContext.state, submissionId);
-  const objectKey = replayKey(pngKey);
   const reservation = roomContext.state.reservations.find(
     (candidate) => candidate.submissionId === submissionId && candidate.authorSeat === seat,
   );
   const entry = findUploadedDrawing(roomContext.state, seat, pngKey);
   if (reservation === undefined && entry === undefined)
     return failMediaRequest(409, 'PICTIONARY_UPLOAD_INVALID');
-  if (c.req.header('content-type')?.split(';')[0]?.trim() !== 'application/json') {
-    return failMediaRequest(415, 'PICTIONARY_REPLAY_CONTENT_TYPE_INVALID');
-  }
-  const body = await readBoundedBody(c.req.raw, {
-    ...PICTIONARY_DRAWING_UPLOAD_OPTIONS,
-    maxBytes: 1024 * 1024,
-  });
-  if ('status' in body) return failMediaRequest(body.status, body.reason);
-  const replay = await validateReplayBytes(body);
-  if (entry !== undefined) {
-    const stored = entry.media.replay;
-    if (
-      stored === null ||
-      stored.objectKey !== objectKey ||
-      stored.byteLength !== body.byteLength ||
-      stored.sha256 !== replay.sha256 ||
-      stored.durationMs !== replay.durationMs
-    ) {
-      return failMediaRequest(409, 'PICTIONARY_UPLOAD_CONFLICT');
-    }
-    return c.json({ success: true as const });
-  }
-  const stored = await c.env.GAME_MEDIA.put(objectKey, body, {
-    onlyIf: { etagDoesNotMatch: '*' },
-    httpMetadata: { contentType: 'application/json' },
-    customMetadata: { sha256: replay.sha256 },
-    sha256: replay.digest,
-  });
-  if (stored === null) {
-    const existing = await c.env.GAME_MEDIA.head(objectKey);
-    if (existing === null)
-      throw new Error('Conditional replay write failed without an existing object');
-    if (existing.size !== body.byteLength || existing.customMetadata?.sha256 !== replay.sha256)
-      return failMediaRequest(409, 'PICTIONARY_UPLOAD_CONFLICT');
-  }
+  await stageReplay(
+    c.env.GAME_MEDIA,
+    c.req.raw,
+    pngKey,
+    PICTIONARY_DRAWING_UPLOAD_OPTIONS,
+    entry?.media.replay,
+  );
   return c.json({ success: true as const });
 });
 
@@ -260,10 +198,10 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, a
     conflictReason: 'PICTIONARY_UPLOAD_CONFLICT',
     writeFailedMessage: 'Conditional R2 write failed without an existing object',
   });
-  const replay =
-    entry === undefined
-      ? await readStagedReplay(c.env.GAME_MEDIA, replayKey(objectKey))
-      : entry.media.replay;
+  const staged = entry ? null : await readStagedReplay(c.env.GAME_MEDIA, objectKey);
+  const replay = entry
+    ? entry.media.replay
+    : staged && { ...staged, objectKey: replayKey(objectKey) };
 
   const commit = (replay: PictionaryDrawingEntry['media']['replay']) =>
     callDurableObject(() =>
@@ -288,36 +226,13 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, a
         },
       }),
     );
-  let dispatched = await commit(replay);
-  if (
-    entry === undefined &&
-    dispatched.kind === 'decided' &&
-    dispatched.result.kind === 'rejected' &&
-    dispatched.result.reason === REASON_COMMAND_ID_CONFLICT
-  ) {
-    // The other PUT may have observed a different staged replay. Retry the exact winning
-    // request only for this reservation and PNG; the pipeline still compares the whole body.
-    const snapshot = await callDurableObject(() =>
-      roomContext.stub.getSnapshot({
-        roomCode: roomContext.room.roomCode,
-        roomId: roomContext.room.roomId,
-        creationId: roomContext.room.creationId,
-      }),
-    );
-    if (snapshot !== null) {
-      const winningReplay = matchingDrawingReplay(
-        PICTIONARY_STATE_CODEC.parse(snapshot.state),
-        entryId,
-        seat,
-        {
-          objectKey,
-          sha256: upload.sha256,
-          byteLength: upload.bytes.byteLength,
-        },
-      );
-      if (winningReplay !== undefined) dispatched = await commit(winningReplay);
-    }
-  }
+  const dispatched = await commitWithReplay(roomContext, replay, commit, (state) =>
+    matchingDrawingReplay(PICTIONARY_STATE_CODEC.parse(state), entryId, seat, {
+      objectKey,
+      sha256: upload.sha256,
+      byteLength: upload.bytes.byteLength,
+    }),
+  );
   if (dispatched.kind === 'unavailable') {
     return c.json({ success: false as const, reason: dispatched.reason }, 404);
   }
@@ -337,15 +252,7 @@ pictionaryMediaRoutes.get('/:roomCode/media/:entryId/replay', requireAuth, async
   if (roomContext.state.phase !== 'gallery' && roomContext.state.phase !== 'ended') {
     return failMediaRequest(403, 'PICTIONARY_MEDIA_FORBIDDEN');
   }
-  const object = await c.env.GAME_MEDIA.get(entry.media.replay.objectKey);
-  if (object === null) return failMediaRequest(410, 'PICTIONARY_MEDIA_EXPIRED');
-  return new Response(object.body, {
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'private, max-age=3600',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  return replayResponse(c.env.GAME_MEDIA, entry.media.objectKey, entry.media.replay);
 });
 
 pictionaryMediaRoutes.get('/:roomCode/media/:entryId', requireAuth, async (c) => {

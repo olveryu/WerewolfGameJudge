@@ -29,13 +29,12 @@ import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
 import {
   buildDrawbluffTestLobby,
-  endDrawbluffTestGame,
   playDrawbluffTestGameToStage,
   startDrawbluffTestGame,
 } from '@/test-utils/drawbluffState';
 import { showNoticeToast } from '@/utils/alertPresets';
 
-import { drawingSample, storePng } from './drawing';
+import { drawingSample, filePreviewReplay, replaySampleReference, storePng } from './drawing';
 import { createPreviewRoomLink, createPreviewServices } from './offlineServices';
 import type { PreviewGame, PreviewPage } from './previewGames';
 
@@ -72,7 +71,10 @@ const scenarios = new Map<string, { readonly label: string; readonly build: () =
       'ended',
       {
         label: '已结束',
-        build: () => endDrawbluffTestGame(startDrawbluffTestGame(buildDrawbluffTestLobby())),
+        build: () =>
+          playDrawbluffTestGameToStage(startDrawbluffTestGame(buildDrawbluffTestLobby()), 'ended', {
+            replay: replaySampleReference,
+          }),
       },
     ],
   ],
@@ -239,6 +241,7 @@ function DrawbluffPreviewScreen({
               objectKey: `preview/${submissionId}`,
               byteLength: bytes.length,
               sha256: 'a'.repeat(64),
+              replay: filePreviewReplay(submissionId, reservation.entryId),
             },
           },
           `drawbluff-media-commit:${submissionId}`,

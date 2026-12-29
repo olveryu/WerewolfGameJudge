@@ -1,5 +1,4 @@
 /** Strict external schemas for the DrawGuess (经典你画我猜) Worker module. */
-
 import type {
   DrawGuessConfig,
   DrawGuessInternalCommand,
@@ -12,6 +11,7 @@ import {
   DRAWGUESS_REACTIONS,
   isValidGuessText,
 } from '@game-judge/game-engine/games/drawguess/public';
+import { DRAWING_REPLAY_REFERENCE } from '@game-judge/game-engine/platform/drawing/replay';
 import { z } from 'zod';
 
 import { definePublicCommandOptions } from '../../platform/room/commandOptions';
@@ -146,6 +146,7 @@ const internalCommandOptions = definePublicCommandOptions<DrawGuessInternalComma
     objectKey: z.string().min(1),
     byteLength: z.int().positive(),
     sha256: z.string().min(1),
+    replay: DRAWING_REPLAY_REFERENCE.nullish(),
   }),
   z.strictObject({ type: z.literal('drawguess.phase.settleExpired') }),
   z.strictObject({ type: z.literal('drawguess.hint.reveal') }),

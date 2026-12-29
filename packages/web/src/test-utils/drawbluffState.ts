@@ -12,6 +12,7 @@ import {
   isBotOccupant,
   projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
+import type { DrawingReplayReference } from '@game-judge/game-engine/platform/drawing/replay';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
 
@@ -129,6 +130,7 @@ export function playDrawbluffTestGameToStage(
     writeAnswer = ({ seat }) => `假答案${seat}`,
     promptFor = ({ round, seat }) => `第${round}轮题目${seat}`,
     picture = 0,
+    replay,
   }: {
     readonly chooseVote?: DrawbluffTestVoteChooser;
     /** The fake answer `seat` writes for `artistSeat`'s picture; must be unique per picture. */
@@ -140,6 +142,7 @@ export function playDrawbluffTestGameToStage(
     readonly promptFor?: (input: { readonly round: number; readonly seat: number }) => string;
     /** For `voting` and `reveal`: the picture (by index) to stop at; earlier ones are played. */
     readonly picture?: number;
+    readonly replay?: DrawingReplayReference;
   } = {},
 ): DrawbluffState {
   let state = playing;
@@ -194,6 +197,7 @@ export function playDrawbluffTestGameToStage(
           objectKey: `preview/${round}/${seat}`,
           byteLength: 1,
           sha256: 'a'.repeat(64),
+          replay: replay ?? null,
         },
       });
     }

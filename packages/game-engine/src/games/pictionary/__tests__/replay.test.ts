@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getPictionaryReplayDuration, PICTIONARY_DRAWING_REPLAY_SCHEMA } from '../state/replay';
+import { getPictionaryReplayDuration, PICTIONARY_DRAWING_REPLAY_SCHEMA } from '../public';
 
 describe('Pictionary replay validation', () => {
   const brush = { id: '1', kind: 'brush', color: '#aabbcc', width: 5, points: [{ x: 0, y: 1 }] };

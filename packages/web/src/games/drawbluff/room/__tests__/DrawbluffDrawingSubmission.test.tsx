@@ -25,6 +25,7 @@ import type { DrawingMediaTransport } from '@/features/drawing/services/createDr
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { drawbluffRenderer } from '@/games/drawbluff/services/drawbluffMedia';
 import { recordRoomEvent } from '@/platform/diagnostics/roomEvents';
+import { apiClient } from '@/platform/http/client';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import {
   buildDrawbluffTestLobby,
@@ -242,6 +243,7 @@ function reserveAccepted(): (command: DrawbluffCommand) => Promise<DispatchOutco
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(Date, 'now').mockReturnValue(1000);
+  vi.spyOn(apiClient, 'json').mockResolvedValue({ success: true });
   vi.mocked(useAuthContext).mockReturnValue({ user } as ReturnType<typeof useAuthContext>);
   vi.spyOn(drawbluffRenderer, 'hasVisibleInk').mockReturnValue(true);
   vi.spyOn(drawbluffRenderer, 'renderDrawing').mockResolvedValue(

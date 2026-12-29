@@ -21,6 +21,10 @@ import {
   type SeatDrawing,
   useSeatDrawingDraft,
 } from '@/features/drawing/model/useSeatDrawingDraft';
+import {
+  notifyStaticDrawing,
+  prepareDrawingArchive,
+} from '@/features/drawing/services/drawingArchive';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
@@ -260,14 +264,17 @@ function DrawbluffLiveStage({
           return reservation.submissionId;
         };
         if (currentReservation() !== submissionId) return false;
-        const png = await drawbluffRenderer.renderDrawing(elements);
-        if (currentReservation() !== submissionId) return false;
-        roomScreenLog.info('Drawbluff drawing exported', {
-          seat,
-          round: fields.round,
-          elementCount: elements.length,
-          pngBytes: png.size,
+        const png = await prepareDrawingArchive({
+          game: 'drawbluff',
+          roomCode: screen.roomCode,
+          submissionId,
+          controlledSeat: screen.controlledSeat,
+          elements,
+          render: drawbluffRenderer.renderDrawing,
+          deadlineAt: match.deadlineAt,
+          active: () => currentReservation() === submissionId,
         });
+        if (!png || currentReservation() !== submissionId) return false;
         const result = await media.uploadDrawing(
           screen.roomCode,
           submissionId,
@@ -279,6 +286,19 @@ function DrawbluffLiveStage({
           throw new Error(
             `[FAIL-FAST] drawbluff(drawing): seat ${seat} upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
           );
+        const committed = result.snapshot.state.match;
+        if (!committed) throw new Error('Drawbluff drawing receipt is missing the match');
+        const confirmed =
+          'artworks' in committed
+            ? committed.artworks.find(
+                (item) =>
+                  item.artistSeat === seat && item.reservation?.submissionId === submissionId,
+              )?.media?.replay
+            : committed.privatePictures.find(
+                (item) =>
+                  item.artistSeat === seat && item.reservation?.submissionId === submissionId,
+              )?.hasReplay;
+        if (!confirmed) notifyStaticDrawing();
         setEditing(false);
         return true;
       });

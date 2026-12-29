@@ -124,6 +124,7 @@ function standingsPage(standings: readonly Standing[], isOnlyPage: boolean): Roo
 }
 
 function drawingBlock(
+  roomCode: string,
   turn: DrawGuessTurnRecord,
   drawerName: string,
   loadDrawing: DrawGuessDrawingLoader,
@@ -139,6 +140,7 @@ function drawingBlock(
   return {
     kind: 'image',
     assetId: entryId,
+    ...(pngEntry.replay ? { replay: { game: 'drawguess' as const, roomCode } } : {}),
     caption,
     aspectRatio: pngEntry.width / pngEntry.height,
     load: (signal) => loadDrawing(entryId, signal),
@@ -193,7 +195,7 @@ function turnPage(
 ): RoomReviewPage {
   const drawerName = seatName(state, turn.drawerSeat);
   const blocks: ReviewBlock[] = [
-    drawingBlock(turn, drawerName, loadDrawing),
+    drawingBlock(state.roomCode, turn, drawerName, loadDrawing),
     { kind: 'facts', items: turnFacts(turn, drawerName) },
   ];
   if (turn.guessedSeats.length > 0) {
