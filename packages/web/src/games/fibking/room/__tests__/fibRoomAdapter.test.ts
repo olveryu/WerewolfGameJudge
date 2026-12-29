@@ -495,16 +495,9 @@ describe('FibKing room adapter', () => {
     });
   });
 
-  it('stands the result in the identity cell beside the review once the answer is out, for the host too', () => {
+  it('leaves only review after the dictionary is public, including for the host', () => {
     const ended = { ...createOngoing(), phase: 'ended' as const };
     const review = reviewEntryFor(ended);
-    // 用户 2026-12-05 19:46 U4: the result is the ended round's identity card.
-    const viewResult = {
-      label: '查看结果',
-      testID: TESTIDS.fibViewResultButton,
-      slot: { kind: 'identity', label: '查看结果' },
-      press: { kind: 'open' },
-    };
     for (const viewer of [
       { isHost: false, viewerSeat: 1 },
       { isHost: false, viewerSeat: null },
@@ -516,7 +509,6 @@ describe('FibKing room adapter', () => {
         review,
       });
       expect(actions.actions).toMatchObject([
-        { ...viewResult },
         {
           key: 'review',
           label: '本局复盘',
@@ -535,9 +527,8 @@ describe('FibKing room adapter', () => {
       review,
     });
     // The host reads the review from the lookup bar like everyone else (design A23).
-    expect(hostActions.actions).toHaveLength(2);
-    expect(hostActions.actions[0]).toMatchObject(viewResult);
-    expect(hostActions.actions[1]).toMatchObject({ key: 'review', slot: { kind: 'review' } });
+    expect(hostActions.actions).toHaveLength(1);
+    expect(hostActions.actions[0]).toMatchObject({ key: 'review', slot: { kind: 'review' } });
     expect(() =>
       createFibPlayerActions({
         state: ended,

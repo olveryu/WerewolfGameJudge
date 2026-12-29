@@ -19,6 +19,7 @@ import type { TeamTone } from '@/theme/colors';
 import type { JournalComparisonModel } from '../components/JournalComparison';
 import type { JournalVerdictModel } from '../components/JournalVerdict';
 import type { PublicBallot } from '../components/PublicBallots';
+import type { WordEntryData } from '../components/WordEntry';
 import type { BoardInfoSection } from '../model/BoardInfoSection';
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
 import type { RoomTrack } from '../model/RoomBoardStatus';
@@ -246,6 +247,7 @@ export type ReviewBlock =
     }
   /** A perforation between the report body and its appendix. */
   | { readonly kind: 'divider' }
+  | { readonly kind: 'words'; readonly entry: WordEntryData; readonly outcome?: string }
   /** Railed groups of rows: one quest, one actor, one proposal list. */
   | { readonly kind: 'groups'; readonly groups: readonly ReviewGroup[] }
   /** The identity wall. */

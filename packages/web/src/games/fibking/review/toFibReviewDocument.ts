@@ -13,6 +13,8 @@ import {
 } from '@game-judge/game-engine/games/fibking/public';
 
 import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
+import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
+import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
 import type {
   ReviewBlock,
   ReviewRosterRow,
@@ -21,7 +23,9 @@ import type {
   RoomReviewDocument,
 } from '@/features/room/review/types';
 
-import { FIB_DEFINITION_LABELS, getFibRoleName } from '../room/fibRoomAdapter';
+import { getRolePortrait } from '../assets/roleAvatars';
+import { isFibRole } from '../room/components/FibRoleCardAdapter';
+import { createFibBoardInfoSections, getFibRoleName } from '../room/fibRoomAdapter';
 
 // The state carries no round ordinal, so the kicker names the round 本局.
 const KICKER = '本局 · 终局';
@@ -39,7 +43,7 @@ const ROLE_TONES: Readonly<Record<FibRole, ReviewTone>> = {
 /** The facts of one ended round. */
 export interface FibReviewInput {
   readonly round: FibRound;
-  readonly numberOfPlayers: FibState['config']['numberOfPlayers'];
+  readonly config: FibState['config'];
   readonly roster: FibState['roster'];
   readonly roomCode: string;
 }
@@ -67,7 +71,11 @@ function seatName(roster: FibState['roster'], seat: number): string {
 }
 
 function rosterRows(input: FibReviewInput): readonly ReviewRosterRow[] {
-  const { round, numberOfPlayers, roster } = input;
+  const {
+    round,
+    config: { numberOfPlayers },
+    roster,
+  } = input;
   return Array.from({ length: numberOfPlayers }, (_, seat) => {
     const role = getFibRole(round.roles, seat);
     const order = round.guesses.findIndex((pick) => pick.seat === seat);
@@ -76,6 +84,7 @@ function rosterRows(input: FibReviewInput): readonly ReviewRosterRow[] {
       seatTone: ROLE_TONES[role],
       name: seatName(roster, seat),
       role: getFibRoleName(role),
+      portrait: getRolePortrait(role),
       status: order < 0 ? NOT_PICKED : pickCaption(order),
       statusTone: order < 0 ? 'muted' : ROLE_TONES[role],
       isOut: false,
@@ -101,22 +110,24 @@ function pickStep(pick: Pick): ReviewTimelineStep {
 export function toFibReviewDocument(input: FibReviewInput): RoomReviewDocument {
   const { round, roomCode } = input;
   const blocks: ReviewBlock[] = [
+    { kind: 'section', title: '本局配置' },
+    reviewConfiguration(
+      createFibBoardInfoSections(input.config.numberOfPlayers),
+      (id) => {
+        if (!isFibRole(id)) throw new Error(`[FAIL-FAST] Invalid fibking role ${id}`);
+        return getRolePortrait(id);
+      },
+      [createAdultWordsSettingRow(input.config)],
+    ),
     {
-      kind: 'hero',
-      headline: [{ kind: 'text', text: round.word }],
-      tone: 'neutral',
-      stamps: [],
-      byline: outcomeLine(round),
+      kind: 'words',
+      entry: {
+        word: round.word,
+        meaning: round.definition.coreMeaning,
+        usage: round.definition.usageNote,
+      },
+      outcome: outcomeLine(round),
     },
-    {
-      kind: 'facts',
-      items: [
-        { label: FIB_DEFINITION_LABELS.coreMeaning, value: round.definition.coreMeaning },
-        { label: FIB_DEFINITION_LABELS.usageNote, value: round.definition.usageNote },
-      ],
-    },
-    { kind: 'section', title: IDENTITIES_TITLE },
-    { kind: 'roster', columns: 1, rows: rosterRows(input) },
   ];
   if (round.guesses.length > 0) {
     blocks.push(
@@ -124,6 +135,10 @@ export function toFibReviewDocument(input: FibReviewInput): RoomReviewDocument {
       { kind: 'timeline', steps: round.guesses.map(pickStep) },
     );
   }
+  blocks.push(
+    { kind: 'section', title: IDENTITIES_TITLE },
+    { kind: 'roster', columns: 1, rows: rosterRows(input) },
+  );
   return {
     roundKey: round.roundId,
     kicker: KICKER,

@@ -479,20 +479,7 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
       break;
     }
     case 'ended':
-      // 结果卡就是终局的身份卡：住查阅栏身份格（用户 2026-12-05 19:46 U4）。在座玩家的结果卡
-      // 带着自己的身份，先问再看；观战者看到的是公开结果。
       secondary.push(
-        buildViewIdentityButton(
-          { label: '查看结果', onPress: input.openIdentity, asksFirst: input.viewerSeat !== null },
-          {
-            key: 'view-result',
-            audience: 'anyone',
-            testID: TESTIDS.fibViewResultButton,
-            cellLabel: '查看结果',
-            cellDetail: null,
-            standing: 'available',
-          },
-        ),
         buildRequiredReviewButton(input.review, { gameType: 'fibking', phase: 'ended' }),
       );
       break;

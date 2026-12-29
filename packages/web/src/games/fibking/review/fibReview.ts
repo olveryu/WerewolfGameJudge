@@ -19,7 +19,7 @@ export const fibReview: RoomReviewContribution<FibState> = {
           kind: 'available',
           document: toFibReviewDocument({
             round: state.round,
-            numberOfPlayers: state.config.numberOfPlayers,
+            config: state.config,
             roster: state.roster,
             roomCode,
           }),

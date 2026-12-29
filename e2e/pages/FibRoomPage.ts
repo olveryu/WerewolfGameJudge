@@ -155,17 +155,10 @@ export class FibRoomPage extends RoomPage {
   }
 
   async viewResult(): Promise<FibWordDetails> {
-    await this.clickRoomAction(TESTIDS.fibViewResultButton);
-    await pressPromptButton(this.page, {
-      title: '查看结果？',
-      buttonIndex: 1,
-      buttonLabel: '查看',
-      command: null,
-    });
-    const modal = this.page.getByTestId(TESTIDS.fibIdentityModal);
-    await expect(modal).toBeVisible();
-    await expect(modal.getByTestId(TESTIDS.fibIdentityRole)).toHaveText('公开结果');
-    return this.readOpenWordDetails();
+    const dictionary = this.page.getByTestId(TESTIDS.fibDictionary);
+    await expect(dictionary).toBeVisible();
+    await expect(this.page.getByTestId(TESTIDS.fibIdentityModal)).not.toBeVisible();
+    return this.readOpenWordDetails(dictionary);
   }
 
   /** Close the public view (查看结果, 观战视角): an introduction, closed by Escape like 关闭. */
@@ -197,8 +190,7 @@ export class FibRoomPage extends RoomPage {
       'fibking.round.reveal',
     );
     await this.expectMenuClosed();
-    // The result is the ended round's identity card: a cell of the lookup bar.
-    await this.expectRoomAction(TESTIDS.fibViewResultButton, '查看结果');
+    await expect(this.page.getByTestId(TESTIDS.fibDictionary)).toBeVisible();
     return receipt;
   }
 
@@ -234,8 +226,9 @@ export class FibRoomPage extends RoomPage {
     return { role: roleText, ...(await this.readOpenWordDetails()) };
   }
 
-  private async readOpenWordDetails(): Promise<FibWordDetails> {
-    const modal = this.page.getByTestId(TESTIDS.fibIdentityModal);
+  private async readOpenWordDetails(
+    modal = this.page.getByTestId(TESTIDS.fibIdentityModal),
+  ): Promise<FibWordDetails> {
     const word = await modal.getByTestId(TESTIDS.fibIdentityWord).textContent();
     if (word === null || word.trim().length === 0) {
       throw new Error('Fib identity modal did not render a word');

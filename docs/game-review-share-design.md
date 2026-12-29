@@ -248,10 +248,9 @@ export type ReviewInline =
 - **kicker**：`本局 · 终局`——状态没有局号，不印「第 N 局」；**文件名**：`undercover-${roomCode}.png`。
 - **1 页**：
   1. `hero`：`${UNDERCOVER_ROLE_NAMES[winner]}获胜`，`tone` 平民 `good` / 卧底 `evil` / 白板 `special`；`stamps` = 出局座位（按顺序）。
-  2. `facts`：平民词 / 卧底词 / 是否有白板。
-  3. `section 全员身份` → `roster`：平民 / 卧底 / 白板 + `存活` / `第 k 个出局`。
-  4. `section 出局顺序` → `timeline`：每步 `座位徽章 + 身份标签`。
-- **删除**：`UndercoverRoomScreen` 座位盘上方内联 `undercover-results` 段。
+  2. 配置置顶，结论后展示与座位盘上方相同的双词原画，不为白板虚构词条。
+  3. `section 出局顺序` → `timeline`：每步 `座位徽章 + 身份标签`，仅复盘与分享。
+  4. `section 全员身份` → `roster`：平民 / 卧底 / 白板 + `存活` / `第 k 个出局`。
 
 ### 5.4 瞎掰王 `fibking`
 
@@ -259,11 +258,10 @@ export type ReviewInline =
 - **可用条件**：`phase === 'ended'`。
 - **kicker**：`本局 · 终局`——状态没有局号；**文件名**：`fibking-${roomCode}.png`。
 - **1 页**：
-  1. `hero`：词语本身作为大标题；`byline` = 大聪明是否选中老实人（`大聪明选中了老实人` / `大聪明被瞎掰王骗过`，由 `guesses` 中是否含 `honestSeat` 推导）。
-  2. `facts`：核心释义 / 用法说明。
-  3. `section 全员身份` → `roster`：大聪明 `highlight` / 老实人 `good` / 瞎掰者 `evil`。
-  4. `section 点选记录`（有点选时；房主在首次点选前揭晓则无此节）→ `timeline`：大聪明每次点选的座位与揭示身份，按顺序。
-- **新增**，无删除。
+  1. 开局配置。
+  2. 终局直接展示词典，不再确认或弹窗。复盘复用词典，并按实际点选给出结果。
+  3. `section 点选记录`（有点选时）→ `timeline`：大聪明每次点选的座位与揭示身份，按顺序。
+  4. `section 全员身份` → `roster`：大聪明 `highlight` / 老实人 `good` / 瞎掰者 `evil`。
 
 ### 5.5 经典你画我猜 `drawguess`
 

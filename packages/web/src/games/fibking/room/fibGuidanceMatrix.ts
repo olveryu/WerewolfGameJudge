@@ -41,7 +41,7 @@ export const FIBKING_GUIDANCE_MATRIX: RoomGuidanceMatrix<FibPhase> = {
   },
   ended: {
     host: ENDED_HOST_GUIDANCE,
-    seated: guidanceExempt('结果由「查看结果」与「本局复盘」动作承载'),
+    seated: guidanceExempt('终局直接展示词典，可查看本局复盘'),
     spectator: guidanceExempt('结果与本局复盘全观看者可见'),
   },
 };

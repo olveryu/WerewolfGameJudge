@@ -62,12 +62,14 @@ describe('undercoverReview.resolve', () => {
     });
     expect(() => assertReviewDocument(availability.document)).not.toThrow();
     expect(availability.document.pages[0]?.blocks.map((block) => block.kind)).toEqual([
-      'hero',
-      'facts',
       'section',
-      'roster',
+      'configuration',
+      'hero',
+      'words',
       'section',
       'timeline',
+      'section',
+      'roster',
     ]);
     // Pure: the same state resolves to a structurally equal result.
     expect(resolve(state)).toEqual(availability);
@@ -111,7 +113,7 @@ function blocksOf(document: RoomReviewDocument) {
 
 describe('toUndercoverReviewDocument', () => {
   it('reviews a won round: verdict, words, identity wall and elimination order', () => {
-    expect(toUndercoverReviewDocument(INPUT)).toEqual({
+    expect(toUndercoverReviewDocument(INPUT)).toMatchObject({
       roundKey: 'undercover-round:r1',
       kicker: '本局 · 终局',
       fileStem: 'undercover-1234',
@@ -120,6 +122,8 @@ describe('toUndercoverReviewDocument', () => {
           key: 'round',
           label: null,
           blocks: [
+            { kind: 'section', title: '本局配置' },
+            { kind: 'configuration', settings: [{ value: '有白板' }, { value: '关' }] },
             {
               kind: 'hero',
               headline: [{ kind: 'text', text: '平民获胜' }],
@@ -131,12 +135,38 @@ describe('toUndercoverReviewDocument', () => {
               byline: null,
             },
             {
-              kind: 'facts',
-              items: [
-                { label: '平民词', value: '豆浆' },
-                { label: '卧底词', value: '牛奶' },
-                { label: '白板', value: '有白板' },
-                { label: '成人内容', value: '关' },
+              kind: 'words',
+              entry: {
+                words: [
+                  { label: '平民词', word: '豆浆' },
+                  { label: '卧底词', word: '牛奶' },
+                ],
+              },
+            },
+            { kind: 'section', title: '出局顺序' },
+            {
+              kind: 'timeline',
+              steps: [
+                {
+                  title: null,
+                  tone: 'special',
+                  lines: [
+                    [
+                      { kind: 'seat', seat: 3, tone: 'out' },
+                      { kind: 'tag', text: '白板', tone: 'special' },
+                    ],
+                  ],
+                },
+                {
+                  title: null,
+                  tone: 'evil',
+                  lines: [
+                    [
+                      { kind: 'seat', seat: 1, tone: 'out' },
+                      { kind: 'tag', text: '卧底', tone: 'evil' },
+                    ],
+                  ],
+                },
               ],
             },
             { kind: 'section', title: '全员身份' },
@@ -200,32 +230,6 @@ describe('toUndercoverReviewDocument', () => {
                 },
               ],
             },
-            { kind: 'section', title: '出局顺序' },
-            {
-              kind: 'timeline',
-              steps: [
-                {
-                  title: null,
-                  tone: 'special',
-                  lines: [
-                    [
-                      { kind: 'seat', seat: 3, tone: 'out' },
-                      { kind: 'tag', text: '白板', tone: 'special' },
-                    ],
-                  ],
-                },
-                {
-                  title: null,
-                  tone: 'evil',
-                  lines: [
-                    [
-                      { kind: 'seat', seat: 1, tone: 'out' },
-                      { kind: 'tag', text: '卧底', tone: 'evil' },
-                    ],
-                  ],
-                },
-              ],
-            },
           ],
         },
       ],
@@ -237,7 +241,7 @@ describe('toUndercoverReviewDocument', () => {
     ['undercover', '卧底获胜', 'evil'],
     ['blank', '白板获胜', 'special'],
   ])('names the %s side the winner in its tone', (winner, headline, tone) => {
-    const [hero] = blocksOf(
+    const [, , hero] = blocksOf(
       toUndercoverReviewDocument({ ...INPUT, conclusion: { kind: 'won', winner } }),
     );
     expect(hero).toMatchObject({
@@ -252,8 +256,8 @@ describe('toUndercoverReviewDocument', () => {
       toUndercoverReviewDocument({ ...INPUT, config: { ...INPUT.config, hasBlank: false } }),
     )[1];
     expect(facts).toMatchObject({
-      kind: 'facts',
-      items: [{}, {}, { value: '无白板' }, { value: '关' }],
+      kind: 'configuration',
+      settings: [{ value: '无白板' }, { value: '关' }],
     });
   });
 

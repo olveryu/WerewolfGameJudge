@@ -27,6 +27,7 @@ import { TESTIDS } from '@/testids';
 
 import { PublicBallots } from '../../components/PublicBallots';
 import { RoomTracks } from '../../components/RoomTracks';
+import { WordEntry } from '../../components/WordEntry';
 import type {
   ReviewBlock,
   ReviewGroup,
@@ -374,6 +375,13 @@ export function ReviewBlockView({
             <RosterRow key={row.seat} row={row} />
           ))}
         </div>
+      );
+    case 'words':
+      return (
+        <>
+          <WordEntry entry={block.entry} />
+          {block.outcome && <p>{block.outcome}</p>}
+        </>
       );
     case 'facts':
       if (block.layout) {

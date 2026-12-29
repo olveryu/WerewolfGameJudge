@@ -479,7 +479,7 @@ export const TESTIDS = {
   fibRetryPreparationButton: 'fib-retry-preparation-button',
   fibRevealRoundButton: 'fib-reveal-round-button',
   fibRedrawRoundButton: 'fib-redraw-round-button',
-  fibViewResultButton: 'fib-view-result-button',
+  fibDictionary: 'fib-dictionary',
 
   // Shared drawing toolbar (features/drawing), used by Pictionary and DrawGuess
   drawingToolbarToolButton: 'drawing-toolbar-tool-button',

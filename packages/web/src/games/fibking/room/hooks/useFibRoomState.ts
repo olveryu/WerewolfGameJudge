@@ -278,7 +278,7 @@ export function useFibRoomState({
   });
   // 旁观者与结束阶段：题目 / 公开结果是公开信息，没有查看记录也没有开牌。在座玩家离开结束阶段
   // （房主开新一轮）时公开视图收起：新一轮的身份只经查看协议看。
-  const isPublicSurface = effectiveSeat === null || state.phase === 'ended';
+  const isPublicSurface = effectiveSeat === null && state.phase !== 'ended';
   const [isPublicViewRequested, setIsPublicViewRequested] = useState(false);
   const [wasPublicSurface, setWasPublicSurface] = useState(isPublicSurface);
   if (wasPublicSurface !== isPublicSurface) {

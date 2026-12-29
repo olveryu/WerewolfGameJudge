@@ -262,7 +262,7 @@ test.describe('Visual — role introductions', () => {
     await expectPage(page, 'intro-werewolf-encyclopedia-seer', { scrollDriven: true });
   });
 
-  test('fibking public result, a seated player with their own portrait', async ({ app }) => {
+  test('fibking public dictionary for a seated player', async ({ app }) => {
     const { page } = app;
     await enterFixtureRoom(page, 'fibking', fibkingEndedFixture());
     await new FibRoomPage(page).viewResult();
@@ -270,13 +270,10 @@ test.describe('Visual — role introductions', () => {
     await expectPage(page, 'intro-fibking-public-result', { scrollDriven: true });
   });
 
-  test('fibking public result, a spectator on the glyph card', async ({ app }) => {
+  test('fibking public dictionary for a spectator', async ({ app }) => {
     const { page } = app;
     await enterFixtureRoom(page, 'fibking', fibkingSpectatorEndedFixture());
-    // A spectator's result carries no identity of their own, so it opens without asking.
-    await new FibRoomPage(page).clickRoomAction(TESTIDS.fibViewResultButton);
-    const modal = page.getByTestId(TESTIDS.fibIdentityModal);
-    await expect(modal.getByTestId(TESTIDS.fibIdentityRole)).toHaveText('公开结果');
+    await new FibRoomPage(page).viewResult();
     await parkPointer(page);
     await expectPage(page, 'intro-fibking-spectator-result', { scrollDriven: true });
   });

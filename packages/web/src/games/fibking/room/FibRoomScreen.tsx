@@ -18,6 +18,7 @@ import {
   RoomInformationDialog,
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
+import { WordEntry } from '@/features/room/components/WordEntry';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import {
   buildGuideAction,
@@ -123,14 +124,25 @@ function FibRoomContent(
             : null,
         contextHeader: null,
         beforeSeatBoard: (
-          <FibRoomSummary
-            lineup={lineup}
-            phase={screen.phase}
-            playerCount={screen.playerCount}
-            settings={screen.settings}
-            preparationStage={screen.preparationStage}
-            preparationFailureCode={screen.preparationFailureCode}
-          />
+          <>
+            <FibRoomSummary
+              lineup={lineup}
+              phase={screen.phase}
+              playerCount={screen.playerCount}
+              settings={screen.settings}
+              preparationStage={screen.preparationStage}
+              preparationFailureCode={screen.preparationFailureCode}
+            />
+            {screen.roundView?.phase === 'ended' && (
+              <WordEntry
+                entry={{
+                  word: screen.roundView.word,
+                  meaning: screen.roundView.definition.coreMeaning,
+                  usage: screen.roundView.definition.usageNote,
+                }}
+              />
+            )}
+          </>
         ),
       }}
       gameOverlays={

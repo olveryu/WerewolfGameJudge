@@ -4,20 +4,19 @@
  */
 
 import {
-  UNDERCOVER_CONFIG_SCHEMA,
+  getUndercoverRoleCounts,
   UNDERCOVER_ROLE_NAMES,
   type UndercoverConfig,
   type UndercoverRole,
   type UndercoverRound,
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
-import type { AnyConfigFieldSpec } from '@game-judge/game-engine/platform/config/configSchema';
 
 import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
 import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
+import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
 import type {
   ReviewBlock,
-  ReviewLabeledValue,
   ReviewRosterRow,
   ReviewStamp,
   ReviewTimelineStep,
@@ -25,13 +24,15 @@ import type {
   RoomReviewDocument,
 } from '@/features/room/review/types';
 
+import { getRolePortrait } from '../assets/roleAvatars';
+import { isUndercoverRole } from '../room/components/UndercoverRoleCardAdapter';
 import { formatUndercoverBlankMode } from '../room/undercoverCopy';
+import { createUndercoverBoardInfoSections } from '../room/undercoverRoomAdapter';
+import { wordPair } from '../room/wordPair';
 
 // The state carries no round ordinal, so the kicker names the round 本局.
 const KICKER = '本局 · 终局';
 const PAGE_KEY = 'round';
-const CIVILIAN_WORD_LABEL = '平民词';
-const UNDERCOVER_WORD_LABEL = '卧底词';
 const IDENTITIES_TITLE = '全员身份';
 const ELIMINATIONS_TITLE = '出局顺序';
 const ROSTER_ALIVE = '存活';
@@ -89,32 +90,6 @@ function heroBlock(round: UndercoverRound, winner: UndercoverRole): ReviewBlock 
   };
 }
 
-/**
- * The words and settings carry the settings' own labels.
- */
-function factItems(input: UndercoverReviewInput): readonly ReviewLabeledValue[] {
-  const { round, config } = input;
-  const { fields } = UNDERCOVER_CONFIG_SCHEMA;
-  const adultWords = createAdultWordsSettingRow(config);
-  const blankMode = {
-    label: settingLabel(fields.hasBlank),
-    value: formatUndercoverBlankMode(config.hasBlank),
-  };
-  return [
-    { label: CIVILIAN_WORD_LABEL, value: round.civilianWord },
-    { label: UNDERCOVER_WORD_LABEL, value: round.undercoverWord },
-    blankMode,
-    { label: adultWords.label, value: adultWords.value },
-  ];
-}
-
-function settingLabel(spec: AnyConfigFieldSpec): string {
-  if (spec.kind === 'fixed') {
-    throw new Error('[FAIL-FAST] Undercover review states a setting the room cannot change');
-  }
-  return spec.label;
-}
-
 function rosterRows(
   round: UndercoverRound,
   roster: UndercoverState['roster'],
@@ -127,6 +102,7 @@ function rosterRows(
       seatTone: isOut ? 'out' : ROLE_TONES[role],
       name: seatName(roster, seat),
       role: UNDERCOVER_ROLE_NAMES[role],
+      portrait: getRolePortrait(role),
       status: isOut ? eliminationCaption(order) : ROSTER_ALIVE,
       statusTone: isOut ? 'out' : 'muted',
       isOut,
@@ -151,20 +127,36 @@ function eliminationStep(revelation: Revelation): ReviewTimelineStep {
 /** The one-page review of a completed round. */
 export function toUndercoverReviewDocument(input: UndercoverReviewInput): RoomReviewDocument {
   const { round, conclusion, roster, roomCode } = input;
+  const { numberOfPlayers, hasBlank } = input.config;
   const blocks: ReviewBlock[] = [
+    { kind: 'section', title: '本局配置' },
+    reviewConfiguration(
+      createUndercoverBoardInfoSections({
+        hasBlank,
+        roleCounts: getUndercoverRoleCounts(numberOfPlayers, hasBlank),
+      }),
+      (id) => {
+        if (!isUndercoverRole(id)) throw new Error(`[FAIL-FAST] Invalid undercover role ${id}`);
+        return getRolePortrait(id);
+      },
+      [
+        { icon: 'cards', label: '白板模式', value: formatUndercoverBlankMode(hasBlank) },
+        createAdultWordsSettingRow(input.config),
+      ],
+    ),
     heroBlock(round, conclusion.winner),
-    { kind: 'facts', items: factItems(input) },
+    { kind: 'words', entry: wordPair(round) },
   ];
-  blocks.push(
-    { kind: 'section', title: IDENTITIES_TITLE },
-    { kind: 'roster', columns: 1, rows: rosterRows(round, roster) },
-  );
   if (round.revelations.length > 0) {
     blocks.push(
       { kind: 'section', title: ELIMINATIONS_TITLE },
       { kind: 'timeline', steps: round.revelations.map(eliminationStep) },
     );
   }
+  blocks.push(
+    { kind: 'section', title: IDENTITIES_TITLE },
+    { kind: 'roster', columns: 1, rows: rosterRows(round, roster) },
+  );
   return {
     roundKey: round.roundId,
     kicker: KICKER,
