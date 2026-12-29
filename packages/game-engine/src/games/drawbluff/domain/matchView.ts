@@ -20,6 +20,7 @@ export interface DrawbluffMatchView {
     readonly artistSeat: number;
     readonly prompt: string;
     readonly entryId: string | null;
+    readonly hasReplay?: boolean;
     readonly reservation: { readonly submissionId: string; readonly entryId: string } | null;
   }[];
   readonly submittedDrawingSeats: readonly number[];
@@ -42,6 +43,7 @@ export interface DrawbluffMatchView {
     readonly artistSeat: number;
     readonly prompt: string;
     readonly entryId: string;
+    readonly hasReplay?: boolean;
     readonly choices: readonly {
       readonly id: string;
       readonly text: string;
@@ -98,6 +100,7 @@ export function projectDrawbluffMatch(
         artistSeat: artwork.artistSeat,
         prompt: artwork.prompt,
         entryId: artwork.media?.entryId ?? null,
+        ...(artwork.media?.replay ? { hasReplay: true } : {}),
         reservation: artwork.reservation,
       })),
     submittedDrawingSeats: match.artworks
@@ -126,6 +129,7 @@ export function projectDrawbluffMatch(
         artistSeat: picture.artwork.artistSeat,
         prompt: picture.artwork.prompt,
         entryId: picture.artwork.media.entryId,
+        ...(match.stage === 'ended' && picture.artwork.media.replay ? { hasReplay: true } : {}),
         choices: picture.choices,
         votes: picture.votes,
         reactions: picture.reactions,

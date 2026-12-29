@@ -1,6 +1,7 @@
 /** Strict DrawGuess persistence and transport codec. */
 
 import { parseConfig } from '../../../platform/config/parseConfig';
+import { DRAWING_REPLAY_REFERENCE } from '../../../platform/drawing/replay';
 import {
   failDecode,
   finishObject,
@@ -141,6 +142,7 @@ function pngEntry(value: unknown, path: string): DrawGuessMedia {
       height: parseChoice(raw.height, `${path}.height`, [768] as const),
       byteLength: parseInteger(raw.byteLength, `${path}.byteLength`),
       sha256: parseNonEmptyString(raw.sha256, `${path}.sha256`),
+      ...('replay' in raw ? { replay: DRAWING_REPLAY_REFERENCE.nullable().parse(raw.replay) } : {}),
     },
     path,
   );

@@ -1,5 +1,5 @@
 /** Authoritative DrawGuess engine; delegates persistence and delivery to the platform. */
-
+import type { DrawingReplayReference } from '../../platform/drawing/replay';
 import {
   buildGameCompletionPayloadV2,
   type CommandContext,
@@ -640,12 +640,14 @@ function commitDrawing(
   objectKey: string,
   byteLength: number,
   sha256: string,
+  replay: DrawingReplayReference | null | undefined,
 ): DrawGuessDecision {
   if (state.phase.kind !== 'roundEnd' || state.turnIndex !== turnIndex)
     return reject(DRAWGUESS_REASONS.stale);
   const reservation = state.phase.reservation;
   if (reservation === null || reservation.submissionId !== submissionId)
     return reject(DRAWGUESS_REASONS.reservation);
+  if (state.phase.pngEntry !== null) return reject(DRAWGUESS_REASONS.stale);
   return commitDrawGuess([
     {
       type: 'drawguess.drawing.committed',
@@ -657,6 +659,7 @@ function commitDrawing(
         height: 768,
         byteLength,
         sha256,
+        ...(replay !== undefined ? { replay } : {}),
       },
     },
   ]);
@@ -825,6 +828,7 @@ function decideInternalCommand(
         command.objectKey,
         command.byteLength,
         command.sha256,
+        command.replay,
       );
     case 'drawguess.hint.reveal':
       return revealHint(state, context);

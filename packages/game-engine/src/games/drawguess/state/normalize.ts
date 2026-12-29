@@ -1,5 +1,5 @@
 /** DrawGuess semantic invariants; invalid persisted or evolved states fail explicitly. */
-
+import { DRAWING_REPLAY_REFERENCE } from '../../../platform/drawing/replay';
 import {
   assertStateIdentity,
   createStateInvariant,
@@ -69,7 +69,8 @@ function isValidPngEntry(entry: DrawGuessMedia): boolean {
     entry.contentType === 'image/png' &&
     entry.width === 1024 &&
     entry.height === 768 &&
-    entry.byteLength > 0
+    entry.byteLength > 0 &&
+    DRAWING_REPLAY_REFERENCE.nullish().safeParse(entry.replay).success
   );
 }
 

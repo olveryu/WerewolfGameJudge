@@ -681,6 +681,16 @@
 
 /* Image */
 
+.review-playback {
+  position: relative;
+}
+
+.review-playback > canvas {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-inset);
+}
+
 .review-image-frame {
   display: block;
   width: 100%;

@@ -10,8 +10,9 @@ import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/ro
 
 import { EMPTY_DRAWING_DRAFT } from '@/features/drawing/model/drawing';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
-import * as replay from '@/games/pictionary/services/pictionaryReplayTransport';
 import * as renderer from '@/games/pictionary/services/renderPictionaryDrawing';
+import { ApiError } from '@/platform/http/ApiError';
+import { apiClient } from '@/platform/http/client';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { drivePictionaryTestCommand, playPictionaryTestRound } from '@/test-utils/pictionaryState';
 import * as alertPresets from '@/utils/alertPresets';
@@ -24,6 +25,7 @@ afterEach(() => {
 });
 
 function setup() {
+  vi.spyOn(Date, 'now').mockReturnValue(20000);
   const state = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
   const reserved = drivePictionaryTestCommand(
     state,
@@ -42,7 +44,7 @@ function setup() {
   return {
     snapshot,
     session,
-    uploadReplay: vi.spyOn(replay, 'uploadPictionaryReplay').mockResolvedValue(undefined),
+    uploadReplay: vi.spyOn(apiClient, 'json').mockResolvedValue({ success: true }),
     upload: vi.spyOn(pictionaryMediaTransport, 'uploadDrawing'),
     warn: vi.spyOn(roomScreenLog, 'warn').mockImplementation(() => undefined),
     notice: vi.spyOn(alertPresets, 'showNoticeToast').mockImplementation(() => undefined),
@@ -56,7 +58,12 @@ function setup() {
         state,
         0,
         null,
-        EMPTY_DRAWING_DRAFT,
+        {
+          ...EMPTY_DRAWING_DRAFT,
+          elements: [
+            { id: 'brush', kind: 'brush', color: '#112233', width: 5, points: [{ x: 0, y: 1 }] },
+          ],
+        },
       ),
   };
 }
@@ -84,9 +91,11 @@ it.each(['receipt', 'render', 'replay'])(
       });
     await expect(submit()).resolves.toBe(false);
     expect(upload).not.toHaveBeenCalled();
-    expect(uploadReplay.mock.calls.map((call) => call[1])).toEqual(
-      boundary === 'replay' ? [snapshot.state.reservations[0]!.submissionId] : [],
-    );
+    expect(
+      uploadReplay.mock.calls.map(([request]) =>
+        decodeURIComponent(request.path.split('/').at(-2)!),
+      ),
+    ).toEqual(boundary === 'replay' ? [snapshot.state.reservations[0]!.submissionId] : []);
     const submissionId = newer.reservations[0]!.submissionId;
     const decision = pictionaryEngine.decide(
       newer,
@@ -123,7 +132,9 @@ it.each(['receipt', 'render', 'replay'])(
       };
     });
     await expect(submit(newer)).resolves.toBe(true);
-    expect(uploadReplay.mock.calls.at(-1)?.[1]).toBe(newer.reservations[0]!.submissionId);
+    expect(uploadReplay.mock.calls.at(-1)?.[0].path).toContain(
+      encodeURIComponent(newer.reservations[0]!.submissionId),
+    );
     expect(upload.mock.calls[0]?.[1]).toBe(newer.reservations[0]!.submissionId);
   },
 );
@@ -151,12 +162,15 @@ it.each(['rejected', 'domainRejected'] as const)(
 
 it('continues after replay failure and leaves the original PNG error to submitSequence', async () => {
   const { uploadReplay, upload, warn, notice, submit } = setup();
-  const replayError = new Error('replay too large');
+  const replayError = new ApiError({ kind: 'timeout', path: '/replay' });
   const pngError = new Error('offline');
   uploadReplay.mockRejectedValue(replayError);
   upload.mockRejectedValue(pngError);
 
   await expect(submit()).rejects.toBe(pngError);
-  expect(warn).toHaveBeenCalledExactlyOnceWith(expect.any(String), expect.any(Object), replayError);
+  expect(warn).toHaveBeenCalledExactlyOnceWith(
+    expect.any(String),
+    expect.objectContaining({ reason: 'timeout' }),
+  );
   expect(notice).not.toHaveBeenCalled();
 });

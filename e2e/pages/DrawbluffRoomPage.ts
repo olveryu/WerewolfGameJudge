@@ -2,6 +2,7 @@ import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { BROADCAST_SETTLE_MS, DRAWBLUFF_WORD_DEAL_MS, TIMED_ADVANCE_MS } from '../helpers/budgets';
 import { awaitCommit } from '../helpers/command-frames';
+import { drawColorRows } from '../helpers/drawing';
 import { HomePage } from './HomePage';
 import { RoomPage } from './RoomPage';
 
@@ -91,18 +92,22 @@ export class DrawbluffRoomPage extends RoomPage {
     const submit = this.page.getByTestId(TESTIDS.drawbluffDrawingSubmit);
     await expect(submit).toBeDisabled();
     await expect(canvas).toBeVisible();
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error(`No canvas for seat ${seat}`);
-    await canvas.dragTo(canvas, {
-      sourcePosition: { x: box.width * 0.2, y: box.height * (0.2 + seat * 0.1) },
-      targetPosition: { x: box.width * 0.8, y: box.height * 0.8 },
-    });
+    await drawColorRows(this.page, canvas, seat % 2 === 1);
     await expect(submit).toBeEnabled();
-    const reserved = await awaitCommit(this.page, 'drawbluff.drawing.reserve', submit);
+    const [reserved, response] = await Promise.all([
+      awaitCommit(this.page, 'drawbluff.drawing.reserve', submit),
+      this.page.waitForResponse(
+        (result) =>
+          result.request().method() === 'PUT' && /\/submissions\/[^/?]+$/.test(result.url()),
+      ),
+    ]);
+    expect(response.ok()).toBe(true);
     await expect(
       this.page.getByTestId(TESTIDS.drawbluffWaitingCard),
       reserved.uiMessage('uploaded drawing'),
     ).toContainText('画好了');
+    const receipt: unknown = await response.json();
+    return receipt;
   }
 
   async expectArtwork() {

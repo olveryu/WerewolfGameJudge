@@ -28,6 +28,10 @@ import {
   type DrawingWidth,
   isDrawingColor,
 } from '@/features/drawing/model/drawing';
+import {
+  notifyStaticDrawing,
+  prepareDrawingArchive,
+} from '@/features/drawing/services/drawingArchive';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -568,6 +572,7 @@ function useDrawGuessFinalDrawingUpload(
   const reserveInFlight = useRef(false);
   const uploadController = useRef<AbortController | null>(null);
   const uploadSucceeded = useRef(false);
+  const prepared = useRef<{ submissionId: string; png: Blob } | null>(null);
   const uploadAttempts = useRef(0);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [uploadRetryTick, setUploadRetryTick] = useState(0);
@@ -625,7 +630,22 @@ function useDrawGuessFinalDrawingUpload(
     const strokes = phase.strokes;
     void (async () => {
       try {
-        const png = await renderDrawGuessDrawing(strokes.map(drawGuessStrokeToElement));
+        const png =
+          prepared.current?.submissionId === reservation.submissionId
+            ? prepared.current.png
+            : await prepareDrawingArchive({
+                game: 'drawguess',
+                roomCode,
+                submissionId: reservation.submissionId,
+                controlledSeat,
+                elements: strokes.map(drawGuessStrokeToElement),
+                render: renderDrawGuessDrawing,
+                active: () => !controller.signal.aborted,
+                signal: controller.signal,
+                deadlineAt: phase.deadlineAt,
+              });
+        if (!png || controller.signal.aborted) return;
+        prepared.current = { submissionId: reservation.submissionId, png };
         const result = await drawGuessMediaTransport.uploadDrawing(
           roomCode,
           reservation.submissionId,
@@ -636,6 +656,14 @@ function useDrawGuessFinalDrawingUpload(
         if (result.kind !== 'committed' || result.outcome.kind !== 'success') {
           throw new Error('Server rejected the final DrawGuess drawing');
         }
+        const confirmed = result.snapshot.state.phase;
+        if (
+          confirmed.kind !== 'roundEnd' ||
+          confirmed.reservation?.submissionId !== reservation.submissionId ||
+          !confirmed.pngEntry
+        )
+          throw new Error('DrawGuess media receipt does not match the reserved turn');
+        if (!confirmed.pngEntry.replay) notifyStaticDrawing();
         uploadSucceeded.current = true;
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
@@ -658,6 +686,7 @@ function useDrawGuessFinalDrawingUpload(
     phase.reservation,
     phase.pngEntry,
     phase.strokes,
+    phase.deadlineAt,
     controlledSeat,
     roomCode,
     uploadRetryTick,

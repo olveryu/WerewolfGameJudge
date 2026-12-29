@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { DRAWING_REPLAY_REFERENCE } from '../../../platform/drawing/replay';
 import { DRAWBLUFF_WORD_CHOICE_COUNT, type DrawbluffMatch } from '../domain/match';
 import { DRAWBLUFF_ANSWER_MAX_LENGTH } from '../domain/rules';
 
@@ -13,6 +14,7 @@ const media = z.strictObject({
   objectKey: z.string().min(1),
   byteLength: z.int().positive(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  replay: DRAWING_REPLAY_REFERENCE.nullish(),
 });
 const artwork = z.strictObject({
   artistSeat: seat,

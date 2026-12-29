@@ -5,6 +5,10 @@ import {
 } from '@game-judge/game-engine/games/pictionary/public';
 
 import type { DrawingDraft } from '@/features/drawing/model/drawing';
+import {
+  notifyStaticDrawing,
+  prepareDrawingArchive,
+} from '@/features/drawing/services/drawingArchive';
 import type { ReadyRoomStep } from '@/features/room/controllers/useReadyRoomSession';
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import {
@@ -13,7 +17,6 @@ import {
 } from '@/features/room/link/roomCommandResult';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
-import { uploadPictionaryReplay } from '@/games/pictionary/services/pictionaryReplayTransport';
 import { renderPictionaryDrawing } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -60,25 +63,19 @@ export async function submitPictionaryDrawing(
     );
   };
   if (!stillReserved()) return false;
-  const png = await renderPictionaryDrawing(drawing.elements);
-  if (!stillReserved()) return false;
   const { signal } = new AbortController();
-  try {
-    await uploadPictionaryReplay(
-      state.roomCode,
-      submissionId,
-      { version: 1, elements: drawing.elements },
-      controlledSeat,
-      signal,
-    );
-  } catch (error: unknown) {
-    roomScreenLog.warn(
-      'Pictionary replay upload failed; submitting PNG without replay',
-      { entryId },
-      error,
-    );
-  }
-  if (!stillReserved()) return false;
+  const png = await prepareDrawingArchive({
+    game: 'pictionary',
+    roomCode: state.roomCode,
+    submissionId,
+    controlledSeat,
+    elements: drawing.elements,
+    render: renderPictionaryDrawing,
+    signal,
+    deadlineAt: reservation.uploadDeadlineAt,
+    active: stillReserved,
+  });
+  if (!png || !stillReserved()) return false;
   const result = await pictionaryMediaTransport.uploadDrawing(
     state.roomCode,
     submissionId,
@@ -109,5 +106,6 @@ export async function submitPictionaryDrawing(
     entry.id !== entryId
   )
     throw new Error('Drawing receipt does not match the reserved entry');
+  if (!entry.media.replay) notifyStaticDrawing();
   return true;
 }

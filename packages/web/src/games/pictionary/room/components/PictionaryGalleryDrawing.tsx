@@ -2,7 +2,7 @@
 
 import type { PictionaryDrawingEntry } from '@game-judge/game-engine/games/pictionary/public';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 
 import { Spinner } from '@/components/Spinner';
 import { DrawingReplayCanvas } from '@/features/drawing/components/DrawingReplayCanvas';
@@ -25,22 +25,25 @@ export function PictionaryGalleryDrawing({
   label,
   timing,
   clock,
+  scope,
 }: {
   readonly roomCode: string;
   readonly entry: PictionaryDrawingEntry;
   readonly label: string;
   readonly timing: RevealTiming | null;
   readonly clock: ServerClock | null;
+  readonly scope?: string | undefined;
 }) {
   const progress = useRevealProgress(timing, clock);
+  const localScope = useId();
   const [canvasUnavailable, setCanvasUnavailable] = useState(false);
   const shouldReplay = entry.media.replay !== null && timing !== null && progress < 1;
   const replay = useQuery({
-    ...pictionaryReplayOptions(roomCode, entry.id),
+    ...pictionaryReplayOptions(roomCode, entry.id, scope ?? localScope),
     enabled: shouldReplay,
   });
   const png = useQuery({
-    ...pictionaryGalleryImageOptions(roomCode, entry.id),
+    ...pictionaryGalleryImageOptions(roomCode, entry.id, scope ?? localScope),
     enabled: false,
   });
   const elements = useMemo(

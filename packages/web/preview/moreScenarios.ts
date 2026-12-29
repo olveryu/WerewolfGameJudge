@@ -40,6 +40,7 @@ import {
 } from '@/test-utils/spotmatchState';
 import { playUndercoverTestRound } from '@/test-utils/undercoverState';
 
+import { replaySampleReference } from './drawing';
 import { enginePreview } from './enginePreview';
 
 const wordStages = [
@@ -151,7 +152,14 @@ const drawGuess = enginePreview(
     { id: 'wordSelect', label: '选词', build: playDrawGuessWordSelect },
     { id: 'drawing', label: '作画与猜词', build: () => playDrawGuessDrawing() },
     { id: 'roundEnd', label: '回合揭晓', build: () => playDrawGuessTestRoundEnd(drawing) },
-    { id: 'ended', label: '结算', build: () => playDrawGuessTestGame(drawing) },
+    {
+      id: 'ended',
+      label: '结算',
+      build: () =>
+        playDrawGuessTestGame([
+          { guessers: [1], filesDrawing: true, replay: replaySampleReference },
+        ]),
+    },
   ],
   (state) => timedStage(state.gameType, state.phase),
 );
@@ -199,7 +207,11 @@ const pictionary = enginePreview(
           },
         }),
     },
-    { id: 'ended', label: '结算', build: () => playPictionaryTestRound() },
+    {
+      id: 'ended',
+      label: '结算',
+      build: () => playPictionaryTestRound({ replay: replaySampleReference }),
+    },
   ],
   (state) =>
     timedStage(state.gameType, {

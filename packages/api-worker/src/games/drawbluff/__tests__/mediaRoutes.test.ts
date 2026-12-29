@@ -357,6 +357,22 @@ describe('Drawbluff media privacy', () => {
   it('returns full upload receipts but restricts reads of unfinished drawings', async () => {
     const { room, host, player, gameSequence, prompts } = await startRoom();
     const reservation = await reserve(room, player, gameSequence);
+    const base = `https://test.local/api/games/drawbluff/rooms/${room.roomCode}`;
+    const stage = (color: string) =>
+      SELF.fetch(`${base}/submissions/${reservation.submissionId}/replay`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${player.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          version: 1,
+          elements: [{ id: 'dot', kind: 'brush', color, width: 5, points: [{ x: 0, y: 0 }] }],
+        }),
+      });
+    expect((await stage('#112233')).status).toBe(200);
+    expect((await stage('#112233')).status).toBe(200);
+    expect((await stage('#112244')).status).toBe(409);
     const blank = await upload(room, player, reservation.submissionId, 255);
     expect(blank.status).toBe(400);
     expect(await blank.text()).toContain('不能提交空白画作');
@@ -366,6 +382,14 @@ describe('Drawbluff media privacy', () => {
       projectDrawbluffStateForUser(receipt.snapshot.state, player.user.id),
     );
     expect(serialized).toContain(promptOf(prompts, 1));
+    expect(serialized).toContain('"hasReplay":true');
+    expect(
+      (
+        await SELF.fetch(`${base}/media/${reservation.entryId}/replay`, {
+          headers: { Authorization: `Bearer ${player.access_token}` },
+        })
+      ).status,
+    ).toBe(403);
     for (const seat of [0, 2, 3]) {
       expect(serialized).not.toContain(promptOf(prompts, seat));
     }

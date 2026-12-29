@@ -1,5 +1,5 @@
 /** Concrete authoritative Pictionary engine definition. */
-
+import { MAX_REPLAY_BYTES } from '../../platform/drawing/replay';
 import {
   type CommandContext,
   type CommonGameLifecycle,
@@ -132,7 +132,7 @@ function isValidMedia(media: PictionaryMedia): boolean {
       (media.replay.objectKey.length > 0 &&
         Number.isSafeInteger(media.replay.byteLength) &&
         media.replay.byteLength > 0 &&
-        media.replay.byteLength <= 1024 * 1024 &&
+        media.replay.byteLength <= MAX_REPLAY_BYTES &&
         /^[a-f0-9]{64}$/.test(media.replay.sha256) &&
         Number.isSafeInteger(media.replay.durationMs) &&
         media.replay.durationMs >= 2000 &&

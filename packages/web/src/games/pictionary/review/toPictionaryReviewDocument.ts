@@ -54,6 +54,9 @@ function drawingBlock(
   return {
     kind: 'image',
     assetId: entryId,
+    ...(entry.media.replay
+      ? { replay: { game: 'pictionary' as const, roomCode: state.roomCode } }
+      : {}),
     caption: legCaption(state, entry, leg),
     aspectRatio: entry.media.width / entry.media.height,
     load: (signal) => loadDrawing(entryId, signal),

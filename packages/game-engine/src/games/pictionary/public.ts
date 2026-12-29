@@ -1,5 +1,10 @@
 /** Public pure API for the Pictionary game module. */
 
+export {
+  getDrawingReplayDuration as getPictionaryReplayDuration,
+  DRAWING_REPLAY_SCHEMA as PICTIONARY_DRAWING_REPLAY_SCHEMA,
+  type DrawingReplay as PictionaryDrawingReplay,
+} from '../../platform/drawing/replay';
 export { getBotSeats, isBotOccupant, isBotSeat } from '../../platform/room/seating';
 export type {
   PictionaryCommand,
@@ -40,11 +45,6 @@ export {
 } from './publicStats';
 export { PICTIONARY_STATE_CODEC } from './state/codec';
 export { parsePictionaryState } from './state/parseState';
-export {
-  getPictionaryReplayDuration,
-  PICTIONARY_DRAWING_REPLAY_SCHEMA,
-  type PictionaryDrawingReplay,
-} from './state/replay';
 export {
   DEFAULT_PICTIONARY_CONFIG,
   getPictionaryExpectedKind,
