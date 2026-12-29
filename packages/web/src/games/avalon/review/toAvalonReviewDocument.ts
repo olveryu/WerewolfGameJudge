@@ -32,6 +32,7 @@ import book from '@/assets/journal/book.webp';
 import eye from '@/assets/journal/eye.webp';
 import shield from '@/assets/journal/shield.webp';
 import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
+import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
 import type {
   ReviewBlock,
   ReviewFact,
@@ -53,6 +54,7 @@ import {
   AVALON_VETO_ENDED_LABEL,
   avalonDecision,
   avalonLadyTransfer,
+  avalonPublicBallots,
   avalonRecordTrail,
   formatAvalonLadySkipped,
   formatAvalonVetoEndedNote,
@@ -197,8 +199,7 @@ function rosterRow(
 
 function configFacts(viewModel: AvalonViewModel, hasLady: boolean): readonly ReviewFact[] {
   const { playerCount } = viewModel;
-  const boardSections = createAvalonBoardInfoSections(playerCount);
-  if (boardSections === null || !isAvalonPlayerCount(playerCount)) {
+  if (!isAvalonPlayerCount(playerCount)) {
     throw new Error(`[FAIL-FAST] Avalon review has no board for ${playerCount} players`);
   }
   const plan = avalonQuestPlan(playerCount);
@@ -213,15 +214,6 @@ function configFacts(viewModel: AvalonViewModel, hasLady: boolean): readonly Rev
     { label: '任务人数', value: '', counters: plan.rounds.map(({ size }) => String(size)) },
     { label: '任务失败', value: plan.threshold },
     { label: '湖仙', value: hasLady ? '启用' : '不启用' },
-    ...boardSections.map((section): ReviewFact => ({
-      label: section.title,
-      tone: section.tone === 'wolf' ? 'evil' : 'good',
-      value: '',
-      portraits: section.items.map((item) => ({
-        image: getRolePortrait(item.roleId),
-        label: `${item.displayName}${item.count > 1 ? ` ×${item.count}` : ''}`,
-      })),
-    })),
   ];
 }
 
@@ -262,11 +254,25 @@ function ladySteps(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** A started quest: how it closed as rail, tag and footnote; its proposals as rows. */
-function questGroup(record: AvalonRoundRecordView, roles: RoleIndex): ReviewGroup {
+function questGroup(
+  record: AvalonRoundRecordView,
+  roles: RoleIndex,
+  avatarForSeat: (seat: number) => RoomRankingAvatar,
+): ReviewGroup {
   const title = formatAvalonQuestLabel(record.round);
-  const rows = record.proposals.map((proposal) => ({
-    decision: avalonDecision(proposal, (seat) => ({ seat, tone: sideTone(roleAt(seat, roles)) })),
-  }));
+  const rows = record.proposals.map((proposal) => {
+    const decision = avalonDecision(proposal, (seat) => ({
+      seat,
+      tone: sideTone(roleAt(seat, roles)),
+    }));
+    return {
+      ballots: avalonPublicBallots(proposal, avatarForSeat),
+      decision: {
+        ...decision,
+        result: { ...decision.result, text: `提案${decision.result.text}` },
+      },
+    };
+  });
   const { quest } = record;
   if (quest !== null) {
     const isSuccess = quest.result === 'success';
@@ -324,24 +330,21 @@ export function toAvalonReviewDocument(input: {
   const roles = revealedRoles(viewModel.seats);
   const hasLady = viewModel.playerCount >= AVALON_LADY_MIN_PLAYERS;
   const { accusedSeat, reason } = resolveEndedInstruction(viewModel);
-  const blocks: ReviewBlock[] = [heroBlock(viewModel)];
+  const sections = createAvalonBoardInfoSections(viewModel.playerCount);
+  if (!sections) throw new Error('[FAIL-FAST] Missing Avalon starting lineup');
+  const blocks: ReviewBlock[] = [
+    { kind: 'section', title: CONFIG_TITLE, illustration: book },
+    reviewConfiguration(sections, getRolePortrait, []),
+    { kind: 'facts', items: configFacts(viewModel, hasLady) },
+    heroBlock(viewModel),
+    statsBlock(viewModel),
+  ];
   if (accusedSeat !== null) {
     blocks.push(
       { kind: 'section', title: '刺杀结局', illustration: shield },
       accusation(reason, accusedSeat, roles),
     );
   }
-  blocks.push(
-    statsBlock(viewModel),
-    { kind: 'section', title: IDENTITIES_TITLE, illustration: eye },
-    {
-      kind: 'roster',
-      columns: 1,
-      rows: viewModel.seats.map((seat) => rosterRow(seat, roles, input.avatarForSeat(seat.seat))),
-    },
-    { kind: 'section', title: CONFIG_TITLE, illustration: book },
-    { kind: 'facts', items: configFacts(viewModel, hasLady) },
-  );
   if (hasLady) {
     blocks.push(
       { kind: 'section', title: LADY_TITLE, illustration: eye },
@@ -353,9 +356,22 @@ export function toAvalonReviewDocument(input: {
     blocks.push(
       { kind: 'section', title: QUESTS_TITLE, illustration: shield },
       { kind: 'trail', items: avalonRecordTrail(viewModel) },
-      { kind: 'groups', groups: viewModel.roundHistory.map((record) => questGroup(record, roles)) },
+      {
+        kind: 'groups',
+        groups: viewModel.roundHistory.map((record) =>
+          questGroup(record, roles, input.avatarForSeat),
+        ),
+      },
     );
   }
+  blocks.push(
+    { kind: 'section', title: IDENTITIES_TITLE, illustration: eye },
+    {
+      kind: 'roster',
+      columns: 1,
+      rows: viewModel.seats.map((seat) => rosterRow(seat, roles, input.avatarForSeat(seat.seat))),
+    },
+  );
   return {
     presentation: 'journal',
     roundKey: `game-${gameSequence}`,

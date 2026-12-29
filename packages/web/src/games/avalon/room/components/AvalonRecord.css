@@ -112,22 +112,6 @@
   font: calc(var(--font-body) * 1.125) var(--font-family-print);
 }
 
-.avalon-ballots {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  row-gap: var(--space-small);
-  margin: 0;
-  padding: var(--space-tight) 0 var(--space-small);
-  list-style: none;
-}
-
-.avalon-ballots li {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-micro);
-  overflow-wrap: anywhere;
-}
-
 .avalon-current-proposal,
 .avalon-lake {
   display: grid;

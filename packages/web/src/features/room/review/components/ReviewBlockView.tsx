@@ -25,6 +25,8 @@ import { RoomGameSettings } from '@/features/room/components/RoomGameSummary';
 import { RoomTallyBar } from '@/features/room/components/RoomTallyBar';
 import { TESTIDS } from '@/testids';
 
+import { PublicBallots } from '../../components/PublicBallots';
+import { RoomTracks } from '../../components/RoomTracks';
 import type {
   ReviewBlock,
   ReviewGroup,
@@ -104,7 +106,10 @@ function Group({ group }: { readonly group: ReviewGroup }) {
         </div>
         {group.rows.map((row, index) =>
           'decision' in row ? (
-            <JournalDecision key={index} decision={row.decision} />
+            <div key={index}>
+              <JournalDecision decision={row.decision} />
+              {row.ballots && <PublicBallots votes={row.ballots} />}
+            </div>
           ) : (
             <div key={index} data-dimmed={row.isDimmed}>
               <ReviewInlineLine inlines={row.cells} />
@@ -228,6 +233,7 @@ function TimelineStep({ step }: { readonly step: ReviewTimelineStep }) {
             {step.title}
           </p>
         )}
+        {step.ballots && <PublicBallots votes={step.ballots} />}
         {step.verdicts?.map(({ heading, rows }) => (
           <div key={heading}>
             <strong>{heading}</strong>
@@ -345,6 +351,7 @@ export function ReviewBlockView({
     case 'configuration':
       return (
         <div className="review-configuration">
+          {block.tracks && <RoomTracks tracks={block.tracks} />}
           {block.sections.length > 0 && (
             <BoardInfoContent
               sections={block.sections}

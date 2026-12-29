@@ -227,6 +227,8 @@ export type ReviewInline =
 
 ### 5.2 阿瓦隆 `avalon`
 
+与秘密希特勒一致，按开局配置、胜因与过程、全员身份排列。公投逐人票型在记录和复盘共用 `PublicBallots`；暗投、未揭晓和自动通过不展示个人票。秘密希特勒按实际施行顺序区分政府与混乱政策，处决状态和胜负分列。
+
 - **事实来源**：`AvalonViewModel` 的 `resolveEndedInstruction`、`questResults`、`roundHistory`、`ladyHistory`、`seats[].role`、`config`。
 - **可用条件**：`phase === 'ended'`。
 - **kicker**：`第 ${gameSequence} 局 · 终局`（引擎的 `gameSequence` 发牌即从 1 起）；**文件名**：`avalon-${roomCode}-${gameSequence}.png`。
@@ -234,7 +236,7 @@ export type ReviewInline =
   1. `hero`：胜方与胜因。若发生刺杀，紧接「刺杀结局」与 `encounter`，呈现刺客、目标、身份和是否命中。
   2. `stats`：成功 N · 失败 N · 否决 N。
   3. `section 全员身份` → `roster`：角色（`梅林（好人）`），`roleTone` 按阵营。
-  4. `section 本局配置` → `facts`：投票方式 / 最多组队次数 / 任务人数 / 湖仙 / 角色配置。
+  4. `section 本局配置`：角色配置复用[房间阵容组件](DESIGN.md)的只读原画样式；保留投票方式、最多组队次数、任务人数与湖仙规则。
   5. `section 湖仙查验`（人数 ≥ `AVALON_LADY_MIN_PLAYERS`）→ `timeline`：每轮 `持有人 → 被查者 · 好人/坏人`，未发生轮写原因。
   6. `section 任务进程`（至少结算过一次投票时；刺客在首次投票前出手则无此节）→ `groups`：每个任务一组，`railTone` 成功 `good` / 失败 `evil`，`tag` = `成功` / `失败 ×N`；行 = 每次提案：队长徽章 + 队员徽章 + 赞成/反对计数 + `通过` / `否决` 标签；被否决提案 `isDimmed`。
 - **删除**：`AvalonReviewOverlay` 及其样式表与测试；对局记录与复盘共用的文案抽到 `room/avalonRecordCopy.ts`。

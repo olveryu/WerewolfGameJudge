@@ -37,6 +37,24 @@ import {
 import { formatAvalonQuestLabel } from './policy/avalonInteractionPolicy';
 
 /** 组队投票模式：公投 / 暗投。 */
+/** Automatic and secret decisions have no public ballot grid. */
+export function avalonPublicBallots(
+  proposal: AvalonProposalRecordView,
+  avatarForSeat: (seat: number) => RoomRankingAvatar,
+) {
+  if (proposal.automatic || proposal.ballots === null) return undefined;
+  return Object.entries(proposal.ballots).map(([key, vote]) => {
+    const seat = Number(key);
+    const approved = vote === 'approve';
+    return {
+      seat,
+      avatar: avatarForSeat(seat),
+      approved,
+      image: approved ? avalonVoteApproveImage : avalonVoteRejectImage,
+    };
+  });
+}
+
 export function formatAvalonVoteMode(voteMode: AvalonVoteMode): string {
   return voteMode === 'public' ? '公投' : '暗投';
 }

@@ -9,13 +9,14 @@ import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards
 import { useState } from 'react';
 
 import { InkIcon } from '@/components/InkIcon';
-import { SeatDot } from '@/components/SeatDot';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
+import { PublicBallots } from '@/features/room/components/PublicBallots';
 import { RoomTracks } from '@/features/room/components/RoomTracks';
 
 import { getSecrethitlerIdentityName } from '../components/SecrethitlerRoleCardAdapter';
+import { governmentBallots } from './publicRecord';
 import {
   formatSecrethitlerVoteMode,
   SECRETHITLER_END_COPY,
@@ -51,6 +52,7 @@ function GovernmentRecord({
   readonly view: SecrethitlerViewModel;
 }) {
   const isCurrent = record.outcome === 'pending' && index === view.history.governments.length - 1;
+  const votes = governmentBallots(state, record);
   const isVoting = isCurrent && state.phase.kind === 'voting';
   if (isVoting && view.pendingVoteSeats === null)
     throw new Error('[FAIL-FAST] Secret Hitler voting view is missing submission progress');
@@ -86,20 +88,8 @@ function GovernmentRecord({
           赞成 {record.voteCounts.ja} · 反对 {record.voteCounts.nein}
         </p>
       )}
-      {record.votes !== null ? (
-        <ul className="secrethitler-record-ballots" aria-label="逐人投票">
-          {record.votes.map(({ seat, vote }) => (
-            <li
-              key={seat}
-              className="secrethitler-record-ballot"
-              data-vote={vote}
-              aria-label={`${seat + 1}号，${vote === 'ja' ? '赞成' : '反对'}`}
-            >
-              <SeatDot seat={seat} size="sm" />
-              {vote === 'ja' ? <InkIcon name="check" /> : <InkIcon name="close" />}
-            </li>
-          ))}
-        </ul>
+      {votes ? (
+        <PublicBallots votes={votes} />
       ) : record.voteCounts !== null ? (
         <p className="ink-aside">暗投模式不公布逐人票</p>
       ) : null}

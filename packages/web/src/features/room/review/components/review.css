@@ -1386,6 +1386,19 @@
   font: calc(var(--font-body) * 0.9375) var(--font-family-print);
 }
 
+.review-group:has(.journal-decision) .review-group-header .review-tag {
+  background: var(--tone-text);
+  color: var(--color-text-inverse);
+  font: var(--weight-bold) var(--font-body) var(--font-family-system);
+}
+
+.review-group .journal-decision .journal-verdict {
+  border: none;
+  color: var(--report-text-secondary);
+  transform: none;
+  font: var(--font-secondary) var(--font-family-system);
+}
+
 /* Export stage: mounted offscreen while a capture runs. */
 
 .review-export-stage {

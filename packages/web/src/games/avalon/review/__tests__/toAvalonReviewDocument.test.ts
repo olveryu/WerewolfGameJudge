@@ -198,19 +198,20 @@ describe('toAvalonReviewDocument', () => {
     expect(document.pages).toHaveLength(1);
     expect(document.pages[0]).toMatchObject({ key: 'ended', label: null });
     expect(blocksOf(document).map((block) => block.kind)).toEqual([
-      'hero',
       'section',
-      'encounter',
+      'configuration',
+      'facts',
+      'hero',
       'stats',
       'section',
-      'roster',
-      'section',
-      'facts',
+      'encounter',
       'section',
       'trail',
       'groups',
+      'section',
+      'roster',
     ]);
-    expect(sectionTitles(document)).toEqual(['刺杀结局', '全员身份', '本局配置', '任务进程']);
+    expect(sectionTitles(document)).toEqual(['本局配置', '刺杀结局', '任务进程', '全员身份']);
   });
 
   it('shows the end reason and illustrates both sides of the accusation', () => {
@@ -283,26 +284,32 @@ describe('toAvalonReviewDocument', () => {
       { label: '任务人数', counters: ['2', '3', '2', '3', '3'] },
       { label: '任务失败', value: '每轮有 1 张失败牌就失败' },
       { label: '湖仙', value: '不启用' },
-      { label: '坏人', portraits: [{ label: '莫甘娜' }, { label: '刺客' }] },
-      { label: '好人', portraits: [{ label: '梅林' }, { label: '派西维尔' }, { label: '忠臣' }] },
+    ]);
+    expect(blockOf(build(endedViewModel()), 'configuration').sections).toMatchObject([
+      { title: '坏人', items: [{ displayName: '莫甘娜' }, { displayName: '刺客' }] },
+      {
+        title: '好人',
+        items: [{ displayName: '梅林' }, { displayName: '派西维尔' }, { displayName: '忠臣' }],
+      },
     ]);
     expect(blockOf(build(ladyTableViewModel()), 'facts').items).toMatchObject([
       { label: '公投', value: '最多组队', counters: ['5'] },
       { label: '任务人数', counters: ['3', '4', '4', '5', '5'] },
       { label: '任务失败', value: '第 4 轮至少 2 张失败牌才失败，其余轮次 1 张就失败' },
       { label: '湖仙', value: '启用' },
+    ]);
+    expect(blockOf(build(ladyTableViewModel()), 'configuration').sections).toMatchObject([
       {
-        label: '坏人',
-        portraits: [
-          { label: '莫甘娜' },
-          { label: '刺客' },
-          { label: '奥伯伦' },
-          { label: '莫德雷德' },
-        ],
+        title: '坏人',
+        items: ['莫甘娜', '刺客', '奥伯伦', '莫德雷德'].map((displayName) => ({ displayName })),
       },
       {
-        label: '好人',
-        portraits: [{ label: '梅林' }, { label: '派西维尔' }, { label: '忠臣 ×4' }],
+        title: '好人',
+        items: [
+          { displayName: '梅林' },
+          { displayName: '派西维尔' },
+          { displayName: '忠臣', count: 4 },
+        ],
       },
     ]);
   });
@@ -369,7 +376,7 @@ describe('toAvalonReviewDocument', () => {
           author: seatMedal(1, 'good'),
           members: [seatMedal(1, 'good'), seatMedal(2, 'good'), seatMedal(3, 'evil')],
           counts: [{ text: '赞成 2' }, { text: '反对 3' }],
-          result: { text: '否决', tone: 'evil' },
+          result: { text: '提案否决', tone: 'evil' },
         },
       },
       {
@@ -377,7 +384,7 @@ describe('toAvalonReviewDocument', () => {
           author: seatMedal(2, 'good'),
           members: [seatMedal(2, 'good'), seatMedal(3, 'evil'), seatMedal(4, 'evil')],
           counts: [{ text: '赞成 3' }, { text: '反对 2' }],
-          result: { text: '通过', tone: 'good' },
+          result: { text: '提案通过', tone: 'good' },
         },
       },
     ]);
@@ -417,11 +424,11 @@ describe('toAvalonReviewDocument', () => {
   it('shows the lady checks on a 9/10-seat table only, with the result and unoccurred reasons', () => {
     const document = build(ladyTableViewModel());
     expect(sectionTitles(document)).toEqual([
-      '刺杀结局',
-      '全员身份',
       '本局配置',
+      '刺杀结局',
       '湖仙查验',
       '任务进程',
+      '全员身份',
     ]);
     expect(blockOf(document, 'timeline').steps).toMatchObject([
       {
@@ -478,7 +485,7 @@ describe('toAvalonReviewDocument', () => {
 
   it('omits the quest process when the assassin struck before any vote settled', () => {
     const document = build(endedViewModel({ questResults: [], roundHistory: [] }));
-    expect(sectionTitles(document)).toEqual(['刺杀结局', '全员身份', '本局配置']);
+    expect(sectionTitles(document)).toEqual(['本局配置', '刺杀结局', '全员身份']);
     expect(blocksOf(document).map((block) => block.kind)).not.toContain('groups');
     expect(blockOf(document, 'stats').items[2]).toMatchObject({ label: '提案否决', value: '0' });
   });

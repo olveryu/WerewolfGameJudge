@@ -1,20 +1,34 @@
-import type {
-  SecrethitlerView,
-  SecrethitlerViewModel,
-} from '@game-judge/game-engine/games/secrethitler/public';
+import type { SecrethitlerView } from '@game-judge/game-engine/games/secrethitler/public';
 
+import ballot from '@/assets/journal/ballot.webp';
+import shield from '@/assets/journal/shield.webp';
+import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
 import type {
   ReviewBlock,
   ReviewTimelineStep,
   RoomReviewDocument,
 } from '@/features/room/review/types';
 
+import { getRolePortrait } from '../assets/roleAvatars';
 import { getSecrethitlerIdentityName } from '../components/SecrethitlerRoleCardAdapter';
+import { governmentBallots, publicLineup, recordAvatar } from '../room/publicRecord';
 import { SECRETHITLER_END_COPY, SECRETHITLER_POWER_COPY } from '../room/secrethitlerPresentation';
+import { buildSecrethitlerRoomTracks } from '../room/secrethitlerRoomTracks';
 
-function historyBlocks(view: SecrethitlerViewModel): readonly ReviewBlock[] {
+function historyBlocks(state: SecrethitlerView): readonly ReviewBlock[] {
+  const view = state.model;
+  const participant = (seat: number) => {
+    const player = view.seats.find((entry) => entry.seat === seat);
+    if (!player) throw new Error(`[FAIL-FAST] Missing presidential action seat ${seat}`);
+    return [
+      { kind: 'seat', seat, avatar: recordAvatar(state, seat), tone: 'neutral' },
+      { kind: 'text', text: player.displayName, tone: 'neutral' },
+    ] as const;
+  };
   const governments: ReviewTimelineStep[] = view.history.governments.map((record, index) => ({
     title: `第 ${index + 1} 次政府提名`,
+    ballots: governmentBallots(state, record),
+    illustration: ballot,
     tone: record.outcome === 'passed' ? 'good' : 'muted',
     lines: [
       [
@@ -29,13 +43,9 @@ function historyBlocks(view: SecrethitlerViewModel): readonly ReviewBlock[] {
           kind: 'text',
           tone: 'neutral',
           text:
-            record.votes !== null
-              ? record.votes
-                  .map(({ seat, vote }) => `${seat + 1}号${vote === 'ja' ? '赞成' : '反对'}`)
-                  .join('、')
-              : record.voteCounts !== null
-                ? `暗投：赞成 ${record.voteCounts.ja} 票，反对 ${record.voteCounts.nein} 票`
-                : '尚未揭晓选票',
+            record.voteCounts !== null
+              ? `${record.votes === null ? '暗投' : '公投'}：赞成 ${record.voteCounts.ja} 票，反对 ${record.voteCounts.nein} 票`
+              : '尚未揭晓选票',
         },
       ],
     ],
@@ -65,14 +75,22 @@ function historyBlocks(view: SecrethitlerViewModel): readonly ReviewBlock[] {
       kind: 'timeline',
       steps: view.history.actions.map((record) => ({
         title: SECRETHITLER_POWER_COPY[record.action],
+        illustration: shield,
         tone: 'neutral',
         lines: [
           [
             {
               kind: 'text',
               tone: 'neutral',
-              text: `总统 ${record.presidentSeat + 1} 号${record.targetSeat === null ? '' : ` · 目标 ${record.targetSeat + 1} 号`}`,
+              text: '总统',
             },
+            ...participant(record.presidentSeat),
+            ...(record.targetSeat === null
+              ? []
+              : [
+                  { kind: 'text', text: '目标', tone: 'neutral' } as const,
+                  ...participant(record.targetSeat),
+                ]),
           ],
         ],
       })),
@@ -90,7 +108,14 @@ export function toSecrethitlerReviewDocument(input: {
     throw new Error(`[FAIL-FAST] Secrethitler review built in phase ${state.phase.kind}`);
   const view = state.model;
   const winner = state.phase.winner;
+  const { sections, settings } = publicLineup(state);
+  const tracks = buildSecrethitlerRoomTracks(state, view).map((track) =>
+    track.layout === 'cells'
+      ? { ...track, cells: track.cells.map((cell) => ({ ...cell, detail: null })) }
+      : track,
+  );
   return {
+    presentation: 'journal',
     roundKey: `game-${state.gameSequence}`,
     kicker: `第 ${state.gameSequence} 局 · 终局`,
     fileStem: `secrethitler-${roomCode}-${state.gameSequence}`,
@@ -99,6 +124,8 @@ export function toSecrethitlerReviewDocument(input: {
         key: 'result',
         label: null,
         blocks: [
+          { kind: 'section', title: '本局配置' },
+          { ...reviewConfiguration(sections, getRolePortrait, settings), tracks },
           {
             kind: 'hero',
             headline: [
@@ -115,6 +142,7 @@ export function toSecrethitlerReviewDocument(input: {
               { label: '法西斯政策', value: String(view.fascistPolicies) },
             ],
           },
+          ...historyBlocks(state),
           { kind: 'section', title: '全员身份' },
           {
             kind: 'roster',
@@ -124,18 +152,21 @@ export function toSecrethitlerReviewDocument(input: {
                 throw new Error(`[FAIL-FAST] Missing ended identity ${player.seat}`);
               const faction = player.identity === 'liberal' ? 'liberal' : 'fascist';
               const won = faction === winner;
+              const isOut = !view.livingSeats.includes(player.seat);
               return {
                 seat: player.seat,
                 seatTone: faction === 'liberal' ? 'good' : 'evil',
                 name: player.displayName,
+                avatar: recordAvatar(state, player.seat),
+                portrait: getRolePortrait(player.identity),
                 role: getSecrethitlerIdentityName(player.identity),
-                status: `${won ? '获胜' : '落败'}${view.livingSeats.includes(player.seat) ? '' : ' · 已处决'}`,
+                tag: isOut ? { text: '已处决', tone: 'out' } : undefined,
+                status: won ? '获胜' : '落败',
                 statusTone: won ? 'highlight' : 'muted',
-                isOut: !view.livingSeats.includes(player.seat),
+                isOut,
               };
             }),
           },
-          ...historyBlocks(view),
         ],
       },
     ],

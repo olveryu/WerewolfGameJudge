@@ -3,7 +3,6 @@ import './SecrethitlerRoomScreen.css';
 
 import {
   getSecrethitlerOccupiedSeatCount,
-  getSecrethitlerRoleCounts,
   type SecrethitlerPolicy,
   type SecrethitlerView,
   type SecrethitlerViewModel,
@@ -77,14 +76,11 @@ import {
   type SecrethitlerRoomScreenState,
   useSecrethitlerRoomState,
 } from './hooks/useSecrethitlerRoomState';
+import { publicLineup } from './publicRecord';
 import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from './secrethitlerActionKeys';
 import { SecrethitlerActionSheet } from './SecrethitlerActionSheet';
 import { SecrethitlerMatchDetails } from './SecrethitlerHistory';
-import {
-  formatSecrethitlerVoteMode,
-  SECRETHITLER_PHASE_LABELS,
-  secrethitlerSeatLabel,
-} from './secrethitlerPresentation';
+import { SECRETHITLER_PHASE_LABELS, secrethitlerSeatLabel } from './secrethitlerPresentation';
 import { getSecrethitlerViewingProgress } from './secrethitlerRoomAdapter';
 import { getSecrethitlerLatestResult, liveGovernmentTracks } from './secrethitlerRoomTracks';
 
@@ -465,28 +461,8 @@ export function SecrethitlerBoardInfo({
 }) {
   const [previewRole, setPreviewRole] = useState<string | null>(null);
   const rolePreview = useOverlayContent(previewRole);
-  const counts = getSecrethitlerRoleCounts(state.config.numberOfPlayers);
-  const settings = [
-    { icon: 'ballot', label: '投票方式', value: formatSecrethitlerVoteMode(state.config.voteMode) },
-  ] as const;
-  const lineup = {
-    sections: [
-      {
-        title: '自由派',
-        tone: 'villager',
-        items: [{ roleId: 'liberal', displayName: '自由派', count: counts.liberal }],
-      },
-      {
-        title: '法西斯',
-        tone: 'wolf',
-        items: [
-          { roleId: 'fascist', displayName: '法西斯', count: counts.fascist },
-          { roleId: 'hitler', displayName: '希特勒', count: counts.hitler },
-        ],
-      },
-    ],
-    onRolePress: setPreviewRole,
-  } as const;
+  const { settings, sections } = publicLineup(state);
+  const lineup = { sections, onRolePress: setPreviewRole };
   return (
     <>
       {embedded ? (

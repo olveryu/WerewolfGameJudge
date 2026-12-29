@@ -1,0 +1,18 @@
+.public-ballots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  row-gap: var(--space-small);
+  margin: 0;
+  padding: var(--space-tight) 0 var(--space-small);
+  list-style: none;
+}
+.public-ballots li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-micro);
+  overflow-wrap: anywhere;
+  color: var(--color-primary);
+}
+.public-ballots li[data-approved='false'] {
+  color: var(--color-error);
+}

@@ -18,12 +18,23 @@ describe('Secret Hitler public review', () => {
     });
     const blocks = document.pages[0]?.blocks;
     expect(blocks).toBeDefined();
+    expect(blocks?.[1]?.kind).toBe('configuration');
+    expect(blocks?.at(-1)?.kind).toBe('roster');
     const roster = blocks?.find((block) => block.kind === 'roster');
     if (roster?.kind !== 'roster') throw new Error('Missing review roster');
     expect(roster.rows).toHaveLength(8);
     expect(roster.rows.some((row) => row.role === '希特勒')).toBe(true);
     expect(roster.rows.filter((row) => row.isOut)).toHaveLength(8 - ended.livingSeats.length);
+    for (const row of roster.rows) {
+      expect(row.status).toMatch(/^(获胜|落败)$/);
+      expect(row.tag).toEqual(
+        ended.livingSeats.includes(row.seat) ? undefined : { text: '已处决', tone: 'out' },
+      );
+    }
     const timelines = blocks?.filter((block) => block.kind === 'timeline');
+    expect(timelines?.[0]?.steps.map((step) => step.ballots?.map((vote) => vote.seat))).toEqual(
+      ended.history.governments.map((record) => record.votes?.map((vote) => vote.seat)),
+    );
     expect(timelines?.map((block) => block.steps.length)).toEqual([
       ended.history.governments.length,
       ended.history.policies.length,
@@ -46,6 +57,7 @@ describe('Secret Hitler public review', () => {
     const serialized = JSON.stringify(document);
 
     expect(serialized).toContain('暗投：赞成');
+    expect(serialized).not.toContain('"ballots"');
     expect(serialized).not.toContain('1号赞成');
     expect(serialized).not.toContain('1号反对');
   });

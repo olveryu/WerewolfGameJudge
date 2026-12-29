@@ -18,8 +18,10 @@ import type { TeamTone } from '@/theme/colors';
 
 import type { JournalComparisonModel } from '../components/JournalComparison';
 import type { JournalVerdictModel } from '../components/JournalVerdict';
+import type { PublicBallot } from '../components/PublicBallots';
 import type { BoardInfoSection } from '../model/BoardInfoSection';
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
+import type { RoomTrack } from '../model/RoomBoardStatus';
 import type { RoomGameSetting } from '../model/RoomGameSetting';
 import type { RoomViewer } from '../model/RoomViewer';
 
@@ -105,7 +107,7 @@ export interface ReviewDecision {
 
 export type ReviewGroupRow =
   | { readonly cells: readonly ReviewInline[]; readonly isDimmed: boolean }
-  | { readonly decision: ReviewDecision };
+  | { readonly decision: ReviewDecision; readonly ballots?: readonly PublicBallot[] };
 
 export interface ReviewGroup {
   readonly title: string;
@@ -159,6 +161,7 @@ export interface ReviewTransfer {
 
 /** One step on a timeline rail: an optional title, then lines of inline content. */
 export interface ReviewTimelineStep {
+  readonly ballots?: readonly PublicBallot[];
   /** Structured action layout; the full sentence remains the text representation. */
   readonly action?: {
     readonly actor: readonly ReviewInline[];
@@ -209,6 +212,7 @@ export type ReviewImageLoadResult =
 export type ReviewBlock =
   | {
       readonly kind: 'configuration';
+      readonly tracks?: readonly RoomTrack[];
       readonly sections: readonly BoardInfoSection[];
       readonly portraits: Readonly<Record<string, RolePortraitImage>>;
       readonly settings: readonly RoomGameSetting[];
