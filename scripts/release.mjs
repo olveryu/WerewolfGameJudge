@@ -15,9 +15,13 @@ function parts(version) {
 
 /** Validate the exact diff from the event base, including squash and merge commits. */
 export function candidate(base, sha, read = git) {
+  assert.equal(read('rev-parse', 'HEAD'), sha);
+  return releaseAt(base, sha, read);
+}
+
+function releaseAt(base, sha, read) {
   assert.match(base, /^[a-f0-9]{40}$/);
   assert.match(sha, /^[a-f0-9]{40}$/);
-  assert.equal(read('rev-parse', 'HEAD'), sha);
   const manifest = (commit) => JSON.parse(read('show', `${commit}:package.json`));
   const before = manifest(base);
   const after = manifest(sha);
@@ -87,6 +91,45 @@ async function request(path, body) {
   return response.json();
 }
 
+/** Read historical data only. The original release job proves the push was a validated candidate. */
+export async function recoveryCandidate(sha, api = request, read = git) {
+  assert.match(sha, /^[a-f0-9]{40}$/, 'Expected the full original main push SHA');
+  assert.equal(read('merge-base', sha, 'HEAD'), sha, 'Release commit is not on main');
+  const runs = await api(`actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${sha}`);
+  assert.equal(runs.total_count, 1, `Expected one CI · Main push for ${sha}`);
+  const [run] = runs.workflow_runs;
+  assert(
+    run?.event === 'push' &&
+      run.path === '.github/workflows/ci.yml' &&
+      run.head_repository?.full_name === repository &&
+      run.head_branch === 'main' &&
+      run.head_sha === sha &&
+      run.status === 'completed',
+    `Missing completed CI · Main push for ${sha}`,
+  );
+  // A failed publication makes the whole run red. Check the gate in that exact attempt instead.
+  const { jobs } = await api(
+    `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`,
+  );
+  const requireJob = (name, conclusions) => {
+    const matches = jobs.filter((job) => job.name === name);
+    const [job] = matches;
+    assert(
+      matches.length === 1 &&
+        job.run_id === run.id &&
+        job.run_attempt === run.run_attempt &&
+        job.head_sha === sha &&
+        conclusions.includes(job.conclusion),
+      `Invalid ${name} evidence for run ${run.id}, attempt ${run.run_attempt}`,
+    );
+  };
+  requireJob('ci-gate', ['success']);
+  requireJob('github-release', ['success', 'failure']);
+  const release = releaseAt(read('rev-parse', `${sha}^1`), sha, read);
+  assert(release, 'No version bump at the requested commit');
+  return release;
+}
+
 /** Publish the gated main push, resuming partial publication without replacing existing objects. */
 export async function publish({ tag, sha, notes }, api = request) {
   const ref = `refs/tags/${tag}`;
@@ -129,22 +172,33 @@ export async function publish({ tag, sha, notes }, api = request) {
 if (import.meta.main) {
   const { BASE_SHA, GITHUB_SHA, GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_REPOSITORY, RELEASE_TAG } =
     process.env;
-  const release = candidate(BASE_SHA, GITHUB_SHA);
-  if (process.argv[2] === 'check') {
+  const command = process.argv[2];
+  if (command === 'check') {
+    const release = candidate(BASE_SHA, GITHUB_SHA);
     if (release) {
       const { ANNOUNCEMENTS } = await import('../packages/web/src/config/announcements.ts');
       checkAnnouncement(ANNOUNCEMENTS[release.tag], release.tag);
       appendFileSync(process.env.GITHUB_OUTPUT, `tag=${release.tag}\n`);
     }
   } else {
-    assert.equal(process.argv[2], 'publish');
     assert.equal(GITHUB_REPOSITORY, repository);
-    assert.equal(GITHUB_EVENT_NAME, 'push');
     assert.equal(GITHUB_REF, 'refs/heads/main');
-    assert(
-      release && release.tag === RELEASE_TAG && process.env.GH_TOKEN,
-      'Missing release identity',
-    );
-    await publish(release);
+    assert(process.env.GH_TOKEN, 'Missing GitHub token');
+    if (command === 'recover') {
+      assert.equal(GITHUB_EVENT_NAME, 'workflow_dispatch');
+      assert.equal(git('rev-parse', 'HEAD'), GITHUB_SHA);
+      const release = await recoveryCandidate(process.env.RECOVERY_SHA);
+      await publish(release);
+      appendFileSync(
+        process.env.GITHUB_STEP_SUMMARY,
+        `Verified ${release.tag} at ${release.sha}\n`,
+      );
+    } else {
+      assert.equal(command, 'publish');
+      assert.equal(GITHUB_EVENT_NAME, 'push');
+      const release = candidate(BASE_SHA, GITHUB_SHA);
+      assert(release && release.tag === RELEASE_TAG, 'Missing release identity');
+      await publish(release);
+    }
   }
 }

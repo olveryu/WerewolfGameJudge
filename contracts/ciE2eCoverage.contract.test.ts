@@ -309,18 +309,20 @@ describe('CI production deployment gates', () => {
   // that a rewrite such as an added `|| github.event_name == 'pull_request'` or a negated term
   // fails instead of still containing the expected substring.
   const JOB_CONDITIONS: Readonly<Record<string, string>> = {
+    'recover-release':
+      "github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '' && github.ref == 'refs/heads/main' && github.repository == 'olveryu/WerewolfGameJudge'",
     'github-release':
       "needs.ci-gate.result == 'success' && needs.static-checks.outputs.release-tag != '' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'olveryu/WerewolfGameJudge'",
     'deploy-api-worker':
-      "needs.ci-gate.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+      "needs.ci-gate.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_sha == '')) && github.ref == 'refs/heads/main'",
     'publish-frontend-assets':
-      "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+      "(github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_sha == '')) && github.ref == 'refs/heads/main'",
     'deploy-frontend':
-      "needs.ci-gate.result == 'success' && needs.deploy-api-worker.result == 'success' && needs.publish-frontend-assets.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+      "needs.ci-gate.result == 'success' && needs.deploy-api-worker.result == 'success' && needs.publish-frontend-assets.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_sha == '')) && github.ref == 'refs/heads/main'",
     'deploy-miniapp':
       "needs.ci-gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'",
     'deploy-e2e-report':
-      "!cancelled() && needs.tests.outputs.pages-artifact != '' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+      "!cancelled() && needs.tests.outputs.pages-artifact != '' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_sha == ''))",
     'merge-reports': "${{ !cancelled() && needs.e2e.result != 'skipped' }}",
     'failure-digest':
       "${{ !cancelled() && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || github.ref == 'refs/heads/main') }}",
@@ -371,6 +373,7 @@ describe('CI production deployment gates', () => {
   };
   const NON_DEPLOY_JOBS = [
     'github-release',
+    'recover-release',
     'quality',
     'lint',
     'links',
@@ -459,6 +462,7 @@ describe('CI production deployment gates', () => {
   // steps use (docs/DEPLOYMENT.md, "GitHub Actions Secrets").
   const JOB_WRITE_SCOPES: Readonly<Record<string, readonly string[]>> = {
     'github-release': ['contents'],
+    'recover-release': ['contents'],
     tests: ['issues', 'pull-requests'],
     'publish-frontend-assets': ['id-token'],
     'deploy-frontend': ['deployments', 'id-token'],
@@ -473,6 +477,27 @@ describe('CI production deployment gates', () => {
       expect(Object.keys(jobs), `JOB_WRITE_SCOPES['${name}']`).toContain(name);
     },
   );
+
+  it('isolates recovery from deployments and serializes it with the original push', () => {
+    const recovery = rawCiJob('recover-release');
+    expect(recovery.permissions).toEqual({ contents: 'write', actions: 'read' });
+    expect(recovery.concurrency).toEqual({
+      group: 'source-release-${{ inputs.recovery_sha }}',
+      queue: 'max',
+    });
+    expect(rawCiJob('github-release').concurrency).toEqual({
+      group: 'source-release-${{ github.sha }}',
+      queue: 'max',
+    });
+    const setup = z.array(z.unknown()).parse(rawCiJob('github-release').steps).slice(0, -1);
+    expect(recovery.steps).toEqual([
+      ...setup,
+      expect.objectContaining({
+        run: 'node scripts/release.mjs recover',
+        env: { GH_TOKEN: '${{ github.token }}', RECOVERY_SHA: '${{ inputs.recovery_sha }}' },
+      }),
+    ]);
+  });
 
   it('only publishes the validated tag behind the main gate', () => {
     const release = requireJob(main.jobs, 'github-release', 'ci.yml');
@@ -675,7 +700,7 @@ describe('CI production deployment gates', () => {
       },
     });
     for (const name of ['static-checks', 'tests']) {
-      expect(pr.jobs[name]).toEqual(main.jobs[name]);
+      expect(main.jobs[name]).toEqual({ ...pr.jobs[name], if: "inputs.recovery_sha == ''" });
     }
   });
 
@@ -706,7 +731,9 @@ describe('CI production deployment gates', () => {
     const prGate = requireJob(pr.jobs, 'ci-gate', 'ci-pr.yml');
     const [draft, ...required] = z.array(z.record(z.string(), z.unknown())).parse(prGate.steps);
     expect(prGate.if).toBe('always()');
-    expect({ ...prGate, steps: required }).toEqual(mainGate);
+    expect({ ...prGate, if: "always() && inputs.recovery_sha == ''", steps: required }).toEqual(
+      mainGate,
+    );
     const run = z.string().parse(draft?.run);
     expect(draft).toEqual({
       name: 'Block merge until ready for review',
@@ -728,8 +755,8 @@ describe('CI production deployment gates', () => {
       'static-checks',
       'tests',
     ]);
-    expect(main.jobs['static-checks']).toEqual({ uses: './.github/workflows/ci-static.yml' });
-    expect(main.jobs.tests).toEqual({
+    expect(pr.jobs['static-checks']).toEqual({ uses: './.github/workflows/ci-static.yml' });
+    expect(pr.jobs.tests).toEqual({
       uses: './.github/workflows/ci-tests.yml',
       permissions: { contents: 'read', issues: 'write', 'pull-requests': 'write' },
     });
@@ -898,7 +925,9 @@ describe('CI production deployment gates', () => {
           .map(({ where, condition }) => `${where}: ${condition}`);
       }),
     );
-    expect(alwaysConditions).toEqual(['.github/workflows/ci.yml jobs.ci-gate.if: always()']);
+    expect(alwaysConditions).toEqual([
+      ".github/workflows/ci.yml jobs.ci-gate.if: always() && inputs.recovery_sha == ''",
+    ]);
   });
 
   it('keeps fork failure digests in the step summary without attempting PR writes', () => {
