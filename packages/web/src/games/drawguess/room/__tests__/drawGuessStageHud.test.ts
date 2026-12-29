@@ -96,13 +96,14 @@ const SEATS = seatSource([
 
 function hudInput(
   state: DrawGuessState,
-  overrides: Partial<DrawGuessStageHudInput> = {},
+  {
+    effectiveSeat = 0,
+    ...overrides
+  }: Partial<DrawGuessStageHudInput> & { effectiveSeat?: number | null } = {},
 ): DrawGuessStageHudInput {
-  const effectiveSeat = overrides.effectiveSeat === undefined ? 0 : overrides.effectiveSeat;
   return {
     state: projectDrawGuessStateForUser(state, state.hostUserId),
     viewModel: getDrawGuessViewModel(state, effectiveSeat),
-    effectiveSeat,
     remainingSeconds: 42,
     seats: SEATS,
     ...overrides,
@@ -137,7 +138,7 @@ describe('createDrawGuessStageHud', () => {
     const hud = createDrawGuessStageHud(hudInput(playTo(0, 'wordSelect')));
     expect(hud).toEqual({
       chips: [
-        { key: 'turn', label: '1/8 轮', detail: null, tone: 'neutral' },
+        { key: 'turn', label: '第 1/8 轮', detail: null, tone: 'neutral' },
         { key: 'activity', label: '选词', detail: null, tone: 'accent' },
       ],
       roster: {
@@ -155,15 +156,13 @@ describe('createDrawGuessStageHud', () => {
     });
   });
 
-  it('shows the word to the drawer, the guessed count and the score after the countdown', () => {
+  it('shows the word and guessed count without duplicating scores from the ranking', () => {
     const hud = createDrawGuessStageHud(hudInput(playTo(0, 'drawing')));
     expect(hud?.chips).toEqual([
-      { key: 'turn', label: '1/8 轮', detail: null, tone: 'neutral' },
+      { key: 'turn', label: '第 1/8 轮', detail: null, tone: 'neutral' },
       { key: 'word', label: '大熊猫', detail: '3 字', tone: 'accent' },
     ]);
-    expect(hud?.secondaryChips).toEqual([
-      { key: 'score', label: '我 0 分', detail: null, tone: 'neutral' },
-    ]);
+    expect(hud?.secondaryChips).toEqual([]);
     expect(hud?.roster?.chipLabel).toBe('已猜中 1/3');
     expect(hud?.roster?.sections).toMatchObject({
       kind: 'progress',
@@ -190,7 +189,7 @@ describe('createDrawGuessStageHud', () => {
   it('shows only the turn and the round end countdown after the drawing', () => {
     const hud = createDrawGuessStageHud(hudInput(playTo(0, 'roundEnd')));
     expect(hud).toEqual({
-      chips: [{ key: 'turn', label: '1/8 轮', detail: null, tone: 'neutral' }],
+      chips: [{ key: 'turn', label: '第 1/8 轮', detail: null, tone: 'neutral' }],
       roster: null,
       timer: { label: '结算', remainingSeconds: 42, totalSeconds: DRAWGUESS_ROUND_END_SECONDS },
       secondaryChips: [],

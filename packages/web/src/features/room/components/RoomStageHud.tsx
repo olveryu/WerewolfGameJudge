@@ -471,7 +471,7 @@ export function RoomStageHud({
           )
         }
         variant={rosterOnPrimaryRow ? 'icon' : 'text'}
-        icon={rosterOnPrimaryRow ? 'people-outline' : undefined}
+        icon="people-outline"
         isOpen={isRosterOpen}
         onOpen={() => setIsRosterOpen(true)}
         ariaLabel={settlement == null && rosterOnPrimaryRow ? roster.chipLabel : undefined}
@@ -525,7 +525,6 @@ export function RoomStageHud({
               </>
             )}
           </div>
-          <TimerBar hud={hud} />
           {hasSecondaryRow && (
             <div className="room-stage-hud-details">
               {!rosterOnPrimaryRow && rosterButton}
@@ -545,6 +544,7 @@ export function RoomStageHud({
             </div>
           )}
         </div>
+        <TimerBar hud={hud} />
       </RoomStagePanel>
       {sheetRoster !== null && (
         <RosterSheet

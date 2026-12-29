@@ -32,7 +32,7 @@ export function buildDecryptoStageHud(
     chips: [
       {
         key: 'round',
-        label: `第 ${game.round} 轮 / ${DECRYPTO_MAX_ROUNDS}`,
+        label: `第 ${game.round}/${DECRYPTO_MAX_ROUNDS} 轮`,
         compact: {
           label: `${game.round}/${DECRYPTO_MAX_ROUNDS}`,
           spoken: `第 ${game.round} 轮，共 ${DECRYPTO_MAX_ROUNDS} 轮`,

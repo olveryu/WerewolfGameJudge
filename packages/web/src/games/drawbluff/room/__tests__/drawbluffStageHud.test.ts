@@ -61,7 +61,7 @@ it('reads the picture while guessing and leaves the artist out of the count and 
   const match = projected.match;
   if (match === null || match.currentPicture === null) throw new Error('fixture has no picture');
   const artist = match.currentPicture.artistSeat;
-  expect(hud.chips.map((chip) => chip.label)).toEqual([`画 1/${match.pictureCount}`]);
+  expect(hud.chips.map((chip) => chip.label)).toEqual([`第 1/${match.pictureCount} 幅`]);
   expect(hud.roster).toMatchObject({
     chipLabel: '已交 0/3',
     sections: { kind: 'progress', actingSeat: artist },

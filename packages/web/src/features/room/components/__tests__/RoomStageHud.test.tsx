@@ -213,7 +213,7 @@ describe('RoomStageHud', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('draws an entry icon only when the entry asks for one, with the roster entry unchanged', () => {
+  it('keeps the roster icon independent of the optional action icon', () => {
     const { unmount } = renderHud({
       action: {
         label: '总排名',
@@ -232,7 +232,7 @@ describe('RoomStageHud', () => {
     expect(entry.firstElementChild?.firstElementChild).toBe(icon);
     expect(entry.firstElementChild).toHaveClass('room-stage-chip', 'room-stage-entry-chip');
     expect(entry.firstElementChild?.className).toBe(roster.firstElementChild?.className);
-    expect(roster.querySelector('.room-stage-entry-icon')).toBeNull();
+    expect(roster.querySelector('.room-stage-entry-icon')).toHaveAttribute('aria-hidden', 'true');
 
     unmount();
     renderHud({

@@ -216,7 +216,6 @@ export function useDrawGuessRoomState({
     stageHud: createDrawGuessStageHud({
       state,
       viewModel,
-      effectiveSeat,
       remainingSeconds,
       seats: shellModel.seats.source,
     }),

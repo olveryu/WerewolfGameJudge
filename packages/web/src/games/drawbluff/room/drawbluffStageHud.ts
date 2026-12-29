@@ -41,7 +41,7 @@ const HAND_IN_ART = {
 
 /** Progress only, no phase word: the task heading names the phase. */
 function progressLabel(match: DrawbluffMatchView): string {
-  const picture = `画 ${match.pictureIndex + 1}/${match.pictureCount}`;
+  const picture = `第 ${match.pictureIndex + 1}/${match.pictureCount} 幅`;
   const guessing = isDrawbluffGuessingStage(match.stage);
   if (match.rounds === 1) return guessing ? picture : `第 ${match.round} 轮`;
   return guessing ? `第 ${match.round} 轮 · ${picture}` : `第 ${match.round}/${match.rounds} 轮`;
@@ -102,6 +102,7 @@ export function createDrawbluffStageHud(input: DrawbluffStageHudInput): RoomStag
   return {
     chips: [{ key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' }],
     roster: createRoster(input),
+    ...(!isDrawbluffSubmissionStage(input.match.stage) && { rosterPlacement: 'primary' }),
     timer: null,
     secondaryChips: [],
   };

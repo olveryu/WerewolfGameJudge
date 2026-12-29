@@ -1,5 +1,6 @@
 /* Keep the current task and timer primary; only add a second row when the game needs it. */
 .room-stage-hud {
+  position: relative;
   flex-shrink: 0;
   margin: var(--space-small) var(--space-medium) var(--space-small);
 }
@@ -50,7 +51,9 @@
   gap: var(--space-small);
 }
 
-.room-stage-hud-row > .room-stage-chip {
+.room-stage-hud .room-stage-hud-row > .room-stage-chip {
+  color: var(--color-seal);
+  font-size: var(--font-body);
   min-width: 0;
   max-width: 100%;
   white-space: normal;
@@ -140,6 +143,16 @@
 
 .room-stage-hud-details {
   flex-wrap: wrap;
+  position: relative;
+}
+.room-stage-hud-details::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--border-width);
+  background: var(--color-border);
+  mask: var(--ink-rule);
+  pointer-events: none;
 }
 
 .room-stage-hud-summary {
@@ -286,10 +299,12 @@
 }
 
 .room-stage-timer-bar {
+  position: absolute;
+  inset: auto var(--space-tight) var(--space-tight);
+  pointer-events: none;
   mask: var(--brush-mask);
   overflow: hidden;
   height: var(--border-width-thick);
-  margin: var(--space-tight) 0;
   background: var(--color-track-light);
 }
 
