@@ -1,11 +1,7 @@
 /** The ended game: the champions, every ranked seat, then the seats without a rank. */
 import './ForeheadResults.css';
 
-import type {
-  ForeheadConfig,
-  ForeheadResult,
-  ForeheadResultRow,
-} from '@game-judge/game-engine/games/forehead/public';
+import type { ForeheadConfig, ForeheadResult } from '@game-judge/game-engine/games/forehead/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
 import { Badge } from '@/components/Badge';
@@ -13,28 +9,17 @@ import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { RoomWorkspaceBanner } from '@/features/room/components/RoomBanner';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
-import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
-import { getRoomOccupantAvatarSeed } from '@/features/room/model/RoomOccupant';
 import { ForeheadCardArt, ForeheadPenalty } from '@/games/forehead/components/ForeheadCardArt';
 import {
   describeForeheadCost,
   type ForeheadRankedSeat,
+  foreheadRankingRow,
   type ForeheadResultSeat,
   toForeheadResultModel,
 } from '@/games/forehead/model/foreheadResult';
 import { TESTIDS } from '@/testids';
 
 import { createForeheadSummarySettings } from './foreheadRoomAdapter';
-
-/** From the frozen row: a player who left the room has no live seat to read. */
-function toAvatar(row: ForeheadResultRow): RoomRankingAvatar {
-  return {
-    seed: getRoomOccupantAvatarSeed(
-      row.userId === null ? { kind: 'bot', seat: row.seat } : { kind: 'human', userId: row.userId },
-    ),
-    url: row.profile?.avatarUrl ?? null,
-  };
-}
 
 /** 「3 号 小林」 with the card that was on their forehead. */
 function Champion({
@@ -91,14 +76,8 @@ export function ForeheadResults({
 }) {
   const { isTest, ranked, champions, unranked } = toForeheadResultModel(result);
   const rows = ranked.map((seat): RoomRankingRow => ({
-    seat: seat.row.seat,
-    rank: seat.rank,
-    displayName: seat.displayName,
+    ...foreheadRankingRow(seat),
     isSelf: seat.row.userId === userId,
-    avatar: toAvatar(seat.row),
-    ...(seat.row.isRemoved ? { tag: '已退出' } : {}),
-    detail: `${seat.cardName} · ${describeForeheadCost(seat.row)}`,
-    value: `${seat.penalty} 枚罚签`,
   }));
   return (
     <section className="forehead-result" data-testid={TESTIDS.foreheadResult}>

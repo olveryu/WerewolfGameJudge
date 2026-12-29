@@ -26,6 +26,7 @@ import { RoomTallyBar } from '@/features/room/components/RoomTallyBar';
 import { TESTIDS } from '@/testids';
 
 import { PublicBallots } from '../../components/PublicBallots';
+import { RoomRanking } from '../../components/RoomRanking';
 import { RoomTracks } from '../../components/RoomTracks';
 import { NumberedWords, TeamScores } from '../../components/TeamResults';
 import { WordEntry } from '../../components/WordEntry';
@@ -447,32 +448,30 @@ export function ReviewBlockView({
           ))}
         </ol>
       );
+    case 'ranking':
+      return (
+        <RoomRanking
+          title="最终排名"
+          kind={block.variant}
+          rows={block.rows.map((row) => ({ ...row, isSelf: false }))}
+        />
+      );
     case 'scoreboard':
       return (
-        <div className="review-scoreboard">
-          {block.rows.map((row) => (
-            <div key={row.seat} className="review-score-row" data-winner={row.rank === 1}>
-              <span
-                className="review-rank"
-                data-tone={row.rank <= (block.highlightThrough ?? 3) ? 'highlight' : 'neutral'}
-              >
-                {row.rank}
-              </span>
-              <SeatMedal seat={row.seat} size="inline" tone="neutral" isStamped={false} />
-              {row.avatar && (
-                <Avatar userId={row.avatar.seed} avatarUrl={row.avatar.url} size={40} />
-              )}
-              <span className="review-score-player">
-                <span className="review-score-name">{row.name}</span>
-                {row.detail !== undefined && (
-                  <span className="review-score-detail">{row.detail}</span>
-                )}
-              </span>
-              {row.tag !== null && <ReviewTag text={row.tag.text} tone={row.tag.tone} />}
-              <span className="review-score-value">{row.scoreText}</span>
-            </div>
-          ))}
-        </div>
+        <RoomRanking
+          title="最终排名"
+          kind="standings"
+          rows={block.rows.map((row) => ({
+            seat: row.seat,
+            rank: row.rank,
+            displayName: row.name,
+            isSelf: false,
+            avatar: row.avatar ?? null,
+            detail: row.detail,
+            value: row.scoreText,
+            tag: row.tag?.text,
+          }))}
+        />
       );
     case 'paragraph':
       return (

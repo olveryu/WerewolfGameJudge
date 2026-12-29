@@ -628,54 +628,6 @@
   font-weight: var(--weight-bold);
 }
 
-/* Scoreboard */
-
-.review-score-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  padding: var(--space-small) 0;
-  border-bottom: var(--border-width) solid var(--report-divider);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-bold);
-}
-
-.review-page[data-presentation='journal'] .review-score-row[data-winner='true'] {
-  background: linear-gradient(to right, var(--report-highlight-medal-bg), transparent);
-  color: var(--color-seal);
-}
-
-.review-rank {
-  min-width: var(--space-large);
-  padding: 0 var(--space-tight);
-  border: var(--border-width) solid var(--tone-swatch-border);
-  border-radius: var(--radius-tight);
-  background: var(--tone-swatch-bg);
-  color: var(--tone-swatch-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  text-align: center;
-}
-
-.review-score-player {
-  flex: 1;
-  min-width: 0;
-}
-
-.review-score-name {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.review-score-detail {
-  display: block;
-  color: var(--report-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-normal);
-}
-
 /* Image */
 
 .review-image-frame {
@@ -1211,6 +1163,25 @@
 
 .review-page[data-presentation='journal'] .review-roster-primary {
   min-width: 2em;
+}
+
+.review-page[data-presentation='journal']
+  .review-roster[data-columns='1']
+  .review-roster-row:has(.review-roster-art + .review-roster-role):has(.avatar) {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) var(--size-avatar-md) 3.5em auto;
+  gap: var(--space-tight);
+}
+
+.review-page[data-presentation='journal']
+  .review-roster[data-columns='1']
+  .review-roster-row:has(.avatar)
+  .review-roster-art {
+  width: 100%;
+}
+
+.review-page[data-presentation='journal'] .review-roster-primary .review-tag {
+  white-space: nowrap;
 }
 
 .review-page[data-presentation='journal'] .review-roster-status:not(:empty) {

@@ -11,6 +11,32 @@ import {
 } from '@game-judge/game-engine/games/forehead/public';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 
+import { getRoomOccupantAvatarSeed } from '@/features/room/model/RoomOccupant';
+import type { PublicRankingRow } from '@/features/room/review/types';
+
+/** Never consult a live seat for a player who may already have left. */
+export function frozenAvatar(row: ForeheadResultRow) {
+  return {
+    seed: getRoomOccupantAvatarSeed(
+      row.userId === null ? { kind: 'bot', seat: row.seat } : { kind: 'human', userId: row.userId },
+    ),
+    url: row.profile?.avatarUrl ?? null,
+  };
+}
+
+/** The public result has no viewer-specific markers. */
+export function foreheadRankingRow(seat: ForeheadRankedSeat): PublicRankingRow {
+  return {
+    seat: seat.row.seat,
+    rank: seat.rank,
+    displayName: seat.displayName,
+    avatar: frozenAvatar(seat.row),
+    ...(seat.row.isRemoved ? { tag: '已退出' } : {}),
+    detail: `${seat.cardName} · ${describeForeheadCost(seat.row)}`,
+    value: `${seat.penalty} 枚罚签`,
+  };
+}
+
 export interface ForeheadResultSeat {
   readonly row: ForeheadResultRow;
   readonly displayName: string;

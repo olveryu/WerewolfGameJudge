@@ -1103,9 +1103,10 @@ describe('results', () => {
     await user.click(await screen.findByRole('button', { name: /复盘/ }));
     const review = within(await screen.findByTestId(TESTIDS.roomReviewDialog));
     expect(await review.findByRole('heading', { name: '冠军' })).toBeVisible();
-    const winner = review.getByTestId(TESTIDS.roomReviewRosterRow(0));
+    const [winner] = review.getAllByTestId(TESTIDS.roomRankingRow);
+    if (!winner) throw new Error('Missing first ranked player');
     expect(winner).toHaveTextContent('房主');
-    expect(winner).toHaveTextContent('第 1 名');
+    expect(within(winner).getByRole('img', { name: '第 1 名' })).toBeVisible();
   });
 });
 

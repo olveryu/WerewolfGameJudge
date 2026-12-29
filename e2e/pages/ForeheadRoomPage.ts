@@ -253,7 +253,7 @@ export class ForeheadRoomPage extends RoomPage {
 
   async review() {
     await this.clickRoomAction(TESTIDS.roomReviewOpenButton);
-    await expect(this.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('每个人的身份');
+    await expect(this.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('最终排名');
     await closeReviewDialog(this.page);
   }
 

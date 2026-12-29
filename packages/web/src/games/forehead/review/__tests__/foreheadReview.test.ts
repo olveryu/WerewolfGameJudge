@@ -38,17 +38,18 @@ const documentOf = (state: ForeheadState, viewer = 'host') =>
   toForeheadReviewDocument({ state: viewForeheadAs(state, viewer), roomCode: '1234' });
 
 /** Each seat's result line, by seat number. */
-function statusesOf(state: ForeheadState): readonly string[] {
-  const roster = documentOf(state).pages[0]?.blocks.find((block) => block.kind === 'roster');
-  if (roster === undefined) throw new Error('expected a roster');
-  return roster.rows.map((row) => row.status);
+function standingsOf(state: ForeheadState) {
+  const blocks = documentOf(state).pages[0]?.blocks;
+  const ranking = blocks?.find((block) => block.kind === 'ranking');
+  if (!ranking) throw new Error('expected rankings');
+  return { ranked: ranking.rows, unranked: blocks?.find((block) => block.kind === 'roster')?.rows };
 }
 
 describe('toForeheadReviewDocument', () => {
   it('names the champion, then every seat with its card, place and cost', () => {
     const state = ended();
     const names = rowsOf(state).map((row) => getForeheadCard(row.cardId).name);
-    expect(documentOf(state)).toEqual({
+    expect(documentOf(state)).toMatchObject({
       roundKey: 'game-1',
       kicker: '第 1 局 · 动物',
       fileStem: 'forehead-1234-1',
@@ -57,6 +58,8 @@ describe('toForeheadReviewDocument', () => {
           key: 'result',
           label: null,
           blocks: [
+            { kind: 'section', title: '本局配置' },
+            { kind: 'configuration' },
             {
               kind: 'hero',
               headline: [{ kind: 'text', text: '冠军' }],
@@ -66,24 +69,48 @@ describe('toForeheadReviewDocument', () => {
               ],
               byline: '1 枚罚签 · 越少越靠前，同数并列',
             },
-            { kind: 'section', title: '每个人的身份' },
+            {
+              kind: 'ranking',
+              variant: 'standings',
+              rows: [
+                {
+                  seat: 0,
+                  rank: 1,
+                  displayName: '房主',
+                  detail: `${names[0]} · 提问 1 · 猜错 0`,
+                  value: '1 枚罚签',
+                },
+                {
+                  seat: 1,
+                  rank: 2,
+                  displayName: '小明',
+                  detail: `${names[1]} · 提问 3 · 猜错 0`,
+                  value: '3 枚罚签',
+                },
+                {
+                  seat: 3,
+                  rank: 2,
+                  displayName: '小雨',
+                  detail: `${names[3]} · 提问 2 · 猜错 1`,
+                  value: '3 枚罚签',
+                },
+              ],
+            },
+            { kind: 'section', title: '未上榜' },
             {
               kind: 'roster',
               columns: 1,
               rows: [
-                ['房主', 'highlight', '第 1 名 · 提问 1 · 猜错 0 · 共 1 枚罚签', 'neutral'],
-                ['小明', 'neutral', '第 2 名 · 提问 3 · 猜错 0 · 共 3 枚罚签', 'neutral'],
-                ['小林', 'neutral', '未上榜 · 退出 · 提问 0 · 猜错 0 · 共 0 枚罚签', 'muted'],
-                ['小雨', 'neutral', '第 2 名 · 提问 2 · 猜错 1 · 共 3 枚罚签', 'neutral'],
-              ].map(([name, seatTone, status, statusTone], seat) => ({
-                seat,
-                seatTone,
-                name,
-                role: names[seat],
-                status,
-                statusTone,
-                isOut: false,
-              })),
+                {
+                  seat: 2,
+                  name: '小林',
+                  role: names[2],
+                  status: '退出',
+                  detail: '提问 0 · 猜错 0 · 共 0 枚罚签',
+                  statusTone: 'out',
+                  isOut: false,
+                },
+              ],
             },
           ],
         },
@@ -102,7 +129,7 @@ describe('toForeheadReviewDocument', () => {
     );
     const document = documentOf(tied);
     expect(document.kicker).toBe('第 1 局 · 动物、职业');
-    expect(document.pages[0]?.blocks[0]).toMatchObject({
+    expect(document.pages[0]?.blocks[2]).toMatchObject({
       kind: 'hero',
       headline: [{ kind: 'text', text: '4 人并列第一' }],
       stamps: ['房主', '小明', '机器人3号', '机器人4号'].map((caption, seat) => ({
@@ -115,8 +142,12 @@ describe('toForeheadReviewDocument', () => {
 
   it('crowns a champion who guessed right without asking, at 0 枚罚签', () => {
     const state = endForeheadTestGame(playForeheadTestMove(playing(0), 'solve', false));
-    expect(statusesOf(state)[0]).toBe('第 1 名 · 提问 0 · 猜错 0 · 共 0 枚罚签');
-    expect(documentOf(state).pages[0]?.blocks[0]).toMatchObject({
+    expect(standingsOf(state).ranked[0]).toMatchObject({
+      rank: 1,
+      detail: `${getForeheadCard(rowsOf(state)[0]!.cardId).name} · 提问 0 · 猜错 0`,
+      value: '0 枚罚签',
+    });
+    expect(documentOf(state).pages[0]?.blocks[2]).toMatchObject({
       byline: '0 枚罚签 · 越少越靠前，同数并列',
     });
   });
@@ -126,9 +157,17 @@ describe('toForeheadReviewDocument', () => {
     const withoutThird = removeForeheadTestSeat(asked, 2);
     const solved = playForeheadTestMove(withoutThird, 'solve');
     const state = endForeheadTestGame(removeForeheadTestSeat(solved, 3));
-    const statuses = statusesOf(state);
-    expect(statuses[2]).toBe('未上榜 · 退出 · 提问 1 · 猜错 0 · 共 1 枚罚签');
-    expect(statuses[3]).toBe('第 1 名 · 提问 1 · 猜错 0 · 共 1 枚罚签');
+    const { ranked, unranked } = standingsOf(state);
+    expect(unranked?.find((row) => row.seat === 2)).toMatchObject({
+      status: '退出',
+      detail: '提问 1 · 猜错 0 · 共 1 枚罚签',
+    });
+    expect(ranked.find((row) => row.seat === 3)).toMatchObject({
+      rank: 1,
+      tag: '已退出',
+      detail: `${getForeheadCard(rowsOf(state)[3]!.cardId).name} · 提问 1 · 猜错 0`,
+      value: '1 枚罚签',
+    });
   });
 
   it('keys every game by its own sequence', () => {

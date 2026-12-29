@@ -18,13 +18,17 @@ const fetchAsset = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
-  if (
-    request.method === 'GET' &&
-    url.origin === location.origin &&
+  // SnapDOM re-reads bundled artwork to embed it in the offline PNG.
+  const image =
+    (url.pathname.startsWith('/assets/') ||
+      (import.meta.env.DEV &&
+        /^\/(?:@fs\/.+\/assets|src\/(?:assets|games\/[^/]+\/assets))\//.test(url.pathname))) &&
+    /\.(?:webp|svg|png|jpe?g)$/i.test(url.pathname);
+  const audio =
     (url.pathname.startsWith('/@fs/') || url.pathname.startsWith('/assets/')) &&
-    /\.(mp3|m4a)$/i.test(url.pathname)
-  ) {
-    return fetchAsset(request);
+    /\.(mp3|m4a)$/i.test(url.pathname);
+  if (request.method === 'GET' && url.origin === location.origin && (audio || image)) {
+    return fetchAsset(request, { redirect: 'error' });
   }
   throw new Error('离线预览禁止网络请求');
 };

@@ -212,6 +212,8 @@ export type ReviewInline =
 每个游戏一个纯函数 `src/games/<game>/review/to<Game>ReviewDocument.ts`。下面逐游戏写清「用户在复盘里看到什么」。
 块名对应 §4.2；每页从上到下按列出顺序渲染；页眉（kicker / 分享标题 / 页码）由平台在导出模式追加，不在此重复。下文的块序列与实际输出一致（契约测试的终局局面打印核对，2026-11-06）。
 
+四款排名游戏的终局、复盘和分享均由 `RoomRanking` 呈现名次、姓名、标签和成绩。猜猜我是谁使用结算快照，而非当前座位；保留退出前的罚签和已取得的名次，未上榜者单列。一眼成对使用引擎名次，按座号稳定排列并列者，牌叠只示意尚有余牌，剩余、出对与误点读取真实数字。
+
 ### 5.1 狼人杀 `werewolf`
 
 - **事实来源**：引擎投影 `readWerewolfReview(state)` → `toWerewolfReviewDocument({ review, roomCode, gameSequence })`。

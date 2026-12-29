@@ -19,6 +19,7 @@ import type { TeamTone } from '@/theme/colors';
 import type { JournalComparisonModel } from '../components/JournalComparison';
 import type { JournalVerdictModel } from '../components/JournalVerdict';
 import type { PublicBallot } from '../components/PublicBallots';
+import type { RoomRankingRow } from '../components/RoomRanking';
 import type { TeamScore } from '../components/TeamResults';
 import type { WordEntryData } from '../components/WordEntry';
 import type { BoardInfoSection } from '../model/BoardInfoSection';
@@ -191,6 +192,11 @@ export interface ReviewPortraitSeat extends ReviewParticipant {
 }
 
 /** One ranked row. The game decides the rank (ties share a rank) and formats the score. */
+export type PublicRankingRow = Omit<RoomRankingRow, 'detail' | 'isSelf' | 'avatar'> & {
+  readonly avatar: RoomRankingAvatar;
+  readonly detail: string;
+};
+
 export interface ReviewScoreRow {
   readonly avatar?: RoomRankingAvatar;
   readonly rank: number;
@@ -249,6 +255,11 @@ export type ReviewBlock =
     }
   /** A perforation between the report body and its appendix. */
   | { readonly kind: 'divider' }
+  | {
+      readonly kind: 'ranking';
+      readonly variant: 'standings' | 'final';
+      readonly rows: readonly PublicRankingRow[];
+    }
   | { readonly kind: 'words'; readonly entry: WordEntryData; readonly outcome?: string }
   /** Railed groups of rows: one quest, one actor, one proposal list. */
   | { readonly kind: 'groups'; readonly groups: readonly ReviewGroup[] }

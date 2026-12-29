@@ -2,8 +2,6 @@
   --comparison-ink: var(--color-team-a-ink);
   --comparison-wash: var(--color-team-a-paper);
   width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
   background: var(--color-surface);
   background-image: var(--surface-card-texture);
   box-shadow: var(--surface-card-shadow);
@@ -11,6 +9,14 @@
   line-height: var(--line-body);
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.journal-comparison > table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+  font: inherit;
 }
 
 .journal-comparison[data-tone='teamB'] {

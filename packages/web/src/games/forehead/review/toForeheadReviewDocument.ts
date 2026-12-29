@@ -6,24 +6,31 @@
 import type { ForeheadView } from '@game-judge/game-engine/games/forehead/public';
 import { FOREHEAD_GAME_TYPE } from '@game-judge/game-engine/games/forehead/public';
 
+import { reviewSettings } from '@/features/room/review/reviewConfiguration';
 import type { ReviewRosterRow, RoomReviewDocument } from '@/features/room/review/types';
 import {
   describeForeheadCost,
+  foreheadRankingRow,
   type ForeheadResultSeat,
+  frozenAvatar,
   toForeheadResultModel,
 } from '@/games/forehead/model/foreheadResult';
 import { nameForeheadThemes } from '@/games/forehead/model/themes';
 
+import { createForeheadSummarySettings } from '../room/foreheadRoomAdapter';
+
 function toRosterRow(seat: ForeheadResultSeat): ReviewRosterRow {
   const { row, displayName, cardName, penalty } = seat;
-  const place = row.rank === null ? `未上榜 · ${seat.unrankedReason}` : `第 ${row.rank} 名`;
+  if (!seat.unrankedReason) throw new Error('[FAIL-FAST] Missing reason for unranked player');
   return {
     seat: row.seat,
-    seatTone: row.rank === 1 ? 'highlight' : 'neutral',
+    seatTone: 'neutral',
+    avatar: frozenAvatar(row),
     name: displayName,
     role: cardName,
-    status: `${place} · ${describeForeheadCost(row)} · 共 ${penalty} 枚罚签`,
-    statusTone: row.rank === null ? 'muted' : 'neutral',
+    status: seat.unrankedReason,
+    statusTone: 'out',
+    detail: `${describeForeheadCost(row)} · 共 ${penalty} 枚罚签`,
     isOut: false,
   };
 }
@@ -49,6 +56,10 @@ export function toForeheadReviewDocument(input: {
         key: 'result',
         label: null,
         blocks: [
+          { kind: 'section', title: '本局配置' },
+          reviewSettings(
+            createForeheadSummarySettings({ ...state.config, themes: state.phase.result.themes }),
+          ),
           {
             kind: 'hero',
             headline: [
@@ -70,8 +81,13 @@ export function toForeheadReviewDocument(input: {
               ? `${champion.penalty} 枚罚签 · 测试局，不计战绩和奖励`
               : `${champion.penalty} 枚罚签 · 越少越靠前，同数并列`,
           },
-          { kind: 'section', title: '每个人的身份' },
-          { kind: 'roster', columns: 1, rows: result.seats.map(toRosterRow) },
+          { kind: 'ranking', variant: 'standings', rows: result.ranked.map(foreheadRankingRow) },
+          ...(result.unranked.length
+            ? ([
+                { kind: 'section', title: '未上榜' },
+                { kind: 'roster', columns: 1, rows: result.unranked.map(toRosterRow) },
+              ] as const)
+            : []),
         ],
       },
     ],

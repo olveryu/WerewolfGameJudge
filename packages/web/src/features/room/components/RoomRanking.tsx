@@ -21,7 +21,7 @@ interface RoomRankingRowBase {
   readonly rank: number;
   readonly displayName: string;
   readonly isSelf: boolean;
-  readonly avatar: RoomRankingAvatar;
+  readonly avatar: RoomRankingAvatar | null;
   /** A short label after the name (「画手」); never a suffix in `displayName`. */
   readonly tag?: string;
   /** One line under the name: counts, reaction icons or what the player did, owned by the game. */
@@ -38,6 +38,7 @@ export interface RoomRankingRoundRow extends RoomRankingRowBase {
 /** Standings and final ranking: one value the game formats (「1040 分」「剩余 3 张」). */
 export interface RoomRankingRow extends RoomRankingRowBase {
   readonly value: string;
+  readonly valueArt?: string;
   /** Comparable points only; penalties and remaining cards have no score bar. */
   readonly points?: number;
   readonly delta?: never;
@@ -136,7 +137,12 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
           top !== undefined && top > 0 && row.points !== undefined && row.points > 0
             ? row.points / top
             : undefined,
-        numbers: <span className="room-ranking-value">{row.value}</span>,
+        numbers: (
+          <span className="room-ranking-value">
+            {row.valueArt && <InkWash src={row.valueArt} className="room-ranking-value-art" />}
+            {row.value}
+          </span>
+        ),
       }));
     }
   }
@@ -144,14 +150,20 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
 
 function RankingAvatar({
   avatar,
+  seat,
   look,
 }: {
-  readonly avatar: RoomRankingAvatar;
+  readonly avatar: RoomRankingAvatar | null;
+  readonly seat: number;
   readonly look: 'row' | 'champion';
 }) {
   return (
     <span className="room-ranking-avatar" data-look={look} aria-hidden="true">
-      <Avatar userId={avatar.seed} avatarUrl={avatar.url} size="fill" />
+      {avatar ? (
+        <Avatar userId={avatar.seed} avatarUrl={avatar.url} size="fill" />
+      ) : (
+        `${seat + 1}号`
+      )}
     </span>
   );
 }
@@ -176,7 +188,7 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
       <InkWash src={sky} className="ink-landscape" />
       <span className="room-ranking-champion-faces">
         {champions.map(({ row }) => (
-          <RankingAvatar key={row.seat} avatar={row.avatar} look="champion" />
+          <RankingAvatar key={row.seat} seat={row.seat} avatar={row.avatar} look="champion" />
         ))}
       </span>
       <span className="room-ranking-champion-text">
@@ -256,7 +268,7 @@ export function RoomRanking(props: RoomRankingProps) {
               >
                 <span aria-hidden="true">{row.rank}</span>
               </span>
-              <RankingAvatar avatar={row.avatar} look="row" />
+              <RankingAvatar seat={row.seat} avatar={row.avatar} look="row" />
               <span className="room-ranking-who">
                 <span className="room-ranking-title-line">
                   <span className="room-ranking-name">{row.displayName}</span>

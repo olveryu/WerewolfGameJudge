@@ -205,6 +205,11 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+.room-ranking-value-art {
+  width: var(--size-icon-lg);
+  vertical-align: middle;
+  margin-inline-end: var(--space-tight);
+}
 
 /* The final board sits directly on the paper, with room for the score strokes. */
 .room-ranking[data-kind='final'] {
