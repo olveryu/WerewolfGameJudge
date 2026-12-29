@@ -31,7 +31,7 @@ export interface PictionaryTestRound {
   readonly missedSeats?: readonly (readonly number[])[];
   readonly stopAt?: {
     readonly stepIndex: number;
-    readonly phase: 'answering' | 'countdown' | 'transition' | 'gallery';
+    readonly phase: 'dealing' | 'answering' | 'countdown' | 'transition' | 'gallery';
   };
 }
 
@@ -144,6 +144,12 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
     asSeat({ type: 'room.seat.take', seat, profile: { displayName } }, seat, null),
   );
   asSeat({ type: 'pictionary.game.begin' }, 0, null);
+  if (round.stopAt?.phase === 'dealing') {
+    if (state.phase !== 'dealing' || round.stopAt.stepIndex !== 0) {
+      throw new Error('Expected a word-bank round at the first step');
+    }
+    return state;
+  }
   if (state.phase === 'dealing') {
     if (!state.roundId) throw new Error('Expected a dealing round');
     asSystem({

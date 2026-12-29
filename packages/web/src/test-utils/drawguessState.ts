@@ -66,7 +66,7 @@ export function buildDrawGuessTestState(overrides: Partial<DrawGuessState> = {})
  * the system channel.
  */
 export function playDrawGuessTestGame(script: readonly DrawGuessTestTurn[]): DrawGuessState {
-  const ended = runDrawGuessTestGame(script, null);
+  const ended = runDrawGuessTestGame(script);
   if (ended.phase.kind !== 'ended') {
     throw new Error(`[FAIL-FAST] DrawGuess test game stopped in ${ended.phase.kind}`);
   }
@@ -80,7 +80,7 @@ export function playDrawGuessTestGame(script: readonly DrawGuessTestTurn[]): Dra
 export function playDrawGuessTestRoundEnd(script: readonly DrawGuessTestTurn[]): DrawGuessState {
   const turnIndex = script.length - 1;
   if (turnIndex < 0) throw new Error('[FAIL-FAST] DrawGuess round end needs at least one turn');
-  const roundEnd = runDrawGuessTestGame(script, turnIndex);
+  const roundEnd = runDrawGuessTestGame(script, { phase: 'roundEnd', turnIndex });
   if (roundEnd.phase.kind !== 'roundEnd') {
     throw new Error(`[FAIL-FAST] DrawGuess test game stopped in ${roundEnd.phase.kind}`);
   }
@@ -89,13 +89,16 @@ export function playDrawGuessTestRoundEnd(script: readonly DrawGuessTestTurn[]):
 
 /** Play to a live drawing without inventing a roster or hidden answer. */
 export function playDrawGuessDrawing(turnIndex = 0): DrawGuessState {
-  return runDrawGuessTestGame([], null, turnIndex);
+  return runDrawGuessTestGame([], { phase: 'drawing', turnIndex });
+}
+
+export function playDrawGuessWordSelect(): DrawGuessState {
+  return runDrawGuessTestGame([], { phase: 'wordSelect', turnIndex: 0 });
 }
 
 function runDrawGuessTestGame(
   script: readonly DrawGuessTestTurn[],
-  stopAtRoundEndOf: number | null,
-  stopAtDrawingOf?: number,
+  stop?: { phase: 'wordSelect' | 'drawing' | 'roundEnd'; turnIndex: number },
 ): DrawGuessState {
   let nowMs = 0;
   let commandNumber = 0;
@@ -159,16 +162,18 @@ function runDrawGuessTestGame(
     if (dealt.kind !== 'wordSelect' || choice === undefined) {
       throw new Error(`[FAIL-FAST] DrawGuess turn ${turnIndex} dealt no words`);
     }
+    const stopPhase = stop?.turnIndex === turnIndex ? stop.phase : undefined;
+    if (stopPhase === 'wordSelect') return read();
     const revision = () => ({ phaseRevision: read().phaseRevision, turnIndex });
     asSeat({ type: 'drawguess.word.choose', word: choice.word, ...revision() }, dealt.drawerSeat);
-    if (turnIndex === stopAtDrawingOf) return read();
+    if (stopPhase === 'drawing') return read();
     const turn = script[turnIndex] ?? { guessers: [], filesDrawing: false };
     for (const guesser of turn.guessers) {
       nowMs += GUESS_INTERVAL_MS;
       asSeat({ type: 'drawguess.guess.submit', text: choice.word, ...revision() }, guesser);
     }
     settle();
-    if (turnIndex === stopAtRoundEndOf) return read();
+    if (stopPhase === 'roundEnd') return read();
     if (turn.filesDrawing) {
       asSeat({ type: 'drawguess.drawing.reserve' }, dealt.drawerSeat);
       const reserved = read().phase;

@@ -2,11 +2,12 @@ import './preview.css';
 
 import { Suspense, useEffect, useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { TESTIDS } from '@/testids';
 
+import { Gallery, type GalleryPosition } from './Gallery';
+import { galleryScenes, type Scene } from './galleryScenes';
 import {
   defaultPreviewPopulation,
   getPreviewGame,
@@ -15,7 +16,7 @@ import {
   type PreviewPage,
   type PreviewPopulation,
 } from './previewGames';
-import { DisplayControls, readDisplay, SceneList, Workbench } from './Workbench';
+import { DisplayControls, PreviewKey, readDisplay, SceneList, Workbench } from './Workbench';
 
 function firstOption(options: readonly { readonly id: string }[], label: string): string {
   const first = options[0];
@@ -25,33 +26,66 @@ function firstOption(options: readonly { readonly id: string }[], label: string)
 
 /** Keeps controls outside the frame so production modal dialogs cannot block them. */
 export function PreviewApp() {
-  const [initial] = useState(() => {
-    const params = new URLSearchParams(location.search);
-    return {
-      ...readDisplay(params),
-      ...(params.has('game') ? readPreviewScreenParameters(location.search) : null),
-    };
+  const [scenes] = useState(galleryScenes);
+  const [screen, setScreen] = useState(() =>
+    new URLSearchParams(location.search).has('game')
+      ? readPreviewScreenParameters(location.search)
+      : null,
+  );
+  const [position, setPosition] = useState<GalleryPosition>({
+    group: screen?.game.id ?? firstOption(previewGames, 'games'),
+    search: '',
+    scroll: 0,
   });
-  const initialGame = initial.game ?? previewGames[0];
-  if (initialGame === undefined) throw new Error('No preview games registered');
-  const [gameId, setGameId] = useState(initialGame.id);
-  const [phase, setPhase] = useState(
-    () => initial.phase ?? firstOption(initialGame.phases, 'phases'),
+  return (
+    <div className="preview-shell">
+      {screen ? (
+        <Editor
+          scenes={scenes.filter((scene) => scene.group === screen.game.id)}
+          initial={screen}
+          back={() => {
+            history.replaceState(history.state, '', location.pathname);
+            setScreen(null);
+          }}
+        />
+      ) : (
+        <Gallery
+          scenes={scenes}
+          position={position}
+          open={(scene, next) => {
+            setPosition(next);
+            setScreen(readPreviewScreenParameters(new URL(scene.link, location.href).search));
+          }}
+        />
+      )}
+    </div>
   );
-  const [viewer, setViewer] = useState(
-    () => initial.viewer ?? firstOption(initialGame.viewers(phase), 'viewers'),
-  );
-  const [page, setPage] = useState<PreviewPage>(initial.page ?? 'room');
-  const [population, setPopulation] = useState(initial.population ?? defaultPreviewPopulation);
-  const [otherPlayers, setOtherPlayers] = useState(String(population.otherPlayers));
-  const [seatedOthers, setSeatedOthers] = useState(String(population.seatedOthers));
-  const [device, setDevice] = useState(initial.device);
-  const [scale, setScale] = useState(initial.scale);
+}
+
+function Editor({
+  initial,
+  scenes,
+  back,
+}: {
+  initial: ReturnType<typeof readPreviewScreenParameters>;
+  scenes: readonly Scene[];
+  back: () => void;
+}) {
+  const game = initial.game;
+  const [surface, setSurface] = useState(initial.surface);
+  const [phase, setPhase] = useState(initial.phase);
+  const [viewer, setViewer] = useState(initial.viewer);
+  const [page, setPage] = useState<PreviewPage>(initial.page);
+  const [population, setPopulation] = useState(initial.population);
+  const [display] = useState(() => readDisplay(new URLSearchParams(location.search)));
+  const [device, setDevice] = useState(display.device);
+  const [scale, setScale] = useState(display.scale);
+  const [fit, setFit] = useState(true);
+  const [settings, setSettings] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [reset, setReset] = useState(0);
-  const [populationError, setPopulationError] = useState('');
-  const game = getPreviewGame(gameId);
-  const parameters = new URLSearchParams({ embedded: '1', game: gameId, phase, viewer, page });
+  const parameters = new URLSearchParams({ embedded: '1', game: game.id, phase, viewer, page });
+  if (surface) parameters.set('surface', surface);
   if (game.supportsPopulation) {
     parameters.set('otherPlayers', String(population.otherPlayers));
     parameters.set('seatedOthers', String(population.seatedOthers));
@@ -63,89 +97,68 @@ export function PreviewApp() {
   parameters.set('scale', scale);
   const link = parameters.toString();
   useEffect(() => {
-    history.replaceState(null, '', `?${link}`);
+    history.replaceState(history.state, '', `?${link}`);
   }, [link]);
   parameters.delete('viewer');
   parameters.delete('device');
   parameters.delete('scale');
-  const applyPopulation = () => {
-    const others = Number(otherPlayers);
-    const seated = Number(seatedOthers);
+  const changePage = (next: PreviewPage) => {
+    setSurface(null);
+    setPage(next);
+  };
+  const changeViewer = (id: string) => {
+    setSurface(null);
+    setViewer(id);
+  };
+  const changeScene = (id: string) => {
+    const entry = scenes.find((scene) => scene.scene === id);
+    if (!entry) throw new Error(`未注册场景：${id}`);
+    const next = readPreviewScreenParameters(new URL(entry.link, location.href).search);
+    setSurface(next.surface);
+    setPage(next.page);
+    setPhase(next.phase);
     if (
-      !/^\d+$/.test(otherPlayers) ||
-      !/^\d+$/.test(seatedOthers) ||
-      !Number.isSafeInteger(others) ||
-      !Number.isSafeInteger(seated) ||
-      others >= Number.MAX_SAFE_INTEGER ||
-      seated > others
-    ) {
-      setPopulationError('请输入有效人数，其他入座人数不能超过其他在场人数。');
-      return;
-    }
-    setPopulationError('');
-    setPopulation({ otherPlayers: others, seatedOthers: seated });
+      next.surface ||
+      next.phase.startsWith('night-') ||
+      !game.viewers(next.phase).some((option) => option.id === viewer)
+    )
+      setViewer(next.viewer);
   };
-  const changeGame = (id: string, scene?: string) => {
-    const next = getPreviewGame(id);
-    const nextPhase = scene ?? firstOption(next.phases, 'phases');
-    setPage('room');
-    setGameId(id);
-    setPhase(nextPhase);
-    setViewer(firstOption(next.viewers(nextPhase), 'viewers'));
-  };
-  const changePhase = (nextPhase: string) => {
-    const viewers = game.viewers(nextPhase);
-    setPhase(nextPhase);
-    if (nextPhase.startsWith('night-') || !viewers.some((option) => option.id === viewer))
-      setViewer(firstOption(viewers, 'viewers'));
-  };
+  const current = surface
+    ? scenes.find((scene) => scene.surface === surface && scene.phase === phase)?.scene
+    : page === 'config'
+      ? 'config'
+      : phase;
+  if (!current) throw new Error(`未注册的预览界面：${game.id}/${phase}/${surface}`);
   return (
     <>
       <nav className="preview-controls" aria-label="游戏预览控制">
-        <Button variant="secondary" onClick={() => setHidden(!hidden)}>
-          {hidden ? '显示工具栏' : '隐藏工具栏'}
-        </Button>
+        <PreviewKey onClick={back}>← 画廊</PreviewKey>
+        {(settings || hidden) && (
+          <PreviewKey onClick={() => setHidden(!hidden)}>
+            {hidden ? '显示工具栏' : '隐藏工具栏'}
+          </PreviewKey>
+        )}
         {!hidden && (
           <>
-            <strong>UI Playground · 离线</strong>
-            <label htmlFor="preview-game">
-              <span id="preview-game-label">分组</span>
-              <Select
-                id="preview-game"
-                labelId="preview-game-label"
-                name="preview-game"
-                title="选择界面分组"
-                value={gameId}
-                options={previewGames.map((option) => ({ value: option.id, label: option.label }))}
-                onChange={changeGame}
-              />
-            </label>
+            <strong>{game.label}</strong>
             {!game.product && (
               <>
-                <Button variant="secondary" onClick={() => setPage('home')}>
+                <PreviewKey aria-pressed={page === 'home'} onClick={() => changePage('home')}>
                   首页
-                </Button>
-                <Button variant="secondary" onClick={() => setPage('config')}>
+                </PreviewKey>
+                <PreviewKey aria-pressed={page === 'config'} onClick={() => changePage('config')}>
                   配置
-                </Button>
-                <Button variant="secondary" onClick={() => setPage('room')}>
+                </PreviewKey>
+                <PreviewKey
+                  aria-pressed={page === 'room' && !surface}
+                  onClick={() => changePage('room')}
+                >
                   房间
-                </Button>
+                </PreviewKey>
               </>
             )}
-            <label htmlFor="preview-phase">
-              <span id="preview-phase-label">阶段</span>
-              <Select
-                id="preview-phase"
-                labelId="preview-phase-label"
-                name="preview-phase"
-                title="选择阶段"
-                value={phase}
-                options={game.phases.map((option) => ({ value: option.id, label: option.label }))}
-                onChange={changePhase}
-              />
-            </label>
-            {!game.product && (
+            {!game.product && page === 'room' && surface !== 'guide' && (
               <label htmlFor="preview-viewer">
                 <span id="preview-viewer-label">视角</span>
                 <Select
@@ -158,72 +171,123 @@ export function PreviewApp() {
                   options={game
                     .viewers(phase)
                     .map((option) => ({ value: option.id, label: option.label }))}
-                  onChange={setViewer}
+                  onChange={changeViewer}
                 />
               </label>
-            )}
-            {game.supportsPopulation && (
-              <>
-                <label htmlFor="preview-others">
-                  其他在场人数
-                  <span className="preview-number">
-                    <TextField
-                      id="preview-others"
-                      type="number"
-                      min="0"
-                      value={otherPlayers}
-                      onChange={(event) => setOtherPlayers(event.currentTarget.value)}
-                    />
-                  </span>
-                </label>
-                <label htmlFor="preview-seated">
-                  其他入座人数
-                  <span className="preview-number">
-                    <TextField
-                      id="preview-seated"
-                      type="number"
-                      min="0"
-                      value={seatedOthers}
-                      onChange={(event) => setSeatedOthers(event.currentTarget.value)}
-                    />
-                  </span>
-                </label>
-                <Button variant="secondary" onClick={applyPopulation}>
-                  应用模拟人数
-                </Button>
-                <span>应用后重置预览</span>
-                {populationError !== '' && <span role="alert">{populationError}</span>}
-              </>
             )}
             <DisplayControls
               device={device}
               scale={scale}
               setDevice={setDevice}
               setScale={setScale}
+              settings={settings}
             />
-            <Button
-              data-testid={TESTIDS.playgroundReset}
-              variant="secondary"
-              onClick={() => setReset((value) => value + 1)}
+            {device !== 'full' && (
+              <PreviewKey aria-pressed={fit} onClick={() => setFit(!fit)}>
+                {fit ? '适合窗口' : '原始大小'}
+              </PreviewKey>
+            )}
+            <PreviewKey
+              data-testid={TESTIDS.playgroundSettings}
+              aria-pressed={settings}
+              onClick={() => setSettings(!settings)}
             >
-              {game.product ? '重置界面' : '重置本局'}
-            </Button>
+              设置
+            </PreviewKey>
+            {settings && game.supportsPopulation && (
+              <PopulationControls population={population} apply={setPopulation} />
+            )}
+            {settings && (
+              <PreviewKey
+                data-testid={TESTIDS.playgroundReset}
+                onClick={() => setReset((value) => value + 1)}
+              >
+                {game.product ? '重置界面' : '重置本局'}
+              </PreviewKey>
+            )}
           </>
         )}
       </nav>
       <div className="preview-workspace">
-        {!hidden && <SceneList choose={changeGame} current={`${game.id}/${phase}`} />}
+        <SceneList
+          scenes={scenes}
+          choose={changeScene}
+          current={current}
+          hidden={hidden}
+          back={back}
+        />
         <Workbench
           key={`${parameters}:${reset}`}
           source={source}
           viewer={viewer}
           viewers={game.viewers(phase)}
-          switchTo={setViewer}
+          switchTo={changeViewer}
           device={device}
           scale={scale}
-          hidden={hidden}
+          hidden={hidden || !settings}
+          fit={fit}
         />
       </div>
+    </>
+  );
+}
+
+function PopulationControls({
+  population,
+  apply,
+}: {
+  population: PreviewPopulation;
+  apply: (next: PreviewPopulation) => void;
+}) {
+  const [otherPlayers, setOtherPlayers] = useState(String(population.otherPlayers));
+  const [seatedOthers, setSeatedOthers] = useState(String(population.seatedOthers));
+  const [error, setError] = useState('');
+  const submit = () => {
+    const others = Number(otherPlayers);
+    const seated = Number(seatedOthers);
+    if (
+      !/^\d+$/.test(otherPlayers) ||
+      !/^\d+$/.test(seatedOthers) ||
+      !Number.isSafeInteger(others) ||
+      !Number.isSafeInteger(seated) ||
+      others >= Number.MAX_SAFE_INTEGER ||
+      seated > others
+    ) {
+      setError('请输入有效人数，其他入座人数不能超过其他在场人数。');
+      return;
+    }
+    setError('');
+    apply({ otherPlayers: others, seatedOthers: seated });
+  };
+  return (
+    <>
+      <label htmlFor="preview-others">
+        其他在场人数
+        <span className="preview-number">
+          <TextField
+            id="preview-others"
+            type="number"
+            min="0"
+            value={otherPlayers}
+            onChange={(event) => setOtherPlayers(event.currentTarget.value)}
+          />
+        </span>
+      </label>
+      <label htmlFor="preview-seated">
+        其他入座人数
+        <span className="preview-number">
+          <TextField
+            id="preview-seated"
+            type="number"
+            min="0"
+            value={seatedOthers}
+            onChange={(event) => setSeatedOthers(event.currentTarget.value)}
+          />
+        </span>
+      </label>
+      <PreviewKey onClick={submit}>应用模拟人数</PreviewKey>
+      <span>应用后重置预览</span>
+      {error && <span role="alert">{error}</span>}
     </>
   );
 }
@@ -235,6 +299,7 @@ export function readPreviewScreenParameters(search: string): {
   readonly viewer: string;
   readonly page: PreviewPage;
   readonly population: PreviewPopulation;
+  readonly surface: string | null;
 } {
   const parameters = new URLSearchParams(search);
   const gameId = parameters.get('game');
@@ -273,7 +338,7 @@ export function readPreviewScreenParameters(search: string): {
       throw new Error('无效的预览人数');
     population = { otherPlayers: Number(otherPlayers), seatedOthers: Number(seatedOthers) };
   }
-  return { game, phase, viewer, page, population };
+  return { game, phase, viewer, page, population, surface: parameters.get('surface') };
 }
 
 /** Delegates the frame to the selected game's actual screens and scenario data. */
@@ -283,16 +348,24 @@ export function PreviewScreen({
   viewer,
   page,
   population = defaultPreviewPopulation,
+  surface,
 }: {
   readonly game: PreviewGame;
   readonly phase: string;
   readonly viewer: string;
   readonly page: PreviewPage;
   readonly population?: PreviewPopulation;
+  readonly surface?: string | null;
 }) {
+  const screen = surface === 'guide' ? getPreviewGame('ui-home') : game;
   return (
     <Suspense fallback={<p>正在加载界面…</p>}>
-      <game.Screen phase={phase} viewer={viewer} page={page} population={population} />
+      <screen.Screen
+        phase={surface === 'guide' ? `guide-${game.id}` : phase}
+        viewer={viewer}
+        page={page}
+        population={population}
+      />
     </Suspense>
   );
 }

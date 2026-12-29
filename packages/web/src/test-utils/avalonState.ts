@@ -2,6 +2,7 @@
 
 import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
+  AVALON_LADY_MIN_PLAYERS,
   AVALON_NIGHT_STEPS,
   AVALON_NIGHT_VIEW_ACTION_KEY,
   type AvalonCommand,
@@ -74,24 +75,21 @@ export function avalonTestSeatUser(seat: number): string {
 }
 
 /**
- * Plays a five-seat game through the real engine: five humans sit (P0…P4),
- * the host deals (`'viewing'` stops here, before anyone has viewed a role),
- * everyone views, the night is confirmed, then `failedQuests` quests are played — each approved by everyone, with the
- * first evil seat on the team playing fail. Three failures end the game
- * (坏人获胜, 三个任务失败); fewer leave it at the next nomination, where
- * `rejectedProposals` more teams are then proposed and rejected by everyone; with `stop`
- * `'vote'` one more team is proposed and left with its vote open. Every
- * reveal countdown settles at its deadline through the system channel.
+ * A numeric target plays that many failed quests with five human players,
+ * then the requested rejected proposals and optional open vote or quest.
+ * Named targets stop at the first matching phase. Lady needs nine players;
+ * assassin needs three successful quests.
  */
 export function playAvalonTestGame(
-  failedQuests: 'viewing' | 0 | 1 | 2 | 3,
+  target: 'viewing' | 'night' | 'voteResult' | 'questResult' | 'lady' | 'assassin' | 0 | 1 | 2 | 3,
   rejectedProposals = 0,
   stop: 'nominate' | 'vote' | 'quest' = 'nominate',
 ): AvalonState {
   let nowMs = 0;
   let commandNumber = 0;
+  const numberOfPlayers = target === 'lady' ? AVALON_LADY_MIN_PLAYERS : PLAYER_COUNT;
   let state = avalonEngine.createInitialState(
-    { ...DEFAULT_AVALON_CONFIG, numberOfPlayers: PLAYER_COUNT },
+    { ...DEFAULT_AVALON_CONFIG, numberOfPlayers },
     { roomCode: ROOM_CODE, hostUserId: HOST_USER_ID, nowMs, commandId: 'create' },
   );
   const read = (): AvalonState => state;
@@ -134,17 +132,18 @@ export function playAvalonTestGame(
     if (isAudioPlaying) asSeat({ type: 'avalon.audio.ack', audioBatchId }, 0);
   };
   const nightStep = (): AvalonNightStep | null => avalonCurrentNightStep(read());
-  const seats = Array.from({ length: PLAYER_COUNT }, (_, seat) => seat);
+  const seats = Array.from({ length: numberOfPlayers }, (_, seat) => seat);
 
   for (const seat of seats) {
     asSeat({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seat);
   }
   asSeat({ type: 'avalon.roles.assign', gameSequence: read().gameSequence }, 0);
-  if (failedQuests === 'viewing') return read();
+  if (target === 'viewing') return read();
   for (const seat of seats)
     asSeat({ type: 'avalon.role.viewed', gameSequence: read().gameSequence }, seat);
   asSeat({ type: 'avalon.game.begin', gameSequence: read().gameSequence }, 0);
   ackAudio();
+  if (target === 'night') return read();
   for (let step = nightStep(); step !== null; step = nightStep()) {
     for (const seat of getAvalonNightParticipants(read().roles, step)) {
       asSeat(avalonViewNightCommand(read()), seat);
@@ -156,7 +155,11 @@ export function playAvalonTestGame(
     return role !== undefined && isAvalonEvilRole(role);
   });
   if (evilSeat === undefined) throw new Error('[FAIL-FAST] Avalon deal has no evil seat');
-  for (let quest = 0; quest < failedQuests; quest += 1) {
+  const questCount =
+    typeof target === 'number'
+      ? target
+      : { voteResult: 1, questResult: 1, lady: 2, assassin: 3 }[target];
+  for (let quest = 0; quest < questCount; quest += 1) {
     const { phase, leaderSeat } = read();
     if (phase.kind !== 'nominate') {
       throw new Error(`[FAIL-FAST] Avalon quest ${quest + 1} found ${phase.kind}`);
@@ -176,18 +179,20 @@ export function playAvalonTestGame(
     for (const seat of seats)
       asSeat({ actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'approve' }, seat);
     settle();
+    if (target === 'voteResult') return read();
     settle();
     for (const seat of team) {
       asSeat(
         {
           actionId: avalonActionId(state),
           type: 'avalon.quest.play',
-          play: seat === evilSeat ? 'fail' : 'success',
+          play: seat === evilSeat && target !== 'assassin' ? 'fail' : 'success',
         },
         seat,
       );
     }
     settle();
+    if (target === 'questResult') return read();
     settle();
   }
   for (let proposal = 0; proposal < rejectedProposals; proposal += 1) {

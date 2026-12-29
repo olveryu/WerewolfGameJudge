@@ -14,7 +14,7 @@ import { MemoryRouter } from 'react-router';
 import ballotArt from '@/assets/journal/ballot.webp';
 import flagArt from '@/assets/journal/flag.svg';
 import { roomMenuSection } from '@/test-utils/roomMenu';
-import { pickSelectOption, pickSelectValue } from '@/test-utils/select';
+import { pickSelectValue } from '@/test-utils/select';
 
 import { createPreviewRoomLink, createPreviewServices } from '../../preview/offlineServices';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from '../../preview/PreviewApp';
@@ -343,10 +343,13 @@ describe('offline game preview', () => {
     }
   });
 
-  it('keeps state controls outside the page frame', async () => {
+  it('keeps state controls outside the page frame', async ({ onTestFinished }) => {
+    const previous = location.href;
+    onTestFinished(() => history.replaceState(null, '', previous));
+    history.replaceState(null, '', '?game=secrethitler&phase=lobby&viewer=0&page=home');
     render(<PreviewApp />);
     fireEvent.click(screen.getByRole('button', { name: '房间' }));
-    await pickSelectValue(screen, '阶段', 'voting');
+    fireEvent.click(screen.getByRole('button', { name: '政府投票' }));
     await pickSelectValue(screen, '视角', '2');
     await waitFor(() =>
       expect(screen.getByTitle('游戏页面预览')).toHaveAttribute(
@@ -788,160 +791,5 @@ describe('offline game preview', () => {
     expect(screen.getByRole('group', { name: '聚会工具（123人）' })).toBeVisible();
     const status = screen.getByTestId(TESTIDS.roomBoardStatus);
     expect(status).toHaveTextContent(/^已入座 97 人等待房主开始游戏$/);
-  });
-
-  it('lets an unseated member use dice before identity starts', async () => {
-    const game = getPreviewGame('toolbox-independent');
-    render(<PreviewScreen game={game} phase="preparing" viewer="spectator" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: '骰子' }));
-    const dialog = await screen.findByRole('dialog', { name: '我的骰盅' });
-    expect(within(dialog).getByText('还没有摇骰')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
-  });
-
-  it('locks the roster only while the host runs identity', async () => {
-    const game = getPreviewGame('toolbox-independent');
-    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
-    expect(await screen.findByRole('button', { name: '骰子' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '离座' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '发放身份' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }));
-    expect(screen.queryByRole('button', { name: '离座' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '身份牌' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '移除 小明 的入座' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '骰子' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '查看身份' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: '查看身份' }));
-    let identityView = await screen.findByRole('dialog', { name: '我的身份' });
-    expect(within(identityView).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
-    expect(
-      within(identityView).queryByRole('button', { name: '抽一张身份牌' }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(within(identityView).getByRole('button', { name: '关闭详情' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: '我的身份' })).not.toBeInTheDocument(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: '菜单' }));
-    fireEvent.click(await screen.findByRole('button', { name: '结束身份' }));
-    const confirm = await screen.findByRole('alertdialog', { name: '结束身份？' });
-    fireEvent.click(within(confirm).getByRole('button', { name: '结束身份' }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: '移除 小明 的入座' })).toBeEnabled(),
-    );
-    expect(screen.getByRole('button', { name: '离座' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }));
-    fireEvent.click(screen.getByRole('button', { name: '查看身份' }));
-    identityView = await screen.findByRole('dialog', { name: '我的身份' });
-    expect(within(identityView).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
-  });
-
-  it('blocks late members from joining the identity round while keeping dice available', async () => {
-    const game = getPreviewGame('toolbox-independent');
-    render(<PreviewScreen game={game} phase="active" viewer="spectator" page="room" />);
-    expect(await screen.findByRole('list', { name: '未入座' })).toBeInTheDocument();
-    expect(screen.queryByText('身份进行中，名单已锁定。')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '骰子' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: '入座' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
-  });
-
-  it('resets dice when disabled and re-enabled without stopping identity', async () => {
-    const game = getPreviewGame('toolbox-independent');
-    render(<PreviewScreen game={game} phase="revealed" viewer="host" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
-    fireEvent.click(await screen.findByRole('button', { name: '设置工具' }));
-    const settings = await screen.findByRole('dialog', { name: '设置工具' });
-    expect(within(settings).getByRole('checkbox', { name: /身份牌/ })).toBeDisabled();
-    fireEvent.click(within(settings).getByRole('checkbox', { name: /骰子/ }));
-    fireEvent.click(within(settings).getByRole('checkbox', { name: /骰子/ }));
-    fireEvent.click(within(settings).getByRole('button', { name: '完成' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: '设置工具' })).not.toBeInTheDocument(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: '骰子' }));
-    const dice = await screen.findByRole('dialog', { name: '我的骰盅' });
-    expect(within(dice).getByText('还没有摇骰')).toBeInTheDocument();
-    expect(screen.queryByText('身份进行中，名单已锁定。')).not.toBeInTheDocument();
-  });
-
-  it('moves a removed member into the unseated group without leaving the room', async () => {
-    const game = getPreviewGame('toolbox-independent');
-    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
-    const remove = await screen.findByRole('button', { name: '移除 小明 的入座' });
-    expect(
-      within(screen.getByRole('list', { name: '已入座' })).getByText('小明'),
-    ).toBeInTheDocument();
-    fireEvent.click(remove);
-    expect(
-      within(screen.getByRole('list', { name: '未入座' })).getByText('小明'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: '聚会工具（6人）' })).toBeInTheDocument();
-  });
-
-  it('prevents identity from starting when the configured deck is too small', async () => {
-    const game = getPreviewGame('toolbox-independent');
-    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
-    fireEvent.click(await screen.findByRole('button', { name: '设置工具' }));
-    let settings = await screen.findByRole('dialog', { name: '设置工具' });
-    fireEvent.click(within(settings).getByRole('button', { name: '配置身份牌' }));
-    const editor = await screen.findByRole('dialog', { name: '配置身份牌' });
-    await pickSelectOption(within(editor), '身份', '旅人');
-    expect(within(editor).getByLabelText('身份名称')).toHaveValue('旅人');
-    fireEvent.change(within(editor).getByLabelText('数量', { exact: true }), {
-      target: { value: '1' },
-    });
-    expect(within(editor).getByText(/共 2 张/)).toBeInTheDocument();
-    fireEvent.click(within(editor).getByRole('button', { name: '完成' }));
-    settings = await screen.findByRole('dialog', { name: '设置工具' });
-    fireEvent.click(within(settings).getByRole('button', { name: '完成' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: '设置工具' })).not.toBeInTheDocument(),
-    );
-    const start = screen.getByRole('button', { name: '开始游戏' });
-    expect(start).toHaveAttribute('aria-disabled', 'true');
-    expect(start).toHaveAccessibleDescription('身份牌还差 3 张');
-    fireEvent.click(start);
-    expect(await screen.findByText('身份牌还差 3 张')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
-  });
-
-  it('lets a seated player see the identity already distributed to them', async () => {
-    const game = getPreviewGame('toolbox-independent');
-    render(<PreviewScreen game={game} phase="active" viewer="u1" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: '查看身份' }));
-    const identity = await screen.findByRole('dialog', { name: '我的身份' });
-    expect(within(identity).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
-    expect(
-      within(identity).queryByRole('button', { name: '抽一张身份牌' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('distributes the configured number of cards to each participant', async () => {
-    const game = getPreviewGame('toolbox-independent');
-    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
-    fireEvent.click(await screen.findByRole('button', { name: '设置工具' }));
-    let settings = await screen.findByRole('dialog', { name: '设置工具' });
-    fireEvent.click(within(settings).getByRole('button', { name: '配置身份牌' }));
-    const editor = await screen.findByRole('dialog', { name: '配置身份牌' });
-    await pickSelectOption(within(editor), '身份', '旅人');
-    expect(within(editor).getByLabelText('身份名称')).toHaveValue('旅人');
-    fireEvent.change(within(editor).getByLabelText('数量', { exact: true }), {
-      target: { value: '9' },
-    });
-    fireEvent.click(within(editor).getByRole('button', { name: '增加每人身份牌数量' }));
-    fireEvent.click(within(editor).getByRole('button', { name: '完成' }));
-    settings = await screen.findByRole('dialog', { name: '设置工具' });
-    fireEvent.click(within(settings).getByRole('button', { name: '完成' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: '设置工具' })).not.toBeInTheDocument(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }));
-    fireEvent.click(screen.getByRole('button', { name: '查看身份' }));
-    const identity = await screen.findByRole('dialog', { name: '我的身份' });
-    expect(within(identity).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(2);
   });
 });

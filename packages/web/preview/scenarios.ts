@@ -16,7 +16,10 @@ import {
   createAssignedEngineGame,
   createEngineGame,
 } from '@/games/werewolf/room/__tests__/harness/engineGame';
-import { playBoardNight } from '@/games/werewolf/room/__tests__/harness/engineNight';
+import {
+  playBoardNight,
+  playBoardNightGame,
+} from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { nightScene } from '@/games/werewolf/room/__tests__/harness/nightScenes';
 import { buildStoryRelayTestState, playStoryRelayTestRound } from '@/test-utils/storyrelayState';
 
@@ -37,6 +40,23 @@ const roles: readonly RoleId[] = [
   'idiot',
 ];
 const assignment = new Map(roles.map((role, seat) => [seat, role]));
+
+function beforeNight(phase: 'seated' | 'ready') {
+  const game = createAssignedEngineGame(roles, assignment);
+  const { gameSequence } = game.getGameState();
+  if (phase === 'seated') {
+    game.dispatchAsHostOrThrow(
+      { type: 'werewolf.game.restart', gameSequence, wasEnded: false },
+      '返回满座房间',
+    );
+  } else {
+    for (const seat of assignment.keys()) {
+      game.dispatchAsSeatOrThrow(seat, { type: 'werewolf.role.viewed', gameSequence }, '查看身份');
+    }
+  }
+  return game.getGameState();
+}
+
 function night(stop: 'wolf' | 'vote' | 'witch') {
   const game = createEngineGame(roles, assignment);
   game.assertStep('wolfKill');
@@ -87,10 +107,21 @@ export const wolfPreview = enginePreview(
   [
     { id: 'witch', label: '首夜 · 女巫救药与毒药', build: () => night('witch') },
     {
+      id: 'unseated',
+      label: '等待入座',
+      build: () =>
+        werewolfEngine.createInitialState(
+          { templateRoles: roles, rules: { isSheriffElectionEnabled: false } },
+          { roomCode: '1234', hostUserId: 'host', nowMs: 0, commandId: 'create' },
+        ),
+    },
+    { id: 'seated', label: '全员入座 · 等待发牌', build: () => beforeNight('seated') },
+    {
       id: 'assigned',
       label: '查看身份',
       build: () => createAssignedEngineGame(roles, assignment).getGameState(),
     },
+    { id: 'ready', label: '全员已查看身份 · 等待入夜', build: () => beforeNight('ready') },
     { id: 'wolf', label: '狼人投票', build: () => night('wolf') },
     { id: 'vote', label: '狼刀投票 · 截止前', build: () => night('vote') },
     {
@@ -103,7 +134,15 @@ export const wolfPreview = enginePreview(
       label: '预言家查验',
       build: () => playBoardNight(roles, { stopAtStepId: 'seerCheck' }),
     },
-    { id: 'dawn', label: '天亮 · 首夜结算', build: () => playBoardNight(roles) },
+    {
+      id: 'dawn',
+      label: '天亮 · 首夜结算',
+      build: () => {
+        const game = playBoardNightGame(roles);
+        game.acknowledgePendingAudioOrThrow('天亮播报');
+        return game.getGameState();
+      },
+    },
     ...NIGHT_STEP_ORDER.map((stepId) => ({
       id: `night-${stepId}`,
       get label() {
@@ -127,6 +166,26 @@ export const wolfPreview = enginePreview(
     return role ? getRoleDisplayName(role) : '';
   },
 );
+
+function dealingStory() {
+  const { roster, config } = playStoryRelayTestRound({
+    stopAt: { stepIndex: 0, phase: 'answering' },
+  });
+  const lobby = buildStoryRelayTestState({ roster, config: { ...config, wordSource: 'normal' } });
+  const decision = storyRelayEngine.decide(
+    lobby,
+    { type: 'storyrelay.game.begin' },
+    {
+      actor: { kind: 'user', userId: lobby.hostUserId },
+      controlledSeat: null,
+      commandId: 'begin',
+      nowMs: 1,
+      randomSeed: 'preview',
+    },
+  );
+  if (decision.kind === 'reject') throw new Error(`故事接龙分发题目失败：${decision.reason}`);
+  return storyRelayEngine.normalize(decision.events.reduce(storyRelayEngine.evolve, lobby));
+}
 
 function relayStatus(state: StoryRelayState) {
   return {
@@ -157,6 +216,7 @@ export const storyPreview = enginePreview(
         }),
     },
     { id: 'lobby', label: '等待开局', build: () => buildStoryRelayTestState() },
+    { id: 'dealing', label: '分发题目', build: dealingStory },
     {
       id: 'opening',
       label: '写开头',

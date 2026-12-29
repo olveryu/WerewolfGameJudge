@@ -33,7 +33,7 @@ export function dispatchUndercoverTestCommand(
 }
 
 /** The phases `playUndercoverTestRound` stops at, in round order. */
-export type UndercoverTestStage = 'lobby' | 'preparing' | 'viewing' | 'ongoing' | 'ended';
+export type UndercoverTestStage = UndercoverState['phase'];
 
 /** The word pair the scripted rounds deal unless a test needs other words. */
 export const UNDERCOVER_TEST_WORD_PAIR: UndercoverWordPair = {
@@ -74,6 +74,13 @@ export function playUndercoverTestRound(
     throw new Error(`[FAIL-FAST] Undercover round is ${state.phase}, not preparing`);
   }
   const { roundId } = state.pendingRound;
+  if (stage === 'preparationFailed') {
+    return dispatchUndercoverTestCommand(
+      state,
+      { type: 'undercover.round.failPreparation', roundId, failureCode: 'selectionFailed' },
+      'system',
+    );
+  }
   state = dispatchUndercoverTestCommand(
     state,
     {

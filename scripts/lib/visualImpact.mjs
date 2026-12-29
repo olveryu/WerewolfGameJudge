@@ -77,7 +77,6 @@ export function visualImpact(changes, inventory) {
     if (game && Object.hasOwn(games, game)) {
       preview(game, 'ui-home');
       if (game === 'werewolf') preview('ui-roles');
-      if (game === 'toolbox') preview('toolbox-independent');
       cover([...games[game], 'journeys', 'components']);
       if (game === 'werewolf')
         exercise(

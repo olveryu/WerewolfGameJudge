@@ -28,7 +28,6 @@ import { showNoticeToast } from '@/utils/alertPresets';
 
 import { createPreviewRoomLink, createPreviewServices } from './offlineServices';
 import type { PreviewGame, PreviewPage, PreviewPopulation } from './previewGames';
-import { IndependentToolboxRoom } from './toolboxIndependentMock';
 
 export const toolboxPreviewRoom = {
   roomCode: '1234',
@@ -170,19 +169,7 @@ function buildState(phase: string, population: PreviewPopulation) {
   return phase === 'revealed' ? revealOwnDice(state, 'u1') : state;
 }
 
-function PreviewRoutes({
-  link,
-  independent,
-  phase,
-  viewer,
-  population,
-}: {
-  readonly link: ToolboxRoomSession;
-  readonly independent: boolean;
-  readonly phase: ToolboxPreviewPhase;
-  readonly viewer: ToolboxPreviewViewer;
-  readonly population: PreviewPopulation;
-}) {
+function PreviewRoutes({ link }: { readonly link: ToolboxRoomSession }) {
   const navigate = useNavigate();
   return (
     <Routes>
@@ -194,35 +181,15 @@ function PreviewRoutes({
       <Route
         path="/room/:roomCode"
         element={
-          independent ? (
-            <IndependentToolboxRoom
-              room={toolboxPreviewRoom}
-              session={link}
-              phase={phase}
-              viewer={viewer}
-              population={population}
-              initialDiceState={buildScenario(phase === 'revealed' ? 'revealed' : 'active', 'u1', {
-                otherPlayers: 0,
-                seatedOthers: 0,
-              })}
-              resetDiceState={buildScenario('active', 'u1', {
-                otherPlayers: 0,
-                seatedOthers: 0,
-              })}
-              initialConfig={createScenarioConfig(2 + population.seatedOthers)}
-              applyCommand={applyCommand}
-            />
-          ) : (
-            <ToolboxRoomScreen
-              room={toolboxPreviewRoom}
-              entryReason={null}
-              session={link}
-              review={toolboxReview}
-              onOpenMusicSettings={unsupported}
-              onOpenRoomSettings={() => void navigate('/game/toolbox/config/edit/1234')}
-              onOpenUserSettings={unsupported}
-            />
-          )
+          <ToolboxRoomScreen
+            room={toolboxPreviewRoom}
+            entryReason={null}
+            session={link}
+            review={toolboxReview}
+            onOpenMusicSettings={unsupported}
+            onOpenRoomSettings={() => void navigate('/game/toolbox/config/edit/1234')}
+            onOpenUserSettings={unsupported}
+          />
         }
       />
       <Route path="*" element={<p>此页面尚未接入离线预览。</p>} />
@@ -236,17 +203,11 @@ function ConfigRoute({ link }: { readonly link: ToolboxRoomSession }) {
   return <ToolboxConfigScreen session={link} />;
 }
 
-function AuthenticatedPreviewRoutes(props: {
-  readonly link: ToolboxRoomSession;
-  readonly independent: boolean;
-  readonly phase: ToolboxPreviewPhase;
-  readonly viewer: ToolboxPreviewViewer;
-  readonly population: PreviewPopulation;
-}) {
+function AuthenticatedPreviewRoutes({ link }: { readonly link: ToolboxRoomSession }) {
   const { loading, error, user } = useAuthContext();
   if (loading) return <p>正在加载预览账号…</p>;
   if (error !== null || user === null) throw new Error(error ?? '预览账号未就绪');
-  return <PreviewRoutes {...props} />;
+  return <PreviewRoutes link={link} />;
 }
 
 const pagePaths: Record<PreviewPage, string> = {
@@ -261,13 +222,11 @@ function ToolboxPreviewScreen({
   viewer,
   page,
   population,
-  independent = false,
 }: {
   readonly phase: string;
   readonly viewer: string;
   readonly page: PreviewPage;
   readonly population: PreviewPopulation;
-  readonly independent?: boolean;
 }) {
   if (!isPhase(phase)) throw new Error(`Unknown toolbox preview phase: ${phase}`);
   if (!isViewer(viewer)) throw new Error(`Unknown toolbox preview viewer: ${viewer}`);
@@ -307,14 +266,14 @@ function ToolboxPreviewScreen({
   const link = useMemo(
     () =>
       createPreviewRoomLink({
-        initialState: buildState(independent ? 'active' : phase, population),
+        initialState: buildState(phase, population),
         identity: { room: toolboxPreviewRoom, userId: viewer },
         engine: toolboxEngine,
         codec: TOOLBOX_STATE_CODEC,
         describe: (state) => ({ stage: `${state.phase.kind}:${state.sessionSequence}` }),
         project: (state) => projectToolboxStateForUser(state, viewer),
       }),
-    [phase, viewer, population, independent],
+    [phase, viewer, population],
   );
   return (
     <QueryClientProvider client={queryClient}>
@@ -322,13 +281,7 @@ function ToolboxPreviewScreen({
         <MemoryRouter initialEntries={[pagePaths[page]]}>
           <AuthProvider key={viewer}>
             <div className="preview-content">
-              <AuthenticatedPreviewRoutes
-                link={link}
-                independent={independent}
-                phase={phase}
-                viewer={viewer}
-                population={population}
-              />
+              <AuthenticatedPreviewRoutes link={link} />
             </div>
             <AlertHostSlot />
             <AppToaster />
@@ -355,17 +308,4 @@ export const toolboxPreview: PreviewGame = {
   },
   supportsPopulation: true,
   Screen: ToolboxPreviewScreen,
-};
-
-export const independentToolboxPreview: PreviewGame = {
-  ...toolboxPreview,
-  id: 'toolbox-independent',
-  buildState: null,
-  label: '聚会工具（新方案 mock）',
-  phases: [
-    { id: 'preparing', label: '身份未开始' },
-    { id: 'active', label: '游戏进行中' },
-    { id: 'revealed', label: '游戏进行中、骰盅已掀开' },
-  ],
-  Screen: (props) => <ToolboxPreviewScreen {...props} independent />,
 };

@@ -29,7 +29,7 @@ export function dispatchFibkingTestCommand(
 }
 
 /** The phases `playFibkingTestRound` stops at, in round order. */
-export type FibkingTestStage = 'lobby' | 'preparing' | 'viewing' | 'ongoing' | 'ended';
+export type FibkingTestStage = FibState['phase'];
 
 /** Where the host is in a scripted round: on seat 0, or watching with bots in every seat. */
 export type FibkingTestHost = 'seated' | 'spectating';
@@ -64,6 +64,13 @@ export function playFibkingTestRound(
     throw new Error(`[FAIL-FAST] Fibking round is ${state.phase}, not preparing`);
   }
   const { roundId } = state.pendingRound;
+  if (stage === 'preparationFailed') {
+    return dispatchFibkingTestCommand(
+      state,
+      { type: 'fibking.round.failPreparation', roundId, failureCode: 'selectionFailed' },
+      'system',
+    );
+  }
   for (const preparationStage of ['selecting', 'finalizing'] as const) {
     state = dispatchFibkingTestCommand(
       state,
