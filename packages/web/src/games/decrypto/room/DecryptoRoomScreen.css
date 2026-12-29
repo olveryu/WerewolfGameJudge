@@ -1072,7 +1072,6 @@
 }
 
 .decrypto-status-team,
-.decrypto-stage-shell .decrypto-score-team,
 .decrypto-team-title {
   display: flex;
   align-items: center;
@@ -1085,7 +1084,7 @@
   line-height: var(--line-heading);
 }
 
-:is(.decrypto-status-team, .decrypto-score-team, .decrypto-team-title) > :first-child {
+:is(.decrypto-status-team, .decrypto-team-title) > :first-child {
   inline-size: var(--size-avatar-md);
   block-size: var(--size-avatar-md);
 }
@@ -1101,8 +1100,7 @@
   transform: rotate(-2deg);
 }
 
-.decrypto-status-strip > li + li,
-.decrypto-score-column + .decrypto-score-column {
+.decrypto-status-strip > li + li {
   border-inline-start: var(--border-width) solid var(--color-border);
 }
 
@@ -1505,39 +1503,6 @@
   text-wrap: balance;
 }
 
-.decrypto-stage-shell .decrypto-score-table {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small);
-  margin: 0;
-  padding: 0 0 var(--space-small);
-  border-block-end: var(--border-width) solid var(--color-border);
-  list-style: none;
-}
-
-.decrypto-stage-shell .decrypto-score-column {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-tight);
-  min-width: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-}
-
-.decrypto-stage-shell .decrypto-score-meters {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-medium);
-}
-
-.decrypto-stage-shell .decrypto-score-tiebreak {
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
 .decrypto-stage-shell .decrypto-ended-words {
   display: grid;
   gap: var(--space-medium);
@@ -1558,50 +1523,6 @@
   height: var(--border-width-highlight);
   background: var(--color-text-secondary);
   mask: var(--ink-rule);
-}
-
-.decrypto-stage-shell .decrypto-ended-team-words {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-small);
-}
-
-.decrypto-stage-shell .decrypto-ended-team-label {
-  color: var(--team-accent);
-  font-size: var(--font-body);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-secondary);
-}
-
-.decrypto-stage-shell .decrypto-keyword-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-tight);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.decrypto-stage-shell .decrypto-keyword-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  padding: var(--space-tight);
-  border-block-end: var(--border-width-highlight) solid var(--team-accent);
-  background: linear-gradient(var(--team-tint), var(--color-surface));
-  box-shadow: var(--shadow-sm);
-  font-size: var(--font-body);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-subtitle);
-  overflow-wrap: anywhere;
-}
-
-.decrypto-ended-number {
-  color: var(--team-accent);
-  font-size: var(--font-title);
 }
 
 .decrypto-stage-hud .room-stage-chip[data-tone='accent'] {

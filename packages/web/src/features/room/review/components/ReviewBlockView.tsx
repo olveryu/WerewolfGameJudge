@@ -27,6 +27,7 @@ import { TESTIDS } from '@/testids';
 
 import { PublicBallots } from '../../components/PublicBallots';
 import { RoomTracks } from '../../components/RoomTracks';
+import { NumberedWords, TeamScores } from '../../components/TeamResults';
 import { WordEntry } from '../../components/WordEntry';
 import type {
   ReviewBlock,
@@ -307,6 +308,8 @@ export function ReviewBlockView({
           <figcaption>{block.caption}</figcaption>
         </figure>
       );
+    case 'teamScores':
+      return <TeamScores items={block.items} />;
     case 'stats':
       return (
         <dl className="review-stats">
@@ -391,20 +394,11 @@ export function ReviewBlockView({
         return (
           <div className="review-numbered">
             {headings.map((heading, index) => (
-              <div key={heading} className="review-numbered-row">
-                <span>{heading}</span>
-                {block.items.slice(index * columns, (index + 1) * columns).map((item) => (
-                  <span
-                    key={item.label}
-                    className="review-numbered-item review-toned"
-                    data-tone={item.tone}
-                  >
-                    <span className="visually-hidden">{item.label}</span>
-                    <strong aria-hidden>{item.number}</strong>
-                    {item.value}
-                  </span>
-                ))}
-              </div>
+              <NumberedWords
+                key={heading}
+                label={heading}
+                items={block.items.slice(index * columns, (index + 1) * columns)}
+              />
             ))}
           </div>
         );

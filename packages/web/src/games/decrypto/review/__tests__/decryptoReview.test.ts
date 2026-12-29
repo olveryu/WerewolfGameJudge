@@ -24,6 +24,12 @@ describe('toDecryptoReviewDocument', () => {
     const document = toDecryptoReviewDocument({ state, roomCode: '1234' });
     const blocks = document.pages[0]?.blocks;
     if (blocks === undefined) throw new Error('Review has no result page');
+    expect(blocks.find((block) => block.kind === 'teamScores')).toMatchObject({
+      items: [
+        { label: '蓝队', flag: 'teamA', extra: '加赛猜对 2/4' },
+        { label: '紫队', flag: 'teamB', extra: '加赛猜对 1/4' },
+      ],
+    });
     expect(document).toMatchObject({
       roundKey: 'game-1',
       kicker: '解码战 · 第 1 局',

@@ -22,6 +22,7 @@ import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { RoomWorkspaceBanner } from '@/features/room/components/RoomBanner';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
+import { NumberedWords } from '@/features/room/components/TeamResults';
 import { taskSubmit, useMountedTasks, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { TESTIDS } from '@/testids';
 
@@ -45,7 +46,7 @@ import {
 import { type DecryptoPlayingView, requireDecryptoPlayingView } from './decryptoPlayingView';
 import { createDecryptoRoomSummarySettings } from './decryptoRoomAdapter';
 import { DecryptoRoundResult } from './DecryptoRoundResult';
-import { DecryptoScoreTable } from './DecryptoScoreTable';
+import { DecryptoScoreTable, keywordItems } from './DecryptoScoreTable';
 import { DECRYPTO_STAGE_MAX_WIDTH, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import { DecryptoStatusStrip } from './DecryptoTeamCard';
 import { DecryptoTeamSetup } from './DecryptoTeamSetup';
@@ -176,25 +177,12 @@ function DecryptoKeywordGrid({
   readonly team: DecryptoTeam;
   readonly words: DecryptoKeywords;
 }) {
-  const labelId = useId();
   return (
-    <div className="decrypto-ended-team-words" data-team={team}>
-      <span className="decrypto-ended-team-label" id={labelId}>
-        {DECRYPTO_TEAM_NAMES[team]}
-        <span className="visually-hidden">关键词</span>
-      </span>
-      <ol role="list" className="decrypto-keyword-grid" aria-labelledby={labelId}>
-        {words.map((word, index) => (
-          <li key={index} className="decrypto-keyword-cell">
-            <span className="decrypto-ended-number" aria-hidden>
-              {index + 1}
-            </span>
-            <span className="visually-hidden">{index + 1} 号</span>
-            <strong data-testid={TESTIDS.decryptoEndedKeyword(team, index)}>{word}</strong>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <NumberedWords
+      label={DECRYPTO_TEAM_NAMES[team]}
+      items={keywordItems(team, words)}
+      testId={(index) => TESTIDS.decryptoEndedKeyword(team, index)}
+    />
   );
 }
 

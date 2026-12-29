@@ -558,28 +558,6 @@
   margin-block-start: var(--space-medium);
 }
 
-.review-numbered-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
-}
-
-.review-numbered-item {
-  flex: 1;
-  align-self: stretch;
-  min-width: 0;
-  padding-block: var(--space-tight);
-  border-bottom: var(--border-width-thick) solid currentColor;
-  background: linear-gradient(var(--tone-swatch-bg), transparent);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.review-numbered-item strong {
-  display: block;
-  font-size: var(--font-subtitle);
-}
-
 .review-timeline-step {
   position: relative;
   display: flex;
@@ -740,7 +718,7 @@
 }
 
 .review-page[data-presentation='journal'][data-mode='screen'] .review-body {
-  padding-inline: 0;
+  padding-inline: var(--space-small);
 }
 
 .review-page[data-presentation='journal'] .review-masthead:empty {

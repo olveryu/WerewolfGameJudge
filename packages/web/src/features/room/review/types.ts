@@ -19,6 +19,7 @@ import type { TeamTone } from '@/theme/colors';
 import type { JournalComparisonModel } from '../components/JournalComparison';
 import type { JournalVerdictModel } from '../components/JournalVerdict';
 import type { PublicBallot } from '../components/PublicBallots';
+import type { TeamScore } from '../components/TeamResults';
 import type { WordEntryData } from '../components/WordEntry';
 import type { BoardInfoSection } from '../model/BoardInfoSection';
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
@@ -229,6 +230,7 @@ export type ReviewBlock =
     }
   /** A strip of headline numbers: 成功 3 · 失败 2 · 否决 1. */
   | { readonly kind: 'stats'; readonly items: readonly ReviewLabeledValue[] }
+  | { readonly kind: 'teamScores'; readonly items: readonly TeamScore[] }
   /** A section title with a rule. */
   | {
       readonly kind: 'section';
