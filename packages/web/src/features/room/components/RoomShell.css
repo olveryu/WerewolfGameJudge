@@ -131,14 +131,23 @@
   padding: var(--space-medium) var(--space-medium) 0;
 }
 
+.room-workspace-banner {
+  display: grid;
+  min-inline-size: 0;
+  flex: none;
+}
+.room-workspace-banner,
 .room-board-information:has(> .room-game-summary) {
+  --lobby-height: calc(var(--size-avatar-xl) + var(--space-tight) + var(--space-micro));
+  --bookmark-space: calc(var(--size-min-touch-target) + var(--space-small));
   position: relative;
   /* Scroll the expanded board without shrinking the header below its wrapped prompt. */
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
   gap: 0;
   --shadow-scroller-gap: 0;
 }
-.room-board-information:has(> .room-game-summary) > .room-board-status[data-lobby]::after {
+.room-board-status[data-lobby]::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
@@ -150,7 +159,6 @@
   pointer-events: none;
 }
 .room-board-status[data-lobby] {
-  --lobby-height: calc(var(--size-avatar-xl) + var(--space-tight) + var(--space-micro));
   --room-status-frame-opacity: 0;
   --room-status-paper: transparent;
   --lobby-accent: var(--color-seal);
@@ -181,8 +189,21 @@
   mask-composite: intersect;
   pointer-events: none;
 }
-.room-board-information:has(.room-game-summary-chevron) > .room-board-status[data-lobby] {
-  padding-inline-end: calc(var(--size-min-touch-target) + var(--space-small));
+.room-board-status[data-lobby],
+.room-board-information .room-status-scene {
+  padding-inline-end: var(--bookmark-space);
+  min-block-size: var(--lobby-height);
+}
+.room-banner-copy {
+  color: var(--lobby-accent);
+  font-size: var(--font-secondary);
+  overflow-wrap: anywhere;
+}
+.room-banner-copy :is(h2, h3, h4) {
+  margin: var(--space-tight) 0 0;
+  color: var(--lobby-title);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
 }
 .room-workspace {
   flex: 1;

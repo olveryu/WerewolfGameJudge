@@ -525,22 +525,6 @@
   font-weight: var(--weight-normal);
 }
 
-.drawbluff-cover {
-  display: grid;
-  align-items: center;
-  isolation: isolate;
-  min-block-size: calc(var(--size-avatar-xl) * 1.5);
-  position: relative;
-}
-
-.drawbluff-cover .drawbluff-landscape {
-  position: absolute;
-  inset: 0;
-  z-index: var(--layer-brush);
-  object-position: right center;
-  mask-image: linear-gradient(to right, transparent 25%, currentColor 72%);
-}
-
 /* Laid out as the other ranking games' results: the task frame's inset and spacing. */
 .drawbluff-ended {
   display: flex;

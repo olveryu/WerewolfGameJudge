@@ -1480,19 +1480,6 @@
   padding: var(--space-medium);
 }
 
-.decrypto-ended-card {
-  isolation: isolate;
-  position: relative;
-  display: grid;
-  align-content: center;
-  min-height: calc(var(--size-avatar-xl) + var(--space-xxlarge));
-  gap: var(--space-tight);
-  padding: var(--space-medium) min(38%, 14rem) var(--space-medium) var(--space-medium);
-  box-shadow: var(--shadow-md);
-  background: var(--surface-card-texture) var(--color-background);
-}
-
-.decrypto-ended-card::before,
 .decrypto-team::before {
   content: '';
   position: absolute;
@@ -1505,26 +1492,6 @@
   pointer-events: none;
 }
 
-.decrypto-outcome-art {
-  position: absolute;
-  z-index: var(--layer-brush);
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
-  object-position: right center;
-  mask-image: linear-gradient(to right, transparent 25%, currentColor 86%);
-  opacity: 0.45;
-}
-
-.decrypto-outcome-emblem {
-  position: absolute;
-  inset-inline-end: var(--space-small);
-  width: 32%;
-  align-self: center;
-  rotate: -8deg;
-}
-
 .decrypto-ended-facts {
   display: flex;
   flex-wrap: wrap;
@@ -1533,17 +1500,9 @@
   font-size: var(--font-secondary);
 }
 
-.decrypto-ended-headline {
+.room-banner-copy[data-tint] .decrypto-ended-headline {
   color: var(--team-accent);
-  font-family: var(--font-family-print);
-  font-size: var(--font-hero);
-  font-weight: var(--weight-normal);
-  line-height: var(--line-heading);
   text-wrap: balance;
-}
-
-.decrypto-ended-card:not([data-tint]) .decrypto-ended-headline {
-  color: var(--color-text);
 }
 
 .decrypto-stage-shell .decrypto-score-table {

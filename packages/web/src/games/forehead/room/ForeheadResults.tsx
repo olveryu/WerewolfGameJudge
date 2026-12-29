@@ -2,17 +2,17 @@
 import './ForeheadResults.css';
 
 import type {
+  ForeheadConfig,
   ForeheadResult,
   ForeheadResultRow,
 } from '@game-judge/game-engine/games/forehead/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
-import { ActionArt } from '@/components/ActionArt';
 import { Badge } from '@/components/Badge';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
+import { RoomWorkspaceBanner } from '@/features/room/components/RoomBanner';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
-import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
 import { getRoomOccupantAvatarSeed } from '@/features/room/model/RoomOccupant';
 import { ForeheadCardArt, ForeheadPenalty } from '@/games/forehead/components/ForeheadCardArt';
@@ -23,6 +23,8 @@ import {
   toForeheadResultModel,
 } from '@/games/forehead/model/foreheadResult';
 import { TESTIDS } from '@/testids';
+
+import { createForeheadSummarySettings } from './foreheadRoomAdapter';
 
 /** From the frozen row: a player who left the room has no live seat to read. */
 function toAvatar(row: ForeheadResultRow): RoomRankingAvatar {
@@ -78,12 +80,14 @@ function Unranked({ seat }: { readonly seat: ForeheadResultSeat }) {
 }
 
 export function ForeheadResults({
+  config,
   userId,
   result,
 }: {
   /** The viewer, whose row the ranking marks. */
   readonly userId: string;
   readonly result: ForeheadResult;
+  readonly config: ForeheadConfig;
 }) {
   const { isTest, ranked, champions, unranked } = toForeheadResultModel(result);
   const rows = ranked.map((seat): RoomRankingRow => ({
@@ -98,7 +102,12 @@ export function ForeheadResults({
   }));
   return (
     <section className="forehead-result" data-testid={TESTIDS.foreheadResult}>
-      <RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />
+      <RoomWorkspaceBanner
+        gameType="forehead"
+        title="猜猜我是谁"
+        playerCount={config.numberOfPlayers}
+        settings={createForeheadSummarySettings(config)}
+      />
       <NestedHeadings>
         <ul className="forehead-champions" role="list" aria-label="冠军">
           {champions.map((seat) => (

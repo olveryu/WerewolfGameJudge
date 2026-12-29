@@ -5,14 +5,15 @@ import type {
 } from '@game-judge/game-engine/games/spotmatch/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
-import { ActionArt } from '@/components/ActionArt';
 import { NestedHeadings } from '@/components/SectionHeading';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
+import { RoomWorkspaceBanner } from '@/features/room/components/RoomBanner';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
-import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
+
+import { createSpotmatchRoomSummarySettings } from './spotmatchRoomAdapter';
 
 function rankOf(seat: SpotmatchSeatView): number {
   if (seat.rank === null) {
@@ -70,7 +71,12 @@ export function SpotmatchResults({
   assertWinnerRanksFirst(rows, winnerSeat);
   return (
     <section className="spotmatch-result" data-testid={TESTIDS.spotmatchResult}>
-      <RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />
+      <RoomWorkspaceBanner
+        gameType="spotmatch"
+        title="一眼成对"
+        playerCount={state.config.numberOfPlayers}
+        settings={createSpotmatchRoomSummarySettings(state.config)}
+      />
       <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={rows} />
       </NestedHeadings>

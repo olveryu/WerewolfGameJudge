@@ -31,6 +31,7 @@ import { TESTIDS } from '@/testids';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryGalleryEntryView } from './PictionaryGalleryEntryView';
+import { createPictionaryRoomSummarySettings } from './PictionaryRoomSummary';
 
 /** Host-driven synchronized reveal of one album at a time. */
 export function PictionaryGalleryStage({
@@ -171,6 +172,12 @@ export function PictionaryGalleryStage({
       )}
       heading={
         <GalleryAlbumHeading
+          configuration={{
+            gameType: 'pictionary',
+            title: '画画接龙',
+            playerCount: state.config.numberOfPlayers,
+            settings: createPictionaryRoomSummarySettings(state.config),
+          }}
           eyebrow={`第 ${gallery.chainIndex + 1} / ${state.config.numberOfPlayers} 本画册`}
           title={`${getPictionarySeatDisplayName(state, chain.originSeat)}的接龙`}
           timer={{ label: '本条', remainingSeconds, totalSeconds: null }}
@@ -237,6 +244,12 @@ export function PictionaryEndedStage({
       )}
       heading={
         <GalleryAlbumHeading
+          configuration={{
+            gameType: 'pictionary',
+            title: '画画接龙',
+            playerCount: state.config.numberOfPlayers,
+            settings: createPictionaryRoomSummarySettings(state.config),
+          }}
           eyebrow={`第 ${chainIndex + 1} / ${state.chains.length} 本画册`}
           title={`${getPictionarySeatDisplayName(state, chain.originSeat)}的接龙`}
           timer={null}

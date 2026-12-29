@@ -61,18 +61,14 @@ export function FibRoomSummary({
 
   return (
     <>
-      {(phase === 'lobby' ||
-        phase === 'preparing' ||
-        phase === 'preparationFailed' ||
-        phase === 'viewing') && (
-        <RoomGameSummary
-          lineup={lineup}
-          title="瞎掰王"
-          playerCount={playerCount}
-          settings={settings}
-          collapsed={phase === 'viewing'}
-        />
-      )}
+      <RoomGameSummary
+        key={phase}
+        lineup={lineup}
+        title="瞎掰王"
+        playerCount={playerCount}
+        settings={settings}
+        collapsed={phase !== 'lobby'}
+      />
       {preparationStatus !== null && (
         <p
           className={`fib-preparation-status${isFailed ? ' fib-preparation-status-failed' : ''}`}

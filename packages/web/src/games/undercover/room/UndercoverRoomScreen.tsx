@@ -180,18 +180,15 @@ function UndercoverRoomContent(
               }
             : null,
         beforeSeatBoard: (
-          <>
-            {isPreGame && (
-              <RoomGameSummary
-                title="谁是卧底"
-                lineup={lineup}
-                playerCount={state.config.numberOfPlayers}
-                settings={settings}
-                collapsed={state.phase === 'viewing'}
-                testId="undercover-room"
-              />
-            )}
-          </>
+          <RoomGameSummary
+            key={state.phase}
+            title="谁是卧底"
+            lineup={lineup}
+            playerCount={state.config.numberOfPlayers}
+            settings={settings}
+            collapsed={state.phase !== 'lobby'}
+            testId="undercover-room"
+          />
         ),
       }}
       gameOverlays={

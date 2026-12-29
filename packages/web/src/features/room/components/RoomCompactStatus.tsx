@@ -1,8 +1,7 @@
 import './RoomCompactStatus.css';
 
-import compass from '@/assets/journal/compass.svg';
-import flag from '@/assets/journal/flag.svg';
-import pines from '@/assets/journal/pines.svg';
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+
 import { ActionArt } from '@/components/ActionArt';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InkIcon } from '@/components/InkIcon';
@@ -16,6 +15,7 @@ import type {
 } from '@/features/room/model/RoomBoardStatus';
 
 import { PendingSeatsRow } from './PendingSeatsRow';
+import { RoomBanner } from './RoomBanner';
 import { RoomCount } from './RoomCount';
 import { RoomTracks } from './RoomTracks';
 import { StageSettleCountdown } from './StageSettleCountdown';
@@ -28,6 +28,8 @@ import { StageSettleCountdown } from './StageSettleCountdown';
  * progress. Callers never choose which element carries it.
  */
 export function RoomCompactStatus({
+  gameType,
+  ink,
   paper,
   context,
   contextHeading,
@@ -46,6 +48,8 @@ export function RoomCompactStatus({
   contextTestId,
   footnoteTestId,
 }: {
+  readonly gameType?: GameType;
+  readonly ink?: boolean;
   readonly paper?: RoomBoardStatusModel['paper'];
   readonly context: string | null;
   readonly contextHeading?: string;
@@ -130,6 +134,28 @@ export function RoomCompactStatus({
           )}
         </p>
       )}
+    </>
+  );
+  const art = paper?.illustration ?? paper?.landscape;
+  return (
+    <div className="room-compact-status" data-banner={gameType} data-testid={testId}>
+      {gameType ? (
+        <RoomBanner
+          gameType={gameType}
+          ink={ink}
+          art={
+            paper?.drawing ? (
+              <ActionArt name={paper.drawing} className="room-lobby-art" />
+            ) : art ? (
+              <InkWash src={art} className="room-lobby-art" />
+            ) : undefined
+          }
+        >
+          <div className="room-banner-copy">{header}</div>
+        </RoomBanner>
+      ) : (
+        header
+      )}
       {brief && (paper.hint || progress !== null || pending) && (
         <div className="room-compact-status-detail">
           {paper.hint}
@@ -138,34 +164,6 @@ export function RoomCompactStatus({
         </div>
       )}
       {!brief && pending}
-    </>
-  );
-  return (
-    <div className="room-compact-status" data-paper={paper?.kind} data-testid={testId}>
-      {brief ? (
-        <div className="room-compact-status-brief">
-          {paper.drawing ? (
-            <ActionArt name={paper.drawing} className="room-compact-status-flag" />
-          ) : (
-            <InkWash src={paper.illustration ?? flag} className="room-compact-status-flag" />
-          )}
-          <div>{header}</div>
-          <InkWash
-            src={paper.landscape ?? compass}
-            className={paper.landscape ? 'room-status-landscape' : 'room-compact-status-compass'}
-          />
-        </div>
-      ) : paper?.kind === 'result' ? (
-        <div className="room-compact-status-result ink-scene" data-verdict={paper.verdict?.tone}>
-          <InkWash
-            src={paper.landscape ?? pines}
-            className={paper.landscape ? 'room-status-landscape' : 'ink-landscape'}
-          />
-          {header}
-        </div>
-      ) : (
-        header
-      )}
       {notices.map((notice) => (
         <p className={`room-compact-status-message ${WHOLE_UNIT_CLASS}`} key={notice.key}>
           <WholeTermsText text={notice.text} />

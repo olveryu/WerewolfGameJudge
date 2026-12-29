@@ -324,6 +324,7 @@ function DrawbluffLiveStage({
   if (match.stage === 'ended') {
     return (
       <DrawbluffEnded
+        config={screen.state.config}
         ranking={buildDrawbluffFinalRanking(rankingInput)}
         reactionCounts={countDrawingReactions(
           match.history.flatMap((item) => Object.values(item.reactions)),

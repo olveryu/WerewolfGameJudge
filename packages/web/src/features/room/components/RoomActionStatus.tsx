@@ -4,7 +4,6 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 
 import { ActionArt } from '@/components/ActionArt';
 import { InkWash } from '@/components/InkWash';
-import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import {
   resolveRoomBoardStatus,
@@ -36,21 +35,15 @@ export function RoomBoardHeader({
   readonly identityBoard?: RoomIdentityBoard | null;
   readonly stepDeadlineAt?: number | null;
 }) {
-  const illustrated =
-    identityBoard != null || board.lobbyTitle !== null || board.lobbyDetail !== null;
   return (
-    <div
-      className="room-board-status"
-      data-lobby={illustrated ? (identityBoard ? 'ink' : 'paper') : undefined}
-      data-testid={TESTIDS.roomBoardStatus}
-    >
+    <div data-testid={TESTIDS.roomBoardStatus}>
       <RoomActionStatus
+        gameType={gameType}
         model={model}
         isAudioPlaying={isAudioPlaying}
         stepDeadlineAt={stepDeadlineAt}
         board={{ ...board, identityBoard }}
       />
-      {illustrated && <InkWash className="room-lobby-art" src={gameGuideCover(gameType)} />}
     </div>
   );
 }
@@ -93,11 +86,13 @@ function RoomProgressIndicator({
  * prints the message and progress as plain lines instead.
  */
 export function RoomActionStatus({
+  gameType,
   model,
   isAudioPlaying,
   board,
   stepDeadlineAt = null,
 }: {
+  readonly gameType?: GameType;
   readonly model: RoomPlayerActionModel;
   readonly isAudioPlaying: boolean;
   readonly board?: RoomBoardStatusInput;
@@ -114,6 +109,8 @@ export function RoomActionStatus({
     const bar = status !== null && (
       <RoomCompactStatus
         {...status}
+        gameType={scene ? undefined : gameType}
+        ink={board.identityBoard != null}
         headingEmblem={headingEmblem}
         stepDeadlineAt={visibleDeadline}
         statusTestId={isAudioPlaying ? TESTIDS.audioWaitingMessage : TESTIDS.actionMessage}

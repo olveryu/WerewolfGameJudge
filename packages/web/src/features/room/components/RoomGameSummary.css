@@ -3,7 +3,7 @@
 }
 .room-game-summary-title:has(.room-game-summary-chevron) {
   position: absolute;
-  grid-area: 1 / 1;
+  grid-area: 1 / 1 / 2 / 2;
   inset-block-start: 0;
   inset-inline-end: var(--space-small);
   z-index: var(--layer-raised);
@@ -16,7 +16,7 @@
   gap: var(--space-micro);
   padding-block: var(--space-small) var(--space-seat-grid);
   min-inline-size: var(--size-min-touch-target);
-  min-block-size: var(--size-min-touch-target);
+  min-block-size: calc(var(--size-avatar-xl) - var(--space-small) - var(--space-micro));
   font-family: var(--font-family-song);
   font-size: var(--font-body);
   line-height: var(--line-body);

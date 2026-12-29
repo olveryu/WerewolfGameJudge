@@ -1,12 +1,11 @@
-import { ActionArt } from '@/components/ActionArt';
-import { InkWash } from '@/components/InkWash';
 import { NestedHeadings } from '@/components/SectionHeading';
 import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
 import type { DrawingReactionCounts } from '@/features/drawing/model/drawingReactions';
-import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
+import { RoomWorkspaceBanner } from '@/features/room/components/RoomBanner';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
-import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
+
+import { createDrawbluffRoomSummarySettings } from '../drawbluffRoomAdapter';
 
 /**
  * The ended game: the final ranking and the game's reaction totals. A plain section in the room's
@@ -14,18 +13,22 @@ import { TESTIDS } from '@/testids';
  * sets no height or overflow of its own.
  */
 export function DrawbluffEnded({
+  config,
   ranking,
   reactionCounts,
 }: {
   readonly ranking: readonly RoomRankingRow[];
+  readonly config: Parameters<typeof createDrawbluffRoomSummarySettings>[0];
   readonly reactionCounts: DrawingReactionCounts;
 }) {
   return (
     <section className="drawbluff-ended" data-testid={TESTIDS.drawbluffEnded}>
-      <div className="drawbluff-cover">
-        <InkWash src={gameGuideCover('drawbluff')} className="drawbluff-landscape" />
-        <RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />
-      </div>
+      <RoomWorkspaceBanner
+        gameType="drawbluff"
+        title="画里有话"
+        playerCount={config.numberOfPlayers}
+        settings={createDrawbluffRoomSummarySettings(config)}
+      />
       <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={ranking} />
         <DrawingReactionSummary kind="pictures" counts={reactionCounts} />

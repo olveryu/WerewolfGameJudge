@@ -29,6 +29,7 @@ import {
   getStoryRelayVisibleStories,
   STORY_RELAY_BLANK_ENTRY_TEXT,
 } from '../storyRelayPresentation';
+import { createStoryRelayRoomSummarySettings } from '../storyRelayRoomAdapter';
 
 type StoryRelayGalleryCommandType = Extract<
   StoryRelayCommand['type'],
@@ -201,6 +202,12 @@ export function StoryRelayGallery({
       )}
       heading={
         <GalleryAlbumHeading
+          configuration={{
+            gameType: 'storyrelay',
+            title: '轮流讲故事',
+            playerCount: storyLength,
+            settings: createStoryRelayRoomSummarySettings(state.config),
+          }}
           eyebrow={`第 ${chainIndex + 1} / ${stories.length} 篇`}
           title={`${getStoryRelayAuthorName(state, opening.authorSeat)}开头的故事`}
           timer={playback === null ? null : { label: '本条', remainingSeconds, totalSeconds: null }}

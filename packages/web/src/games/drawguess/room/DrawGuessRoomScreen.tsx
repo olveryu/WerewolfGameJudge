@@ -28,6 +28,7 @@ import {
   type DrawingWidth,
   isDrawingColor,
 } from '@/features/drawing/model/drawing';
+import { RoomWorkspaceBanner } from '@/features/room/components/RoomBanner';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -37,7 +38,6 @@ import {
 import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
-import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
@@ -807,7 +807,14 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
   return (
     <DrawGuessStageColumn
       look="result"
-      header={<RoomTaskHeading icon={<ActionArt name="seal" />} title="本局结束" />}
+      header={
+        <RoomWorkspaceBanner
+          gameType="drawguess"
+          title="你画我猜"
+          playerCount={screen.state.config.numberOfPlayers}
+          settings={createDrawGuessRoomSummarySettings(screen.state.config)}
+        />
+      }
     >
       <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={rows} />

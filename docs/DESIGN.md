@@ -578,7 +578,7 @@ framing, and the surrounding paper stays quiet.
   separate `本局配置` dialog shows lineup portraits. Keep role previews in the room.
   Reviews and share images retain public role portraits, labels and counts, read-only
   without chevrons or tap hints.
-- **Ordinary room banners (approved direction, pending implementation):** reuse the lobby
+- **Ordinary room banners:** reuse the lobby
   banner across all games, including workspace endings. Keep the 86px height, 70px bookmark
   and 8px right inset; vary copy, type, theme and illustration. Expand below the banner
   by default in the lobby only. Keep tracks, results and actions outside the fold.

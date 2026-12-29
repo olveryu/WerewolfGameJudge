@@ -393,7 +393,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     },
   );
 
-  it('moves configuration from the board to the menu only after play begins', async () => {
+  it('keeps the bookmark and adds configuration to the menu only after play begins', async () => {
     const game = drivenGame(5, []);
     const { session, push } = createMutableSession(game.viewingState, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
@@ -410,7 +410,11 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(menu.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
 
     await pushState(push, game.state);
-    expect(view.queryByTestId(TESTIDS.roomGameSummaryTitle)).not.toBeInTheDocument();
+    const bookmark = within(view.getByTestId(TESTIDS.roomGameSummaryTitle)).getByRole('button', {
+      hidden: true,
+    });
+    expect(bookmark).toHaveAttribute('aria-label', '展开板子');
+    expect(bookmark).toHaveAttribute('aria-expanded', 'false');
     expect(
       within(view.getByTestId(TESTIDS.roomActionZoneLookups)).queryByTestId(
         TESTIDS.roomConfigurationButton,

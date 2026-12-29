@@ -86,8 +86,8 @@
 .room-shell[data-game='werewolf'] .room-status-scene:has(.room-night-step) {
   --night-caption: var(--font-secondary);
   --night-label-weight: var(--weight-medium);
-  min-block-size: calc(var(--size-avatar-lg) + var(--space-medium));
-  padding-inline: var(--space-medium);
+  min-block-size: var(--lobby-height);
+  padding-inline: var(--space-small) var(--bookmark-space);
   background: linear-gradient(
     90deg,
     var(--night-forest) 2%,
