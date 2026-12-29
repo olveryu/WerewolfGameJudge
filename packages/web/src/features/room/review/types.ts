@@ -159,6 +159,11 @@ export interface ReviewTransfer {
 
 /** One step on a timeline rail: an optional title, then lines of inline content. */
 export interface ReviewTimelineStep {
+  /** Structured action layout; the full sentence remains the text representation. */
+  readonly action?: {
+    readonly actor: readonly ReviewInline[];
+    readonly outcome: readonly ReviewInline[];
+  };
   readonly illustration?: string;
   readonly note?: string;
   readonly verdicts?: readonly {

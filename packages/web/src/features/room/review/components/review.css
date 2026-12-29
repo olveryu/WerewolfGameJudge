@@ -921,8 +921,9 @@
   padding: 0 0 var(--space-large);
 }
 
-.review-page[data-night-report] .review-footer {
-  line-height: var(--line-body);
+.review-page[data-night-report] .review-configuration {
+  padding: var(--space-small);
+  background: var(--note-paper);
 }
 
 .review-night-masthead {
@@ -972,6 +973,50 @@
   color: var(--boot-splash-ink);
   font-size: var(--font-reveal-title);
   font-family: var(--font-family-system);
+}
+
+.review-page[data-night-report] .review-figure {
+  color: var(--night-forest-accent);
+}
+
+.review-page[data-night-report] .review-stamp {
+  flex-basis: 100%;
+  background: var(--report-background);
+  color: var(--report-text);
+}
+.review-page[data-night-report] .review-stamp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.review-page[data-night-report] .review-stamp-caption {
+  grid-area: 1 / 2 / 3;
+  border: var(--border-width) solid currentColor;
+  padding: var(--space-tight);
+}
+.review-page[data-night-report] .review-timeline:first-of-type .review-line:last-child {
+  text-align: end;
+  justify-content: flex-end;
+}
+.review-page[data-night-report]
+  .review-timeline:first-of-type
+  .review-line:first-child:not(:only-child) {
+  flex: none;
+  max-inline-size: 46%;
+}
+.review-page[data-night-report] .review-line .review-medal[data-tone='out'] {
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+}
+
+.review-page[data-night-report] .review-stamp-note {
+  color: var(--report-text-secondary);
+}
+
+.review-page[data-night-report] .review-stamp-caption,
+.review-page[data-night-report] .review-roster-status[data-tone='out'] {
+  color: var(--color-seal);
+  font-size: var(--font-body);
 }
 
 .review-page[data-night-report] .review-section {
@@ -1161,6 +1206,12 @@
   border-color: color-mix(in srgb, var(--report-card-border) 80%, var(--night-brown));
   color: var(--color-text);
   rotate: -3deg;
+}
+
+.review-page[data-night-report] .review-medal[data-size='roster'][data-tone='out'] {
+  background: var(--color-seal);
+  border-color: var(--color-seal);
+  color: var(--color-text-inverse);
 }
 
 .review-page[data-night-report] .review-roster-art {

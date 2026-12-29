@@ -46,10 +46,16 @@ export type NightReviewLine =
       readonly subject: string;
       readonly phrase: string;
       readonly result: string | null;
+      readonly selection?: {
+        readonly verb: string;
+        readonly seats: readonly number[];
+        readonly faction?: 'good' | 'wolf';
+      };
     }
   | {
       readonly kind: 'explanation';
       readonly summary: { readonly subject: string; readonly phrase: string } | null;
+      readonly attack?: { readonly voters: readonly number[]; readonly target: number };
       /** The step whose outcome the sentence sums up; null when it explains the night as a whole. */
       readonly stepId: string | null;
       readonly text: string;
@@ -261,8 +267,29 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
           line.seat === conversion.seat &&
           line.isDone &&
           WEREWOLF_STEP_DEFINITIONS[stepId]?.survivesConversion !== true;
+        const action = definition.actions.find(({ key }) => key === line.actionKey);
+        const submission = record.bySeat[line.seat]?.submissions.find(
+          ({ actionKey }) => actionKey === line.actionKey,
+        );
+        // Custom phrases, redirected actions and voids carry additional facts. Preserve their copy.
+        const selection =
+          line.isDone &&
+          !isVoidedByConversion &&
+          submission?.seats.length &&
+          (action?.kind === 'pickSeats' || action?.kind === 'direct') &&
+          !action.phrase &&
+          !definition.reviewSuffix?.(actorContext, submission) &&
+          (result == null ||
+            (result.kind === 'factionCheck' && result.chosenSeat === result.landingSeat))
+            ? {
+                verb: action.name,
+                seats: submission.seats,
+                ...(result?.kind === 'factionCheck' && { faction: result.faction }),
+              }
+            : null;
         lines.push({
           kind: 'action',
+          ...(selection && { selection }),
           stepId,
           seat: line.seat,
           roleId: findStepRole(state.templateRoles, stepId),
@@ -274,7 +301,26 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
       }
     }
     for (const summary of definition.reviewSummary?.(context) ?? []) {
-      lines.push({ kind: 'explanation', stepId, summary, text: summary.subject + summary.phrase });
+      const verdict = stepId === 'wolfKill' ? context.resolvedWolfKillVerdict : null;
+      const attack =
+        verdict?.type === 'sharedTarget' &&
+        context.role.landing(verdict.targetSeat) === verdict.targetSeat
+          ? {
+              target: verdict.targetSeat,
+              voters: Object.entries(record.bySeat)
+                .filter(([, entry]) =>
+                  entry?.submissions.some(({ actionKey }) => actionKey === 'wolfKill'),
+                )
+                .map(([seat]) => Number(seat)),
+            }
+          : null;
+      lines.push({
+        kind: 'explanation',
+        stepId,
+        summary,
+        text: summary.subject + summary.phrase,
+        ...(attack && { attack }),
+      });
     }
     for (const emission of night.emissions.filter((entry) => entry.stepId === stepId)) {
       roles = applyWerewolfRoleFacts(roles, emission.facts);

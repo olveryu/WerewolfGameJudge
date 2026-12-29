@@ -49,6 +49,7 @@ function resolveFor(state: GameState, viewer: RoomViewer) {
 /** The document the contribution hands over: the builder over the engine's review. */
 function documentFor(state: GameState): RoomReviewDocument {
   return toWerewolfReviewDocument({
+    state,
     review: getWerewolfNightReview(state),
     roomCode: ROOM_CODE,
     gameSequence: state.gameSequence,

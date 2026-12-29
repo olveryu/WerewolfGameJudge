@@ -47,6 +47,7 @@ export const werewolfReview: RoomReviewContribution<WerewolfView> = {
     return {
       kind: 'available',
       document: toWerewolfReviewDocument({
+        state,
         review: readWerewolfReview(state),
         roomCode,
         gameSequence: state.gameSequence,

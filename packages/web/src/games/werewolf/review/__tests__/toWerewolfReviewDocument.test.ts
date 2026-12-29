@@ -30,7 +30,6 @@ import { makeSettledNightState } from '@/test-utils/werewolfNightReview';
 import { toWerewolfReviewDocument } from '../toWerewolfReviewDocument';
 
 const ROOM_CODE = '1234';
-const FOOTER = '仅供裁判及观战者参考 · 本夜报由对局记录自动生成';
 
 type TextRun = Extract<ReviewInline, { readonly kind: 'text' }>;
 type HeroBlock = Extract<ReviewBlock, { readonly kind: 'hero' }>;
@@ -44,6 +43,7 @@ type RosterBlock = Extract<ReviewBlock, { readonly kind: 'roster' }>;
 /** The document the review contribution builds for a state. */
 function documentOf(state: GameState): RoomReviewDocument {
   return toWerewolfReviewDocument({
+    state,
     review: getWerewolfNightReview(state),
     roomCode: ROOM_CODE,
     gameSequence: state.gameSequence,
@@ -57,6 +57,7 @@ function identity(seat: number, roleId: RoleId | null, isAlive = true): NightRev
 /** The document for a hand-built review: the sentences are the engine's, pinned there. */
 function reviewDocument(review: Partial<WerewolfNightReview>): RoomReviewDocument {
   return toWerewolfReviewDocument({
+    state: makeSettledNightState(),
     review: { bottomCards: [], lines: [], deaths: [], identities: [], ...review },
     roomCode: ROOM_CODE,
     gameSequence: 0,
@@ -128,7 +129,7 @@ function timelineUnder(document: RoomReviewDocument, title: string): TimelineBlo
   const sectionIndex = blocks.findIndex(
     (block) => block.kind === 'section' && block.title === title,
   );
-  const timeline = blocks[sectionIndex + 1];
+  const timeline = blocks[sectionIndex + (title === '第一夜' ? 2 : 1)];
   if (sectionIndex < 0 || timeline?.kind !== 'timeline') {
     throw new Error(`expected the ${title} section followed by its timeline`);
   }
@@ -241,6 +242,7 @@ function printedStrings(document: RoomReviewDocument): string[] {
       case 'roster':
         for (const row of block.rows) strings.push(row.role, row.status);
         break;
+      case 'configuration':
       case 'divider':
         break;
       default:
@@ -302,7 +304,6 @@ describe('toWerewolfReviewDocument', () => {
           room: '房间 1234　/　第 3 局',
         },
         fileStem: 'werewolf-1234-3',
-        footer: FOOTER,
       });
       expect(document.nightReport?.table).toMatch(/^狼人杀 · \d+ 人$/);
       expect(document.pages.map((page) => ({ key: page.key, label: page.label }))).toEqual([
@@ -321,10 +322,13 @@ describe('toWerewolfReviewDocument', () => {
       expect(next.fileStem).toBe('werewolf-1234-2');
     });
 
-    it('orders the blocks: hero, the night, the perforation, the identity wall', () => {
+    it('puts the starting configuration before the settled night and identities', () => {
       expect(blockOutline(documentOf(makeSettledNightState()))).toEqual([
-        'hero',
+        'section:本局配置',
+        'section:自定义板子 · 5 人',
+        'configuration',
         'section:第一夜',
+        'hero',
         'timeline',
         'divider',
         'section:全员身份',
@@ -346,8 +350,11 @@ describe('toWerewolfReviewDocument', () => {
       );
 
       expect(blockOutline(document)).toEqual([
-        'hero',
+        'section:本局配置',
+        'section:自定义板子 · 5 人',
+        'configuration',
         'section:第一夜',
+        'hero',
         'timeline',
         'section:警长竞选',
         'timeline',
@@ -378,7 +385,7 @@ describe('toWerewolfReviewDocument', () => {
 
     it('lists every seat on the identity wall with exactly one out seat', () => {
       const rows = rosterOf(documentOf(makeSettledNightState())).rows;
-      expect(rows.every((row) => row.name === null && !row.avatar)).toBe(true);
+      expect(rows.every((row) => row.name && row.avatar)).toBe(true);
 
       expect(rows.map((row) => `${row.seat + 1}:${row.role}:${row.status}`)).toEqual([
         '1:狼人:存活',
@@ -453,6 +460,7 @@ describe('toWerewolfReviewDocument', () => {
 
     it('keeps a standalone witch action with its actor and explicit phrase', () => {
       const document = toWerewolfReviewDocument({
+        state: makeSettledNightState(),
         roomCode: ROOM_CODE,
         gameSequence: 0,
         review: {
