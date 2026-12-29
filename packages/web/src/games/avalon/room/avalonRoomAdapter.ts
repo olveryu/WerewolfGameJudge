@@ -222,7 +222,10 @@ export function createAvalonSeatDataSource(input: AvalonSeatSourceInput): RoomSe
       if (input.strikeTarget === undefined || indicators === null) return indicators;
       return {
         ...indicators,
-        selection: seat === input.strikeTarget ? { kind: 'selected', label: '刺杀目标' } : null,
+        selection:
+          seat === input.strikeTarget
+            ? { kind: 'selected', label: '刺杀目标', showLabel: true }
+            : null,
       };
     },
   });

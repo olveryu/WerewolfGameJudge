@@ -40,12 +40,16 @@ function teamLineup(
   requiredSize: number,
 ): RoomTrack {
   const { leaderSeat } = view;
-  const voting = view.phase === 'vote';
-  const seats = voting ? view.proposedSeats : view.preselectedSeats;
+  const nominating = view.phase === 'nominate';
+  const seats = nominating
+    ? view.preselectedSeats
+    : view.phase === 'quest'
+      ? view.teamSeats
+      : view.proposedSeats;
   if (
     leaderSeat === null ||
     seats === null ||
-    ((voting || seats.length !== 0) && seats.length !== requiredSize) ||
+    ((!nominating || seats.length !== 0) && seats.length !== requiredSize) ||
     new Set(seats).size !== seats.length ||
     seats.some((seat) => !Number.isInteger(seat) || seat < 0 || seat >= view.playerCount)
   ) {
@@ -53,7 +57,13 @@ function teamLineup(
   }
   const heading = `${leaderSeat + 1} 号队长`;
   const labels = seats.map((seat) => String(seat + 1));
-  const positionsLabel = voting ? '提案队伍' : labels.length === 0 ? '待选队员' : '预选队伍';
+  const positionsLabel = nominating
+    ? labels.length === 0
+      ? '待选队员'
+      : '预选队伍'
+    : view.phase === 'quest'
+      ? '本轮队员'
+      : '提案队伍';
   return {
     key: 'lineup',
     layout: 'lineup',
@@ -79,10 +89,10 @@ export function buildAvalonRoomTracks(
     throw new Error(`Unsupported Avalon player count: ${view.playerCount}`);
   }
   const playerCount = view.playerCount;
-  const showTeam = view.phase === 'nominate' || view.phase === 'vote';
-  const proposing = showTeam || view.phase === 'voteResult';
-  const currentRound =
-    proposing || view.phase === 'quest' ? view.questResults.length + 1 : undefined;
+  const proposing =
+    view.phase === 'nominate' || view.phase === 'vote' || view.phase === 'voteResult';
+  const showTeam = proposing || view.phase === 'quest';
+  const currentRound = showTeam ? view.questResults.length + 1 : undefined;
   const activeRecord = proposing
     ? view.roundHistory.find((record) => record.round === currentRound)
     : view.roundHistory.at(-1);

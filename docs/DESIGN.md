@@ -608,7 +608,10 @@ framing, and the surrounding paper stays quiet.
   name, not on the menu icon, seat markers or HUD.
   Keep the existing avatar geometry, scene, pets, name styles and entrance timing. Show ownership
   separately from level and readiness. Mark the viewer with a vermilion seat number and an
-  accessible label, not a separate 「我」 stamp. Keep the host's 「主」 even for the viewer.
+  accessible label, not a separate 「我」 stamp. No host stamp or reserved space.
+  Keep public markers inside the portrait, clear of the seat number, level and check.
+  Reserve only a name line. Show public lineups by seat number above the board, without
+  repeating membership below names. Keep explicit targets, progress and secondary labels.
 - **Configuration:** a checked seal marks a picked role opposite its variant control. Preserve
   faction colours, tap to toggle and long press for details.
 - **Action affordance:** distinguish interactive cards primarily through depth: they should look

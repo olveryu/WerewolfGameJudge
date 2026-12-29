@@ -36,6 +36,7 @@ function describeSeat(model: RoomSeatViewModel, actionLabel: string | null): str
     actionLabel,
     model.isSelf && player !== null ? '我的座位' : null,
     model.isHost ? '房主' : null,
+    model.statusBadge?.label,
     model.highlight === 'controlled' ? '代控中' : null,
     model.highlight === 'danger' ? '红框标记' : null,
     model.showLevel && player?.level !== undefined && model.secondaryLabel === null
@@ -53,11 +54,11 @@ function describeSeat(model: RoomSeatViewModel, actionLabel: string | null): str
 }
 
 function SeatMarkers({ model }: { model: RoomSeatViewModel }) {
-  const { seat, indicators } = model;
-  if (!indicators?.markers.length) return null;
+  const { seat, indicators, statusBadge } = model;
+  if (!indicators?.markers.length && statusBadge === null) return null;
   return (
     <span className="seat-markers" aria-hidden>
-      {indicators.markers.map((marker) => (
+      {indicators?.markers.map((marker) => (
         <span
           key={marker.key}
           className="seat-marker"
@@ -67,17 +68,25 @@ function SeatMarkers({ model }: { model: RoomSeatViewModel }) {
           {marker.label}
         </span>
       ))}
+      {statusBadge !== null && (
+        <span
+          className="seat-status-badge"
+          data-tone={statusBadge.tone}
+          data-testid={TESTIDS.seatStatusBadge(seat)}
+        >
+          {statusBadge.label}
+        </span>
+      )}
     </span>
   );
 }
 
 function SeatProgress({ seat, indicators }: { seat: number; indicators: RoomSeatIndicators }) {
-  if (indicators.selection?.label == null && indicators.progressLabel === null) return null;
+  const selectionLabel = indicators.selection?.showLabel ? indicators.selection.label : null;
+  if (selectionLabel === null && indicators.progressLabel === null) return null;
   return (
     <div className="seat-progress" data-testid={TESTIDS.seatProgress(seat)}>
-      {indicators.selection?.label != null && (
-        <span className="seat-selection-label">{indicators.selection.label}</span>
-      )}
+      {selectionLabel !== null && <span className="seat-selection-label">{selectionLabel}</span>}
       {indicators.progressLabel !== null && (
         <span className="seat-progress-label">{indicators.progressLabel}</span>
       )}
@@ -108,7 +117,7 @@ function RoomSeatTileComponent({
   sceneHostRef,
   onSceneFailure,
 }: RoomSeatTileProps) {
-  const { seat, player, indicators, statusBadge } = model;
+  const { seat, player, indicators } = model;
   const actionLabel =
     player === null && model.disabledReason === undefined && !isBoardDisabled
       ? SEAT_ACTION_LABELS[emptySeatAction]
@@ -210,11 +219,7 @@ function RoomSeatTileComponent({
           >
             {seat + 1}
           </span>
-          {player !== null && model.isHost && (
-            <span className="seat-stamp" aria-hidden>
-              主
-            </span>
-          )}
+          {player !== null && <SeatMarkers model={model} />}
         </div>
       </div>
       <div className="seat-labels">
@@ -230,16 +235,6 @@ function RoomSeatTileComponent({
                 <NameStyleText styleId={player.nameStyle}>{player.displayName}</NameStyleText>
               </span>
             </div>
-            <SeatMarkers model={model} />
-            {statusBadge !== null && (
-              <span
-                className="seat-status-badge"
-                data-tone={statusBadge.tone}
-                data-testid={TESTIDS.seatStatusBadge(seat)}
-              >
-                {statusBadge.label}
-              </span>
-            )}
             {indicators !== null && <SeatProgress seat={seat} indicators={indicators} />}
             {model.secondaryLabel !== null && (
               <div className="seat-secondary-label" data-testid={TESTIDS.seatSecondaryLabel(seat)}>

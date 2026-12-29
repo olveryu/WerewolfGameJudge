@@ -350,14 +350,29 @@
   }
 }
 
+.seat-face:has(.seat-markers) .seat-ready-badge,
+.seat-tile-button[aria-pressed='true'] .seat-ready-badge {
+  top: calc(-1 * var(--space-tight));
+  bottom: auto;
+}
+
 .seat-markers {
+  position: absolute;
+  inset-inline: var(--space-micro);
+  bottom: var(--space-micro);
+  z-index: var(--layer-badge);
   display: flex;
   flex-wrap: wrap;
-  max-width: 100%;
   align-items: center;
   justify-content: center;
   gap: var(--space-micro);
+  text-align: center;
+  text-wrap: balance;
   pointer-events: none;
+}
+
+.seat-face:has(.seat-level-badge) .seat-markers {
+  bottom: calc(var(--font-caption) * var(--line-caption) + var(--space-tight));
 }
 
 .seat-marker {
@@ -379,7 +394,7 @@
 
 .seat-status-badge {
   max-width: 100%;
-  padding: var(--space-micro) calc(var(--space-tight) + var(--space-micro));
+  padding: 0 var(--space-micro);
   border-radius: var(--radius-tight);
   background-image: var(--surface-card-texture);
   color: var(--color-text-inverse);
@@ -464,31 +479,8 @@
   outline-offset: calc(-1 * var(--border-width-thick));
 }
 
-.seat-stamp {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: var(--layer-badge);
-  display: grid;
-  place-items: center;
-  min-inline-size: var(--size-icon-md);
-  min-block-size: var(--size-icon-md);
-  padding: var(--space-micro);
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
-  font-size: var(--font-body);
-  line-height: var(--line-caption);
-  rotate: 5deg;
-  pointer-events: none;
-}
-
 .seat-labels {
-  /* Reserve a name and one status line, including for currently vacant seats.
-     Long names and simultaneous statuses may wrap beyond this minimum. */
-  min-block-size: calc(
-    var(--font-secondary) * var(--line-secondary) + var(--font-caption) * var(--line-caption) + 3 *
-      var(--space-micro)
-  );
+  min-block-size: calc(var(--font-secondary) * var(--line-secondary));
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

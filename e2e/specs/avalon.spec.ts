@@ -408,9 +408,7 @@ async function pickTeam(
     observerPage.getByTestId(TESTIDS.seatTilePressable(probeSeat)),
   ).not.toHaveAccessibleName(/队员/);
 
-  // 重开预选 modal 选满并确认：预选记录回声到后，「预选」徽标同步到
-  // 组队者与观察者页面（D24：队伍随命令，没有服务端草稿；「队员」在提交
-  // 进投票后才出现）；组队者身份标记与队伍选择相互独立。
+  // 预选记录回声到后，顶部同步座号，昵称下不重复预选文字。
   await preselect.click();
   await expect(pickModal).toBeVisible();
   for (const seat of team) {
@@ -421,12 +419,18 @@ async function pickTeam(
   await expect(pickModal).toBeHidden();
   for (const seat of team) {
     await expect(
-      leaderPage.getByTestId(TESTIDS.seatProgress(seat)),
+      leaderPage.getByTestId(TESTIDS.seatTilePressable(seat)),
       preselected.uiMessage(`seat ${seat + 1} marked 预选`),
-    ).toContainText('预选');
-    await expect(observerPage.getByTestId(TESTIDS.seatProgress(seat))).toContainText('预选', {
-      timeout: BROADCAST_SETTLE_MS,
-    });
+    ).toHaveAccessibleName(/预选/);
+    await expect(observerPage.getByTestId(TESTIDS.seatTilePressable(seat))).toHaveAccessibleName(
+      /预选/,
+      {
+        timeout: BROADCAST_SETTLE_MS,
+      },
+    );
+    for (const page of [leaderPage, observerPage]) {
+      await expect(page.getByTestId(TESTIDS.seatTile(seat))).not.toContainText('预选');
+    }
     if (seat === leaderSeat) {
       for (const page of [leaderPage, observerPage]) {
         await expect(page.getByTestId(TESTIDS.seatMarker(seat, 'leader'))).toHaveText('组队者');
@@ -459,7 +463,7 @@ async function pickTeam(
     await leaderPage.setViewportSize(VIEWPORT);
   }
   // 预选回声到后，组队者底部主按钮翻成「最终队伍」，非组队者页面宣告预选状态
-  // （观察者的「预选」徽标已同步，同一快照）。
+  // （观察者的预选座号已同步，同一快照）。
   const submit = leaderPage.getByTestId(TESTIDS.avalonNominateSubmit);
   await expect(submit, preselected.uiMessage('最终队伍 enabled')).toBeEnabled();
   await expect(
@@ -480,8 +484,12 @@ async function pickTeam(
   await expect(pickCount).toContainText(`已选 ${team.length - 1}/${team.length}`);
   await pickRow(probeSeat).click();
   await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`);
-  await expect(leaderPage.getByTestId(TESTIDS.seatProgress(editedOut))).toContainText('预选');
-  await expect(observerPage.getByTestId(TESTIDS.seatProgress(editedOut))).toContainText('预选');
+  await expect(leaderPage.getByTestId(TESTIDS.seatTilePressable(editedOut))).toHaveAccessibleName(
+    /预选/,
+  );
+  await expect(observerPage.getByTestId(TESTIDS.seatTilePressable(editedOut))).toHaveAccessibleName(
+    /预选/,
+  );
   await expect(
     leaderPage.getByTestId(TESTIDS.seatTilePressable(probeSeat)),
   ).not.toHaveAccessibleName(/预选|队员/);
@@ -491,17 +499,27 @@ async function pickTeam(
   await pickRow(probeSeat).click();
   await pickRow(editedOut).click();
   await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`);
-  // 最终队伍 modal 确认即提交进投票：队伍随 propose 发出，「队员」徽标随投票阶段回声到。
+  // 最终队伍随 propose 发出，队员勾选随投票阶段回声到。
   const proposed = await awaitCommit(leaderPage, 'avalon.team.propose', pickConfirm);
   await expect(pickModal).toBeHidden();
   for (const seat of team) {
     await expect(
-      leaderPage.getByTestId(TESTIDS.seatProgress(seat)),
+      leaderPage.getByTestId(TESTIDS.seatTilePressable(seat)),
       proposed.uiMessage(`seat ${seat + 1} marked 队员`),
-    ).toContainText('队员');
-    await expect(observerPage.getByTestId(TESTIDS.seatProgress(seat))).toContainText('队员', {
-      timeout: BROADCAST_SETTLE_MS,
-    });
+    ).toHaveAccessibleName(/队员/);
+    await expect(observerPage.getByTestId(TESTIDS.seatTilePressable(seat))).toHaveAccessibleName(
+      /队员/,
+      {
+        timeout: BROADCAST_SETTLE_MS,
+      },
+    );
+    for (const page of [leaderPage, observerPage]) {
+      await expect(page.getByTestId(TESTIDS.seatTilePressable(seat))).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId(TESTIDS.seatTile(seat))).not.toContainText('队员');
+    }
   }
 }
 

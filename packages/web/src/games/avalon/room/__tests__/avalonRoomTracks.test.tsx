@@ -45,13 +45,15 @@ it('switches from empty positions to the public preselection and then the propos
   const heading = `${state.leaderSeat + 1} 号队长 · 3 人`;
   expect(screen.getByRole('img', { name: `${heading}，待选队员` })).toHaveTextContent('待选队员');
   rerender(<AvalonTracks view={{ ...view, preselectedSeats: [0, 2, 4] }} />);
-  expect(screen.getByRole('img', { name: `${heading}，预选队伍 1、3、5 号` })).toBeVisible();
+  expect(screen.getByRole('img', { name: `${heading}，预选队伍 1、3、5 号` })).toHaveTextContent(
+    '135预选队伍',
+  );
   const voting = getAvalonViewModel(playAvalonTestGame(1, 0, 'vote'), null);
   rerender(<AvalonTracks view={voting} />);
   expect(screen.getByRole('img', { name: /提案队伍 1、2、3 号/ })).toBeVisible();
   expect(screen.queryByText('预选队伍')).toBeNull();
   rerender(<AvalonTracks view={getAvalonViewModel(playAvalonTestGame(1, 0, 'quest'), 0)} />);
-  expect(screen.queryByRole('img', { name: /号队长/ })).toBeNull();
+  expect(screen.getByRole('img', { name: /本轮队员 1、2、3 号/ })).toHaveTextContent('123本轮队员');
 });
 
 it.each([{ seats: [0, 0, 2] }, { seats: [0, 1, 5] }, { seats: [0, 1] }])(
