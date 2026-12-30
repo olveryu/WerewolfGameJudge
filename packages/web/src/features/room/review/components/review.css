@@ -592,10 +592,6 @@
   justify-content: center;
 }
 
-.review-timeline-content .room-tally-bar {
-  background: var(--report-divider);
-}
-
 .review-timeline-dot {
   flex-shrink: 0;
   width: calc(var(--space-small) + var(--space-tight));
@@ -824,7 +820,7 @@
   display: none;
 }
 
-.review-page[data-night-report][data-mode] {
+.review-page[data-night-report] {
   --night-paper: color-mix(in srgb, var(--color-background), var(--report-background));
   --night-brown: color-mix(in srgb, var(--color-warning-text), var(--color-text-secondary));
   --night-inset: calc(var(--space-small) + var(--space-tight));
@@ -832,23 +828,15 @@
   --night-card-gap: calc(var(--space-small) + var(--space-micro));
   --night-line-gap: var(--space-tight);
   --line-night-label: calc(22 / 16);
-
-  background: var(--paper-texture)
-    color-mix(in srgb, var(--color-background) 85%, var(--report-background));
-  padding: var(--night-inset) var(--space-medium);
 }
 
-.review-page[data-night-report][data-mode='export'] {
-  background: color-mix(in srgb, var(--color-background) 67%, var(--report-background));
-  padding: var(--space-medium);
+.review-page[data-night-report][data-mode='screen'] .review-masthead {
+  padding-inline: var(--space-small);
 }
 
-.review-page[data-night-report] .review-masthead {
-  padding: 0;
-}
-
-.review-page[data-night-report] .review-body {
-  padding: 0 0 var(--space-large);
+/* The journal export already insets the page. Keep the night roster at full content width. */
+.review-page[data-night-report][data-mode='export'] :is(.review-masthead, .review-body) {
+  padding-inline: 0;
 }
 
 .review-night-masthead {
@@ -859,7 +847,6 @@
   gap: var(--space-small);
   width: 100%;
   font-size: var(--font-reveal-skill);
-  padding-block: var(--space-medium) var(--space-large);
   color: var(--night-brown);
 }
 
@@ -938,19 +925,9 @@
   color: var(--report-text-secondary);
 }
 
-.review-page[data-night-report] .review-stamp-caption,
-.review-page[data-night-report] .review-roster-status[data-tone='out'] {
+.review-page[data-night-report] .review-stamp-caption {
   color: var(--color-seal);
   font-size: var(--font-body);
-}
-
-.review-page[data-night-report] .review-section {
-  min-block-size: calc(var(--size-icon-lg) + var(--space-micro));
-  margin-block: var(--night-inset);
-}
-
-.review-page[data-night-report] .review-section-title {
-  line-height: var(--line-caption);
 }
 
 .review-ordinal {
@@ -1111,28 +1088,14 @@
 
 .review-page[data-night-report] .review-timeline-content .room-tally-bar {
   margin-block: var(--night-row-gap) var(--night-inset);
-  height: var(--space-small);
 }
 
-.review-page[data-night-report] .review-medal[data-size='roster'],
 .review-page[data-night-report] .review-medal[data-size='inline'][data-tone='neutral'] {
   border-radius: 0;
   background: var(--color-surface);
   border-color: color-mix(in srgb, var(--report-card-border) 80%, var(--night-brown));
   color: var(--color-text);
   rotate: -3deg;
-}
-
-.review-page[data-night-report] .review-medal[data-size='roster'][data-tone='out'] {
-  background: var(--color-seal);
-  border-color: var(--color-seal);
-  color: var(--color-text-inverse);
-}
-
-.review-page[data-night-report] .review-roster-art {
-  flex: none;
-  width: var(--size-avatar-lg);
-  height: var(--size-avatar-lg);
 }
 
 .review-page[data-night-report] .review-roster-status {
