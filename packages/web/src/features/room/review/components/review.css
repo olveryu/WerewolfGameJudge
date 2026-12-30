@@ -90,6 +90,7 @@
   margin: 0;
 }
 
+.review-print-sheet,
 .review-print-page {
   width: var(--review-print-width);
 }

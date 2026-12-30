@@ -408,11 +408,11 @@ test('four humans write four turns without restoring unsubmitted input and revea
       expect(galleryButtonNames.filter((name) => name.includes('复制'))).toEqual([]);
       await expectStoryImageExport(hostPage, code, 0);
       await expectStoryImageExport(fixture.pages[1]!, code, 1);
-      await test.step('upload every story PNG for WeChat despite an unrelated pending image', async () => {
+      await test.step('upload all four stories in one WeChat PNG despite an unrelated pending image', async () => {
         await expectWeChatImageShare(
           hostPage,
           { testId: TESTIDS.storyRelayGalleryShareButton, label: '分享本篇故事' },
-          4,
+          1,
         );
       });
       // `storyrelay.game.restart` (storyRelayRoomAdapter.ts).

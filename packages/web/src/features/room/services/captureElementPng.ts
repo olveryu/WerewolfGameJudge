@@ -58,9 +58,11 @@ export function planCaptureBands(totalHeightPx: number, bandHeightPx: number): C
   return bands;
 }
 
-/** Captures the whole element at the device pixel ratio. */
+/** Bound full-image captures by the same canvas budget as segmented captures. */
 export async function captureElementPngBase64(element: HTMLElement): Promise<string> {
-  return canvasToPngBase64(await snapdom.toCanvas(element, { dpr: devicePixelRatio }));
+  const { width, height } = element.getBoundingClientRect();
+  const { scale } = stitchedCanvasScale(Math.ceil(width), Math.ceil(height), devicePixelRatio);
+  return canvasToPngBase64(await snapdom.toCanvas(element, { dpr: scale }));
 }
 
 /**
@@ -70,12 +72,13 @@ export async function captureElementPngBase64(element: HTMLElement): Promise<str
 export async function captureElementSegmentedPngBase64(
   element: HTMLElement,
   onProgress: (done: number, total: number) => void,
+  requestedScale = devicePixelRatio,
 ): Promise<string> {
   const capture = await snapdom(element);
   const { contentX, contentY, w0, h0 } = capture.meta;
   if (w0 <= 0) throw new Error('[FAIL-FAST] Segmented capture needs a positive element width');
   const bands = planCaptureBands(h0, SEGMENTED_CAPTURE_BAND_HEIGHT_PX);
-  const { scale, size } = stitchedCanvasScale(w0, h0, devicePixelRatio);
+  const { scale, size } = stitchedCanvasScale(w0, h0, requestedScale);
   const stitched = document.createElement('canvas');
   stitched.width = size.width;
   stitched.height = size.height;

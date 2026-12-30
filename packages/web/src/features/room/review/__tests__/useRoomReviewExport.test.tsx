@@ -97,6 +97,20 @@ async function layOut(heights: Readonly<Record<string, number>>) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
+    if (this.classList.contains('gallery-relay-entry')) {
+      if (!this.parentElement) throw new Error('Detached relay entry');
+      const index = Array.from(this.parentElement.querySelectorAll('.gallery-relay-entry')).indexOf(
+        this,
+      );
+      return new DOMRect(0, index * 2600, 440, 2588);
+    }
+    if (this.classList.contains('review-print-sheet')) {
+      const height = Array.from(this.children).reduce(
+        (sum, child) => sum + child.getBoundingClientRect().height,
+        0,
+      );
+      return new DOMRect(0, 0, 440, height);
+    }
     const pageKey = Object.keys(heights).find(
       (key) => this.dataset.testid === TESTIDS.roomReviewStagePage(key),
     );
@@ -195,7 +209,7 @@ describe('useRoomReviewExport share runs', () => {
     },
   );
 
-  it('captures each page once on the stage, hands them off in order and confirms a download', async () => {
+  it('keeps whole pages in order when they exceed the cap by one pixel', async () => {
     mockCapture.mockResolvedValueOnce('png-1').mockResolvedValueOnce('png-2');
     mockShare.mockResolvedValue('downloaded');
     render(<Harness document={twoPageDocument()} />);
@@ -203,7 +217,7 @@ describe('useRoomReviewExport share runs', () => {
     const run = startShare([0, 1]);
     expect(current().run).toEqual({ phase: 'preparing' });
     expect(current().isSharing).toBe(true);
-    await layOut({ 'album-1': 600, 'album-2': 700 });
+    await layOut({ 'album-1': 4096, 'album-2': 4097 });
     await act(async () => {
       await run;
     });
@@ -223,19 +237,26 @@ describe('useRoomReviewExport share runs', () => {
   });
 
   it('reuses captured pages: sharing one page again captures nothing', async () => {
-    mockCapture.mockResolvedValueOnce('png-1').mockResolvedValueOnce('png-2');
+    mockCapture
+      .mockResolvedValueOnce('whole')
+      .mockResolvedValueOnce('png-1')
+      .mockResolvedValueOnce('png-2');
     mockShare.mockResolvedValue('handedOff');
     render(<Harness document={twoPageDocument()} />);
     const first = startShare([0, 1]);
-    await layOut({ 'album-1': 600, 'album-2': 700 });
+    await layOut({ 'album-1': 4096, 'album-2': 4096 });
     await act(async () => {
       await first;
     });
 
+    expect(mockShare).toHaveBeenCalledWith(
+      [{ base64: 'whole', filename: 'room-1234-1.png' }],
+      '房间 1234 战报',
+    );
     await act(async () => {
       await current().share([1]);
     });
-    expect(mockCapture).toHaveBeenCalledTimes(2);
+    expect(mockCapture).toHaveBeenCalledTimes(3);
     expect(mockShare).toHaveBeenLastCalledWith(
       [{ base64: 'png-2', filename: 'room-1234-1-p2.png' }],
       '房间 1234 战报',
@@ -285,6 +306,26 @@ describe('useRoomReviewExport share runs', () => {
 });
 
 describe('useRoomReviewExport mini program', () => {
+  it('uploads complete works instead of an oversized combined PNG', async () => {
+    mockIsMiniProgram.mockReturnValue(true);
+    mockSegmentedCapture
+      .mockResolvedValueOnce('A'.repeat(4 * 1024 * 1024 + 4))
+      .mockResolvedValueOnce('one')
+      .mockResolvedValueOnce('two');
+    mockUpload.mockResolvedValue(['first', 'second']);
+    mockPreview.mockResolvedValue('previewed');
+    render(<Harness document={twoPageDocument()} />);
+    const run = startShare([0, 1]);
+    await layOut({ 'album-1': 500, 'album-2': 600 });
+    await act(async () => {
+      await run;
+    });
+    expect(mockUpload).toHaveBeenCalledWith([
+      { base64: 'one', filename: 'room-1234-1-p1.png' },
+      { base64: 'two', filename: 'room-1234-1-p2.png' },
+    ]);
+  });
+
   it('captures band by band, uploads, then opens the preview album', async () => {
     mockIsMiniProgram.mockReturnValue(true);
     const capture = deferred<string>();
@@ -342,7 +383,7 @@ describe('useRoomReviewExport mini program', () => {
 
 describe('useRoomReviewExport background capture', () => {
   it('prepares pages without handing them off and reports readiness', async () => {
-    mockCapture.mockResolvedValueOnce('png-1').mockResolvedValueOnce('png-2');
+    mockCapture.mockResolvedValue('png');
     render(<Harness document={twoPageDocument()} />);
     expect(current().readiness([0, 1])).toEqual({ kind: 'idle' });
 
@@ -388,8 +429,91 @@ describe('useRoomReviewExport failures', () => {
     expect(current().run).toBeNull();
   });
 
+  it('reflows a long story across reading boundaries without losing or repeating a leg', async () => {
+    const relay = {
+      key: 'book',
+      unit: '篇',
+      gameType: 'storyrelay',
+      title: '故事',
+      eyebrow: '第一篇',
+    } as const;
+    const blocks = [1, 2, 3, 4].map((step) => ({
+      kind: 'paragraph' as const,
+      caption: null,
+      isMissing: false,
+      text: `段落${step}`,
+      relay: {
+        step,
+        stepTotal: 4,
+        author: '小明',
+        avatarSeed: 'player',
+        form: 'passage' as const,
+        label: '续写',
+      },
+    }));
+    const document = reviewDocument({
+      pages: [
+        { ...page('book', '上篇', blocks.slice(0, 2)), relay },
+        { ...page('part', '下篇', blocks.slice(2)), relay },
+      ],
+    });
+    mockCapture.mockResolvedValueOnce('front').mockResolvedValueOnce('back');
+    mockShare.mockResolvedValue('downloaded');
+    render(<Harness document={document} />);
+    const run = startShare([0, 1]);
+    await layOut({ book: 10600, 'book:sheet-1': 8000, 'book:sheet-2': 2800 });
+    await screen.findByTestId(TESTIDS.roomReviewStagePage('book:sheet-2'));
+    await act(async () => {
+      await run;
+    });
+    expect(mockCapture.mock.calls.map(([node]) => node.textContent?.match(/段落\d/g))).toEqual([
+      ['段落1', '段落2', '段落3'],
+      ['段落4'],
+    ]);
+    expect(mockShare).toHaveBeenCalledWith(
+      [
+        { base64: 'front', filename: 'room-1234-1-p1.png' },
+        { base64: 'back', filename: 'room-1234-1-p2.png' },
+      ],
+      '房间 1234 战报',
+    );
+  });
+
+  it('keeps complete records in order when a history alone exceeds one sheet', async () => {
+    mockCapture.mockResolvedValueOnce('first').mockResolvedValueOnce('second');
+    mockShare.mockResolvedValue('downloaded');
+    const steps = ['第一轮', '第二轮', '第三轮'].map((title) => ({
+      title,
+      tone: 'neutral' as const,
+      lines: [],
+    }));
+    render(
+      <Harness
+        document={reviewDocument({ pages: [page('only', null, [{ kind: 'timeline', steps }])] })}
+      />,
+    );
+    const run = startShare([0]);
+    await layOut({ only: 9000, 'only:sheet-1': 6000, 'only:sheet-2': 3000 });
+    await screen.findByTestId(TESTIDS.roomReviewStagePage('only:sheet-2'));
+    await act(async () => {
+      await run;
+    });
+    expect(mockCapture.mock.calls.map(([element]) => element.textContent?.match(/第.轮/g))).toEqual(
+      [['第一轮', '第二轮'], ['第三轮']],
+    );
+    expect(mockShare).toHaveBeenCalledWith(
+      [
+        { base64: 'first', filename: 'room-1234-1-p1.png' },
+        { base64: 'second', filename: 'room-1234-1-p2.png' },
+      ],
+      '房间 1234 战报',
+    );
+  });
+
   it('refuses a page taller than the cap instead of slicing it', async () => {
-    render(<Harness document={reviewDocument()} />);
+    render(
+      <Harness document={reviewDocument({ pages: [page('only', null, [{ kind: 'divider' }])] })} />,
+    );
     const run = startShare([0]);
     await layOut({ only: 9000 });
     await act(async () => {

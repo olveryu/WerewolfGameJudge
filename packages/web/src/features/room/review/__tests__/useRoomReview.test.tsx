@@ -258,13 +258,14 @@ describe('useRoomReview share controls', () => {
   });
 
   it('offers every page or only the current one on a multi-page document', async () => {
-    mockCapture.mockResolvedValueOnce('png-1').mockResolvedValueOnce('png-2');
+    mockCapture
+      .mockResolvedValueOnce('whole')
+      .mockResolvedValueOnce('png-1')
+      .mockResolvedValueOnce('png-2');
     mockShare.mockResolvedValue('handedOff');
     render(<Harness state={available(twoPageDocument())} />);
     act(() => current().open('album-2'));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: '保存／分享全部 2 页' })).toBeEnabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: '分享整局' })).toBeEnabled());
 
     fireEvent.click(screen.getByRole('button', { name: '仅分享本页' }));
     await waitFor(() =>
@@ -299,10 +300,7 @@ describe('useRoomReview share controls', () => {
     fireEvent.click(button);
     await waitFor(() =>
       expect(mockShare).toHaveBeenCalledWith(
-        [
-          { base64: 'png', filename: 'room-1234-1-p1.png' },
-          { base64: 'png', filename: 'room-1234-1-p2.png' },
-        ],
+        [{ base64: 'png', filename: 'room-1234-1-p1.png' }],
         '房间 1234 战报',
       ),
     );

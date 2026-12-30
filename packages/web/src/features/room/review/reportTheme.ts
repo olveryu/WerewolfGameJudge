@@ -6,8 +6,9 @@
 import { SEGMENTED_CAPTURE_BAND_HEIGHT_PX } from '@/features/room/services/captureElementPng';
 
 /**
- * Tallest page the export accepts, in CSS pixels. A game splits long
- * content into pages by meaning (one album per page); a page beyond this
- * is a document construction error, not something the export slices.
+ * Tallest output sheet in CSS pixels, independent of the reading pager.
  */
 export const REVIEW_PAGE_MAX_HEIGHT = SEGMENTED_CAPTURE_BAND_HEIGHT_PX * 8;
+
+/** POST /share/image limits the encoded string, not the decoded PNG bytes. */
+export const REVIEW_UPLOAD_MAX_BASE64 = 4 * 1024 * 1024;

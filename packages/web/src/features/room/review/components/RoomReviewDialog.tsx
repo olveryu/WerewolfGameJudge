@@ -44,7 +44,7 @@ export type RoomReviewShareControls =
 const REVIEW_SHARE_LABEL = '保存／分享图片';
 
 function shareAllLabel(pageCount: number): string {
-  return pageCount === 1 ? REVIEW_SHARE_LABEL : `保存／分享全部 ${pageCount} 页`;
+  return pageCount === 1 ? REVIEW_SHARE_LABEL : '分享整局';
 }
 
 function ShareControls({

@@ -376,11 +376,11 @@ test.describe('Pictionary', () => {
           await closeReviewDialog(page);
         }
       });
-      await test.step('upload every album PNG for WeChat despite an unrelated pending image', async () => {
+      await test.step('upload all four albums in one WeChat PNG despite an unrelated pending image', async () => {
         await expectWeChatImageShare(
           hostPage,
           { testId: TESTIDS.pictionaryGalleryShareButton, label: '分享本篇画册' },
-          PLAYER_COUNT,
+          1,
         );
       });
     } finally {

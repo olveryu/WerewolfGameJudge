@@ -24,7 +24,7 @@ export interface ReviewStageRequest {
   readonly id: number;
   readonly document: RoomReviewDocument;
   readonly shareTitle: string;
-  readonly pageIndexes: readonly number[];
+  readonly groups: readonly (readonly number[])[];
   readonly resolve: (handles: ReadonlyMap<string, ReviewStagePageHandle>) => void;
   readonly reject: (error: Error) => void;
 }
@@ -77,17 +77,17 @@ export function RoomReviewExportStage({
   readonly request: ReviewStageRequest;
   readonly width: number;
 }) {
-  const { document, shareTitle, pageIndexes } = request;
+  const { document, shareTitle, groups } = request;
   const nodesRef = useRef(new Map<string, HTMLElement>());
   const settledRef = useRef(false);
   const [imageStates, setImageStates] = useState<ReadonlyMap<string, 'ready' | 'failed'>>(
     new Map(),
   );
   const stagedPages = useMemo(
-    () => resolveStagedPages(document, pageIndexes),
-    [document, pageIndexes],
+    () => groups.map((indexes) => resolveStagedPages(document, indexes)),
+    [document, groups],
   );
-  const expectedImages = useMemo(() => imageBlockIds(stagedPages), [stagedPages]);
+  const expectedImages = useMemo(() => stagedPages.flatMap(imageBlockIds), [stagedPages]);
   const gate = useMemo<ReviewExportGate>(
     () => ({
       report: (blockId, status) =>
@@ -124,7 +124,7 @@ export function RoomReviewExportStage({
       if (settledRef.current) return;
       settledRef.current = true;
       const handles = new Map<string, ReviewStagePageHandle>();
-      for (const { page } of stagedPages) {
+      for (const { page } of stagedPages.flat()) {
         const element = nodesRef.current.get(page.key);
         if (element === undefined) {
           request.reject(new Error(`[FAIL-FAST] Review stage page ${page.key} is not mounted`));
@@ -161,27 +161,31 @@ export function RoomReviewExportStage({
       }}
     >
       <ReviewExportGateContext value={gate}>
-        {stagedPages.map(({ page, pageIndex }) => {
-          const { key } = page;
-          return (
-            <div
-              key={key}
-              ref={(node) => {
-                if (node === null) nodesRef.current.delete(key);
-                else nodesRef.current.set(key, node);
-              }}
-              className="review-print-page"
-              data-testid={TESTIDS.roomReviewStagePage(key)}
-            >
-              <ReviewDocumentView
-                document={document}
-                pageIndex={pageIndex}
-                mode="export"
-                shareTitle={shareTitle}
-              />
-            </div>
-          );
-        })}
+        {stagedPages.map((sheet) => (
+          <div key={sheet[0]?.page.key} className="review-print-sheet">
+            {sheet.map(({ page, pageIndex }) => {
+              const { key } = page;
+              return (
+                <div
+                  key={key}
+                  ref={(node) => {
+                    if (node === null) nodesRef.current.delete(key);
+                    else nodesRef.current.set(key, node);
+                  }}
+                  className="review-print-page"
+                  data-testid={TESTIDS.roomReviewStagePage(key)}
+                >
+                  <ReviewDocumentView
+                    document={document}
+                    pageIndex={pageIndex}
+                    mode="export"
+                    shareTitle={shareTitle}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </ReviewExportGateContext>
     </div>
   );

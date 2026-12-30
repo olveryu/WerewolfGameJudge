@@ -68,7 +68,7 @@
 1. **游戏拥有事实与文案，平台拥有版式与流程。** 文档里的事实文案由游戏给出，复盘名、分享标题与通用页脚归平台（`reviewCopy.ts`）；文档的每个像素由平台画出。
 2. **数据，不是组件。** `RoomReviewDocument` 可 `canonicalJson` 序列化（图片块的加载函数除外）。这让缓存键、单测、快照都变成纯数据比较。
 3. **块词汇有限且封闭。** 渲染器只认 §4.2 列出的块类型；游戏需要新表达时先扩词汇再用，不允许「自定义 JSX 块」逃生口。
-4. **导出的是完整文档。** 分页单元由游戏按语义声明（一篇画册、一篇故事、一轮）；超长单元由平台按估高切成编号续页，不按像素硬切；运行期仍校验单页高度上限。
+4. **导出的是完整文档。** 阅读分页与分享分图独立。先合并同一作品的阅读续页，待原画、字体就绪后实测。整局在 8192 CSS 像素内只出一张；超限按完整轮次、画册、故事顺序装图。单件作品过长才按完整棒次续图，超长历史按章节和完整记录拆分，不按像素硬切。
 5. **结果诚实。** 区分「交给系统分享面板」「下载」「微信预览」「取消」「失败」。
 6. **Fail fast。** 终局缺少应有事实（`winner` 为空、座位无角色）是构造错误，抛错而非占位。
 
@@ -175,30 +175,30 @@ export type ReviewInline =
 
 `useRoomReviewExport({ roomId, userId, shareTitle, document })`（`document` 为 null 表示此观看者不可导出）返回 `{ stageRequest, pageWidth, run, isSharing, readiness(pages), prepare(pages), share(pages), cancel }`：
 
-| 能力     | 规则                                                                                                                                                                                   |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 缓存     | 每页一张 PNG；作用域键 `canonicalJson({ roomId, userId, pageWidth, shareTitle, document: serializeReviewDocument(document) })`，`image.load` 以 `assetId` 代入；任一变化即新的空作用域 |
-| 页宽     | 屏幕面板由 CSS 填满可用空间。仅导出用 `resolvePanelDialogWidth(windowWidth)` 取像素宽度：600px 以下与底部抽屉同宽，否则与居中卡共用 `PANEL_CARD_MAX_WIDTH` 上限。                      |
-| 并发     | 每个作用域同时只有一个截图任务；后来者加入，任务结束后补截仍缺的页                                                                                                                     |
-| 就绪闸门 | 导出舞台挂载请求的页面：全部量到高度、全部图片就绪（或 `unavailable`）后再等两帧才截图；任一图片失败 → 拒绝本次请求，等读者在复盘里重试                                                |
-| 截图选择 | 小程序：每页 `captureElementSegmentedPngBase64` 分带；其余：每页 `captureElementPngBase64` 整图。这是唯一的平台分支                                                                    |
-| 单页上限 | 高度 > `REVIEW_PAGE_MAX_HEIGHT` → fail fast；长内容由游戏经 `paginateReviewUnit` 预先拆页                                                                                              |
-| 预截图   | 对话框打开且允许分享时后台预截全部页（不提示）：iOS Safari 的 Web Share 需要点按的瞬时激活，点按时图片必须已在手里                                                                     |
-| 运行阶段 | `null \| preparing \| capturing(done, total) \| uploading`；`total` = 各页带数之和；只有小程序有 `uploading`。对话框里显示在分享区，无对话框的运行（主持台直接分享）显示进度弹窗       |
-| 取消     | 只断开 UI：截图继续并入缓存；已发出的上传照常完成，但不再打开预览                                                                                                                      |
-| 分发     | 非小程序 `shareImagesBase64(images, shareTitle)`；小程序 `uploadShareImages` → `previewUploadedImages`                                                                                 |
-| 结果     | `ShareImageOutcome = 'handedOff' \| 'downloaded' \| 'previewed' \| 'cancelled'`；失败抛错（§7）                                                                                        |
-| 文件名   | 单页 `${fileStem}.png`；多页 `${fileStem}-p<n>.png`                                                                                                                                    |
+| 能力     | 规则                                                                                                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 缓存     | 整局和单页或单件作品分别缓存有序 PNG 列表；作用域键 `canonicalJson({ roomId, userId, pageWidth, shareTitle, document: serializeReviewDocument(document) })`，`image.load` 以 `assetId` 代入；任一变化即新的空作用域 |
+| 页宽     | 屏幕面板由 CSS 填满可用空间。仅导出用 `resolvePanelDialogWidth(windowWidth)` 取像素宽度：600px 以下与底部抽屉同宽，否则与居中卡共用 `PANEL_CARD_MAX_WIDTH` 上限。                                                   |
+| 并发     | 每个作用域同时只有一个截图任务；后来者加入，任务结束后补截仍缺的页                                                                                                                                                  |
+| 就绪闸门 | 导出舞台挂载请求的页面：全部量到高度、全部图片就绪（或 `unavailable`）后再等两帧才截图；任一图片失败 → 拒绝本次请求，等读者在复盘里重试                                                                             |
+| 截图选择 | 小程序：每页 `captureElementSegmentedPngBase64` 分带；其余：每页 `captureElementPngBase64` 整图。这是唯一的平台分支                                                                                                 |
+| 单图上限 | `reviewSheets` 按实测高度分图并复测，无法容纳一个不可分单元时报错。两条截图路径均按 4096² 设备像素预算限制 DPR。                                                                                                    |
+| 预截图   | 对话框打开且允许分享时后台预截全部页（不提示）：iOS Safari 的 Web Share 需要点按的瞬时激活，点按时图片必须已在手里                                                                                                  |
+| 运行阶段 | `null \| preparing \| capturing(done, total) \| uploading`；`total` = 各页带数之和；只有小程序有 `uploading`。对话框里显示在分享区，无对话框的运行（主持台直接分享）显示进度弹窗                                    |
+| 取消     | 只断开 UI：截图继续并入缓存；已发出的上传照常完成，但不再打开预览                                                                                                                                                   |
+| 分发     | 非小程序 `shareImagesBase64(images, shareTitle)`；小程序 `uploadShareImages` → `previewUploadedImages`                                                                                                              |
+| 结果     | `ShareImageOutcome = 'handedOff' \| 'downloaded' \| 'previewed' \| 'cancelled'`；失败抛错（§7）                                                                                                                     |
+| 文件名   | 整局单图 `${fileStem}.png`；多图 `${fileStem}-p<n>.png`；单件沿用起始阅读页号，超长单件追加 `-part<n>`。                                                                                                            |
 
-`shareImagesBase64` 返回 `ShareImageOutcome`；取消只认 Web Share 的 `AbortError`（`isShareCancelled`），不再按错误消息字符串判断。
+`shareImagesBase64` 返回 `ShareImageOutcome`；取消只认 Web Share 的 `AbortError`（`isShareCancelled`），不再按错误消息字符串判断。浏览器回退下载分批发起，避免 Chromium 丢弃同秒内超过 10 个的下载。小程序在上传前检查 Base64 长度（最多 4 MiB）；高倍率图超限先按 CSS 原尺寸重绘，仍超限按完整作品、棒次或历史记录拆分，不上传超限数据。
 
 ### 4.5 容器与入口
 
-| 组件                      | 职责                                                                                                                                                                                                                                                                       |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RoomReviewDialog`        | `PanelDialog`（`isContentFlush`，页面贴边）+ 标题 `REVIEW_TITLE` + 多页时副标题页签与「上一页 / 下一页」+ `ReviewDocumentView(mode='screen')` + 底部分享区：单页「保存／分享图片」；多页「保存／分享全部 N 页」+「仅分享本页」；不可分享时显示原因；截图中显示进度、可取消 |
-| `RoomReviewExportStage`   | 截图期间在屏外挂载请求的页面（`mode='export'`），每页一个带 ref 的容器；量高、等图、两帧后一次交回句柄                                                                                                                                                                     |
-| `RoomReviewProgressModal` | 对话框关闭后仍在进行的分享：「正在准备 / 正在生成 n/N / 正在上传」+ 取消                                                                                                                                                                                                   |
+| 组件                      | 职责                                                                                                                                                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RoomReviewDialog`        | `PanelDialog`（`isContentFlush`，页面贴边）+ 标题 `REVIEW_TITLE` + 多页时副标题页签与「上一页 / 下一页」+ `ReviewDocumentView(mode='screen')` + 底部分享区：单页「保存／分享图片」；多页「分享整局」+「仅分享本页」（接力为「分享本册／本篇」）；不可分享时显示原因；截图中显示进度、可取消 |
+| `RoomReviewExportStage`   | 截图期间在屏外挂载请求的页面（`mode='export'`），每页一个带 ref 的容器；量高、等图、两帧后一次交回句柄                                                                                                                                                                                      |
+| `RoomReviewProgressModal` | 对话框关闭后仍在进行的分享：「正在准备 / 正在生成 n/N / 正在上传」+ 取消                                                                                                                                                                                                                    |
 
 入口沿用现有动作框架，`RoomShellModel` 不加字段：
 
@@ -370,7 +370,7 @@ readonly guessedSeats: readonly number[];
 | 画作已过期（410）/ 观战者无权看画（经典画猜 403） | `unavailable`，属预期结果   | 图片块印游戏的说明（「画作已过期」/「入座的玩家才能查看画作」），不阻塞导出              |
 | 截图抛错                                          | `handleError`               | toast「无法生成战报截图，请重试」                                                        |
 | 后台预截图失败（非图片原因）                      | 记日志，不打扰读者          | 下次点按「保存／分享」重试并给出反馈                                                     |
-| 单页高度超上限                                    | 运行期 fail fast            | 由 `paginateReviewUnit` 预先拆页避免；越界即构造错误                                     |
+| 不可分单元超上限                                  | 运行期 fail fast            | 不截断单棒或单条记录，整组生成成功后才交付                                               |
 | `/share/image` 上传失败（小程序）                 | `handleError`，401 属预期   | alert「无法上传图片，请稍后重试」                                                        |
 | 系统分享失败（非取消）                            | `handleError`               | alert「无法分享图片，请稍后重试」                                                        |
 | Web Share `AbortError`                            | `cancelled`                 | 无                                                                                       |
@@ -433,7 +433,7 @@ readonly guessedSeats: readonly number[];
 - 大厅 → `notEnded`；终局 → 房主 `available` 且可分享、`assertReviewDocument` 通过、`fileStem` 以 `${gameType}-${roomCode}` 开头。
 - 同一终局状态两次 `resolve`，`canonicalJson(serializeReviewDocument(…))` 相同；`nextRound`（只推进局标识）后 `roundKey` 不同。
 - 源码规则：复盘组件与导出控制器只在 `src/features/room/review/` 内使用；游戏不直接用截图与分享服务；入口只经两个构建函数（不手写 `review` key、不直接用 `TESTIDS.roomReview*`）。
-- 单页高度：jsdom 没有布局，改由 `paginateReviewFlow` 的估高测试（最长接龙每页都在预算内）与运行期上限 fail fast 共同保证。
+- 分图边界：jsdom 对阅读估高和模拟实测尺寸分别测试；真实导出按最终布局核对图尾、顺序与完整棒次。
 
 ### 9.2 游戏级（纯数据断言，不渲染组件）
 
@@ -469,7 +469,7 @@ readonly guessedSeats: readonly number[];
 | 块词汇是否允许逃生口              | 不允许。`custom` 块会在一年内让每个游戏重新长出自己的 JSX                                                                                                                                                                                                          |
 | 色调用游戏词还是语义词            | 语义词（`good / evil / special / out / highlight`）。`wolf / god` 是狼人杀词汇，不能进平台                                                                                                                                                                         |
 | 是否做只读战报链接 / 存档         | 否。需要时另起设计。声明式文档是可序列化的，届时服务端存档可直接存文档 JSON                                                                                                                                                                                        |
-| 分页由谁决定                      | 游戏按语义声明单元（一篇画册 / 一篇故事 / 一轮），平台 `paginateReviewUnit` 按估高把超长单元切成编号续页；运行期仍校验单页上限                                                                                                                                     |
+| 分页由谁决定                      | 游戏按语义声明单元，`paginateReviewUnit` 按估高生成阅读续页，`reviewSheets` 根据实际排版独立决定导出分图。                                                                                                                                                         |
 | 狼人杀逐座位授权是否上提          | 否。映射为 `notPermitted`；其他游戏终局身份全公开                                                                                                                                                                                                                  |
 | `shareImagesBase64` 返回值        | `ShareImageOutcome`（`handedOff / downloaded / previewed / cancelled`）；失败抛错                                                                                                                                                                                  |
 | 标题、分享标题、通用页脚归谁      | 平台（`reviewCopy.ts`）。八个游戏写的值完全相同，类型里就不该有这两个字段（§11）                                                                                                                                                                                   |
