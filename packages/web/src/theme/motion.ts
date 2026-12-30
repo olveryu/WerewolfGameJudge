@@ -8,6 +8,9 @@
 /** The dice cup's shake; the cup settles when this timer ends. */
 export const DICE_CUP_SHAKE_MS = 1400;
 
+/** Flight and the following impact on the transient drawing overlay. */
+export const DRAWING_REACTION_TIMING = { flight: 460, impact: 980 } as const;
+
 /**
  * The identity reveal's one timeline (milliseconds from the dialog opening), the same for every
  * role and every game so the rhythm gives nothing away. Published as `--identity-reveal-<name>`

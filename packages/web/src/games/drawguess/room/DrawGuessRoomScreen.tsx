@@ -10,8 +10,10 @@ import {
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import guessArt from '@/assets/journal/guess-question.webp';
 import { ActionArt } from '@/components/ActionArt';
 import { GameRules } from '@/components/GameRules';
+import { InkWash } from '@/components/InkWash';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
@@ -38,6 +40,7 @@ import {
 import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
@@ -463,7 +466,14 @@ function DrawGuessDrawingView({
       gameType="drawguess"
       body="canvas"
       testId={TESTIDS.drawGuessTaskFrame}
-      header={<DrawGuessSettleRescue screen={screen} />}
+      header={
+        <>
+          <DrawGuessSettleRescue screen={screen} />
+          {!isDrawer && (
+            <RoomTaskHeading artwork icon={<InkWash src={guessArt} />} title="猜猜画的是什么" />
+          )}
+        </>
+      }
       aside={
         <DrawGuessGuessAside
           titleId={asideTitleId}
@@ -767,6 +777,17 @@ function DrawGuessRoundEndView({
           seats: viewModel.seats,
         }}
       />
+      <DrawGuessReactionPicker
+        drawerSeat={phase.drawerSeat}
+        reactionsBySeat={viewModel.reactionsBySeat}
+        effectiveSeat={effectiveSeat}
+        controlledSeat={controlledSeat}
+        phaseRevision={state.phaseRevision}
+        turnIndex={state.turnIndex}
+        submit={screen.submit}
+        entry={null}
+        reveal
+      />
       <DrawGuessDrawerZeroedNote visible={viewModel.drawerZeroed} />
       <RoomRanking
         kind="round"
@@ -778,16 +799,6 @@ function DrawGuessRoundEndView({
           seats: screen.shellModel.seats.source,
         })}
       />
-      <DrawGuessReactionPicker
-        drawerSeat={phase.drawerSeat}
-        reactionsBySeat={viewModel.reactionsBySeat}
-        effectiveSeat={effectiveSeat}
-        controlledSeat={controlledSeat}
-        phaseRevision={state.phaseRevision}
-        turnIndex={state.turnIndex}
-        submit={screen.submit}
-        entry={null}
-      />
     </DrawGuessStageColumn>
   );
 }
@@ -796,7 +807,7 @@ function DrawGuessRoundEndView({
 
 function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenState }) {
   const { viewModel, userId, isHost, mySeat } = screen;
-  const rows = buildDrawGuessFinalRanking({
+  const { rows, reactionCounts } = buildDrawGuessFinalRanking({
     viewModel,
     seats: screen.shellModel.seats.source,
   });
@@ -818,7 +829,7 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
     >
       <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={rows} />
-        <DrawingReactionSummary kind="drawers" rows={rows} />
+        <DrawingReactionSummary counts={reactionCounts} />
         {waitingMessage !== null && <p className="drawguess-hint">{waitingMessage}</p>}
       </NestedHeadings>
     </DrawGuessStageColumn>

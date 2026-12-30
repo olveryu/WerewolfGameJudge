@@ -31,7 +31,7 @@ export function DrawbluffEnded({
       />
       <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={ranking} />
-        <DrawingReactionSummary kind="pictures" counts={reactionCounts} />
+        <DrawingReactionSummary counts={reactionCounts} />
       </NestedHeadings>
     </section>
   );

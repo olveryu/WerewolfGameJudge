@@ -977,19 +977,18 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   flower/egg/tomato chip group. Every chip shows the gift and is named 「送X」 for assistive
   technology. Use the same watercolor paintings on keys, in flight and beside totals. `compact`
   puts the caption below the painting, `regular` beside it. Neither drops the painting.
-  A chip's text and name stay the same after sending: a sent reaction shows `aria-pressed` and
-  a vermilion circle, and every key is disabled; no rule or feedback sentence goes beside the
+  Only the reveal includes received counts. A sent reaction shows `aria-pressed` and
+  a vermilion check, and every key is disabled; no rule or feedback sentence goes beside the
   chips. Each chip carries its reaction's `Chip` hue (flower success, egg warning,
   tomato error): at rest the chip is neutral; disabled, the sent chip keeps its
   hue at full strength and every other chip lies flat (no fill, edge, shadow or texture, muted),
   which is also how all three look to a viewer who cannot react. The game owns who may react, the command and the
-  recipient. `DrawingReactionPicker` pairs the three paintings with the latest guesses below
-  the canvas, sharing a line only when needed for height and the entry is still readable.
-- **Artist caption.** The row naming who drew the picture on screen (brush, seat dot, name,
-  the game's suffix such as 「的画」, an optional trailing slot for compact reaction chips) is
-  `DrawingArtistCaption` (`features/drawing/components/`). The caption takes its natural height:
-  the name wraps and the trailing slot can move below. It heads a picture card: inset by a small
-  space and ruled off from the picture below. Whether the row shows belongs to the caller.
+  recipient. Gifts share a single strip directly under the picture. The current artist has
+  no sending controls or placeholder, but still receives effects and sees reveal counts.
+  The classic guess log has its own row below the strip, including for the artist.
+- **Picture task.** `RoomTaskHeading` in artwork mode sits against the top of the sheet,
+  12px below the HUD. Its optional source credits the artist at the right. Use
+  `SubmissionControls` with an inline `TextField` for one-line answers and guesses.
 - **Reaction counts.** Read-only reaction totals render through `DrawingReactionCountList`
   (`features/drawing/components/`), in one of two closed looks: `icon` (icon and count, the name
   for assistive technology only) inside a ranking cell, `labeled` (icon, name and count, all

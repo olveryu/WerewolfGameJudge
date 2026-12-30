@@ -782,15 +782,18 @@ const TOAST_VIEWPORTS = [
 ] as const;
 
 /**
- * The tall portrait canvas leaves the guess peek a full row above the reaction chips.
+ * The gifts touch the drawing. The guess peek gets its own row below them.
  */
-async function expectReactionChipsBelowGuessPeek(page: Page): Promise<void> {
+async function expectReactionChipsAboveGuessPeek(page: Page): Promise<void> {
   const peek = await page.getByTestId(TESTIDS.drawGuessGuessPeek).boundingBox();
   const chips = await page.getByTestId(TESTIDS.drawingReactionChips).boundingBox();
   if (peek === null || chips === null) {
     throw new Error('[FAIL-FAST] the guess peek or the reaction chips are not laid out');
   }
-  expect(chips.y).toBeGreaterThanOrEqual(peek.y + peek.height);
+  const canvas = await page.getByTestId(TESTIDS.drawGuessDrawingCanvas).boundingBox();
+  if (!canvas) throw new Error('[FAIL-FAST] missing drawing canvas');
+  expect(Math.abs(chips.y - canvas.y - canvas.height)).toBeLessThanOrEqual(1);
+  expect(peek.y).toBeGreaterThanOrEqual(chips.y + chips.height);
 }
 
 test.describe(
@@ -806,7 +809,7 @@ test.describe(
       test(`drawguess answering, ${state}`, async ({ app }) => {
         const { page } = app;
         await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture({ wrongGuesses }));
-        await expectReactionChipsBelowGuessPeek(page);
+        await expectReactionChipsAboveGuessPeek(page);
         await expect(page.getByTestId(TESTIDS.drawingReactionChips)).toBeInViewport({ ratio: 1 });
         await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
       });

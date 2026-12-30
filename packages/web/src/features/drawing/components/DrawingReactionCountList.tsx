@@ -1,4 +1,5 @@
 import './DrawingReactionCountList.css';
+import './drawingReactionStrip.css';
 
 import paint from '@/assets/journal/paint.webp';
 import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
@@ -17,41 +18,12 @@ import {
  */
 export type DrawingReactionCountLook = 'icon' | 'labeled';
 
-/** Keep whole-game picture counts distinct from receipts attributed to individual drawers. */
-export function DrawingReactionSummary(
-  props:
-    | { readonly kind: 'pictures'; readonly counts: DrawingReactionCounts }
-    | {
-        readonly kind: 'drawers';
-        readonly rows: readonly {
-          readonly seat: number;
-          readonly displayName: string;
-          readonly received: DrawingReactionCounts;
-        }[];
-      },
-) {
+/** Whole-game totals; the individual receipts live next to each artist in the ranking. */
+export function DrawingReactionSummary({ counts }: { readonly counts: DrawingReactionCounts }) {
   return (
     <section className="drawing-reaction-summary">
-      <RankingHeading
-        art={paint}
-        title={props.kind === 'pictures' ? '画作互动' : '画手收到的互动'}
-      />
-      {props.kind === 'pictures' ? (
-        <DrawingReactionCountList counts={props.counts} look="labeled" />
-      ) : (
-        <dl className="drawing-reaction-drawers">
-          {props.rows.map(({ seat, displayName, received }) => (
-            <div key={seat}>
-              <dt>
-                <bdi>{displayName}</bdi>
-              </dt>
-              <dd>
-                <DrawingReactionCountList counts={received} look="icon" />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <RankingHeading art={paint} title="全局互动" />
+      <DrawingReactionCountList counts={counts} look="labeled" />
     </section>
   );
 }
@@ -65,7 +37,11 @@ export function DrawingReactionCountList({
   readonly look: DrawingReactionCountLook;
 }) {
   return (
-    <span className="drawing-reaction-count-list" data-look={look}>
+    <span
+      className="drawing-reaction-count-list drawing-reaction-strip"
+      data-strip={look === 'labeled' || undefined}
+      data-look={look}
+    >
       {DRAWING_REACTION_TYPES.map((type) =>
         look === 'icon' ? (
           <span

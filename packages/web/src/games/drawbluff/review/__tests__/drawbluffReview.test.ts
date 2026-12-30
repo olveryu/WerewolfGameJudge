@@ -30,7 +30,11 @@ describe('Drawbluff review', () => {
         { seat: 3, rank: 1 },
       ],
     });
-    const answers = review.pages[1]?.blocks[1];
+    expect(review.pages[1]?.blocks[1]).toMatchObject({
+      kind: 'facts',
+      items: [{ label: '本幅收到', value: '鲜花 0 · 鸡蛋 0 · 番茄 0' }],
+    });
+    const answers = review.pages[1]?.blocks[2];
     if (answers?.kind !== 'groups') throw new Error('Missing picture answers');
     expect(answers.groups).toHaveLength(4);
     expect(answers.groups[0]).toMatchObject({

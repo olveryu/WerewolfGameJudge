@@ -26,6 +26,8 @@ interface RoomRankingRowBase {
   readonly tag?: string;
   /** One line under the name: counts, reaction icons or what the player did, owned by the game. */
   readonly detail?: ReactNode;
+  /** Per-player receipts cannot be collapsed into a shared winning score. */
+  readonly showDetailOnTie?: boolean;
 }
 
 /** This round's board: the round's points (`delta`) on the running total. */
@@ -201,6 +203,11 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
                 {index > 0 && '、'}
                 <span aria-current={row.isSelf || undefined}>
                   <bdi>{row.displayName}</bdi>
+                  {isTie && row.showDetailOnTie && row.detail !== undefined && (
+                    <span className="room-ranking-champion-detail" data-surface="primary">
+                      {row.detail}
+                    </span>
+                  )}
                 </span>
               </Fragment>
             ))}

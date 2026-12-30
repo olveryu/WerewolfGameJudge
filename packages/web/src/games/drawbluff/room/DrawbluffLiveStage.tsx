@@ -323,13 +323,7 @@ function DrawbluffLiveStage({
   };
   if (match.stage === 'ended') {
     return (
-      <DrawbluffEnded
-        config={screen.state.config}
-        ranking={buildDrawbluffFinalRanking(rankingInput)}
-        reactionCounts={countDrawingReactions(
-          match.history.flatMap((item) => Object.values(item.reactions)),
-        )}
-      />
+      <DrawbluffEnded config={screen.state.config} {...buildDrawbluffFinalRanking(rankingInput)} />
     );
   }
 
@@ -376,13 +370,15 @@ function DrawbluffLiveStage({
     picture: pictureState,
     reactions,
   };
-  // A guesser sends one reaction per picture; afterwards all three chips are disabled. The answer
-  // and vote cards share a row with the chips (compact); the reveal gives them their own row.
-  const reactionChipsFor = (guesser: number, size: 'compact' | 'regular') => {
+  // A guesser sends one reaction per picture, across writing, voting and reveal.
+  const reactionChipsFor = (guesser: number) => {
     const sent = match.reactions[guesser] ?? null;
     return (
       <DrawingReactionChips
-        size={size}
+        size="regular"
+        counts={
+          match.stage === 'reveal' ? countDrawingReactions(Object.values(match.reactions)) : null
+        }
         choices={DRAWING_REACTION_TYPES.map((kind) => ({
           kind,
           selected: sent === kind,
@@ -455,7 +451,7 @@ function DrawbluffLiveStage({
         remainingSeconds={screen.remainingSeconds}
         artwork={artwork}
         viewer="guesser"
-        reactionChips={reactionChipsFor(viewer.seat, 'compact')}
+        reactionChips={reactionChipsFor(viewer.seat)}
         answer={
           match.submittedAnswerSeats.includes(viewer.seat) && !editing
             ? {
@@ -533,7 +529,7 @@ function DrawbluffLiveStage({
         artwork={artwork}
         choices={choices}
         viewer="guesser"
-        reactionChips={reactionChipsFor(viewer.seat, 'compact')}
+        reactionChips={reactionChipsFor(viewer.seat)}
         vote={{
           line: match.submittedVoteSeats.includes(viewer.seat)
             ? submittedLine(requireOwnVote(match, viewer.seat))
@@ -558,7 +554,7 @@ function DrawbluffLiveStage({
       model={revealModel}
       picture={pictureState}
       alt={artwork.alt}
-      reactionChips={viewer.kind === 'guesser' ? reactionChipsFor(viewer.seat, 'regular') : null}
+      reactionChips={viewer.kind === 'guesser' ? reactionChipsFor(viewer.seat) : null}
       reactions={reactions}
       roundRanking={buildDrawbluffRoundRanking({
         ...rankingInput,

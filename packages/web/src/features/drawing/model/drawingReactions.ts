@@ -31,3 +31,30 @@ export function countDrawingReactions(reactions: Iterable<DrawingReaction>): Dra
   for (const reaction of reactions) counts[reaction] += 1;
   return counts;
 }
+
+/** Attribute each accepted gift to the artist of that picture, not the sender. */
+export function drawingReceipts(
+  pictures: readonly {
+    readonly artistSeat: number;
+    readonly reactions: Readonly<Record<number, DrawingReaction>>;
+  }[],
+) {
+  const byArtist = new Map<number, Record<DrawingReaction, number>>();
+  const total = { ...EMPTY_DRAWING_REACTION_COUNTS };
+  for (const { artistSeat, reactions } of pictures) {
+    const received = byArtist.get(artistSeat) ?? { ...EMPTY_DRAWING_REACTION_COUNTS };
+    for (const kind of Object.values(reactions)) {
+      received[kind] += 1;
+      total[kind] += 1;
+    }
+    byArtist.set(artistSeat, received);
+  }
+  return { total, byArtist };
+}
+
+/** Plain-text equivalent of the read-only strip for review facts. */
+export function formatDrawingReactions(counts: DrawingReactionCounts): string {
+  return DRAWING_REACTION_TYPES.map(
+    (type) => `${DRAWING_REACTION_LABELS[type]} ${counts[type]}`,
+  ).join(' · ');
+}

@@ -5,7 +5,10 @@ import {
 import type { ReactNode } from 'react';
 
 import { DrawingReactionPicker } from '@/features/drawing/components/DrawingReactionPicker';
-import { DRAWING_REACTION_LABELS } from '@/features/drawing/model/drawingReactions';
+import {
+  countDrawingReactions,
+  DRAWING_REACTION_LABELS,
+} from '@/features/drawing/model/drawingReactions';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 
 import type { DrawGuessRoomScreenState } from '../hooks/useDrawGuessRoomState';
@@ -19,6 +22,7 @@ export function DrawGuessReactionPicker({
   turnIndex,
   submit,
   entry,
+  reveal = false,
 }: {
   readonly drawerSeat: number;
   readonly reactionsBySeat: Readonly<Record<number, DrawGuessReaction>>;
@@ -27,15 +31,11 @@ export function DrawGuessReactionPicker({
   readonly phaseRevision: number;
   readonly turnIndex: number;
   readonly submit: DrawGuessRoomScreenState['submit'];
-  /**
-   * The guess log entry the chips share their row with (the narrow drawing layout): the chips sit
-   * at its trailing end with captions below the gifts. Null: the chips fill their own row.
-   */
   readonly entry: ReactNode | null;
+  readonly reveal?: boolean;
 }) {
   const myReaction = effectiveSeat === null ? undefined : reactionsBySeat[effectiveSeat];
-  const canSend =
-    effectiveSeat !== null && effectiveSeat !== drawerSeat && myReaction === undefined;
+  const canSend = effectiveSeat !== null && myReaction === undefined;
 
   const reactionKey = (reaction: DrawGuessReaction, label: string) =>
     commandSubmitKey(`drawguess-reaction-${reaction}`, `送出${label}`, (actionKey) =>
@@ -54,11 +54,19 @@ export function DrawGuessReactionPicker({
   return (
     <DrawingReactionPicker
       entry={entry}
-      choices={DRAWGUESS_REACTIONS.map((kind) => ({
-        kind,
-        selected: myReaction === kind,
-        press: { submit: reactionKey(kind, DRAWING_REACTION_LABELS[kind]), disabled: !canSend },
-      }))}
+      counts={reveal ? countDrawingReactions(Object.values(reactionsBySeat)) : null}
+      choices={
+        effectiveSeat === drawerSeat
+          ? null
+          : DRAWGUESS_REACTIONS.map((kind) => ({
+              kind,
+              selected: myReaction === kind,
+              press: {
+                submit: reactionKey(kind, DRAWING_REACTION_LABELS[kind]),
+                disabled: !canSend,
+              },
+            }))
+      }
     />
   );
 }

@@ -7,6 +7,7 @@ import {
   type DrawingReactionAnimation,
   type DrawingReactionMessage,
   paintDrawingReaction,
+  REACTION_DURATION_MS,
 } from './drawingReactionArt';
 
 export interface DrawingReactionPlayer {
@@ -27,12 +28,12 @@ function createAnimation(
     startedAt: now,
     particles: Array.from({ length: 22 }, (_, index) => {
       const angle = (index / 22) * Math.PI * 2 + (index % 3) * 0.06;
-      const speed = 80 + ((index * 37) % 110);
+      const speed = 47 + ((index * 37) % 44);
       return {
         index,
         velocityX: Math.cos(angle) * speed,
-        velocityY: Math.sin(angle) * speed - 70,
-        radius: 3 + ((index * 7) % 5),
+        velocityY: Math.sin(angle) * speed * 0.65,
+        radius: 2 + ((index * 7) % 4),
         spin: 0.5 + ((index * 13) % 8),
       };
     }),
@@ -93,7 +94,7 @@ export function createDrawingReactionPlayer(
     context.clearRect(0, 0, width, height);
     if (active === null) return;
     const elapsed = Math.max(0, now - active.startedAt);
-    const duration = motion.matches ? 3050 : STILL_DURATION_MS;
+    const duration = motion.matches ? REACTION_DURATION_MS : STILL_DURATION_MS;
     if (elapsed >= duration) {
       active = null;
       if (timer !== null) clearTimeout(timer);

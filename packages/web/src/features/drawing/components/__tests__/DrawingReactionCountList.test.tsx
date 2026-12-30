@@ -1,28 +1,22 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
+import { drawingReceipts } from '../../model/drawingReactions';
 import { DrawingReactionCountList, DrawingReactionSummary } from '../DrawingReactionCountList';
 
 describe('DrawingReactionCountList', () => {
-  it('keeps picture totals separate from individual receipts, even for repeated names', () => {
-    const counts = { flower: 3, egg: 0, tomato: 2 };
-    const { rerender } = render(<DrawingReactionSummary kind="pictures" counts={counts} />);
-    expect(screen.getByRole('heading', { name: '画作互动' })).toBeInTheDocument();
+  it('adds every picture once to the global total and only to its artist', () => {
+    const { total, byArtist } = drawingReceipts([
+      { artistSeat: 2, reactions: { 0: 'flower', 1: 'tomato' } },
+      { artistSeat: 0, reactions: { 1: 'flower', 2: 'flower' } },
+      { artistSeat: 2, reactions: { 1: 'tomato' } },
+    ]);
+    expect(byArtist.get(2)).toEqual({ flower: 1, egg: 0, tomato: 2 });
+    expect(byArtist.get(0)).toEqual({ flower: 2, egg: 0, tomato: 0 });
+    expect(total).toEqual({ flower: 3, egg: 0, tomato: 2 });
+    render(<DrawingReactionSummary counts={total} />);
+    expect(screen.getByRole('heading', { name: '全局互动' })).toBeInTheDocument();
     expect(screen.queryByRole('term')).toBeNull();
     expect(screen.getByText('鲜花')).toHaveTextContent('鲜花3');
-    rerender(
-      <DrawingReactionSummary
-        kind="drawers"
-        rows={[
-          { seat: 2, displayName: '小雨', received: { flower: 1, egg: 0, tomato: 2 } },
-          { seat: 0, displayName: '小雨', received: { flower: 2, egg: 0, tomato: 0 } },
-        ]}
-      />,
-    );
-    expect(screen.getByRole('heading', { name: '画手收到的互动' })).toBeInTheDocument();
-    const drawers = screen.getAllByRole('definition');
-    expect(drawers).toHaveLength(2);
-    expect(within(drawers[0]!).getByRole('img', { name: '鲜花 1' })).toBeInTheDocument();
-    expect(within(drawers[1]!).getByRole('img', { name: '番茄 0' })).toBeInTheDocument();
   });
 
   it('names every reaction type with its count, zeros included, in display order', () => {

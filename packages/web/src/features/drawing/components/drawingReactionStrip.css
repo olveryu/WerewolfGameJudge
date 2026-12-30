@@ -1,0 +1,25 @@
+.drawing-reaction-strip[data-strip] {
+  --reaction-gift-size: var(--size-icon-xl);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  align-items: center;
+  flex: none;
+  position: relative;
+  background: var(--note-paper);
+  border-block: var(--border-width) solid var(--color-border);
+  padding-block: var(--space-tight);
+}
+
+.drawing-reaction-strip[data-strip]::before {
+  content: '';
+  position: absolute;
+  inset: 25% 33.33%;
+  border-inline: var(--border-width) solid var(--color-border);
+  pointer-events: none;
+}
+
+.drawing-reaction-strip[data-strip] > * {
+  justify-content: center;
+  flex-wrap: wrap;
+}

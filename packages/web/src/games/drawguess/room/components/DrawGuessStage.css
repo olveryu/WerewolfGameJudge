@@ -246,12 +246,6 @@
   gap: var(--space-tight);
 }
 
-.drawguess-composer-row {
-  display: flex;
-  gap: var(--space-small);
-  align-items: center;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .drawguess-composer-row[data-shaking] {
     animation: drawguess-shake var(--duration-slow) ease-in-out;

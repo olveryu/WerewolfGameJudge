@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { DrawingArtistCaption } from '@/features/drawing/components/DrawingArtistCaption';
+import { DrawingFit } from '@/features/drawing/components/DrawingFit';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import type { DrawingReaction } from '@/features/drawing/model/drawingReactions';
 import { TESTIDS } from '@/testids';
@@ -21,52 +21,29 @@ export interface DrawbluffReactionScene {
   readonly seats: readonly DrawbluffReactionSeat[];
 }
 
-/**
- * The picture being guessed, shared by the answer and vote screens: the artist caption (null for
- * the artist's own view) and the picture filling the room the body leaves, reactions playing
- * over it.
- */
+/** Effects belong to the picture, even when the viewer cannot send gifts. */
 export function DrawbluffArtworkCard({
-  layout = 'vote',
-  caption,
+  gifts,
   picture,
   alt,
   reactions,
 }: {
-  readonly layout?: 'answer' | 'vote';
-  readonly caption: {
-    readonly seat: number;
-    readonly displayName: string;
-    readonly trailing: ReactNode | null;
-  } | null;
+  readonly gifts: ReactNode;
   readonly picture: DrawbluffPictureState;
   readonly alt: string;
   readonly reactions: DrawbluffReactionScene;
 }) {
-  const artist = caption !== null && (
-    <DrawingArtistCaption
-      seat={caption.seat}
-      displayName={caption.displayName}
-      suffix="的画"
-      trailing={caption.trailing}
-    />
-  );
   return (
-    <div
-      className="drawbluff-artwork-card"
-      data-layout={layout}
-      data-testid={TESTIDS.drawbluffArtworkCard}
-    >
-      {layout === 'answer' && artist}
-      <div className="drawbluff-artwork-frame">
+    <div className="drawbluff-artwork-card" data-testid={TESTIDS.drawbluffArtworkCard}>
+      <DrawingFit>
         <DrawbluffPictureFrame picture={picture} alt={alt} size="md" />
         <DrawingReactionEffects
           key={reactions.pictureNumber}
           reactionsBySeat={reactions.reactionsBySeat}
           seats={reactions.seats}
         />
-      </div>
-      {layout === 'vote' && artist}
+      </DrawingFit>
+      {gifts}
     </div>
   );
 }

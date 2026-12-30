@@ -7,6 +7,12 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import landscape from '@/assets/game-art/drawbluff.webp';
+import {
+  countDrawingReactions,
+  drawingReceipts,
+  EMPTY_DRAWING_REACTION_COUNTS,
+  formatDrawingReactions,
+} from '@/features/drawing/model/drawingReactions';
 import { rosterSeatPlayer } from '@/features/room/model/createRoomSeatDataSource';
 import { formatRankingScore } from '@/features/room/model/rankByScore';
 import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
@@ -106,6 +112,7 @@ export function toDrawbluffReviewDocument(input: {
     if (!player) throw new Error(`[FAIL-FAST] Unknown Drawbluff participant ${seat}`);
     return player;
   };
+  const { byArtist, total } = drawingReceipts(match.history);
   const ranking: RoomReviewPage = {
     key: 'standings',
     label: '最终排名',
@@ -126,9 +133,11 @@ export function toDrawbluffReviewDocument(input: {
           name: person(item.seat).displayName,
           avatar: person(item.seat).avatar,
           scoreText: formatRankingScore(item.total),
+          detail: `本局收到：${formatDrawingReactions(byArtist.get(item.seat) ?? EMPTY_DRAWING_REACTION_COUNTS)}`,
           tag: null,
         })),
       },
+      { kind: 'facts', items: [{ label: '全局互动', value: formatDrawingReactions(total) }] },
     ],
   };
   const pages: RoomReviewPage[] = match.history.map((picture, index) => {
@@ -146,6 +155,17 @@ export function toDrawbluffReviewDocument(input: {
           caption: `${artistName}的画`,
           aspectRatio: 4 / 3,
           load: (signal) => loadDrawing(picture.entryId, signal),
+        },
+        {
+          kind: 'facts',
+          items: [
+            {
+              label: '本幅收到',
+              value: formatDrawingReactions(
+                countDrawingReactions(Object.values(picture.reactions)),
+              ),
+            },
+          ],
         },
         {
           kind: 'groups',

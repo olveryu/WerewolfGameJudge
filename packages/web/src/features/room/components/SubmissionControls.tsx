@@ -9,6 +9,7 @@ type SubmissionControlsProps = {
   readonly remainingSeconds: number | null;
   readonly busy: boolean;
   readonly inlineField?: ReactElement | null;
+  readonly formAction?: { readonly label: string; readonly name: string };
   readonly disabled?: boolean;
   readonly submitTestId?: string;
   readonly editTestId?: string;
@@ -17,11 +18,13 @@ type SubmissionControlsProps = {
   | { readonly editing: false; readonly submitKey?: SubmitKey; readonly onEdit: () => void }
 );
 
+/** A pinned action with an optional inline field, or the action to resume editing. */
 export function SubmissionControls({
   remainingSeconds,
   editing,
   busy,
   inlineField,
+  formAction,
   disabled,
   onEdit,
   submitKey,
@@ -36,8 +39,13 @@ export function SubmissionControls({
       )}
       {inlineField}
       {editing ? (
-        <Button disabled={locked || disabled} data-testid={submitTestId} submit={submitKey}>
-          完成编辑
+        <Button
+          {...(formAction && { type: 'submit' as const, 'aria-label': formAction.name })}
+          disabled={locked || disabled}
+          data-testid={submitTestId}
+          submit={submitKey}
+        >
+          {formAction?.label ?? '完成编辑'}
         </Button>
       ) : (
         <Button variant="secondary" disabled={locked} data-testid={editTestId} onClick={onEdit}>

@@ -5,14 +5,9 @@
   --reaction-gift-size: var(--size-avatar-md);
 }
 
-.drawing-reaction-chips[data-size='regular'] {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 .drawing-reaction-chips[data-size='compact'] {
-  flex: var(--reaction-row-grow, 0) 0 auto;
+  flex: none;
   justify-content: space-around;
   gap: var(--space-tight);
-  --reaction-gift-size: var(--reaction-row-art, var(--size-icon-xl));
+  --reaction-gift-size: var(--size-icon-xl);
 }

@@ -99,6 +99,37 @@
   margin-block-end: auto;
 }
 
+.room-task-frame:has(> .room-task-frame-header [data-artwork]) {
+  /* The HUD already contributes its small bottom margin. */
+  padding-block-start: var(--space-tight);
+  gap: 0;
+}
+
+.room-task-frame[data-arrangement='column']:has(> .room-task-frame-header [data-artwork])
+  > .room-task-frame-header {
+  flex: none;
+}
+
+.room-task-frame[data-inset='wide']:has(> .room-task-frame-header [data-artwork])
+  > .room-task-frame-header {
+  display: block;
+  margin-inline: var(--space-small);
+}
+
+.room-task-frame[data-body='content']:has(> .room-task-frame-header [data-artwork]):has(
+    [data-inline]
+  )
+  > .room-task-frame-footer {
+  border: none;
+  padding-block-start: var(--space-small);
+}
+
+.room-task-frame[data-body='content']:has(> .room-task-frame-header [data-artwork]):has(
+    [data-inline]
+  ) {
+  padding-block-end: var(--space-xlarge);
+}
+
 /* A full sheet plus room for the prompt, tools and key at the reader's text size. */
 @container drawing-task (aspect-ratio < 3/4) and (block-size >= 34rem) {
   .room-task-frame[data-arrangement='column'] {

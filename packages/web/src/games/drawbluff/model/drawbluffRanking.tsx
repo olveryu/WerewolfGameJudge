@@ -8,6 +8,8 @@ import { DrawingReactionCountList } from '@/features/drawing/components/DrawingR
 import {
   countDrawingReactions,
   type DrawingReaction,
+  drawingReceipts,
+  EMPTY_DRAWING_REACTION_COUNTS,
 } from '@/features/drawing/model/drawingReactions';
 import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { formatRankingScore, rankByScore } from '@/features/room/model/rankByScore';
@@ -130,19 +132,24 @@ function withDetail(detail: string | undefined): { readonly detail?: string } {
 }
 
 /** The final ranking: totals as 「n 分」. */
-export function buildDrawbluffFinalRanking({
-  match,
-  viewModel,
-  seats,
-}: DrawbluffRankingInput): readonly RoomRankingRow[] {
+export function buildDrawbluffFinalRanking({ match, viewModel, seats }: DrawbluffRankingInput) {
   const ranked = rankDrawbluffTotals('drawbluff:final', match);
-  return ranked.map(({ seat, total, rank }) => ({
+  const { total: reactionCounts, byArtist } = drawingReceipts(match.history);
+  const ranking: RoomRankingRow[] = ranked.map(({ seat, total, rank }) => ({
     seat,
     rank,
     displayName: nameOf('drawbluff:final', viewModel, seat),
     isSelf: seats.getSeat(seat).isSelf,
     avatar: toRankingAvatar(seats, seat, 'drawbluff'),
+    detail: (
+      <DrawingReactionCountList
+        counts={byArtist.get(seat) ?? EMPTY_DRAWING_REACTION_COUNTS}
+        look="icon"
+      />
+    ),
     value: formatRankingScore(total),
+    showDetailOnTie: true,
     points: total,
   }));
+  return { ranking, reactionCounts };
 }

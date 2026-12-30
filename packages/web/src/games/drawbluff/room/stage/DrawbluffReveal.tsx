@@ -7,6 +7,8 @@ import { Disclosure } from '@/components/Disclosure';
 import type { KeySpec } from '@/components/keyPress';
 import { NestedHeadings } from '@/components/SectionHeading';
 import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
+import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
+import { countDrawingReactions } from '@/features/drawing/model/drawingReactions';
 import { RoomRanking, type RoomRankingRoundRow } from '@/features/room/components/RoomRanking';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
@@ -81,7 +83,12 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
             seats: props.reactions.seats,
           }}
         />
-        {props.reactionChips}
+        {props.reactionChips ?? (
+          <DrawingReactionCountList
+            look="labeled"
+            counts={countDrawingReactions(Object.values(props.reactions.reactionsBySeat))}
+          />
+        )}
         <FakeAnswers picked={model.picked} unpicked={model.unpicked} />
         <NestedHeadings>
           <RoomRanking

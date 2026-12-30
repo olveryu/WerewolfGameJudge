@@ -1,7 +1,7 @@
 import { getDrawGuessViewModel } from '@game-judge/game-engine/games/drawguess/public';
 import { render, screen } from '@testing-library/react';
 
-import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
+import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { playDrawGuessTestGame, playDrawGuessTestRoundEnd } from '@/test-utils/drawguessState';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
@@ -21,7 +21,7 @@ describe('drawguess ranking', () => {
       { guessers: [0, 3], filesDrawing: false },
     ]);
     const viewModel = getDrawGuessViewModel(ended, 0);
-    const rows = buildDrawGuessFinalRanking({
+    const { rows } = buildDrawGuessFinalRanking({
       viewModel,
       seats: seatSource(
         [0, 1, 2, 3].map((seat) => seatViewModel(seat, { isSelf: seat === 2, isBot: seat === 0 })),
@@ -31,8 +31,7 @@ describe('drawguess ranking', () => {
     expect(rows).toHaveLength(4);
     expect(rows[0]!.rank).toBe(1);
     for (const row of rows) expect(row.value).toMatch(/^\d+ 分$/);
-    render(<DrawingReactionSummary kind="drawers" rows={rows} />);
-    expect(screen.getAllByRole('term')).toHaveLength(4);
+    render(<RoomRanking kind="final" title="最终排名" rows={rows} />);
     expect(screen.getAllByRole('img', { name: '鲜花 0' })).toHaveLength(4);
   });
 

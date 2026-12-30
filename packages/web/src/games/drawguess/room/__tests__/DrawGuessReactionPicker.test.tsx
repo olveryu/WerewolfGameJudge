@@ -15,6 +15,7 @@ function renderPicker({
   drawerSeat = 0,
   flight = IDLE_KEY_GROUP_FLIGHT,
   entry = null,
+  reveal = false,
 }: {
   readonly effectiveSeat?: number | null;
   readonly controlledSeat?: number | null;
@@ -24,6 +25,7 @@ function renderPicker({
   readonly flight?: KeyGroupFlight;
   /** The guess log entry of the narrow drawing layout; null renders the chips' own row. */
   readonly entry?: ReactNode | null;
+  readonly reveal?: boolean;
 } = {}) {
   const submit = vi.fn<DrawGuessRoomScreenState['submit']>().mockResolvedValue(true);
   render(
@@ -36,6 +38,7 @@ function renderPicker({
       turnIndex={3}
       submit={submit}
       entry={entry}
+      reveal={reveal}
     />,
     { wrapper: keyGroupWrapper(flight) },
   );
@@ -43,7 +46,7 @@ function renderPicker({
 }
 
 describe('DrawGuessReactionPicker', () => {
-  it('shares the row with the guess log entry as small gift-named chips grouped apart from it', () => {
+  it('keeps full-size gifts separate from the guess log entry', () => {
     renderPicker({ reactionsBySeat: { 1: 'egg' }, entry: <button type="button">记录</button> });
 
     const group = screen.getByRole('group', { name: '本轮互动' });
@@ -54,7 +57,7 @@ describe('DrawGuessReactionPicker', () => {
       '送番茄',
     ]);
     expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
-    expect(chips.every((chip) => chip.getAttribute('data-size') === 'sm')).toBe(true);
+    expect(chips.every((chip) => !chip.hasAttribute('data-size'))).toBe(true);
     expect(within(group).queryByRole('button', { name: '记录' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '记录' })).toBeInTheDocument();
   });
@@ -114,12 +117,16 @@ describe('DrawGuessReactionPicker', () => {
   });
 
   it('does not allow the drawing seat to react to their own turn', () => {
-    renderPicker({ effectiveSeat: 0 });
+    renderPicker({ effectiveSeat: 0, entry: <button type="button">记录</button> });
+    expect(screen.queryByRole('group', { name: '本轮互动' })).toBeNull();
+    expect(screen.getByRole('button', { name: '记录' })).toBeEnabled();
+  });
 
-    expect(screen.getAllByRole('button')).toHaveLength(3);
-    expect(screen.getAllByRole('button').every((button) => button.hasAttribute('disabled'))).toBe(
-      true,
-    );
+  it('shows only read-only counts to the artist on reveal', () => {
+    renderPicker({ effectiveSeat: 0, reveal: true, reactionsBySeat: { 1: 'egg', 2: 'egg' } });
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('鸡蛋')).toHaveTextContent('鸡蛋2');
+    expect(screen.getByText('鲜花')).toHaveTextContent('鲜花0');
   });
 
   it('keeps the in-flight reaction busy, not disabled, and holds the others', async () => {

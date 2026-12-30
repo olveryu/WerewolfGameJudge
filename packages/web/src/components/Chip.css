@@ -226,6 +226,7 @@
 }
 
 .chip[data-illustrated='true'] {
+  --press-shadow: none;
   flex-wrap: wrap;
   min-inline-size: var(--size-min-touch-target);
   min-block-size: var(--size-min-touch-target);
@@ -242,8 +243,19 @@
 }
 
 .chip[data-illustrated='true'][aria-pressed='true']::after {
-  inset: 0;
-  mask: var(--ink-ring);
+  content: none;
+}
+
+.chip[data-illustrated='true'][aria-pressed='true'] > span::before {
+  content: '✓';
+  position: absolute;
+  inset-block-end: 0;
+  margin-inline-start: calc(-1 * var(--size-icon-sm));
+  text-align: center;
+  inline-size: var(--size-icon-sm);
+  line-height: normal;
+  border-radius: var(--radius-round);
+  color: var(--color-surface);
   background: var(--color-seal);
 }
 

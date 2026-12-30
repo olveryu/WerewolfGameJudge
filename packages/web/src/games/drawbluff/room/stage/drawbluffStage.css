@@ -94,45 +94,18 @@
   --drawbluff-artwork-min-scale: 1.5;
 }
 
-/* Keep the mount proportional to the work. On a short stage the frame yields to the caption. */
 .drawbluff-artwork-card {
+  margin-inline: var(--space-small);
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
-  gap: var(--space-small);
   min-inline-size: 0;
-  padding: var(--space-small);
-  background: var(--color-text-inverse);
-  outline: var(--border-width) solid var(--color-border);
-  outline-offset: calc(-1 * var(--space-tight));
-  box-shadow: var(--surface-drawing-shadow);
 }
 
-/* The reaction effects canvas is absolutely positioned over the frame. */
-.drawbluff-artwork-frame {
+.drawbluff-artwork-card .drawing-fit-box {
   background: var(--color-text-inverse);
-  position: relative;
   flex: 0 1 auto;
-  inline-size: 100%;
-  aspect-ratio: 4 / 3;
   min-block-size: calc(var(--size-avatar-xl) * var(--drawbluff-artwork-min-scale));
-}
-
-.drawbluff-artwork-card[data-layout='vote'] .drawbluff-artwork-frame::after {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--space-tight));
-  border: var(--border-width-thick) solid var(--color-text-muted);
-  mask:
-    conic-gradient(at var(--space-medium) var(--space-medium), transparent 25%, currentColor 0) 0
-      0 / 51% 51% no-repeat,
-    conic-gradient(
-        at calc(100% - var(--space-medium)) calc(100% - var(--space-medium)),
-        currentColor 75%,
-        transparent 0
-      )
-      100% 100% / 51% 51% no-repeat;
-  pointer-events: none;
 }
 
 .drawbluff-answer-paper {
@@ -141,16 +114,6 @@
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
-}
-
-.drawbluff-artwork-card[data-layout='answer'] {
-  flex: 1 0 auto;
-  gap: 0;
-}
-
-.drawbluff-artwork-card[data-layout='answer'] .drawbluff-artwork-frame {
-  flex: 1;
-  aspect-ratio: auto;
 }
 
 .drawbluff-picture {
@@ -164,10 +127,8 @@
   margin-inline: auto;
 }
 
-.drawbluff-artwork-frame .drawbluff-picture {
-  position: absolute;
-  inset: 0;
-  aspect-ratio: auto;
+.drawbluff-artwork-card .drawbluff-picture {
+  block-size: auto;
 }
 
 .drawbluff-picture img {
@@ -219,9 +180,6 @@
 }
 
 .drawbluff-composer {
-  padding: var(--space-small);
-  background: var(--note-paper);
-  border-inline-start: var(--border-width-thick) solid var(--color-seal);
   flex: none;
   display: flex;
   flex-direction: column;
@@ -242,21 +200,6 @@
   flex-shrink: 0;
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
-}
-
-.drawbluff-composer-label-row {
-  display: flex;
-  gap: var(--space-small);
-  align-items: baseline;
-  justify-content: space-between;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-.drawbluff-composer-count {
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Programmatic focus target only (tabindex=-1): no ring of its own. */
