@@ -186,10 +186,17 @@ describe('createDrawGuessStageHud', () => {
     expect(hud?.secondaryChips).toEqual([]);
   });
 
-  it('shows only the turn and the round end countdown after the drawing', () => {
-    const hud = createDrawGuessStageHud(hudInput(playTo(0, 'roundEnd')));
+  it('shows the artist alongside the turn and round end countdown after the drawing', () => {
+    const input = hudInput(playTo(0, 'roundEnd'));
+    const hud = createDrawGuessStageHud(input);
     expect(hud).toEqual({
-      chips: [{ key: 'turn', label: '第 1/8 轮', detail: null, tone: 'neutral' }],
+      chips: [
+        { key: 'turn', label: '第 1/8 轮', detail: null, tone: 'neutral' },
+        expect.objectContaining({
+          key: 'artist',
+          label: `${input.seats.getSeat(0).player?.displayName} 作画`,
+        }),
+      ],
       roster: null,
       timer: { label: '结算', remainingSeconds: 42, totalSeconds: DRAWGUESS_ROUND_END_SECONDS },
       secondaryChips: [],

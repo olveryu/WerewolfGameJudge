@@ -51,10 +51,3 @@ export function drawingReceipts(
   }
   return { total, byArtist };
 }
-
-/** Plain-text equivalent of the read-only strip for review facts. */
-export function formatDrawingReactions(counts: DrawingReactionCounts): string {
-  return DRAWING_REACTION_TYPES.map(
-    (type) => `${DRAWING_REACTION_LABELS[type]} ${counts[type]}`,
-  ).join(' · ');
-}

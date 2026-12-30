@@ -5,14 +5,15 @@ import type {
 } from '@game-judge/game-engine/games/drawbluff/public';
 
 import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
+import { drawingRow } from '@/features/drawing/components/DrawingStandings';
 import {
   countDrawingReactions,
   type DrawingReaction,
   drawingReceipts,
   EMPTY_DRAWING_REACTION_COUNTS,
 } from '@/features/drawing/model/drawingReactions';
-import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
-import { formatRankingScore, rankByScore } from '@/features/room/model/rankByScore';
+import type { RoomRankingRoundRow } from '@/features/room/components/RoomRanking';
+import { rankByScore } from '@/features/room/model/rankByScore';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 
@@ -135,21 +136,18 @@ function withDetail(detail: string | undefined): { readonly detail?: string } {
 export function buildDrawbluffFinalRanking({ match, viewModel, seats }: DrawbluffRankingInput) {
   const ranked = rankDrawbluffTotals('drawbluff:final', match);
   const { total: reactionCounts, byArtist } = drawingReceipts(match.history);
-  const ranking: RoomRankingRow[] = ranked.map(({ seat, total, rank }) => ({
-    seat,
-    rank,
-    displayName: nameOf('drawbluff:final', viewModel, seat),
-    isSelf: seats.getSeat(seat).isSelf,
-    avatar: toRankingAvatar(seats, seat, 'drawbluff'),
-    detail: (
-      <DrawingReactionCountList
-        counts={byArtist.get(seat) ?? EMPTY_DRAWING_REACTION_COUNTS}
-        look="icon"
-      />
+  const ranking = ranked.map(({ seat, total, rank }) =>
+    drawingRow(
+      {
+        seat,
+        rank,
+        displayName: nameOf('drawbluff:final', viewModel, seat),
+        avatar: toRankingAvatar(seats, seat, 'drawbluff'),
+        received: byArtist.get(seat) ?? EMPTY_DRAWING_REACTION_COUNTS,
+        total,
+      },
+      seats.getSeat(seat).isSelf,
     ),
-    value: formatRankingScore(total),
-    showDetailOnTie: true,
-    points: total,
-  }));
+  );
   return { ranking, reactionCounts };
 }

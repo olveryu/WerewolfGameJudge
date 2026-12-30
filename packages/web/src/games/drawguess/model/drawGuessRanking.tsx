@@ -6,6 +6,7 @@ import type {
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
+import { drawingRow } from '@/features/drawing/components/DrawingStandings';
 import { EMPTY_DRAWING_REACTION_COUNTS } from '@/features/drawing/model/drawingReactions';
 import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { formatRankingScore, rankByScore } from '@/features/room/model/rankByScore';
@@ -130,22 +131,18 @@ export function buildDrawGuessFinalRanking({
 }) {
   const ranked = rankDrawGuessTotals(viewModel, (seat) => viewModel.totalScores[seat] ?? 0);
   const { byArtist, total: reactionCounts } = drawGuessReceipts(viewModel.turnHistory);
-  const rows: RoomRankingRow[] = ranked.map(({ seat, total, rank }) => ({
-    seat,
-    rank,
-    displayName: seatView(viewModel, seat).displayName,
-    isSelf: seats.getSeat(seat).isSelf,
-    avatar: toRankingAvatar(seats, seat, 'drawguess'),
-    // A player who never drew received nothing: zero is the count, not missing data.
-    showDetailOnTie: true,
-    detail: (
-      <DrawingReactionCountList
-        counts={byArtist.get(seat) ?? EMPTY_DRAWING_REACTION_COUNTS}
-        look="icon"
-      />
+  const rows = ranked.map(({ seat, total, rank }) =>
+    drawingRow(
+      {
+        seat,
+        rank,
+        displayName: seatView(viewModel, seat).displayName,
+        avatar: toRankingAvatar(seats, seat, 'drawguess'),
+        received: byArtist.get(seat) ?? EMPTY_DRAWING_REACTION_COUNTS,
+        total,
+      },
+      seats.getSeat(seat).isSelf,
     ),
-    value: formatRankingScore(total),
-    points: total,
-  }));
+  );
   return { rows, reactionCounts };
 }

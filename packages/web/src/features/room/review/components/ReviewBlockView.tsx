@@ -11,6 +11,9 @@ import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { RolePortrait } from '@/components/RolePortrait';
 import { PlacedHeading } from '@/components/SectionHeading';
+import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
+import { DrawingResult } from '@/features/drawing/components/DrawingResult';
+import { drawingRow, DrawingStandings } from '@/features/drawing/components/DrawingStandings';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { JournalComparison } from '@/features/room/components/JournalComparison';
 import { JournalFlag } from '@/features/room/components/JournalFlag';
@@ -435,6 +438,20 @@ export function ReviewBlockView({
             <TimelineStep key={index} step={step} />
           ))}
         </ol>
+      );
+    case 'drawingStandings':
+      return (
+        <DrawingStandings
+          rows={block.rows.map((row) => drawingRow(row, false))}
+          counts={block.counts}
+        />
+      );
+    case 'drawingResult':
+      return (
+        <div className="review-drawing-result">
+          <DrawingReactionCountList counts={block.counts} look="labeled" />
+          <DrawingResult result={block.result} />
+        </div>
       );
     case 'ranking':
       return (

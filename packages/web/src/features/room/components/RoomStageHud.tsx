@@ -13,6 +13,7 @@ import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settl
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
+import { Avatar } from '@/components/avatar/Avatar';
 import { SheetTitle } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
@@ -225,6 +226,7 @@ function StageChip({ chip }: { readonly chip: RoomStageChip }) {
       data-detailed={chip.detail !== null || undefined}
       data-testid={TESTIDS.roomStageChip(chip.key)}
     >
+      {chip.avatar && <Avatar userId={chip.avatar.seed} avatarUrl={chip.avatar.url} size={20} />}
       {chip.compact === undefined ? (
         chip.label
       ) : (

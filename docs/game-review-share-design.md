@@ -305,12 +305,12 @@ readonly guessedSeats: readonly number[];
 
 **1 + T 页**（T = `turnHistory.length`，典型 6 人 × 2 = 12）：
 
-- 第 1 页（`label` = `最终排名`）：`hero`（`第一名 ${name}`，并列第一时全列、以「、」分隔；`stamps` = 名次 ≤ 3 的座位（并列同名次全收）+ `第 k 名` + 总分）→ `scoreboard`（竞赛排名，`12 分`，机器人标「机器人」）。
-- 第 1 + k 页（`label` = `第 k 轮 · ${drawer} 画「${word}」`，k = `turnIndex + 1`）：`image`（`load` 包 `drawGuessMediaTransport.readDrawingDataUri(roomCode, entryId, null, signal)`；`entryId === null` → `paragraph.isMissing`「未提交画作」）→ `facts`（题目 / 画手 / 猜中人数；全员猜中清零时附「全员猜中」说明）→ 有人猜中时 `section`「猜中顺序」+ `timeline`（座位徽章 + 名字 + `+分数 分`）。
+- 第 1 页（`最终排名`）：`drawingStandings` 与终局复用 `RoomRanking` 和全局互动条，按累计分竞赛排名，只突出第一名与并列者；每位画手保留独立的互动统计。
+- 第 1 + k 页（`第 k 轮`，k = `turnIndex + 1`）：署名 `image`（`entryId === null` → `paragraph.isMissing`「未提交画作」）→ `drawingResult`。画下为只读互动、题目和画手所得（全员猜中时说明清零）。手绘领奖台表示前三位猜中者及各自本轮所得，**不是累计排名**。后续按引擎猜中顺序列全，只有局内可折叠。
 - `turnHistory` 为空（v3 迁移来的房间）时只有第 1 页，`label` 为 null。
 - 多页导出默认「全部」，对话框提供「仅本页」。
 
-**保留**：`DrawGuessEndedView` 舞台内 `最终排名`（房间内即时反馈）；复盘第 1 页与它共用竞赛排名函数 `rankByScore`（`src/features/room/model/rankByScore.ts`），不共用组件。
+**画里有话 `drawbluff`**：同一排名首页，之后每幅按完成顺序一页。真题区单列画手所得、各猜中者基础分与连猜奖励（本幅所得扣除骗分和基础分）。得票假答案按上当人数降序、同票保持引擎顺序；局内前两条、全部假答案 `InfoSheet`、复盘与图片共用手绘条目，浮标为展示序号，墨刷只标该条骗分，完整列出作者和全部上当者。未得票只计数量。两款局内保留可展开的全员本次得分和累计排名，互动权限不变；复盘和导出不提供互动操作。
 
 ### 5.6 画画接龙 `pictionary`
 
@@ -341,15 +341,16 @@ readonly guessedSeats: readonly number[];
 
 ### 5.9 汇总
 
-| 游戏       | 页数                 | 用到的块                                               | 服务端改动                           | 删除的现有代码                                    |
-| ---------- | -------------------- | ------------------------------------------------------ | ------------------------------------ | ------------------------------------------------- |
-| werewolf   | 1                    | hero section timeline divider roster                   | 无                                   | §8.2                                              |
-| avalon     | 1                    | hero stats section roster facts timeline groups        | 无                                   | `AvalonReviewOverlay`                             |
-| undercover | 1                    | hero facts section roster timeline                     | 无                                   | 内联结果段                                        |
-| fibking    | 1                    | hero facts section roster timeline                     | 无                                   | —                                                 |
-| drawguess  | 1 + T                | hero scoreboard image paragraph facts section timeline | 引擎 `turnHistory` + Worker 媒体路由 | —                                                 |
-| pictionary | 每篇画册 ≥ 1（续页） | paragraph image                                        | Worker 过期画作答 410                | `PictionaryAlbumExport`                           |
-| storyrelay | 每篇故事 ≥ 1（续页） | paragraph                                              | 无                                   | `StoryRelayImageShare`、`useStoryRelayImageShare` |
+| 游戏       | 页数                 | 用到的块                                        | 服务端改动                           | 删除的现有代码                                    |
+| ---------- | -------------------- | ----------------------------------------------- | ------------------------------------ | ------------------------------------------------- |
+| werewolf   | 1                    | hero section timeline divider roster            | 无                                   | §8.2                                              |
+| avalon     | 1                    | hero stats section roster facts timeline groups | 无                                   | `AvalonReviewOverlay`                             |
+| undercover | 1                    | hero facts section roster timeline              | 无                                   | 内联结果段                                        |
+| fibking    | 1                    | hero facts section roster timeline              | 无                                   | —                                                 |
+| drawguess  | 1 + T                | drawingStandings image paragraph drawingResult  | 引擎 `turnHistory` + Worker 媒体路由 | —                                                 |
+| drawbluff  | 1 + 画作数           | drawingStandings image drawingResult            | 引擎 `history` + Worker 媒体路由     | —                                                 |
+| pictionary | 每篇画册 ≥ 1（续页） | paragraph image                                 | Worker 过期画作答 410                | `PictionaryAlbumExport`                           |
+| storyrelay | 每篇故事 ≥ 1（续页） | paragraph                                       | 无                                   | `StoryRelayImageShare`、`useStoryRelayImageShare` |
 
 ## 6. 平台矩阵
 

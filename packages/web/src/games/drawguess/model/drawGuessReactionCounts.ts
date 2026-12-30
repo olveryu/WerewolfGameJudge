@@ -27,11 +27,3 @@ export function drawGuessReceipts(
     })),
   );
 }
-
-export function countDrawGuessReactionReceiptsByDrawer(
-  turns: readonly Pick<DrawGuessTurnRecord, 'drawerSeat' | 'reactionsBySeat'>[],
-): Readonly<Record<number, DrawingReactionCounts>> {
-  return Object.fromEntries(drawGuessReceipts(turns).byArtist);
-}
-
-export { formatDrawingReactions as formatDrawGuessReactionCounts } from '@/features/drawing/model/drawingReactions';

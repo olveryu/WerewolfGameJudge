@@ -8,6 +8,7 @@ import type { DrawbluffMatchView } from '@game-judge/game-engine/games/drawbluff
 
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import {
+  artistChip,
   groupRoomStageRoster,
   type RoomStageHudModel,
   type RoomStageRosterGroups,
@@ -100,7 +101,12 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
 
 export function createDrawbluffStageHud(input: DrawbluffStageHudInput): RoomStageHudModel {
   return {
-    chips: [{ key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' }],
+    chips: [
+      { key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' },
+      ...(input.match.stage === 'reveal'
+        ? [artistChip(input.seats, requireDrawbluffArtistSeat(input.match))]
+        : []),
+    ],
     roster: createRoster(input),
     ...(!isDrawbluffSubmissionStage(input.match.stage) && { rosterPlacement: 'primary' }),
     timer: null,

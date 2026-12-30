@@ -3,7 +3,11 @@
  * fakes with whom they fooled, unpicked fakes; names by seat, choices in engine order; any broken
  * invariant throws naming the picture.
  */
-import { buildDrawbluffRevealModel, type DrawbluffPerson } from '../drawbluffRevealModel';
+import {
+  buildDrawbluffRevealModel,
+  type DrawbluffPerson,
+  drawbluffResult,
+} from '../drawbluffRevealModel';
 
 const person = (seat: number): DrawbluffPerson => ({
   seat,
@@ -30,6 +34,26 @@ const base: Match = {
 };
 
 const seats = (people: readonly DrawbluffPerson[]) => people.map((item) => item.seat);
+
+it('attributes a streak independently from bluff points earned by the same guesser', () => {
+  expect(
+    drawbluffResult(buildDrawbluffRevealModel(base, person), { 1: 1000, 3: 2250 }),
+  ).toMatchObject({
+    artistPoints: 1000,
+    correct: [{ seat: 3, bonus: 250 }],
+    picked: [{ points: 1000, author: { seat: 3 } }],
+  });
+});
+
+it('orders by votes while keeping ballot order across ties', () => {
+  const votes = [0, 2, 4, 5].map((seat, index) => ({
+    seat,
+    optionId: ['f3', 'f0', 'f2', 'f2'][index]!,
+  }));
+  expect(
+    buildDrawbluffRevealModel({ ...base, votes }, person).picked.map((fake) => fake.id),
+  ).toEqual(['f2', 'f3', 'f0']);
+});
 
 it('splits the truth, picked and unpicked fakes, with names sorted by seat', () => {
   const model = buildDrawbluffRevealModel(base, person);

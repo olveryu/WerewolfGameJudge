@@ -1,15 +1,14 @@
 /** The reveal of one picture, structured for `DrawbluffReveal`: the truth, picked fakes, unpicked fakes. */
 
-import type { DrawbluffMatchView } from '@game-judge/game-engine/games/drawbluff/public';
+import {
+  DRAWBLUFF_POINTS,
+  type DrawbluffMatchView,
+} from '@game-judge/game-engine/games/drawbluff/public';
 
-import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
+import type { DrawingPerson, DrawingResult } from '@/features/drawing/model/drawingResult';
 
 /** A player named on the reveal: avatar plus name. */
-export interface DrawbluffPerson {
-  readonly seat: number;
-  readonly displayName: string;
-  readonly avatar: RoomRankingAvatar;
-}
+export type DrawbluffPerson = DrawingPerson;
 
 export interface DrawbluffRevealModel {
   readonly truth: {
@@ -33,7 +32,7 @@ export interface DrawbluffRevealModel {
 /**
  * Derives the reveal from the reveal projection. There the truth is the one choice without an
  * author (`isTruth`), each fake has exactly one author (the engine builds one choice per answer and
- * rejects duplicates), and every vote is public. Choices keep the engine's order; the names under
+ * rejects duplicates), and every vote is public. Ties keep the engine's order; the names under
  * each choice go by seat. A projection that breaks any of this throws, naming the picture.
  */
 export function buildDrawbluffRevealModel(
@@ -104,5 +103,37 @@ function groupRevealedAnswers(
     else picked.push({ id: choice.id, text: choice.text, author, fooled });
   }
   if (truth === null) return fail('has no truth');
-  return { truth, picked, unpicked };
+  return { truth, picked: picked.sort((a, b) => b.fooled.length - a.fooled.length), unpicked };
+}
+
+/** The engine awards one gain per seat. Only the remainder after bluff and base points is a streak. */
+export function drawbluffResult(
+  { truth, picked, unpicked }: DrawbluffRevealModel,
+  gains: DrawbluffMatchView['gains'],
+): DrawingResult {
+  const gain = (seat: number) => {
+    const total = gains[seat];
+    if (total === undefined) throw new Error(`[FAIL-FAST] Missing picture gain for seat ${seat}`);
+    return total;
+  };
+  const fakes = picked.map((fake) => ({
+    ...fake,
+    points: fake.fooled.length * DRAWBLUFF_POINTS.bluff,
+  }));
+  return {
+    kind: 'ballot',
+    word: truth.text,
+    artistPoints: gain(truth.artist.seat),
+    base: DRAWBLUFF_POINTS.correct,
+    perVote: DRAWBLUFF_POINTS.bluff,
+    correct: truth.guessers.map((person) => {
+      const bluff = fakes.find((fake) => fake.author.seat === person.seat)?.points ?? 0;
+      const bonus = gain(person.seat) - bluff - DRAWBLUFF_POINTS.correct;
+      if (bonus < 0 || bonus > DRAWBLUFF_POINTS.streakLimit)
+        throw new Error(`[FAIL-FAST] Inconsistent picture gain for seat ${person.seat}`);
+      return { ...person, bonus };
+    }),
+    picked: fakes,
+    unpicked: unpicked.length,
+  };
 }

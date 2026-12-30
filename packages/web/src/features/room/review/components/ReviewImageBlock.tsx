@@ -7,6 +7,9 @@
  */
 import { type ReactNode, use, useEffect, useSyncExternalStore } from 'react';
 
+import pines from '@/assets/journal/pines.svg';
+import { Avatar } from '@/components/avatar/Avatar';
+import { InkWash } from '@/components/InkWash';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { TESTIDS } from '@/testids';
@@ -77,7 +80,20 @@ export function ReviewImageBlock({
   }
   return (
     <figure className="review-image">
-      <figcaption className="review-caption">{block.caption}</figcaption>
+      {block.credit ? (
+        <figcaption className="review-drawing-credit">
+          <InkWash src={pines} className="review-landscape" />
+          <strong>{block.credit.label}</strong>
+          <Avatar
+            userId={block.credit.artist.avatar.seed}
+            avatarUrl={block.credit.artist.avatar.url}
+            size={22}
+          />
+          <bdi>{block.credit.artist.displayName} 作画</bdi>
+        </figcaption>
+      ) : (
+        <figcaption className="review-caption">{block.caption}</figcaption>
+      )}
       {body}
     </figure>
   );

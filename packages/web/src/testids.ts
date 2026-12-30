@@ -610,7 +610,6 @@ export const TESTIDS = {
   drawGuessDrawingCanvas: 'drawguess-drawing-canvas',
   /** The drawing step's task frame (its `data-arrangement`: canvas beside or above the tools). */
   drawGuessTaskFrame: 'drawguess-task-frame',
-  drawGuessDrawerZeroedNote: 'drawguess-drawer-zeroed-note',
   drawGuessRoundPicture: 'drawguess-round-picture',
   drawGuessGuessPeek: 'drawguess-guess-peek',
   drawingReactionChips: 'drawing-reaction-chips',

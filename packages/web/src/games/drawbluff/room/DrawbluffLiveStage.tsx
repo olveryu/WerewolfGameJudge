@@ -46,7 +46,11 @@ import { DrawbluffDrawingTask } from './stage/DrawbluffDrawingTask';
 import { DrawbluffEnded } from './stage/DrawbluffEnded';
 import type { DrawbluffPictureState } from './stage/DrawbluffPictureFrame';
 import { DrawbluffReveal } from './stage/DrawbluffReveal';
-import { buildDrawbluffRevealModel, type DrawbluffPerson } from './stage/drawbluffRevealModel';
+import {
+  buildDrawbluffRevealModel,
+  type DrawbluffPerson,
+  drawbluffResult,
+} from './stage/drawbluffRevealModel';
 import { DrawbluffVoteTask } from './stage/DrawbluffVoteTask';
 import { DrawbluffWaiting } from './stage/DrawbluffWaiting';
 import { DrawbluffWordSelectTask } from './stage/DrawbluffWordSelectTask';
@@ -551,7 +555,7 @@ function DrawbluffLiveStage({
   const revealModel = buildDrawbluffRevealModel(match, person);
   return (
     <DrawbluffReveal
-      model={revealModel}
+      result={drawbluffResult(revealModel, match.gains)}
       picture={pictureState}
       alt={artwork.alt}
       reactionChips={viewer.kind === 'guesser' ? reactionChipsFor(viewer.seat) : null}

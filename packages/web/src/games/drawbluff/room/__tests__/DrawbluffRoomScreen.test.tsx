@@ -399,13 +399,8 @@ it('reveals fake-answer authors only after voting', () => {
     uploadDrawing: vi.fn(),
   });
   const reveal = within(screen.getByTestId(TESTIDS.drawbluffReveal));
-  // Everyone voted for the truth in this fixture, so every fake is unpicked: one line each names
-  // its author by display name, without a seat number.
-  const unpicked = reveal.getByText('假答案1').closest('li');
-  if (unpicked === null) throw new Error('Missing unpicked line');
-  expect(unpicked).toHaveTextContent('假答案1小明');
-  expect(unpicked).not.toHaveTextContent('2号');
-  expect(reveal.getByText('没人选')).toBeInTheDocument();
+  expect(reveal.getByText('3 条假答案没人选')).toBeInTheDocument();
+  expect(reveal.queryByText('假答案1')).not.toBeInTheDocument();
   expect(reveal.getByRole('region', { name: '本张揭晓' })).toHaveAttribute('tabindex', '0');
   expect(reveal.getByText('真正的题目')).toBeInTheDocument();
 });
@@ -591,7 +586,7 @@ it('names who each picked fake fooled at the reveal', () => {
   const fooledSeat = getDrawbluffViewModel(state, 2).seats[2];
   if (fooledSeat === undefined) throw new Error('Missing seat 2');
   expect(row).toHaveTextContent(fooledSeat.displayName);
-  expect(screen.getByText('没人选').closest('li')).not.toHaveTextContent('假答案3');
+  expect(screen.getByText(/条假答案没人选/)).not.toHaveTextContent('假答案3');
 });
 
 it('gives the host the continue key at the reveal and everyone else the viewer notice', () => {

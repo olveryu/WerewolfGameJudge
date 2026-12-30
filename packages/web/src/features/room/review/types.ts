@@ -14,6 +14,12 @@
 
 import type { ActionDrawing } from '@/components/ActionArt';
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import type { DrawingReactionCounts } from '@/features/drawing/model/drawingReactions';
+import type {
+  DrawingPerson,
+  DrawingResult,
+  DrawingStanding,
+} from '@/features/drawing/model/drawingResult';
 import type { TeamTone } from '@/theme/colors';
 
 import type { JournalComparisonModel } from '../components/JournalComparison';
@@ -253,6 +259,16 @@ export type ReviewBlock =
   /** A perforation between the report body and its appendix. */
   | { readonly kind: 'divider' }
   | {
+      readonly kind: 'drawingStandings';
+      readonly rows: readonly DrawingStanding[];
+      readonly counts: DrawingReactionCounts;
+    }
+  | {
+      readonly kind: 'drawingResult';
+      readonly result: DrawingResult;
+      readonly counts: DrawingReactionCounts;
+    }
+  | {
       readonly kind: 'ranking';
       readonly variant: 'standings' | 'final';
       readonly rows: readonly PublicRankingRow[];
@@ -292,6 +308,7 @@ export type ReviewBlock =
    */
   | {
       readonly kind: 'image';
+      readonly credit?: { readonly label: string; readonly artist: DrawingPerson };
       readonly assetId: string;
       readonly caption: string;
       readonly aspectRatio: number;

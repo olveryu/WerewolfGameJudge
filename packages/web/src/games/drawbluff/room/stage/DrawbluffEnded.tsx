@@ -1,8 +1,8 @@
 import { NestedHeadings } from '@/components/SectionHeading';
-import { DrawingReactionSummary } from '@/features/drawing/components/DrawingReactionCountList';
+import { DrawingStandings, DrawingWinners } from '@/features/drawing/components/DrawingStandings';
 import type { DrawingReactionCounts } from '@/features/drawing/model/drawingReactions';
 import { RoomWorkspaceBanner } from '@/features/room/components/RoomBanner';
-import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
+import type { RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { TESTIDS } from '@/testids';
 
 import { createDrawbluffRoomSummarySettings } from '../drawbluffRoomAdapter';
@@ -28,10 +28,11 @@ export function DrawbluffEnded({
         title="画里有话"
         playerCount={config.numberOfPlayers}
         settings={createDrawbluffRoomSummarySettings(config)}
-      />
+      >
+        <DrawingWinners title="画里有话" rows={ranking} />
+      </RoomWorkspaceBanner>
       <NestedHeadings>
-        <RoomRanking kind="final" title="最终排名" rows={ranking} />
-        <DrawingReactionSummary counts={reactionCounts} />
+        <DrawingStandings rows={ranking} counts={reactionCounts} />
       </NestedHeadings>
     </section>
   );

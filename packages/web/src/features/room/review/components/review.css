@@ -400,6 +400,39 @@
   gap: var(--space-tight);
 }
 
+.review-image + .review-drawing-result {
+  margin-block-start: calc(-1 * var(--space-medium));
+}
+
+.review-drawing-credit {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  background: color-mix(in srgb, var(--report-background) 92%, var(--color-warning));
+  padding: var(--space-small);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.review-drawing-credit strong {
+  color: var(--color-seal);
+  border-inline-end: var(--border-width) solid var(--report-divider);
+  padding-inline-end: var(--space-small);
+}
+
+.review-drawing-credit .review-landscape {
+  opacity: 0.4;
+}
+
+.review-page[data-presentation='journal'][data-mode='export']
+  .review-body:has(.review-drawing-result, .drawing-reaction-summary) {
+  padding-inline: var(--space-medium);
+}
+
 .review-caption {
   color: var(--report-text-secondary);
   font-size: var(--font-secondary);

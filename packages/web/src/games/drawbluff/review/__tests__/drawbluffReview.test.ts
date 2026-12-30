@@ -21,8 +21,8 @@ describe('Drawbluff review', () => {
     const state = projectDrawbluffStateForUser(ended(), 'host');
     const review = toDrawbluffReviewDocument({ state, roomCode: '1234', loadDrawing });
     expect(review.pages).toHaveLength(5);
-    expect(review.pages[0]?.blocks[1]).toMatchObject({
-      kind: 'scoreboard',
+    expect(review.pages[0]?.blocks[0]).toMatchObject({
+      kind: 'drawingStandings',
       rows: [
         { seat: 0, rank: 1 },
         { seat: 1, rank: 1 },
@@ -31,33 +31,25 @@ describe('Drawbluff review', () => {
       ],
     });
     expect(review.pages[1]?.blocks[1]).toMatchObject({
-      kind: 'facts',
-      items: [{ label: '本幅收到', value: '鲜花 0 · 鸡蛋 0 · 番茄 0' }],
-    });
-    const answers = review.pages[1]?.blocks[2];
-    if (answers?.kind !== 'groups') throw new Error('Missing picture answers');
-    expect(answers.groups).toHaveLength(4);
-    expect(answers.groups[0]).toMatchObject({
-      title: '第1轮题目0',
-      tag: { text: '真题' },
-      footnote: null,
-    });
-    expect(answers.groups[0]?.rows.slice(0, 2)).toMatchObject([
-      {
-        cells: [
-          { text: '画手' },
-          { seat: 0, avatar: { seed: 'host' } },
-          { text: '房主' },
-          { text: '每票 +1000' },
+      kind: 'drawingResult',
+      counts: { flower: 0, egg: 0, tomato: 0 },
+      result: {
+        kind: 'ballot',
+        word: '第1轮题目0',
+        artistPoints: 3000,
+        base: 1000,
+        correct: [
+          { seat: 1, displayName: '小明', bonus: 0 },
+          { seat: 2, bonus: 0 },
+          { seat: 3, bonus: 0 },
         ],
+        picked: [],
+        unpicked: 3,
       },
-      { cells: [{ text: '猜中' }, { seat: 1 }, { text: '小明' }, { text: '基础 +1000' }] },
-    ]);
-    expect(answers.groups.find((group) => group.title === '假答案1')).toMatchObject({
-      tag: { text: '假答案' },
-      rows: [{ cells: [{ text: '作者' }, { seat: 1 }, { text: '小明' }] }],
-      footnote: '没人选',
     });
+    const next = review.pages[2]?.blocks[1];
+    if (next?.kind !== 'drawingResult') throw new Error('Missing next picture');
+    expect(next.result.correct).toContainEqual(expect.objectContaining({ seat: 2, bonus: 250 }));
   });
 
   it('fails fast for a game that has not ended', () => {

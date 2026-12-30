@@ -14,6 +14,7 @@ import {
 
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import {
+  artistChip,
   groupRoomStageRoster,
   type RoomStageChip,
   type RoomStageHudModel,
@@ -112,7 +113,7 @@ export function createDrawGuessStageHud(input: DrawGuessStageHudInput): RoomStag
     }
     case 'roundEnd':
       return {
-        chips: [turnChip],
+        chips: [turnChip, artistChip(input.seats, phase.drawerSeat)],
         roster: null,
         timer: {
           label: '结算',
