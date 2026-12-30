@@ -25,7 +25,6 @@ import type { WordEntryData } from '../components/WordEntry';
 import type { BoardInfoSection } from '../model/BoardInfoSection';
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
 import type { RoomTrack } from '../model/RoomBoardStatus';
-import type { RoomGameSetting } from '../model/RoomGameSetting';
 import type { RoomViewer } from '../model/RoomViewer';
 
 /**
@@ -220,11 +219,9 @@ export type ReviewImageLoadResult =
 export type ReviewBlock =
   | {
       readonly kind: 'configuration';
-      readonly tracks?: readonly RoomTrack[];
       readonly sections: readonly BoardInfoSection[];
-      readonly portraits: Readonly<Record<string, RolePortraitImage>>;
-      readonly settings: readonly RoomGameSetting[];
     }
+  | { readonly kind: 'tracks'; readonly tracks: readonly RoomTrack[] }
   /** Conclusion: headline, stamped seats, byline. */
   | {
       readonly kind: 'hero';
@@ -265,7 +262,7 @@ export type ReviewBlock =
   | { readonly kind: 'groups'; readonly groups: readonly ReviewGroup[] }
   /** The identity wall. */
   | { readonly kind: 'roster'; readonly columns: 1 | 2; readonly rows: readonly ReviewRosterRow[] }
-  /** Key-value facts: 平民词 / 卧底词 / 投票方式. */
+  /** Key-value facts from play. */
   | {
       readonly kind: 'facts';
       readonly items: readonly ReviewFact[];

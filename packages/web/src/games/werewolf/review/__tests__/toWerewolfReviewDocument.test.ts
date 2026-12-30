@@ -322,15 +322,14 @@ describe('toWerewolfReviewDocument', () => {
       expect(next.fileStem).toBe('werewolf-1234-2');
     });
 
-    it('puts the starting configuration before the settled night and identities', () => {
+    it('places the starting lineup after the settled night and before identities', () => {
       expect(blockOutline(documentOf(makeSettledNightState()))).toEqual([
-        'section:本局配置',
-        'section:自定义板子 · 5 人',
-        'configuration',
         'section:第一夜',
         'hero',
         'timeline',
         'divider',
+        'section:本局配置',
+        'configuration',
         'section:全员身份',
         'roster:1',
       ]);
@@ -350,15 +349,14 @@ describe('toWerewolfReviewDocument', () => {
       );
 
       expect(blockOutline(document)).toEqual([
-        'section:本局配置',
-        'section:自定义板子 · 5 人',
-        'configuration',
         'section:第一夜',
         'hero',
         'timeline',
         'section:警长竞选',
         'timeline',
         'divider',
+        'section:本局配置',
+        'configuration',
         'section:全员身份',
         'roster:1',
       ]);
@@ -651,6 +649,8 @@ describe('toWerewolfReviewDocument', () => {
         'section:警长竞选',
         'timeline',
         'divider',
+        'section:本局配置',
+        'configuration',
         'section:全员身份',
         'roster:1',
       ]);

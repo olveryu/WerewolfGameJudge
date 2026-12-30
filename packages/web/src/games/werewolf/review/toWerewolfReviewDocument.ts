@@ -31,7 +31,6 @@ import sheriffBadge from '@/assets/journal/sheriff.svg';
 import sunset from '@/assets/journal/sunset.webp';
 import { rosterSeatPlayer } from '@/features/room/model/createRoomSeatDataSource';
 import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
-import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
 import type {
   ReviewBlock,
   ReviewInline,
@@ -47,7 +46,6 @@ import { DEATH_REASON_LABELS } from '@/games/werewolf/room/NightReview.helpers';
 import { getRolePortrait } from '../assets/roleAvatars';
 import { createWerewolfBoardInfoSections } from '../boardRoles';
 import { nightStepArt } from '../nightStepArt';
-import { getWerewolfPublicSettings } from '../rules';
 
 const KICKER = '第一夜 · 夜报';
 const TIMELINE_TITLE = '第一夜';
@@ -408,7 +406,7 @@ function rosterRows(
 }
 
 export function toWerewolfReviewDocument(input: {
-  readonly state: Pick<GameState, 'roster' | 'templateRoles' | 'rules'>;
+  readonly state: Pick<GameState, 'roster' | 'templateRoles'>;
   readonly review: WerewolfNightReview;
   readonly roomCode: string;
   readonly gameSequence: GameState['gameSequence'];
@@ -421,17 +419,7 @@ export function toWerewolfReviewDocument(input: {
   });
   const identities: IdentityIndex = new Map(review.identities.map((entry) => [entry.seat, entry]));
   const blocks: ReviewBlock[] = [
-    section('本局配置', '壹'),
-    {
-      kind: 'section',
-      title: `${findMatchingPresetName(state.templateRoles) ?? '自定义板子'} · ${review.identities.length} 人`,
-    },
-    reviewConfiguration(
-      createWerewolfBoardInfoSections(state.templateRoles),
-      getRolePortrait,
-      getWerewolfPublicSettings(state),
-    ),
-    section(TIMELINE_TITLE, '贰'),
+    section(TIMELINE_TITLE, '壹'),
     heroBlock(review, identities),
     {
       kind: 'timeline',
@@ -439,16 +427,23 @@ export function toWerewolfReviewDocument(input: {
     },
   ];
   if (review.sheriff !== undefined) {
-    blocks.push(section(SHERIFF_TITLE, '叁'), {
+    blocks.push(section(SHERIFF_TITLE, '贰'), {
       kind: 'timeline',
       steps: sheriffSteps(review.sheriff),
     });
   }
-  blocks.push({ kind: 'divider' }, section(IDENTITIES_TITLE, review.sheriff ? '肆' : '叁'), {
-    kind: 'roster',
-    columns: 1,
-    rows: rosterRows(review, state.roster),
-  });
+  const preset = findMatchingPresetName(state.templateRoles);
+  blocks.push(
+    { kind: 'divider' },
+    section(preset ? `本局配置 · ${preset}` : '本局配置', review.sheriff ? '叁' : '贰'),
+    { kind: 'configuration', sections: createWerewolfBoardInfoSections(state.templateRoles) },
+    section(IDENTITIES_TITLE, review.sheriff ? '肆' : '叁'),
+    {
+      kind: 'roster',
+      columns: 1,
+      rows: rosterRows(review, state.roster),
+    },
+  );
   return {
     presentation: 'journal',
     roundKey: `game-${gameSequence}`,

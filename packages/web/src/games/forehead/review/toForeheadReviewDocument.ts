@@ -6,7 +6,6 @@
 import type { ForeheadView } from '@game-judge/game-engine/games/forehead/public';
 import { FOREHEAD_GAME_TYPE } from '@game-judge/game-engine/games/forehead/public';
 
-import { reviewSettings } from '@/features/room/review/reviewConfiguration';
 import type { ReviewRosterRow, RoomReviewDocument } from '@/features/room/review/types';
 import {
   describeForeheadCost,
@@ -16,8 +15,6 @@ import {
   toForeheadResultModel,
 } from '@/games/forehead/model/foreheadResult';
 import { nameForeheadThemes } from '@/games/forehead/model/themes';
-
-import { createForeheadSummarySettings } from '../room/foreheadRoomAdapter';
 
 function toRosterRow(seat: ForeheadResultSeat): ReviewRosterRow {
   const { row, displayName, cardName, penalty } = seat;
@@ -56,10 +53,6 @@ export function toForeheadReviewDocument(input: {
         key: 'result',
         label: null,
         blocks: [
-          { kind: 'section', title: '本局配置' },
-          reviewSettings(
-            createForeheadSummarySettings({ ...state.config, themes: state.phase.result.themes }),
-          ),
           {
             kind: 'hero',
             headline: [

@@ -18,7 +18,8 @@ describe('Secret Hitler public review', () => {
     });
     const blocks = document.pages[0]?.blocks;
     expect(blocks).toBeDefined();
-    expect(blocks?.[1]?.kind).toBe('configuration');
+    expect(blocks?.slice(0, 3).map((block) => block.kind)).toEqual(['hero', 'stats', 'tracks']);
+    expect(blocks?.at(-3)?.kind).toBe('configuration');
     expect(blocks?.at(-1)?.kind).toBe('roster');
     const roster = blocks?.find((block) => block.kind === 'roster');
     if (roster?.kind !== 'roster') throw new Error('Missing review roster');

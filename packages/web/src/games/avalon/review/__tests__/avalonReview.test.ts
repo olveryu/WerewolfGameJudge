@@ -77,14 +77,13 @@ describe('avalonReview', () => {
       fileStem: 'avalon-ABCD-1',
     });
     const blocks = document.pages[0]?.blocks ?? [];
-    expect(blocks[0]).toMatchObject({ kind: 'section', title: '本局配置' });
-    expect(blocks[3]).toMatchObject({
+    expect(blocks[0]).toMatchObject({
       kind: 'hero',
       headline: [{ kind: 'text', text: '坏人获胜' }],
       tone: 'evil',
       byline: '三个任务失败',
     });
-    expect(blocks[4]).toMatchObject({
+    expect(blocks[1]).toMatchObject({
       kind: 'stats',
       items: [
         { label: '任务成功', value: '0' },

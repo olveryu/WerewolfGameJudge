@@ -21,7 +21,6 @@ import {
   JournalTransfer,
 } from '@/features/room/components/JournalRows';
 import { JournalVerdict } from '@/features/room/components/JournalVerdict';
-import { RoomGameSettings } from '@/features/room/components/RoomGameSummary';
 import { RoomTallyBar } from '@/features/room/components/RoomTallyBar';
 import { TESTIDS } from '@/testids';
 
@@ -353,23 +352,12 @@ export function ReviewBlockView({
           ))}
         </div>
       );
+    case 'tracks':
+      return <RoomTracks tracks={block.tracks} />;
     case 'configuration':
       return (
         <div className="review-configuration">
-          {block.tracks && <RoomTracks tracks={block.tracks} />}
-          {block.sections.length > 0 && (
-            <BoardInfoContent
-              sections={block.sections}
-              getPortrait={(id) => {
-                const portrait = block.portraits[id];
-                if (!portrait) throw new Error(`[FAIL-FAST] Missing review portrait for ${id}`);
-                return portrait;
-              }}
-              onRolePress={null}
-              footer={null}
-            />
-          )}
-          <RoomGameSettings settings={block.settings} />
+          <BoardInfoContent sections={block.sections} onRolePress={null} footer={null} />
         </div>
       );
     case 'roster':

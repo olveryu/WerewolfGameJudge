@@ -85,8 +85,6 @@ describe('fibReview.resolve', () => {
     });
     expect(found.phase).toBe('ended');
     expect(documentOf(found).pages[0]?.blocks).toEqual([
-      { kind: 'section', title: '本局配置' },
-      expect.objectContaining({ kind: 'configuration' }),
       expect.objectContaining({ kind: 'words', outcome: '大聪明选中了老实人' }),
       { kind: 'section', title: '点选记录' },
       {
@@ -100,6 +98,8 @@ describe('fibReview.resolve', () => {
           }),
         ],
       },
+      { kind: 'section', title: '本局配置' },
+      expect.objectContaining({ kind: 'configuration' }),
       { kind: 'section', title: '全员身份' },
       expect.objectContaining({ kind: 'roster' }),
     ]);
@@ -108,7 +108,7 @@ describe('fibReview.resolve', () => {
       type: 'fibking.round.reveal',
       roundId: ongoing.round.roundId,
     });
-    expect(documentOf(revealed).pages[0]?.blocks[2]).toMatchObject({
+    expect(documentOf(revealed).pages[0]?.blocks[0]).toMatchObject({
       outcome: '大聪明被瞎掰王骗过',
     });
   });
@@ -153,8 +153,6 @@ describe('toFibReviewDocument', () => {
           key: 'round',
           label: null,
           blocks: [
-            { kind: 'section', title: '本局配置' },
-            { kind: 'configuration', settings: [{ value: '关' }] },
             {
               kind: 'words',
               entry: {
@@ -190,6 +188,8 @@ describe('toFibReviewDocument', () => {
                 },
               ],
             },
+            { kind: 'section', title: '本局配置' },
+            { kind: 'configuration' },
             { kind: 'section', title: '全员身份' },
             {
               kind: 'roster',
@@ -199,6 +199,7 @@ describe('toFibReviewDocument', () => {
                   seat: 0,
                   seatTone: 'evil',
                   name: '房主',
+                  avatar: { seed: 'host', url: null },
                   role: '瞎掰王',
                   status: '未被选中',
                   statusTone: 'muted',
@@ -245,7 +246,7 @@ describe('toFibReviewDocument', () => {
       round: { ...ROUND, guesses: [{ seat: 3, role: 'fibber', revealedAt: 10 }] },
     });
     const blocks = document.pages[0]?.blocks ?? [];
-    expect(blocks[2]).toMatchObject({ kind: 'words', outcome: '大聪明被瞎掰王骗过' });
+    expect(blocks[0]).toMatchObject({ kind: 'words', outcome: '大聪明被瞎掰王骗过' });
     expect(blocks[6]).toMatchObject({
       kind: 'roster',
       rows: [
@@ -255,19 +256,19 @@ describe('toFibReviewDocument', () => {
         { seat: 3, status: '第 1 个被选中', statusTone: 'evil' },
       ],
     });
-    expect(blocks[4]).toMatchObject({ kind: 'timeline', steps: [{ tone: 'evil' }] });
+    expect(blocks[2]).toMatchObject({ kind: 'timeline', steps: [{ tone: 'evil' }] });
   });
 
   it('leaves out the pick record of a round revealed before any pick', () => {
     const document = toFibReviewDocument({ ...INPUT, round: { ...ROUND, guesses: [] } });
     expect(document.pages[0]?.blocks.map((block) => block.kind)).toEqual([
+      'words',
       'section',
       'configuration',
-      'words',
       'section',
       'roster',
     ]);
-    expect(document.pages[0]?.blocks[2]).toMatchObject({ outcome: '大聪明被瞎掰王骗过' });
+    expect(document.pages[0]?.blocks[0]).toMatchObject({ outcome: '大聪明被瞎掰王骗过' });
   });
 
   it('fails fast on a seat of the round that holds no player', () => {

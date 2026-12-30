@@ -42,8 +42,6 @@ describe('toSpotmatchReviewDocument', () => {
           key: 'result',
           label: null,
           blocks: [
-            { kind: 'section', title: '本局配置' },
-            { kind: 'configuration' },
             {
               kind: 'ranking',
               variant: 'final',

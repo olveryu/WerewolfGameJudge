@@ -2,7 +2,6 @@ import type { SecrethitlerView } from '@game-judge/game-engine/games/secrethitle
 
 import ballot from '@/assets/journal/ballot.webp';
 import shield from '@/assets/journal/shield.webp';
-import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
 import type {
   ReviewBlock,
   ReviewTimelineStep,
@@ -108,7 +107,7 @@ export function toSecrethitlerReviewDocument(input: {
     throw new Error(`[FAIL-FAST] Secrethitler review built in phase ${state.phase.kind}`);
   const view = state.model;
   const winner = state.phase.winner;
-  const { sections, settings } = publicLineup(state);
+  const { sections } = publicLineup(state);
   const tracks = buildSecrethitlerRoomTracks(state, view).map((track) =>
     track.layout === 'cells'
       ? { ...track, cells: track.cells.map((cell) => ({ ...cell, detail: null })) }
@@ -124,8 +123,6 @@ export function toSecrethitlerReviewDocument(input: {
         key: 'result',
         label: null,
         blocks: [
-          { kind: 'section', title: '本局配置' },
-          { ...reviewConfiguration(sections, getRolePortrait, settings), tracks },
           {
             kind: 'hero',
             headline: [
@@ -142,7 +139,10 @@ export function toSecrethitlerReviewDocument(input: {
               { label: '法西斯政策', value: String(view.fascistPolicies) },
             ],
           },
+          { kind: 'tracks', tracks },
           ...historyBlocks(state),
+          { kind: 'section', title: '本局配置' },
+          { kind: 'configuration', sections },
           { kind: 'section', title: '全员身份' },
           {
             kind: 'roster',

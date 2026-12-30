@@ -62,12 +62,12 @@ describe('undercoverReview.resolve', () => {
     });
     expect(() => assertReviewDocument(availability.document)).not.toThrow();
     expect(availability.document.pages[0]?.blocks.map((block) => block.kind)).toEqual([
-      'section',
-      'configuration',
       'hero',
       'words',
       'section',
       'timeline',
+      'section',
+      'configuration',
       'section',
       'roster',
     ]);
@@ -122,8 +122,6 @@ describe('toUndercoverReviewDocument', () => {
           key: 'round',
           label: null,
           blocks: [
-            { kind: 'section', title: '本局配置' },
-            { kind: 'configuration', settings: [{ value: '有白板' }, { value: '关' }] },
             {
               kind: 'hero',
               headline: [{ kind: 'text', text: '平民获胜' }],
@@ -169,6 +167,8 @@ describe('toUndercoverReviewDocument', () => {
                 },
               ],
             },
+            { kind: 'section', title: '本局配置' },
+            { kind: 'configuration' },
             { kind: 'section', title: '全员身份' },
             {
               kind: 'roster',
@@ -178,6 +178,7 @@ describe('toUndercoverReviewDocument', () => {
                   seat: 0,
                   seatTone: 'good',
                   name: '小明',
+                  avatar: { seed: 'host', url: null },
                   role: '平民',
                   status: '存活',
                   statusTone: 'muted',
@@ -241,7 +242,7 @@ describe('toUndercoverReviewDocument', () => {
     ['undercover', '卧底获胜', 'evil'],
     ['blank', '白板获胜', 'special'],
   ])('names the %s side the winner in its tone', (winner, headline, tone) => {
-    const [, , hero] = blocksOf(
+    const [hero] = blocksOf(
       toUndercoverReviewDocument({ ...INPUT, conclusion: { kind: 'won', winner } }),
     );
     expect(hero).toMatchObject({
@@ -254,10 +255,10 @@ describe('toUndercoverReviewDocument', () => {
   it('states the room without a blank', () => {
     const facts = blocksOf(
       toUndercoverReviewDocument({ ...INPUT, config: { ...INPUT.config, hasBlank: false } }),
-    )[1];
+    ).at(-3);
     expect(facts).toMatchObject({
       kind: 'configuration',
-      settings: [{ value: '无白板' }, { value: '关' }],
+      sections: [{ items: [{ roleId: 'undercover' }, { roleId: 'civilian' }] }],
     });
   });
 

@@ -198,9 +198,6 @@ describe('toAvalonReviewDocument', () => {
     expect(document.pages).toHaveLength(1);
     expect(document.pages[0]).toMatchObject({ key: 'ended', label: null });
     expect(blocksOf(document).map((block) => block.kind)).toEqual([
-      'section',
-      'configuration',
-      'facts',
       'hero',
       'stats',
       'section',
@@ -209,9 +206,11 @@ describe('toAvalonReviewDocument', () => {
       'trail',
       'groups',
       'section',
+      'configuration',
+      'section',
       'roster',
     ]);
-    expect(sectionTitles(document)).toEqual(['本局配置', '刺杀结局', '任务进程', '全员身份']);
+    expect(sectionTitles(document)).toEqual(['刺杀结局', '任务进程', '本局配置', '全员身份']);
   });
 
   it('shows the end reason and illustrates both sides of the accusation', () => {
@@ -279,12 +278,7 @@ describe('toAvalonReviewDocument', () => {
   });
 
   it('states the table configuration with the board grouped by side', () => {
-    expect(blockOf(build(endedViewModel()), 'facts').items).toMatchObject([
-      { label: '暗投', value: '最多组队', counters: ['5'] },
-      { label: '任务人数', counters: ['2', '3', '2', '3', '3'] },
-      { label: '任务失败', value: '每轮有 1 张失败牌就失败' },
-      { label: '湖仙', value: '不启用' },
-    ]);
+    expect(blocksOf(build(endedViewModel())).some((block) => block.kind === 'facts')).toBe(false);
     expect(blockOf(build(endedViewModel()), 'configuration').sections).toMatchObject([
       { title: '坏人', items: [{ displayName: '莫甘娜' }, { displayName: '刺客' }] },
       {
@@ -292,12 +286,9 @@ describe('toAvalonReviewDocument', () => {
         items: [{ displayName: '梅林' }, { displayName: '派西维尔' }, { displayName: '忠臣' }],
       },
     ]);
-    expect(blockOf(build(ladyTableViewModel()), 'facts').items).toMatchObject([
-      { label: '公投', value: '最多组队', counters: ['5'] },
-      { label: '任务人数', counters: ['3', '4', '4', '5', '5'] },
-      { label: '任务失败', value: '第 4 轮至少 2 张失败牌才失败，其余轮次 1 张就失败' },
-      { label: '湖仙', value: '启用' },
-    ]);
+    expect(blocksOf(build(ladyTableViewModel())).some((block) => block.kind === 'facts')).toBe(
+      false,
+    );
     expect(blockOf(build(ladyTableViewModel()), 'configuration').sections).toMatchObject([
       {
         title: '坏人',
@@ -424,10 +415,10 @@ describe('toAvalonReviewDocument', () => {
   it('shows the lady checks on a 9/10-seat table only, with the result and unoccurred reasons', () => {
     const document = build(ladyTableViewModel());
     expect(sectionTitles(document)).toEqual([
-      '本局配置',
       '刺杀结局',
       '湖仙查验',
       '任务进程',
+      '本局配置',
       '全员身份',
     ]);
     expect(blockOf(document, 'timeline').steps).toMatchObject([
@@ -485,7 +476,7 @@ describe('toAvalonReviewDocument', () => {
 
   it('omits the quest process when the assassin struck before any vote settled', () => {
     const document = build(endedViewModel({ questResults: [], roundHistory: [] }));
-    expect(sectionTitles(document)).toEqual(['本局配置', '刺杀结局', '全员身份']);
+    expect(sectionTitles(document)).toEqual(['刺杀结局', '本局配置', '全员身份']);
     expect(blocksOf(document).map((block) => block.kind)).not.toContain('groups');
     expect(blockOf(document, 'stats').items[2]).toMatchObject({ label: '提案否决', value: '0' });
   });

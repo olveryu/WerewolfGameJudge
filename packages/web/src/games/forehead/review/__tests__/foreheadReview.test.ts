@@ -58,8 +58,6 @@ describe('toForeheadReviewDocument', () => {
           key: 'result',
           label: null,
           blocks: [
-            { kind: 'section', title: '本局配置' },
-            { kind: 'configuration' },
             {
               kind: 'hero',
               headline: [{ kind: 'text', text: '冠军' }],
@@ -129,7 +127,7 @@ describe('toForeheadReviewDocument', () => {
     );
     const document = documentOf(tied);
     expect(document.kicker).toBe('第 1 局 · 动物、职业');
-    expect(document.pages[0]?.blocks[2]).toMatchObject({
+    expect(document.pages[0]?.blocks[0]).toMatchObject({
       kind: 'hero',
       headline: [{ kind: 'text', text: '4 人并列第一' }],
       stamps: ['房主', '小明', '机器人3号', '机器人4号'].map((caption, seat) => ({
@@ -147,7 +145,7 @@ describe('toForeheadReviewDocument', () => {
       detail: `${getForeheadCard(rowsOf(state)[0]!.cardId).name} · 提问 0 · 猜错 0`,
       value: '0 枚罚签',
     });
-    expect(documentOf(state).pages[0]?.blocks[2]).toMatchObject({
+    expect(documentOf(state).pages[0]?.blocks[0]).toMatchObject({
       byline: '0 枚罚签 · 越少越靠前，同数并列',
     });
   });

@@ -23,19 +23,15 @@ import {
   type AvalonSeatView,
   type AvalonViewModel,
   isAvalonEvilRole,
-  isAvalonPlayerCount,
 } from '@game-judge/game-engine/games/avalon/public';
 
 import landscape from '@/assets/game-art/avalon.webp';
 import ballot from '@/assets/journal/ballot.webp';
-import book from '@/assets/journal/book.webp';
 import eye from '@/assets/journal/eye.webp';
 import shield from '@/assets/journal/shield.webp';
 import type { RoomRankingAvatar } from '@/features/room/model/rankingAvatar';
-import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
 import type {
   ReviewBlock,
-  ReviewFact,
   ReviewGroup,
   ReviewInline,
   ReviewRosterRow,
@@ -46,7 +42,6 @@ import type {
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../assets/avalonVoteImages';
 import { getRolePortrait } from '../assets/roleAvatars';
 import { getAvalonFactionDisplayName } from '../model/avalonRoleDisplay';
-import { avalonQuestPlan } from '../questPlan';
 import {
   AVALON_INTERRUPTED_LABEL,
   AVALON_INTERRUPTED_NOTE,
@@ -58,7 +53,6 @@ import {
   avalonRecordTrail,
   formatAvalonLadySkipped,
   formatAvalonVetoEndedNote,
-  formatAvalonVoteMode,
 } from '../room/avalonRecordCopy';
 import { createAvalonBoardInfoSections } from '../room/avalonRoomAdapter';
 import {
@@ -194,28 +188,8 @@ function rosterRow(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Configuration and the lady of the lake
+// Lady of the lake
 // ─────────────────────────────────────────────────────────────────────────────
-
-function configFacts(viewModel: AvalonViewModel, hasLady: boolean): readonly ReviewFact[] {
-  const { playerCount } = viewModel;
-  if (!isAvalonPlayerCount(playerCount)) {
-    throw new Error(`[FAIL-FAST] Avalon review has no board for ${playerCount} players`);
-  }
-  const plan = avalonQuestPlan(playerCount);
-  return [
-    {
-      label: formatAvalonVoteMode(viewModel.voteMode),
-      illustration: ballot,
-      value: '最多组队',
-      counters: [String(viewModel.vetoLimit)],
-      suffix: '次',
-    },
-    { label: '任务人数', value: '', counters: plan.rounds.map(({ size }) => String(size)) },
-    { label: '任务失败', value: plan.threshold },
-    { label: '湖仙', value: hasLady ? '启用' : '不启用' },
-  ];
-}
 
 /**
  * One step per lady round: the completed check with its result — every
@@ -332,13 +306,7 @@ export function toAvalonReviewDocument(input: {
   const { accusedSeat, reason } = resolveEndedInstruction(viewModel);
   const sections = createAvalonBoardInfoSections(viewModel.playerCount);
   if (!sections) throw new Error('[FAIL-FAST] Missing Avalon starting lineup');
-  const blocks: ReviewBlock[] = [
-    { kind: 'section', title: CONFIG_TITLE, illustration: book },
-    reviewConfiguration(sections, getRolePortrait, []),
-    { kind: 'facts', items: configFacts(viewModel, hasLady) },
-    heroBlock(viewModel),
-    statsBlock(viewModel),
-  ];
+  const blocks: ReviewBlock[] = [heroBlock(viewModel), statsBlock(viewModel)];
   if (accusedSeat !== null) {
     blocks.push(
       { kind: 'section', title: '刺杀结局', illustration: shield },
@@ -365,6 +333,8 @@ export function toAvalonReviewDocument(input: {
     );
   }
   blocks.push(
+    { kind: 'section', title: CONFIG_TITLE },
+    { kind: 'configuration', sections },
     { kind: 'section', title: IDENTITIES_TITLE, illustration: eye },
     {
       kind: 'roster',

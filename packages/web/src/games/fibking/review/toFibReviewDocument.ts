@@ -12,9 +12,7 @@ import {
   getFibRole,
 } from '@game-judge/game-engine/games/fibking/public';
 
-import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
-import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
-import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
+import { reviewParticipant } from '@/features/room/review/reviewParticipant';
 import type {
   ReviewBlock,
   ReviewRosterRow,
@@ -24,7 +22,6 @@ import type {
 } from '@/features/room/review/types';
 
 import { getRolePortrait } from '../assets/roleAvatars';
-import { isFibRole } from '../room/components/FibRoleCardAdapter';
 import { createFibBoardInfoSections, getFibRoleName } from '../room/fibRoomAdapter';
 
 // The state carries no round ordinal, so the kicker names the round 本局.
@@ -62,14 +59,6 @@ function outcomeLine(round: FibRound): string {
     : `${guesser}被${getFibRoleName('fibber')}骗过`;
 }
 
-function seatName(roster: FibState['roster'], seat: number): string {
-  const target = getRoomProfileTarget(roster, seat);
-  if (target === null) {
-    throw new Error(`[FAIL-FAST] FibKing review seat ${seat} holds no player`);
-  }
-  return target.rosterName;
-}
-
 function rosterRows(input: FibReviewInput): readonly ReviewRosterRow[] {
   const {
     round,
@@ -82,7 +71,7 @@ function rosterRows(input: FibReviewInput): readonly ReviewRosterRow[] {
     return {
       seat,
       seatTone: ROLE_TONES[role],
-      name: seatName(roster, seat),
+      ...reviewParticipant(roster[seat], seat, 'FibKing'),
       role: getFibRoleName(role),
       portrait: getRolePortrait(role),
       status: order < 0 ? NOT_PICKED : pickCaption(order),
@@ -110,15 +99,6 @@ function pickStep(pick: Pick): ReviewTimelineStep {
 export function toFibReviewDocument(input: FibReviewInput): RoomReviewDocument {
   const { round, roomCode } = input;
   const blocks: ReviewBlock[] = [
-    { kind: 'section', title: '本局配置' },
-    reviewConfiguration(
-      createFibBoardInfoSections(input.config.numberOfPlayers),
-      (id) => {
-        if (!isFibRole(id)) throw new Error(`[FAIL-FAST] Invalid fibking role ${id}`);
-        return getRolePortrait(id);
-      },
-      [createAdultWordsSettingRow(input.config)],
-    ),
     {
       kind: 'words',
       entry: {
@@ -136,6 +116,8 @@ export function toFibReviewDocument(input: FibReviewInput): RoomReviewDocument {
     );
   }
   blocks.push(
+    { kind: 'section', title: '本局配置' },
+    { kind: 'configuration', sections: createFibBoardInfoSections(input.config.numberOfPlayers) },
     { kind: 'section', title: IDENTITIES_TITLE },
     { kind: 'roster', columns: 1, rows: rosterRows(input) },
   );

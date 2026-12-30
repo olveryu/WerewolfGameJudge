@@ -12,9 +12,7 @@ import {
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
 
-import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
-import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
-import { reviewConfiguration } from '@/features/room/review/reviewConfiguration';
+import { reviewParticipant } from '@/features/room/review/reviewParticipant';
 import type {
   ReviewBlock,
   ReviewRosterRow,
@@ -25,8 +23,6 @@ import type {
 } from '@/features/room/review/types';
 
 import { getRolePortrait } from '../assets/roleAvatars';
-import { isUndercoverRole } from '../room/components/UndercoverRoleCardAdapter';
-import { formatUndercoverBlankMode } from '../room/undercoverCopy';
 import { createUndercoverBoardInfoSections } from '../room/undercoverRoomAdapter';
 import { wordPair } from '../room/wordPair';
 
@@ -65,14 +61,6 @@ function eliminationCaption(index: number): string {
   return `第 ${index + 1} 个出局`;
 }
 
-function seatName(roster: UndercoverState['roster'], seat: number): string {
-  const target = getRoomProfileTarget(roster, seat);
-  if (target === null) {
-    throw new Error(`[FAIL-FAST] Undercover review seat ${seat} holds no player`);
-  }
-  return target.rosterName;
-}
-
 function heroBlock(round: UndercoverRound, winner: UndercoverRole): ReviewBlock {
   const stamps: ReviewStamp[] = round.revelations.map((revelation, index) => ({
     seat: revelation.seat,
@@ -100,7 +88,7 @@ function rosterRows(
     return {
       seat,
       seatTone: isOut ? 'out' : ROLE_TONES[role],
-      name: seatName(roster, seat),
+      ...reviewParticipant(roster[seat], seat, 'Undercover'),
       role: UNDERCOVER_ROLE_NAMES[role],
       portrait: getRolePortrait(role),
       status: isOut ? eliminationCaption(order) : ROSTER_ALIVE,
@@ -129,21 +117,6 @@ export function toUndercoverReviewDocument(input: UndercoverReviewInput): RoomRe
   const { round, conclusion, roster, roomCode } = input;
   const { numberOfPlayers, hasBlank } = input.config;
   const blocks: ReviewBlock[] = [
-    { kind: 'section', title: '本局配置' },
-    reviewConfiguration(
-      createUndercoverBoardInfoSections({
-        hasBlank,
-        roleCounts: getUndercoverRoleCounts(numberOfPlayers, hasBlank),
-      }),
-      (id) => {
-        if (!isUndercoverRole(id)) throw new Error(`[FAIL-FAST] Invalid undercover role ${id}`);
-        return getRolePortrait(id);
-      },
-      [
-        { icon: 'cards', label: '白板模式', value: formatUndercoverBlankMode(hasBlank) },
-        createAdultWordsSettingRow(input.config),
-      ],
-    ),
     heroBlock(round, conclusion.winner),
     { kind: 'words', entry: wordPair(round) },
   ];
@@ -154,6 +127,14 @@ export function toUndercoverReviewDocument(input: UndercoverReviewInput): RoomRe
     );
   }
   blocks.push(
+    { kind: 'section', title: '本局配置' },
+    {
+      kind: 'configuration',
+      sections: createUndercoverBoardInfoSections({
+        hasBlank,
+        roleCounts: getUndercoverRoleCounts(numberOfPlayers, hasBlank),
+      }),
+    },
     { kind: 'section', title: IDENTITIES_TITLE },
     { kind: 'roster', columns: 1, rows: rosterRows(round, roster) },
   );

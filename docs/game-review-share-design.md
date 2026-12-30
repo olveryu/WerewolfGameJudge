@@ -119,7 +119,7 @@ export interface RoomReviewPage {
 }
 ```
 
-平台独有的文案在 `reviewCopy.ts`，游戏不重复：对话框标题与入口、主持动作同名 `REVIEW_TITLE`「本局复盘」；导出页眉与系统分享标题 `formatReviewShareTitle(roomCode)`「房间 1234 战报」。阅读与分享不附生成页脚。`configuration` 只读展示开局阵容、原画与公开设置，不从最终身份反推。
+平台独有的文案在 `reviewCopy.ts`，游戏不重复：对话框标题与入口、主持动作同名 `REVIEW_TITLE`「本局复盘」；导出页眉与系统分享标题 `formatReviewShareTitle(roomCode)`「房间 1234 战报」。阅读与分享不附生成页脚。先展示战果和过程，`configuration` 紧放全员身份之前，只展示已有板名和按阵营分组的开局角色文字、数量，不从最终身份反推，不放角色原画、特殊设置或书签。全员身份保留头像、昵称、角色原画和状态。无身份阵容时省略整章。
 
 约束：`resolve` 为纯函数，同一输入两次调用结构相等。类型表达不了的结构规则由 `assertReviewDocument` 在解析处 fail fast：至少一页、页 key 唯一、每页至少一块、多页 ⇔ 每页有 `label`。
 
@@ -219,7 +219,7 @@ export type ReviewInline =
 - **事实来源**：引擎投影 `readWerewolfReview(state)` → `toWerewolfReviewDocument({ review, roomCode, gameSequence })`。
 - **可用条件**：`GameStatus.Day | Ended` 均需授权。房主先确认昨夜信息并授权至少一名在座玩家；普通入座玩家须在 `nightReviewAllowedSeats` 内；非房主观众只读，不能保存或分享。
 - **入口**：入口 → 防剧透确认（Day 另提示可能影响竞选）→ 复盘对话框。有分享权限时，长图与阅读页共用同一文档。
-- **kicker**：`第一夜 · 夜报`；**文件名**：`werewolf-${roomCode}-${gameSequence + 1}.png`。先展示开局模板与规则，再展示首夜结算、警选和全员身份。行动人、目标及查验印章使用引擎结构化事实，改道或作废保留完整说明。出局只取实际结算，不从袭击目标推断。
+- **kicker**：`第一夜 · 夜报`；**文件名**：`werewolf-${roomCode}-${gameSequence + 1}.png`。按首夜结算与行动、警选（如有）、开局阵容、全员身份排列。行动人、目标及查验印章使用引擎结构化事实，改道或作废保留完整说明。出局只取实际结算，不从袭击目标推断。
 - **1 页**（月下警徽 `journal`）：
   1. 狼月封绘、平安夜或出局人数、逐席死因印章。
   2. 第一夜按引擎顺序保留完整句子，用 `stepId` 复用操作区的技能插画。
@@ -229,7 +229,7 @@ export type ReviewInline =
 
 ### 5.2 阿瓦隆 `avalon`
 
-与秘密希特勒一致，按开局配置、胜因与过程、全员身份排列。公投逐人票型在记录和复盘共用 `PublicBallots`；暗投、未揭晓和自动通过不展示个人票。秘密希特勒按实际施行顺序区分政府与混乱政策，处决状态和胜负分列。
+与秘密希特勒一致，按胜因与过程、开局阵容、全员身份排列。公投逐人票型在记录和复盘共用 `PublicBallots`；暗投、未揭晓和自动通过不展示个人票。秘密希特勒的政策和选举轨道属于进程，按实际施行顺序区分政府与混乱政策，处决状态和胜负分列。
 
 - **事实来源**：`AvalonViewModel` 的 `resolveEndedInstruction`、`questResults`、`roundHistory`、`ladyHistory`、`seats[].role`、`config`。
 - **可用条件**：`phase === 'ended'`。
@@ -237,10 +237,10 @@ export type ReviewInline =
 - **1 页**：
   1. `hero`：胜方与胜因。若发生刺杀，紧接「刺杀结局」与 `encounter`，呈现刺客、目标、身份和是否命中。
   2. `stats`：成功 N · 失败 N · 否决 N。
-  3. `section 全员身份` → `roster`：角色（`梅林（好人）`），`roleTone` 按阵营。
-  4. `section 本局配置`：角色配置复用[房间阵容组件](DESIGN.md)的只读原画样式；保留投票方式、最多组队次数、任务人数与湖仙规则。
-  5. `section 湖仙查验`（人数 ≥ `AVALON_LADY_MIN_PLAYERS`）→ `timeline`：每轮 `持有人 → 被查者 · 好人/坏人`，未发生轮写原因。
-  6. `section 任务进程`（至少结算过一次投票时；刺客在首次投票前出手则无此节）→ `groups`：每个任务一组，`railTone` 成功 `good` / 失败 `evil`，`tag` = `成功` / `失败 ×N`；行 = 每次提案：队长徽章 + 队员徽章 + 赞成/反对计数 + `通过` / `否决` 标签；被否决提案 `isDimmed`。
+  3. `section 湖仙查验`（人数 ≥ `AVALON_LADY_MIN_PLAYERS`）→ `timeline`：每轮 `持有人 → 被查者 · 好人/坏人`，未发生轮写原因。
+  4. `section 任务进程`（至少结算过一次投票时；刺客在首次投票前出手则无此节）→ `groups`：每个任务一组，`railTone` 成功 `good` / 失败 `evil`，`tag` = `成功` / `失败 ×N`；行 = 每次提案：队长徽章 + 队员徽章 + 赞成/反对计数 + `通过` / `否决` 标签；被否决提案 `isDimmed`。
+  5. `section 本局配置`：复用[房间阵容组件](DESIGN.md)的只读文字和数量。
+  6. `section 全员身份` → `roster`：角色与所属阵营。
 - **删除**：`AvalonReviewOverlay` 及其样式表与测试；对局记录与复盘共用的文案抽到 `room/avalonRecordCopy.ts`。
 
 ### 5.3 谁是卧底 `undercover`
@@ -250,9 +250,9 @@ export type ReviewInline =
 - **kicker**：`本局 · 终局`——状态没有局号，不印「第 N 局」；**文件名**：`undercover-${roomCode}.png`。
 - **1 页**：
   1. `hero`：`${UNDERCOVER_ROLE_NAMES[winner]}获胜`，`tone` 平民 `good` / 卧底 `evil` / 白板 `special`；`stamps` = 出局座位（按顺序）。
-  2. 配置置顶，结论后展示与座位盘上方相同的双词原画，不为白板虚构词条。
+  2. 结论后展示与座位盘上方相同的双词原画，不为白板虚构词条。
   3. `section 出局顺序` → `timeline`：每步 `座位徽章 + 身份标签`，仅复盘与分享。
-  4. `section 全员身份` → `roster`：平民 / 卧底 / 白板 + `存活` / `第 k 个出局`。
+  4. 开局阵容 → `section 全员身份` → `roster`：平民 / 卧底 / 白板 + `存活` / `第 k 个出局`。
 
 ### 5.4 瞎掰王 `fibking`
 
@@ -260,9 +260,9 @@ export type ReviewInline =
 - **可用条件**：`phase === 'ended'`。
 - **kicker**：`本局 · 终局`——状态没有局号；**文件名**：`fibking-${roomCode}.png`。
 - **1 页**：
-  1. 开局配置。
-  2. 终局直接展示词典，不再确认或弹窗。复盘复用词典，并按实际点选给出结果。
-  3. `section 点选记录`（有点选时）→ `timeline`：大聪明每次点选的座位与揭示身份，按顺序。
+  1. 终局直接展示词典，不再确认或弹窗。复盘复用词典，并按实际点选给出结果。
+  2. `section 点选记录`（有点选时）→ `timeline`：大聪明每次点选的座位与揭示身份，按顺序。
+  3. 开局阵容。
   4. `section 全员身份` → `roster`：大聪明 `highlight` / 老实人 `good` / 瞎掰者 `evil`。
 
 ### 5.5 经典你画我猜 `drawguess`

@@ -13,7 +13,6 @@ import {
   type ReviewExportGate,
   ReviewExportGateContext,
 } from '../reviewAssetStore';
-import { reviewConfiguration } from '../reviewConfiguration';
 import type { ReviewImageLoadResult, RoomReviewDocument } from '../types';
 import { imageBlock, page, reviewDocument, twoPageDocument } from './reviewFixtures';
 
@@ -82,17 +81,29 @@ describe('ReviewDocumentView page chrome', () => {
     ).toEqual(['/landscape.webp', '/medal.webp']);
   });
 
-  it.each(['screen', 'export'] as const)('keeps starting portraits read-only in %s', (mode) => {
-    const config = reviewConfiguration(
-      [{ title: '阵营', tone: 'wolf', items: [{ roleId: 'wolf', displayName: '狼人', count: 2 }] }],
-      (roleId) => ({ gameType: 'werewolf', roleId, url: '/wolf.webp' }),
-      [],
-    );
-    renderPage(reviewDocument({ pages: [page('only', null, [config])] }), { mode });
-    expect(screen.getByText('狼人×2')).toBeVisible();
-    expect(document.querySelector('img[src="/wolf.webp"]')).not.toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
-  });
+  it.each(['screen', 'export'] as const)(
+    'shows only starting role names and counts in %s',
+    (mode) => {
+      const sections = [
+        {
+          title: '阵营',
+          tone: 'wolf',
+          items: [
+            { roleId: 'wolf', displayName: '狼人', count: 2 },
+            { roleId: 'wolfKing', displayName: '狼王', count: 1 },
+          ],
+        },
+      ] as const;
+      const { container } = renderPage(
+        reviewDocument({ pages: [page('only', null, [{ kind: 'configuration', sections }])] }),
+        { mode },
+      );
+      expect(screen.getByText('狼人×2')).toBeVisible();
+      expect(screen.getByText('狼王×1')).toBeVisible();
+      expect(container.querySelector('.review-configuration img')).toBeNull();
+      expect(screen.queryByRole('button')).toBeNull();
+    },
+  );
 
   it('prints the kicker without a generated footer or the image-only share title', () => {
     renderPage(reviewDocument());

@@ -1152,7 +1152,6 @@
 
 .review-page[data-night-report] .review-roster-status {
   overflow-wrap: anywhere;
-  max-inline-size: 45%;
 }
 
 .review-roster-art + .review-roster-role {
@@ -1165,7 +1164,7 @@
   min-width: 2em;
 }
 
-.review-page[data-presentation='journal']
+.review-page
   .review-roster[data-columns='1']
   .review-roster-row:has(.review-roster-art + .review-roster-role):has(.avatar) {
   display: grid;
@@ -1173,9 +1172,9 @@
   gap: var(--space-tight);
 }
 
-.review-page[data-presentation='journal']
+.review-page
   .review-roster[data-columns='1']
-  .review-roster-row:has(.avatar)
+  .review-roster-row:has(.review-roster-art + .review-roster-role):has(.avatar)
   .review-roster-art {
   width: 100%;
 }

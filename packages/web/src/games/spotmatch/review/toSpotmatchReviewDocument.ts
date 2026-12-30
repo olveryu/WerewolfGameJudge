@@ -5,11 +5,9 @@ import {
 
 import { rosterSeatPlayer } from '@/features/room/model/createRoomSeatDataSource';
 import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
-import { reviewSettings } from '@/features/room/review/reviewConfiguration';
 import type { RoomReviewDocument } from '@/features/room/review/types';
 
 import { spotmatchRanking } from '../room/SpotmatchResults';
-import { createSpotmatchRoomSummarySettings } from '../room/spotmatchRoomAdapter';
 
 export function toSpotmatchReviewDocument(input: {
   readonly state: SpotmatchState;
@@ -34,8 +32,6 @@ export function toSpotmatchReviewDocument(input: {
         key: 'result',
         label: null,
         blocks: [
-          { kind: 'section', title: '本局配置' },
-          reviewSettings(createSpotmatchRoomSummarySettings(state.config)),
           { kind: 'ranking', variant: 'final', rows },
           { kind: 'paragraph', caption: null, text: '按剩余张数排名，同数并列', isMissing: false },
         ],
