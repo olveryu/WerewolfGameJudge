@@ -364,6 +364,15 @@ describe('toWerewolfReviewDocument', () => {
   });
 
   describe('night report', () => {
+    it('keeps the dawn seal without a landscape for both settled outcomes', () => {
+      const peaceful = reviewDocument({ identities: [identity(0, 'villager')] });
+      for (const document of [peaceful, documentOf(makeSettledNightState())]) {
+        const dawn = stepNamed(timelineUnder(document, '第一夜').steps, '天亮');
+        expect(dawn.drawing).toBe('seal');
+        expect(dawn.illustration).toBeUndefined();
+      }
+    });
+
     it('prints a played night in night order with the outcome last', () => {
       const document = documentOf(makeSettledNightState());
 

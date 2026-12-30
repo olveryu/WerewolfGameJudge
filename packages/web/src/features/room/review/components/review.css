@@ -851,11 +851,6 @@
   padding: 0 0 var(--space-large);
 }
 
-.review-page[data-night-report] .review-configuration {
-  padding: var(--space-small);
-  background: var(--note-paper);
-}
-
 .review-night-masthead {
   display: flex;
   flex-wrap: wrap;
@@ -1049,16 +1044,6 @@
 
 .review-page[data-night-report] .review-timeline:first-of-type .review-toned {
   color: inherit;
-}
-
-.review-page[data-night-report] .review-timeline-step:has(.review-landscape) {
-  isolation: isolate;
-  padding: calc(var(--night-row-gap) / 2);
-  background: var(--report-divider);
-}
-
-.review-page[data-night-report] .review-timeline-step .review-landscape {
-  mask-image: linear-gradient(to right, transparent, var(--color-primary-dark-a50));
 }
 
 .review-page[data-night-report] [data-summary] {

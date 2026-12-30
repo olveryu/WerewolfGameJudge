@@ -28,7 +28,6 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import forest from '@/assets/game-art/werewolf.webp';
 import sheriffBadge from '@/assets/journal/sheriff.svg';
-import sunset from '@/assets/journal/sunset.webp';
 import { rosterSeatPlayer } from '@/features/room/model/createRoomSeatDataSource';
 import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
 import type {
@@ -222,7 +221,6 @@ function nightSteps(
           outcome: [...review.deaths.map(({ seat }) => seatInline(seat, 'out')), plain('出局')],
         },
       }),
-      illustration: sunset,
     },
   ];
 }
