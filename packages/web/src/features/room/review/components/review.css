@@ -702,6 +702,14 @@
   padding-inline: var(--space-small);
 }
 
+.review-page[data-relay][data-mode='export'] .review-body {
+  padding-inline: 0;
+}
+
+.review-body > .room-workspace-banner {
+  --bookmark-space: 0;
+}
+
 .review-page[data-presentation='journal'] .review-masthead:empty {
   display: none;
 }

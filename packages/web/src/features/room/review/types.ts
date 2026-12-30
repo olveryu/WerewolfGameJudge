@@ -29,6 +29,7 @@ import type { RoomRankingRow } from '../components/RoomRanking';
 import type { TeamScore } from '../components/TeamResults';
 import type { WordEntryData } from '../components/WordEntry';
 import type { BoardInfoSection } from '../model/BoardInfoSection';
+import type { RelayLeg, RelayWork } from '../model/galleryRelay';
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
 import type { RoomTrack } from '../model/RoomBoardStatus';
 import type { RoomViewer } from '../model/RoomViewer';
@@ -298,6 +299,7 @@ export type ReviewBlock =
    */
   | {
       readonly kind: 'paragraph';
+      readonly relay?: RelayLeg;
       readonly caption: string | null;
       readonly text: string;
       readonly isMissing: boolean;
@@ -308,6 +310,7 @@ export type ReviewBlock =
    */
   | {
       readonly kind: 'image';
+      readonly relay?: RelayLeg;
       readonly credit?: { readonly label: string; readonly artist: DrawingPerson };
       readonly assetId: string;
       readonly caption: string;
@@ -319,6 +322,9 @@ export type ReviewImageBlock = Extract<ReviewBlock, { readonly kind: 'image' }>;
 
 export interface RoomReviewPage {
   readonly key: string;
+  /** Stable across all parts of the same album/story, independent of page numbering. */
+  readonly relay?: RelayWork;
+  readonly continuation?: { readonly part: number; readonly total: number };
   /** Page label when the document has several pages （第 1 篇 · 小明的画册）; null on a single page. */
   readonly label: string | null;
   readonly blocks: readonly ReviewBlock[];

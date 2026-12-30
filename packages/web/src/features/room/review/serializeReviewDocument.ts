@@ -23,6 +23,7 @@ function serializeBlock(block: ReviewBlock): SerializedBlock {
     kind: 'image',
     assetId: block.assetId,
     caption: block.caption,
+    ...(block.relay && { relay: block.relay }),
     ...(block.credit && { credit: block.credit }),
     aspectRatio: block.aspectRatio,
   };

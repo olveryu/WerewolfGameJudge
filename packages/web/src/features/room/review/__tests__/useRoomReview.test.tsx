@@ -275,6 +275,39 @@ describe('useRoomReview share controls', () => {
     );
   });
 
+  it('shares all parts of a selected work from a continuation without adjacent works', async () => {
+    const relay = {
+      key: 'story',
+      unit: '篇',
+      gameType: 'storyrelay',
+      eyebrow: '第 1 / 2 篇',
+      title: '米粒开头的故事',
+    } as const;
+    const document = twoPageDocument({
+      pages: [
+        { ...page('story', '第一篇（1/2）', [{ kind: 'divider' }]), relay },
+        { ...page('story:part-2', '第一篇（2/2）', [{ kind: 'divider' }]), relay },
+        { ...page('other', '第二篇', [{ kind: 'divider' }]), relay: { ...relay, key: 'other' } },
+      ],
+    });
+    mockCapture.mockResolvedValue('png');
+    mockShare.mockResolvedValue('handedOff');
+    render(<Harness state={available(document)} />);
+    act(() => current().open('story:part-2'));
+    const button = screen.getByRole('button', { name: '分享本篇' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(mockShare).toHaveBeenCalledWith(
+        [
+          { base64: 'png', filename: 'room-1234-1-p1.png' },
+          { base64: 'png', filename: 'room-1234-1-p2.png' },
+        ],
+        '房间 1234 战报',
+      ),
+    );
+  });
+
   it('blocks the export with the page to retry when a drawing failed', async () => {
     const document = twoPageDocument({
       pages: [

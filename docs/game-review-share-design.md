@@ -317,12 +317,12 @@ readonly guessedSeats: readonly number[];
 - **事实来源**：`state.chains`、`participants`、`roundNumber`、`phase`。
 - **可用条件**：`phase === 'ended'`。
 - **kicker**：`第 ${roundNumber} 轮 · 画册`。
-- **每篇画册一个单元**（`label` = `第 k 篇 · ${originSeat 名字} 的画册`，key = chain id），每棒一组、标签印在内容上方：
+- **每册一个单元**（`label` = `第 k 册 · ${originSeat 名字} 的画册`，key = chain id），每棒一组、标签印在内容上方：
   1. 起手词与每次猜词：`paragraph`，`caption` = `第 k 棒 · 作者`。
   2. 画作：`image`（`load` 包 `pictionaryMediaTransport.readDrawingDataUri`，`caption` = `第 k 棒 · 作者`）。R2 对象已过期 → Worker 答 410 `PICTIONARY_MEDIA_EXPIRED` → `unavailable`「画作已过期」，不阻塞导出。
   3. 缺棒：`paragraph.isMissing`「这一棒交了空白」。
-- **分页**：`paginateReviewUnit` 把超长画册（20 人、每句 512 字）切成「（m/n）」续页，首页沿用画册 key。
-- 画廊「分享本篇画册」打开复盘并定位到该篇首页。
+- **展示与分页**：两款接力游戏的局内、复盘和导出共用 `GalleryAlbumHeading` 与 `GalleryRelayEntry`。画廊只传已经揭晓的棒次和回放时序；复盘仅接收终局快照。`RoomReviewPage.relay.key` 是完整作品标识，`paragraph` / `image` 的 `relay` 是不可拆的棒次、署名和类型；不解析 `caption`。`paginateReviewUnit` 的续页保留作品标识，首页沿用画册 key。
+- 结束后的 `GalleryBrowseControls` 负责本地翻页和打开对应作品复盘。「分享本册」包含同册所有续页，「分享整局」包含全部画册。
 - **删除**：`PictionaryAlbumExport`（图片加载 / 重试由平台 `ReviewImageBlock` 承担）。
 
 ### 5.7 轮流讲故事 `storyrelay`
@@ -331,8 +331,8 @@ readonly guessedSeats: readonly number[];
 - **可用条件**：`phase === 'ended'`。
 - **kicker**：`第 ${roundNumber} 轮 · 故事`。
 - **每篇故事一个单元**（`label` = `第 k 篇故事`，key = chain id）：每棒一段 `paragraph`，`caption` = `第 k 棒 · 作者`，保留原文换行；空白棒 `isMissing`「（空白）」。
-- **分页**：同 §5.6，超长故事切成编号续页（20 人 × 512 字可达约 1.7 万像素高，超过单页上限与 iOS 画布）。
-- 画廊「分享本篇故事」打开复盘并定位到该篇首页。
+- **分页**：同 §5.6。每棒最多 50 字素，512 是编码单元上限，不是汉字数。保留换行与完整段落，只有最后一棒出现时才标「本篇完」。
+- 画廊「分享本篇故事」打开复盘并定位到该篇首页。「分享本篇」包括所有续页，「分享整局」包含全部故事。
 - **删除**：`StoryRelayImageShare`、`useStoryRelayImageShare`。
 
 ### 5.8 新游戏模板

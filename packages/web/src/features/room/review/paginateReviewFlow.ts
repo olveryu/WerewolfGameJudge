@@ -92,9 +92,22 @@ export function estimateFlowBlockHeight(block: ReviewFlowBlock): number {
     case 'divider':
       return BORDER_WIDTH_THICK + SPACE_SMALL;
     case 'paragraph':
+      if (block.relay) {
+        const lineWidth = TEXT_WIDTH - SPACE_LARGE - SPACE_MEDIUM;
+        const byline = captionHeight(block.caption) + SPACE_SMALL;
+        return (
+          byline +
+          lineCount(block.text, FONT_BODY + SPACE_TIGHT, lineWidth) * (LINE_BODY + SPACE_TIGHT) +
+          SPACE_LARGE
+        );
+      }
       return captionHeight(block.caption) + lineCount(block.text, FONT_BODY) * LINE_BODY;
     case 'image':
-      return captionHeight(block.caption) + IMAGE_WIDTH / block.aspectRatio;
+      return (
+        captionHeight(block.caption) +
+        IMAGE_WIDTH / block.aspectRatio +
+        (block.relay ? SPACE_MEDIUM : 0)
+      );
   }
 }
 
@@ -142,11 +155,16 @@ export function paginateReviewFlow(
  */
 export function paginateReviewUnit(unit: {
   readonly key: string;
+  readonly relay?: RoomReviewPage['relay'];
   readonly label: string;
   readonly groups: readonly ReviewFlowGroup[];
 }): readonly RoomReviewPage[] {
   const bodies = paginateReviewFlow(unit.groups);
   return bodies.map((blocks, index) => ({
+    ...(unit.relay && {
+      relay: unit.relay,
+      ...(bodies.length > 1 && { continuation: { part: index + 1, total: bodies.length } }),
+    }),
     key: index === 0 ? unit.key : `${unit.key}:part-${index + 1}`,
     label: bodies.length === 1 ? unit.label : `${unit.label}（${index + 1}/${bodies.length}）`,
     blocks,

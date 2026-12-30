@@ -78,6 +78,7 @@ export function ReviewImageBlock({
       </Pressable>
     );
   }
+  if (block.relay) return body;
   return (
     <figure className="review-image">
       {block.credit ? (

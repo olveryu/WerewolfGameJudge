@@ -34,3 +34,11 @@
   background: var(--surface-panel-texture) var(--color-surface);
   box-shadow: var(--surface-sheet-shadow);
 }
+
+.gallery-browse-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  align-items: center;
+  justify-content: space-between;
+}

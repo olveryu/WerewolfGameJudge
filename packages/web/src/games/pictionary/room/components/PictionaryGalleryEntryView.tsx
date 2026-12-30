@@ -5,21 +5,18 @@ import type {
   PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
-import { InkIcon } from '@/components/InkIcon';
 import { GalleryRelayEntry } from '@/features/room/components/GalleryRelayEntry';
 import { GalleryRevealText } from '@/features/room/components/GalleryRevealText';
 import type { RevealTiming } from '@/features/room/hooks/useRevealProgress';
 import {
-  getPictionarySeatDisplayName,
   PICTIONARY_MISSED_ENTRY_TEXT,
+  pictionaryLeg,
 } from '@/games/pictionary/model/pictionarySelectors';
 import type { ServerClock } from '@/services/serverClock';
 import { TESTIDS } from '@/testids';
 
 import { PictionaryDrawingImage } from './PictionaryDrawingImage';
 import { PictionaryGalleryDrawing } from './PictionaryGalleryDrawing';
-
-const ENTRY_KIND_LABELS = { drawing: '画作', text: '文字', missed: '未完成' } as const;
 
 /** Renders one revealed entry; supplied to GalleryAlbumStage as its renderEntry. */
 export function PictionaryGalleryEntryView({
@@ -41,16 +38,13 @@ export function PictionaryGalleryEntryView({
   readonly timing?: RevealTiming | null;
   readonly clock?: ServerClock | null;
 }) {
-  const authorName = getPictionarySeatDisplayName(state, entry.authorSeat);
+  const leg = pictionaryLeg(state, entry, entryIndex);
   return (
     <GalleryRelayEntry
-      step={entryIndex + 1}
-      stepTotal={state.stepIndex + 1}
-      author={authorName}
+      {...leg}
       isCurrent={isCurrent}
       isLast={isLast}
-      label={ENTRY_KIND_LABELS[entry.kind]}
-      tone={entry.kind === 'missed' ? 'missed' : 'normal'}
+      isMissing={entry.kind === 'missed'}
       testId={TESTIDS.pictionaryGalleryEntry}
       content={
         entry.kind === 'drawing' ? (
@@ -58,7 +52,7 @@ export function PictionaryGalleryEntryView({
             <PictionaryGalleryDrawing
               roomCode={state.roomCode}
               entry={entry}
-              label={`${authorName} 的画作`}
+              label={`${leg.author} 的画作`}
               timing={timing}
               clock={clock}
             />
@@ -66,24 +60,14 @@ export function PictionaryGalleryEntryView({
             <PictionaryDrawingImage
               roomCode={state.roomCode}
               entryId={entry.id}
-              label={`${authorName} 的画作`}
+              label={`${leg.author} 的画作`}
               controlledSeat={null}
             />
           )
         ) : entry.kind === 'text' ? (
-          <p className="pictionary-gallery-text">
-            <GalleryRevealText text={entry.text} timing={timing} clock={clock} />
-          </p>
+          <GalleryRevealText text={entry.text} timing={timing} clock={clock} />
         ) : (
-          <div className="pictionary-gallery-missed">
-            <InkIcon name="close" />
-            <p>
-              {PICTIONARY_MISSED_ENTRY_TEXT}
-              <span className="pictionary-gallery-missed-hint">
-                原本需要{entry.expectedKind === 'drawing' ? '画一幅画' : '写下猜测'}
-              </span>
-            </p>
-          </div>
+          PICTIONARY_MISSED_ENTRY_TEXT
         )
       }
     />

@@ -64,46 +64,6 @@
   color: var(--color-text-muted);
 }
 
-/* Gallery entry content; GalleryRelayEntry draws the dot, rail and byline around it. */
-.pictionary-gallery-text {
-  margin: 0;
-  padding-inline-start: var(--space-small);
-  border-inline-start: var(--border-width-highlight) solid var(--color-seal);
-  padding-block-start: var(--space-micro);
-  color: var(--color-text);
-  font-size: var(--font-title);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-title);
-  overflow-wrap: anywhere;
-}
-
-.pictionary-gallery-missed {
-  display: flex;
-  gap: var(--space-tight);
-  align-items: flex-start;
-  color: var(--color-text-secondary);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-}
-
-.pictionary-gallery-missed p {
-  margin: 0;
-}
-
-.pictionary-gallery-missed > svg {
-  flex-shrink: 0;
-  inline-size: var(--size-icon-md);
-  block-size: var(--size-icon-md);
-  color: var(--color-warning);
-}
-
-.pictionary-gallery-missed-hint {
-  display: block;
-  color: var(--color-text-muted);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
 /* Replay fallback notice under a gallery drawing (not the shared viewer notice). */
 .pictionary-gallery-viewer-notice {
   display: flex;
@@ -115,10 +75,4 @@
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-}
-
-.pictionary-ended-controls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
 }

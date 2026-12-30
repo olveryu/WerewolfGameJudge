@@ -176,11 +176,11 @@ async function expectStoryImageExport(page: Page, roomCode: string, storyIndex: 
   await shareStory.click();
   const review = page.getByTestId(TESTIDS.roomReviewDialog);
   await expect(review).toContainText(`第 ${storyIndex + 1} 篇故事`);
-  await expect(review).toContainText('第 4 棒 · ');
+  await expect(review).toContainText('第 4 / 4 棒，');
   await expect(review).toContainText('第4棒的故事');
-  // 「仅分享本页」 appears once the background capture of the pages is ready.
+  // 「分享本篇」 exports the selected story, including any continuation pages.
   const sharePage = page.getByTestId(TESTIDS.roomReviewSharePageButton);
-  await expect(sharePage).toHaveText('仅分享本页', { timeout: REVIEW_CAPTURE_TIMEOUT_MS });
+  await expect(sharePage).toHaveText('分享本篇', { timeout: REVIEW_CAPTURE_TIMEOUT_MS });
   const png = await downloadReviewImage(
     sharePage,
     `storyrelay-${roomCode}-1-p${storyIndex + 1}.png`,

@@ -9,20 +9,17 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
-import { Button } from '@/components/Button';
-import { InkIcon } from '@/components/InkIcon';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
+import { GalleryBrowseControls } from '@/features/room/components/GalleryBrowseControls';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
-import { GalleryPagerControls } from '@/features/room/components/RoomControls';
 import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { getPictionarySeatDisplayName } from '@/games/pictionary/model/pictionarySelectors';
-import { pictionaryAlbumPageKey } from '@/games/pictionary/review/toPictionaryReviewDocument';
+import { pictionaryAlbum } from '@/games/pictionary/model/pictionarySelectors';
 import {
   pictionaryGalleryImageOptions,
   pictionaryReplayOptions,
@@ -72,6 +69,7 @@ export function PictionaryGalleryStage({
   const gallery = state.gallery;
   const chain = state.chains[gallery.chainIndex];
   if (chain === undefined) throw new Error('[FAIL-FAST] Pictionary gallery chain is missing');
+  const album = pictionaryAlbum(state, chain, gallery.chainIndex);
   if (chain.entries[gallery.entryIndex] === undefined) {
     throw new Error('[FAIL-FAST] Pictionary gallery entry is missing');
   }
@@ -178,8 +176,8 @@ export function PictionaryGalleryStage({
             playerCount: state.config.numberOfPlayers,
             settings: createPictionaryRoomSummarySettings(state.config),
           }}
-          eyebrow={`第 ${gallery.chainIndex + 1} / ${state.config.numberOfPlayers} 本画册`}
-          title={`${getPictionarySeatDisplayName(state, chain.originSeat)}的接龙`}
+          eyebrow={album.eyebrow}
+          title={album.title}
           timer={{ label: '本条', remainingSeconds, totalSeconds: null }}
         />
       }
@@ -206,27 +204,19 @@ export function PictionaryEndedStage({
   }
   const chain = state.chains[chainIndex];
   if (chain === undefined) throw new Error('[FAIL-FAST] Completed Pictionary album is missing');
+  const album = pictionaryAlbum(state, chain, chainIndex);
   const controls = (
-    <div className="pictionary-ended-controls">
-      <Button
-        variant="secondary"
-        onClick={() => openReview(pictionaryAlbumPageKey(chain))}
-        data-testid={TESTIDS.pictionaryGalleryShareButton}
-      >
-        <InkIcon name="share" />
-        分享本篇画册
-      </Button>
-      <GalleryPagerControls
-        current={chainIndex}
-        total={state.chains.length}
-        prevLabel="上一本"
-        nextLabel="下一本"
-        onPrev={() => setChainIndex(Math.max(0, chainIndex - 1))}
-        onNext={() => setChainIndex(Math.min(state.chains.length - 1, chainIndex + 1))}
-        testIdScope={TESTIDS.pictionaryStageFrame}
-        showPosition={false}
-      />
-    </div>
+    <GalleryBrowseControls
+      shareLabel="分享本篇画册"
+      onShare={() => openReview(album.key)}
+      shareTestId={TESTIDS.pictionaryGalleryShareButton}
+      current={chainIndex}
+      total={state.chains.length}
+      prevLabel="上一本"
+      nextLabel="下一本"
+      onChange={setChainIndex}
+      testIdScope={TESTIDS.pictionaryStageFrame}
+    />
   );
 
   return (
@@ -250,8 +240,8 @@ export function PictionaryEndedStage({
             playerCount: state.config.numberOfPlayers,
             settings: createPictionaryRoomSummarySettings(state.config),
           }}
-          eyebrow={`第 ${chainIndex + 1} / ${state.chains.length} 本画册`}
-          title={`${getPictionarySeatDisplayName(state, chain.originSeat)}的接龙`}
+          eyebrow={album.eyebrow}
+          title={album.title}
           timer={null}
         />
       }

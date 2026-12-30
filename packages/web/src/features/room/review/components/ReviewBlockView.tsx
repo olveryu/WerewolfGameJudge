@@ -15,6 +15,7 @@ import { DrawingReactionCountList } from '@/features/drawing/components/DrawingR
 import { DrawingResult } from '@/features/drawing/components/DrawingResult';
 import { drawingRow, DrawingStandings } from '@/features/drawing/components/DrawingStandings';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
+import { GalleryRelayEntry } from '@/features/room/components/GalleryRelayEntry';
 import { JournalComparison } from '@/features/room/components/JournalComparison';
 import { JournalFlag } from '@/features/room/components/JournalFlag';
 import {
@@ -290,6 +291,19 @@ export function ReviewBlockView({
   /** Page-unique block identity, `${pageKey}/${index}`. */
   readonly blockId: string;
 }): React.ReactElement {
+  if ((block.kind === 'paragraph' || block.kind === 'image') && block.relay) {
+    return (
+      <GalleryRelayEntry
+        {...block.relay}
+        isCurrent={false}
+        isLast={block.relay.step === block.relay.stepTotal}
+        isMissing={block.kind === 'paragraph' && block.isMissing}
+        content={
+          block.kind === 'image' ? <ReviewImageBlock block={block} blockId={blockId} /> : block.text
+        }
+      />
+    );
+  }
   switch (block.kind) {
     case 'hero':
       return <HeroBlock block={block} illustrated={illustrated} kicker={kicker} />;

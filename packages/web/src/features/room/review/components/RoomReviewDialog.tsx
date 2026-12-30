@@ -31,7 +31,7 @@ export type RoomReviewShareControls =
   | {
       readonly kind: 'available';
       readonly shareAllKey: SubmitKey;
-      /** Shares only the current page; null on a single-page document. */
+      /** Shares the selected page or all parts of its relay work; null without a subset. */
       readonly sharePageKey: SubmitKey | null;
       /** The background capture's progress, drawn on the held share key; null when not capturing. */
       readonly preparing: string | null;
@@ -50,11 +50,13 @@ function shareAllLabel(pageCount: number): string {
 function ShareControls({
   controls,
   pageCount,
+  unit,
 }: {
   readonly controls: RoomReviewShareControls;
   readonly pageCount: number;
+  readonly unit: string | undefined;
 }) {
-  const label = shareAllLabel(pageCount);
+  const label = unit ? '分享整局' : shareAllLabel(pageCount);
   switch (controls.kind) {
     case 'denied':
     case 'blocked':
@@ -88,7 +90,7 @@ function ShareControls({
                 submit={controls.sharePageKey}
                 data-testid={TESTIDS.roomReviewSharePageButton}
               >
-                仅分享本页
+                {unit ? `分享本${unit}` : '仅分享本页'}
               </Button>
             )}
             <Button submit={controls.shareAllKey} data-testid={TESTIDS.roomReviewShareButton}>
@@ -156,7 +158,7 @@ export function RoomReviewDialog({
               showPosition
             />
           )}
-          <ShareControls controls={shareControls} pageCount={pageCount} />
+          <ShareControls controls={shareControls} pageCount={pageCount} unit={page.relay?.unit} />
         </>
       }
     >

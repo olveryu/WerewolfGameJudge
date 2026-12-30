@@ -84,7 +84,7 @@ function findFailedImagePage(
 }
 
 function resolveShareControls(input: {
-  readonly pageIndex: number;
+  readonly selectedPages: readonly number[];
   readonly allPages: readonly number[];
   readonly sharing: RoomReviewSharing;
   readonly failedImagePage: number | null;
@@ -92,7 +92,7 @@ function resolveShareControls(input: {
   readonly exporter: RoomReviewExport;
   readonly pageCount: number;
 }): RoomReviewShareControls {
-  const { pageIndex, allPages, sharing, failedImagePage, readiness, exporter } = input;
+  const { selectedPages, allPages, sharing, failedImagePage, readiness, exporter } = input;
   if (!sharing.isAllowed) return { kind: 'denied', reason: sharing.reason };
   if (!exporter.isSharing && failedImagePage !== null) {
     return {
@@ -119,8 +119,8 @@ function resolveShareControls(input: {
     // by the group).
     shareAllKey: { key: 'all', label: '保存／分享全部', action: () => exporter.share(allPages) },
     sharePageKey:
-      allPages.length > 1
-        ? { key: 'page', label: '仅分享本页', action: () => exporter.share([pageIndex]) }
+      allPages.length > selectedPages.length
+        ? { key: 'page', label: '分享当前作品', action: () => exporter.share(selectedPages) }
         : null,
     preparing,
     status:
@@ -212,11 +212,14 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
   const shareKeys = useKeyGroup('复盘分享', {
     heldBy: exporter.isSharing || readiness?.kind === 'idle' || readiness?.kind === 'capturing',
   });
+  const work = openPageIndex === null ? undefined : document?.pages[openPageIndex]?.relay;
   const shareControls =
     openPageIndex === null || document === null || availability.kind !== 'available'
       ? null
       : resolveShareControls({
-          pageIndex: openPageIndex,
+          selectedPages: work
+            ? allPages.filter((index) => document.pages[index]?.relay?.key === work.key)
+            : [openPageIndex],
           allPages,
           sharing: availability.sharing,
           failedImagePage,

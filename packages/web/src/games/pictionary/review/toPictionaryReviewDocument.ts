@@ -12,7 +12,6 @@
 
 import type {
   PictionaryChain,
-  PictionaryDrawingEntry,
   PictionaryEntry,
   PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
@@ -26,6 +25,8 @@ import type { ReviewImageLoadResult, RoomReviewDocument } from '@/features/room/
 import {
   getPictionarySeatDisplayName,
   PICTIONARY_MISSED_ENTRY_TEXT,
+  pictionaryAlbum,
+  pictionaryLeg,
 } from '@/games/pictionary/model/pictionarySelectors';
 
 /** Loads one drawing of the reviewed round by its entry id. */
@@ -39,26 +40,6 @@ export function pictionaryAlbumPageKey(chain: PictionaryChain): string {
   return chain.id;
 }
 
-function legCaption(state: PictionaryState, entry: PictionaryEntry, leg: number): string {
-  return `第 ${leg} 棒 · ${getPictionarySeatDisplayName(state, entry.authorSeat)}`;
-}
-
-function drawingBlock(
-  state: PictionaryState,
-  entry: PictionaryDrawingEntry,
-  leg: number,
-  loadDrawing: PictionaryDrawingLoader,
-): ReviewFlowBlock {
-  const entryId = entry.id;
-  return {
-    kind: 'image',
-    assetId: entryId,
-    caption: legCaption(state, entry, leg),
-    aspectRatio: entry.media.width / entry.media.height,
-    load: (signal) => loadDrawing(entryId, signal),
-  };
-}
-
 /** One leg: the starting word or a guess, a drawing, or the blank leg. */
 function legBlock(
   state: PictionaryState,
@@ -66,21 +47,32 @@ function legBlock(
   leg: number,
   loadDrawing: PictionaryDrawingLoader,
 ): ReviewFlowBlock {
+  const relay = pictionaryLeg(state, entry, leg - 1);
+  const caption = `第 ${leg} 棒 · ${relay.author}`;
   switch (entry.kind) {
     case 'drawing':
       if (leg === 1) throw new Error(`[FAIL-FAST] Pictionary album opens with drawing ${entry.id}`);
-      return drawingBlock(state, entry, leg, loadDrawing);
+      return {
+        kind: 'image',
+        relay,
+        caption,
+        assetId: entry.id,
+        aspectRatio: entry.media.width / entry.media.height,
+        load: (signal) => loadDrawing(entry.id, signal),
+      };
     case 'text':
       return {
         kind: 'paragraph',
-        caption: legCaption(state, entry, leg),
+        relay,
+        caption,
         text: entry.text,
         isMissing: false,
       };
     case 'missed':
       return {
         kind: 'paragraph',
-        caption: legCaption(state, entry, leg),
+        relay,
+        caption,
         text: PICTIONARY_MISSED_ENTRY_TEXT,
         isMissing: true,
       };
@@ -107,13 +99,15 @@ export function toPictionaryReviewDocument(input: {
     throw new Error(`[FAIL-FAST] Pictionary review built during ${state.phase}`);
   }
   return {
+    presentation: 'journal',
     roundKey: `round-${state.roundNumber}`,
     kicker: `第 ${state.roundNumber} 轮 · 画册`,
     fileStem: `pictionary-${roomCode}-${state.roundNumber}`,
     pages: state.chains.flatMap((chain, albumIndex) =>
       paginateReviewUnit({
         key: pictionaryAlbumPageKey(chain),
-        label: `第 ${albumIndex + 1} 篇 · ${getPictionarySeatDisplayName(state, chain.originSeat)} 的画册`,
+        relay: pictionaryAlbum(state, chain, albumIndex),
+        label: `第 ${albumIndex + 1} 册 · ${getPictionarySeatDisplayName(state, chain.originSeat)} 的画册`,
         groups: albumGroups(state, chain, loadDrawing),
       }),
     ),
