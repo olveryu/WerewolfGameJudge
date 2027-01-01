@@ -790,9 +790,12 @@ async function expectReactionChipsAboveGuessPeek(page: Page): Promise<void> {
   if (peek === null || chips === null) {
     throw new Error('[FAIL-FAST] the guess peek or the reaction chips are not laid out');
   }
-  const canvas = await page.getByTestId(TESTIDS.drawGuessDrawingCanvas).boundingBox();
-  if (!canvas) throw new Error('[FAIL-FAST] missing drawing canvas');
-  expect(Math.abs(chips.y - canvas.y - canvas.height)).toBeLessThanOrEqual(1);
+  const frameBottom = await page.getByTestId(TESTIDS.drawGuessDrawingCanvas).evaluate((input) => {
+    const frame = input.closest('.drawing-canvas');
+    if (!frame) throw new Error('[FAIL-FAST] missing drawing canvas frame');
+    return frame.getBoundingClientRect().bottom;
+  });
+  expect(Math.abs(chips.y - frameBottom)).toBeLessThanOrEqual(1);
   expect(peek.y).toBeGreaterThanOrEqual(chips.y + chips.height);
 }
 
