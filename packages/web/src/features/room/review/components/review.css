@@ -1401,3 +1401,47 @@
   height: var(--space-tight);
   accent-color: var(--color-primary);
 }
+.review-comparison-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-secondary);
+}
+.review-comparison-table thead,
+.review-policy-cards {
+  background: var(--note-paper);
+}
+.review-comparison-table :is(td, th) {
+  padding-block: var(--space-small);
+  border-block-end: var(--border-width) dashed var(--color-border-light);
+  overflow-wrap: anywhere;
+}
+.review-comparison-table td > div {
+  justify-content: center;
+}
+.review-power-art {
+  display: inline-block;
+  inline-size: var(--size-icon-lg);
+  vertical-align: middle;
+  margin-inline-end: var(--space-tight);
+}
+.review-policy-cards {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-small) 0;
+  row-gap: var(--space-small);
+}
+.review-policy-cards img {
+  inline-size: 100%;
+  display: block;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.review-policy-cards small {
+  display: block;
+  font-size: var(--font-caption);
+}

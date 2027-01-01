@@ -56,13 +56,17 @@ function splitHistory(blocks: readonly ReviewBlock[]): readonly (readonly Review
     else last.push(block);
   }
   if (sections.length > 1) return sections;
-  const timeline = blocks.find((block) => block.kind === 'timeline');
+  const timeline = blocks.find((block) => block.kind === 'timeline' || block.kind === 'elections');
   if (!timeline || timeline.steps.length < 2) return [];
   const middle = Math.ceil(timeline.steps.length / 2);
   const at = blocks.indexOf(timeline);
+  const slice = (start: number, end?: number): ReviewBlock =>
+    timeline.kind === 'timeline'
+      ? { kind: 'timeline', steps: timeline.steps.slice(start, end) }
+      : { ...timeline, steps: timeline.steps.slice(start, end) };
   return [
-    [...blocks.slice(0, at), { ...timeline, steps: timeline.steps.slice(0, middle) }],
-    [{ ...timeline, steps: timeline.steps.slice(middle) }, ...blocks.slice(at + 1)],
+    [...blocks.slice(0, at), slice(0, middle)],
+    [slice(middle), ...blocks.slice(at + 1)],
   ];
 }
 

@@ -9,6 +9,11 @@ import { toSecrethitlerReviewDocument } from '../toSecrethitlerReviewDocument';
 const states = buildSecrethitlerPhaseStates();
 const ended = states.get('ended');
 if (ended === undefined || ended.phase.kind !== 'ended') throw new Error('Missing ended fixture');
+const voteTotals = ended.history.governments.map(({ votes }) =>
+  votes
+    ? `${votes.filter((v) => v.vote === 'ja').length} : ${votes.filter((v) => v.vote === 'nein').length}`
+    : '未揭晓',
+);
 
 describe('Secret Hitler public review', () => {
   it('reveals every identity and includes every public ballot, policy and executive action', () => {
@@ -32,18 +37,54 @@ describe('Secret Hitler public review', () => {
         ended.livingSeats.includes(row.seat) ? undefined : { text: '已处决', tone: 'out' },
       );
     }
-    const timelines = blocks?.filter((block) => block.kind === 'timeline');
-    expect(timelines?.[0]?.steps.map((step) => step.ballots?.map((vote) => vote.seat))).toEqual(
+    const elections = blocks?.find((block) => block.kind === 'elections');
+    expect(elections?.steps.map((step) => step.ballots?.map((vote) => vote.seat))).toEqual(
       ended.history.governments.map((record) => record.votes?.map((vote) => vote.seat)),
     );
-    expect(timelines?.map((block) => block.steps.length)).toEqual([
-      ended.history.governments.length,
-      ended.history.policies.length,
-      ended.history.actions.length,
-    ]);
+    expect(elections?.steps.map((row) => [row.president, row.chancellor, row.counts])).toEqual(
+      ended.history.governments.map((row, index) => [
+        row.presidentSeat,
+        row.chancellorSeat,
+        voteTotals[index],
+      ]),
+    );
+    expect(
+      blocks?.find((block) => block.kind === 'policies')?.cards.map((card) => card.label),
+    ).toEqual(
+      ended.history.policies.map((record) =>
+        record.policy === 'liberal' ? '自由派政策' : '法西斯政策',
+      ),
+    );
+    expect(
+      blocks?.find((block) => block.kind === 'powers')?.actions.map((row) => row.drawing),
+    ).toEqual(['eye', 'ballot', 'target', 'target']);
     expect(JSON.stringify(document)).not.toContain('policyDeck');
     expect(JSON.stringify(document)).not.toContain('policyDiscard');
     expect(JSON.stringify(document)).not.toContain('lastInvestigation');
+  });
+
+  it('distinguishes a chaos policy from a government policy without changing order', () => {
+    const state = projectSecrethitlerStateForUser(
+      {
+        ...ended,
+        history: {
+          ...ended.history,
+          policies: [
+            { policy: 'liberal', source: 'chaos' },
+            { policy: 'fascist', source: 'government' },
+          ],
+        },
+      },
+      'host',
+    );
+    const cards = toSecrethitlerReviewDocument({ state, roomCode: '1234' }).pages[0]?.blocks.find(
+      (block) => block.kind === 'policies',
+    )?.cards;
+    expect(cards).toMatchObject([
+      { label: '自由派政策', source: '混乱' },
+      { label: '法西斯政策', source: '政府' },
+    ]);
+    expect(cards?.[0]?.image).not.toBe(cards?.[1]?.image);
   });
 
   it('keeps secret election ballots private in the shareable review', () => {
@@ -57,7 +98,10 @@ describe('Secret Hitler public review', () => {
     });
     const serialized = JSON.stringify(document);
 
-    expect(serialized).toContain('暗投：赞成');
+    expect(document.pages[0]?.blocks.find((block) => block.kind === 'elections')).toMatchObject({
+      mode: '暗投',
+      steps: voteTotals.map((counts) => ({ counts })),
+    });
     expect(serialized).not.toContain('"ballots"');
     expect(serialized).not.toContain('1号赞成');
     expect(serialized).not.toContain('1号反对');

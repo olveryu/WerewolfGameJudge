@@ -192,6 +192,16 @@ export interface ReviewTimelineStep {
   readonly transfer?: ReviewTransfer;
 }
 
+export interface ElectionRow {
+  readonly number: number;
+  readonly president: number;
+  readonly chancellor: number;
+  readonly counts: string;
+  readonly outcome: string;
+  readonly tone: ReviewTone;
+  readonly ballots?: readonly PublicBallot[];
+}
+
 export interface ReviewPortraitSeat extends ReviewParticipant {
   readonly portrait: RolePortraitImage;
   readonly label: string;
@@ -292,6 +302,24 @@ export type ReviewBlock =
     }
   /** Ordered steps behind a dotted rail: night actions, elimination order, picks. */
   | { readonly kind: 'timeline'; readonly steps: readonly ReviewTimelineStep[] }
+  | { readonly kind: 'elections'; readonly steps: readonly ElectionRow[]; readonly mode: string }
+  | {
+      readonly kind: 'policies';
+      readonly cards: readonly {
+        readonly image: string;
+        readonly label: string;
+        readonly source: string;
+      }[];
+    }
+  | {
+      readonly kind: 'powers';
+      readonly actions: readonly {
+        readonly actor: readonly ReviewInline[];
+        readonly target: readonly ReviewInline[];
+        readonly drawing: ActionDrawing;
+        readonly label: string;
+      }[];
+    }
   /** A ranking. */
   | {
       readonly kind: 'scoreboard';

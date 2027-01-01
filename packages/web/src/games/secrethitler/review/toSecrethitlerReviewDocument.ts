@@ -1,18 +1,31 @@
 import type { SecrethitlerView } from '@game-judge/game-engine/games/secrethitler/public';
 
 import ballot from '@/assets/journal/ballot.webp';
-import shield from '@/assets/journal/shield.webp';
-import type {
-  ReviewBlock,
-  ReviewTimelineStep,
-  RoomReviewDocument,
-} from '@/features/room/review/types';
+import book from '@/assets/journal/book.webp';
+import quill from '@/assets/journal/quill.webp';
+import type { ActionDrawing } from '@/components/ActionArt';
+import type { ElectionRow, ReviewBlock, RoomReviewDocument } from '@/features/room/review/types';
 
 import { getRolePortrait } from '../assets/roleAvatars';
+import {
+  secrethitlerPolicyFascistImage,
+  secrethitlerPolicyLiberalImage,
+} from '../assets/secrethitlerPolicyImages';
+import {
+  secrethitlerVoteNoImage,
+  secrethitlerVoteYesImage,
+} from '../assets/secrethitlerVoteImages';
 import { getSecrethitlerIdentityName } from '../components/SecrethitlerRoleCardAdapter';
 import { governmentBallots, publicLineup, recordAvatar } from '../room/publicRecord';
 import { SECRETHITLER_END_COPY, SECRETHITLER_POWER_COPY } from '../room/secrethitlerPresentation';
 import { buildSecrethitlerRoomTracks } from '../room/secrethitlerRoomTracks';
+
+const powerDrawings = {
+  investigate: 'eye',
+  specialElection: 'ballot',
+  execute: 'target',
+  policyPeek: 'cards',
+} as const satisfies Record<keyof typeof SECRETHITLER_POWER_COPY, ActionDrawing>;
 
 function historyBlocks(state: SecrethitlerView): readonly ReviewBlock[] {
   const view = state.model;
@@ -24,76 +37,70 @@ function historyBlocks(state: SecrethitlerView): readonly ReviewBlock[] {
       { kind: 'text', text: player.displayName, tone: 'neutral' },
     ] as const;
   };
-  const governments: ReviewTimelineStep[] = view.history.governments.map((record, index) => ({
-    title: `第 ${index + 1} 次政府提名`,
+  const governments: ElectionRow[] = view.history.governments.map((record, index) => ({
+    number: index + 1,
+    president: record.presidentSeat,
+    chancellor: record.chancellorSeat,
     ballots: governmentBallots(state, record),
-    illustration: ballot,
-    tone: record.outcome === 'passed' ? 'good' : 'muted',
-    lines: [
-      [
-        {
-          kind: 'text',
-          tone: 'neutral',
-          text: `总统 ${record.presidentSeat + 1} 号 · 总理 ${record.chancellorSeat + 1} 号 · ${record.outcome === 'passed' ? '通过' : record.outcome === 'rejected' ? '未通过' : '未完成'}`,
-        },
-      ],
-      [
-        {
-          kind: 'text',
-          tone: 'neutral',
-          text:
-            record.voteCounts !== null
-              ? `${record.votes === null ? '暗投' : '公投'}：赞成 ${record.voteCounts.ja} 票，反对 ${record.voteCounts.nein} 票`
-              : '尚未揭晓选票',
-        },
-      ],
-    ],
+    tone: record.outcome === 'passed' ? 'good' : record.outcome === 'rejected' ? 'evil' : 'muted',
+    outcome:
+      record.outcome === 'passed' ? '通过' : record.outcome === 'rejected' ? '否决' : '未完成',
+    counts:
+      record.voteCounts === null ? '未揭晓' : `${record.voteCounts.ja} : ${record.voteCounts.nein}`,
   }));
+  const { policies, actions } = view.history;
   return [
-    { kind: 'section', title: '政府选举' },
-    { kind: 'timeline', steps: governments },
-    { kind: 'section', title: '政策进程' },
+    { kind: 'section', title: '政府选举', illustration: ballot },
     {
-      kind: 'timeline',
-      steps: view.history.policies.map((record, index) => ({
-        title: `第 ${index + 1} 张政策`,
-        tone: record.policy === 'liberal' ? 'good' : 'evil',
-        lines: [
-          [
-            {
-              kind: 'text',
-              tone: 'neutral',
-              text: `${record.policy === 'liberal' ? '自由派' : '法西斯'}政策 · ${record.source === 'chaos' ? '三次失败自动施行' : '政府施行'}`,
-            },
-          ],
-        ],
-      })),
+      kind: 'stats',
+      items: [
+        {
+          label: '通过',
+          value: `${view.history.governments.filter((row) => row.outcome === 'passed').length} 届`,
+          illustration: secrethitlerVoteYesImage,
+        },
+        {
+          label: '否决',
+          value: `${view.history.governments.filter((row) => row.outcome === 'rejected').length} 届`,
+          illustration: secrethitlerVoteNoImage,
+        },
+      ],
     },
-    { kind: 'section', title: '总统行动' },
     {
-      kind: 'timeline',
-      steps: view.history.actions.map((record) => ({
-        title: SECRETHITLER_POWER_COPY[record.action],
-        illustration: shield,
-        tone: 'neutral',
-        lines: [
-          [
-            {
-              kind: 'text',
-              tone: 'neutral',
-              text: '总统',
-            },
-            ...participant(record.presidentSeat),
-            ...(record.targetSeat === null
-              ? []
-              : [
-                  { kind: 'text', text: '目标', tone: 'neutral' } as const,
-                  ...participant(record.targetSeat),
-                ]),
-          ],
-        ],
-      })),
+      kind: 'elections',
+      steps: governments,
+      mode: state.config.voteMode === 'public' ? '公投' : '暗投',
     },
+    ...(policies.length
+      ? ([
+          { kind: 'section', title: '政策进程', illustration: book },
+          {
+            kind: 'policies',
+            cards: policies.map((record) => ({
+              image:
+                record.policy === 'liberal'
+                  ? secrethitlerPolicyLiberalImage
+                  : secrethitlerPolicyFascistImage,
+              label: record.policy === 'liberal' ? '自由派政策' : '法西斯政策',
+              source: record.source === 'chaos' ? '混乱' : '政府',
+            })),
+          },
+        ] as const)
+      : []),
+    ...(actions.length
+      ? ([
+          { kind: 'section', title: '总统行动', illustration: quill },
+          {
+            kind: 'powers',
+            actions: actions.map((record) => ({
+              label: SECRETHITLER_POWER_COPY[record.action],
+              drawing: powerDrawings[record.action],
+              actor: participant(record.presidentSeat),
+              target: record.targetSeat === null ? [] : participant(record.targetSeat),
+            })),
+          },
+        ] as const)
+      : []),
   ];
 }
 
@@ -135,8 +142,16 @@ export function toSecrethitlerReviewDocument(input: {
           {
             kind: 'stats',
             items: [
-              { label: '自由派政策', value: String(view.liberalPolicies) },
-              { label: '法西斯政策', value: String(view.fascistPolicies) },
+              {
+                label: '自由派政策',
+                value: String(view.liberalPolicies),
+                illustration: secrethitlerPolicyLiberalImage,
+              },
+              {
+                label: '法西斯政策',
+                value: String(view.fascistPolicies),
+                illustration: secrethitlerPolicyFascistImage,
+              },
             ],
           },
           { kind: 'tracks', tracks },

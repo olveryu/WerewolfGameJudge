@@ -445,6 +445,86 @@ export function ReviewBlockView({
           ))}
         </dl>
       );
+    case 'elections':
+      return (
+        <div>
+          <table className="review-comparison-table">
+            <caption>{block.mode}</caption>
+            <thead>
+              <tr>
+                {['提名', '总统', '总理', '赞成 : 反对', '结果'].map((label) => (
+                  <th key={label}>{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.steps.map((row) => (
+                <tr key={row.number}>
+                  <th scope="row">{row.number}</th>
+                  <td>
+                    <JournalSeat participant={{ seat: row.president, tone: 'neutral' }} />
+                  </td>
+                  <td>
+                    <JournalSeat participant={{ seat: row.chancellor, tone: 'neutral' }} />
+                  </td>
+                  <td>{row.counts}</td>
+                  <td>
+                    <ReviewTag text={row.outcome} tone={row.tone} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {block.steps.map(
+            (row) =>
+              row.ballots && (
+                <div key={row.number}>
+                  <strong>第 {row.number} 次提名</strong>
+                  <PublicBallots votes={row.ballots} />
+                </div>
+              ),
+          )}
+        </div>
+      );
+    case 'policies':
+      return (
+        <ol className="review-policy-cards">
+          {block.cards.map((card, index) => (
+            <li key={index}>
+              <InkWash src={card.image} />
+              <span className="visually-hidden">{card.label}</span>
+              {index + 1}
+              <small>{card.source}</small>
+            </li>
+          ))}
+        </ol>
+      );
+    case 'powers':
+      return (
+        <table className="review-comparison-table">
+          <thead>
+            <tr>
+              <th>总统</th>
+              <th>行使权力</th>
+              <th>目标</th>
+            </tr>
+          </thead>
+          <tbody>
+            {block.actions.map((action, index) => (
+              <tr key={index}>
+                <td>
+                  <ReviewInlineLine inlines={action.actor} />
+                </td>
+                <td>
+                  <ActionArt name={action.drawing} className="review-power-art" />
+                  {action.label}
+                </td>
+                <td>{action.target.length ? <ReviewInlineLine inlines={action.target} /> : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
     case 'timeline':
       return (
         <ol className="review-timeline">

@@ -229,7 +229,7 @@ export type ReviewInline =
 
 ### 5.2 阿瓦隆 `avalon`
 
-与秘密希特勒一致，按胜因与过程、开局阵容、全员身份排列。公投逐人票型在记录和复盘共用 `PublicBallots`；暗投、未揭晓和自动通过不展示个人票。秘密希特勒的政策和选举轨道属于进程，按实际施行顺序区分政府与混乱政策，处决状态和胜负分列。
+与秘密希特勒一致，按胜因与过程、开局阵容、全员身份排列。公投逐人票型在记录和复盘共用 `PublicBallots`；暗投、未揭晓和自动通过不展示个人票。秘密希特勒的选举表按届对照总统、总理、票数及结果；政策卡按实际施行顺序标记政府或混乱，行动表按权力配图，处决状态和胜负分列。
 
 - **事实来源**：`AvalonViewModel` 的 `resolveEndedInstruction`、`questResults`、`roundHistory`、`ladyHistory`、`seats[].role`、`config`。
 - **可用条件**：`phase === 'ended'`。
