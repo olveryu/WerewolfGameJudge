@@ -192,8 +192,13 @@ export interface WerewolfRoleStepContext extends StepContextBase<
  */
 export type WerewolfRoleStepDefinition = Omit<
   StepDefinition<string, WerewolfRoleStepContext, WerewolfNightFacts, WerewolfRoleStepResult>,
-  'audio' | 'portrait'
+  'audio' | 'portrait' | 'reviewSummary'
 > & {
+  readonly reviewSummary?: (context: WerewolfRoleStepContext) => readonly {
+    readonly subject: string;
+    readonly phrase: string;
+    readonly attack?: { readonly voters: readonly number[]; readonly target: number };
+  }[];
   readonly audio: WerewolfStepAudio<WerewolfRoleStepContext>;
   /** What this step did stays in force when its actor is converted later the same night. */
   readonly survivesConversion?: true;

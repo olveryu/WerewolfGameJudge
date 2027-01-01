@@ -2,17 +2,13 @@
  * The werewolf review document: the first night's report, the sheriff
  * election record when one was held, and the identity wall.
  *
- * Every sentence of the night comes from the engine's night review
- * (`getWerewolfNightReview`); this module only lays the sentences out and
- * gives them semantic tones: the actor's seat and role in the body tone,
- * what they did in the actor's faction tone, a dead seat number in that
- * player's faction tone.
+ * Each action has an actor line and an outcome line. Faction checks and
+ * departures use the same tags and seat medals on screen and in print.
  */
 
 import type {
   DeathReason,
   GameState,
-  NightReviewDeath,
   NightReviewIdentityEntry,
   NightReviewSheriffSection,
   RoleId,
@@ -24,7 +20,6 @@ import {
   getRoleCard,
   getRoleDisplayName,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import forest from '@/assets/game-art/werewolf.webp';
 import sheriffBadge from '@/assets/journal/sheriff.svg';
@@ -129,30 +124,8 @@ function bottomCardsSentence(roleIds: readonly RoleId[]): readonly TextInline[] 
   ];
 }
 
-function deathsSentence(
-  deaths: readonly NightReviewDeath[],
-  identities: IdentityIndex,
-): readonly TextInline[] {
-  if (deaths.length === 0) return [plain('本夜无人出局。')];
-  const inlines: TextInline[] = [];
-  deaths.forEach((death, index) => {
-    if (index > 0) inlines.push(plain(index === deaths.length - 1 ? '和' : '、'));
-    const { roleId } = identityForSeat(death.seat, identities);
-    inlines.push(
-      roleId === null
-        ? plain(formatSeat(death.seat))
-        : toned(formatSeat(death.seat), factionTone(roleId)),
-    );
-  });
-  inlines.push(plain('出局。'));
-  return inlines;
-}
-
 /** The night as sentences: bottom cards, every engine line in order, then who is out. */
-function nightSteps(
-  review: WerewolfNightReview,
-  identities: IdentityIndex,
-): readonly ReviewTimelineStep[] {
+function nightSteps(review: WerewolfNightReview): readonly ReviewTimelineStep[] {
   const sentence = (
     line: readonly TextInline[],
     drawing: ReviewTimelineStep['drawing'],
@@ -165,35 +138,34 @@ function nightSteps(
       const drawing = line.stepId === null ? 'moon' : nightStepArt(line.stepId).drawing;
       if (line.kind === 'explanation') {
         if (line.summary !== null) {
+          if (!line.attack)
+            return {
+              ...sentence([plain(line.summary.phrase)], drawing),
+              title: line.summary.subject,
+            };
           return {
-            ...sentence([plain(line.summary.phrase)], drawing),
-            title: line.summary.subject,
-            ...(line.attack && {
-              action: {
-                actor: [plain(line.summary.subject)],
-                outcome: [
-                  ...line.attack.voters.map((seat) => seatInline(seat, 'neutral')),
-                  plain('袭击'),
-                  seatInline(line.attack.target, 'out'),
-                ],
-              },
-            }),
+            title: null,
+            tone: 'neutral',
+            drawing,
+            lines: [
+              [plain(line.summary.subject)],
+              [
+                ...line.attack.voters.map((seat) => seatInline(seat, 'neutral')),
+                plain('袭击'),
+                seatInline(line.attack.target, 'out'),
+              ],
+            ],
           };
         }
         return sentence([plain(`${line.text}。`)], drawing);
       }
       return {
-        ...sentence(
-          [
-            toned(line.phrase, factionTone(line.roleId)),
-            ...(line.result === null ? [] : [plain(line.result)]),
-          ],
-          drawing,
-        ),
-        title: `${formatSeat(line.seat)}${line.subject}`,
-        action: {
-          actor: [seatInline(line.seat, 'neutral'), plain(line.subject)],
-          outcome: line.selection
+        title: null,
+        tone: 'neutral',
+        drawing,
+        lines: [
+          [seatInline(line.seat, 'neutral'), plain(line.subject)],
+          line.selection
             ? [
                 plain(line.selection.verb),
                 ...line.selection.seats.map((seat) => seatInline(seat, 'neutral')),
@@ -209,19 +181,20 @@ function nightSteps(
                 plain(line.phrase),
                 ...(line.result === null ? [] : [tagInline(line.result, 'neutral')]),
               ],
-        },
+        ],
       };
     }),
-    {
-      ...sentence(deathsSentence(review.deaths, identities), 'seal'),
-      title: '天亮',
-      ...(review.deaths.length > 0 && {
-        action: {
-          actor: [plain('天亮')],
-          outcome: [...review.deaths.map(({ seat }) => seatInline(seat, 'out')), plain('出局')],
+    review.deaths.length === 0
+      ? { ...sentence([plain('本夜无人出局。')], 'seal'), title: '天亮' }
+      : {
+          title: null,
+          tone: 'neutral',
+          drawing: 'seal',
+          lines: [
+            [plain('天亮')],
+            [...review.deaths.map(({ seat }) => seatInline(seat, 'out')), plain('出局')],
+          ],
         },
-      }),
-    },
   ];
 }
 
@@ -421,12 +394,14 @@ export function toWerewolfReviewDocument(input: {
     heroBlock(review, identities),
     {
       kind: 'timeline',
-      steps: nightSteps(review, identities),
+      layout: 'action',
+      steps: nightSteps(review),
     },
   ];
   if (review.sheriff !== undefined) {
     blocks.push(section(SHERIFF_TITLE, '贰'), {
       kind: 'timeline',
+      layout: 'record',
       steps: sheriffSteps(review.sheriff),
     });
   }

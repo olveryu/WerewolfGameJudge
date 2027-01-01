@@ -62,7 +62,7 @@ function splitHistory(blocks: readonly ReviewBlock[]): readonly (readonly Review
   const at = blocks.indexOf(timeline);
   const slice = (start: number, end?: number): ReviewBlock =>
     timeline.kind === 'timeline'
-      ? { kind: 'timeline', steps: timeline.steps.slice(start, end) }
+      ? { ...timeline, steps: timeline.steps.slice(start, end) }
       : { ...timeline, steps: timeline.steps.slice(start, end) };
   return [
     [...blocks.slice(0, at), slice(0, middle)],

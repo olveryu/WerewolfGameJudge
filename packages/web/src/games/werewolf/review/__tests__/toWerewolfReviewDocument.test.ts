@@ -2,12 +2,7 @@
  * toWerewolfReviewDocument tests — the werewolf night report as data.
  *
  * The builder hands the shared renderer one document for the room and the
- * share image alike. A night sentence is one timeline step whose title and
- * text runs join into the sentence; what a seat did carries the actor's
- * faction tone (wolf → evil, god → special, villager → good, third party
- * → highlight), body text stays neutral, and the death count and the
- * death stamps read `out`. The sentences themselves are written by the
- * engine and pinned there; these tests pin the layout and the tones.
+ * share image alike. Check night content through the production renderer.
  */
 import type {
   GameState,
@@ -16,13 +11,15 @@ import type {
   WerewolfNightReview,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { getWerewolfNightReview } from '@game-judge/game-engine/games/werewolf/public';
+import { render } from '@testing-library/react';
+import { createElement } from 'react';
 
 import { assertReviewDocument } from '@/features/room/review/assertReviewDocument';
+import { ReviewBlockView } from '@/features/room/review/components/ReviewBlockView';
 import type {
   ReviewBlock,
   ReviewInline,
   ReviewTimelineStep,
-  ReviewTone,
   RoomReviewDocument,
 } from '@/features/room/review/types';
 import { makeSettledNightState } from '@/test-utils/werewolfNightReview';
@@ -31,7 +28,6 @@ import { toWerewolfReviewDocument } from '../toWerewolfReviewDocument';
 
 const ROOM_CODE = '1234';
 
-type TextRun = Extract<ReviewInline, { readonly kind: 'text' }>;
 type HeroBlock = Extract<ReviewBlock, { readonly kind: 'hero' }>;
 type TimelineBlock = Extract<ReviewBlock, { readonly kind: 'timeline' }>;
 type RosterBlock = Extract<ReviewBlock, { readonly kind: 'roster' }>;
@@ -140,56 +136,21 @@ function timelineUnder(document: RoomReviewDocument, title: string): TimelineBlo
 // Night timeline
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * The night's sentences as text runs, in night order. Each sentence is
- * one neutral step holding one line of words: a seat number
- * lives inside the words, never as a medal or a tag on the timeline.
- */
-function nightLines(document: RoomReviewDocument): (readonly TextRun[])[] {
-  return timelineUnder(document, '第一夜').steps.map((step) => {
-    expect(step.tone).toBe('neutral');
-    const [line, ...otherLines] = step.lines;
-    if (line === undefined || otherLines.length > 0) {
-      throw new Error('expected exactly one line per night step');
-    }
-    const runs = line.map((inline) => {
-      if (inline.kind !== 'text') throw new Error(`night sentence carries a ${inline.kind}`);
-      return inline;
-    });
-    if (step.title !== null) runs.unshift({ kind: 'text', text: step.title, tone: 'neutral' });
-    return runs;
-  });
-}
-
-function joinRuns(runs: readonly TextRun[]): string {
-  return runs.map((run) => run.text).join('');
+function renderedNight(document: RoomReviewDocument) {
+  const { container } = render(
+    createElement(ReviewBlockView, {
+      block: timelineUnder(document, '第一夜'),
+      illustrated: false,
+      kicker: null,
+      blockId: 'night',
+    }),
+  );
+  return [...container.querySelectorAll('.review-timeline-content')];
 }
 
 /** The night's sentences as they read, in night order. */
 function nightSentences(document: RoomReviewDocument): string[] {
-  return nightLines(document).map((runs) => joinRuns(runs));
-}
-
-/** The runs of the night sentence reading exactly this text. */
-function sentenceRuns(document: RoomReviewDocument, sentence: string): readonly TextRun[] {
-  const runs = nightLines(document).find((line) => joinRuns(line) === sentence);
-  if (runs === undefined) throw new Error(`expected the night sentence ${sentence}`);
-  return runs;
-}
-
-/** The tones of every night run reading exactly this text, in night order. */
-function tonesOf(document: RoomReviewDocument, text: string): ReviewTone[] {
-  return nightLines(document)
-    .flat()
-    .filter((run) => run.text === text)
-    .map((run) => run.tone);
-}
-
-/** The tone of the first night run reading exactly this text (the old segment color). */
-function toneOf(document: RoomReviewDocument, text: string): ReviewTone {
-  const [tone] = tonesOf(document, text);
-  if (tone === undefined) throw new Error(`expected a night run reading ${text}`);
-  return tone;
+  return renderedNight(document).map((row) => row.textContent);
 }
 
 //
@@ -367,9 +328,9 @@ describe('toWerewolfReviewDocument', () => {
     it('keeps the dawn seal without a landscape for both settled outcomes', () => {
       const peaceful = reviewDocument({ identities: [identity(0, 'villager')] });
       for (const document of [peaceful, documentOf(makeSettledNightState())]) {
-        const dawn = stepNamed(timelineUnder(document, '第一夜').steps, '天亮');
-        expect(dawn.drawing).toBe('seal');
-        expect(dawn.illustration).toBeUndefined();
+        const dawn = timelineUnder(document, '第一夜').steps.at(-1);
+        expect(dawn?.drawing).toBe('seal');
+        expect(dawn?.illustration).toBeUndefined();
       }
     });
 
@@ -377,13 +338,16 @@ describe('toWerewolfReviewDocument', () => {
       const document = documentOf(makeSettledNightState());
 
       expect(nightSentences(document)).toEqual([
-        '2号守卫未守护',
-        '狼队（1号）袭击5号',
-        '3号女巫未用解药',
-        '3号女巫未毒杀',
-        '4号预言家未查验',
-        '天亮5号出局。',
+        '2守卫未守护',
+        '狼队1袭击5',
+        '3女巫未用解药',
+        '3女巫未毒杀',
+        '4预言家未查验',
+        '天亮5出局',
       ]);
+      const attack = renderedNight(document)[1];
+      expect(attack?.querySelector('[aria-label="1号"]')).toHaveAttribute('data-tone', 'neutral');
+      expect(attack?.querySelector('[aria-label="5号"]')).toHaveAttribute('data-tone', 'out');
       expect(headlineOf(document)).toBe('昨夜 1 人出局');
       expect(heroOf(document).stamps).toEqual([
         { seat: 4, tone: 'out', title: '平民', caption: '狼杀出局', note: '狼队 1 票锁定' },
@@ -411,7 +375,51 @@ describe('toWerewolfReviewDocument', () => {
       expect(rows.filter((row) => row.isOut).map((row) => row.seat)).toEqual([4]);
     });
 
-    it('gives what a seat did the tone of its faction and leaves the rest neutral', () => {
+    it('renders a structured check result only when the engine supplies the faction', () => {
+      const check = {
+        kind: 'action',
+        stepId: 'seerCheck',
+        actionKey: 'check',
+        seat: 1,
+        roleId: 'seer',
+        subject: '预言家',
+        phrase: '查验1号',
+      } as const;
+      for (const faction of ['wolf', 'good', null] as const) {
+        const document = reviewDocument({
+          identities: [identity(0, faction === 'wolf' ? 'wolf' : 'villager'), identity(1, 'seer')],
+          lines: [
+            {
+              ...check,
+              result:
+                faction === null
+                  ? null
+                  : `（查验结果：1号是${faction === 'wolf' ? '狼人' : '好人'}）`,
+              selection: { verb: '查验', seats: [0], ...(faction && { faction }) },
+            },
+          ],
+        });
+        const row = renderedNight(document)[0];
+        if (!row) throw new Error('missing check');
+        const [actor, outcome] = row.querySelectorAll('.review-line');
+        expect(actor).toHaveTextContent(/^2预言家$/);
+        expect(actor?.querySelector('[aria-label="2号"]')).toHaveAttribute('data-tone', 'neutral');
+        expect(outcome?.querySelector('[aria-label="1号"]')).toHaveAttribute(
+          'data-tone',
+          'neutral',
+        );
+        const tag = outcome?.querySelector('.review-tag');
+        if (faction === null) {
+          expect(tag).toBeNull();
+          expect(outcome).toHaveTextContent(/^查验1$/);
+        } else {
+          expect(outcome).toHaveTextContent(faction === 'wolf' ? /^查验1狼人$/ : /^查验1好人$/);
+          expect(tag).toHaveAttribute('data-tone', faction === 'wolf' ? 'evil' : 'good');
+        }
+      }
+    });
+
+    it('keeps custom action phrases and full results when no structured selection applies', () => {
       const document = reviewDocument({
         identities: [identity(0, 'wolf'), identity(1, 'seer'), identity(2, 'villager')],
         lines: [
@@ -450,19 +458,16 @@ describe('toWerewolfReviewDocument', () => {
       });
 
       expect(nightSentences(document)).toEqual([
-        '1号狼人袭击3号',
-        '2号预言家查验1号（查验结果：1号是狼人）',
-        '3号混血儿选1号为榜样',
+        '1狼人袭击3号',
+        '2预言家查验1号（查验结果：1号是狼人）',
+        '3混血儿选1号为榜样',
         '3号感染失败。',
         '天亮本夜无人出局。',
       ]);
-      expect(toneOf(document, '袭击3号')).toBe('evil');
-      expect(toneOf(document, '查验1号')).toBe('special');
-      expect(toneOf(document, '选1号为榜样')).toBe('highlight');
-      expect(
-        sentenceRuns(document, '2号预言家查验1号（查验结果：1号是狼人）').map((run) => run.tone),
-      ).toEqual(['neutral', 'special', 'neutral']);
-      expect(toneOf(document, '3号感染失败。')).toBe('neutral');
+      expect(renderedNight(document)[1]?.querySelector('.review-tag')).toHaveAttribute(
+        'data-tone',
+        'neutral',
+      );
     });
 
     it('keeps a standalone witch action with its actor and explicit phrase', () => {
@@ -488,7 +493,7 @@ describe('toWerewolfReviewDocument', () => {
           ],
         },
       });
-      expect(nightSentences(document)[0]).toBe('1号女巫未毒杀');
+      expect(nightSentences(document)[0]).toBe('1女巫未毒杀');
     });
 
     it('prints the bottom cards first, each in its faction tone', () => {
@@ -511,12 +516,16 @@ describe('toWerewolfReviewDocument', () => {
 
       expect(nightSentences(document)).toEqual([
         '底牌：平民、预言家、狼人。',
-        '1号盗贼选择底牌（选择的身份：预言家）',
+        '1盗贼选择底牌（选择的身份：预言家）',
         '天亮本夜无人出局。',
       ]);
-      expect(toneOf(document, '平民')).toBe('good');
-      expect(toneOf(document, '预言家')).toBe('special');
-      expect(toneOf(document, '狼人')).toBe('evil');
+      const [cards] = renderedNight(document);
+      if (!cards) throw new Error('missing bottom cards');
+      expect(
+        Array.from(cards.querySelectorAll('.review-toned'), (node) =>
+          node.getAttribute('data-tone'),
+        ),
+      ).toEqual(['good', 'special', 'evil']);
     });
 
     it('reads a peaceful night in the headline and the last sentence', () => {
@@ -527,7 +536,7 @@ describe('toWerewolfReviewDocument', () => {
       expect(nightSentences(document)).toEqual(['天亮本夜无人出局。']);
     });
 
-    it('joins several deaths in one sentence, each seat in its own faction tone', () => {
+    it('emphasizes every actual departure in the dawn row', () => {
       const document = reviewDocument({
         identities: [
           identity(0, 'wolf', false),
@@ -541,12 +550,14 @@ describe('toWerewolfReviewDocument', () => {
         ],
       });
 
-      expect(nightSentences(document)).toEqual(['天亮1号、2号和3号出局。']);
-      expect([toneOf(document, '1号'), toneOf(document, '2号'), toneOf(document, '3号')]).toEqual([
-        'evil',
-        'special',
-        'good',
-      ]);
+      expect(nightSentences(document)).toEqual(['天亮123出局']);
+      const [dawn] = renderedNight(document);
+      if (!dawn) throw new Error('missing dawn');
+      expect(
+        Array.from(dawn.querySelectorAll('.review-medal[data-tone="out"]'), (node) =>
+          node.getAttribute('aria-label'),
+        ),
+      ).toEqual(['1号', '2号', '3号']);
       expect(headlineOf(document)).toBe('昨夜 3 人出局');
       expect(heroOf(document).stamps.map((stamp) => [stamp.caption, stamp.note])).toEqual([
         ['毒杀出局', '女巫下毒'],

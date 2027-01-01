@@ -227,13 +227,7 @@ function TimelineStep({ step }: { readonly step: ReviewTimelineStep }) {
         <span className="review-timeline-dot" data-tone={step.tone} />
       )}
       <div className="review-timeline-content">
-        {step.action && (
-          <>
-            <ReviewInlineLine inlines={step.action.actor} />
-            <ReviewInlineLine inlines={step.action.outcome} />
-          </>
-        )}
-        {!step.action && step.title !== null && (
+        {step.title !== null && (
           <p className="review-timeline-title">
             {ballot && <ActionArt className="review-ballot-art" name="ballot" />}
             {step.title}
@@ -248,18 +242,16 @@ function TimelineStep({ step }: { readonly step: ReviewTimelineStep }) {
             ))}
           </div>
         ))}
-        {!step.action &&
-          step.lines.map((line, index) => {
-            const count = step.counts?.[index];
-            if (count === undefined || !total)
-              return <ReviewInlineLine key={index} inlines={line} />;
-            return (
-              <div key={index}>
-                <ReviewInlineLine inlines={line} />
-                <RoomTallyBar count={count} total={total} />
-              </div>
-            );
-          })}
+        {step.lines.map((line, index) => {
+          const count = step.counts?.[index];
+          if (count === undefined || !total) return <ReviewInlineLine key={index} inlines={line} />;
+          return (
+            <div key={index}>
+              <ReviewInlineLine inlines={line} />
+              <RoomTallyBar count={count} total={total} />
+            </div>
+          );
+        })}
         {step.note && <small>{step.note}</small>}
       </div>
     </li>
@@ -527,7 +519,7 @@ export function ReviewBlockView({
       );
     case 'timeline':
       return (
-        <ol className="review-timeline">
+        <ol className="review-timeline" data-layout={block.layout}>
           {block.steps.map((step, index) => (
             <TimelineStep key={index} step={step} />
           ))}

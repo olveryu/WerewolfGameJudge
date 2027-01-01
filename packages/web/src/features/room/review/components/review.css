@@ -959,12 +959,12 @@
   border: var(--border-width) solid currentColor;
   padding: var(--space-tight);
 }
-.review-page[data-night-report] .review-timeline:first-of-type .review-line:last-child {
+.review-page[data-night-report] .review-timeline[data-layout='action'] .review-line:last-child {
   text-align: end;
   justify-content: flex-end;
 }
 .review-page[data-night-report]
-  .review-timeline:first-of-type
+  .review-timeline[data-layout='action']
   .review-line:first-child:not(:only-child) {
   flex: none;
   max-inline-size: 46%;
@@ -1000,7 +1000,7 @@
   padding: 0;
 }
 
-.review-page[data-night-report] .review-timeline:first-of-type {
+.review-page[data-night-report] .review-timeline[data-layout='action'] {
   gap: var(--night-row-gap);
   background-image: linear-gradient(var(--report-card-border), var(--report-card-border));
   background-position: 21px center;
@@ -1052,7 +1052,7 @@
   font-size: var(--font-reveal-skill-main);
 }
 
-.review-page[data-night-report] .review-timeline:first-of-type .review-timeline-content {
+.review-page[data-night-report] .review-timeline[data-layout='action'] .review-timeline-content {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -1060,19 +1060,19 @@
   padding-inline-end: var(--night-inset);
 }
 
-.review-page[data-night-report] .review-timeline:first-of-type .review-timeline-title {
+.review-page[data-night-report] .review-timeline[data-layout='action'] .review-timeline-title {
   flex: none;
   max-width: 50%;
   margin: 0;
   line-height: var(--line-body);
 }
 
-.review-page[data-night-report] .review-timeline:first-of-type .review-sentence {
+.review-page[data-night-report] .review-timeline[data-layout='action'] .review-sentence {
   font-size: var(--font-body);
   color: var(--night-forest);
 }
 
-.review-page[data-night-report] .review-timeline:first-of-type .review-toned {
+.review-page[data-night-report] .review-timeline[data-layout='action'] .review-toned {
   color: inherit;
 }
 
@@ -1087,7 +1087,7 @@
   color: var(--night-forest);
 }
 
-.review-page[data-night-report] .review-timeline:not(:first-of-type) .review-timeline-content {
+.review-page[data-night-report] .review-timeline[data-layout='record'] .review-timeline-content {
   gap: var(--space-tight);
 }
 

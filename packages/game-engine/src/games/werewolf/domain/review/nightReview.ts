@@ -19,7 +19,7 @@ import {
 } from '../../roles/nightPlan';
 import { createWerewolfStepRuntime, requireWerewolfNightState } from '../../roles/nightRuntime';
 import { requireNightResolution, type WerewolfNightState } from '../../roles/nightState';
-import type { WerewolfNightFacts } from '../../roles/role';
+import type { WerewolfNightFacts, WerewolfRoleStepResult } from '../../roles/role';
 import { isValidRoleId, type RoleId } from '../models';
 import type { GameState } from '../protocol/types';
 import { deriveSheriffSection, type NightReviewSheriffSection } from './sheriffSection';
@@ -49,7 +49,7 @@ export type NightReviewLine =
       readonly selection?: {
         readonly verb: string;
         readonly seats: readonly number[];
-        readonly faction?: 'good' | 'wolf';
+        readonly faction?: Extract<WerewolfRoleStepResult, { kind: 'factionCheck' }>['faction'];
       };
     }
   | {
@@ -242,7 +242,7 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
       slice: { ...night.slice, order: [stepId] },
     };
     const reviewState = { ...state, nightState: reviewNight };
-    const definition = runtime.definitions[stepId];
+    const definition = WEREWOLF_STEP_DEFINITIONS[stepId];
     if (definition === undefined) throw new Error(`[FAIL-FAST] Unknown review step ${stepId}`);
     const record = night.slice.records[stepId] ?? { bySeat: {} };
     const context = runtime.createContext(reviewState, facts, null, record);
@@ -266,7 +266,7 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
           !isConversionApplied &&
           line.seat === conversion.seat &&
           line.isDone &&
-          WEREWOLF_STEP_DEFINITIONS[stepId]?.survivesConversion !== true;
+          definition.survivesConversion !== true;
         const action = definition.actions.find(({ key }) => key === line.actionKey);
         const submission = record.bySeat[line.seat]?.submissions.find(
           ({ actionKey }) => actionKey === line.actionKey,
@@ -300,20 +300,7 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
         });
       }
     }
-    for (const summary of definition.reviewSummary?.(context) ?? []) {
-      const verdict = stepId === 'wolfKill' ? context.resolvedWolfKillVerdict : null;
-      const attack =
-        verdict?.type === 'sharedTarget' &&
-        context.role.landing(verdict.targetSeat) === verdict.targetSeat
-          ? {
-              target: verdict.targetSeat,
-              voters: Object.entries(record.bySeat)
-                .filter(([, entry]) =>
-                  entry?.submissions.some(({ actionKey }) => actionKey === 'wolfKill'),
-                )
-                .map(([seat]) => Number(seat)),
-            }
-          : null;
+    for (const { attack, ...summary } of definition.reviewSummary?.(context) ?? []) {
       lines.push({
         kind: 'explanation',
         stepId,

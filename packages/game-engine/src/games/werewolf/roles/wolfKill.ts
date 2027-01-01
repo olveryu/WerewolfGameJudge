@@ -154,11 +154,16 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
       .filter(([, record]) =>
         record?.submissions.some((submission) => submission.actionKey === 'wolfKill'),
       )
-      .map(([seat]) => Number(seat) + 1)
-      .sort((first, second) => first - second)
-      .join(COPY.voterSeparator);
-    const chosen = renderCopy(template, { seat: formatSeat(verdict.targetSeat), voters });
+      .map(([seat]) => Number(seat))
+      .sort((first, second) => first - second);
+    const chosen = renderCopy(template, {
+      seat: formatSeat(verdict.targetSeat),
+      voters: voters.map((seat) => seat + 1).join(COPY.voterSeparator),
+    });
     const landing = context.role.landing(verdict.targetSeat);
+    if (verdict.type === 'sharedTarget' && landing === verdict.targetSeat) {
+      return [{ subject: COPY.reviewTeam, phrase: chosen, attack: { voters, target: landing } }];
+    }
     const outcome =
       landing === verdict.targetSeat
         ? chosen

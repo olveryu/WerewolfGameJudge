@@ -171,11 +171,6 @@ export interface ReviewTransfer {
 /** One step on a timeline rail: an optional title, then lines of inline content. */
 export interface ReviewTimelineStep {
   readonly ballots?: readonly PublicBallot[];
-  /** Structured action layout; the full sentence remains the text representation. */
-  readonly action?: {
-    readonly actor: readonly ReviewInline[];
-    readonly outcome: readonly ReviewInline[];
-  };
   readonly illustration?: string;
   readonly note?: string;
   readonly verdicts?: readonly {
@@ -301,7 +296,11 @@ export type ReviewBlock =
       readonly layout?: { readonly columns: number; readonly headings: readonly string[] };
     }
   /** Ordered steps behind a dotted rail: night actions, elimination order, picks. */
-  | { readonly kind: 'timeline'; readonly steps: readonly ReviewTimelineStep[] }
+  | {
+      readonly kind: 'timeline';
+      readonly layout?: 'action' | 'record';
+      readonly steps: readonly ReviewTimelineStep[];
+    }
   | { readonly kind: 'elections'; readonly steps: readonly ElectionRow[]; readonly mode: string }
   | {
       readonly kind: 'policies';
