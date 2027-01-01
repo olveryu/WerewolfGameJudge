@@ -11,6 +11,7 @@ import type {
 } from '@/features/room/model/RoomDirectory';
 import { UnsupportedRoomGameTypeError } from '@/features/room/model/RoomDirectory';
 import type { AuthSession } from '@/platform/auth/AuthSession';
+import { ApiError } from '@/platform/http/ApiError';
 import { apiClient, authTokenStore } from '@/platform/http/client';
 
 import { assertExactRoomResponseKeys, isRoomResponseRecord } from './roomResponseValidation';
@@ -117,6 +118,15 @@ export class CFRoomDirectoryService implements RoomDirectory {
     if (session !== authTokenStore.session)
       throw new DOMException('Authentication changed', 'AbortError');
     if (value === null) return null;
+    if (
+      batch.codes.length > 1 &&
+      isRoomResponseRecord(value) &&
+      value.success === false &&
+      value.reason === 'RATE_LIMITED'
+    ) {
+      assertExactRoomResponseKeys(value, ['success', 'reason'], 'Directory refusal');
+      throw new ApiError({ kind: 'http', path: '/room/batch', status: 429, reason: value.reason });
+    }
     const room = parseRoomRecord(value);
     if (room.roomCode !== roomCode) throw new Error('Directory returned another room code');
     return room;

@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { unstable_readConfig as readWranglerConfig } from 'wrangler';
 import { parse } from 'yaml';
 import { z } from 'zod';
 
@@ -37,6 +38,32 @@ function readWorkerScripts(): WorkerDeployScripts {
 }
 
 describe('API Worker deployment config ownership', () => {
+  it('routes both API origins to the same Worker and isolates the public status object', () => {
+    const config = (file: string): unknown =>
+      readWranglerConfig({ config: path.join('packages/api-worker', file) });
+    const production = config('wrangler.toml');
+    expect(production).toHaveProperty('name', 'werewolf-api');
+    expect(production).toHaveProperty('routes', [
+      { pattern: 'api.werewolfjudge.eu.org', custom_domain: true },
+      { pattern: 'werewolfgamer.com/_wwgj/*', zone_name: 'werewolfgamer.com' },
+    ]);
+    expect(production).toMatchObject({
+      r2_buckets: [
+        { binding: 'AVATARS', bucket_name: 'werewolf-avatars' },
+        { binding: 'GAME_MEDIA', bucket_name: 'werewolf-game-media' },
+        { binding: 'PUBLIC_MAINTENANCE', bucket_name: 'werewolf-public-maintenance' },
+      ],
+    });
+    for (const file of ['wrangler.test.toml', 'wrangler.e2e.toml']) {
+      const isolated = config(file);
+      expect(isolated).not.toHaveProperty('routes.0');
+      expect(isolated).not.toHaveProperty(
+        'r2_buckets',
+        expect.arrayContaining([expect.objectContaining({ binding: 'PUBLIC_MAINTENANCE' })]),
+      );
+    }
+  });
+
   it('binds remote migration and deploy scripts to the Worker config', () => {
     const scripts = readWorkerScripts();
 

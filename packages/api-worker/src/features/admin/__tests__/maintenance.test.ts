@@ -18,7 +18,7 @@ afterEach(async () => {
 
 describe('site maintenance without D1', () => {
   it('uses only the provisioned status bucket and never silently opens on missing data', async () => {
-    const isolated = { ...env, PUBLIC_MAINTENANCE: env.AVATARS };
+    const isolated = { ...env, ENVIRONMENT: 'production', PUBLIC_MAINTENANCE: env.AVATARS };
     try {
       await expect(readMaintenance(isolated)).rejects.toThrow('not provisioned');
       await writeMaintenance(isolated, configuration);
@@ -29,6 +29,25 @@ describe('site maintenance without D1', () => {
     } finally {
       await env.AVATARS.delete('system/maintenance.json');
     }
+  });
+
+  it.each(['development', 'preview', 'test'])(
+    'isolates %s even with a simulated public binding',
+    async (ENVIRONMENT) => {
+      const local = { ...env, ENVIRONMENT, PUBLIC_MAINTENANCE: env.AVATARS };
+      await writeMaintenance(local, configuration);
+      expect(await readMaintenance(env)).toEqual(configuration);
+      expect(await env.AVATARS.get('system/maintenance.json')).toBeNull();
+    },
+  );
+
+  it('never falls back to media when production lacks the binding', async () => {
+    const missing = { ...env, ENVIRONMENT: 'production' };
+    await expect(readMaintenance(missing)).rejects.toThrow('Missing PUBLIC_MAINTENANCE');
+    await expect(writeMaintenance(missing, configuration)).rejects.toThrow(
+      'Missing PUBLIC_MAINTENANCE',
+    );
+    expect(await env.GAME_MEDIA.get('system/maintenance.json')).toBeNull();
   });
 
   it('dispatches a single reserved prefix through the same auth and status handlers', async () => {

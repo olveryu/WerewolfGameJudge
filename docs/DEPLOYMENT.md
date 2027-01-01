@@ -202,8 +202,9 @@ an absolute ISO timestamp; visitors see it in their own timezone.
 Its live preview matches the standalone public maintenance page.
 Click **保存维护设置** to apply changes; editing alone does not publish them.
 
-By default the configuration is stored at `system/maintenance.json` in the existing `GAME_MEDIA`
-R2 bucket, not in D1. Admin authentication (`GET /admin/session`), configuration
+The only production configuration is `system/maintenance.json` in the dedicated
+`PUBLIC_MAINTENANCE` R2 bucket, not in D1. Development, tests, E2E and paired previews
+use their isolated `GAME_MEDIA`, never the production object. Admin authentication (`GET /admin/session`), configuration
 read/write (`GET` / `POST /admin/maintenance`), and public status (`GET /maintenance`)
 do not query D1. The admin portal is outside player authentication and remains
 accessible during maintenance, although its database-backed tabs still require D1.
@@ -227,18 +228,26 @@ R2 write. A saved expired setting cannot keep the site locked; to extend mainten
 save a new future time before it expires. You can also disable it manually at any time.
 The page rechecks the server at the deadline rather than trusting the visitor's clock
 to unlock the site. Status/storage failures are shown as errors rather than silently
-treating maintenance as disabled. No database migration or new Cloudflare resource is required.
+treating maintenance as disabled. No database migration is required.
 
 ### Optional capacity cutovers (off by default)
 
-The same Pages bundle serves several origins. In `packages/web/.env.production` leave
-`VITE_CF_API_URL=https://api.werewolfjudge.eu.org` intact. Change **one** of the following
-from `false` to `true` per reviewed rollout, after its infrastructure has been verified:
+**Merge blocker:** the first main deployment installs **both** the route and the R2
+binding, even with both Web switches off. Do not merge until an operator has confirmed
+the prerequisites below, frozen maintenance edits, seeded and verified the object,
+and checked both GitHub repository Actions variables are absent or `false`. Do not
+enable either switch until that deployment has passed both sets of live checks.
 
-| Switch                         | Only on `https://werewolfgamer.com`                     |
-| ------------------------------ | ------------------------------------------------------- |
-| `VITE_MAIN_SAME_ORIGIN_API`    | API and WS use `/_wwgj`; includes Worker `/maintenance` |
-| `VITE_MAIN_PUBLIC_MAINTENANCE` | Read the public object before any Worker confirmation   |
+The same Pages bundle serves several origins. Keep
+`VITE_CF_API_URL=https://api.werewolfjudge.eu.org` in `packages/web/.env.production`.
+Use **Settings → Secrets and variables → Actions → Variables** (repository variables,
+not secrets, Pages settings or `VITE_*`). Missing/empty means `false`; only lowercase
+`true` enables a switch. Other nonempty values except `false` block Pages upload.
+
+| Switch                    | Only on `https://werewolfgamer.com`                     |
+| ------------------------- | ------------------------------------------------------- |
+| `MAIN_SAME_ORIGIN_API`    | API and WS use `/_wwgj`; includes Worker `/maintenance` |
+| `MAIN_PUBLIC_MAINTENANCE` | Read the public object before any Worker confirmation   |
 
 `https://werewolfjudge.eu.org`, `https://werewolfgamejudge.pages.dev` and other origins
 retain the absolute API and its `/maintenance` even with both switches on. This is origin
@@ -251,13 +260,13 @@ GitHub Actions builds the bundle, not Pages. A push to `main` or normal `main` d
 with empty `recovery_sha` runs `publish-frontend-assets` after static checks; `scripts/build.sh`
 maps `CF_PAGES_BRANCH=main` to `VITE_DEPLOY_ENV=production`. Pages publication requires
 the CI gate, successful Worker deployment, published assets, current main HEAD and CDN check.
-PR builds, source-release recovery and editing Pages environment variables do not activate
-these switches. Use a new gated main build to enable or roll back each flag. Do not combine
-a first infrastructure deployment and its Web activation in the same build.
+Only `deploy-frontend` injects the two booleans into the downloaded `index.html` before
+upload, then repeats the boot check. No extra request, executable inline script, CSP
+change, secret or per-switch CDN version. Repeated releases of a SHA reuse the npm
+assets, never a previously patched HTML file. PR builds and recovery cannot cut over.
 
-**Stage 1 — API route.** Neither the route nor the following R2 binding is active in
-`packages/api-worker/wrangler.toml`. These are independent, additive examples for that file,
-not commands. Retain the existing `api.werewolfjudge.eu.org` custom domain and all bindings.
+**Before merge — API route.** `packages/api-worker/wrangler.toml` retains the existing
+`api.werewolfjudge.eu.org` custom domain and all bindings.
 Confirm account/zone ownership, Workers Scripts and Workers Routes edit permissions for the
 deployer, proxied DNS, Pages route precedence and cache bypass first. DNS and cache settings
 were not verifiable with read access (403); obtain the necessary read permissions and separate
@@ -269,14 +278,8 @@ pattern = "werewolfgamer.com/_wwgj/*"
 zone_name = "werewolfgamer.com"
 ```
 
-Before enabling the API switch, verify HTTPS, authenticated HTTP, WebSocket upgrades, media
-isolation and uploaded URLs, `/room/*` shares, admin and SPA navigation. Confirm one Worker
-invocation and no preflight for same-origin requests, no extra Pages invocations and working
-absolute API CORS on both aliases. Monitor errors and latency before proceeding. Roll back
-the API switch first; retain the route for old tabs and persisted upload links.
-
-**Stage 2 — public status.** The candidate bucket `werewolf-public-maintenance` and
-`https://status.werewolfgamer.com/system/maintenance.json` have not been provisioned.
+**Before merge — public status.** Require independent confirmation of the bucket
+`werewolf-public-maintenance` and `https://status.werewolfgamer.com/system/maintenance.json`.
 Verify R2 bucket/object and custom-domain permissions, DNS, TLS and cache rule permissions.
 With separate approval use a dedicated Standard bucket containing **only** that object;
 never expose `GAME_MEDIA`. Require GET CORS for `https://werewolfgamer.com`, no credentials,
@@ -289,27 +292,59 @@ binding = "PUBLIC_MAINTENANCE"
 bucket_name = "werewolf-public-maintenance"
 ```
 
-Freeze admin edits and seed the current validated setting with JSON type and `Cache-Control:
-no-store` before adding the binding. Regenerate `pnpm -C packages/api-worker run types` and
-include the generated types with the binding. This changes the **single** Worker source for
-all clients, without dual writes. Verify admin/API/object agreement before reopening edits.
+Freeze admin edits through Worker rollout. Save a rollback copy, validate the current
+setting in `GAME_MEDIA` against the admin response (including trusted expiry; if absent,
+use the validated disabled default), and seed just this JSON object with
+`Content-Type: application/json` and `Cache-Control: no-store`. Verify content, headers
+and CORS before merge. Missing or invalid production data fails closed; there is no
+fallback to media. The binding changes the **single** Worker source for all clients
+at deployment, without dual writes. Never expose the original bucket.
+
+**After merge — both switches off.** Wait for the gated main Worker and Pages deploys.
+Verify admin/API/object agreement before reopening edits. Confirm HTTPS, authenticated
+HTTP, WebSocket upgrades, media isolation and uploaded URLs, `/room/*` shares, admin
+and SPA navigation. Check direct route precedence and absolute API CORS on aliases.
 Test disable, enable, trusted expiry, errors and overwrites within one minute across edges,
-including foreground resume, aliases and old tabs. Only then enable the Web status switch.
+including foreground resume, aliases and old tabs, in an approved maintenance window.
+
+**Activate or reverse one switch at a time.** Drain queued/running deployments before
+each change. Check both persistent values, change only the intended one, then start
+a **fresh** CI · Main dispatch on current `main` with empty `recovery_sha` (no commit
+or PR). This repeats the full gated deployment including migrations and Worker, not
+just Pages. Do not rerun an older queued configuration. Check the actual
+`data-main-api` and `data-public-maintenance` on a fresh page after upload; changing
+variables alone does not publish and future main builds inherit their current values.
+Enable API first. Confirm one Worker invocation, no same-origin preflight, no extra
+Pages invocation and unchanged aliases. Monitor latency and errors before the separate
+status rollout. To reverse either, set just that variable to `false` and dispatch again.
+Retain the route for old tabs and persisted upload links.
+
 Disabled: one R2 GET, zero Worker requests. Enabled (including expired until explicitly
 disabled): one direct GET plus one Worker confirmation and its R2 GET. Count both. Failures
 surface at the gate; there is no silent fallback. Roll back only this Web switch first.
 Keep the public source current until old tabs drain; freeze edits and copy the latest validated
-setting back before removing the binding and regenerating types. Recheck admin and aliases.
+setting back to `GAME_MEDIA` before reverting the Worker source selection and binding
+together, regenerating types (`pnpm -C packages/api-worker run types`) and redeploying.
+Do not roll the Worker back to a stale object. Recheck admin and aliases before unfreezing.
 
 - **Compatibility:** deploy the Worker before Web. Keep `/room/batch` until clients drain;
-  each 1–5 item list spends one token per code. Never cache by room code across visits.
+  each 1–5 item list spends one token per admitted code. Stop on first denial. With no
+  admissions return 429; otherwise preserve order and put `{ success: false, reason:
+"RATE_LIMITED" }` in each unqueried slot, never `null`. Do not resplit or retry refusals.
+  Never cache by room code across visits.
   The existing status GET without `sync=1` returns the original four counters. Use the fixed
   `/api/gacha/status?sync=1` for `{ status, waitMs }` so changing balances do not fragment
   the cross-origin preflight cache. Old Workers ignore the query; only POST grants. Keep the 60-second
-  freshness boundary and explicit mutation/settlement invalidation.
+  freshness boundary and explicit mutation/settlement invalidation. Auto-claim only
+  in the foreground; on resume recheck overdue status before attempting a grant.
 - **Accounting:** run `node scripts/room-capacity.mjs` from the checkout for disposable
   workerd SQLite samples (warm-up + 20 paired trials, total local request latency including
-  initialization and reopen). Synthetic SQL rows are followed by real command transactions
+  initialization and reopen). Alternate layout order; exclude each warm-up. For every
+  workload/layout, `metrics` reports sum, min, nearest-rank p50/p95, max and whether
+  each metric was constant in the observed trials, not a guarantee of determinism.
+  Byte sums span disposable rooms, not one database. Idle socket sweeps are separate
+  single controlled simulations (`trials: 1`), not latency samples or part of these totals.
+  Synthetic SQL rows are followed by real command transactions
   (12-player first night and 20-player Spotmatch); the clock advances manually, the workload
   acknowledges claimed effects without external delivery and clears their alarms. Baseline
   reads the schema and pipeline from `659ecaf8`, sharing unchanged game code. Count final
@@ -669,7 +704,7 @@ Frontend release is split into two jobs so the slow part overlaps with the test 
 `deploy-frontend` waits for `ci-gate`, `deploy-api-worker` and `publish-frontend-assets`, then:
 
 1. Builds `game-engine` for the Pages Functions bundle.
-2. Downloads `frontend-release-dist` instead of rebuilding, so the HTML matches the published assets.
+2. Downloads `frontend-release-dist` instead of rebuilding, injects the [primary-site switches](#optional-capacity-cutovers-off-by-default) only in HTML and rechecks boot sizes against the restored assets.
 3. Verifies every file under `dist/assets` byte-for-byte against the CDN. Each GET has up to three attempts with exponential backoff and jitter for timeouts, interrupted connections and HTTP 502/503/504. Other HTTP errors and digest mismatches fail immediately.
 4. Rechecks the main head immediately before deploying `dist/` to the `werewolfgamejudge` Cloudflare Pages project.
 5. Rechecks the current main head, then promotes that exact version to npm `latest`. Failure here does not roll back Pages. Check trusted-publisher permissions and rerun the job only for the current main head.

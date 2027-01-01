@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { attemptsThatExhaust, ROOM_LOOKUP_LIMIT } from '../../../../test/rateLimitBudget';
 import * as alarm from '../../commands/roomAlarm';
+import * as rateLimit from '../../http/rateLimit';
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
 import * as directory from '../roomDirectory';
 import { beginRoomDeletion, findRoomByCreationId } from '../roomDirectory';
@@ -268,6 +269,34 @@ describe('POST /room/create', () => {
         )
       ).status,
     ).toBe(400);
+  });
+
+  it('looks up only the admitted prefix and distinguishes refusals from misses', async () => {
+    const auth = await createAnonymousUser();
+    const { room } = await createActiveRoom(auth, 'partial-directory');
+    const missing = room.roomCode === '1000' ? '1001' : '1000';
+    const budget = vi
+      .spyOn(rateLimit, 'takeRateLimitToken')
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValue(false);
+    const lookup = vi.spyOn(directory, 'findActiveRooms');
+    try {
+      const roomCodes = [room.roomCode, missing, room.roomCode, '2345', '3456'];
+      const response = await postJson('/room/batch', { roomCodes }, auth.access_token);
+      const refusal = { success: false, reason: 'RATE_LIMITED' };
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ rooms: [room, null, refusal, refusal, refusal] });
+      expect(budget.mock.calls.map(([, key]) => key)).toEqual(Array(3).fill(auth.user.id));
+      expect(lookup.mock.calls.map(([, codes]) => codes)).toEqual([[room.roomCode, missing]]);
+      const denied = await postJson('/room/batch', { roomCodes }, auth.access_token);
+      expect(denied.status).toBe(429);
+      expect(await denied.json()).toEqual(refusal);
+      expect(lookup).toHaveBeenCalledOnce();
+    } finally {
+      budget.mockRestore();
+      lookup.mockRestore();
+    }
   });
 
   it('charges each item in a batch to the same lookup budget', async () => {

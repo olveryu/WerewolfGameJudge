@@ -1,4 +1,10 @@
 import { UnsupportedRoomGameTypeError } from '@/features/room/model/RoomDirectory';
+import {
+  addRecentRoom,
+  checkRecentRoom,
+  clearRecentRooms,
+  getRecentRooms,
+} from '@/features/room/services/recentRooms';
 import { requestSpecAt, respondWithJson as queueJson, spyOnApiJson } from '@/test-utils/apiClient';
 
 import { CFRoomDirectoryService } from '../CFRoomDirectoryService';
@@ -40,6 +46,45 @@ describe('CFRoomDirectoryService', () => {
     });
     respondWithJson({ room: null });
     await expect(directory.getRoom('1234')).resolves.toBeNull();
+  });
+
+  it('keeps throttled history entries without retrying or discarding admitted results', async () => {
+    const directory = new CFRoomDirectoryService();
+    const identities = ['1234', '2345', '3456', '4567', '5678'].map((roomCode) => ({
+      roomCode,
+      roomId: `room-${roomCode}`,
+      gameType: 'werewolf' as const,
+    }));
+    const owner = 'batch-owner';
+    for (const identity of identities) addRecentRoom(owner, identity);
+    try {
+      const online = {
+        ...identities[0],
+        hostUserId: 'host',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      };
+      const refusal = { success: false, reason: 'RATE_LIMITED' };
+      respondWithJson({ rooms: [online, null, refusal, refusal, refusal] });
+      const results = await Promise.allSettled(
+        identities.map((identity) => checkRecentRoom(directory, owner, identity)),
+      );
+      expect(results).toMatchObject([
+        { status: 'fulfilled', value: { status: 'online' } },
+        { status: 'fulfilled', value: { status: 'offline' } },
+        ...identities
+          .slice(2)
+          .map(() => ({ status: 'rejected', reason: { status: 429, reason: 'RATE_LIMITED' } })),
+      ]);
+      expect(getRecentRooms(owner).map(({ roomCode }) => roomCode)).toEqual([
+        '5678',
+        '4567',
+        '3456',
+        '1234',
+      ]);
+      expect(jsonSpy).toHaveBeenCalledOnce();
+    } finally {
+      clearRecentRooms(owner);
+    }
   });
 
   it('sends the creation ID supplied by the room-creation service', async () => {

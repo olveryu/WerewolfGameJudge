@@ -5,7 +5,14 @@ const primary = 'https://werewolfgamer.com';
 const absoluteApi = 'https://api.werewolfjudge.eu.org';
 const publicStatus = 'https://status.werewolfgamer.com/system/maintenance.json';
 
+function setSwitches(api: boolean, status: boolean) {
+  document.documentElement.dataset.mainApi = String(api);
+  document.documentElement.dataset.publicMaintenance = String(status);
+}
+
 afterEach(() => {
+  delete document.documentElement.dataset.mainApi;
+  delete document.documentElement.dataset.publicMaintenance;
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.resetModules();
@@ -13,8 +20,7 @@ afterEach(() => {
 
 it('uses the API paired with the current full-stack revision', async () => {
   vi.stubEnv('VITE_DEPLOY_ENV', 'production');
-  vi.stubEnv('VITE_MAIN_SAME_ORIGIN_API', 'true');
-  vi.stubEnv('VITE_MAIN_PUBLIC_MAINTENANCE', 'true');
+  setSwitches(true, true);
   vi.stubEnv('VITE_PUBLIC_MAINTENANCE_URL', publicStatus);
   vi.stubEnv('VITE_CF_API_URL', 'full-stack-preview');
   vi.stubGlobal('location', new URL(site));
@@ -39,8 +45,7 @@ it.each([
     vi.stubGlobal('location', new URL(origin));
     vi.stubEnv('VITE_DEPLOY_ENV', 'production');
     vi.stubEnv('VITE_CF_API_URL', absoluteApi);
-    vi.stubEnv('VITE_MAIN_SAME_ORIGIN_API', String(api));
-    vi.stubEnv('VITE_MAIN_PUBLIC_MAINTENANCE', String(status));
+    setSwitches(api, status);
     vi.stubEnv('VITE_PUBLIC_MAINTENANCE_URL', 'https://local.example/status');
     const config = await import('../api');
     expect(config.API_BASE_URL).toBe(base);
@@ -48,12 +53,22 @@ it.each([
   },
 );
 
+it('keeps both off without an explicit HTML opt-in even with stale build flags', async () => {
+  vi.stubGlobal('location', new URL(primary));
+  vi.stubEnv('VITE_DEPLOY_ENV', 'production');
+  vi.stubEnv('VITE_CF_API_URL', absoluteApi);
+  vi.stubEnv('VITE_MAIN_SAME_ORIGIN_API', 'true');
+  vi.stubEnv('VITE_MAIN_PUBLIC_MAINTENANCE', 'true');
+  const config = await import('../api');
+  expect(config.API_BASE_URL).toBe(absoluteApi);
+  expect(config.readPublicMaintenanceUrl()).toBeUndefined();
+});
+
 it('does not apply production switches to a local Worker build', async () => {
   vi.stubGlobal('location', new URL(primary));
   vi.stubEnv('VITE_DEPLOY_ENV', 'preview');
   vi.stubEnv('VITE_CF_API_URL', 'http://127.0.0.1:8787');
-  vi.stubEnv('VITE_MAIN_SAME_ORIGIN_API', 'true');
-  vi.stubEnv('VITE_MAIN_PUBLIC_MAINTENANCE', 'true');
+  setSwitches(true, true);
   const config = await import('../api');
   expect(config.API_BASE_URL).toBe('http://127.0.0.1:8787');
   expect(config.readPublicMaintenanceUrl()).toBeUndefined();

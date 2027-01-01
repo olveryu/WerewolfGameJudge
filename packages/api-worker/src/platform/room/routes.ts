@@ -167,13 +167,18 @@ export function createRoomRoutes(
 
   roomRoutes.post('/batch', requireAuthentication, jsonBody(roomBatchSchema), async (c) => {
     const { roomCodes } = c.req.valid('json');
-    for (let i = 0; i < roomCodes.length; i++) {
-      if (!(await takeRateLimitToken(c.env.ROOM_LOOKUP_LIMITER, c.var.userId))) {
-        return c.json({ success: false as const, reason: REASON_RATE_LIMITED }, 429);
-      }
+    const admitted: string[] = [];
+    for (const code of roomCodes) {
+      if (!(await takeRateLimitToken(c.env.ROOM_LOOKUP_LIMITER, c.var.userId))) break;
+      admitted.push(code);
     }
-    const rooms = await findActiveRooms(c.env, roomCodes);
-    return c.json({ rooms: rooms.map(publicRoom) });
+    const refused = { success: false as const, reason: REASON_RATE_LIMITED };
+    if (admitted.length === 0) return c.json(refused, 429);
+    const rooms = await findActiveRooms(c.env, admitted);
+    // Older clients validate each slot independently. Only a confirmed miss may be null.
+    return c.json({
+      rooms: [...rooms.map(publicRoom), ...roomCodes.slice(admitted.length).map(() => refused)],
+    });
   });
 
   roomRoutes.post('/delete', requireAuthentication, jsonBody(roomLocatorBodySchema), async (c) => {

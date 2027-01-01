@@ -5,6 +5,8 @@ import { createRequire, stripTypeScriptTypes } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
+import { summarizeCapacity } from './lib/roomCapacitySummary.mjs';
+
 const require = createRequire(import.meta.url);
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))(
   'miniflare',
@@ -131,7 +133,7 @@ try {
         body: JSON.stringify([layout, count, 'idle']),
       });
       if (!response.ok) throw new Error(await response.text());
-      console.log(JSON.stringify(await response.json()));
+      console.log(JSON.stringify({ workload: 'idle', trials: 1, ...(await response.json()) }));
     }
   }
   for (const [count, size] of [
@@ -143,7 +145,8 @@ try {
     [20, 'spotmatch'],
   ]) {
     const samples = { old: [], updated: [] };
-    for (let round = 0; round <= 20; round++) {
+    const trials = 20;
+    for (let round = 0; round <= trials; round++) {
       for (const layout of round % 2 ? ['old', 'updated'] : ['updated', 'old']) {
         const start = performance.now();
         const response = await mf.dispatchFetch('http://localhost/', {
@@ -151,15 +154,32 @@ try {
           body: JSON.stringify([layout, count, size]),
         });
         if (!response.ok) throw new Error(await response.text());
-        const result = await response.json();
+        const {
+          layout: measured,
+          count: players,
+          game,
+          size: bytes,
+          ...metrics
+        } = await response.json();
+        const latencyMs = performance.now() - start;
+        if (measured !== layout || players !== count || (game ?? bytes) !== size)
+          throw new Error('Unexpected capacity workload');
         if (round === 0) continue;
-        const times = samples[layout];
-        times.push(performance.now() - start);
-        if (round === 20) {
-          times.sort((a, b) => a - b);
-          console.log(JSON.stringify({ ...result, p50Ms: times[9], p95Ms: times[18] }));
-        }
+        samples[layout].push({ ...metrics, latencyMs });
       }
+    }
+    for (const [layout, observations] of Object.entries(samples)) {
+      if (observations.length !== trials) throw new Error('Incomplete capacity pairs');
+      const workload = typeof size === 'string' ? { game: size } : { size };
+      console.log(
+        JSON.stringify({
+          layout,
+          count,
+          ...workload,
+          trials,
+          metrics: summarizeCapacity(observations),
+        }),
+      );
     }
   }
 } finally {
