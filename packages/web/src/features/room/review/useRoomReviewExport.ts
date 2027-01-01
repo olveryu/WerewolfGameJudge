@@ -78,7 +78,7 @@ export interface RoomReviewExport {
   readonly isSharing: boolean;
   readonly readiness: (pageIndexes: readonly number[]) => RoomReviewExportReadiness;
   /** Starts a background capture of the pages; no feedback, no hand-off. */
-  readonly prepare: (pageIndexes: readonly number[]) => void;
+  readonly prepare: (pageIndexes: readonly number[], retry?: boolean) => void;
   /** Captures what is missing, then hands the pages to the platform. */
   readonly share: (pageIndexes: readonly number[]) => Promise<void>;
   readonly cancel: () => void;
@@ -89,12 +89,13 @@ export interface RoomReviewExport {
  * shows (cached pages, a running capture) is mirrored into React state.
  */
 interface CaptureScope {
+  readonly instance: symbol;
   readonly key: string;
   readonly shareTitle: string;
   readonly pages: Map<string, readonly ShareImage[]>;
   job: Promise<void> | null;
   /** A background capture failed for a reason other than a drawing: only a tap retries. */
-  hasPrepareFailed: boolean;
+  readonly failedSelections: Set<string>;
 }
 
 type RunPhase = 'preparing' | 'uploading' | 'handingOff';
@@ -194,7 +195,14 @@ export function useRoomReviewExport({
     () =>
       scopeKey === null
         ? null
-        : { key: scopeKey, shareTitle, pages: new Map(), job: null, hasPrepareFailed: false },
+        : {
+            key: scopeKey,
+            instance: Symbol(),
+            shareTitle,
+            pages: new Map(),
+            job: null,
+            failedSelections: new Set<string>(),
+          },
     [scopeKey, shareTitle],
   );
   const [stage, setStageRequest] = useState<
@@ -208,9 +216,9 @@ export function useRoomReviewExport({
     readonly scopeKey: string;
     readonly phase: RunPhase;
   } | null>(null);
-  const [failedPrepareScope, setFailedPrepareScope] = useState<string | null>(null);
+  const [failures, setFailures] = useState<ReadonlySet<string> | null>(null);
   const [cachedPages, setCachedPages] = useState<{
-    readonly scopeKey: string;
+    readonly instance: symbol;
     readonly keys: ReadonlySet<string>;
   } | null>(null);
   const stageIdRef = useRef(0);
@@ -284,15 +292,7 @@ export function useRoomReviewExport({
             isSegmented
               ? planCaptureBands(handle.height, SEGMENTED_CAPTURE_BAND_HEIGHT_PX).length
               : 1;
-          let total = sheets.reduce(
-            (sum, sheet) =>
-              sum +
-              units(sheet) +
-              (sheet.items.length === 1
-                ? 0
-                : sheet.items.reduce((count, item) => count + units(item), 0)),
-            0,
-          );
+          let total = sheets.reduce((sum, sheet) => sum + units(sheet), 0);
           let done = 0;
           const report = (value: number) =>
             setProgress({ scopeKey: target.key, done: value, total });
@@ -327,14 +327,21 @@ export function useRoomReviewExport({
           };
           for (const sheet of sheets) {
             const combined = sheet.items.length > 1 ? await render(sheet) : null;
-            if (combined !== null) append(pageIndexes, combined);
+            if (combined !== null) {
+              append(pageIndexes, combined);
+              continue;
+            }
+            if (sheet.items.length > 1)
+              total += sheet.items.reduce((sum, item) => sum + units(item), 0);
             for (const item of sheet.items) {
               const png = await render(item);
               if (png === null) {
                 oversized.add(item.key);
                 continue;
               }
-              if (combined === null) append(pageIndexes, png);
+              append(pageIndexes, png);
+              // A continuation may share another sheet with neighbours. Never cache a partial work.
+              if (item.key !== pageAt(capturedDocument, item.source).key) continue;
               const work = workIndexes(capturedDocument, item.source);
               if (work.length < pageIndexes.length) append(work, png);
             }
@@ -347,7 +354,7 @@ export function useRoomReviewExport({
             );
           }
           if (activeScope.current === target)
-            setCachedPages({ scopeKey: target.key, keys: new Set(target.pages.keys()) });
+            setCachedPages({ instance: target.instance, keys: new Set(target.pages.keys()) });
           return;
         }
       } finally {
@@ -399,8 +406,7 @@ export function useRoomReviewExport({
   const readiness = useCallback(
     (pageIndexes: readonly number[]): RoomReviewExportReadiness => {
       const { target } = requireScope();
-      const keys =
-        cachedPages !== null && cachedPages.scopeKey === target.key ? cachedPages.keys : null;
+      const keys = cachedPages?.instance === target.instance ? cachedPages.keys : null;
       const key = selectionKey(pageIndexes);
       if (keys?.has(key)) {
         const images = target.pages.get(key);
@@ -408,7 +414,9 @@ export function useRoomReviewExport({
         return { kind: 'ready', images };
       }
       if (stageRequest === null) {
-        return failedPrepareScope === target.key ? { kind: 'failed' } : { kind: 'idle' };
+        return failures?.has(key) && target.failedSelections.has(key)
+          ? { kind: 'failed' }
+          : { kind: 'idle' };
       }
       return {
         kind: 'capturing',
@@ -418,20 +426,25 @@ export function useRoomReviewExport({
             : null,
       };
     },
-    [cachedPages, failedPrepareScope, progress, requireScope, stageRequest],
+    [cachedPages, failures, progress, requireScope, stageRequest],
   );
 
   const prepare = useCallback(
-    (pageIndexes: readonly number[]) => {
+    (pageIndexes: readonly number[], retry = false) => {
       const { target, sharedDocument } = requireScope();
-      if (target.job !== null || target.hasPrepareFailed) return;
+      const key = selectionKey(pageIndexes);
+      if (target.job !== null || (!retry && target.failedSelections.has(key))) return;
       if (isCached(target, pageIndexes)) return;
+      if (retry) target.failedSelections.delete(key);
       capture(target, sharedDocument, pageIndexes).catch((error: unknown) => {
         // A failed drawing shows its own retry; a closed scope has no reader left.
         if (error instanceof ReviewImageFailedError || isAbortError(error)) return;
-        target.hasPrepareFailed = true;
-        setFailedPrepareScope(target.key);
-        handleError(error, { label: '预生成战报截图', logger: roomScreenLog, feedback: false });
+        if (activeScope.current !== target) return;
+        target.failedSelections.add(key);
+        setFailures(new Set(target.failedSelections));
+        if (retry) reportCaptureFailure(error);
+        else
+          handleError(error, { label: '预生成战报截图', logger: roomScreenLog, feedback: false });
       });
     },
     [capture, isCached, requireScope],

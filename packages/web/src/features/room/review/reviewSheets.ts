@@ -134,7 +134,12 @@ export async function layoutReviewSheets(
         : { ...page, continuation: { part: siblings.indexOf(unit) + 1, total: siblings.length } };
     });
     const printed = { ...document, pages };
-    const handles = await mount(printed, [pages.map((_, index) => index)]);
+    // A single drawing still carries its original n/N in the exported heading.
+    const single = units.length === 1 ? units[0] : undefined;
+    const handles =
+      single && !single.page.relay && document.pages[single.source]?.key === single.page.key
+        ? await mount(document, [[single.source]])
+        : await mount(printed, [pages.map((_, index) => index)]);
     const measured = units.map(({ page }) => {
       const handle = handles.get(page.key);
       if (!handle) throw new Error(`[FAIL-FAST] Missing review page ${page.key}`);

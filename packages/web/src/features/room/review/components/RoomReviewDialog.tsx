@@ -33,6 +33,8 @@ export type RoomReviewShareControls =
       readonly shareAllKey: SubmitKey;
       /** Shares the selected page or all parts of its relay work; null without a subset. */
       readonly sharePageKey: SubmitKey | null;
+      readonly pagePreparing: boolean;
+      readonly retryPage: boolean;
       /** The background capture's progress, drawn on the held share key; null when not capturing. */
       readonly preparing: string | null;
       /** The running share's progress (capture, upload, the platform sheet); null when none runs. */
@@ -88,9 +90,14 @@ function ShareControls({
               <Button
                 variant="secondary"
                 submit={controls.sharePageKey}
+                disabled={controls.pagePreparing}
                 data-testid={TESTIDS.roomReviewSharePageButton}
               >
-                {unit ? `分享本${unit}` : '仅分享本页'}
+                {controls.retryPage
+                  ? `重新生成本${unit ?? '页'}`
+                  : unit
+                    ? `分享本${unit}`
+                    : '仅分享本页'}
               </Button>
             )}
             <Button submit={controls.shareAllKey} data-testid={TESTIDS.roomReviewShareButton}>

@@ -257,23 +257,61 @@ describe('useRoomReview share controls', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('图片已保存'));
   });
 
-  it('offers every page or only the current one on a multi-page document', async () => {
+  it('warms only the current page, then hands it off during the press', async () => {
     mockCapture
       .mockResolvedValueOnce('whole')
-      .mockResolvedValueOnce('png-1')
-      .mockResolvedValueOnce('png-2');
+      .mockResolvedValueOnce('png-2')
+      .mockResolvedValueOnce('png-1');
     mockShare.mockResolvedValue('handedOff');
     render(<Harness state={available(twoPageDocument())} />);
     act(() => current().open('album-2'));
-    await waitFor(() => expect(screen.getByRole('button', { name: '分享整局' })).toBeEnabled());
-
-    fireEvent.click(screen.getByRole('button', { name: '仅分享本页' }));
-    await waitFor(() =>
-      expect(mockShare).toHaveBeenCalledWith(
-        [{ base64: 'png-2', filename: 'room-1234-1-p2.png' }],
-        '房间 1234 战报',
-      ),
+    const pageButton = screen.getByRole('button', { name: '仅分享本页' });
+    await waitFor(() => expect(pageButton).toBeEnabled());
+    expect(mockCapture).toHaveBeenCalledTimes(2);
+    fireEvent.click(pageButton);
+    expect(mockShare).toHaveBeenCalledWith(
+      [{ base64: 'png-2', filename: 'room-1234-1-p2.png' }],
+      '房间 1234 战报',
     );
+    await waitFor(() => expect(pageButton).not.toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(screen.getByLabelText('上一页'));
+    expect(pageButton).toBeDisabled();
+    expect(screen.getByRole('button', { name: '分享整局' })).toBeEnabled();
+    await waitFor(() => expect(pageButton).toBeEnabled());
+    expect(mockCapture).toHaveBeenCalledTimes(3);
+    fireEvent.click(pageButton);
+    expect(mockShare).toHaveBeenLastCalledWith(
+      [{ base64: 'png-1', filename: 'room-1234-1-p1.png' }],
+      '房间 1234 战报',
+    );
+    await waitFor(() => expect(pageButton).not.toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(screen.getByLabelText('下一页'));
+    expect(pageButton).toBeEnabled();
+    expect(mockCapture).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries a failed page without losing the whole or sharing after activation expires', async () => {
+    mockCapture
+      .mockResolvedValueOnce('whole')
+      .mockRejectedValueOnce(new Error('capture failed'))
+      .mockResolvedValueOnce('retry');
+    render(<Harness state={available(twoPageDocument())} />);
+    act(() => current().open(null));
+    fireEvent.click(await screen.findByRole('button', { name: '重新生成本页' }));
+    const button = screen.getByRole('button', { name: '仅分享本页' });
+    await waitFor(() => {
+      expect(button).not.toHaveAttribute('aria-busy', 'true');
+      expect(button).toBeEnabled();
+      expect(mockCapture).toHaveBeenCalledTimes(3);
+    });
+    expect(mockShare).not.toHaveBeenCalled();
+    mockShare.mockResolvedValue('handedOff');
+    fireEvent.click(button);
+    expect(mockShare).toHaveBeenCalledWith(
+      [{ base64: 'retry', filename: 'room-1234-1-p1.png' }],
+      '房间 1234 战报',
+    );
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-busy', 'true'));
   });
 
   it('shares all parts of a selected work from a continuation without adjacent works', async () => {

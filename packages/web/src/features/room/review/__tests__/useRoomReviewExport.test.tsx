@@ -236,11 +236,8 @@ describe('useRoomReviewExport share runs', () => {
     expect(screen.queryByTestId(TESTIDS.roomReviewStagePage('album-1'))).toBeNull();
   });
 
-  it('reuses captured pages: sharing one page again captures nothing', async () => {
-    mockCapture
-      .mockResolvedValueOnce('whole')
-      .mockResolvedValueOnce('png-1')
-      .mockResolvedValueOnce('png-2');
+  it('only encodes a requested subset and reuses it on the next press', async () => {
+    mockCapture.mockResolvedValueOnce('whole').mockResolvedValueOnce('png-2');
     mockShare.mockResolvedValue('handedOff');
     render(<Harness document={twoPageDocument()} />);
     const first = startShare([0, 1]);
@@ -253,15 +250,43 @@ describe('useRoomReviewExport share runs', () => {
       [{ base64: 'whole', filename: 'room-1234-1.png' }],
       '房间 1234 战报',
     );
+    expect(mockCapture).toHaveBeenCalledTimes(1);
+    expect(current().readiness([1])).toEqual({ kind: 'idle' });
+    act(() => current().prepare([1]));
+    await layOut({ 'album-2': 4096 });
+    await waitFor(() => expect(current().readiness([1]).kind).toBe('ready'));
+    expect(mockCapture.mock.calls[1]?.[0].textContent).toContain('2/2');
     await act(async () => {
       await current().share([1]);
     });
-    expect(mockCapture).toHaveBeenCalledTimes(3);
+    expect(mockCapture).toHaveBeenCalledTimes(2);
     expect(mockShare).toHaveBeenLastCalledWith(
       [{ base64: 'png-2', filename: 'room-1234-1-p2.png' }],
       '房间 1234 战报',
     );
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('cancels the hand-off but reuses the completed capture for a new press', async () => {
+    const image = deferred<string>();
+    mockCapture.mockReturnValueOnce(image.promise);
+    mockShare.mockResolvedValue('handedOff');
+    render(<Harness document={reviewDocument()} />);
+    const run = startShare([0]);
+    await layOut({ only: 600 });
+    await waitFor(() => expect(mockCapture).toHaveBeenCalledTimes(1));
+    act(() => current().cancel());
+    await act(async () => {
+      image.resolve('ready');
+      await run;
+    });
+    expect(mockShare).not.toHaveBeenCalled();
+    const retry = startShare([0]);
+    expect(mockShare).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await retry;
+    });
+    expect(mockCapture).toHaveBeenCalledTimes(1);
   });
 
   it('starts a new cache scope when the document content changes', async () => {
@@ -275,6 +300,9 @@ describe('useRoomReviewExport share runs', () => {
     });
 
     view.rerender(<Harness document={reviewDocument({ footer: '新的页脚' })} />);
+    expect(current().readiness([0]).kind).toBe('idle');
+    view.rerender(<Harness document={reviewDocument()} />);
+    expect(current().readiness([0]).kind).toBe('idle');
     const second = startShare([0]);
     await layOut({ only: 800 });
     await act(async () => {
