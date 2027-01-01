@@ -1241,19 +1241,13 @@ describe('CI Playwright shard coverage', () => {
     );
     expect(frontend.needs).toEqual(['ci-gate', 'deploy-api-worker', 'publish-frontend-assets']);
     const download = steps.findIndex((step) => step.uses?.startsWith('actions/download-artifact@'));
-    const configure = steps.findIndex(
-      (step) => step.run === 'node scripts/frontend-assets.mjs pages',
+    const bootCheck = steps.findIndex(
+      (step) => step.run === 'node packages/web/scripts/check-boot-assets.mjs dist',
     );
     expect(download).toBeGreaterThanOrEqual(0);
-    expect(configure).toBeGreaterThan(download);
-    expect(steps[configure]?.env).toEqual({
-      MAIN_SAME_ORIGIN_API: '${{ vars.MAIN_SAME_ORIGIN_API }}',
-      MAIN_PUBLIC_MAINTENANCE: '${{ vars.MAIN_PUBLIC_MAINTENANCE }}',
-    });
-    expect(JSON.stringify(main.jobs['publish-frontend-assets'])).not.toMatch(
-      /MAIN_SAME_ORIGIN_API|MAIN_PUBLIC_MAINTENANCE/,
-    );
-    expect(verifyIndex).toBeGreaterThan(configure);
+    expect(bootCheck).toBeGreaterThan(download);
+    expect(steps[bootCheck]?.if).toBe("steps.main-head.outputs.current == 'true'");
+    expect(verifyIndex).toBeGreaterThan(bootCheck);
     expect(deployIndex).toBeGreaterThan(verifyIndex);
     const promote = 'node scripts/frontend-assets.mjs promote';
     expect(steps.findIndex((step) => step.run === promote)).toBeGreaterThan(deployIndex);
