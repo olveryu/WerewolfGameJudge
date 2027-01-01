@@ -19,7 +19,7 @@ import {
 /** 把房间命令的失败原因翻译成用户可读的中文。 */
 export const getDrawbluffRoomCommandFailureMessage = createRoomCommandFailureMessage<DrawbluffView>(
   {
-    [DRAWBLUFF_REASONS.config]: '配置无效，请检查人数设置',
+    [DRAWBLUFF_REASONS.config]: '配置无效，请检查人数、轮数和阶段限时',
     [DRAWBLUFF_REASONS.phase]: ROOM_COMMAND_FAILURE_WRONG_PHASE,
     [DRAWBLUFF_REASONS.deadline]: '本阶段已截止，无法修改',
     [DRAWBLUFF_REASONS.notHostStart]: '只有房主可以开始游戏',

@@ -24,9 +24,9 @@ import {
 import type { ReviewImageLoadResult, RoomReviewDocument } from '@/features/room/review/types';
 import {
   getPictionarySeatDisplayName,
-  PICTIONARY_MISSED_ENTRY_TEXT,
   pictionaryAlbum,
   pictionaryLeg,
+  pictionaryMissedText,
 } from '@/games/pictionary/model/pictionarySelectors';
 
 /** Loads one drawing of the reviewed round by its entry id. */
@@ -76,7 +76,7 @@ function legBlock(
         kind: 'paragraph',
         relay,
         caption,
-        text: PICTIONARY_MISSED_ENTRY_TEXT,
+        text: pictionaryMissedText(entry),
         isMissing: true,
       };
   }

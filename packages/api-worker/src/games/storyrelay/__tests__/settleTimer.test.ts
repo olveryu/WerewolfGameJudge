@@ -273,6 +273,27 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     expect(await readState(stub)).toEqual(restarted);
   });
 
+  it('advances without submissions and schedules the next leg on the server', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    await send(stub, {
+      type: 'storyrelay.config.update',
+      config: { ...CONFIG, stageLimitSeconds: 60 },
+    });
+    await send(stub, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
+    await send(stub, { type: 'room.seat.fillBots' });
+    const opening = await send(stub, { type: 'storyrelay.game.begin' });
+    expect((await readSettleRow(stub, settleKey(opening)))?.available_at).toBe(opening.deadlineAt);
+    const transition = await settlePhase(stub, opening);
+    expect(transition.phase).toBe('transition');
+    expect(transition.chains.map((chain) => chain.entries[0]?.kind)).toEqual(
+      Array(4).fill('timeout'),
+    );
+    const next = await settlePhase(stub, transition);
+    expect(next).toMatchObject({ phase: 'answering', stepIndex: 1, readySeats: [] });
+    expect((await readSettleRow(stub, settleKey(next)))?.available_at).toBe(next.deadlineAt);
+  });
+
   it('parks the settle effect at the deadline and settles the answering phase on alarm', async () => {
     const stub = getStub();
     const armed = await armedAnsweringRoom(stub);

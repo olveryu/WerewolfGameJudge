@@ -12,12 +12,13 @@
  */
 
 import { type Decision, type GameEffect, type GameEvent, reject } from '../../engine';
+import { stageDeadlineAt } from '../settleCountdown';
 import { moveRelayGallery } from './gallery';
 import type { RelayEventKit, RelayRoundSlice } from './types';
 
 /** Converts a supported duration into an absolute server deadline. */
 export function relayDeadline(nowMs: number, seconds: number | null): number | null {
-  return seconds === null ? null : nowMs + seconds * 1000;
+  return stageDeadlineAt(seconds, nowMs);
 }
 
 /**

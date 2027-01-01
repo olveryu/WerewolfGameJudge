@@ -25,6 +25,7 @@ import {
   relayRevealDuration,
   relayTextRevealDuration,
 } from '../../../platform/room/relay/gallery';
+import { openRelayStage } from '../../../platform/room/relay/stage';
 import {
   decideRelayTask,
   getRelayTaskForSeat,
@@ -104,8 +105,7 @@ export function createStoryRelayAssignment(numberOfPlayers: number, randomSeed: 
   });
 }
 
-type StoryRelayPreviousEntry =
-  { readonly kind: 'text'; readonly text: string } | { readonly kind: 'empty' };
+type StoryRelayPreviousEntry = NonNullable<StoryRelayTask['previousEntry']>;
 
 /** Strips a previous entry to the kind and text the next author may see. */
 function stripStoryRelayPreviousEntry(entry: StoryRelayEntry): StoryRelayPreviousEntry {
@@ -127,6 +127,10 @@ export function getStoryRelayTaskForSeat(
     ? null
     : {
         ...task,
+        isSubmitted:
+          task.isSubmitted &&
+          state.chains.find((chain) => chain.id === task.chainId)?.entries[task.stepIndex]?.kind !==
+            'timeout',
         promptChoices:
           state.phase === 'transition' ? [] : relayPromptChoices(state, seat, task.stepIndex),
       };
@@ -303,6 +307,9 @@ export const STORY_RELAY_EXPIRE_HOOKS: RelayExpireHooks<
         effects,
       );
     }
-    return kit.commit([kit.phaseChanged('answering', null, state.stepIndex + 1, null)]);
+    if (state.roundId === null) throw new Error('Story Relay transition requires a round');
+    const nextStepIndex = state.stepIndex + 1;
+    const { deadlineAt, effects } = openRelayStage(state, state.roundId, nextStepIndex, nowMs);
+    return kit.commit([kit.phaseChanged('answering', deadlineAt, nextStepIndex, null)], effects);
   },
 };

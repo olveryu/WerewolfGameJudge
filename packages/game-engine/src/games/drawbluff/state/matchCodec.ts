@@ -65,6 +65,7 @@ const matchSchema: z.ZodType<DrawbluffMatch> = z.strictObject({
     }),
   ),
   artworks: z.array(artwork),
+  skippedPrompts: z.array(z.string().min(1)),
   pictureIndex: z.int().nonnegative(),
   answers: z.array(
     z.strictObject({
@@ -102,18 +103,31 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
   ) {
     throw new Error('Invalid Drawbluff match participants or scores');
   }
+  const pending =
+    match.stage === 'waitingWords' || match.stage === 'wordError' || match.stage === 'wordSelect';
+  const chosen = [
+    ...match.history.filter((item) => item.round < match.round).map((item) => item.artwork.prompt),
+    ...match.skippedPrompts,
+    ...match.artworks.map((entry) => entry.prompt),
+  ];
   if (
-    match.stage === 'waitingWords' ||
-    match.stage === 'wordError' ||
-    match.stage === 'wordSelect'
-  ) {
+    new Set(chosen).size !== chosen.length ||
+    chosen.length !== (pending ? match.round - 1 : match.round) * match.seats.length
+  )
+    throw new Error('Invalid Drawbluff selected prompts');
+  if (pending) {
     if (match.artworks.length !== 0 || match.pictureIndex !== 0)
       throw new Error('Invalid Drawbluff pending round');
   } else if (
-    match.artworks.length !== match.seats.length ||
-    match.artworks.some((entry, index) => entry.artistSeat !== match.seats[index]) ||
-    new Set(match.artworks.map((entry) => entry.prompt)).size !== match.artworks.length ||
-    match.pictureIndex >= match.artworks.length
+    (match.stage === 'drawing' && match.artworks.length !== match.seats.length) ||
+    match.artworks.some(
+      (entry, index) =>
+        !uniqueSeats.has(entry.artistSeat) ||
+        entry.artistSeat <= (match.artworks[index - 1]?.artistSeat ?? -1),
+    ) ||
+    (match.artworks.length === 0
+      ? match.stage !== 'ended' || match.pictureIndex !== 0
+      : match.pictureIndex >= match.artworks.length)
   ) {
     throw new Error('Invalid Drawbluff round artwork');
   }
@@ -180,15 +194,21 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
     throw new Error('Invalid Drawbluff writing actions');
   if (match.stage === 'voting' || match.stage === 'reveal') {
     if (
-      match.answers.length !== match.seats.length - 1 ||
-      match.choices.length !== match.seats.length ||
+      (match.answers.length === 0 && (match.stage === 'voting' || match.votes.length > 0)) ||
+      match.choices.length !== match.answers.length + 1 ||
       new Set(match.choices.map((entry) => entry.id)).size !== match.choices.length ||
-      match.choices.filter((entry) => entry.authorSeat === null).length !== 1 ||
+      new Set(match.choices.map((entry) => entry.authorSeat)).size !== match.choices.length ||
+      match.choices.some((choice) =>
+        choice.authorSeat === null
+          ? choice.text !== match.artworks[match.pictureIndex]?.prompt
+          : !match.answers.some(
+              (answer) => answer.seat === choice.authorSeat && answer.text === choice.text,
+            ),
+      ) ||
       match.votes.some((entry) => {
         const selected = match.choices.find((option) => option.id === entry.optionId);
         return selected === undefined || selected.authorSeat === entry.seat;
-      }) ||
-      (match.stage === 'reveal' && match.votes.length !== match.seats.length - 1)
+      })
     ) {
       throw new Error('Invalid Drawbluff voting state');
     }

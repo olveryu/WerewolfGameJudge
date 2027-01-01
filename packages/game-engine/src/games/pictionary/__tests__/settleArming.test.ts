@@ -17,7 +17,10 @@ import type {
   PictionaryCommandInput,
   PictionaryInternalCommand,
 } from '../commands/types';
-import { REASON_PICTIONARY_PHASE_NOT_EXPIRED } from '../domain/reasons';
+import {
+  REASON_PICTIONARY_PHASE_EXPIRED,
+  REASON_PICTIONARY_PHASE_NOT_EXPIRED,
+} from '../domain/reasons';
 import type { PictionaryEffect } from '../effects/types';
 import { pictionaryEngine } from '../engine';
 import { parsePictionaryState } from '../state/parseState';
@@ -33,11 +36,12 @@ type PictionaryInput = PictionaryCommandInput | PictionaryInternalCommand;
 
 const NUMBER_OF_PLAYERS = 4;
 
-function game() {
+function game(stageLimitSeconds: number | null = null) {
   const session = createEngineSession(pictionaryEngine, {
     config: {
       ...DEFAULT_PICTIONARY_CONFIG,
       wordSource: 'free',
+      stageLimitSeconds,
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 5,
       galleryItemDurationSeconds: 10,
@@ -95,6 +99,59 @@ function expectNoSettle(effects: readonly PictionaryEffect[]): void {
 }
 
 describe('Pictionary settle arming invariant', () => {
+  it('keeps accepted text, rejects late changes and times out uncommitted drawings', () => {
+    const { session, send } = game(30);
+    const settle = () => {
+      session.setNow(session.state.deadlineAt!);
+      expectSingleSettle(
+        session,
+        effectsOf(session, () => {
+          session.sendAs(
+            { type: 'pictionary.phase.settleExpired' },
+            session.systemContext('settle'),
+          );
+        }),
+      );
+    };
+    expectSingleSettle(
+      session,
+      effectsOf(session, () => send({ type: 'pictionary.game.begin' })),
+    );
+    expect(session.state.deadlineAt).toBe(session.now() + 30_000);
+    send({ type: 'pictionary.text.submit', text: 'first' });
+    send({ type: 'pictionary.text.submit', text: 'last' });
+    send({ type: 'pictionary.task.empty.submit' }, 'user-1');
+    session.setNow(session.state.deadlineAt!);
+    const context = session.context('user-0');
+    const late = bindPictionaryCommand(
+      session.state,
+      { type: 'pictionary.text.submit', text: 'late' },
+      context,
+    );
+    expect(session.decideAs(late, context)).toEqual({
+      kind: 'reject',
+      reason: REASON_PICTIONARY_PHASE_EXPIRED,
+    });
+    settle();
+    const entries = session.state.chains.map((chain) => chain.entries[0]);
+    expect(entries).toContainEqual(expect.objectContaining({ authorSeat: 0, text: 'last' }));
+    expect(entries.find((entry) => entry?.authorSeat === 1)).not.toHaveProperty('timedOut');
+    expect(entries.filter((entry) => entry?.kind === 'missed' && entry.timedOut)).toHaveLength(2);
+    settle();
+    expect(session.state.deadlineAt).toBe(session.now() + 30_000);
+    send({ type: 'pictionary.drawing.reserve' });
+    expect(session.state.reservations[0]?.uploadDeadlineAt).toBe(session.state.deadlineAt);
+    settle();
+    expect(session.state.reservations).toEqual([]);
+    for (const chain of session.state.chains) {
+      expect(chain.entries[1]).toMatchObject({
+        kind: 'missed',
+        expectedKind: 'drawing',
+        timedOut: true,
+      });
+    }
+  });
+
   it('leaves answering untimed at round start', () => {
     const { session, send } = game();
     const effects = effectsOf(session, () => {

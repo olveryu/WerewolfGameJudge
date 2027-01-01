@@ -107,7 +107,7 @@ export function assertRelaySubmissions<TEntry extends { readonly authorSeat: num
   state: Pick<
     RelayRoundSlice<TEntry>,
     'phase' | 'readySeats' | 'chains' | 'stepIndex' | 'deadlineAt'
-  >,
+  > & { readonly config: { readonly stageLimitSeconds: number | null } },
 ): void {
   if (state.phase !== 'answering') {
     if (state.readySeats.length > 0) throw new Error('Relay submissions outside answering');
@@ -119,7 +119,8 @@ export function assertRelaySubmissions<TEntry extends { readonly authorSeat: num
   if (
     submitted.length !== state.readySeats.length ||
     submitted.some((seat, index) => state.readySeats[index] !== seat) ||
-    (state.deadlineAt !== null) !== (submitted.length === state.chains.length)
+    (state.deadlineAt !== null) !==
+      (state.config.stageLimitSeconds !== null || submitted.length === state.chains.length)
   ) {
     throw new Error('Relay submitted seats and deadline must match current entries');
   }

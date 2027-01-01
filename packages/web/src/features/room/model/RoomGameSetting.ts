@@ -38,6 +38,13 @@ export function countSetting(
   return { icon, label, value: `${prefix}${amount} ${unit}`, quantity: { amount, unit, prefix } };
 }
 
+/** Show the actual stage limit rather than only the switch state. */
+export function stageLimitSetting(label: string, seconds: number | null): RoomGameSetting {
+  return seconds === null
+    ? { icon: 'sand', label, value: '不限时' }
+    : countSetting('sand', label, seconds, '秒');
+}
+
 /** A read-only switch, not a configuration control. */
 export function toggleSetting(
   icon: RoomGameSetting['icon'],
@@ -72,6 +79,7 @@ export function isRelayFieldVisible(key: string, config: RelayWordSettings): boo
 export function createRelaySettings(
   config: RelayWordSettings & {
     readonly numberOfPlayers: number;
+    readonly stageLimitSeconds: number | null;
     readonly transitionDurationSeconds: number | null;
     readonly galleryItemDurationSeconds: number | null;
   },
@@ -80,9 +88,8 @@ export function createRelaySettings(
   return [
     countSetting('flag', '总棒数', config.numberOfPlayers, '棒'),
     ...createRelayWordSettings(config, labels.free),
-    config.transitionDurationSeconds === null
-      ? { icon: 'sand', label: labels.transition, value: '不限时' }
-      : countSetting('sand', labels.transition, config.transitionDurationSeconds, '秒'),
+    stageLimitSetting('每棒限时', config.stageLimitSeconds),
+    stageLimitSetting(labels.transition, config.transitionDurationSeconds),
     config.galleryItemDurationSeconds === null
       ? { icon: 'scroll', label: labels.gallery, value: '手动翻页' }
       : countSetting('scroll', labels.gallery, config.galleryItemDurationSeconds, '秒'),

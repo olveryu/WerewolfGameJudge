@@ -1,6 +1,6 @@
 /**
  * createDrawbluffStageHud and the seat hand-in badges, built from real engine states: the progress
- * chip, the roster counted without the artist, and no countdown.
+ * chip, the roster counted without the artist and the stage and settlement timers.
  */
 
 import {
@@ -11,6 +11,7 @@ import {
 import { groupRoomStageRoster } from '@/features/room/model/RoomStage';
 import {
   buildDrawbluffTestLobby,
+  driveDrawbluffTestCommand,
   playDrawbluffTestGameToStage,
   startDrawbluffTestGame,
 } from '@/test-utils/drawbluffState';
@@ -32,7 +33,12 @@ function build(state: DrawbluffState) {
     controlledSeat: null,
   });
   return {
-    hud: createDrawbluffStageHud({ match: projected.match, seats, remainingSeconds: null }),
+    hud: createDrawbluffStageHud({
+      match: projected.match,
+      seats,
+      remainingSeconds: null,
+      stageLimitSeconds: projected.config.stageLimitSeconds,
+    }),
     seats,
     projected,
   };
@@ -73,7 +79,33 @@ it('reads the picture while guessing and leaves the artist out of the count and 
 });
 
 it('uses the public reveal countdown during voting even when the viewer is not a voter', () => {
-  const state = playDrawbluffTestGameToStage(playing, 'voting');
+  const timed = startDrawbluffTestGame(buildDrawbluffTestLobby({ stageLimitSeconds: 60 }));
+  let state = playDrawbluffTestGameToStage(timed, 'voting');
+  const before = build(state);
+  if (!before.projected.match) throw new Error('Missing ballot');
+  const voting = createDrawbluffStageHud({
+    match: before.projected.match,
+    seats: before.seats,
+    remainingSeconds: 31,
+    stageLimitSeconds: state.config.stageLimitSeconds,
+  });
+  expect(voting.timer).toMatchObject({ remainingSeconds: 31, totalSeconds: 60 });
+  expect(voting.roster).toMatchObject({ chipLabel: '已投 0/3', settlementSeconds: null });
+  const truth = state.match?.choices.find((choice) => choice.authorSeat === null);
+  if (!truth) throw new Error('Missing truth');
+  for (const seat of [1, 2, 3])
+    state = driveDrawbluffTestCommand(
+      state,
+      {
+        type: 'drawbluff.vote.submit',
+        round: 1,
+        pictureIndex: 0,
+        gameSequence: state.gameSequence,
+        optionId: truth.id,
+      },
+      seat === 1 ? 'u1' : 'host',
+      seat === 1 ? null : seat,
+    );
   const projected = projectDrawbluffStateForUser(state, 'spectator');
   if (!projected.match) throw new Error('Missing vote');
   const seats = createDrawbluffSeatDataSource({
@@ -82,7 +114,13 @@ it('uses the public reveal countdown during voting even when the viewer is not a
     userId: 'spectator',
     controlledSeat: null,
   });
-  const hud = createDrawbluffStageHud({ match: projected.match, seats, remainingSeconds: 3 });
+  const hud = createDrawbluffStageHud({
+    match: projected.match,
+    seats,
+    remainingSeconds: 3,
+    stageLimitSeconds: state.config.stageLimitSeconds,
+  });
+  expect(hud.timer).toBeNull();
   expect(hud.roster).toMatchObject({ settlementSeconds: 3, settlementVerb: '揭晓' });
 });
 

@@ -62,6 +62,22 @@ const SUBMISSION_ROSTER = {
 } as const;
 
 describe('createPictionaryStageHud', () => {
+  it('keeps hand-in progress alongside the leg clock until everyone submits', () => {
+    const opening = playPictionaryTestRound({
+      stageLimitSeconds: 60,
+      stopAt: { stepIndex: 0, phase: 'answering' },
+    });
+    expect(hud(markHostReady(opening), 42)).toMatchObject({
+      roster: { chipLabel: '已交 1/4', settlementSeconds: null },
+      timer: { label: '本棒', remainingSeconds: 42, totalSeconds: 60 },
+    });
+    const complete = playPictionaryTestRound({
+      stageLimitSeconds: 60,
+      stopAt: { stepIndex: 0, phase: 'countdown' },
+    });
+    expect(hud(complete, 3)).toMatchObject({ roster: { settlementSeconds: 3 }, timer: null });
+  });
+
   it('is null outside the relay steps', () => {
     expect(hud(buildPictionaryTestState(), null)).toBeNull();
     expect(

@@ -60,6 +60,17 @@ function markHostReady(state: StoryRelayState): StoryRelayState {
 }
 
 describe('createStoryRelayStageHud', () => {
+  it('shows the leg clock separately even with fewer than five seconds to submit', () => {
+    const state = playStoryRelayTestRound({
+      stageLimitSeconds: 30,
+      stopAt: { stepIndex: 0, phase: 'answering' },
+    });
+    expect(hud(markHostReady(state), 2)).toMatchObject({
+      roster: { chipLabel: '已交 1/4', settlementSeconds: null },
+      timer: { label: '本棒', remainingSeconds: 2, totalSeconds: 30 },
+    });
+  });
+
   it('is null outside the relay steps', () => {
     expect(hud(buildStoryRelayTestState(), null)).toBeNull();
     expect(

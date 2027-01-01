@@ -65,7 +65,7 @@ type PictionaryDrawingEntry = Extract<PictionaryEntry, { kind: 'drawing' }>;
 /** What the guess step builds on: the previous drawing, or a missed step to replace freely. */
 type GuessContext =
   | { readonly kind: 'drawing'; readonly entry: PictionaryDrawingEntry }
-  | { readonly kind: 'missed' };
+  | Extract<PictionaryEntry, { kind: 'missed' }>;
 
 /** Reads the guess step's context once; heading copy and body both branch on it. */
 function getGuessContext(task: PictionaryTask): GuessContext {
@@ -73,7 +73,7 @@ function getGuessContext(task: PictionaryTask): GuessContext {
   if (previousEntry === null) {
     throw new Error('[FAIL-FAST] Pictionary text task requires a previous entry');
   }
-  if (previousEntry.kind === 'missed') return { kind: 'missed' };
+  if (previousEntry.kind === 'missed') return previousEntry;
   if (previousEntry.kind !== 'drawing') {
     throw new Error('[FAIL-FAST] Pictionary text task requires a drawing context');
   }
@@ -94,7 +94,7 @@ function getTextTaskCopy(context: GuessContext | null, openingPromptExample: str
   if (context.kind === 'missed') {
     return {
       icon: <InkIcon name="alert" />,
-      title: '上一棒未完成，请自由发挥',
+      title: context.timedOut ? '上一棒超时未提交，请自由发挥' : '上一棒未完成，请自由发挥',
       description: '写一个词语或短句，下一棒会把它画出来。',
       placeholder: `例如：${openingPromptExample}`,
       fieldName: '接龙题目',

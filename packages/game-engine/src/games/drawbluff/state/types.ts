@@ -5,6 +5,7 @@ import {
   ADULT_WORDS_FIELD,
   DEFAULT_INCLUDES_ADULT_WORDS,
   isValidConfig,
+  stageLimitField,
 } from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import type { RoomSeatProfile } from '../../../platform/room/roster';
@@ -26,12 +27,14 @@ export const DRAWBLUFF_ROUNDS = { min: 1, max: 3 } as const;
 export interface DrawbluffConfig {
   readonly numberOfPlayers: number;
   readonly rounds: number;
+  readonly stageLimitSeconds: number | null;
   readonly includesAdultWords: boolean;
 }
 
 export const DEFAULT_DRAWBLUFF_CONFIG: DrawbluffConfig = {
   numberOfPlayers: DRAWBLUFF_DEFAULT_PLAYERS,
   rounds: 1,
+  stageLimitSeconds: null,
   includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
 };
 
@@ -50,6 +53,7 @@ export const DRAWBLUFF_CONFIG_SCHEMA: GameConfigSchema<DrawbluffConfig> = {
       ...DRAWBLUFF_ROUNDS,
       unit: '轮',
     },
+    stageLimitSeconds: stageLimitField('阶段限时'),
     includesAdultWords: ADULT_WORDS_FIELD,
   },
   defaults: DEFAULT_DRAWBLUFF_CONFIG,

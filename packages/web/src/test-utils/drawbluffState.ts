@@ -56,10 +56,12 @@ export function driveDrawbluffTestCommand(
 export function buildDrawbluffTestLobby({
   names = ['房主', '小明'],
   numberOfPlayers = 4,
+  stageLimitSeconds = null,
   hostSeat = 0,
 }: {
   readonly names?: readonly string[];
   readonly numberOfPlayers?: number;
+  readonly stageLimitSeconds?: number | null;
   readonly hostSeat?: number | null;
 } = {}): DrawbluffState {
   if (names.length === 0 || names.length > numberOfPlayers)
@@ -67,7 +69,7 @@ export function buildDrawbluffTestLobby({
   if (hostSeat !== null && hostSeat >= names.length)
     throw new Error(`Drawbluff test lobby host seat ${hostSeat} is not a named seat`);
   let state = drawbluffEngine.createInitialState(
-    { ...DEFAULT_DRAWBLUFF_CONFIG, numberOfPlayers },
+    { ...DEFAULT_DRAWBLUFF_CONFIG, numberOfPlayers, stageLimitSeconds },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
   names.forEach((displayName, seat) => {

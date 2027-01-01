@@ -162,11 +162,16 @@ export interface ChoiceSetFieldSpec<TValue extends string> {
   readonly isRemembered?: boolean;
 }
 
-/** 按值类型决定允许的 kind；非分发条件保证 `number | null` 整体落到 duration。 */
+/** 只有完整的 number | null 能容纳可关闭的滑条；离散时长仍用 duration。 */
 export type ConfigFieldSpec<TValue> =
   | ([TValue] extends [boolean] ? ToggleFieldSpec : never)
   | ([TValue] extends [number] ? CountFieldSpec : never)
   | ([TValue] extends [number | null] ? DurationFieldSpec<TValue> : never)
+  | ([TValue] extends [number | null]
+      ? [number | null] extends [TValue]
+        ? StageLimitFieldSpec
+        : never
+      : never)
   | ([TValue] extends [string] ? ChoiceFieldSpec<TValue> : never)
   | ([TValue] extends [readonly string[]] ? ChoiceSetFieldSpec<TValue[number]> : never)
   | FixedFieldSpec<TValue>;
@@ -201,34 +206,35 @@ export function isValidConfig<TConfig extends object>(schema, config): boolean;
 
 `count` 字段校验 `typeof number` + `Number.isSafeInteger` + 闭区间；`choice` / `duration` 校验值 ∈ options/values；`choiceSet` 校验值是非空、不重复、按 `options` 顺序排列的数组，且每项 ∈ options；`fixed` 校验全等；`toggle` 校验 `typeof === 'boolean'`。
 
+画画接龙、轮流讲故事、画里有话共用 `stageLimitField`（`kind: 'stageLimit'`）。`stageLimitSeconds` 默认为 `null`（不限时），开启后显示 30–180 秒的整数滑条，初始 60 秒。关闭时写回 `null`。每棒或每阶段独立计时，全员交齐只会将截止时间提前到最多 5 秒后，不会延长原时限。
+
 `describeCountRange(spec)` 从 `min`、`max` 和 `unit` 生成范围说明（默认单位「人」）。`numberOfPlayers` 沿用「减少人数」「增加人数」，其他计数字段的步进按钮按字段 `label` 命名，例如「增加每人作画轮数」。
 
 字段说明只补充范围或图解未表达的信息。解码战人数说明补「分为两队。」；一眼成对的图解说明先出完手牌者获胜，每人牌数处保留「比赛不限时。」。创建、独立编辑和房内设置共用此表单。
 
 ### 4.3 每游戏 schema
 
-| 游戏              | key                            | kind     | 范围 / 选项                                        | 备注                                                                                                                                 |
-| ----------------- | ------------------------------ | -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| fibking           | numberOfPlayers                | count    | `FIB_MIN_PLAYERS`(4)..`FIB_MAX_PLAYERS`(20)        | state 持有 `config: FibConfig`，更新命令 `{ config }`，与其他游戏同一形态                                                            |
-| pictionary        | numberOfPlayers                | count    | `PICTIONARY_MIN_PLAYERS`..`PICTIONARY_MAX_PLAYERS` |                                                                                                                                      |
-|                   | drawingDurationSeconds         | duration | `PictionaryDrawingDuration` 全部字面量             |                                                                                                                                      |
-|                   | guessDurationSeconds           | duration | 同上                                               |                                                                                                                                      |
-|                   | transitionDurationSeconds      | duration | 同上                                               |                                                                                                                                      |
-|                   | galleryItemDurationSeconds     | duration | 含 `null`，`nullLabel: '手动翻页'`                 |                                                                                                                                      |
-| storyrelay        | numberOfPlayers                | count    |                                                    |                                                                                                                                      |
-|                   | writingDurationSeconds         | duration | `STORY_RELAY_WRITING_DURATIONS`                    |                                                                                                                                      |
-|                   | transitionDurationSeconds      | duration | `STORY_RELAY_TRANSITION_DURATIONS`                 |                                                                                                                                      |
-|                   | galleryItemDurationSeconds     | duration | `STORY_RELAY_GALLERY_DURATIONS`，含 `null`         |                                                                                                                                      |
-| drawguess         | numberOfPlayers                | count    |                                                    |                                                                                                                                      |
-|                   | drawingDurationSeconds 等 4 个 | fixed    | 对应 `DRAWGUESS_*` 常量                            | UI 不渲染；预计时长用 `summary` 展示                                                                                                 |
-| avalon            | numberOfPlayers                | count    | 5..10                                              | `AvalonPlayerCount` 为字面量联合，schema 泛型需接受 `number` 子类型                                                                  |
-|                   | voteMode                       | choice   | `public` / `secret`                                | 替代当前两颗 `Button` 拼的分段控件                                                                                                   |
-|                   | vetoLimit                      | count    | 3..5                                               |                                                                                                                                      |
-| undercover        | numberOfPlayers                | count    | 4..12                                              |                                                                                                                                      |
-|                   | hasBlank                       | toggle   |                                                    | `validate`：`hasBlank && numberOfPlayers < UNDERCOVER_BLANK_MIN_PLAYERS` → `{ field: 'hasBlank', message: '启用白板至少需要 6 人' }` |
-| werewolf（rules） | isSheriffElectionEnabled       | toggle   | `isRemembered: true`                               | 来自 `GameRulesScreen.RULES`                                                                                                         |
-|                   | witchCanSelfHeal               | toggle   | `isRemembered: true`                               |                                                                                                                                      |
-|                   | isPlagueMode                   | toggle   | `tone: 'warning'`, `confirmOnEnable`, 不记忆       |                                                                                                                                      |
+| 游戏              | key                            | kind       | 范围 / 选项                                        | 备注                                                                                                                                 |
+| ----------------- | ------------------------------ | ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| fibking           | numberOfPlayers                | count      | `FIB_MIN_PLAYERS`(4)..`FIB_MAX_PLAYERS`(20)        | state 持有 `config: FibConfig`，更新命令 `{ config }`，与其他游戏同一形态                                                            |
+| pictionary        | numberOfPlayers                | count      | `PICTIONARY_MIN_PLAYERS`..`PICTIONARY_MAX_PLAYERS` |                                                                                                                                      |
+|                   | stageLimitSeconds              | stageLimit | `stageLimitField('每棒限时')`                      |                                                                                                                                      |
+|                   | transitionDurationSeconds      | duration   | 换棒间隔                                           |                                                                                                                                      |
+|                   | galleryItemDurationSeconds     | duration   | 含 `null`，`nullLabel: '手动翻页'`                 |                                                                                                                                      |
+| storyrelay        | numberOfPlayers                | count      |                                                    |                                                                                                                                      |
+|                   | stageLimitSeconds              | stageLimit | `stageLimitField('每棒限时')`                      |                                                                                                                                      |
+|                   | transitionDurationSeconds      | duration   | `STORY_RELAY_TRANSITION_DURATIONS`                 |                                                                                                                                      |
+|                   | galleryItemDurationSeconds     | duration   | `STORY_RELAY_GALLERY_DURATIONS`，含 `null`         |                                                                                                                                      |
+| drawguess         | numberOfPlayers                | count      |                                                    |                                                                                                                                      |
+|                   | drawingDurationSeconds 等 4 个 | fixed      | 对应 `DRAWGUESS_*` 常量                            | UI 不渲染；预计时长用 `summary` 展示                                                                                                 |
+| avalon            | numberOfPlayers                | count      | 5..10                                              | `AvalonPlayerCount` 为字面量联合，schema 泛型需接受 `number` 子类型                                                                  |
+|                   | voteMode                       | choice     | `public` / `secret`                                | 替代当前两颗 `Button` 拼的分段控件                                                                                                   |
+|                   | vetoLimit                      | count      | 3..5                                               |                                                                                                                                      |
+| undercover        | numberOfPlayers                | count      | 4..12                                              |                                                                                                                                      |
+|                   | hasBlank                       | toggle     |                                                    | `validate`：`hasBlank && numberOfPlayers < UNDERCOVER_BLANK_MIN_PLAYERS` → `{ field: 'hasBlank', message: '启用白板至少需要 6 人' }` |
+| werewolf（rules） | isSheriffElectionEnabled       | toggle     | `isRemembered: true`                               | 来自 `GameRulesScreen.RULES`                                                                                                         |
+|                   | witchCanSelfHeal               | toggle     | `isRemembered: true`                               |                                                                                                                                      |
+|                   | isPlagueMode                   | toggle     | `tone: 'warning'`, `confirmOnEnable`, 不记忆       |                                                                                                                                      |
 
 狼人杀的 `WEREWOLF_RULES_SCHEMA` 的 `TConfig = Required<GameRuleOverrides>`，`defaults` 全 false。角色列表 `templateRoles` 不进 schema。
 

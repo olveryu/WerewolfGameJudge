@@ -25,6 +25,7 @@ function createMinimalState(
     config: {
       wordSource: 'free',
       includesAdultWords: false,
+      stageLimitSeconds: null,
       numberOfPlayers: 4,
       transitionDurationSeconds: 0,
       galleryItemDurationSeconds: null,

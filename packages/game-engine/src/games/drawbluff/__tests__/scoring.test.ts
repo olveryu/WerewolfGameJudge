@@ -29,7 +29,7 @@ describe('Drawbluff drawing scoring', () => {
     });
   });
 
-  it('rejects own-answer votes and incomplete votes', () => {
+  it('rejects own-answer votes and counts no points for an empty ballot', () => {
     const input = {
       seats: [0, 1, 2, 3],
       artistSeat: 0,
@@ -46,9 +46,10 @@ describe('Drawbluff drawing scoring', () => {
         ],
       }),
     ).toThrow('Invalid Drawbluff scoring votes');
-    expect(() => scoreDrawbluffDrawing({ ...input, votes: [] })).toThrow(
-      'Invalid Drawbluff scoring votes',
-    );
+    expect(scoreDrawbluffDrawing({ ...input, votes: [] })).toMatchObject({
+      gains: { 0: 0, 1: 0, 2: 0, 3: 0 },
+      correctSeats: [],
+    });
   });
 
   describe('Drawbluff duplicate answers', () => {

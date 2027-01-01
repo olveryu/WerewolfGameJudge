@@ -347,7 +347,11 @@ function DrawbluffLiveStage({
   };
   if (match.stage === 'ended') {
     return (
-      <DrawbluffEnded config={screen.state.config} {...buildDrawbluffFinalRanking(rankingInput)} />
+      <DrawbluffEnded
+        config={screen.state.config}
+        hasPictures={match.history.length > 0}
+        {...buildDrawbluffFinalRanking(rankingInput)}
+      />
     );
   }
 

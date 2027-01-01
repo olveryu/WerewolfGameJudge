@@ -20,6 +20,8 @@ export const STORY_RELAY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米
 
 /** One scripted round of `playStoryRelayTestRound`. */
 export interface StoryRelayTestRound {
+  readonly stageLimitSeconds?: number;
+  readonly timedOutSeats?: readonly (readonly number[])[];
   readonly passage?: (stepIndex: number, seat: number) => string;
   /** Per relay step, the seats that hand in a blank; steps past the list blank nobody. */
   readonly blankSeats?: readonly (readonly number[])[];
@@ -62,7 +64,12 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
   let nowMs = 0;
   let commandNumber = 0;
   let state = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource: 'free', numberOfPlayers },
+    {
+      ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource: 'free',
+      numberOfPlayers,
+      stageLimitSeconds: round.stageLimitSeconds ?? null,
+    },
     { roomCode: ROOM_CODE, hostUserId: HOST_USER_ID, nowMs, commandId: 'create' },
   );
   const read = (): StoryRelayState => state;
@@ -114,6 +121,7 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
   for (let stepIndex = 0; stepIndex < numberOfPlayers; stepIndex += 1) {
     if (isStopAt(stepIndex, 'answering')) return read();
     for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+      if (round.timedOutSeats?.[stepIndex]?.includes(seat)) continue;
       asSeat(
         round.blankSeats?.[stepIndex]?.includes(seat) === true
           ? { type: 'storyrelay.task.empty.submit', ...taskOf(seat) }

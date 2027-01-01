@@ -42,8 +42,8 @@ function addSeatValue(values: Record<number, number>, seat: number, amount: numb
 }
 
 /**
- * Scores one fully submitted drawing. A player does not lose a streak when
- * their own drawing is shown; a wrong vote resets it.
+ * Scores submitted votes only. A wrong vote resets a streak; abstentions
+ * and the artist's turn do not count as guesses.
  */
 export function scoreDrawbluffDrawing(input: {
   readonly seats: readonly number[];
@@ -66,18 +66,17 @@ export function scoreDrawbluffDrawing(input: {
     .map((option) => option.authorSeat)
     .filter((seat): seat is number => seat !== null);
   if (
-    input.options.length !== input.seats.length ||
+    authors.length === 0 ||
     byId.size !== input.options.length ||
     input.options.some((option) => option.id.length === 0) ||
     input.options.filter((option) => option.authorSeat === null).length !== 1 ||
-    new Set(authors).size !== guessers.length ||
-    guessers.some((seat) => !authors.includes(seat))
+    new Set(authors).size !== authors.length ||
+    authors.some((seat) => !guessers.includes(seat))
   ) {
     throw new Error('Invalid Drawbluff scoring options');
   }
   if (
-    input.votes.length !== guessers.length ||
-    new Set(input.votes.map((vote) => vote.seat)).size !== guessers.length ||
+    new Set(input.votes.map((vote) => vote.seat)).size !== input.votes.length ||
     input.votes.some((vote) => {
       const option = byId.get(vote.optionId);
       return (

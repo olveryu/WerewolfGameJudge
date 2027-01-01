@@ -30,6 +30,8 @@ type SettleEffect = Extract<StoryRelayEffect, { type: 'storyrelay.settle.due' }>
 const NUMBER_OF_PLAYERS = 4;
 
 interface DriverOptions {
+  readonly stageLimitSeconds?: number;
+  readonly wordSource?: StoryRelayConfig['wordSource'];
   readonly galleryItemDurationSeconds?: StoryRelayConfig['galleryItemDurationSeconds'];
 }
 
@@ -37,7 +39,8 @@ function driver(options: DriverOptions = {}) {
   let state: StoryRelayState = storyRelayEngine.createInitialState(
     {
       ...DEFAULT_STORY_RELAY_CONFIG,
-      wordSource: 'free',
+      wordSource: options.wordSource ?? 'free',
+      stageLimitSeconds: options.stageLimitSeconds ?? null,
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 3,
       galleryItemDurationSeconds:
@@ -160,6 +163,46 @@ function driver(options: DriverOptions = {}) {
 }
 
 describe('Story Relay settle arming', () => {
+  it('starts timing only after the deal, then advances even if nobody ever submits', () => {
+    const session = driver({ stageLimitSeconds: 30, wordSource: 'normal' });
+    expect(session.settleOf(session.begin())).toHaveLength(0);
+    session.setNow(12_000);
+    session.expectPinMatchesState(
+      session.decide(
+        {
+          type: 'storyrelay.words.dealt',
+          roundId: session.state.roundId!,
+          words: Array.from({ length: NUMBER_OF_PLAYERS * 3 }, (_, index) => `词${index}`),
+        },
+        session.systemContext(),
+      ),
+    );
+    for (let step = 0; step < NUMBER_OF_PLAYERS; step += 1) {
+      expect(session.state.deadlineAt).toBe(session.now + 30_000);
+      session.expectPinMatchesState(session.expireSettle());
+      expect(session.state.phase).toBe('transition');
+      expect(getStoryRelayTaskForSeat(session.state, 0)?.isSubmitted).toBe(false);
+      for (const chain of session.state.chains) {
+        expect(chain.entries[step]).toMatchObject({ kind: 'timeout', submittedAt: session.now });
+      }
+      session.expectPinMatchesState(session.expireSettle());
+    }
+    expect(session.state.phase).toBe('gallery');
+  });
+
+  it('shortens early completion but never extends a near deadline', () => {
+    const session = driver({ stageLimitSeconds: 60 });
+    session.expectPinMatchesState(session.begin());
+    session.expectPinMatchesState(session.submitAll(0));
+    expect(session.state.deadlineAt).toBe(session.now + 5000);
+    session.expireSettle();
+    session.expireSettle();
+    const deadline = session.state.deadlineAt!;
+    session.setNow(deadline - 1000);
+    expect(session.settleOf(session.submitAll(1))).toHaveLength(0);
+    expect(session.state.deadlineAt).toBe(deadline);
+  });
+
   it('arms once when all seats submit, then starts an untimed step after transition', () => {
     const session = driver();
     expect(session.settleOf(session.begin())).toHaveLength(0);

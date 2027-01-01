@@ -1,7 +1,7 @@
 /** Authoritative compact state for Pictionary relay rooms. */
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
-import { isValidConfig } from '../../../platform/config/configSchema';
+import { isValidConfig, stageLimitField } from '../../../platform/config/configSchema';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../../../platform/drawing/replay';
 import type { PictionaryGameType } from '../../../platform/protocol/gameTypes';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
@@ -38,6 +38,7 @@ export type PictionaryExpectedEntryKind = 'text' | 'drawing';
 
 export interface PictionaryConfig extends RelayWordConfig {
   readonly numberOfPlayers: number;
+  readonly stageLimitSeconds: number | null;
   readonly transitionDurationSeconds: PictionaryTransitionDuration;
   readonly galleryItemDurationSeconds: PictionaryGalleryItemDuration;
 }
@@ -45,6 +46,7 @@ export interface PictionaryConfig extends RelayWordConfig {
 export const DEFAULT_PICTIONARY_CONFIG: PictionaryConfig = {
   numberOfPlayers: PICTIONARY_DEFAULT_PLAYERS,
   ...RELAY_WORD_DEFAULTS,
+  stageLimitSeconds: null,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,
 };
@@ -58,6 +60,7 @@ export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
       max: PICTIONARY_MAX_PLAYERS,
     },
     ...relayWordFields('玩家出题'),
+    stageLimitSeconds: stageLimitField('每棒限时'),
     transitionDurationSeconds: {
       kind: 'duration',
       label: '每棒间隔',
@@ -115,6 +118,7 @@ export interface PictionaryDrawingEntry {
 
 export interface PictionaryMissedEntry {
   readonly kind: 'missed';
+  readonly timedOut?: true;
   readonly id: string;
   readonly authorSeat: number;
   readonly expectedKind: PictionaryExpectedEntryKind;

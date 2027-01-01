@@ -36,6 +36,7 @@ import {
   relayRevealDuration,
   relayTextRevealDuration,
 } from '../../../platform/room/relay/gallery';
+import { openRelayStage } from '../../../platform/room/relay/stage';
 import {
   decideRelayTask,
   type RelayTaskHooks,
@@ -359,7 +360,11 @@ const PICTIONARY_EXPIRE_HOOKS: RelayExpireHooks<
     const nextStepIndex = state.stepIndex + 1;
     if (state.roundId === null) throw new Error('[FAIL-FAST] Transition requires a round');
     if (!isPictionaryFinalStep(state)) {
-      return kit.commit([kit.phaseChanged('answering', null, nextStepIndex, null)]);
+      const stage = openRelayStage(state, state.roundId, nextStepIndex, nowMs);
+      return kit.commit(
+        [kit.phaseChanged('answering', stage.deadlineAt, nextStepIndex, null)],
+        stage.effects,
+      );
     }
     const isPlaying = state.config.galleryItemDurationSeconds !== null;
     const revealDurationMs = relayRevealDuration(kit, state, 0);

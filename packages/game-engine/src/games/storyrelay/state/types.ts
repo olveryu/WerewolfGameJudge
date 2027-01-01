@@ -1,7 +1,7 @@
 /** Authoritative Story Relay state; plain text only, without IO. */
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
-import { isValidConfig } from '../../../platform/config/configSchema';
+import { isValidConfig, stageLimitField } from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import {
   RELAY_WORD_DEFAULTS,
@@ -64,6 +64,7 @@ export const STORY_RELAY_PHASES = [
 
 export interface StoryRelayConfig extends RelayWordConfig {
   readonly numberOfPlayers: number;
+  readonly stageLimitSeconds: number | null;
   readonly transitionDurationSeconds: (typeof STORY_RELAY_TRANSITION_DURATIONS)[number];
   readonly galleryItemDurationSeconds: (typeof STORY_RELAY_GALLERY_DURATIONS)[number];
 }
@@ -71,6 +72,7 @@ export interface StoryRelayConfig extends RelayWordConfig {
 export const DEFAULT_STORY_RELAY_CONFIG: StoryRelayConfig = {
   numberOfPlayers: 6,
   ...RELAY_WORD_DEFAULTS,
+  stageLimitSeconds: null,
   transitionDurationSeconds: 3,
   galleryItemDurationSeconds: 5,
 };
@@ -84,6 +86,7 @@ export const STORY_RELAY_CONFIG_SCHEMA: GameConfigSchema<StoryRelayConfig> = {
       max: STORY_RELAY_MAX_PLAYERS,
     },
     ...relayWordFields('自由出题'),
+    stageLimitSeconds: stageLimitField('每棒限时'),
     transitionDurationSeconds: {
       kind: 'duration',
       label: '每棒间隔',
@@ -109,7 +112,7 @@ export type StoryRelayEntry = {
   readonly id: string;
   readonly authorSeat: number;
   readonly submittedAt: number;
-} & ({ readonly kind: 'text'; readonly text: string } | { readonly kind: 'empty' });
+} & ({ readonly kind: 'text'; readonly text: string } | { readonly kind: 'empty' | 'timeout' });
 
 export interface StoryRelayChain {
   readonly id: string;
@@ -159,7 +162,9 @@ export interface StoryRelayTask {
   readonly chainId: string;
   readonly authorSeat: number;
   readonly previousEntry:
-    { readonly kind: 'text'; readonly text: string } | { readonly kind: 'empty' } | null;
+    | { readonly kind: 'text'; readonly text: string }
+    | { readonly kind: 'empty' | 'timeout' }
+    | null;
   readonly isSubmitted: boolean;
 }
 

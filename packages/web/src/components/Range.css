@@ -1,0 +1,8 @@
+.range {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--size-min-touch-target);
+  margin: 0;
+  accent-color: var(--color-pine);
+  cursor: pointer;
+}

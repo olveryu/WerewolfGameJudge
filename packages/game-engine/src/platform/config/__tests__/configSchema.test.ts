@@ -7,8 +7,20 @@ import {
   isConfig,
   isSameConfig,
   isValidConfig,
+  stageLimitField,
   validateConfig,
+  validateConfigFieldValue,
 } from '../configSchema';
+
+it('accepts unlimited or whole seconds in the stage limit range only', () => {
+  const field = stageLimitField('阶段限时');
+  for (const value of [null, 30, 61, 180]) {
+    expect(validateConfigFieldValue(field, value)).toBeNull();
+  }
+  for (const value of [undefined, 0, 29, 30.5, 181, '60', false]) {
+    expect(validateConfigFieldValue(field, value)).not.toBeNull();
+  }
+});
 
 interface SampleConfig {
   readonly numberOfPlayers: number;

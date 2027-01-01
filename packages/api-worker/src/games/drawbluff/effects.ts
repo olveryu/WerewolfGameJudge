@@ -130,7 +130,10 @@ export async function handleDrawbluffEffect(
         prompts = await dealDrawbluffWords({
           db: context.bindings.DB,
           participantUserIds,
-          usedWords: match.history.map((picture) => picture.artwork.prompt),
+          usedWords: [
+            ...match.history.map((picture) => picture.artwork.prompt),
+            ...match.skippedPrompts,
+          ],
           count: match.seats.length * DRAWBLUFF_WORD_CHOICE_COUNT,
           includesAdultWords: state.config.includesAdultWords,
         });

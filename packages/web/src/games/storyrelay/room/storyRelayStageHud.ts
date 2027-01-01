@@ -60,13 +60,22 @@ export function createStoryRelayStageHud(input: StoryRelayStageHudInput): RoomSt
   }
   const stepChips = [relayStepChip(state.stepIndex, state.config.numberOfPlayers)];
   switch (state.phase) {
-    case 'answering':
+    case 'answering': {
+      const complete = state.readySeats.length === state.config.numberOfPlayers;
+      const totalSeconds = state.config.stageLimitSeconds;
       return {
         chips: stepChips,
-        roster: { ...createRoster(input.seats), settlementSeconds: input.remainingSeconds },
-        timer: null,
+        roster: {
+          ...createRoster(input.seats),
+          settlementSeconds: complete ? input.remainingSeconds : null,
+        },
+        timer:
+          complete || totalSeconds === null
+            ? null
+            : { label: '本棒', remainingSeconds: input.remainingSeconds, totalSeconds },
         secondaryChips: [],
       };
+    }
     case 'transition':
       return {
         chips: stepChips,

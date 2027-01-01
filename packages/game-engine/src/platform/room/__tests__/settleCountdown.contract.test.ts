@@ -111,10 +111,10 @@ const EXPECTED_DEADLINE_ARITHMETIC: readonly DeadlineArithmeticRegistration[] = 
     domain: 'e2StageDeadline',
   },
   {
-    file: 'platform/room/relay/clock.ts',
-    symbol: 'relayDeadline',
+    file: 'platform/room/settleCountdown.ts',
+    symbol: 'stageDeadlineAt',
     expression: 'nowMs + seconds',
-    domain: 'relayClock',
+    domain: 'e2StageDeadline',
   },
   {
     // The scan matches nowMs inside revealEndAt(gallery, nowMs) + duration;
@@ -290,6 +290,18 @@ function byPoint(a: DeadlineArithmeticHit, b: DeadlineArithmeticHit): number {
 }
 
 describe('fixed settlement window', () => {
+  it('shortens a timed stage only on completion and never crosses its original cutoff', () => {
+    const stage = { armedDeadlineAt: 30000, nowMs: 10000 };
+    expect(decideSettleCountdownArm({ ...stage, complete: false })).toEqual({ type: 'noop' });
+    expect(decideSettleCountdownArm({ ...stage, complete: true })).toEqual({
+      type: 'set',
+      deadlineAt: 15000,
+    });
+    expect(decideSettleCountdownArm({ ...stage, complete: true, nowMs: 28000 })).toEqual({
+      type: 'noop',
+    });
+  });
+
   it('schedules exactly once, on first completion', () => {
     const first = decideSettleCountdownArm({ complete: true, armedDeadlineAt: null, nowMs: 1000 });
     expect(first).toEqual({ type: 'set', deadlineAt: 6000 });

@@ -27,7 +27,7 @@ export const STORY_RELAY_RULES = defineGameRules({
         {
           icon: 'checkmark-circle-outline',
           title: '收稿',
-          note: ['全部提交', `再等${SETTLE_COUNTDOWN_MS / 1000}秒`],
+          note: ['交齐后', `最多${SETTLE_COUNTDOWN_MS / 1000}秒`],
         },
         { icon: 'book-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
@@ -54,7 +54,7 @@ export const STORY_RELAY_RULES = defineGameRules({
           [
             'skill',
             '可以',
-            { before: '选题目来源，设换棒和揭晓时长；揭晓时', focus: '暂停、翻页' },
+            { before: '选题目来源，设每棒限时、换棒和揭晓时长；揭晓时', focus: '暂停、翻页' },
           ],
         ],
       },
@@ -89,9 +89,10 @@ export const STORY_RELAY_RULES = defineGameRules({
           title: '完成编辑后提交',
           description: {
             ticks: [
-              '每棒不限时，点「完成编辑」提交。',
+              '每棒默认不限时，点「完成编辑」提交。',
               '除选题开头外，也可交空白。',
-              `全员提交后倒计时 ${SETTLE_COUNTDOWN_MS / 1000} 秒。`,
+              `全员提交后最多再等 ${SETTLE_COUNTDOWN_MS / 1000} 秒，不超过本棒限时。`,
+              '到时没交的记为「超时未提交」，下一棒可自由发挥。',
               '点「继续编辑」不会撤回提交或重置倒计时。',
               '截止时以最后一次成功提交的内容为准。',
             ],

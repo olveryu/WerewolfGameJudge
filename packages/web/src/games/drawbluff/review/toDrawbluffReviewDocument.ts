@@ -47,14 +47,16 @@ export function toDrawbluffReviewDocument(input: {
       },
     ],
   };
+  let roundStart = 0;
   const pages = match.history.map((picture, index): RoomReviewPage => {
+    if (match.history[index - 1]?.round !== picture.round) roundStart = index;
     const answers = completedPictureAnswers(picture, index, person);
     if (answers.truth.text !== picture.prompt)
       throw new Error(`[FAIL-FAST] Drawbluff picture ${index} truth does not match its prompt`);
     const label =
       match.rounds === 1
         ? `第 ${index + 1} 幅`
-        : `第 ${picture.round} 轮 · 第 ${(index % match.seats.length) + 1} 幅`;
+        : `第 ${picture.round} 轮 · 第 ${index - roundStart + 1} 幅`;
     return {
       key: `picture-${index}`,
       label,

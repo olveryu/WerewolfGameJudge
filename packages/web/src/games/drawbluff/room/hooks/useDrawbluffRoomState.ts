@@ -263,6 +263,7 @@ function createStageHud(
   if (state.match === null) throw new Error('[FAIL-FAST] drawbluff(hud): stage without a match');
   return createDrawbluffStageHud({
     match: state.match,
+    stageLimitSeconds: state.config.stageLimitSeconds,
     seats: shellModel.seats.source,
     remainingSeconds,
   });

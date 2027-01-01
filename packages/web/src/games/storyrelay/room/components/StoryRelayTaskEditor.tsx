@@ -171,7 +171,15 @@ export function StoryRelayTaskEditor({
       <div className="storyrelay-editor-field">
         <div className="storyrelay-writing">
           {previous !== null && (
-            <PreviousPassage text={previous.kind === 'text' ? previous.text : '上一段留白'} />
+            <PreviousPassage
+              text={
+                previous.kind === 'text'
+                  ? previous.text
+                  : previous.kind === 'timeout'
+                    ? '上一棒超时未提交，请自由发挥'
+                    : '上一段留白'
+              }
+            />
           )}
           <TextArea
             height="fill"

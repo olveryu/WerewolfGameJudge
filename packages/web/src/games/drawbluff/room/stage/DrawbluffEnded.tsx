@@ -14,10 +14,12 @@ import { createDrawbluffRoomSummarySettings } from '../drawbluffRoomAdapter';
  */
 export function DrawbluffEnded({
   config,
+  hasPictures,
   ranking,
   reactionCounts,
 }: {
   readonly ranking: readonly RoomRankingRow[];
+  readonly hasPictures: boolean;
   readonly config: Parameters<typeof createDrawbluffRoomSummarySettings>[0];
   readonly reactionCounts: DrawingReactionCounts;
 }) {
@@ -29,7 +31,11 @@ export function DrawbluffEnded({
         playerCount={config.numberOfPlayers}
         settings={createDrawbluffRoomSummarySettings(config)}
       >
-        <DrawingWinners title="画里有话" rows={ranking} />
+        {hasPictures ? (
+          <DrawingWinners title="画里有话" rows={ranking} />
+        ) : (
+          <p>本局无人交画，全员 0 分。</p>
+        )}
       </RoomWorkspaceBanner>
       <NestedHeadings>
         <DrawingStandings rows={ranking} counts={reactionCounts} />

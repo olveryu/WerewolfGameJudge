@@ -76,6 +76,21 @@ export interface DurationFieldSpec<TValue> {
   readonly isRemembered?: boolean;
 }
 
+/** A switch with a whole-second slider; null disables the deadline. */
+interface StageLimitFieldSpec {
+  readonly kind: 'stageLimit';
+  readonly label: string;
+  readonly min: number;
+  readonly max: number;
+  readonly initialSeconds: number;
+  readonly isRemembered?: boolean;
+}
+
+/** Shared timing policy for individually timed submission stages. */
+export function stageLimitField(label: string): StageLimitFieldSpec {
+  return { kind: 'stageLimit', label, min: 30, max: 180, initialSeconds: 60 };
+}
+
 /** Not user-editable; must still equal `value` so strict boundaries accept the key. */
 export interface FixedFieldSpec<TValue> {
   readonly kind: 'fixed';
@@ -84,12 +99,18 @@ export interface FixedFieldSpec<TValue> {
 
 /**
  * Field specs allowed for a value of type `TValue`. Uses non-distributive
- * conditionals so `number | null` stays whole and resolves to `duration`.
+ * conditionals so `number | null` stays whole. Only a full nullable
+ * number can accept every value emitted by the slider.
  */
 export type ConfigFieldSpec<TValue> =
   | ([TValue] extends [boolean] ? ToggleFieldSpec : never)
   | ([TValue] extends [number] ? CountFieldSpec : never)
   | ([TValue] extends [number | null] ? DurationFieldSpec<TValue> : never)
+  | ([TValue] extends [number | null]
+      ? [number | null] extends [TValue]
+        ? StageLimitFieldSpec
+        : never
+      : never)
   | ([TValue] extends [string | number] ? ChoiceFieldSpec<TValue> : never)
   | ([TValue] extends [readonly string[]] ? ChoiceSetFieldSpec<TValue[number]> : never)
   | FixedFieldSpec<TValue>;
@@ -101,6 +122,7 @@ export type AnyConfigFieldSpec =
   | ChoiceFieldSpec<unknown>
   | ChoiceSetFieldSpec<string>
   | DurationFieldSpec<unknown>
+  | StageLimitFieldSpec
   | FixedFieldSpec<unknown>;
 
 /** Every runtime value a schema-driven field widget can emit. */
@@ -139,6 +161,8 @@ function isOptionSubset(options: readonly ChoiceOption<string>[], values: unknow
 export function validateConfigFieldValue(spec: AnyConfigFieldSpec, value: unknown): string | null {
   switch (spec.kind) {
     case 'count':
+    case 'stageLimit':
+      if (spec.kind === 'stageLimit' && value === null) return null;
       if (
         typeof value !== 'number' ||
         !Number.isSafeInteger(value) ||

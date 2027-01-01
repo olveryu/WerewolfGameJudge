@@ -40,7 +40,7 @@ const DRAWBLUFF_FIFTEEN = { names: ['小雨', '米粒', '大熊'], numberOfPlaye
  * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth
  * (`reveal-15` spreads its votes as the stress sample does). Where the samples draw a sent reaction
  * (answer submitted, voting, the host's reveal, `reveal-15`), the viewer has sent the artist a flower.
- * 画里有话 has no countdown on the stage.
+ * These references use the default unlimited stages.
  */
 export function buildDrawbluffReference(screen: DrawbluffScreen): DrawbluffState {
   const sixAt = (hostSeat: number | null) =>

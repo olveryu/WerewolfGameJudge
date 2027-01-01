@@ -11,6 +11,7 @@ import {
 import { guardPhaseExpiry, type PhaseExpiryActorChannel } from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
 import { expireRelayPhase } from '../../platform/room/relay/clock';
+import { openRelayStage } from '../../platform/room/relay/stage';
 import { relayDealEffect, relayDealRejection } from '../../platform/room/relay/words';
 import { isRoomFull } from '../../platform/room/seating';
 import type { StoryRelayCommand } from './commands/types';
@@ -92,20 +93,24 @@ function openRound(
     state.roster,
     (occupant) => occupant.profile.displayName,
   );
-  return commitStoryRelay([
-    {
-      type: 'storyrelay.round.started',
-      round: {
-        roundId,
-        promptWords,
-        startedAt: context.nowMs,
-        ...assignment,
-        participants,
-        deadlineAt: null,
-        chains: buildRelayChains<StoryRelayEntry>(roundId, assignment.seatOrder),
+  const { deadlineAt, effects } = openRelayStage(state, roundId, 0, context.nowMs);
+  return commitStoryRelay(
+    [
+      {
+        type: 'storyrelay.round.started',
+        round: {
+          roundId,
+          promptWords,
+          startedAt: context.nowMs,
+          ...assignment,
+          participants,
+          deadlineAt,
+          chains: buildRelayChains<StoryRelayEntry>(roundId, assignment.seatOrder),
+        },
       },
-    },
-  ]);
+    ],
+    effects,
+  );
 }
 
 function expirePhase(

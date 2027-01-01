@@ -175,6 +175,7 @@ function config(numberOfPlayers: number): PictionaryConfig {
     numberOfPlayers,
     wordSource: 'free',
     includesAdultWords: false,
+    stageLimitSeconds: null,
     transitionDurationSeconds: 3,
     galleryItemDurationSeconds: 5,
   };

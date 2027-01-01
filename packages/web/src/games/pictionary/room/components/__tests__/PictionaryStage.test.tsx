@@ -229,6 +229,20 @@ describe('PictionaryStage', () => {
     );
   });
 
+  it('allows a free drawing after an expired word-bank prompt', () => {
+    renderStage(
+      playPictionaryTestRound({
+        wordSource: 'normal',
+        stageLimitSeconds: 60,
+        timedOutSeats: [[0, 1, 2, 3]],
+        stopAt: { stepIndex: 1, phase: 'answering' },
+      }),
+      vi.fn<Submit>(),
+    );
+    expect(screen.getByRole('heading', { name: '上一棒超时未提交' })).toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.roomTaskHeadingContent)).toHaveTextContent('请自由发挥');
+  });
+
   it('asks for a free drawing when the previous text is missing', () => {
     renderStage(
       playPictionaryTestRound({

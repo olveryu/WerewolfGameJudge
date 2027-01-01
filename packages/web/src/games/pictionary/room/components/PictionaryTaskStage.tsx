@@ -90,7 +90,16 @@ export function PictionaryTaskStage({
     );
   }
   if (state.phase === 'transition') {
-    return <PictionaryWaitingCard card={getTransitionCard(state)} />;
+    const entry =
+      effectiveSeat === null
+        ? null
+        : getPictionaryTaskForSeat(state, effectiveSeat)?.chain.entries[state.stepIndex];
+    const card = getTransitionCard(state);
+    return (
+      <PictionaryWaitingCard
+        card={entry?.kind === 'missed' && entry.timedOut ? { ...card, detail: '超时未提交' } : card}
+      />
+    );
   }
   if (effectiveSeat === null) {
     return <PictionaryWaitingCard card={SPECTATOR_CARD} />;

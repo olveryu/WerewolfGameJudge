@@ -59,7 +59,7 @@ function getStoryRelayWaitingCard(
       ? {
           tone: 'neutral',
           icon: <ActionArt name="eye" />,
-          title: '全部收稿',
+          title: state.config.stageLimitSeconds === null ? '全部收稿' : '本棒已结束',
           detail: '等待下一阶段',
           keepOnline: false,
         }
@@ -80,9 +80,11 @@ function getStoryRelayWaitingCard(
     return {
       tone: 'neutral',
       icon: isLast ? <ActionArt name="book" /> : <ActionArt name="cards" />,
-      title: '本棒已结束',
+      title: entry.kind === 'timeout' ? '超时未提交' : '本棒已结束',
       detail: isLast ? '所有故事写完，马上揭晓。' : '马上交换任务，请不要透露刚才看到的内容。',
-      selfStatus: entry.kind === 'empty' ? '已交空白' : '已收稿',
+      ...(entry.kind !== 'timeout' && {
+        selfStatus: entry.kind === 'empty' ? '已交空白' : '已收稿',
+      }),
       keepOnline: false,
     };
   }

@@ -34,6 +34,7 @@ const HOST = 'pict-host';
 const CONFIG = {
   wordSource: 'free',
   includesAdultWords: false,
+  stageLimitSeconds: null,
   numberOfPlayers: 4,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,

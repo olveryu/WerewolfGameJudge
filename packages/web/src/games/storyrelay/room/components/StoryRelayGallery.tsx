@@ -24,8 +24,8 @@ import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import {
   getStoryRelayVisibleStories,
   relayStory,
-  STORY_RELAY_BLANK_ENTRY_TEXT,
   storyLeg,
+  storyRelayBlankText,
 } from '../storyRelayPresentation';
 import { createStoryRelayRoomSummarySettings } from '../storyRelayRoomAdapter';
 
@@ -178,7 +178,7 @@ export function StoryRelayGallery({
                 clock={clock}
               />
             ) : (
-              STORY_RELAY_BLANK_ENTRY_TEXT
+              storyRelayBlankText(item.kind)
             )
           }
         />

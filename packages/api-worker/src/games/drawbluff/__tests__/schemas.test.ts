@@ -12,13 +12,31 @@ describe('Drawbluff create config schema', () => {
         drawbluffCreateConfigSchema.parse({
           numberOfPlayers,
           rounds: 1,
+          stageLimitSeconds: null,
           includesAdultWords: false,
         }),
       ).toEqual({
         numberOfPlayers,
         rounds: 1,
+        stageLimitSeconds: null,
         includesAdultWords: false,
       });
+    }
+  });
+
+  it('requires an explicit unlimited or bounded stage duration on create and edit', () => {
+    const config = { numberOfPlayers: 6, rounds: 1, includesAdultWords: false };
+    expect(drawbluffCreateConfigSchema.safeParse(config).success).toBe(false);
+    for (const stageLimitSeconds of [null, 29, 30, 60, 60.5, 180, 181]) {
+      const settings = { ...config, stageLimitSeconds };
+      const valid = [null, 30, 60, 180].includes(stageLimitSeconds);
+      expect(drawbluffCreateConfigSchema.safeParse(settings).success).toBe(valid);
+      expect(
+        drawbluffPublicCommandSchema.safeParse({
+          type: 'drawbluff.config.update',
+          config: settings,
+        }).success,
+      ).toBe(valid);
     }
   });
 
@@ -29,6 +47,7 @@ describe('Drawbluff create config schema', () => {
     expect(
       drawbluffCreateConfigSchema.safeParse({
         numberOfPlayers: 3,
+        stageLimitSeconds: null,
         rounds: 1,
         includesAdultWords: false,
       }).success,
@@ -36,6 +55,7 @@ describe('Drawbluff create config schema', () => {
     expect(
       drawbluffCreateConfigSchema.safeParse({
         numberOfPlayers: 16,
+        stageLimitSeconds: null,
         rounds: 1,
         includesAdultWords: false,
       }).success,
@@ -43,6 +63,7 @@ describe('Drawbluff create config schema', () => {
     expect(
       drawbluffCreateConfigSchema.safeParse({
         numberOfPlayers: 7.5,
+        stageLimitSeconds: null,
         rounds: 1,
         includesAdultWords: false,
       }).success,
@@ -51,6 +72,7 @@ describe('Drawbluff create config schema', () => {
       drawbluffCreateConfigSchema.safeParse({
         numberOfPlayers: 6,
         rounds: 0,
+        stageLimitSeconds: null,
         includesAdultWords: false,
       }).success,
     ).toBe(false);
@@ -58,6 +80,7 @@ describe('Drawbluff create config schema', () => {
       drawbluffCreateConfigSchema.safeParse({
         numberOfPlayers: 6,
         rounds: 4,
+        stageLimitSeconds: null,
         includesAdultWords: false,
       }).success,
     ).toBe(false);
@@ -65,6 +88,7 @@ describe('Drawbluff create config schema', () => {
       drawbluffCreateConfigSchema.safeParse({
         numberOfPlayers: 6,
         rounds: 3,
+        stageLimitSeconds: null,
         includesAdultWords: false,
       }).success,
     ).toBe(true);
@@ -74,6 +98,7 @@ describe('Drawbluff create config schema', () => {
         numberOfPlayers: 6,
         rounds: 1,
         extra: true,
+        stageLimitSeconds: null,
         includesAdultWords: false,
       }).success,
     ).toBe(false);
@@ -81,7 +106,7 @@ describe('Drawbluff create config schema', () => {
 
   it('creates the initial lobby state through the module', () => {
     const created = drawbluffWorkerModule.createInitialState(
-      { numberOfPlayers: 6, rounds: 1, includesAdultWords: false },
+      { numberOfPlayers: 6, rounds: 1, stageLimitSeconds: null, includesAdultWords: false },
       { roomCode: '1234', hostUserId: 'host-1', nowMs: 1, commandId: 'create' },
     );
     if (created.kind !== 'created') throw new Error(created.reason);
@@ -89,6 +114,7 @@ describe('Drawbluff create config schema', () => {
     expect(created.state.config).toEqual({
       numberOfPlayers: 6,
       rounds: 1,
+      stageLimitSeconds: null,
       includesAdultWords: false,
     });
   });
@@ -106,7 +132,12 @@ describe('Drawbluff public command schema', () => {
       { type: 'room.seat.fillBots' },
       {
         type: 'drawbluff.config.update',
-        config: { numberOfPlayers: 6, rounds: 1, includesAdultWords: false },
+        config: {
+          numberOfPlayers: 6,
+          rounds: 1,
+          stageLimitSeconds: null,
+          includesAdultWords: false,
+        },
       },
       { type: 'drawbluff.game.begin' },
       { type: 'drawbluff.game.restart', gameSequence: 1, wasEnded: false },

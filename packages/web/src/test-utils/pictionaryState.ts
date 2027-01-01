@@ -26,6 +26,8 @@ export const PICTIONARY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米�
 
 /** One scripted round of `playPictionaryTestRound`. */
 export interface PictionaryTestRound {
+  readonly stageLimitSeconds?: number;
+  readonly timedOutSeats?: readonly (readonly number[])[];
   readonly replay?: DrawingReplayReference;
   readonly wordSource?: PictionaryState['config']['wordSource'];
   /** Per relay step, the seats that hand nothing in; steps past the list miss nobody. */
@@ -69,7 +71,12 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
   let nowMs = 0;
   let commandNumber = 0;
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, wordSource: round.wordSource ?? 'free', numberOfPlayers },
+    {
+      ...DEFAULT_PICTIONARY_CONFIG,
+      wordSource: round.wordSource ?? 'free',
+      numberOfPlayers,
+      stageLimitSeconds: round.stageLimitSeconds ?? null,
+    },
     { roomCode: ROOM_CODE, hostUserId: HOST_USER_ID, nowMs, commandId: 'create' },
   );
   const read = (): PictionaryState => state;
@@ -104,6 +111,7 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
     asSystem({ type: 'pictionary.phase.settleExpired' });
   };
   const handIn = (stepIndex: number, seat: number) => {
+    if (round.timedOutSeats?.[stepIndex]?.includes(seat)) return;
     if (round.missedSeats?.[stepIndex]?.includes(seat) === true) {
       asSeat({ type: 'pictionary.task.empty.submit' }, seat, seat);
       return;

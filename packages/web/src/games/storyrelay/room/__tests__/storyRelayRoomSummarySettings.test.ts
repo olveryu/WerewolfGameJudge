@@ -8,6 +8,7 @@ describe('createStoryRelayRoomSummarySettings', () => {
       { label: '总棒数', value: '6 棒' },
       { label: '题目来源', value: '正常' },
       { label: '成人内容', value: '关' },
+      { label: '每棒限时', value: '不限时' },
       { label: '过渡间隔', value: '3 秒' },
       { label: '每段停留', value: '5 秒' },
     ]);

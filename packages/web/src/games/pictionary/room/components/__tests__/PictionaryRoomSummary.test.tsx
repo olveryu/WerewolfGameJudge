@@ -12,6 +12,7 @@ describe('PictionaryRoomSummary', () => {
         config={{
           ...DEFAULT_PICTIONARY_CONFIG,
           numberOfPlayers: 8,
+          stageLimitSeconds: 60,
         }}
       />,
     );
@@ -19,6 +20,7 @@ describe('PictionaryRoomSummary', () => {
       '总棒数',
       '题目来源',
       '成人内容',
+      '每棒限时',
       '每棒间隔',
       '揭晓停留',
     ]);
@@ -26,6 +28,7 @@ describe('PictionaryRoomSummary', () => {
       '8 棒',
       '正常',
       '关',
+      '60 秒',
       '5 秒',
       '5 秒',
     ]);

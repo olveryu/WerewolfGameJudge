@@ -88,6 +88,19 @@ describe('toStoryRelayReviewDocument', () => {
     });
   });
 
+  it('distinguishes a timed-out opening from a submitted blank', () => {
+    const state = playStoryRelayTestRound({
+      stageLimitSeconds: 60,
+      timedOutSeats: [[0]],
+      blankSeats: [[1]],
+    });
+    const openings = build(state).pages.map((page) => page.blocks[0]);
+    expect(openings).toContainEqual(
+      expect.objectContaining({ text: '超时未提交', isMissing: true }),
+    );
+    expect(openings).toContainEqual(expect.objectContaining({ text: '（空白）', isMissing: true }));
+  });
+
   it('prints a blank hand-off as the blank copy', () => {
     const state = playStoryRelayTestRound({ blankSeats: [[], [2], [], [0, 3]] });
     const document = build(state);

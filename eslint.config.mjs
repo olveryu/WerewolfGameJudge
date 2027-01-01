@@ -757,7 +757,7 @@ const EXPAND_STATE_MESSAGE =
   'Fold content with the shared Disclosure (docs/DESIGN.md Folding); a popup trigger or a structural exception is registered in EXPAND_STATE_OWNERS with its reason.';
 const FORBIDDEN_EXPAND_STATE = [{ propName: 'aria-expanded', message: EXPAND_STATE_MESSAGE }];
 const FIELD_COMPONENT_FILES = [
-  'packages/web/src/components/{TextField,TextArea,Checkbox,Radio,Switch}.tsx',
+  'packages/web/src/components/{TextField,TextArea,Checkbox,Radio,Switch,Range}.tsx',
 ];
 /**
  * Shared components that wrap one native element and forward its attributes (the field

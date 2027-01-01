@@ -7,8 +7,8 @@
  * entry may cross the boundary is content, the boundary itself is
  * mechanism.
  *
- * The last distinct submission arms the shared countdown. Replacements
- * update the same chain slot without changing its deadline or effect.
+ * The last distinct submission arms the shared countdown or shortens
+ * an existing leg deadline. Replacements never extend the deadline.
  */
 
 import {

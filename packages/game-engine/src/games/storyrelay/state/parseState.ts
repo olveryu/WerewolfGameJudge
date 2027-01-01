@@ -39,9 +39,10 @@ function entry(value: unknown, path: string): StoryRelayEntry {
         path,
       );
     case 'empty':
-      return finishObject(raw, { ...base, kind: 'empty' }, path);
+    case 'timeout':
+      return finishObject(raw, { ...base, kind: raw.kind }, path);
     default:
-      return failDecode(`${path}.kind`, 'text or empty');
+      return failDecode(`${path}.kind`, 'text, empty or timeout');
   }
 }
 

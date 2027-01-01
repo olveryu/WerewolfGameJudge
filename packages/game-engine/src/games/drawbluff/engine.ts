@@ -16,7 +16,7 @@ import {
   rejectIfPastDeadline,
 } from '../../platform/room/phaseDeadline';
 import { getHumanSeatMap, isRoomFull } from '../../platform/room/seating';
-import { decideSettleCountdownArm } from '../../platform/room/settleCountdown';
+import { decideSettleCountdownArm, stageDeadlineAt } from '../../platform/room/settleCountdown';
 import type { DrawbluffCommand } from './commands/types';
 import {
   commitDrawbluff,
@@ -35,6 +35,7 @@ import {
   type DrawbluffMatch,
   type DrawbluffMatchResult,
   isDrawbluffStageComplete,
+  isDrawbluffTimedStage,
   reactToDrawbluffArtwork,
   reserveDrawbluffArtwork,
   settleDrawbluffStage,
@@ -193,6 +194,55 @@ function updateMatch(result: DrawbluffMatchResult): DrawbluffDecision {
     : commitDrawbluff([{ type: 'drawbluff.game.updated', match: result.match }]);
 }
 
+function enterStage(
+  state: DrawbluffState,
+  context: CommandContext,
+  result: DrawbluffMatchResult,
+  effects: DrawbluffEffect[] = [],
+): DrawbluffDecision {
+  if (result.kind === 'rejected') return reject(result.reason);
+  const { match } = result;
+  if (match.stage === 'ended') return endDrawbluffGame({ ...state, match }, context);
+  if (match.stage === 'waitingWords')
+    effects.push({
+      type: 'drawbluff.words.deal',
+      payload: { gameSequence: state.gameSequence, round: match.round },
+    });
+  const deadlineAt = isDrawbluffTimedStage(match.stage)
+    ? stageDeadlineAt(state.config.stageLimitSeconds, context.nowMs)
+    : null;
+  return commitStage(match, state.gameSequence, deadlineAt, effects);
+}
+
+function commitStage(
+  match: DrawbluffMatch,
+  gameSequence: number,
+  newDeadline: number | null,
+  effects: DrawbluffEffect[],
+): DrawbluffDecision {
+  if (newDeadline !== null) {
+    const phase = match.stage;
+    if (!isDrawbluffTimedStage(phase)) throw new Error('Unexpected Drawbluff deadline');
+    effects.push(
+      buildSettleDueEffect(DRAWBLUFF_GAME_TYPE, {
+        gameSequence,
+        phase,
+        round: match.round,
+        deadlineAt: newDeadline,
+      }),
+    );
+  }
+  return commitDrawbluff(
+    [
+      {
+        type: 'drawbluff.game.updated',
+        match: newDeadline === null ? match : { ...match, deadlineAt: newDeadline },
+      },
+    ],
+    effects,
+  );
+}
+
 function submit(
   result: DrawbluffMatchResult,
   gameSequence: number,
@@ -201,9 +251,7 @@ function submit(
 ): DrawbluffDecision {
   if (result.kind === 'rejected') return reject(result.reason);
   const { match } = result;
-  const phase = match.stage;
-  if (phase !== 'drawing' && phase !== 'writing' && phase !== 'voting')
-    throw new Error('Unexpected Drawbluff submission stage');
+  if (!isDrawbluffTimedStage(match.stage)) throw new Error('Unexpected Drawbluff submission stage');
   const arm = decideSettleCountdownArm({
     complete: isDrawbluffStageComplete(match),
     armedDeadlineAt: match.deadlineAt,
@@ -212,24 +260,7 @@ function submit(
   const effects: DrawbluffEffect[] = [];
   if (replacedKey !== undefined)
     effects.push({ type: 'drawbluff.drawing.discard', payload: { objectKey: replacedKey } });
-  if (arm.type === 'set')
-    effects.push(
-      buildSettleDueEffect(DRAWBLUFF_GAME_TYPE, {
-        gameSequence,
-        phase,
-        round: match.round,
-        deadlineAt: arm.deadlineAt,
-      }),
-    );
-  return commitDrawbluff(
-    [
-      {
-        type: 'drawbluff.game.updated',
-        match: arm.type === 'set' ? { ...match, deadlineAt: arm.deadlineAt } : match,
-      },
-    ],
-    effects,
-  );
+  return commitStage(match, gameSequence, arm.type === 'set' ? arm.deadlineAt : null, effects);
 }
 
 function currentMatch(
@@ -263,7 +294,7 @@ function decideCommand(
         actorChannel: 'system',
         deadlineAt: match.deadlineAt,
         notExpiredReason: DRAWBLUFF_REASONS.deadline,
-        dispatch: () => updateMatch(settleDrawbluffStage(match, context.randomSeed)),
+        dispatch: () => enterStage(state, context, settleDrawbluffStage(match, context.randomSeed)),
       });
     }
     case 'room.seat.take':
@@ -282,7 +313,10 @@ function decideCommand(
       if (context.actor.kind !== 'system') return reject(DRAWBLUFF_REASONS.phase);
       const match = currentMatch(state, command.gameSequence, command.round);
       if (match === null) return reject(DRAWBLUFF_REASONS.stale);
-      const previouslyUsed = new Set(match.history.map((picture) => picture.artwork.prompt));
+      const previouslyUsed = new Set([
+        ...match.history.map((picture) => picture.artwork.prompt),
+        ...match.skippedPrompts,
+      ]);
       if (command.prompts.some((prompt) => previouslyUsed.has(prompt)))
         throw new Error('Drawbluff word deal repeated a previously used prompt');
       return updateMatch(dealDrawbluffPrompts(match, command.prompts));
@@ -306,23 +340,20 @@ function decideCommand(
       if (result.kind === 'rejected') return updateMatch(result);
       const pictureIndex = match.seats.indexOf(actor.value);
       if (pictureIndex < 0) throw new Error('Drawbluff selected word has no seat');
-      return commitDrawbluff(
-        [{ type: 'drawbluff.game.updated', match: result.match }],
-        [
-          {
-            type: 'drawbluff.word.recordSeen',
-            payload: {
-              gameSequence: state.gameSequence,
-              round: match.round,
-              pictureIndex,
-              word: command.word,
-              participantUserIds: Object.values(
-                getHumanSeatMap(state.roster, state.config.numberOfPlayers),
-              ).map(({ userId }) => userId),
-            },
+      return enterStage(state, context, result, [
+        {
+          type: 'drawbluff.word.recordSeen',
+          payload: {
+            gameSequence: state.gameSequence,
+            round: match.round,
+            pictureIndex,
+            word: command.word,
+            participantUserIds: Object.values(
+              getHumanSeatMap(state.roster, state.config.numberOfPlayers),
+            ).map(({ userId }) => userId),
           },
-        ],
-      );
+        },
+      ]);
     }
     case 'drawbluff.drawing.committed': {
       if (context.actor.kind !== 'system') return reject(DRAWBLUFF_REASONS.phase);
@@ -393,21 +424,7 @@ function decideCommand(
       if (hostRejection !== null) return hostRejection;
       const match = currentMatch(state, command.gameSequence, command.round, command.pictureIndex);
       if (match === null) return reject(DRAWBLUFF_REASONS.stale);
-      const advanced = advanceDrawbluffMatch(match);
-      if (advanced.kind === 'rejected') return reject(advanced.reason);
-      if (advanced.match.stage === 'ended')
-        return endDrawbluffGame({ ...state, match: advanced.match }, context);
-      return commitDrawbluff(
-        [{ type: 'drawbluff.game.updated', match: advanced.match }],
-        advanced.match.stage === 'waitingWords'
-          ? [
-              {
-                type: 'drawbluff.words.deal',
-                payload: { gameSequence: state.gameSequence, round: advanced.match.round },
-              },
-            ]
-          : [],
-      );
+      return enterStage(state, context, advanceDrawbluffMatch(match));
     }
     default:
       return reject(DRAWBLUFF_REASONS.phase);

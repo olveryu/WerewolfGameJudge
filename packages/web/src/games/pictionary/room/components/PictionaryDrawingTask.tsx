@@ -143,7 +143,13 @@ export function PictionaryDrawingTask({
               ? `第 ${state.stepIndex} 棒 · ${getPictionarySeatDisplayName(state, previousEntry.authorSeat)} 的文字`
               : undefined
           }
-          title={previousEntry.kind === 'text' ? '把这句话画出来' : '上一棒未完成'}
+          title={
+            previousEntry.kind === 'text'
+              ? '把这句话画出来'
+              : previousEntry.timedOut
+                ? '上一棒超时未提交'
+                : '上一棒未完成'
+          }
           content={previousEntry.kind === 'text' ? previousEntry.text : '请自由发挥'}
         />
       }

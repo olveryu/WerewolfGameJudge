@@ -89,7 +89,7 @@ export function projectDrawbluffMatch(
       .filter((entry) => entry.selected !== null)
       .map((entry) => entry.seat),
     pictureIndex: match.pictureIndex,
-    pictureCount: match.seats.length,
+    pictureCount: match.artworks.length,
     currentPicture:
       current === undefined || current.media === null
         ? null

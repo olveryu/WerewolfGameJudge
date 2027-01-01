@@ -41,7 +41,15 @@ function assertEntry(
   if (entry.authorSeat !== expectedAuthorSeat) {
     throw new Error('Pictionary entry author does not match relay assignment');
   }
-  if (entryIndex === 0) {
+  const timedOut = entry.kind === 'missed' && entry.timedOut;
+  if (
+    timedOut &&
+    (state.config.stageLimitSeconds === null ||
+      (state.phase === 'answering' && entryIndex === state.stepIndex))
+  ) {
+    throw new Error('Pictionary timeout requires a settled timed step');
+  }
+  if (entryIndex === 0 && !timedOut) {
     const choices = relayPromptChoices(state, entry.authorSeat, entryIndex);
     if (choices.length && (entry.kind !== 'text' || !choices.includes(entry.text)))
       throw new Error('Invalid opening prompt');

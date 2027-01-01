@@ -12,7 +12,7 @@ export const PICTIONARY_RULES = defineGameRules({
   gameType: 'pictionary',
   title: '画画接龙玩法',
   heading: '画得像不像不重要，传得离谱才有趣',
-  intro: `一人一道开场题，最后一起看答案。支持 ${PICTIONARY_MIN_PLAYERS} 至 ${PICTIONARY_MAX_PLAYERS} 人，游戏棒数等于玩家人数。每棒不限时，点「完成编辑」提交，全员提交后倒计时 ${SETTLE_COUNTDOWN_MS / 1000} 秒。`,
+  intro: `一人一道开场题，最后一起看答案。支持 ${PICTIONARY_MIN_PLAYERS} 至 ${PICTIONARY_MAX_PLAYERS} 人，游戏棒数等于玩家人数。每棒默认不限时，点「完成编辑」提交。`,
   facts: [
     { label: '人数', value: formatRange(PICTIONARY_MIN_PLAYERS, PICTIONARY_MAX_PLAYERS, '人') },
   ],
@@ -43,7 +43,7 @@ export const PICTIONARY_RULES = defineGameRules({
           [
             'skill',
             '可以',
-            { before: '选题目来源，设换棒和揭晓时长；揭晓时', focus: '暂停、翻页' },
+            { before: '选题目来源，设每棒限时、换棒和揭晓时长；揭晓时', focus: '暂停、翻页' },
           ],
         ],
       },
@@ -78,6 +78,8 @@ export const PICTIONARY_RULES = defineGameRules({
           description: {
             ticks: [
               'N 人共 N 棒，文字和绘画交替，同一本画册每人只参与一次。',
+              `全员提交后最多再等 ${SETTLE_COUNTDOWN_MS / 1000} 秒，不超过本棒限时。`,
+              '到时没交的记为「超时未提交」，下一棒可自由发挥。',
               '点「继续编辑」不会撤回提交或重置倒计时。',
               '截止时以最后一次成功提交的内容为准。',
             ],

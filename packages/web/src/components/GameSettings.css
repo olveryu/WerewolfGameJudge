@@ -16,6 +16,19 @@
   padding: var(--space-small) 0;
 }
 
+.game-settings-limit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-medium);
+  color: var(--color-pine);
+  font-variant-numeric: tabular-nums;
+}
+
+.game-settings-limit span {
+  min-inline-size: 3em;
+  text-align: end;
+}
+
 .game-settings-label {
   flex-shrink: 1;
   padding: 0;

@@ -20,6 +20,7 @@ import {
   GameSettingsIssue,
   GameSettingsLabel,
   GameSettingsSection,
+  GameSettingsStageLimit,
   GameSettingsSwitch,
 } from '@/components/GameSettings';
 import { OptionTiles } from '@/components/OptionTiles';
@@ -194,6 +195,24 @@ function FieldView({
             value={value}
             onChange={onChange}
             tileTestId={(option) => TESTIDS.gameConfigFieldOption(gameType, fieldKey, option)}
+          />
+          {issue}
+        </GameSettingsSection>
+      );
+    case 'stageLimit':
+      if (value !== null && typeof value !== 'number') {
+        throw new Error(`[FAIL-FAST] ${fieldKey} holds an invalid stage limit`);
+      }
+      return (
+        <GameSettingsSection>
+          <GameSettingsStageLimit
+            label={spec.label}
+            min={spec.min}
+            max={spec.max}
+            initialSeconds={spec.initialSeconds}
+            value={value}
+            testId={testId}
+            onChange={onChange}
           />
           {issue}
         </GameSettingsSection>

@@ -6,7 +6,7 @@ import {
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
 import { isBotOccupant } from '../../../platform/room/seating';
-import { isDrawbluffStageComplete } from '../domain/match';
+import { isDrawbluffStageComplete, isDrawbluffTimedStage } from '../domain/match';
 import {
   type DrawbluffHumanSeat,
   type DrawbluffRoomBase,
@@ -54,10 +54,20 @@ export function normalizeDrawbluffState(state: DrawbluffState): DrawbluffState {
   normalizeDrawbluffRoom(state);
   invariant((state.phase.kind === 'lobby') === (state.match === null), 'match lifecycle');
   if (state.match !== null) {
+    const { match } = state;
+    const timed = state.config.stageLimitSeconds !== null;
     invariant(
-      (state.match.deadlineAt !== null) === isDrawbluffStageComplete(state.match),
+      (match.deadlineAt !== null) ===
+        (isDrawbluffStageComplete(match) || (timed && isDrawbluffTimedStage(match.stage))),
       'settlement deadline',
     );
+    if (!timed) {
+      invariant(match.skippedPrompts.length === 0, 'unlimited skipped drawings');
+      if (match.stage === 'voting' || match.stage === 'reveal')
+        invariant(match.answers.length === match.seats.length - 1, 'missing answers');
+      if (match.stage === 'reveal')
+        invariant(match.votes.length === match.seats.length - 1, 'missing votes');
+    }
     invariant(state.match.seats.length === state.config.numberOfPlayers, 'match player count');
     invariant(
       state.match.seats.every((seat) => state.roster[seat] != null),

@@ -120,7 +120,16 @@ function parseEntry(value: unknown, path: string): PictionaryEntry {
       if (raw.expectedKind !== 'text' && raw.expectedKind !== 'drawing') {
         return failDecode(`${path}.expectedKind`, 'text or drawing');
       }
-      return finishObject(raw, { kind: 'missed', ...base, expectedKind: raw.expectedKind }, path);
+      return finishObject(
+        raw,
+        {
+          kind: 'missed',
+          ...base,
+          expectedKind: raw.expectedKind,
+          ...(raw.timedOut === true && { timedOut: true as const }),
+        },
+        path,
+      );
     default:
       return failDecode(`${path}.kind`, 'a valid Pictionary entry kind');
   }

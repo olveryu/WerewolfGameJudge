@@ -16,6 +16,7 @@ import {
   rejectIfPastDeadline,
 } from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
+import { openRelayStage } from '../../platform/room/relay/stage';
 import { relayDealEffect, relayDealRejection } from '../../platform/room/relay/words';
 import { findRosterSeatByUserId } from '../../platform/room/seating';
 import type { PictionaryCommand } from './commands/types';
@@ -63,22 +64,28 @@ function createRound(
   context: CommandContext,
   roundId: string,
   promptWords: readonly string[],
-): Extract<PictionaryEvent, { readonly type: 'pictionary.round.started' }> {
+): PictionaryDecision {
   const assignment = createPictionaryAssignment(state.config.numberOfPlayers, context.randomSeed);
-  return {
-    type: 'pictionary.round.started',
-    roundId,
-    promptWords,
-    participants: buildRelayParticipants(
-      assignment.seatOrder,
-      state.roster,
-      (occupant) => occupant.profile.displayName,
-    ),
-    seatOrder: assignment.seatOrder,
-    stepOffsets: assignment.stepOffsets,
-    chains: buildRelayChains<PictionaryEntry>(roundId, assignment.seatOrder),
-    deadlineAt: null,
-  };
+  const { deadlineAt, effects } = openRelayStage(state, roundId, 0, context.nowMs);
+  return commitPictionary(
+    [
+      {
+        type: 'pictionary.round.started',
+        roundId,
+        promptWords,
+        participants: buildRelayParticipants(
+          assignment.seatOrder,
+          state.roster,
+          (occupant) => occupant.profile.displayName,
+        ),
+        seatOrder: assignment.seatOrder,
+        stepOffsets: assignment.stepOffsets,
+        chains: buildRelayChains<PictionaryEntry>(roundId, assignment.seatOrder),
+        deadlineAt,
+      },
+    ],
+    effects,
+  );
 }
 
 function decideStartPictionaryRound(
@@ -94,7 +101,7 @@ function decideStartPictionaryRound(
   const roundId = `pictionary-round:${context.commandId}`;
   const effect = relayDealEffect(state, roundId);
   return effect === null
-    ? commitPictionary([createRound(state, context, roundId, [])])
+    ? createRound(state, context, roundId, [])
     : commitPictionary([{ type: 'pictionary.words.requested', roundId }], [effect]);
 }
 
@@ -317,7 +324,7 @@ export function decidePictionaryCommand(
       if (reason !== null) return reject(reason);
       return command.type === 'pictionary.words.failed'
         ? commitPictionary([{ type: 'pictionary.words.unavailable' }])
-        : commitPictionary([createRound(state, context, command.roundId, command.words)]);
+        : createRound(state, context, command.roundId, command.words);
     }
     case 'pictionary.task.empty.submit':
     case 'pictionary.text.submit':

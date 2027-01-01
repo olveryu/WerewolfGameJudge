@@ -20,6 +20,7 @@ import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoom
 import { ApiError } from '@/platform/http/ApiError';
 import {
   buildDrawbluffTestLobby,
+  driveDrawbluffSystemCommand,
   endDrawbluffTestGame,
   playDrawbluffTestGameToStage,
   startDrawbluffTestGame,
@@ -102,7 +103,12 @@ const SEATS = seatSource([0, 1, 2, 3].map((seat) => seatViewModel(seat)));
 /** The real stage bar over the four-seat board, as the hook builds it for in-play phases. */
 function stageHudFor(view: DrawbluffView) {
   return view.phase.kind === 'playing' && view.match !== null
-    ? createDrawbluffStageHud({ match: view.match, seats: SEATS, remainingSeconds })
+    ? createDrawbluffStageHud({
+        match: view.match,
+        seats: SEATS,
+        remainingSeconds,
+        stageLimitSeconds: view.config.stageLimitSeconds,
+      })
     : null;
 }
 
@@ -561,6 +567,25 @@ it('marks a guesser’s own answer and keeps 确认选择 off until a choice is 
   await user.click(screen.getByRole('button', { name: '假答案3' }));
   expect(screen.getByRole('button', { name: '假答案3' })).toHaveAttribute('aria-pressed', 'true');
   expect(confirm).toBeEnabled();
+});
+
+it('explains a skipped vote when no fake answers arrived', () => {
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby({ stageLimitSeconds: 60 }));
+  state = driveDrawbluffSystemCommand(playDrawbluffTestGameToStage(started, 'writing'), {
+    type: 'drawbluff.phase.settleExpired',
+  });
+  renderRoom(MEDIA());
+  expect(screen.getByTestId(TESTIDS.drawbluffReveal)).toHaveTextContent('无人提交假答案');
+  expect(screen.getByTestId(TESTIDS.drawbluffNext)).toBeInTheDocument();
+});
+
+it('explains an empty final round instead of announcing winners', () => {
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby({ stageLimitSeconds: 60 }));
+  state = driveDrawbluffSystemCommand(playDrawbluffTestGameToStage(started, 'drawing'), {
+    type: 'drawbluff.phase.settleExpired',
+  });
+  renderRoom(MEDIA());
+  expect(screen.getByTestId(TESTIDS.drawbluffEnded)).toHaveTextContent('本局无人交画');
 });
 
 it('names who each picked fake fooled at the reveal', () => {

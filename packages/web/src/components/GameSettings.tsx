@@ -4,6 +4,7 @@ import './GameSettings.css';
 import { type KeyboardEvent, type ReactNode, useId } from 'react';
 
 import { InkIcon, type InkIconName } from '@/components/InkIcon';
+import { Range } from '@/components/Range';
 import { Switch } from '@/components/Switch';
 
 /** A settings block (a field and its hint/issue lines), divided from the next by a rule. */
@@ -65,6 +66,58 @@ export function GameSettingsSwitch({
         onChange={(event) => onValueChange(event.currentTarget.checked)}
       />
     </label>
+  );
+}
+
+/** Optional stage timer; switching off removes the limit from the submitted config. */
+export function GameSettingsStageLimit({
+  label,
+  min,
+  max,
+  initialSeconds,
+  value,
+  onChange,
+  testId,
+}: {
+  readonly label: string;
+  readonly min: number;
+  readonly max: number;
+  readonly initialSeconds: number;
+  readonly value: number | null;
+  readonly onChange: (seconds: number | null) => void;
+  readonly testId: string;
+}) {
+  return (
+    <>
+      <GameSettingsSwitch
+        label={label}
+        value={value !== null}
+        onValueChange={(enabled) => onChange(enabled ? initialSeconds : null)}
+        tone="primary"
+        testId={testId}
+      />
+      {value === null ? (
+        <GameSettingsHint>不限时</GameSettingsHint>
+      ) : (
+        <>
+          <div className="game-settings-limit">
+            <Range
+              aria-label={`${label}秒数`}
+              aria-valuetext={`${value} 秒`}
+              min={min}
+              max={max}
+              step={1}
+              value={value}
+              onValueChange={onChange}
+            />
+            <span>{value} 秒</span>
+          </div>
+          <GameSettingsHint>
+            {min}–{max} 秒，到时按最后一次提交结算，未提交则跳过。
+          </GameSettingsHint>
+        </>
+      )}
+    </>
   );
 }
 

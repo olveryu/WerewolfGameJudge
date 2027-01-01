@@ -24,8 +24,8 @@ import type { RoomReviewDocument } from '@/features/room/review/types';
 import {
   getStoryRelayVisibleStories,
   relayStory,
-  STORY_RELAY_BLANK_ENTRY_TEXT,
   storyLeg,
+  storyRelayBlankText,
 } from '../room/storyRelayPresentation';
 
 /** The review page key of one story: its chain id, stable for the round. */
@@ -45,7 +45,7 @@ function storyGroups(state: StoryRelayState, chain: StoryRelayChain): readonly R
             kind: 'paragraph',
             relay,
             caption,
-            text: STORY_RELAY_BLANK_ENTRY_TEXT,
+            text: storyRelayBlankText(entry.kind),
             isMissing: true,
           },
     ];

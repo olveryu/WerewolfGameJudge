@@ -89,11 +89,15 @@ it('hides but preserves the bank preference across free mode', async () => {
   });
 });
 
-it('saves settings in the existing room and closes the dialog', async () => {
+it('saves the enabled leg limit in the existing room and closes the dialog', async () => {
   const { session, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);
+  fireEvent.click(screen.getByTestId(TESTIDS.gameConfigField('storyrelay', 'stageLimitSeconds')));
   fireEvent.click(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay')));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(session.dispatch).toHaveBeenCalledOnce();
+  expect(session.dispatch.mock.calls[0]?.[0]).toMatchObject({
+    config: { stageLimitSeconds: 60 },
+  });
 });
 
 it('retains the dialog and prevents saving after host authority changes', () => {

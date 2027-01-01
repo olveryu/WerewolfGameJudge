@@ -146,7 +146,13 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
         'submitted time',
       );
       if (entry.kind === 'text') invariant(isValidStoryRelayText(entry.text), 'text');
-      if (entryIndex === 0) {
+      if (entry.kind === 'timeout') {
+        invariant(
+          state.config.stageLimitSeconds !== null &&
+            (state.phase !== 'answering' || entryIndex < state.stepIndex),
+          'timeout outside settled timed step',
+        );
+      } else if (entryIndex === 0) {
         const choices = relayPromptChoices(state, entry.authorSeat, entryIndex);
         invariant(
           choices.length === 0 ||

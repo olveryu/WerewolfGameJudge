@@ -8,7 +8,9 @@ import {
 import { relayAuthor, type RelayLeg, type RelayWork } from '@/features/room/model/galleryRelay';
 
 /** A blank hand-off, as the gallery and the review print it. */
-export const STORY_RELAY_BLANK_ENTRY_TEXT = '（空白）';
+export function storyRelayBlankText(kind: 'empty' | 'timeout') {
+  return kind === 'timeout' ? '超时未提交' : '（空白）';
+}
 
 /** Reveals only the monotonic server-authorized prefix, or the complete terminal fragments. */
 export function getStoryRelayVisibleStories(state: StoryRelayState): readonly StoryRelayChain[] {
