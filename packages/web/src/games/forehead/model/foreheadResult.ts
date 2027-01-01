@@ -11,30 +11,22 @@ import {
 } from '@game-judge/game-engine/games/forehead/public';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 
-import { getRoomOccupantAvatarSeed } from '@/features/room/model/RoomOccupant';
-import type { PublicRankingRow } from '@/features/room/review/types';
+import type { CardRankingRow } from '@/features/room/components/RoomRanking';
 
-/** Never consult a live seat for a player who may already have left. */
-export function frozenAvatar(row: ForeheadResultRow) {
-  return {
-    seed: getRoomOccupantAvatarSeed(
-      row.userId === null ? { kind: 'bot', seat: row.seat } : { kind: 'human', userId: row.userId },
-    ),
-    url: row.profile?.avatarUrl ?? null,
-  };
-}
+import { getForeheadCardArt } from './cardArt';
 
 /** The public result has no viewer-specific markers. */
-export function foreheadRankingRow(seat: ForeheadRankedSeat): PublicRankingRow {
-  return {
+export function foreheadRanking(result: ForeheadResultModel): readonly CardRankingRow[] {
+  return [...result.ranked, ...result.unranked].map((seat) => ({
     seat: seat.row.seat,
-    rank: seat.rank,
+    rank: seat.row.rank,
     displayName: seat.displayName,
-    avatar: frozenAvatar(seat.row),
-    ...(seat.row.isRemoved ? { tag: '已退出' } : {}),
-    detail: `${seat.cardName} · ${describeForeheadCost(seat.row)}`,
-    value: `${seat.penalty} 枚罚签`,
-  };
+    card: seat.cardName,
+    artwork: getForeheadCardArt(seat.row.cardId),
+    ...(seat.row.rank !== null && seat.row.isRemoved ? { tag: '已退出' } : {}),
+    detail: describeForeheadCost(seat.row),
+    penalty: seat.penalty,
+  }));
 }
 
 export interface ForeheadResultSeat {

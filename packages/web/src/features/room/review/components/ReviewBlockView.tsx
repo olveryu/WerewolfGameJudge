@@ -467,6 +467,13 @@ export function ReviewBlockView({
           <DrawingResult result={block.result} />
         </div>
       );
+    case 'cardRanking':
+      return (
+        <div>
+          <RoomRanking kind="cards" rows={block.rows} />
+          <p className="ink-aside">{block.note}</p>
+        </div>
+      );
     case 'ranking':
       return (
         <RoomRanking

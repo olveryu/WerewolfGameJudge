@@ -384,3 +384,96 @@
     border: var(--border-width-thick) solid Highlight;
   }
 }
+.card-ranking {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-ranking li > div {
+  display: grid;
+  grid-template-columns: var(--size-avatar-md) auto minmax(0, 1fr) auto;
+  gap: var(--space-small);
+  align-items: center;
+  padding: var(--space-medium) var(--space-small);
+}
+.card-ranking li + li {
+  border-block-start: var(--border-width) dashed var(--color-border-light);
+}
+.card-ranking li[data-out] {
+  border-block-start-style: solid;
+}
+.card-ranking li[data-first] {
+  background-image:
+    linear-gradient(
+      100deg,
+      transparent,
+      color-mix(in srgb, var(--color-warning) 22%, transparent),
+      transparent
+    ),
+    var(--note-paper);
+}
+.card-ranking li[data-first] .card-ranking-art {
+  inline-size: var(--size-avatar-xl);
+}
+.card-ranking li[data-first] [role='img'] b {
+  margin-block-start: calc(-1 * var(--space-medium));
+  background: var(--color-surface);
+  color: var(--paper-gold);
+}
+.card-ranking li > div > span:first-child {
+  display: grid;
+  justify-items: center;
+  font-size: var(--font-caption);
+  text-align: center;
+}
+.card-ranking [role='img'] img {
+  inline-size: var(--size-avatar-md);
+}
+.card-ranking [role='img'] b {
+  border: var(--border-width) solid currentColor;
+  color: var(--color-pine);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-round);
+  inline-size: var(--size-icon-xl);
+  aspect-ratio: 1;
+  font-size: var(--font-title);
+}
+.card-ranking-art {
+  inline-size: calc(var(--size-avatar-xl) - var(--space-small));
+  aspect-ratio: 1;
+  object-fit: contain;
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  rotate: 4deg;
+}
+.card-ranking li:nth-child(odd) .card-ranking-art {
+  rotate: -4deg;
+}
+.card-ranking-copy {
+  display: grid;
+  gap: var(--space-tight);
+  overflow-wrap: anywhere;
+  font-size: var(--font-secondary);
+}
+.card-ranking-copy strong {
+  font-size: var(--font-title);
+  color: var(--color-pine);
+}
+.card-ranking small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.card-ranking-cost {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  font-size: var(--font-title);
+}
+.card-ranking-cost > [aria-hidden] {
+  padding: var(--space-micro) var(--space-tight);
+  background: var(--color-seal);
+  color: var(--color-text-inverse);
+  font-size: var(--font-body);
+  rotate: -4deg;
+}

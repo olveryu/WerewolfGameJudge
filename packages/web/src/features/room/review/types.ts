@@ -25,7 +25,7 @@ import type { TeamTone } from '@/theme/colors';
 import type { JournalComparisonModel } from '../components/JournalComparison';
 import type { JournalVerdictModel } from '../components/JournalVerdict';
 import type { PublicBallot } from '../components/PublicBallots';
-import type { RoomRankingRow } from '../components/RoomRanking';
+import type { CardRankingRow, RoomRankingRow } from '../components/RoomRanking';
 import type { TeamScore } from '../components/TeamResults';
 import type { WordEntryData } from '../components/WordEntry';
 import type { BoardInfoSection } from '../model/BoardInfoSection';
@@ -273,6 +273,11 @@ export type ReviewBlock =
       readonly kind: 'ranking';
       readonly variant: 'standings' | 'final';
       readonly rows: readonly PublicRankingRow[];
+    }
+  | {
+      readonly kind: 'cardRanking';
+      readonly rows: readonly CardRankingRow[];
+      readonly note: string;
     }
   | { readonly kind: 'words'; readonly entry: WordEntryData; readonly outcome?: string }
   /** Railed groups of rows: one quest, one actor, one proposal list. */
