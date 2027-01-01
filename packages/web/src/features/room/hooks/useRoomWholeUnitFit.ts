@@ -70,6 +70,17 @@ export function useRoomWholeUnitFit(
     for (const scroller of scrollers) {
       for (const child of scroller.children) observer.observe(child);
     }
-    return () => observer.disconnect();
+    // WebKit can round translated DOMRects across a whole-unit boundary during entrance.
+    // The translation settling does not resize any observed box.
+    const refitAfterEntrance = (event: AnimationEvent) => {
+      if (event.target === zone && event.animationName === 'room-zone-in') fit();
+    };
+    zone?.addEventListener('animationend', refitAfterEntrance);
+    zone?.addEventListener('animationcancel', refitAfterEntrance);
+    return () => {
+      observer.disconnect();
+      zone?.removeEventListener('animationend', refitAfterEntrance);
+      zone?.removeEventListener('animationcancel', refitAfterEntrance);
+    };
   });
 }
