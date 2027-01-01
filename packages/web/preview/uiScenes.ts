@@ -129,6 +129,8 @@ export const uiGroups = [
       scene('traffic-analysis', '路由分析', '/admin/traffic?view=analysis'),
       scene('do', 'DO 用量', '/admin/do'),
       scene('d1', 'D1 用量', '/admin/d1'),
+      scene('r2', 'R2 月用量', '/admin/r2'),
+      scene('r2-day', 'R2 近 24 小时', '/admin/r2?range=24h'),
       scene('ai', 'AI 用量', '/admin/ai'),
       scene('words', '词库入口', '/admin/words'),
       ...GAME_WORD_GAMES.flatMap((game) => [

@@ -45,6 +45,7 @@ import {
   queryRequestTrafficAnalytics,
 } from './providers/analyticsEngine';
 import { queryD1Insights } from './providers/d1Insights';
+import { queryR2Usage } from './providers/r2Usage';
 import { roomDiagnostics } from './providers/roomDiagnostics';
 import { queryD1UsageAnalytics, queryWorkerInvocationAnalytics } from './providers/workerAnalytics';
 import {
@@ -112,6 +113,7 @@ adminRoutes.get('/tavily-usage', async (c) => {
   }
 });
 adminRoutes.get('/d1-usage', async (c) => c.json(await queryD1UsageAnalytics(c.env)));
+adminRoutes.get('/r2-usage', async (c) => c.json(await queryR2Usage(c.env, c.req.query('range'))));
 adminRoutes.get('/account-usage', async (c) =>
   c.json(await queryAccountUsage(c.env, c.req.query('resource'), c.req.query('day'))),
 );

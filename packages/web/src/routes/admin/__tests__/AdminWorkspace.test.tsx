@@ -41,6 +41,7 @@ import {
   expireAdminSession,
   writeAdminCredential,
 } from '@/features/admin/services/adminCredentialStore';
+import { fetchR2Usage, type R2Usage } from '@/features/admin/services/r2UsageApi';
 import { fetchWordCategories } from '@/features/admin/services/wordCategoriesApi';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 import { gameModePresentation } from '@/games/catalog';
@@ -55,6 +56,7 @@ import { D1UsagePage } from '../pages/D1UsagePage';
 import { MaintenanceSettingsPage } from '../pages/MaintenanceSettingsPage';
 import { AiPage, GrowthPage, PerformancePage } from '../pages/MonitoringPages';
 import { OverviewPage } from '../pages/OverviewPage';
+import { R2UsagePage } from '../pages/R2UsagePage';
 import { RoomsPage } from '../pages/RoomsPage';
 import { TrafficPage } from '../pages/TrafficPage';
 import { UsersPage } from '../pages/UsersPage';
@@ -62,6 +64,7 @@ import { WordsPage } from '../pages/WordsPage';
 import { SubmissionAgentsPage } from '../words/SubmissionAgents';
 
 vi.mock('@/features/admin/services/accountUsageApi', () => ({ fetchAccountUsage: vi.fn() }));
+vi.mock('@/features/admin/services/r2UsageApi', () => ({ fetchR2Usage: vi.fn() }));
 vi.mock('@/features/admin/services/adminApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/admin/services/adminApi')>()),
   fetchUsers: vi.fn(),
@@ -210,6 +213,7 @@ function mount(path = '/admin/users', previousPath?: string) {
           { path: 'traffic', Component: TrafficPage },
           { path: 'do', Component: DurableObjectsPage },
           { path: 'd1', Component: D1UsagePage },
+          { path: 'r2', Component: R2UsagePage },
           { path: 'maintenance', Component: MaintenanceSettingsPage },
           { path: 'words', element: <Navigate to="/admin/words/fibking" replace /> },
           { path: 'words/:game', Component: WordsPage },
@@ -281,6 +285,31 @@ beforeEach(() => {
     colos: [],
   });
   vi.mocked(fetchGameWordsStats).mockResolvedValue(words);
+  vi.mocked(fetchAdminMaintenance).mockResolvedValue({
+    enabled: false,
+    message: '维护',
+    endsAt: null,
+  });
+  vi.mocked(fetchAnalytics).mockResolvedValue({
+    avgLoadMs: 1,
+    avgTtfbMs: 1,
+    totalRequests: 1,
+    countries: [],
+    colos: [],
+    isps: [],
+  });
+  vi.mocked(fetchAIUsage).mockResolvedValue({
+    totalRequests: 1,
+    avgTtfrMs: 1,
+    errorRate: 0,
+    providers: [],
+    models: [],
+    countries: [],
+    statuses: [],
+    topUsers: [],
+  });
+  vi.mocked(fetchAccountUsage).mockRejectedValue(new Error('账号分析不可用'));
+  vi.mocked(fetchR2Usage).mockResolvedValue(monthUsage);
   vi.mocked(fetchTavilyUsage).mockResolvedValue({
     planUsage: 750,
     planLimit: 1000,
@@ -300,7 +329,44 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const monthUsage: R2Usage = {
+  range: 'month',
+  from: '2026-11-01T00:00:00Z',
+  to: '2026-11-11T12:00:00Z',
+  retentionSeconds: 2678400,
+  covered: true,
+  totals: { a: 1_000_001, b: 11_000_001, excluded: 0, unknown: 0 },
+  buckets: [],
+  storage: [],
+};
+
 describe('admin workspace', () => {
+  it('keeps overview usable on account failure, reuses monthly R2 and rounds excess per class', async () => {
+    const view = mount('/admin');
+    await screen.findByText('维护未开启');
+    expect(await screen.findAllByText('账号分析不可用')).toHaveLength(2);
+    expect(fetchUsers).not.toHaveBeenCalled();
+    expect(fetchLibraryItems).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('link', { name: /查看 R2/ }));
+    await screen.findByText(/估算 \$4\.50/);
+    expect(screen.getByText(/估算 \$0\.72/)).toBeVisible();
+    expect(fetchR2Usage).toHaveBeenCalledTimes(1);
+    vi.mocked(fetchR2Usage).mockResolvedValueOnce({ ...monthUsage, range: '24h' });
+    await userEvent.click(screen.getByRole('radio', { name: '近 24 小时' }));
+    await screen.findByText('区间操作 · 不折算月额度');
+    expect(screen.queryByText(/估算 \$/)).not.toBeInTheDocument();
+    expect(view.router.state.location.search).toBe('?range=24h');
+    view.unmount();
+    view.client.clear();
+  });
+  it('withholds estimates for incomplete monthly coverage', async () => {
+    vi.mocked(fetchR2Usage).mockResolvedValueOnce({ ...monthUsage, covered: false });
+    const view = mount('/admin/r2');
+    await screen.findByText(/保留期未覆盖/);
+    expect(screen.queryByText(/估算 \$/)).not.toBeInTheDocument();
+    view.unmount();
+    view.client.clear();
+  });
   it('opens user details from the row with the keyboard', async () => {
     const view = mount('/admin/users');
     await screen.findByText('测试用户');
@@ -714,7 +780,11 @@ describe('admin workspace', () => {
     const menu = await screen.findByRole('dialog', { name: '切换页面' });
     expect(within(menu).getByRole('heading', { name: '管理' })).toBeVisible();
     expect(within(menu).getByRole('heading', { name: '分析' })).toBeVisible();
-    expect(within(menu).getAllByRole('link')).toHaveLength(11);
+    expect(within(menu).getAllByRole('link')).toHaveLength(12);
+    expect(within(menu).getByRole('link', { name: 'R2 用量' })).toHaveAttribute(
+      'href',
+      '/admin/r2',
+    );
     expect(within(menu).getByRole('link', { name: 'DO 用量' })).toHaveAttribute(
       'href',
       '/admin/do',

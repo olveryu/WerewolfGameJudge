@@ -782,6 +782,13 @@ describe('GET /admin/rooms game-start visibility', () => {
   });
 });
 
+it('protects R2 analytics before validating the requested window', async () => {
+  const url = 'https://test.local/admin/r2-usage?range=90d';
+  expect((await SELF.fetch(url)).status).toBe(401);
+  expect((await SELF.fetch(url, { headers: { 'X-Admin-Token': 'invalid' } })).status).toBe(403);
+  expect((await SELF.fetch(url, { headers: { 'X-Admin-Token': ADMIN_TOKEN } })).status).toBe(400);
+});
+
 describe('GET /admin/account-usage', () => {
   it.each(['workers', 'do'])('protects %s usage before contacting Analytics', async (resource) => {
     const url = `https://test.local/admin/account-usage?resource=${resource}`;

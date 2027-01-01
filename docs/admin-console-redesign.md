@@ -6,6 +6,14 @@
 > 本文的生产「实测」来自 Cloudflare D1 控制台；本地回归使用真实 D1 `meta.rows_read`。第 4.5 节的单次和每日数字仍是估算，不代表上线后的实测降幅。
 > 后台包括登录与 11 个导航入口；维护设置同样采用新控制台，R2 存储与访客维护页行为保持不变。
 
+## R2 用量
+
+`/admin/r2` 与总览复用管理员 `GET /admin/r2-usage?range=month|24h|7d`、五分钟查询缓存与页头手动刷新。默认 UTC 月初至今；滚动窗口不套月额度。沿用服务端 [Account Analytics Read](https://developers.cloudflare.com/analytics/graphql-api/getting-started/authentication/api-token-auth/)，不需要读取对象，不改配置、不轮询、不触发维护。
+
+- [R2 GraphQL](https://developers.cloudflare.com/r2/platform/metrics-analytics/) 的 `r2OperationsAdaptiveGroups` 按账号、桶、操作、状态和存储类型聚合。31 天是单次范围上限，不保证历史完整；用账号 [Settings](https://developers.cloudflare.com/analytics/graphql-api/features/discovery/settings/) 的 `notOlderThan` 核对保留秒数。权限不足、查询被拒或触顶报错；缺组不补零，非标准或未知操作、保留期不足时不估余量和费用。
+- [官方计价](https://developers.cloudflare.com/r2/pricing/) 清单中 Standard 成功操作按 Class A、B 分别扣除 100 万、1000 万次，超出部分各向上取整到百万次，分别乘 $4.50、$0.36。免费与失败操作单列。分析可能采样或延迟，UTC 自然月不一定等于账期；不含低频存储、检索等费用，不是账单。
+- `r2StorageAdaptiveGroups` 仅取最近一小时每桶每类型最新样本（载荷与元数据，十进制 GB），不代表全部桶同时刻容量。Standard 免费 10 GB-month，按计费期每日峰值平均，不能用快照扣减。维护、游戏媒体、头像按部署桶名标注，其他桶保留原名。
+
 ## 词库筛选与详情
 
 手机端的全局页面切换入口只显示「切换管理页面」，当前页名称由正文标题呈现，
@@ -334,6 +342,10 @@ GROUP BY u.last_country, u.last_colo;
 | 分组 | 页面 | 路由                 | 现在对应 |
 | ---- | ---- | -------------------- | -------- |
 | —    | 总览 | `/admin`             | 无       |
+| 运营 | 维护 | `/admin/maintenance` | 维护     |
+| 监控 | DO   | `/admin/do`          | 账号用量 |
+| 监控 | D1   | `/admin/d1`          | 账号用量 |
+| 监控 | R2   | `/admin/r2`          | 账号用量 |
 | 运营 | 用户 | `/admin/users`       | 用户     |
 | 运营 | 房间 | `/admin/rooms`       | 房间     |
 | 运营 | 词库 | `/admin/words/:game` | 游戏     |
@@ -413,7 +425,7 @@ GROUP BY u.last_country, u.last_colo;
 | 第二行，8 列 | 近 24 小时请求      | `AreaChart`；标题右侧是「查看请求 →」                                                                    |
 | 第二行，4 列 | 需要处理 + 词库入口 | 「恢复失败」的房间列表，每行带状态标签和「查看」；没有时显示「没有需要处理的事项」。下面是三个词库的入口 |
 
-数据来源只有四个轻量接口：`/admin/d1-usage`、`/admin/stats`（今日）、`/admin/request-traffic`（24 小时）、`/admin/rooms`（第一页）。总览不查询词库统计，只放入口。任何一块加载失败只影响自己。D1 面板随 PR C 加入。
+现行总览在原面板基础上复用详情查询：UTC 今日增长、性能、AI、Workers 与 Pages 共享请求、DO 请求和 SQLite 行数、D1；滚动 24 小时单脚本与 HTTP 趋势；UTC 本月 R2。运营区提供用户目录、维护状态、房间总数及第一页恢复检查、各游戏分类计数与补词状态、投稿代理入口。不拉用户、词条或投稿列表。各查询独立失败、重试，进入同范围详情复用缓存。
 
 **用户 `/admin/users`**
 
