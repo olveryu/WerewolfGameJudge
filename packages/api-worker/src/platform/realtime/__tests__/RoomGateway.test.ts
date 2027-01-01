@@ -103,6 +103,7 @@ function createCtx(sockets: WebSocket[]): DurableObjectState {
 function createGateway(
   sockets: WebSocket[],
   depsOverrides: Partial<RoomGatewayDeps> = {},
+  ctx = createCtx(sockets),
 ): {
   gateway: RoomGateway;
   traffic: Array<unknown>;
@@ -127,7 +128,7 @@ function createGateway(
     },
     ...depsOverrides,
   };
-  return { gateway: new RoomGateway(createCtx(sockets), env, deps), traffic, calls };
+  return { gateway: new RoomGateway(ctx, env, deps), traffic, calls };
 }
 
 async function waitFor(label: string, check: () => boolean): Promise<void> {
@@ -156,6 +157,44 @@ function trafficIndexes(traffic: Array<unknown>): string[] {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+it.each([1, 8, 12, 20])(
+  'skips only provably idle sweeps with %i staggered peers',
+  async (count) => {
+    const peers = Array.from({ length: count }, createSocketPair);
+    const sockets = peers.map(({ server }) => server);
+    const start = 100_000;
+    let now = start;
+    const ctx = createCtx(sockets);
+    const lastPing = vi
+      .spyOn(ctx, 'getWebSocketAutoResponseTimestamp')
+      .mockImplementation(
+        (socket) =>
+          new Date(
+            now - ((now - start + Math.floor((sockets.indexOf(socket) * 25_000) / count)) % 25_000),
+          ),
+      );
+    const { gateway } = createGateway(sockets, {}, ctx);
+    for (const [index, socket] of sockets.entries()) {
+      await gateway.accept(socket, String(index), start);
+    }
+    let sweeps = 0;
+    while (now < start + 1_800_000) {
+      const next = gateway.nextSweepAt(now);
+      if (!next || next <= now) throw new Error('Expected future sweep');
+      now = next;
+      gateway.sweep(now);
+      sweeps++;
+    }
+    expect(sweeps).toBe(30);
+    lastPing.mockReturnValue(new Date(now));
+    expect(gateway.nextSweepAt(now + 30_000)).toBe(now + 60_000);
+    expect(gateway.nextSweepAt(now + 60_001)).toBe(now + 60_001);
+    gateway.sweep(now + 60_001);
+    expect(gateway.nextSweepAt(now + 60_001)).toBeNull();
+    for (const peer of peers) peer.client.close();
+  },
+);
 
 describe('RoomGateway COMMAND', () => {
   it('answers a decided COMMAND_RESULT only to the sending socket', async () => {

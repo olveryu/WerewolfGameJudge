@@ -15,6 +15,7 @@ import { randomHex } from '@game-judge/game-engine/platform/identifiers';
 import { Hono } from 'hono';
 
 import type { AppEnv } from '../../env';
+import { publicAssetUrl } from '../../platform/http/apiPath';
 import { jsonBody } from '../../platform/http/jsonBody';
 import { requireAuth } from '../auth/tokenAuth';
 import { shareImageUploadSchema } from './schemas';
@@ -49,9 +50,7 @@ shareRoutes.post('/image', requireAuth, jsonBody(shareImageUploadSchema), async 
   });
 
   // Build public URL served by this Worker
-  const publicUrl = new URL(c.req.url);
-  publicUrl.pathname = `/${key}`;
-  publicUrl.search = '';
+  const publicUrl = publicAssetUrl(c.req.raw, `/${key}`);
 
   return c.json({ url: publicUrl.toString() }, 200);
 });

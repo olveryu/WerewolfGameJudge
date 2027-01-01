@@ -140,7 +140,15 @@ are in the PR that introduced packs; they come from a simulation with an assumed
 
 ### `GET /api/gacha/status`
 
-`{ normalPacks, goldenPacks, shards, unlockedCount }` (`parseGachaStatus`).
+Without `sync=1`, return exactly `{ normalPacks, goldenPacks, shards, unlockedCount }`
+(`parseGachaStatus`). The fixed `/api/gacha/status?sync=1` URL returns `{ status, waitMs }`:
+the same four counters and the server's remaining daily cooldown in milliseconds. Always read
+the current counters because background grants need not advance the OCC version. Keep balance
+values out of the URL so cross-origin requests can reuse the same preflight.
+
+Old Workers ignore the query and return the original counters. With a positive `waitMs`, the
+client skips the claim and rechecks status at expiry; only POST can grant a reward. The status
+query keeps its 60-second freshness window and explicit invalidation after settlement or mutation.
 
 ### `POST /api/gacha/open`
 

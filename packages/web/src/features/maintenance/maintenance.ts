@@ -1,7 +1,7 @@
 /** Public maintenance status contract and D1-independent status request. */
 import { z } from 'zod';
 
-import { API_BASE_URL, API_TIMEOUT_MS } from '@/config/api';
+import { API_BASE_URL, API_TIMEOUT_MS, readPublicMaintenanceUrl } from '@/config/api';
 import { composeAbortSignals, createTimeoutSignal } from '@/utils/abortSignal';
 
 export const maintenanceSchema = z
@@ -44,14 +44,25 @@ export function maintenanceEndInputValue(endsAt: string | null): string {
 export async function fetchMaintenance(signal?: AbortSignal): Promise<MaintenanceConfig> {
   const timeout = createTimeoutSignal(API_TIMEOUT_MS);
   const composed = composeAbortSignals(signal ? [signal, timeout] : [timeout]);
-  try {
-    const response = await fetch(`${API_BASE_URL}/maintenance`, {
+  const read = async (url: string) => {
+    const response = await fetch(url, {
       cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'error',
       signal: composed.signal,
     });
     if (!response.ok) throw new Error(`读取维护状态失败 (${response.status})`);
     const body: unknown = await response.json();
     return maintenanceSchema.parse(body);
+  };
+  try {
+    const publicUrl = readPublicMaintenanceUrl();
+    if (publicUrl) {
+      const status = await read(publicUrl);
+      if (!status.enabled) return status;
+    }
+    // The stored flag can outlive its deadline. Only the Worker can resolve expiry.
+    return await read(`${API_BASE_URL}/maintenance`);
   } finally {
     composed.dispose();
   }

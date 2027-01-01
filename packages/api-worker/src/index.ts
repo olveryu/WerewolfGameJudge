@@ -38,6 +38,7 @@ import { shareRoutes } from './features/sharing/routes';
 import { wordSubmissionRoutes } from './features/wordSubmissions/routes';
 import { getWorkerGameModule, WORKER_GAME_HTTP_ROUTES } from './games/catalog';
 import { publicGameStatsRoutes } from './games/publicStatsRoutes';
+import { apiPath } from './platform/http/apiPath';
 import { readCloudflareRequestMetadata } from './platform/http/requestMetadata';
 import { createLogger } from './platform/observability/logger';
 import { createSentryOptions } from './platform/observability/sentryOptions';
@@ -62,7 +63,7 @@ export { UndercoverWordSupplyWorkflow } from './games/undercover/wordSupplyWorkf
 
 // ── App ─────────────────────────────────────────────────────────────────────
 
-const app = new Hono<AppEnv>();
+const app = new Hono<AppEnv>({ getPath: apiPath });
 const roomRoutes = createRoomRoutes(getWorkerGameModule, requireAuth);
 const roomWebSocketHandler = createRoomSocketHandler(async (token, env) => {
   const authentication = await authenticateAccessToken(token, env);

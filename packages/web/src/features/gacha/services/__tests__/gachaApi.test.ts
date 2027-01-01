@@ -1,7 +1,9 @@
 import { REWARD_POOL } from '@game-judge/game-engine/product/rewards';
+import { QueryClient } from '@tanstack/react-query';
 
 import { respondWithJson, spyOnApiJson } from '@/test-utils/apiClient';
 
+import { gachaStatusOptions } from '../../queries/gachaQueryOptions';
 import { claimDailyReward, exchangeShard, fetchGachaStatus, openPack } from '../gachaApi';
 
 const jsonSpy = spyOnApiJson();
@@ -17,6 +19,32 @@ function respondToPost(value: unknown): void {
 describe('gachaApi response contracts', () => {
   beforeEach(() => {
     jsonSpy.mockReset();
+  });
+
+  it('keeps the same preflight URL across balance and cooldown changes', async () => {
+    const client = new QueryClient();
+    const options = gachaStatusOptions('owner');
+    for (const normalPacks of [0, 1, 2, 3]) {
+      const status = { normalPacks, goldenPacks: 1, shards: 5, unlockedCount: 1 };
+      const waitMs = normalPacks === 0 ? 0 : 100;
+      respondToGet({ status, waitMs });
+      await client.invalidateQueries({ queryKey: options.queryKey });
+      await expect(client.fetchQuery(options)).resolves.toEqual({ ...status, waitMs });
+      expect(jsonSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ method: 'GET', path: '/api/gacha/status?sync=1' }),
+      );
+    }
+    client.clear();
+  });
+
+  it('strictly decodes both status protocols', async () => {
+    const status = { normalPacks: 3, goldenPacks: 1, shards: 5, unlockedCount: 1 };
+    respondToGet({ unchanged: true, waitMs: 1 });
+    await expect(fetchGachaStatus()).rejects.toThrow();
+    respondToGet({ ...status, waitMs: 0 });
+    await expect(fetchGachaStatus()).rejects.toThrow();
+    respondToGet({ status, waitMs: 0, extra: true });
+    await expect(fetchGachaStatus()).rejects.toThrow();
   });
 
   it('decodes every gacha response variant', async () => {

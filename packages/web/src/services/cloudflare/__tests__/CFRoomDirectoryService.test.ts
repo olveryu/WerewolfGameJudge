@@ -15,6 +15,33 @@ describe('CFRoomDirectoryService', () => {
     jsonSpy.mockReset();
   });
 
+  it('batches distinct lookups once and validates each position independently', async () => {
+    const directory = new CFRoomDirectoryService();
+    const room = {
+      roomCode: '1234',
+      roomId: 'room-one',
+      gameType: 'werewolf',
+      hostUserId: 'host',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    respondWithJson({ rooms: [room, null, room] });
+    const results = await Promise.allSettled(
+      ['1234', '2345', '3456'].map((code) => directory.getRoom(code)),
+    );
+    expect(results).toMatchObject([
+      { status: 'fulfilled', value: { roomId: 'room-one' } },
+      { status: 'fulfilled', value: null },
+      { status: 'rejected' },
+    ]);
+    expect(jsonSpy).toHaveBeenCalledOnce();
+    expect(requestSpecAt(jsonSpy, 0)).toMatchObject({
+      path: '/room/batch',
+      body: { roomCodes: ['1234', '2345', '3456'] },
+    });
+    respondWithJson({ room: null });
+    await expect(directory.getRoom('1234')).resolves.toBeNull();
+  });
+
   it('sends the creation ID supplied by the room-creation service', async () => {
     respondWithJson({
       room: {

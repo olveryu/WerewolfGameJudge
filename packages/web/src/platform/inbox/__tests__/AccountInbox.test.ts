@@ -90,6 +90,109 @@ function createHarness(options?: { readonly visible?: boolean }) {
 }
 
 describe('AccountInbox', () => {
+  it('recovers a hint when the covering page fails after the first ACK', async () => {
+    const h = createHarness();
+    h.holdDelivery();
+    h.queueBatch([event('first')], true);
+    h.queueAck();
+    h.network.respond(() => jsonResponse(500, { success: false, reason: 'DOWN' }));
+    h.queueBatch([event('after')]);
+    h.queueAck();
+    h.inbox.start();
+    await settle();
+    h.wakes.emit('hint');
+    h.releaseDelivery();
+    await settle();
+    expect(h.network.requests.map((r) => r.method)).toEqual(['GET', 'POST', 'GET', 'GET', 'POST']);
+    expect(h.delivered.map((d) => d.eventIds)).toEqual([['first'], ['after']]);
+    expect(h.errors).toHaveLength(1);
+    h.inbox.stop();
+  });
+
+  it('spends synchronous wakes on one retry even when both reads fail', async () => {
+    const h = createHarness();
+    h.network.respond(() => jsonResponse(500, { success: false, reason: 'DOWN' }));
+    h.network.respond(() => jsonResponse(500, { success: false, reason: 'DOWN' }));
+    h.queueBatch([]);
+    h.inbox.start();
+    h.wakes.emit('live');
+    h.wakes.emit('hint');
+    await settle();
+    expect(h.network.requests).toHaveLength(2);
+    expect(h.errors).toHaveLength(2);
+    h.wakes.emit('hint');
+    await settle();
+    expect(h.network.requests).toHaveLength(3);
+    h.inbox.stop();
+  });
+
+  it('discards a merged wake when stopped during a failed read', async () => {
+    const h = createHarness();
+    h.network.respond(() => {
+      h.inbox.stop();
+      return jsonResponse(500, { success: false, reason: 'DOWN' });
+    });
+    h.queueBatch([event('stale')]);
+    h.inbox.start();
+    h.wakes.emit('live');
+    await settle();
+    expect(h.network.requests).toHaveLength(1);
+    expect(h.delivered).toEqual([]);
+    expect(h.errors).toEqual([]);
+  });
+
+  it('keeps a new hint received during the compensating read', async () => {
+    const h = createHarness();
+    h.network.respond(() => jsonResponse(500, { success: false, reason: 'DOWN' }));
+    h.network.respond(() => {
+      h.wakes.emit('hint');
+      return jsonResponse(200, { events: [], hasMore: false });
+    });
+    h.queueBatch([event('late')]);
+    h.queueAck();
+    h.inbox.start();
+    h.wakes.emit('live');
+    await settle();
+    expect(h.delivered).toEqual([{ userId: 'owner', eventIds: ['late'] }]);
+    expect(h.errors).toHaveLength(1);
+    h.inbox.stop();
+  });
+
+  it('uses the next page for hints received before its GET', async () => {
+    const h = createHarness();
+    h.holdDelivery();
+    h.queueBatch([event('first')], true);
+    h.queueAck();
+    h.queueBatch([event('after')]);
+    h.queueAck();
+    h.inbox.start();
+    await settle();
+    h.wakes.emit('hint');
+    h.releaseDelivery();
+    await settle();
+    expect(h.network.requests.map((r) => r.method)).toEqual(['GET', 'POST', 'GET', 'POST']);
+    expect(h.delivered.map((d) => d.eventIds)).toEqual([['first'], ['after']]);
+    expect(h.errors).toEqual([]);
+    h.inbox.stop();
+  });
+
+  it('covers synchronous resume and live with one read, but retries after a later disconnect', async () => {
+    const h = createHarness({ visible: false });
+    h.inbox.start();
+    h.queueBatch([]);
+    h.env.set({ visible: true });
+    h.wakes.emit('live');
+    await settle();
+    expect(h.network.requests).toHaveLength(1);
+    h.queueBatch([event('offline')]);
+    h.queueAck();
+    h.wakes.emit('live');
+    await settle();
+    expect(h.delivered).toEqual([{ userId: 'owner', eventIds: ['offline'] }]);
+    expect(h.errors).toEqual([]);
+    h.inbox.stop();
+  });
+
   it('drains on start and acknowledges each batch after delivery until hasMore is false', async () => {
     const h = createHarness();
     h.queueBatch([event('e1'), event('e2')], true);

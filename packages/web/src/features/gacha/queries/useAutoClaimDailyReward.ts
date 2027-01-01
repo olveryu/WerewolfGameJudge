@@ -6,6 +6,7 @@ import { toast } from '@/components/AppToaster';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useServices } from '@/contexts/ServiceContext';
 import { claimDailyReward, type DailyRewardResponse } from '@/features/gacha/services/gachaApi';
+import type { AuthSession } from '@/platform/auth/AuthSession';
 import { gachaLog } from '@/utils/logger';
 
 import { gachaStatusOptions } from './gachaQueryOptions';
@@ -16,15 +17,18 @@ function useClaimDailyRewardMutation() {
   const { authService } = useServices();
 
   return useMutation({
-    onMutate: () => authService.getAuthSession(),
-    mutationFn: claimDailyReward,
-    onSuccess: (data: DailyRewardResponse, _variables, session) => {
-      if (!session || session !== authService.getAuthSession()) return;
-      if (data.claimed) {
-        void queryClient.invalidateQueries({
-          queryKey: gachaStatusOptions(session.userId).queryKey,
-        });
-      }
+    mutationFn: (session: AuthSession) => {
+      if (session !== authService.getAuthSession())
+        throw new DOMException('Authentication changed', 'AbortError');
+      return claimDailyReward();
+    },
+    onSettled: (data: DailyRewardResponse | undefined, error, session) => {
+      if (session !== authService.getAuthSession()) return;
+      const queryKey = gachaStatusOptions(session.userId).queryKey;
+      if (!error && !data?.claimed && queryClient.getQueryData(queryKey)?.waitMs === undefined)
+        return;
+      // A concurrent claim or a retried lost response can return cooldown after a grant.
+      void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
@@ -37,20 +41,36 @@ export function useAutoClaimDailyReward() {
   const { user } = useAuthContext();
   const { authService } = useServices();
   const userId = user?.id ?? null;
-  const { data: status } = useGachaStatusQuery();
+  const { data: status, refetch } = useGachaStatusQuery();
   const { mutate: claim, isPending: isClaimPending } = useClaimDailyRewardMutation();
-  const attemptedRef = useRef<string | null>(null);
+  const attemptedRef = useRef<AuthSession | null>(null);
 
   useEffect(() => {
-    if (userId === null) {
+    if (userId === null || user?.isAnonymous) {
       attemptedRef.current = null;
       return;
     }
-    if (attemptedRef.current === userId || !status || isClaimPending) return;
-
-    attemptedRef.current = userId;
     const session = authService.getAuthSession();
-    claim(undefined, {
+    if (
+      !session ||
+      session.userId !== userId ||
+      attemptedRef.current === session ||
+      !status ||
+      isClaimPending
+    )
+      return;
+    if (status.waitMs) {
+      // Timer expiry requests a fresh decision; it never authorizes a grant.
+      const timer = window.setTimeout(
+        () => {
+          if (authService.getAuthSession() === session) void refetch();
+        },
+        Math.min(status.waitMs, 2_147_483_647),
+      );
+      return () => window.clearTimeout(timer);
+    }
+    attemptedRef.current = session;
+    claim(session, {
       onSuccess: (data) => {
         if (session === null || authService.getAuthSession() !== session) return;
         if (data.claimed) {
@@ -64,5 +84,5 @@ export function useAutoClaimDailyReward() {
         gachaLog.warn('Auto claim daily reward failed', {}, error);
       },
     });
-  }, [status, claim, isClaimPending, userId, authService]);
+  }, [status, claim, isClaimPending, userId, user?.isAnonymous, authService, refetch]);
 }

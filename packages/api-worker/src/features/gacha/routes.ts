@@ -66,7 +66,13 @@ export const gachaRoutes = new Hono<AppEnv>();
 const mutationAuth = [requireAuth, requireNonAnonymous] as const;
 
 /** Minimum hours between daily reward claims (server-side cooldown guard) */
-const DAILY_REWARD_COOLDOWN_HOURS = 20;
+const DAILY_REWARD_COOLDOWN_MS = 20 * 60 * 60 * 1000;
+
+function dailyWaitMs(lastClaim: string | null): number {
+  if (lastClaim === null) return 0;
+  const claimedAt = parseCanonicalIsoTimestampMs(lastClaim, 'user_stats.last_login_reward_at');
+  return Math.max(0, claimedAt + DAILY_REWARD_COOLDOWN_MS - Date.now());
+}
 
 /** GET /api/gacha/status */
 gachaRoutes.get('/gacha/status', requireAuth, async (c) => {
@@ -79,25 +85,22 @@ gachaRoutes.get('/gacha/status', requireAuth, async (c) => {
       goldenPacks: userStats.goldenPacks,
       shards: userStats.shards,
       unlockedItems: userStats.unlockedItems,
+      lastLoginRewardAt: userStats.lastLoginRewardAt,
     })
     .from(userStats)
     .where(eq(userStats.userId, userId))
     .get();
 
-  if (!stats) {
-    return c.json(
-      parseGachaStatus({ normalPacks: 0, goldenPacks: 0, shards: 0, unlockedCount: 0 }),
-    );
-  }
-
-  return c.json(
-    parseGachaStatus({
-      normalPacks: stats.normalPacks,
-      goldenPacks: stats.goldenPacks,
-      shards: stats.shards,
-      unlockedCount: parseUnlockedRewardIds(stats.unlockedItems).length,
-    }),
-  );
+  const status = parseGachaStatus({
+    normalPacks: stats?.normalPacks ?? 0,
+    goldenPacks: stats?.goldenPacks ?? 0,
+    shards: stats?.shards ?? 0,
+    unlockedCount: stats ? parseUnlockedRewardIds(stats.unlockedItems).length : 0,
+  });
+  c.header('Cache-Control', 'private, no-store');
+  if (c.req.query('sync') !== '1') return c.json(status);
+  const waitMs = dailyWaitMs(stats?.lastLoginRewardAt ?? null);
+  return c.json({ status, waitMs });
 });
 
 type GachaFailure = Exclude<GachaMutationOutcome<unknown>, { kind: 'committed' | 'replay' }>;
@@ -239,15 +242,8 @@ gachaRoutes.post('/gacha/daily-reward', ...mutationAuth, jsonBody(dailyRewardSch
     }
 
     // ── Server-side cooldown guard: reject if < 20h since last claim ──
-    if (stats.lastLoginRewardAt !== null) {
-      const lastClaimTime = parseCanonicalIsoTimestampMs(
-        stats.lastLoginRewardAt,
-        'user_stats.last_login_reward_at',
-      );
-      const hoursSinceLastClaim = (Date.now() - lastClaimTime) / (1000 * 60 * 60);
-      if (hoursSinceLastClaim < DAILY_REWARD_COOLDOWN_HOURS) {
-        return c.json(parseGachaDailyRewardResponse({ claimed: false, reason: 'cooldown' }));
-      }
+    if (dailyWaitMs(stats.lastLoginRewardAt) > 0) {
+      return c.json(parseGachaDailyRewardResponse({ claimed: false, reason: 'cooldown' }));
     }
 
     // ── OCC update: + one normal pack, set lastLoginRewardAt, bump version ──
