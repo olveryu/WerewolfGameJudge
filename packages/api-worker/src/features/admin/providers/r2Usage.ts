@@ -34,9 +34,9 @@ const accountSchema = z.strictObject({
     }),
   ),
 });
-const envelope = z.object({
+const envelope = z.strictObject({
   errors: z.array(z.unknown()).max(0).nullish(),
-  data: z.object({ viewer: z.object({ accounts: z.tuple([accountSchema]) }) }),
+  data: z.strictObject({ viewer: z.strictObject({ accounts: z.tuple([accountSchema]) }) }),
 });
 
 const query = `query R2Usage($accountTag: string!, $from: Time!, $to: Time!, $recent: Time!) {
