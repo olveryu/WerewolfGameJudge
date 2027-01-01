@@ -83,13 +83,12 @@ export async function openEveryFold(scope: Locator): Promise<void> {
 /**
  * Check both the real and fixed room title against navigation and the available space.
  */
-async function expectRoomTitleFits(page: Page): Promise<void> {
+async function expectRoomTitleFits(page: Page, route: string): Promise<void> {
   const title = page.getByTestId(TESTIDS.roomHeaderTitle);
   await expect(title).toBeVisible();
   const roomCode = await extractRoomCode(page);
   await expect(title).toHaveText(`房间 ${roomCode}`);
-  const projection = await readProjection(page);
-  expect(projection ? projection.route : new URL(page.url()).pathname).toBe(`/room/${roomCode}`);
+  expect(route).toBe(`/room/${roomCode}`);
   await title.evaluate(async (element) => {
     await element.ownerDocument.fonts.ready;
   });
@@ -176,7 +175,7 @@ export async function expectDrawingsDecoded(page: Page): Promise<void> {
 /** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
 
-/** Draws the per-run settings email transparent under an open sheet. */
+/** Hides live room titles and per-run settings email under open sheets. */
 const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
 
 /**
@@ -245,13 +244,15 @@ export async function expectPage(
   if (!frozen) {
     await settleFiniteAnimations(page);
   }
+  const room = await readProjection(page);
   const hasHeader = await page.getByTestId(TESTIDS.roomHeader).isVisible();
   if (hasHeader) {
-    await expectRoomTitleFits(page);
+    await expectRoomTitleFits(page, room?.route ?? new URL(page.url()).pathname);
     await expectBookmarkFits(page);
   }
-  const hideRandomText = !isRoomScene(page) && (hasHeader || randomText === 'hide');
-  const room = await readProjection(page);
+  // Direct Playground entries have a verified projection but no production fixture registration.
+  const fixedRoom = room !== null || isRoomScene(page);
+  const hideRandomText = !fixedRoom && (hasHeader || randomText === 'hide');
   const viewport = page.viewportSize();
   if (room && viewport) {
     const planned = plannedProjection(page);
