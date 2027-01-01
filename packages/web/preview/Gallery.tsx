@@ -17,6 +17,19 @@ const buildVersion = encodeURIComponent(
   [import.meta.url, ...Array.from(document.styleSheets, (sheet) => sheet.href)].join(','),
 );
 
+/** Display a full-resolution PNG without routing it through the JPEG thumbnail queue. */
+export function GalleryPng({
+  src,
+  alt,
+  onError,
+}: {
+  src: string;
+  alt: string;
+  onError?: () => void;
+}) {
+  return <img src={src} alt={alt} crossOrigin="anonymous" onError={onError} />;
+}
+
 /** Full-resolution local PNGs in the same order as the platform hand-off. */
 export function GalleryExports({ output }: { output: string | readonly ShareImage[] }) {
   if (typeof output === 'string') return <p role="status">{output}</p>;
@@ -24,7 +37,7 @@ export function GalleryExports({ output }: { output: string | readonly ShareImag
     const src = `data:image/png;base64,${base64}`;
     return (
       <a key={filename} href={src} download={filename}>
-        <img src={src} alt={`整局分享 ${index + 1}/${output.length}`} crossOrigin="anonymous" />
+        <GalleryPng src={src} alt={`整局分享 ${index + 1}/${output.length}`} />
         {index + 1} / {output.length} · 下载原图
       </a>
     );
@@ -308,6 +321,9 @@ function GalleryResults({
     <>
       <header className="preview-controls gallery-header">
         <strong>Playground</strong>
+        {import.meta.env.LOCAL_REVIEW && (
+          <PreviewKey onClick={() => location.assign('?review')}>CI 视觉审核</PreviewKey>
+        )}
         <PreviewKey onClick={() => location.assign('?compare')}>同局对照</PreviewKey>
         <div className="gallery-search">
           <TextField
