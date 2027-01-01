@@ -15,6 +15,7 @@ if (!outDir || !path.isAbsolute(outDir))
 const watcher = await build({
   root,
   mode: 'game-preview',
+  define: { 'import.meta.env.LOCAL_REVIEW': JSON.stringify(serve) },
   logLevel: 'warn',
   build: {
     watch: serve ? {} : null,
@@ -25,6 +26,7 @@ const watcher = await build({
   },
 });
 if (serve) {
+  const { reviewMiddleware } = await import('../../../scripts/lib/playgroundReview.mjs');
   const { serveGallery } = await import('../build-plugins/previewGallery.ts');
   let server;
   let ready = Promise.resolve();
@@ -32,7 +34,7 @@ if (serve) {
     if (event.code === 'ERROR') process.stderr.write(`${event.error.stack}\n`);
     if (event.code !== 'END') return;
     ready = ready.then(async () => {
-      server ??= await serveGallery(root, outDir, port, true);
+      server ??= await serveGallery(root, outDir, port, true, reviewMiddleware(port));
       await server.refresh();
       process.stdout.write(`Playground: ${server.origin}/preview/ · 构建完成，刷新页面查看新版\n`);
     });

@@ -17,6 +17,7 @@ import { drawingSample, previewDrawingMedia, previewReplayTransport } from './dr
 import { galleryScenes } from './galleryScenes';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
 import { activateRoomSurface, previewCatalogue } from './previewGames';
+import { ReviewBrowser } from './ReviewBrowser';
 import { publishReviewOutput, RoundComparison } from './RoundComparison';
 
 const fetchAsset = window.fetch.bind(window);
@@ -32,7 +33,12 @@ window.fetch = async (input, init) => {
   const audio =
     (url.pathname.startsWith('/@fs/') || url.pathname.startsWith('/assets/')) &&
     /\.(mp3|m4a)$/i.test(url.pathname);
-  if (request.method === 'GET' && url.origin === location.origin && (audio || image)) {
+  const review =
+    import.meta.env.LOCAL_REVIEW === true &&
+    parameters.has('review') &&
+    !embedded &&
+    url.pathname.startsWith('/preview/ci/');
+  if (request.method === 'GET' && url.origin === location.origin && (audio || image || review)) {
     return fetchAsset(request, { redirect: 'error' });
   }
   throw new Error('离线预览禁止网络请求');
@@ -130,6 +136,8 @@ app.render(
     </ReviewOutputContext.Provider>
   ) : parameters.has('compare') ? (
     <RoundComparison parameters={parameters} />
+  ) : import.meta.env.LOCAL_REVIEW && parameters.has('review') ? (
+    <ReviewBrowser />
   ) : (
     <PreviewApp />
   ),

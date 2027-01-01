@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { type Browser, chromium, type Page } from '@playwright/test';
-import { preview } from 'vite';
+import { type Connect, preview } from 'vite';
 import { z } from 'zod';
 
 const catalogue = z.array(
@@ -180,8 +180,14 @@ async function createQueue(origin: string, directory: string, warm: boolean) {
   };
 }
 
-/** Serve a bundled, offline-only Playground. Reuse screenshots only for the matching build. */
-export async function serveGallery(root: string, outDir: string, port: number, warm: boolean) {
+/** Serve offline scenes. Only the interactive local server mounts CI review. */
+export async function serveGallery(
+  root: string,
+  outDir: string,
+  port: number,
+  warm: boolean,
+  review?: Connect.NextHandleFunction,
+) {
   let current: ReturnType<typeof createQueue> | undefined;
   const server = await preview({
     root,
@@ -192,6 +198,7 @@ export async function serveGallery(root: string, outDir: string, port: number, w
       {
         name: 'playground-screenshots',
         configurePreviewServer(instance) {
+          if (review) instance.middlewares.use(review);
           instance.middlewares.use((request, response, next) => {
             const key = request.url?.split('?')[0];
             if (!key?.startsWith('/preview/shots/')) return next();

@@ -244,6 +244,10 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 运行 `corepack pnpm --filter @game-judge/web run dev:game-preview`，打开
 `http://localhost:5187/preview/`。可在命令末尾指定其他端口。使用本地 Vite 构建和 Playwright Chromium（缺少时运行 `corepack pnpm exec playwright install chromium`），不启动游戏后端。首次构建后单页依次生成 390×844 默认视角实拍，优先处理正在浏览的场景，按构建版本缓存在 Web 包的 `node_modules/.cache/playground`。源码重新构建完成后刷新页面。截图失败会显示提示，仍能进入场景，错误见服务终端。
 
+画廊顶部的 [CI 视觉审核](http://localhost:5187/preview/?review) 仅在本地交互服务开放。用本机已登录且能读仓库 Actions 的 `gh` 和 `unzip`，选择近期运行或粘贴本仓库运行链接、数字 ID。打开最新已完成尝试的报告；未生成索引、已过期或来源不符会报错。核对运行、尝试和实际检出 SHA（PR 可能不同于 Head）。默认优先显示差异与新增，选「全部」可搜索已比较的正式 PNG；未选项不算匹配。
+
+本地服务校验 `visual-review-index-<attempt>`、分片回执和产物摘要；差异项按需读 `visual-diff-review` 的原图、候选和差异图，其他项首次查看时下载对应完整候选包，匹配项按索引的 Git blob 读取旧图。不执行产物 HTML，不使用本机缩略图或工作树金图。凭据仅由本机 `gh` 使用。查看不批准、不导入、不改变门禁，原有[验收流程](#visual-preview-ci)不变。
+
 画廊按游戏流程排列，侧栏「按场景对比」横向展示各款游戏的同类界面。⌘ / Ctrl + K 全局搜索；右上角 − / ＋ 调节缩略图大小。点击图片放大，← / → 在当前结果中翻图，Esc 返回。收藏和最近浏览保留在当前标签页会话中。普通房间截图会先点击「继续游戏」以展示被音频恢复提示遮挡的阶段，交互预览仍保留真实提示。
 
 画廊顶部的[同局对照](http://localhost:5187/preview/?compare=pictionary)按游戏打开两台 390×844 的同局客户端。左边操作房间，中间查看复盘，右边按生成顺序显示整局分享的真实 PNG，点图可下载。换视角保留对局、清空上一视角的图片；关闭复盘或无分享权限时不显示图片。狼人杀默认房主场景按原流程查看昨夜并授权，换座后需在中栏自行确认查看。切换游戏或重置会重新开局。
