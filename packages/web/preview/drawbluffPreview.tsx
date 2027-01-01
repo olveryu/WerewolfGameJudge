@@ -14,10 +14,12 @@ import { AlertHostSlot } from '@/components/AlertHostSlot';
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
+import { AssistantOverlay } from '@/features/assistant/components/AssistantOverlay';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import type { RoomReviewContribution } from '@/features/room/review/types';
+import { drawbluffAssistant } from '@/games/drawbluff/assistant';
 import { drawbluffHome } from '@/games/drawbluff/home';
 import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoomSession';
 import { defineDrawbluffConfig } from '@/games/drawbluff/module';
@@ -191,6 +193,12 @@ function AuthenticatedPreviewRoutes({
         })}
       />
       <PreviewRoutes link={link} media={media} review={review} />
+      <AssistantOverlay
+        gameType="drawbluff"
+        session={link}
+        room={snapshot}
+        assistant={drawbluffAssistant}
+      />
     </>
   );
 }

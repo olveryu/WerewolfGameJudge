@@ -19,7 +19,7 @@
   min-block-size: calc(var(--size-avatar-xl) - var(--space-small) - var(--space-micro));
   font-family: var(--font-family-song);
   font-size: var(--font-body);
-  line-height: var(--line-body);
+  line-height: var(--line-bookmark);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
@@ -38,8 +38,11 @@
   inset: 0 19% 14%;
   border-inline: var(--border-width) solid var(--night-forest-accent);
 }
-.room-game-summary-chevron > span {
-  writing-mode: vertical-rl;
+/* Use horizontal glyph metrics: vertical advances can collapse with CJK fallback fonts. */
+.room-game-summary-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 .room-game-summary-chevron svg {
   width: var(--size-icon-sm);

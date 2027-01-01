@@ -63,6 +63,7 @@ function RoomSummaryPanel({
       <PlacedHeading className="room-game-summary-title" data-testid={TESTIDS.roomGameSummaryTitle}>
         {hasContent ? (
           <Pressable
+            data-testid={TESTIDS.roomGameSummaryToggle}
             pressFeedback="face"
             aria-label={`${isCollapsed ? '展开' : '收起'}${label}`}
             aria-expanded={!isCollapsed}
@@ -70,7 +71,11 @@ function RoomSummaryPanel({
             onClick={() => setUserCollapsed(!isCollapsed)}
           >
             <span className="room-game-summary-chevron" aria-hidden>
-              <span>{label}</span>
+              <span className="room-game-summary-label">
+                {Array.from(label, (character) => (
+                  <span key={character}>{character}</span>
+                ))}
+              </span>
               <InkIcon name={isCollapsed ? 'down' : 'up'} />
             </span>
           </Pressable>

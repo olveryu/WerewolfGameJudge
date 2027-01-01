@@ -63,6 +63,7 @@
   --line-secondary: calc(20 / 14);
   --font-body: 1rem;
   --line-body: calc(24 / 16);
+  --line-bookmark: 1;
   --font-subtitle: 1.125rem;
   --line-subtitle: calc(26 / 18);
   --font-title: 1.25rem;

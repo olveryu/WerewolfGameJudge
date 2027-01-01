@@ -62,6 +62,7 @@ function AssistantHeader({
         <IconButton
           variant="plain"
           label="悬浮按钮设置"
+          data-testid={TESTIDS.assistantPlacement}
           icon={<InkIcon name="settings" />}
           aria-haspopup="dialog"
           onClick={chat.togglePlacement}
@@ -70,6 +71,7 @@ function AssistantHeader({
         <IconButton
           variant="plain"
           label="关闭"
+          data-testid={TESTIDS.assistantClose}
           icon={<InkIcon name="close" />}
           onClick={chat.close}
         />
@@ -94,7 +96,12 @@ function AssistantHeader({
           <Button size="sm" variant="ghost" onClick={() => bubble.moveTo('reset')}>
             复位
           </Button>
-          <Button size="sm" variant="ghost" onClick={bubble.toggleHidden}>
+          <Button
+            data-testid={TESTIDS.assistantToggle}
+            size="sm"
+            variant="ghost"
+            onClick={bubble.toggleHidden}
+          >
             {bubble.hidden ? '恢复' : '隐藏'}
           </Button>
         </div>
@@ -290,6 +297,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                     tone="quiet"
                     height="auto-capped"
                     placeholder="输入消息"
+                    data-testid={TESTIDS.assistantInput}
                     aria-label="输入消息"
                     value={chat.inputText}
                     onChange={(event) => chat.setInputText(event.target.value)}
@@ -297,7 +305,12 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                     rows={1}
                     disabled={chat.isLoading}
                   />
-                  <Pressable aria-label="发送" submit={sendKey} disabled={isSendUnavailable}>
+                  <Pressable
+                    data-testid={TESTIDS.assistantSend}
+                    aria-label="发送"
+                    submit={sendKey}
+                    disabled={isSendUnavailable}
+                  >
                     <span
                       className="assistant-send"
                       data-empty={isInputEmpty && !chat.isLoading && chat.cooldownRemaining === 0}

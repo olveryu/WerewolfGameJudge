@@ -48,6 +48,7 @@ function Pages({
   recipe: string;
 }) {
   const module = use(loadingModule);
+  const Assistant = module.assistantOverlay;
   const { loading, error, user } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
@@ -94,6 +95,7 @@ function Pages({
         />
         <Route path="*" element={<p>请从工作台切换页面。</p>} />
       </Routes>
+      {Assistant && <Assistant />}
     </>
   );
 }

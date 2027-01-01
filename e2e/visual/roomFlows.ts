@@ -106,7 +106,9 @@ export async function openIdentityReveal(
  * danger key is shot in its real room (the party tool's 结束身份 below).
  */
 export async function expectRoomMenu(page: Page, name: string): Promise<void> {
+  await expect(page.getByTestId(TESTIDS.assistantBubble)).toBeVisible();
   await new RoomPage(page).openMenu();
+  await expect(page.getByTestId(TESTIDS.assistantMenu)).toHaveText('小助手');
   await page.mouse.move(0, 0);
   await expectMenuSheet(page, `room-menu-${name}`, { avatars: true });
 }

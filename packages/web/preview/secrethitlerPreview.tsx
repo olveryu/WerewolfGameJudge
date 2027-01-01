@@ -14,8 +14,11 @@ import { AppToaster } from '@/components/AppToaster';
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
+import { AssistantOverlay } from '@/features/assistant/components/AssistantOverlay';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { gameConfigFrame } from '@/games/model/defineClientGameModule';
+import { secrethitlerAssistant } from '@/games/secrethitler/assistant/secrethitlerAssistant';
 import { getSecrethitlerIdentityName } from '@/games/secrethitler/components/SecrethitlerRoleCardAdapter';
 import { secrethitlerHome } from '@/games/secrethitler/home';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
@@ -114,30 +117,42 @@ function PreviewRoutes({
       }),
     [state, userId],
   );
+  const snapshot = useRoomLinkSnapshot(link);
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/games" element={<GamePickerPage />} />
-      <Route path="/games/:tier" element={<GameTierPage />} />
-      <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
-      <Route path="/game/secrethitler/guide/:roomCode?" element={<SecrethitlerRulesPage />} />
-      <Route
-        path="/room/:roomCode"
-        element={
-          <SecrethitlerRoomScreen
-            room={room}
-            entryReason={null}
-            session={link}
-            audio={previewAudio}
-            review={secrethitlerReview}
-            onOpenMusicSettings={unsupported}
-            onOpenRoomSettings={() => void navigate('/game/secrethitler/config/edit/1234')}
-            onOpenUserSettings={unsupported}
-          />
-        }
+    <>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/games" element={<GamePickerPage />} />
+        <Route path="/games/:tier" element={<GameTierPage />} />
+        <Route
+          path="/game/:gameType/config/:mode/:roomCode?"
+          element={<ConfigRoute link={link} />}
+        />
+        <Route path="/game/secrethitler/guide/:roomCode?" element={<SecrethitlerRulesPage />} />
+        <Route
+          path="/room/:roomCode"
+          element={
+            <SecrethitlerRoomScreen
+              room={room}
+              entryReason={null}
+              session={link}
+              audio={previewAudio}
+              review={secrethitlerReview}
+              onOpenMusicSettings={unsupported}
+              onOpenRoomSettings={() => void navigate('/game/secrethitler/config/edit/1234')}
+              onOpenUserSettings={unsupported}
+            />
+          }
+        />
+        <Route path="*" element={<p>此页面尚未接入离线预览。</p>} />
+      </Routes>
+      <AssistantOverlay
+        gameType="secrethitler"
+        session={link}
+        room={snapshot}
+        assistant={secrethitlerAssistant}
       />
-      <Route path="*" element={<p>此页面尚未接入离线预览。</p>} />
-    </Routes>
+    </>
   );
 }
 

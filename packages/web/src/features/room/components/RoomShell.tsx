@@ -287,6 +287,7 @@ export function RoomShell({
             ...directory.manual,
             {
               key: 'assistant',
+              testID: TESTIDS.assistantMenu,
               label: '小助手',
               category: 'resource',
               icon: 'chatbubble-ellipses-outline',

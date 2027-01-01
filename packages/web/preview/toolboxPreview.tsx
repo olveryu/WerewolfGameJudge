@@ -16,7 +16,9 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { userProfileOptions } from '@/features/account/queries/accountQueryOptions';
+import { AssistantOverlay } from '@/features/assistant/components/AssistantOverlay';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
+import { toolboxAssistant } from '@/games/toolbox/assistant';
 import { ToolboxConfigScreen } from '@/games/toolbox/config/ToolboxConfigScreen';
 import type { ToolboxRoomSession } from '@/games/toolbox/model/ToolboxRoomSession';
 import { toolboxReview } from '@/games/toolbox/review/toolboxReview';
@@ -234,6 +236,12 @@ function AuthenticatedPreviewRoutes({
         })}
       />
       <PreviewRoutes link={link} />
+      <AssistantOverlay
+        gameType="toolbox"
+        session={link}
+        room={snapshot}
+        assistant={toolboxAssistant}
+      />
     </>
   );
 }

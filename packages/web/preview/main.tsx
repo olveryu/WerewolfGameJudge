@@ -7,6 +7,7 @@ import { drawingReplayTransport } from '@/features/drawing/services/drawingArchi
 import { ReviewOutputContext } from '@/features/room/review/useRoomReview';
 import { drawGuessMediaTransport } from '@/games/drawguess/services/drawGuessMediaTransport';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
+import { assistantTransport } from '@/services/assistant/assistantChatService';
 import { TESTIDS } from '@/testids';
 import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
@@ -57,6 +58,14 @@ Object.defineProperty(window, 'localStorage', { value: transientStorage });
 Object.assign(pictionaryMediaTransport, previewDrawingMedia);
 Object.assign(drawGuessMediaTransport, { readDrawingDataUri: async () => drawingSample });
 Object.assign(drawingReplayTransport, previewReplayTransport);
+assistantTransport.stream = ({ consume, signal }) =>
+  consume(
+    (async function* () {
+      signal?.throwIfAborted();
+      yield 'data: {"choices":[{"delta":{"content":"离线预览：这是一条模拟回复。"}}]}\n\n';
+      yield 'data: [DONE]\n\n';
+    })(),
+  );
 
 applyColorTokens(document);
 applyAvatarShapeTokens(document.documentElement);

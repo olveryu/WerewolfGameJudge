@@ -62,12 +62,20 @@ export function NotepadDialog({
   const actions = (
     <div className="notepad-actions">
       {canAnalyseNotes && (
-        <Button variant="outline" onClick={handleAIAnalysis}>
+        <Button
+          data-testid={TESTIDS.werewolfNotepadAnalyse}
+          variant="outline"
+          onClick={handleAIAnalysis}
+        >
           <InkIcon name="spark" />
           AI分析
         </Button>
       )}
-      <Button variant="danger-outline" onClick={confirmClear}>
+      <Button
+        data-testid={TESTIDS.werewolfNotepadClear}
+        variant="danger-outline"
+        onClick={confirmClear}
+      >
         <InkIcon name="trash" />
         清除笔记
       </Button>

@@ -208,6 +208,7 @@ export const TESTIDS = {
   roomConfigurationButton: 'room-configuration-button',
   roomStrategyButton: 'room-strategy-button',
   roomGameSummaryTitle: 'room-game-summary-title',
+  roomGameSummaryToggle: 'room-game-summary-toggle',
   roomGameSummary: 'room-game-summary',
 
   roomScreenRoot: 'room-screen-root',
@@ -266,6 +267,12 @@ export const TESTIDS = {
   boardInfoRoleChip: (roleId: string) => `board-info-role-chip-${roleId}`,
   assistantBubble: 'assistant-bubble',
   assistantWindow: 'assistant-window',
+  assistantMenu: 'assistant-menu',
+  assistantPlacement: 'assistant-placement',
+  assistantToggle: 'assistant-toggle',
+  assistantClose: 'assistant-close',
+  assistantInput: 'assistant-input',
+  assistantSend: 'assistant-send',
   roomSettingsButton: 'room-settings-button',
   roomFillBotsButton: 'room-fill-bots-button',
   roomClearSeatsButton: 'room-clear-seats-button',
@@ -435,6 +442,8 @@ export const TESTIDS = {
   sheriffResultDialog: 'sheriff-result-dialog',
   werewolfNotepadButton: 'werewolf-notepad-button',
   werewolfNotepadVoteNotes: 'werewolf-notepad-vote-notes',
+  werewolfNotepadAnalyse: 'werewolf-notepad-analyse',
+  werewolfNotepadClear: 'werewolf-notepad-clear',
 
   // ActionMessage / BottomActionPanel
   actionMessage: 'action-message',

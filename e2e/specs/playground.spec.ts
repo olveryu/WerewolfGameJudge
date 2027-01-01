@@ -226,6 +226,48 @@ test('a long story draft keeps focus and remains editable across folding and tab
   });
 });
 
+test('offline assistant keeps conversations and notepad permissions per viewer', async ({
+  openScene,
+  playground,
+}) => {
+  await openScene(async (page) => {
+    const screen = new PlaygroundPage(page, playground);
+    const active = screen.active;
+    const bubble = active.getByTestId(TESTIDS.assistantBubble);
+    const chat = active.getByTestId(TESTIDS.assistantWindow);
+    const menu = active.getByTestId(TESTIDS.roomMenuButton);
+    await test.step('hide the real bubble and reopen the conversation from the room menu', async () => {
+      await screen.openRoom('werewolf', 'ref-maskedDay', 'host-uid');
+      await bubble.tap();
+      await active.getByTestId(TESTIDS.assistantInput).fill('房主的本地问题');
+      await active.getByTestId(TESTIDS.assistantSend).tap();
+      await expect(chat).toContainText('离线预览：这是一条模拟回复。');
+      await active.getByTestId(TESTIDS.assistantPlacement).tap();
+      await active.getByTestId(TESTIDS.assistantToggle).tap();
+      await active.getByTestId(TESTIDS.roomDialogCloseButton).tap();
+      await active.getByTestId(TESTIDS.assistantClose).tap();
+      await expect(chat).toBeHidden();
+      await expect(bubble).toBeHidden();
+      await menu.tap();
+      await active.getByTestId(TESTIDS.assistantMenu).tap();
+      await expect(chat).toContainText('房主的本地问题');
+    });
+    await test.step('a spectator has only their own assistant and cannot analyse notes', async () => {
+      await screen.switchTo('preview-observer');
+      await bubble.tap();
+      await expect(chat).toBeVisible();
+      await expect(chat).not.toContainText('房主的本地问题');
+      await active.getByTestId(TESTIDS.assistantClose).tap();
+      await menu.tap();
+      await active.getByTestId(TESTIDS.werewolfNotepadButton).tap();
+      await expect(active.getByTestId(TESTIDS.werewolfNotepadClear)).toBeVisible();
+      await expect(active.getByTestId(TESTIDS.werewolfNotepadAnalyse)).toHaveCount(0);
+      await screen.switchTo('host-uid');
+      await expect(chat).toContainText('房主的本地问题');
+    });
+  });
+});
+
 test('a witch owns her seat confirmation across viewer switches and can cancel or commit', async ({
   openScene,
   playground,

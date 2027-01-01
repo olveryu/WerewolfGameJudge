@@ -15,7 +15,9 @@ import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { ConfigPage } from '../pages/ConfigPage';
 import { RoomPage } from '../pages/RoomPage';
 import {
+  expectBookmarkToggle,
   expectDrawingAtFourThree,
+  expectFirstBallotHeading,
   expectPage,
   seatTileBoxes,
   settleFiniteAnimations,
@@ -258,6 +260,8 @@ test.describe(
         extent: 'viewport',
         scrollDriven: true,
       });
+      await expectFirstBallotHeading(page);
+      await expectBookmarkToggle(page, false);
     });
 
     test('werewolf seer choosing, status card', async ({ app }) => {

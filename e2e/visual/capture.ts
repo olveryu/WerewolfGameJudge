@@ -97,6 +97,69 @@ async function expectRoomTitleFits(page: Page): Promise<void> {
   await expect(title).toBeInViewport({ ratio: 1 });
 }
 
+/** Check the two printed characters and arrow, including the board beneath open sheets. */
+async function expectBookmarkFits(page: Page) {
+  const title = page.getByTestId(TESTIDS.roomGameSummaryTitle);
+  if (!(await title.isVisible())) return;
+  const bookmark = await title.evaluate((element) => {
+    const button = element.querySelector('button');
+    if (!button) return null;
+    const arrow = button.querySelector('svg');
+    if (!arrow) throw new Error('Missing bookmark arrow');
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    const glyphs = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (arrow.contains(node)) continue;
+      const range = document.createRange();
+      for (let i = 0; i < (node.textContent?.length ?? 0); i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        glyphs.push(range.getBoundingClientRect());
+      }
+    }
+    const [first, second] = glyphs;
+    if (glyphs.length !== 2 || !first || !second) throw new Error('Expected two bookmark glyphs');
+    return {
+      advance: second.top - first.top,
+      font: parseFloat(getComputedStyle(button.firstElementChild ?? button).fontSize),
+      arrowOffset: arrow.getBoundingClientRect().top - second.top,
+      left: button.getBoundingClientRect().left,
+    };
+  });
+  if (!bookmark) return;
+  expect(bookmark.advance).toBeGreaterThanOrEqual(bookmark.font);
+  expect(bookmark.arrowOffset).toBeGreaterThanOrEqual(bookmark.font);
+  const tally = page.getByTestId(TESTIDS.sheriffElectionHud).getByTestId(TESTIDS.actionMessage);
+  if (await tally.isVisible()) {
+    const right = await tally.evaluate((element) => element.getBoundingClientRect().right);
+    expect(right).toBeLessThanOrEqual(bookmark.left);
+  }
+}
+
+/** Check both directions after capture without changing the next checkpoint's state. */
+export async function expectBookmarkToggle(page: Page, expanded: boolean) {
+  const toggle = page.getByTestId(TESTIDS.roomGameSummaryToggle);
+  await expect(toggle).toHaveAttribute('aria-expanded', String(expanded));
+  for (const next of [!expanded, expanded]) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', String(next));
+    await expectBookmarkFits(page);
+  }
+}
+
+/** The first ballot has two candidates and ten eligible voters. */
+export async function expectFirstBallotHeading(page: Page) {
+  const hud = page.getByTestId(TESTIDS.sheriffElectionHud);
+  await expect(hud.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveText(
+    /白天\s*·\s*警长竞选\s*首轮投票中/,
+  );
+  const tally = hud.getByTestId(TESTIDS.actionMessage);
+  await expect(tally).toBeVisible();
+  await expect(tally).toHaveText(/已投\s*0\s*\/\s*10\s*票/);
+  await expect(page.getByTestId(TESTIDS.roomGameSummaryToggle)).toBeVisible();
+  await expectBookmarkFits(page);
+}
+
 /** Waits until every drawing on the page has decoded its image. */
 export async function expectDrawingsDecoded(page: Page): Promise<void> {
   for (const image of await page.getByTestId(TESTIDS.pictionaryDrawingImage).all()) {
@@ -183,7 +246,10 @@ export async function expectPage(
     await settleFiniteAnimations(page);
   }
   const hasHeader = await page.getByTestId(TESTIDS.roomHeader).isVisible();
-  if (hasHeader) await expectRoomTitleFits(page);
+  if (hasHeader) {
+    await expectRoomTitleFits(page);
+    await expectBookmarkFits(page);
+  }
   const hideRandomText = !isRoomScene(page) && (hasHeader || randomText === 'hide');
   const room = await readProjection(page);
   const viewport = page.viewportSize();

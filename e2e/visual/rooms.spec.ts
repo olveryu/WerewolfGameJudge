@@ -9,11 +9,13 @@ import { anySeatTestId, gotoWithRetry } from '../helpers/ui';
 import { RoomPage } from '../pages/RoomPage';
 import { expectPageArtDecoded } from './avatarShapeProbe';
 import {
+  expectFirstBallotHeading,
   expectPage,
   expectPagePressed,
   expectWholeTermsUnbroken,
   parkPointer,
   pressKeysIn,
+  settleFiniteAnimations,
   test,
 } from './capture';
 import { enterWerewolfFixtureRoom, enterWerewolfNightFixtureRoom } from './roomFlows';
@@ -270,6 +272,7 @@ test.describe('Visual — fixed-state rooms', () => {
     await expectWholeTermsUnbroken(page);
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-sheriff-vote-host', { avatars: true });
+    await expectFirstBallotHeading(page);
     // The action zone's tiers held: awaited (选择投票), emphasized (查看昨夜信息), the locked
     // secondary (授权查看复盘), the irrevocable red outline (自爆结束竞选) and the lookup bar.
     await expectPagePressed(
@@ -295,6 +298,16 @@ test.describe('Visual — fixed-state rooms', () => {
     await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-maskedDay'));
     await new RoomPage(page).clickRoomAction(TESTIDS.werewolfNotepadButton);
     await expect(page.getByTestId(TESTIDS.werewolfNotepadVoteNotes)).toBeVisible();
+    const analyse = page.getByTestId(TESTIDS.werewolfNotepadAnalyse);
+    const clear = page.getByTestId(TESTIDS.werewolfNotepadClear);
+    await expect(analyse).toHaveText('AI分析');
+    await expect(clear).toHaveText('清除笔记');
+    await settleFiniteAnimations(page);
+    const [left, right] = await Promise.all([analyse.boundingBox(), clear.boundingBox()]);
+    if (!left || !right) throw new Error('Both notepad actions must be visible');
+    expect(left.y).toBe(right.y);
+    expect(Math.abs(left.width - right.width)).toBeLessThanOrEqual(1);
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x);
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-notepad-dialog', { avatars: true });
   });

@@ -13,7 +13,10 @@ import { AppToaster } from '@/components/AppToaster';
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
+import { AssistantOverlay } from '@/features/assistant/components/AssistantOverlay';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
+import { foreheadAssistant } from '@/games/forehead/assistant';
 import { foreheadHome } from '@/games/forehead/home';
 import type { ForeheadRoomSession } from '@/games/forehead/model/ForeheadRoomSession';
 import { defineForeheadConfig } from '@/games/forehead/module';
@@ -173,10 +176,21 @@ function ConfigRoute({ link }: { readonly link: ForeheadRoomSession }) {
 }
 
 function AuthenticatedPreviewRoutes({ link }: { readonly link: ForeheadRoomSession }) {
+  const snapshot = useRoomLinkSnapshot(link);
   const { loading, error, user } = useAuthContext();
   if (loading) return <p>正在加载预览账号…</p>;
   if (error !== null || user === null) throw new Error(error ?? '预览账号未就绪');
-  return <PreviewRoutes link={link} />;
+  return (
+    <>
+      <PreviewRoutes link={link} />
+      <AssistantOverlay
+        gameType="forehead"
+        session={link}
+        room={snapshot}
+        assistant={foreheadAssistant}
+      />
+    </>
+  );
 }
 
 const pagePaths: Record<PreviewPage, string> = {

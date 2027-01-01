@@ -8,7 +8,14 @@ import { startRoomCreation } from '../helpers/home';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
-import { expectDrawingsDecoded, expectPage, expectPagePressed, isFoldOpen, test } from './capture';
+import {
+  expectBookmarkToggle,
+  expectDrawingsDecoded,
+  expectPage,
+  expectPagePressed,
+  isFoldOpen,
+  test,
+} from './capture';
 import { drawbluffPlan, enterDrawbluffScene } from './previewProjection';
 import { enterWerewolfFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
@@ -69,6 +76,7 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
     test(`drawbluff ${screen}`, drawbluffPlan(screen), async ({ page, playground }) => {
       await enterDrawbluffScreen(page, playground, screen, ready, drawings);
       await expectPage(page, `drawbluff-${screen}`, { avatars: true });
+      if (screen === 'lobby') await expectBookmarkToggle(page, true);
       if (screen === 'lobby') {
         // One long label must move both values below their labels, then release both on resize.
         const summary = page.getByTestId(TESTIDS.roomGameSummary);

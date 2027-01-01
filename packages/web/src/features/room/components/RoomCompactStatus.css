@@ -58,7 +58,7 @@
 }
 
 [data-heading-emblem] .room-compact-status-context {
-  flex: 1;
+  flex: 1 1 max-content;
   gap: var(--space-small);
   color: var(--color-text);
 }
@@ -75,6 +75,7 @@
 }
 
 [data-heading-emblem] .room-compact-status-progress {
+  white-space: nowrap;
   padding: calc(var(--space-tight) - var(--border-width)) var(--space-small);
   color: var(--color-seal);
   background: var(--color-surface);
