@@ -46,6 +46,7 @@ import {
   type RoomReviewExport,
   type RoomReviewExportReadiness,
   useRoomReviewExport,
+  workIndexes,
 } from './useRoomReviewExport';
 
 export interface UseRoomReviewInput<TState> {
@@ -242,11 +243,8 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
   });
   const selectedPages = useMemo(() => {
     if (openPageIndex === null || !document) return [];
-    const work = document.pages[openPageIndex]?.relay;
-    return work
-      ? allPages.filter((index) => document.pages[index]?.relay?.key === work.key)
-      : [openPageIndex];
-  }, [allPages, document, openPageIndex]);
+    return workIndexes(document, openPageIndex);
+  }, [document, openPageIndex]);
   const selectedReadiness =
     readiness && selectedPages.length < allPages.length ? exporter.readiness(selectedPages) : null;
   const shareControls =

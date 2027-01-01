@@ -113,7 +113,8 @@ function selectionKey(indexes: readonly number[]): string {
   return indexes.join(',');
 }
 
-function workIndexes(document: RoomReviewDocument, source: number): number[] {
+/** Ordered reading pages of one work, independent of which continuation was opened. */
+export function workIndexes(document: RoomReviewDocument, source: number): number[] {
   const work = pageAt(document, source).relay;
   return work
     ? document.pages.flatMap((page, index) => (page.relay?.key === work.key ? [index] : []))
@@ -486,7 +487,7 @@ export function useRoomReviewExport({
           }
           enter('handingOff');
           const outcome = await shareImagesBase64(images, target.shareTitle);
-          if (outcome === 'downloaded' && isCurrent()) toast.success('图片已保存');
+          if (outcome === 'downloaded' && isCurrent()) toast.success('已发起下载');
         } catch (error) {
           if (!isCurrent()) return;
           handleError(error, {

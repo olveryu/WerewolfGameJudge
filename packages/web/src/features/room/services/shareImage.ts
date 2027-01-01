@@ -3,7 +3,7 @@
  *
  * The outcome says honestly what happened: `'handedOff'` — the Web Share
  * sheet took the images; `'downloaded'` — no share sheet could take them and
- * the browser saved them instead; `'previewed'` — the WeChat mini program
+ * browser downloads were requested (persistence is not observable); `'previewed'` — the WeChat mini program
  * opened its image preview after the upload; `'cancelled'` — the reader
  * dismissed the Web Share sheet (`AbortError`). Any other failure throws.
  */

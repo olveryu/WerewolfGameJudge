@@ -153,7 +153,7 @@ export type ReviewInline =
 
 全员身份表统一展示座号、本局公开头像和昵称、角色与结果。获准阅读的玩家、观战者和分享图使用相同的名单，不按游戏或阅读方式隐藏玩家资料。仅显示已允许揭晓的身份，不改变各游戏的阅读和分享权限。
 
-`presentation: 'journal'` 在面板和分享图上共用插画、战果、名册。`trail` 按轮展示结果，`encounter` 对照两席身份与结论；`groups` 可展示提案、票数和独立的匿名任务牌，`timeline` 支持传递关系及逐列比较卡。
+`presentation: 'journal'` 在面板和分享图上共用插画、战果、名册。`trail` 按轮展示结果，`encounter` 对照两席身份与结论；`groups` 可展示提案、票数和独立的匿名任务牌，`timeline` 支持传递关系及逐列比较卡。夜报时间线显式指定 `layout`：首夜 `action` 将行动者和结果两行左右对齐，警选 `record` 上下排列。按章节或步骤拆图时保留布局，不依赖页内顺序。
 
 - 阿瓦隆的投票和任务弹窗共用 `AvalonStageTeam`，分别读取提案和已通过的队伍。湖仙记录与复盘共用 `JournalTransfer`：两端为原持有人、新持有人的公开头像、座号和昵称，中间只画一次查验与移交。完成移交后才展示目标；对局记录底部只显示保密提示，终局复盘才传入并显示阵营。
 - 狼人杀警长详情和复盘共用 `RoomTallyBar`。分母为候选人得票总和，弃票另列；尚未结束的投票不显示票型。
@@ -360,7 +360,7 @@ readonly guessedSeats: readonly number[];
 | 浏览器（HTTP）      | 同上         | Web Share 不可用 → 逐页下载                          | `downloaded`                             |
 | 微信小程序 web-view | SnapDOM 分带 | 上传 `/share/image` → `wx.previewImage` 多图         | `previewed`；失败抛错                    |
 
-反馈：`handedOff` 不提示；`downloaded` toast「图片已保存」；`previewed` 不提示；`cancelled` 不提示；失败见 §7。
+反馈：`handedOff` 不提示；`downloaded` toast「已发起下载」（浏览器不报告是否保存成功）；`previewed` 不提示；`cancelled` 不提示；失败见 §7。
 
 ## 7. 失败处理
 
@@ -374,7 +374,7 @@ readonly guessedSeats: readonly number[];
 | `/share/image` 上传失败（小程序）                 | `handleError`，401 属预期   | alert「无法上传图片，请稍后重试」                                                        |
 | 系统分享失败（非取消）                            | `handleError`               | alert「无法分享图片，请稍后重试」                                                        |
 | Web Share `AbortError`                            | `cancelled`                 | 无                                                                                       |
-| Web Share `NotAllowedError` / `TypeError`         | 回落下载                    | toast「图片已保存」                                                                      |
+| Web Share `NotAllowedError` / `TypeError`         | 回落下载                    | toast「已发起下载」                                                                      |
 | 终局事实缺失（`winner` 空、座位无角色）           | 构造期抛错                  | 房间完整性错误路径                                                                       |
 | 文档结构违规（无页、重复 key、空页、页签不一致）  | `assertReviewDocument` 抛错 | 同上                                                                                     |
 | 未知块类型                                        | 穷举 `switch`               | 编译期拦截                                                                               |

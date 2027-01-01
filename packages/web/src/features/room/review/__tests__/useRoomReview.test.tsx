@@ -254,7 +254,7 @@ describe('useRoomReview share controls', () => {
       ),
     );
     expect(mockCapture).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('图片已保存'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('已发起下载'));
   });
 
   it('warms only the current page, then hands it off during the press', async () => {
@@ -329,7 +329,10 @@ describe('useRoomReview share controls', () => {
         { ...page('other', '第二篇', [{ kind: 'divider' }]), relay: { ...relay, key: 'other' } },
       ],
     });
-    mockCapture.mockResolvedValue('png');
+    mockCapture
+      .mockResolvedValueOnce('whole')
+      .mockResolvedValueOnce('story')
+      .mockResolvedValueOnce('other');
     mockShare.mockResolvedValue('handedOff');
     render(<Harness state={available(document)} />);
     act(() => current().open('story:part-2'));
@@ -338,9 +341,27 @@ describe('useRoomReview share controls', () => {
     fireEvent.click(button);
     await waitFor(() =>
       expect(mockShare).toHaveBeenCalledWith(
-        [{ base64: 'png', filename: 'room-1234-1-p1.png' }],
+        [{ base64: 'story', filename: 'room-1234-1-p1.png' }],
         '房间 1234 战报',
       ),
+    );
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(screen.getByLabelText('上一页'));
+    expect(mockCapture).toHaveBeenCalledTimes(2);
+    fireEvent.click(button);
+    expect(mockShare).toHaveBeenLastCalledWith(
+      [{ base64: 'story', filename: 'room-1234-1-p1.png' }],
+      '房间 1234 战报',
+    );
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(screen.getByLabelText('下一页'));
+    fireEvent.click(screen.getByLabelText('下一页'));
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(mockCapture).toHaveBeenCalledTimes(3);
+    fireEvent.click(button);
+    expect(mockShare).toHaveBeenLastCalledWith(
+      [{ base64: 'other', filename: 'room-1234-1-p3.png' }],
+      '房间 1234 战报',
     );
   });
 

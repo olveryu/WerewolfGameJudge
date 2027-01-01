@@ -230,7 +230,7 @@ describe('useRoomReviewExport share runs', () => {
       ],
       '房间 1234 战报',
     );
-    expect(toast.success).toHaveBeenCalledWith('图片已保存');
+    expect(toast.success).toHaveBeenCalledWith('已发起下载');
     expect(current().run).toBeNull();
     expect(current().isSharing).toBe(false);
     expect(screen.queryByTestId(TESTIDS.roomReviewStagePage('album-1'))).toBeNull();
@@ -512,6 +512,40 @@ describe('useRoomReviewExport failures', () => {
     );
   });
 
+  it('keeps registration in record layout when it starts a new sheet after the night', async () => {
+    mockCapture.mockResolvedValue('png');
+    mockShare.mockResolvedValue('downloaded');
+    const step = (title: string) => ({ title, tone: 'neutral' as const, lines: [] });
+    render(
+      <Harness
+        document={reviewDocument({
+          nightReport: { room: '1234', table: '第一夜' },
+          pages: [
+            page('only', null, [
+              { kind: 'section', title: '第一夜' },
+              { kind: 'timeline', layout: 'action', steps: [step('天亮')] },
+              { kind: 'section', title: '警长竞选' },
+              { kind: 'timeline', layout: 'record', steps: [step('报名上警')] },
+            ]),
+          ],
+        })}
+      />,
+    );
+    const run = startShare([0]);
+    await layOut({ only: 9000, 'only:sheet-1': 6000, 'only:sheet-2': 3000 });
+    await act(async () => {
+      await run;
+    });
+    expect(
+      mockCapture.mock.calls.map(([element]) =>
+        Array.from(element.querySelectorAll('.review-timeline'), (list) => [
+          list.getAttribute('data-layout'),
+          list.textContent,
+        ]),
+      ),
+    ).toEqual([[['action', '天亮']], [['record', '报名上警']]]);
+  });
+
   it('keeps complete records in order when a history alone exceeds one sheet', async () => {
     mockCapture.mockResolvedValueOnce('first').mockResolvedValueOnce('second');
     mockShare.mockResolvedValue('downloaded');
@@ -522,7 +556,9 @@ describe('useRoomReviewExport failures', () => {
     }));
     render(
       <Harness
-        document={reviewDocument({ pages: [page('only', null, [{ kind: 'timeline', steps }])] })}
+        document={reviewDocument({
+          pages: [page('only', null, [{ kind: 'timeline', layout: 'record', steps }])],
+        })}
       />,
     );
     const run = startShare([0]);
@@ -534,6 +570,9 @@ describe('useRoomReviewExport failures', () => {
     expect(mockCapture.mock.calls.map(([element]) => element.textContent?.match(/第.轮/g))).toEqual(
       [['第一轮', '第二轮'], ['第三轮']],
     );
+    for (const [element] of mockCapture.mock.calls) {
+      expect(element.querySelector('.review-timeline')).toHaveAttribute('data-layout', 'record');
+    }
     expect(mockShare).toHaveBeenCalledWith(
       [
         { base64: 'first', filename: 'room-1234-1-all1.png' },
