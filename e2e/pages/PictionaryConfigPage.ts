@@ -27,7 +27,7 @@ export class PictionaryConfigPage {
     await expect(this.page.getByTestId(PLAYER_COUNT)).toHaveValue('6');
     await expect(
       this.page.getByTestId(durationOption('galleryItemDurationSeconds', 5)),
-    ).toHaveAttribute('aria-checked', 'true');
+    ).toHaveAttribute('aria-pressed', 'true');
     await expect(this.page.getByTestId(SUBMIT)).toHaveText('创建房间');
   }
 
@@ -58,6 +58,6 @@ export class PictionaryConfigPage {
   private async selectDuration(field: PictionaryDurationField, value: number): Promise<void> {
     const option = this.page.getByTestId(durationOption(field, value));
     await option.click();
-    await expect(option).toHaveAttribute('aria-checked', 'true');
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
   }
 }

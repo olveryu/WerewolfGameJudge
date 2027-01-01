@@ -95,7 +95,7 @@ export const STORY_RELAY_CONFIG_SCHEMA: GameConfigSchema<StoryRelayConfig> = {
     galleryItemDurationSeconds: {
       kind: 'duration',
       label: '每段停留',
-      hint: '每段先播放揭晓动画，再停留所选时间',
+      hint: '每段先播放揭晓动画，随后按所选时间翻页或由房主手动翻页',
       values: STORY_RELAY_GALLERY_DURATIONS,
       nullLabel: '手动翻页',
     },

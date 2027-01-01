@@ -70,7 +70,8 @@ export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
     galleryItemDurationSeconds: {
       kind: 'duration',
       label: '揭晓后停留',
-      hint: '每幅先播放揭晓动画，再停留所选时间；不限时会改为房主手动翻页',
+      hint: '每幅先播放揭晓动画，随后按所选时间翻页或由房主手动翻页',
+      nullLabel: '手动翻页',
       values: PICTIONARY_GALLERY_ITEM_DURATIONS,
     },
   },

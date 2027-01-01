@@ -5,6 +5,7 @@ import type { InputHTMLAttributes } from 'react';
 /** Controlled native slider with a numeric value for both pointer and keyboard changes. */
 export function Range({
   onValueChange,
+  onRelease,
   ...props
 }: Pick<InputHTMLAttributes<HTMLInputElement>, 'aria-valuetext' | 'step'> & {
   readonly 'aria-label': string;
@@ -12,6 +13,7 @@ export function Range({
   readonly max: number;
   readonly value: number;
   readonly onValueChange: (value: number) => void;
+  readonly onRelease?: (value: number) => void;
 }) {
   return (
     <input
@@ -19,6 +21,10 @@ export function Range({
       type="range"
       className="range"
       onChange={(event) => onValueChange(event.currentTarget.valueAsNumber)}
+      onPointerUp={(event) => {
+        if (event.pointerType !== 'touch') onRelease?.(event.currentTarget.valueAsNumber);
+      }}
+      onTouchEnd={(event) => onRelease?.(event.currentTarget.valueAsNumber)}
     />
   );
 }

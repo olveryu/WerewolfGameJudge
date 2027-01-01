@@ -100,7 +100,7 @@ for (const game of [
       );
       await unlimitedGallery.scrollIntoViewIfNeeded();
       await expect(page.getByTestId(game.submit)).toBeInViewport();
-      await expect(unlimitedGallery).toHaveText('不限时');
+      await expect(unlimitedGallery).toHaveAccessibleName('手动翻页');
       await unlimitedGallery.click();
       await expect(unlimitedGallery).toBeChecked();
     }

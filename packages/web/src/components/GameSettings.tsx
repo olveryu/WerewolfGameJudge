@@ -1,9 +1,11 @@
 /** Shared game-settings controls; callers own the displayed values, editing and validation. */
 import './GameSettings.css';
 
-import { type KeyboardEvent, type ReactNode, useId } from 'react';
+import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 
+import { IconButton } from '@/components/IconButton';
 import { InkIcon, type InkIconName } from '@/components/InkIcon';
+import { Pressable } from '@/components/Pressable';
 import { Range } from '@/components/Range';
 import { Switch } from '@/components/Switch';
 
@@ -69,6 +71,118 @@ export function GameSettingsSwitch({
   );
 }
 
+interface TimeControlProps {
+  readonly label: string;
+  readonly value: number | null;
+  readonly onChange: (seconds: number | null) => void;
+  readonly optionTestId: (seconds: number | null) => string;
+}
+
+/** Discrete durations use indices, so irregular intervals have equally reachable stops. */
+function TimeScale({
+  label,
+  ticks,
+  seconds,
+  continuous = false,
+  onChange,
+  optionTestId,
+}: Omit<TimeControlProps, 'value'> & {
+  readonly ticks: readonly number[];
+  readonly seconds: number;
+  readonly continuous?: boolean;
+}) {
+  const first = ticks[0];
+  const last = ticks.at(-1);
+  if (first === undefined || last === undefined || (!continuous && !ticks.includes(seconds))) {
+    throw new Error(`[FAIL-FAST] Invalid time scale for ${label}`);
+  }
+  const snap = (next: number) => {
+    const near = ticks.find((tick) => Math.abs(tick - next) <= 2);
+    if (near !== undefined && near !== next) onChange(near);
+  };
+  return (
+    <div className="game-time-scale">
+      <div className="game-time-track">
+        <Range
+          aria-label={`${label}秒数`}
+          aria-valuetext={`${seconds} 秒`}
+          min={continuous ? first : 0}
+          max={continuous ? last : ticks.length - 1}
+          step={1}
+          value={continuous ? seconds : ticks.indexOf(seconds)}
+          onRelease={continuous ? snap : undefined}
+          onValueChange={(next) => {
+            const selected = continuous ? next : ticks[next];
+            if (selected === undefined) throw new Error(`[FAIL-FAST] Invalid stop for ${label}`);
+            onChange(selected);
+          }}
+        />
+      </div>
+      <div className="game-time-ticks">
+        {ticks.map((tick) => (
+          <Pressable
+            key={tick}
+            aria-label={`${label} ${tick} 秒`}
+            aria-pressed={tick === seconds}
+            data-testid={optionTestId(tick)}
+            onClick={() => onChange(tick)}
+          >
+            <span className="game-time-tick" data-selected={tick === seconds || undefined}>
+              {tick}
+            </span>
+          </Pressable>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The manual gallery mode is separate from the selectable numeric stops. */
+export function GameSettingsDuration({
+  label,
+  value,
+  ticks,
+  manualLabel,
+  initialSeconds,
+  optionTestId,
+  onChange,
+}: TimeControlProps & {
+  readonly ticks: readonly number[];
+  readonly manualLabel: string | undefined;
+  readonly initialSeconds: number;
+}) {
+  const [previous, setPrevious] = useState(initialSeconds);
+  return (
+    <>
+      <div className="game-settings-row">
+        <GameSettingsLabel>{label}</GameSettingsLabel>
+        {value !== null && <strong className="game-time-value">{value} 秒</strong>}
+      </div>
+      {value !== null && (
+        <TimeScale
+          label={label}
+          seconds={value}
+          ticks={ticks}
+          onChange={onChange}
+          optionTestId={optionTestId}
+        />
+      )}
+      {manualLabel !== undefined && (
+        <GameSettingsSwitch
+          label={manualLabel}
+          tone="primary"
+          value={value === null}
+          testId={optionTestId(null)}
+          onValueChange={(manual) => {
+            if (value !== null) setPrevious(value);
+            onChange(manual ? null : previous);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 /** Optional stage timer; switching off removes the limit from the submitted config. */
 export function GameSettingsStageLimit({
   label,
@@ -78,15 +192,14 @@ export function GameSettingsStageLimit({
   value,
   onChange,
   testId,
-}: {
-  readonly label: string;
+  optionTestId,
+}: TimeControlProps & {
   readonly min: number;
   readonly max: number;
   readonly initialSeconds: number;
-  readonly value: number | null;
-  readonly onChange: (seconds: number | null) => void;
   readonly testId: string;
 }) {
+  const ticks = Array.from({ length: (max - min) / 30 + 1 }, (_, index) => min + index * 30);
   return (
     <>
       <GameSettingsSwitch
@@ -101,17 +214,32 @@ export function GameSettingsStageLimit({
       ) : (
         <>
           <div className="game-settings-limit">
-            <Range
-              aria-label={`${label}秒数`}
-              aria-valuetext={`${value} 秒`}
-              min={min}
-              max={max}
-              step={1}
-              value={value}
-              onValueChange={onChange}
+            <IconButton
+              label={`减少${label} 1 秒`}
+              framed
+              variant="plain"
+              icon={<InkIcon name="minus" />}
+              disabled={value === min}
+              onClick={() => onChange(value - 1)}
             />
-            <span>{value} 秒</span>
+            <strong className="game-time-value">{value} 秒</strong>
+            <IconButton
+              label={`增加${label} 1 秒`}
+              framed
+              variant="plain"
+              icon={<InkIcon name="plus" />}
+              disabled={value === max}
+              onClick={() => onChange(value + 1)}
+            />
           </div>
+          <TimeScale
+            continuous
+            label={label}
+            ticks={ticks}
+            seconds={value}
+            onChange={onChange}
+            optionTestId={optionTestId}
+          />
           <GameSettingsHint>
             {min}–{max} 秒，到时按最后一次提交结算，未提交则跳过。
           </GameSettingsHint>
@@ -203,9 +331,4 @@ export function GameSettingsChoice<TValue extends string | number | null>({
       </div>
     </div>
   );
-}
-
-/** Label for one second-count option; `null` means no time limit. */
-export function formatDurationOption(value: number | null, nullLabel = '不限时'): string {
-  return value === null ? nullLabel : `${value} 秒`;
 }

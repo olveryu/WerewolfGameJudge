@@ -208,6 +208,8 @@ export function isValidConfig<TConfig extends object>(schema, config): boolean;
 
 画画接龙、轮流讲故事、画里有话共用 `stageLimitField`（`kind: 'stageLimit'`）。`stageLimitSeconds` 默认为 `null`（不限时），开启后显示 30–180 秒的整数滑条，初始 60 秒。关闭时写回 `null`。每棒或每阶段独立计时，全员交齐只会将截止时间提前到最多 5 秒后，不会延长原时限。
 
+三项限时和两款接龙的四项间隔、停留设置均用可点刻度的滑条。限时每 30 秒一处刻度，松手时距刻度不超过 2 秒则吸附；加减键和键盘方向键逐秒调整，不吸附。短时设置按原有 `duration.values` 的数字档位等距排列，`null` 独立显示为「手动翻页」开关。保留各游戏默认值，不开放固定流程计时。
+
 `describeCountRange(spec)` 从 `min`、`max` 和 `unit` 生成范围说明（默认单位「人」）。`numberOfPlayers` 沿用「减少人数」「增加人数」，其他计数字段的步进按钮按字段 `label` 命名，例如「增加每人作画轮数」。
 
 字段说明只补充范围或图解未表达的信息。解码战人数说明补「分为两队。」；一眼成对的图解说明先出完手牌者获胜，每人牌数处保留「比赛不限时。」。创建、独立编辑和房内设置共用此表单。
@@ -279,13 +281,13 @@ export function configSchemaToZod<TConfig extends object>(
 
 ## 6. Layer 2 — 客户端：`src/features/room/config/`
 
-| 文件                            | 职责                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GameConfigScreenDefinition.ts` | 游戏提供的契约：`schema`、`parseRouteParams`、`readConfig(state) → TConfig \| null`、`buildUpdateCommand`、`getFailureMessage`、`creationLabel`；可选 `summary`、`optionPictures`、`Extra`                                                                                                                                                      |
-| `gameConfigFormModel.ts`        | 纯函数：`parseCountDraft`、`withFieldValue`、`readFieldValue`、`resolveConfigIssue`（草稿不可解析 → 字段级 issue，否则 `validateConfig`）、`toConfigRecord`、`describeDefaultSummary`                                                                                                                                                           |
-| `useGameConfigScreenState.ts`   | 状态编排：create 初始 = `schema.defaults` ⊕ `SettingsService.getRememberedGameConfig`；edit 初始 = `session.getSnapshot()` → 校验 roomCode → `readConfig`，null 即 `[FAIL-FAST]`；`setFieldValue` 对 `isRemembered` 字段写回偏好；提交走 `useRoomConfigSubmission`                                                                              |
-| `GameConfigForm.tsx`            | 纯渲染：按 `fields` 声明顺序，count → `Stepper`（可输入，min/max 处禁用 +/−）、toggle → `GameSettingsSwitch`（`tone: 'warning'` 取 `colors.warning`，`confirmOnEnable` 走 `showConfirmAlert`）、choice / duration → `GameSettingsChoice`、choiceSet → `OptionTiles`（多选方格，图片由游戏的 `optionPictures` 提供）；issue 内联显示在对应字段下 |
-| `createGameConfigScreen.tsx`    | 独立页由 `ScreenHeader`、滚动表单 `main.game-config-body` 和提交区 `footer.game-config-footer` 组成；弹窗用 `PanelDialog` 复用表单和提交操作。布局见 `GameConfigPage.css`。                                                                                                                                                                     |
+| 文件                            | 职责                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GameConfigScreenDefinition.ts` | 游戏提供的契约：`schema`、`parseRouteParams`、`readConfig(state) → TConfig \| null`、`buildUpdateCommand`、`getFailureMessage`、`creationLabel`；可选 `summary`、`optionPictures`、`Extra`                                                                                                                                                                               |
+| `gameConfigFormModel.ts`        | 纯函数：`parseCountDraft`、`withFieldValue`、`readFieldValue`、`resolveConfigIssue`（草稿不可解析 → 字段级 issue，否则 `validateConfig`）、`toConfigRecord`、`describeDefaultSummary`                                                                                                                                                                                    |
+| `useGameConfigScreenState.ts`   | 状态编排：create 初始 = `schema.defaults` ⊕ `SettingsService.getRememberedGameConfig`；edit 初始 = `session.getSnapshot()` → 校验 roomCode → `readConfig`，null 即 `[FAIL-FAST]`；`setFieldValue` 对 `isRemembered` 字段写回偏好；提交走 `useRoomConfigSubmission`                                                                                                       |
+| `GameConfigForm.tsx`            | 纯渲染：按 `fields` 声明顺序，count → `Stepper`（可输入，min/max 处禁用 +/−）、toggle → `GameSettingsSwitch`（`tone: 'warning'` 取 `colors.warning`，`confirmOnEnable` 走 `showConfirmAlert`）、choice → `GameSettingsChoice`、duration / stageLimit → 带刻度滑条、choiceSet → `OptionTiles`（多选方格，图片由游戏的 `optionPictures` 提供）；issue 内联显示在对应字段下 |
+| `createGameConfigScreen.tsx`    | 独立页由 `ScreenHeader`、滚动表单 `main.game-config-body` 和提交区 `footer.game-config-footer` 组成；弹窗用 `PanelDialog` 复用表单和提交操作。布局见 `GameConfigPage.css`。                                                                                                                                                                                              |
 
 游戏侧注册（[defineClientGameModule](../packages/web/src/games/model/defineClientGameModule.ts)）：
 
@@ -394,7 +396,7 @@ gameRuleSwitch: (rule) => `werewolf-config-field-${rule}`,                      
 - 7 个 `src/games/<game>/module.ts`
 - `src/games/werewolf/screens/GameRulesScreen/GameRulesScreen.tsx`、`ConfigScreen/useConfigScreenState.ts`
 - `src/features/settings/services/SettingsService.ts`
-- [GameSettings.tsx](../packages/web/src/components/GameSettings.tsx)（`GameSettingsChoice`、`formatDurationOption`）、`GameSettings.css`；计数和增减键见 [Stepper.tsx](../packages/web/src/components/Stepper.tsx)。
+- [GameSettings.tsx](../packages/web/src/components/GameSettings.tsx)（`GameSettingsChoice`、`GameSettingsDuration`、`GameSettingsStageLimit`）、`GameSettings.css`；计数和增减键见 [Stepper.tsx](../packages/web/src/components/Stepper.tsx)。
 - `src/testids.ts`、`jest.setup.ts`、`e2e/pages/{Fib,Pictionary}ConfigPage.ts`、`e2e/specs/{avalon,undercover,drawguess,storyrelay,fibking,fibking-responsive,werewolf-config,room-narration}.spec.ts`
 - `scripts/lib/new-game/templates/**`（engine `types.ts` / `public.ts`、worker `schemas.ts`、client `module.ts`）、`scripts/new-game.test.mjs`、`.agents/skills/new-game/SKILL.md`
 - `docs/room-shell-contract.md`、`docs/multigame-platform-design.md`、`agents/path-rules/screens.md`、`docs/README.md`

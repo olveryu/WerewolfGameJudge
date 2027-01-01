@@ -14,8 +14,8 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import type { ReactNode } from 'react';
 
 import {
-  formatDurationOption,
   GameSettingsChoice,
+  GameSettingsDuration,
   GameSettingsHint,
   GameSettingsIssue,
   GameSettingsLabel,
@@ -67,6 +67,7 @@ function FieldView({
   fieldKey,
   spec,
   value,
+  defaultValue,
   draft,
   issueMessage,
   optionPictures,
@@ -78,6 +79,7 @@ function FieldView({
   readonly fieldKey: string;
   readonly spec: AnyConfigFieldSpec;
   readonly value: ConfigFieldValue;
+  readonly defaultValue: ConfigFieldValue;
   readonly draft: string | undefined;
   readonly issueMessage: string | null;
   readonly optionPictures: OptionPictures | undefined;
@@ -86,6 +88,8 @@ function FieldView({
   readonly onStep: (delta: number) => void;
 }) {
   const testId = TESTIDS.gameConfigField(gameType, fieldKey);
+  const timeOptionId = (seconds: number | null) =>
+    TESTIDS.gameConfigFieldOption(gameType, fieldKey, optionKey(seconds));
   const issue = <IssueText gameType={gameType} fieldKey={fieldKey} message={issueMessage} />;
   switch (spec.kind) {
     case 'fixed':
@@ -210,6 +214,7 @@ function FieldView({
             min={spec.min}
             max={spec.max}
             initialSeconds={spec.initialSeconds}
+            optionTestId={timeOptionId}
             value={value}
             testId={testId}
             onChange={onChange}
@@ -217,29 +222,34 @@ function FieldView({
           {issue}
         </GameSettingsSection>
       );
-    case 'duration':
+    case 'duration': {
+      if ((value !== null && typeof value !== 'number') || typeof defaultValue !== 'number') {
+        throw new Error(`[FAIL-FAST] ${fieldKey} holds an invalid duration`);
+      }
+      const ticks = spec.values
+        .filter((item) => item !== null)
+        .map((item) => {
+          if (typeof item !== 'number') {
+            throw new Error(`[FAIL-FAST] ${fieldKey} duration option is not a second count`);
+          }
+          return item;
+        });
       return (
-        <div>
-          <GameSettingsChoice
-            title={spec.label}
-            icon="time"
-            hint={spec.hint}
-            options={spec.values.map((candidate) => {
-              const option = toChoiceValue(candidate, fieldKey);
-              if (typeof option === 'string') {
-                throw new Error(`[FAIL-FAST] ${fieldKey} duration option is not a second count`);
-              }
-              return { value: option, label: formatDurationOption(option, spec.nullLabel) };
-            })}
-            value={toChoiceValue(value, fieldKey)}
+        <GameSettingsSection>
+          <GameSettingsDuration
+            label={spec.label}
+            ticks={ticks}
+            manualLabel={spec.values.includes(null) ? (spec.nullLabel ?? '不限时') : undefined}
+            initialSeconds={defaultValue}
+            value={value}
             onChange={onChange}
-            optionTestId={(option) =>
-              TESTIDS.gameConfigFieldOption(gameType, fieldKey, optionKey(option))
-            }
+            optionTestId={timeOptionId}
           />
+          {spec.hint !== undefined && <GameSettingsHint>{spec.hint}</GameSettingsHint>}
           {issue}
-        </div>
+        </GameSettingsSection>
       );
+    }
   }
 }
 
@@ -286,6 +296,7 @@ export function GameConfigForm<TConfig extends object>({
             fieldKey={key}
             spec={spec}
             value={value}
+            defaultValue={readFieldValue(schema.defaults, key)}
             draft={countDrafts[key]}
             issueMessage={issueMessage}
             optionPictures={optionPictures?.[key]}
