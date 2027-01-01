@@ -38,6 +38,7 @@ export function RoomCompactStatus({
   stepDeadlineAt = null,
   progress,
   primaryTally,
+  isResult,
   pendingSeats,
   icon,
   notices,
@@ -58,6 +59,7 @@ export function RoomCompactStatus({
   readonly stepDeadlineAt?: number | null;
   readonly progress: RoomBoardStatusModel['progress'];
   readonly primaryTally?: boolean;
+  readonly isResult?: boolean;
   readonly pendingSeats: RoomBoardStatusModel['pendingSeats'];
   readonly icon: IoniconName | null;
   readonly notices: readonly RoomStatusNotice[];
@@ -71,6 +73,8 @@ export function RoomCompactStatus({
   const pending =
     pendingSeats && pendingSeats.seats.length > 0 ? <PendingSeatsRow {...pendingSeats} /> : null;
   const hasMessage = (message !== null && message.length > 0) || stepDeadlineAt !== null;
+  const contextIsTitle =
+    context !== null && !primaryTally && (isResult || paper?.verdict !== undefined || !hasMessage);
   const brief = paper?.kind === 'brief';
   const annotateTrack = brief && tracks.some((track) => track.layout === 'cells');
   const tally = progress !== null && (
@@ -92,7 +96,11 @@ export function RoomCompactStatus({
       {(context !== null || (progress !== null && !primaryTally)) && (
         <div className={`room-compact-status-heading ${LEAD_UNIT_CLASS}`}>
           {context !== null && (
-            <span className="room-compact-status-context" data-testid={contextTestId}>
+            <span
+              className="room-compact-status-context"
+              data-testid={contextTestId}
+              data-title={contextIsTitle || undefined}
+            >
               {headingEmblem ? (
                 <InkWash src={headingEmblem} className="room-compact-status-emblem" />
               ) : brief || paper?.verdict ? null : icon === 'checkbox-outline' ? (
@@ -117,10 +125,11 @@ export function RoomCompactStatus({
           {!brief && !primaryTally && tally}
         </div>
       )}
-      {paper?.verdict && <strong>{paper.verdict.reason}</strong>}
+      {paper?.verdict && <span>{paper.verdict.reason}</span>}
       {(primaryTally || hasMessage) && (
         <p
           className={`room-compact-status-message ${LEAD_UNIT_CLASS}`}
+          data-title={!contextIsTitle || undefined}
           aria-live={stepDeadlineAt === null ? 'polite' : 'off'}
           data-testid={primaryTally ? undefined : statusTestId}
         >

@@ -58,6 +58,7 @@ export interface RoomIdentityBoard {
 
 /** Everything the shell knows about the bar above the seats before it is drawn. */
 export interface RoomBoardStatusInput {
+  readonly isResult?: boolean;
   readonly isOwnSeat?: boolean;
   readonly identityBoard?: RoomIdentityBoard | null;
   readonly scene?: {

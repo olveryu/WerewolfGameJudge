@@ -24,7 +24,7 @@
   gap: var(--space-tight) var(--space-small);
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-normal);
   line-height: var(--line-secondary);
 }
 
@@ -65,21 +65,19 @@
 
 [data-heading-emblem] .room-status-caption {
   display: grid;
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
 }
 
 [data-heading-emblem] .room-status-caption small {
   color: var(--color-seal);
-  font-size: calc((var(--font-caption) + var(--font-secondary)) / 2);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-secondary);
 }
 
 [data-heading-emblem] .room-compact-status-progress {
   padding: calc(var(--space-tight) - var(--border-width)) var(--space-small);
   color: var(--color-seal);
   background: var(--color-surface);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
 }
 
 [data-heading-emblem] .pending-seats-row {
@@ -96,9 +94,9 @@
 .room-compact-status-message {
   margin: var(--space-tight) 0 0;
   color: var(--color-text);
-  font-size: var(--font-subtitle);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-subtitle);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -145,7 +143,6 @@
 .room-banner-copy .room-compact-status-heading {
   justify-content: flex-start;
   color: var(--lobby-accent);
-  font-weight: var(--weight-normal);
 }
 
 .room-banner-copy .room-compact-status-progress {
@@ -155,7 +152,14 @@
 }
 
 .room-banner-copy .room-compact-status-message {
+  color: var(--lobby-accent);
+}
+
+.room-banner-copy [data-title] {
   color: var(--lobby-title);
+}
+
+.room-compact-status :is(.room-compact-status-context, .room-compact-status-message)[data-title] {
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);

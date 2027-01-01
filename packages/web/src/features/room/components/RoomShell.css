@@ -197,12 +197,16 @@
 .room-banner-copy {
   color: var(--lobby-accent);
   font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-secondary);
   overflow-wrap: anywhere;
 }
 .room-banner-copy :is(h2, h3, h4) {
   margin: var(--space-tight) 0 0;
   color: var(--lobby-title);
   font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  text-wrap: balance;
   line-height: var(--line-title);
 }
 .room-workspace {

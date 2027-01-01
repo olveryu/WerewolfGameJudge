@@ -216,7 +216,7 @@ function Ended({
           settings={createDecryptoRoomSummarySettings(config)}
         >
           <div className="room-banner-copy decrypto-ended-card" data-tint={winner ?? undefined}>
-            <span className="decrypto-role">解码战 · 第 {gameSequence} 局</span>
+            <span>解码战 · 第 {gameSequence} 局</span>
             <PlacedHeading
               className="decrypto-ended-headline"
               data-testid={TESTIDS.decryptoOutcome}

@@ -395,6 +395,7 @@ export function RoomShell({
                   board={{
                     isOwnSeat: model.viewer.seat !== null && model.controlledSeat === null,
                     phaseLabel: seatCall === null ? phaseLabel : null,
+                    isResult: model.phase === 'ended',
                     lobbyTitle,
                     lobbyDetail: seatCall
                       ? {

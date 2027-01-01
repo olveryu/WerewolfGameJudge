@@ -579,8 +579,10 @@ framing, and the surrounding paper stays quiet.
   Reviews and share images retain public role portraits, labels and counts, read-only
   without chevrons or tap hints.
 - **Ordinary room banners:** reuse the lobby
-  banner across all games, including workspace endings. Keep the 86px height, 70px bookmark
-  and 8px right inset; vary copy, type, theme and illustration. Expand below the banner
+  banner across all games, including workspace endings. Keep the 86px minimum height, 70px bookmark
+  and 8px right inset; vary copy, theme and illustration. Use title/bold (20px/700) for
+  the result, otherwise the action or standalone phase. Use secondary/normal (14px/400)
+  for supporting copy. Let long text wrap; never add filler for a missing line. Expand below the banner
   by default in the lobby only. Keep tracks, results and actions outside the fold.
   Do not add or replace a dedicated stage HUD.
 - **Marks and records:** use pen strokes for stepper keys, settings entries, notices, waiting

@@ -80,8 +80,6 @@
 }
 
 .room-shell[data-game='werewolf'] .room-status-scene:has(.room-night-step) {
-  --night-caption: var(--font-secondary);
-  --night-label-weight: var(--weight-medium);
   min-block-size: var(--lobby-height);
   padding-inline: var(--space-small) var(--bookmark-space);
   background: linear-gradient(
@@ -124,9 +122,6 @@
   .room-status-scene:has(.room-night-step)
   .room-compact-status-message {
   margin-block: 0;
-  font-size: var(--font-title);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
   text-shadow: none;
 }
 
@@ -138,9 +133,6 @@
 .room-shell[data-game='werewolf']
   .room-status-scene:has(.room-night-step)
   .room-compact-status-context {
-  font-size: var(--night-caption);
-  line-height: var(--line-body);
-  font-weight: var(--night-label-weight);
   text-shadow: none;
   color: var(--night-forest-accent);
 }

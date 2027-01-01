@@ -109,6 +109,7 @@ export function RoomActionStatus({
     const bar = status !== null && (
       <RoomCompactStatus
         {...status}
+        isResult={board.isResult || (scene?.light === 'dawn' && !board.gameStatus)}
         gameType={scene ? undefined : gameType}
         ink={board.identityBoard != null}
         headingEmblem={headingEmblem}
