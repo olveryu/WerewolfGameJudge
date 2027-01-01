@@ -233,7 +233,7 @@ export function use__GAME_PASCAL__RoomState(
     audio: props.audio,
     isHost,
     lifecycle: resolve__GAME_PASCAL__BgmLifecycle(state),
-    roomCode: room.roomCode,
+    room,
     logger: __GAME_CAMEL__AudioLog,
   });
   const orchestration = use__GAME_PASCAL__AudioOrchestration({ session, isHost, audio: props.audio });
