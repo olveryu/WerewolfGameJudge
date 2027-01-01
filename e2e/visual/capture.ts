@@ -5,9 +5,12 @@ import { type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect, test as baseAppTest } from '../fixtures/app.fixture';
+import { servePlayground } from '../fixtures/playground.fixture';
+import { PLAYGROUND_BUILD_MS } from '../helpers/budgets';
 import { extractRoomCode, pinHomeHero } from '../helpers/home';
 import { anySeatTestId } from '../helpers/ui';
 import { expectAvatarShapes, expectPageArtDecoded } from './avatarShapeProbe';
+import { plannedProjection, readProjection, registerOrigin } from './previewProjection';
 import { isRoomScene } from './roomScene';
 
 /**
@@ -44,7 +47,20 @@ const pinnedHomeHero = {
   },
 };
 
-export const test = baseAppTest.extend(failOnPageError).extend(pinnedHomeHero);
+export const test = baseAppTest
+  .extend(failOnPageError)
+  .extend(pinnedHomeHero)
+  .extend<object, { playground: string }>({
+    playground: [
+      async ({ browserName: _browserName }, use) => {
+        await servePlayground(async (origin) => {
+          registerOrigin(origin);
+          await use(origin);
+        }, false);
+      },
+      { scope: 'worker', auto: true, timeout: PLAYGROUND_BUILD_MS },
+    ],
+  });
 
 /** Opens every closed fold (`Disclosure`) inside `scope`, one summary press each. */
 export async function openEveryFold(scope: Locator): Promise<void> {
@@ -72,35 +88,13 @@ async function expectRoomTitleFits(page: Page): Promise<void> {
   await expect(title).toBeVisible();
   const roomCode = await extractRoomCode(page);
   await expect(title).toHaveText(`房间 ${roomCode}`);
-  expect(new URL(page.url()).pathname).toBe(`/room/${roomCode}`);
+  const projection = await readProjection(page);
+  expect(projection ? projection.route : new URL(page.url()).pathname).toBe(`/room/${roomCode}`);
   await title.evaluate(async (element) => {
     await element.ownerDocument.fonts.ready;
   });
   await expectNoInlineOverflow(title);
   await expect(title).toBeInViewport({ ratio: 1 });
-}
-
-/** The one fixed image served for every game's protected drawing media in these fixtures. */
-const DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png');
-
-/**
- * Answers a drawing game's protected drawing media with the fixed image (the fixtures' drawings
- * have no object in storage), or, with `failed`, with a server error.
- */
-export async function serveDrawings(
-  page: Page,
-  game: 'pictionary' | 'drawbluff' | 'drawguess',
-  { failed = false } = {},
-): Promise<void> {
-  // Answered here without reaching the worker: the fixture room has no stored drawing, and a
-  // round trip would leave the request open long enough for a page lifecycle abort to drop it.
-  await page.route(`**/api/games/${game}/rooms/*/media/*`, (route) =>
-    route.fulfill(
-      failed
-        ? { status: 500, body: '' }
-        : { status: 200, contentType: 'image/png', path: DRAWING_FIXTURE },
-    ),
-  );
 }
 
 /** Waits until every drawing on the page has decoded its image. */
@@ -191,6 +185,37 @@ export async function expectPage(
   const hasHeader = await page.getByTestId(TESTIDS.roomHeader).isVisible();
   if (hasHeader) await expectRoomTitleFits(page);
   const hideRandomText = !isRoomScene(page) && (hasHeader || randomText === 'hide');
+  const room = await readProjection(page);
+  const viewport = page.viewportSize();
+  if (room && viewport) {
+    const planned = plannedProjection(page);
+    const capture = {
+      provider: 'preview',
+      recipeVersion: 1,
+      checkpoint: name,
+      targetSeat: null,
+      project: test.info().project.name,
+      textPercent: 100,
+    };
+    if (planned) {
+      test.info().annotations.push({
+        type: 'visual-intent',
+        description: JSON.stringify({ ...capture, ...planned }),
+      });
+    }
+    test.info().annotations.push({
+      type: 'visual-checkpoint',
+      description: JSON.stringify({
+        group: room.group,
+        scene: room.scene,
+        actor: room.actor,
+        seat: room.seat,
+        ...viewport,
+        ...capture,
+        recipe: room.recipe,
+      }),
+    });
+  }
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: extent === 'page',
     mask: [...(randomText === 'mask' ? [page.getByTestId(TESTIDS.settingsEmail)] : []), ...mask],

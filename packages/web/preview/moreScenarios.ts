@@ -1,17 +1,31 @@
 import {
+  AVALON_STATE_CODEC,
   avalonEngine,
   type AvalonState,
   getAvalonNightParticipants,
 } from '@game-judge/game-engine/games/avalon/public';
-import { decryptoEngine } from '@game-judge/game-engine/games/decrypto/public';
-import { drawGuessEngine } from '@game-judge/game-engine/games/drawguess/public';
-import { fibEngine } from '@game-judge/game-engine/games/fibking/public';
+import {
+  DECRYPTO_STATE_CODEC,
+  decryptoEngine,
+} from '@game-judge/game-engine/games/decrypto/public';
+import {
+  DRAWGUESS_STATE_CODEC,
+  drawGuessEngine,
+} from '@game-judge/game-engine/games/drawguess/public';
+import { FIB_STATE_CODEC, fibEngine } from '@game-judge/game-engine/games/fibking/public';
 import {
   getPictionaryRelayStepCount,
+  PICTIONARY_STATE_CODEC,
   pictionaryEngine,
 } from '@game-judge/game-engine/games/pictionary/public';
-import { spotmatchEngine } from '@game-judge/game-engine/games/spotmatch/public';
-import { undercoverEngine } from '@game-judge/game-engine/games/undercover/public';
+import {
+  SPOTMATCH_STATE_CODEC,
+  spotmatchEngine,
+} from '@game-judge/game-engine/games/spotmatch/public';
+import {
+  UNDERCOVER_STATE_CODEC,
+  undercoverEngine,
+} from '@game-judge/game-engine/games/undercover/public';
 
 import { buildAvalonTestState, playAvalonTestGame } from '@/test-utils/avalonState';
 import {
@@ -54,11 +68,13 @@ const wordStages = [
 const wordGames = [
   enginePreview(
     fibEngine,
+    FIB_STATE_CODEC,
     wordStages.map(([id, label]) => ({ id, label, build: () => playFibkingTestRound(id) })),
     (state) => ({ stage: state.phase }),
   ),
   enginePreview(
     undercoverEngine,
+    UNDERCOVER_STATE_CODEC,
     wordStages.map(([id, label]) => ({ id, label, build: () => playUndercoverTestRound(id) })),
     (state) => ({ stage: state.phase }),
   ),
@@ -93,6 +109,7 @@ function avalonActorScene(id: 'night' | 'lady' | 'assassin', label: string) {
 
 const avalon = enginePreview(
   avalonEngine,
+  AVALON_STATE_CODEC,
   [
     { id: 'lobby', label: '等待开局', build: () => buildAvalonTestState() },
     { id: 'viewing', label: '查看身份', build: () => playAvalonTestGame('viewing') },
@@ -126,6 +143,7 @@ const avalon = enginePreview(
 const guess = () => submitDecryptoTestClues(buildDecryptoStateForPhase('playing'));
 const decrypto = enginePreview(
   decryptoEngine,
+  DECRYPTO_STATE_CODEC,
   [
     { id: 'lobby', label: '等待开局', build: () => buildDecryptoStateForPhase('lobby') },
     { id: 'teams', label: '分队', build: () => buildDecryptoStateForPhase('teams') },
@@ -147,6 +165,7 @@ const decrypto = enginePreview(
 const drawing = [{ guessers: [1], filesDrawing: false }];
 const drawGuess = enginePreview(
   drawGuessEngine,
+  DRAWGUESS_STATE_CODEC,
   [
     { id: 'lobby', label: '等待开局', build: () => buildDrawGuessTestState() },
     { id: 'wordSelect', label: '选词', build: playDrawGuessWordSelect },
@@ -165,6 +184,7 @@ const drawGuess = enginePreview(
 );
 const pictionary = enginePreview(
   pictionaryEngine,
+  PICTIONARY_STATE_CODEC,
   [
     { id: 'lobby', label: '等待开局', build: () => buildPictionaryTestState() },
     {
@@ -222,6 +242,7 @@ const pictionary = enginePreview(
 const playing = () => startSpotmatchTestGame(buildSpotmatchTestLobby());
 const spotmatch = enginePreview(
   spotmatchEngine,
+  SPOTMATCH_STATE_CODEC,
   [
     { id: 'lobby', label: '等待开局', build: buildSpotmatchTestLobby },
     { id: 'playing', label: '找相同图案', build: playing },

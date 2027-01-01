@@ -1,6 +1,8 @@
 import { type Locator, type Page } from '@playwright/test';
 
 import { TemplateCategory } from '../../packages/game-engine/src/games/werewolf/public';
+import { werewolfSeerChoosingFixture } from '../../packages/web/preview/room-fixtures';
+import { roomReference } from '../../packages/web/preview/roomReferences';
 import { USER_SETTINGS_KEY } from '../../packages/web/src/config/storageKeys';
 import { prefixedStorageKey } from '../../packages/web/src/platform/storage/localStorage';
 import { TESTIDS } from '../../packages/web/src/testids';
@@ -21,19 +23,6 @@ import {
   test,
 } from './capture';
 import { bindVisualAccount } from './pageFlows';
-import {
-  avalonNominationFixture,
-  avalonQuestFixture,
-  avalonVoteFixture,
-  DRAWGUESS_EIGHT_LONG_WRONG_GUESSES,
-  DRAWGUESS_LONG_WRONG_GUESSES,
-  DRAWGUESS_MAX_NAME,
-  drawGuessAnsweringFixture,
-  secrethitlerVotingFixture,
-  werewolfAvengerViewingFixture,
-  werewolfSeerChoosingFixture,
-  werewolfSheriffVoteFixture,
-} from './room-fixtures';
 import { enterWerewolfFixtureRoom, enterWerewolfNightFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
 
@@ -220,7 +209,7 @@ test.describe(
     test('avalon vote dialog', async ({ app }) => {
       const { page } = app;
       // The ballot opens by itself for a seat that can still vote (AvalonRoomScreen.tsx).
-      await enterFixtureRoom(page, 'avalon', avalonVoteFixture());
+      await enterFixtureRoom(page, 'avalon', roomReference('avalon', 'ref-vote'));
       const dialog = page.getByTestId(TESTIDS.avalonVoteModal);
       await expect(dialog).toBeVisible();
       await settleFiniteAnimations(page);
@@ -243,7 +232,7 @@ test.describe(
 
     test('werewolf sheriff vote seats, lookup bar', async ({ app }) => {
       const { page } = app;
-      await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+      await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-sheriff'));
       const zone = new RoomPage(page).actionZone;
       await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
       await expectRowPinnedInScroller(zone, zone.getByTestId(TESTIDS.roomActionZoneLookups));
@@ -337,7 +326,7 @@ test.describe(
     test('avalon quest dialog', async ({ app }) => {
       const { page } = app;
       // The quest opens by itself for a team member (AvalonRoomScreen.tsx).
-      await enterFixtureRoom(page, 'avalon', avalonQuestFixture());
+      await enterFixtureRoom(page, 'avalon', roomReference('avalon', 'ref-quest'));
       const dialog = page.getByTestId(TESTIDS.avalonQuestModal);
       await expect(dialog).toBeVisible();
       await settleFiniteAnimations(page);
@@ -372,7 +361,7 @@ test.describe(
       {
         name: 'avalon vote dialog closed',
         game: 'avalon',
-        fixture: avalonVoteFixture,
+        fixture: () => roomReference('avalon', 'ref-vote'),
         dialogKey: TESTIDS.avalonVoteApprove,
         closeDialog: (page: Page) => page.getByTestId(TESTIDS.avalonVoteClose).click(),
         zoneKey: TESTIDS.avalonVoteOpen,
@@ -380,7 +369,7 @@ test.describe(
       {
         name: 'secrethitler vote dialog closed',
         game: 'secrethitler',
-        fixture: secrethitlerVotingFixture,
+        fixture: () => roomReference('secrethitler', 'ref-voting'),
         dialogKey: TESTIDS.secrethitlerVoteYes,
         closeDialog: (page: Page) => page.keyboard.press('Escape'),
         zoneKey: TESTIDS.secrethitlerGameAction,
@@ -414,7 +403,7 @@ test.describe(
       const { page } = app;
       // Measure whole units at rest, not during the zone's entrance translation.
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
+      await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-first'));
       const zone = new RoomPage(page).actionZone;
       await expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toBeVisible();
       await expectShortZone(zone, 'shadow-scroller');
@@ -448,7 +437,7 @@ test.describe('Visual — docked zone in portrait, WebKit iPhone', { tag: '@webk
 
   test('werewolf sheriff vote, host section past the zone', async ({ app }) => {
     const { page } = app;
-    await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+    await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-sheriff'));
     const zone = new RoomPage(page).actionZone;
     await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
     await page.evaluate(async () => {
@@ -502,6 +491,8 @@ async function expectReachableSeats(page: Page, seats: number): Promise<void> {
   ).toHaveCount(seats);
   const viewport = page.viewportSize();
   if (viewport === null) throw new Error('[FAIL-FAST] no viewport size');
+  // The zone enters with a vertical translation. Measure the same settled layout we capture.
+  await settleFiniteAnimations(page);
   const { header, zone } = await roomFrameBoxes(page);
   const boxes = await seatTileBoxes(page);
   for (const [index, box] of boxes.entries()) {
@@ -532,7 +523,7 @@ async function expectReachableSeats(page: Page, seats: number): Promise<void> {
 }
 
 const openWerewolfViewing12 = (page: Page) =>
-  enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
+  enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-first'));
 
 /** Landscape seats must remain reachable regardless of the chosen arrangement. */
 const SPLIT_SEATS_CASES: readonly {
@@ -561,7 +552,7 @@ const SPLIT_SEATS_CASES: readonly {
     viewport: { width: 806, height: 580 },
     seats: 5,
     open: async (page) => {
-      await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+      await enterFixtureRoom(page, 'avalon', roomReference('avalon', 'ref-nomination'));
     },
   },
 ];
@@ -609,7 +600,7 @@ test.describe('Layout — landscape canvas task, WebKit iPhone', { tag: '@webkit
 
   test('drawguess answering, canvas beside the side column', async ({ app }) => {
     const { page } = app;
-    await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
+    await enterFixtureRoom(page, 'drawguess', roomReference('drawguess', 'ref-drawing'));
     const [canvas, header, aside, footer] = await Promise.all([
       page.getByTestId(TESTIDS.roomTaskFrameBody).boundingBox(),
       page.getByTestId(TESTIDS.roomTaskFrameHeader).boundingBox(),
@@ -636,26 +627,10 @@ test.describe('Layout — landscape canvas task, WebKit iPhone', { tag: '@webkit
 test.describe('Visual — DrawGuess answering, portrait tablet', { tag: '@viewports' }, () => {
   const size = '768x1024';
   test.use({ viewport: { width: 768, height: 1024 } });
-  for (const [state, fixture] of [
-    ['empty', { numberOfPlayers: 10 }],
-    [
-      'eight-long-guesses',
-      { numberOfPlayers: 10, wrongGuesses: DRAWGUESS_EIGHT_LONG_WRONG_GUESSES },
-    ],
-    // The worst case under the canvas: the latest guess from a thirty-character nickname,
-    // itself a long guess.
-    [
-      'max-name-long-guess',
-      {
-        numberOfPlayers: 10,
-        thirdPlayerName: DRAWGUESS_MAX_NAME,
-        wrongGuesses: DRAWGUESS_EIGHT_LONG_WRONG_GUESSES.slice(0, 1),
-      },
-    ],
-  ] as const) {
+  for (const state of ['empty', 'eight-long-guesses', 'max-name-long-guess'] as const) {
     test(`drawguess answering, ${state}, ${size}`, async ({ app }) => {
       const { page } = app;
-      await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture(fixture));
+      await enterFixtureRoom(page, 'drawguess', roomReference('drawguess', `ref-${state}`));
       await expect(page.getByTestId(TESTIDS.drawGuessTaskFrame)).toHaveAttribute(
         'data-arrangement',
         'column',
@@ -805,13 +780,13 @@ test.describe(
   () => {
     test.use({ viewport: { width: 360, height: 800 } });
 
-    for (const [state, wrongGuesses] of [
-      ['empty', []],
-      ['long guesses', DRAWGUESS_LONG_WRONG_GUESSES],
+    for (const [state, recipe] of [
+      ['empty', 'ref-drawing'],
+      ['long guesses', 'ref-long'],
     ] as const) {
       test(`drawguess answering, ${state}`, async ({ app }) => {
         const { page } = app;
-        await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture({ wrongGuesses }));
+        await enterFixtureRoom(page, 'drawguess', roomReference('drawguess', recipe));
         await expectReactionChipsAboveGuessPeek(page);
         await expect(page.getByTestId(TESTIDS.drawingReactionChips)).toBeInViewport({ ratio: 1 });
         await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));

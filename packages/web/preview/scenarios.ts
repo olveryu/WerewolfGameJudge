@@ -1,4 +1,5 @@
 import {
+  STORY_RELAY_STATE_CODEC,
   storyRelayEngine,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
@@ -9,6 +10,7 @@ import {
   getWerewolfViewModel,
   NIGHT_STEP_ORDER,
   type RoleId,
+  WEREWOLF_STATE_CODEC,
   werewolfEngine,
 } from '@game-judge/game-engine/games/werewolf/public';
 
@@ -104,6 +106,7 @@ function wolfStatus(state: GameState) {
 }
 export const wolfPreview = enginePreview(
   werewolfEngine,
+  WEREWOLF_STATE_CODEC,
   [
     { id: 'witch', label: '首夜 · 女巫救药与毒药', build: () => night('witch') },
     {
@@ -204,6 +207,7 @@ function relayStatus(state: StoryRelayState) {
 }
 export const storyPreview = enginePreview(
   storyRelayEngine,
+  STORY_RELAY_STATE_CODEC,
   [
     {
       id: 'writing',

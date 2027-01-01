@@ -8,7 +8,7 @@ import {
 } from '@game-judge/game-engine/games/toolbox/public';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
 import { AppToaster } from '@/components/AppToaster';
@@ -16,6 +16,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { userProfileOptions } from '@/features/account/queries/accountQueryOptions';
+import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { ToolboxConfigScreen } from '@/games/toolbox/config/ToolboxConfigScreen';
 import type { ToolboxRoomSession } from '@/games/toolbox/model/ToolboxRoomSession';
 import { toolboxReview } from '@/games/toolbox/review/toolboxReview';
@@ -24,10 +25,13 @@ import { TOOLBOX_RULES } from '@/games/toolbox/rules';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
+import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { createPreviewRoomLink, createPreviewServices } from './offlineServices';
 import type { PreviewGame, PreviewPage, PreviewPopulation } from './previewGames';
+import { roomObservation } from './roomObservation';
+import { roomReference, roomReferences } from './roomReferences';
 
 export const toolboxPreviewRoom = {
   roomCode: '1234',
@@ -164,6 +168,8 @@ export function buildScenario(
 }
 
 function buildState(phase: string, population: PreviewPopulation) {
+  if (phase === 'ref-identity')
+    return TOOLBOX_STATE_CODEC.parse(roomReference('toolbox', phase).state);
   if (!isPhase(phase)) throw new Error(`Unknown toolbox preview phase: ${phase}`);
   const state = buildScenario(phase, 'host', population);
   return phase === 'revealed' ? revealOwnDice(state, 'u1') : state;
@@ -203,11 +209,33 @@ function ConfigRoute({ link }: { readonly link: ToolboxRoomSession }) {
   return <ToolboxConfigScreen session={link} />;
 }
 
-function AuthenticatedPreviewRoutes({ link }: { readonly link: ToolboxRoomSession }) {
+function AuthenticatedPreviewRoutes({
+  link,
+  recipe,
+}: {
+  readonly link: ToolboxRoomSession;
+  recipe: string;
+}) {
   const { loading, error, user } = useAuthContext();
+  const location = useLocation();
+  const snapshot = useRoomLinkSnapshot(link);
   if (loading) return <p>正在加载预览账号…</p>;
   if (error !== null || user === null) throw new Error(error ?? '预览账号未就绪');
-  return <PreviewRoutes link={link} />;
+  if (snapshot.phase !== 'ready') throw new Error('工具箱预览未就绪');
+  return (
+    <>
+      <output
+        hidden
+        data-testid={TESTIDS.playgroundProjection}
+        data-preview-projection={JSON.stringify({
+          ...roomObservation(snapshot.room.state, user.id),
+          recipe,
+          route: location.pathname,
+        })}
+      />
+      <PreviewRoutes link={link} />
+    </>
+  );
 }
 
 const pagePaths: Record<PreviewPage, string> = {
@@ -228,7 +256,8 @@ function ToolboxPreviewScreen({
   readonly page: PreviewPage;
   readonly population: PreviewPopulation;
 }) {
-  if (!isPhase(phase)) throw new Error(`Unknown toolbox preview phase: ${phase}`);
+  if (phase !== 'ref-identity' && !isPhase(phase))
+    throw new Error(`Unknown toolbox preview phase: ${phase}`);
   if (!isViewer(viewer)) throw new Error(`Unknown toolbox preview viewer: ${viewer}`);
   const services = useMemo(() => createPreviewServices(viewer), [viewer]);
   const queryClient = useMemo(() => {
@@ -281,7 +310,7 @@ function ToolboxPreviewScreen({
         <MemoryRouter initialEntries={[pagePaths[page]]}>
           <AuthProvider key={viewer}>
             <div className="preview-content">
-              <AuthenticatedPreviewRoutes link={link} />
+              <AuthenticatedPreviewRoutes link={link} recipe={phase} />
             </div>
             <AlertHostSlot />
             <AppToaster />
@@ -298,7 +327,9 @@ export const toolboxPreview: PreviewGame = {
   buildState,
   label: '聚会工具',
   phases: phaseOptions,
+  references: roomReferences('toolbox'),
   viewers: (phase) => {
+    if (phase === 'ref-identity') return [viewerOptions[0]];
     if (!isPhase(phase)) throw new Error(`Unknown toolbox preview phase: ${phase}`);
     return phase === 'preparing'
       ? viewerOptions.map((option) =>

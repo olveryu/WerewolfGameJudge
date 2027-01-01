@@ -1,5 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 
+import { werewolfTwelveSeatNightFixture } from '../../packages/web/preview/room-fixtures';
+import { roomReference } from '../../packages/web/preview/roomReferences';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { suppressVersionAnnouncement } from '../helpers/home';
@@ -12,31 +14,8 @@ import {
   expectWholeTermsUnbroken,
   parkPointer,
   pressKeysIn,
-  serveDrawings,
   test,
 } from './capture';
-import {
-  avalonAssassinFixture,
-  avalonEndedFixture,
-  avalonNominationFixture,
-  drawGuessAnsweringFixture,
-  drawGuessEndedFixture,
-  drawGuessRoundEndFixture,
-  secrethitlerExecutiveFixture,
-  secrethitlerLegislativeFixture,
-  secrethitlerPolicyPeekFixture,
-  secrethitlerVotingFixture,
-  spotmatchEndedFixture,
-  werewolfEndedFixture,
-  werewolfMaskedManEndedFixture,
-  werewolfMaskedManSheriffDayFixture,
-  werewolfSeerChoosingFixture,
-  werewolfSeerResultFixture,
-  werewolfSheriffEndedFixture,
-  werewolfSheriffVoteFixture,
-  werewolfTwelveSeatNightFixture,
-  werewolfWitchFixture,
-} from './room-fixtures';
 import { enterWerewolfFixtureRoom, enterWerewolfNightFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
 
@@ -122,6 +101,7 @@ async function drawnOnTopAtCentre(target: Locator): Promise<boolean> {
  * drawn on top (AppDialog.css), measured by paint order as well as by press, then shot as `shot`.
  */
 async function expectAskAiStacksOverIntro(page: Page, shot: string): Promise<void> {
+  // The assistant bubble is mounted by the production app shell outside the game.
   await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
   const bubble = page.getByTestId(TESTIDS.assistantBubble);
   await expect
@@ -180,24 +160,24 @@ test.describe('Visual — overlay stacking, WebKit iPhone', { tag: '@webkit-ipho
 
 test.describe('Visual — fixed-state rooms', () => {
   test('werewolf 12-seat night', async ({ app }) => {
-    await enterWerewolfNightFixtureRoom(app.page, werewolfTwelveSeatNightFixture());
+    await enterWerewolfNightFixtureRoom(app.page, roomReference('werewolf', 'ref-night'));
     await expectPage(app.page, 'werewolf-night-12', { avatars: true });
   });
 
   test('werewolf seer choosing', async ({ app }) => {
-    await enterWerewolfNightFixtureRoom(app.page, werewolfSeerChoosingFixture());
+    await enterWerewolfNightFixtureRoom(app.page, roomReference('werewolf', 'ref-seer'));
     await expect(app.page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
     await expectPage(app.page, 'werewolf-night-seer-choosing', { avatars: true });
   });
 
   test('werewolf seer result', async ({ app }) => {
-    await enterWerewolfNightFixtureRoom(app.page, werewolfSeerResultFixture());
+    await enterWerewolfNightFixtureRoom(app.page, roomReference('werewolf', 'ref-result'));
     await expect(app.page.getByTestId(TESTIDS.roomActionZoneAcknowledge)).toBeVisible();
     await expectPage(app.page, 'werewolf-night-seer-result', { avatars: true });
   });
 
   test('werewolf witch', async ({ app }) => {
-    await enterWerewolfNightFixtureRoom(app.page, werewolfWitchFixture());
+    await enterWerewolfNightFixtureRoom(app.page, roomReference('werewolf', 'ref-witch'));
     await expect(app.page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
     await expectPage(app.page, 'werewolf-night-witch', { avatars: true });
   });
@@ -205,7 +185,7 @@ test.describe('Visual — fixed-state rooms', () => {
   // The witch's second state: a seat tapped, its confirmation asked in place of the potion keys.
   test('werewolf witch, seat picked', async ({ app }) => {
     const { page } = app;
-    await enterWerewolfNightFixtureRoom(page, werewolfWitchFixture());
+    await enterWerewolfNightFixtureRoom(page, roomReference('werewolf', 'ref-witch'));
     // Poison is the step's only seat action, so it is live on the seats (night-driver.ts).
     const tile = new RoomPage(page).getSeatTile(3);
     await expect(tile).toHaveAttribute('data-inert', 'false');
@@ -218,7 +198,7 @@ test.describe('Visual — fixed-state rooms', () => {
   // The host's closing flow, steps 1 (昨夜信息) and 2 (授权查看复盘, the review still locked).
   for (const step of [1, 2] as const) {
     test(`werewolf ended, closing step ${step}`, async ({ app }) => {
-      await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture(step));
+      await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', `ref-closing${step}`));
       await expect(app.page.getByTestId(TESTIDS.roomActionZoneLookups)).toBeVisible();
       await expectPage(app.page, `werewolf-ended-step-${step}`, { avatars: true });
     });
@@ -230,7 +210,7 @@ test.describe('Visual — fixed-state rooms', () => {
   test('werewolf ended, review access dialog scrolled to its end', async ({ app }) => {
     const { page } = app;
     await page.setViewportSize({ width: 390, height: 664 });
-    await enterWerewolfFixtureRoom(page, werewolfEndedFixture(2));
+    await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-closing2'));
     await new RoomPage(page).actionZone.getByTestId(TESTIDS.shareReviewButton).click();
     const card = page.getByTestId(TESTIDS.shareReviewModal);
     await expect(card).toBeVisible();
@@ -257,7 +237,7 @@ test.describe('Visual — fixed-state rooms', () => {
   for (const width of [390, 360, 720] as const) {
     test(`werewolf ended with a sheriff at ${width}px`, async ({ app }) => {
       if (width !== 390) await app.page.setViewportSize({ width, height: 780 });
-      await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
+      await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-sheriffEnded'));
       const lookups = app.page.getByTestId(TESTIDS.roomActionZoneLookups);
       for (const cell of [
         TESTIDS.roomViewIdentityButton,
@@ -283,7 +263,7 @@ test.describe('Visual — fixed-state rooms', () => {
   // host task's move), never a menu row; this is where the host meets it.
   test('werewolf sheriff first vote, the host moves', async ({ app }) => {
     const { page } = app;
-    await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+    await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-sheriff'));
     await expect(
       new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffSelfDestructButton),
     ).toBeVisible();
@@ -302,7 +282,7 @@ test.describe('Visual — fixed-state rooms', () => {
 
   test('werewolf sheriff vote dialog', async ({ app }) => {
     const { page } = app;
-    await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+    await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-sheriff'));
     await new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton).click();
     await expect(page.getByTestId(TESTIDS.sheriffVoteDialog)).toBeVisible();
     await page.mouse.move(0, 0);
@@ -312,7 +292,7 @@ test.describe('Visual — fixed-state rooms', () => {
   // The notepad dialog: its AI analysis and clear keys share one footer row of equal-width md keys.
   test('werewolf notepad dialog', async ({ app }) => {
     const { page } = app;
-    await enterWerewolfFixtureRoom(page, werewolfMaskedManSheriffDayFixture());
+    await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-maskedDay'));
     await new RoomPage(page).clickRoomAction(TESTIDS.werewolfNotepadButton);
     await expect(page.getByTestId(TESTIDS.werewolfNotepadVoteNotes)).toBeVisible();
     await page.mouse.move(0, 0);
@@ -322,7 +302,7 @@ test.describe('Visual — fixed-state rooms', () => {
   // The masked man's 查看负伤状态 through the day: tonal in the upper tier beside the election's
   // 报名上警 (用户 2026-12-05 19:46/20:00).
   test('werewolf day, personal view during the sheriff election', async ({ app }) => {
-    await enterWerewolfFixtureRoom(app.page, werewolfMaskedManSheriffDayFixture());
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-maskedDay'));
     const zone = new RoomPage(app.page).actionZone;
     await expect(zone.getByTestId(TESTIDS.personalDaytimeViewButton('maskedMan'))).toBeVisible();
     await expect(zone.getByTestId(TESTIDS.sheriffRegisterButton)).toBeVisible();
@@ -331,7 +311,7 @@ test.describe('Visual — fixed-state rooms', () => {
 
   // The masked man's 查看负伤状态 once ended: a secondary key of the upper tier (用户 2026-12-05).
   test('werewolf ended, personal view', async ({ app }) => {
-    await enterWerewolfFixtureRoom(app.page, werewolfMaskedManEndedFixture());
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-masked'));
     await expect(
       new RoomPage(app.page).actionZone.getByTestId(TESTIDS.personalDaytimeViewButton('maskedMan')),
     ).toBeVisible();
@@ -346,7 +326,7 @@ test.describe('Visual — fixed-state rooms', () => {
   });
 
   test('werewolf ended', async ({ app }) => {
-    await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture());
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-ended'));
     await expect(app.page.getByTestId(TESTIDS.roomReviewOpenButton)).toBeVisible();
     await expectPage(app.page, 'werewolf-ended', { avatars: true });
   });
@@ -354,18 +334,18 @@ test.describe('Visual — fixed-state rooms', () => {
   // Two secondary keys share a 360px row at equal widths, each label on one line.
   test('werewolf ended at 360px', async ({ app }) => {
     await app.page.setViewportSize({ width: 360, height: 780 });
-    await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture());
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-ended'));
     await expect(app.page.getByTestId(TESTIDS.roomReviewOpenButton)).toBeVisible();
     await expectPage(app.page, 'werewolf-ended-360', { avatars: true });
   });
 
   test('avalon room', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'avalon', avalonNominationFixture());
+    await enterFixtureRoom(app.page, 'avalon', roomReference('avalon', 'ref-nomination'));
     await expectPage(app.page, 'avalon-room', { avatars: true });
   });
 
   test('avalon review', async ({ app }) => {
-    const room = await enterFixtureRoom(app.page, 'avalon', avalonEndedFixture());
+    const room = await enterFixtureRoom(app.page, 'avalon', roomReference('avalon', 'ref-ended'));
     await expectPage(app.page, 'avalon-ended', { avatars: true });
     await room.clickRoomAction(TESTIDS.roomReviewOpenButton);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
@@ -373,7 +353,11 @@ test.describe('Visual — fixed-state rooms', () => {
   });
 
   test('avalon early strike, picking', async ({ app }) => {
-    const room = await enterFixtureRoom(app.page, 'avalon', avalonAssassinFixture());
+    const room = await enterFixtureRoom(
+      app.page,
+      'avalon',
+      roomReference('avalon', 'ref-assassin'),
+    );
     await room.clickRoomAction(TESTIDS.avalonEarlyStrike);
     await expect(app.page.getByTestId(TESTIDS.roomActionZoneCancel)).toBeVisible();
     await app.page.mouse.move(0, 0);
@@ -382,26 +366,34 @@ test.describe('Visual — fixed-state rooms', () => {
 
   // The president's directed power picks its target straight on the seats (no key opens it).
   test('secrethitler president picks a target', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerExecutiveFixture());
+    await enterFixtureRoom(
+      app.page,
+      'secrethitler',
+      roomReference('secrethitler', 'ref-executive'),
+    );
     await expect(app.page.getByTestId(TESTIDS.roomActionZone)).toBeVisible();
     await expectPage(app.page, 'secrethitler-executive', { avatars: true });
   });
 
   test('secrethitler vote dialog', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerVotingFixture());
+    await enterFixtureRoom(app.page, 'secrethitler', roomReference('secrethitler', 'ref-voting'));
     await expect(app.page.getByTestId(TESTIDS.secrethitlerVoteYes)).toBeVisible();
     await expectPage(app.page, 'secrethitler-vote-dialog', { avatars: true });
   });
 
   test('secrethitler legislative dialog', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerLegislativeFixture());
+    await enterFixtureRoom(
+      app.page,
+      'secrethitler',
+      roomReference('secrethitler', 'ref-legislative'),
+    );
     await expect(app.page.getByTestId(TESTIDS.secrethitlerActionModal)).toBeVisible();
     await expectPage(app.page, 'secrethitler-legislative-dialog', { avatars: true });
   });
 
   test('secrethitler policy peek dialog', async ({ app }) => {
     const { page } = app;
-    await enterFixtureRoom(page, 'secrethitler', secrethitlerPolicyPeekFixture());
+    await enterFixtureRoom(page, 'secrethitler', roomReference('secrethitler', 'ref-peek'));
     await page.getByTestId(TESTIDS.secrethitlerGameAction).click();
     const view = page.getByTestId(TESTIDS.roomActionZoneConfirm);
     await expect(view).toHaveText('查看');
@@ -413,24 +405,19 @@ test.describe('Visual — fixed-state rooms', () => {
   });
 
   test('drawguess answering', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
+    await enterFixtureRoom(app.page, 'drawguess', roomReference('drawguess', 'ref-drawing'));
     await expectPage(app.page, 'drawguess-answering', { avatars: true });
   });
 
   // The host has sent the drawer a flower: the small sent key keeps its colour, the others lie flat.
   test('drawguess answering, reacted', async ({ app }) => {
-    await enterFixtureRoom(
-      app.page,
-      'drawguess',
-      drawGuessAnsweringFixture({ hostReaction: 'flower' }),
-    );
+    await enterFixtureRoom(app.page, 'drawguess', roomReference('drawguess', 'ref-reacted'));
     await expectPage(app.page, 'drawguess-answering-reacted', { avatars: true });
   });
 
   // The shared ranking in its rooms: this round's board, the final rankings.
   test('drawguess round end', async ({ app }) => {
-    await serveDrawings(app.page, 'drawguess');
-    await enterFixtureRoom(app.page, 'drawguess', drawGuessRoundEndFixture());
+    await enterFixtureRoom(app.page, 'drawguess', roomReference('drawguess', 'ref-round'));
     // The thumbnail turns into the stored drawing (and gains its fullscreen key) once it loads.
     const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
     await expect
@@ -445,12 +432,7 @@ test.describe('Visual — fixed-state rooms', () => {
 
   // The host has sent the drawer a flower: the sent key keeps its colour, the other two lie flat.
   test('drawguess round end, reacted', async ({ app }) => {
-    await serveDrawings(app.page, 'drawguess');
-    await enterFixtureRoom(
-      app.page,
-      'drawguess',
-      drawGuessRoundEndFixture({ hostReaction: 'flower' }),
-    );
+    await enterFixtureRoom(app.page, 'drawguess', roomReference('drawguess', 'ref-flower'));
     const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
     await expect
       .poll(() =>
@@ -464,8 +446,7 @@ test.describe('Visual — fixed-state rooms', () => {
 
   // The drawer, who cannot react to their own drawing: all three keys lie flat.
   test('drawguess round end, drawer', async ({ app }) => {
-    await serveDrawings(app.page, 'drawguess');
-    await enterFixtureRoom(app.page, 'drawguess', drawGuessRoundEndFixture({ viewer: 'drawer' }));
+    await enterFixtureRoom(app.page, 'drawguess', roomReference('drawguess', 'ref-drawer'));
     const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
     await expect
       .poll(() =>
@@ -478,12 +459,12 @@ test.describe('Visual — fixed-state rooms', () => {
   });
 
   test('drawguess ended', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'drawguess', drawGuessEndedFixture());
+    await enterFixtureRoom(app.page, 'drawguess', roomReference('drawguess', 'ref-ended'));
     await expectPage(app.page, 'drawguess-ended', { avatars: true });
   });
 
   test('spotmatch ended', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'spotmatch', spotmatchEndedFixture());
+    await enterFixtureRoom(app.page, 'spotmatch', roomReference('spotmatch', 'ref-ended'));
     await expectPage(app.page, 'spotmatch-ended', { avatars: true });
   });
 });

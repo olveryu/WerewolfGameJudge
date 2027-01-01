@@ -1,7 +1,8 @@
 import { type Page } from '@playwright/test';
 
 import { TemplateCategory } from '../../packages/game-engine/src/games/werewolf/public';
-import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
+import { UNDERCOVER_LONG_WORD_PAIRS } from '../../packages/web/preview/room-fixtures';
+import { roomReference } from '../../packages/web/preview/roomReferences';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { expect } from '../fixtures/app.fixture';
@@ -14,17 +15,6 @@ import { FibRoomPage } from '../pages/FibRoomPage';
 import { RoomPage } from '../pages/RoomPage';
 import { expectPage, expectPagePressed, openEveryFold, parkPointer, test } from './capture';
 import { expectSelectFitsEveryOption } from './pageFlows';
-import {
-  avalonNominationFixture,
-  avalonViewingFixture,
-  fibkingEndedFixture,
-  fibkingSpectatorEndedFixture,
-  fibkingViewingFixture,
-  secrethitlerViewingFixture,
-  undercoverViewingFixture,
-  werewolfAvengerViewingFixture,
-  werewolfTwelveSeatNightFixture,
-} from './room-fixtures';
 import {
   enterWerewolfFixtureRoom,
   enterWerewolfNightFixtureRoom,
@@ -52,7 +42,7 @@ test.describe('Visual — rules, foldable width', () => {
 });
 
 async function openAvalonRoomRules(page: Page): Promise<void> {
-  const room = await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+  const room = await enterFixtureRoom(page, 'avalon', roomReference('avalon', 'ref-nomination'));
   await room.clickRoomAction(TESTIDS.roomGuideButton('avalon'));
   await expect(page.getByTestId(TESTIDS.gameRulesTab('room'))).toHaveAttribute(
     'aria-selected',
@@ -71,7 +61,7 @@ async function selectAvalonQuickstart(page: Page): Promise<void> {
 
 /** The twelve-seat werewolf room's rules sheet, open on its own tab (本局). */
 async function openWerewolfRoomRules(page: Page): Promise<void> {
-  await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
+  await enterWerewolfNightFixtureRoom(page, roomReference('werewolf', 'ref-night'));
   await new RoomPage(page).clickRoomAction(TESTIDS.roomEncyclopediaButton);
   await expect(page.getByTestId(TESTIDS.gameRulesTab('room'))).toHaveAttribute(
     'aria-selected',
@@ -264,7 +254,7 @@ test.describe('Visual — role introductions', () => {
 
   test('fibking public dictionary for a seated player', async ({ app }) => {
     const { page } = app;
-    await enterFixtureRoom(page, 'fibking', fibkingEndedFixture());
+    await enterFixtureRoom(page, 'fibking', roomReference('fibking', 'ref-ended'));
     await new FibRoomPage(page).viewResult();
     await parkPointer(page);
     await expectPage(page, 'intro-fibking-public-result', { scrollDriven: true });
@@ -272,7 +262,7 @@ test.describe('Visual — role introductions', () => {
 
   test('fibking public dictionary for a spectator', async ({ app }) => {
     const { page } = app;
-    await enterFixtureRoom(page, 'fibking', fibkingSpectatorEndedFixture());
+    await enterFixtureRoom(page, 'fibking', roomReference('fibking', 'ref-observer'));
     await new FibRoomPage(page).viewResult();
     await parkPointer(page);
     await expectPage(page, 'intro-fibking-spectator-result', { scrollDriven: true });
@@ -280,30 +270,10 @@ test.describe('Visual — role introductions', () => {
 });
 
 /** Undercover pairs from 4 to 16 characters (the word editor's limit), shot from the civilian's side. */
-const UNDERCOVER_LONG_WORD_PAIRS = [
-  [4, { id: 'pair-4', wordA: '冰糖葫芦', wordB: '拔丝地瓜' }],
-  [7, { id: 'pair-7', wordA: '西红柿鸡蛋盖饭', wordB: '青椒土豆丝盖饭' }],
-  [
-    10,
-    {
-      id: 'pair-10',
-      wordA: '老北京炸酱面配黄瓜丝',
-      wordB: '上海葱油拌面加荷包蛋',
-    },
-  ],
-  [
-    16,
-    {
-      id: 'pair-16',
-      wordA: '超大号珍珠奶茶加椰果去冰少糖套餐',
-      wordB: '超大号芋泥奶茶加布丁去冰半糖套餐',
-    },
-  ],
-] as const;
 
 test.describe('Visual — identity reveal dwell frames', () => {
   test('werewolf avenger, first view', async ({ app }) => {
-    await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-first'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
     await expectPage(app.page, 'reveal-werewolf-avenger-first', { scrollDriven: true });
   });
@@ -312,7 +282,7 @@ test.describe('Visual — identity reveal dwell frames', () => {
   // rest.
   test('werewolf avenger, first view at full motion', async ({ app }) => {
     await app.page.emulateMedia({ reducedMotion: 'no-preference' });
-    await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-first'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal, {
       unlockTimeout: FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS,
     });
@@ -320,48 +290,44 @@ test.describe('Visual — identity reveal dwell frames', () => {
   });
 
   test('werewolf avenger, review', async ({ app }) => {
-    await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('review'));
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-review'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
     await expectPage(app.page, 'reveal-werewolf-avenger-review', { scrollDriven: true });
   });
 
   test('avalon, first view', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'avalon', avalonViewingFixture());
+    await enterFixtureRoom(app.page, 'avalon', roomReference('avalon', 'ref-viewing'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
     await expectPage(app.page, 'reveal-avalon-first', { scrollDriven: true });
   });
 
   test('secret hitler, first view', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerViewingFixture());
+    await enterFixtureRoom(app.page, 'secrethitler', roomReference('secrethitler', 'ref-viewing'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
     await expectPage(app.page, 'reveal-secrethitler-first', { scrollDriven: true });
   });
 
   test('fibking, first view', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'fibking', fibkingViewingFixture());
+    await enterFixtureRoom(app.page, 'fibking', roomReference('fibking', 'ref-viewing'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.fibIdentityModal);
     await expectPage(app.page, 'reveal-fibking-first', { scrollDriven: true });
   });
 
   for (const role of ['civilian', 'undercover', 'blank'] as const) {
     test(`undercover ${role}, first view`, async ({ app }) => {
-      await enterFixtureRoom(
-        app.page,
-        'undercover',
-        undercoverViewingFixture(role, UNDERCOVER_TEST_WORD_PAIR),
-      );
+      await enterFixtureRoom(app.page, 'undercover', roomReference('undercover', `ref-${role}`));
       await openIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
       await expectPage(app.page, `reveal-undercover-${role}-first`, { scrollDriven: true });
     });
   }
 
   // The plate only says 「你的词」; the word wraps in the left column at any length.
-  for (const [length, wordPair] of UNDERCOVER_LONG_WORD_PAIRS) {
+  for (const [length] of UNDERCOVER_LONG_WORD_PAIRS) {
     test(`undercover civilian, ${length}-character word`, async ({ app }) => {
       await enterFixtureRoom(
         app.page,
         'undercover',
-        undercoverViewingFixture('civilian', wordPair),
+        roomReference('undercover', `ref-word-${length}`),
       );
       await openIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
       await expectPage(app.page, `reveal-undercover-word-${length}`, { scrollDriven: true });
@@ -443,7 +409,7 @@ test.describe('Visual — fitted drop-downs, WebKit iPhone', { tag: '@webkit-iph
 test.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   for (const [moment, ms] of REVEAL_INK_MOMENTS) {
     test(`werewolf avenger, ink ${moment}`, async ({ app }) => {
-      await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
+      await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-first'));
       await startIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
       await freezeRevealEntrance(app.page, TESTIDS.roleCardModal, ms);
       await app.page.mouse.move(0, 0);
@@ -452,11 +418,7 @@ test.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webkit-i
 
     // Every undercover face draws the same mystery figure under 「？？？」 (the blank's too).
     test(`undercover civilian, ink ${moment}`, async ({ app }) => {
-      await enterFixtureRoom(
-        app.page,
-        'undercover',
-        undercoverViewingFixture('civilian', UNDERCOVER_TEST_WORD_PAIR),
-      );
+      await enterFixtureRoom(app.page, 'undercover', roomReference('undercover', 'ref-civilian'));
       await startIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
       await freezeRevealEntrance(app.page, TESTIDS.undercoverWordModal, ms);
       await app.page.mouse.move(0, 0);

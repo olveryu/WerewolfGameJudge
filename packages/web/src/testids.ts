@@ -15,6 +15,7 @@ export const TESTIDS = {
   playgroundCatalogue: 'playground-catalogue',
   playgroundFrame: 'playground-frame',
   playgroundViewer: 'playground-viewer',
+  playgroundProjection: 'playground-projection',
   playgroundSettings: 'playground-settings',
   playgroundTile: (group: string, scene: string) => `playground-tile-${group}-${scene}`,
   playgroundDebug: 'playground-debug',

@@ -35,6 +35,7 @@ import {
   previewGames,
   roomScenes,
 } from '../../preview/previewGames';
+import { roomReference } from '../../preview/roomReferences';
 import { uiScenes } from '../../preview/uiScenes';
 
 const codecs = {
@@ -126,9 +127,38 @@ const coverage: Coverage = {
     ended: ['ended'],
   },
   drawbluff: {
-    lobby: ['lobby'],
-    playing: ['playing', 'wordSelect', 'drawing', 'writing', 'voting', 'reveal'],
-    ended: ['ended'],
+    lobby: ['lobby', 'ref-lobby'],
+    playing: [
+      'playing',
+      'wordSelect',
+      'drawing',
+      'writing',
+      'voting',
+      'reveal',
+      'ref-dealing',
+      'ref-deal-failed',
+      'ref-word-select',
+      'ref-word-select-spectator',
+      'ref-word-chosen',
+      'ref-drawing',
+      'ref-drawn',
+      'ref-answer',
+      'ref-answer-duplicate',
+      'ref-answer-drawing-failed',
+      'ref-answer-submitted',
+      'ref-answer-artist',
+      'ref-answer-spectator',
+      'ref-vote',
+      'ref-vote-long',
+      'ref-vote-15',
+      'ref-vote-artist',
+      'ref-vote-spectator',
+      'ref-reveal-host',
+      'ref-reveal-player',
+      'ref-reveal-15',
+      'ref-reveal-long',
+    ],
+    ended: ['ended', 'ref-ended'],
   },
   decrypto: {
     lobby: ['lobby'],
@@ -263,6 +293,16 @@ describe('Game Playground coverage', () => {
   it.each(GAME_TYPES)('%s: decodes every scene and checks its actual engine phase', (gameType) => {
     const game = getPreviewGame(gameType);
     if (!game.buildState) throw new Error(`${gameType}: missing engine preview`);
+    for (const { id } of game.references ?? []) {
+      const { state, identity } = roomReference(gameType, id);
+      const raw = game.buildState(id, defaultPreviewPopulation);
+      expect(codecs[gameType].parse(raw), `${gameType}/${id}`).toEqual(
+        codecs[gameType].parse({ ...state, roomCode: raw.roomCode }),
+      );
+      expect(game.viewers(id)[0]?.id, `${gameType}/${id}`).toBe(
+        identity.viewerUserId ?? identity.hostUserId,
+      );
+    }
     const phases: Record<string, readonly string[] | null> = coverage[gameType];
     const expected = Object.entries(phases).flatMap(([phase, scenes]) => {
       if (scenes === null) return [];

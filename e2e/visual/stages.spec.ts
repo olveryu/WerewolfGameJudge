@@ -1,33 +1,19 @@
 import { type Page } from '@playwright/test';
 
+import type { DrawbluffScreen } from '../../packages/web/preview/drawbluffScenes';
+import { roomReference } from '../../packages/web/preview/roomReferences';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { startRoomCreation } from '../helpers/home';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
-import {
-  expectDrawingsDecoded,
-  expectPage,
-  expectPagePressed,
-  isFoldOpen,
-  serveDrawings,
-  test,
-} from './capture';
-import {
-  avalonRejectedProposalFixture,
-  decryptoRoundResultFixture,
-  type DrawbluffScreen,
-  drawbluffScreenFixture,
-  pictionaryScreenFixture,
-  storyRelayScreenFixture,
-  storyRelaySecondStepFixture,
-  werewolfNominationFixture,
-} from './room-fixtures';
+import { expectDrawingsDecoded, expectPage, expectPagePressed, isFoldOpen, test } from './capture';
+import { drawbluffPlan, enterDrawbluffScene } from './previewProjection';
 import { enterWerewolfFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
 
-/** 画里有话's stage screens at 390px, from engine-played fixtures (see `drawbluffScreenFixture`). */
+/** 画里有话's stage screens at 390px from the Playground catalogue. */
 test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => {
   const screens: readonly {
     readonly screen: DrawbluffScreen;
@@ -60,13 +46,12 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
   /** Enter the scene with the drawing served and decoded. */
   async function enterDrawbluffScreen(
     page: Page,
+    playground: string,
     screen: DrawbluffScreen,
     ready: string,
     drawings: number,
   ): Promise<void> {
-    const fixture = drawbluffScreenFixture(screen);
-    await serveDrawings(page, 'drawbluff');
-    await enterFixtureRoom(page, 'drawbluff', fixture);
+    await enterDrawbluffScene(page, playground, screen);
     await expect(page.getByTestId(ready)).toBeVisible();
     await expect(page.getByTestId(TESTIDS.drawbluffPictureImage)).toHaveCount(drawings);
     for (const image of await page.getByTestId(TESTIDS.drawbluffPictureImage).all()) {
@@ -81,14 +66,14 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
   }
 
   for (const { screen, ready, drawings } of screens) {
-    test(`drawbluff ${screen}`, async ({ app }) => {
-      await enterDrawbluffScreen(app.page, screen, ready, drawings);
-      await expectPage(app.page, `drawbluff-${screen}`, { avatars: true });
+    test(`drawbluff ${screen}`, drawbluffPlan(screen), async ({ page, playground }) => {
+      await enterDrawbluffScreen(page, playground, screen, ready, drawings);
+      await expectPage(page, `drawbluff-${screen}`, { avatars: true });
       if (screen === 'lobby') {
         // One long label must move both values below their labels, then release both on resize.
-        const summary = app.page.getByTestId(TESTIDS.roomGameSummary);
+        const summary = page.getByTestId(TESTIDS.roomGameSummary);
         for (const width of [520, 360, 520]) {
-          await app.page.setViewportSize({ width, height: 844 });
+          await page.setViewportSize({ width, height: 844 });
           await expect
             .poll(() =>
               summary.evaluate((root) =>
@@ -108,19 +93,16 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
         }
       }
       if (screen === 'answer-submitted') {
-        await app.page.getByTestId(TESTIDS.drawbluffAnswerEdit).click();
-        await expect(app.page.getByTestId(TESTIDS.drawbluffAnswerInput)).toHaveValue(
-          '一只在跳绳的猫',
-        );
-        await expect(app.page.getByTestId(TESTIDS.drawbluffAnswerSubmit)).toHaveText('完成编辑');
+        await page.getByTestId(TESTIDS.drawbluffAnswerEdit).click();
+        await expect(page.getByTestId(TESTIDS.drawbluffAnswerInput)).toHaveValue('一只在跳绳的猫');
+        await expect(page.getByTestId(TESTIDS.drawbluffAnswerSubmit)).toHaveText('完成编辑');
       }
     });
   }
 
   // Six players, a choice picked and not yet confirmed.
-  test('drawbluff vote, picked', async ({ app }) => {
-    const { page } = app;
-    await enterDrawbluffScreen(page, 'vote', TESTIDS.drawbluffVoteTask, 1);
+  test('drawbluff vote, picked', drawbluffPlan('vote'), async ({ page, playground }) => {
+    await enterDrawbluffScreen(page, playground, 'vote', TESTIDS.drawbluffVoteTask, 1);
     const choice = page.getByTestId(TESTIDS.drawbluffVoteChoice).filter({ hasText: /^假答案3$/ });
     await choice.click();
     await expect(choice).toHaveAttribute('aria-pressed', 'true');
@@ -129,33 +111,47 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
   });
 
   // The room refuses the answer as a duplicate: the error stands above the field.
-  test('drawbluff answer, duplicate', async ({ app }) => {
-    const { page } = app;
-    await enterDrawbluffScreen(page, 'answer-duplicate', TESTIDS.drawbluffAnswerTask, 1);
-    await page.getByTestId(TESTIDS.drawbluffAnswerInput).fill('一只在跳绳的猫');
-    await page.getByTestId(TESTIDS.drawbluffAnswerSubmit).click();
-    await expect(page.getByTestId(TESTIDS.drawbluffAnswerError)).toHaveText('答案重复，请换一个');
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'drawbluff-answer-duplicate', { avatars: true });
-  });
+  test(
+    'drawbluff answer, duplicate',
+    drawbluffPlan('answer-duplicate'),
+    async ({ page, playground }) => {
+      await enterDrawbluffScreen(
+        page,
+        playground,
+        'answer-duplicate',
+        TESTIDS.drawbluffAnswerTask,
+        1,
+      );
+      await page.getByTestId(TESTIDS.drawbluffAnswerInput).fill('一只在跳绳的猫');
+      await page.getByTestId(TESTIDS.drawbluffAnswerSubmit).click();
+      await expect(page.getByTestId(TESTIDS.drawbluffAnswerError)).toHaveText('答案重复，请换一个');
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'drawbluff-answer-duplicate', { avatars: true });
+    },
+  );
 
   // The drawing fails to load: the frame holds the failure and its retry key.
-  test('drawbluff answer, drawing failed', async ({ app }) => {
-    const { page } = app;
-    await serveDrawings(page, 'drawbluff', { failed: true });
-    await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture('answer'));
-    await expect(page.getByTestId(TESTIDS.drawbluffPictureRetry)).toHaveText('重试');
-    await expectPage(page, 'drawbluff-answer-drawing-failed', { avatars: true });
-  });
+  test(
+    'drawbluff answer, drawing failed',
+    drawbluffPlan('answer-drawing-failed'),
+    async ({ page, playground }) => {
+      await enterDrawbluffScene(page, playground, 'answer-drawing-failed');
+      await expect(page.getByTestId(TESTIDS.drawbluffPictureRetry)).toHaveText('重试');
+      await expectPage(page, 'drawbluff-answer-drawing-failed', { avatars: true });
+    },
+  );
 
   // The roster sheet while answers are written: grouped, the artist without a status word.
-  test('drawbluff roster sheet', async ({ app }) => {
-    const { page } = app;
-    await enterDrawbluffScreen(page, 'answer', TESTIDS.drawbluffAnswerTask, 1);
-    await page.getByTestId(TESTIDS.roomStageRosterChip).click();
-    await expect(page.getByTestId(TESTIDS.roomStageRosterSheet)).toBeVisible();
-    await expectPage(page, 'drawbluff-roster-sheet', { avatars: true });
-  });
+  test(
+    'drawbluff roster sheet',
+    drawbluffPlan('answer', 'roster-sheet'),
+    async ({ page, playground }) => {
+      await enterDrawbluffScreen(page, playground, 'answer', TESTIDS.drawbluffAnswerTask, 1);
+      await page.getByTestId(TESTIDS.roomStageRosterChip).click();
+      await expect(page.getByTestId(TESTIDS.roomStageRosterSheet)).toBeVisible();
+      await expectPage(page, 'drawbluff-roster-sheet', { avatars: true });
+    },
+  );
 });
 
 /** The relay games' stage screens at 390px, the host's view, from engine-played fixtures. */
@@ -179,8 +175,7 @@ test.describe('Visual — relay stages', () => {
   for (const { screen, ready, drawings, randomInput } of pictionaryScreens) {
     test(`pictionary ${screen}`, { tag: '@owner:pictionary' }, async ({ app }) => {
       const { page } = app;
-      await serveDrawings(page, 'pictionary');
-      await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture(screen));
+      await enterFixtureRoom(page, 'pictionary', roomReference('pictionary', `ref-${screen}`));
       await expect(page.getByTestId(ready)).toBeVisible();
       await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toHaveCount(drawings);
       await expectDrawingsDecoded(page);
@@ -205,7 +200,7 @@ test.describe('Visual — relay stages', () => {
   for (const { screen, ready } of storyRelayScreens) {
     test(`storyrelay ${screen}`, { tag: '@owner:storyrelay' }, async ({ app }) => {
       const { page } = app;
-      await enterFixtureRoom(page, 'storyrelay', storyRelayScreenFixture(screen));
+      await enterFixtureRoom(page, 'storyrelay', roomReference('storyrelay', `ref-${screen}`));
       await expect(page.getByTestId(ready)).toBeVisible();
       await expectPage(page, `storyrelay-${screen}`, { avatars: true });
     });
@@ -222,7 +217,7 @@ test.describe('Visual — folds at their call sites', () => {
     { tag: '@owner:decrypto' },
     async ({ app }) => {
       const { page } = app;
-      await enterFixtureRoom(page, 'decrypto', decryptoRoundResultFixture());
+      await enterFixtureRoom(page, 'decrypto', roomReference('decrypto', 'ref-result'));
       const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
       await expect(summary).toContainText('看每条线索对错');
       await expectPage(page, 'decrypto-clue-check-folded', { avatars: true });
@@ -241,7 +236,7 @@ test.describe('Visual — folds at their call sites', () => {
     { tag: '@owner:storyrelay' },
     async ({ app }) => {
       const { page } = app;
-      await enterFixtureRoom(page, 'storyrelay', storyRelaySecondStepFixture());
+      await enterFixtureRoom(page, 'storyrelay', roomReference('storyrelay', 'ref-second'));
       const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
       await expect(summary).toContainText('上一段');
       await expect.poll(() => isFoldOpen(summary)).toBe(true);
@@ -305,7 +300,7 @@ test.describe('Visual — folds at their call sites', () => {
     { tag: '@owner:avalon' },
     async ({ app }) => {
       const { page } = app;
-      const room = await enterFixtureRoom(page, 'avalon', avalonRejectedProposalFixture());
+      const room = await enterFixtureRoom(page, 'avalon', roomReference('avalon', 'ref-rejected'));
       await room.clickRoomAction(TESTIDS.avalonHistoryButton);
       await expect(page.getByTestId(TESTIDS.avalonHistoryOverlay)).toBeVisible();
       const head = page.getByTestId(TESTIDS.avalonHistoryProposalToggle(2, 1));
@@ -375,7 +370,7 @@ test.describe('Visual — folds at their call sites', () => {
     { tag: '@owner:werewolf' },
     async ({ app }) => {
       const { page } = app;
-      await enterWerewolfFixtureRoom(page, werewolfNominationFixture());
+      await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-nomination'));
       await new RoomPage(page).clickRoomAction(TESTIDS.boardNominationListButton);
       const first = page.getByTestId(TESTIDS.boardNominationCardHeader('u1'));
       const second = page.getByTestId(TESTIDS.boardNominationCardHeader('u2'));

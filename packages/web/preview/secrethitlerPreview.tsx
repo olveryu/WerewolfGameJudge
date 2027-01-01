@@ -205,16 +205,25 @@ function SecrethitlerPreviewScreen({
   );
 }
 
+import { enginePreview } from './enginePreview';
+
+const references = enginePreview(secrethitlerEngine, SECRETHITLER_STATE_CODEC, [], (state) => ({
+  stage: state.phase.kind,
+}));
+
 /** Secret Hitler's real screens and deterministic scenarios for the shared preview host. */
 export const secrethitlerPreview: PreviewGame = {
   id: 'secrethitler',
-  buildState,
+  buildState: (phase) =>
+    phase.startsWith('ref-') ? references.buildState(phase) : buildState(phase),
+  references: references.references,
   label: '秘密希特勒',
   phases: [
     ...phaseOptions.map((phase) => ({ id: phase, label: SECRETHITLER_PHASE_LABELS[phase] })),
     { id: 'countdown', label: '投票揭晓前' },
   ],
   viewers: (phase) => {
+    if (phase.startsWith('ref-')) return references.viewers(phase);
     if (phase === 'countdown') phase = 'voting';
     if (!isPhase(phase)) throw new Error(`Unknown Secret Hitler preview phase: ${phase}`);
     const state = states.get(phase);
@@ -229,5 +238,10 @@ export const secrethitlerPreview: PreviewGame = {
     });
   },
   supportsPopulation: false,
-  Screen: SecrethitlerPreviewScreen,
+  Screen: (props) =>
+    props.phase.startsWith('ref-') ? (
+      <references.Screen {...props} />
+    ) : (
+      <SecrethitlerPreviewScreen {...props} />
+    ),
 };

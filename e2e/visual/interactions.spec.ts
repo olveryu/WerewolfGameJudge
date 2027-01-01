@@ -1,3 +1,4 @@
+import { roomReference } from '../../packages/web/preview/roomReferences';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { expectPinnedHomeHero } from '../helpers/home';
@@ -10,16 +11,8 @@ import {
   holdPressed,
   pressKeysIn,
   pressKeysOf,
-  serveDrawings,
   test,
 } from './capture';
-import {
-  decryptoGuessFixture,
-  decryptoTiebreakJudgeFixture,
-  pictionaryGuessStepFixture,
-  spotmatchPlayingFixture,
-  werewolfTreasureMasterFixture,
-} from './room-fixtures';
 import { enterWerewolfNightFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
 
@@ -30,7 +23,9 @@ test.describe('Visual — game keys pressed', () => {
 
   test('spotmatch symbol pressed', async ({ app }) => {
     const { page } = app;
-    const fixture = spotmatchPlayingFixture();
+    const fixture = roomReference('spotmatch', 'ref-playing');
+    if (!('ownOnlySymbolId' in fixture) || typeof fixture.ownOnlySymbolId !== 'number')
+      throw new Error('Missing symbol in Spotmatch reference');
     await enterFixtureRoom(page, 'spotmatch', fixture);
     const symbol = page
       .getByTestId(TESTIDS.spotmatchOwnCard)
@@ -132,7 +127,7 @@ test.describe('Visual — keys pressed at their call sites', () => {
   // (aria-disabled, which still takes the press, #571).
   test('werewolf card picker with an unavailable card, pressed', async ({ app }) => {
     const { page } = app;
-    await enterWerewolfNightFixtureRoom(page, werewolfTreasureMasterFixture());
+    await enterWerewolfNightFixtureRoom(page, roomReference('werewolf', 'ref-treasure'));
     await new RoomPage(page).actionZone
       .getByTestId(TESTIDS.stepInteractionButton('treasureMasterChoose'))
       .click();
@@ -148,14 +143,12 @@ test.describe('Visual — keys pressed at their call sites', () => {
 
   test('pictionary drawing to guess, pressed', async ({ app }) => {
     const { page } = app;
-    await serveDrawings(page, 'pictionary');
-    await enterFixtureRoom(page, 'pictionary', pictionaryGuessStepFixture());
+    await enterFixtureRoom(page, 'pictionary', roomReference('pictionary', 'ref-second'));
     await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toBeVisible();
     const keys = `[data-press][data-testid="${TESTIDS.pictionaryDrawingImageButton}"]`;
     await holdPressed(page, keys);
     await expectPage(page, 'pictionary-drawing-pressed', { avatars: true });
-    // Captured on the paused countdown; axe needs the clock running.
-    await page.clock.resume();
+    // Only the Playground session clock is frozen. The browser clock remains live for axe.
     await expectHeldKeysReadable(page, keys);
   });
 
@@ -164,7 +157,7 @@ test.describe('Visual — keys pressed at their call sites', () => {
   for (const kind of ['decode', 'intercept'] as const) {
     test(`decrypto ${kind} keys pressed`, async ({ app }) => {
       const { page } = app;
-      await enterFixtureRoom(page, 'decrypto', decryptoGuessFixture(kind));
+      await enterFixtureRoom(page, 'decrypto', roomReference('decrypto', `ref-${kind}`));
       await expect(page.getByTestId(TESTIDS.decryptoSubmitGuess(kind))).toBeVisible();
       await expectPagePressed(
         page,
@@ -182,7 +175,7 @@ test.describe('Visual — keys pressed at their call sites', () => {
   for (const turn of ['first', 'second'] as const) {
     test(`decrypto tiebreak judgement, ${turn} team, pressed`, async ({ app }) => {
       const { page } = app;
-      await enterFixtureRoom(page, 'decrypto', decryptoTiebreakJudgeFixture(turn));
+      await enterFixtureRoom(page, 'decrypto', roomReference('decrypto', `ref-${turn}`));
       await expect(page.getByTestId(TESTIDS.decryptoSubmitJudgement)).toBeVisible();
       await expectPagePressed(
         page,

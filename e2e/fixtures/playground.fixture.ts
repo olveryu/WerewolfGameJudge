@@ -11,7 +11,7 @@ import { PLAYGROUND_BUILD_MS } from '../helpers/budgets';
 import { expect, test as base } from './app.fixture';
 
 /** Production dist deliberately excludes the preview. Never serve these fixtures from it. */
-async function servePlayground(use: (origin: string) => Promise<void>) {
+export async function servePlayground(use: (origin: string) => Promise<void>, thumbnails = true) {
   const root = path.resolve('packages/web');
   const outDir = await mkdtemp(path.join(tmpdir(), 'judge-playground-'));
   try {
@@ -20,7 +20,7 @@ async function servePlayground(use: (origin: string) => Promise<void>) {
     });
     const server = await serveGallery(root, outDir, 0, false);
     try {
-      await server.refresh();
+      if (thumbnails) await server.refresh();
       await use(server.origin);
     } finally {
       await server.close();

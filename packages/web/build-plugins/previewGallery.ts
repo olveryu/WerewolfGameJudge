@@ -17,14 +17,18 @@ const catalogue = z.array(
 type Entry = z.infer<typeof catalogue>[number];
 
 /** Only registered local fixtures can be captured. A single worker bounds memory and request load. */
-async function capture(page: Page, entry: Entry) {
-  const params = new URLSearchParams(entry.link.split('?')[1]);
+export async function openGalleryScene(
+  page: Page,
+  entry: Pick<Entry, 'link' | 'room'>,
+  resumeAudio = true,
+) {
+  const params = new URL(entry.link, 'http://localhost').searchParams;
   const surface = params.get('surface');
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(entry.link);
   if (entry.room) await page.getByTestId('room-screen-root').waitFor();
-  if (entry.room && !surface) {
+  if (resumeAudio && entry.room && !surface) {
     // Show the phase rather than the returning host's audio gate in the still image.
     const resume = page.getByTestId('alert-button-0').filter({ hasText: /^继续游戏$/ });
     if (await resume.isVisible()) {
@@ -59,7 +63,6 @@ async function capture(page: Page, entry: Entry) {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
   });
-  const image = await page.screenshot({ type: 'jpeg', quality: 84, animations: 'disabled' });
   if (errors.length) throw new Error(errors.join('; '));
   if (
     /页面不存在|页面遇到问题|尚未接入离线预览|未登记的离线请求/.test(
@@ -67,7 +70,11 @@ async function capture(page: Page, entry: Entry) {
     )
   )
     throw new Error(`预览未就绪：${entry.link}`);
-  return image;
+}
+
+async function capture(page: Page, entry: Entry) {
+  await openGalleryScene(page, entry);
+  return page.screenshot({ type: 'jpeg', quality: 84, animations: 'disabled' });
 }
 
 async function createQueue(origin: string, directory: string, warm: boolean) {
@@ -213,7 +220,11 @@ export async function serveGallery(root: string, outDir: string, port: number, w
   const origin = `http://127.0.0.1:${address.port}`;
   const refresh = async () => {
     const html = await readFile(path.join(outDir, 'preview/index.html'));
-    const revision = createHash('sha256').update(html).update(capture.toString()).digest('hex');
+    const revision = createHash('sha256')
+      .update(html)
+      .update(openGalleryScene.toString())
+      .update(capture.toString())
+      .digest('hex');
     const previous = current;
     const cache = warm ? path.join(root, 'node_modules/.cache/playground') : outDir;
     current = createQueue(origin, path.join(cache, revision), warm);

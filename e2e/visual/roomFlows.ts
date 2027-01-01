@@ -1,5 +1,6 @@
 import { type Page } from '@playwright/test';
 
+import { type RoomFixture } from '../../packages/web/preview/room-fixtures';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { pressPromptButton } from '../helpers/prompts';
@@ -7,7 +8,6 @@ import { waitForPageChange } from '../helpers/waits';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
 import { expectPage } from './capture';
-import { type RoomFixture } from './room-fixtures';
 import { enterFixtureRoom } from './roomScene';
 
 type SessionGameType =

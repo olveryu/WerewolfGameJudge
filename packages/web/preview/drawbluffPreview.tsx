@@ -8,7 +8,7 @@ import {
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
@@ -16,6 +16,7 @@ import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { drawbluffHome } from '@/games/drawbluff/home';
 import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoomSession';
@@ -32,8 +33,11 @@ import {
   playDrawbluffTestGameToStage,
   startDrawbluffTestGame,
 } from '@/test-utils/drawbluffState';
+import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
+import { buildDrawbluffReference } from './drawbluffReferences';
+import { drawbluffScene, drawbluffScenes } from './drawbluffScenes';
 import { drawingSample, filePreviewReplay, replaySampleReference, storePng } from './drawing';
 import { createPreviewRoomLink, createPreviewServices } from './offlineServices';
 import type { PreviewGame, PreviewPage } from './previewGames';
@@ -79,6 +83,10 @@ const scenarios = new Map<string, { readonly label: string; readonly build: () =
     ],
   ],
 );
+for (const [id, [label]] of Object.entries(drawbluffScenes)) {
+  if (!drawbluffScene(id)) throw new Error(`Unknown drawbluff reference ${id}`);
+  scenarios.set(`ref-${id}`, { label, build: () => buildDrawbluffReference(id) });
+}
 const viewerOptions = [
   { id: 'host', label: '1号（房主）' },
   { id: 'u1', label: '2号' },
@@ -146,11 +154,45 @@ function ConfigRoute({ link }: { readonly link: DrawbluffRoomSession }) {
   return <ConfigScreen session={link} />;
 }
 
-function AuthenticatedPreviewRoutes({ link, media, review }: PreviewRoomProps) {
+function AuthenticatedPreviewRoutes({
+  link,
+  media,
+  review,
+  recipe,
+}: PreviewRoomProps & { recipe: string }) {
   const { loading, error, user } = useAuthContext();
+  const location = useLocation();
+  const snapshot = useRoomLinkSnapshot(link);
   if (loading) return <p role="status">正在加载预览账号…</p>;
   if (error !== null || user === null) throw new Error(error ?? '预览账号未就绪');
-  return <PreviewRoutes link={link} media={media} review={review} />;
+  if (snapshot.phase !== 'ready') throw new Error('预览房间未就绪');
+  const state = snapshot.room.state;
+  const seat = getDrawbluffUserSeat(state, user.id);
+  return (
+    <>
+      <output
+        hidden
+        data-testid={TESTIDS.playgroundProjection}
+        data-preview-projection={JSON.stringify({
+          recipe,
+          group: state.gameType,
+          scene: state.match?.stage ?? state.phase.kind,
+          actor:
+            user.id === state.hostUserId
+              ? seat === null
+                ? 'host-spectator'
+                : 'host'
+              : seat === null
+                ? 'spectator'
+                : 'player',
+          seat,
+          route: location.pathname,
+          viewer: user.id,
+        })}
+      />
+      <PreviewRoutes link={link} media={media} review={review} />
+    </>
+  );
 }
 
 const pagePaths: Record<PreviewPage, string> = {
@@ -169,8 +211,6 @@ function DrawbluffPreviewScreen({
   readonly viewer: string;
   readonly page: PreviewPage;
 }) {
-  if (!viewerOptions.some((option) => option.id === viewer))
-    throw new Error(`Unknown 画里有话 preview viewer: ${viewer}`);
   const services = useMemo(() => createPreviewServices(viewer), [viewer]);
   const queryClient = useMemo(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -207,6 +247,7 @@ function DrawbluffPreviewScreen({
     ]);
     return {
       readDrawingDataUri: async (_roomCode, entryId) => {
+        if (phase === 'ref-answer-drawing-failed') throw new Error('预览画作读取失败');
         const picture = pictures.get(entryId);
         if (picture !== undefined) return picture;
         if (seededEntries.has(entryId)) return drawingSample;
@@ -248,7 +289,7 @@ function DrawbluffPreviewScreen({
         );
       },
     };
-  }, [initialState, link, viewer]);
+  }, [initialState, link, viewer, phase]);
   const review = useMemo(() => createDrawbluffReview(media), [media]);
   return (
     <QueryClientProvider client={queryClient}>
@@ -256,7 +297,12 @@ function DrawbluffPreviewScreen({
         <MemoryRouter initialEntries={[pagePaths[page]]}>
           <AuthProvider key={viewer}>
             <div className="preview-content">
-              <AuthenticatedPreviewRoutes link={link} media={media} review={review} />
+              <AuthenticatedPreviewRoutes
+                link={link}
+                media={media}
+                review={review}
+                recipe={phase}
+              />
             </div>
             <AlertHostSlot />
           </AuthProvider>
@@ -272,7 +318,19 @@ export const drawbluffPreview: PreviewGame = {
   buildState: readScenario,
   label: '画里有话',
   phases: Array.from(scenarios, ([id, { label }]) => ({ id, label })),
-  viewers: () => viewerOptions,
+  viewers: (phase) => {
+    if (!phase.startsWith('ref-')) return viewerOptions;
+    const id = phase.slice(4);
+    if (!drawbluffScene(id)) throw new Error(`Unknown scene: ${phase}`);
+    const [, , viewer, seat] = drawbluffScenes[id];
+    return [
+      {
+        id: viewer,
+        label:
+          seat === null ? '房主（旁观）' : `${seat + 1}号${viewer === 'host' ? '（房主）' : ''}`,
+      },
+    ];
+  },
   supportsPopulation: false,
   Screen: DrawbluffPreviewScreen,
 };
