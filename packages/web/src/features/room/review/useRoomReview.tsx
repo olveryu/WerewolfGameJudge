@@ -12,8 +12,10 @@
  */
 
 import {
+  createContext,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -24,6 +26,7 @@ import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 
 import { viewConfirmation } from '../model/RoomAction';
 import type { RoomViewer } from '../model/RoomViewer';
+import type { ShareImage } from '../services/shareImage';
 import { assertReviewDocument } from './assertReviewDocument';
 import { RoomReviewDialog, type RoomReviewShareControls } from './components/RoomReviewDialog';
 import { RoomReviewExportStage } from './components/RoomReviewExportStage';
@@ -63,6 +66,11 @@ export interface RoomReviewController {
   /** Dialog, export stage and share progress, for the room's game overlays. */
   readonly overlay: ReactNode;
 }
+
+/** Read-only mirror of the open viewer's whole-round export, never a share trigger. */
+export const ReviewOutputContext = createContext<
+  ((output: string | readonly ShareImage[]) => void) | null
+>(null);
 
 function pageIndexOf(document: RoomReviewDocument, pageKey: string): number {
   const index = document.pages.findIndex((page) => page.key === pageKey);
@@ -230,6 +238,19 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
           pageCount: document.pages.length,
         });
   const readinessKind = readiness?.kind ?? null;
+  const publish = useContext(ReviewOutputContext);
+  const images = readiness?.kind === 'ready' ? readiness.images : null;
+  useEffect(() => {
+    if (!publish) return;
+    if (availability.kind === 'notEnded') publish('本局尚未结束');
+    else if (availability.kind === 'notPermitted') publish(availability.reason);
+    else if (!availability.sharing.isAllowed) publish(availability.sharing.reason);
+    else if (openPageIndex === null) publish('请在中栏打开本局复盘');
+    else if (failedImagePage !== null) publish('原画加载失败，请在复盘中重试');
+    else if (readinessKind === 'failed') publish('生成失败，请在复盘中重试分享');
+    else publish(images ?? '正在生成整局图片…');
+    return () => publish('请在中栏打开本局复盘');
+  }, [availability, failedImagePage, images, openPageIndex, publish, readinessKind]);
   const { prepare } = exporter;
   useEffect(() => {
     if (readinessKind === 'idle') prepare(allPages);

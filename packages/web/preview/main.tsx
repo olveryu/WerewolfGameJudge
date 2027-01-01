@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
 import { drawingReplayTransport } from '@/features/drawing/services/drawingArchive';
+import { ReviewOutputContext } from '@/features/room/review/useRoomReview';
 import { drawGuessMediaTransport } from '@/games/drawguess/services/drawGuessMediaTransport';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { TESTIDS } from '@/testids';
@@ -15,6 +16,7 @@ import { drawingSample, previewDrawingMedia, previewReplayTransport } from './dr
 import { galleryScenes } from './galleryScenes';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
 import { activateRoomSurface, previewCatalogue } from './previewGames';
+import { publishReviewOutput, RoundComparison } from './RoundComparison';
 
 const fetchAsset = window.fetch.bind(window);
 window.fetch = async (input, init) => {
@@ -114,7 +116,11 @@ app.render(
       )}
     </pre>
   ) : embedded ? (
-    <PreviewScreen {...readPreviewScreenParameters(window.location.search)} />
+    <ReviewOutputContext.Provider value={parameters.has('mirror') ? publishReviewOutput : null}>
+      <PreviewScreen {...readPreviewScreenParameters(window.location.search)} />
+    </ReviewOutputContext.Provider>
+  ) : parameters.has('compare') ? (
+    <RoundComparison parameters={parameters} />
   ) : (
     <PreviewApp />
   ),

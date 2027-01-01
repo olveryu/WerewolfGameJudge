@@ -391,7 +391,12 @@ describe('useRoomReviewExport background capture', () => {
     expect(current().readiness([0, 1])).toEqual({ kind: 'capturing', progress: null });
     await layOut({ 'album-1': 600, 'album-2': 700 });
 
-    await waitFor(() => expect(current().readiness([0, 1])).toEqual({ kind: 'ready' }));
+    await waitFor(() =>
+      expect(current().readiness([0, 1])).toEqual({
+        kind: 'ready',
+        images: [{ base64: 'png', filename: 'room-1234-1.png' }],
+      }),
+    );
     expect(mockShare).not.toHaveBeenCalled();
     expect(current().run).toBeNull();
   });

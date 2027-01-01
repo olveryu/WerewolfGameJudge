@@ -60,7 +60,7 @@ export type RoomReviewShareRun =
 
 /** Whether a set of pages can be handed off right away. */
 export type RoomReviewExportReadiness =
-  | { readonly kind: 'ready' }
+  | { readonly kind: 'ready'; readonly images: readonly ShareImage[] }
   | { readonly kind: 'capturing'; readonly progress: CaptureProgress | null }
   /** Not captured and no capture running: a background capture may start. */
   | { readonly kind: 'idle' }
@@ -398,8 +398,11 @@ export function useRoomReviewExport({
       const { target } = requireScope();
       const keys =
         cachedPages !== null && cachedPages.scopeKey === target.key ? cachedPages.keys : null;
-      if (keys?.has(selectionKey(pageIndexes))) {
-        return { kind: 'ready' };
+      const key = selectionKey(pageIndexes);
+      if (keys?.has(key)) {
+        const images = target.pages.get(key);
+        if (!images) throw new Error('[FAIL-FAST] Ready review selection has no images');
+        return { kind: 'ready', images };
       }
       if (stageRequest === null) {
         return failedPrepareScope === target.key ? { kind: 'failed' } : { kind: 'idle' };

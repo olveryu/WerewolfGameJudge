@@ -5,6 +5,7 @@ import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
+import type { ShareImage } from '@/features/room/services/shareImage';
 import { TESTIDS } from '@/testids';
 
 import { galleryView, type Scene } from './galleryScenes';
@@ -15,6 +16,20 @@ import { PreviewKey } from './Workbench';
 const buildVersion = encodeURIComponent(
   [import.meta.url, ...Array.from(document.styleSheets, (sheet) => sheet.href)].join(','),
 );
+
+/** Full-resolution local PNGs in the same order as the platform hand-off. */
+export function GalleryExports({ output }: { output: string | readonly ShareImage[] }) {
+  if (typeof output === 'string') return <p role="status">{output}</p>;
+  return output.map(({ base64, filename }, index) => {
+    const src = `data:image/png;base64,${base64}`;
+    return (
+      <a key={filename} href={src} download={filename}>
+        <img src={src} alt={`整局分享 ${index + 1}/${output.length}`} crossOrigin="anonymous" />
+        {index + 1} / {output.length} · 下载原图
+      </a>
+    );
+  });
+}
 
 function Thumbnail({ scene, eager }: { scene: Scene; eager: boolean }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -293,6 +308,7 @@ function GalleryResults({
     <>
       <header className="preview-controls gallery-header">
         <strong>Playground</strong>
+        <PreviewKey onClick={() => location.assign('?compare')}>同局对照</PreviewKey>
         <div className="gallery-search">
           <TextField
             ref={input}
