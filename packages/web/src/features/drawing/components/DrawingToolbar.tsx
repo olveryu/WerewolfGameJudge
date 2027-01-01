@@ -191,6 +191,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
   const [recentColors, setRecentColors] = useState<readonly string[]>([]);
   const [colorPlacement, setColorPlacement] = useState<ColorPanelPlacement>({ kind: 'sheet' });
   const [isColorPickerVisible, setIsColorPickerVisible] = useState(false);
+  const [colorPanelKey, setColorPanelKey] = useState(0);
   const colorButtonRef = useRef<HTMLButtonElement>(null);
   const viewportWidth = useViewportWidth();
   const { disabled } = props;
@@ -221,7 +222,10 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
 
   const chooseColor = (hex: string) => {
     props.onColorChange(hex);
+    // Only a confirmed swatch releases the exit scrim before the next canvas press.
+    setColorPanelKey((key) => key + 1);
     closeColorPanel();
+    colorButtonRef.current?.focus({ preventScroll: true });
   };
 
   const openColorPanel = () => {
@@ -295,6 +299,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
       )}
 
       <AppDialog.Root
+        key={colorPanelKey}
         open={isPanelOpen && activePanel === 'color'}
         logName="DrawingColorPanel"
         onOpenChange={(details) => {

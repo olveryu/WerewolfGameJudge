@@ -1,8 +1,17 @@
 import { z } from 'zod';
 
 /** Canonical drawing canvas size; fill rectangles are integer pixels inside it. */
-const CANVAS_WIDTH = 1024;
-const CANVAS_HEIGHT = 768;
+export const CANVAS_WIDTH = 1024;
+export const CANVAS_HEIGHT = 768;
+export const MAX_REPLAY_BYTES = 1024 * 1024;
+
+/** Server-derived reference. The storage path is derived from the PNG, never supplied by viewers. */
+export const DRAWING_REPLAY_REFERENCE = z.strictObject({
+  byteLength: z.int().positive().max(MAX_REPLAY_BYTES),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  durationMs: z.int().min(2000).max(8000).multipleOf(400),
+});
+export type DrawingReplayReference = z.infer<typeof DRAWING_REPLAY_REFERENCE>;
 const MAX_ELEMENTS = 2000;
 const MAX_POINTS_PER_STROKE = 4096;
 const MAX_TOTAL_POINTS = 50000;
@@ -52,7 +61,7 @@ const element = z.union([
 ]);
 
 /**
- * Stroke replay of one Pictionary drawing (version 1), uploaded beside the
+ * Stroke replay of one drawing (version 1), uploaded beside the
  * authoritative PNG so clients can animate the reveal. Elements mirror the
  * web drawing model in paint order: brush/eraser strokes carry at least one
  * normalized (0..1) point, line/rectangle/ellipse shapes carry normalized
@@ -61,7 +70,7 @@ const element = z.union([
  * or 30, and element ids are unique. At most 2000 elements, 4096 points per
  * stroke, 50 000 points and 50 000 fill rectangles in total.
  */
-export const PICTIONARY_DRAWING_REPLAY_SCHEMA = z
+export const DRAWING_REPLAY_SCHEMA = z
   .strictObject({
     version: z.literal(1),
     elements: z.array(element).min(1).max(MAX_ELEMENTS).readonly(),
@@ -85,10 +94,10 @@ export const PICTIONARY_DRAWING_REPLAY_SCHEMA = z
     { message: 'Replay exceeds aggregate point or rectangle limits' },
   );
 
-/** A validated Pictionary drawing replay; see {@link PICTIONARY_DRAWING_REPLAY_SCHEMA}. */
-export type PictionaryDrawingReplay = z.infer<typeof PICTIONARY_DRAWING_REPLAY_SCHEMA>;
+/** Validated elements in paint order, without the author's seat or undo history. */
+export type DrawingReplay = z.infer<typeof DRAWING_REPLAY_SCHEMA>;
 
 /** Reveal animation length of a replay: 400 ms per element within 2000–8000 ms. */
-export function getPictionaryReplayDuration(replay: PictionaryDrawingReplay): number {
+export function getDrawingReplayDuration(replay: DrawingReplay): number {
   return Math.min(8000, Math.max(2000, replay.elements.length * 400));
 }

@@ -7,7 +7,7 @@ import {
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
@@ -46,6 +46,11 @@ export function PictionaryGalleryStage({
 }) {
   const clock = useGalleryClock(state.phase === 'gallery');
   const queryClient = useQueryClient();
+  const scope = useId();
+  useEffect(
+    () => () => queryClient.removeQueries({ queryKey: ['pictionary', scope] }),
+    [queryClient, scope],
+  );
   const activePosition =
     state.gallery === null
       ? -1
@@ -59,10 +64,12 @@ export function PictionaryGalleryStage({
   const nextHasReplay = nextEntry?.kind === 'drawing' && nextEntry.media.replay !== null;
   useEffect(() => {
     if (nextDrawingId === null) return;
-    void queryClient.prefetchQuery(pictionaryGalleryImageOptions(state.roomCode, nextDrawingId));
+    void queryClient.prefetchQuery(
+      pictionaryGalleryImageOptions(state.roomCode, nextDrawingId, scope),
+    );
     if (nextHasReplay)
-      void queryClient.prefetchQuery(pictionaryReplayOptions(state.roomCode, nextDrawingId));
-  }, [nextDrawingId, nextHasReplay, queryClient, state.roomCode]);
+      void queryClient.prefetchQuery(pictionaryReplayOptions(state.roomCode, nextDrawingId, scope));
+  }, [nextDrawingId, nextHasReplay, queryClient, state.roomCode, scope]);
   if (state.phase !== 'gallery' || state.gallery === null) {
     throw new Error('[FAIL-FAST] Gallery stage requires active Pictionary gallery state');
   }
@@ -166,6 +173,7 @@ export function PictionaryGalleryStage({
               : null
           }
           clock={clock}
+          scope={scope}
         />
       )}
       heading={

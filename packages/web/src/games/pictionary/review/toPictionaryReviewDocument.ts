@@ -57,6 +57,9 @@ function legBlock(
         relay,
         caption,
         assetId: entry.id,
+        ...(entry.media.replay
+          ? { replay: { game: 'pictionary' as const, roomCode: state.roomCode } }
+          : {}),
         aspectRatio: entry.media.width / entry.media.height,
         load: (signal) => loadDrawing(entry.id, signal),
       };

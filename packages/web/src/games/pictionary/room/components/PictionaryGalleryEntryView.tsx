@@ -27,6 +27,7 @@ export function PictionaryGalleryEntryView({
   isLast,
   timing = null,
   clock = null,
+  scope,
 }: {
   readonly state: PictionaryState;
   readonly entry: PictionaryEntry;
@@ -37,6 +38,7 @@ export function PictionaryGalleryEntryView({
   readonly isLast: boolean;
   readonly timing?: RevealTiming | null;
   readonly clock?: ServerClock | null;
+  readonly scope?: string;
 }) {
   const leg = pictionaryLeg(state, entry, entryIndex);
   return (
@@ -51,6 +53,7 @@ export function PictionaryGalleryEntryView({
           state.phase === 'gallery' ? (
             <PictionaryGalleryDrawing
               roomCode={state.roomCode}
+              scope={scope}
               entry={entry}
               label={`${leg.author} 的画作`}
               timing={timing}

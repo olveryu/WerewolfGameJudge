@@ -16,6 +16,7 @@ import {
   SETTLE_COUNTDOWN_MS,
 } from '../helpers/budgets';
 import { awaitCommit } from '../helpers/command-frames';
+import { drawColorRows, expectColorRows } from '../helpers/drawing';
 import {
   closeReviewDialog,
   downloadReviewImage,
@@ -155,14 +156,23 @@ test.describe('Pictionary', () => {
       await test.step('exercise all tools and upload every first drawing', async () => {
         await Promise.all(rooms.map((room) => room.expectTaskFitsViewport('drawing')));
         await hostRoom.exerciseDrawingTools(2, RELAY_STEP_COUNT);
-        for (let playerIndex = 1; playerIndex < PLAYER_COUNT; playerIndex += 1) {
-          await rooms[playerIndex]!.drawStroke(playerIndex);
+        await hostPage.getByTestId(TESTIDS.drawingToolbarUndoButton).click();
+        for (let playerIndex = 0; playerIndex < PLAYER_COUNT; playerIndex += 1) {
+          const drawer = fixture.pages[playerIndex]!;
+          await drawColorRows(
+            drawer,
+            drawer.getByTestId(TESTIDS.pictionaryDrawingCanvas),
+            playerIndex === 1,
+          );
         }
         await test.step('keep the phone drawing and controls through rotation', async () => {
           await rooms[1]!.rotateDrawingAndBack();
         });
         for (const [playerIndex, viewport] of ['desktop', 'mobile', 'small'].entries()) {
           await rooms[playerIndex]!.exerciseColorPicker();
+          if (playerIndex !== 0) {
+            await fixture.pages[playerIndex]!.getByTestId(TESTIDS.drawingToolbarUndoButton).click();
+          }
           await test.info().attach(`pictionary-drawing-${viewport}`, {
             body: await fixture.pages[playerIndex]!.screenshot(),
             contentType: 'image/png',
@@ -182,7 +192,7 @@ test.describe('Pictionary', () => {
         }
         await hostRoom.completeDrawingEditing();
         await hostPage.getByTestId(TESTIDS.pictionaryDrawingSubmitButton).click();
-        await hostRoom.drawStroke(PLAYER_COUNT);
+        await hostPage.getByTestId(TESTIDS.drawingToolbarUndoButton).click();
         await Promise.all(rooms.map((room) => room.completeDrawingEditing()));
         await Promise.all(rooms.map((room) => room.expectGuessStep(3, RELAY_STEP_COUNT)));
       });
@@ -353,6 +363,12 @@ test.describe('Pictionary', () => {
           await expect(review).toContainText('第 4 / 4 棒，');
           const drawings = review.getByTestId(TESTIDS.roomReviewImage);
           await expect(drawings).toHaveCount(2);
+          await expectColorRows(drawings.first());
+          const playback = review.getByTestId(TESTIDS.roomReviewPlayback).first();
+          await playback.click();
+          await expect(playback).toHaveText('停止播放');
+          await playback.click();
+          await expect(playback).toHaveText('播放画作');
           await expect
             .poll(() =>
               drawings.evaluateAll((images) =>

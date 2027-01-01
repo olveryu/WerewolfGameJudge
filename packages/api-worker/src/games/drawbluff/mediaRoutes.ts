@@ -23,6 +23,14 @@ import {
   STANDARD_DRAWING_UPLOAD_OPTIONS,
 } from '../../platform/room/mediaDrawing';
 import {
+  commitWithReplay,
+  matchingReplay,
+  readStagedReplay,
+  replayKey,
+  replayResponse,
+  stageReplay,
+} from '../../platform/room/mediaReplay';
+import {
   createMediaRoomAccess,
   STANDARD_DRAWING_MEDIA_ROOM_REASONS,
 } from '../../platform/room/mediaRoomAccess';
@@ -84,98 +92,141 @@ function readableMedia(
 
 export const drawbluffMediaRoutes = new Hono<AppEnv>();
 
-drawbluffMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, async (c) => {
-  const roomContext = await access.readRoom(c.env, c.req.raw, c.req.param('roomCode'));
-  const controlledSeat = access.parseControlledSeat(c.req.query('controlledSeat'));
-  const seat = access.resolveSeat(roomContext.state, c.var.userId, controlledSeat);
-  if (seat === null) return failMediaRequest(403, '请先入座');
-  const match = roomContext.state.match;
-  if (match === null || match.stage === 'waitingWords' || match.stage === 'ended')
-    return failMediaRequest(409, '当前不能提交画作');
-  const artwork = match.artworks.find((entry) => entry.artistSeat === seat);
-  const submissionId = c.req.param('submissionId');
-  if (
-    artwork === undefined ||
-    artwork.reservation === null ||
-    artwork.reservation.submissionId !== submissionId
-  )
-    return failMediaRequest(409, '上传预留无效或已过期');
-  const reservation = artwork.reservation;
-  const objectKey = `drawbluff/${roomContext.room.creationId}/game-${roomContext.state.gameSequence}/round-${match.round}/seat-${seat}/${submissionId}.png`;
-  const upload = await readDrawingUpload(c.req.raw, STANDARD_DRAWING_UPLOAD_OPTIONS);
-  if ('status' in upload) return failMediaRequest(upload.status, upload.reason);
-  const replay = artwork.media?.entryId === reservation.entryId;
-  if (artwork.media !== null && replay) {
-    if (
-      artwork.media.objectKey !== objectKey ||
-      artwork.media.byteLength !== upload.bytes.byteLength ||
-      artwork.media.sha256 !== upload.sha256
-    )
-      return failMediaRequest(409, '已上传的画作内容不一致');
-  } else {
-    if (match.stage !== 'drawing' || (match.deadlineAt !== null && Date.now() >= match.deadlineAt))
+drawbluffMediaRoutes.on(
+  'PUT',
+  ['/:roomCode/submissions/:submissionId', '/:roomCode/submissions/:submissionId/replay'],
+  requireAuth,
+  async (c) => {
+    const roomContext = await access.readRoom(c.env, c.req.raw, c.req.param('roomCode'));
+    const controlledSeat = access.parseControlledSeat(c.req.query('controlledSeat'));
+    const seat = access.resolveSeat(roomContext.state, c.var.userId, controlledSeat);
+    if (seat === null) return failMediaRequest(403, '请先入座');
+    const match = roomContext.state.match;
+    if (match === null || match.stage === 'waitingWords' || match.stage === 'ended')
       return failMediaRequest(409, '当前不能提交画作');
-    await requireVisibleDrawing(upload.bytes);
-    await putImmutableDrawing(c.env.GAME_MEDIA, objectKey, reservation.entryId, upload, {
-      conflictReason: '已上传的画作内容不一致',
-      writeFailedMessage: 'R2 条件写入失败且无已存在对象',
-    });
-  }
-  const dispatched = await callDurableObject(() =>
-    roomContext.stub.dispatchInternalCommand({
-      roomCode: roomContext.room.roomCode,
-      roomId: roomContext.room.roomId,
-      creationId: roomContext.room.creationId,
-      commandId: `drawbluff-media-commit:${submissionId}`,
-      systemActorId: `drawbluff-media-route:${submissionId}`,
-      command: {
-        type: 'drawbluff.drawing.committed',
-        gameSequence: roomContext.state.gameSequence,
-        round: match.round,
-        seat,
-        media: {
-          entryId: reservation.entryId,
-          objectKey,
-          byteLength: upload.bytes.byteLength,
-          sha256: upload.sha256,
-        },
-      },
-    }),
-  );
-  if (dispatched.kind === 'unavailable') {
-    return c.json({ success: false as const, reason: dispatched.reason }, 404);
-  }
-  if (dispatched.result.kind === 'rejected') {
-    // A concurrent retry can have committed this very object since our initial read.
-    // Only reclaim keys that are neither referenced nor still eligible to commit.
-    if (!replay) {
-      const latest = await access.readRoom(c.env, c.req.raw, c.req.param('roomCode'));
-      const active = latest.state.match;
-      if (
-        latest.room.creationId === roomContext.room.creationId &&
-        !active?.artworks.some(
-          (entry) =>
-            entry.media?.objectKey === objectKey ||
-            (entry.reservation?.submissionId === submissionId &&
-              active.stage === 'drawing' &&
-              (active.deadlineAt === null || Date.now() < active.deadlineAt)),
-        ) &&
-        !active?.history.some((picture) => picture.artwork.media?.objectKey === objectKey)
-      )
-        await c.env.GAME_MEDIA.delete(objectKey);
+    const artwork = match.artworks.find((entry) => entry.artistSeat === seat);
+    const submissionId = c.req.param('submissionId');
+    if (
+      artwork === undefined ||
+      artwork.reservation === null ||
+      artwork.reservation.submissionId !== submissionId
+    )
+      return failMediaRequest(409, '上传预留无效或已过期');
+    const reservation = artwork.reservation;
+    const objectKey = `drawbluff/${roomContext.room.creationId}/game-${roomContext.state.gameSequence}/round-${match.round}/seat-${seat}/${submissionId}.png`;
+    const filed = artwork.media?.entryId === reservation.entryId ? artwork.media : null;
+    if (
+      !filed &&
+      (match.stage !== 'drawing' || (match.deadlineAt !== null && Date.now() >= match.deadlineAt))
+    )
+      return failMediaRequest(409, '当前不能提交画作');
+    if (c.req.path.endsWith('/replay')) {
+      await stageReplay(
+        c.env.GAME_MEDIA,
+        c.req.raw,
+        objectKey,
+        STANDARD_DRAWING_UPLOAD_OPTIONS,
+        filed ? (filed.replay ?? null) : undefined,
+      );
+      return c.json({ success: true as const });
     }
-    return c.json(dispatched.result, 409);
-  }
-  return drawingCommitResponse(c, dispatched.result);
-});
+    const upload = await readDrawingUpload(c.req.raw, STANDARD_DRAWING_UPLOAD_OPTIONS);
+    if ('status' in upload) return failMediaRequest(upload.status, upload.reason);
+    if (filed) {
+      if (
+        filed.objectKey !== objectKey ||
+        filed.byteLength !== upload.bytes.byteLength ||
+        filed.sha256 !== upload.sha256
+      )
+        return failMediaRequest(409, '已上传的画作内容不一致');
+    } else {
+      await requireVisibleDrawing(upload.bytes);
+      await putImmutableDrawing(c.env.GAME_MEDIA, objectKey, reservation.entryId, upload, {
+        conflictReason: '已上传的画作内容不一致',
+        writeFailedMessage: 'R2 条件写入失败且无已存在对象',
+      });
+    }
+    const replay = filed ? filed.replay : await readStagedReplay(c.env.GAME_MEDIA, objectKey);
+    const dispatched = await commitWithReplay(
+      roomContext,
+      replay,
+      (replay) =>
+        callDurableObject(() =>
+          roomContext.stub.dispatchInternalCommand({
+            roomCode: roomContext.room.roomCode,
+            roomId: roomContext.room.roomId,
+            creationId: roomContext.room.creationId,
+            commandId: `drawbluff-media-commit:${submissionId}`,
+            systemActorId: `drawbluff-media-route:${submissionId}`,
+            command: {
+              type: 'drawbluff.drawing.committed',
+              gameSequence: roomContext.state.gameSequence,
+              round: match.round,
+              seat,
+              media: {
+                entryId: reservation.entryId,
+                objectKey,
+                byteLength: upload.bytes.byteLength,
+                sha256: upload.sha256,
+                ...(replay !== undefined ? { replay } : {}),
+              },
+            },
+          }),
+        ),
+      (state) => {
+        const latest = DRAWBLUFF_STATE_CODEC.parse(state).match;
+        const winner = latest?.artworks.find(
+          (item) => item.artistSeat === seat && item.media?.entryId === reservation.entryId,
+        );
+        return matchingReplay(winner?.media, objectKey, upload);
+      },
+    );
+    if (dispatched.kind === 'unavailable') {
+      return c.json({ success: false as const, reason: dispatched.reason }, 404);
+    }
+    if (dispatched.result.kind === 'rejected') {
+      // A concurrent retry can have committed this very object since our initial read.
+      // Only reclaim keys that are neither referenced nor still eligible to commit.
+      if (!filed) {
+        const latest = await access.readRoom(c.env, c.req.raw, c.req.param('roomCode'));
+        const active = latest.state.match;
+        if (
+          latest.room.creationId === roomContext.room.creationId &&
+          !active?.artworks.some(
+            (entry) =>
+              entry.media?.objectKey === objectKey ||
+              (entry.reservation?.submissionId === submissionId &&
+                active.stage === 'drawing' &&
+                (active.deadlineAt === null || Date.now() < active.deadlineAt)),
+          ) &&
+          !active?.history.some((picture) => picture.artwork.media?.objectKey === objectKey)
+        )
+          await c.env.GAME_MEDIA.delete([objectKey, replayKey(objectKey)]);
+      }
+      return c.json(dispatched.result, 409);
+    }
+    return drawingCommitResponse(c, dispatched.result);
+  },
+);
 
-drawbluffMediaRoutes.get('/:roomCode/media/:entryId', requireAuth, async (c) => {
-  const roomContext = await access.readRoom(c.env, c.req.raw, c.req.param('roomCode'));
-  const controlledSeat = access.parseControlledSeat(c.req.query('controlledSeat'));
-  const seat = access.resolveSeat(roomContext.state, c.var.userId, controlledSeat);
-  const media = readableMedia(roomContext.state, seat, c.req.param('entryId'));
-  if (media === null) return failMediaRequest(404, '画作不存在');
-  const object = await c.env.GAME_MEDIA.get(media.objectKey);
-  if (object === null) return failMediaRequest(410, '画作已过期');
-  return buildDrawingGetResponse(object, c.req.header('if-none-match'));
-});
+drawbluffMediaRoutes.on(
+  'GET',
+  ['/:roomCode/media/:entryId', '/:roomCode/media/:entryId/replay'],
+  requireAuth,
+  async (c) => {
+    const roomContext = await access.readRoom(c.env, c.req.raw, c.req.param('roomCode'));
+    const controlledSeat = access.parseControlledSeat(c.req.query('controlledSeat'));
+    const seat = access.resolveSeat(roomContext.state, c.var.userId, controlledSeat);
+    const media = readableMedia(roomContext.state, seat, c.req.param('entryId'));
+    if (media === null) return failMediaRequest(404, '画作不存在');
+    if (c.req.path.endsWith('/replay')) {
+      if (roomContext.state.match?.stage !== 'ended')
+        return failMediaRequest(403, '终局后才可回放');
+      if (!media.replay) return failMediaRequest(404, '回放不存在');
+      return replayResponse(c.env.GAME_MEDIA, media.objectKey, media.replay);
+    }
+    const object = await c.env.GAME_MEDIA.get(media.objectKey);
+    if (object === null) return failMediaRequest(410, '画作已过期');
+    return buildDrawingGetResponse(object, c.req.header('if-none-match'));
+  },
+);

@@ -1,5 +1,5 @@
 /** DrawGuess commands; actors come from platform authentication. */
-
+import type { DrawingReplayReference } from '../../../platform/drawing/replay';
 import type {
   RoomProfileUpdateCommand,
   RoomSeatCommand,
@@ -71,6 +71,7 @@ export type DrawGuessInternalCommand =
       readonly objectKey: string;
       readonly byteLength: number;
       readonly sha256: string;
+      readonly replay?: DrawingReplayReference | null | undefined;
     }
   | { readonly type: 'drawguess.phase.settleExpired' };
 

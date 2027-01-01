@@ -42,9 +42,13 @@ function doNotAnimate(): () => void {
 }
 
 /** Stops work when hidden or finished; foregrounding seeks to the authoritative elapsed time. */
-export function useRevealProgress(timing: RevealTiming | null, clock: ServerClock | null): number {
+export function useRevealProgress(
+  timing: RevealTiming | null,
+  clock: ServerClock | null,
+  trigger: 'automatic' | 'manual' = 'automatic',
+): number {
   const isVisible = useAppVisibility();
-  const reducedMotion = usePrefersReducedMotion();
+  const reducedMotion = usePrefersReducedMotion() && trigger === 'automatic';
   const revealStartedAt = timing?.revealStartedAt ?? null;
   const revealDurationMs = timing?.revealDurationMs ?? 0;
   const store = useMemo(

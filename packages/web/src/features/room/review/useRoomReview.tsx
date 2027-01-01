@@ -150,7 +150,8 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
   );
 
   // One asset scope per reviewed round: a new round starts with no drawings loaded.
-  const roundKey = document?.roundKey ?? null;
+  const roundKey =
+    document === null ? null : JSON.stringify([roomId, userId, seat, document.roundKey]);
   const [assetScope, setAssetScope] = useState(() => ({
     roundKey,
     store: createReviewAssetStore(),
@@ -170,7 +171,7 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
   } | null>(null);
   if (openState !== null && openState.roundKey !== roundKey) setOpenState(null);
   const openPageIndex =
-    document !== null && openState !== null && openState.roundKey === document.roundKey
+    document !== null && openState !== null && openState.roundKey === roundKey
       ? pageIndexOf(document, openState.pageKey)
       : null;
 
@@ -191,9 +192,10 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
       if (firstPage === undefined) throw new Error('[FAIL-FAST] Review document has no pages');
       const targetKey = pageKey ?? firstPage.key;
       pageIndexOf(openedDocument, targetKey);
-      setOpenState({ roundKey: openedDocument.roundKey, pageKey: targetKey });
+      if (roundKey === null) throw new Error('Review opened without a room scope');
+      setOpenState({ roundKey, pageKey: targetKey });
     },
-    [availability],
+    [availability, roundKey],
   );
 
   const shareAll = useCallback(() => {

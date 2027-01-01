@@ -18,7 +18,7 @@ import type { AppEnv } from '../../env';
 
 export const DRAWING_PNG_CONTENT_TYPE = 'image/png';
 
-const PRIVATE_MEDIA_CACHE_CONTROL = 'private, max-age=3600';
+const PRIVATE_MEDIA_CACHE_CONTROL = 'private, no-cache';
 
 export function drawingCommitResponse(
   c: Context<AppEnv>,
@@ -107,7 +107,7 @@ function validatePng(
   return { ok: true };
 }
 
-function toHex(bytes: Uint8Array): string {
+export function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
@@ -235,6 +235,7 @@ export function buildDrawingGetResponse(
   headers.set('Content-Type', DRAWING_PNG_CONTENT_TYPE);
   headers.set('Content-Length', String(object.size));
   headers.set('Cache-Control', PRIVATE_MEDIA_CACHE_CONTROL);
+  headers.set('Vary', 'Authorization');
   headers.set('ETag', object.httpEtag);
   headers.set('X-Content-Type-Options', 'nosniff');
   if (ifNoneMatch === object.httpEtag) {

@@ -2,6 +2,7 @@
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
 import { isValidConfig } from '../../../platform/config/configSchema';
+import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../../../platform/drawing/replay';
 import type { PictionaryGameType } from '../../../platform/protocol/gameTypes';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import type { RelayPhase } from '../../../platform/room/relay/types';
@@ -23,8 +24,8 @@ export const PICTIONARY_MIN_PLAYERS = 4;
 export const PICTIONARY_DEFAULT_PLAYERS = 6;
 export const PICTIONARY_MAX_PLAYERS = 20;
 export const PICTIONARY_TEXT_MAX_LENGTH = 512;
-export const PICTIONARY_DRAWING_WIDTH = 1024;
-export const PICTIONARY_DRAWING_HEIGHT = 768;
+export const PICTIONARY_DRAWING_WIDTH = CANVAS_WIDTH;
+export const PICTIONARY_DRAWING_HEIGHT = CANVAS_HEIGHT;
 export const PICTIONARY_DRAWING_MAX_BYTES = 2 * 1024 * 1024;
 
 export const PICTIONARY_TRANSITION_DURATIONS = [0, 3, 5, 10, 15] as const;

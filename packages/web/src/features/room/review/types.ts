@@ -316,6 +316,10 @@ export type ReviewBlock =
       readonly caption: string;
       readonly aspectRatio: number;
       readonly load: (signal: AbortSignal) => Promise<ReviewImageLoadResult>;
+      readonly replay?: {
+        readonly game: 'drawguess' | 'drawbluff' | 'pictionary';
+        readonly roomCode: string;
+      };
     };
 
 export type ReviewImageBlock = Extract<ReviewBlock, { readonly kind: 'image' }>;

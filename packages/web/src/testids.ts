@@ -650,6 +650,7 @@ export const TESTIDS = {
   roomReviewSharePageButton: 'room-review-share-page',
   roomReviewProgress: 'room-review-progress',
   roomReviewImage: 'room-review-image',
+  roomReviewPlayback: 'room-review-playback',
   roomReviewStagePage: (pageKey: string) => `room-review-stage-page-${pageKey}`,
   roomReviewRosterRow: (seat: number) => `room-review-roster-row-${seat}`,
   roomReviewTransfer: (from: number, to: number) => `room-review-transfer-${from}-${to}`,

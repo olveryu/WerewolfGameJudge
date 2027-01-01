@@ -64,6 +64,7 @@ export function toDrawbluffReviewDocument(input: {
           assetId: picture.entryId,
           credit: { label, artist: answers.truth.artist },
           caption: `${label} · ${answers.truth.artist.displayName} 作画`,
+          ...(picture.hasReplay ? { replay: { game: 'drawbluff' as const, roomCode } } : {}),
           aspectRatio: 4 / 3,
           load: (signal) => loadDrawing(picture.entryId, signal),
         },

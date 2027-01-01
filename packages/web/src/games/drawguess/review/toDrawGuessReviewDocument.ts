@@ -75,6 +75,7 @@ export function toDrawGuessReviewDocument(input: {
       drawing = {
         kind: 'image',
         assetId: entryId,
+        ...(pngEntry.replay ? { replay: { game: 'drawguess' as const, roomCode } } : {}),
         credit: { label, artist },
         caption,
         aspectRatio: pngEntry.width / pngEntry.height,

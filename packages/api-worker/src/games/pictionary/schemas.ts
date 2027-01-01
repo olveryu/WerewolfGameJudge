@@ -14,6 +14,7 @@ import {
   PICTIONARY_DRAWING_WIDTH,
   pictionaryCompletionPayloadSchema,
 } from '@game-judge/game-engine/games/pictionary/public';
+import { MAX_REPLAY_BYTES } from '@game-judge/game-engine/platform/drawing/replay';
 import { z } from 'zod';
 
 import { gameCompletionPayloadSchema } from '../../features/account/settleGameRewards';
@@ -70,10 +71,7 @@ const pictionaryMediaSchema = z.strictObject({
   replay: z
     .strictObject({
       objectKey: z.string().min(1),
-      byteLength: z
-        .int()
-        .positive()
-        .max(1024 * 1024),
+      byteLength: z.int().positive().max(MAX_REPLAY_BYTES),
       sha256: z.string().regex(/^[a-f0-9]{64}$/),
       durationMs: z.int().min(2000).max(8000),
     })

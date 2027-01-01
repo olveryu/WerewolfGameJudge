@@ -3,13 +3,15 @@ import 'pixi.js/unsafe-eval';
 import { createRoot } from 'react-dom/client';
 
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
+import { drawingReplayTransport } from '@/features/drawing/services/drawingArchive';
+import { drawGuessMediaTransport } from '@/games/drawguess/services/drawGuessMediaTransport';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { TESTIDS } from '@/testids';
 import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
 
 import { installAdminPreview } from './adminPreview';
-import { previewDrawingMedia } from './drawing';
+import { drawingSample, previewDrawingMedia, previewReplayTransport } from './drawing';
 import { galleryScenes } from './galleryScenes';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
 import { activateRoomSurface, previewCatalogue } from './previewGames';
@@ -51,6 +53,8 @@ const transientStorage: Storage = {
 };
 Object.defineProperty(window, 'localStorage', { value: transientStorage });
 Object.assign(pictionaryMediaTransport, previewDrawingMedia);
+Object.assign(drawGuessMediaTransport, { readDrawingDataUri: async () => drawingSample });
+Object.assign(drawingReplayTransport, previewReplayTransport);
 
 applyColorTokens(document);
 applyAvatarShapeTokens(document.documentElement);

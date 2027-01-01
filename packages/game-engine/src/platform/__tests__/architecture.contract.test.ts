@@ -54,6 +54,7 @@ const EXPECTED_PACKAGE_EXPORTS = [
   './platform/config/configSchema',
   './platform/engine',
   './platform/identifiers',
+  './platform/drawing/replay',
   './platform/protocol/canonicalJson',
   './platform/protocol/catalogIds',
   './platform/protocol/commandResult',

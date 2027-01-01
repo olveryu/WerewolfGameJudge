@@ -15,6 +15,7 @@
 - [P-SHELL](primitives/P-SHELL.md) Web · 共享房间操作与布局
 - [P-SCENE](primitives/P-SCENE.md) Testing · 场景复用、视觉验收
 - [P-CHECK](primitives/P-CHECK.md) Tooling · 选测、指令与工程反馈
+- [P-DRAWING](primitives/P-DRAWING.md) 跨层 · 绘画归档与点播
 
 新增游戏先看 REGISTER，涉及身份再看 IDENTITY；协议变更先看 WIRE，影响提交再看 COMMIT；共享组件从 SHELL 到 SCENE。已有堆栈时直接查失败路径。
 
@@ -36,6 +37,7 @@ P1 工程选择：
 - [ADR-009](adr/ADR-009.md) 视觉交付证据
 - [ADR-010](adr/ADR-010.md) 常驻指令预算
 - [ADR-011](adr/ADR-011.md) 本地反馈与手动授权
+- [ADR-012](adr/ADR-012.md) 绘画终稿与可选回放
 
 ## 1. 平台架构（现行）
 

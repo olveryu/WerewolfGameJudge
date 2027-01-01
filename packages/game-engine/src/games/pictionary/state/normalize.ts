@@ -1,5 +1,5 @@
 /** Fail-fast Pictionary state invariant enforcement. */
-
+import { MAX_REPLAY_BYTES } from '../../../platform/drawing/replay';
 import { PICTIONARY_GAME_TYPE } from '../../../platform/protocol/gameTypes';
 import { assertRelaySubmissions } from '../../../platform/room/relay/evolve';
 import { assertRelayWords, relayPromptChoices } from '../../../platform/room/relay/words';
@@ -77,7 +77,7 @@ function assertEntry(
       if (
         !Number.isSafeInteger(replay.byteLength) ||
         replay.byteLength <= 0 ||
-        replay.byteLength > 1024 * 1024 ||
+        replay.byteLength > MAX_REPLAY_BYTES ||
         !/^[a-f0-9]{64}$/.test(replay.sha256) ||
         !Number.isSafeInteger(replay.durationMs) ||
         replay.durationMs < 2000 ||
