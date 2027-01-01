@@ -109,9 +109,13 @@ function shiftDay(day: string, offset: number) {
 }
 
 /** Key today's cache by UTC date, and load only the visible report. */
-export function useAccountUsage(resource: AccountUsage['resource'], enabled = true) {
+export function useAccountUsage(
+  resource: AccountUsage['resource'],
+  enabled = true,
+  todayOnly = false,
+) {
   const [params] = useSearchParams();
-  const day = params.get('day');
+  const day = todayOnly ? null : params.get('day');
   const today = new Date().toISOString().slice(0, 10);
   return useQuery({
     ...adminQueryOptions('account-usage', { resource, day: day ?? today }, (signal) =>
