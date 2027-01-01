@@ -68,7 +68,6 @@ import {
 import { commitPictionary, type PictionaryDecision } from './decision';
 import type { PictionaryEvent } from './events';
 import {
-  REASON_PICTIONARY_GALLERY_MANUAL,
   REASON_PICTIONARY_PHASE_EXPIRED,
   REASON_PICTIONARY_PHASE_INVALID,
   REASON_PICTIONARY_TASK_INVALID,
@@ -142,7 +141,6 @@ function createPictionaryRelayKit(
       task: REASON_PICTIONARY_TASK_INVALID,
       taskExpired: REASON_PICTIONARY_PHASE_EXPIRED,
       text: REASON_PICTIONARY_TEXT_INVALID,
-      manual: REASON_PICTIONARY_GALLERY_MANUAL,
     },
     shape: {
       numberOfPlayers: state.config.numberOfPlayers,
@@ -366,7 +364,6 @@ const PICTIONARY_EXPIRE_HOOKS: RelayExpireHooks<
         stage.effects,
       );
     }
-    const isPlaying = state.config.galleryItemDurationSeconds !== null;
     const revealDurationMs = relayRevealDuration(kit, state, 0);
     const deadlineAt = relayDeadline(
       nowMs + revealDurationMs,
@@ -389,7 +386,7 @@ const PICTIONARY_EXPIRE_HOOKS: RelayExpireHooks<
         kit.phaseChanged('gallery', deadlineAt, state.stepIndex, {
           position: 0,
           revealedPosition: 0,
-          isPlaying,
+          isPlaying: true,
           remainingMs: null,
           revealStartedAt: nowMs,
           revealDurationMs,

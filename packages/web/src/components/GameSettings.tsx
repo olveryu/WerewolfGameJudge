@@ -1,12 +1,12 @@
 /** Shared game-settings controls; callers own the displayed values, editing and validation. */
 import './GameSettings.css';
 
-import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useId } from 'react';
 
-import { IconButton } from '@/components/IconButton';
 import { InkIcon, type InkIconName } from '@/components/InkIcon';
 import { Pressable } from '@/components/Pressable';
 import { Range } from '@/components/Range';
+import { Stepper } from '@/components/Stepper';
 import { Switch } from '@/components/Switch';
 
 /** A settings block (a field and its hint/issue lines), divided from the next by a rule. */
@@ -74,178 +74,106 @@ export function GameSettingsSwitch({
 interface TimeControlProps {
   readonly label: string;
   readonly value: number | null;
+  readonly ticks: readonly (number | null)[];
+  readonly continuous: boolean;
+  readonly nullLabel: string;
+  readonly testId: string;
+  readonly decrementTestId: string;
+  readonly incrementTestId: string;
   readonly onChange: (seconds: number | null) => void;
   readonly optionTestId: (seconds: number | null) => string;
 }
 
-/** Discrete durations use indices, so irregular intervals have equally reachable stops. */
-function TimeScale({
+/** All timer settings share the same header, step keys, slider and selectable stops. */
+export function GameSettingsDuration({
   label,
   ticks,
-  seconds,
-  continuous = false,
+  value,
+  continuous,
+  nullLabel,
+  testId,
+  decrementTestId,
+  incrementTestId,
   onChange,
   optionTestId,
-}: Omit<TimeControlProps, 'value'> & {
-  readonly ticks: readonly number[];
-  readonly seconds: number;
-  readonly continuous?: boolean;
-}) {
-  const first = ticks[0];
+}: TimeControlProps) {
+  const firstTimed = ticks[1];
   const last = ticks.at(-1);
-  if (first === undefined || last === undefined || (!continuous && !ticks.includes(seconds))) {
+  const position = continuous ? (value ?? 0) : ticks.indexOf(value);
+  if (ticks.length < 2 || position < 0 || (continuous && (firstTimed == null || last == null))) {
     throw new Error(`[FAIL-FAST] Invalid time scale for ${label}`);
   }
+  const max = continuous && last != null ? last : ticks.length - 1;
+  const shown = value === null ? nullLabel : `${value} 秒`;
+  const select = (next: number) => {
+    if (continuous && firstTimed != null) {
+      // The first interval represents just two choices: unlimited or the minimum.
+      onChange(next < firstTimed / 2 ? null : Math.max(firstTimed, next));
+      return;
+    }
+    const selected = ticks[next];
+    if (selected === undefined) throw new Error(`[FAIL-FAST] Invalid stop for ${label}`);
+    onChange(selected);
+  };
+  const step = (delta: number) => {
+    if (continuous && firstTimed != null) {
+      if (position === 0 && delta > 0) return onChange(firstTimed);
+      if (position === firstTimed && delta < 0) return onChange(null);
+    }
+    select(Math.max(0, Math.min(max, position + delta)));
+  };
   const snap = (next: number) => {
-    const near = ticks.find((tick) => Math.abs(tick - next) <= 2);
+    const near = ticks.find((tick) => tick !== null && Math.abs(tick - next) <= 2);
     if (near !== undefined && near !== next) onChange(near);
   };
   return (
     <div className="game-time-scale">
+      <Stepper
+        label={label}
+        entry={{ kind: 'readonly', value: shown }}
+        testId={testId}
+        decrementTestId={decrementTestId}
+        incrementTestId={incrementTestId}
+        decrementLabel={`减少${label}`}
+        incrementLabel={`增加${label}`}
+        decrementKey={{ disabled: position === 0, onClick: () => step(-1) }}
+        incrementKey={{ disabled: position === max, onClick: () => step(1) }}
+      />
       <div className="game-time-track">
         <Range
           aria-label={`${label}秒数`}
-          aria-valuetext={`${seconds} 秒`}
-          min={continuous ? first : 0}
-          max={continuous ? last : ticks.length - 1}
+          aria-valuetext={shown}
+          min={0}
+          max={max}
           step={1}
-          value={continuous ? seconds : ticks.indexOf(seconds)}
+          value={position}
           onRelease={continuous ? snap : undefined}
-          onValueChange={(next) => {
-            const selected = continuous ? next : ticks[next];
-            if (selected === undefined) throw new Error(`[FAIL-FAST] Invalid stop for ${label}`);
-            onChange(selected);
+          onValueChange={select}
+          onKeyDown={(event) => {
+            if (!continuous) return;
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') step(-1);
+            else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') step(1);
+            else return;
+            event.preventDefault();
           }}
         />
       </div>
       <div className="game-time-ticks">
         {ticks.map((tick) => (
           <Pressable
-            key={tick}
-            aria-label={`${label} ${tick} 秒`}
-            aria-pressed={tick === seconds}
+            key={tick ?? 'unlimited'}
+            aria-label={`${label} ${tick === null ? nullLabel : `${tick} 秒`}`}
+            aria-pressed={tick === value}
             data-testid={optionTestId(tick)}
             onClick={() => onChange(tick)}
           >
-            <span className="game-time-tick" data-selected={tick === seconds || undefined}>
-              {tick}
+            <span className="game-time-tick" data-selected={tick === value || undefined}>
+              {tick ?? nullLabel}
             </span>
           </Pressable>
         ))}
       </div>
     </div>
-  );
-}
-
-/** The manual gallery mode is separate from the selectable numeric stops. */
-export function GameSettingsDuration({
-  label,
-  value,
-  ticks,
-  manualLabel,
-  initialSeconds,
-  optionTestId,
-  onChange,
-}: TimeControlProps & {
-  readonly ticks: readonly number[];
-  readonly manualLabel: string | undefined;
-  readonly initialSeconds: number;
-}) {
-  const [previous, setPrevious] = useState(initialSeconds);
-  return (
-    <>
-      <div className="game-settings-row">
-        <GameSettingsLabel>{label}</GameSettingsLabel>
-        {value !== null && <strong className="game-time-value">{value} 秒</strong>}
-      </div>
-      {value !== null && (
-        <TimeScale
-          label={label}
-          seconds={value}
-          ticks={ticks}
-          onChange={onChange}
-          optionTestId={optionTestId}
-        />
-      )}
-      {manualLabel !== undefined && (
-        <GameSettingsSwitch
-          label={manualLabel}
-          tone="primary"
-          value={value === null}
-          testId={optionTestId(null)}
-          onValueChange={(manual) => {
-            if (value !== null) setPrevious(value);
-            onChange(manual ? null : previous);
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-/** Optional stage timer; switching off removes the limit from the submitted config. */
-export function GameSettingsStageLimit({
-  label,
-  min,
-  max,
-  initialSeconds,
-  value,
-  onChange,
-  testId,
-  optionTestId,
-}: TimeControlProps & {
-  readonly min: number;
-  readonly max: number;
-  readonly initialSeconds: number;
-  readonly testId: string;
-}) {
-  const ticks = Array.from({ length: (max - min) / 30 + 1 }, (_, index) => min + index * 30);
-  return (
-    <>
-      <GameSettingsSwitch
-        label={label}
-        value={value !== null}
-        onValueChange={(enabled) => onChange(enabled ? initialSeconds : null)}
-        tone="primary"
-        testId={testId}
-      />
-      {value === null ? (
-        <GameSettingsHint>不限时</GameSettingsHint>
-      ) : (
-        <>
-          <div className="game-settings-limit">
-            <IconButton
-              label={`减少${label} 1 秒`}
-              framed
-              variant="plain"
-              icon={<InkIcon name="minus" />}
-              disabled={value === min}
-              onClick={() => onChange(value - 1)}
-            />
-            <strong className="game-time-value">{value} 秒</strong>
-            <IconButton
-              label={`增加${label} 1 秒`}
-              framed
-              variant="plain"
-              icon={<InkIcon name="plus" />}
-              disabled={value === max}
-              onClick={() => onChange(value + 1)}
-            />
-          </div>
-          <TimeScale
-            continuous
-            label={label}
-            ticks={ticks}
-            seconds={value}
-            onChange={onChange}
-            optionTestId={optionTestId}
-          />
-          <GameSettingsHint>
-            {min}–{max} 秒，到时按最后一次提交结算，未提交则跳过。
-          </GameSettingsHint>
-        </>
-      )}
-    </>
   );
 }
 

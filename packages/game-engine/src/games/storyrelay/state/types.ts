@@ -3,6 +3,7 @@
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
 import { isValidConfig, stageLimitField } from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
+import { RELAY_GALLERY_ITEM_DURATIONS } from '../../../platform/room/relay/types';
 import {
   RELAY_WORD_DEFAULTS,
   type RelayWordConfig,
@@ -52,7 +53,7 @@ export function isValidStoryRelayText(text: string): boolean {
 }
 
 export const STORY_RELAY_TRANSITION_DURATIONS = [0, 3, 5, 10] as const;
-export const STORY_RELAY_GALLERY_DURATIONS = [5, 10, 15, 20, 30, null] as const;
+export const STORY_RELAY_GALLERY_DURATIONS = RELAY_GALLERY_ITEM_DURATIONS;
 export const STORY_RELAY_PHASES = [
   'lobby',
   'dealing',
@@ -95,9 +96,8 @@ export const STORY_RELAY_CONFIG_SCHEMA: GameConfigSchema<StoryRelayConfig> = {
     galleryItemDurationSeconds: {
       kind: 'duration',
       label: '每段停留',
-      hint: '每段先播放揭晓动画，随后按所选时间翻页或由房主手动翻页',
+      hint: '每段揭晓动画结束后开始计时，每篇末尾等房主继续',
       values: STORY_RELAY_GALLERY_DURATIONS,
-      nullLabel: '手动翻页',
     },
   },
   defaults: DEFAULT_STORY_RELAY_CONFIG,

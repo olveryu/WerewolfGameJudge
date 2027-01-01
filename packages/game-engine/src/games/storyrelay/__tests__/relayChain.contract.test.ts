@@ -18,14 +18,14 @@ import { DEFAULT_STORY_RELAY_CONFIG } from '../state/types';
 
 const NUMBER_OF_PLAYERS = 4;
 
-function game(galleryItemDurationSeconds: 10 | null = 10) {
+function game() {
   const session = createEngineSession(storyRelayEngine, {
     config: {
       ...DEFAULT_STORY_RELAY_CONFIG,
       wordSource: 'free',
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 0,
-      galleryItemDurationSeconds,
+      galleryItemDurationSeconds: 7,
     },
     parse: parseStoryRelayState,
     randomSeed: 'round',
@@ -130,13 +130,17 @@ describe('Story Relay relay-chain contract', () => {
     expect(gameSession.effects).toEqual(effectsBefore);
   });
 
-  it('anchors the first text even in a manually paged gallery', () => {
-    const session = game(null);
+  it('starts the seven-second hold after the first text reveal', () => {
+    const session = game();
     session.playRound();
-    expect(session.state.gallery?.revealStartedAt).not.toBeNull();
-    expect(session.state.gallery?.revealDurationMs).toBe(1040);
-    expect(session.state.deadlineAt).toBeNull();
+    const startedAt = session.session.now();
+    expect(session.state.gallery).toMatchObject({
+      revealStartedAt: startedAt,
+      revealDurationMs: 1040,
+    });
+    expect(session.state.deadlineAt).toBe(startedAt + 1_040 + 7_000);
   });
+
   it('starts rounds whose offsets are a permutation beginning at 0', () => {
     const session = game();
     const { seatOrder, stepOffsets } = session.state;
@@ -182,7 +186,7 @@ describe('Story Relay relay-chain contract', () => {
   });
 
   it('freezes and restores gallery timers and keeps the reveal monotonic', () => {
-    const session = game(10);
+    const session = game();
     session.playRound();
     expect(session.state.phase).toBe('gallery');
     expect(session.state.gallery).toMatchObject({
@@ -213,17 +217,6 @@ describe('Story Relay relay-chain contract', () => {
     session.gallery('finish');
     expect(session.state.gallery).toMatchObject({ position: 15, revealedPosition: 15 });
     expect(session.state.phase).toBe('ended');
-  });
-
-  it('rejects resume when the gallery is manually paged', () => {
-    const session = game(null);
-    session.playRound();
-    expect(session.state.phase).toBe('gallery');
-    expect(session.state.gallery).toMatchObject({ isPlaying: false });
-    session.expectReject(
-      { type: 'storyrelay.gallery.resume', phaseRevision: session.state.phaseRevision },
-      'storyrelay_manual_paging',
-    );
   });
 
   it('advances phaseRevision only on phase-bearing events and rejects stale revisions on revisioned commands', () => {

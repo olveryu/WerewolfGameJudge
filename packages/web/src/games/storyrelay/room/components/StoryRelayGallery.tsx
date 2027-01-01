@@ -112,7 +112,7 @@ export function StoryRelayGallery({
       <>
         <GalleryPlaybackControls
           isPlaying={playback.isPlaying}
-          canTogglePlay={state.config.galleryItemDurationSeconds !== null}
+          canTogglePlay
           isFirst={playback.position === 0}
           advanceForm="icon"
           advanceLabel="下一项"

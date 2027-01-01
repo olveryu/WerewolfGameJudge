@@ -20,7 +20,6 @@ export const STORY_RELAY_REASONS = {
   full: 'storyrelay_room_not_full',
   occupied: 'storyrelay_occupied_seat_out_of_range',
   deadline: 'storyrelay_deadline_not_reached',
-  manual: 'storyrelay_manual_paging',
 } as const;
 
 export type StoryRelayEvent =

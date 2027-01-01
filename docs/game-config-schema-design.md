@@ -144,7 +144,7 @@ export interface DurationFieldSpec<TValue> {
   readonly label: string;
   readonly hint?: string;
   readonly values: readonly TValue[];
-  readonly nullLabel?: string; // null 选项的显示文案，如 '手动翻页'
+  readonly nullLabel?: string; // null 选项的显示文案，如 '不限时'
   readonly isRemembered?: boolean;
 }
 /** 不可编辑，但必须出现在 config 里（worker strictObject 需要）。 */
@@ -206,9 +206,11 @@ export function isValidConfig<TConfig extends object>(schema, config): boolean;
 
 `count` 字段校验 `typeof number` + `Number.isSafeInteger` + 闭区间；`choice` / `duration` 校验值 ∈ options/values；`choiceSet` 校验值是非空、不重复、按 `options` 顺序排列的数组，且每项 ∈ options；`fixed` 校验全等；`toggle` 校验 `typeof === 'boolean'`。
 
-画画接龙、轮流讲故事、画里有话共用 `stageLimitField`（`kind: 'stageLimit'`）。`stageLimitSeconds` 默认为 `null`（不限时），开启后显示 30–180 秒的整数滑条，初始 60 秒。关闭时写回 `null`。每棒或每阶段独立计时，全员交齐只会将截止时间提前到最多 5 秒后，不会延长原时限。
+画画接龙、轮流讲故事、画里有话共用 `stageLimitField`（`kind: 'stageLimit'`）。`stageLimitSeconds` 默认为 `null`，对应滑条最左侧的「不限时」，右侧可选 30–180 秒的整数。每棒或每阶段独立计时，全员交齐只会将截止时间提前到最多 5 秒后，不会延长原时限。
 
-三项限时和两款接龙的四项间隔、停留设置均用可点刻度的滑条。限时每 30 秒一处刻度，松手时距刻度不超过 2 秒则吸附；加减键和键盘方向键逐秒调整，不吸附。短时设置按原有 `duration.values` 的数字档位等距排列，`null` 独立显示为「手动翻页」开关。保留各游戏默认值，不开放固定流程计时。
+三项限时和两款接龙的四项间隔、停留设置共用 `GameSettingsDuration`，标题右侧显示减键、当前值和加键，下方是可点刻度的滑条。限时每 30 秒一处刻度，松手时距刻度不超过 2 秒则吸附；加减键和方向键在不限时与 30 秒之间直接切换，在计时区逐秒调整，不吸附。短时设置按 `duration.values` 等距排列，每次加减一个档位。揭晓后停留仅选 3、5、7、10 秒，默认 5 秒，播放时房主仍可暂停。
+
+「成人内容」开关下说明可能抽到的题材，包括性暗示、暴力和黑帮犯罪。说明仅针对系统抽题，实际题目由后台分类决定。
 
 `describeCountRange(spec)` 从 `min`、`max` 和 `unit` 生成范围说明（默认单位「人」）。`numberOfPlayers` 沿用「减少人数」「增加人数」，其他计数字段的步进按钮按字段 `label` 命名，例如「增加每人作画轮数」。
 
@@ -222,11 +224,11 @@ export function isValidConfig<TConfig extends object>(schema, config): boolean;
 | pictionary        | numberOfPlayers                | count      | `PICTIONARY_MIN_PLAYERS`..`PICTIONARY_MAX_PLAYERS` |                                                                                                                                      |
 |                   | stageLimitSeconds              | stageLimit | `stageLimitField('每棒限时')`                      |                                                                                                                                      |
 |                   | transitionDurationSeconds      | duration   | 换棒间隔                                           |                                                                                                                                      |
-|                   | galleryItemDurationSeconds     | duration   | 含 `null`，`nullLabel: '手动翻页'`                 |                                                                                                                                      |
+|                   | galleryItemDurationSeconds     | duration   | 3、5、7、10 秒                                     |                                                                                                                                      |
 | storyrelay        | numberOfPlayers                | count      |                                                    |                                                                                                                                      |
 |                   | stageLimitSeconds              | stageLimit | `stageLimitField('每棒限时')`                      |                                                                                                                                      |
 |                   | transitionDurationSeconds      | duration   | `STORY_RELAY_TRANSITION_DURATIONS`                 |                                                                                                                                      |
-|                   | galleryItemDurationSeconds     | duration   | `STORY_RELAY_GALLERY_DURATIONS`，含 `null`         |                                                                                                                                      |
+|                   | galleryItemDurationSeconds     | duration   | 3、5、7、10 秒                                     |                                                                                                                                      |
 | drawguess         | numberOfPlayers                | count      |                                                    |                                                                                                                                      |
 |                   | drawingDurationSeconds 等 4 个 | fixed      | 对应 `DRAWGUESS_*` 常量                            | UI 不渲染；预计时长用 `summary` 展示                                                                                                 |
 | avalon            | numberOfPlayers                | count      | 5..10                                              | `AvalonPlayerCount` 为字面量联合，schema 泛型需接受 `number` 子类型                                                                  |
@@ -396,7 +398,7 @@ gameRuleSwitch: (rule) => `werewolf-config-field-${rule}`,                      
 - 7 个 `src/games/<game>/module.ts`
 - `src/games/werewolf/screens/GameRulesScreen/GameRulesScreen.tsx`、`ConfigScreen/useConfigScreenState.ts`
 - `src/features/settings/services/SettingsService.ts`
-- [GameSettings.tsx](../packages/web/src/components/GameSettings.tsx)（`GameSettingsChoice`、`GameSettingsDuration`、`GameSettingsStageLimit`）、`GameSettings.css`；计数和增减键见 [Stepper.tsx](../packages/web/src/components/Stepper.tsx)。
+- [GameSettings.tsx](../packages/web/src/components/GameSettings.tsx)（`GameSettingsChoice`、`GameSettingsDuration`）、`GameSettings.css`；计数和增减键见 [Stepper.tsx](../packages/web/src/components/Stepper.tsx)。
 - `src/testids.ts`、`jest.setup.ts`、`e2e/pages/{Fib,Pictionary}ConfigPage.ts`、`e2e/specs/{avalon,undercover,drawguess,storyrelay,fibking,fibking-responsive,werewolf-config,room-narration}.spec.ts`
 - `scripts/lib/new-game/templates/**`（engine `types.ts` / `public.ts`、worker `schemas.ts`、client `module.ts`）、`scripts/new-game.test.mjs`、`.agents/skills/new-game/SKILL.md`
 - `docs/room-shell-contract.md`、`docs/multigame-platform-design.md`、`agents/path-rules/screens.md`、`docs/README.md`

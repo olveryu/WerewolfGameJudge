@@ -76,19 +76,18 @@ export interface DurationFieldSpec<TValue> {
   readonly isRemembered?: boolean;
 }
 
-/** A switch with a whole-second slider; null disables the deadline. */
+/** The first slider stop is unlimited; numeric values are whole seconds. */
 interface StageLimitFieldSpec {
   readonly kind: 'stageLimit';
   readonly label: string;
   readonly min: number;
   readonly max: number;
-  readonly initialSeconds: number;
   readonly isRemembered?: boolean;
 }
 
 /** Shared timing policy for individually timed submission stages. */
 export function stageLimitField(label: string): StageLimitFieldSpec {
-  return { kind: 'stageLimit', label, min: 30, max: 180, initialSeconds: 60 };
+  return { kind: 'stageLimit', label, min: 30, max: 180 };
 }
 
 /** Not user-editable; must still equal `value` so strict boundaries accept the key. */
@@ -322,6 +321,7 @@ export function isConfig<TConfig extends object>(
 export const ADULT_WORDS_FIELD: ToggleFieldSpec = {
   kind: 'toggle',
   label: '成人内容',
+  hint: '开启后，系统抽题可能包含性暗示、暴力、黑帮犯罪等成人题材。',
   isRemembered: true,
 };
 

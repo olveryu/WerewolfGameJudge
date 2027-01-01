@@ -28,7 +28,7 @@ function createMinimalState(
       stageLimitSeconds: null,
       numberOfPlayers: 4,
       transitionDurationSeconds: 0,
-      galleryItemDurationSeconds: null,
+      galleryItemDurationSeconds: 5,
     },
     roster: {},
     roundNumber: 1,

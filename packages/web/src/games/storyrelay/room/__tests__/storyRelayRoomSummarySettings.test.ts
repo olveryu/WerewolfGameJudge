@@ -24,12 +24,17 @@ describe('createStoryRelayRoomSummarySettings', () => {
     expect(rows.map(({ label }) => label)).not.toContain('成人内容');
   });
 
-  it('labels manual gallery paging', () => {
+  it('shows the selected story hold in seconds', () => {
     expect(
       createStoryRelayRoomSummarySettings({
         ...DEFAULT_STORY_RELAY_CONFIG,
-        galleryItemDurationSeconds: null,
+        galleryItemDurationSeconds: 7,
       }),
-    ).toContainEqual({ icon: 'scroll', label: '每段停留', value: '手动翻页' });
+    ).toContainEqual({
+      icon: 'scroll',
+      label: '每段停留',
+      value: '7 秒',
+      quantity: { amount: 7, unit: '秒', prefix: '' },
+    });
   });
 });

@@ -10,9 +10,8 @@
  * nothing on any client, and get just the hold; finishing clears it too. Pausing never pauses the animation: it freezes only the
  * hold time that remains after the animation would end, and resuming
  * waits for any still-running animation before restoring that hold.
- * Playback pauses at chain boundaries. Manual-paging galleries (no
- * per-item duration) still anchor reveals but reject resume — paging is
- * the host's job there. Position is linear (chainIndex * players +
+ * Playback pauses at chain boundaries until the host continues.
+ * Position is linear (chainIndex * players +
  * entryIndex); games that persist a two-dimensional position convert at
  * their own boundary.
  */
@@ -75,10 +74,7 @@ export function moveRelayGallery<TEntry, TEvent extends GameEvent, TEffect exten
   const isNewStory =
     Math.floor(position / kit.shape.numberOfPlayers) !==
     Math.floor(state.gallery.position / kit.shape.numberOfPlayers);
-  const isPlaying =
-    kit.shape.galleryItemDurationSeconds !== null &&
-    !isStoryBoundary &&
-    (isNewStory || state.gallery.isPlaying);
+  const isPlaying = !isStoryBoundary && (isNewStory || state.gallery.isPlaying);
   const gallery = {
     position,
     revealedPosition: Math.max(position, state.gallery.revealedPosition),
@@ -136,7 +132,6 @@ export function controlRelayGallery<TEntry, TEvent extends GameEvent, TEffect ex
       }),
     ]);
   }
-  if (kit.shape.galleryItemDurationSeconds === null) return reject(kit.reasons.manual);
   if (state.gallery.position % kit.shape.numberOfPlayers === kit.shape.numberOfPlayers - 1)
     return moveRelayGallery(kit, state, 1, nowMs);
   const duration = state.gallery.remainingMs ?? kit.shape.galleryItemDurationSeconds * 1000;

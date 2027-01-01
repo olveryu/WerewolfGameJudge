@@ -36,16 +36,16 @@ describe('PictionaryRoomSummary', () => {
     expect(screen.queryByRole('definition')).not.toBeInTheDocument();
   });
 
-  it('labels an unlimited gallery as manual paging', () => {
+  it('shows the selected gallery hold in seconds', () => {
     render(
       <PictionaryRoomSummary
         config={{
           ...DEFAULT_PICTIONARY_CONFIG,
-          galleryItemDurationSeconds: null,
+          galleryItemDurationSeconds: 7,
         }}
       />,
     );
 
-    expect(screen.getByText('揭晓停留').nextElementSibling).toHaveTextContent('手动翻页');
+    expect(screen.getByText('揭晓停留').nextElementSibling).toHaveTextContent('7 秒');
   });
 });

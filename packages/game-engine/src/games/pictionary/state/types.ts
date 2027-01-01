@@ -5,7 +5,7 @@ import { isValidConfig, stageLimitField } from '../../../platform/config/configS
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../../../platform/drawing/replay';
 import type { PictionaryGameType } from '../../../platform/protocol/gameTypes';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
-import type { RelayPhase } from '../../../platform/room/relay/types';
+import { RELAY_GALLERY_ITEM_DURATIONS, type RelayPhase } from '../../../platform/room/relay/types';
 import {
   RELAY_WORD_DEFAULTS,
   type RelayWordConfig,
@@ -29,7 +29,7 @@ export const PICTIONARY_DRAWING_HEIGHT = CANVAS_HEIGHT;
 export const PICTIONARY_DRAWING_MAX_BYTES = 2 * 1024 * 1024;
 
 export const PICTIONARY_TRANSITION_DURATIONS = [0, 3, 5, 10, 15] as const;
-export const PICTIONARY_GALLERY_ITEM_DURATIONS = [3, 5, 8, 10, null] as const;
+export const PICTIONARY_GALLERY_ITEM_DURATIONS = RELAY_GALLERY_ITEM_DURATIONS;
 
 export type PictionaryTransitionDuration = (typeof PICTIONARY_TRANSITION_DURATIONS)[number];
 export type PictionaryGalleryItemDuration = (typeof PICTIONARY_GALLERY_ITEM_DURATIONS)[number];
@@ -70,8 +70,7 @@ export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
     galleryItemDurationSeconds: {
       kind: 'duration',
       label: '揭晓后停留',
-      hint: '每幅先播放揭晓动画，随后按所选时间翻页或由房主手动翻页',
-      nullLabel: '手动翻页',
+      hint: '每幅揭晓动画结束后开始计时，每本末尾等房主继续',
       values: PICTIONARY_GALLERY_ITEM_DURATIONS,
     },
   },

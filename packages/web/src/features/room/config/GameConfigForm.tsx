@@ -20,7 +20,6 @@ import {
   GameSettingsIssue,
   GameSettingsLabel,
   GameSettingsSection,
-  GameSettingsStageLimit,
   GameSettingsSwitch,
 } from '@/components/GameSettings';
 import { OptionTiles } from '@/components/OptionTiles';
@@ -67,7 +66,6 @@ function FieldView({
   fieldKey,
   spec,
   value,
-  defaultValue,
   draft,
   issueMessage,
   optionPictures,
@@ -79,7 +77,6 @@ function FieldView({
   readonly fieldKey: string;
   readonly spec: AnyConfigFieldSpec;
   readonly value: ConfigFieldValue;
-  readonly defaultValue: ConfigFieldValue;
   readonly draft: string | undefined;
   readonly issueMessage: string | null;
   readonly optionPictures: OptionPictures | undefined;
@@ -204,48 +201,43 @@ function FieldView({
         </GameSettingsSection>
       );
     case 'stageLimit':
-      if (value !== null && typeof value !== 'number') {
-        throw new Error(`[FAIL-FAST] ${fieldKey} holds an invalid stage limit`);
-      }
-      return (
-        <GameSettingsSection>
-          <GameSettingsStageLimit
-            label={spec.label}
-            min={spec.min}
-            max={spec.max}
-            initialSeconds={spec.initialSeconds}
-            optionTestId={timeOptionId}
-            value={value}
-            testId={testId}
-            onChange={onChange}
-          />
-          {issue}
-        </GameSettingsSection>
-      );
     case 'duration': {
-      if ((value !== null && typeof value !== 'number') || typeof defaultValue !== 'number') {
+      if (value !== null && typeof value !== 'number') {
         throw new Error(`[FAIL-FAST] ${fieldKey} holds an invalid duration`);
       }
-      const ticks = spec.values
-        .filter((item) => item !== null)
-        .map((item) => {
-          if (typeof item !== 'number') {
-            throw new Error(`[FAIL-FAST] ${fieldKey} duration option is not a second count`);
-          }
-          return item;
-        });
+      const ticks =
+        spec.kind === 'stageLimit'
+          ? [
+              null,
+              ...Array.from({ length: spec.max / spec.min }, (_, index) => (index + 1) * spec.min),
+            ]
+          : spec.values.map((item) => {
+              if (item !== null && typeof item !== 'number') {
+                throw new Error(`[FAIL-FAST] ${fieldKey} duration option is not a second count`);
+              }
+              return item;
+            });
+      const hint =
+        spec.kind === 'duration'
+          ? spec.hint
+          : value === null
+            ? undefined
+            : '到时按最后一次提交结算，未提交则跳过。';
       return (
         <GameSettingsSection>
           <GameSettingsDuration
             label={spec.label}
             ticks={ticks}
-            manualLabel={spec.values.includes(null) ? (spec.nullLabel ?? '不限时') : undefined}
-            initialSeconds={defaultValue}
+            continuous={spec.kind === 'stageLimit'}
+            nullLabel={spec.kind === 'duration' ? (spec.nullLabel ?? '不限时') : '不限时'}
+            testId={testId}
+            decrementTestId={TESTIDS.gameConfigFieldDecrement(gameType, fieldKey)}
+            incrementTestId={TESTIDS.gameConfigFieldIncrement(gameType, fieldKey)}
             value={value}
             onChange={onChange}
             optionTestId={timeOptionId}
           />
-          {spec.hint !== undefined && <GameSettingsHint>{spec.hint}</GameSettingsHint>}
+          {hint !== undefined && <GameSettingsHint>{hint}</GameSettingsHint>}
           {issue}
         </GameSettingsSection>
       );
@@ -296,7 +288,6 @@ export function GameConfigForm<TConfig extends object>({
             fieldKey={key}
             spec={spec}
             value={value}
-            defaultValue={readFieldValue(schema.defaults, key)}
             draft={countDrafts[key]}
             issueMessage={issueMessage}
             optionPictures={optionPictures?.[key]}

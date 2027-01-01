@@ -50,7 +50,6 @@ const REASONS = {
   task: 'test_task_changed',
   text: 'test_text_invalid',
   deadline: 'test_deadline_not_reached',
-  manual: 'test_manual_paging',
 } as const;
 
 function testKit(shape: RelayShape): RelayEventKit<TestEntry, TestEvent, TestEffect> {
@@ -249,23 +248,26 @@ describe('relay gallery contract', () => {
     expect(resumed.deadlineAt).toBe(94_000);
   });
 
-  it('rejects resume in manual paging mode', () => {
-    const kit = testKit({ ...shape, galleryItemDurationSeconds: null });
-    const manual = galleryState(
+  it('resumes with a full hold after stepping while paused', () => {
+    const kit = testKit({ ...shape, galleryItemDurationSeconds: 7 });
+    const paused = galleryState(
       {
         position: 1,
         revealedPosition: 1,
         isPlaying: false,
-        remainingMs: null,
+        remainingMs: 1_000,
         revealStartedAt: null,
         revealDurationMs: 0,
       },
       null,
     );
-    expect(controlRelayGallery(kit, manual, 'resume', 0)).toEqual({
-      kind: 'reject',
-      reason: REASONS.manual,
-    });
+    const advanced = phaseEvent(controlRelayGallery(kit, paused, 'advance', 0));
+    expect(advanced.gallery).toMatchObject({ position: 2, isPlaying: false, remainingMs: null });
+    expect(advanced.deadlineAt).toBeNull();
+    const resumed = phaseEvent(
+      controlRelayGallery(kit, { ...paused, gallery: advanced.gallery }, 'resume', 1_000),
+    );
+    expect(resumed.deadlineAt).toBe(8_000);
   });
 
   it('finishes at the final cell in the ended phase', () => {

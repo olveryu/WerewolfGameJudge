@@ -7,7 +7,7 @@ export function Range({
   onValueChange,
   onRelease,
   ...props
-}: Pick<InputHTMLAttributes<HTMLInputElement>, 'aria-valuetext' | 'step'> & {
+}: Pick<InputHTMLAttributes<HTMLInputElement>, 'aria-valuetext' | 'step' | 'onKeyDown'> & {
   readonly 'aria-label': string;
   readonly min: number;
   readonly max: number;

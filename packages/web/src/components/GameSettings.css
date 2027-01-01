@@ -16,20 +16,6 @@
   padding: var(--space-small) 0;
 }
 
-.game-settings-limit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-medium);
-}
-
-.game-time-value {
-  color: var(--color-pine);
-  font-variant-numeric: tabular-nums;
-  min-inline-size: 3.5em;
-  text-align: center;
-}
-
 .game-time-scale {
   --tick-size: var(--size-min-touch-target);
 }
@@ -54,6 +40,7 @@
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .game-time-tick::before {

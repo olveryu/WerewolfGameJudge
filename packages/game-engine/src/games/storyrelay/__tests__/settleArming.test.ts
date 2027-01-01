@@ -43,8 +43,7 @@ function driver(options: DriverOptions = {}) {
       stageLimitSeconds: options.stageLimitSeconds ?? null,
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 3,
-      galleryItemDurationSeconds:
-        options.galleryItemDurationSeconds !== undefined ? options.galleryItemDurationSeconds : 10,
+      galleryItemDurationSeconds: options.galleryItemDurationSeconds ?? 10,
     },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
@@ -311,17 +310,14 @@ describe('Story Relay settle arming', () => {
     expect(session.settleOf(finished)).toHaveLength(0);
   });
 
-  it('arms nothing for a manual gallery', () => {
-    const session = driver({ galleryItemDurationSeconds: null });
+  it('arms nothing when stepping while paused, then re-arms on resume', () => {
+    const session = driver({ galleryItemDurationSeconds: 3 });
     session.begin();
-    for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) session.playStep(step);
-    session.submitAll(NUMBER_OF_PLAYERS - 1);
-    session.expireSettle();
-    const decision = session.expireSettle();
-    expect(session.state.phase).toBe('gallery');
-    expect(session.state.deadlineAt).toBeNull();
-    expect(session.settleOf(decision)).toHaveLength(0);
+    for (let step = 0; step < NUMBER_OF_PLAYERS; step += 1) session.playStep(step);
+    session.gallery('pause');
     const advanced = session.gallery('advance');
+    expect(session.state.deadlineAt).toBeNull();
     expect(session.settleOf(advanced)).toHaveLength(0);
+    session.expectPinMatchesState(session.gallery('resume'));
   });
 });

@@ -75,13 +75,13 @@ export function isRelayFieldVisible(key: string, config: RelayWordSettings): boo
   return key !== 'includesAdultWords' || config.wordSource !== 'free';
 }
 
-/** The two relays share public counts, word source and nullable timing rules. */
+/** The two relays share public counts, word source and timing rules. */
 export function createRelaySettings(
   config: RelayWordSettings & {
     readonly numberOfPlayers: number;
     readonly stageLimitSeconds: number | null;
     readonly transitionDurationSeconds: number | null;
-    readonly galleryItemDurationSeconds: number | null;
+    readonly galleryItemDurationSeconds: number;
   },
   labels: { readonly free: string; readonly transition: string; readonly gallery: string },
 ): readonly RoomGameSetting[] {
@@ -90,9 +90,7 @@ export function createRelaySettings(
     ...createRelayWordSettings(config, labels.free),
     stageLimitSetting('每棒限时', config.stageLimitSeconds),
     stageLimitSetting(labels.transition, config.transitionDurationSeconds),
-    config.galleryItemDurationSeconds === null
-      ? { icon: 'scroll', label: labels.gallery, value: '手动翻页' }
-      : countSetting('scroll', labels.gallery, config.galleryItemDurationSeconds, '秒'),
+    countSetting('scroll', labels.gallery, config.galleryItemDurationSeconds, '秒'),
   ];
 }
 

@@ -38,3 +38,11 @@
   font-weight: var(--weight-semibold);
   text-align: center;
 }
+
+.stepper-count[data-formatted] {
+  width: 4.5em;
+  font-size: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-pine);
+  white-space: nowrap;
+}

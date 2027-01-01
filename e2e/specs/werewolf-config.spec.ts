@@ -95,14 +95,16 @@ for (const game of [
     ).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`${game.gameType}-config.png`) });
     if (game.gameType === 'pictionary') {
-      const unlimitedGallery = page.getByTestId(
-        TESTIDS.gameConfigFieldOption('pictionary', 'galleryItemDurationSeconds', 'unlimited'),
+      const galleryStop = page.getByTestId(
+        TESTIDS.gameConfigFieldOption('pictionary', 'galleryItemDurationSeconds', '7'),
       );
-      await unlimitedGallery.scrollIntoViewIfNeeded();
+      await galleryStop.scrollIntoViewIfNeeded();
       await expect(page.getByTestId(game.submit)).toBeInViewport();
-      await expect(unlimitedGallery).toHaveAccessibleName('手动翻页');
-      await unlimitedGallery.click();
-      await expect(unlimitedGallery).toBeChecked();
+      await galleryStop.click();
+      await expect(galleryStop).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        page.getByTestId(TESTIDS.gameConfigField('pictionary', 'galleryItemDurationSeconds')),
+      ).toHaveText('7 秒');
     }
   });
 }

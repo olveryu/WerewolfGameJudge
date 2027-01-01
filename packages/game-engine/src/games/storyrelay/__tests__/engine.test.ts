@@ -7,14 +7,14 @@ import { storyRelayEngine } from '../engine';
 import { parseStoryRelayState } from '../state/parseState';
 import { DEFAULT_STORY_RELAY_CONFIG, truncateStoryRelayText } from '../state/types';
 
-function game(numberOfPlayers = 4, galleryItemDurationSeconds: 10 | null = null, humanCount = 1) {
+function game(numberOfPlayers = 4, humanCount = 1) {
   const session = createEngineSession(storyRelayEngine, {
     config: {
       ...DEFAULT_STORY_RELAY_CONFIG,
       wordSource: 'free',
       numberOfPlayers,
       transitionDurationSeconds: 0,
-      galleryItemDurationSeconds,
+      galleryItemDurationSeconds: 10,
     },
     parse: parseStoryRelayState,
     randomSeed: 'round',
@@ -154,7 +154,7 @@ describe('Story Relay engine', () => {
   });
 
   it('does not reward a restart before reveal', () => {
-    const session = game(4, null, 4);
+    const session = game(4, 4);
     for (let step = 0; step < 4; step += 1) {
       for (let seat = 0; seat < 4; seat += 1) {
         session.send(
@@ -181,7 +181,7 @@ describe('Story Relay engine', () => {
   it.each([4, 5, 6, 20])(
     'completes exactly %i turns but only settles all-human games',
     (numberOfPlayers) => {
-      const session = game(numberOfPlayers, null, 4);
+      const session = game(numberOfPlayers, 4);
       expect(session.state.startedAt).toBe(1000);
       for (let stepIndex = 0; stepIndex < numberOfPlayers; stepIndex += 1) {
         expect(session.state.stepIndex).toBe(stepIndex);
@@ -264,7 +264,7 @@ describe('Story Relay engine', () => {
   );
 
   it.each([3, 4])('gates %i humans before applying the paragraph-author filter', (humanCount) => {
-    const session = game(4, null, humanCount);
+    const session = game(4, humanCount);
     for (let step = 0; step < 4; step += 1) {
       for (let seat = 0; seat < 4; seat += 1) {
         session.send(
@@ -362,7 +362,7 @@ describe('Story Relay engine', () => {
   });
 
   it('preserves remaining playback time across pause and resume', () => {
-    const session = game(4, 10);
+    const session = game();
     for (let stepIndex = 0; stepIndex < 4; stepIndex += 1) {
       session.send({ type: 'storyrelay.task.empty.submit', ...session.task(0) });
       for (const seat of [1, 2, 3])

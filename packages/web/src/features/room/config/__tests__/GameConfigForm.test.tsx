@@ -7,14 +7,13 @@ import { useState } from 'react';
 
 import { GameConfigForm } from '../GameConfigForm';
 
-const schema: GameConfigSchema<{ seconds: number | null; gallery: number | null }> = {
+const schema: GameConfigSchema<{ seconds: number | null; gallery: number }> = {
   fields: {
     seconds: stageLimitField('每棒限时'),
     gallery: {
       kind: 'duration',
       label: '每段停留',
-      values: [5, 10, 15, 20, 30, null],
-      nullLabel: '手动翻页',
+      values: [3, 5, 7, 10],
     },
   },
   defaults: { seconds: null, gallery: 5 },
@@ -40,49 +39,46 @@ function TimerForm() {
   );
 }
 
-it('keeps the slider hidden until enabled and restores unlimited on switch-off', () => {
+it('keeps unlimited on the scale and skips invalid seconds between unlimited and 30', () => {
   render(<TimerForm />);
-  const toggle = screen.getByRole('switch', { name: '每棒限时' });
-  expect(screen.queryByRole('slider', { name: '每棒限时秒数' })).not.toBeInTheDocument();
-  fireEvent.click(toggle);
   const slider = screen.getByRole('slider', { name: '每棒限时秒数' });
-  expect(slider).toHaveValue('60');
-  for (const seconds of [30, 97, 180]) {
-    fireEvent.change(slider, { target: { value: String(seconds) } });
-    expect(screen.getByText(`${seconds} 秒`)).toBeInTheDocument();
-  }
-  fireEvent.click(toggle);
-  expect(screen.getByText('不限时')).toBeInTheDocument();
-  expect(screen.queryByRole('slider', { name: '每棒限时秒数' })).not.toBeInTheDocument();
+  expect(slider).toHaveAttribute('aria-valuetext', '不限时');
+  fireEvent.click(screen.getByRole('button', { name: '增加每棒限时' }));
+  expect(slider).toHaveValue('30');
+  fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+  expect(slider).toHaveAttribute('aria-valuetext', '不限时');
+  fireEvent.change(slider, { target: { value: '20' } });
+  expect(slider).toHaveValue('30');
+  fireEvent.change(slider, { target: { value: '9' } });
+  expect(slider).toHaveAttribute('aria-valuetext', '不限时');
+  expect(screen.getByRole('button', { name: '减少每棒限时' })).toBeDisabled();
 });
 
 it('snaps near a mark on release without trapping one-second adjustments', () => {
   render(<TimerForm />);
-  fireEvent.click(screen.getByRole('switch', { name: '每棒限时' }));
   const slider = screen.getByRole('slider', { name: '每棒限时秒数' });
   fireEvent.change(slider, { target: { value: '88' } });
   expect(slider).toHaveValue('88');
   fireEvent.pointerUp(slider);
   expect(slider).toHaveValue('90');
-  fireEvent.click(screen.getByRole('button', { name: '减少每棒限时 1 秒' }));
+  fireEvent.click(screen.getByRole('button', { name: '减少每棒限时' }));
   expect(slider).toHaveValue('89');
   fireEvent.change(slider, { target: { value: '93' } });
   fireEvent.touchEnd(slider);
   expect(slider).toHaveValue('93');
   fireEvent.click(screen.getByRole('button', { name: '每棒限时 180 秒' }));
   expect(slider).toHaveValue('180');
-  expect(screen.getByRole('button', { name: '增加每棒限时 1 秒' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '增加每棒限时' })).toBeDisabled();
 });
 
-it('uses the actual irregular durations and restores the selected interval after manual mode', () => {
+it('steps through the same irregular intervals as the slider and tick marks', () => {
   render(<TimerForm />);
-  const gallery = { name: '每段停留秒数' };
-  fireEvent.change(screen.getByRole('slider', gallery), { target: { value: '4' } });
-  expect(screen.getByText('30 秒')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '每段停留 15 秒' }));
-  const manual = screen.getByRole('switch', { name: '手动翻页' });
-  fireEvent.click(manual);
-  expect(screen.queryByRole('slider', gallery)).not.toBeInTheDocument();
-  fireEvent.click(manual);
-  expect(screen.getByRole('slider', gallery)).toHaveAttribute('aria-valuetext', '15 秒');
+  const gallery = screen.getByRole('slider', { name: '每段停留秒数' });
+  fireEvent.change(gallery, { target: { value: '3' } });
+  expect(gallery).toHaveAttribute('aria-valuetext', '10 秒');
+  fireEvent.click(screen.getByRole('button', { name: '减少每段停留' }));
+  expect(gallery).toHaveAttribute('aria-valuetext', '7 秒');
+  fireEvent.click(screen.getByRole('button', { name: '每段停留 3 秒' }));
+  expect(screen.getByRole('button', { name: '减少每段停留' })).toBeDisabled();
+  expect(gallery).toHaveAttribute('aria-valuetext', '3 秒');
 });

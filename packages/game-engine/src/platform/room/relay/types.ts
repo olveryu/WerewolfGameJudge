@@ -96,14 +96,15 @@ export interface RelayReasons {
    */
   readonly taskExpired?: string;
   readonly text: string;
-  readonly manual: string;
 }
+
+export const RELAY_GALLERY_ITEM_DURATIONS = [3, 5, 7, 10] as const;
 
 /** Round dimensions the machine needs, read from the game's own config. */
 export interface RelayShape {
   readonly numberOfPlayers: number;
   readonly transitionDurationSeconds: number;
-  readonly galleryItemDurationSeconds: number | null;
+  readonly galleryItemDurationSeconds: (typeof RELAY_GALLERY_ITEM_DURATIONS)[number];
 }
 
 /** The arming one settle.due effect pins: the phase identity a Worker delivery must still match. */

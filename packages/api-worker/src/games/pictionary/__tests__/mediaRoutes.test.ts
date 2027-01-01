@@ -47,7 +47,6 @@ async function createPictionaryRoom(token: string): Promise<RoomIdentity> {
         wordSource: 'free',
         numberOfPlayers: 4,
         transitionDurationSeconds: 0,
-        galleryItemDurationSeconds: null,
       },
       creationId: 'pictionary-media-bot-control',
     },

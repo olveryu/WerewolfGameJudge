@@ -280,7 +280,6 @@ export const STORY_RELAY_EXPIRE_HOOKS: RelayExpireHooks<
 > = {
   resolveTransition: (kit, state, nowMs) => {
     if (state.completedAt !== null) {
-      const isPlaying = state.config.galleryItemDurationSeconds !== null;
       const revealDurationMs = relayRevealDuration(kit, state, 0);
       const deadlineAt = relayDeadline(
         nowMs + revealDurationMs,
@@ -298,7 +297,7 @@ export const STORY_RELAY_EXPIRE_HOOKS: RelayExpireHooks<
           kit.phaseChanged('gallery', deadlineAt, state.stepIndex, {
             position: 0,
             revealedPosition: 0,
-            isPlaying,
+            isPlaying: true,
             remainingMs: null,
             revealStartedAt: nowMs,
             revealDurationMs,
