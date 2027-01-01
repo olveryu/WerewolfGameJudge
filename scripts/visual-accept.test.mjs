@@ -5,9 +5,11 @@ import { join, resolve } from 'node:path';
 import { PNG } from 'pngjs';
 import { test, expect } from 'vitest';
 import { gitFixture } from './lib/gitFixture.mjs';
+import { reviewImages, verifyReview } from './lib/playgroundReview.mjs';
 import { repository, visualWorkflow } from './lib/visualPlan.mjs';
 import { digest } from './lib/visualSnapshot.mjs';
-import { applyApproved, artifactFor, validateApproval, verifyRun } from './visual-accept.mjs';
+import { artifactFor } from './lib/visualArtifacts.mjs';
+import { applyApproved, validateApproval, verifyRun } from './visual-accept.mjs';
 import { report } from './visual-report.mjs';
 import { renderCIReview } from './visual-review.mjs';
 
@@ -49,6 +51,29 @@ test('reject stale run, attempt, provenance and expired or duplicate artifacts',
 });
 const png = PNG.sync.write(new PNG({ width: 2, height: 2, fill: true }));
 const hash = createHash('sha256').update(png).digest('hex');
+test('Playground verifies both sides of a CI difference and never substitutes a local image', async () => {
+  const baselineBlob = createHash('sha1').update(`blob ${png.length}\0`).update(png).digest('hex');
+  const row = { name: 'a.png', outcome: 'difference', baselineBlob, candidateDigest: hash };
+  const input = {
+    run,
+    artifacts: [{ ...item, name: 'visual-diff-review' }],
+    index: { rows: [row] },
+  };
+  const entries = new Map(['expected', 'actual', 'diff'].map((kind) => [`a-${kind}.png`, png]));
+  const read = async () => (name) => entries.get(name);
+  const encoded = png.toString('base64');
+  await expect(reviewImages(input, row.name, read)).resolves.toEqual({
+    candidate: encoded,
+    baseline: encoded,
+    diff: encoded,
+  });
+  await expect(reviewImages(input, '../a.png', read)).rejects.toThrow();
+  entries.set('a-expected.png', Buffer.concat([png, png]));
+  await expect(reviewImages(input, row.name, read)).rejects.toThrow();
+  entries.set('a-expected.png', png);
+  entries.set('a-actual.png', Buffer.concat([png, png]));
+  await expect(reviewImages(input, row.name, read)).rejects.toThrow();
+});
 const fixture = gitFixture(({ write, git }) => {
   write('images/a.png', 'original');
   write('images/b.png', 'untouched');
@@ -149,6 +174,13 @@ test.for(['Target', 'Auto'])('imports %s after main advances', (mode, t) => {
     { digest: candidates.digest.slice(7), expiresAt: item.expires_at },
     originals,
   );
+  const index = JSON.parse(json);
+  verifyReview(actualRun, index, { data, comparison }, candidates);
+  for (const change of [{ id: 3 }, { run_attempt: 2 }, { head_sha: sha }])
+    expect(() =>
+      verifyReview({ ...actualRun, ...change }, index, { data, comparison }, candidates),
+    ).toThrow();
+  expect(() => verifyReview(actualRun, index, { data, comparison }, item)).toThrow();
   const review = archive(2, 'visual-review-index-1', {
     'visual-index.json': json,
     'summary.md': markdown,

@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import { git, requireClean } from './lib/preflight.mjs';
+import { artifactFor } from './lib/visualArtifacts.mjs';
 import { environmentDigest, planVisual, repository, visualWorkflow } from './lib/visualPlan.mjs';
 import { digest, fileDigest } from './lib/visualSnapshot.mjs';
 import { baselineRoot, baselineMap, report } from './visual-report.mjs';
@@ -35,21 +36,6 @@ export function verifyRun(run, id, attempt, sha) {
   assert.equal(run.event, 'workflow_dispatch');
   assert.equal(run.status, 'completed');
   assert(['failure', 'success'].includes(run.conclusion));
-}
-export function artifactFor(artifacts, name, run) {
-  const matches = artifacts.filter((item) => item.name === name);
-  assert.equal(matches.length, 1, `Missing or duplicate artifact ${name}`);
-  const [item] = matches;
-  assert.equal(item.workflow_run.id, run.id);
-  assert.equal(item.workflow_run.head_sha, run.head_sha);
-  assert.equal(item.expired, false);
-  assert(
-    Date.parse(item.expires_at) > Date.now() &&
-      Date.parse(item.created_at) >= Date.parse(run.run_started_at),
-  );
-  assert.match(item.digest, /^sha256:[a-f0-9]{64}$/);
-  assert(Number.isSafeInteger(item.id) && item.id > 0);
-  return item;
 }
 
 /** Never extract untrusted paths. Read only exact flat member names, after verifying the archive. */
