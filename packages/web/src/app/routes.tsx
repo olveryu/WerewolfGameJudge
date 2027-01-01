@@ -8,6 +8,7 @@ import { D1UsagePage } from '@/routes/admin/pages/D1UsagePage';
 import { MaintenanceSettingsPage } from '@/routes/admin/pages/MaintenanceSettingsPage';
 import { AiPage, GrowthPage, PerformancePage } from '@/routes/admin/pages/MonitoringPages';
 import { OverviewPage } from '@/routes/admin/pages/OverviewPage';
+import { R2UsagePage } from '@/routes/admin/pages/R2UsagePage';
 import { RoomsPage } from '@/routes/admin/pages/RoomsPage';
 import { TrafficPage } from '@/routes/admin/pages/TrafficPage';
 import { UsersPage } from '@/routes/admin/pages/UsersPage';
@@ -58,6 +59,7 @@ export const routes: RouteObject[] = [
       { path: 'traffic', Component: TrafficPage },
       { path: 'do', Component: DurableObjectsPage },
       { path: 'd1', Component: D1UsagePage },
+      { path: 'r2', Component: R2UsagePage },
       { path: 'ai', Component: AiPage },
     ],
   },

@@ -25,6 +25,7 @@ import {
   adminUserRewardsSchema,
 } from '@/features/admin/model/adminRewards';
 import type { AccountUsage } from '@/features/admin/services/accountUsageApi';
+import type { R2Usage } from '@/features/admin/services/r2UsageApi';
 import { maintenanceSchema } from '@/features/maintenance/maintenance';
 
 import { DIAGNOSTICS_LOOKBACK_MS, diagnosticsPage } from './roomDiagnostics';
@@ -450,6 +451,53 @@ export const adminMockHandlers = [
   }),
   http.get(`${apiOrigin}/admin/stats`, ({ request }) => response(request, state.stats)),
   http.get(`${apiOrigin}/admin/d1-usage`, ({ request }) => response(request, state.d1Usage)),
+  http.get(`${apiOrigin}/admin/r2-usage`, ({ request }) => {
+    const range = new URL(request.url).searchParams.get('range') ?? 'month';
+    if (range !== 'month' && range !== '24h' && range !== '7d')
+      return adminError('INVALID_USAGE_RANGE');
+    const to = new Date().toISOString();
+    const days = range === '24h' ? 1 : 7;
+    const from =
+      range === 'month'
+        ? `${to.slice(0, 7)}-01T00:00:00.000Z`
+        : new Date(Date.parse(to) - days * 86400000).toISOString();
+    const scale = range === 'month' ? 20 : days;
+    const buckets = [
+      {
+        name: 'werewolf-game-media',
+        a: 51000 * scale,
+        b: 325000 * scale,
+        excluded: 30,
+        unknown: 0,
+      },
+      {
+        name: 'werewolf-public-maintenance',
+        a: 2 * scale,
+        b: 22000 * scale,
+        excluded: 0,
+        unknown: 0,
+      },
+      { name: 'werewolf-avatars', a: 600 * scale, b: 92000 * scale, excluded: 5, unknown: 0 },
+    ];
+    const data: R2Usage = {
+      range,
+      from,
+      to,
+      covered: true,
+      retentionSeconds: 31 * 86400,
+      totals: { a: 51602 * scale, b: 439000 * scale, excluded: 35, unknown: 0 },
+      buckets,
+      storage: buckets.map(({ name }, index) => ({
+        bucketName: name,
+        datetime: to,
+        storageClass: 'Standard',
+        payloadSize: [3640000000, 415, 175000000][index] ?? 0,
+        metadataSize: 128,
+        objectCount: [750, 1, 842][index] ?? 0,
+      })),
+    };
+    return response(request, data);
+  }),
   http.get(`${apiOrigin}/admin/account-usage`, ({ request }) => {
     const denied = authorizedResponse(request);
     if (denied) return denied;
