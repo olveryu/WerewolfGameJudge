@@ -477,6 +477,15 @@ async function pickTeam(
   // 最终队伍恢复为预选阵容，下游步骤不受影响。
   const editedOut = team.find((seat) => seat !== leaderSeat);
   if (editedOut === undefined) throw new Error('pickTeam: team has no non-leader member');
+  // 弹窗隔离背景后，底层按钮不再有计算名称。核对两席的公开标签仍与开窗前完全相同。
+  const originalSeat = leaderPage.getByTestId(TESTIDS.seatTilePressable(editedOut));
+  const replacementSeat = leaderPage.getByTestId(TESTIDS.seatTilePressable(probeSeat));
+  await expect(originalSeat).toHaveAccessibleName(/预选/);
+  await expect(replacementSeat).toHaveAccessibleName(/.+/);
+  await expect(replacementSeat).not.toHaveAccessibleName(/预选|队员/);
+  const originalLabel = await originalSeat.getAttribute('aria-label');
+  const replacementLabel = await replacementSeat.getAttribute('aria-label');
+  if (!originalLabel || !replacementLabel) throw new Error('pickTeam: missing public seat label');
   await submit.click();
   await expect(pickModal).toBeVisible();
   await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`);
@@ -484,15 +493,11 @@ async function pickTeam(
   await expect(pickCount).toContainText(`已选 ${team.length - 1}/${team.length}`);
   await pickRow(probeSeat).click();
   await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`);
-  await expect(leaderPage.getByTestId(TESTIDS.seatTilePressable(editedOut))).toHaveAccessibleName(
-    /预选/,
-  );
+  await expect(originalSeat).toHaveAttribute('aria-label', originalLabel);
   await expect(observerPage.getByTestId(TESTIDS.seatTilePressable(editedOut))).toHaveAccessibleName(
     /预选/,
   );
-  await expect(
-    leaderPage.getByTestId(TESTIDS.seatTilePressable(probeSeat)),
-  ).not.toHaveAccessibleName(/预选|队员/);
+  await expect(replacementSeat).toHaveAttribute('aria-label', replacementLabel);
   await expect(
     observerPage.getByTestId(TESTIDS.seatTilePressable(probeSeat)),
   ).not.toHaveAccessibleName(/预选|队员/);
@@ -502,22 +507,16 @@ async function pickTeam(
   // 最终队伍随 propose 发出，队员勾选随投票阶段回声到。
   const proposed = await awaitCommit(leaderPage, 'avalon.team.propose', pickConfirm);
   await expect(pickModal).toBeHidden();
+  // 投票弹窗自动覆盖双方的座位，核对背景标签与勾选状态。
   for (const seat of team) {
-    await expect(
-      leaderPage.getByTestId(TESTIDS.seatTilePressable(seat)),
-      proposed.uiMessage(`seat ${seat + 1} marked 队员`),
-    ).toHaveAccessibleName(/队员/);
-    await expect(observerPage.getByTestId(TESTIDS.seatTilePressable(seat))).toHaveAccessibleName(
-      /队员/,
-      {
-        timeout: BROADCAST_SETTLE_MS,
-      },
-    );
     for (const page of [leaderPage, observerPage]) {
-      await expect(page.getByTestId(TESTIDS.seatTilePressable(seat))).toHaveAttribute(
-        'aria-pressed',
-        'true',
+      const button = page.getByTestId(TESTIDS.seatTilePressable(seat));
+      await expect(button, proposed.uiMessage(`seat ${seat + 1} marked 队员`)).toHaveAttribute(
+        'aria-label',
+        /队员/,
+        page === observerPage ? { timeout: BROADCAST_SETTLE_MS } : {},
       );
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId(TESTIDS.seatTile(seat))).not.toContainText('队员');
     }
   }

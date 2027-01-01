@@ -251,9 +251,20 @@ export class ForeheadRoomPage extends RoomPage {
     await expect(this.pick, sent.uiMessage('turn passed')).toHaveCount(0);
   }
 
-  async review() {
+  /** Verify both identities and penalties in final rank order before closing the review. */
+  async review(winnerSeat: number, winnerCard: string, runnerUpCard: string) {
     await this.clickRoomAction(TESTIDS.roomReviewOpenButton);
-    await expect(this.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('最终排名');
+    const rows = this.page
+      .getByTestId(TESTIDS.roomReviewDialog)
+      .getByTestId(TESTIDS.roomRankingRow);
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first().getByTestId(TESTIDS.foreheadChampion(winnerSeat))).toContainText(
+      winnerCard,
+    );
+    await expect(rows.first()).toContainText(`1${winnerCard}${winnerSeat + 1} 号`);
+    await expect(rows.first()).toContainText('罚0 枚罚签');
+    await expect(rows.last()).toContainText(`2${runnerUpCard}${2 - winnerSeat} 号`);
+    await expect(rows.last()).toContainText('罚2 枚罚签');
     await closeReviewDialog(this.page);
   }
 

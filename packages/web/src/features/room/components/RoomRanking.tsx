@@ -209,7 +209,7 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
             ? row.points / top
             : undefined,
         numbers: (
-          <span className="room-ranking-value">
+          <span className="room-ranking-value" data-testid={TESTIDS.roomRankingValue}>
             {row.valueArt && <InkWash src={row.valueArt} className="room-ranking-value-art" />}
             {row.value}
           </span>

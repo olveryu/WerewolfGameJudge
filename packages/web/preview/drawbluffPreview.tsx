@@ -27,6 +27,7 @@ import { createDrawbluffReview } from '@/games/drawbluff/review/drawbluffReview'
 import { DrawbluffRoomScreen } from '@/games/drawbluff/room/DrawbluffRoomScreen';
 import { DRAWBLUFF_RULES } from '@/games/drawbluff/rules';
 import { gameConfigFrame } from '@/games/model/defineClientGameModule';
+import { ApiError } from '@/platform/http/ApiError';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
@@ -254,8 +255,13 @@ function DrawbluffPreviewScreen({
       ),
     ]);
     return {
-      readDrawingDataUri: async (_roomCode, entryId) => {
-        if (phase === 'ref-answer-drawing-failed') throw new Error('预览画作读取失败');
+      readDrawingDataUri: async (roomCode, entryId) => {
+        if (phase === 'ref-answer-drawing-failed') {
+          throw new ApiError({
+            kind: 'network',
+            path: `/api/games/drawbluff/rooms/${encodeURIComponent(roomCode)}/media/${encodeURIComponent(entryId)}`,
+          });
+        }
         const picture = pictures.get(entryId);
         if (picture !== undefined) return picture;
         if (seededEntries.has(entryId)) return drawingSample;

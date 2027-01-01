@@ -86,7 +86,7 @@ test('Forehead charges questions and misses, announces solves, ranks both player
         await expect(room.champion(first)).toHaveCount(0);
         await expect(room.result).toContainText(answer.name);
       }
-      await guest.review();
+      await guest.review(1 - first, secondAnswer.name, answer.name);
       await host.expectPhase('lobby', await host.restart());
       await guest.expectPhase('lobby', BROADCAST_SETTLE_MS);
       await expect(guest.result).toHaveCount(0);

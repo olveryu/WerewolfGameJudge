@@ -194,13 +194,15 @@ function CompactText({
 }) {
   return (
     <>
-      <span aria-hidden data-full>
+      <span aria-hidden data-full data-testid={TESTIDS.roomStageChipFull}>
         {full}
       </span>
-      <span aria-hidden data-compact>
+      <span aria-hidden data-compact data-testid={TESTIDS.roomStageChipCompact}>
         {compact}
       </span>
-      <span className="visually-hidden">{spoken}</span>
+      <span className="visually-hidden" data-testid={TESTIDS.roomStageChipSpoken}>
+        {spoken}
+      </span>
     </>
   );
 }
