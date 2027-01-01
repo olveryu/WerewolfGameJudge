@@ -38,6 +38,35 @@ it('keeps an individual instruction even when it reads like the public phase', (
   expect(avalonBrief(submitted, null).message).toBeNull();
 });
 
+it('keeps full lady names, actions and the target comma together before confirmation', () => {
+  const view = getAvalonViewModel(playAvalonTestGame(1), 2);
+  const watching = (targetSeat: number | null) =>
+    avalonBrief(
+      resolveAvalonTask({
+        ...view,
+        phase: 'lady',
+        seats: view.seats.map((entry) => ({ ...entry, displayName: `小雨 晚安${entry.seat}` })),
+        lady: {
+          holderSeat: 3,
+          targetSeat,
+          examinedSeats: [3],
+          canCheck: false,
+          needsAcknowledge: false,
+        },
+      }),
+      null,
+    ).message;
+  expect(watching(null)).toEqual(['4 号 · 小雨 晚安3', ' ', '正在查验']);
+  expect(watching(0)).toEqual([
+    '4 号 · 小雨 晚安3',
+    ' ',
+    '已选择查验',
+    ' ',
+    '1 号 · 小雨 晚安0，',
+    '等待持有人确认结果',
+  ]);
+});
+
 it('switches from empty positions to the public preselection and then the proposed team', () => {
   const state = playAvalonTestGame(1);
   const view = getAvalonViewModel(state, 0);

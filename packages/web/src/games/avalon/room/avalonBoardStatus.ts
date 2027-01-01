@@ -57,7 +57,11 @@ export function avalonBrief(
         drawing: 'lake',
         hint: choosing ? '仅你可见好人或坏人阵营' : undefined,
       },
-      message: choosing ? '请选择要查验的玩家' : message,
+      message: choosing
+        ? '请选择要查验的玩家'
+        : task.instruction.kind === 'watching'
+          ? task.instruction.message
+          : message,
     } as const;
   }
   if (task.phase === 'assassin') {
@@ -120,7 +124,7 @@ export function buildAvalonBoardStatus({
   readonly compact: {
     readonly paper?: RoomBoardStatusModel['paper'];
     readonly context: string | null;
-    readonly message: string | null;
+    readonly message: RoomBoardStatusModel['message'];
     readonly progress: RoomBoardStatusModel['progress'];
     readonly isVoting: boolean;
   };

@@ -90,12 +90,6 @@ import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
 import { AVALON_PHASE_LABELS, currentAvalonRound } from './avalonStatusContext';
 import { type AvalonTask, formatAvalonQuestLabel } from './policy/avalonInteractionPolicy';
 
-/** 「N 号 · 名字」座位称呼（与阶段组件原口径一致），名字读名册记录。 */
-function avalonSeatLabel(state: AvalonView, seat: number): string {
-  const name = getAvalonProfileTarget(state, seat)?.rosterName ?? `座位${seat + 1}`;
-  return `${seat + 1} 号 · ${name}`;
-}
-
 /** The assassin's early-strike action, which also leaves its seat selection. */
 const AVALON_EARLY_STRIKE_ACTION_KEY = 'earlyStrike';
 
@@ -620,10 +614,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         case 'watching':
           // 旁观者看公开进程：谁在查验谁（或还在选对象）。查验结果是
           // 持有人私密信息，不在此句出现。
-          message =
-            instruction.targetSeat !== null
-              ? `${avalonSeatLabel(state, instruction.holderSeat)} 已选择查验 ${avalonSeatLabel(state, instruction.targetSeat)}，等待持有人确认结果`
-              : `${avalonSeatLabel(state, instruction.holderSeat)} 正在查验`;
+          message = instruction.message.join('');
           break;
         case 'result':
           // 结果本体归弹窗（上方重开入口），是持有人私密信息，此处不落文案。

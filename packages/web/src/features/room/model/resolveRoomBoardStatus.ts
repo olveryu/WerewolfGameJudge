@@ -81,7 +81,7 @@ export interface ResolvedRoomBoardStatus {
   readonly paper?: RoomBoardStatusModel['paper'];
   readonly context: string | null;
   readonly contextHeading?: string;
-  readonly message: string | null;
+  readonly message: RoomBoardStatusModel['message'];
   readonly progress: RoomBoardStatusModel['progress'];
   readonly pendingSeats: RoomBoardStatusModel['pendingSeats'];
   readonly icon: IoniconName | null;

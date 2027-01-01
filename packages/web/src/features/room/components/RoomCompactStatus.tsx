@@ -55,7 +55,7 @@ export function RoomCompactStatus({
   readonly context: string | null;
   readonly contextHeading?: string;
   readonly headingEmblem?: string;
-  readonly message: string | null;
+  readonly message: RoomBoardStatusModel['message'];
   readonly stepDeadlineAt?: number | null;
   readonly progress: RoomBoardStatusModel['progress'];
   readonly primaryTally?: boolean;
