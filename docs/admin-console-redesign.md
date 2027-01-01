@@ -4,7 +4,7 @@
 > 2026-11-11 的实施记录止于合并部署与生产观察之前；不能据此判断当前部署或验收状态。
 > 范围：`packages/api-worker/src/features/admin/`、`packages/web/src/routes/admin/`、`packages/web/src/features/admin/`，外加两个只建索引的 D1 迁移。
 > 本文的生产「实测」来自 Cloudflare D1 控制台；本地回归使用真实 D1 `meta.rows_read`。第 4.5 节的单次和每日数字仍是估算，不代表上线后的实测降幅。
-> 整合 main 新增的独立维护模式后，实际交付为登录与九个后台页面；维护设置同样采用新控制台，R2 存储与访客维护页行为保持不变。
+> 后台包括登录与 11 个导航入口；维护设置同样采用新控制台，R2 存储与访客维护页行为保持不变。
 
 ## 词库筛选与详情
 
@@ -23,6 +23,14 @@
 包含其他 API Key 的账号消耗；不再用本地请求记录数量或固定 1000 额度替代官方数据。
 该接口不访问 D1，沿用五分钟客户端缓存及手动刷新；失败明确显示错误，不回退成本地估算，
 也不阻塞词库列表。旧词库统计中的请求计数字段保留兼容，但不用于官方用量展示。
+
+## 请求与 DO 用量
+
+`/admin/traffic` 默认展示账号额度；「路由分析」保留原范围、排序和实时通信。`/admin/do` 单独展示 Durable Objects。管理员接口 `GET /admin/account-usage?resource=workers|do&day=YYYY-MM-DD` 不传日期时按 Worker 的 UTC 今日查询，可前后翻查含今日在内的 7 个 UTC 日（产品窗口，不保证账号有完整保留期）。沿用服务端 Account Analytics 读取权限和后台五分钟缓存、手动刷新，不写 D1。每日 00:00 UTC 重置，限额按免费计划展示，估算不是实时账单。
+
+- [Workers](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/) `workersInvocationsAdaptive` 和 [Pages Functions](https://developers.cloudflare.com/pages/functions/pricing/) `pagesFunctionsInvocationsAdaptiveGroups` 按脚本取 `sum.requests`，共用 100,000 次。本站脚本是子集；不另加子请求或应用路由样本。同名跨集或任一缺组不合计。单集达到 1,000 组拒绝展示，避免截断。
+- [DO Analytics](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/) `durableObjectsInvocationsAdaptiveGroups` 按 `type` 取请求，Alarm 已包含。`durableObjectsPeriodicGroups` 单独读 `rowsRead`、`rowsWritten`、`inboundWebsocketMsgCount`。按[计费规则](https://developers.cloudflare.com/durable-objects/platform/pricing/)用原始调用减去 `hibernation`，再加两类入站消息合计除以 20 后向上取整的估值；不是平台取整承诺。长连接可能延后记录，未知类型不折算。请求、SQLite 读、写每日参考分别为 100,000 次、5,000,000 行、100,000 行；不与 D1 相加。
+- 字段参考 [GraphQL 公开 schema 快照](https://github.com/KristofferRisa/cloudflare-schema-tracker/blob/main/cloudflare/cloudflare-schema-scoped.json)，账号实际字段和限制由 [Cloudflare 动态 schema](https://developers.cloudflare.com/analytics/graphql-api/features/discovery/introspection/) 决定。明确返回的零才作为零；缺组、权限、采样或延迟不能推断真实余量。
 
 ## D1 用量页面
 

@@ -72,7 +72,7 @@ export async function queryWorkerInvocationAnalytics(
   datetimeStart: string,
   datetimeEnd: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<WorkerInvocationAnalytics> {
+): Promise<WorkerInvocationAnalytics | null> {
   const responseBody = await fetchAnalyticsGraphql(
     env,
     WORKER_INVOCATIONS_QUERY,
@@ -92,10 +92,11 @@ export async function queryWorkerInvocationAnalytics(
     throw new HTTPException(502, { message: 'WORKER_ANALYTICS_QUERY_FAILED' });
   }
   const account = parsed.data.data.viewer.accounts[0];
-  if (account === undefined) {
-    log.error('Workers Analytics response omitted the configured account');
+  if (account === undefined || account.workersInvocationsAdaptive.length >= 100) {
+    log.error('Workers Analytics missing account or truncated script results');
     throw new HTTPException(502, { message: 'WORKER_ANALYTICS_QUERY_FAILED' });
   }
+  if (account.workersInvocationsAdaptive.length === 0) return null;
   return account.workersInvocationsAdaptive.reduce<WorkerInvocationAnalytics>(
     (total, row) => ({
       requests: total.requests + row.sum.requests,
@@ -106,7 +107,8 @@ export async function queryWorkerInvocationAnalytics(
   );
 }
 
-async function fetchAnalyticsGraphql(
+/** Shared server-only transport for account analytics. */
+export async function fetchAnalyticsGraphql(
   env: Env,
   query: string,
   variables: Record<string, string>,
@@ -132,8 +134,7 @@ async function fetchAnalyticsGraphql(
   }
 
   if (!response.ok) {
-    const detail = await response.text();
-    log.error('Cloudflare Analytics query failed', { status: response.status, detail });
+    log.error('Cloudflare Analytics query failed', { status: response.status, failureReason });
     throw new HTTPException(502, { message: failureReason });
   }
 

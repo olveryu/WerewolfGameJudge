@@ -24,6 +24,7 @@ import {
   adminRewardInputSchema,
   adminUserRewardsSchema,
 } from '@/features/admin/model/adminRewards';
+import type { AccountUsage } from '@/features/admin/services/accountUsageApi';
 import { maintenanceSchema } from '@/features/maintenance/maintenance';
 
 import { DIAGNOSTICS_LOOKBACK_MS, diagnosticsPage } from './roomDiagnostics';
@@ -449,6 +450,49 @@ export const adminMockHandlers = [
   }),
   http.get(`${apiOrigin}/admin/stats`, ({ request }) => response(request, state.stats)),
   http.get(`${apiOrigin}/admin/d1-usage`, ({ request }) => response(request, state.d1Usage)),
+  http.get(`${apiOrigin}/admin/account-usage`, ({ request }) => {
+    const denied = authorizedResponse(request);
+    if (denied) return denied;
+    const params = new URL(request.url).searchParams;
+    const resource = params.get('resource');
+    const generatedAt = new Date().toISOString();
+    const today = generatedAt.slice(0, 10);
+    const day = params.get('day') ?? today;
+    const offset = (Date.parse(today) - Date.parse(day)) / 86400000;
+    if (
+      !z.iso.date().safeParse(day).success ||
+      offset < 0 ||
+      offset > 6 ||
+      (resource !== 'workers' && resource !== 'do')
+    )
+      return adminError('INVALID_USAGE_RANGE');
+    const usage: AccountUsage =
+      resource === 'workers'
+        ? {
+            resource,
+            day,
+            generatedAt,
+            workerRequests: 38531 + offset * 500,
+            pageRequests: 4215,
+            scriptRequests: 31700,
+            overlap: false,
+            requests: 42746 + offset * 500,
+          }
+        : {
+            resource,
+            day,
+            generatedAt,
+            invocations: 86500 + offset * 100,
+            hibernation: 80000,
+            alarms: 52,
+            inbound: 2400,
+            unknownType: false,
+            requests: 10620 + offset * 100,
+            rowsRead: 1698534,
+            rowsWritten: 82440,
+          };
+    return jsonResponse(usage);
+  }),
   http.get(`${apiOrigin}/admin/d1-insights`, ({ request }) => {
     const failure = authorizedResponse(request);
     if (failure !== null) return failure;

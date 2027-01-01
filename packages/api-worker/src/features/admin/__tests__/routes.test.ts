@@ -755,6 +755,18 @@ describe('GET /admin/rooms game-start visibility', () => {
   });
 });
 
+describe('GET /admin/account-usage', () => {
+  it.each(['workers', 'do'])('protects %s usage before contacting Analytics', async (resource) => {
+    const url = `https://test.local/admin/account-usage?resource=${resource}`;
+    expect((await SELF.fetch(url)).status).toBe(401);
+    expect((await SELF.fetch(url, { headers: { 'X-Admin-Token': 'invalid' } })).status).toBe(403);
+    expect(
+      (await SELF.fetch(`${url}&day=2026-02-31`, { headers: { 'X-Admin-Token': ADMIN_TOKEN } }))
+        .status,
+    ).toBe(400);
+  });
+});
+
 describe('GET /admin/request-traffic', () => {
   it('combines platform, HTTP, and WebSocket analytics behind admin authentication', async () => {
     const externalFetch = vi.fn<typeof fetch>(async (input, init) => {

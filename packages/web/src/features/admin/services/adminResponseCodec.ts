@@ -447,12 +447,18 @@ export function parseAdminRequestTrafficResponse(value: unknown): AdminRequestTr
     'Admin request traffic response',
   );
 
-  const platform = requireObject(object.platform, 'Admin request traffic platform');
-  assertExactKeys(
-    platform,
-    ['requests', 'errors', 'subrequests'],
-    'Admin request traffic platform',
-  );
+  const platform =
+    object.platform === null
+      ? null
+      : requireObject(object.platform, 'Admin request traffic platform');
+  if (platform === null && object.requestCountDelta !== null)
+    throw new Error('Missing platform data cannot have a request delta');
+  if (platform !== null)
+    assertExactKeys(
+      platform,
+      ['requests', 'errors', 'subrequests'],
+      'Admin request traffic platform',
+    );
   const http = requireObject(object.http, 'Admin request traffic HTTP');
   assertExactKeys(
     http,
@@ -485,18 +491,21 @@ export function parseAdminRequestTrafficResponse(value: unknown): AdminRequestTr
 
   return {
     generatedAt: parseNonEmptyString(object.generatedAt, 'Admin request traffic generatedAt'),
-    platform: {
-      requests: parseNonnegativeInteger(platform.requests, 'Admin request traffic requests'),
-      errors: parseNonnegativeInteger(platform.errors, 'Admin request traffic errors'),
-      subrequests: parseNonnegativeInteger(
-        platform.subrequests,
-        'Admin request traffic subrequests',
-      ),
-    },
-    requestCountDelta: parseSafeInteger(
-      object.requestCountDelta,
-      'Admin request traffic requestCountDelta',
-    ),
+    platform:
+      platform === null
+        ? null
+        : {
+            requests: parseNonnegativeInteger(platform.requests, 'Admin request traffic requests'),
+            errors: parseNonnegativeInteger(platform.errors, 'Admin request traffic errors'),
+            subrequests: parseNonnegativeInteger(
+              platform.subrequests,
+              'Admin request traffic subrequests',
+            ),
+          },
+    requestCountDelta:
+      platform === null
+        ? null
+        : parseSafeInteger(object.requestCountDelta, 'Admin request traffic requestCountDelta'),
     http: {
       totalRequests: parseNonnegativeInteger(
         http.totalRequests,

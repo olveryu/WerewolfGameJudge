@@ -78,13 +78,13 @@ export function OverviewPage() {
               {(data) => (
                 <div className="admin-stats-grid">
                   <StatTile
-                    label="平台请求 · 24 小时"
-                    value={formatNumber(data.platform.requests)}
+                    label="单脚本请求估算 · 24 小时"
+                    value={data.platform ? formatNumber(data.platform.requests) : '暂无数据'}
                   />
                   <StatTile
                     label="Worker 错误 · 24 小时"
-                    value={formatNumber(data.platform.errors)}
-                    tone={data.platform.errors > 0 ? 'error' : undefined}
+                    value={data.platform ? formatNumber(data.platform.errors) : '暂无数据'}
+                    tone={data.platform && data.platform.errors > 0 ? 'error' : undefined}
                   />
                 </div>
               )}
@@ -96,7 +96,7 @@ export function OverviewPage() {
           description="应用记录的 HTTP 请求"
           className="admin-span-7"
           action={
-            <ButtonLink to="/admin/traffic" replace size="sm">
+            <ButtonLink to="/admin/traffic?view=analysis" replace size="sm">
               查看请求 →
             </ButtonLink>
           }
