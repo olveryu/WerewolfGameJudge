@@ -137,7 +137,7 @@
   flex: none;
 }
 .room-workspace-banner,
-.room-board-information:has(> .room-game-summary) {
+.room-board-information {
   --lobby-height: calc(var(--size-avatar-xl) + var(--space-tight) + var(--space-micro));
   --bookmark-space: calc(var(--size-min-touch-target) + var(--space-small));
   position: relative;
