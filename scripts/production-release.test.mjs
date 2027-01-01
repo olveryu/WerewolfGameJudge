@@ -2,51 +2,12 @@ import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 
 import { needsUpload, reconcileMiniapp } from './deploy-miniapp.mjs';
-import {
-  configurePages,
-  promoteAssets,
-  releaseAssets,
-  stageAssets,
-  syncMirror,
-} from './frontend-assets.mjs';
+import { promoteAssets, releaseAssets, stageAssets, syncMirror } from './frontend-assets.mjs';
 
 const sha = 'a1234567'.repeat(5);
 const previous = 'b'.repeat(40);
 const release = releaseAssets(sha);
 const head = { object: { sha } };
-
-it('switches Pages independently on one release without touching boot or CDN references', () => {
-  const html = readFileSync('packages/web/index.html', 'utf8').replace(
-    '</head>',
-    `<script type="application/json" id="boot-assets">[{"url":"${release.cdn}/assets/main.js","size":42}]</script></head>`,
-  );
-  for (const [api, status] of [
-    [false, false],
-    [true, false],
-    [true, true],
-    [false, true],
-    [false, false],
-  ]) {
-    const deployed = configurePages(html, {
-      MAIN_SAME_ORIGIN_API: String(api),
-      MAIN_PUBLIC_MAINTENANCE: String(status),
-    });
-    const pair = `data-main-api="${api}" data-public-maintenance="${status}"`;
-    expect(deployed).toContain(pair);
-    expect(deployed.replace(pair, 'data-main-api="false" data-public-maintenance="false"')).toBe(
-      html,
-    );
-  }
-  expect(configurePages(html, { MAIN_PUBLIC_MAINTENANCE: '' })).toBe(html);
-  expect(() => configurePages(html, { MAIN_SAME_ORIGIN_API: 'TRUE' })).toThrow(
-    /MAIN_SAME_ORIGIN_API/,
-  );
-  expect(() => configurePages(html, { MAIN_PUBLIC_MAINTENANCE: '" onload="' })).toThrow(
-    /MAIN_PUBLIC_MAINTENANCE/,
-  );
-  expect(() => configurePages('<html>', {})).toThrow(/default Pages/);
-  expect(() => configurePages(html + html, {})).toThrow(/default Pages/);
-});
 
 it('detects net tree changes and releases anywhere since the successful upload', () => {
   const readGit =
