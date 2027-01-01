@@ -19,6 +19,7 @@ import { REASON_RATE_LIMITED, takeRateLimitToken } from '../http/rateLimit';
 import { createLogger } from '../observability/logger';
 import {
   createRoomSchema,
+  roomBatchSchema,
   roomCodeBodySchema,
   roomCommandSchema,
   roomLocatorBodySchema,
@@ -27,6 +28,7 @@ import {
   beginRoomDeletion,
   claimRoomCreation,
   findActiveRoom,
+  findActiveRooms,
   findRoomByCode,
   isCreateSaga,
   isDeleteSaga,
@@ -42,6 +44,12 @@ import {
 import { getGameRoomStub } from './roomStub';
 
 const log = createLogger('room');
+
+function publicRoom(room: Awaited<ReturnType<typeof findActiveRoom>>) {
+  if (room === null) return null;
+  const { roomCode, roomId, gameType, hostUserId, createdAt } = room;
+  return { roomCode, roomId, gameType, hostUserId, createdAt };
+}
 
 /** Room management and the single public game-command endpoint. */
 export function createRoomRoutes(
@@ -154,21 +162,18 @@ export function createRoomRoutes(
     }
     const { roomCode } = c.req.valid('json');
     const room = await findActiveRoom(c.env, roomCode);
-    return c.json(
-      {
-        room:
-          room === null
-            ? null
-            : {
-                roomCode: room.roomCode,
-                roomId: room.roomId,
-                gameType: room.gameType,
-                hostUserId: room.hostUserId,
-                createdAt: room.createdAt,
-              },
-      },
-      200,
-    );
+    return c.json({ room: publicRoom(room) }, 200);
+  });
+
+  roomRoutes.post('/batch', requireAuthentication, jsonBody(roomBatchSchema), async (c) => {
+    const { roomCodes } = c.req.valid('json');
+    for (let i = 0; i < roomCodes.length; i++) {
+      if (!(await takeRateLimitToken(c.env.ROOM_LOOKUP_LIMITER, c.var.userId))) {
+        return c.json({ success: false as const, reason: REASON_RATE_LIMITED }, 429);
+      }
+    }
+    const rooms = await findActiveRooms(c.env, roomCodes);
+    return c.json({ rooms: rooms.map(publicRoom) });
   });
 
   roomRoutes.post('/delete', requireAuthentication, jsonBody(roomLocatorBodySchema), async (c) => {

@@ -282,7 +282,6 @@ export class CommandPipeline {
       decidedAt: nowMs,
     });
     this.#deps.outbox.insertMany(request.commandId, effects, revision, nowMs);
-    this.#receipts.deleteExpired(nowMs);
     await this.#armOutboxAlarm(effects, nowMs);
 
     return {

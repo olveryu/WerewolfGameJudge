@@ -48,7 +48,7 @@ function RecentRoomList({
   const { roomDirectory } = useServices();
   const results = useQueries({
     queries: rooms.map((identity) => ({
-      queryKey: ['recentRoom', identity.roomId],
+      queryKey: ['recentRoom', ownerUserId, identity.roomId, identity.roomCode, identity.gameType],
       queryFn: () => checkRecentRoom(roomDirectory, ownerUserId, identity),
       staleTime: 0,
       gcTime: 0,

@@ -1370,6 +1370,7 @@ describe('Worker request boundary: client objects are strict', () => {
 
     expect(metadataReaders).toEqual(['packages/api-worker/src/platform/http/requestMetadata.ts']);
     expect(getTopLevelProductionFiles(path.join(workerPlatformDir, 'http'))).toEqual([
+      'apiPath.ts',
       'callDurableObject.ts',
       'jsonBody.ts',
       'rateLimit.ts',

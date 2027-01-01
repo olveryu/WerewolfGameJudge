@@ -4,7 +4,7 @@
  * Reads `GET /api/user/events` in batches, hands each batch to `deliver`, then acknowledges it
  * with `POST /api/user/events/ack`. There is no polling: a drain runs only on a trigger —
  * authentication change, the app becoming visible, or a wake from a room link (`live` or an
- * `INBOX_HINT` frame). Triggers during a drain coalesce into exactly one follow-up drain.
+ * `INBOX_HINT` frame). A successful read covers earlier wakes; failed coverage leaves one retry.
  *
  * Boundary constraints:
  * - One instance per app; `start()` once, `stop()` on teardown.
@@ -46,7 +46,7 @@ export interface AccountInboxDeps {
     events: readonly AccountInboxEvent[],
     signal: AbortSignal,
   ) => Promise<void>;
-  /** Drain failure after `deliver`/HTTP; the next trigger retries. */
+  /** Drain failure after `deliver`/HTTP; only an outstanding trigger permits a retry. */
   readonly onError: (error: unknown) => void;
 }
 
@@ -91,14 +91,21 @@ export class AccountInbox {
     const controller = new AbortController();
     this.#controller = controller;
     this.#drainingFor = session;
-    void this.#run(session, controller.signal).finally(() => {
-      if (this.#controller === controller) this.#controller = null;
-      this.#drainingFor = null;
-      if (this.#rerunRequested) {
-        this.#rerunRequested = false;
-        this.drain();
-      }
-    });
+    // Triggers before this read starts are covered by it. Once dispatched, even
+    // an empty response cannot prove coverage of a later hint or reconnection.
+    void Promise.resolve()
+      .then(() => {
+        if (controller.signal.aborted) return;
+        return this.#run(session, controller.signal);
+      })
+      .finally(() => {
+        if (this.#controller === controller) this.#controller = null;
+        this.#drainingFor = null;
+        if (this.#rerunRequested) {
+          this.#rerunRequested = false;
+          this.drain();
+        }
+      });
   }
 
   #onAuthChanged(): void {
@@ -122,9 +129,13 @@ export class AccountInbox {
   }
 
   async #run(session: AuthSession, signal: AbortSignal): Promise<void> {
+    let coveringWake = false;
     try {
       let hasMore = true;
       while (hasMore && !signal.aborted) {
+        // Reserve merged wakes until the drain succeeds. Later wakes stay in the shared flag.
+        coveringWake ||= this.#rerunRequested;
+        this.#rerunRequested = false;
         const batch = await this.#deps.api.json({
           method: 'GET',
           path: `/api/user/events?limit=${ACCOUNT_INBOX_BATCH_SIZE}`,
@@ -133,7 +144,7 @@ export class AccountInbox {
           decode: (value) => inboxBatchSchema.parse(value),
           signal,
         });
-        if (batch.events.length === 0) return;
+        if (signal.aborted || batch.events.length === 0) return;
         await this.#deps.deliver(session, batch.events, signal);
         if (signal.aborted) return;
         await this.#deps.api.json({
@@ -149,6 +160,7 @@ export class AccountInbox {
       }
     } catch (error) {
       if (signal.aborted) return;
+      this.#rerunRequested ||= coveringWake;
       this.#deps.onError(error);
     }
   }

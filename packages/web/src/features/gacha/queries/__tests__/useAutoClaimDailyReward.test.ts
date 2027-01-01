@@ -7,11 +7,13 @@ import type { DailyRewardResponse } from '@/features/gacha/services/gachaApi';
 import { useAutoClaimDailyReward } from '../useAutoClaimDailyReward';
 
 let mockUserId: string | null = 'first';
+let mockWaitMs = 0;
+const mockRefetch = vi.fn();
 let mockSession: { userId: string } | null = { userId: 'first' };
 const mockAuthService = { getAuthSession: () => mockSession };
 const mockClaim = vi.fn<
   (
-    variables: undefined,
+    variables: { userId: string },
     callbacks: {
       onSuccess: (data: DailyRewardResponse) => void;
       onError: (error: Error) => void;
@@ -26,7 +28,7 @@ vi.mock('@/contexts/ServiceContext', () => ({
   useServices: () => ({ authService: mockAuthService }),
 }));
 vi.mock('@/features/auth/queries/useAuthenticatedQuery', () => ({
-  useAuthenticatedQuery: () => ({ data: {} }),
+  useAuthenticatedQuery: () => ({ data: { waitMs: mockWaitMs }, refetch: mockRefetch }),
 }));
 vi.mock('@tanstack/react-query', () => ({
   queryOptions: (options: unknown) => options,
@@ -36,8 +38,28 @@ vi.mock('@tanstack/react-query', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockWaitMs = 0;
   mockUserId = 'first';
   mockSession = { userId: 'first' };
+});
+
+it('rechecks on expiry and waits for the server to authorize an attempt', async () => {
+  vi.useFakeTimers();
+  try {
+    mockWaitMs = 100;
+    const { rerender, unmount } = renderHook(useAutoClaimDailyReward);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(mockRefetch).toHaveBeenCalledOnce();
+    expect(mockClaim).not.toHaveBeenCalled();
+    mockWaitMs = 0;
+    rerender();
+    expect(mockClaim).toHaveBeenCalledOnce();
+    unmount();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('claims once without Home and ignores a late response from the previous account', () => {

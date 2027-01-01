@@ -214,17 +214,38 @@ export async function findRoomByCreationId(
   return row === undefined ? null : parseRoomDirectoryRecord(env, row);
 }
 
+function activeRoomQuery(db: ReturnType<typeof createDb>, roomCode: string) {
+  return db
+    .select()
+    .from(rooms)
+    .where(and(eq(rooms.code, roomCode), eq(rooms.status, 'active')));
+}
+
 /** Resolve only active rooms; in-flight saga rows are unavailable to public traffic. */
 export async function findActiveRoom(
   env: Env,
   roomCode: string,
 ): Promise<ActiveRoomDirectoryEntry | null> {
-  const row = await createDb(env.DB)
-    .select()
-    .from(rooms)
-    .where(and(eq(rooms.code, roomCode), eq(rooms.status, 'active')))
-    .get();
+  const row = await activeRoomQuery(createDb(env.DB), roomCode).get();
   if (row === undefined) return null;
+  return activeEntry(env, row);
+}
+
+/** Resolve one bounded list in request order, including negative results. */
+export async function findActiveRooms(
+  env: Env,
+  codes: string[],
+): Promise<(ActiveRoomDirectoryEntry | null)[]> {
+  // Combining status with IN can scan the saga index. Batch the same point
+  // queries as /get in one round trip without increasing D1 rows read.
+  const db = createDb(env.DB);
+  const [first, ...rest] = codes.map((code) => activeRoomQuery(db, code));
+  if (first === undefined) throw new Error('Room directory batch requires at least one code');
+  const results = await db.batch([first, ...rest]);
+  return results.map(([row]) => (row === undefined ? null : activeEntry(env, row)));
+}
+
+function activeEntry(env: Env, row: RoomDirectoryRecord): ActiveRoomDirectoryEntry {
   const parsed = parseRoomDirectoryRecord(env, row);
   return {
     roomCode: parsed.code,

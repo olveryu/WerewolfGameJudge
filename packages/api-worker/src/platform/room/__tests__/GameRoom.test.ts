@@ -582,6 +582,45 @@ describe('GameRoom command receipts', () => {
     },
   );
 
+  it('retains expired receipts through retries until the last outbox reference is gone', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    const request = {
+      commandId: 'held',
+      actorUserId: 'host-1',
+      command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
+    } as const;
+    const wake = vi.spyOn(alarm, 'requestWakeNoLaterThan').mockResolvedValue(undefined);
+    try {
+      requireCommitted(await dispatch(stub, request));
+      await runInDurableObject(stub, (_instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE command_receipts SET created_at=0, expires_at=1 WHERE command_id='held'",
+        );
+      });
+      expect(requireCommitted(await dispatch(stub, request)).isReplay).toBe(true);
+      await runInDurableObject(stub, (_instance, state) => {
+        state.storage.sql
+          .exec("DELETE FROM effect_outbox WHERE origin_command_id='held' RETURNING id")
+          .one();
+      });
+      requireCommitted(
+        await dispatch(stub, {
+          ...request,
+          commandId: 'move',
+          command: { ...request.command, seat: 1 },
+        }),
+      );
+      await runInDurableObject(stub, (_instance, state) => {
+        expect(state.storage.sql.exec('SELECT command_id FROM command_receipts').toArray()).toEqual(
+          [{ command_id: 'move' }],
+        );
+      });
+    } finally {
+      wake.mockRestore();
+    }
+  });
+
   it('replays reordered commands and persisted receipts without changing state', async () => {
     const stub = getStub();
     await initialize(stub);
@@ -1181,8 +1220,8 @@ describe('GameRoom command receipts', () => {
     await runInDurableObject(stub, async (_instance: GameRoom, state) => {
       const alarmAt = await state.storage.getAlarm();
       if (alarmAt === null) throw new Error('Expected the sweep alarm to be armed on accept');
-      expect(alarmAt).toBeGreaterThanOrEqual(acceptedAt + STALE_SOCKET_SWEEP_INTERVAL_MS);
-      expect(alarmAt).toBeLessThanOrEqual(Date.now() + STALE_SOCKET_SWEEP_INTERVAL_MS);
+      expect(alarmAt).toBeGreaterThanOrEqual(acceptedAt + 2 * STALE_SOCKET_SWEEP_INTERVAL_MS);
+      expect(alarmAt).toBeLessThanOrEqual(Date.now() + 2 * STALE_SOCKET_SWEEP_INTERVAL_MS);
     });
     const frames: unknown[] = [];
     const received = (count: number) =>
@@ -1510,7 +1549,7 @@ describe('GameRoom command receipts', () => {
       // The surviving socket keeps the sweep armed.
       const alarmAt = await state.storage.getAlarm();
       if (alarmAt === null) throw new Error('Expected the sweep alarm to stay armed');
-      expect(alarmAt).toBeLessThanOrEqual(Date.now() + STALE_SOCKET_SWEEP_INTERVAL_MS);
+      expect(alarmAt).toBeLessThanOrEqual(Date.now() + 2 * STALE_SOCKET_SWEEP_INTERVAL_MS);
 
       // The next sweep still sends nothing.
       await instance.alarm();

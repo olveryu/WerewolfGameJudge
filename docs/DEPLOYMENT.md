@@ -202,7 +202,7 @@ an absolute ISO timestamp; visitors see it in their own timezone.
 Its live preview matches the standalone public maintenance page.
 Click **保存维护设置** to apply changes; editing alone does not publish them.
 
-The configuration is stored at `system/maintenance.json` in the existing `GAME_MEDIA`
+By default the configuration is stored at `system/maintenance.json` in the existing `GAME_MEDIA`
 R2 bucket, not in D1. Admin authentication (`GET /admin/session`), configuration
 read/write (`GET` / `POST /admin/maintenance`), and public status (`GET /maintenance`)
 do not query D1. The admin portal is outside player authentication and remains
@@ -228,6 +228,96 @@ save a new future time before it expires. You can also disable it manually at an
 The page rechecks the server at the deadline rather than trusting the visitor's clock
 to unlock the site. Status/storage failures are shown as errors rather than silently
 treating maintenance as disabled. No database migration or new Cloudflare resource is required.
+
+### Optional capacity cutovers (off by default)
+
+The same Pages bundle serves several origins. In `packages/web/.env.production` leave
+`VITE_CF_API_URL=https://api.werewolfjudge.eu.org` intact. Change **one** of the following
+from `false` to `true` per reviewed rollout, after its infrastructure has been verified:
+
+| Switch                         | Only on `https://werewolfgamer.com`                     |
+| ------------------------------ | ------------------------------------------------------- |
+| `VITE_MAIN_SAME_ORIGIN_API`    | API and WS use `/_wwgj`; includes Worker `/maintenance` |
+| `VITE_MAIN_PUBLIC_MAINTENANCE` | Read the public object before any Worker confirmation   |
+
+`https://werewolfjudge.eu.org`, `https://werewolfgamejudge.pages.dev` and other origins
+retain the absolute API and its `/maintenance` even with both switches on. This is origin
+selection, not failover. Full-stack previews keep their paired Worker. The `same-origin`
+API sentinel and `VITE_PUBLIC_MAINTENANCE_URL` override are for non-production testing only.
+Keep native mini-program and other external API clients on their existing absolute URLs;
+verify the embedded web-view on its actual origin.
+
+GitHub Actions builds the bundle, not Pages. A push to `main` or normal `main` dispatch
+with empty `recovery_sha` runs `publish-frontend-assets` after static checks; `scripts/build.sh`
+maps `CF_PAGES_BRANCH=main` to `VITE_DEPLOY_ENV=production`. Pages publication requires
+the CI gate, successful Worker deployment, published assets, current main HEAD and CDN check.
+PR builds, source-release recovery and editing Pages environment variables do not activate
+these switches. Use a new gated main build to enable or roll back each flag. Do not combine
+a first infrastructure deployment and its Web activation in the same build.
+
+**Stage 1 — API route.** Neither the route nor the following R2 binding is active in
+`packages/api-worker/wrangler.toml`. These are independent, additive examples for that file,
+not commands. Retain the existing `api.werewolfjudge.eu.org` custom domain and all bindings.
+Confirm account/zone ownership, Workers Scripts and Workers Routes edit permissions for the
+deployer, proxied DNS, Pages route precedence and cache bypass first. DNS and cache settings
+were not verifiable with read access (403); obtain the necessary read permissions and separate
+approval for any edits. Route directly to `werewolf-api`, never via a Function or fetch proxy:
+
+```toml
+[[routes]]
+pattern = "werewolfgamer.com/_wwgj/*"
+zone_name = "werewolfgamer.com"
+```
+
+Before enabling the API switch, verify HTTPS, authenticated HTTP, WebSocket upgrades, media
+isolation and uploaded URLs, `/room/*` shares, admin and SPA navigation. Confirm one Worker
+invocation and no preflight for same-origin requests, no extra Pages invocations and working
+absolute API CORS on both aliases. Monitor errors and latency before proceeding. Roll back
+the API switch first; retain the route for old tabs and persisted upload links.
+
+**Stage 2 — public status.** The candidate bucket `werewolf-public-maintenance` and
+`https://status.werewolfgamer.com/system/maintenance.json` have not been provisioned.
+Verify R2 bucket/object and custom-domain permissions, DNS, TLS and cache rule permissions.
+With separate approval use a dedicated Standard bucket containing **only** that object;
+never expose `GAME_MEDIA`. Require GET CORS for `https://werewolfgamer.com`, no credentials,
+no redirects, no lifecycle expiry, and cache bypass including negative responses. Verify
+the exact origin from a browser; never direct additional origins there without testing CORS.
+
+```toml
+[[r2_buckets]]
+binding = "PUBLIC_MAINTENANCE"
+bucket_name = "werewolf-public-maintenance"
+```
+
+Freeze admin edits and seed the current validated setting with JSON type and `Cache-Control:
+no-store` before adding the binding. Regenerate `pnpm -C packages/api-worker run types` and
+include the generated types with the binding. This changes the **single** Worker source for
+all clients, without dual writes. Verify admin/API/object agreement before reopening edits.
+Test disable, enable, trusted expiry, errors and overwrites within one minute across edges,
+including foreground resume, aliases and old tabs. Only then enable the Web status switch.
+Disabled: one R2 GET, zero Worker requests. Enabled (including expired until explicitly
+disabled): one direct GET plus one Worker confirmation and its R2 GET. Count both. Failures
+surface at the gate; there is no silent fallback. Roll back only this Web switch first.
+Keep the public source current until old tabs drain; freeze edits and copy the latest validated
+setting back before removing the binding and regenerating types. Recheck admin and aliases.
+
+- **Compatibility:** deploy the Worker before Web. Keep `/room/batch` until clients drain;
+  each 1–5 item list spends one token per code. Never cache by room code across visits.
+  The existing status GET without `sync=1` returns the original four counters. Use the fixed
+  `/api/gacha/status?sync=1` for `{ status, waitMs }` so changing balances do not fragment
+  the cross-origin preflight cache. Old Workers ignore the query; only POST grants. Keep the 60-second
+  freshness boundary and explicit mutation/settlement invalidation.
+- **Accounting:** run `node scripts/room-capacity.mjs` from the checkout for disposable
+  workerd SQLite samples (warm-up + 20 paired trials, total local request latency including
+  initialization and reopen). Synthetic SQL rows are followed by real command transactions
+  (12-player first night and 20-player Spotmatch); the clock advances manually, the workload
+  acknowledges claimed effects without external delivery and clears their alarms. Baseline
+  reads the schema and pipeline from `659ecaf8`, sharing unchanged game code. Count final
+  cursor totals once, separately track alarm sets, KV, D1, R2 and storage bytes. Compare the
+  same UTC day by script including Pages and by DO namespace; record rejected demand,
+  sampling uncertainty and unattributed residuals separately. Do not extrapolate a daily
+  budget from rolling route totals. Existing tables are never rebuilt for this optimization;
+  rolling back leaves new outboxes readable. Do not replay successful external effects.
 
 ### Worker Runtime Secrets
 

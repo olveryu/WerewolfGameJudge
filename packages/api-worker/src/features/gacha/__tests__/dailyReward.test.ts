@@ -232,6 +232,29 @@ describe('GET /api/gacha/status', () => {
     await cleanStats();
   });
 
+  it('returns exact balances and cooldown at one URL even for grants without a version change', async () => {
+    const token = await mintToken();
+    const path = '/api/gacha/status?sync=1';
+    const snapshot = z.strictObject({
+      status: gachaStatusResponseSchema,
+      waitMs: z.int().nonnegative(),
+    });
+    const initial = snapshot.parse(await (await getJson(path, token)).json());
+    expect(initial.waitMs).toBe(0);
+    expect((await postJson('/api/gacha/daily-reward', {}, token)).status).toBe(200);
+    const claimed = snapshot.parse(await (await getJson(path, token)).json());
+    expect(claimed.status.normalPacks).toBe(1);
+    expect(claimed.waitMs).toBeGreaterThan(0);
+    expect(claimed.waitMs).toBeLessThanOrEqual(72_000_000);
+    await env.DB.prepare('UPDATE user_stats SET normal_packs = normal_packs + 1 WHERE user_id = ?')
+      .bind(TEST_USER_ID)
+      .run();
+    const granted = snapshot.parse(await (await getJson(path, token)).json());
+    expect(granted.status.normalPacks).toBe(2);
+    expect(granted.waitMs).toBeGreaterThan(0);
+    expect(granted.waitMs).toBeLessThanOrEqual(claimed.waitMs);
+  });
+
   it('returns zeroed public counters without exposing the internal cooldown timestamp', async () => {
     const token = await mintToken();
     const res = await getJson('/api/gacha/status', token);

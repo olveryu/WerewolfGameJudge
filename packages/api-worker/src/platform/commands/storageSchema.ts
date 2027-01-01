@@ -169,7 +169,7 @@ function createSchema(sql: SqlStorage): void {
       created_at INTEGER NOT NULL CHECK (created_at >= 0),
       last_error TEXT,
       UNIQUE (scope, game_type, effect_type, business_key)
-    ) STRICT;
+    ) STRICT, WITHOUT ROWID;
     CREATE INDEX effect_outbox_pending_idx
       ON effect_outbox(available_at, created_at, id)
       WHERE status = 'pending';

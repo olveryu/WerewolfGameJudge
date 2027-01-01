@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
 import { derivePlatformRoomEffects, handlePlatformRoomEffect } from '../platformEffects';
+import { findActiveRoom, findActiveRooms } from '../roomDirectory';
 
 const ROOM_CODE = '4444';
 let roomId: string;
@@ -41,6 +42,32 @@ beforeEach(async () => {
   )
     .bind(roomId, ROOM_CODE)
     .run();
+});
+
+it.each([4, 500])('bounds five directory lookups with %i other rooms', async (count) => {
+  const insert = env.DB.prepare(`INSERT INTO rooms (
+    id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at
+  ) VALUES (?, ?, 'werewolf', 'host-1', ?, '{}', 'active',
+    '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`);
+  for (let start = 0; start < count; start += 50) {
+    await env.DB.batch(
+      Array.from({ length: Math.min(count - start, 50) }, (_, offset) => {
+        const code = String(1000 + start + offset);
+        return insert.bind(env.GAME_ROOM.newUniqueId().toString(), code, `lookup-${code}`);
+      }),
+    );
+  }
+  const measured = createRowCountingDb(env.DB);
+  const bindings = { ...env, DB: measured.db };
+  const codes = ['1003', ROOM_CODE, '1000', '1001', '1002'];
+  const singles = await Promise.all(codes.map((code) => findActiveRoom(bindings, code)));
+  const reads = measured.counts.rowsRead;
+  measured.reset();
+  expect(await findActiveRooms(bindings, codes)).toEqual(singles);
+  expect(measured.counts.rowsWritten).toBe(0);
+  // One unique-code index probe and one table row per requested room.
+  expect(measured.counts.rowsRead).toBeLessThanOrEqual(2 * codes.length);
+  expect(measured.counts.rowsRead).toBeLessThanOrEqual(reads);
 });
 
 describe('platform room effects', () => {

@@ -249,6 +249,39 @@ describe('POST /room/create', () => {
       auth.access_token,
     );
     expect(await directory.json()).toEqual({ room: body.room });
+    const codes = {
+      roomCodes: [
+        body.room.roomCode,
+        body.room.roomCode === '1000' ? '1001' : '1000',
+        body.room.roomCode,
+      ],
+    };
+    expect((await postJson('/room/batch', codes)).status).toBe(401);
+    const batch = await postJson('/room/batch', codes, auth.access_token);
+    expect(await batch.json()).toEqual({ rooms: [body.room, null, body.room] });
+    expect(
+      (
+        await postJson(
+          '/room/batch',
+          { roomCodes: [...codes.roomCodes, ...codes.roomCodes] },
+          auth.access_token,
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it('charges each item in a batch to the same lookup budget', async () => {
+    const auth = await createAnonymousUser();
+    for (let i = 0; i < Math.ceil(attemptsThatExhaust(ROOM_LOOKUP_LIMIT) / 5); i++) {
+      const response = await postJson(
+        '/room/batch',
+        { roomCodes: Array(5).fill('1234') },
+        auth.access_token,
+      );
+      if (response.status === 429) return;
+      expect(response.status).toBe(200);
+    }
+    throw new Error('Batch lookups did not exhaust the per-item budget');
   });
 
   it('throttles room lookups per user so 4-digit codes cannot be enumerated', async () => {

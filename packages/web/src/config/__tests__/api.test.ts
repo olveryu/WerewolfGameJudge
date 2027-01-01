@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 const site = 'https://wwgj-pv-713-1234-2-wwgj-sandbox-web.example.workers.dev';
+const primary = 'https://werewolfgamer.com';
+const absoluteApi = 'https://api.werewolfjudge.eu.org';
+const publicStatus = 'https://status.werewolfgamer.com/system/maintenance.json';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -9,11 +12,57 @@ afterEach(() => {
 });
 
 it('uses the API paired with the current full-stack revision', async () => {
+  vi.stubEnv('VITE_DEPLOY_ENV', 'production');
+  vi.stubEnv('VITE_MAIN_SAME_ORIGIN_API', 'true');
+  vi.stubEnv('VITE_MAIN_PUBLIC_MAINTENANCE', 'true');
+  vi.stubEnv('VITE_PUBLIC_MAINTENANCE_URL', publicStatus);
   vi.stubEnv('VITE_CF_API_URL', 'full-stack-preview');
   vi.stubGlobal('location', new URL(site));
+  expect((await import('../api')).readPublicMaintenanceUrl()).toBeUndefined();
   expect((await import('../api')).API_BASE_URL).toBe(
     'https://wwgj-pv-713-1234-2-wwgj-sandbox.example.workers.dev',
   );
+});
+
+it.each([
+  [primary, false, false, absoluteApi, undefined],
+  [primary, true, false, `${primary}/_wwgj`, undefined],
+  [primary, false, true, absoluteApi, publicStatus],
+  [primary, true, true, `${primary}/_wwgj`, publicStatus],
+  ['https://werewolfjudge.eu.org', true, true, absoluteApi, undefined],
+  ['https://werewolfgamejudge.pages.dev', true, true, absoluteApi, undefined],
+  [`${primary}:8443`, true, true, absoluteApi, undefined],
+  ['http://werewolfgamer.com', true, true, absoluteApi, undefined],
+])(
+  'selects production endpoints for %s (API %s, status %s)',
+  async (origin, api, status, base, source) => {
+    vi.stubGlobal('location', new URL(origin));
+    vi.stubEnv('VITE_DEPLOY_ENV', 'production');
+    vi.stubEnv('VITE_CF_API_URL', absoluteApi);
+    vi.stubEnv('VITE_MAIN_SAME_ORIGIN_API', String(api));
+    vi.stubEnv('VITE_MAIN_PUBLIC_MAINTENANCE', String(status));
+    vi.stubEnv('VITE_PUBLIC_MAINTENANCE_URL', 'https://local.example/status');
+    const config = await import('../api');
+    expect(config.API_BASE_URL).toBe(base);
+    expect(config.readPublicMaintenanceUrl()).toBe(source);
+  },
+);
+
+it('does not apply production switches to a local Worker build', async () => {
+  vi.stubGlobal('location', new URL(primary));
+  vi.stubEnv('VITE_DEPLOY_ENV', 'preview');
+  vi.stubEnv('VITE_CF_API_URL', 'http://127.0.0.1:8787');
+  vi.stubEnv('VITE_MAIN_SAME_ORIGIN_API', 'true');
+  vi.stubEnv('VITE_MAIN_PUBLIC_MAINTENANCE', 'true');
+  const config = await import('../api');
+  expect(config.API_BASE_URL).toBe('http://127.0.0.1:8787');
+  expect(config.readPublicMaintenanceUrl()).toBeUndefined();
+});
+
+it('rejects a bundle-wide same-origin override in production', async () => {
+  vi.stubEnv('VITE_DEPLOY_ENV', 'production');
+  vi.stubEnv('VITE_CF_API_URL', 'same-origin');
+  await expect(import('../api')).rejects.toThrow('Production requires an absolute VITE_CF_API_URL');
 });
 
 it.each([
@@ -34,4 +83,10 @@ it.each([
 it('keeps the configured URL for non-preview builds', async () => {
   vi.stubEnv('VITE_CF_API_URL', 'http://127.0.0.1:8787');
   expect((await import('../api')).API_BASE_URL).toBe('http://127.0.0.1:8787');
+});
+
+it('retains an absolute base with the reserved path only on explicit opt-in', async () => {
+  vi.stubEnv('VITE_CF_API_URL', 'same-origin');
+  vi.stubGlobal('location', new URL('https://example.org:8080/room/1234'));
+  expect((await import('../api')).API_BASE_URL).toBe('https://example.org:8080/_wwgj');
 });
