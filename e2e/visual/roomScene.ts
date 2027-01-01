@@ -124,6 +124,10 @@ export async function enterFixtureRoom(
   await serveScene(page, fixture);
   await gotoWithRetry(page, `/room/${ROOM_CODE}`);
   await waitForRoomScreenReady(page, { entry: 'other' });
+  // The room can mount underneath the splash. Let its exit finish before freezing the clock.
+  await expect
+    .poll(() => page.evaluate(() => document.getElementById('boot-splash') === null))
+    .toBe(true);
   await expect(page.getByTestId(TESTIDS.roomHeaderTitle)).toHaveText(`房间 ${ROOM_CODE}`);
   await page.mouse.move(0, 0);
   if (captureAt !== null) await page.clock.pauseAt(captureAt);

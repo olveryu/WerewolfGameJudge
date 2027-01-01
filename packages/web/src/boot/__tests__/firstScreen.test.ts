@@ -6,6 +6,20 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it('does not wait for an unrendered lazy image with a box inside the viewport', async () => {
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: Object.assign([], { ready: Promise.resolve() }),
+  });
+  document.body.innerHTML = '<details><summary>Scores</summary><img loading="lazy"></details>';
+  const image = document.querySelector('img')!;
+  vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 50, 32, 32));
+  vi.spyOn(image, 'checkVisibility').mockReturnValue(false);
+  const decode = vi.spyOn(image, 'decode').mockResolvedValue(undefined);
+  await prepareFirstScreen(document.body);
+  expect(decode).not.toHaveBeenCalled();
+});
+
 it('does not finish on the maintenance placeholder or before font and image readiness', async () => {
   let resolveFont!: () => void;
   let resolveImage!: () => void;
