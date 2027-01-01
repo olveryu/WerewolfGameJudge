@@ -147,7 +147,9 @@ the current counters because background grants need not advance the OCC version.
 values out of the URL so cross-origin requests can reuse the same preflight.
 
 Old Workers ignore the query and return the original counters. With a positive `waitMs`, the
-client skips the claim and rechecks status at expiry; only POST can grant a reward. The status
+client skips the claim and rechecks status at expiry in the foreground. Hidden time counts
+toward the wait from the last status update; an overdue check waits for resume. A response
+arriving while hidden cannot trigger a claim. Only POST can grant a reward. The status
 query keeps its 60-second freshness window and explicit invalidation after settlement or mutation.
 
 ### `POST /api/gacha/open`

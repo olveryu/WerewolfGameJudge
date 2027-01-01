@@ -1,6 +1,6 @@
 /**
- * API and site URL configuration. Pure config module; values come from Vite env variables at
- * build time. The API URL is set per mode (`.env.production`, `.env.test`) or by the environment
+ * API and site URL configuration. Only primary-site switches come from the deployed HTML.
+ * The API URL is set per mode (`.env.production`, `.env.test`) or by the environment
  * (the dev script and E2E builds point it at a local Worker). Only full-stack
  * previews discover their paired API Worker after deployment.
  */
@@ -13,6 +13,9 @@ const primarySite =
   production &&
   import.meta.env.VITE_CF_API_URL !== 'full-stack-preview' &&
   location.origin === 'https://werewolfgamer.com';
+const sameOriginApi = primarySite && document.documentElement.dataset.mainApi === 'true';
+const publicMaintenance =
+  primarySite && document.documentElement.dataset.publicMaintenance === 'true';
 
 function readApiBaseUrl(): string {
   const url = import.meta.env.VITE_CF_API_URL;
@@ -33,18 +36,14 @@ function readApiBaseUrl(): string {
       `[FAIL-FAST] VITE_CF_API_URL is not set for Vite mode "${import.meta.env.MODE}"`,
     );
   }
-  return primarySite && import.meta.env.VITE_MAIN_SAME_ORIGIN_API === 'true'
-    ? `${location.origin}/_wwgj`
-    : url;
+  return sameOriginApi ? `${location.origin}/_wwgj` : url;
 }
 
 /** Select the public source before fetching; never retry a failed read against another source. */
 export function readPublicMaintenanceUrl(): string | undefined {
   if (import.meta.env.VITE_CF_API_URL === 'full-stack-preview') return undefined;
   if (!production) return import.meta.env.VITE_PUBLIC_MAINTENANCE_URL;
-  return primarySite && import.meta.env.VITE_MAIN_PUBLIC_MAINTENANCE === 'true'
-    ? 'https://status.werewolfgamer.com/system/maintenance.json'
-    : undefined;
+  return publicMaintenance ? 'https://status.werewolfgamer.com/system/maintenance.json' : undefined;
 }
 
 /** Cloudflare Workers API base URL. */

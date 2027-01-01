@@ -6,7 +6,8 @@ import { useAuthenticatedQuery } from '@/features/auth/queries/useAuthenticatedQ
 import { gachaStatusOptions } from './gachaQueryOptions';
 
 /** Disabled for anonymous users and while auth is loading; no request is made then. */
-export function useGachaStatusQuery() {
+export function useGachaStatusQuery(enabled = true) {
   const { user } = useAuthContext();
-  return useAuthenticatedQuery(gachaStatusOptions(user?.id ?? null));
+  const options = gachaStatusOptions(user?.id ?? null);
+  return useAuthenticatedQuery({ ...options, enabled: enabled && options.enabled });
 }
