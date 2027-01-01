@@ -1148,6 +1148,12 @@ describe('CI Playwright shard coverage', () => {
     expect(baselines.steps[comparison]?.if).toBe(
       "${{ !inputs.update && steps.publish.outcome == 'success' }}",
     );
+    expect(baselines.steps.find((step) => step.id === 'prepare')?.if).toBe(
+      "${{ inputs.update && steps.publish.outcome == 'success' }}",
+    );
+    expect(
+      baselines.steps.find((step) => step.with?.name?.startsWith('visual-review-index-'))?.if,
+    ).toBe("${{ !cancelled() && steps.publish.outcome == 'success' }}");
   });
 
   it('accepts only the matching producer attempt or a standalone functional build', () => {

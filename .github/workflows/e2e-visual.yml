@@ -4,7 +4,7 @@ run-name: E2E · ${{ inputs.update && 'Update baselines' || 'Compare screenshots
 # Manual runs of the screenshot gate (e2e/visual) on the dispatch ref, through
 # the same reusable workflow ci-tests.yml's e2e-visual job calls.
 # Both modes render once and publish the complete candidate set before comparison.
-# Only explicit manual update runs omit the comparison. PRs always compare.
+# A direct update collects differences for review. PRs always enforce the strict comparator.
 # Usage:
 #   gh workflow run e2e-visual.yml --ref <branch> --field update=true
 
@@ -35,7 +35,7 @@ on:
         description: 'Target: game, page or visual group'
         type: string
       update:
-        description: 'Rewrite the baselines and upload them as an artifact'
+        description: 'Prepare reviewed changes without writing to Git (pixel differences are not approval)'
         required: true
         default: false
         type: boolean
@@ -157,13 +157,17 @@ jobs:
         env:
           VISUAL_SCOPE: ${{ needs.build-visual.outputs.scope }}
         run: node scripts/playwright-image.mjs --pass-env VISUAL_SCOPE -- test --config=e2e/visual-comparison/playwright.config.ts
+      - name: Prepare manual design review (never a PR check)
+        id: prepare
+        if: ${{ inputs.update && steps.publish.outcome == 'success' }}
+        run: node scripts/playwright-image.mjs -- test --config=e2e/visual-comparison/candidate.config.ts
       - name: Index comparison and build offline review
-        if: ${{ !cancelled() && steps.publish.outcome == 'success' && !inputs.update }}
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
         env:
           CANDIDATE_DIGEST: ${{ steps.publish.outputs.artifact-digest }}
         run: node scripts/visual-report.mjs
       - uses: actions/upload-artifact@v7.0.2
-        if: ${{ !cancelled() && steps.publish.outcome == 'success' && !inputs.update }}
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
         with:
           name: visual-review-index-${{ github.run_attempt }}
           path: visual-report/
@@ -171,12 +175,12 @@ jobs:
           retention-days: 7
       - name: Summarize changed regions
         id: review
-        if: failure() && steps.compare.outcome == 'failure'
+        if: ${{ !cancelled() && (steps.compare.outcome == 'failure' || steps.prepare.outcome == 'success') }}
         run: |
           cat test-results-visual/*/review.md >> "$GITHUB_STEP_SUMMARY"
-          echo "differences=$(grep -c '^- ' test-results-visual/*/review.md)" >> "$GITHUB_OUTPUT"
+          node -e "const {counts}=require('./visual-report/visual-index.json'); console.log('differences='+(counts.difference+counts.new))" >> "$GITHUB_OUTPUT"
       - name: Upload expected, actual, diff and grouped review
-        if: failure() && steps.compare.outcome == 'failure'
+        if: ${{ !cancelled() && steps.review.outputs.differences > 0 }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: visual-diff-review

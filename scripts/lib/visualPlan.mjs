@@ -7,6 +7,7 @@ import { playwrightImageFor } from './playwrightImage.mjs';
 import { files, git } from './preflight.mjs';
 import { selectScenes, visualSelection } from './visualImpact.mjs';
 import { digest } from './visualSnapshot.mjs';
+import { evidenceState } from '../visual-evidence.mjs';
 
 const require = createRequire(import.meta.url);
 export const visualWorkflow = '.github/workflows/e2e-visual.yml';
@@ -27,6 +28,7 @@ export function environmentDigest(ref) {
       'pnpm-workspace.yaml',
       'playwright.config.ts',
       'playwright.visual.config.ts',
+      'playwright.candidates.config.ts',
       'scripts',
       'e2e/visual-comparison',
       'e2e/reporters',
@@ -140,6 +142,9 @@ export function describeTest(test) {
   const file = relative(process.cwd(), test.location.file);
   const tags = test.tags.filter((tag) => tag.startsWith('@owner:'));
   const owner = tags.length === 1 ? tags[0].slice(7) : null;
+  const planned = test.annotations
+    .filter(({ type }) => type === 'visual-plan')
+    .map(({ description }) => evidenceState.parse(JSON.parse(description)));
   if (
     !/^e2e\/visual\/[\w-]+\.spec\.ts$/.test(file) ||
     titles.some((title) => /[\r\n›]/.test(title))
@@ -150,6 +155,7 @@ export function describeTest(test) {
     project,
     file,
     owner,
+    ...(planned.length ? { planned } : {}),
     selector: [`[${project}]`, file.slice('e2e/visual/'.length), ...titles].join(' › '),
   };
 }

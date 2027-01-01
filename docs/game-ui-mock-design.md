@@ -191,7 +191,12 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 
 **一次确认设计，逐图验收实现。** 交付主 Agent 按整批改动及共享消费者判断影响。无视觉影响跳过前置视觉流程，直接走[PR 交付](#pr-交付)。有视觉影响时，开发完成后用 [Playground](#本地预览与清单) 实拍受影响的场景、视角和设备，标明模拟内容与缺口，请用户一次确认布局、文案、交互等设计范围。保存实拍版本、场景、确认记录和例外。未覆盖的变化不能推定获批。
 
-**正式分支主动比较。** 确认后按[本地交付检查](../.agents/skills/quality-commit/SKILL.md)完成获授权的提交、干净 HEAD 预检和推送，核实远端 head 与确认的实现一致。新建 Ready PR 前，主 Agent 在运行授权内主动调度原分支手动 [E2E · Visual](../.github/workflows/e2e-visual.yml)，按下文选一次比较并跟到结果。同版同环境且覆盖完整的证据可复用；已有在途运行就跟进，不重复派发。不为每次 push 增加自动工作流，也不要求普通推送先跑视觉 CI。
+**预期改版先出正式候选，不先跑一次必红的回归。** 先查同版证据和已知失败，用真实 fixture、相同视角和尺寸定向验证修复；缺片、几何、渲染或比较器错误必须解决，不能靠反复全量运行或换图处理。普通推送不要求预览。
+
+1. 固定游戏画面只在 [Playground](../packages/web/preview/previewGames.ts) 登记，预览、正式 PNG 和严格重拍复用同一入口与[就绪检查](../packages/web/build-plugins/previewGallery.ts)。图库 JPEG 仅导航。保留独立控件、真实路由、授权、音轨、多人和几何检查。Docker Linux x86_64 可用时，暂存实现（不含金图），运行 `pnpm run visual:prepare`。每次使用独立 `test-results/visual-local/<attempt>/`，失败后可重新生成，不覆盖已审结果。`review.html` 只是离线索引，不是截图来源。
+2. 用已确认范围和精确文件清单一次导入：`pnpm run visual:prepare --attempt <attempt> --reviewed <输出的摘要> --change changed.png --add new.png`。暂存树、HEAD、回执、像素或环境变化会拒绝导入。核实实际差异，代码和金图一起按[交付检查](../.agents/skills/quality-commit/SKILL.md)提交、预检、推送并直接开 Ready PR，无需再跑分支比较。
+3. 本地环境不匹配时，按授权先提交、预检并推送实现，核实远端 HEAD，直接手动 [E2E · Visual](../.github/workflows/e2e-visual.yml) `scope=Full update=true`，从同次产物验收、导入。预期差异只列清单，不代表批准。已有在途运行不重复派发。PR/main 始终全量严格比较。
+4. `node scripts/visual-delta.mjs <旧索引> <新索引>` 只提示可复用的既有审查证据，须能追溯原确认；测试、业务键、环境、原图、候选均相同才复用。未知键人工核对；不跨版写入或沿用旧签字。
 
 - 未开 PR：直接用将要开 PR 的同仓正式开发分支，不默认建临时分支。
 - 已有 Draft：优先用同仓 Draft 原分支。保留静态检查、工作区构建、单元、契约、生成器、文案清单、链接和工作流锁检查。跳过功能 E2E、视觉回归及其专用构建和报告；非浏览器失败仍看对应作业和测试产物。`ci-gate` 明确失败，不是可合并结果。按需验证功能用现有 [Single Spec](../e2e/AGENTS.md#verify-one-functional-spec)。显式请求的独立预览构建不等于门禁通过。
@@ -201,7 +206,7 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 
 转回 Draft 时，新运行按 PR 编号取消并取代该 PR 正在运行的旧 CI 工作流（不是仅取消浏览器作业），重新运行非浏览器检查。其他 PR、main、手动 Single Spec 和 Visual 不在此并发组内。
 
-**按影响选择一次比较**，设置 `update=false`。不固定先局部再全量；仅在发现覆盖缺口、版本改变或证据失效时补验。
+**仅需诊断回归时按影响选择一次比较**，设置 `update=false`。不固定先局部再全量；仅在发现覆盖缺口、版本改变或证据失效时补验。
 
 - **Auto**：按分支全部改动选测，适合多个已知消费方。无视觉影响明确跳过构建及渲染；未分类影响扩大为全量。
 - **Target**：只核对明确范围，例如 `gh workflow run e2e-visual.yml --ref visual-preview/example -f scope=Target -f target=layout -f update=false`。仅此模式填 `target`：游戏 ID、页面（如 `collection`、`appearance`）、`room` 或视觉 spec 组，不用正则或测试标题。按游戏选测时，仅当文件内所有场景都有明确 `@owner:` 才细分，否则整文件。
@@ -218,11 +223,11 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 - 主 Agent 核对 run、attempt、实际检出 SHA、环境、场景、选测清单、分片回执及完整候选。已知有视觉影响却跳过、漏选、缺片、过期、渲染失败或版本不符时停止，补齐有效证据。逐张比对原图、候选、差异图与已确认实拍；新增图单列。记录文件名、确认依据、判断及处置。预测数量或像素失败不能作为批量换图依据。
 - 只有明确符合用户已确认范围的预期变化，才由 Agent 逐图验收并列入精确替换或新增清单，不再请求用户逐张批准。全匹配不改基线。异常、超范围或不确定项不得自动接受；展示证据并等用户裁决。真实回归走[缺陷流程](../.agents/skills/debug-issue/SKILL.md)，先说明根因与方案，获准修复后重验，不能以换图消除失败。
 
-**先导入，再追加提交。** 仅复用同仓手动比较中同一 run、attempt、检出 SHA 的完整候选。全量用 `visual-baselines`；局部用 `visual-preview-candidates`，所选范围分片、回执和图片齐全即可，不必为导入再跑 Full。PR 合并引用、混合重跑、缺片、过期包或本地自制来源不可导入。
+**远端回退：先导入，再追加提交。** 仅复用同仓手动运行中同一 run、attempt、检出 SHA 的完整候选。全量用 `visual-baselines`；局部用 `visual-preview-candidates`，所选范围分片、回执和图片齐全即可，不必为导入再跑 Full。PR 合并引用、混合重跑、缺片、过期包或本地自制来源不可导入。
 
 1. 保持该 SHA 的工作树和暂存区干净。主 Agent 按逐图验收清单在授权范围内用仓库命令一次导入，例如 `pnpm run visual:accept --run 123456 --attempt 1 --reviewed --change changed.png --add new.png`。需要已登录的 `gh` 和 `unzip`；两个文件参数可分别重复或省略一类。未选不动，不自动删图、批准、暂存或提交。
 2. 核对实际差异和验收清单，再按授权追加提交。不要在导入前先提交其他改动（即使只改文档），否则 HEAD 改变，原候选失效。复核失败时停止并报告原因，不绕过同版校验。提交、推送、建 PR、合并与发布均须独立授权。
-3. 仅在没有可用候选且明确获准全量重建时，才用 `update=true` 或 `pnpm run e2e:visual:update`。更新模式跑全部项目但不比较，不是预览或审批途径。
+3. `pnpm run e2e:visual:update` 直接重写截图目录，仅限明确获准的全量重建，不用于验收。
 
 基线提交也要按授权完成预检和推送，核实远端 head。仅当新增提交只把验收清单中的候选原样写入基线，且逐文件核实内容和其余输入未变时，记录来源与新 SHA 的对应关系并复用比较；其他变动使旧结论失效，重新评估并补验，不能跨版本导入。
 

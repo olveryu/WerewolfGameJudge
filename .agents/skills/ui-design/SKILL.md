@@ -129,8 +129,12 @@ to choose evidence for the affected scope:
   and private actions, directories through lobby/stage/dialog, rankings through ties and review,
   controls through disabled and keyboard states. Playground cannot prove commits.
 
-Record the confirmed scope and capture revision. After authorized commit, preflight and push,
-the lead agent initiates the branch comparison before opening a Ready PR. Follow
+Record the confirmed scope and capture revision. Register fixed game scenes in Playground only.
+Use its actual viewer and scene for both lossless PNGs and CI recapture; thumbnails and reports
+are not capture sources. Preserve distinct live flows. For intentional changes prepare the pinned
+local candidates before committing; import exact approved files without a second comparison.
+If the renderer is incompatible, use one manual `update=true` after authorized push. Reproduce
+known failures on the exact fixture first. Follow
 [PR delivery](../../../docs/game-ui-mock-design.md#pr-交付) and include the acceptance summary
 in the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md). Report blockers immediately.
 

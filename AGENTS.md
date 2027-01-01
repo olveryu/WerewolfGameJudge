@@ -51,6 +51,7 @@ Set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` for local tests.
 ## Verify and report
 
 - After implementation run targeted tests, affected types/builds, changed-file ESLint (including scripts) and Prettier, `tsc --noEmit` and Knip for code. Documentation only: relevant checks. Full quality and E2E in CI.
+- Start long-running checks once and save logs and final exit codes. A tool timeout is not a check failure. Inspect the original process, logs and exit status first. Rerun only the necessary scope when a confirmed failure needs retesting, relevant inputs changed or the result cannot be recovered.
 - Cover `origin/main...HEAD` plus local and untracked files. Repeat lint, format and affected types across the branch after base changes.
 - Before ordinary pushes run `pnpm run preflight` on clean HEAD; supply dynamic/file-based test paths. A changed root ESLint config requires full lint. Check affected packages separately. CI never trusts local results.
 - Visual delivery only: follow [design authority](docs/DESIGN.md#design-authority), one user design confirmation from completed Playground captures, then lead [same-revision comparison and per-image acceptance](docs/game-ui-mock-design.md#visual-preview-ci) within scope. No routine preview before push.
