@@ -167,7 +167,7 @@ export function useSecrethitlerRoomState(
     audio: props.audio,
     isHost,
     lifecycle: resolveSecrethitlerBgmLifecycle(state),
-    roomCode: room.roomCode,
+    room,
     logger: secrethitlerAudioLog,
   });
   const orchestration = useSecrethitlerAudioOrchestration({ session, isHost, audio: props.audio });

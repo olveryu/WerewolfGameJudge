@@ -1,7 +1,34 @@
 import type { LinkRoom, LinkStatus, WaitingCause } from '@/platform/realtime/types';
 import { writeRoomDiagnostic } from '@/utils/logger';
 
-type RoomContext = Pick<LinkRoom<string>, 'roomCode' | 'roomId' | 'gameType'>;
+export type RoomContext = Pick<LinkRoom<string>, 'roomCode' | 'roomId' | 'gameType'>;
+
+export const BGM_STAGES = [
+  'requested',
+  'started',
+  'progress',
+  'stalled',
+  'recovered',
+  'failed',
+  'paused',
+  'stopped',
+  'context',
+] as const;
+
+/** Playback observations, never a media URL or a claim that sound was audible. */
+export interface BgmSignal {
+  bgmStage: (typeof BGM_STAGES)[number];
+  bgmTrack: string | undefined;
+  audioContextState: string;
+  volumePercent: number;
+  positionMs?: number;
+  trackDurationMs?: number;
+  mediaReadyState?: number;
+  mediaPaused?: boolean;
+  visible: boolean;
+}
+
+export type BgmObserver = (signal: BgmSignal) => void;
 export type RoomActionBlockReason =
   | 'busy'
   | 'disabled'
@@ -23,6 +50,7 @@ export type PlaybackSignal =
     };
 
 type RoomEvent =
+  | { type: 'room.bgm.playback'; signal: BgmSignal }
   | { type: 'room.link.changed'; phase: LinkStatus['kind']; cause?: WaitingCause }
   | { type: 'room.visibility.changed'; visible: boolean }
   | { type: 'room.sync.completed'; revision: number }
@@ -77,6 +105,21 @@ export function recordRoomEvent(
 ): void {
   const context = { roomCode, roomId, gameType, event: event.type };
   switch (event.type) {
+    case 'room.bgm.playback': {
+      const signal = event.signal;
+      return writeRoomDiagnostic({
+        ...context,
+        bgmStage: signal.bgmStage,
+        bgmTrack: signal.bgmTrack,
+        audioContextState: signal.audioContextState,
+        volumePercent: signal.volumePercent,
+        positionMs: signal.positionMs,
+        trackDurationMs: signal.trackDurationMs,
+        mediaReadyState: signal.mediaReadyState,
+        mediaPaused: signal.mediaPaused,
+        visible: signal.visible,
+      });
+    }
     case 'room.link.changed':
       return writeRoomDiagnostic({ ...context, phase: event.phase, cause: event.cause });
     case 'room.visibility.changed':
