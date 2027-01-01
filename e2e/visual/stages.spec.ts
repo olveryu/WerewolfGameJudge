@@ -78,7 +78,7 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
       await expectPage(page, `drawbluff-${screen}`, { avatars: true });
       if (screen === 'lobby') await expectBookmarkToggle(page, true);
       if (screen === 'lobby') {
-        // One long label must move both values below their labels, then release both on resize.
+        // The first pair stacks together; the full-width adult setting stays inline.
         const summary = page.getByTestId(TESTIDS.roomGameSummary);
         for (const width of [520, 360, 520]) {
           await page.setViewportSize({ width, height: 844 });
@@ -97,7 +97,7 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
                 }),
               ),
             )
-            .toEqual(width === 360 ? ['below', 'below'] : ['inline', 'inline']);
+            .toEqual(width === 360 ? ['below', 'below', 'inline'] : ['inline', 'inline', 'inline']);
         }
       }
       if (screen === 'answer-submitted') {
