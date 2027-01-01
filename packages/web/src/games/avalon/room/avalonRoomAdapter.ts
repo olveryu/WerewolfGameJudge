@@ -623,7 +623,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           message =
             instruction.targetSeat !== null
               ? `${avalonSeatLabel(state, instruction.holderSeat)} 已选择查验 ${avalonSeatLabel(state, instruction.targetSeat)}，等待持有人确认结果`
-              : `${avalonSeatLabel(state, instruction.holderSeat)} 正在选择查验对象`;
+              : `${avalonSeatLabel(state, instruction.holderSeat)} 正在查验`;
           break;
         case 'result':
           // 结果本体归弹窗（上方重开入口），是持有人私密信息，此处不落文案。

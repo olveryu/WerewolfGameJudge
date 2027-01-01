@@ -166,8 +166,8 @@
   text-wrap: balance;
 }
 
-/* Wrap the action and its quoted label as separate runs before breaking either one. */
-.room-board-status[data-lobby] .room-compact-status-message:has(> .whole-term) {
+/* Only a quoted action label needs its own run. Seat labels flow with the sentence. */
+.room-board-status[data-lobby] .room-compact-status-message:has(> .whole-term[data-quoted]) {
   display: flex;
   flex-wrap: wrap;
 }

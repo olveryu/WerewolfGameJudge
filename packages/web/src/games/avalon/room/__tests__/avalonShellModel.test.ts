@@ -985,7 +985,7 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
     const bystander = seats.find((seat) => seat !== holderSeat);
     if (bystander === undefined) throw new Error('expected a bystander seat');
     expect(shellFor(running, bystander).message).toBe(
-      `${holderSeat + 1} 号 · P${holderSeat} 正在选择查验对象`,
+      `${holderSeat + 1} 号 · P${holderSeat} 正在查验`,
     );
     const target = seats.find((seat) => seat !== holderSeat && !examinedSeats.includes(seat));
     if (target === undefined) throw new Error('expected an eligible lady target');

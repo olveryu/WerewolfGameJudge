@@ -808,7 +808,7 @@ async function runLadyCheck(
   const bystanderSeat = pages.findIndex((_, seat) => seat !== holderSeat && seat !== targetSeat);
   const bystanderPage = pages[bystanderSeat]!;
   await expect(bystanderPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
-    new RegExp(`^${holderSeat + 1} 号 · .+ 正在选择查验对象$`),
+    new RegExp(`^${holderSeat + 1} 号 · .+ 正在查验$`),
   );
 
   await new RoomPage(holderPage).getSeatTile(targetSeat).click();

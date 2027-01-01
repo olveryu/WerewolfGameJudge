@@ -30,4 +30,11 @@ describe('WholeTermsText', () => {
     );
     expect(container.innerHTML).toBe('<p>天黑请闭眼</p>');
   });
+
+  it('keeps a seat with its name without swallowing the next action or punctuation', () => {
+    expect(termsOf('9 号 · P8 已选择查验 10 号 · 小雨，等待确认')).toEqual([
+      '9 号 · P8',
+      '10 号 · 小雨',
+    ]);
+  });
 });
