@@ -56,18 +56,22 @@ function RecentRoomList({
     })),
   });
 
-  const entries = rooms.map((identity, index) => ({ identity, result: results[index] }));
+  const entries = rooms.map((identity, index) => {
+    const result = results[index];
+    // A failed refetch retains the last data, not permission to rejoin.
+    const online = result?.isSuccess && result.data.status === 'online' ? result.data : null;
+    return { identity, result, online };
+  });
   const visible = entries.filter(({ result }) => result?.data?.status !== 'offline');
   const allSettled = results.every((result) => !result.isPending);
-  const anyOnline = results.some((result) => result.data?.status === 'online');
+  const anyOnline = visible.some(({ online }) => online !== null);
   const allFailed =
     allSettled && visible.length > 0 && visible.every(({ result }) => result?.isError);
 
   return (
     <ul className="recent-rooms">
-      {visible.map(({ identity, result }) => {
+      {visible.map(({ identity, result, online }) => {
         const mode = gameModePresentation(identity.gameType);
-        const online = result?.data?.status === 'online' ? result.data : null;
         const state = online ? 'online' : result?.isError ? 'error' : 'checking';
         return (
           <li key={identity.roomId}>
